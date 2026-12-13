@@ -10,6 +10,7 @@ import { createConfluenceMirror } from './confluence/infrastructure/confluence-m
 import { createClaudeCli } from './integrations/claude-cli.ts';
 import { createConfluenceClient } from './integrations/confluence-client.ts';
 import { FIGMA_API_URL, createFigmaClient } from './integrations/figma-client.ts';
+import { fetchProviderEnvironment } from './agents/application/provider-accounts.ts';
 import { fetchGoogleCloudAccounts } from './integrations/gcloud-cli.ts';
 import { createGitCli } from './integrations/git-cli.ts';
 import { createGithubCli } from './integrations/github-cli.ts';
@@ -54,7 +55,8 @@ export function createDependencies(window: BrowserWindow, opencodeBinaryPath: st
   );
   const figma = createFigmaClient(() => settings.fetchSecret('figmaToken'), process.env.DEVAIM_FIGMA_API_URL || FIGMA_API_URL);
   const claude = createClaudeCli({ homedir: system.homedir });
-  const opencode = createOpencodeCli({ binaryPath: opencodeBinaryPath, homedir: system.homedir });
+  const providerEnvironment = () => fetchProviderEnvironment({ settings });
+  const opencode = createOpencodeCli({ binaryPath: opencodeBinaryPath, homedir: system.homedir, environment: providerEnvironment });
 
   return {
     system,
@@ -90,7 +92,11 @@ export function createDependencies(window: BrowserWindow, opencodeBinaryPath: st
     confluenceMirror: createConfluenceMirror(devaimFiles),
     createConfluenceGateway: createConfluenceClient,
     memoryFiles: createMemoryFileStore(),
-    taskProcesses: createTaskProcessRunner({ binaryPath: opencodeBinaryPath, logDirectory: () => userDataPath('task-runs') }),
+    taskProcesses: createTaskProcessRunner({
+      binaryPath: opencodeBinaryPath,
+      logDirectory: () => userDataPath('task-runs'),
+      environment: providerEnvironment,
+    }),
     confirmation: createConfirmationDialog(window, translateText),
     accounts: { claude, github, trello, figma, fetchGoogleCloudAccounts },
     importSource: createClaudeCodeSource({ homedir: system.homedir, readMcpServers: claude.readMcpServers }),

@@ -46,7 +46,7 @@ async function buildOpencodeLaunch(dependencies: AgentConfigDependencies, projec
     command: dependencies.opencode.binaryPath,
     args: [project.worktreePath, ...(project.model ? ['--model', project.model] : []), ...(project.isAutoMode ? ['--auto'] : [])],
     cwd: project.worktreePath,
-    env: { OPENCODE_CONFIG_CONTENT: await buildProjectConfigContent(dependencies, project) },
+    env: { ...dependencies.opencode.environment(), OPENCODE_CONFIG_CONTENT: await buildProjectConfigContent(dependencies, project) },
   };
 }
 

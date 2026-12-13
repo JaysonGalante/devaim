@@ -8,9 +8,11 @@ const MAX_LOG_TAIL_BYTES = 512 * 1024;
 export function createTaskProcessRunner({
   binaryPath,
   logDirectory,
+  environment,
 }: {
   binaryPath: string;
   logDirectory: () => string;
+  environment: () => Record<string, string>;
 }): TaskProcessRunner {
   const runningTaskIds = new Set<string>();
 
@@ -20,7 +22,7 @@ export function createTaskProcessRunner({
     start({ taskId, args, cwd, configContent, logPath }, onFinish) {
       fs.mkdirSync(path.dirname(logPath), { recursive: true });
       const logStream = fs.createWriteStream(logPath);
-      const child = spawn(binaryPath, args, { cwd, env: { ...process.env, OPENCODE_CONFIG_CONTENT: configContent } });
+      const child = spawn(binaryPath, args, { cwd, env: { ...process.env, ...environment(), OPENCODE_CONFIG_CONTENT: configContent } });
       runningTaskIds.add(taskId);
       child.stdout.pipe(logStream, { end: false });
       child.stderr.pipe(logStream, { end: false });

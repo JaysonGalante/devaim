@@ -1,0 +1,25 @@
+const API_KEY_ENVIRONMENT_VARIABLES: Record<string, string> = {
+  openrouter: 'OPENROUTER_API_KEY',
+  anthropic: 'ANTHROPIC_API_KEY',
+  google: 'GOOGLE_GENERATIVE_AI_API_KEY',
+  mistral: 'MISTRAL_API_KEY',
+  xai: 'XAI_API_KEY',
+  deepseek: 'DEEPSEEK_API_KEY',
+};
+
+export function buildProviderEnvironment({
+  vertex,
+  apiKeys,
+}: {
+  vertex: { projectId: string; location: string };
+  apiKeys: Record<string, string>;
+}): Record<string, string> {
+  const keyVariables = Object.entries(apiKeys).flatMap(([providerId, key]) => {
+    const variableName = API_KEY_ENVIRONMENT_VARIABLES[providerId];
+    return variableName ? [[variableName, key]] : [];
+  });
+  return {
+    ...(vertex.projectId && { GOOGLE_VERTEX_PROJECT: vertex.projectId, GOOGLE_VERTEX_LOCATION: vertex.location }),
+    ...Object.fromEntries(keyVariables),
+  };
+}

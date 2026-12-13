@@ -4,14 +4,24 @@ import { parseModelCatalog } from '../agents/domain/model-catalog.ts';
 import type { ProviderCatalogEntry, ProviderCredential } from '../agents/domain/model-providers.ts';
 import type { McpConfig } from '../agents/domain/opencode-config.ts';
 import { readJsonFile } from '../shared/infrastructure/json-file.ts';
-import { runCommand } from '../shared/infrastructure/run-command.ts';
+import { type CommandOptions, runCommand } from '../shared/infrastructure/run-command.ts';
 
-export function createOpencodeCli({ binaryPath, homedir }: { binaryPath: string; homedir: string }): OpencodeGateway {
+export function createOpencodeCli({
+  binaryPath,
+  homedir,
+  environment,
+}: {
+  binaryPath: string;
+  homedir: string;
+  environment: () => Record<string, string>;
+}): OpencodeGateway {
   const dataHome = process.env.XDG_DATA_HOME || path.join(homedir, '.local', 'share');
-  const opencode = (args: string[], options?: Parameters<typeof runCommand>[2]) => runCommand(binaryPath, args, options);
+  const opencode = (args: string[], { cwd, env }: CommandOptions = {}) =>
+    runCommand(binaryPath, args, { cwd, env: { ...environment(), ...env } });
 
   return {
     binaryPath,
+    environment,
 
     async listModels(configContent) {
       return parseModelCatalog(await opencode(['models', '--verbose'], { env: { OPENCODE_CONFIG_CONTENT: configContent } }));

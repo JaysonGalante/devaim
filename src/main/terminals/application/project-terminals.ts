@@ -4,6 +4,7 @@ import type { Project } from '../../../shared/contract/projects.ts';
 import { type TerminalStartRequest, type TerminalStartResult, buildSessionId } from '../../../shared/contract/terminals.ts';
 import { UserFacingError } from '../../../shared/errors.ts';
 import type { AgentConfigDependencies } from '../../agents/application/agent-config.ts';
+import type { OpencodeGateway } from '../../agents/application/ports.ts';
 import { type TerminalLaunch, buildAgentLaunch, buildReviewLaunch } from '../../agents/application/agent-launch.ts';
 import { waitForAgentSessionId } from '../../agents/application/agent-services.ts';
 import type { ProjectRepository } from '../../projects/application/ports.ts';
@@ -72,9 +73,14 @@ async function buildTerminalLaunch(
   project: Project | null,
 ): Promise<TerminalLaunch> {
   const { settings, opencode, system } = dependencies;
-  if (target.scope === 'global') return { ...buildGlobalCommand(target.kind, opencode.binaryPath), cwd: os.homedir() };
+  if (target.scope === 'global') return { ...buildGlobalCommand(target.kind, opencode), cwd: os.homedir() };
   if (target.scope === 'mcp-auth')
-    return { command: opencode.binaryPath, args: ['mcp', 'auth', target.serverName], cwd: settings.fetch().repoPath };
+    return {
+      command: opencode.binaryPath,
+      args: ['mcp', 'auth', target.serverName],
+      cwd: settings.fetch().repoPath,
+      env: opencode.environment(),
+    };
   if (!project) throw new Error('This terminal needs a project.');
   if (target.scope === 'review') return buildReviewLaunch(dependencies, project, target.reviewId);
   if (target.kind === 'agent') return buildAgentLaunch(dependencies, project);
@@ -83,12 +89,15 @@ async function buildTerminalLaunch(
   return { command: system.userShell, args: ['-l'], cwd: project.worktreePath };
 }
 
-function buildGlobalCommand(kind: GlobalTerminalKind, opencodeBinary: string): { command: string; args: string[] } {
-  const commands: Record<GlobalTerminalKind, { command: string; args: string[] }> = {
-    'provider-login': { command: opencodeBinary, args: ['auth', 'login'] },
+function buildGlobalCommand(
+  kind: GlobalTerminalKind,
+  opencode: Pick<OpencodeGateway, 'binaryPath' | 'environment'>,
+): { command: string; args: string[]; env?: Record<string, string> } {
+  const commands: Record<GlobalTerminalKind, { command: string; args: string[]; env?: Record<string, string> }> = {
+    'provider-login': { command: opencode.binaryPath, args: ['auth', 'login'], env: opencode.environment() },
     'claude-login': { command: 'claude', args: ['auth', 'login'] },
     'gh-login': { command: 'gh', args: ['auth', 'login'] },
-    'mcp-add': { command: opencodeBinary, args: ['mcp', 'add'] },
+    'mcp-add': { command: opencode.binaryPath, args: ['mcp', 'add'], env: opencode.environment() },
     'ollama-install': { command: 'brew', args: ['install', 'ollama'] },
     'ollama-serve': { command: 'ollama', args: ['serve'] },
   };
