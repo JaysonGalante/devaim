@@ -9,11 +9,16 @@ import {
   fetchLocalModelStatus,
   fetchModelCatalog,
   listMcpServers,
-  listModelProviders,
   listSessionHistory,
-  logOutOfProvider,
   pullLocalModel,
 } from '../agents/application/agent-services.ts';
+import {
+  fetchVertexStatus,
+  listModelProviders,
+  logOutOfProvider,
+  saveProviderKeyFromClipboard,
+  signInToOpenRouter,
+} from '../agents/application/provider-accounts.ts';
 import { addRecommendedConnector, listRecommendedConnectors } from '../agents/application/recommended-connectors.ts';
 import { buildConnectorSummary } from '../agents/domain/connectors.ts';
 import type { Dependencies } from '../composition-root.ts';
@@ -107,6 +112,9 @@ export function buildInvokeHandlers(dependencies: Dependencies): InvokeHandlers 
     logOutOfClaudeCode: () => logOutOfClaudeCode(dependencies),
     listModelProviders: () => listModelProviders(dependencies),
     logOutOfProvider: (providerId) => logOutOfProvider(dependencies, providerId),
+    fetchVertexStatus: () => fetchVertexStatus(dependencies),
+    saveProviderKeyFromClipboard: (providerId) => saveProviderKeyFromClipboard(dependencies, providerId),
+    signInToOpenRouter: () => signInToOpenRouter(dependencies),
     fetchOllamaStatus: () => fetchLocalModelStatus(dependencies),
     pullOllamaModel: (name) => pullLocalModel(dependencies, name, (progress) => notify('ollamaPullProgress', progress)),
     cancelOllamaPull: (name) => localModels.cancelPull(name),

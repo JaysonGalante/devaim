@@ -1,3 +1,5 @@
+import { UserFacingError } from '../../../shared/errors.ts';
+
 const API_KEY_ENVIRONMENT_VARIABLES: Record<string, string> = {
   openrouter: 'OPENROUTER_API_KEY',
   anthropic: 'ANTHROPIC_API_KEY',
@@ -6,6 +8,7 @@ const API_KEY_ENVIRONMENT_VARIABLES: Record<string, string> = {
   xai: 'XAI_API_KEY',
   deepseek: 'DEEPSEEK_API_KEY',
 };
+const API_KEY = /^\S{16,512}$/;
 
 export function buildProviderEnvironment({
   vertex,
@@ -22,4 +25,14 @@ export function buildProviderEnvironment({
     ...(vertex.projectId && { GOOGLE_VERTEX_PROJECT: vertex.projectId, GOOGLE_VERTEX_LOCATION: vertex.location }),
     ...Object.fromEntries(keyVariables),
   };
+}
+
+export function assertApiKeyProvider(providerId: string): void {
+  if (!(providerId in API_KEY_ENVIRONMENT_VARIABLES)) throw new Error(`devaim does not store keys for ${providerId}.`);
+}
+
+export function buildApiKey(clipboardText: string): string {
+  const key = clipboardText.trim();
+  if (!API_KEY.test(key)) throw new UserFacingError('The clipboard does not hold an API key. Copy the key, then try again.');
+  return key;
 }

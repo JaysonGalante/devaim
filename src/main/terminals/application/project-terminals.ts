@@ -97,6 +97,8 @@ function buildGlobalCommand(
     'provider-login': { command: opencode.binaryPath, args: ['auth', 'login'], env: opencode.environment() },
     'claude-login': { command: 'claude', args: ['auth', 'login'] },
     'gh-login': { command: 'gh', args: ['auth', 'login'] },
+    'gcloud-install': { command: 'brew', args: ['install', '--cask', 'gcloud-cli'] },
+    'gcloud-login': { command: 'gcloud', args: ['auth', 'application-default', 'login'] },
     'mcp-add': { command: opencode.binaryPath, args: ['mcp', 'add'], env: opencode.environment() },
     'ollama-install': { command: 'brew', args: ['install', 'ollama'] },
     'ollama-serve': { command: 'ollama', args: ['serve'] },

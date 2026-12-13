@@ -2059,3 +2059,74 @@ p {
   border: 1px solid var(--border);
   border-radius: 8px;
 }
+
+.settings-subtitle {
+  margin: 8px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.setup-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 4px 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: setup-step;
+}
+
+.setup-step {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  counter-increment: setup-step;
+}
+
+.setup-step-title {
+  display: flex;
+  flex: 1 1 220px;
+  align-items: center;
+  gap: 10px;
+}
+
+.setup-step-title::before {
+  content: counter(setup-step);
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.setup-step.is-done .setup-step-title::before {
+  content: '✓';
+  border-color: var(--success);
+  color: var(--success);
+}
+
+.vertex-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.vertex-form .field {
+  margin: 0;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

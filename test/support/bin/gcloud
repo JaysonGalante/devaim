@@ -1,0 +1,11 @@
+#!/bin/bash
+case "$1 $2" in
+  "auth list") echo '[{"account":"demo@acme.dev","status":"ACTIVE"}]' ;;
+  "auth application-default")
+    mkdir -p "$HOME/.config/gcloud"
+    echo '{"type":"authorized_user"}' > "$HOME/.config/gcloud/application_default_credentials.json"
+    echo "Your browser has been opened to visit the Google sign-in page."
+    echo "Credentials saved to file: [$HOME/.config/gcloud/application_default_credentials.json]"
+    ;;
+  *) echo "gcloud test double: unknown command $*" >&2; exit 1 ;;
+esac

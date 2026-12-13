@@ -38,7 +38,7 @@ export function createSettingsView({
     storageKey: 'settingsSection',
     sections: [
       { id: 'accounts', label: t('Accounts'), create: () => createAccountsSection(context) },
-      { id: 'providers', label: t('Model providers'), create: createProvidersSection },
+      { id: 'providers', label: t('Model providers'), create: () => createProvidersSection(context) },
       { id: 'local-models', label: t('Local models'), create: createLocalModelsSection },
       { id: 'connectors', label: t('Connectors'), create: createConnectorsSection },
       { id: 'memories', label: t('Memories'), create: () => createMemoriesSection(context) },

@@ -1,18 +1,10 @@
 import fs from 'node:fs';
-import type {
-  McpServerSummary,
-  ModelInfo,
-  ModelProvider,
-  OllamaStatus,
-  PullProgress,
-  SessionSummary,
-} from '../../../shared/contract/agents.ts';
+import type { McpServerSummary, ModelInfo, OllamaStatus, PullProgress, SessionSummary } from '../../../shared/contract/agents.ts';
 import { UserFacingError, text } from '../../../shared/errors.ts';
 import type { ProjectRepository } from '../../projects/application/ports.ts';
 import type { Confirmation } from '../../shared/infrastructure/confirmation-dialog.ts';
 import { buildMcpServerSummaries } from '../domain/connectors.ts';
 import { assertLocalModelName } from '../domain/local-models.ts';
-import { buildModelProviders } from '../domain/model-providers.ts';
 import { type AgentConfigDependencies, buildRunningLocalProviderConfig } from './agent-config.ts';
 
 const SESSION_POLL_INTERVAL_MS = 3000;
@@ -46,24 +38,6 @@ export async function waitForAgentSessionId(
     if (session) return session.id;
   }
   return null;
-}
-
-export function listModelProviders({ opencode }: AgentConfigDependencies): ModelProvider[] {
-  return buildModelProviders({
-    credentials: opencode.readCredentials(),
-    catalog: opencode.readProviderCatalog(),
-    environment: process.env,
-  });
-}
-
-export async function logOutOfProvider(dependencies: ServiceDependencies, providerId: string): Promise<ModelProvider[]> {
-  const isConfirmed = await dependencies.confirmation.confirm({
-    message: text('Log out of {provider} in OpenCode?', { provider: providerId }),
-    details: [text('The agents stop using the models of this provider.')],
-    confirmLabel: text('Log out'),
-  });
-  if (isConfirmed) await dependencies.opencode.logOut(providerId);
-  return listModelProviders(dependencies);
 }
 
 export async function fetchLocalModelStatus({ localModels }: AgentConfigDependencies): Promise<OllamaStatus> {

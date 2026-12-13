@@ -28,8 +28,9 @@ export interface DevaimSession {
 
 export async function launchDevaim({
   language = 'en',
+  settings = {},
   userDataFiles = {},
-}: { language?: Language; userDataFiles?: Record<string, unknown> } = {}): Promise<DevaimSession> {
+}: { language?: Language; settings?: Record<string, unknown>; userDataFiles?: Record<string, unknown> } = {}): Promise<DevaimSession> {
   const root = createTemporaryDirectory('devaim-e2e-');
   const services = await startFakeServices();
   const { repoPath, worktreeDir } = createDemoRepository(root);
@@ -48,6 +49,7 @@ export async function launchDevaim({
       trelloApiKey: 'demo-key',
       confluenceSiteUrl: services.confluenceUrl,
       confluenceEmail: 'demo@example.com',
+      ...settings,
     }),
   );
   for (const [fileName, data] of Object.entries(userDataFiles)) fs.writeFileSync(path.join(userDataPath, fileName), JSON.stringify(data));

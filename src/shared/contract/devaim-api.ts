@@ -10,6 +10,7 @@ import type {
   RecommendedConnectorSummary,
   ReviewSummary,
   SessionSummary,
+  VertexStatus,
 } from './agents.ts';
 import type { ChangedFile, GitTree } from './git.ts';
 import type { ImportItemId, ImportResult, ImportScan } from './imports.ts';
@@ -86,6 +87,9 @@ export interface InvokeApi {
   logOutOfClaudeCode(): Promise<AccountsSummary>;
   listModelProviders(): Promise<ModelProvider[]>;
   logOutOfProvider(providerId: string): Promise<ModelProvider[]>;
+  fetchVertexStatus(): Promise<VertexStatus>;
+  saveProviderKeyFromClipboard(providerId: string): Promise<ModelProvider[]>;
+  signInToOpenRouter(): Promise<ModelProvider[]>;
   fetchOllamaStatus(): Promise<OllamaStatus>;
   pullOllamaModel(name: string): Promise<void>;
   cancelOllamaPull(name: string): Promise<void>;
@@ -175,6 +179,9 @@ const INVOKE_METHOD_SET: Record<keyof InvokeApi, true> = {
   logOutOfClaudeCode: true,
   listModelProviders: true,
   logOutOfProvider: true,
+  fetchVertexStatus: true,
+  saveProviderKeyFromClipboard: true,
+  signInToOpenRouter: true,
   fetchOllamaStatus: true,
   pullOllamaModel: true,
   cancelOllamaPull: true,

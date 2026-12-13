@@ -1,7 +1,10 @@
+import crypto from 'node:crypto';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 
 export const VALID_TOKEN = 'valid-token';
+export const OPENROUTER_KEY = 'sk-or-v1-demo-key-from-the-sign-in';
+const OPENROUTER_CODE = 'demo-authorization-code';
 
 interface FakeConfluencePage {
   title: string;
@@ -15,6 +18,7 @@ export interface FakeServices {
   trelloUrl: string;
   confluenceUrl: string;
   figmaUrl: string;
+  openRouterUrl: string;
   confluencePages: Map<string, FakeConfluencePage>;
   close(): Promise<void>;
 }
@@ -62,6 +66,7 @@ export async function startFakeServices(): Promise<FakeServices> {
       },
     ],
   ]);
+  const openRouterChallenges = new Map<string, string>();
   let baseUrl = '';
   const server = http.createServer(async (request, response) => {
     const url = new URL(request.url ?? '/', 'http://localhost');
@@ -157,6 +162,19 @@ export async function startFakeServices(): Promise<FakeServices> {
       }
     }
 
+    if (url.pathname === '/openrouter/auth') {
+      openRouterChallenges.set(OPENROUTER_CODE, url.searchParams.get('code_challenge') ?? '');
+      response.writeHead(302, { Location: `${url.searchParams.get('callback_url')}?code=${OPENROUTER_CODE}` });
+      return response.end();
+    }
+
+    if (url.pathname === '/openrouter/api/v1/auth/keys' && request.method === 'POST') {
+      const exchange = JSON.parse(body) as { code: string; code_verifier: string };
+      const challenge = crypto.createHash('sha256').update(exchange.code_verifier).digest('base64url');
+      if (openRouterChallenges.get(exchange.code) !== challenge) return send(403, { error: 'Invalid code verifier' });
+      return send(200, { key: OPENROUTER_KEY });
+    }
+
     if (url.pathname.startsWith('/figma-images/')) {
       const frameId = decodeURIComponent(url.pathname.slice('/figma-images/'.length, -'.svg'.length));
       const frame = FIGMA_PAGES.flatMap((page) => page.frames).find((candidate) => candidate.id === frameId);
@@ -171,6 +189,7 @@ export async function startFakeServices(): Promise<FakeServices> {
     trelloUrl: `${baseUrl}/trello/1`,
     confluenceUrl: `${baseUrl}/confluence`,
     figmaUrl: `${baseUrl}/figma/v1`,
+    openRouterUrl: `${baseUrl}/openrouter`,
     confluencePages,
     close: () =>
       new Promise((resolve) => {

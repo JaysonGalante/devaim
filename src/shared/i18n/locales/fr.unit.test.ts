@@ -4,7 +4,7 @@ import path from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { CLI_CONNECTOR_TEXTS } from '../../../main/agents/domain/connectors.ts';
-import { FEATURED_PROVIDER_HINTS } from '../../../main/agents/domain/model-providers.ts';
+import { FEATURED_PROVIDER_TEXTS } from '../../../main/agents/domain/model-providers.ts';
 import { RECOMMENDED_CONNECTORS } from '../../../main/agents/domain/recommended-connectors.ts';
 import { REVIEWS } from '../../../main/agents/domain/reviews.ts';
 import { IMPORT_ITEMS } from '../../../main/migration/domain/claude-import.ts';
@@ -51,7 +51,7 @@ function listDomainLabels(): string[] {
     ...Object.values(IMPORT_ITEMS).flatMap(({ label, description }) => [label, description]),
     ...RECOMMENDED_CONNECTORS.flatMap(({ name, description }) => [name, description]),
     ...CLI_CONNECTOR_TEXTS,
-    ...FEATURED_PROVIDER_HINTS,
+    ...FEATURED_PROVIDER_TEXTS,
   ];
 }
 

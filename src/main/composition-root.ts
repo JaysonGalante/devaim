@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { type BrowserWindow, app, safeStorage } from 'electron';
+import { type BrowserWindow, app, clipboard, safeStorage, shell } from 'electron';
 import type { DevaimEvents } from '../shared/contract/devaim-api.ts';
 import type { Project, ProjectFolder } from '../shared/contract/projects.ts';
 import type { ScheduledTask } from '../shared/contract/scheduling.ts';
@@ -11,7 +11,8 @@ import { createClaudeCli } from './integrations/claude-cli.ts';
 import { createConfluenceClient } from './integrations/confluence-client.ts';
 import { FIGMA_API_URL, createFigmaClient } from './integrations/figma-client.ts';
 import { fetchProviderEnvironment } from './agents/application/provider-accounts.ts';
-import { fetchGoogleCloudAccounts } from './integrations/gcloud-cli.ts';
+import { createGoogleCloudCli } from './integrations/google-cloud-cli.ts';
+import { OPENROUTER_URL, createOpenRouterSignIn } from './integrations/openrouter-sign-in.ts';
 import { createGitCli } from './integrations/git-cli.ts';
 import { createGithubCli } from './integrations/github-cli.ts';
 import { createOllamaClient } from './integrations/ollama-client.ts';
@@ -57,6 +58,7 @@ export function createDependencies(window: BrowserWindow, opencodeBinaryPath: st
   const claude = createClaudeCli({ homedir: system.homedir });
   const providerEnvironment = () => fetchProviderEnvironment({ settings });
   const opencode = createOpencodeCli({ binaryPath: opencodeBinaryPath, homedir: system.homedir, environment: providerEnvironment });
+  const googleCloud = createGoogleCloudCli({ homedir: system.homedir });
 
   return {
     system,
@@ -97,8 +99,14 @@ export function createDependencies(window: BrowserWindow, opencodeBinaryPath: st
       logDirectory: () => userDataPath('task-runs'),
       environment: providerEnvironment,
     }),
+    googleCloud,
+    clipboard: { readText: () => clipboard.readText() },
+    openRouter: createOpenRouterSignIn({
+      baseUrl: process.env.DEVAIM_OPENROUTER_URL || OPENROUTER_URL,
+      openBrowser: (url) => shell.openExternal(url),
+    }),
     confirmation: createConfirmationDialog(window, translateText),
-    accounts: { claude, github, trello, figma, fetchGoogleCloudAccounts },
+    accounts: { claude, github, trello, figma, fetchGoogleCloudAccounts: googleCloud.fetchAccounts },
     importSource: createClaudeCodeSource({ homedir: system.homedir, readMcpServers: claude.readMcpServers }),
     opencodeConfig: createOpencodeConfigTarget(path.join(system.homedir, '.config', 'opencode')),
   };

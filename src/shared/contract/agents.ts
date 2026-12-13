@@ -23,13 +23,26 @@ export interface ReviewSummary {
   isAvailable: boolean;
 }
 
+export type ProviderConnectMethod = 'google-cloud' | 'browser-sign-in' | 'openrouter-sign-in' | 'api-key';
+
+export type ProviderConnection = 'Signed in' | 'API key' | 'Environment variable' | 'Google Cloud' | null;
+
 export interface ModelProvider {
   id: string;
   label: string;
   company: string;
-  loginHint: string;
-  connection: 'Signed in' | 'API key' | 'Environment variable' | null;
+  connectMethod: ProviderConnectMethod;
+  hint: string;
+  keyPageUrl: string | null;
+  connection: ProviderConnection;
   canLogOut: boolean;
+}
+
+export interface VertexStatus {
+  isGcloudInstalled: boolean;
+  isSignedIn: boolean;
+  projectId: string;
+  location: string;
 }
 
 export interface OllamaModel {

@@ -4,7 +4,16 @@ export type TerminalTarget =
   | { scope: 'mcp-auth'; serverName: string }
   | { scope: 'global'; kind: GlobalTerminalKind };
 
-export const GLOBAL_TERMINAL_KINDS = ['provider-login', 'claude-login', 'gh-login', 'mcp-add', 'ollama-install', 'ollama-serve'] as const;
+export const GLOBAL_TERMINAL_KINDS = [
+  'provider-login',
+  'claude-login',
+  'gh-login',
+  'gcloud-install',
+  'gcloud-login',
+  'mcp-add',
+  'ollama-install',
+  'ollama-serve',
+] as const;
 export type GlobalTerminalKind = (typeof GLOBAL_TERMINAL_KINDS)[number];
 
 const PROJECT_KINDS = ['agent', 'shell', 'setup'] as const;

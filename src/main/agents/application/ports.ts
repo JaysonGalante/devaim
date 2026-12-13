@@ -23,6 +23,19 @@ export interface OpencodeGateway {
   readProviderCatalog(): Record<string, ProviderCatalogEntry>;
 }
 
+export interface GoogleCloudGateway {
+  isInstalled(): boolean;
+  hasApplicationDefaultCredentials(): boolean;
+}
+
+export interface ClipboardReader {
+  readText(): Promise<string>;
+}
+
+export interface OpenRouterSignIn {
+  signIn(): Promise<string>;
+}
+
 export interface ClaudeConfigGateway {
   readMcpServers(paths: { repoPath: string; worktreePath: string }): Record<string, ClaudeMcpServer>;
   findPluginSkillPath(skillName: string): string | null;
