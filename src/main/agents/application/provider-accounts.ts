@@ -1,7 +1,7 @@
-import type { ModelProvider, VertexStatus } from '../../../shared/contract/agents.ts';
-import { text } from '../../../shared/errors.ts';
-import type { SettingsStore } from '../../settings/application/ports.ts';
-import type { Confirmation } from '../../shared/infrastructure/confirmation-dialog.ts';
+import type { SettingsStore } from '#main/settings/application/ports.ts';
+import type { Confirmation } from '#main/shared/infrastructure/confirmation-dialog.ts';
+import type { ModelProvider, VertexStatus } from '#shared/contract';
+import { text } from '#shared/errors.ts';
 import { buildModelProviders } from '../domain/model-providers.ts';
 import { assertApiKeyProvider, buildApiKey, buildProviderEnvironment } from '../domain/provider-environment.ts';
 import type { ClipboardReader, GoogleCloudGateway, OpencodeGateway, OpenRouterSignIn } from './ports.ts';

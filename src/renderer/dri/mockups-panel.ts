@@ -1,9 +1,8 @@
-import type { FigmaFrame, FigmaLink, FigmaMockups } from '../../shared/contract/knowledge.ts';
-import type { Project } from '../../shared/contract/projects.ts';
-import { devaim } from '../shared/api.ts';
-import { buildButton, buildErrorText, buildMutedText, buildToolbar, h, setChildren } from '../shared/dom.ts';
-import { t } from '../shared/i18n.ts';
-import type { Panel } from '../shared/panel.ts';
+import { devaim } from '#renderer/shared/api.ts';
+import { buildButton, buildErrorText, buildMutedText, buildToolbar, h, setChildren } from '#renderer/shared/dom.ts';
+import { t } from '#renderer/shared/i18n.ts';
+import type { Panel } from '#renderer/shared/panel.ts';
+import type { FigmaFrame, FigmaLink, FigmaMockups, Project } from '#shared/contract';
 
 export function createMockupsPanel(project: Project): Panel {
   let links: FigmaLink[] = [];

@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import type { ConfluenceTree } from '../../../shared/contract/knowledge.ts';
-import type { DevaimFileStore } from '../../projects/application/ports.ts';
+import type { DevaimFileStore } from '#main/projects/application/ports.ts';
+import type { ConfluenceTree } from '#shared/contract';
 import type { ConfluenceMirror } from '../application/ports.ts';
 
 const MIRROR_DIR = 'confluence';

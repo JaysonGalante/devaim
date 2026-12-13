@@ -2,15 +2,15 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { after, describe, it } from 'node:test';
+import { createGoogleCloudCli } from '#main/integrations/google-cloud-cli.ts';
+import { createOpencodeCli } from '#main/integrations/opencode-cli.ts';
+import { createOpenRouterSignIn } from '#main/integrations/openrouter-sign-in.ts';
+import { UserFacingError } from '#shared/errors.ts';
 import { FAKE_BIN_DIRECTORY } from '#test-support/fake-binaries.ts';
 import { OPENROUTER_KEY, startFakeServices } from '#test-support/fake-services.ts';
 import { createScriptedConfirmation, createTestSettings } from '#test-support/fakes.ts';
 import { itParam } from '#test-support/it-param.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
-import { UserFacingError } from '../../../shared/errors.ts';
-import { createGoogleCloudCli } from '../../integrations/google-cloud-cli.ts';
-import { createOpencodeCli } from '../../integrations/opencode-cli.ts';
-import { createOpenRouterSignIn } from '../../integrations/openrouter-sign-in.ts';
 import {
   fetchProviderEnvironment,
   listModelProviders,

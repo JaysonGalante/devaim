@@ -1,15 +1,15 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { after, describe, it } from 'node:test';
+import { createConfluenceMirror } from '#main/confluence/infrastructure/confluence-mirror.ts';
+import { createFigmaClient } from '#main/integrations/figma-client.ts';
+import { createDevaimFileStore } from '#main/projects/infrastructure/devaim-files.ts';
+import type { Project } from '#shared/contract';
+import { UserFacingError } from '#shared/errors.ts';
 import { VALID_TOKEN, startFakeServices } from '#test-support/fake-services.ts';
 import { createTestCollection } from '#test-support/fakes.ts';
 import { generateProject } from '#test-support/generators/project.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
-import type { Project } from '../../../shared/contract/projects.ts';
-import { UserFacingError } from '../../../shared/errors.ts';
-import { createConfluenceMirror } from '../../confluence/infrastructure/confluence-mirror.ts';
-import { createFigmaClient } from '../../integrations/figma-client.ts';
-import { createDevaimFileStore } from '../../projects/infrastructure/devaim-files.ts';
 import { fetchFigmaMockups, listFigmaLinks } from './figma-mockups.ts';
 
 async function setUpFigma(token: string | null = VALID_TOKEN) {

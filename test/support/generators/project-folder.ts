@@ -1,4 +1,4 @@
-import type { ProjectFolder } from '../../../src/shared/contract/projects.ts';
+import type { ProjectFolder } from '#shared/contract';
 import { generateNumber } from './sequence.ts';
 
 export function generateProjectFolder(overrides: Partial<ProjectFolder> = {}): ProjectFolder {

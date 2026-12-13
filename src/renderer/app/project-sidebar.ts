@@ -1,11 +1,11 @@
-import type { Project, ProjectFolder, ProjectTypeLabels } from '../../shared/contract/projects.ts';
-import { type FolderNode, type FolderTree, buildFolderTree, collectDescendantIds, listFolderPathIds } from '../../shared/folder-tree.ts';
-import { buildPill, h, setChildren } from '../shared/dom.ts';
-import { formatIssueReference } from '../shared/format.ts';
-import { t } from '../shared/i18n.ts';
-import { type IconName, buildIcon } from '../shared/icons.ts';
-import { readStoredValue, storeValue } from '../shared/local-preferences.ts';
-import { type MenuItem, openMenu } from '../shared/menu.ts';
+import { buildPill, h, setChildren } from '#renderer/shared/dom.ts';
+import { formatIssueReference } from '#renderer/shared/format.ts';
+import { t } from '#renderer/shared/i18n.ts';
+import { type IconName, buildIcon } from '#renderer/shared/icons.ts';
+import { readStoredValue, storeValue } from '#renderer/shared/local-preferences.ts';
+import { type MenuItem, openMenu } from '#renderer/shared/menu.ts';
+import type { Project, ProjectFolder, ProjectTypeLabels } from '#shared/contract';
+import { type FolderNode, type FolderTree, buildFolderTree, collectDescendantIds, listFolderPathIds } from '#shared/folder-tree.ts';
 
 export type Selection = string | 'tasks' | 'settings' | 'help' | null;
 

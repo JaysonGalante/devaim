@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { findPageNode } from '#shared/page-tree.ts';
 import { generatePageNode } from '#test-support/generators/page-node.ts';
 import { itParam } from '#test-support/it-param.ts';
-import { findPageNode } from '../../../shared/page-tree.ts';
 import { buildIndexMarkdown, computeLocalState, setBaseVersions } from './page-tree.ts';
 
 describe('computeLocalState', () => {

@@ -1,4 +1,4 @@
-import { AGENT_EVENT_FILE } from '../../agents/domain/agent-event.ts';
+import { AGENT_EVENT_FILE } from '#main/agents/domain/agent-event.ts';
 import { INVESTIGATION_STATUS_FILE } from './investigation-status.ts';
 
 export const DEVAIM_DIR = '.devaim';

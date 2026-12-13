@@ -1,4 +1,4 @@
-import type { Project } from '../../../shared/contract/projects.ts';
+import type { Project } from '#shared/contract';
 import { PROJECT_TYPES } from './project-types.ts';
 
 export const AGENT_FIRST_PROMPT = 'Read .devaim/brief.md and follow it.';

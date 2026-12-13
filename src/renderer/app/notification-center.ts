@@ -1,10 +1,10 @@
-import { type AppNotification, NOTIFICATION_LIMIT, type NotificationKind } from '../../shared/contract/notifications.ts';
-import { devaim } from '../shared/api.ts';
-import { buildButton, buildMutedText, h, setChildren } from '../shared/dom.ts';
-import { formatRelativeTime, translateText } from '../shared/format.ts';
-import { t } from '../shared/i18n.ts';
-import { buildIcon } from '../shared/icons.ts';
-import { placePopover } from '../shared/menu.ts';
+import { devaim } from '#renderer/shared/api.ts';
+import { buildButton, buildMutedText, h, setChildren } from '#renderer/shared/dom.ts';
+import { formatRelativeTime, translateText } from '#renderer/shared/format.ts';
+import { t } from '#renderer/shared/i18n.ts';
+import { buildIcon } from '#renderer/shared/icons.ts';
+import { placePopover } from '#renderer/shared/menu.ts';
+import { type AppNotification, NOTIFICATION_LIMIT, type NotificationKind } from '#shared/contract';
 
 const KIND_TONES: Record<NotificationKind, string> = {
   'scheduled-task': 'accent',

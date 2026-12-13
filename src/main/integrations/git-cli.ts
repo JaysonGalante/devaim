@@ -1,10 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import type { ChangedFile } from '../../shared/contract/git.ts';
-import { UserFacingError } from '../../shared/errors.ts';
-import { buildNewFileDiff, parseGitStatus } from '../git/domain/git-status.ts';
-import { DEVAIM_EXCLUDE_PATTERN } from '../projects/domain/devaim-files.ts';
-import { isCommandSuccessful, runCommand } from '../shared/infrastructure/run-command.ts';
+import { buildNewFileDiff, parseGitStatus } from '#main/git/domain/git-status.ts';
+import { DEVAIM_EXCLUDE_PATTERN } from '#main/projects/domain/devaim-files.ts';
+import { isCommandSuccessful, runCommand } from '#main/shared/infrastructure/run-command.ts';
+import type { ChangedFile } from '#shared/contract';
+import { UserFacingError } from '#shared/errors.ts';
 
 const MAX_NEW_FILE_PREVIEW_BYTES = 200 * 1024;
 const MAX_GRAPH_COMMITS = 300;

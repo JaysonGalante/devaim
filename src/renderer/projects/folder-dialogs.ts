@@ -1,9 +1,9 @@
-import type { ProjectFolder } from '../../shared/contract/projects.ts';
-import { listFolderChoices } from '../../shared/folder-tree.ts';
-import { buildButton, h } from '../shared/dom.ts';
-import { formatError } from '../shared/format.ts';
-import { t } from '../shared/i18n.ts';
-import { openModal } from '../shared/modal.ts';
+import { buildButton, h } from '#renderer/shared/dom.ts';
+import { formatError } from '#renderer/shared/format.ts';
+import { t } from '#renderer/shared/i18n.ts';
+import { openModal } from '#renderer/shared/modal.ts';
+import type { ProjectFolder } from '#shared/contract';
+import { listFolderChoices } from '#shared/folder-tree.ts';
 
 const MAX_FOLDER_NAME_LENGTH = 60;
 const DEPTH_INDENT = ' ';

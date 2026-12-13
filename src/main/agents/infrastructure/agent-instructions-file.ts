@@ -1,4 +1,4 @@
-import { writeFileAtomically } from '../../shared/infrastructure/json-file.ts';
+import { writeFileAtomically } from '#main/shared/infrastructure/json-file.ts';
 import type { AgentInstructionsFile } from '../application/ports.ts';
 
 export function createAgentInstructionsFile(filePath: () => string): AgentInstructionsFile {

@@ -1,4 +1,4 @@
-import type { FigmaFrame, FigmaLink } from '../../../shared/contract/knowledge.ts';
+import type { FigmaFrame, FigmaLink } from '#shared/contract';
 
 const FIGMA_URL = /https:\/\/(?:www\.)?figma\.com\/(?:design|file|proto)\/([A-Za-z0-9]+)[^\s)\]>"'`]*/g;
 const NODE_ID = /[?&]node-id=(\d+)(?:-|:|%3A)(\d+)/i;

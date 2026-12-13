@@ -50,6 +50,13 @@
   },
   "type": "module",
   "imports": {
+    "#docs/*": "./docs/*",
+    "#e2e-support/*": "./test/e2e/support/*",
+    "#main/*": "./src/main/*",
+    "#renderer/*": "./src/renderer/*",
+    "#shared/*": "./src/shared/*",
+    "#shared/contract": "./src/shared/contract/index.ts",
+    "#shared/contract/*": null,
     "#test-support/*": "./test/support/*"
   },
   "author": "Jayson Galante",

@@ -1,4 +1,4 @@
-import type { ChangedFile } from '../../../shared/contract/git.ts';
+import type { ChangedFile } from '#shared/contract';
 
 export function parseGitStatus(output: string): ChangedFile[] {
   const entries = output.split('\0').filter(Boolean);

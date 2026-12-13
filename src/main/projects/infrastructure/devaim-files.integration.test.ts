@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, it } from 'node:test';
+import type { DevaimFileChange } from '#shared/contract';
 import { generateProject } from '#test-support/generators/project.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
-import type { DevaimFileChange } from '../../../shared/contract/projects.ts';
 import { createDevaimFileStore, createDevaimFileWatcher } from './devaim-files.ts';
 
 function setUpWatchedProject(initialFiles: Record<string, string>) {

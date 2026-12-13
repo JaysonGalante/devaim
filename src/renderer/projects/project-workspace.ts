@@ -1,19 +1,19 @@
-import type { Project, ProjectChanges, ProjectTypeLabels } from '../../shared/contract/projects.ts';
-import { createBugDashboard } from '../bug/bug-dashboard.ts';
-import { createDriDashboard } from '../dri/dri-dashboard.ts';
-import { createMockupsPanel } from '../dri/mockups-panel.ts';
-import { createGitTreePanel } from '../feature/git-tree-panel.ts';
-import { createReviewPanel } from '../feature/review-panel.ts';
-import { devaim } from '../shared/api.ts';
-import { buildButton, h, setChildren } from '../shared/dom.ts';
-import { formatError, formatIssueReference } from '../shared/format.ts';
-import { t } from '../shared/i18n.ts';
-import { createMarkdownEditor, createMarkdownFilePanel } from '../shared/markdown-panels.ts';
-import { loadModelsInto } from '../shared/model-catalog.ts';
-import { createModelPicker } from '../shared/model-picker.ts';
-import { createSplitPanes } from '../shared/split-panes.ts';
-import { type Tab, createTabGroup } from '../shared/tab-group.ts';
-import { createTerminalPanel } from '../shared/terminal-panel.ts';
+import { createBugDashboard } from '#renderer/bug/bug-dashboard.ts';
+import { createDriDashboard } from '#renderer/dri/dri-dashboard.ts';
+import { createMockupsPanel } from '#renderer/dri/mockups-panel.ts';
+import { createGitTreePanel } from '#renderer/feature/git-tree-panel.ts';
+import { createReviewPanel } from '#renderer/feature/review-panel.ts';
+import { devaim } from '#renderer/shared/api.ts';
+import { buildButton, h, setChildren } from '#renderer/shared/dom.ts';
+import { formatError, formatIssueReference } from '#renderer/shared/format.ts';
+import { t } from '#renderer/shared/i18n.ts';
+import { createMarkdownEditor, createMarkdownFilePanel } from '#renderer/shared/markdown-panels.ts';
+import { loadModelsInto } from '#renderer/shared/model-catalog.ts';
+import { createModelPicker } from '#renderer/shared/model-picker.ts';
+import { createSplitPanes } from '#renderer/shared/split-panes.ts';
+import { type Tab, createTabGroup } from '#renderer/shared/tab-group.ts';
+import { createTerminalPanel } from '#renderer/shared/terminal-panel.ts';
+import type { Project, ProjectChanges, ProjectTypeLabels } from '#shared/contract';
 import { createChangesPanel } from './changes-panel.ts';
 
 export interface ProjectWorkspace {

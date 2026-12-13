@@ -1,8 +1,7 @@
 import path from 'node:path';
-import type { Issue } from '../../../shared/contract/issues.ts';
-import type { Project } from '../../../shared/contract/projects.ts';
-import type { SystemGateway } from '../../shared/infrastructure/system.ts';
-import { buildIssueMarkdown } from '../../issues/domain/issue-markdown.ts';
+import { buildIssueMarkdown } from '#main/issues/domain/issue-markdown.ts';
+import type { SystemGateway } from '#main/shared/infrastructure/system.ts';
+import type { Issue, Project } from '#shared/contract';
 import { buildInvestigationTemplate, buildProjectBrief } from '../domain/project-brief.ts';
 import type { DevaimFileStore } from './ports.ts';
 

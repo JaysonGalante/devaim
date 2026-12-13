@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, describe, it } from 'node:test';
-import { runGit } from '../support/temporary.ts';
+import { runGit } from '#test-support/temporary.ts';
 import { launchDevaim } from './support/launch-devaim.ts';
 import { createProjectFromAssignedIssue, findSidebarProject, startNewProject } from './support/project-steps.ts';
 

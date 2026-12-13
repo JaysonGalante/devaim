@@ -1,7 +1,7 @@
-import type { Project } from '../../../shared/contract/projects.ts';
-import { buildMemoryIndexPath } from '../../memories/domain/memory.ts';
-import type { SettingsStore } from '../../settings/application/ports.ts';
-import type { SystemGateway } from '../../shared/infrastructure/system.ts';
+import { buildMemoryIndexPath } from '#main/memories/domain/memory.ts';
+import type { SettingsStore } from '#main/settings/application/ports.ts';
+import type { SystemGateway } from '#main/shared/infrastructure/system.ts';
+import type { Project } from '#shared/contract';
 import { buildAgentInstructionLines } from '../domain/agent-instructions.ts';
 import { buildConnectors } from '../domain/connectors.ts';
 import { buildLocalProviderConfig } from '../domain/local-models.ts';

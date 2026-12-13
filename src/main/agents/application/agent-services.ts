@@ -1,8 +1,8 @@
 import fs from 'node:fs';
-import type { McpServerSummary, ModelInfo, OllamaStatus, PullProgress, SessionSummary } from '../../../shared/contract/agents.ts';
-import { UserFacingError, text } from '../../../shared/errors.ts';
-import type { ProjectRepository } from '../../projects/application/ports.ts';
-import type { Confirmation } from '../../shared/infrastructure/confirmation-dialog.ts';
+import type { ProjectRepository } from '#main/projects/application/ports.ts';
+import type { Confirmation } from '#main/shared/infrastructure/confirmation-dialog.ts';
+import type { McpServerSummary, ModelInfo, OllamaStatus, PullProgress, SessionSummary } from '#shared/contract';
+import { UserFacingError, text } from '#shared/errors.ts';
 import { buildMcpServerSummaries } from '../domain/connectors.ts';
 import { assertLocalModelName } from '../domain/local-models.ts';
 import { type AgentConfigDependencies, buildRunningLocalProviderConfig } from './agent-config.ts';

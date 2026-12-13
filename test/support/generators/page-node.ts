@@ -1,4 +1,4 @@
-import type { PageNode } from '../../../src/shared/contract/knowledge.ts';
+import type { PageNode } from '#shared/contract';
 import { generateNumber } from './sequence.ts';
 
 export function generatePageNode(overrides: Partial<PageNode> = {}): PageNode {

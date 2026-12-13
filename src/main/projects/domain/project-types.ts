@@ -1,4 +1,4 @@
-import type { ProjectType, ProjectTypeLabel } from '../../../shared/contract/projects.ts';
+import type { ProjectType, ProjectTypeLabel } from '#shared/contract';
 
 export const PROJECT_TYPES: Record<ProjectType, ProjectTypeLabel> = {
   bug: {

@@ -1,4 +1,4 @@
-import type { ScheduledTask } from '../../../src/shared/contract/scheduling.ts';
+import type { ScheduledTask } from '#shared/contract';
 import { generateNumber } from './sequence.ts';
 
 export function generateScheduledTask(overrides: Partial<ScheduledTask> = {}): ScheduledTask {

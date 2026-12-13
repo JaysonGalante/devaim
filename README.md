@@ -59,8 +59,9 @@ src/
     contract/          the typed IPC contract: one interface per call, event and payload
     i18n/              the translate function and the French dictionary
   main/                the Electron main process
-    <context>/         agents, confluence, design, git, issues, memories,
-                       migration, projects, scheduling, settings, terminals
+    <context>/         agents, confluence, design, git, issues, memories, migration,
+                       notifications, projects, scheduling, settings, terminals,
+                       and shared (the adapters every context uses)
       domain/          pure rules, no I/O
       application/     use cases and the ports they need
       infrastructure/  the adapters of the ports: files, keychain, pty
@@ -74,6 +75,11 @@ src/
 - **One contract.** `src/shared/contract/devaim-api.ts` lists every call. The main process, the preload and the window all type-check against it, so a call cannot drift.
 - **Errors the user can read.** A `UserFacingError` carries a translation key and its parameters across IPC, and the window shows it in the user's language.
 - **Small files, one job each.** Each use case takes only the ports it needs, so tests pass fakes or real adapters on temporary folders.
+- **Imports by alias.** An import that leaves its context uses an alias from `package.json`: `#shared/*` (the code both processes share), `#main/*`, `#renderer/*`, `#docs/*`, `#test-support/*` and `#e2e-support/*`. An import inside a context stays relative.
+  - A context is a folder directly under `src/main`, `src/renderer` or `scripts`. `src/shared`, `src/preload`, `test/support` and `test/e2e/support` are one context each. The files at the root of `src/main` and `src/renderer` import downward with `./`.
+  - Outside `src/shared`, the IPC contract is imported from its one entry point, `#shared/contract`. `#shared/contract/<file>` does not resolve.
+  - From another context, import its `domain/` and `application/`. Only the composition root wires the `infrastructure/` folders of the contexts and `integrations/`. `#main/shared` is open to every context.
+  - `src/architecture.unit.test.ts` checks these rules.
 
 ### Tests
 

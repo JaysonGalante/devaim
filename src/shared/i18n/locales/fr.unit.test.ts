@@ -3,12 +3,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { CLI_CONNECTOR_TEXTS } from '../../../main/agents/domain/connectors.ts';
-import { FEATURED_PROVIDER_TEXTS } from '../../../main/agents/domain/model-providers.ts';
-import { RECOMMENDED_CONNECTORS } from '../../../main/agents/domain/recommended-connectors.ts';
-import { REVIEWS } from '../../../main/agents/domain/reviews.ts';
-import { IMPORT_ITEMS } from '../../../main/migration/domain/claude-import.ts';
-import { PROJECT_TYPES } from '../../../main/projects/domain/project-types.ts';
+import { CLI_CONNECTOR_TEXTS } from '#main/agents/domain/connectors.ts';
+import { FEATURED_PROVIDER_TEXTS } from '#main/agents/domain/model-providers.ts';
+import { RECOMMENDED_CONNECTORS } from '#main/agents/domain/recommended-connectors.ts';
+import { REVIEWS } from '#main/agents/domain/reviews.ts';
+import { IMPORT_ITEMS } from '#main/migration/domain/claude-import.ts';
+import { PROJECT_TYPES } from '#main/projects/domain/project-types.ts';
 import fr from './fr.ts';
 
 const SOURCE_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');

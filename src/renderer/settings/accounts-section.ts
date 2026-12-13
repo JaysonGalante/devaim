@@ -1,9 +1,9 @@
-import type { AccountsSummary } from '../../shared/contract/agents.ts';
-import { devaim } from '../shared/api.ts';
-import { type Child, buildButton, buildCard, buildPill, h, renderLoaded } from '../shared/dom.ts';
-import { t } from '../shared/i18n.ts';
-import { createInlineTerminal } from '../shared/inline-terminal.ts';
-import type { Panel } from '../shared/panel.ts';
+import { devaim } from '#renderer/shared/api.ts';
+import { type Child, buildButton, buildCard, buildPill, h, renderLoaded } from '#renderer/shared/dom.ts';
+import { t } from '#renderer/shared/i18n.ts';
+import { createInlineTerminal } from '#renderer/shared/inline-terminal.ts';
+import type { Panel } from '#renderer/shared/panel.ts';
+import type { AccountsSummary } from '#shared/contract';
 import type { SettingsContext } from './settings-context.ts';
 import { createSettingsForm } from './settings-form.ts';
 

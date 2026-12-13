@@ -1,4 +1,4 @@
-import { UserFacingError } from '../../../shared/errors.ts';
+import { UserFacingError } from '#shared/errors.ts';
 
 const PAGE_PATH = /\/pages\/(\d+)/;
 const PAGE_ID_QUERY = /[?&]pageId=(\d+)/;

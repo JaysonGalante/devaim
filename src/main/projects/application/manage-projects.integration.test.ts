@@ -2,6 +2,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { after, describe, it } from 'node:test';
+import { createGitCli } from '#main/integrations/git-cli.ts';
+import { createGithubCli } from '#main/integrations/github-cli.ts';
+import { createTrelloClient } from '#main/integrations/trello-client.ts';
+import { createSystemGateway } from '#main/shared/infrastructure/system.ts';
+import type { Project, ProjectFolder } from '#shared/contract';
 import { useFakeBinaries } from '#test-support/fake-binaries.ts';
 import { VALID_TOKEN, startFakeServices } from '#test-support/fake-services.ts';
 import {
@@ -14,11 +19,6 @@ import {
 import { generateProjectDraft } from '#test-support/generators/project-draft.ts';
 import { itParam } from '#test-support/it-param.ts';
 import { createDemoRepository, createTemporaryDirectory, runGit } from '#test-support/temporary.ts';
-import type { Project, ProjectFolder } from '../../../shared/contract/projects.ts';
-import { createGitCli } from '../../integrations/git-cli.ts';
-import { createGithubCli } from '../../integrations/github-cli.ts';
-import { createTrelloClient } from '../../integrations/trello-client.ts';
-import { createSystemGateway } from '../../shared/infrastructure/system.ts';
 import { createDevaimFileStore } from '../infrastructure/devaim-files.ts';
 import { createFolder } from './manage-folders.ts';
 import { createProject, deleteProject, fetchIssuePreview, updateProject } from './manage-projects.ts';

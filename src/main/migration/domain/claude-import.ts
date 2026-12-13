@@ -1,4 +1,4 @@
-import type { ImportItemId } from '../../../shared/contract/imports.ts';
+import type { ImportItemId } from '#shared/contract';
 
 const BASH_RULE = /^Bash\((.*)\)$/s;
 const FRONTMATTER = /^---\n([\s\S]*?)\n---\n?/;

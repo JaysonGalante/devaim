@@ -1,6 +1,6 @@
 import path from 'node:path';
-import type { EditableSettings, SecretName, SettingsChanges } from '../../../shared/contract/settings.ts';
-import { type Language, isLanguage } from '../../../shared/i18n/translate.ts';
+import type { EditableSettings, SecretName, SettingsChanges } from '#shared/contract';
+import { type Language, isLanguage } from '#shared/i18n/translate.ts';
 
 export const SECRET_ENVIRONMENT_VARIABLES: Record<SecretName, string> = {
   trelloToken: 'TRELLO_TOKEN',

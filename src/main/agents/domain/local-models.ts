@@ -1,5 +1,5 @@
-import type { OllamaModel } from '../../../shared/contract/agents.ts';
-import { UserFacingError } from '../../../shared/errors.ts';
+import type { OllamaModel } from '#shared/contract';
+import { UserFacingError } from '#shared/errors.ts';
 import type { ProviderConfig } from './opencode-config.ts';
 
 const MODEL_NAME = /^[\w.\-/:]+$/;

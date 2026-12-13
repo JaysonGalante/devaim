@@ -1,4 +1,4 @@
-import type { ModelInfo } from '../../../shared/contract/agents.ts';
+import type { ModelInfo } from '#shared/contract';
 
 const MODEL_ENTRY = /^(\S+\/\S+)\n(\{[\s\S]*?\n\})$/gm;
 const ANSI_ESCAPE = /\u001b\[[0-9;]*m/g;

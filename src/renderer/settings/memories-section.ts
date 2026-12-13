@@ -1,9 +1,9 @@
-import type { MemorySummary, MemoryType } from '../../shared/contract/knowledge.ts';
-import { devaim } from '../shared/api.ts';
-import { buildButton, buildErrorText, buildPill, buildSwitch, h, setChildren } from '../shared/dom.ts';
-import { filterByQuery, formatError, formatRelativeTime } from '../shared/format.ts';
-import { t } from '../shared/i18n.ts';
-import type { Panel } from '../shared/panel.ts';
+import { devaim } from '#renderer/shared/api.ts';
+import { buildButton, buildErrorText, buildPill, buildSwitch, h, setChildren } from '#renderer/shared/dom.ts';
+import { filterByQuery, formatError, formatRelativeTime } from '#renderer/shared/format.ts';
+import { t } from '#renderer/shared/i18n.ts';
+import type { Panel } from '#renderer/shared/panel.ts';
+import type { MemorySummary, MemoryType } from '#shared/contract';
 import type { SettingsContext } from './settings-context.ts';
 
 const MEMORY_TYPES: MemoryType[] = ['user', 'feedback', 'project', 'reference'];

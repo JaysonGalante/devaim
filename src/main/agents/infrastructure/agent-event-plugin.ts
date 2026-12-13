@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { DEVAIM_DIR } from '../../projects/domain/devaim-files.ts';
+import { DEVAIM_DIR } from '#main/projects/domain/devaim-files.ts';
 import { AGENT_EVENT_FILE } from '../domain/agent-event.ts';
 
 export function writeAgentEventPlugin(pluginPath: string): string {

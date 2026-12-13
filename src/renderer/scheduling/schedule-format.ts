@@ -1,6 +1,6 @@
-import type { Schedule } from '../../shared/contract/scheduling.ts';
-import { formatDateTime } from '../shared/format.ts';
-import { t } from '../shared/i18n.ts';
+import { formatDateTime } from '#renderer/shared/format.ts';
+import { t } from '#renderer/shared/i18n.ts';
+import type { Schedule } from '#shared/contract';
 
 export const WEEK_DAYS = [
   { value: 1, label: t('Monday') },

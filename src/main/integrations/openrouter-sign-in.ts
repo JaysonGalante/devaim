@@ -1,8 +1,8 @@
 import crypto from 'node:crypto';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { UserFacingError } from '../../shared/errors.ts';
-import type { OpenRouterSignIn } from '../agents/application/ports.ts';
+import type { OpenRouterSignIn } from '#main/agents/application/ports.ts';
+import { UserFacingError } from '#shared/errors.ts';
 
 export const OPENROUTER_URL = 'https://openrouter.ai';
 const CALLBACK_PATH = '/callback';

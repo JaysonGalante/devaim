@@ -1,4 +1,4 @@
-import type { Settings, SettingsChanges } from '../../shared/contract/settings.ts';
+import type { Settings, SettingsChanges } from '#shared/contract';
 
 export interface SettingsContext {
   getSettings(): Settings;

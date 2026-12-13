@@ -1,17 +1,15 @@
 import os from 'node:os';
-import type { DevaimEvents } from '../../../shared/contract/devaim-api.ts';
-import type { Project } from '../../../shared/contract/projects.ts';
-import { type TerminalStartRequest, type TerminalStartResult, buildSessionId } from '../../../shared/contract/terminals.ts';
-import { UserFacingError } from '../../../shared/errors.ts';
-import type { AgentConfigDependencies } from '../../agents/application/agent-config.ts';
-import type { OpencodeGateway } from '../../agents/application/ports.ts';
-import { type TerminalLaunch, buildAgentLaunch, buildReviewLaunch } from '../../agents/application/agent-launch.ts';
-import { waitForAgentSessionId } from '../../agents/application/agent-services.ts';
-import type { ProjectRepository } from '../../projects/application/ports.ts';
+import type { AgentConfigDependencies } from '#main/agents/application/agent-config.ts';
+import { type TerminalLaunch, buildAgentLaunch, buildReviewLaunch } from '#main/agents/application/agent-launch.ts';
+import { waitForAgentSessionId } from '#main/agents/application/agent-services.ts';
+import type { OpencodeGateway } from '#main/agents/application/ports.ts';
+import { type NotificationDependencies, notifyUser } from '#main/notifications/application/notify-user.ts';
+import { buildSetupFailedNotificationDraft } from '#main/notifications/domain/notification.ts';
+import type { ProjectRepository } from '#main/projects/application/ports.ts';
+import { type DevaimEvents, type Project, type TerminalStartRequest, type TerminalStartResult, buildSessionId } from '#shared/contract';
+import { UserFacingError } from '#shared/errors.ts';
 import { type GlobalTerminalKind, type TerminalTarget, parseTerminalKind } from '../domain/terminal-kinds.ts';
 import type { TerminalSessions } from './ports.ts';
-import { type NotificationDependencies, notifyUser } from '../../notifications/application/notify-user.ts';
-import { buildSetupFailedNotificationDraft } from '../../notifications/domain/notification.ts';
 
 const SUBMIT_DELAY_MS = 150;
 const STOP_GRACE_MS = 500;

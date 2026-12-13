@@ -1,9 +1,9 @@
-import type { SessionSummary } from '../../shared/contract/agents.ts';
-import { devaim } from '../shared/api.ts';
-import { buildButton, buildErrorText, buildMutedText, h, setChildren } from '../shared/dom.ts';
-import { filterByQuery, formatRelativeTime } from '../shared/format.ts';
-import { t } from '../shared/i18n.ts';
-import type { Panel } from '../shared/panel.ts';
+import { devaim } from '#renderer/shared/api.ts';
+import { buildButton, buildErrorText, buildMutedText, h, setChildren } from '#renderer/shared/dom.ts';
+import { filterByQuery, formatRelativeTime } from '#renderer/shared/format.ts';
+import { t } from '#renderer/shared/i18n.ts';
+import type { Panel } from '#renderer/shared/panel.ts';
+import type { SessionSummary } from '#shared/contract';
 
 export function createHistorySection(): Panel {
   let sessions: SessionSummary[] = [];

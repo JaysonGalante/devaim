@@ -1,11 +1,11 @@
-import type { ModelProvider, VertexStatus } from '../../shared/contract/agents.ts';
-import { devaim } from '../shared/api.ts';
-import { type Child, buildButton, buildCard, buildPill, h, renderLoaded, setChildren } from '../shared/dom.ts';
-import { formatError } from '../shared/format.ts';
-import { t } from '../shared/i18n.ts';
-import { createInlineTerminal } from '../shared/inline-terminal.ts';
-import { fetchModels } from '../shared/model-catalog.ts';
-import type { Panel } from '../shared/panel.ts';
+import { devaim } from '#renderer/shared/api.ts';
+import { type Child, buildButton, buildCard, buildPill, h, renderLoaded, setChildren } from '#renderer/shared/dom.ts';
+import { formatError } from '#renderer/shared/format.ts';
+import { t } from '#renderer/shared/i18n.ts';
+import { createInlineTerminal } from '#renderer/shared/inline-terminal.ts';
+import { fetchModels } from '#renderer/shared/model-catalog.ts';
+import type { Panel } from '#renderer/shared/panel.ts';
+import type { ModelProvider, VertexStatus } from '#shared/contract';
 import type { SettingsContext } from './settings-context.ts';
 
 export function createProvidersSection(context: SettingsContext): Panel {

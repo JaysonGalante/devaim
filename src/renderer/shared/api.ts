@@ -1,4 +1,4 @@
-import type { DevaimApi } from '../../shared/contract/devaim-api.ts';
+import type { DevaimApi } from '#shared/contract';
 
 declare global {
   interface Window {

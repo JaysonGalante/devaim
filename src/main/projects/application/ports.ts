@@ -1,6 +1,6 @@
-import type { Project, ProjectFolder } from '../../../shared/contract/projects.ts';
-import type { Collection } from '../../shared/infrastructure/json-collection.ts';
-import type { TerminalSessions } from '../../terminals/application/ports.ts';
+import type { Collection } from '#main/shared/infrastructure/json-collection.ts';
+import type { TerminalSessions } from '#main/terminals/application/ports.ts';
+import type { Project, ProjectFolder } from '#shared/contract';
 
 export type ProjectRepository = Collection<Project>;
 

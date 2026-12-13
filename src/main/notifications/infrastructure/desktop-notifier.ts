@@ -1,6 +1,6 @@
 import { type BrowserWindow, Notification } from 'electron';
-import type { AppNotification } from '../../../shared/contract/notifications.ts';
-import type { TranslatableText } from '../../../shared/errors.ts';
+import type { AppNotification } from '#shared/contract';
+import type { TranslatableText } from '#shared/errors.ts';
 import type { DesktopNotifier } from '../application/ports.ts';
 
 export function createDesktopNotifier({

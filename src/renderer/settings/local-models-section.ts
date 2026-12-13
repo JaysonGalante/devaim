@@ -1,11 +1,11 @@
-import type { OllamaStatus, PullProgress } from '../../shared/contract/agents.ts';
-import { devaim } from '../shared/api.ts';
-import { buildButton, buildCard, buildMutedText, buildPill, h, setChildren } from '../shared/dom.ts';
-import { formatError } from '../shared/format.ts';
-import { t } from '../shared/i18n.ts';
-import { createInlineTerminal } from '../shared/inline-terminal.ts';
-import { fetchModels } from '../shared/model-catalog.ts';
-import type { Panel } from '../shared/panel.ts';
+import { devaim } from '#renderer/shared/api.ts';
+import { buildButton, buildCard, buildMutedText, buildPill, h, setChildren } from '#renderer/shared/dom.ts';
+import { formatError } from '#renderer/shared/format.ts';
+import { t } from '#renderer/shared/i18n.ts';
+import { createInlineTerminal } from '#renderer/shared/inline-terminal.ts';
+import { fetchModels } from '#renderer/shared/model-catalog.ts';
+import type { Panel } from '#renderer/shared/panel.ts';
+import type { OllamaStatus, PullProgress } from '#shared/contract';
 
 const SUGGESTED_MODELS = ['qwen3-coder:30b', 'gpt-oss:20b', 'qwen2.5-coder:7b', 'deepseek-r1:8b', 'llama3.2:3b'];
 const START_CHECK_DELAY_MS = 2500;

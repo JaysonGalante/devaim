@@ -1,14 +1,11 @@
-import type { AssignedSource } from '../../shared/contract/issues.ts';
-import type { IssuePreview } from '../../shared/contract/issues.ts';
-import type { Project, ProjectFolder, ProjectType, ProjectTypeLabels } from '../../shared/contract/projects.ts';
-import type { Settings } from '../../shared/contract/settings.ts';
-import { devaim } from '../shared/api.ts';
-import { buildButton, buildMutedText, buildPill, h, setChildren } from '../shared/dom.ts';
-import { formatError, translateText } from '../shared/format.ts';
-import { t } from '../shared/i18n.ts';
-import { openModal } from '../shared/modal.ts';
-import { loadModelsInto } from '../shared/model-catalog.ts';
-import { createModelPicker } from '../shared/model-picker.ts';
+import { devaim } from '#renderer/shared/api.ts';
+import { buildButton, buildMutedText, buildPill, h, setChildren } from '#renderer/shared/dom.ts';
+import { formatError, translateText } from '#renderer/shared/format.ts';
+import { t } from '#renderer/shared/i18n.ts';
+import { openModal } from '#renderer/shared/modal.ts';
+import { loadModelsInto } from '#renderer/shared/model-catalog.ts';
+import { createModelPicker } from '#renderer/shared/model-picker.ts';
+import type { AssignedSource, IssuePreview, Project, ProjectFolder, ProjectType, ProjectTypeLabels, Settings } from '#shared/contract';
 import { buildFolderSelect } from './folder-dialogs.ts';
 
 const PREVIEW_LENGTH = 280;

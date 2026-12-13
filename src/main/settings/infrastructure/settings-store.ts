@@ -1,6 +1,6 @@
-import type { SecretName } from '../../../shared/contract/settings.ts';
-import { UserFacingError } from '../../../shared/errors.ts';
-import { readJsonFile, writeJsonFile } from '../../shared/infrastructure/json-file.ts';
+import { readJsonFile, writeJsonFile } from '#main/shared/infrastructure/json-file.ts';
+import type { SecretName } from '#shared/contract';
+import { UserFacingError } from '#shared/errors.ts';
 import type { SettingsStore } from '../application/ports.ts';
 import {
   SECRET_ENVIRONMENT_VARIABLES,

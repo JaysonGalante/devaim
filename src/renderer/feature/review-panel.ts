@@ -1,11 +1,10 @@
-import type { ReviewSummary } from '../../shared/contract/agents.ts';
-import type { Project } from '../../shared/contract/projects.ts';
-import { devaim } from '../shared/api.ts';
-import { buildButton, buildErrorText, buildPill, buildToolbar, h, setChildren } from '../shared/dom.ts';
-import { t } from '../shared/i18n.ts';
-import { createMarkdownFilePanel } from '../shared/markdown-panels.ts';
-import type { Panel } from '../shared/panel.ts';
-import { type TerminalPanel, createTerminalPanel } from '../shared/terminal-panel.ts';
+import { devaim } from '#renderer/shared/api.ts';
+import { buildButton, buildErrorText, buildPill, buildToolbar, h, setChildren } from '#renderer/shared/dom.ts';
+import { t } from '#renderer/shared/i18n.ts';
+import { createMarkdownFilePanel } from '#renderer/shared/markdown-panels.ts';
+import type { Panel } from '#renderer/shared/panel.ts';
+import { type TerminalPanel, createTerminalPanel } from '#renderer/shared/terminal-panel.ts';
+import type { Project, ReviewSummary } from '#shared/contract';
 
 export function createReviewPanel(project: Project): Panel {
   const terminals = new Map<string, TerminalPanel>();

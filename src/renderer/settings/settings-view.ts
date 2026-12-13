@@ -1,8 +1,8 @@
-import type { Settings } from '../../shared/contract/settings.ts';
-import { devaim } from '../shared/api.ts';
-import { buildViewHeader } from '../shared/dom.ts';
-import { t } from '../shared/i18n.ts';
-import { type View, createSectionedView } from '../shared/sectioned-view.ts';
+import { devaim } from '#renderer/shared/api.ts';
+import { buildViewHeader } from '#renderer/shared/dom.ts';
+import { t } from '#renderer/shared/i18n.ts';
+import { type View, createSectionedView } from '#renderer/shared/sectioned-view.ts';
+import type { Settings } from '#shared/contract';
 import { createAccountsSection } from './accounts-section.ts';
 import { createAgentsSection } from './agents-section.ts';
 import { createConnectorsSection } from './connectors-section.ts';

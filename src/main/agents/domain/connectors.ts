@@ -1,4 +1,4 @@
-import type { ConnectorSummary, McpServerSummary } from '../../../shared/contract/agents.ts';
+import type { ConnectorSummary, McpServerSummary } from '#shared/contract';
 import type { Connector, McpConfig } from './opencode-config.ts';
 
 export interface ClaudeMcpServer {

@@ -1,4 +1,4 @@
-import type { Project, ProjectChanges, ProjectDraft } from '../../../shared/contract/projects.ts';
+import type { Project, ProjectChanges, ProjectDraft } from '#shared/contract';
 
 const UPDATABLE_FIELDS: Record<Exclude<keyof ProjectChanges, 'confluencePageUrl'>, true> = {
   model: true,

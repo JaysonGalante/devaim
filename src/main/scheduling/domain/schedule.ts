@@ -1,4 +1,4 @@
-import type { Schedule } from '../../../shared/contract/scheduling.ts';
+import type { Schedule } from '#shared/contract';
 
 const DAYS_TO_SCAN = 8;
 

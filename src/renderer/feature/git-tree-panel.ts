@@ -1,9 +1,8 @@
-import type { GitTree, StackNode } from '../../shared/contract/git.ts';
-import type { Project } from '../../shared/contract/projects.ts';
-import { devaim } from '../shared/api.ts';
-import { type Tone, buildButton, buildCard, buildMutedText, buildPill, buildToolbar, h, renderLoaded } from '../shared/dom.ts';
-import { t } from '../shared/i18n.ts';
-import type { Panel } from '../shared/panel.ts';
+import { devaim } from '#renderer/shared/api.ts';
+import { type Tone, buildButton, buildCard, buildMutedText, buildPill, buildToolbar, h, renderLoaded } from '#renderer/shared/dom.ts';
+import { t } from '#renderer/shared/i18n.ts';
+import type { Panel } from '#renderer/shared/panel.ts';
+import type { GitTree, Project, StackNode } from '#shared/contract';
 
 const REVIEW_DECISIONS: Record<string, { label: string; tone: Tone }> = {
   APPROVED: { label: t('Approved'), tone: 'success' },

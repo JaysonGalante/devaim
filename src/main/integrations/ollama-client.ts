@@ -1,6 +1,6 @@
-import type { OllamaModel } from '../../shared/contract/agents.ts';
-import type { LocalModelGateway } from '../agents/application/ports.ts';
-import { isCommandInstalled } from '../shared/infrastructure/system.ts';
+import type { LocalModelGateway } from '#main/agents/application/ports.ts';
+import { isCommandInstalled } from '#main/shared/infrastructure/system.ts';
+import type { OllamaModel } from '#shared/contract';
 
 const OLLAMA_URL = 'http://127.0.0.1:11434';
 const STATUS_TIMEOUT_MS = 1500;

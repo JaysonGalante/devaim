@@ -1,8 +1,8 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Page } from 'playwright';
-import { type DevaimSession, answerNextConfirmation } from '../../../test/e2e/support/launch-devaim.ts';
-import { createProjectFromAssignedIssue, startNewProject } from '../../../test/e2e/support/project-steps.ts';
+import { type DevaimSession, answerNextConfirmation } from '#e2e-support/launch-devaim.ts';
+import { createProjectFromAssignedIssue, startNewProject } from '#e2e-support/project-steps.ts';
 import type { ReviewScenario } from '../review-kit.ts';
 
 const CLAUDE_KEY = 'sk-ant-api03-functional-review-0123456789';

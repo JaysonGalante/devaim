@@ -1,4 +1,4 @@
-import type { Issue } from '../../../shared/contract/issues.ts';
+import type { Issue } from '#shared/contract';
 
 export function buildIssueMarkdown(issue: Issue): string {
   const lines = [`# ${issue.title}`, '', `Source: ${issue.url}`];

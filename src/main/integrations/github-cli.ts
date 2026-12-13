@@ -1,7 +1,6 @@
-import type { PullRequest } from '../../shared/contract/git.ts';
-import type { AssignedItem, Issue } from '../../shared/contract/issues.ts';
-import { runCommand } from '../shared/infrastructure/run-command.ts';
-import { isCommandInstalled } from '../shared/infrastructure/system.ts';
+import { runCommand } from '#main/shared/infrastructure/run-command.ts';
+import { isCommandInstalled } from '#main/shared/infrastructure/system.ts';
+import type { AssignedItem, Issue, PullRequest } from '#shared/contract';
 
 const GITHUB_REMOTE = /github\.com[:/]([\w.-]+\/[\w.-]+?)(?:\.git)?$/;
 const ISSUE_FIELDS = 'number,title,body,url,labels,comments';

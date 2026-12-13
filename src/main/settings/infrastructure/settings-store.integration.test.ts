@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, it } from 'node:test';
+import { UserFacingError } from '#shared/errors.ts';
 import { REVERSIBLE_ENCRYPTION } from '#test-support/fakes.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
-import { UserFacingError } from '../../../shared/errors.ts';
 import { SECRET_ENVIRONMENT_VARIABLES } from '../domain/settings.ts';
 import { type SecretEncryption, createSettingsStore } from './settings-store.ts';
 

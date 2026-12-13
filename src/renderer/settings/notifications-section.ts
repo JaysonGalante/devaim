@@ -1,7 +1,7 @@
-import { NOTIFICATION_KINDS, NOTIFICATION_LIMIT, type NotificationKind } from '../../shared/contract/notifications.ts';
-import { buildSwitch, h, setChildren } from '../shared/dom.ts';
-import { t } from '../shared/i18n.ts';
-import type { Panel } from '../shared/panel.ts';
+import { buildSwitch, h, setChildren } from '#renderer/shared/dom.ts';
+import { t } from '#renderer/shared/i18n.ts';
+import type { Panel } from '#renderer/shared/panel.ts';
+import { NOTIFICATION_KINDS, NOTIFICATION_LIMIT, type NotificationKind } from '#shared/contract';
 import type { SettingsContext } from './settings-context.ts';
 
 const KIND_TEXTS: Record<NotificationKind, { label: string; hint: string }> = {

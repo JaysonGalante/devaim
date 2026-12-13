@@ -1,13 +1,7 @@
 import { ipcMain } from 'electron';
-import {
-  APP_LANGUAGE_CHANNEL,
-  INVOKE_METHODS,
-  type InvokeHandlers,
-  SEND_METHODS,
-  type SendHandlers,
-} from '../../shared/contract/devaim-api.ts';
-import { encodeErrorMessage } from '../../shared/errors.ts';
-import type { Language } from '../../shared/i18n/translate.ts';
+import { APP_LANGUAGE_CHANNEL, INVOKE_METHODS, type InvokeHandlers, SEND_METHODS, type SendHandlers } from '#shared/contract';
+import { encodeErrorMessage } from '#shared/errors.ts';
+import type { Language } from '#shared/i18n/translate.ts';
 
 export function registerIpc({
   invokeHandlers,

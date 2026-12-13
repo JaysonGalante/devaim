@@ -1,4 +1,4 @@
-import type { ModelInfo } from '../../shared/contract/agents.ts';
+import type { ModelInfo } from '#shared/contract';
 import { devaim } from './api.ts';
 
 type ModelsListener = (models: ModelInfo[]) => void;

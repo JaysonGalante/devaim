@@ -1,4 +1,4 @@
-import type { ModelProvider, ProviderConnection } from '../../../shared/contract/agents.ts';
+import type { ModelProvider, ProviderConnection } from '#shared/contract';
 
 type FeaturedProvider = Omit<ModelProvider, 'connection' | 'canLogOut'>;
 

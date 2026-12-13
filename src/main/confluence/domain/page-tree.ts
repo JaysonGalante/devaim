@@ -1,5 +1,5 @@
-import type { PageLocalState, PageNode } from '../../../shared/contract/knowledge.ts';
-import { mapPageTree } from '../../../shared/page-tree.ts';
+import type { PageLocalState, PageNode } from '#shared/contract';
+import { mapPageTree } from '#shared/page-tree.ts';
 
 export function computeLocalState(
   node: PageNode,

@@ -1,4 +1,4 @@
-import type { Issue } from '../../../src/shared/contract/issues.ts';
+import type { Issue } from '#shared/contract';
 import { generateNumber } from './sequence.ts';
 
 export function generateIssue(overrides: Partial<Issue> = {}): Issue {

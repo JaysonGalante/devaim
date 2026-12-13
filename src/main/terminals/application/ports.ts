@@ -1,4 +1,4 @@
-import type { TerminalLaunch } from '../../agents/application/agent-launch.ts';
+import type { TerminalLaunch } from '#main/agents/application/agent-launch.ts';
 
 export interface TerminalSessions {
   start(

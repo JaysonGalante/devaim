@@ -1,13 +1,12 @@
-import type { ConfluenceTree, PageNode } from '../../shared/contract/knowledge.ts';
-import type { Project } from '../../shared/contract/projects.ts';
-import { findPageNode } from '../../shared/page-tree.ts';
-import { devaim } from '../shared/api.ts';
-import { type Tone, buildButton, buildCard, buildMutedText, buildPill, h, setChildren } from '../shared/dom.ts';
-import { formatError, formatRelativeTime } from '../shared/format.ts';
-import { t } from '../shared/i18n.ts';
-import { renderMarkdown, routeLinksToBrowser } from '../shared/markdown.ts';
-import { createMarkdownEditor } from '../shared/markdown-panels.ts';
-import type { Panel } from '../shared/panel.ts';
+import { devaim } from '#renderer/shared/api.ts';
+import { type Tone, buildButton, buildCard, buildMutedText, buildPill, h, setChildren } from '#renderer/shared/dom.ts';
+import { formatError, formatRelativeTime } from '#renderer/shared/format.ts';
+import { t } from '#renderer/shared/i18n.ts';
+import { createMarkdownEditor } from '#renderer/shared/markdown-panels.ts';
+import { renderMarkdown, routeLinksToBrowser } from '#renderer/shared/markdown.ts';
+import type { Panel } from '#renderer/shared/panel.ts';
+import type { ConfluenceTree, PageNode, Project } from '#shared/contract';
+import { findPageNode } from '#shared/page-tree.ts';
 
 const STALE_AFTER_MS = 10 * 60 * 1000;
 const LOCAL_STATE_PILLS: Record<string, { label: string; tone: Tone }> = {

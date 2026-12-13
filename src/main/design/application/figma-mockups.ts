@@ -1,7 +1,7 @@
-import type { FigmaLink, FigmaMockups } from '../../../shared/contract/knowledge.ts';
-import { UserFacingError } from '../../../shared/errors.ts';
-import type { ConfluenceMirror } from '../../confluence/application/ports.ts';
-import type { DevaimFileStore, ProjectRepository } from '../../projects/application/ports.ts';
+import type { ConfluenceMirror } from '#main/confluence/application/ports.ts';
+import type { DevaimFileStore, ProjectRepository } from '#main/projects/application/ports.ts';
+import type { FigmaLink, FigmaMockups } from '#shared/contract';
+import { UserFacingError } from '#shared/errors.ts';
 import { type FigmaNode, parseFigmaLinks, selectMockupFrames } from '../domain/figma.ts';
 
 const IMAGE_BATCH_SIZE = 50;

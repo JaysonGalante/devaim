@@ -1,4 +1,4 @@
-import { LANGUAGES, type Language, type TranslationParams, translate } from '../../shared/i18n/translate.ts';
+import { LANGUAGES, type Language, type TranslationParams, translate } from '#shared/i18n/translate.ts';
 import { devaim } from './api.ts';
 
 const currentLanguage: Language = devaim.appLanguage;

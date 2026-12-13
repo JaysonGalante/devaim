@@ -1,12 +1,11 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import type { AppNotification, NotificationKind, Project } from '#shared/contract';
 import { createTestCollection, createTestSettings } from '#test-support/fakes.ts';
 import { generateNotification, generateNotificationDraft } from '#test-support/generators/notification.ts';
 import { generateProject } from '#test-support/generators/project.ts';
 import { itParam } from '#test-support/it-param.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
-import type { AppNotification, NotificationKind } from '../../../shared/contract/notifications.ts';
-import type { Project } from '../../../shared/contract/projects.ts';
 import { buildInvestigationDoneNotificationDraft } from '../domain/notification.ts';
 import { notifyUser, notifyUserOfFileChange } from './notify-user.ts';
 

@@ -1,5 +1,5 @@
-import { UserFacingError } from '../../shared/errors.ts';
-import type { ConfluenceCredentials, ConfluenceGateway } from '../confluence/application/ports.ts';
+import type { ConfluenceCredentials, ConfluenceGateway } from '#main/confluence/application/ports.ts';
+import { UserFacingError } from '#shared/errors.ts';
 
 const CHILDREN_PAGE_SIZE = 250;
 const LOSSY_ELEMENT = /<ac:(?:structured-macro(?![^>]*ac:name="code")|link|image|task-list|emoticon|layout)\b/g;

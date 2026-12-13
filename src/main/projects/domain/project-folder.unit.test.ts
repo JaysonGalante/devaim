@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { UserFacingError } from '#shared/errors.ts';
 import { generateProjectFolder } from '#test-support/generators/project-folder.ts';
 import { itParam } from '#test-support/it-param.ts';
-import { UserFacingError } from '../../../shared/errors.ts';
 import { assertFolderMove, buildFolderName } from './project-folder.ts';
 
 describe('buildFolderName', () => {

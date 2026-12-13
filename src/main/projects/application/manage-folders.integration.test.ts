@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import type { Project, ProjectFolder } from '#shared/contract';
+import { UserFacingError } from '#shared/errors.ts';
 import { createScriptedConfirmation, createTestCollection } from '#test-support/fakes.ts';
 import { generateProject } from '#test-support/generators/project.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
-import type { Project, ProjectFolder } from '../../../shared/contract/projects.ts';
-import { UserFacingError } from '../../../shared/errors.ts';
 import { createFolder, deleteFolder, updateFolder } from './manage-folders.ts';
 
 function setUpFolders(confirmationAnswers: boolean[] = []) {

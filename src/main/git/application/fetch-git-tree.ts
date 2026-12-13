@@ -1,6 +1,5 @@
-import type { ChangedFile, GitTree, PullRequest } from '../../../shared/contract/git.ts';
-import type { Project } from '../../../shared/contract/projects.ts';
-import type { SettingsStore } from '../../settings/application/ports.ts';
+import type { SettingsStore } from '#main/settings/application/ports.ts';
+import type { ChangedFile, GitTree, Project, PullRequest } from '#shared/contract';
 import { buildPullRequestStack, collectStackBranches } from '../domain/pull-request-stack.ts';
 
 export interface GitHistoryGateway {

@@ -1,6 +1,6 @@
 import path from 'node:path';
-import type { MemoryType, NewMemory } from '../../../shared/contract/knowledge.ts';
-import { UserFacingError } from '../../../shared/errors.ts';
+import type { MemoryType, NewMemory } from '#shared/contract';
+import { UserFacingError } from '#shared/errors.ts';
 
 export const MEMORY_INDEX = 'MEMORY.md';
 export const MEMORY_TYPES: MemoryType[] = ['user', 'feedback', 'project', 'reference'];

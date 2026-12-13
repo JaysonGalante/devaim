@@ -1,5 +1,5 @@
-import type { AppNotification } from '../../../shared/contract/notifications.ts';
-import type { Collection } from '../../shared/infrastructure/json-collection.ts';
+import type { Collection } from '#main/shared/infrastructure/json-collection.ts';
+import type { AppNotification } from '#shared/contract';
 
 export type NotificationRepository = Collection<AppNotification>;
 

@@ -1,10 +1,10 @@
-import type { Language } from '../../shared/i18n/translate.ts';
-import { buildButton, h } from '../shared/dom.ts';
-import { formatError } from '../shared/format.ts';
-import { LANGUAGES, getLanguage, t } from '../shared/i18n.ts';
-import { loadModelsInto } from '../shared/model-catalog.ts';
-import { createModelPicker } from '../shared/model-picker.ts';
-import type { Panel } from '../shared/panel.ts';
+import { buildButton, h } from '#renderer/shared/dom.ts';
+import { formatError } from '#renderer/shared/format.ts';
+import { LANGUAGES, getLanguage, t } from '#renderer/shared/i18n.ts';
+import { loadModelsInto } from '#renderer/shared/model-catalog.ts';
+import { createModelPicker } from '#renderer/shared/model-picker.ts';
+import type { Panel } from '#renderer/shared/panel.ts';
+import type { Language } from '#shared/i18n/translate.ts';
 import type { SettingsContext } from './settings-context.ts';
 
 const AGENT_LANGUAGES = ['English', 'French', 'Spanish', 'German', 'Italian', 'Portuguese', 'Dutch'];

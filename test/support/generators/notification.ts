@@ -1,5 +1,5 @@
-import type { AppNotification } from '../../../src/shared/contract/notifications.ts';
-import type { NotificationDraft } from '../../../src/main/notifications/domain/notification.ts';
+import type { NotificationDraft } from '#main/notifications/domain/notification.ts';
+import type { AppNotification } from '#shared/contract';
 import { generateNumber } from './sequence.ts';
 
 export function generateNotification(overrides: Partial<AppNotification> = {}): AppNotification {

@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import type { TaskRunStatus } from '#shared/contract';
 import { generateProject } from '#test-support/generators/project.ts';
 import { generateScheduledTask } from '#test-support/generators/scheduled-task.ts';
 import { itParam } from '#test-support/it-param.ts';
-import type { TaskRunStatus } from '../../../shared/contract/scheduling.ts';
 import { buildAgentEventNotificationDraft, buildScheduledRunNotificationDraft } from './notification.ts';
 
 describe('buildScheduledRunNotificationDraft', () => {

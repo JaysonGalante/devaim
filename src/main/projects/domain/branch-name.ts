@@ -1,5 +1,4 @@
-import type { Issue } from '../../../shared/contract/issues.ts';
-import type { ProjectType } from '../../../shared/contract/projects.ts';
+import type { Issue, ProjectType } from '#shared/contract';
 
 const STOP_WORDS = new Set([
   'a',

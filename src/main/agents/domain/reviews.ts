@@ -1,4 +1,4 @@
-import type { Project } from '../../../shared/contract/projects.ts';
+import type { Project } from '#shared/contract';
 
 export interface Review {
   id: string;

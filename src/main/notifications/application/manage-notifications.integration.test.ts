@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import type { AppNotification } from '#shared/contract';
 import { createTestCollection } from '#test-support/fakes.ts';
 import { generateNotification } from '#test-support/generators/notification.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
-import type { AppNotification } from '../../../shared/contract/notifications.ts';
 import { deleteNotifications, markNotificationsRead } from './manage-notifications.ts';
 
 function setUpNotifications() {

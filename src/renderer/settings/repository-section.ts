@@ -1,6 +1,6 @@
-import { h } from '../shared/dom.ts';
-import { t } from '../shared/i18n.ts';
-import type { Panel } from '../shared/panel.ts';
+import { h } from '#renderer/shared/dom.ts';
+import { t } from '#renderer/shared/i18n.ts';
+import type { Panel } from '#renderer/shared/panel.ts';
 import type { SettingsContext } from './settings-context.ts';
 import { createSettingsForm } from './settings-form.ts';
 

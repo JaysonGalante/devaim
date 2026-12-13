@@ -1,5 +1,5 @@
 import { type BrowserWindow, dialog } from 'electron';
-import type { TranslatableText } from '../../../shared/errors.ts';
+import type { TranslatableText } from '#shared/errors.ts';
 
 export interface ConfirmationRequest {
   message: TranslatableText;

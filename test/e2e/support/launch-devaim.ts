@@ -3,11 +3,11 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { type ElectronApplication, type Page, _electron as electron } from 'playwright';
-import type { Project } from '../../../src/shared/contract/projects.ts';
-import { type Language, type TranslationParams, translate } from '../../../src/shared/i18n/translate.ts';
-import { FAKE_BIN_DIRECTORY } from '../../support/fake-binaries.ts';
-import { type FakeServices, VALID_TOKEN, startFakeServices } from '../../support/fake-services.ts';
-import { createDemoRepository, createTemporaryDirectory } from '../../support/temporary.ts';
+import type { Project } from '#shared/contract';
+import { type Language, type TranslationParams, translate } from '#shared/i18n/translate.ts';
+import { FAKE_BIN_DIRECTORY } from '#test-support/fake-binaries.ts';
+import { type FakeServices, VALID_TOKEN, startFakeServices } from '#test-support/fake-services.ts';
+import { createDemoRepository, createTemporaryDirectory } from '#test-support/temporary.ts';
 
 const APP_DIRECTORY = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const ELECTRON_PATH = createRequire(import.meta.url)('electron') as string;

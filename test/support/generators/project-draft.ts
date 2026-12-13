@@ -1,4 +1,4 @@
-import type { ProjectDraft } from '../../../src/shared/contract/projects.ts';
+import type { ProjectDraft } from '#shared/contract';
 import { generateIssue } from './issue.ts';
 
 export function generateProjectDraft(overrides: Partial<ProjectDraft> = {}): ProjectDraft {

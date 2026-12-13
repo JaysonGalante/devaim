@@ -1,14 +1,14 @@
 import crypto from 'node:crypto';
-import type { ScheduledTask, TaskFields, TaskView } from '../../../shared/contract/scheduling.ts';
-import { UserFacingError, text } from '../../../shared/errors.ts';
-import { type AgentConfigDependencies, buildSharedConfigContent } from '../../agents/application/agent-config.ts';
-import type { ProjectRepository } from '../../projects/application/ports.ts';
-import type { Collection } from '../../shared/infrastructure/json-collection.ts';
-import type { Confirmation } from '../../shared/infrastructure/confirmation-dialog.ts';
-import type { Notify } from '../../terminals/application/project-terminals.ts';
+import { type AgentConfigDependencies, buildSharedConfigContent } from '#main/agents/application/agent-config.ts';
+import { type NotificationDependencies, notifyUser } from '#main/notifications/application/notify-user.ts';
+import { buildScheduledRunNotificationDraft } from '#main/notifications/domain/notification.ts';
+import type { ProjectRepository } from '#main/projects/application/ports.ts';
+import type { Confirmation } from '#main/shared/infrastructure/confirmation-dialog.ts';
+import type { Collection } from '#main/shared/infrastructure/json-collection.ts';
+import type { Notify } from '#main/terminals/application/project-terminals.ts';
+import type { ScheduledTask, TaskFields, TaskView } from '#shared/contract';
+import { UserFacingError, text } from '#shared/errors.ts';
 import { assertTaskFields, buildRunArgs, buildScheduledTask, buildTaskView, findDueRun, isRescheduled } from '../domain/scheduled-task.ts';
-import { type NotificationDependencies, notifyUser } from '../../notifications/application/notify-user.ts';
-import { buildScheduledRunNotificationDraft } from '../../notifications/domain/notification.ts';
 
 const CHECK_INTERVAL_MS = 30 * 1000;
 

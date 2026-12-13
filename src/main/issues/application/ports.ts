@@ -1,4 +1,4 @@
-import type { AssignedItem, Issue } from '../../../shared/contract/issues.ts';
+import type { AssignedItem, Issue } from '#shared/contract';
 
 export interface GithubIssueGateway {
   fetchRepoName(repoPath: string): Promise<string | null>;

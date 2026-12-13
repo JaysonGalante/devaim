@@ -1,6 +1,6 @@
-import type { FolderDraft, ProjectFolder } from '../../../shared/contract/projects.ts';
-import { UserFacingError } from '../../../shared/errors.ts';
-import { collectDescendantIds } from '../../../shared/folder-tree.ts';
+import type { FolderDraft, ProjectFolder } from '#shared/contract';
+import { UserFacingError } from '#shared/errors.ts';
+import { collectDescendantIds } from '#shared/folder-tree.ts';
 
 const MAX_NAME_LENGTH = 60;
 

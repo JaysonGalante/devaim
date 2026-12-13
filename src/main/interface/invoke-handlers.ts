@@ -1,8 +1,6 @@
 import { shell } from 'electron';
-import type { InvokeHandlers } from '../../shared/contract/devaim-api.ts';
-import { assertEditableByUser, assertReadableByUser } from '../projects/domain/devaim-files.ts';
-import { listReviews } from '../agents/application/agent-launch.ts';
-import { fetchProjectConnectors } from '../agents/application/agent-config.ts';
+import { fetchProjectConnectors } from '#main/agents/application/agent-config.ts';
+import { listReviews } from '#main/agents/application/agent-launch.ts';
 import {
   deleteLocalModel,
   deleteSession,
@@ -11,42 +9,44 @@ import {
   listMcpServers,
   listSessionHistory,
   pullLocalModel,
-} from '../agents/application/agent-services.ts';
+} from '#main/agents/application/agent-services.ts';
 import {
   fetchVertexStatus,
   listModelProviders,
   logOutOfProvider,
   saveProviderKeyFromClipboard,
   signInToOpenRouter,
-} from '../agents/application/provider-accounts.ts';
-import { addRecommendedConnector, listRecommendedConnectors } from '../agents/application/recommended-connectors.ts';
-import { buildConnectorSummary } from '../agents/domain/connectors.ts';
-import type { Dependencies } from '../composition-root.ts';
+} from '#main/agents/application/provider-accounts.ts';
+import { addRecommendedConnector, listRecommendedConnectors } from '#main/agents/application/recommended-connectors.ts';
+import { buildConnectorSummary } from '#main/agents/domain/connectors.ts';
+import type { Dependencies } from '#main/composition-root.ts';
 import {
   discardConfluenceChanges,
   pushConfluencePage,
   readConfluenceTree,
   syncConfluence,
-} from '../confluence/application/confluence-pages.ts';
-import { fetchFigmaMockups, listFigmaLinks } from '../design/application/figma-mockups.ts';
-import { fetchGitTree } from '../git/application/fetch-git-tree.ts';
-import { fetchAssignedIssues } from '../issues/application/fetch-issue.ts';
-import { createMemory, deleteMemory, listMemories, readMemory, writeMemory } from '../memories/application/manage-memories.ts';
-import { applyImport, scanImport } from '../migration/application/import-settings.ts';
+} from '#main/confluence/application/confluence-pages.ts';
+import { fetchFigmaMockups, listFigmaLinks } from '#main/design/application/figma-mockups.ts';
+import { fetchGitTree } from '#main/git/application/fetch-git-tree.ts';
+import { fetchAssignedIssues } from '#main/issues/application/fetch-issue.ts';
+import { createMemory, deleteMemory, listMemories, readMemory, writeMemory } from '#main/memories/application/manage-memories.ts';
+import { applyImport, scanImport } from '#main/migration/application/import-settings.ts';
+import { deleteNotifications, listNotifications, markNotificationsRead } from '#main/notifications/application/manage-notifications.ts';
+import { createFolder, deleteFolder, updateFolder } from '#main/projects/application/manage-folders.ts';
 import {
   createProject,
   deleteProject,
   fetchIssuePreview,
   refreshIssueContext,
   updateProject,
-} from '../projects/application/manage-projects.ts';
-import { PROJECT_TYPES } from '../projects/domain/project-types.ts';
-import { createTask, deleteTask, listTasks, readTaskLog, runTask, updateTask } from '../scheduling/application/scheduled-tasks.ts';
-import { fetchAccounts, logOutOfClaudeCode } from '../settings/application/accounts.ts';
-import { openExternalUrl } from '../shared/infrastructure/external-url.ts';
-import { sendToAgent, startTerminal } from '../terminals/application/project-terminals.ts';
-import { createFolder, deleteFolder, updateFolder } from '../projects/application/manage-folders.ts';
-import { deleteNotifications, listNotifications, markNotificationsRead } from '../notifications/application/manage-notifications.ts';
+} from '#main/projects/application/manage-projects.ts';
+import { assertEditableByUser, assertReadableByUser } from '#main/projects/domain/devaim-files.ts';
+import { PROJECT_TYPES } from '#main/projects/domain/project-types.ts';
+import { createTask, deleteTask, listTasks, readTaskLog, runTask, updateTask } from '#main/scheduling/application/scheduled-tasks.ts';
+import { fetchAccounts, logOutOfClaudeCode } from '#main/settings/application/accounts.ts';
+import { openExternalUrl } from '#main/shared/infrastructure/external-url.ts';
+import { sendToAgent, startTerminal } from '#main/terminals/application/project-terminals.ts';
+import type { InvokeHandlers } from '#shared/contract';
 
 export function buildInvokeHandlers(dependencies: Dependencies): InvokeHandlers {
   const { settings, projects, folders, devaimFiles, devaimWatcher, git, terminals, localModels, confluenceMirror, notify } = dependencies;

@@ -1,4 +1,4 @@
-import type { PullRequest, PullRequestStack, StackNode } from '../../../shared/contract/git.ts';
+import type { PullRequest, PullRequestStack, StackNode } from '#shared/contract';
 
 interface StackContext {
   pullRequests: PullRequest[];

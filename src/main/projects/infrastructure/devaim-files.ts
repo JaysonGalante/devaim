@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import type { DevaimFileChange, Project } from '../../../shared/contract/projects.ts';
-import { readTextFile, writeFileAtomically } from '../../shared/infrastructure/json-file.ts';
+import { readTextFile, writeFileAtomically } from '#main/shared/infrastructure/json-file.ts';
+import type { DevaimFileChange, Project } from '#shared/contract';
 import type { DevaimFileStore, DevaimFileWatcher } from '../application/ports.ts';
 import { DEVAIM_DIR, WATCHED_FILES, isWatchedDevaimFile } from '../domain/devaim-files.ts';
 

@@ -1,8 +1,8 @@
-import type { MemoryList, NewMemory } from '../../../shared/contract/knowledge.ts';
-import { UserFacingError, text } from '../../../shared/errors.ts';
-import type { SettingsStore } from '../../settings/application/ports.ts';
-import type { Confirmation } from '../../shared/infrastructure/confirmation-dialog.ts';
-import type { SystemGateway } from '../../shared/infrastructure/system.ts';
+import type { SettingsStore } from '#main/settings/application/ports.ts';
+import type { Confirmation } from '#main/shared/infrastructure/confirmation-dialog.ts';
+import type { SystemGateway } from '#main/shared/infrastructure/system.ts';
+import type { MemoryList, NewMemory } from '#shared/contract';
+import { UserFacingError, text } from '#shared/errors.ts';
 import {
   MEMORY_INDEX,
   appendIndexLine,

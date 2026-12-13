@@ -1,7 +1,7 @@
-import type { EditableSettings, SecretName } from '../../shared/contract/settings.ts';
-import { buildButton, h } from '../shared/dom.ts';
-import { formatError } from '../shared/format.ts';
-import { t } from '../shared/i18n.ts';
+import { buildButton, h } from '#renderer/shared/dom.ts';
+import { formatError } from '#renderer/shared/format.ts';
+import { t } from '#renderer/shared/i18n.ts';
+import type { EditableSettings, SecretName } from '#shared/contract';
 import type { SettingsContext } from './settings-context.ts';
 
 type TextSettingName = { [Name in keyof EditableSettings]: EditableSettings[Name] extends string ? Name : never }[keyof EditableSettings];

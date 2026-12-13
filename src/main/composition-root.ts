@@ -1,11 +1,8 @@
 import path from 'node:path';
 import { type BrowserWindow, app, clipboard, safeStorage, shell } from 'electron';
-import type { DevaimEvents } from '../shared/contract/devaim-api.ts';
-import type { AppNotification } from '../shared/contract/notifications.ts';
-import type { Project, ProjectFolder } from '../shared/contract/projects.ts';
-import type { ScheduledTask } from '../shared/contract/scheduling.ts';
-import type { TranslatableText } from '../shared/errors.ts';
-import { translate } from '../shared/i18n/translate.ts';
+import type { AppNotification, DevaimEvents, Project, ProjectFolder, ScheduledTask } from '#shared/contract';
+import type { TranslatableText } from '#shared/errors.ts';
+import { translate } from '#shared/i18n/translate.ts';
 import { createAgentInstructionsFile } from './agents/infrastructure/agent-instructions-file.ts';
 import { createConfluenceMirror } from './confluence/infrastructure/confluence-mirror.ts';
 import { createClaudeCli } from './integrations/claude-cli.ts';

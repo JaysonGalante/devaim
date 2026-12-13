@@ -1,5 +1,5 @@
-import type { IssueSummary } from '../../shared/contract/projects.ts';
-import { type TranslatableText, decodeErrorMessage } from '../../shared/errors.ts';
+import type { IssueSummary } from '#shared/contract';
+import { type TranslatableText, decodeErrorMessage } from '#shared/errors.ts';
 import { getLanguage, t } from './i18n.ts';
 
 const RELATIVE_TIME_UNITS: Array<[Intl.RelativeTimeFormatUnit, number]> = [

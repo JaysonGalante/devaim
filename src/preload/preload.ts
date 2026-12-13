@@ -1,11 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron';
-import {
-  APP_LANGUAGE_CHANNEL,
-  EVENT_NAMES,
-  INVOKE_METHODS,
-  SEND_METHODS,
-  buildEventSubscriberName,
-} from '../shared/contract/devaim-api.ts';
+import { APP_LANGUAGE_CHANNEL, EVENT_NAMES, INVOKE_METHODS, SEND_METHODS, buildEventSubscriberName } from '#shared/contract';
 
 const api: Record<string, unknown> = {
   appLanguage: ipcRenderer.sendSync(APP_LANGUAGE_CHANNEL),

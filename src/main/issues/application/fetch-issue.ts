@@ -1,6 +1,6 @@
-import type { AssignedIssues, AssignedSource, Issue } from '../../../shared/contract/issues.ts';
-import { decodeErrorMessage, encodeErrorMessage } from '../../../shared/errors.ts';
-import type { SettingsStore } from '../../settings/application/ports.ts';
+import type { SettingsStore } from '#main/settings/application/ports.ts';
+import type { AssignedIssues, AssignedSource, Issue } from '#shared/contract';
+import { decodeErrorMessage, encodeErrorMessage } from '#shared/errors.ts';
 import { parseIssueReference } from '../domain/issue-reference.ts';
 import type { GithubIssueGateway, TrelloCardGateway } from './ports.ts';
 

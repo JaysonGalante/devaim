@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { readTextFile, writeFileAtomically, writeJsonFile } from '../../shared/infrastructure/json-file.ts';
+import { readTextFile, writeFileAtomically, writeJsonFile } from '#main/shared/infrastructure/json-file.ts';
 import type { OpencodeConfigTarget } from '../application/import-settings.ts';
 
 const CONFIG_FILES = ['opencode.json', 'opencode.jsonc'];

@@ -1,4 +1,4 @@
-import { UserFacingError } from '../../../shared/errors.ts';
+import { UserFacingError } from '#shared/errors.ts';
 
 const API_KEY_ENVIRONMENT_VARIABLES: Record<string, string> = {
   openrouter: 'OPENROUTER_API_KEY',

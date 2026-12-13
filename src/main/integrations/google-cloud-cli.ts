@@ -1,9 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import type { AccountsSummary } from '../../shared/contract/agents.ts';
-import type { GoogleCloudGateway } from '../agents/application/ports.ts';
-import { runCommand } from '../shared/infrastructure/run-command.ts';
-import { isCommandInstalled } from '../shared/infrastructure/system.ts';
+import type { GoogleCloudGateway } from '#main/agents/application/ports.ts';
+import { runCommand } from '#main/shared/infrastructure/run-command.ts';
+import { isCommandInstalled } from '#main/shared/infrastructure/system.ts';
+import type { AccountsSummary } from '#shared/contract';
 
 const APPLICATION_DEFAULT_CREDENTIALS_FILE = 'application_default_credentials.json';
 

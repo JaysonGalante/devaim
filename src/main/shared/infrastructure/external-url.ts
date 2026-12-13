@@ -1,5 +1,5 @@
 import { shell } from 'electron';
-import { UserFacingError } from '../../../shared/errors.ts';
+import { UserFacingError } from '#shared/errors.ts';
 
 const WEB_PROTOCOLS = ['https:', 'http:'];
 

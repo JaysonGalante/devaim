@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { UserFacingError } from '#shared/errors.ts';
 import { itParam } from '#test-support/it-param.ts';
-import { UserFacingError } from '../../../shared/errors.ts';
 import { parseIssueReference } from './issue-reference.ts';
 
 describe('parseIssueReference', () => {

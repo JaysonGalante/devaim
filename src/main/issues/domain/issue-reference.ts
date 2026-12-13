@@ -1,4 +1,4 @@
-import { UserFacingError } from '../../../shared/errors.ts';
+import { UserFacingError } from '#shared/errors.ts';
 
 export type IssueReference = { source: 'trello'; cardId: string } | { source: 'github'; repo: string; number: number };
 

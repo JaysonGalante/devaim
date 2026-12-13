@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
-import type { FolderChanges, FolderDraft, ProjectFolder, ProjectsAndFolders } from '../../../shared/contract/projects.ts';
-import { text } from '../../../shared/errors.ts';
-import type { Confirmation } from '../../shared/infrastructure/confirmation-dialog.ts';
+import type { Confirmation } from '#main/shared/infrastructure/confirmation-dialog.ts';
+import type { FolderChanges, FolderDraft, ProjectFolder, ProjectsAndFolders } from '#shared/contract';
+import { text } from '#shared/errors.ts';
 import { assertFolderMove, buildFolder, buildFolderName } from '../domain/project-folder.ts';
 import type { FolderRepository, ProjectRepository } from './ports.ts';
 

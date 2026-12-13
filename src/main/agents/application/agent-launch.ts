@@ -1,8 +1,7 @@
 import path from 'node:path';
-import type { ReviewSummary } from '../../../shared/contract/agents.ts';
-import type { Project } from '../../../shared/contract/projects.ts';
-import { UserFacingError } from '../../../shared/errors.ts';
-import { AGENT_FIRST_PROMPT } from '../../projects/domain/project-brief.ts';
+import { AGENT_FIRST_PROMPT } from '#main/projects/domain/project-brief.ts';
+import type { Project, ReviewSummary } from '#shared/contract';
+import { UserFacingError } from '#shared/errors.ts';
 import { REVIEWS, type Review, buildReviewPrompt, findReview } from '../domain/reviews.ts';
 import { type AgentConfigDependencies, buildProjectConfigContent } from './agent-config.ts';
 

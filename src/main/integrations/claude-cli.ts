@@ -1,11 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import type { AccountsSummary } from '../../shared/contract/agents.ts';
-import type { ClaudeConfigGateway } from '../agents/application/ports.ts';
-import type { ClaudeMcpServer } from '../agents/domain/connectors.ts';
-import { readJsonFile } from '../shared/infrastructure/json-file.ts';
-import { runCommand } from '../shared/infrastructure/run-command.ts';
-import { isCommandInstalled } from '../shared/infrastructure/system.ts';
+import type { ClaudeConfigGateway } from '#main/agents/application/ports.ts';
+import type { ClaudeMcpServer } from '#main/agents/domain/connectors.ts';
+import { readJsonFile } from '#main/shared/infrastructure/json-file.ts';
+import { runCommand } from '#main/shared/infrastructure/run-command.ts';
+import { isCommandInstalled } from '#main/shared/infrastructure/system.ts';
+import type { AccountsSummary } from '#shared/contract';
 
 interface ClaudeConfig {
   mcpServers?: Record<string, ClaudeMcpServer>;

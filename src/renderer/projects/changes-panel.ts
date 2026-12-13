@@ -1,10 +1,9 @@
-import type { ChangedFile } from '../../shared/contract/git.ts';
-import type { Project } from '../../shared/contract/projects.ts';
-import { devaim } from '../shared/api.ts';
-import { buildButton, buildErrorText, buildToolbar, h, setChildren } from '../shared/dom.ts';
-import { formatError } from '../shared/format.ts';
-import { t } from '../shared/i18n.ts';
-import type { Panel } from '../shared/panel.ts';
+import { devaim } from '#renderer/shared/api.ts';
+import { buildButton, buildErrorText, buildToolbar, h, setChildren } from '#renderer/shared/dom.ts';
+import { formatError } from '#renderer/shared/format.ts';
+import { t } from '#renderer/shared/i18n.ts';
+import type { Panel } from '#renderer/shared/panel.ts';
+import type { ChangedFile, Project } from '#shared/contract';
 
 const REFRESH_INTERVAL_MS = 5000;
 const MAX_DIFF_LINES = 4000;

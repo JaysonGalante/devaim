@@ -1,9 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Page } from 'playwright';
-import type { Project } from '../../../src/shared/contract/projects.ts';
-import type { DevaimSession } from '../../../test/e2e/support/launch-devaim.ts';
-import { createProjectFromAssignedIssue, startNewProject } from '../../../test/e2e/support/project-steps.ts';
+import type { DevaimSession } from '#e2e-support/launch-devaim.ts';
+import { createProjectFromAssignedIssue, startNewProject } from '#e2e-support/project-steps.ts';
+import type { Project } from '#shared/contract';
 import type { ReviewScenario } from '../review-kit.ts';
 
 const BUG_ISSUE = { number: 101, title: 'CSV invite ignores the new users limit' };

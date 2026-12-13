@@ -1,6 +1,6 @@
 import { FitAddon } from '@xterm/addon-fit';
 import { Terminal } from '@xterm/xterm';
-import { buildSessionId } from '../../shared/contract/terminals.ts';
+import { buildSessionId } from '#shared/contract';
 import { devaim } from './api.ts';
 import { buildButton, h, setChildren } from './dom.ts';
 import { formatError } from './format.ts';

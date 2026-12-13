@@ -1,4 +1,4 @@
-import type { ModelInfo, OllamaModel, PullProgress } from '../../../shared/contract/agents.ts';
+import type { ModelInfo, OllamaModel, PullProgress } from '#shared/contract';
 import type { ClaudeMcpServer } from '../domain/connectors.ts';
 import type { ProviderCatalogEntry, ProviderCredential } from '../domain/model-providers.ts';
 import type { McpConfig } from '../domain/opencode-config.ts';

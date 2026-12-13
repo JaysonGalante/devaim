@@ -1,11 +1,10 @@
-import type { ConnectorSummary } from '../../shared/contract/agents.ts';
-import type { Project } from '../../shared/contract/projects.ts';
-import { type InvestigationStatus, parseInvestigationStatus, watchAgentStatus } from '../shared/agent-status.ts';
-import { devaim } from '../shared/api.ts';
-import { type Tone, buildButton, buildCard, buildErrorText, buildMutedText, buildPill, h, setChildren } from '../shared/dom.ts';
-import { capitalize, formatError, formatRelativeTime } from '../shared/format.ts';
-import { t } from '../shared/i18n.ts';
-import type { Panel } from '../shared/panel.ts';
+import { type InvestigationStatus, parseInvestigationStatus, watchAgentStatus } from '#renderer/shared/agent-status.ts';
+import { devaim } from '#renderer/shared/api.ts';
+import { type Tone, buildButton, buildCard, buildErrorText, buildMutedText, buildPill, h, setChildren } from '#renderer/shared/dom.ts';
+import { capitalize, formatError, formatRelativeTime } from '#renderer/shared/format.ts';
+import { t } from '#renderer/shared/i18n.ts';
+import type { Panel } from '#renderer/shared/panel.ts';
+import type { ConnectorSummary, Project } from '#shared/contract';
 
 const CONFIDENCE_LEVELS: Array<{ min: number; label: string; tone: Tone }> = [
   { min: 75, label: t('High'), tone: 'success' },

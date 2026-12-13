@@ -1,9 +1,9 @@
-import type { Project } from '../../shared/contract/projects.ts';
-import { type DriStatus, type SpecStatus, parseDriStatus, watchAgentStatus } from '../shared/agent-status.ts';
-import { type Tone, buildCard, buildMutedText, h, setChildren } from '../shared/dom.ts';
-import { formatRelativeTime } from '../shared/format.ts';
-import { t } from '../shared/i18n.ts';
-import type { Panel } from '../shared/panel.ts';
+import { type DriStatus, type SpecStatus, parseDriStatus, watchAgentStatus } from '#renderer/shared/agent-status.ts';
+import { type Tone, buildCard, buildMutedText, h, setChildren } from '#renderer/shared/dom.ts';
+import { formatRelativeTime } from '#renderer/shared/format.ts';
+import { t } from '#renderer/shared/i18n.ts';
+import type { Panel } from '#renderer/shared/panel.ts';
+import type { Project } from '#shared/contract';
 import { createConfluencePages } from './confluence-pages.ts';
 
 const SPEC_MARKERS: Record<SpecStatus, { symbol: string; label: string; tone: Tone }> = {

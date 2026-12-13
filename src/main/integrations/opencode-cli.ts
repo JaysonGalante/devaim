@@ -1,10 +1,10 @@
 import path from 'node:path';
-import type { OpencodeGateway, OpencodeSession } from '../agents/application/ports.ts';
-import { parseModelCatalog } from '../agents/domain/model-catalog.ts';
-import type { ProviderCatalogEntry, ProviderCredential } from '../agents/domain/model-providers.ts';
-import type { McpConfig } from '../agents/domain/opencode-config.ts';
-import { readJsonFile } from '../shared/infrastructure/json-file.ts';
-import { type CommandOptions, runCommand } from '../shared/infrastructure/run-command.ts';
+import type { OpencodeGateway, OpencodeSession } from '#main/agents/application/ports.ts';
+import { parseModelCatalog } from '#main/agents/domain/model-catalog.ts';
+import type { ProviderCatalogEntry, ProviderCredential } from '#main/agents/domain/model-providers.ts';
+import type { McpConfig } from '#main/agents/domain/opencode-config.ts';
+import { readJsonFile } from '#main/shared/infrastructure/json-file.ts';
+import { type CommandOptions, runCommand } from '#main/shared/infrastructure/run-command.ts';
 
 export function createOpencodeCli({
   binaryPath,

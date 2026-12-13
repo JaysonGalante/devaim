@@ -1,4 +1,4 @@
-import type { Project } from '../../../src/shared/contract/projects.ts';
+import type { Project } from '#shared/contract';
 import { generateIssue } from './issue.ts';
 import { generateNumber } from './sequence.ts';
 

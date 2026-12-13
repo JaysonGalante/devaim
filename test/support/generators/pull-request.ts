@@ -1,4 +1,4 @@
-import type { PullRequest } from '../../../src/shared/contract/git.ts';
+import type { PullRequest } from '#shared/contract';
 import { generateNumber } from './sequence.ts';
 
 export function generatePullRequest(overrides: Partial<PullRequest> = {}): PullRequest {

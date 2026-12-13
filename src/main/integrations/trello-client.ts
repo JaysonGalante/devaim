@@ -1,5 +1,5 @@
-import type { AssignedItem, Issue } from '../../shared/contract/issues.ts';
-import { UserFacingError } from '../../shared/errors.ts';
+import type { AssignedItem, Issue } from '#shared/contract';
+import { UserFacingError } from '#shared/errors.ts';
 
 export const TRELLO_API_URL = 'https://api.trello.com/1';
 

@@ -1,16 +1,15 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { after, describe, it } from 'node:test';
+import { createConfluenceClient } from '#main/integrations/confluence-client.ts';
+import { createDevaimFileStore } from '#main/projects/infrastructure/devaim-files.ts';
+import type { ConfluenceTree, Project } from '#shared/contract';
+import { UserFacingError } from '#shared/errors.ts';
+import { findPageNode } from '#shared/page-tree.ts';
 import { VALID_TOKEN, startFakeServices } from '#test-support/fake-services.ts';
 import { createScriptedConfirmation, createTestCollection, createTestSettings } from '#test-support/fakes.ts';
 import { generateProject } from '#test-support/generators/project.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
-import type { ConfluenceTree } from '../../../shared/contract/knowledge.ts';
-import type { Project } from '../../../shared/contract/projects.ts';
-import { UserFacingError } from '../../../shared/errors.ts';
-import { findPageNode } from '../../../shared/page-tree.ts';
-import { createConfluenceClient } from '../../integrations/confluence-client.ts';
-import { createDevaimFileStore } from '../../projects/infrastructure/devaim-files.ts';
 import { createConfluenceMirror } from '../infrastructure/confluence-mirror.ts';
 import { discardConfluenceChanges, pushConfluencePage, syncConfluence } from './confluence-pages.ts';
 

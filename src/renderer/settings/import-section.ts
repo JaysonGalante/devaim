@@ -1,9 +1,9 @@
-import type { ImportItemId, ImportResult, ImportScan } from '../../shared/contract/imports.ts';
-import { devaim } from '../shared/api.ts';
-import { buildButton, buildCard, buildErrorText, buildMutedText, buildPill, h, renderLoaded, setChildren } from '../shared/dom.ts';
-import { translateText } from '../shared/format.ts';
-import { t } from '../shared/i18n.ts';
-import type { Panel } from '../shared/panel.ts';
+import { devaim } from '#renderer/shared/api.ts';
+import { buildButton, buildCard, buildErrorText, buildMutedText, buildPill, h, renderLoaded, setChildren } from '#renderer/shared/dom.ts';
+import { translateText } from '#renderer/shared/format.ts';
+import { t } from '#renderer/shared/i18n.ts';
+import type { Panel } from '#renderer/shared/panel.ts';
+import type { ImportItemId, ImportResult, ImportScan } from '#shared/contract';
 import type { SettingsContext } from './settings-context.ts';
 
 export function createImportSection(context: SettingsContext): Panel {

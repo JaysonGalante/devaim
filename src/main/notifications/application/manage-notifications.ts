@@ -1,4 +1,4 @@
-import type { AppNotification } from '../../../shared/contract/notifications.ts';
+import type { AppNotification } from '#shared/contract';
 import type { NotificationRepository } from './ports.ts';
 
 export function listNotifications({ notifications }: { notifications: NotificationRepository }): AppNotification[] {

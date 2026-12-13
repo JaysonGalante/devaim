@@ -1,4 +1,4 @@
-import type { ModelInfo } from '../../shared/contract/agents.ts';
+import type { ModelInfo } from '#shared/contract';
 import { h, setChildren } from './dom.ts';
 import { capitalize } from './format.ts';
 import { t } from './i18n.ts';

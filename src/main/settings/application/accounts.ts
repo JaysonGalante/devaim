@@ -1,6 +1,6 @@
-import type { AccountsSummary } from '../../../shared/contract/agents.ts';
-import { encodeErrorMessage, text } from '../../../shared/errors.ts';
-import type { Confirmation } from '../../shared/infrastructure/confirmation-dialog.ts';
+import type { Confirmation } from '#main/shared/infrastructure/confirmation-dialog.ts';
+import type { AccountsSummary } from '#shared/contract';
+import { encodeErrorMessage, text } from '#shared/errors.ts';
 import type { SettingsStore } from './ports.ts';
 
 export interface AccountGateways {

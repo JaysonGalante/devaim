@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import type { ProjectDraft } from '#shared/contract';
 import { generateIssue } from '#test-support/generators/issue.ts';
 import { itParam } from '#test-support/it-param.ts';
-import type { ProjectDraft } from '../../../shared/contract/projects.ts';
 import { assertProjectChanges, buildProject } from './project.ts';
 
 describe('buildProject', () => {

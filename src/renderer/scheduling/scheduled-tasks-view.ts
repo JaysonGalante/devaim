@@ -1,10 +1,9 @@
-import type { Project } from '../../shared/contract/projects.ts';
-import type { TaskRunStatus, TaskView } from '../../shared/contract/scheduling.ts';
-import { devaim } from '../shared/api.ts';
-import { type Tone, buildButton, buildCard, buildPill, buildViewHeader, h, setChildren } from '../shared/dom.ts';
-import { capitalize, formatDateTime, formatError, formatRelativeTime } from '../shared/format.ts';
-import { t } from '../shared/i18n.ts';
-import type { View } from '../shared/sectioned-view.ts';
+import { devaim } from '#renderer/shared/api.ts';
+import { type Tone, buildButton, buildCard, buildPill, buildViewHeader, h, setChildren } from '#renderer/shared/dom.ts';
+import { capitalize, formatDateTime, formatError, formatRelativeTime } from '#renderer/shared/format.ts';
+import { t } from '#renderer/shared/i18n.ts';
+import type { View } from '#renderer/shared/sectioned-view.ts';
+import type { Project, TaskRunStatus, TaskView } from '#shared/contract';
 import { describeSchedule } from './schedule-format.ts';
 import { openTaskDialog } from './task-dialog.ts';
 

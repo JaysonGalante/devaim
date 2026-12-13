@@ -1,4 +1,4 @@
-import type { ScheduledTask, TaskFields, TaskView } from '../../../shared/contract/scheduling.ts';
+import type { ScheduledTask, TaskFields, TaskView } from '#shared/contract';
 import { computeLatestDueRunAt, computeNextRunAt } from './schedule.ts';
 
 const MISSED_RUN_GRACE_MS = 10 * 60 * 1000;

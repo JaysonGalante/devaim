@@ -1,11 +1,9 @@
 import crypto from 'node:crypto';
-import type { DevaimEvents } from '../../../shared/contract/devaim-api.ts';
-import { type AppNotification, NOTIFICATION_LIMIT } from '../../../shared/contract/notifications.ts';
-import type { DevaimFileChange } from '../../../shared/contract/projects.ts';
-import { AGENT_EVENT_FILE, isMainAgentEvent, parseAgentEvent } from '../../agents/domain/agent-event.ts';
-import type { ProjectRepository } from '../../projects/application/ports.ts';
-import { INVESTIGATION_STATUS_FILE, isInvestigationDone } from '../../projects/domain/investigation-status.ts';
-import type { SettingsStore } from '../../settings/application/ports.ts';
+import { AGENT_EVENT_FILE, isMainAgentEvent, parseAgentEvent } from '#main/agents/domain/agent-event.ts';
+import type { ProjectRepository } from '#main/projects/application/ports.ts';
+import { INVESTIGATION_STATUS_FILE, isInvestigationDone } from '#main/projects/domain/investigation-status.ts';
+import type { SettingsStore } from '#main/settings/application/ports.ts';
+import { type AppNotification, type DevaimEvents, type DevaimFileChange, NOTIFICATION_LIMIT } from '#shared/contract';
 import {
   type NotificationDraft,
   buildAgentEventNotificationDraft,

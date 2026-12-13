@@ -1,12 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { setImmediate } from 'node:timers/promises';
+import type { AppNotification, Project, ScheduledTask } from '#shared/contract';
 import { createScriptedConfirmation, createTestCollection, createTestSettings, createTestSystem } from '#test-support/fakes.ts';
 import { generateScheduledTask } from '#test-support/generators/scheduled-task.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
-import type { AppNotification } from '../../../shared/contract/notifications.ts';
-import type { Project } from '../../../shared/contract/projects.ts';
-import type { ScheduledTask } from '../../../shared/contract/scheduling.ts';
 import { startTaskScheduler } from './scheduled-tasks.ts';
 
 type TaskDependencies = Parameters<typeof startTaskScheduler>[0];

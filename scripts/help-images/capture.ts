@@ -2,15 +2,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Locator, Page } from 'playwright';
-import { LANGUAGES, type Language } from '../../src/shared/i18n/translate.ts';
-import { type DevaimSession, launchDevaim } from '../../test/e2e/support/launch-devaim.ts';
+import { type DevaimSession, launchDevaim } from '#e2e-support/launch-devaim.ts';
 import {
   createFolder,
   createProjectFromAssignedIssue,
   findSidebarFolder,
   moveToFolder,
   startNewProject,
-} from '../../test/e2e/support/project-steps.ts';
+} from '#e2e-support/project-steps.ts';
+import { LANGUAGES, type Language } from '#shared/i18n/translate.ts';
 import { DEMO_CONTENT } from './demo-content.ts';
 
 const IMAGE_DIRECTORY = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'docs', 'help', 'images');

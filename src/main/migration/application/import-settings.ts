@@ -1,10 +1,10 @@
-import type { ImportItem, ImportItemId, ImportResult, ImportScan } from '../../../shared/contract/imports.ts';
-import { text } from '../../../shared/errors.ts';
-import type { McpConfig } from '../../agents/domain/opencode-config.ts';
-import { listMemories, type MemoryFileStore } from '../../memories/application/manage-memories.ts';
-import type { SettingsStore } from '../../settings/application/ports.ts';
-import type { Confirmation } from '../../shared/infrastructure/confirmation-dialog.ts';
-import type { SystemGateway } from '../../shared/infrastructure/system.ts';
+import type { McpConfig } from '#main/agents/domain/opencode-config.ts';
+import { listMemories, type MemoryFileStore } from '#main/memories/application/manage-memories.ts';
+import type { SettingsStore } from '#main/settings/application/ports.ts';
+import type { Confirmation } from '#main/shared/infrastructure/confirmation-dialog.ts';
+import type { SystemGateway } from '#main/shared/infrastructure/system.ts';
+import type { ImportItem, ImportItemId, ImportResult, ImportScan } from '#shared/contract';
+import { text } from '#shared/errors.ts';
 import {
   IMPORT_ITEMS,
   appendImportedInstructions,

@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { after, describe, it } from 'node:test';
+import { createGithubCli } from '#main/integrations/github-cli.ts';
+import { createTrelloClient } from '#main/integrations/trello-client.ts';
+import { UserFacingError } from '#shared/errors.ts';
 import { useFakeBinaries } from '#test-support/fake-binaries.ts';
 import { VALID_TOKEN, startFakeServices } from '#test-support/fake-services.ts';
 import { createTestSettings } from '#test-support/fakes.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
-import { UserFacingError } from '../../../shared/errors.ts';
-import { createGithubCli } from '../../integrations/github-cli.ts';
-import { createTrelloClient } from '../../integrations/trello-client.ts';
 import { fetchAssignedIssues, fetchIssue } from './fetch-issue.ts';
 
 useFakeBinaries();

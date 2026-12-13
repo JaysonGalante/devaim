@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { readTextFile, writeFileAtomically } from '../../shared/infrastructure/json-file.ts';
+import { readTextFile, writeFileAtomically } from '#main/shared/infrastructure/json-file.ts';
 import type { MemoryFileStore } from '../application/manage-memories.ts';
 
 export function createMemoryFileStore(): MemoryFileStore {

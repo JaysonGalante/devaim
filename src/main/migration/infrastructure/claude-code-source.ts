@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { convertClaudeMcpServer, type ClaudeMcpServer } from '../../agents/domain/connectors.ts';
-import { readJsonFile, readTextFile } from '../../shared/infrastructure/json-file.ts';
+import { convertClaudeMcpServer, type ClaudeMcpServer } from '#main/agents/domain/connectors.ts';
+import { readJsonFile, readTextFile } from '#main/shared/infrastructure/json-file.ts';
 import type { OrchestratorSnapshot, OrchestratorSource } from '../application/import-settings.ts';
 
 interface ClaudeSettings {

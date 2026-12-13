@@ -1,4 +1,4 @@
-import type { OllamaModel } from '../../../src/shared/contract/agents.ts';
+import type { OllamaModel } from '#shared/contract';
 import { generateNumber } from './sequence.ts';
 
 export function generateOllamaModel(overrides: Partial<OllamaModel> = {}): OllamaModel {

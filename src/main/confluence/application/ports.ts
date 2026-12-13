@@ -1,5 +1,4 @@
-import type { ConfluenceTree } from '../../../shared/contract/knowledge.ts';
-import type { Project } from '../../../shared/contract/projects.ts';
+import type { ConfluenceTree, Project } from '#shared/contract';
 
 export interface ConfluencePage {
   id: string;

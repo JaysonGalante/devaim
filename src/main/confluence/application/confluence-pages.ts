@@ -1,10 +1,9 @@
-import type { ConfluenceTree, PageNode } from '../../../shared/contract/knowledge.ts';
-import type { Project } from '../../../shared/contract/projects.ts';
-import { UserFacingError, text } from '../../../shared/errors.ts';
-import { findPageNode, mapPageTree } from '../../../shared/page-tree.ts';
-import type { ProjectRepository } from '../../projects/application/ports.ts';
-import type { SettingsStore } from '../../settings/application/ports.ts';
-import type { Confirmation } from '../../shared/infrastructure/confirmation-dialog.ts';
+import type { ProjectRepository } from '#main/projects/application/ports.ts';
+import type { SettingsStore } from '#main/settings/application/ports.ts';
+import type { Confirmation } from '#main/shared/infrastructure/confirmation-dialog.ts';
+import type { ConfluenceTree, PageNode, Project } from '#shared/contract';
+import { UserFacingError, text } from '#shared/errors.ts';
+import { findPageNode, mapPageTree } from '#shared/page-tree.ts';
 import { buildConfluenceMarkdownConverter } from '../domain/confluence-markdown.ts';
 import { buildMirrorPage, convertMarkdownToStorage, parseMirrorPage } from '../domain/confluence-storage.ts';
 import { buildIndexMarkdown, computeLocalState, setBaseVersions } from '../domain/page-tree.ts';

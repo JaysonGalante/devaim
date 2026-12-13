@@ -1,10 +1,9 @@
 import path from 'node:path';
-import type { Project } from '../../src/shared/contract/projects.ts';
-import type { SettingsChanges } from '../../src/shared/contract/settings.ts';
-import { type SecretEncryption, createSettingsStore } from '../../src/main/settings/infrastructure/settings-store.ts';
-import { type Collection, createJsonCollection } from '../../src/main/shared/infrastructure/json-collection.ts';
-import type { ConfirmationRequest } from '../../src/main/shared/infrastructure/confirmation-dialog.ts';
-import { type SystemGateway, createSystemGateway } from '../../src/main/shared/infrastructure/system.ts';
+import { type SecretEncryption, createSettingsStore } from '#main/settings/infrastructure/settings-store.ts';
+import type { ConfirmationRequest } from '#main/shared/infrastructure/confirmation-dialog.ts';
+import { type Collection, createJsonCollection } from '#main/shared/infrastructure/json-collection.ts';
+import { type SystemGateway, createSystemGateway } from '#main/shared/infrastructure/system.ts';
+import type { Project, SettingsChanges } from '#shared/contract';
 
 export const REVERSIBLE_ENCRYPTION: SecretEncryption = {
   isAvailable: () => true,

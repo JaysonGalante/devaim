@@ -1,12 +1,11 @@
-import type { Project } from '../../shared/contract/projects.ts';
-import type { Schedule, TaskFields, TaskView } from '../../shared/contract/scheduling.ts';
-import { devaim } from '../shared/api.ts';
-import { buildButton, h } from '../shared/dom.ts';
-import { formatError } from '../shared/format.ts';
-import { t } from '../shared/i18n.ts';
-import { openModal } from '../shared/modal.ts';
-import { loadModelsInto } from '../shared/model-catalog.ts';
-import { createModelPicker } from '../shared/model-picker.ts';
+import { devaim } from '#renderer/shared/api.ts';
+import { buildButton, h } from '#renderer/shared/dom.ts';
+import { formatError } from '#renderer/shared/format.ts';
+import { t } from '#renderer/shared/i18n.ts';
+import { openModal } from '#renderer/shared/modal.ts';
+import { loadModelsInto } from '#renderer/shared/model-catalog.ts';
+import { createModelPicker } from '#renderer/shared/model-picker.ts';
+import type { Project, Schedule, TaskFields, TaskView } from '#shared/contract';
 import { WEEK_DAYS } from './schedule-format.ts';
 
 const DEFAULT_SCHEDULE: Schedule = { kind: 'weekly', days: [1], time: '12:00' };
