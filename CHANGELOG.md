@@ -1,0 +1,26 @@
+# Changelog
+
+All notable changes to devaim are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [0.1.0] - 2026-12-13
+
+First release.
+
+### Added
+
+- Projects from a GitHub issue or a Trello card, each in its own git worktree with an OpenCode agent: bug investigation, DRI project and feature implementation.
+- The issues and cards assigned to you, in the **New project** dialog.
+- Nested folders to group the projects, with fold and unfold, drag and drop, and a **Move to…** menu.
+- Per-project model, effort and auto mode, with a restart that keeps the conversation.
+- Bug investigation: a dashboard with the confidence, the root cause, the possible fixes and the connectors, and a document editor for the investigation report.
+- DRI project: a dashboard with the feature summary, the specs and the open questions; a copy of the Confluence page tree that you edit and push back after confirming; the Figma mockups, frame by frame.
+- Feature implementation: a decisions round before the plan, the pull request stack, and four reviews: functional review, accessibility check, fresh review and UI regression hunt.
+- Scheduled tasks, with missed runs and logs.
+- Settings for accounts, model providers, local models with Ollama, MCP connectors, memories, agent history, languages and the repository.
+- Recommended browser connectors for the agents: Playwright and Chrome DevTools.
+- An import of memories, instructions, MCP servers, permissions, commands, subagents, plugin skills, effort and auto mode from Claude Code.
+- English and French, for the app and for the agents.
+- Help pages with walkthroughs and screenshots, in the app and in the wiki.
+- A macOS DMG for Apple silicon. It is not signed or notarized yet.
+
+[0.1.0]: ../../releases/tag/v0.1.0
