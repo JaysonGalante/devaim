@@ -14,6 +14,7 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 ### Fixed
 
 - The status pills, the project type chips, the connector pills and the danger buttons on hover meet the WCAG AA contrast.
+- A paused scheduled task keeps the WCAG AA contrast: it shows a dashed border instead of fading.
 
 ### Changed
 
