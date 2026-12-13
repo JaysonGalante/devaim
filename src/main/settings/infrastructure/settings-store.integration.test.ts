@@ -53,6 +53,16 @@ describe('createSettingsStore', () => {
     assert.equal(secret, 'token-from-environment');
   });
 
+  it('saves a provider key encrypted, and deletes it', () => {
+    const { settings, filePath } = createStore();
+    settings.saveProviderKey('anthropic', 'sk-ant-api03-secret-value');
+
+    settings.deleteProviderKey('openrouter');
+
+    assert.equal(fs.readFileSync(filePath, 'utf8').includes('sk-ant-api03-secret-value'), false);
+    assert.deepEqual(settings.fetchProviderKeys(), { anthropic: 'sk-ant-api03-secret-value' });
+  });
+
   it('keeps the saved secrets when other settings change', () => {
     const { settings } = createStore();
     settings.update({ secrets: { confluenceApiToken: 'confluence-token' } });

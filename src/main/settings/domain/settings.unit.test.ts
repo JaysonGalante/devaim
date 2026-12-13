@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { itParam } from '#test-support/it-param.ts';
 import { assertEditableSettings, buildEditableSettings } from './settings.ts';
 
 describe('buildEditableSettings', () => {
@@ -21,6 +22,30 @@ describe('buildEditableSettings', () => {
 
     assert.equal(settings.appLanguage, 'en');
   });
+});
+
+describe('buildEditableSettings for Vertex AI', () => {
+  itParam(
+    'uses ${value.label}',
+    [
+      { label: 'the global region and no project by default', variables: {}, expected: { vertexProjectId: '', vertexLocation: 'global' } },
+      {
+        label: 'the Vertex variables of the environment',
+        variables: { GOOGLE_VERTEX_PROJECT: 'acme-ai', GOOGLE_VERTEX_LOCATION: 'europe-west1' },
+        expected: { vertexProjectId: 'acme-ai', vertexLocation: 'europe-west1' },
+      },
+      {
+        label: 'the Google Cloud project of the environment',
+        variables: { GOOGLE_CLOUD_PROJECT: 'acme-cloud' },
+        expected: { vertexProjectId: 'acme-cloud', vertexLocation: 'global' },
+      },
+    ],
+    ({ variables, expected }) => {
+      const { vertexProjectId, vertexLocation } = buildEditableSettings({}, { homedir: '/h', locale: 'en-US', variables });
+
+      assert.deepEqual({ vertexProjectId, vertexLocation }, expected);
+    },
+  );
 });
 
 describe('assertEditableSettings', () => {

@@ -6,4 +6,7 @@ export interface SettingsStore {
   fetchAppLanguage(): Language;
   fetchSecret(name: SecretName): string | null;
   update(changes: SettingsChanges): Settings;
+  fetchProviderKeys(): Record<string, string>;
+  saveProviderKey(providerId: string, key: string): void;
+  deleteProviderKey(providerId: string): void;
 }

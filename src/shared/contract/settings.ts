@@ -16,6 +16,8 @@ export interface EditableSettings {
   shareMemoriesWithAgents: boolean;
   defaultAutoMode: boolean;
   appLanguage: Language;
+  vertexProjectId: string;
+  vertexLocation: string;
 }
 
 export interface Settings extends EditableSettings {

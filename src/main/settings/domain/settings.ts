@@ -23,10 +23,15 @@ const EDITABLE_SETTING_NAMES: Record<keyof EditableSettings, true> = {
   shareMemoriesWithAgents: true,
   defaultAutoMode: true,
   appLanguage: true,
+  vertexProjectId: true,
+  vertexLocation: true,
 };
+
+export const DEFAULT_VERTEX_LOCATION = 'global';
 
 export interface StoredSettings extends Partial<EditableSettings> {
   secrets?: Partial<Record<SecretName, string>>;
+  providerKeys?: Record<string, string>;
 }
 
 export interface SettingsEnvironment {
@@ -51,6 +56,9 @@ export function buildEditableSettings(stored: StoredSettings, environment: Setti
     shareMemoriesWithAgents: stored.shareMemoriesWithAgents ?? false,
     defaultAutoMode: stored.defaultAutoMode ?? false,
     appLanguage: resolveAppLanguage(stored, environment.locale),
+    vertexProjectId:
+      stored.vertexProjectId ?? environment.variables.GOOGLE_VERTEX_PROJECT ?? environment.variables.GOOGLE_CLOUD_PROJECT ?? '',
+    vertexLocation: stored.vertexLocation || environment.variables.GOOGLE_VERTEX_LOCATION || DEFAULT_VERTEX_LOCATION,
   };
 }
 
