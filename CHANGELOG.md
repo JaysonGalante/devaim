@@ -10,6 +10,10 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 - Browser sign-in for ChatGPT, GitHub Copilot and OpenRouter. devaim runs the OpenRouter sign-in itself and saves the key it receives.
 - **Get a key** and **Paste key from clipboard** for the providers that only give keys. The keys stay in the macOS keychain and devaim never shows them.
 
+### Fixed
+
+- The status pills, the project type chips, the connector pills and the danger buttons on hover meet the WCAG AA contrast.
+
 ### Changed
 
 - The Anthropic card no longer suggests the Claude Pro or Max sign-in, which Anthropic does not allow in other tools.

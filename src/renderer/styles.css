@@ -121,6 +121,7 @@ p {
 
 .button-danger-quiet:hover:not(:disabled) {
   background: rgba(236, 106, 98, 0.12);
+  color: color-mix(in srgb, var(--danger) 60%, #fff);
 }
 
 .button-small {
@@ -188,13 +189,21 @@ p {
   --tone: var(--accent-hover);
 }
 
-.pill[class*='tone-'] {
+.pill[class*='tone-'],
+.pill.kind-mcp,
+.pill.kind-cli,
+.type-chip {
   background: color-mix(in srgb, var(--tone) 18%, transparent);
-  color: var(--tone);
+  color: color-mix(in srgb, var(--tone) 60%, #fff);
 }
 
 .tone-neutral {
   --tone: var(--text-muted);
+}
+
+.pill.tone-neutral {
+  background: var(--bg-hover);
+  color: var(--text-muted);
 }
 
 .sidebar {
@@ -411,8 +420,7 @@ p {
   flex: none;
   padding: 2px 8px;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--type-color) 18%, transparent);
-  color: var(--type-color);
+  --tone: var(--type-color);
   font-size: 11px;
   font-weight: 600;
 }
@@ -841,13 +849,11 @@ p {
 }
 
 .kind-mcp {
-  background: rgba(181, 140, 245, 0.18);
-  color: var(--type-dri);
+  --tone: var(--type-dri);
 }
 
 .kind-cli {
-  background: rgba(63, 185, 167, 0.18);
-  color: var(--type-feature);
+  --tone: var(--type-feature);
 }
 
 .switch {
