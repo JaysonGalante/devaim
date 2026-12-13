@@ -1,0 +1,8 @@
+{
+  "number": 102,
+  "title": "Learner reminders by manager",
+  "body": "Managers send a reminder to the late learners of their team.\n\nDesign: https://www.figma.com/design/FigKey1/Reminders",
+  "url": "https://github.com/acme/demo/issues/102",
+  "labels": [{ "name": "DRI" }],
+  "comments": []
+}

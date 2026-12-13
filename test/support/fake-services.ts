@@ -1,0 +1,199 @@
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
+
+export const VALID_TOKEN = 'valid-token';
+
+interface FakeConfluencePage {
+  title: string;
+  version: number;
+  storage: string;
+  children: string[];
+}
+
+export interface FakeServices {
+  baseUrl: string;
+  trelloUrl: string;
+  confluenceUrl: string;
+  figmaUrl: string;
+  confluencePages: Map<string, FakeConfluencePage>;
+  close(): Promise<void>;
+}
+
+const FIGMA_PAGES = [
+  {
+    id: '0:1',
+    name: 'Reminder flow',
+    frames: [
+      { id: '1:1', name: 'Team list' },
+      { id: '1:2', name: 'Send a reminder' },
+    ],
+  },
+  { id: '0:2', name: 'Emails', frames: [{ id: '2:1', name: 'Reminder email' }] },
+];
+
+export async function startFakeServices(): Promise<FakeServices> {
+  const confluencePages = new Map<string, FakeConfluencePage>([
+    [
+      '100',
+      {
+        title: 'Spec: learner reminders',
+        version: 3,
+        storage: '<h2>Goal</h2><p>Managers remind late learners.</p>',
+        children: ['101', '102'],
+      },
+    ],
+    [
+      '101',
+      {
+        title: 'Rights',
+        version: 2,
+        storage:
+          '<p>Managers only.</p><ac:structured-macro ac:name="info"><ac:rich-text-body><p>Ask Legal.</p></ac:rich-text-body></ac:structured-macro>',
+        children: [],
+      },
+    ],
+    [
+      '102',
+      {
+        title: 'Rate limit',
+        version: 1,
+        storage: '<p>To define. See <a href="https://www.figma.com/design/FigKey1/Reminders?node-id=0-1">the mockups</a>.</p>',
+        children: [],
+      },
+    ],
+  ]);
+  let baseUrl = '';
+  const server = http.createServer(async (request, response) => {
+    const url = new URL(request.url ?? '/', 'http://localhost');
+    const send = (status: number, body: unknown, type = 'application/json') => {
+      response.writeHead(status, { 'Content-Type': type });
+      response.end(typeof body === 'string' ? body : JSON.stringify(body));
+    };
+    const body = await readBody(request);
+
+    if (url.pathname.startsWith('/trello/1/')) {
+      if (url.searchParams.get('token') !== VALID_TOKEN) return send(401, 'invalid token', 'text/plain');
+      const route = url.pathname.slice('/trello/1'.length);
+      if (route === '/members/me') return send(200, { fullName: 'Demo User', username: 'demo' });
+      if (route === '/members/me/boards') return send(200, [{ id: 'board-1', name: 'Paths squad' }]);
+      if (route === '/members/me/cards') {
+        return send(200, [
+          { name: 'Older card', shortUrl: 'https://trello.com/c/Old1', idBoard: 'board-1', dateLastActivity: '2026-12-01T10:00:00.000Z' },
+          {
+            name: 'Learner reminders by manager',
+            shortUrl: 'https://trello.com/c/Rem1',
+            idBoard: 'board-1',
+            dateLastActivity: '2026-12-12T10:00:00.000Z',
+          },
+        ]);
+      }
+      if (route.startsWith('/cards/')) {
+        return send(200, {
+          name: 'Learner reminders by manager',
+          desc: 'Managers send a reminder to late learners.',
+          url: 'https://trello.com/c/Rem1/1-learner-reminders',
+          labels: [{ name: 'DRI' }, { name: '' }],
+          checklists: [
+            {
+              name: 'Specs',
+              checkItems: [
+                { name: 'Rights', state: 'complete' },
+                { name: 'Rate limit', state: 'incomplete' },
+              ],
+            },
+          ],
+          actions: [
+            { memberCreator: { fullName: 'Bea' }, date: '2026-12-11', data: { text: 'Second comment' } },
+            { memberCreator: { fullName: 'Al' }, date: '2026-12-10', data: { text: 'First comment' } },
+          ],
+        });
+      }
+    }
+
+    if (url.pathname.startsWith('/confluence/wiki/api/v2/pages/')) {
+      if (!request.headers.authorization?.startsWith('Basic ')) return send(401, { message: 'no auth' });
+      const [pageId = '', suffix] = url.pathname.slice('/confluence/wiki/api/v2/pages/'.length).split('/');
+      const page = confluencePages.get(pageId);
+      if (!page) return send(404, { message: 'not found' });
+      if (suffix === 'children') return send(200, { results: page.children.map((id) => ({ id })), _links: {} });
+      if (request.method === 'PUT') {
+        const update = JSON.parse(body) as { title: string; version: { number: number }; body: { value: string } };
+        if (update.version.number !== page.version + 1) return send(409, { message: 'version conflict' });
+        confluencePages.set(pageId, { ...page, title: update.title, version: update.version.number, storage: update.body.value });
+        return send(200, { id: pageId });
+      }
+      return send(200, {
+        id: pageId,
+        title: page.title,
+        version: { number: page.version },
+        body: { storage: { value: page.storage } },
+        _links: { webui: `/spaces/P/pages/${pageId}` },
+      });
+    }
+
+    if (url.pathname.startsWith('/figma/v1/')) {
+      if (request.headers['x-figma-token'] !== VALID_TOKEN) return send(403, { status: 403, err: 'Invalid token' });
+      const route = url.pathname.slice('/figma/v1'.length);
+      if (route === '/me') return send(200, { handle: 'demo', email: 'demo@example.com' });
+      if (route.startsWith('/images/')) {
+        const ids = (url.searchParams.get('ids') ?? '').split(',');
+        return send(200, { images: Object.fromEntries(ids.map((id) => [id, `${baseUrl}/figma-images/${encodeURIComponent(id)}.svg`])) });
+      }
+      if (route.startsWith('/files/')) {
+        return send(200, {
+          name: 'Reminders',
+          document: {
+            id: '0:0',
+            name: 'Document',
+            type: 'DOCUMENT',
+            children: FIGMA_PAGES.map((page) => ({
+              id: page.id,
+              name: page.name,
+              type: 'CANVAS',
+              children: page.frames.map((frame) => ({ ...frame, type: 'FRAME', absoluteBoundingBox: { width: 1440, height: 900 } })),
+            })),
+          },
+        });
+      }
+    }
+
+    if (url.pathname.startsWith('/figma-images/')) {
+      const frameId = decodeURIComponent(url.pathname.slice('/figma-images/'.length, -'.svg'.length));
+      const frame = FIGMA_PAGES.flatMap((page) => page.frames).find((candidate) => candidate.id === frameId);
+      return send(200, buildMockupSvg(frame?.name ?? frameId), 'image/svg+xml');
+    }
+    return send(404, { message: `No fake route for ${url.pathname}` });
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  return {
+    baseUrl,
+    trelloUrl: `${baseUrl}/trello/1`,
+    confluenceUrl: `${baseUrl}/confluence`,
+    figmaUrl: `${baseUrl}/figma/v1`,
+    confluencePages,
+    close: () =>
+      new Promise((resolve) => {
+        server.closeAllConnections();
+        server.close(() => resolve());
+      }),
+  };
+}
+
+function readBody(request: http.IncomingMessage): Promise<string> {
+  return new Promise((resolve) => {
+    let body = '';
+    request.on('data', (chunk: Buffer) => (body += chunk.toString()));
+    request.on('end', () => resolve(body));
+  });
+}
+
+function buildMockupSvg(title: string): string {
+  const rows = [0, 1, 2, 3]
+    .map(
+      (index) =>
+        `<rect x="300" y="${220 + index * 120}" width="1040" height="96" rx="12" fill="#ffffff" stroke="#e1e4ea"/><circle cx="360" cy="${268 + index * 120}" r="26" fill="#d9e3ff"/><rect x="410" y="${250 + index * 120}" width="${360 - index * 40}" height="16" rx="8" fill="#c7ccd6"/><rect x="410" y="${280 + index * 120}" width="220" height="12" rx="6" fill="#e1e4ea"/><rect x="1160" y="${248 + index * 120}" width="140" height="40" rx="8" fill="#3d6df5"/>`,
+    )
+    .join('');
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900"><rect width="1440" height="900" fill="#f5f6f8"/><rect width="1440" height="72" fill="#1f2a44"/><rect x="40" y="24" width="140" height="24" rx="6" fill="#3d6df5"/><rect x="0" y="72" width="240" height="828" fill="#ffffff" stroke="#e1e4ea"/><text x="300" y="160" font-family="Helvetica, Arial" font-size="40" font-weight="700" fill="#1f2a44">${title}</text>${rows}</svg>`;
+}

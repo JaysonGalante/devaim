@@ -1,0 +1,21 @@
+import type { ScheduledTask } from '../../../src/shared/contract/scheduling.ts';
+import { generateNumber } from './sequence.ts';
+
+export function generateScheduledTask(overrides: Partial<ScheduledTask> = {}): ScheduledTask {
+  const number = generateNumber();
+  return {
+    id: `task-${number}`,
+    name: `Task ${number}`,
+    prompt: `Prompt ${number}`,
+    schedule: { kind: 'weekly', days: [1], time: '12:00' },
+    projectId: null,
+    model: null,
+    variant: null,
+    isAutoApproved: false,
+    isEnabled: true,
+    createdAt: '2026-12-01T09:00:00.000Z',
+    lastScheduledFor: null,
+    lastRun: null,
+    ...overrides,
+  };
+}

@@ -1,0 +1,9 @@
+#!/bin/bash
+fixtures="$(cd "$(dirname "$0")/../fixtures/gh" && pwd)"
+case "$1 $2" in
+  "issue view") cat "$fixtures/issue-$3.json" ;;
+  "search issues") cat "$fixtures/assigned.json" ;;
+  "pr list") cat "$fixtures/pull-requests.json" ;;
+  "api user") echo "demo-user" ;;
+  *) echo "gh test double: unknown command $*" >&2; exit 1 ;;
+esac

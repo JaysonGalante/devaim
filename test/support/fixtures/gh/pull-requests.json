@@ -1,0 +1,20 @@
+[
+  {
+    "number": 201,
+    "title": "Bulk unlock: domain and API",
+    "headRefName": "dev-103-bulk-unlock-path-steps",
+    "baseRefName": "dev",
+    "url": "https://github.com/acme/demo/pull/201",
+    "isDraft": false,
+    "reviewDecision": "APPROVED"
+  },
+  {
+    "number": 202,
+    "title": "Bulk unlock: admin screen",
+    "headRefName": "dev-103-bulk-unlock-screen",
+    "baseRefName": "dev-103-bulk-unlock-path-steps",
+    "url": "https://github.com/acme/demo/pull/202",
+    "isDraft": true,
+    "reviewDecision": "REVIEW_REQUIRED"
+  }
+]

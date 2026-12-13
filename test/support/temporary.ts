@@ -1,0 +1,34 @@
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { after } from 'node:test';
+
+export function createTemporaryDirectory(prefix = 'devaim-test-'): string {
+  const directory = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), prefix)));
+  after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  return directory;
+}
+
+export function createDemoRepository(root: string): { repoPath: string; originPath: string; worktreeDir: string } {
+  const originPath = path.join(root, 'github.com', 'acme', 'demo.git');
+  const repoPath = path.join(root, 'repo');
+  const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, stdio: 'pipe' });
+  fs.mkdirSync(repoPath);
+  fs.mkdirSync(path.dirname(originPath), { recursive: true });
+  git(root, 'init', '-q', '--bare', originPath);
+  git(repoPath, 'init', '-q', '-b', 'dev');
+  git(repoPath, 'config', 'user.email', 'test@example.com');
+  git(repoPath, 'config', 'user.name', 'devaim test');
+  git(repoPath, 'remote', 'add', 'origin', originPath);
+  fs.mkdirSync(path.join(repoPath, 'src'));
+  fs.writeFileSync(path.join(repoPath, 'src', 'invite.ts'), 'export function inviteUsers(rows: string[]) {\n  return rows;\n}\n');
+  git(repoPath, 'add', '-A');
+  git(repoPath, 'commit', '-qm', 'Initial commit');
+  git(repoPath, 'push', '-q', 'origin', 'dev');
+  return { repoPath, originPath, worktreeDir: path.join(root, 'worktrees') };
+}
+
+export function runGit(cwd: string, ...args: string[]): string {
+  return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: 'pipe' });
+}
