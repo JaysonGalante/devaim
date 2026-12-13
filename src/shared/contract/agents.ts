@@ -1,0 +1,89 @@
+export interface ModelInfo {
+  id: string;
+  name: string;
+  providerId: string;
+  variants: string[];
+}
+
+export type ConnectorKind = 'mcp' | 'cli';
+
+export interface ConnectorSummary {
+  id: string;
+  kind: ConnectorKind;
+  name: string;
+  origin: string;
+  description: string;
+  enabled: boolean;
+}
+
+export interface ReviewSummary {
+  id: string;
+  label: string;
+  focus: string;
+  isAvailable: boolean;
+}
+
+export interface ModelProvider {
+  id: string;
+  label: string;
+  company: string;
+  loginHint: string;
+  connection: 'Signed in' | 'API key' | 'Environment variable' | null;
+  canLogOut: boolean;
+}
+
+export interface OllamaModel {
+  name: string;
+  sizeBytes: number;
+  parameterSize: string | null;
+  quantization: string | null;
+  modifiedAt: string;
+}
+
+export interface OllamaStatus {
+  isInstalled: boolean;
+  isRunning: boolean;
+  models: OllamaModel[];
+  pullingModels: string[];
+}
+
+export interface PullProgress {
+  name: string;
+  status: string;
+  completed: number | null;
+  total: number | null;
+  isDone?: boolean;
+}
+
+export interface McpServerSummary {
+  name: string;
+  origin: 'OpenCode' | 'Claude Code';
+  type: 'local' | 'remote';
+  target: string;
+  isEnabled: boolean;
+  canAuthenticate: boolean;
+}
+
+export interface RecommendedConnectorSummary {
+  id: string;
+  name: string;
+  description: string;
+  isAdded: boolean;
+}
+
+export interface SessionSummary {
+  id: string;
+  title: string;
+  directory: string;
+  updatedAt: string;
+  projectTitle: string | null;
+}
+
+export interface AccountsSummary {
+  claudeCode: { isInstalled: boolean; isLoggedIn: boolean; email?: string | null; organization?: string | null; plan?: string | null };
+  github: { isInstalled: boolean; isLoggedIn: boolean; login?: string };
+  googleCloud: { isInstalled: boolean; accounts: Array<{ email: string; isActive: boolean }> };
+  trello: { isConnected: boolean; name?: string; error?: string };
+  confluence: { isConfigured: boolean; site: string | null; email: string | null };
+  figma: { isConnected: boolean; name?: string; error?: string };
+}

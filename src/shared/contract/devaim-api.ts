@@ -1,0 +1,213 @@
+import type { Language } from '../i18n/translate.ts';
+import type {
+  AccountsSummary,
+  ConnectorSummary,
+  McpServerSummary,
+  ModelInfo,
+  ModelProvider,
+  OllamaStatus,
+  PullProgress,
+  RecommendedConnectorSummary,
+  ReviewSummary,
+  SessionSummary,
+} from './agents.ts';
+import type { ChangedFile, GitTree } from './git.ts';
+import type { ImportItemId, ImportResult, ImportScan } from './imports.ts';
+import type { AssignedIssues, IssuePreview } from './issues.ts';
+import type { ConfluenceTree, FigmaLink, FigmaMockups, MemoryList, NewMemory } from './knowledge.ts';
+import type {
+  DevaimFileChange,
+  FolderChanges,
+  FolderDraft,
+  Project,
+  ProjectChanges,
+  ProjectDraft,
+  ProjectFolder,
+  ProjectTypeLabels,
+  ProjectsAndFolders,
+} from './projects.ts';
+import type { TaskFields, TaskView } from './scheduling.ts';
+import type { Settings, SettingsChanges } from './settings.ts';
+import type { TerminalDataEvent, TerminalExitEvent, TerminalStartRequest, TerminalStartResult } from './terminals.ts';
+
+export interface AppState {
+  settings: Settings;
+  projects: Project[];
+  folders: ProjectFolder[];
+  projectTypes: ProjectTypeLabels;
+}
+
+export interface InvokeApi {
+  loadApp(): Promise<AppState>;
+  updateSettings(changes: SettingsChanges): Promise<Settings>;
+  listModels(refresh: boolean): Promise<ModelInfo[]>;
+
+  fetchIssuePreview(reference: string): Promise<IssuePreview>;
+  fetchAssignedIssues(): Promise<AssignedIssues>;
+  createProject(draft: ProjectDraft): Promise<Project>;
+  updateProject(projectId: string, changes: ProjectChanges): Promise<Project>;
+  refreshIssue(projectId: string): Promise<void>;
+  deleteProject(projectId: string): Promise<boolean>;
+  createFolder(draft: FolderDraft): Promise<ProjectFolder>;
+  updateFolder(folderId: string, changes: FolderChanges): Promise<ProjectFolder>;
+  deleteFolder(folderId: string): Promise<ProjectsAndFolders | null>;
+  revealProject(projectId: string): Promise<void>;
+  listConnectors(projectId: string): Promise<ConnectorSummary[]>;
+  listReviews(projectId: string): Promise<ReviewSummary[]>;
+
+  readDevaimFile(projectId: string, fileName: string): Promise<string | null>;
+  writeDevaimFile(projectId: string, fileName: string, content: string): Promise<void>;
+
+  listChanges(projectId: string): Promise<ChangedFile[]>;
+  fetchDiff(projectId: string, file: ChangedFile): Promise<string>;
+  fetchGitTree(projectId: string): Promise<GitTree>;
+
+  syncConfluence(projectId: string): Promise<ConfluenceTree | null>;
+  readConfluenceTree(projectId: string): Promise<ConfluenceTree | null>;
+  readConfluencePage(projectId: string, pageId: string): Promise<string | null>;
+  pushConfluencePage(projectId: string, pageId: string): Promise<ConfluenceTree | null>;
+  discardConfluenceChanges(projectId: string, pageId: string): Promise<ConfluenceTree | null>;
+
+  listFigmaLinks(projectId: string): Promise<FigmaLink[]>;
+  fetchFigmaMockups(link: FigmaLink): Promise<FigmaMockups>;
+
+  startTerminal(request: TerminalStartRequest): Promise<TerminalStartResult>;
+  stopTerminal(sessionId: string): Promise<void>;
+  sendToAgent(projectId: string, message: string): Promise<void>;
+
+  listTasks(): Promise<TaskView[]>;
+  createTask(fields: TaskFields): Promise<TaskView>;
+  updateTask(taskId: string, changes: Partial<TaskFields>): Promise<TaskView>;
+  deleteTask(taskId: string): Promise<boolean>;
+  runTask(taskId: string): Promise<void>;
+  readTaskLog(taskId: string): Promise<string | null>;
+
+  fetchAccounts(): Promise<AccountsSummary>;
+  logOutOfClaudeCode(): Promise<AccountsSummary>;
+  listModelProviders(): Promise<ModelProvider[]>;
+  logOutOfProvider(providerId: string): Promise<ModelProvider[]>;
+  fetchOllamaStatus(): Promise<OllamaStatus>;
+  pullOllamaModel(name: string): Promise<void>;
+  cancelOllamaPull(name: string): Promise<void>;
+  deleteOllamaModel(name: string): Promise<boolean>;
+  listMcpServers(): Promise<McpServerSummary[]>;
+  listRecommendedConnectors(): Promise<RecommendedConnectorSummary[]>;
+  addRecommendedConnector(connectorId: string): Promise<RecommendedConnectorSummary[]>;
+  listMemories(): Promise<MemoryList>;
+  readMemory(fileName: string): Promise<string>;
+  writeMemory(fileName: string, content: string): Promise<void>;
+  createMemory(memory: NewMemory): Promise<string>;
+  deleteMemory(fileName: string): Promise<boolean>;
+  listSessionHistory(): Promise<SessionSummary[]>;
+  deleteSession(sessionId: string, title: string): Promise<boolean>;
+  scanImport(): Promise<ImportScan>;
+  applyImport(itemIds: ImportItemId[]): Promise<ImportResult[] | null>;
+
+  openExternal(url: string): Promise<void>;
+}
+
+export interface SendApi {
+  writeTerminal(sessionId: string, data: string): void;
+  resizeTerminal(sessionId: string, cols: number, rows: number): void;
+}
+
+export interface DevaimEvents {
+  terminalData: TerminalDataEvent;
+  terminalExit: TerminalExitEvent;
+  projectUpdated: Project;
+  devaimFileChanged: DevaimFileChange;
+  taskUpdated: TaskView;
+  ollamaPullProgress: PullProgress;
+}
+
+export type EventApi = {
+  [Event in keyof DevaimEvents as `on${Capitalize<Event>}`]: (listener: (payload: DevaimEvents[Event]) => void) => () => void;
+};
+
+export type DevaimApi = InvokeApi & SendApi & EventApi & { appLanguage: Language };
+
+export type InvokeHandlers = {
+  [Method in keyof InvokeApi]: (
+    ...args: Parameters<InvokeApi[Method]>
+  ) => ReturnType<InvokeApi[Method]> | Awaited<ReturnType<InvokeApi[Method]>>;
+};
+
+export type SendHandlers = { [Method in keyof SendApi]: (...args: Parameters<SendApi[Method]>) => void };
+
+const INVOKE_METHOD_SET: Record<keyof InvokeApi, true> = {
+  loadApp: true,
+  updateSettings: true,
+  listModels: true,
+  fetchIssuePreview: true,
+  fetchAssignedIssues: true,
+  createProject: true,
+  updateProject: true,
+  refreshIssue: true,
+  deleteProject: true,
+  createFolder: true,
+  updateFolder: true,
+  deleteFolder: true,
+  revealProject: true,
+  listConnectors: true,
+  listReviews: true,
+  readDevaimFile: true,
+  writeDevaimFile: true,
+  listChanges: true,
+  fetchDiff: true,
+  fetchGitTree: true,
+  syncConfluence: true,
+  readConfluenceTree: true,
+  readConfluencePage: true,
+  pushConfluencePage: true,
+  discardConfluenceChanges: true,
+  listFigmaLinks: true,
+  fetchFigmaMockups: true,
+  startTerminal: true,
+  stopTerminal: true,
+  sendToAgent: true,
+  listTasks: true,
+  createTask: true,
+  updateTask: true,
+  deleteTask: true,
+  runTask: true,
+  readTaskLog: true,
+  fetchAccounts: true,
+  logOutOfClaudeCode: true,
+  listModelProviders: true,
+  logOutOfProvider: true,
+  fetchOllamaStatus: true,
+  pullOllamaModel: true,
+  cancelOllamaPull: true,
+  deleteOllamaModel: true,
+  listMcpServers: true,
+  listRecommendedConnectors: true,
+  addRecommendedConnector: true,
+  listMemories: true,
+  readMemory: true,
+  writeMemory: true,
+  createMemory: true,
+  deleteMemory: true,
+  listSessionHistory: true,
+  deleteSession: true,
+  scanImport: true,
+  applyImport: true,
+  openExternal: true,
+};
+const SEND_METHOD_SET: Record<keyof SendApi, true> = { writeTerminal: true, resizeTerminal: true };
+const EVENT_SET: Record<keyof DevaimEvents, true> = {
+  terminalData: true,
+  terminalExit: true,
+  projectUpdated: true,
+  devaimFileChanged: true,
+  taskUpdated: true,
+  ollamaPullProgress: true,
+};
+
+export const INVOKE_METHODS = Object.keys(INVOKE_METHOD_SET) as Array<keyof InvokeApi>;
+export const SEND_METHODS = Object.keys(SEND_METHOD_SET) as Array<keyof SendApi>;
+export const EVENT_NAMES = Object.keys(EVENT_SET) as Array<keyof DevaimEvents>;
+export const APP_LANGUAGE_CHANNEL = 'appLanguage';
+
+export function buildEventSubscriberName(event: keyof DevaimEvents): keyof EventApi {
+  return `on${event.charAt(0).toUpperCase()}${event.slice(1)}` as keyof EventApi;
+}

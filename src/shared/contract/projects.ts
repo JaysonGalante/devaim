@@ -1,0 +1,87 @@
+import type { Issue, IssueSource } from './issues.ts';
+
+export type ProjectType = 'bug' | 'dri' | 'feature';
+
+export type ProjectStatus = 'setting-up' | 'setup-failed' | 'ready';
+
+export interface IssueSummary {
+  source: IssueSource;
+  key: string;
+  number: number | null;
+  title: string;
+  url: string;
+}
+
+export interface Project {
+  id: string;
+  type: ProjectType;
+  issue: IssueSummary;
+  branch: string;
+  worktreePath: string;
+  model: string | null;
+  variant: string | null;
+  isAutoMode: boolean;
+  disabledConnectors: string[];
+  confluencePageId: string | null;
+  agentSessionId: string | null;
+  chosenFixId: string | null;
+  status: ProjectStatus;
+  folderId: string | null;
+  createdAt: string;
+}
+
+export interface ProjectTypeLabel {
+  label: string;
+  description: string;
+}
+
+export type ProjectTypeLabels = Record<ProjectType, ProjectTypeLabel>;
+
+export interface ProjectDraft {
+  issue: Issue;
+  type: ProjectType;
+  branch: string;
+  model: string | null;
+  variant: string | null;
+  confluencePageUrl?: string;
+  folderId?: string | null;
+}
+
+export interface ProjectChanges {
+  model?: string | null;
+  variant?: string | null;
+  isAutoMode?: boolean;
+  disabledConnectors?: string[];
+  chosenFixId?: string | null;
+  status?: 'ready';
+  confluencePageUrl?: string;
+  folderId?: string | null;
+}
+
+export interface ProjectFolder {
+  id: string;
+  name: string;
+  parentId: string | null;
+  createdAt: string;
+}
+
+export interface FolderDraft {
+  name: string;
+  parentId: string | null;
+}
+
+export interface FolderChanges {
+  name?: string;
+  parentId?: string | null;
+}
+
+export interface ProjectsAndFolders {
+  projects: Project[];
+  folders: ProjectFolder[];
+}
+
+export interface DevaimFileChange {
+  projectId: string;
+  fileName: string;
+  content: string | null;
+}

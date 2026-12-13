@@ -1,0 +1,25 @@
+import type { Language } from '../i18n/translate.ts';
+
+export type SecretName = 'trelloToken' | 'confluenceApiToken' | 'figmaToken';
+
+export interface EditableSettings {
+  repoPath: string;
+  worktreeDir: string;
+  baseBranch: string;
+  setupCommand: string;
+  defaultModel: string | null;
+  defaultVariant: string | null;
+  trelloApiKey: string;
+  confluenceSiteUrl: string;
+  confluenceEmail: string;
+  agentLanguage: string;
+  shareMemoriesWithAgents: boolean;
+  defaultAutoMode: boolean;
+  appLanguage: Language;
+}
+
+export interface Settings extends EditableSettings {
+  savedSecrets: Record<SecretName, boolean>;
+}
+
+export type SettingsChanges = Partial<EditableSettings> & { secrets?: Partial<Record<SecretName, string>> };

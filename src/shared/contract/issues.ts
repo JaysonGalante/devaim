@@ -1,0 +1,43 @@
+import type { TranslatableText } from '../errors.ts';
+import type { ProjectType } from './projects.ts';
+
+export type IssueSource = 'github' | 'trello';
+
+export interface IssueComment {
+  author: string;
+  createdAt: string;
+  body: string;
+}
+
+export interface Issue {
+  source: IssueSource;
+  key: string;
+  number: number | null;
+  title: string;
+  url: string;
+  labels: string[];
+  body: string;
+  comments: IssueComment[];
+}
+
+export interface IssuePreview {
+  issue: Issue;
+  branchSuggestions: Record<ProjectType, string>;
+}
+
+export interface AssignedItem {
+  reference: string;
+  title: string;
+  context: string;
+  updatedAt: string;
+}
+
+export interface AssignedSource {
+  items: AssignedItem[];
+  error: TranslatableText | null;
+}
+
+export interface AssignedIssues {
+  github: AssignedSource;
+  trello: AssignedSource;
+}
