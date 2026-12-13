@@ -1,0 +1,103 @@
+import type { ReviewSummary } from '../../shared/contract/agents.ts';
+import type { Project } from '../../shared/contract/projects.ts';
+import { devaim } from '../shared/api.ts';
+import { buildButton, buildErrorText, buildPill, buildToolbar, h, setChildren } from '../shared/dom.ts';
+import { t } from '../shared/i18n.ts';
+import { createMarkdownFilePanel } from '../shared/markdown-panels.ts';
+import type { Panel } from '../shared/panel.ts';
+import { type TerminalPanel, createTerminalPanel } from '../shared/terminal-panel.ts';
+
+export function createReviewPanel(project: Project): Panel {
+  const terminals = new Map<string, TerminalPanel>();
+  let reviews: ReviewSummary[] = [];
+  let selectedReviewId: string | null = null;
+  let disposeViewer: (() => void | Promise<void>) | undefined;
+  const list = h('div', { class: 'review-list' });
+  const viewer = h(
+    'div',
+    { class: 'review-viewer' },
+    h('p', { class: 'empty-state' }, t('Run a review to follow its session here, or open its report.')),
+  );
+  const element = h(
+    'div',
+    { class: 'review-panel' },
+    buildToolbar(
+      t('Reviews'),
+      h('span', { class: 'muted' }, t('Each review runs in its own OpenCode session, apart from the main agent.')),
+    ),
+    list,
+    viewer,
+  );
+  devaim
+    .listReviews(project.id)
+    .then((loadedReviews) => {
+      reviews = loadedReviews;
+      renderList();
+    })
+    .catch((error: unknown) => setChildren(list, buildErrorText(error)));
+  return { element, onShow: () => (selectedReviewId ? terminals.get(selectedReviewId)?.onShow() : undefined) };
+
+  function renderList(): void {
+    setChildren(list, reviews.map(buildReviewRow));
+  }
+
+  function buildReviewRow(review: ReviewSummary): HTMLElement {
+    const terminal = terminals.get(review.id);
+    const isRunning = Boolean(terminal?.isRunning());
+    const state = !terminal ? t('Not run') : isRunning ? t('Running') : t('Finished');
+    return h(
+      'article',
+      { class: `review-row${review.id === selectedReviewId ? ' is-selected' : ''}` },
+      h(
+        'div',
+        { class: 'review-text' },
+        h('h4', { class: 'review-title' }, t(review.label)),
+        h('p', { class: 'muted' }, review.isAvailable ? t(review.focus) : t('The skill is not installed on this machine.')),
+      ),
+      buildPill(state, isRunning ? 'accent' : undefined),
+      h(
+        'div',
+        { class: 'review-actions' },
+        buildButton(terminal ? t('Run again') : t('Run'), () => runReview(review), { disabled: !review.isAvailable }),
+        buildButton(t('Session'), () => showSession(review.id), { variant: 'quiet', disabled: !terminal }),
+        buildButton(t('Report'), () => showReport(review), { variant: 'quiet' }),
+      ),
+    );
+  }
+
+  async function runReview(review: ReviewSummary): Promise<void> {
+    if (!terminals.has(review.id)) {
+      const terminal = createTerminalPanel({ projectId: project.id, kind: `review:${review.id}` });
+      terminal.onExit(renderList);
+      terminals.set(review.id, terminal);
+    }
+    showSession(review.id);
+    await terminals.get(review.id)?.restart();
+    renderList();
+  }
+
+  function showSession(reviewId: string): void {
+    const terminal = terminals.get(reviewId);
+    if (!terminal) return;
+    replaceViewer(reviewId, terminal.element);
+    terminal.onShow();
+  }
+
+  function showReport(review: ReviewSummary): void {
+    const report = createMarkdownFilePanel({
+      projectId: project.id,
+      fileName: `reviews/${review.id}.md`,
+      title: t('{review} report', { review: t(review.label) }),
+      emptyText: t('No report yet. Run the review first.'),
+    });
+    replaceViewer(review.id, report.element, report.dispose);
+  }
+
+  function replaceViewer(reviewId: string, content: HTMLElement, dispose?: () => void | Promise<void>): void {
+    disposeViewer?.();
+    disposeViewer = dispose;
+    selectedReviewId = reviewId;
+    setChildren(viewer, content);
+    renderList();
+  }
+}

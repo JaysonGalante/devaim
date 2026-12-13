@@ -1,0 +1,301 @@
+import type { Project, ProjectFolder, ProjectTypeLabels } from '../../shared/contract/projects.ts';
+import { type FolderNode, type FolderTree, buildFolderTree, collectDescendantIds, listFolderPathIds } from '../../shared/folder-tree.ts';
+import { buildPill, h, setChildren } from '../shared/dom.ts';
+import { formatIssueReference } from '../shared/format.ts';
+import { t } from '../shared/i18n.ts';
+import { type IconName, buildIcon } from '../shared/icons.ts';
+import { readStoredValue, storeValue } from '../shared/local-preferences.ts';
+import { type MenuItem, openMenu } from '../shared/menu.ts';
+
+export type Selection = string | 'tasks' | 'settings' | 'help' | null;
+
+export const VIEW_SELECTIONS = ['tasks', 'settings', 'help'];
+
+export interface SidebarItem {
+  kind: 'project' | 'folder';
+  id: string;
+}
+
+export interface SidebarActions {
+  select(selection: Selection): void;
+  createProject(folderId: string | null): void;
+  createFolder(parentId: string | null): void;
+  renameFolder(folder: ProjectFolder): void;
+  deleteFolder(folder: ProjectFolder): void;
+  moveItem(item: SidebarItem, folderId: string | null): void;
+  chooseDestination(item: SidebarItem): void;
+}
+
+export interface SidebarState {
+  projects: Project[];
+  folders: ProjectFolder[];
+  selection: Selection;
+}
+
+const COLLAPSED_FOLDERS_KEY = 'collapsedFolders';
+
+export function createProjectSidebar({ projectTypes, actions }: { projectTypes: ProjectTypeLabels; actions: SidebarActions }) {
+  const collapsedFolderIds = new Set(readCollapsedFolderIds());
+  let state: SidebarState = { projects: [], folders: [], selection: null };
+  let draggedItem: SidebarItem | null = null;
+
+  const list = h('nav', {
+    class: 'project-list',
+    'aria-label': t('Projects'),
+    onDragover: (event: DragEvent) => allowDrop(event, null, list),
+    onDragleave: (event: DragEvent) => clearDropTarget(event, list),
+    onDrop: (event: DragEvent) => drop(event, null, list),
+  });
+  const collapseAllButton = buildIconButton('collapse-all', t('Collapse all folders'), toggleAllFolders);
+  const viewButtons = new Map(
+    [
+      ['tasks', t('Scheduled tasks')],
+      ['settings', t('Settings')],
+      ['help', t('Help')],
+    ].map(([view = '', label]) => [
+      view,
+      h('button', { class: 'sidebar-nav-item', type: 'button', onClick: () => actions.select(view) }, label),
+    ]),
+  );
+  const element = h(
+    'aside',
+    { class: 'sidebar' },
+    h(
+      'div',
+      { class: 'sidebar-header' },
+      h('span', { class: 'sidebar-title' }, t('Projects')),
+      h(
+        'div',
+        { class: 'sidebar-actions' },
+        collapseAllButton,
+        buildIconButton('folder-plus', t('New folder'), () => actions.createFolder(null)),
+        buildIconButton('plus', t('New project'), () => actions.createProject(null)),
+      ),
+    ),
+    list,
+    h('div', { class: 'sidebar-footer' }, [...viewButtons.values()]),
+  );
+
+  return { element, render, revealFolder };
+
+  function render(nextState: SidebarState): void {
+    state = nextState;
+    for (const [view, button] of viewButtons) {
+      button.classList.toggle('is-selected', state.selection === view);
+      button.setAttribute('aria-current', state.selection === view ? 'page' : 'false');
+    }
+    updateCollapseAllButton();
+    setChildren(
+      list,
+      state.projects.length === 0 && state.folders.length === 0
+        ? h('p', { class: 'sidebar-empty' }, t('No project yet. Create one from a GitHub issue or a Trello card.'))
+        : buildGroup(buildFolderTree(state.folders, state.projects), { depth: 0, folderId: null }),
+    );
+  }
+
+  function revealFolder(folderId: string | null): void {
+    for (const pathFolderId of listFolderPathIds(state.folders, folderId)) collapsedFolderIds.delete(pathFolderId);
+    saveCollapsedFolderIds();
+  }
+
+  function buildGroup(level: FolderTree, { depth, folderId }: { depth: number; folderId: string | null }): HTMLUListElement {
+    return h(
+      'ul',
+      { class: 'tree-group' },
+      level.folders.map((node) => buildFolderItem(node, depth)),
+      level.projects.map((project) => buildProjectItem(project, { depth, folderId })),
+    );
+  }
+
+  function buildFolderItem(node: FolderNode, depth: number): HTMLLIElement {
+    const { folder } = node;
+    const group = buildGroup(node, { depth: depth + 1, folderId: folder.id });
+    group.id = `folder-group-${folder.id}`;
+    group.hidden = collapsedFolderIds.has(folder.id);
+    const toggle = h(
+      'button',
+      { class: 'folder-toggle', type: 'button', 'aria-expanded': String(!group.hidden), 'aria-controls': group.id, onClick: toggleFolder },
+      buildIcon('chevron'),
+      buildIcon('folder'),
+      h('span', { class: 'folder-name' }, folder.name),
+      h('span', { class: 'folder-count', title: t('{count} projects', { count: node.projectCount }) }, String(node.projectCount)),
+    );
+    const row = buildRow(
+      { item: { kind: 'folder', id: folder.id }, dropFolderId: folder.id, depth },
+      toggle,
+      buildMenuButton(t('Actions for {name}', { name: folder.name }), [
+        { label: t('New project here'), onSelect: () => actions.createProject(folder.id) },
+        { label: t('New subfolder'), onSelect: () => actions.createFolder(folder.id) },
+        { label: t('Rename'), onSelect: () => actions.renameFolder(folder) },
+        { label: t('Move to…'), onSelect: () => actions.chooseDestination({ kind: 'folder', id: folder.id }) },
+        { label: t('Delete folder'), onSelect: () => actions.deleteFolder(folder), isDanger: true },
+      ]),
+    );
+    updateSelectionMarker();
+    return h('li', { class: 'tree-item' }, row, group);
+
+    function toggleFolder(): void {
+      group.hidden = !group.hidden;
+      toggle.setAttribute('aria-expanded', String(!group.hidden));
+      if (group.hidden) collapsedFolderIds.add(folder.id);
+      else collapsedFolderIds.delete(folder.id);
+      saveCollapsedFolderIds();
+      updateSelectionMarker();
+      updateCollapseAllButton();
+    }
+
+    function updateSelectionMarker(): void {
+      row.classList.toggle('contains-selection', group.hidden && containsProject(node, state.selection));
+    }
+  }
+
+  function buildProjectItem(project: Project, { depth, folderId }: { depth: number; folderId: string | null }): HTMLLIElement {
+    const isSelected = project.id === state.selection;
+    const row = buildRow(
+      { item: { kind: 'project', id: project.id }, dropFolderId: folderId, depth },
+      h(
+        'button',
+        { class: 'project-item', type: 'button', 'aria-current': isSelected ? 'page' : 'false', onClick: () => actions.select(project.id) },
+        h('span', { class: `type-marker type-${project.type}`, 'aria-hidden': 'true' }),
+        h(
+          'span',
+          { class: 'project-item-text' },
+          h('span', { class: 'project-item-title' }, project.issue.title),
+          h('span', { class: 'project-item-meta' }, `${t(projectTypes[project.type].label)} · ${formatIssueReference(project.issue)}`),
+        ),
+        project.status === 'setting-up' ? buildPill(t('Setup')) : null,
+        project.status === 'setup-failed' ? buildPill(t('Failed'), 'danger') : null,
+      ),
+      buildMenuButton(t('Actions for {name}', { name: project.issue.title }), [
+        { label: t('Move to…'), onSelect: () => actions.chooseDestination({ kind: 'project', id: project.id }) },
+      ]),
+    );
+    row.classList.toggle('is-selected', isSelected);
+    return h('li', { class: 'tree-item' }, row);
+  }
+
+  function buildRow(
+    { item, dropFolderId, depth }: { item: SidebarItem; dropFolderId: string | null; depth: number },
+    ...children: HTMLElement[]
+  ): HTMLDivElement {
+    const row = h(
+      'div',
+      {
+        class: `tree-row ${item.kind}-row`,
+        draggable: 'true',
+        onDragstart: (event: DragEvent) => startDrag(event, item),
+        onDragend: endDrag,
+        onDragover: (event: DragEvent) => allowDrop(event, dropFolderId, row),
+        onDragleave: (event: DragEvent) => clearDropTarget(event, row),
+        onDrop: (event: DragEvent) => drop(event, dropFolderId, row),
+      },
+      children,
+    );
+    row.style.setProperty('--depth', String(depth));
+    return row;
+  }
+
+  function startDrag(event: DragEvent, item: SidebarItem): void {
+    event.stopPropagation();
+    draggedItem = item;
+    if (!event.dataTransfer) return;
+    event.dataTransfer.setData('text/plain', item.id);
+    event.dataTransfer.effectAllowed = 'move';
+  }
+
+  function endDrag(): void {
+    draggedItem = null;
+    for (const target of element.querySelectorAll('.is-drop-target')) target.classList.remove('is-drop-target');
+  }
+
+  function allowDrop(event: DragEvent, folderId: string | null, target: HTMLElement): void {
+    if (!draggedItem) return;
+    event.stopPropagation();
+    if (!canMoveInto(draggedItem, folderId)) return;
+    event.preventDefault();
+    target.classList.add('is-drop-target');
+  }
+
+  function clearDropTarget(event: DragEvent, target: HTMLElement): void {
+    if (!target.contains(event.relatedTarget as Node | null)) target.classList.remove('is-drop-target');
+  }
+
+  function drop(event: DragEvent, folderId: string | null, target: HTMLElement): void {
+    target.classList.remove('is-drop-target');
+    const item = draggedItem;
+    if (!item) return;
+    event.stopPropagation();
+    if (!canMoveInto(item, folderId)) return;
+    event.preventDefault();
+    endDrag();
+    actions.moveItem(item, folderId);
+  }
+
+  function canMoveInto(item: SidebarItem, folderId: string | null): boolean {
+    if (findCurrentFolderId(item) === folderId) return false;
+    if (item.kind === 'project' || folderId === null) return true;
+    return folderId !== item.id && !collectDescendantIds(state.folders, item.id).includes(folderId);
+  }
+
+  function findCurrentFolderId(item: SidebarItem): string | null {
+    if (item.kind === 'project') return state.projects.find((project) => project.id === item.id)?.folderId ?? null;
+    return state.folders.find((folder) => folder.id === item.id)?.parentId ?? null;
+  }
+
+  function toggleAllFolders(): void {
+    if (isAnyFolderExpanded()) for (const folder of state.folders) collapsedFolderIds.add(folder.id);
+    else collapsedFolderIds.clear();
+    saveCollapsedFolderIds();
+    render(state);
+  }
+
+  function updateCollapseAllButton(): void {
+    const label = isAnyFolderExpanded() ? t('Collapse all folders') : t('Expand all folders');
+    collapseAllButton.hidden = state.folders.length === 0;
+    collapseAllButton.title = label;
+    collapseAllButton.setAttribute('aria-label', label);
+    setChildren(collapseAllButton, buildIcon(isAnyFolderExpanded() ? 'collapse-all' : 'expand-all'));
+  }
+
+  function isAnyFolderExpanded(): boolean {
+    return state.folders.some((folder) => !collapsedFolderIds.has(folder.id));
+  }
+
+  function saveCollapsedFolderIds(): void {
+    storeValue(COLLAPSED_FOLDERS_KEY, JSON.stringify([...collapsedFolderIds]));
+  }
+}
+
+function buildIconButton(icon: IconName, label: string, onClick: () => void): HTMLButtonElement {
+  return h('button', { class: 'icon-button', type: 'button', title: label, 'aria-label': label, onClick }, buildIcon(icon));
+}
+
+function buildMenuButton(label: string, items: MenuItem[]): HTMLButtonElement {
+  const button = h(
+    'button',
+    {
+      class: 'row-menu-button',
+      type: 'button',
+      title: label,
+      'aria-label': label,
+      'aria-haspopup': 'menu',
+      'aria-expanded': 'false',
+      onClick: () => openMenu(button, items),
+    },
+    buildIcon('more'),
+  );
+  return button;
+}
+
+function containsProject(node: FolderTree, projectId: string | null): boolean {
+  return node.projects.some((project) => project.id === projectId) || node.folders.some((child) => containsProject(child, projectId));
+}
+
+function readCollapsedFolderIds(): string[] {
+  try {
+    const storedIds: unknown = JSON.parse(readStoredValue(COLLAPSED_FOLDERS_KEY) ?? '[]');
+    return Array.isArray(storedIds) ? storedIds.filter((id): id is string => typeof id === 'string') : [];
+  } catch {
+    return [];
+  }
+}

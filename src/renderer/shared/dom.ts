@@ -1,0 +1,169 @@
+import { formatError } from './format.ts';
+import { t } from './i18n.ts';
+
+export type Child = Node | string | number | null | undefined | false | Child[];
+export type Tone = 'success' | 'warning' | 'danger' | 'accent' | 'neutral';
+
+type Props = Record<string, unknown>;
+
+const PROPERTY_NAMES = new Set(['value', 'checked', 'disabled', 'hidden', 'selected']);
+
+export function h<Tag extends keyof HTMLElementTagNameMap>(
+  tag: Tag,
+  props: Props | null = {},
+  ...children: Child[]
+): HTMLElementTagNameMap[Tag] {
+  const element = document.createElement(tag);
+  element.append(...filterRenderable(children));
+  for (const [name, value] of Object.entries(props ?? {})) {
+    if (value === null || value === undefined || value === false) continue;
+    if (name.startsWith('on') && typeof value === 'function') element.addEventListener(name.slice(2).toLowerCase(), value as EventListener);
+    else if (name === 'class') element.className = String(value);
+    else if (PROPERTY_NAMES.has(name)) Object.assign(element, { [name]: value });
+    else element.setAttribute(name, value === true ? '' : String(value));
+  }
+  return element;
+}
+
+export function setChildren(element: Element, ...children: Child[]): void {
+  element.replaceChildren(...filterRenderable(children));
+}
+
+export function buildButton(
+  label: Child,
+  onClick: (event: MouseEvent) => void,
+  {
+    variant = 'default',
+    size = 'small',
+    disabled = false,
+    title,
+    ariaLabel,
+    type = 'button',
+  }: {
+    variant?: 'default' | 'primary' | 'quiet' | 'danger-quiet';
+    size?: 'small' | 'regular';
+    disabled?: boolean;
+    title?: string | null;
+    ariaLabel?: string;
+    type?: 'button' | 'submit';
+  } = {},
+): HTMLButtonElement {
+  const classes = ['button', variant !== 'default' && `button-${variant}`, size === 'small' && 'button-small'].filter(Boolean).join(' ');
+  return h('button', { class: classes, type, disabled, title, 'aria-label': ariaLabel, onClick }, label);
+}
+
+export function buildPill(label: Child, tone?: Tone): HTMLSpanElement {
+  return h('span', { class: tone ? `pill tone-${tone}` : 'pill' }, label);
+}
+
+export function buildCard(
+  { title, count, actions = [], label }: { title?: Child; count?: Child; actions?: Child[]; label?: string },
+  ...children: Child[]
+): HTMLElement {
+  return h(
+    'section',
+    { class: 'card', 'aria-label': label },
+    title
+      ? h(
+          'div',
+          { class: 'card-header' },
+          h('h3', { class: 'card-title' }, title, count !== undefined && count !== null ? h('span', { class: 'card-count' }, count) : null),
+          actions,
+        )
+      : null,
+    children,
+  );
+}
+
+export function buildViewHeader({
+  title,
+  description,
+  actions = [],
+}: {
+  title: Child;
+  description?: Child;
+  actions?: Child[];
+}): HTMLElement {
+  return h(
+    'header',
+    { class: 'workspace-header' },
+    h(
+      'div',
+      { class: 'workspace-heading' },
+      h('h1', { class: 'workspace-title' }, title),
+      description ? h('p', { class: 'muted' }, description) : null,
+    ),
+    h('div', { class: 'workspace-actions' }, actions),
+  );
+}
+
+export function buildSwitch({
+  id,
+  label,
+  hint,
+  checked,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  hint?: string;
+  checked: boolean;
+  onChange(checked: boolean): void;
+}): HTMLElement {
+  return h(
+    'div',
+    { class: 'card switch-row' },
+    h(
+      'label',
+      { for: id, class: 'connector-text' },
+      h('span', { class: 'connector-name' }, label),
+      hint ? h('span', { class: 'muted' }, hint) : null,
+    ),
+    h('input', {
+      id,
+      class: 'switch',
+      type: 'checkbox',
+      role: 'switch',
+      checked,
+      onChange: (event: Event) => onChange((event.target as HTMLInputElement).checked),
+    }),
+  );
+}
+
+export function buildToolbar(title: Child, ...actions: Child[]): HTMLDivElement {
+  return h(
+    'div',
+    { class: 'panel-toolbar' },
+    h('span', { class: 'panel-toolbar-title' }, title),
+    h('div', { class: 'toolbar-actions' }, actions),
+  );
+}
+
+export function buildMutedText(content: Child): HTMLParagraphElement {
+  return h('p', { class: 'muted' }, content);
+}
+
+export function buildErrorText(error: unknown): HTMLParagraphElement {
+  return h('p', { class: 'form-error', role: 'alert' }, formatError(error));
+}
+
+export async function renderLoaded<Data>(
+  element: Element,
+  load: () => Promise<Data>,
+  render: (data: Data) => Child,
+  loadingText = t('Loading…'),
+): Promise<void> {
+  setChildren(element, buildMutedText(loadingText));
+  try {
+    setChildren(element, render(await load()));
+  } catch (error) {
+    setChildren(element, buildErrorText(error));
+  }
+}
+
+function filterRenderable(children: Child[]): Array<Node | string> {
+  return children
+    .flat(Infinity as 1)
+    .filter((child): child is Node | string | number => child !== null && child !== undefined && child !== false)
+    .map((child) => (typeof child === 'number' ? String(child) : child));
+}

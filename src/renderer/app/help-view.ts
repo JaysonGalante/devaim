@@ -1,0 +1,63 @@
+import bugInvestigationEn from '../../../docs/help/en/bug-investigation.md';
+import driProjectEn from '../../../docs/help/en/dri-project.md';
+import featureImplementationEn from '../../../docs/help/en/feature-implementation.md';
+import gettingStartedEn from '../../../docs/help/en/getting-started.md';
+import projectsEn from '../../../docs/help/en/projects.md';
+import scheduledTasksEn from '../../../docs/help/en/scheduled-tasks.md';
+import settingsEn from '../../../docs/help/en/settings.md';
+import troubleshootingEn from '../../../docs/help/en/troubleshooting.md';
+import bugInvestigationFr from '../../../docs/help/fr/bug-investigation.md';
+import driProjectFr from '../../../docs/help/fr/dri-project.md';
+import featureImplementationFr from '../../../docs/help/fr/feature-implementation.md';
+import gettingStartedFr from '../../../docs/help/fr/getting-started.md';
+import projectsFr from '../../../docs/help/fr/projects.md';
+import scheduledTasksFr from '../../../docs/help/fr/scheduled-tasks.md';
+import settingsFr from '../../../docs/help/fr/settings.md';
+import troubleshootingFr from '../../../docs/help/fr/troubleshooting.md';
+import type { Language } from '../../shared/i18n/translate.ts';
+import { buildViewHeader, h } from '../shared/dom.ts';
+import { getLanguage, t } from '../shared/i18n.ts';
+import { renderMarkdown, routeLinksToBrowser } from '../shared/markdown.ts';
+import { type View, createSectionedView } from '../shared/sectioned-view.ts';
+
+const HELP_DIRECTORY_URL = new URL('../../docs/help/', window.location.href);
+
+const HELP_PAGES: Array<{ id: string; label: string; content: Record<Language, string> }> = [
+  { id: 'getting-started', label: t('Getting started'), content: { en: gettingStartedEn, fr: gettingStartedFr } },
+  { id: 'projects', label: t('Projects'), content: { en: projectsEn, fr: projectsFr } },
+  { id: 'bug-investigation', label: t('Bug investigation'), content: { en: bugInvestigationEn, fr: bugInvestigationFr } },
+  { id: 'dri-project', label: t('DRI project'), content: { en: driProjectEn, fr: driProjectFr } },
+  {
+    id: 'feature-implementation',
+    label: t('Feature implementation'),
+    content: { en: featureImplementationEn, fr: featureImplementationFr },
+  },
+  { id: 'scheduled-tasks', label: t('Scheduled tasks'), content: { en: scheduledTasksEn, fr: scheduledTasksFr } },
+  { id: 'settings', label: t('Settings'), content: { en: settingsEn, fr: settingsFr } },
+  { id: 'troubleshooting', label: t('Troubleshooting'), content: { en: troubleshootingEn, fr: troubleshootingFr } },
+];
+
+export function createHelpView(): View {
+  return createSectionedView({
+    header: buildViewHeader({ title: t('Help'), description: t('How to use devaim, page by page.') }),
+    navLabel: t('Help pages'),
+    storageKey: 'helpPage',
+    sections: HELP_PAGES.map((page) => ({
+      id: page.id,
+      label: page.label,
+      create: () => {
+        const article = h('article', { class: 'markdown-body' });
+        const language = getLanguage();
+        renderMarkdown(article, page.content[language]);
+        resolveImagePaths(article, language);
+        routeLinksToBrowser(article);
+        return { element: h('div', { class: 'help-page' }, h('div', { class: 'doc-page' }, article)) };
+      },
+    })),
+  });
+}
+
+function resolveImagePaths(article: HTMLElement, language: Language): void {
+  const pageDirectoryUrl = new URL(`${language}/`, HELP_DIRECTORY_URL);
+  for (const image of article.querySelectorAll('img')) image.src = new URL(image.getAttribute('src') ?? '', pageDirectoryUrl).href;
+}

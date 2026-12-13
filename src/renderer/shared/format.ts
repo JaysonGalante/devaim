@@ -1,0 +1,49 @@
+import type { IssueSummary } from '../../shared/contract/projects.ts';
+import { type TranslatableText, decodeErrorMessage } from '../../shared/errors.ts';
+import { getLanguage, t } from './i18n.ts';
+
+const RELATIVE_TIME_UNITS: Array<[Intl.RelativeTimeFormatUnit, number]> = [
+  ['day', 86400],
+  ['hour', 3600],
+  ['minute', 60],
+];
+const relativeTimeFormat = new Intl.RelativeTimeFormat(getLanguage(), { numeric: 'auto' });
+
+export function formatError(error: unknown): string {
+  return translateText(decodeErrorMessage(error instanceof Error ? error.message : String(error)));
+}
+
+export function translateText({ key, params }: TranslatableText): string {
+  return t(key, params);
+}
+
+export function formatRelativeTime(isoDate: string): string {
+  const seconds = (new Date(isoDate).getTime() - Date.now()) / 1000;
+  for (const [unit, unitSeconds] of RELATIVE_TIME_UNITS) {
+    if (Math.abs(seconds) >= unitSeconds) return relativeTimeFormat.format(Math.round(seconds / unitSeconds), unit);
+  }
+  return seconds >= 0 ? t('in less than a minute') : t('just now');
+}
+
+export function formatDateTime(isoDate: string): string {
+  return new Date(isoDate).toLocaleString(getLanguage() === 'fr' ? 'fr-FR' : 'en-GB', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+export function formatIssueReference(issue: IssueSummary): string {
+  return issue.source === 'github' ? `#${issue.number}` : t('Trello card');
+}
+
+export function capitalize(value: string): string {
+  return value.charAt(0).toUpperCase() + value.slice(1);
+}
+
+export function filterByQuery<Item>(items: Item[], query: string, describe: (item: Item) => string): Item[] {
+  const normalizedQuery = query.trim().toLowerCase();
+  return normalizedQuery ? items.filter((item) => describe(item).toLowerCase().includes(normalizedQuery)) : items;
+}
