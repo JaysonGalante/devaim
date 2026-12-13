@@ -20,7 +20,7 @@ First release.
 - Recommended browser connectors for the agents: Playwright and Chrome DevTools.
 - An import of memories, instructions, MCP servers, permissions, commands, subagents, plugin skills, effort and auto mode from Claude Code.
 - English and French, for the app and for the agents.
-- Help pages with walkthroughs and screenshots, in the app and in the wiki.
+- Help pages with walkthroughs and screenshots, in the app and in `docs/help`.
 - A macOS DMG for Apple silicon. It is not signed or notarized yet.
 
 [0.1.0]: ../../releases/tag/v0.1.0

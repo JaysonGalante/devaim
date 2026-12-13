@@ -21,7 +21,7 @@ Around the projects:
 - **Scheduled tasks**, such as a Monday release.
 - **Settings** for accounts, model providers (Claude, ChatGPT, Gemini and more), local models with Ollama, MCP connectors, browser control, memories, history, and an import from Claude Code.
 - **English and French**, for the app and for the agents.
-- **Help** in the app, with walkthroughs. The same pages are in the [wiki](../../wiki).
+- **Help** in the app, with walkthroughs. The same pages are in [docs/help](docs/help), in English and French.
 
 ## Install
 
