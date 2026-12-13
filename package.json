@@ -19,7 +19,8 @@
     "build:icon": "electron scripts/build-icon.mjs",
     "dist": "npm run build && electron-builder --mac dmg --arm64",
     "test:e2e:packaged": "npm run dist && DEVAIM_E2E_EXECUTABLE=release/mac-arm64/devaim.app/Contents/MacOS/devaim node --test --test-concurrency=1 --test-timeout=120000 'test/e2e/**/*.e2e.test.ts'",
-    "wiki:build": "node scripts/build-wiki.ts"
+    "wiki:build": "node scripts/build-wiki.ts",
+    "review:functional": "node scripts/functional-review/run.ts"
   },
   "dependencies": {
     "@milkdown/crepe": "^7.25.0",
@@ -36,6 +37,7 @@
   "devDependencies": {
     "@types/node": "^26.6.12",
     "@types/turndown": "^5.0.6",
+    "axe-core": "4.10.3",
     "electron": "^45.7.0",
     "electron-builder": "26.18.1",
     "esbuild": "^0.28.2",

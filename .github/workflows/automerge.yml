@@ -4,25 +4,32 @@ on:
   workflow_run:
     workflows: [CI]
     types: [completed]
+  pull_request:
+    types: [labeled]
 
 permissions:
   contents: write
   pull-requests: write
+  actions: read
 
 jobs:
   merge:
     name: Merge
-    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'pull_request'
+    if: >-
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'pull_request') ||
+      (github.event_name == 'pull_request' && github.event.label.name == 'automerge')
     runs-on: ubuntu-24.04
     steps:
-      - name: Merge the pull request when it has the automerge label and CI checked its last commit
+      - name: Merge the pull request when it has the automerge label and CI passed on its last commit
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
-          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch || github.event.pull_request.head.ref }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha || github.event.pull_request.head.sha }}
         run: |
           pull_request=$(gh pr list --head "$HEAD_BRANCH" --state open --label automerge --json number,headRefOid --jq '.[0]')
           if [ -z "$pull_request" ]; then exit 0; fi
           if [ "$(jq -r .headRefOid <<< "$pull_request")" != "$HEAD_SHA" ]; then exit 0; fi
-          gh pr merge "$(jq -r .number <<< "$pull_request")" --rebase --delete-branch
+          ci_conclusion=$(gh run list --workflow ci.yml --commit "$HEAD_SHA" --event pull_request --json conclusion --jq '.[0].conclusion')
+          if [ "$ci_conclusion" != "success" ]; then exit 0; fi
+          gh pr merge "$(jq -r .number <<< "$pull_request")" --squash --delete-branch

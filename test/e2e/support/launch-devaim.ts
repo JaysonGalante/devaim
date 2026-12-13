@@ -30,7 +30,13 @@ export async function launchDevaim({
   language = 'en',
   settings = {},
   userDataFiles = {},
-}: { language?: Language; settings?: Record<string, unknown>; userDataFiles?: Record<string, unknown> } = {}): Promise<DevaimSession> {
+  environment = {},
+}: {
+  language?: Language;
+  settings?: Record<string, unknown>;
+  userDataFiles?: Record<string, unknown>;
+  environment?: Record<string, string>;
+} = {}): Promise<DevaimSession> {
   const root = createTemporaryDirectory('devaim-e2e-');
   const services = await startFakeServices();
   const { repoPath, worktreeDir } = createDemoRepository(root);
@@ -56,7 +62,7 @@ export async function launchDevaim({
   const packagedExecutable = process.env.DEVAIM_E2E_EXECUTABLE;
   const app = await electron.launch({
     executablePath: packagedExecutable ?? ELECTRON_PATH,
-    args: packagedExecutable ? [] : [APP_DIRECTORY],
+    args: packagedExecutable ? ['--use-mock-keychain'] : ['--use-mock-keychain', APP_DIRECTORY],
     env: {
       ...process.env,
       HOME: homePath,
@@ -68,6 +74,8 @@ export async function launchDevaim({
       TRELLO_TOKEN: VALID_TOKEN,
       CONFLUENCE_API_TOKEN: VALID_TOKEN,
       FIGMA_TOKEN: VALID_TOKEN,
+      DEVAIM_OPENROUTER_URL: services.openRouterUrl,
+      ...environment,
     },
   });
   await app.evaluate(
