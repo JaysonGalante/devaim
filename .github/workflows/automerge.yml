@@ -1,0 +1,28 @@
+name: Automerge
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  merge:
+    name: Merge
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Merge the pull request when it has the automerge label and CI checked its last commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          pull_request=$(gh pr list --head "$HEAD_BRANCH" --state open --label automerge --json number,headRefOid --jq '.[0]')
+          if [ -z "$pull_request" ]; then exit 0; fi
+          if [ "$(jq -r .headRefOid <<< "$pull_request")" != "$HEAD_SHA" ]; then exit 0; fi
+          gh pr merge "$(jq -r .number <<< "$pull_request")" --rebase --delete-branch
