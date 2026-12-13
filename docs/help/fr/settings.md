@@ -1,16 +1,44 @@
 # Paramètres
 
-| Section                 | Ce que vous y faites                                                                                               |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| Comptes                 | Vérifier vos comptes Claude Code, GitHub et Google. Ajouter vos jetons Figma, Trello et Confluence.                |
-| Fournisseurs de modèles | Vous connecter à Claude, ChatGPT, Gemini, GitHub Copilot et d'autres, ou vous en déconnecter.                      |
-| Modèles locaux          | Installer et démarrer Ollama, télécharger un modèle, et supprimer ceux que vous n'utilisez plus.                   |
-| Connecteurs             | Voir les serveurs MCP, en ajouter un, vous connecter à un serveur distant, ou ajouter un connecteur de navigateur. |
-| Mémoires                | Lire, modifier, créer et supprimer vos mémoires Claude Code. Les partager avec les agents.                         |
-| Historique              | Retrouver et supprimer les sessions d'agent.                                                                       |
-| Langue et agents        | La langue de l'application et des agents, le modèle par défaut, et le mode auto des nouveaux projets.              |
-| Dépôt                   | Le clone principal, le dossier des worktrees, la branche de base et la commande d'installation.                    |
-| Import                  | Récupérer votre configuration Claude Code.                                                                         |
+| Section                 | Ce que vous y faites                                                                                                                                   |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Comptes                 | Vérifier vos comptes Claude Code, GitHub et Google. Ajouter vos jetons Figma, Trello et Confluence.                                                    |
+| Fournisseurs de modèles | Connecter Vertex AI avec votre compte Google, vous connecter à ChatGPT, GitHub Copilot ou OpenRouter, ou enregistrer une clé depuis le presse-papiers. |
+| Modèles locaux          | Installer et démarrer Ollama, télécharger un modèle, et supprimer ceux que vous n'utilisez plus.                                                       |
+| Connecteurs             | Voir les serveurs MCP, en ajouter un, vous connecter à un serveur distant, ou ajouter un connecteur de navigateur.                                     |
+| Mémoires                | Lire, modifier, créer et supprimer vos mémoires Claude Code. Les partager avec les agents.                                                             |
+| Historique              | Retrouver et supprimer les sessions d'agent.                                                                                                           |
+| Langue et agents        | La langue de l'application et des agents, le modèle par défaut, et le mode auto des nouveaux projets.                                                  |
+| Dépôt                   | Le clone principal, le dossier des worktrees, la branche de base et la commande d'installation.                                                        |
+| Import                  | Récupérer votre configuration Claude Code.                                                                                                             |
+
+## Connecter un fournisseur de modèles
+
+![Vertex AI connecté avec une connexion Google, et les autres fournisseurs](../images/fr/settings-providers.png)
+
+### Pas à pas : connecter Vertex AI
+
+Vertex AI donne aux agents Claude et Gemini via le projet Google Cloud de votre entreprise. Vous vous connectez avec votre compte Google : aucune clé à copier, et l'utilisation est facturée à l'entreprise.
+
+1. Ouvrez **Paramètres → Fournisseurs de modèles**.
+2. **Installer la Google Cloud CLI.** Si l'étape n'est pas cochée, cliquez sur **Installer avec Homebrew** et attendez la fin de l'installation.
+3. **Se connecter avec votre compte Google.** Cliquez sur **Se connecter avec Google**. Votre navigateur s'ouvre : connectez-vous avec votre compte d'entreprise, puis revenez dans devaim.
+4. **Choisir le projet Google Cloud.** Saisissez l'**ID du projet** et la **Région** (`global` par défaut), puis cliquez sur **Enregistrer**.
+5. La carte affiche **Connecté**. Choisissez un modèle `google-vertex` dans vos projets.
+
+Votre compte doit avoir le rôle Utilisateur Vertex AI sur le projet, et les modèles doivent être activés dans Model Garden. Demandez à votre admin Google Cloud si une étape échoue.
+
+### Les autres fournisseurs
+
+| Fournisseur                                     | Comment le connecter                                                                                                                     |
+| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| ChatGPT, GitHub Copilot                         | Cliquez sur **Se connecter**, puis choisissez le fournisseur dans la liste. Votre navigateur s'ouvre pour vous connecter.                |
+| OpenRouter                                      | Cliquez sur **Se connecter avec OpenRouter**. Votre navigateur s'ouvre ; une fois votre accord donné, devaim enregistre la clé.          |
+| Claude API, Gemini API, Mistral, Grok, DeepSeek | Cliquez sur **Obtenir une clé** pour ouvrir la page du fournisseur, copiez la clé, puis cliquez sur **Coller la clé du presse-papiers**. |
+
+devaim enregistre les clés dans le trousseau macOS et ne les affiche jamais. **Déconnecter** supprime la clé.
+
+Anthropic n'autorise pas la connexion Claude Pro ou Max dans d'autres outils. Pour utiliser Claude, connectez Vertex AI ou enregistrez une clé d'API Claude.
 
 ## Laisser les agents utiliser un navigateur
 

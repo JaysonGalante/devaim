@@ -7,7 +7,7 @@ devaim turns a GitHub issue or a Trello card into a **project**: a git worktree 
 ## Walkthrough: set up devaim (5 minutes)
 
 1. **Check the repository.** Open **Settings → Repository**. Check the main clone (for example `~/git/platform`), the folder for the worktrees, the base branch (`dev`) and the setup command that prepares a new worktree.
-2. **Connect a model provider.** Open **Settings → Model providers** and connect Claude, ChatGPT, Gemini or another provider. Without a provider, OpenCode uses free models that send your prompts to third parties: never use them with company data. You can also run a model on your computer: see **Settings → Local models**.
+2. **Connect a model provider.** Open **Settings → Model providers**. Under **Vertex AI**, follow the three steps: install the Google Cloud CLI, sign in with your company Google account, and enter the project ID. There is no key to copy. Without a provider, OpenCode uses free models that send your prompts to third parties: never use them with company data.
 3. **Add your accounts.** Open **Settings → Accounts**. GitHub uses the `gh` CLI. Add your Trello key and token to load cards, your Confluence token for DRI projects, and your Figma token to see mockups.
 4. **Import your Claude Code setup (optional).** **Settings → Import** brings your memories, MCP servers, permissions and plugin skills from Claude Code.
 

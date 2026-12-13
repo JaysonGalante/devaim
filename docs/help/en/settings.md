@@ -1,16 +1,44 @@
 # Settings
 
-| Section             | What you do there                                                                                 |
-| ------------------- | ------------------------------------------------------------------------------------------------- |
-| Accounts            | Check your Claude Code, GitHub and Google accounts. Add your Figma, Trello and Confluence tokens. |
-| Model providers     | Connect or log out of Claude, ChatGPT, Gemini, GitHub Copilot and more.                           |
-| Local models        | Install and start Ollama, download a model, and delete the ones you no longer use.                |
-| Connectors          | See the MCP servers, add one, log in to a remote one, or add a browser connector.                 |
-| Memories            | Read, edit, create and delete your Claude Code memories. Share them with the agents.              |
-| History             | Find and delete the agent sessions.                                                               |
-| Language and agents | The language of the app and of the agents, the default model, and auto mode for new projects.     |
-| Repository          | The main clone, the worktree folder, the base branch and the setup command.                       |
-| Import              | Bring your setup from Claude Code.                                                                |
+| Section             | What you do there                                                                                                               |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Accounts            | Check your Claude Code, GitHub and Google accounts. Add your Figma, Trello and Confluence tokens.                               |
+| Model providers     | Connect Vertex AI with your Google account, sign in to ChatGPT, GitHub Copilot or OpenRouter, or save a key from the clipboard. |
+| Local models        | Install and start Ollama, download a model, and delete the ones you no longer use.                                              |
+| Connectors          | See the MCP servers, add one, log in to a remote one, or add a browser connector.                                               |
+| Memories            | Read, edit, create and delete your Claude Code memories. Share them with the agents.                                            |
+| History             | Find and delete the agent sessions.                                                                                             |
+| Language and agents | The language of the app and of the agents, the default model, and auto mode for new projects.                                   |
+| Repository          | The main clone, the worktree folder, the base branch and the setup command.                                                     |
+| Import              | Bring your setup from Claude Code.                                                                                              |
+
+## Connect a model provider
+
+![Vertex AI connected with a Google sign-in, and the other providers](../images/en/settings-providers.png)
+
+### Walkthrough: connect Vertex AI
+
+Vertex AI gives the agents Claude and Gemini through your company Google Cloud project. You sign in with your Google account: there is no key to copy, and the usage is billed to the company.
+
+1. Open **Settings → Model providers**.
+2. **Install the Google Cloud CLI.** If the step is not checked, click **Install with Homebrew** and wait for the end of the install.
+3. **Sign in with your Google account.** Click **Sign in with Google**. Your browser opens: sign in with your company account, then come back to devaim.
+4. **Choose the Google Cloud project.** Enter the **Project ID** and the **Region** (`global` by default), then click **Save**.
+5. The card shows **Connected**. Pick a `google-vertex` model in your projects.
+
+Your account needs the Vertex AI User role on the project, and the models must be turned on in Model Garden. Ask your Google Cloud admin if a step fails.
+
+### The other providers
+
+| Provider                                        | How to connect                                                                                               |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| ChatGPT, GitHub Copilot                         | Click **Sign in**, then pick the provider in the list. Your browser opens to sign in.                        |
+| OpenRouter                                      | Click **Sign in with OpenRouter**. Your browser opens; once you approve, devaim saves the key.               |
+| Claude API, Gemini API, Mistral, Grok, DeepSeek | Click **Get a key** to open the page of the provider, copy the key, then click **Paste key from clipboard**. |
+
+devaim saves the keys in the macOS keychain and never shows them. **Disconnect** deletes the key.
+
+Anthropic does not allow Claude Pro or Max sign-in in other tools. To use Claude, connect Vertex AI or save a Claude API key.
 
 ## Let the agents use a browser
 

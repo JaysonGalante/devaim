@@ -7,7 +7,7 @@ devaim transforme un ticket GitHub ou une carte Trello en **projet** : un workt
 ## Pas à pas : configurer devaim (5 minutes)
 
 1. **Vérifiez le dépôt.** Ouvrez **Paramètres → Dépôt**. Vérifiez le clone principal (par exemple `~/git/platform`), le dossier des worktrees, la branche de base (`dev`) et la commande d'installation qui prépare un nouveau worktree.
-2. **Connectez un fournisseur de modèles.** Ouvrez **Paramètres → Fournisseurs de modèles** et connectez Claude, ChatGPT, Gemini ou un autre fournisseur. Sans fournisseur, OpenCode utilise des modèles gratuits qui envoient vos prompts à des tiers : ne les utilisez jamais avec des données de l'entreprise. Vous pouvez aussi faire tourner un modèle sur votre ordinateur : voir **Paramètres → Modèles locaux**.
+2. **Connectez un fournisseur de modèles.** Ouvrez **Paramètres → Fournisseurs de modèles**. Sous **Vertex AI**, suivez les trois étapes : installez la Google Cloud CLI, connectez-vous avec le compte Google de votre entreprise, puis saisissez l'ID du projet. Aucune clé à copier. Sans fournisseur, OpenCode utilise des modèles gratuits qui envoient vos prompts à des tiers : ne les utilisez jamais avec des données de l'entreprise.
 3. **Ajoutez vos comptes.** Ouvrez **Paramètres → Comptes**. GitHub utilise la CLI `gh`. Ajoutez votre clé et votre jeton Trello pour charger les cartes, votre jeton Confluence pour les projets DRI, et votre jeton Figma pour voir les maquettes.
 4. **Importez votre configuration Claude Code (optionnel).** **Paramètres → Import** récupère vos mémoires, serveurs MCP, permissions et skills de plugins depuis Claude Code.
 

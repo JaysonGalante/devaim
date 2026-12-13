@@ -2,6 +2,10 @@
 
 **L'agent utilise un modèle gratuit que je n'ai pas choisi.** OpenCode se rabat sur un modèle gratuit quand le modèle choisi n'est pas disponible, ou quand aucun fournisseur n'est connecté. Connectez un fournisseur dans **Paramètres → Fournisseurs de modèles**, puis choisissez le modèle dans l'en-tête du projet et redémarrez l'agent.
 
+**Vertex AI répond « permission denied ».** Votre compte doit avoir le rôle Utilisateur Vertex AI sur le projet, et le modèle doit être activé dans Model Garden. Demandez à votre admin Google Cloud.
+
+**Vertex AI ne marche plus au bout d'un moment.** Votre connexion Google a expiré. Dans **Paramètres → Fournisseurs de modèles**, cliquez sur **Se reconnecter** sous **Vertex AI**.
+
 **L'installation a échoué.** Lisez l'onglet **Installation**, corrigez la cause, puis cliquez sur **Relancer l'installation**. Cliquez sur **Démarrer l'agent quand même** pour la sauter.
 
 **Trello répond 401.** La clé ou le jeton Trello est faux ou expiré. Créez-en de nouveaux et enregistrez-les dans **Paramètres → Comptes**.

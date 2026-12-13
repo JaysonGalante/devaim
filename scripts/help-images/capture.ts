@@ -30,6 +30,7 @@ async function captureLanguage(language: Language): Promise<void> {
   fs.mkdirSync(directory, { recursive: true });
   const devaim = await launchDevaim({
     language,
+    settings: { vertexProjectId: 'acme-ai-platform' },
     userDataFiles: {
       'scheduled-tasks.json': [
         {
@@ -167,6 +168,13 @@ async function captureLanguage(language: Language): Promise<void> {
       .getByRole('button', { name: t('Language and agents') })
       .click();
     await capture('settings-agents');
+    await page
+      .getByRole('navigation', { name: t('Settings sections') })
+      .getByRole('button', { name: t('Model providers') })
+      .click();
+    await page.getByRole('button', { name: t('Sign in with Google') }).click();
+    await page.getByText(t('Connected'), { exact: true }).waitFor();
+    await capture('settings-providers');
   } finally {
     await devaim.close();
   }
