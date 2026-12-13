@@ -8,6 +8,7 @@
 | Connecteurs             | Voir les serveurs MCP, en ajouter un, vous connecter à un serveur distant, ou ajouter un connecteur de navigateur.                                     |
 | Mémoires                | Lire, modifier, créer et supprimer vos mémoires Claude Code. Les partager avec les agents.                                                             |
 | Historique              | Retrouver et supprimer les sessions d'agent.                                                                                                           |
+| Notifications           | Choisir les notifications que devaim affiche.                                                                                                          |
 | Langue et agents        | La langue de l'application et des agents, le modèle par défaut, et le mode auto des nouveaux projets.                                                  |
 | Dépôt                   | Le clone principal, le dossier des worktrees, la branche de base et la commande d'installation.                                                        |
 | Import                  | Récupérer votre configuration Claude Code.                                                                                                             |
@@ -51,6 +52,10 @@ Claude in Chrome ne fonctionne que dans les applications Claude : les agents Op
    - **Navigateur (Playwright)** : l'agent ouvre sa propre fenêtre de navigateur. Il n'utilise pas vos connexions : c'est donc le choix sûr pour les tests.
    - **Chrome (DevTools)** : l'agent pilote une fenêtre Chrome et lit la page, la console et le réseau.
 3. Redémarrez les agents de vos projets ouverts.
+
+## Notifications
+
+Voir la page **Notifications** de l'aide.
 
 ## Langue et agents
 

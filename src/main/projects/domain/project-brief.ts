@@ -37,10 +37,11 @@ function buildBugBrief(hasInvestigateBugSkill: boolean): string[] {
       ? '1. Investigate the bug with the method of the `investigate-bug` skill, but skip its last step: do not post anything on GitHub or Trello. I review everything first.'
       : '1. Investigate the bug. Do not post anything on GitHub or Trello: I review everything first.',
     '2. Write the report in `.devaim/investigation.md`. I edit this file too: read it again before each change, and keep my edits.',
-    '3. After each step, update `.devaim/investigation-status.json`. The devaim dashboard shows it.',
+    '3. After each step, update `.devaim/investigation-status.json`. The devaim dashboard shows it. When the investigation is complete, set `status` to `done`: devaim notifies me.',
     '4. Do not change any code until I pick a fix.',
     '',
     ...buildStatusFileSection({
+      status: 'investigating',
       confidence: 40,
       confidenceReason: 'Why you are this sure, in one sentence.',
       rootCause: 'The current root-cause hypothesis, in one or two sentences.',

@@ -7,6 +7,7 @@ export interface Collection<Item extends { id: string }> {
   insert(item: Item): void;
   update(id: string, changes: Partial<Item>): Item;
   remove(id: string): void;
+  replaceAll(items: Item[]): void;
 }
 
 export function createJsonCollection<Item extends { id: string }>({
@@ -45,6 +46,9 @@ export function createJsonCollection<Item extends { id: string }>({
     },
     remove(id) {
       save(fetchAll().filter((candidate) => candidate.id !== id));
+    },
+    replaceAll(items) {
+      save(items);
     },
   };
 }

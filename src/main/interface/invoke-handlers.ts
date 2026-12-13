@@ -46,6 +46,7 @@ import { fetchAccounts, logOutOfClaudeCode } from '../settings/application/accou
 import { openExternalUrl } from '../shared/infrastructure/external-url.ts';
 import { sendToAgent, startTerminal } from '../terminals/application/project-terminals.ts';
 import { createFolder, deleteFolder, updateFolder } from '../projects/application/manage-folders.ts';
+import { deleteNotifications, listNotifications, markNotificationsRead } from '../notifications/application/manage-notifications.ts';
 
 export function buildInvokeHandlers(dependencies: Dependencies): InvokeHandlers {
   const { settings, projects, folders, devaimFiles, devaimWatcher, git, terminals, localModels, confluenceMirror, notify } = dependencies;
@@ -66,6 +67,9 @@ export function buildInvokeHandlers(dependencies: Dependencies): InvokeHandlers 
     updateProject: (projectId, changes) => updateProject(dependencies, projectId, changes),
     refreshIssue: (projectId) => refreshIssueContext(dependencies, projectId),
     deleteProject: (projectId) => deleteProject(dependencies, projectId),
+    listNotifications: () => listNotifications(dependencies),
+    markNotificationsRead: () => markNotificationsRead(dependencies),
+    deleteNotifications: () => deleteNotifications(dependencies),
     createFolder: (draft) => createFolder(dependencies, draft),
     updateFolder: (folderId, changes) => updateFolder(dependencies, folderId, changes),
     deleteFolder: (folderId) => deleteFolder(dependencies, folderId),

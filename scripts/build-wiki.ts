@@ -10,6 +10,7 @@ const PAGES = [
   'dri-project',
   'feature-implementation',
   'scheduled-tasks',
+  'notifications',
   'settings',
   'troubleshooting',
 ];
@@ -21,11 +22,14 @@ const LANGUAGES = [
 const wikiDirectory = process.argv[2];
 if (!wikiDirectory) throw new Error('Pass the folder of a clone of the wiki: node scripts/build-wiki.ts ../devaim.wiki');
 
+const writtenPageNames = new Set<string>();
 const sections = LANGUAGES.map(({ code, heading }) => {
   const links = PAGES.map((page) => {
     const content = fs.readFileSync(path.join(HELP_DIRECTORY, code, `${page}.md`), 'utf8');
     const title = content.split('\n')[0]?.replace(/^# /, '').trim() ?? page;
-    const wikiPageName = title.replace(/\s+/g, '-');
+    const titlePageName = title.replace(/\s+/g, '-');
+    const wikiPageName = writtenPageNames.has(titlePageName) ? `${titlePageName}-(${code})` : titlePageName;
+    writtenPageNames.add(wikiPageName);
     fs.writeFileSync(path.join(wikiDirectory, `${wikiPageName}.md`), content.replaceAll('](../images/', '](images/'));
     return `- [[${title}|${wikiPageName}]]`;
   });

@@ -13,6 +13,7 @@ import { createMemoriesSection } from './memories-section.ts';
 import { createProvidersSection } from './providers-section.ts';
 import { createRepositorySection } from './repository-section.ts';
 import type { SettingsContext } from './settings-context.ts';
+import { createNotificationsSection } from './notifications-section.ts';
 
 export function createSettingsView({
   getSettings,
@@ -43,6 +44,7 @@ export function createSettingsView({
       { id: 'connectors', label: t('Connectors'), create: createConnectorsSection },
       { id: 'memories', label: t('Memories'), create: () => createMemoriesSection(context) },
       { id: 'history', label: t('History'), create: createHistorySection },
+      { id: 'notifications', label: t('Notifications'), create: () => createNotificationsSection(context) },
       { id: 'agents', label: t('Language and agents'), create: () => createAgentsSection(context) },
       { id: 'repository', label: t('Repository'), create: () => createRepositorySection(context) },
       { id: 'import', label: t('Import'), create: () => createImportSection(context) },

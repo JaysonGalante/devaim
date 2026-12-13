@@ -14,6 +14,7 @@ import { readStoredValue, storeValue } from '../shared/local-preferences.ts';
 import { fetchModels } from '../shared/model-catalog.ts';
 import logoUrl from '../assets/logo.svg';
 import { createHelpView } from './help-view.ts';
+import { createNotificationCenter } from './notification-center.ts';
 import { type Selection, type SidebarItem, VIEW_SELECTIONS, createProjectSidebar } from './project-sidebar.ts';
 
 const SELECTION_KEY = 'selection';
@@ -41,8 +42,16 @@ export async function startApp(root: HTMLElement): Promise<void> {
     welcome,
     Object.values(views).map((view) => view.element),
   );
+  const notificationCenter = createNotificationCenter({
+    canOpen: ({ target }) => target.kind === 'scheduled-tasks' || appState.projects.some((project) => project.id === target.projectId),
+    onOpen: ({ target }) => {
+      if (target.kind === 'scheduled-tasks') select('tasks');
+      else if (appState.projects.some((project) => project.id === target.projectId)) select(target.projectId);
+    },
+  });
   const sidebar = createProjectSidebar({
     projectTypes: appState.projectTypes,
+    headerActions: [notificationCenter.element],
     actions: { select, createProject: createNewProject, createFolder, renameFolder, deleteFolder, moveItem, chooseDestination },
   });
   let selection: Selection = null;

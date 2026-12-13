@@ -2,6 +2,7 @@ import bugInvestigationEn from '../../../docs/help/en/bug-investigation.md';
 import driProjectEn from '../../../docs/help/en/dri-project.md';
 import featureImplementationEn from '../../../docs/help/en/feature-implementation.md';
 import gettingStartedEn from '../../../docs/help/en/getting-started.md';
+import notificationsEn from '../../../docs/help/en/notifications.md';
 import projectsEn from '../../../docs/help/en/projects.md';
 import scheduledTasksEn from '../../../docs/help/en/scheduled-tasks.md';
 import settingsEn from '../../../docs/help/en/settings.md';
@@ -10,6 +11,7 @@ import bugInvestigationFr from '../../../docs/help/fr/bug-investigation.md';
 import driProjectFr from '../../../docs/help/fr/dri-project.md';
 import featureImplementationFr from '../../../docs/help/fr/feature-implementation.md';
 import gettingStartedFr from '../../../docs/help/fr/getting-started.md';
+import notificationsFr from '../../../docs/help/fr/notifications.md';
 import projectsFr from '../../../docs/help/fr/projects.md';
 import scheduledTasksFr from '../../../docs/help/fr/scheduled-tasks.md';
 import settingsFr from '../../../docs/help/fr/settings.md';
@@ -33,6 +35,7 @@ const HELP_PAGES: Array<{ id: string; label: string; content: Record<Language, s
     content: { en: featureImplementationEn, fr: featureImplementationFr },
   },
   { id: 'scheduled-tasks', label: t('Scheduled tasks'), content: { en: scheduledTasksEn, fr: scheduledTasksFr } },
+  { id: 'notifications', label: t('Notifications'), content: { en: notificationsEn, fr: notificationsFr } },
   { id: 'settings', label: t('Settings'), content: { en: settingsEn, fr: settingsFr } },
   { id: 'troubleshooting', label: t('Troubleshooting'), content: { en: troubleshootingEn, fr: troubleshootingFr } },
 ];

@@ -1,4 +1,5 @@
 import type { Language } from '../i18n/translate.ts';
+import type { NotificationKind } from './notifications.ts';
 
 export type SecretName = 'trelloToken' | 'confluenceApiToken' | 'figmaToken';
 
@@ -18,6 +19,7 @@ export interface EditableSettings {
   appLanguage: Language;
   vertexProjectId: string;
   vertexLocation: string;
+  mutedNotificationKinds: NotificationKind[];
 }
 
 export interface Settings extends EditableSettings {

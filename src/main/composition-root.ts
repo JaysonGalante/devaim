@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { type BrowserWindow, app, clipboard, safeStorage, shell } from 'electron';
 import type { DevaimEvents } from '../shared/contract/devaim-api.ts';
+import type { AppNotification } from '../shared/contract/notifications.ts';
 import type { Project, ProjectFolder } from '../shared/contract/projects.ts';
 import type { ScheduledTask } from '../shared/contract/scheduling.ts';
 import type { TranslatableText } from '../shared/errors.ts';
@@ -28,6 +29,9 @@ import { createConfirmationDialog } from './shared/infrastructure/confirmation-d
 import { createJsonCollection } from './shared/infrastructure/json-collection.ts';
 import { createSystemGateway } from './shared/infrastructure/system.ts';
 import { createPtySessions } from './terminals/infrastructure/pty-sessions.ts';
+import { writeAgentEventPlugin } from './agents/infrastructure/agent-event-plugin.ts';
+import { notifyUserOfFileChange } from './notifications/application/notify-user.ts';
+import { createDesktopNotifier } from './notifications/infrastructure/desktop-notifier.ts';
 
 export type Dependencies = ReturnType<typeof createDependencies>;
 
@@ -48,6 +52,22 @@ export function createDependencies(window: BrowserWindow, opencodeBinaryPath: st
     if (!window.isDestroyed()) window.webContents.send(event, payload);
   };
   const devaimFiles = createDevaimFileStore();
+  const notifications = createJsonCollection<AppNotification>({
+    filePath: () => userDataPath('notifications.json'),
+    itemLabel: 'notification',
+    insertPosition: 'first',
+  });
+  const desktopNotifier = createDesktopNotifier({
+    window,
+    translateText,
+    onOpen: (notification) => notify('notificationOpened', notification),
+  });
+  const notificationDependencies = { settings, notifications, desktopNotifier, notify };
+  const projects = createJsonCollection<Project>({
+    filePath: () => userDataPath('projects.json'),
+    itemLabel: 'project',
+    insertPosition: 'first',
+  });
   const git = createGitCli();
   const github = createGithubCli();
   const trello = createTrelloClient(
@@ -72,12 +92,14 @@ export function createDependencies(window: BrowserWindow, opencodeBinaryPath: st
     claude,
     opencode,
     devaimFiles,
-    devaimWatcher: createDevaimFileWatcher(devaimFiles, (change) => notify('devaimFileChanged', change)),
-    projects: createJsonCollection<Project>({
-      filePath: () => userDataPath('projects.json'),
-      itemLabel: 'project',
-      insertPosition: 'first',
+    devaimWatcher: createDevaimFileWatcher(devaimFiles, (change, { previousContent }) => {
+      notify('devaimFileChanged', change);
+      notifyUserOfFileChange({ ...notificationDependencies, projects }, { change, previousContent });
     }),
+    notifications,
+    desktopNotifier,
+    agentEventPluginUrl: writeAgentEventPlugin(userDataPath('opencode-plugins', 'devaim-agent-events.js')),
+    projects,
     folders: createJsonCollection<ProjectFolder>({
       filePath: () => userDataPath('folders.json'),
       itemLabel: 'folder',

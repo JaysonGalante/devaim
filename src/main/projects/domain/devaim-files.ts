@@ -1,7 +1,18 @@
+import { AGENT_EVENT_FILE } from '../../agents/domain/agent-event.ts';
+import { INVESTIGATION_STATUS_FILE } from './investigation-status.ts';
+
 export const DEVAIM_DIR = '.devaim';
 export const DEVAIM_EXCLUDE_PATTERN = `/${DEVAIM_DIR}/`;
 
-const WATCHED_FILES = ['issue.md', 'brief.md', 'decisions.md', 'investigation.md', 'investigation-status.json', 'dri-status.json'];
+export const WATCHED_FILES = [
+  'issue.md',
+  'brief.md',
+  'decisions.md',
+  'investigation.md',
+  INVESTIGATION_STATUS_FILE,
+  'dri-status.json',
+  AGENT_EVENT_FILE,
+];
 const WATCHED_PATTERNS = [/^reviews\/[a-z-]+\.md$/, /^confluence\/pages\/\d+\.md$/];
 const EDITABLE_FILES = ['investigation.md'];
 const EDITABLE_PATTERNS = [/^confluence\/pages\/\d+\.md$/];

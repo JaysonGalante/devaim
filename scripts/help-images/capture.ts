@@ -106,6 +106,10 @@ async function captureLanguage(language: Language): Promise<void> {
     writeDevaimFile(devaim, ISSUES.bug.number, 'investigation.md', demo.investigationMarkdown);
     await page.getByText('82').first().waitFor();
     await capture('bug-dashboard');
+    await page.getByRole('button', { name: t('Notifications (unread: {count})', { count: 1 }) }).click();
+    await page.locator('.notification-panel').waitFor();
+    await capture('notifications', page.locator('.notification-panel'));
+    await page.keyboard.press('Escape');
     await page.getByRole('tab', { name: t('Investigation') }).click();
     await page.locator('.milkdown').first().waitFor();
     await capture('investigation-editor');

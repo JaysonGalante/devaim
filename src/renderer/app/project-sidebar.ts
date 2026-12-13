@@ -34,7 +34,15 @@ export interface SidebarState {
 
 const COLLAPSED_FOLDERS_KEY = 'collapsedFolders';
 
-export function createProjectSidebar({ projectTypes, actions }: { projectTypes: ProjectTypeLabels; actions: SidebarActions }) {
+export function createProjectSidebar({
+  projectTypes,
+  actions,
+  headerActions = [],
+}: {
+  projectTypes: ProjectTypeLabels;
+  actions: SidebarActions;
+  headerActions?: HTMLElement[];
+}) {
   const collapsedFolderIds = new Set(readCollapsedFolderIds());
   let state: SidebarState = { projects: [], folders: [], selection: null };
   let draggedItem: SidebarItem | null = null;
@@ -67,6 +75,7 @@ export function createProjectSidebar({ projectTypes, actions }: { projectTypes: 
       h(
         'div',
         { class: 'sidebar-actions' },
+        headerActions,
         collapseAllButton,
         buildIconButton('folder-plus', t('New folder'), () => actions.createFolder(null)),
         buildIconButton('plus', t('New project'), () => actions.createProject(null)),

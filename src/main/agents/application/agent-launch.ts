@@ -14,7 +14,7 @@ export interface TerminalLaunch {
 }
 
 export async function buildAgentLaunch(dependencies: AgentConfigDependencies, project: Project): Promise<TerminalLaunch> {
-  const launch = await buildOpencodeLaunch(dependencies, project);
+  const launch = await buildOpencodeLaunch(dependencies, project, { hasAgentEvents: true });
   const sessionArgs = project.agentSessionId ? ['--session', project.agentSessionId] : ['--prompt', AGENT_FIRST_PROMPT];
   return { ...launch, args: [...launch.args, ...sessionArgs] };
 }
@@ -27,7 +27,7 @@ export async function buildReviewLaunch(
   const review = findReview(reviewId);
   const skillPath = findReviewSkillPath(dependencies, review, project);
   if (!skillPath) throw new UserFacingError('The {skill} skill was not found on this machine.', { skill: review.skill });
-  const launch = await buildOpencodeLaunch(dependencies, project);
+  const launch = await buildOpencodeLaunch(dependencies, project, { hasAgentEvents: false });
   const prompt = buildReviewPrompt(review, { project, baseBranch: dependencies.settings.fetch().baseBranch, skillPath });
   return { ...launch, args: [...launch.args, '--prompt', prompt] };
 }
@@ -41,12 +41,19 @@ export function listReviews(dependencies: AgentConfigDependencies, project: Proj
   }));
 }
 
-async function buildOpencodeLaunch(dependencies: AgentConfigDependencies, project: Project): Promise<TerminalLaunch> {
+async function buildOpencodeLaunch(
+  dependencies: AgentConfigDependencies,
+  project: Project,
+  configOptions: { hasAgentEvents: boolean },
+): Promise<TerminalLaunch> {
   return {
     command: dependencies.opencode.binaryPath,
     args: [project.worktreePath, ...(project.model ? ['--model', project.model] : []), ...(project.isAutoMode ? ['--auto'] : [])],
     cwd: project.worktreePath,
-    env: { ...dependencies.opencode.environment(), OPENCODE_CONFIG_CONTENT: await buildProjectConfigContent(dependencies, project) },
+    env: {
+      ...dependencies.opencode.environment(),
+      OPENCODE_CONFIG_CONTENT: await buildProjectConfigContent(dependencies, project, configOptions),
+    },
   };
 }
 

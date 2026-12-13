@@ -17,7 +17,7 @@
 - **Possible fixes**: each fix with its effort and its risk.
 - **Connectors**: the MCP servers and command-line tools the agent can use.
 
-The agent keeps `.devaim/investigation-status.json` up to date. The dashboard reads it as soon as it changes.
+The agent keeps `.devaim/investigation-status.json` up to date. The dashboard reads it as soon as it changes. When the agent marks the investigation as done, devaim notifies you.
 
 ## Investigation
 

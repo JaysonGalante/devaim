@@ -6,6 +6,7 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 
 ### Added
 
+- Notifications when a scheduled run succeeds or is missed, when the agent marks an investigation as done, when the agent of a project finishes, and when a setup, a run or an agent fails. They show as system notifications when devaim is not in front, and behind a bell in the sidebar, with a switch per kind in **Settings → Notifications**.
 - Vertex AI as the recommended model provider: install the Google Cloud CLI, sign in with your Google account and choose the project, with no key to copy. The agents, reviews and scheduled tasks get the project and region.
 - Browser sign-in for ChatGPT, GitHub Copilot and OpenRouter. devaim runs the OpenRouter sign-in itself and saves the key it receives.
 - **Get a key** and **Paste key from clipboard** for the providers that only give keys. The keys stay in the macOS keychain and devaim never shows them.

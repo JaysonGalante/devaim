@@ -1,0 +1,160 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { createTestCollection, createTestSettings } from '#test-support/fakes.ts';
+import { generateNotification, generateNotificationDraft } from '#test-support/generators/notification.ts';
+import { generateProject } from '#test-support/generators/project.ts';
+import { itParam } from '#test-support/it-param.ts';
+import { createTemporaryDirectory } from '#test-support/temporary.ts';
+import type { AppNotification, NotificationKind } from '../../../shared/contract/notifications.ts';
+import type { Project } from '../../../shared/contract/projects.ts';
+import { buildInvestigationDoneNotificationDraft } from '../domain/notification.ts';
+import { notifyUser, notifyUserOfFileChange } from './notify-user.ts';
+
+function setUpNotifications({ mutedNotificationKinds = [] as NotificationKind[], isWindowFocused = false } = {}) {
+  const directory = createTemporaryDirectory();
+  const shownNotifications: AppNotification[] = [];
+  const sentEvents: Array<{ event: string; payload: unknown }> = [];
+  return {
+    shownNotifications,
+    sentEvents,
+    dependencies: {
+      settings: createTestSettings(directory, { mutedNotificationKinds }),
+      notifications: createTestCollection<AppNotification>(directory, 'notification'),
+      projects: createTestCollection<Project>(directory, 'project'),
+      desktopNotifier: {
+        isWindowFocused: () => isWindowFocused,
+        show: (notification: AppNotification) => shownNotifications.push(notification),
+      },
+      notify: (event: string, payload: unknown) => sentEvents.push({ event, payload }),
+    },
+  };
+}
+
+describe('notifyUser', () => {
+  it('saves the notification, sends it to the window and shows it on the desktop', () => {
+    const { dependencies, shownNotifications, sentEvents } = setUpNotifications();
+    const project = generateProject();
+
+    const notification = notifyUser(dependencies, buildInvestigationDoneNotificationDraft(project));
+
+    assert.deepEqual(dependencies.notifications.fetchAll(), [notification]);
+    assert.deepEqual(sentEvents, [{ event: 'notificationAdded', payload: notification }]);
+    assert.deepEqual(shownNotifications, [notification]);
+  });
+
+  it('drops the oldest notification beyond 100', () => {
+    const { dependencies } = setUpNotifications();
+    const oldestNotification = generateNotification();
+    dependencies.notifications.insert(oldestNotification);
+    for (let index = 1; index < 100; index += 1) dependencies.notifications.insert(generateNotification());
+
+    const notification = notifyUser(dependencies, generateNotificationDraft());
+
+    const notificationIds = dependencies.notifications.fetchAll().map(({ id }) => id);
+    assert.equal(notificationIds.length, 100);
+    assert.equal(notificationIds[0], notification?.id);
+    assert.equal(notificationIds.includes(oldestNotification.id), false);
+  });
+
+  itParam(
+    'skips ${value.label}',
+    [
+      {
+        label: 'a kind the user turned off',
+        mutedNotificationKinds: ['investigation-done'],
+        isWindowFocused: false,
+        kind: 'investigation-done',
+      },
+      { label: 'an agent that finished while devaim is in front', mutedNotificationKinds: [], isWindowFocused: true, kind: 'agent-done' },
+    ] as const,
+    ({ mutedNotificationKinds, isWindowFocused, kind }) => {
+      const { dependencies, shownNotifications } = setUpNotifications({
+        mutedNotificationKinds: [...mutedNotificationKinds],
+        isWindowFocused,
+      });
+
+      const notification = notifyUser(dependencies, generateNotificationDraft({ kind }));
+
+      assert.equal(notification, null);
+      assert.deepEqual(dependencies.notifications.fetchAll(), []);
+      assert.deepEqual(shownNotifications, []);
+    },
+  );
+});
+
+describe('notifyUserOfFileChange', () => {
+  itParam(
+    '${value.label}',
+    [
+      {
+        label: 'notifies when the investigation becomes done',
+        previousContent: '{"status":"investigating"}',
+        content: '{"status":"done"}',
+        expectedTitleKeys: ['Investigation done'],
+      },
+      {
+        label: 'stays quiet when an investigation already done changes again',
+        previousContent: '{"status":"done"}',
+        content: '{"status":"done","confidence":90}',
+        expectedTitleKeys: [],
+      },
+    ],
+    ({ previousContent, content, expectedTitleKeys }) => {
+      const { dependencies } = setUpNotifications();
+      const project = generateProject();
+      dependencies.projects.insert(project);
+
+      notifyUserOfFileChange(dependencies, {
+        change: { projectId: project.id, fileName: 'investigation-status.json', content },
+        previousContent,
+      });
+
+      assert.deepEqual(
+        dependencies.notifications.fetchAll().map(({ title }) => title.key),
+        expectedTitleKeys,
+      );
+    },
+  );
+
+  itParam(
+    '${value.label}',
+    [
+      {
+        label: 'notifies an event of the main agent',
+        content: '{"type":"error","at":"t2","sessionId":"ses_main","message":"Quota"}',
+        expectedTitleKeys: ['Agent stopped on an error'],
+      },
+      {
+        label: 'stays quiet on an event of a sub-agent',
+        content: '{"type":"idle","at":"t2","sessionId":"ses_child"}',
+        expectedTitleKeys: [],
+      },
+    ],
+    ({ content, expectedTitleKeys }) => {
+      const { dependencies } = setUpNotifications();
+      const project = generateProject({ agentSessionId: 'ses_main' });
+      dependencies.projects.insert(project);
+
+      notifyUserOfFileChange(dependencies, {
+        change: { projectId: project.id, fileName: 'agent-event.json', content },
+        previousContent: null,
+      });
+
+      assert.deepEqual(
+        dependencies.notifications.fetchAll().map(({ title }) => title.key),
+        expectedTitleKeys,
+      );
+    },
+  );
+
+  it('stays quiet when the project was deleted', () => {
+    const { dependencies } = setUpNotifications();
+
+    notifyUserOfFileChange(dependencies, {
+      change: { projectId: 'deleted-project', fileName: 'investigation-status.json', content: '{"status":"done"}' },
+      previousContent: null,
+    });
+
+    assert.deepEqual(dependencies.notifications.fetchAll(), []);
+  });
+});

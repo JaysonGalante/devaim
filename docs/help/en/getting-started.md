@@ -27,7 +27,7 @@ devaim creates the worktree from `origin/<base branch>`, runs the setup command 
 
 ![A bug investigation: the project documents on the left, the agent on the right](../images/en/bug-dashboard.png)
 
-- **Left sidebar**: your projects and folders, **Scheduled tasks**, **Settings** and **Help**.
+- **Left sidebar**: your projects and folders, the notification bell, **Scheduled tasks**, **Settings** and **Help**.
 - **Left panel**: the documents of the project: dashboard, issue, changes…
 - **Right panel**: the terminals: **Agent**, **Shell** and **Setup**. Drag the bar between the panels to resize them.
 - **Header**: the model, the effort and the **Auto mode** of the agent. When you change them, click **Restart agent**: the conversation continues.

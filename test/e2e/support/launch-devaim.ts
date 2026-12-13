@@ -82,6 +82,13 @@ export async function launchDevaim({
     ({ BrowserWindow }, { width, height }) => BrowserWindow.getAllWindows()[0]?.setContentSize(width, height),
     WINDOW_SIZE,
   );
+  await app.evaluate(({ Notification }) => {
+    const shownNotifications: Electron.Notification[] = [];
+    Object.assign(globalThis, { shownNotifications });
+    Notification.prototype.show = function show(this: Electron.Notification) {
+      shownNotifications.push(this);
+    };
+  });
   const page = await app.firstWindow();
   page.setDefaultTimeout(STEP_TIMEOUT_MS);
   const t = (text: string, params?: TranslationParams) => translate(language, text, params);

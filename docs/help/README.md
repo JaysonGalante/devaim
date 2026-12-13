@@ -12,5 +12,6 @@
 | [DRI project](en/dri-project.md)                       | [Projet DRI](fr/dri-project.md)                                 |
 | [Feature implementation](en/feature-implementation.md) | [Développement de fonctionnalité](fr/feature-implementation.md) |
 | [Scheduled tasks](en/scheduled-tasks.md)               | [Tâches planifiées](fr/scheduled-tasks.md)                      |
+| [Notifications](en/notifications.md)                   | [Notifications](fr/notifications.md)                            |
 | [Settings](en/settings.md)                             | [Paramètres](fr/settings.md)                                    |
 | [Troubleshooting](en/troubleshooting.md)               | [Dépannage](fr/troubleshooting.md)                              |

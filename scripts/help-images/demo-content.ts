@@ -15,6 +15,7 @@ const UPDATED_AT = '2026-12-13T10:42:00.000Z';
 export const DEMO_CONTENT: Record<Language, DemoContent> = {
   en: {
     investigationStatus: {
+      status: 'done',
       confidence: 82,
       confidenceReason: 'Reproduced with a 600-row CSV. The limit check reads the wrong counter.',
       rootCause:
@@ -97,6 +98,7 @@ export const DEMO_CONTENT: Record<Language, DemoContent> = {
   },
   fr: {
     investigationStatus: {
+      status: 'done',
       confidence: 82,
       confidenceReason: 'Reproduit avec un CSV de 600 lignes. La vérification de la limite lit le mauvais compteur.',
       rootCause: "L'import CSV compare la limite aux utilisateurs du lot en cours seulement, pas aux utilisateurs déjà invités ce mois-ci.",

@@ -3,7 +3,7 @@ import path from 'node:path';
 import type { DevaimFileChange, Project } from '../../../shared/contract/projects.ts';
 import { readTextFile, writeFileAtomically } from '../../shared/infrastructure/json-file.ts';
 import type { DevaimFileStore, DevaimFileWatcher } from '../application/ports.ts';
-import { DEVAIM_DIR, isWatchedDevaimFile } from '../domain/devaim-files.ts';
+import { DEVAIM_DIR, WATCHED_FILES, isWatchedDevaimFile } from '../domain/devaim-files.ts';
 
 const CHANGE_DEBOUNCE_MS = 150;
 
@@ -16,7 +16,10 @@ export function createDevaimFileStore(): DevaimFileStore {
   };
 }
 
-export function createDevaimFileWatcher(files: DevaimFileStore, onChange: (change: DevaimFileChange) => void): DevaimFileWatcher {
+export function createDevaimFileWatcher(
+  files: DevaimFileStore,
+  onChange: (change: DevaimFileChange, { previousContent }: { previousContent: string | null }) => void,
+): DevaimFileWatcher {
   const watchers = new Map<string, fs.FSWatcher>();
 
   const unwatch = (projectId: string) => {
@@ -28,7 +31,7 @@ export function createDevaimFileWatcher(files: DevaimFileStore, onChange: (chang
     watch(project) {
       const directory = files.buildPath(project, '');
       if (watchers.has(project.id) || !fs.existsSync(directory)) return;
-      const lastContents = new Map<string, string | null>();
+      const lastContents = new Map<string, string | null>(WATCHED_FILES.map((fileName) => [fileName, files.read(project, fileName)]));
       const timers = new Map<string, NodeJS.Timeout>();
       const watcher = fs.watch(directory, { recursive: true }, (_eventType, fileName) => {
         const relativePath = fileName?.split(path.sep).join('/');
@@ -38,9 +41,10 @@ export function createDevaimFileWatcher(files: DevaimFileStore, onChange: (chang
           relativePath,
           setTimeout(() => {
             const content = files.read(project, relativePath);
-            if (content === lastContents.get(relativePath)) return;
+            if (lastContents.has(relativePath) && content === lastContents.get(relativePath)) return;
+            const previousContent = lastContents.get(relativePath) ?? null;
             lastContents.set(relativePath, content);
-            onChange({ projectId: project.id, fileName: relativePath, content });
+            onChange({ projectId: project.id, fileName: relativePath, content }, { previousContent });
           }, CHANGE_DEBOUNCE_MS),
         );
       });

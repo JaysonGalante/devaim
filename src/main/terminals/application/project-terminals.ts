@@ -10,13 +10,15 @@ import { waitForAgentSessionId } from '../../agents/application/agent-services.t
 import type { ProjectRepository } from '../../projects/application/ports.ts';
 import { type GlobalTerminalKind, type TerminalTarget, parseTerminalKind } from '../domain/terminal-kinds.ts';
 import type { TerminalSessions } from './ports.ts';
+import { type NotificationDependencies, notifyUser } from '../../notifications/application/notify-user.ts';
+import { buildSetupFailedNotificationDraft } from '../../notifications/domain/notification.ts';
 
 const SUBMIT_DELAY_MS = 150;
 const STOP_GRACE_MS = 500;
 
 export type Notify = <Event extends keyof DevaimEvents>(event: Event, payload: DevaimEvents[Event]) => void;
 
-interface TerminalDependencies extends AgentConfigDependencies {
+interface TerminalDependencies extends AgentConfigDependencies, NotificationDependencies {
   projects: ProjectRepository;
   terminals: TerminalSessions;
   notify: Notify;
@@ -106,9 +108,11 @@ function buildGlobalCommand(
   return commands[kind];
 }
 
-function finishSetup({ projects, notify }: TerminalDependencies, projectId: string, exitCode: number): void {
-  if (!projects.has(projectId)) return;
-  notify('projectUpdated', projects.update(projectId, { status: exitCode === 0 ? 'ready' : 'setup-failed' }));
+function finishSetup(dependencies: TerminalDependencies, projectId: string, exitCode: number): void {
+  if (!dependencies.projects.has(projectId)) return;
+  const project = dependencies.projects.update(projectId, { status: exitCode === 0 ? 'ready' : 'setup-failed' });
+  dependencies.notify('projectUpdated', project);
+  if (exitCode !== 0) notifyUser(dependencies, buildSetupFailedNotificationDraft(project));
 }
 
 function recordAgentSessionId(dependencies: TerminalDependencies, project: Project, launchedAt: number): void {

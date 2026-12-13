@@ -1,4 +1,5 @@
 import type { Language } from '../i18n/translate.ts';
+import type { AppNotification } from './notifications.ts';
 import type {
   AccountsSummary,
   ConnectorSummary,
@@ -108,6 +109,9 @@ export interface InvokeApi {
   applyImport(itemIds: ImportItemId[]): Promise<ImportResult[] | null>;
 
   openExternal(url: string): Promise<void>;
+  listNotifications(): Promise<AppNotification[]>;
+  markNotificationsRead(): Promise<AppNotification[]>;
+  deleteNotifications(): Promise<void>;
 }
 
 export interface SendApi {
@@ -122,6 +126,8 @@ export interface DevaimEvents {
   devaimFileChanged: DevaimFileChange;
   taskUpdated: TaskView;
   ollamaPullProgress: PullProgress;
+  notificationAdded: AppNotification;
+  notificationOpened: AppNotification;
 }
 
 export type EventApi = {
@@ -199,6 +205,9 @@ const INVOKE_METHOD_SET: Record<keyof InvokeApi, true> = {
   scanImport: true,
   applyImport: true,
   openExternal: true,
+  listNotifications: true,
+  markNotificationsRead: true,
+  deleteNotifications: true,
 };
 const SEND_METHOD_SET: Record<keyof SendApi, true> = { writeTerminal: true, resizeTerminal: true };
 const EVENT_SET: Record<keyof DevaimEvents, true> = {
@@ -208,6 +217,8 @@ const EVENT_SET: Record<keyof DevaimEvents, true> = {
   devaimFileChanged: true,
   taskUpdated: true,
   ollamaPullProgress: true,
+  notificationAdded: true,
+  notificationOpened: true,
 };
 
 export const INVOKE_METHODS = Object.keys(INVOKE_METHOD_SET) as Array<keyof InvokeApi>;

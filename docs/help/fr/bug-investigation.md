@@ -17,7 +17,7 @@
 - **Correctifs possibles** : chaque correctif avec son effort et son risque.
 - **Connecteurs** : les serveurs MCP et les outils en ligne de commande que l'agent peut utiliser.
 
-L'agent tient `.devaim/investigation-status.json` à jour. Le tableau de bord le relit dès qu'il change.
+L'agent tient `.devaim/investigation-status.json` à jour. Le tableau de bord le relit dès qu'il change. Quand l'agent marque l'investigation comme terminée, devaim vous prévient.
 
 ## Investigation
 

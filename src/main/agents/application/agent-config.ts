@@ -15,6 +15,7 @@ export interface AgentConfigDependencies {
   localModels: LocalModelGateway;
   agentInstructions: AgentInstructionsFile;
   system: SystemGateway;
+  agentEventPluginUrl: string;
 }
 
 export async function fetchProjectConnectors(
@@ -29,7 +30,11 @@ export async function fetchProjectConnectors(
   });
 }
 
-export async function buildProjectConfigContent(dependencies: AgentConfigDependencies, project: Project): Promise<string> {
+export async function buildProjectConfigContent(
+  dependencies: AgentConfigDependencies,
+  project: Project,
+  { hasAgentEvents }: { hasAgentEvents: boolean },
+): Promise<string> {
   const [connectors, providerConfig] = await Promise.all([
     fetchProjectConnectors(dependencies, project),
     buildRunningLocalProviderConfig(dependencies),
@@ -40,6 +45,7 @@ export async function buildProjectConfigContent(dependencies: AgentConfigDepende
       variant: project.variant,
       connectors,
       instructionsPath: writeAgentInstructions(dependencies),
+      pluginUrls: hasAgentEvents ? [dependencies.agentEventPluginUrl] : [],
       providerConfig,
     }),
   );

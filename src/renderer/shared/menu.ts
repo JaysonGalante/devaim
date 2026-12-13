@@ -27,7 +27,7 @@ export function openMenu(anchor: HTMLElement, items: MenuItem[]): void {
   );
   const menu = h('div', { class: 'menu', role: 'menu', onKeydown: moveFocus }, buttons);
   document.body.append(menu);
-  placeMenu(menu, anchor);
+  placePopover(menu, anchor);
   anchor.setAttribute('aria-expanded', 'true');
   buttons[0]?.focus();
   document.addEventListener('pointerdown', closeOnOutsidePointer, true);
@@ -65,7 +65,7 @@ export function openMenu(anchor: HTMLElement, items: MenuItem[]): void {
   }
 }
 
-function placeMenu(menu: HTMLElement, anchor: HTMLElement): void {
+export function placePopover(menu: HTMLElement, anchor: HTMLElement): void {
   const anchorBox = anchor.getBoundingClientRect();
   const fitsBelow = anchorBox.bottom + ANCHOR_GAP + menu.offsetHeight + VIEWPORT_MARGIN <= window.innerHeight;
   const top = fitsBelow ? anchorBox.bottom + ANCHOR_GAP : anchorBox.top - ANCHOR_GAP - menu.offsetHeight;

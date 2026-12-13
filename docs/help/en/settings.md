@@ -8,6 +8,7 @@
 | Connectors          | See the MCP servers, add one, log in to a remote one, or add a browser connector.                                               |
 | Memories            | Read, edit, create and delete your Claude Code memories. Share them with the agents.                                            |
 | History             | Find and delete the agent sessions.                                                                                             |
+| Notifications       | Choose which notifications devaim shows.                                                                                        |
 | Language and agents | The language of the app and of the agents, the default model, and auto mode for new projects.                                   |
 | Repository          | The main clone, the worktree folder, the base branch and the setup command.                                                     |
 | Import              | Bring your setup from Claude Code.                                                                                              |
@@ -51,6 +52,10 @@ Claude in Chrome only works in the Claude apps, so OpenCode agents cannot use it
    - **Browser (Playwright)**: the agent opens its own browser window. It does not use your logins, so it is the safe choice for testing.
    - **Chrome (DevTools)**: the agent drives a Chrome window and reads the page, the console and the network.
 3. Restart the agents of your open projects.
+
+## Notifications
+
+See the **Notifications** page of the help.
 
 ## Language and agents
 

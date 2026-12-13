@@ -16,12 +16,14 @@ export function buildOpencodeConfig({
   connectors = [],
   instructionsPath = null,
   providerConfig = {},
+  pluginUrls = [],
 }: {
   model?: string | null;
   variant?: string | null;
   connectors?: Connector[];
   instructionsPath?: string | null;
   providerConfig?: ProviderConfig;
+  pluginUrls?: string[];
 }): Record<string, unknown> {
   return {
     ...providerConfig,
@@ -29,6 +31,7 @@ export function buildOpencodeConfig({
     ...buildMcpConfig(connectors),
     ...buildPermissionConfig(connectors),
     ...(instructionsPath && { instructions: [instructionsPath] }),
+    ...(pluginUrls.length > 0 && { plugin: pluginUrls }),
   };
 }
 
