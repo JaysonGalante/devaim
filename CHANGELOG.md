@@ -2,6 +2,18 @@
 
 All notable changes to devaim are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- Vertex AI as the recommended model provider: install the Google Cloud CLI, sign in with your Google account and choose the project, with no key to copy. The agents, reviews and scheduled tasks get the project and region.
+- Browser sign-in for ChatGPT, GitHub Copilot and OpenRouter. devaim runs the OpenRouter sign-in itself and saves the key it receives.
+- **Get a key** and **Paste key from clipboard** for the providers that only give keys. The keys stay in the macOS keychain and devaim never shows them.
+
+### Changed
+
+- The Anthropic card no longer suggests the Claude Pro or Max sign-in, which Anthropic does not allow in other tools.
+
 ## [0.1.0] - 2026-12-13
 
 First release.

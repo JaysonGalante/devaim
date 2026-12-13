@@ -19,7 +19,7 @@ Around the projects:
 - **Folders**, nested, to group the projects. Fold and unfold them, drag projects and folders between them.
 - **Per-project agent settings**: model, effort and auto mode.
 - **Scheduled tasks**, such as a Monday release.
-- **Settings** for accounts, model providers (Claude, ChatGPT, Gemini and more), local models with Ollama, MCP connectors, browser control, memories, history, and an import from Claude Code.
+- **Settings** for accounts, model providers (Vertex AI with your Google account, ChatGPT, GitHub Copilot, OpenRouter and more, with no key to paste), local models with Ollama, MCP connectors, browser control, memories, history, and an import from Claude Code.
 - **English and French**, for the app and for the agents.
 - **Help** in the app, with walkthroughs. The same pages are in [docs/help](docs/help), in English and French.
 
