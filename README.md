@@ -44,6 +44,7 @@ npm run test:e2e     # end-to-end tests in Electron, on demo data
 npm run format       # Prettier
 npm run docs:images  # recaptures the help screenshots, in English and French
 npm run dist         # builds the DMG in release/
+npm run wiki:build -- <wiki clone>  # writes the help pages as wiki pages
 ```
 
 The end-to-end tests and the screenshots run the app against a demo repository, fake `gh` and `opencode` executables and a local fake of Trello, Confluence and Figma. They use a temporary home folder, so they never read your accounts or send data anywhere.
