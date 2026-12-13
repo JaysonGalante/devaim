@@ -1,12 +1,17 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { runCommand } from '#main/shared/infrastructure/run-command.ts';
 import { isCommandInstalled } from '#main/shared/infrastructure/system.ts';
 import type { AssignedItem, Issue, PullRequest } from '#shared/contract';
+import { UserFacingError } from '#shared/errors.ts';
 
 const GITHUB_REMOTE = /github\.com[:/]([\w.-]+\/[\w.-]+?)(?:\.git)?$/;
 const ISSUE_FIELDS = 'number,title,body,url,labels,comments';
 const SEARCH_FIELDS = 'number,title,url,repository,updatedAt';
 const PULL_REQUEST_FIELDS = 'number,title,headRefName,baseRefName,url,isDraft,reviewDecision';
 const MAX_PULL_REQUESTS = 100;
+const EXECUTABLE_MODE = '100755';
+const SYMBOLIC_LINK_MODE = '120000';
 
 interface GithubIssue {
   number: number;
@@ -15,6 +20,15 @@ interface GithubIssue {
   url: string;
   labels: Array<{ name: string }>;
   comments: Array<{ author: { login: string } | null; createdAt: string; body: string }>;
+}
+
+interface GithubTree {
+  tree: Array<{ path: string; mode: string; type: 'blob' | 'tree' | 'commit'; sha: string }>;
+  truncated: boolean;
+}
+
+interface GithubBlob {
+  content: string;
 }
 
 interface GithubSearchResult {
@@ -100,7 +114,50 @@ export function createGithubCli() {
         return null;
       }
     },
+
+    async fetchFolderCommit({ repo, ref, folder }: { repo: string; ref: string; folder: string }): Promise<string> {
+      const query = new URLSearchParams({ ...(ref && { sha: ref }), path: folder, per_page: '1' });
+      const commit = (await runCommand('gh', ['api', `repos/${repo}/commits?${query}`, '--jq', '.[0].sha // ""'])).trim();
+      if (!commit) throw new UserFacingError('The folder {folder} does not exist in {repo}.', { folder, repo });
+      return commit;
+    },
+
+    downloadFolder: downloadGithubFolder,
   };
+}
+
+async function downloadGithubFolder({
+  repo,
+  commit,
+  folder,
+  directory,
+}: {
+  repo: string;
+  commit: string;
+  folder: string;
+  directory: string;
+}): Promise<void> {
+  const tree = await runGhJson<GithubTree>(['api', `repos/${repo}/git/trees/${commit}:${encodePath(folder)}?recursive=1`]);
+  if (tree.truncated) throw new UserFacingError('The folder {folder} of {repo} has too many files to download.', { folder, repo });
+  for (const entry of tree.tree) {
+    const target = path.resolve(directory, entry.path);
+    if (!target.startsWith(`${path.resolve(directory)}${path.sep}`)) throw new Error(`${entry.path} is outside the skill folder.`);
+    if (entry.type === 'tree') {
+      fs.mkdirSync(target, { recursive: true });
+    } else if (entry.type === 'blob' && entry.mode !== SYMBOLIC_LINK_MODE) {
+      const blob = await runGhJson<GithubBlob>(['api', `repos/${repo}/git/blobs/${entry.sha}`]);
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      fs.writeFileSync(target, Buffer.from(blob.content, 'base64'), { mode: entry.mode === EXECUTABLE_MODE ? 0o755 : 0o644 });
+    } else {
+      throw new UserFacingError('The skill folder holds {path}, a link or a submodule, which devaim cannot download.', {
+        path: entry.path,
+      });
+    }
+  }
+}
+
+function encodePath(folder: string): string {
+  return folder.split('/').map(encodeURIComponent).join('/');
 }
 
 async function runGhJson<Result>(args: string[]): Promise<Result> {

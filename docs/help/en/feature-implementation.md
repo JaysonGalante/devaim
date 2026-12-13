@@ -6,7 +6,7 @@
 2. **Answer the questions.** In the **Agent** tab, the agent asks you about each open decision, one at a time, with its recommended answer. Your answers go to the **Decisions** tab.
 3. **Approve the plan.** The agent proposes a plan and waits for your go before it changes code.
 4. **Follow the stack.** The **Git tree** tab shows your pull requests and their review status.
-5. **Run the reviews.** In the **Review** tab, run the functional review, the accessibility check, the fresh review and the UI regression hunt, then read each report.
+5. **Run the reviews.** In the **Review** tab, run each review, then read its report.
 
 ## Decisions
 
@@ -25,7 +25,7 @@ The **Git tree** tab shows:
 
 ![The four reviews of a feature](../images/en/review.png)
 
-The **Review** tab runs four reviews, each in its own OpenCode session:
+The **Review** tab runs one review per skill of feature projects, each in its own OpenCode session. Choose them in **Settings → Skills**. By default, there are four:
 
 | Review              | What it checks                                        |
 | ------------------- | ----------------------------------------------------- |
@@ -34,6 +34,6 @@ The **Review** tab runs four reviews, each in its own OpenCode session:
 | Fresh review        | The pull request, with fresh eyes                     |
 | UI regression hunt  | The regressions the branch can cause on other screens |
 
-Click **Run**, follow the session, then open the **Report**. A review needs its skill: the repository skills, or the `review-tools` plugin for the fresh review.
+Click **Run**, follow the session, then open the **Report**. A review needs its skill. Choose the skills of feature projects in **Settings → Skills**.
 
 To let a review use a browser, add a browser connector first: see **Settings → Connectors**.

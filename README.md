@@ -60,7 +60,7 @@ src/
     i18n/              the translate function and the French dictionary
   main/                the Electron main process
     <context>/         agents, confluence, design, git, issues, memories, migration,
-                       notifications, projects, scheduling, settings, terminals,
+                       notifications, projects, scheduling, settings, skills, terminals,
                        and shared (the adapters every context uses)
       domain/          pure rules, no I/O
       application/     use cases and the ports they need

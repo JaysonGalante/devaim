@@ -8,6 +8,7 @@ const RELATIVE_TIME_UNITS: Array<[Intl.RelativeTimeFormatUnit, number]> = [
   ['minute', 60],
 ];
 const relativeTimeFormat = new Intl.RelativeTimeFormat(getLanguage(), { numeric: 'auto' });
+const CLOCK_SKEW_SECONDS = 1;
 
 export function formatError(error: unknown): string {
   return translateText(decodeErrorMessage(error instanceof Error ? error.message : String(error)));
@@ -22,7 +23,7 @@ export function formatRelativeTime(isoDate: string): string {
   for (const [unit, unitSeconds] of RELATIVE_TIME_UNITS) {
     if (Math.abs(seconds) >= unitSeconds) return relativeTimeFormat.format(Math.round(seconds / unitSeconds), unit);
   }
-  return seconds >= 0 ? t('in less than a minute') : t('just now');
+  return seconds >= CLOCK_SKEW_SECONDS ? t('in less than a minute') : t('just now');
 }
 
 export function formatDateTime(isoDate: string): string {

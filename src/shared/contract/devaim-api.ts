@@ -1,5 +1,6 @@
 import type { Language } from '../i18n/translate.ts';
 import type { AppNotification } from './notifications.ts';
+import type { CoreSkillDraft, CoreSkillView } from './skills.ts';
 import type {
   AccountsSummary,
   ConnectorSummary,
@@ -25,6 +26,7 @@ import type {
   ProjectChanges,
   ProjectDraft,
   ProjectFolder,
+  ProjectType,
   ProjectTypeLabels,
   ProjectsAndFolders,
 } from './projects.ts';
@@ -112,6 +114,11 @@ export interface InvokeApi {
   listNotifications(): Promise<AppNotification[]>;
   markNotificationsRead(): Promise<AppNotification[]>;
   deleteNotifications(): Promise<void>;
+  listCoreSkills(): Promise<CoreSkillView[]>;
+  addCoreSkill(draft: CoreSkillDraft): Promise<CoreSkillView[]>;
+  removeCoreSkill(skillId: string): Promise<CoreSkillView[]>;
+  restoreDefaultCoreSkills(projectType: ProjectType): Promise<boolean>;
+  syncCoreSkills(): Promise<CoreSkillView[]>;
 }
 
 export interface SendApi {
@@ -208,6 +215,11 @@ const INVOKE_METHOD_SET: Record<keyof InvokeApi, true> = {
   listNotifications: true,
   markNotificationsRead: true,
   deleteNotifications: true,
+  listCoreSkills: true,
+  addCoreSkill: true,
+  removeCoreSkill: true,
+  restoreDefaultCoreSkills: true,
+  syncCoreSkills: true,
 };
 const SEND_METHOD_SET: Record<keyof SendApi, true> = { writeTerminal: true, resizeTerminal: true };
 const EVENT_SET: Record<keyof DevaimEvents, true> = {

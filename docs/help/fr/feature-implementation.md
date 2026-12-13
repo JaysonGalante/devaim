@@ -6,7 +6,7 @@
 2. **Répondez aux questions.** Dans l'onglet **Agent**, l'agent vous interroge sur chaque décision ouverte, une à la fois, avec sa réponse recommandée. Vos réponses vont dans l'onglet **Décisions**.
 3. **Approuvez le plan.** L'agent propose un plan et attend votre accord avant de modifier le code.
 4. **Suivez la pile.** L'onglet **Arbre Git** affiche vos pull requests et leur statut de revue.
-5. **Lancez les revues.** Dans l'onglet **Revue**, lancez la revue fonctionnelle, la vérification d'accessibilité, la revue à froid et la chasse aux régressions d'interface, puis lisez chaque rapport.
+5. **Lancez les revues.** Dans l'onglet **Revue**, lancez chaque revue, puis lisez son rapport.
 
 ## Décisions
 
@@ -25,7 +25,7 @@ L'onglet **Arbre Git** affiche :
 
 ![Les quatre revues d'une fonctionnalité](../images/fr/review.png)
 
-L'onglet **Revue** lance quatre revues, chacune dans sa propre session OpenCode :
+L'onglet **Revue** lance une revue par skill des projets de fonctionnalité, chacune dans sa propre session OpenCode. Choisissez-les dans **Paramètres → Skills**. Par défaut, il y en a quatre :
 
 | Revue                              | Ce qu'elle vérifie                                                |
 | ---------------------------------- | ----------------------------------------------------------------- |
@@ -34,6 +34,6 @@ L'onglet **Revue** lance quatre revues, chacune dans sa propre session OpenCode�
 | Revue à froid                      | La pull request, avec un regard neuf                              |
 | Chasse aux régressions d'interface | Les régressions que la branche peut provoquer sur d'autres écrans |
 
-Cliquez sur **Lancer**, suivez la session, puis ouvrez le **Rapport**. Une revue a besoin de son skill : les skills du dépôt, ou le plugin `review-tools` pour la revue à froid.
+Cliquez sur **Lancer**, suivez la session, puis ouvrez le **Rapport**. Une revue a besoin de son skill. Choisissez les skills des projets de fonctionnalité dans **Paramètres → Skills**.
 
 Pour qu'une revue puisse utiliser un navigateur, ajoutez d'abord un connecteur de navigateur : voir **Paramètres → Connecteurs**.

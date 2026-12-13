@@ -9,6 +9,7 @@ describe('parseTerminalKind', () => {
     [
       { kind: 'agent', expected: { scope: 'project', kind: 'agent' } },
       { kind: 'review:fresh-review', expected: { scope: 'review', reviewId: 'fresh-review' } },
+      { kind: 'review:a11y-check', expected: { scope: 'review', reviewId: 'a11y-check' } },
       { kind: 'mcp-auth:datadog', expected: { scope: 'mcp-auth', serverName: 'datadog' } },
     ],
     ({ kind, expected }) => {

@@ -26,7 +26,7 @@ describe('assertReadableByUser', () => {
 });
 
 describe('isWatchedDevaimFile', () => {
-  itParam('watches ${value}', ['dri-status.json', 'reviews/fresh-review.md'], (relativePath) => {
+  itParam('watches ${value}', ['dri-status.json', 'reviews/fresh-review.md', 'reviews/a11y-check.md'], (relativePath) => {
     const isWatched = isWatchedDevaimFile(relativePath);
 
     assert.equal(isWatched, true);

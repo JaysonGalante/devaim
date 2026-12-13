@@ -14,7 +14,7 @@
 
 **Les maquettes ne se chargent pas.** Vérifiez votre jeton Figma dans **Paramètres → Comptes**, et que votre compte Figma peut ouvrir le fichier.
 
-**Une revue n'est pas disponible.** Son skill n'est pas installé. Les skills du dépôt viennent avec le dépôt ; la revue à froid a besoin du plugin Claude Code `review-tools`.
+**Une revue n'est pas disponible.** Son skill est introuvable. **Paramètres → Skills** montre où devaim le cherche : les skills du dépôt viennent avec le dépôt, la revue à froid a besoin du plugin Claude Code `review-tools`, et un skill GitHub affiche sa dernière vérification.
 
 **L'agent ne peut pas ouvrir de navigateur.** Ajoutez un connecteur de navigateur dans **Paramètres → Connecteurs**, puis redémarrez l'agent. Le premier démarrage télécharge le connecteur : cela prend une minute.
 

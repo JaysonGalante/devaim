@@ -27,17 +27,32 @@ export function createReviewPanel(project: Project): Panel {
     list,
     viewer,
   );
-  devaim
-    .listReviews(project.id)
-    .then((loadedReviews) => {
-      reviews = loadedReviews;
-      renderList();
-    })
-    .catch((error: unknown) => setChildren(list, buildErrorText(error)));
-  return { element, onShow: () => (selectedReviewId ? terminals.get(selectedReviewId)?.onShow() : undefined) };
+  loadReviews();
+  return {
+    element,
+    onShow: () => {
+      loadReviews();
+      if (selectedReviewId) terminals.get(selectedReviewId)?.onShow();
+    },
+  };
+
+  function loadReviews(): void {
+    devaim
+      .listReviews(project.id)
+      .then((loadedReviews) => {
+        reviews = loadedReviews;
+        renderList();
+      })
+      .catch((error: unknown) => setChildren(list, buildErrorText(error)));
+  }
 
   function renderList(): void {
-    setChildren(list, reviews.map(buildReviewRow));
+    setChildren(
+      list,
+      reviews.length === 0
+        ? h('p', { class: 'empty-state' }, t('No review yet. Add skills to Feature implementation in Settings → Skills.'))
+        : reviews.map(buildReviewRow),
+    );
   }
 
   function buildReviewRow(review: ReviewSummary): HTMLElement {
@@ -51,7 +66,11 @@ export function createReviewPanel(project: Project): Panel {
         'div',
         { class: 'review-text' },
         h('h4', { class: 'review-title' }, t(review.label)),
-        h('p', { class: 'muted' }, review.isAvailable ? t(review.focus) : t('The skill is not installed on this machine.')),
+        h(
+          'p',
+          { class: 'muted' },
+          review.isAvailable ? t(review.focus) : t('The skill is not found on this machine. Check it in Settings → Skills.'),
+        ),
       ),
       buildPill(state, isRunning ? 'accent' : undefined),
       h(

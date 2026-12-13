@@ -38,7 +38,6 @@ export interface OpenRouterSignIn {
 
 export interface ClaudeConfigGateway {
   readMcpServers(paths: { repoPath: string; worktreePath: string }): Record<string, ClaudeMcpServer>;
-  findPluginSkillPath(skillName: string): string | null;
 }
 
 export interface LocalModelGateway {

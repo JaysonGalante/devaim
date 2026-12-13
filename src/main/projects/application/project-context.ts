@@ -1,13 +1,11 @@
-import path from 'node:path';
 import { buildIssueMarkdown } from '#main/issues/domain/issue-markdown.ts';
 import type { SystemGateway } from '#main/shared/infrastructure/system.ts';
+import { type SkillFinderDependencies, findProjectSkills } from '#main/skills/application/find-core-skills.ts';
 import type { Issue, Project } from '#shared/contract';
 import { buildInvestigationTemplate, buildProjectBrief } from '../domain/project-brief.ts';
 import type { DevaimFileStore } from './ports.ts';
 
-const INVESTIGATE_BUG_SKILL_PATH = '.claude/skills/investigate-bug/SKILL.md';
-
-interface ContextDependencies {
+interface ContextDependencies extends SkillFinderDependencies {
   devaimFiles: DevaimFileStore;
   system: SystemGateway;
 }
@@ -24,7 +22,7 @@ export function writeIssueContext({ devaimFiles }: Pick<ContextDependencies, 'de
   devaimFiles.write(project, 'issue.md', buildIssueMarkdown(issue));
 }
 
-export function writeProjectBrief({ devaimFiles, system }: ContextDependencies, project: Project): void {
-  const hasInvestigateBugSkill = system.fileExists(path.join(project.worktreePath, INVESTIGATE_BUG_SKILL_PATH));
-  devaimFiles.write(project, 'brief.md', buildProjectBrief(project, { hasInvestigateBugSkill }));
+export function writeProjectBrief(dependencies: ContextDependencies, project: Project): void {
+  const skills = findProjectSkills(dependencies, project).map(({ skill, skillPath }) => ({ name: skill.name, skillPath }));
+  dependencies.devaimFiles.write(project, 'brief.md', buildProjectBrief(project, { skills }));
 }

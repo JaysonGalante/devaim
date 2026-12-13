@@ -14,7 +14,7 @@
 
 **The mockups do not load.** Check your Figma token in **Settings → Accounts**, and that your Figma account can open the file.
 
-**A review is not available.** Its skill is not installed. The repository skills come with the repository; the fresh review needs the `review-tools` Claude Code plugin.
+**A review is not available.** Its skill is not found. **Settings → Skills** shows where devaim looks for it: the repository skills come with the repository, the fresh review needs the `review-tools` Claude Code plugin, and a GitHub skill shows its last check.
 
 **The agent cannot open a browser.** Add a browser connector in **Settings → Connectors**, then restart the agent. The first start downloads the connector, so it takes a minute.
 

@@ -6,6 +6,7 @@ import type { GithubIssueGateway, TrelloCardGateway } from '#main/issues/applica
 import type { SettingsStore } from '#main/settings/application/ports.ts';
 import type { Confirmation } from '#main/shared/infrastructure/confirmation-dialog.ts';
 import type { SystemGateway } from '#main/shared/infrastructure/system.ts';
+import type { SkillFinderDependencies } from '#main/skills/application/find-core-skills.ts';
 import { stopProjectTerminals } from '#main/terminals/application/project-terminals.ts';
 import type { IssuePreview, Project, ProjectChanges, ProjectDraft } from '#shared/contract';
 import { text } from '#shared/errors.ts';
@@ -25,7 +26,7 @@ import type {
 
 const MAX_LISTED_FILES = 10;
 
-interface ProjectDependencies {
+interface ProjectDependencies extends SkillFinderDependencies {
   settings: SettingsStore;
   projects: ProjectRepository;
   folders: FolderRepository;

@@ -10,6 +10,8 @@ export function createTemporaryDirectory(prefix = 'devaim-test-'): string {
   return directory;
 }
 
+const DEMO_REPOSITORY_SKILLS = ['investigate-bug', 'functional-review', 'accessibility-check', 'ui-regression-hunt'];
+
 export function createDemoRepository(root: string): { repoPath: string; originPath: string; worktreeDir: string } {
   const originPath = path.join(root, 'github.com', 'acme', 'demo.git');
   const repoPath = path.join(root, 'repo');
@@ -23,6 +25,10 @@ export function createDemoRepository(root: string): { repoPath: string; originPa
   git(repoPath, 'remote', 'add', 'origin', originPath);
   fs.mkdirSync(path.join(repoPath, 'src'));
   fs.writeFileSync(path.join(repoPath, 'src', 'invite.ts'), 'export function inviteUsers(rows: string[]) {\n  return rows;\n}\n');
+  for (const skillName of DEMO_REPOSITORY_SKILLS) {
+    fs.mkdirSync(path.join(repoPath, '.claude', 'skills', skillName), { recursive: true });
+    fs.writeFileSync(path.join(repoPath, '.claude', 'skills', skillName, 'SKILL.md'), `---\nname: ${skillName}\n---\n\n# ${skillName}\n`);
+  }
   git(repoPath, 'add', '-A');
   git(repoPath, 'commit', '-qm', 'Initial commit');
   git(repoPath, 'push', '-q', 'origin', 'dev');

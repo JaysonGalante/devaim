@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { generateProject } from '#test-support/generators/project.ts';
-import { buildReviewPrompt, findReview } from './reviews.ts';
+import { itParam } from '#test-support/it-param.ts';
+import { buildReview, buildReviewPrompt } from './reviews.ts';
 
 describe('buildReviewPrompt', () => {
   it('asks a review to write its report and never post', () => {
-    const review = findReview('fresh-review');
+    const review = buildReview('fresh-review');
     const project = generateProject();
 
     const prompt = buildReviewPrompt(review, { project, baseBranch: 'dev', skillPath: '/skills/fresh-review/SKILL.md' });
@@ -15,10 +16,23 @@ describe('buildReviewPrompt', () => {
   });
 });
 
-describe('findReview', () => {
-  it('refuses an unknown review', () => {
-    const act = () => findReview('unknown');
+describe('buildReview', () => {
+  itParam(
+    'names the ${value.skillName} review ${value.expectedLabel}',
+    [
+      { skillName: 'fresh-review', expectedLabel: 'Fresh review' },
+      { skillName: 'security-review', expectedLabel: 'security-review' },
+    ],
+    ({ skillName, expectedLabel }) => {
+      const review = buildReview(skillName);
 
-    assert.throws(act);
+      assert.deepEqual({ id: review.id, label: review.label }, { id: skillName, label: expectedLabel });
+    },
+  );
+
+  it('gives a skill added by the user a generic focus', () => {
+    const review = buildReview('security-review');
+
+    assert.equal(review.focus, 'Review the work of this branch with this skill.');
   });
 });

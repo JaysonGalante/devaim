@@ -3,6 +3,8 @@ import { type SecretEncryption, createSettingsStore } from '#main/settings/infra
 import type { ConfirmationRequest } from '#main/shared/infrastructure/confirmation-dialog.ts';
 import { type Collection, createJsonCollection } from '#main/shared/infrastructure/json-collection.ts';
 import { type SystemGateway, createSystemGateway } from '#main/shared/infrastructure/system.ts';
+import { createCoreSkillStore } from '#main/skills/infrastructure/core-skill-store.ts';
+import { createSyncedSkillFolders } from '#main/skills/infrastructure/synced-skill-folders.ts';
 import type { Project, SettingsChanges } from '#shared/contract';
 
 export const REVERSIBLE_ENCRYPTION: SecretEncryption = {
@@ -34,6 +36,14 @@ export function createTestSettings(directory: string, changes: SettingsChanges =
 
 export function createTestCollection<Item extends { id: string }>(directory: string, itemLabel: string): Collection<Item> {
   return createJsonCollection<Item>({ filePath: () => path.join(directory, `${itemLabel}s.json`), itemLabel, insertPosition: 'first' });
+}
+
+export function createTestSkillFinder(directory: string, { pluginSkillPaths = {} }: { pluginSkillPaths?: Record<string, string> } = {}) {
+  return {
+    coreSkills: createCoreSkillStore({ filePath: () => path.join(directory, 'core-skills.json') }),
+    syncedSkillFolders: createSyncedSkillFolders({ directory: () => path.join(directory, 'skills') }),
+    pluginSkills: { findPluginSkillPath: (skillName: string) => pluginSkillPaths[skillName] ?? null },
+  };
 }
 
 export function createTestSystem(overrides: Partial<SystemGateway> = {}): SystemGateway {

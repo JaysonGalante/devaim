@@ -6,6 +6,7 @@ import type { OpencodeGateway } from '#main/agents/application/ports.ts';
 import { type NotificationDependencies, notifyUser } from '#main/notifications/application/notify-user.ts';
 import { buildSetupFailedNotificationDraft } from '#main/notifications/domain/notification.ts';
 import type { ProjectRepository } from '#main/projects/application/ports.ts';
+import type { SkillFinderDependencies } from '#main/skills/application/find-core-skills.ts';
 import { type DevaimEvents, type Project, type TerminalStartRequest, type TerminalStartResult, buildSessionId } from '#shared/contract';
 import { UserFacingError } from '#shared/errors.ts';
 import { type GlobalTerminalKind, type TerminalTarget, parseTerminalKind } from '../domain/terminal-kinds.ts';
@@ -16,7 +17,7 @@ const STOP_GRACE_MS = 500;
 
 export type Notify = <Event extends keyof DevaimEvents>(event: Event, payload: DevaimEvents[Event]) => void;
 
-interface TerminalDependencies extends AgentConfigDependencies, NotificationDependencies {
+interface TerminalDependencies extends AgentConfigDependencies, NotificationDependencies, SkillFinderDependencies {
   projects: ProjectRepository;
   terminals: TerminalSessions;
   notify: Notify;

@@ -5,5 +5,15 @@ case "$1 $2" in
   "search issues") cat "$fixtures/assigned.json" ;;
   "pr list") cat "$fixtures/pull-requests.json" ;;
   "api user") echo "demo-user" ;;
+  "api repos/acme/skills/commits?"* | "api repos/acme/linked-skills/commits?"*)
+    echo "${DEVAIM_FAKE_SKILL_COMMIT:-0a1b2c3d4e5f60718293a4b5c6d7e8f901234567}" ;;
+  "api repos/acme/skills/git/trees/"*":skills/bug-triage?recursive=1")
+    echo '{"truncated":false,"tree":[{"path":"SKILL.md","mode":"100644","type":"blob","sha":"skill"},{"path":"examples","mode":"040000","type":"tree","sha":"examples"},{"path":"examples/example.md","mode":"100644","type":"blob","sha":"example"},{"path":"scripts","mode":"040000","type":"tree","sha":"scripts"},{"path":"scripts/check.sh","mode":"100755","type":"blob","sha":"check"}]}' ;;
+  "api repos/acme/linked-skills/git/trees/"*)
+    echo '{"truncated":false,"tree":[{"path":"SKILL.md","mode":"100644","type":"blob","sha":"skill"},{"path":"shared","mode":"120000","type":"blob","sha":"link"}]}' ;;
+  "api repos/acme/"*"/git/blobs/skill") echo "{\"content\":\"$(base64 < "$fixtures/skills/SKILL.md" | tr -d '\n')\"}" ;;
+  "api repos/acme/skills/git/blobs/example") echo "{\"content\":\"$(base64 < "$fixtures/skills/example.md" | tr -d '\n')\"}" ;;
+  "api repos/acme/skills/git/blobs/check") echo "{\"content\":\"$(base64 < "$fixtures/skills/scripts/check.sh" | tr -d '\n')\"}" ;;
+  "api repos/"*) echo "gh: Not Found (HTTP 404)" >&2; exit 1 ;;
   *) echo "gh test double: unknown command $*" >&2; exit 1 ;;
 esac

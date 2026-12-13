@@ -15,6 +15,7 @@ import {
   createScriptedConfirmation,
   createTestCollection,
   createTestSettings,
+  createTestSkillFinder,
 } from '#test-support/fakes.ts';
 import { generateProjectDraft } from '#test-support/generators/project-draft.ts';
 import { itParam } from '#test-support/it-param.ts';
@@ -55,6 +56,7 @@ async function setUpProjects(confirmationAnswers: boolean[] = []) {
       ),
       confirmation: createScriptedConfirmation(confirmationAnswers),
       terminals: createRecordingTerminals(),
+      ...createTestSkillFinder(root),
     },
   };
 }

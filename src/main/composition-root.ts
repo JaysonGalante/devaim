@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { type BrowserWindow, app, clipboard, safeStorage, shell } from 'electron';
-import type { AppNotification, DevaimEvents, Project, ProjectFolder, ScheduledTask } from '#shared/contract';
+import type { AppNotification, DevaimEvents, Project, ProjectFolder, ScheduledTask, SkillSync } from '#shared/contract';
 import type { TranslatableText } from '#shared/errors.ts';
 import { translate } from '#shared/i18n/translate.ts';
 import { createAgentInstructionsFile } from './agents/infrastructure/agent-instructions-file.ts';
@@ -29,6 +29,8 @@ import { createPtySessions } from './terminals/infrastructure/pty-sessions.ts';
 import { writeAgentEventPlugin } from './agents/infrastructure/agent-event-plugin.ts';
 import { notifyUserOfFileChange } from './notifications/application/notify-user.ts';
 import { createDesktopNotifier } from './notifications/infrastructure/desktop-notifier.ts';
+import { createCoreSkillStore } from './skills/infrastructure/core-skill-store.ts';
+import { createSyncedSkillFolders } from './skills/infrastructure/synced-skill-folders.ts';
 
 export type Dependencies = ReturnType<typeof createDependencies>;
 
@@ -95,6 +97,15 @@ export function createDependencies(window: BrowserWindow, opencodeBinaryPath: st
     }),
     notifications,
     desktopNotifier,
+    coreSkills: createCoreSkillStore({ filePath: () => userDataPath('core-skills.json') }),
+    skillSyncs: createJsonCollection<SkillSync>({
+      filePath: () => userDataPath('skill-syncs.json'),
+      itemLabel: 'skill sync',
+      insertPosition: 'last',
+    }),
+    syncedSkillFolders: createSyncedSkillFolders({ directory: () => userDataPath('skills') }),
+    githubFolders: github,
+    pluginSkills: claude,
     agentEventPluginUrl: writeAgentEventPlugin(userDataPath('opencode-plugins', 'devaim-agent-events.js')),
     projects,
     folders: createJsonCollection<ProjectFolder>({

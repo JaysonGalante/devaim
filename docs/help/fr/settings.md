@@ -8,6 +8,7 @@
 | Connecteurs             | Voir les serveurs MCP, en ajouter un, vous connecter à un serveur distant, ou ajouter un connecteur de navigateur.                                     |
 | Mémoires                | Lire, modifier, créer et supprimer vos mémoires Claude Code. Les partager avec les agents.                                                             |
 | Historique              | Retrouver et supprimer les sessions d'agent.                                                                                                           |
+| Skills                  | Choisir les skills de chaque type de projet, depuis le dépôt, GitHub ou un plugin Claude Code.                                                         |
 | Notifications           | Choisir les notifications que devaim affiche.                                                                                                          |
 | Langue et agents        | La langue de l'application et des agents, le modèle par défaut, et le mode auto des nouveaux projets.                                                  |
 | Dépôt                   | Le clone principal, le dossier des worktrees, la branche de base et la commande d'installation.                                                        |
@@ -52,6 +53,36 @@ Claude in Chrome ne fonctionne que dans les applications Claude : les agents Op
    - **Navigateur (Playwright)** : l'agent ouvre sa propre fenêtre de navigateur. Il n'utilise pas vos connexions : c'est donc le choix sûr pour les tests.
    - **Chrome (DevTools)** : l'agent pilote une fenêtre Chrome et lit la page, la console et le réseau.
 3. Redémarrez les agents de vos projets ouverts.
+
+## Choisir les skills de chaque type de projet
+
+![Les skills de chaque type de projet, avec un skill synchronisé depuis GitHub](../images/fr/settings-skills.png)
+
+devaim donne aux agents quelques skills principaux :
+
+| Type de projet                  | Ce que font les skills                            | Par défaut                                                                                      |
+| ------------------------------- | ------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Investigation de bug            | Le brief demande à l'agent d'enquêter avec eux.   | `investigate-bug`                                                                               |
+| Projet DRI                      | Le brief demande à l'agent de les utiliser.       | Aucun                                                                                           |
+| Développement de fonctionnalité | Chaque skill est une revue de l'onglet **Revue**. | `functional-review`, `accessibility-check`, `ui-regression-hunt`, et `fresh-review` (un plugin) |
+
+Un skill vient de l'un de ces trois endroits :
+
+- **Le dépôt du projet** : un dossier du worktree du projet, `.claude/skills/<nom>` par défaut.
+- **Un dépôt GitHub** : un dossier de n'importe quel dépôt que votre compte `gh` peut lire. devaim le télécharge, et le vérifie au démarrage puis toutes les 6 heures : quand le dossier change, devaim le télécharge à nouveau. **Synchroniser** vérifie tout de suite.
+- **Un plugin Claude Code** : un skill d'un plugin installé dans Claude Code, comme `fresh-review` d'`review-tools`.
+
+### Pas à pas : ajouter un skill depuis GitHub
+
+1. Ouvrez **Paramètres → Skills**.
+2. Sous le type de projet, ouvrez **Ajouter un skill** et saisissez le **Nom** du skill, par exemple `bug-triage`.
+3. Choisissez **Un dépôt GitHub** comme **Source**.
+4. Saisissez le **Dépôt** (`propriétaire/nom`) et le **Dossier** qui contient `SKILL.md`. Laissez la **Branche** vide pour la branche par défaut du dépôt.
+5. Cliquez sur **Ajouter**. Le skill affiche **Trouvé** et le commit dont il vient.
+
+Les nouveaux projets de bug et DRI reçoivent les skills dans leur brief, et l'onglet Revue des projets de fonctionnalité suit les skills tout de suite. **Retirer** enlève un skill, et **Rétablir les valeurs par défaut** remet les skills du type.
+
+Dans **Paramètres → Skills**, devaim cherche les skills du dépôt dans le clone principal. Chaque projet utilise ceux de son propre worktree : un skill ajouté sur une branche n'apparaît que dans les projets de cette branche.
 
 ## Notifications
 

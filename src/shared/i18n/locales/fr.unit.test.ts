@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { CLI_CONNECTOR_TEXTS } from '#main/agents/domain/connectors.ts';
 import { FEATURED_PROVIDER_TEXTS } from '#main/agents/domain/model-providers.ts';
 import { RECOMMENDED_CONNECTORS } from '#main/agents/domain/recommended-connectors.ts';
-import { REVIEWS } from '#main/agents/domain/reviews.ts';
+import { GENERIC_REVIEW_FOCUS, KNOWN_REVIEW_TEXTS } from '#main/agents/domain/reviews.ts';
 import { IMPORT_ITEMS } from '#main/migration/domain/claude-import.ts';
 import { PROJECT_TYPES } from '#main/projects/domain/project-types.ts';
 import fr from './fr.ts';
@@ -47,7 +47,8 @@ function listSourceKeys(): string[] {
 function listDomainLabels(): string[] {
   return [
     ...Object.values(PROJECT_TYPES).flatMap(({ label, description }) => [label, description]),
-    ...REVIEWS.flatMap(({ label, focus }) => [label, focus]),
+    ...Object.values(KNOWN_REVIEW_TEXTS).flatMap(({ label, focus }) => [label, focus]),
+    GENERIC_REVIEW_FOCUS,
     ...Object.values(IMPORT_ITEMS).flatMap(({ label, description }) => [label, description]),
     ...RECOMMENDED_CONNECTORS.flatMap(({ name, description }) => [name, description]),
     ...CLI_CONNECTOR_TEXTS,

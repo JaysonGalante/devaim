@@ -8,6 +8,7 @@
 | Connectors          | See the MCP servers, add one, log in to a remote one, or add a browser connector.                                               |
 | Memories            | Read, edit, create and delete your Claude Code memories. Share them with the agents.                                            |
 | History             | Find and delete the agent sessions.                                                                                             |
+| Skills              | Choose the core skills of each project type, from the repository, GitHub or a Claude Code plugin.                               |
 | Notifications       | Choose which notifications devaim shows.                                                                                        |
 | Language and agents | The language of the app and of the agents, the default model, and auto mode for new projects.                                   |
 | Repository          | The main clone, the worktree folder, the base branch and the setup command.                                                     |
@@ -52,6 +53,36 @@ Claude in Chrome only works in the Claude apps, so OpenCode agents cannot use it
    - **Browser (Playwright)**: the agent opens its own browser window. It does not use your logins, so it is the safe choice for testing.
    - **Chrome (DevTools)**: the agent drives a Chrome window and reads the page, the console and the network.
 3. Restart the agents of your open projects.
+
+## Choose the skills of each project type
+
+![The skills of each project type, with a skill synced from GitHub](../images/en/settings-skills.png)
+
+devaim gives the agents a few core skills:
+
+| Project type           | What the skills do                                 | Defaults                                                                                        |
+| ---------------------- | -------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Bug investigation      | The brief asks the agent to investigate with them. | `investigate-bug`                                                                               |
+| DRI project            | The brief asks the agent to use them.              | None                                                                                            |
+| Feature implementation | Each skill is a review in the **Review** tab.      | `functional-review`, `accessibility-check`, `ui-regression-hunt`, and `fresh-review` (a plugin) |
+
+A skill comes from one of three places:
+
+- **The project's repository**: a folder of the project's worktree, `.claude/skills/<name>` by default.
+- **A GitHub repository**: a folder of any repository your `gh` account can read. devaim downloads it, and checks it at start and every 6 hours: when the folder changes, devaim downloads it again. **Sync now** checks at once.
+- **A Claude Code plugin**: a skill of a plugin installed in Claude Code, such as `fresh-review` from `review-tools`.
+
+### Walkthrough: add a skill from GitHub
+
+1. Open **Settings → Skills**.
+2. Under the project type, open **Add a skill** and enter the **Name** of the skill, for example `bug-triage`.
+3. Choose **A GitHub repository** as the **Source**.
+4. Enter the **Repository** (`owner/name`) and the **Folder** that holds `SKILL.md`. Leave the **Branch** empty for the default branch of the repository.
+5. Click **Add**. The skill shows **Found** and the commit it comes from.
+
+New bug and DRI projects get the skills in their brief, and the Review tab of feature projects follows the skills at once. **Remove** takes a skill out, and **Restore the defaults** puts back the skills of the type.
+
+In **Settings → Skills**, devaim looks for the repository skills in the main clone. Each project uses the ones of its own worktree, so a skill added on a branch shows up in the projects of that branch only.
 
 ## Notifications
 

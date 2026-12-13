@@ -4,6 +4,7 @@ import { createDependencies } from './composition-root.ts';
 import { buildInvokeHandlers } from './interface/invoke-handlers.ts';
 import { registerIpc } from './interface/register-ipc.ts';
 import { startTaskScheduler } from './scheduling/application/scheduled-tasks.ts';
+import { startCoreSkillSync } from './skills/application/sync-core-skills.ts';
 import { isWebUrl } from './shared/infrastructure/external-url.ts';
 import { loadLoginShellPath } from './shared/infrastructure/system.ts';
 
@@ -25,6 +26,7 @@ app.whenReady().then(() => {
     fetchAppLanguage: () => dependencies.settings.fetchAppLanguage(),
   });
   startTaskScheduler(dependencies);
+  startCoreSkillSync(dependencies);
   app.on('before-quit', () => {
     dependencies.terminals.stopAll();
     dependencies.devaimWatcher.unwatchAll();

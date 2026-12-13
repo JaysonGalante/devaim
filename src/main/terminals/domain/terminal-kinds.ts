@@ -1,3 +1,4 @@
+import { SKILL_NAME_PATTERN } from '#main/skills/domain/core-skills.ts';
 export type TerminalTarget =
   | { scope: 'project'; kind: 'agent' | 'shell' | 'setup' }
   | { scope: 'review'; reviewId: string }
@@ -17,7 +18,7 @@ export const GLOBAL_TERMINAL_KINDS = [
 export type GlobalTerminalKind = (typeof GLOBAL_TERMINAL_KINDS)[number];
 
 const PROJECT_KINDS = ['agent', 'shell', 'setup'] as const;
-const REVIEW_KIND = /^review:([a-z-]+)$/;
+const REVIEW_KIND = new RegExp(`^review:(${SKILL_NAME_PATTERN})$`);
 const MCP_AUTH_KIND = /^mcp-auth:([\w.-]+)$/;
 
 export function parseTerminalKind(kind: string): TerminalTarget {

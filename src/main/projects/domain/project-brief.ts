@@ -3,7 +3,12 @@ import { PROJECT_TYPES } from './project-types.ts';
 
 export const AGENT_FIRST_PROMPT = 'Read .devaim/brief.md and follow it.';
 
-export function buildProjectBrief(project: Project, { hasInvestigateBugSkill }: { hasInvestigateBugSkill: boolean }): string {
+export interface BriefSkill {
+  name: string;
+  skillPath: string | null;
+}
+
+export function buildProjectBrief(project: Project, { skills }: { skills: BriefSkill[] }): string {
   const header = [
     `# Brief: ${PROJECT_TYPES[project.type].label}`,
     '',
@@ -13,9 +18,11 @@ export function buildProjectBrief(project: Project, { hasInvestigateBugSkill }: 
     '',
     'The issue and its comments are in `.devaim/issue.md`.',
   ];
-  const body = { bug: () => buildBugBrief(hasInvestigateBugSkill), dri: () => buildDriBrief(project), feature: buildFeatureBrief }[
-    project.type
-  ]();
+  const body = {
+    bug: () => [...buildBugBrief(skills), ...buildSkillsSection(skills)],
+    dri: () => [...buildDriBrief(project), ...buildSkillsSection(skills)],
+    feature: buildFeatureBrief,
+  }[project.type]();
   return `${[...header, '', ...body].join('\n')}\n`;
 }
 
@@ -29,12 +36,12 @@ export function buildInvestigationTemplate(project: Project): string {
   ].join('\n');
 }
 
-function buildBugBrief(hasInvestigateBugSkill: boolean): string[] {
+function buildBugBrief(skills: BriefSkill[]): string[] {
   return [
     '## What to do',
     '',
-    hasInvestigateBugSkill
-      ? '1. Investigate the bug with the method of the `investigate-bug` skill, but skip its last step: do not post anything on GitHub or Trello. I review everything first.'
+    skills.some(({ skillPath }) => skillPath !== null)
+      ? '1. Investigate the bug with the method of the skills listed under Skills, but skip the steps that post: do not post anything on GitHub or Trello. I review everything first.'
       : '1. Investigate the bug. Do not post anything on GitHub or Trello: I review everything first.',
     '2. Write the report in `.devaim/investigation.md`. I edit this file too: read it again before each change, and keep my edits.',
     '3. After each step, update `.devaim/investigation-status.json`. The devaim dashboard shows it. When the investigation is complete, set `status` to `done`: devaim notifies me.',
@@ -109,6 +116,20 @@ function buildFeatureBrief(): string[] {
     '4. Propose a plan: scope, files, commits, tests, and the PR split (one PR per independent part, stacked when one needs another).',
     '5. Do not edit any code until I approve the plan. Then implement it in small commits that follow the repository conventions.',
     '6. Do not post anything on GitHub or Trello.',
+  ];
+}
+
+function buildSkillsSection(skills: BriefSkill[]): string[] {
+  if (skills.length === 0) return [];
+  return [
+    '',
+    '## Skills',
+    '',
+    'Read each skill before you start, and follow its method:',
+    '',
+    ...skills.map(({ name, skillPath }) =>
+      skillPath ? `- \`${name}\`: \`${skillPath}\`` : `- \`${name}\`: not found on this machine. Do without it.`,
+    ),
   ];
 }
 

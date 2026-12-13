@@ -23,7 +23,11 @@ export async function startApp(root: HTMLElement): Promise<void> {
   const workspaces = new Map<string, ProjectWorkspace>();
   const views = {
     tasks: createScheduledTasksView({ getProjects: () => appState.projects }),
-    settings: createSettingsView({ getSettings: () => appState.settings, onSettingsChange: (settings) => (appState.settings = settings) }),
+    settings: createSettingsView({
+      projectTypes: appState.projectTypes,
+      getSettings: () => appState.settings,
+      onSettingsChange: (settings) => (appState.settings = settings),
+    }),
     help: createHelpView(),
   };
   const welcome = h(

@@ -5,6 +5,7 @@ import type { ClaudeMcpServer } from '#main/agents/domain/connectors.ts';
 import { readJsonFile } from '#main/shared/infrastructure/json-file.ts';
 import { runCommand } from '#main/shared/infrastructure/run-command.ts';
 import { isCommandInstalled } from '#main/shared/infrastructure/system.ts';
+import type { PluginSkillFinder } from '#main/skills/application/ports.ts';
 import type { AccountsSummary } from '#shared/contract';
 
 interface ClaudeConfig {
@@ -22,7 +23,7 @@ interface ClaudeAuthStatus {
 export function createClaudeCli({ homedir }: { homedir: string }) {
   const pluginCacheDir = path.join(homedir, '.claude', 'plugins', 'cache');
 
-  const configGateway: ClaudeConfigGateway = {
+  const configGateway: ClaudeConfigGateway & PluginSkillFinder = {
     readMcpServers({ repoPath, worktreePath }) {
       const claudeConfig = readJsonFile<ClaudeConfig>(path.join(homedir, '.claude.json'), {});
       const projectMcpConfig = readJsonFile<ClaudeConfig>(path.join(worktreePath, '.mcp.json'), {});

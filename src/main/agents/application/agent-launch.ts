@@ -1,8 +1,8 @@
-import path from 'node:path';
 import { AGENT_FIRST_PROMPT } from '#main/projects/domain/project-brief.ts';
+import { type SkillFinderDependencies, findProjectSkills } from '#main/skills/application/find-core-skills.ts';
 import type { Project, ReviewSummary } from '#shared/contract';
 import { UserFacingError } from '#shared/errors.ts';
-import { REVIEWS, type Review, buildReviewPrompt, findReview } from '../domain/reviews.ts';
+import { buildReview, buildReviewPrompt } from '../domain/reviews.ts';
 import { type AgentConfigDependencies, buildProjectConfigContent } from './agent-config.ts';
 
 export interface TerminalLaunch {
@@ -19,25 +19,23 @@ export async function buildAgentLaunch(dependencies: AgentConfigDependencies, pr
 }
 
 export async function buildReviewLaunch(
-  dependencies: AgentConfigDependencies,
+  dependencies: AgentConfigDependencies & SkillFinderDependencies,
   project: Project,
   reviewId: string,
 ): Promise<TerminalLaunch> {
-  const review = findReview(reviewId);
-  const skillPath = findReviewSkillPath(dependencies, review, project);
-  if (!skillPath) throw new UserFacingError('The {skill} skill was not found on this machine.', { skill: review.skill });
+  const skillPath = findProjectSkills(dependencies, project).find(({ skill }) => skill.name === reviewId)?.skillPath;
+  if (!skillPath) throw new UserFacingError('The {skill} skill was not found on this machine.', { skill: reviewId });
+  const review = buildReview(reviewId);
   const launch = await buildOpencodeLaunch(dependencies, project, { hasAgentEvents: false });
   const prompt = buildReviewPrompt(review, { project, baseBranch: dependencies.settings.fetch().baseBranch, skillPath });
   return { ...launch, args: [...launch.args, '--prompt', prompt] };
 }
 
-export function listReviews(dependencies: AgentConfigDependencies, project: Project): ReviewSummary[] {
-  return REVIEWS.map((review) => ({
-    id: review.id,
-    label: review.label,
-    focus: review.focus,
-    isAvailable: findReviewSkillPath(dependencies, review, project) !== null,
-  }));
+export function listReviews(dependencies: SkillFinderDependencies, project: Project): ReviewSummary[] {
+  return findProjectSkills(dependencies, project).map(({ skill, skillPath }) => {
+    const review = buildReview(skill.name);
+    return { id: review.id, label: review.label, focus: review.focus, isAvailable: skillPath !== null };
+  });
 }
 
 async function buildOpencodeLaunch(
@@ -54,10 +52,4 @@ async function buildOpencodeLaunch(
       OPENCODE_CONFIG_CONTENT: await buildProjectConfigContent(dependencies, project, configOptions),
     },
   };
-}
-
-function findReviewSkillPath({ claude, system }: AgentConfigDependencies, review: Review, project: Project): string | null {
-  if (review.origin === 'plugin') return claude.findPluginSkillPath(review.skill);
-  const skillPath = path.join(project.worktreePath, '.claude', 'skills', review.skill, 'SKILL.md');
-  return system.fileExists(skillPath) ? skillPath : null;
 }

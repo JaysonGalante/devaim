@@ -10,6 +10,7 @@ import {
   moveToFolder,
   startNewProject,
 } from '#e2e-support/project-steps.ts';
+import { addCoreSkillInSettings, openSettingsSection } from '#e2e-support/settings-steps.ts';
 import { LANGUAGES, type Language } from '#shared/i18n/translate.ts';
 import { DEMO_CONTENT } from './demo-content.ts';
 
@@ -179,6 +180,16 @@ async function captureLanguage(language: Language): Promise<void> {
     await page.getByRole('button', { name: t('Sign in with Google') }).click();
     await page.getByText(t('Connected'), { exact: true }).waitFor();
     await capture('settings-providers');
+    await openSettingsSection(devaim, t('Skills'));
+    await addCoreSkillInSettings(devaim, t('Bug investigation'), {
+      name: 'bug-triage',
+      source: 'github',
+      repo: 'acme/skills',
+      folder: 'skills/bug-triage',
+    });
+    await page.getByText('acme/skills', { exact: false }).first().waitFor();
+    await page.locator('.settings-section .card').first().locator('summary').click();
+    await capture('settings-skills', page.locator('.settings-section .card').first());
   } finally {
     await devaim.close();
   }
