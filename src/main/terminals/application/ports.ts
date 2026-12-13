@@ -1,0 +1,15 @@
+import type { TerminalLaunch } from '../../agents/application/agent-launch.ts';
+
+export interface TerminalSessions {
+  start(
+    sessionId: string,
+    launch: TerminalLaunch & { cols: number; rows: number },
+    handlers: { onData(launchId: number, data: string): void; onExit(launchId: number, exitCode: number): void },
+  ): { launchId: number; replay: string };
+  attach(sessionId: string, cols: number, rows: number): { launchId: number; replay: string };
+  isRunning(sessionId: string): boolean;
+  write(sessionId: string, data: string): boolean;
+  resize(sessionId: string, cols: number, rows: number): void;
+  stop(sessionId: string): void;
+  stopWithPrefix(prefix: string): void;
+}

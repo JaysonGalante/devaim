@@ -1,0 +1,66 @@
+import path from 'node:path';
+import type { EditableSettings, SecretName, SettingsChanges } from '../../../shared/contract/settings.ts';
+import { type Language, isLanguage } from '../../../shared/i18n/translate.ts';
+
+export const SECRET_ENVIRONMENT_VARIABLES: Record<SecretName, string> = {
+  trelloToken: 'TRELLO_TOKEN',
+  confluenceApiToken: 'CONFLUENCE_API_TOKEN',
+  figmaToken: 'FIGMA_TOKEN',
+};
+export const SECRET_NAMES = Object.keys(SECRET_ENVIRONMENT_VARIABLES) as SecretName[];
+
+const EDITABLE_SETTING_NAMES: Record<keyof EditableSettings, true> = {
+  repoPath: true,
+  worktreeDir: true,
+  baseBranch: true,
+  setupCommand: true,
+  defaultModel: true,
+  defaultVariant: true,
+  trelloApiKey: true,
+  confluenceSiteUrl: true,
+  confluenceEmail: true,
+  agentLanguage: true,
+  shareMemoriesWithAgents: true,
+  defaultAutoMode: true,
+  appLanguage: true,
+};
+
+export interface StoredSettings extends Partial<EditableSettings> {
+  secrets?: Partial<Record<SecretName, string>>;
+}
+
+export interface SettingsEnvironment {
+  homedir: string;
+  locale: string;
+  variables: NodeJS.ProcessEnv;
+}
+
+export function buildEditableSettings(stored: StoredSettings, environment: SettingsEnvironment): EditableSettings {
+  const repoPath = stored.repoPath ?? path.join(environment.homedir, 'git', 'platform');
+  return {
+    repoPath,
+    worktreeDir: stored.worktreeDir ?? `${repoPath}-worktrees`,
+    baseBranch: stored.baseBranch ?? 'dev',
+    setupCommand: stored.setupCommand ?? './utils/devenv/scripts/setup-worktree.sh',
+    defaultModel: stored.defaultModel ?? null,
+    defaultVariant: stored.defaultVariant ?? null,
+    trelloApiKey: stored.trelloApiKey ?? environment.variables.TRELLO_API_KEY ?? '',
+    confluenceSiteUrl: stored.confluenceSiteUrl ?? '',
+    confluenceEmail: stored.confluenceEmail ?? '',
+    agentLanguage: stored.agentLanguage ?? '',
+    shareMemoriesWithAgents: stored.shareMemoriesWithAgents ?? false,
+    defaultAutoMode: stored.defaultAutoMode ?? false,
+    appLanguage: resolveAppLanguage(stored, environment.locale),
+  };
+}
+
+export function resolveAppLanguage(stored: StoredSettings, locale: string): Language {
+  if (isLanguage(stored.appLanguage)) return stored.appLanguage;
+  return locale.startsWith('fr') ? 'fr' : 'en';
+}
+
+export function assertEditableSettings(changes: Omit<SettingsChanges, 'secrets'>): void {
+  for (const name of Object.keys(changes)) {
+    if (!(name in EDITABLE_SETTING_NAMES)) throw new Error(`The app cannot change the setting ${name}.`);
+  }
+}

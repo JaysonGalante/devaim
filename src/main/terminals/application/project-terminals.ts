@@ -1,0 +1,110 @@
+import os from 'node:os';
+import type { DevaimEvents } from '../../../shared/contract/devaim-api.ts';
+import type { Project } from '../../../shared/contract/projects.ts';
+import { type TerminalStartRequest, type TerminalStartResult, buildSessionId } from '../../../shared/contract/terminals.ts';
+import { UserFacingError } from '../../../shared/errors.ts';
+import type { AgentConfigDependencies } from '../../agents/application/agent-config.ts';
+import { type TerminalLaunch, buildAgentLaunch, buildReviewLaunch } from '../../agents/application/agent-launch.ts';
+import { waitForAgentSessionId } from '../../agents/application/agent-services.ts';
+import type { ProjectRepository } from '../../projects/application/ports.ts';
+import { type GlobalTerminalKind, type TerminalTarget, parseTerminalKind } from '../domain/terminal-kinds.ts';
+import type { TerminalSessions } from './ports.ts';
+
+const SUBMIT_DELAY_MS = 150;
+const STOP_GRACE_MS = 500;
+
+export type Notify = <Event extends keyof DevaimEvents>(event: Event, payload: DevaimEvents[Event]) => void;
+
+interface TerminalDependencies extends AgentConfigDependencies {
+  projects: ProjectRepository;
+  terminals: TerminalSessions;
+  notify: Notify;
+}
+
+export async function startTerminal(
+  dependencies: TerminalDependencies,
+  { projectId, kind, cols, rows }: TerminalStartRequest,
+): Promise<TerminalStartResult> {
+  const target = parseTerminalKind(kind);
+  const sessionId = buildSessionId(projectId, kind);
+  if (dependencies.terminals.isRunning(sessionId)) return { sessionId, ...dependencies.terminals.attach(sessionId, cols, rows) };
+
+  const project = projectId ? dependencies.projects.fetch(projectId) : null;
+  const launch = await buildTerminalLaunch(dependencies, target, project);
+  const launchedAt = Date.now();
+  const result = dependencies.terminals.start(
+    sessionId,
+    { ...launch, cols, rows },
+    {
+      onData: (launchId, data) => dependencies.notify('terminalData', { sessionId, launchId, data }),
+      onExit: (launchId, exitCode) => {
+        dependencies.notify('terminalExit', { sessionId, launchId, exitCode });
+        if (project && kind === 'setup') finishSetup(dependencies, project.id, exitCode);
+      },
+    },
+  );
+  if (project && kind === 'agent' && !project.agentSessionId) recordAgentSessionId(dependencies, project, launchedAt);
+  return { sessionId, ...result };
+}
+
+export async function sendToAgent(
+  { terminals }: { terminals: Pick<TerminalSessions, 'write'> },
+  projectId: string,
+  message: string,
+): Promise<void> {
+  const sessionId = buildSessionId(projectId, 'agent');
+  if (!terminals.write(sessionId, message)) throw new UserFacingError('The agent is not running: start it first.');
+  await new Promise((resolve) => setTimeout(resolve, SUBMIT_DELAY_MS));
+  terminals.write(sessionId, '\r');
+}
+
+export async function stopProjectTerminals(
+  { terminals }: { terminals: Pick<TerminalSessions, 'stopWithPrefix'> },
+  projectId: string,
+): Promise<void> {
+  terminals.stopWithPrefix(`${projectId}:`);
+  await new Promise((resolve) => setTimeout(resolve, STOP_GRACE_MS));
+}
+
+async function buildTerminalLaunch(
+  dependencies: TerminalDependencies,
+  target: TerminalTarget,
+  project: Project | null,
+): Promise<TerminalLaunch> {
+  const { settings, opencode, system } = dependencies;
+  if (target.scope === 'global') return { ...buildGlobalCommand(target.kind, opencode.binaryPath), cwd: os.homedir() };
+  if (target.scope === 'mcp-auth')
+    return { command: opencode.binaryPath, args: ['mcp', 'auth', target.serverName], cwd: settings.fetch().repoPath };
+  if (!project) throw new Error('This terminal needs a project.');
+  if (target.scope === 'review') return buildReviewLaunch(dependencies, project, target.reviewId);
+  if (target.kind === 'agent') return buildAgentLaunch(dependencies, project);
+  if (target.kind === 'setup')
+    return { command: system.userShell, args: ['-l', '-i', '-c', settings.fetch().setupCommand], cwd: project.worktreePath };
+  return { command: system.userShell, args: ['-l'], cwd: project.worktreePath };
+}
+
+function buildGlobalCommand(kind: GlobalTerminalKind, opencodeBinary: string): { command: string; args: string[] } {
+  const commands: Record<GlobalTerminalKind, { command: string; args: string[] }> = {
+    'provider-login': { command: opencodeBinary, args: ['auth', 'login'] },
+    'claude-login': { command: 'claude', args: ['auth', 'login'] },
+    'gh-login': { command: 'gh', args: ['auth', 'login'] },
+    'mcp-add': { command: opencodeBinary, args: ['mcp', 'add'] },
+    'ollama-install': { command: 'brew', args: ['install', 'ollama'] },
+    'ollama-serve': { command: 'ollama', args: ['serve'] },
+  };
+  return commands[kind];
+}
+
+function finishSetup({ projects, notify }: TerminalDependencies, projectId: string, exitCode: number): void {
+  if (!projects.has(projectId)) return;
+  notify('projectUpdated', projects.update(projectId, { status: exitCode === 0 ? 'ready' : 'setup-failed' }));
+}
+
+function recordAgentSessionId(dependencies: TerminalDependencies, project: Project, launchedAt: number): void {
+  waitForAgentSessionId(dependencies, project.worktreePath, launchedAt)
+    .then((agentSessionId) => {
+      if (!agentSessionId || !dependencies.projects.has(project.id)) return;
+      dependencies.notify('projectUpdated', dependencies.projects.update(project.id, { agentSessionId }));
+    })
+    .catch((error: Error) => console.warn(`Could not record the agent session of ${project.id}: ${error.message}`));
+}

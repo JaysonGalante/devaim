@@ -1,0 +1,26 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { itParam } from '#test-support/it-param.ts';
+import { parseTerminalKind } from './terminal-kinds.ts';
+
+describe('parseTerminalKind', () => {
+  itParam(
+    'parses ${value.kind}',
+    [
+      { kind: 'agent', expected: { scope: 'project', kind: 'agent' } },
+      { kind: 'review:fresh-review', expected: { scope: 'review', reviewId: 'fresh-review' } },
+      { kind: 'mcp-auth:datadog', expected: { scope: 'mcp-auth', serverName: 'datadog' } },
+    ],
+    ({ kind, expected }) => {
+      const terminalKind = parseTerminalKind(kind);
+
+      assert.deepEqual(terminalKind, expected);
+    },
+  );
+
+  it('refuses an unknown kind', () => {
+    const act = () => parseTerminalKind('rm -rf');
+
+    assert.throws(act);
+  });
+});

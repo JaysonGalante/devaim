@@ -1,0 +1,38 @@
+import { ipcMain } from 'electron';
+import {
+  APP_LANGUAGE_CHANNEL,
+  INVOKE_METHODS,
+  type InvokeHandlers,
+  SEND_METHODS,
+  type SendHandlers,
+} from '../../shared/contract/devaim-api.ts';
+import { encodeErrorMessage } from '../../shared/errors.ts';
+import type { Language } from '../../shared/i18n/translate.ts';
+
+export function registerIpc({
+  invokeHandlers,
+  sendHandlers,
+  fetchAppLanguage,
+}: {
+  invokeHandlers: InvokeHandlers;
+  sendHandlers: SendHandlers;
+  fetchAppLanguage: () => Language;
+}): void {
+  for (const method of INVOKE_METHODS) {
+    const handler = invokeHandlers[method] as (...args: unknown[]) => unknown;
+    ipcMain.handle(method, async (_event, args: unknown[]) => {
+      try {
+        return await handler(...args);
+      } catch (error) {
+        throw new Error(encodeErrorMessage(error));
+      }
+    });
+  }
+  for (const method of SEND_METHODS) {
+    const handler = sendHandlers[method] as (...args: unknown[]) => void;
+    ipcMain.on(method, (_event, args: unknown[]) => handler(...args));
+  }
+  ipcMain.on(APP_LANGUAGE_CHANNEL, (event) => {
+    event.returnValue = fetchAppLanguage();
+  });
+}

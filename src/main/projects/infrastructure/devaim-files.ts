@@ -1,0 +1,55 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import type { DevaimFileChange, Project } from '../../../shared/contract/projects.ts';
+import { readTextFile, writeFileAtomically } from '../../shared/infrastructure/json-file.ts';
+import type { DevaimFileStore, DevaimFileWatcher } from '../application/ports.ts';
+import { DEVAIM_DIR, isWatchedDevaimFile } from '../domain/devaim-files.ts';
+
+const CHANGE_DEBOUNCE_MS = 150;
+
+export function createDevaimFileStore(): DevaimFileStore {
+  const buildPath = (project: Project, relativePath: string) => path.join(project.worktreePath, DEVAIM_DIR, relativePath);
+  return {
+    buildPath,
+    read: (project, relativePath) => readTextFile(buildPath(project, relativePath)),
+    write: (project, relativePath, content) => writeFileAtomically(buildPath(project, relativePath), content),
+  };
+}
+
+export function createDevaimFileWatcher(files: DevaimFileStore, onChange: (change: DevaimFileChange) => void): DevaimFileWatcher {
+  const watchers = new Map<string, fs.FSWatcher>();
+
+  const unwatch = (projectId: string) => {
+    watchers.get(projectId)?.close();
+    watchers.delete(projectId);
+  };
+
+  return {
+    watch(project) {
+      const directory = files.buildPath(project, '');
+      if (watchers.has(project.id) || !fs.existsSync(directory)) return;
+      const lastContents = new Map<string, string | null>();
+      const timers = new Map<string, NodeJS.Timeout>();
+      const watcher = fs.watch(directory, { recursive: true }, (_eventType, fileName) => {
+        const relativePath = fileName?.split(path.sep).join('/');
+        if (!relativePath || !isWatchedDevaimFile(relativePath)) return;
+        clearTimeout(timers.get(relativePath));
+        timers.set(
+          relativePath,
+          setTimeout(() => {
+            const content = files.read(project, relativePath);
+            if (content === lastContents.get(relativePath)) return;
+            lastContents.set(relativePath, content);
+            onChange({ projectId: project.id, fileName: relativePath, content });
+          }, CHANGE_DEBOUNCE_MS),
+        );
+      });
+      watcher.on('error', () => unwatch(project.id));
+      watchers.set(project.id, watcher);
+    },
+    unwatch,
+    unwatchAll() {
+      for (const projectId of [...watchers.keys()]) unwatch(projectId);
+    },
+  };
+}

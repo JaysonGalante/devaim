@@ -1,0 +1,129 @@
+import { shell } from 'electron';
+import type { InvokeHandlers } from '../../shared/contract/devaim-api.ts';
+import { assertEditableByUser, assertReadableByUser } from '../projects/domain/devaim-files.ts';
+import { listReviews } from '../agents/application/agent-launch.ts';
+import { fetchProjectConnectors } from '../agents/application/agent-config.ts';
+import {
+  deleteLocalModel,
+  deleteSession,
+  fetchLocalModelStatus,
+  fetchModelCatalog,
+  listMcpServers,
+  listModelProviders,
+  listSessionHistory,
+  logOutOfProvider,
+  pullLocalModel,
+} from '../agents/application/agent-services.ts';
+import { addRecommendedConnector, listRecommendedConnectors } from '../agents/application/recommended-connectors.ts';
+import { buildConnectorSummary } from '../agents/domain/connectors.ts';
+import type { Dependencies } from '../composition-root.ts';
+import {
+  discardConfluenceChanges,
+  pushConfluencePage,
+  readConfluenceTree,
+  syncConfluence,
+} from '../confluence/application/confluence-pages.ts';
+import { fetchFigmaMockups, listFigmaLinks } from '../design/application/figma-mockups.ts';
+import { fetchGitTree } from '../git/application/fetch-git-tree.ts';
+import { fetchAssignedIssues } from '../issues/application/fetch-issue.ts';
+import { createMemory, deleteMemory, listMemories, readMemory, writeMemory } from '../memories/application/manage-memories.ts';
+import { applyImport, scanImport } from '../migration/application/import-settings.ts';
+import {
+  createProject,
+  deleteProject,
+  fetchIssuePreview,
+  refreshIssueContext,
+  updateProject,
+} from '../projects/application/manage-projects.ts';
+import { PROJECT_TYPES } from '../projects/domain/project-types.ts';
+import { createTask, deleteTask, listTasks, readTaskLog, runTask, updateTask } from '../scheduling/application/scheduled-tasks.ts';
+import { fetchAccounts, logOutOfClaudeCode } from '../settings/application/accounts.ts';
+import { openExternalUrl } from '../shared/infrastructure/external-url.ts';
+import { sendToAgent, startTerminal } from '../terminals/application/project-terminals.ts';
+import { createFolder, deleteFolder, updateFolder } from '../projects/application/manage-folders.ts';
+
+export function buildInvokeHandlers(dependencies: Dependencies): InvokeHandlers {
+  const { settings, projects, folders, devaimFiles, devaimWatcher, git, terminals, localModels, confluenceMirror, notify } = dependencies;
+  const fetchProject = (projectId: string) => projects.fetch(projectId);
+
+  return {
+    loadApp() {
+      const allProjects = projects.fetchAll();
+      allProjects.forEach((project) => devaimWatcher.watch(project));
+      return { settings: settings.fetch(), projects: allProjects, folders: folders.fetchAll(), projectTypes: PROJECT_TYPES };
+    },
+    updateSettings: (changes) => settings.update(changes),
+    listModels: (refresh) => fetchModelCatalog(dependencies, { refresh }),
+
+    fetchIssuePreview: (reference) => fetchIssuePreview(dependencies, reference),
+    fetchAssignedIssues: () => fetchAssignedIssues(dependencies),
+    createProject: (draft) => createProject(dependencies, draft),
+    updateProject: (projectId, changes) => updateProject(dependencies, projectId, changes),
+    refreshIssue: (projectId) => refreshIssueContext(dependencies, projectId),
+    deleteProject: (projectId) => deleteProject(dependencies, projectId),
+    createFolder: (draft) => createFolder(dependencies, draft),
+    updateFolder: (folderId, changes) => updateFolder(dependencies, folderId, changes),
+    deleteFolder: (folderId) => deleteFolder(dependencies, folderId),
+    async revealProject(projectId) {
+      await shell.openPath(fetchProject(projectId).worktreePath);
+    },
+    listConnectors: async (projectId) => (await fetchProjectConnectors(dependencies, fetchProject(projectId))).map(buildConnectorSummary),
+    listReviews: (projectId) => listReviews(dependencies, fetchProject(projectId)),
+
+    readDevaimFile(projectId, fileName) {
+      assertReadableByUser(fileName);
+      return devaimFiles.read(fetchProject(projectId), fileName);
+    },
+    writeDevaimFile(projectId, fileName, content) {
+      assertEditableByUser(fileName);
+      devaimFiles.write(fetchProject(projectId), fileName, content);
+    },
+
+    listChanges: (projectId) => git.fetchChangedFiles(fetchProject(projectId).worktreePath),
+    fetchDiff: (projectId, file) => git.fetchFileDiff(fetchProject(projectId).worktreePath, file),
+    fetchGitTree: (projectId) => fetchGitTree(dependencies, fetchProject(projectId)),
+
+    syncConfluence: (projectId) => syncConfluence(dependencies, projectId),
+    readConfluenceTree: (projectId) => readConfluenceTree(dependencies, fetchProject(projectId)),
+    readConfluencePage: (projectId, pageId) => confluenceMirror.readPage(fetchProject(projectId), pageId),
+    pushConfluencePage: (projectId, pageId) => pushConfluencePage(dependencies, projectId, pageId),
+    discardConfluenceChanges: (projectId, pageId) => discardConfluenceChanges(dependencies, projectId, pageId),
+
+    listFigmaLinks: (projectId) => listFigmaLinks(dependencies, projectId),
+    fetchFigmaMockups: (link) => fetchFigmaMockups(dependencies, link),
+
+    startTerminal: (request) => startTerminal(dependencies, request),
+    stopTerminal: (sessionId) => terminals.stop(sessionId),
+    sendToAgent: (projectId, message) => sendToAgent(dependencies, projectId, message),
+
+    listTasks: () => listTasks(dependencies),
+    createTask: (fields) => createTask(dependencies, fields),
+    updateTask: (taskId, changes) => updateTask(dependencies, taskId, changes),
+    deleteTask: (taskId) => deleteTask(dependencies, taskId),
+    runTask: (taskId) => runTask(dependencies, taskId),
+    readTaskLog: (taskId) => readTaskLog(dependencies, taskId),
+
+    fetchAccounts: () => fetchAccounts(dependencies),
+    logOutOfClaudeCode: () => logOutOfClaudeCode(dependencies),
+    listModelProviders: () => listModelProviders(dependencies),
+    logOutOfProvider: (providerId) => logOutOfProvider(dependencies, providerId),
+    fetchOllamaStatus: () => fetchLocalModelStatus(dependencies),
+    pullOllamaModel: (name) => pullLocalModel(dependencies, name, (progress) => notify('ollamaPullProgress', progress)),
+    cancelOllamaPull: (name) => localModels.cancelPull(name),
+    deleteOllamaModel: (name) => deleteLocalModel(dependencies, name),
+    listMcpServers: () => listMcpServers(dependencies),
+    listRecommendedConnectors: () => listRecommendedConnectors(dependencies),
+    addRecommendedConnector: (connectorId) => addRecommendedConnector(dependencies, connectorId),
+    listMemories: () => listMemories(dependencies),
+    readMemory: (fileName) => readMemory(dependencies, fileName),
+    writeMemory: (fileName, content) => writeMemory(dependencies, fileName, content),
+    createMemory: (memory) => createMemory(dependencies, memory),
+    deleteMemory: (fileName) => deleteMemory(dependencies, fileName),
+    listSessionHistory: () => listSessionHistory(dependencies),
+    deleteSession: (sessionId, title) => deleteSession(dependencies, sessionId, title),
+    scanImport: () => scanImport(dependencies),
+    applyImport: (itemIds) => applyImport(dependencies, itemIds),
+
+    openExternal: (url) => openExternalUrl(url),
+  };
+}

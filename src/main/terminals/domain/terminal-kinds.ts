@@ -1,0 +1,22 @@
+export type TerminalTarget =
+  | { scope: 'project'; kind: 'agent' | 'shell' | 'setup' }
+  | { scope: 'review'; reviewId: string }
+  | { scope: 'mcp-auth'; serverName: string }
+  | { scope: 'global'; kind: GlobalTerminalKind };
+
+export const GLOBAL_TERMINAL_KINDS = ['provider-login', 'claude-login', 'gh-login', 'mcp-add', 'ollama-install', 'ollama-serve'] as const;
+export type GlobalTerminalKind = (typeof GLOBAL_TERMINAL_KINDS)[number];
+
+const PROJECT_KINDS = ['agent', 'shell', 'setup'] as const;
+const REVIEW_KIND = /^review:([a-z-]+)$/;
+const MCP_AUTH_KIND = /^mcp-auth:([\w.-]+)$/;
+
+export function parseTerminalKind(kind: string): TerminalTarget {
+  if ((PROJECT_KINDS as readonly string[]).includes(kind)) return { scope: 'project', kind: kind as (typeof PROJECT_KINDS)[number] };
+  if ((GLOBAL_TERMINAL_KINDS as readonly string[]).includes(kind)) return { scope: 'global', kind: kind as GlobalTerminalKind };
+  const reviewId = kind.match(REVIEW_KIND)?.[1];
+  if (reviewId) return { scope: 'review', reviewId };
+  const serverName = kind.match(MCP_AUTH_KIND)?.[1];
+  if (serverName) return { scope: 'mcp-auth', serverName };
+  throw new Error(`Unknown terminal kind ${kind}.`);
+}

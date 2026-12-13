@@ -1,0 +1,116 @@
+import type { Project } from '../../../shared/contract/projects.ts';
+import { PROJECT_TYPES } from './project-types.ts';
+
+export const AGENT_FIRST_PROMPT = 'Read .devaim/brief.md and follow it.';
+
+export function buildProjectBrief(project: Project, { hasInvestigateBugSkill }: { hasInvestigateBugSkill: boolean }): string {
+  const header = [
+    `# Brief: ${PROJECT_TYPES[project.type].label}`,
+    '',
+    `Issue: ${project.issue.url}`,
+    `Title: ${project.issue.title}`,
+    `Branch: ${project.branch}`,
+    '',
+    'The issue and its comments are in `.devaim/issue.md`.',
+  ];
+  const body = { bug: () => buildBugBrief(hasInvestigateBugSkill), dri: () => buildDriBrief(project), feature: buildFeatureBrief }[
+    project.type
+  ]();
+  return `${[...header, '', ...body].join('\n')}\n`;
+}
+
+export function buildInvestigationTemplate(project: Project): string {
+  return [
+    `# Investigation: ${project.issue.title}`,
+    '',
+    `Issue: ${project.issue.url}`,
+    ...['Summary', 'Reproduction', 'Root cause', 'Possible fixes', 'Open questions'].flatMap((section) => ['', `## ${section}`]),
+    '',
+  ].join('\n');
+}
+
+function buildBugBrief(hasInvestigateBugSkill: boolean): string[] {
+  return [
+    '## What to do',
+    '',
+    hasInvestigateBugSkill
+      ? '1. Investigate the bug with the method of the `investigate-bug` skill, but skip its last step: do not post anything on GitHub or Trello. I review everything first.'
+      : '1. Investigate the bug. Do not post anything on GitHub or Trello: I review everything first.',
+    '2. Write the report in `.devaim/investigation.md`. I edit this file too: read it again before each change, and keep my edits.',
+    '3. After each step, update `.devaim/investigation-status.json`. The devaim dashboard shows it.',
+    '4. Do not change any code until I pick a fix.',
+    '',
+    ...buildStatusFileSection({
+      confidence: 40,
+      confidenceReason: 'Why you are this sure, in one sentence.',
+      rootCause: 'The current root-cause hypothesis, in one or two sentences.',
+      fixes: [
+        {
+          id: 'short-kebab-case-id',
+          title: 'Short title',
+          summary: 'What the fix changes, and why it solves the bug.',
+          effort: 'S',
+          risk: 'low',
+        },
+      ],
+      updatedAt: '2026-01-31T12:00:00Z',
+    }),
+    '- `confidence`: from 0 to 100, how sure you are of the root cause.',
+    '- `effort`: `S`, `M` or `L`. `risk`: `low`, `medium` or `high`.',
+    '- Write the whole file each time, as valid JSON.',
+  ];
+}
+
+function buildDriBrief(project: Project): string[] {
+  const hasConfluencePages = Boolean(project.confluencePageId);
+  return [
+    '## What to do',
+    '',
+    'I am the DRI of this feature. Help me own it end to end.',
+    '',
+    `1. Read the issue${hasConfluencePages ? ' and the Confluence pages' : ''}. Then write a short summary of the feature.`,
+    '2. List the spec items, and say for each one if it is filled, partial or missing.',
+    '3. List the questions that are still open, and who can answer each one.',
+    '4. After each step, update `.devaim/dri-status.json`. The devaim dashboard shows it.',
+    '5. Do not change any code until I approve a plan. Do not post anything on GitHub, Trello or Confluence.',
+    ...(hasConfluencePages
+      ? [
+          '',
+          '## Confluence pages',
+          '',
+          'The Confluence pages of the project are copied in `.devaim/confluence/pages/`. Start with `.devaim/confluence/index.md`.',
+          'When I ask, edit the copied pages in `.devaim/confluence/pages/`. Never edit `index.md`, `tree.json` or the `synced/` folder.',
+          'devaim never pushes a page by itself: I push each page to Confluence from the dashboard.',
+        ]
+      : []),
+    '',
+    ...buildStatusFileSection({
+      summary: 'What the feature does and for whom, in 2 to 4 sentences.',
+      specs: [{ title: 'Spec item', status: 'filled', source: 'Where it is specified: a page title or a link' }],
+      questions: [{ question: 'The open question', owner: 'Who can answer it', status: 'open', answer: '' }],
+      updatedAt: '2026-01-31T12:00:00Z',
+    }),
+    '- Spec `status`: `filled`, `partial` or `missing`.',
+    '- Question `status`: `open` or `answered`. Fill `answer` when it is answered.',
+    '- Write the whole file each time, as valid JSON.',
+  ];
+}
+
+function buildFeatureBrief(): string[] {
+  return [
+    '## What to do',
+    '',
+    '1. Read the issue and the code it touches.',
+    '2. If the issue leaves decisions open (scope, behaviour, edge cases, data model, wordings, rollout), grill me before you plan:',
+    '   ask me one question at a time, give your recommended answer with each question, and go on until we agree.',
+    '   If nothing is open, say so and skip this step.',
+    '3. Write each decision and its reason in `.devaim/decisions.md`.',
+    '4. Propose a plan: scope, files, commits, tests, and the PR split (one PR per independent part, stacked when one needs another).',
+    '5. Do not edit any code until I approve the plan. Then implement it in small commits that follow the repository conventions.',
+    '6. Do not post anything on GitHub or Trello.',
+  ];
+}
+
+function buildStatusFileSection(example: unknown): string[] {
+  return ['## Status file', '', '```json', JSON.stringify(example, null, 2), '```', ''];
+}

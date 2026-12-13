@@ -1,0 +1,99 @@
+import path from 'node:path';
+import { type BrowserWindow, app, safeStorage } from 'electron';
+import type { DevaimEvents } from '../shared/contract/devaim-api.ts';
+import type { Project, ProjectFolder } from '../shared/contract/projects.ts';
+import type { ScheduledTask } from '../shared/contract/scheduling.ts';
+import type { TranslatableText } from '../shared/errors.ts';
+import { translate } from '../shared/i18n/translate.ts';
+import { createAgentInstructionsFile } from './agents/infrastructure/agent-instructions-file.ts';
+import { createConfluenceMirror } from './confluence/infrastructure/confluence-mirror.ts';
+import { createClaudeCli } from './integrations/claude-cli.ts';
+import { createConfluenceClient } from './integrations/confluence-client.ts';
+import { FIGMA_API_URL, createFigmaClient } from './integrations/figma-client.ts';
+import { fetchGoogleCloudAccounts } from './integrations/gcloud-cli.ts';
+import { createGitCli } from './integrations/git-cli.ts';
+import { createGithubCli } from './integrations/github-cli.ts';
+import { createOllamaClient } from './integrations/ollama-client.ts';
+import { createOpencodeCli } from './integrations/opencode-cli.ts';
+import { TRELLO_API_URL, createTrelloClient } from './integrations/trello-client.ts';
+import { createMemoryFileStore } from './memories/infrastructure/memory-file-store.ts';
+import { createClaudeCodeSource } from './migration/infrastructure/claude-code-source.ts';
+import { createOpencodeConfigTarget } from './migration/infrastructure/opencode-config-target.ts';
+import { createDevaimFileStore, createDevaimFileWatcher } from './projects/infrastructure/devaim-files.ts';
+import { createTaskProcessRunner } from './scheduling/infrastructure/task-process-runner.ts';
+import { createSettingsStore } from './settings/infrastructure/settings-store.ts';
+import { createConfirmationDialog } from './shared/infrastructure/confirmation-dialog.ts';
+import { createJsonCollection } from './shared/infrastructure/json-collection.ts';
+import { createSystemGateway } from './shared/infrastructure/system.ts';
+import { createPtySessions } from './terminals/infrastructure/pty-sessions.ts';
+
+export type Dependencies = ReturnType<typeof createDependencies>;
+
+export function createDependencies(window: BrowserWindow, opencodeBinaryPath: string) {
+  const userDataPath = (...segments: string[]) => path.join(app.getPath('userData'), ...segments);
+  const system = createSystemGateway();
+  const settings = createSettingsStore({
+    filePath: () => userDataPath('settings.json'),
+    environment: { homedir: system.homedir, locale: app.getLocale(), variables: process.env },
+    encryption: {
+      isAvailable: () => safeStorage.isEncryptionAvailable(),
+      encrypt: (value) => safeStorage.encryptString(value).toString('base64'),
+      decrypt: (encrypted) => safeStorage.decryptString(Buffer.from(encrypted, 'base64')),
+    },
+  });
+  const translateText = ({ key, params }: TranslatableText) => translate(settings.fetchAppLanguage(), key, params);
+  const notify = <Event extends keyof DevaimEvents>(event: Event, payload: DevaimEvents[Event]) => {
+    if (!window.isDestroyed()) window.webContents.send(event, payload);
+  };
+  const devaimFiles = createDevaimFileStore();
+  const git = createGitCli();
+  const github = createGithubCli();
+  const trello = createTrelloClient(
+    () => ({ apiKey: settings.fetch().trelloApiKey, token: settings.fetchSecret('trelloToken') }),
+    process.env.DEVAIM_TRELLO_API_URL || TRELLO_API_URL,
+  );
+  const figma = createFigmaClient(() => settings.fetchSecret('figmaToken'), process.env.DEVAIM_FIGMA_API_URL || FIGMA_API_URL);
+  const claude = createClaudeCli({ homedir: system.homedir });
+  const opencode = createOpencodeCli({ binaryPath: opencodeBinaryPath, homedir: system.homedir });
+
+  return {
+    system,
+    settings,
+    notify,
+    git,
+    worktrees: git,
+    github,
+    trello,
+    figma,
+    claude,
+    opencode,
+    devaimFiles,
+    devaimWatcher: createDevaimFileWatcher(devaimFiles, (change) => notify('devaimFileChanged', change)),
+    projects: createJsonCollection<Project>({
+      filePath: () => userDataPath('projects.json'),
+      itemLabel: 'project',
+      insertPosition: 'first',
+    }),
+    folders: createJsonCollection<ProjectFolder>({
+      filePath: () => userDataPath('folders.json'),
+      itemLabel: 'folder',
+      insertPosition: 'last',
+    }),
+    tasks: createJsonCollection<ScheduledTask>({
+      filePath: () => userDataPath('scheduled-tasks.json'),
+      itemLabel: 'scheduled task',
+      insertPosition: 'last',
+    }),
+    localModels: createOllamaClient(),
+    terminals: createPtySessions(),
+    agentInstructions: createAgentInstructionsFile(() => userDataPath('agent-instructions.md')),
+    confluenceMirror: createConfluenceMirror(devaimFiles),
+    createConfluenceGateway: createConfluenceClient,
+    memoryFiles: createMemoryFileStore(),
+    taskProcesses: createTaskProcessRunner({ binaryPath: opencodeBinaryPath, logDirectory: () => userDataPath('task-runs') }),
+    confirmation: createConfirmationDialog(window, translateText),
+    accounts: { claude, github, trello, figma, fetchGoogleCloudAccounts },
+    importSource: createClaudeCodeSource({ homedir: system.homedir, readMcpServers: claude.readMcpServers }),
+    opencodeConfig: createOpencodeConfigTarget(path.join(system.homedir, '.config', 'opencode')),
+  };
+}

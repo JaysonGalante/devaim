@@ -1,0 +1,71 @@
+import path from 'node:path';
+import { BrowserWindow, app, shell } from 'electron';
+import { createDependencies } from './composition-root.ts';
+import { buildInvokeHandlers } from './interface/invoke-handlers.ts';
+import { registerIpc } from './interface/register-ipc.ts';
+import { startTaskScheduler } from './scheduling/application/scheduled-tasks.ts';
+import { isWebUrl } from './shared/infrastructure/external-url.ts';
+import { loadLoginShellPath } from './shared/infrastructure/system.ts';
+
+app.setName('devaim');
+if (process.env.DEVAIM_USER_DATA) app.setPath('userData', process.env.DEVAIM_USER_DATA);
+loadLoginShellPath();
+if (process.env.DEVAIM_EXTRA_PATH) process.env.PATH = `${process.env.DEVAIM_EXTRA_PATH}${path.delimiter}${process.env.PATH ?? ''}`;
+
+app.whenReady().then(() => {
+  if (!app.isPackaged) app.dock?.setIcon(path.join(app.getAppPath(), 'build', 'icon.png'));
+  const window = createMainWindow();
+  const dependencies = createDependencies(window, resolveOpencodeBinary());
+  registerIpc({
+    invokeHandlers: buildInvokeHandlers(dependencies),
+    sendHandlers: {
+      writeTerminal: (sessionId, data) => dependencies.terminals.write(sessionId, data),
+      resizeTerminal: (sessionId, cols, rows) => dependencies.terminals.resize(sessionId, cols, rows),
+    },
+    fetchAppLanguage: () => dependencies.settings.fetchAppLanguage(),
+  });
+  startTaskScheduler(dependencies);
+  app.on('before-quit', () => {
+    dependencies.terminals.stopAll();
+    dependencies.devaimWatcher.unwatchAll();
+  });
+  window.loadFile(path.join(app.getAppPath(), 'src', 'renderer', 'index.html'));
+});
+
+app.on('window-all-closed', () => app.quit());
+
+function createMainWindow(): BrowserWindow {
+  const window = new BrowserWindow({
+    width: 1480,
+    height: 920,
+    minWidth: 980,
+    minHeight: 620,
+    backgroundColor: '#1e1f22',
+    titleBarStyle: 'hiddenInset',
+    trafficLightPosition: { x: 14, y: 14 },
+    webPreferences: {
+      preload: path.join(app.getAppPath(), 'dist', 'preload.cjs'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  });
+  window.webContents.setWindowOpenHandler(({ url }) => {
+    if (isWebUrl(url)) shell.openExternal(url);
+    return { action: 'deny' };
+  });
+  window.webContents.on('will-navigate', (event, url) => {
+    if (url === window.webContents.getURL()) return;
+    event.preventDefault();
+    if (isWebUrl(url)) shell.openExternal(url);
+  });
+  return window;
+}
+
+function resolveOpencodeBinary(): string {
+  if (process.env.DEVAIM_OPENCODE_BIN) return process.env.DEVAIM_OPENCODE_BIN;
+  const platformName = process.platform === 'win32' ? 'windows' : process.platform;
+  const binaryName = process.platform === 'win32' ? 'opencode.exe' : 'opencode';
+  const appDirectory = app.getAppPath().replace('app.asar', 'app.asar.unpacked');
+  return path.join(appDirectory, 'node_modules', `opencode-${platformName}-${process.arch}`, 'bin', binaryName);
+}
