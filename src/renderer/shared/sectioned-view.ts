@@ -19,18 +19,26 @@ export function createSectionedView({
   sections,
   storageKey,
   navLabel,
+  isContentFocusable = false,
 }: {
   header: HTMLElement;
   sections: Section[];
   storageKey: string;
   navLabel: string;
+  isContentFocusable?: boolean;
 }): View {
   const panels = new Map<string, Panel>();
   const storedSectionId = readStoredValue(storageKey);
   let activeSectionId =
     sections.some((section) => section.id === storedSectionId) && storedSectionId ? storedSectionId : (sections[0]?.id ?? '');
-  const nav = h('nav', { class: 'settings-nav', 'aria-label': navLabel });
-  const content = h('div', { class: 'settings-content' });
+  const navButtons = new Map(
+    sections.map((section) => [
+      section.id,
+      h('button', { class: 'settings-nav-item', type: 'button', onClick: () => activate(section.id) }, section.label),
+    ]),
+  );
+  const nav = h('nav', { class: 'settings-nav', 'aria-label': navLabel }, [...navButtons.values()]);
+  const content = h('div', { class: 'settings-content', ...(isContentFocusable && { tabindex: '0', role: 'region' }) });
   const element = h('section', { class: 'settings-view', hidden: true }, header, h('div', { class: 'settings-body' }, nav, content));
 
   return {
@@ -45,6 +53,7 @@ export function createSectionedView({
   };
 
   function activate(sectionId: string): void {
+    const isNewSection = sectionId !== activeSectionId;
     activeSectionId = sectionId;
     storeValue(storageKey, sectionId);
     const section = sections.find((candidate) => candidate.id === sectionId);
@@ -52,21 +61,12 @@ export function createSectionedView({
     const panel = panels.get(sectionId) ?? section.create();
     panels.set(sectionId, panel);
     setChildren(content, panel.element);
+    if (isNewSection) content.scrollTop = 0;
+    if (isContentFocusable) content.setAttribute('aria-label', section.label);
     panel.onShow?.();
-    setChildren(
-      nav,
-      sections.map((candidate) =>
-        h(
-          'button',
-          {
-            class: `settings-nav-item${candidate.id === sectionId ? ' is-selected' : ''}`,
-            type: 'button',
-            'aria-current': candidate.id === sectionId ? 'page' : 'false',
-            onClick: () => activate(candidate.id),
-          },
-          candidate.label,
-        ),
-      ),
-    );
+    for (const [candidateId, button] of navButtons) {
+      button.classList.toggle('is-selected', candidateId === sectionId);
+      button.setAttribute('aria-current', candidateId === sectionId ? 'page' : 'false');
+    }
   }
 }

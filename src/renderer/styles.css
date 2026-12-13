@@ -1470,6 +1470,10 @@ p {
   min-height: 0;
 }
 
+.settings-content:focus-visible {
+  outline-offset: -2px;
+}
+
 .settings-section {
   display: flex;
   flex-direction: column;

@@ -45,6 +45,7 @@ export function createHelpView(): View {
     header: buildViewHeader({ title: t('Help'), description: t('How to use devaim, page by page.') }),
     navLabel: t('Help pages'),
     storageKey: 'helpPage',
+    isContentFocusable: true,
     sections: HELP_PAGES.map((page) => ({
       id: page.id,
       label: page.label,
