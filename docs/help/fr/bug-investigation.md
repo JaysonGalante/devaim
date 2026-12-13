@@ -1,0 +1,32 @@
+# Investigation de bug
+
+## Pas à pas : du ticket au correctif
+
+1. **Créez le projet.** Dans **Nouveau projet**, choisissez le bug, puis **Investigation de bug**. L'agent lit le ticket et commence son investigation.
+2. **Suivez le tableau de bord.** Pendant que l'agent travaille, il met à jour la confiance, la cause racine et les correctifs possibles. Vous n'avez pas besoin de rafraîchir.
+3. **Lisez et complétez le rapport.** Ouvrez l'onglet **Investigation**. Ajoutez ce que vous savez, comme un détail client ou une ligne de log. L'agent lit vos modifications.
+4. **Désactivez ce que l'agent ne doit pas utiliser.** Dans **Connecteurs**, désactivez un outil, par exemple le shell MongoDB, puis redémarrez l'agent.
+5. **Choisissez un correctif.** Cliquez sur **Implémenter ce correctif** sur le correctif que vous préférez. L'agent explique son plan, puis modifie le code avec un test qui échoue sans le correctif.
+
+![Le tableau de bord d'une investigation de bug](../images/fr/bug-dashboard.png)
+
+## Tableau de bord
+
+- **Confiance** : à quel point l'agent est sûr de la cause racine, de 0 à 100 %, avec sa raison.
+- **Cause racine** : l'hypothèse actuelle.
+- **Correctifs possibles** : chaque correctif avec son effort et son risque.
+- **Connecteurs** : les serveurs MCP et les outils en ligne de commande que l'agent peut utiliser.
+
+L'agent tient `.devaim/investigation-status.json` à jour. Le tableau de bord le relit dès qu'il change.
+
+## Investigation
+
+L'onglet **Investigation** est un éditeur de document pour `.devaim/investigation.md`. Utilisez la barre d'outils, ou tapez `/` pour insérer un bloc. devaim enregistre pendant que vous tapez.
+
+![Le rapport d'investigation dans l'éditeur de document](../images/fr/investigation-editor.png)
+
+L'agent écrit dans le même fichier. S'il modifie le fichier pendant que vous l'éditez, devaim vous demande quelle version garder.
+
+## Bon à savoir
+
+L'agent ne publie jamais rien sur GitHub ou Trello de lui-même : vous relisez tout d'abord.

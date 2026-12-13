@@ -1,0 +1,21 @@
+# Dépannage
+
+**L'agent utilise un modèle gratuit que je n'ai pas choisi.** OpenCode se rabat sur un modèle gratuit quand le modèle choisi n'est pas disponible, ou quand aucun fournisseur n'est connecté. Connectez un fournisseur dans **Paramètres → Fournisseurs de modèles**, puis choisissez le modèle dans l'en-tête du projet et redémarrez l'agent.
+
+**L'installation a échoué.** Lisez l'onglet **Installation**, corrigez la cause, puis cliquez sur **Relancer l'installation**. Cliquez sur **Démarrer l'agent quand même** pour la sauter.
+
+**Trello répond 401.** La clé ou le jeton Trello est faux ou expiré. Créez-en de nouveaux et enregistrez-les dans **Paramètres → Comptes**.
+
+**Confluence refuse un envoi.** La page a changé sur Confluence depuis votre dernière synchronisation. Annulez vos modifications locales, synchronisez, puis appliquez-les à nouveau.
+
+**Les maquettes ne se chargent pas.** Vérifiez votre jeton Figma dans **Paramètres → Comptes**, et que votre compte Figma peut ouvrir le fichier.
+
+**Une revue n'est pas disponible.** Son skill n'est pas installé. Les skills du dépôt viennent avec le dépôt ; la revue à froid a besoin du plugin Claude Code `review-tools`.
+
+**L'agent ne peut pas ouvrir de navigateur.** Ajoutez un connecteur de navigateur dans **Paramètres → Connecteurs**, puis redémarrez l'agent. Le premier démarrage télécharge le connecteur : cela prend une minute.
+
+**Un projet n'apparaît pas dans la barre latérale.** Il est peut-être dans un dossier replié. Cliquez sur le bouton avec les deux flèches à côté de **Projets** pour déplier tous les dossiers.
+
+**L'agent ne voit pas mes mémoires.** Activez **Partager mes mémoires avec les agents** dans **Paramètres → Mémoires**, puis redémarrez l'agent.
+
+**macOS refuse d'ouvrir devaim.** L'application n'est pas encore notarisée. Faites un clic droit sur devaim dans **Applications**, choisissez **Ouvrir**, puis confirmez.

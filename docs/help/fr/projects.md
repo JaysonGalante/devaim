@@ -1,0 +1,44 @@
+# Projets
+
+## Les trois types de projet
+
+| Type                            | À utiliser pour                                          | L'agent commence par                                                    |
+| ------------------------------- | -------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Investigation de bug            | Trouver la cause racine d'un bug et choisir un correctif | Enquêter, puis rédiger un rapport et un fichier de statut               |
+| Projet DRI                      | Piloter une fonctionnalité de bout en bout               | Résumer la fonctionnalité, les spécifications et les questions ouvertes |
+| Développement de fonctionnalité | Construire une fonctionnalité                            | Vous interroger sur les décisions ouvertes, puis proposer un plan       |
+
+## Dossiers
+
+Les dossiers regroupent vos projets dans la barre latérale, par exemple par squad, par epic ou par type de travail. Un dossier peut contenir d'autres dossiers.
+
+![Des projets regroupés dans des dossiers imbriqués](../images/fr/folders.png)
+
+### Pas à pas : organiser vos projets
+
+1. Cliquez sur le bouton **dossier** à côté de **Projets** et nommez le dossier, par exemple `Squad Paths`.
+2. Survolez le dossier et cliquez sur **⋯**. Choisissez **Nouveau sous-dossier** pour ajouter un dossier à l'intérieur, par exemple `Bugs`.
+3. Pour déplacer un projet, faites-le glisser sur un dossier. Vous pouvez aussi cliquer sur son **⋯**, choisir **Déplacer vers…**, puis sélectionner le dossier.
+4. Pour créer un projet directement dans un dossier, cliquez sur le **⋯** du dossier, puis sur **Nouveau projet ici**. La fenêtre **Nouveau projet** a aussi un champ **Dossier**.
+
+![Le menu d'un dossier](../images/fr/folder-menu.png)
+
+- Cliquez sur un dossier pour le replier ou le déplier. Le nombre à droite compte ses projets, sous-dossiers compris.
+- Le bouton avec les deux flèches replie ou déplie tous les dossiers d'un coup.
+- Quand le projet ouvert est dans un dossier replié, le nom du dossier devient bleu.
+- **Supprimer le dossier** garde tout ce qu'il contient : ses projets et ses sous-dossiers remontent d'un niveau. Aucun projet ni worktree n'est supprimé.
+
+## L'agent
+
+- L'onglet **Agent** lance OpenCode dans le worktree. Tapez-y comme dans n'importe quel terminal.
+- **Modèle** et **Effort** ne s'appliquent qu'à ce projet. Le **Mode auto** laisse l'agent lancer des commandes sans demander. Les connecteurs que vous avez désactivés restent bloqués.
+- Après un changement, un bandeau propose **Redémarrer l'agent**. L'agent reprend la même conversation.
+- L'onglet **Shell** est un terminal dans le worktree.
+
+## Modifications
+
+L'onglet **Modifications** liste les fichiers modifiés et pas encore commités. Cliquez sur un fichier pour voir son diff.
+
+## Supprimer un projet
+
+**Supprimer** efface le dossier du worktree. La branche reste dans le dépôt. Si le worktree contient des modifications non commitées, devaim les liste et vous redemande confirmation.

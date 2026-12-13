@@ -1,0 +1,32 @@
+# Bug investigation
+
+## Walkthrough: from the issue to a fix
+
+1. **Create the project.** In **New project**, pick the bug and choose **Bug investigation**. The agent reads the issue and starts to investigate.
+2. **Follow the dashboard.** As the agent works, it updates the confidence, the root cause and the possible fixes. You do not need to refresh.
+3. **Read and complete the report.** Open the **Investigation** tab. Add what you know, such as a customer detail or a log line. The agent reads your changes.
+4. **Turn off what the agent must not use.** In **Connectors**, turn off a tool, for example the MongoDB shell, then restart the agent.
+5. **Pick a fix.** Click **Implement this fix** on the fix you prefer. The agent explains its plan, then changes the code with a test that fails without the fix.
+
+![The dashboard of a bug investigation](../images/en/bug-dashboard.png)
+
+## Dashboard
+
+- **Confidence**: how sure the agent is of the root cause, from 0 to 100%, with its reason.
+- **Root cause**: the current hypothesis.
+- **Possible fixes**: each fix with its effort and its risk.
+- **Connectors**: the MCP servers and command-line tools the agent can use.
+
+The agent keeps `.devaim/investigation-status.json` up to date. The dashboard reads it as soon as it changes.
+
+## Investigation
+
+The **Investigation** tab is a document editor for `.devaim/investigation.md`. Use the toolbar, or type `/` to insert a block. devaim saves as you type.
+
+![The investigation report in the document editor](../images/en/investigation-editor.png)
+
+The agent writes in the same file. If it changes the file while you edit it, devaim asks which version to keep.
+
+## Good to know
+
+The agent never posts on GitHub or Trello by itself: you review everything first.

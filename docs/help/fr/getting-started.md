@@ -1,0 +1,37 @@
+# Bien démarrer
+
+devaim transforme un ticket GitHub ou une carte Trello en **projet** : un worktree git sur sa propre branche, un agent OpenCode qui connaît déjà le ticket, et les panneaux dont ce type de travail a besoin.
+
+![La fenêtre de devaim avant le premier projet](../images/fr/welcome.png)
+
+## Pas à pas : configurer devaim (5 minutes)
+
+1. **Vérifiez le dépôt.** Ouvrez **Paramètres → Dépôt**. Vérifiez le clone principal (par exemple `~/git/platform`), le dossier des worktrees, la branche de base (`dev`) et la commande d'installation qui prépare un nouveau worktree.
+2. **Connectez un fournisseur de modèles.** Ouvrez **Paramètres → Fournisseurs de modèles** et connectez Claude, ChatGPT, Gemini ou un autre fournisseur. Sans fournisseur, OpenCode utilise des modèles gratuits qui envoient vos prompts à des tiers : ne les utilisez jamais avec des données de l'entreprise. Vous pouvez aussi faire tourner un modèle sur votre ordinateur : voir **Paramètres → Modèles locaux**.
+3. **Ajoutez vos comptes.** Ouvrez **Paramètres → Comptes**. GitHub utilise la CLI `gh`. Ajoutez votre clé et votre jeton Trello pour charger les cartes, votre jeton Confluence pour les projets DRI, et votre jeton Figma pour voir les maquettes.
+4. **Importez votre configuration Claude Code (optionnel).** **Paramètres → Import** récupère vos mémoires, serveurs MCP, permissions et skills de plugins depuis Claude Code.
+
+## Pas à pas : créer votre premier projet
+
+1. Cliquez sur **+** à côté de **Projets**, ou sur **Nouveau projet** au milieu de la fenêtre.
+2. Sous **Qui vous sont assignés**, cliquez sur un ticket ou une carte. Vous pouvez aussi coller une URL GitHub, `#12345` ou l'URL d'une carte Trello, puis cliquer sur **Charger**.
+3. Vérifiez l'aperçu : le titre, les étiquettes et le début de la description.
+4. Choisissez le type de projet : **Investigation de bug**, **Projet DRI** ou **Développement de fonctionnalité**.
+5. Vérifiez le modèle, l'effort et la branche, puis cliquez sur **Créer le projet**.
+
+![La fenêtre « Nouveau projet », avec les tickets qui vous sont assignés et les trois types de projet](../images/fr/new-project.png)
+
+devaim crée le worktree depuis `origin/<branche de base>`, lance la commande d'installation dans l'onglet **Installation**, puis démarre l'agent dans l'onglet **Agent**.
+
+## La fenêtre
+
+![Une investigation de bug : les documents du projet à gauche, l'agent à droite](../images/fr/bug-dashboard.png)
+
+- **Barre latérale de gauche** : vos projets et dossiers, **Tâches planifiées**, **Paramètres** et **Aide**.
+- **Panneau de gauche** : les documents du projet : tableau de bord, ticket, modifications…
+- **Panneau de droite** : les terminaux : **Agent**, **Shell** et **Installation**. Faites glisser la barre entre les panneaux pour les redimensionner.
+- **En-tête** : le modèle, l'effort et le **Mode auto** de l'agent. Quand vous les changez, cliquez sur **Redémarrer l'agent** : la conversation continue.
+
+## Le dossier `.devaim`
+
+Chaque worktree a un dossier `.devaim/`, ignoré par git. Il contient le ticket, le brief de l'agent, les rapports et les fichiers de statut qu'affichent les tableaux de bord.

@@ -1,0 +1,187 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import type { Locator, Page } from 'playwright';
+import { LANGUAGES, type Language } from '../../src/shared/i18n/translate.ts';
+import { type DevaimSession, launchDevaim } from '../../test/e2e/support/launch-devaim.ts';
+import {
+  createFolder,
+  createProjectFromAssignedIssue,
+  findSidebarFolder,
+  moveToFolder,
+  startNewProject,
+} from '../../test/e2e/support/project-steps.ts';
+import { DEMO_CONTENT } from './demo-content.ts';
+
+const IMAGE_DIRECTORY = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'docs', 'help', 'images');
+const DEMO_CONFLUENCE_URL = 'https://acme.atlassian.net';
+const SIDEBAR_MARGIN = 16;
+const ISSUES = {
+  bug: { number: 101, title: 'CSV invite ignores the new users limit' },
+  dri: { number: 102, title: 'Learner reminders by manager' },
+  feature: { number: 103, title: 'Bulk unlock of path steps' },
+};
+
+for (const { code } of LANGUAGES) await captureLanguage(code);
+
+async function captureLanguage(language: Language): Promise<void> {
+  const demo = DEMO_CONTENT[language];
+  const directory = path.join(IMAGE_DIRECTORY, language);
+  fs.mkdirSync(directory, { recursive: true });
+  const devaim = await launchDevaim({
+    language,
+    userDataFiles: {
+      'scheduled-tasks.json': [
+        {
+          id: 'monday-release',
+          name: demo.scheduledTaskName,
+          prompt: demo.scheduledTaskPrompt,
+          schedule: { kind: 'weekly', days: [1], time: '12:00' },
+          projectId: null,
+          model: null,
+          variant: null,
+          isAutoApproved: false,
+          isEnabled: true,
+          createdAt: new Date().toISOString(),
+          lastScheduledFor: null,
+          lastRun: null,
+        },
+      ],
+    },
+  });
+  const { page, t } = devaim;
+  const replacements = [
+    { from: `${devaim.services.confluenceUrl}`, to: DEMO_CONFLUENCE_URL },
+    { from: devaim.rootPath, to: '~' },
+  ];
+  const capture = async (name: string, target: Locator = page.locator('body')) => {
+    await page.waitForTimeout(400);
+    await replaceTemporaryValues(page, replacements);
+    await target.screenshot({ path: path.join(directory, `${name}.png`) });
+  };
+  const captureSidebar = async (name: string, ...extraTargets: Locator[]) => {
+    await page.waitForTimeout(400);
+    const boxes = await Promise.all(
+      [page.locator('.sidebar-header'), page.locator('.project-list .tree-group').first(), ...extraTargets].map((target) =>
+        target.boundingBox(),
+      ),
+    );
+    const presentBoxes = boxes.filter((box) => box !== null);
+    const sidebarBox = await page.locator('.sidebar').boundingBox();
+    if (!sidebarBox) throw new Error('The sidebar is not visible.');
+    const bottom = Math.max(...presentBoxes.map((box) => box.y + box.height)) + SIDEBAR_MARGIN;
+    await page.screenshot({
+      path: path.join(directory, `${name}.png`),
+      clip: {
+        x: sidebarBox.x,
+        y: sidebarBox.y,
+        width: Math.max(sidebarBox.width, ...presentBoxes.map((box) => box.x + box.width - sidebarBox.x + SIDEBAR_MARGIN)),
+        height: bottom - sidebarBox.y,
+      },
+    });
+  };
+
+  try {
+    await capture('welcome');
+
+    await startNewProject(devaim);
+    const dialog = page.getByRole('dialog');
+    await dialog
+      .getByRole('button', { name: new RegExp(`^${ISSUES.bug.title}`) })
+      .first()
+      .click();
+    await dialog.locator('.issue-preview-title').waitFor();
+    await dialog.getByText(t('Bug investigation'), { exact: true }).click();
+    await capture('new-project', dialog);
+    await dialog.getByRole('button', { name: t('Create project') }).click();
+    await dialog.waitFor({ state: 'detached' });
+
+    writeDevaimFile(
+      devaim,
+      ISSUES.bug.number,
+      'investigation-status.json',
+      JSON.stringify({ ...demo.investigationStatus, updatedAt: new Date().toISOString() }, null, 2),
+    );
+    writeDevaimFile(devaim, ISSUES.bug.number, 'investigation.md', demo.investigationMarkdown);
+    await page.getByText('82').first().waitFor();
+    await capture('bug-dashboard');
+    await page.getByRole('tab', { name: t('Investigation') }).click();
+    await page.locator('.milkdown').first().waitFor();
+    await capture('investigation-editor');
+
+    await startNewProject(devaim);
+    await createProjectFromAssignedIssue(devaim, {
+      issueTitle: ISSUES.dri.title,
+      typeLabel: 'DRI project',
+      confluencePageUrl: `${devaim.services.confluenceUrl}/wiki/spaces/P/pages/100`,
+    });
+    writeDevaimFile(
+      devaim,
+      ISSUES.dri.number,
+      'dri-status.json',
+      JSON.stringify({ ...demo.driStatus, updatedAt: new Date().toISOString() }, null, 2),
+    );
+    await page.getByRole('button', { name: t('Sync now') }).click();
+    await page.getByText('Rate limit').first().waitFor();
+    await capture('dri-dashboard');
+    await page.getByRole('tab', { name: t('Mockups') }).click();
+    await page.getByRole('button', { name: /Team list/ }).waitFor();
+    await capture('mockups');
+
+    await startNewProject(devaim);
+    await createProjectFromAssignedIssue(devaim, { issueTitle: ISSUES.feature.title, typeLabel: 'Feature implementation' });
+    writeDevaimFile(devaim, ISSUES.feature.number, 'decisions.md', demo.decisionsMarkdown);
+    await page.getByRole('tab', { name: t('Git tree') }).click();
+    await page.getByText('Bulk unlock: admin screen').waitFor();
+    await capture('git-tree');
+    await page.getByRole('tab', { name: t('Review') }).click();
+    await capture('review');
+
+    await createFolder(devaim, { name: demo.folders.squad });
+    await createFolder(devaim, { name: demo.folders.bugs, parentName: demo.folders.squad });
+    await createFolder(devaim, { name: demo.folders.specs, parentName: demo.folders.squad });
+    await moveToFolder(devaim, { rowName: ISSUES.bug.title, folderName: demo.folders.bugs });
+    await moveToFolder(devaim, { rowName: ISSUES.dri.title, folderName: demo.folders.specs });
+    await captureSidebar('folders');
+    await findSidebarFolder(devaim, demo.folders.squad).hover();
+    await page
+      .locator('.tree-row', { has: page.getByText(demo.folders.squad, { exact: true }) })
+      .getByRole('button', { name: t('Actions for {name}', { name: demo.folders.squad }) })
+      .click();
+    await captureSidebar('folder-menu', page.locator('.menu'));
+    await page.keyboard.press('Escape');
+
+    await page.getByRole('button', { name: t('Scheduled tasks') }).click();
+    await page.getByText(demo.scheduledTaskName).first().waitFor();
+    await capture('scheduled-tasks');
+
+    await page.getByRole('button', { name: t('Settings'), exact: true }).click();
+    await page
+      .getByRole('navigation', { name: t('Settings sections') })
+      .getByRole('button', { name: t('Connectors') })
+      .click();
+    await page.getByText(t('Recommended: browser control')).waitFor();
+    await capture('settings-connectors');
+    await page
+      .getByRole('navigation', { name: t('Settings sections') })
+      .getByRole('button', { name: t('Language and agents') })
+      .click();
+    await capture('settings-agents');
+  } finally {
+    await devaim.close();
+  }
+}
+
+async function replaceTemporaryValues(page: Page, replacements: Array<{ from: string; to: string }>): Promise<void> {
+  await page.evaluate((pairs) => {
+    const replaceAll = (value: string) => pairs.reduce((text, { from, to }) => text.split(from).join(to), value);
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) node.nodeValue = replaceAll(node.nodeValue ?? '');
+    for (const input of document.querySelectorAll('input')) input.value = replaceAll(input.value);
+  }, replacements);
+}
+
+function writeDevaimFile(devaim: DevaimSession, issueNumber: number, fileName: string, content: string): void {
+  const { worktreePath } = devaim.fetchProject(issueNumber);
+  fs.writeFileSync(path.join(worktreePath, '.devaim', fileName), content);
+}

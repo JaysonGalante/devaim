@@ -1,0 +1,44 @@
+# Projects
+
+## The three kinds of project
+
+| Kind                   | Use it to                                   | The agent starts by                                        |
+| ---------------------- | ------------------------------------------- | ---------------------------------------------------------- |
+| Bug investigation      | Find the root cause of a bug and pick a fix | Investigating, then writing a report and a status file     |
+| DRI project            | Own a feature end to end                    | Summarizing the feature, the specs and the open questions  |
+| Feature implementation | Build a feature                             | Asking you about the open decisions, then proposing a plan |
+
+## Folders
+
+Folders group your projects in the sidebar, for example by squad, by epic or by kind of work. A folder can hold other folders.
+
+![Projects grouped in nested folders](../images/en/folders.png)
+
+### Walkthrough: organize your projects
+
+1. Click the **folder** button next to **Projects** and name the folder, for example `Paths squad`.
+2. Point at the folder and click **⋯**. Choose **New subfolder** to add a folder inside it, for example `Bugs`.
+3. To move a project, drag it onto a folder. You can also click its **⋯**, choose **Move to…**, then pick the folder.
+4. To start a project directly in a folder, click the **⋯** of the folder, then **New project here**. The **New project** dialog also has a **Folder** field.
+
+![The menu of a folder](../images/en/folder-menu.png)
+
+- Click a folder to fold or unfold it. The number on the right counts its projects, subfolders included.
+- The button with the two arrows folds or unfolds all the folders at once.
+- When the open project is in a folded folder, the folder name turns blue.
+- **Delete folder** keeps everything inside: its projects and subfolders move up one level. No project or worktree is deleted.
+
+## The agent
+
+- The **Agent** tab runs OpenCode in the worktree. Type in it as in any terminal.
+- **Model** and **Effort** apply to this project only. **Auto mode** lets the agent run commands without asking. The connectors you turned off stay blocked.
+- After a change, a banner offers **Restart agent**. The agent resumes the same conversation.
+- The **Shell** tab is a terminal in the worktree.
+
+## Changes
+
+The **Changes** tab lists the files changed and not committed yet. Click a file to see its diff.
+
+## Delete a project
+
+**Delete** removes the worktree folder. The branch stays in the repository. If the worktree has changes that are not committed, devaim lists them and asks again.

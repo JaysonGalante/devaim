@@ -1,0 +1,37 @@
+# Getting started
+
+devaim turns a GitHub issue or a Trello card into a **project**: a git worktree on its own branch, an OpenCode agent that already knows the issue, and the panels that kind of work needs.
+
+![The devaim window before the first project](../images/en/welcome.png)
+
+## Walkthrough: set up devaim (5 minutes)
+
+1. **Check the repository.** Open **Settings → Repository**. Check the main clone (for example `~/git/platform`), the folder for the worktrees, the base branch (`dev`) and the setup command that prepares a new worktree.
+2. **Connect a model provider.** Open **Settings → Model providers** and connect Claude, ChatGPT, Gemini or another provider. Without a provider, OpenCode uses free models that send your prompts to third parties: never use them with company data. You can also run a model on your computer: see **Settings → Local models**.
+3. **Add your accounts.** Open **Settings → Accounts**. GitHub uses the `gh` CLI. Add your Trello key and token to load cards, your Confluence token for DRI projects, and your Figma token to see mockups.
+4. **Import your Claude Code setup (optional).** **Settings → Import** brings your memories, MCP servers, permissions and plugin skills from Claude Code.
+
+## Walkthrough: create your first project
+
+1. Click **+** next to **Projects**, or **New project** in the middle of the window.
+2. Under **Assigned to you**, click an issue or a card. You can also paste a GitHub URL, `#12345` or a Trello card URL, then click **Fetch**.
+3. Check the preview: the title, the labels and the start of the description.
+4. Choose the kind of project: **Bug investigation**, **DRI project** or **Feature implementation**.
+5. Check the model, the effort and the branch, then click **Create project**.
+
+![The New project dialog, with the issues assigned to you and the three kinds of project](../images/en/new-project.png)
+
+devaim creates the worktree from `origin/<base branch>`, runs the setup command in the **Setup** tab, then starts the agent in the **Agent** tab.
+
+## The window
+
+![A bug investigation: the project documents on the left, the agent on the right](../images/en/bug-dashboard.png)
+
+- **Left sidebar**: your projects and folders, **Scheduled tasks**, **Settings** and **Help**.
+- **Left panel**: the documents of the project: dashboard, issue, changes…
+- **Right panel**: the terminals: **Agent**, **Shell** and **Setup**. Drag the bar between the panels to resize them.
+- **Header**: the model, the effort and the **Auto mode** of the agent. When you change them, click **Restart agent**: the conversation continues.
+
+## The `.devaim` folder
+
+Each worktree has a `.devaim/` folder, ignored by git. It holds the issue, the brief of the agent, the reports and the status files that the dashboards show.
