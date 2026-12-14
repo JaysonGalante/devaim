@@ -106,7 +106,7 @@ export function createDependencies(window: BrowserWindow, opencodeBinaryPath: st
     }),
     syncedSkillFolders: createSyncedSkillFolders({ directory: () => userDataPath('skills') }),
     githubFolders: github,
-    bundledSkills: createBundledSkills({ directory: () => path.join(app.getAppPath(), 'skills') }),
+    bundledSkills: createBundledSkills({ appPath: () => app.getAppPath() }),
     pluginSkills: claude,
     agentEventPluginUrl: writeAgentEventPlugin(userDataPath('opencode-plugins', 'devaim-agent-events.js')),
     projects,

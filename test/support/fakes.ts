@@ -43,13 +43,13 @@ export function createTestSkillFinder(
   directory: string,
   {
     pluginSkillPaths = {},
-    bundledSkillsDirectory = path.join(directory, 'bundled-skills'),
-  }: { pluginSkillPaths?: Record<string, string>; bundledSkillsDirectory?: string } = {},
+    bundledAppPath = path.join(directory, 'bundled-app'),
+  }: { pluginSkillPaths?: Record<string, string>; bundledAppPath?: string } = {},
 ) {
   return {
     coreSkills: createCoreSkillStore({ filePath: () => path.join(directory, 'core-skills.json') }),
     syncedSkillFolders: createSyncedSkillFolders({ directory: () => path.join(directory, 'skills') }),
-    bundledSkills: createBundledSkills({ directory: () => bundledSkillsDirectory }),
+    bundledSkills: createBundledSkills({ appPath: () => bundledAppPath }),
     pluginSkills: { findPluginSkillPath: (skillName: string) => pluginSkillPaths[skillName] ?? null },
   };
 }

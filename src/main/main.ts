@@ -7,6 +7,7 @@ import { startTaskScheduler } from './scheduling/application/scheduled-tasks.ts'
 import { startCoreSkillSync } from './skills/application/sync-core-skills.ts';
 import { isWebUrl } from './shared/infrastructure/external-url.ts';
 import { loadLoginShellPath } from './shared/infrastructure/system.ts';
+import { buildUnpackedAppPath } from './shared/infrastructure/unpacked-app-path.ts';
 
 const isHeadless = process.env.DEVAIM_HEADLESS === '1';
 
@@ -73,6 +74,6 @@ function resolveOpencodeBinary(): string {
   if (process.env.DEVAIM_OPENCODE_BIN) return process.env.DEVAIM_OPENCODE_BIN;
   const platformName = process.platform === 'win32' ? 'windows' : process.platform;
   const binaryName = process.platform === 'win32' ? 'opencode.exe' : 'opencode';
-  const appDirectory = app.getAppPath().replace('app.asar', 'app.asar.unpacked');
+  const appDirectory = buildUnpackedAppPath(app.getAppPath());
   return path.join(appDirectory, 'node_modules', `opencode-${platformName}-${process.arch}`, 'bin', binaryName);
 }
