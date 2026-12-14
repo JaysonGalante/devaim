@@ -143,6 +143,14 @@ async function captureLanguage(language: Language): Promise<void> {
     await page.getByRole('tab', { name: t('Review') }).click();
     await capture('review');
 
+    await startNewProject(devaim);
+    await dialog.getByLabel(t('A title only')).check();
+    await dialog.getByLabel(t('Title'), { exact: true }).fill(demo.freeProjectTitle);
+    await waitForBranchSuggestion(page);
+    await capture('free-project', dialog);
+    await dialog.getByRole('button', { name: t('Cancel') }).click();
+    await dialog.waitFor({ state: 'detached' });
+
     await createFolder(devaim, { name: demo.folders.squad });
     await createFolder(devaim, { name: demo.folders.bugs, parentName: demo.folders.squad });
     await createFolder(devaim, { name: demo.folders.specs, parentName: demo.folders.squad });
@@ -207,4 +215,8 @@ async function replaceTemporaryValues(page: Page, replacements: Array<{ from: st
 function writeDevaimFile(devaim: DevaimSession, issueNumber: number, fileName: string, content: string): void {
   const { worktreePath } = devaim.fetchProject(issueNumber);
   fs.writeFileSync(path.join(worktreePath, '.devaim', fileName), content);
+}
+
+async function waitForBranchSuggestion(page: Page): Promise<void> {
+  await page.waitForFunction(() => (document.querySelector<HTMLInputElement>('#project-branch')?.value ?? '') !== '');
 }

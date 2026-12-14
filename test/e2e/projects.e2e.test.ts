@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { after, describe, it } from 'node:test';
 import { runGit } from '#test-support/temporary.ts';
-import { launchDevaim } from './support/launch-devaim.ts';
-import { createProjectFromAssignedIssue, findSidebarProject, startNewProject } from './support/project-steps.ts';
+import { type DevaimSession, launchDevaim } from './support/launch-devaim.ts';
+import { createProjectFromAssignedIssue, createProjectFromTitle, findSidebarProject, startNewProject } from './support/project-steps.ts';
 
 describe('projects', () => {
   it('creates a bug investigation from an issue assigned to the user, in its own worktree', async () => {
@@ -40,4 +42,73 @@ describe('projects', () => {
 
     await devaim.page.getByText('Bulk unlock: admin screen').waitFor();
   });
+
+  it('creates a free project from an assigned issue, with the issue, changes and git tree tabs', async () => {
+    const devaim = await launchDevaim();
+    after(() => devaim.close());
+    await startNewProject(devaim);
+
+    await createProjectFromAssignedIssue(devaim, { issueTitle: 'Bulk unlock of path steps', typeLabel: 'Free project' });
+
+    await findSidebarProject(devaim, 'Bulk unlock of path steps').waitFor();
+    assert.deepEqual(await readDocumentTabs(devaim), ['Issue', 'Changes', 'Git tree']);
+    assert.match(runGit(devaim.repoPath, 'worktree', 'list'), /dev-103-bulk-unlock-path-steps/);
+  });
+
+  it('creates a free project from a title only, with no issue to open', async () => {
+    const devaim = await launchDevaim();
+    after(() => devaim.close());
+    await startNewProject(devaim);
+
+    await createProjectFromTitle(devaim, { title: 'Spike on the cache layer' });
+
+    assert.deepEqual(await readDocumentTabs(devaim), ['Changes', 'Git tree']);
+    const header = devaim.page.locator('.workspace-meta');
+    await header.getByText('No issue', { exact: true }).waitFor();
+    assert.equal(await header.getByRole('button', { name: /No issue/ }).count(), 0);
+    const { worktreePath } = devaim.fetchProjectByTitle('Spike on the cache layer');
+    const brief = fs.readFileSync(path.join(worktreePath, '.devaim', 'brief.md'), 'utf8');
+    assert.doesNotMatch(brief, /^Issue:/m);
+    assert.match(brief, /ask me what I want/);
+  });
+
+  it('brings back the issue and its kind after a detour through a title only', async () => {
+    const devaim = await launchDevaim();
+    after(() => devaim.close());
+    await startNewProject(devaim);
+    const dialog = devaim.page.getByRole('dialog');
+    await dialog.getByLabel('GitHub issue or Trello card').fill('https://github.com/acme/demo/issues/101');
+    await dialog.getByRole('button', { name: 'Fetch' }).click();
+    await dialog.locator('.issue-preview-title', { hasText: 'CSV invite ignores the new users limit' }).waitFor();
+    await dialog.getByText('Bug investigation', { exact: true }).click();
+
+    await dialog.getByLabel('A title only').check();
+    await dialog.getByLabel('An issue or a card').check();
+
+    await dialog.locator('.issue-preview-title', { hasText: 'CSV invite ignores the new users limit' }).waitFor();
+    assert.equal(await dialog.getByRole('radio', { name: /^Bug investigation/ }).isChecked(), true);
+    await dialog.getByRole('button', { name: 'Create project' }).click();
+    await dialog.waitFor({ state: 'detached' });
+    assert.equal(devaim.fetchProject(101).type, 'bug');
+  });
+
+  it('disables Create project while the branch is the base branch', async () => {
+    const devaim = await launchDevaim();
+    after(() => devaim.close());
+    await startNewProject(devaim);
+    const dialog = devaim.page.getByRole('dialog');
+    await dialog.getByLabel('A title only').check();
+
+    await dialog.getByLabel('Title', { exact: true }).fill('!!!');
+
+    await dialog.getByText('Pick a branch other than dev.').waitFor();
+    assert.equal(await dialog.getByLabel('Branch', { exact: true }).inputValue(), 'dev');
+    assert.equal(await dialog.getByRole('button', { name: 'Create project' }).isDisabled(), true);
+  });
 });
+
+async function readDocumentTabs({ page }: DevaimSession): Promise<string[]> {
+  const tabList = page.getByRole('tablist', { name: 'Documents' });
+  await tabList.getByRole('tab', { name: 'Git tree' }).waitFor();
+  return tabList.getByRole('tab').allInnerTexts();
+}

@@ -48,6 +48,7 @@ export interface InvokeApi {
   listModels(refresh: boolean): Promise<ModelInfo[]>;
 
   fetchIssuePreview(reference: string): Promise<IssuePreview>;
+  buildTitlePreview(title: string): Promise<IssuePreview>;
   fetchAssignedIssues(): Promise<AssignedIssues>;
   createProject(draft: ProjectDraft): Promise<Project>;
   updateProject(projectId: string, changes: ProjectChanges): Promise<Project>;
@@ -158,6 +159,7 @@ const INVOKE_METHOD_SET: Record<keyof InvokeApi, true> = {
   updateSettings: true,
   listModels: true,
   fetchIssuePreview: true,
+  buildTitlePreview: true,
   fetchAssignedIssues: true,
   createProject: true,
   updateProject: true,

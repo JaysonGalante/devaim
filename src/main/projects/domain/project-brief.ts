@@ -9,19 +9,20 @@ export interface BriefSkill {
 }
 
 export function buildProjectBrief(project: Project, { skills }: { skills: BriefSkill[] }): string {
+  const hasIssue = project.issue.source !== 'none';
   const header = [
     `# Brief: ${PROJECT_TYPES[project.type].label}`,
     '',
-    `Issue: ${project.issue.url}`,
+    ...(hasIssue ? [`Issue: ${project.issue.url}`] : []),
     `Title: ${project.issue.title}`,
     `Branch: ${project.branch}`,
-    '',
-    'The issue and its comments are in `.devaim/issue.md`.',
+    ...(hasIssue ? ['', 'The issue and its comments are in `.devaim/issue.md`.'] : []),
   ];
   const body = {
     bug: () => [...buildBugBrief(skills), ...buildSkillsSection(skills)],
     dri: () => [...buildDriBrief(project), ...buildSkillsSection(skills)],
     feature: () => [...buildFeatureBrief(), ...buildSkillsSection(skills)],
+    free: () => [...buildFreeBrief(hasIssue), ...buildSkillsSection(skills)],
   }[project.type]();
   return `${[...header, '', ...body].join('\n')}\n`;
 }
@@ -116,6 +117,19 @@ function buildFeatureBrief(): string[] {
     '4. Propose a plan: scope, files, commits, tests, and the PR split (one PR per independent part, stacked when one needs another).',
     '5. Do not edit any code until I approve the plan. Then implement it in small commits that follow the repository conventions.',
     '6. Do not post anything on GitHub or Trello.',
+  ];
+}
+
+function buildFreeBrief(hasIssue: boolean): string[] {
+  return [
+    '## What to do',
+    '',
+    'This project has no fixed method: I tell you what I want.',
+    '',
+    hasIssue ? '1. Read the issue in `.devaim/issue.md`, then the code it touches.' : '1. Read the code that the title is about.',
+    '2. Before you change anything, ask me what I want. Ask one question at a time.',
+    '3. Then do what I ask. When you change code, follow the repository conventions.',
+    '4. Do not post anything on GitHub or Trello.',
   ];
 }
 

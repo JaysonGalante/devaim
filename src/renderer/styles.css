@@ -20,6 +20,7 @@
   --type-bug: #ec6a62;
   --type-dri: #b58cf5;
   --type-feature: #3fb9a7;
+  --type-free: #e39b5a;
   --radius: 6px;
   --font-ui: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-mono: 'SF Mono', Menlo, Monaco, monospace;
@@ -297,6 +298,10 @@ p {
 
 .type-feature {
   --type-color: var(--type-feature);
+}
+
+.type-free {
+  --type-color: var(--type-free);
 }
 
 .project-item-text {
@@ -1276,10 +1281,15 @@ p {
 }
 
 .dialog-footer {
+  position: sticky;
+  bottom: 0;
   display: flex;
   justify-content: flex-end;
   gap: 8px;
-  padding-top: 6px;
+  margin: 0 -22px -20px;
+  padding: 10px 22px 20px;
+  border-top: 1px solid var(--border);
+  background: var(--bg-elevated);
 }
 
 .field {
@@ -1384,7 +1394,7 @@ p {
 
 .type-options {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
 
@@ -1404,6 +1414,16 @@ p {
 .type-option:has(.type-option-input:checked) {
   border-color: var(--type-color);
   background: color-mix(in srgb, var(--type-color) 12%, var(--bg));
+}
+
+.type-option:has(.type-option-input:disabled) {
+  border-style: dashed;
+  border-top-color: var(--border-strong);
+  cursor: not-allowed;
+}
+
+.type-option:has(.type-option-input:disabled) .type-option-title {
+  color: var(--text-muted);
 }
 
 .type-option:has(.type-option-input:focus-visible) {

@@ -8,6 +8,7 @@ interface DemoContent {
   scheduledTaskName: string;
   scheduledTaskPrompt: string;
   folders: { squad: string; bugs: string; specs: string };
+  freeProjectTitle: string;
 }
 
 const UPDATED_AT = '2026-12-13T10:42:00.000Z';
@@ -95,6 +96,7 @@ export const DEMO_CONTENT: Record<Language, DemoContent> = {
     scheduledTaskName: 'Monday release',
     scheduledTaskPrompt: 'List the feature flags to turn on for this week release, then wait for my go.',
     folders: { squad: 'Paths squad', bugs: 'Bugs', specs: 'Specs' },
+    freeProjectTitle: 'Spike on the cache of the path stats',
   },
   fr: {
     investigationStatus: {
@@ -182,5 +184,6 @@ export const DEMO_CONTENT: Record<Language, DemoContent> = {
     scheduledTaskName: 'Release du lundi',
     scheduledTaskPrompt: 'Liste les feature flags à activer pour la release de la semaine, puis attends mon feu vert.',
     folders: { squad: 'Squad Paths', bugs: 'Bugs', specs: 'Specs' },
+    freeProjectTitle: 'Explorer le cache des statistiques de parcours',
   },
 };

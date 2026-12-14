@@ -5,10 +5,22 @@ import { t } from '#renderer/shared/i18n.ts';
 import { openModal } from '#renderer/shared/modal.ts';
 import { loadModelsInto } from '#renderer/shared/model-catalog.ts';
 import { createModelPicker } from '#renderer/shared/model-picker.ts';
-import type { AssignedSource, IssuePreview, Project, ProjectFolder, ProjectType, ProjectTypeLabels, Settings } from '#shared/contract';
+import type {
+  AssignedSource,
+  Issue,
+  IssuePreview,
+  Project,
+  ProjectFolder,
+  ProjectType,
+  ProjectTypeLabels,
+  Settings,
+} from '#shared/contract';
 import { buildFolderSelect } from './folder-dialogs.ts';
 
 const PREVIEW_LENGTH = 280;
+const TITLE_ONLY_TYPE: ProjectType = 'free';
+
+type StartingPoint = 'issue' | 'title';
 
 export function openNewProjectDialog({
   projectTypes,
@@ -25,13 +37,29 @@ export function openNewProjectDialog({
     let preview: IssuePreview | null = null;
     let selectedType: ProjectType | null = null;
     let isBranchEdited = false;
+    let startingPoint: StartingPoint = 'issue';
+    let keptIssuePreview: IssuePreview | null = null;
+    let keptIssueType: ProjectType | null = null;
 
+    const issueStartInput = h('input', {
+      type: 'radio',
+      name: 'project-start',
+      value: 'issue',
+      checked: true,
+      onChange: () => selectStartingPoint('issue'),
+    });
+    const titleStartInput = h('input', {
+      type: 'radio',
+      name: 'project-start',
+      value: 'title',
+      onChange: () => selectStartingPoint('title'),
+    });
     const referenceInput = h('input', {
       id: 'issue-reference',
       class: 'input',
       type: 'text',
       autocomplete: 'off',
-      placeholder: 'https://github.com/…/issues/12345, #12345 or https://trello.com/c/…',
+      placeholder: t('https://github.com/…/issues/12345, #12345 or https://trello.com/c/…'),
       onInput: clearPreview,
       onKeydown: (event: KeyboardEvent) => {
         if (event.key !== 'Enter') return;
@@ -44,6 +72,58 @@ export function openNewProjectDialog({
       'div',
       { class: 'assigned-issues', 'aria-live': 'polite' },
       buildMutedText(t('Loading what is assigned to you…')),
+    );
+    const assignedField = h('div', { class: 'field' }, h('span', { class: 'field-label' }, t('Assigned to you')), assignedArea);
+    const referenceField = h(
+      'div',
+      { class: 'field' },
+      h('label', { class: 'field-label', for: 'issue-reference' }, t('GitHub issue or Trello card')),
+      h('div', { class: 'input-row' }, referenceInput, fetchButton),
+    );
+    const titleInput = h('input', {
+      id: 'project-title',
+      class: 'input',
+      type: 'text',
+      autocomplete: 'off',
+      placeholder: t('Refactor the CSV import'),
+      'aria-describedby': 'project-title-hint',
+      onInput: loadTitlePreview,
+      onKeydown: (event: KeyboardEvent) => {
+        if (event.key === 'Enter') event.preventDefault();
+      },
+    });
+    const titleField = h(
+      'div',
+      { class: 'field', hidden: true },
+      h('label', { class: 'field-label', for: 'project-title' }, t('Title')),
+      titleInput,
+      h('p', { id: 'project-title-hint', class: 'field-hint' }, t('No issue: the agent starts from the title.')),
+    );
+    const typeInputs = new Map(
+      (Object.keys(projectTypes) as ProjectType[]).map((type) => [
+        type,
+        h('input', { class: 'type-option-input', type: 'radio', name: 'project-type', value: type, onChange: () => selectType(type) }),
+      ]),
+    );
+    const typeHint = h('p', { id: 'project-type-hint', class: 'field-hint', hidden: true }, t('The other kinds need an issue or a card.'));
+    const typeFieldset = h(
+      'fieldset',
+      { class: 'field' },
+      h('legend', { class: 'field-label' }, t('What kind of project is it?')),
+      h(
+        'div',
+        { class: 'type-options' },
+        [...typeInputs].map(([type, input]) =>
+          h(
+            'label',
+            { class: `type-option type-${type}` },
+            input,
+            h('span', { class: 'type-option-title' }, t(projectTypes[type].label)),
+            h('span', { class: 'type-option-description' }, t(projectTypes[type].description)),
+          ),
+        ),
+      ),
+      typeHint,
     );
     const previewArea = h('div', { class: 'issue-preview', hidden: true, 'aria-live': 'polite' });
     const confluenceInput = h('input', {
@@ -71,6 +151,11 @@ export function openNewProjectDialog({
         refreshCreateButton();
       },
     });
+    const branchError = h(
+      'p',
+      { id: 'project-branch-error', class: 'form-error', hidden: true },
+      t('Pick a branch other than {branch}.', { branch: settings.baseBranch }),
+    );
     const errorArea = h('p', { class: 'form-error', role: 'alert', hidden: true });
     const createButton = buildButton(t('Create project'), () => {}, {
       variant: 'primary',
@@ -85,38 +170,22 @@ export function openNewProjectDialog({
       'form',
       { class: 'dialog-form', onSubmit: submit },
       h('h2', { class: 'dialog-title' }, t('New project')),
-      h('div', { class: 'field' }, h('span', { class: 'field-label' }, t('Assigned to you')), assignedArea),
-      h(
-        'div',
-        { class: 'field' },
-        h('label', { class: 'field-label', for: 'issue-reference' }, t('GitHub issue or Trello card')),
-        h('div', { class: 'input-row' }, referenceInput, fetchButton),
-      ),
-      previewArea,
       h(
         'fieldset',
         { class: 'field' },
-        h('legend', { class: 'field-label' }, t('What kind of project is it?')),
+        h('legend', { class: 'field-label' }, t('Start from')),
         h(
           'div',
-          { class: 'type-options' },
-          (Object.keys(projectTypes) as ProjectType[]).map((type) =>
-            h(
-              'label',
-              { class: `type-option type-${type}` },
-              h('input', {
-                class: 'type-option-input',
-                type: 'radio',
-                name: 'project-type',
-                value: type,
-                onChange: () => selectType(type),
-              }),
-              h('span', { class: 'type-option-title' }, t(projectTypes[type].label)),
-              h('span', { class: 'type-option-description' }, t(projectTypes[type].description)),
-            ),
-          ),
+          { class: 'radio-row' },
+          h('label', { class: 'radio-option' }, issueStartInput, t('An issue or a card')),
+          h('label', { class: 'radio-option' }, titleStartInput, t('A title only')),
         ),
       ),
+      assignedField,
+      referenceField,
+      titleField,
+      previewArea,
+      typeFieldset,
       confluenceField,
       folders.length > 0
         ? h('div', { class: 'field' }, h('label', { class: 'field-label', for: 'project-folder' }, t('Folder')), folderSelect)
@@ -139,6 +208,7 @@ export function openNewProjectDialog({
         { class: 'field' },
         h('label', { class: 'field-label', for: 'project-branch' }, t('Branch')),
         branchInput,
+        branchError,
         h(
           'p',
           { class: 'field-hint' },
@@ -198,11 +268,64 @@ export function openNewProjectDialog({
       );
     }
 
-    function selectType(type: ProjectType): void {
+    function selectStartingPoint(nextStartingPoint: StartingPoint): void {
+      if (nextStartingPoint === 'title') keepIssueChoice();
+      startingPoint = nextStartingPoint;
+      const isTitleOnly = startingPoint === 'title';
+      assignedField.hidden = isTitleOnly;
+      referenceField.hidden = isTitleOnly;
+      titleField.hidden = !isTitleOnly;
+      typeHint.hidden = !isTitleOnly;
+      if (isTitleOnly) typeFieldset.setAttribute('aria-describedby', typeHint.id);
+      else typeFieldset.removeAttribute('aria-describedby');
+      for (const [type, input] of typeInputs) input.disabled = isTitleOnly && type !== TITLE_ONLY_TYPE;
+      errorArea.hidden = true;
+      clearPreview();
+      if (isTitleOnly) {
+        checkTypeOption(TITLE_ONLY_TYPE);
+        void loadTitlePreview();
+      } else {
+        restoreIssueChoice();
+      }
+    }
+
+    function keepIssueChoice(): void {
+      keptIssuePreview = preview;
+      keptIssueType = selectedType;
+    }
+
+    function restoreIssueChoice(): void {
+      checkTypeOption(keptIssueType);
+      if (keptIssuePreview) showPreview(keptIssuePreview);
+      else void loadPreview();
+    }
+
+    function checkTypeOption(type: ProjectType | null): void {
+      for (const [optionType, input] of typeInputs) input.checked = optionType === type;
+      selectType(type);
+    }
+
+    function selectType(type: ProjectType | null): void {
       selectedType = type;
       confluenceField.hidden = type !== 'dri';
-      if (preview && !isBranchEdited) branchInput.value = preview.branchSuggestions[type];
+      if (preview && type && !isBranchEdited) branchInput.value = preview.branchSuggestions[type];
       refreshCreateButton();
+    }
+
+    async function loadTitlePreview(): Promise<void> {
+      const title = titleInput.value.trim();
+      errorArea.hidden = true;
+      if (!title) {
+        clearPreview();
+        return;
+      }
+      try {
+        const titlePreview = await devaim.buildTitlePreview(title);
+        if (startingPoint === 'title' && titleInput.value.trim() === title) applyPreview(titlePreview);
+      } catch (error) {
+        clearPreview();
+        showError(formatError(error));
+      }
     }
 
     async function loadPreview(): Promise<void> {
@@ -212,12 +335,13 @@ export function openNewProjectDialog({
       fetchButton.textContent = t('Fetching…');
       errorArea.hidden = true;
       try {
-        preview = await devaim.fetchIssuePreview(reference);
-        renderPreview(preview);
-        if (selectedType && !isBranchEdited) branchInput.value = preview.branchSuggestions[selectedType];
+        const issuePreview = await devaim.fetchIssuePreview(reference);
+        if (startingPoint === 'issue') showPreview(issuePreview);
       } catch (error) {
-        clearPreview();
-        showError(formatError(error));
+        if (startingPoint === 'issue') {
+          clearPreview();
+          showError(formatError(error));
+        }
       } finally {
         fetchButton.disabled = false;
         fetchButton.textContent = t('Fetch');
@@ -225,11 +349,22 @@ export function openNewProjectDialog({
       }
     }
 
+    function showPreview(nextPreview: IssuePreview): void {
+      renderPreview(nextPreview);
+      applyPreview(nextPreview);
+    }
+
+    function applyPreview(nextPreview: IssuePreview): void {
+      preview = nextPreview;
+      if (selectedType && !isBranchEdited) branchInput.value = nextPreview.branchSuggestions[selectedType];
+      refreshCreateButton();
+    }
+
     function renderPreview({ issue }: IssuePreview): void {
       const excerpt = issue.body.replace(/\s+/g, ' ').trim();
       setChildren(
         previewArea,
-        h('div', { class: 'issue-preview-source' }, issue.source === 'github' ? `GitHub #${issue.number}` : t('Trello card')),
+        h('div', { class: 'issue-preview-source' }, formatPreviewSource(issue)),
         h('div', { class: 'issue-preview-title' }, issue.title),
         issue.labels.length > 0
           ? h(
@@ -250,7 +385,17 @@ export function openNewProjectDialog({
     }
 
     function refreshCreateButton(): void {
-      createButton.disabled = !preview || !selectedType || !branchInput.value.trim();
+      const branch = branchInput.value.trim();
+      const isBaseBranch = branch === settings.baseBranch;
+      showBranchError(isBaseBranch);
+      createButton.disabled = !preview || !selectedType || !branch || isBaseBranch;
+    }
+
+    function showBranchError(isShown: boolean): void {
+      branchError.hidden = !isShown;
+      branchInput.setAttribute('aria-invalid', String(isShown));
+      if (isShown) branchInput.setAttribute('aria-describedby', branchError.id);
+      else branchInput.removeAttribute('aria-describedby');
     }
 
     async function submit(event: Event): Promise<void> {
@@ -282,4 +427,8 @@ export function openNewProjectDialog({
       errorArea.hidden = false;
     }
   });
+}
+
+function formatPreviewSource(issue: Issue): string {
+  return issue.source === 'github' ? `GitHub #${issue.number}` : t('Trello card');
 }

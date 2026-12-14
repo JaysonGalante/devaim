@@ -1,12 +1,15 @@
 # Projects
 
-## The three kinds of project
+## The four kinds of project
 
-| Kind                   | Use it to                                   | The agent starts by                                        |
-| ---------------------- | ------------------------------------------- | ---------------------------------------------------------- |
-| Bug investigation      | Find the root cause of a bug and pick a fix | Investigating, then writing a report and a status file     |
-| DRI project            | Own a feature end to end                    | Summarizing the feature, the specs and the open questions  |
-| Feature implementation | Build a feature                             | Asking you about the open decisions, then proposing a plan |
+| Kind                   | Use it to                                                   | The agent starts by                                        |
+| ---------------------- | ----------------------------------------------------------- | ---------------------------------------------------------- |
+| Bug investigation      | Find the root cause of a bug and pick a fix                 | Investigating, then writing a report and a status file     |
+| DRI project            | Own a feature end to end                                    | Summarizing the feature, the specs and the open questions  |
+| Feature implementation | Build a feature                                             | Asking you about the open decisions, then proposing a plan |
+| Free project           | Do any other work: a spike, a refactor, a chore, a question | Asking you what you want                                   |
+
+A free project can also start from a title only, with no issue or card.
 
 ## Folders
 

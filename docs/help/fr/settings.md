@@ -65,6 +65,7 @@ devaim donne aux agents quelques skills principaux. Chacun sert **pour le brief*
 | Investigation de bug            | `investigation-fundamentals`, `investigate-bug` | Aucun                                                                                           |
 | Projet DRI                      | `dri-fundamentals`                              | Aucun                                                                                           |
 | Développement de fonctionnalité | `feature-fundamentals`                          | `functional-review`, `accessibility-check`, `ui-regression-hunt`, et `fresh-review` (un plugin) |
+| Projet libre                    | Aucun                                           | Aucun                                                                                           |
 
 Les trois **fundamentals** sont les skills de devaim : des méthodes tirées d'investigations, de fonctionnalités et de travail de DRI passés. Ils vivent dans le dossier `skills/` du dépôt devaim. devaim en livre une copie, puis les tient à jour comme tout skill GitHub. Si votre compte `gh` ne peut pas lire le dépôt, devaim garde sa copie.
 

@@ -29,6 +29,7 @@ export function createProjectWorkspace(
   { projectTypes, onDelete }: { projectTypes: ProjectTypeLabels; onDelete(projectId: string): void },
 ): ProjectWorkspace {
   let project = initialProject;
+  const hasIssue = project.issue.source !== 'none';
   let isStarted = false;
   let isAgentStartPending = false;
   const agentPanel = createTerminalPanel({ projectId: project.id, kind: 'agent' });
@@ -123,11 +124,13 @@ export function createProjectWorkspace(
         h(
           'div',
           { class: 'workspace-meta' },
-          h(
-            'button',
-            { class: 'link-button', type: 'button', onClick: () => devaim.openExternal(project.issue.url) },
-            `${formatIssueReference(project.issue)} ↗`,
-          ),
+          hasIssue
+            ? h(
+                'button',
+                { class: 'link-button', type: 'button', onClick: () => devaim.openExternal(project.issue.url) },
+                `${formatIssueReference(project.issue)} ↗`,
+              )
+            : h('span', {}, formatIssueReference(project.issue)),
           h('span', { class: 'mono' }, project.branch),
           h('button', { class: 'link-button', type: 'button', onClick: () => devaim.revealProject(project.id) }, t('Open folder')),
         ),
@@ -165,6 +168,7 @@ export function createProjectWorkspace(
         }),
     };
     const changesTab: Tab = { id: 'changes', label: t('Changes'), create: () => createChangesPanel(project) };
+    const gitTreeTab: Tab = { id: 'git-tree', label: t('Git tree'), create: () => createGitTreePanel(project) };
     const tabsByType: Record<Project['type'], Tab[]> = {
       bug: [
         { id: 'dashboard', label: t('Dashboard'), create: () => createBugDashboard(project, { onAgentSettingsChange: showRestartBanner }) },
@@ -200,10 +204,11 @@ export function createProjectWorkspace(
               emptyText: t('No decision yet. The agent grills you on the open points before it plans, and writes each decision here.'),
             }),
         },
-        { id: 'git-tree', label: t('Git tree'), create: () => createGitTreePanel(project) },
+        gitTreeTab,
         { id: 'review', label: t('Review'), create: () => createReviewPanel(project) },
         changesTab,
       ],
+      free: [...(hasIssue ? [issueTab] : []), changesTab, gitTreeTab],
     };
     return tabsByType[project.type];
   }

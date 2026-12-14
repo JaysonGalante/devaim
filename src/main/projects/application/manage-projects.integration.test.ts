@@ -7,6 +7,7 @@ import { createGithubCli } from '#main/integrations/github-cli.ts';
 import { createTrelloClient } from '#main/integrations/trello-client.ts';
 import { createSystemGateway } from '#main/shared/infrastructure/system.ts';
 import type { Project, ProjectFolder } from '#shared/contract';
+import { UserFacingError } from '#shared/errors.ts';
 import { useFakeBinaries } from '#test-support/fake-binaries.ts';
 import { VALID_TOKEN, startFakeServices } from '#test-support/fake-services.ts';
 import {
@@ -17,12 +18,20 @@ import {
   createTestSettings,
   createTestSkillFinder,
 } from '#test-support/fakes.ts';
+import { generateIssue, generateTitleOnlyIssue } from '#test-support/generators/issue.ts';
 import { generateProjectDraft } from '#test-support/generators/project-draft.ts';
 import { itParam } from '#test-support/it-param.ts';
 import { createDemoRepository, createTemporaryDirectory, runGit } from '#test-support/temporary.ts';
 import { createDevaimFileStore } from '../infrastructure/devaim-files.ts';
 import { createFolder } from './manage-folders.ts';
-import { createProject, deleteProject, fetchIssuePreview, updateProject } from './manage-projects.ts';
+import {
+  buildTitlePreview,
+  createProject,
+  deleteProject,
+  fetchIssuePreview,
+  refreshIssueContext,
+  updateProject,
+} from './manage-projects.ts';
 
 useFakeBinaries();
 
@@ -82,6 +91,26 @@ describe('fetchIssuePreview', () => {
   );
 });
 
+describe('buildTitlePreview', () => {
+  it('previews a project without an issue, with a branch named after the title', async () => {
+    const { dependencies } = await setUpProjects();
+
+    const preview = buildTitlePreview(dependencies, 'Spike on the cache layer');
+
+    assert.deepEqual(preview.issue, {
+      source: 'none',
+      key: '',
+      number: null,
+      title: 'Spike on the cache layer',
+      url: '',
+      labels: [],
+      body: '',
+      comments: [],
+    });
+    assert.equal(preview.branchSuggestions.free, 'dev-spike-cache-layer');
+  });
+});
+
 describe('createProject', () => {
   it('creates the worktree on a new branch from the base branch, with the project context', async () => {
     const { dependencies } = await setUpProjects();
@@ -95,6 +124,29 @@ describe('createProject', () => {
     assert.equal(runGit(project.worktreePath, 'status', '--porcelain'), '');
     assert.deepEqual(dependencies.projects.fetchAll(), [project]);
     assert.equal(dependencies.devaimWatcher.watchedProjectIds.has(project.id), true);
+  });
+
+  it('creates a free project from a title only, with an issue file that has no source', async () => {
+    const { dependencies } = await setUpProjects();
+    const issue = generateTitleOnlyIssue({ title: 'Spike on the cache layer' });
+
+    const project = await createProject(dependencies, generateProjectDraft({ issue, type: 'free', branch: 'dev-spike-cache-layer' }));
+
+    assert.equal(runGit(project.worktreePath, 'rev-parse', '--abbrev-ref', 'HEAD').trim(), 'dev-spike-cache-layer');
+    assert.equal(
+      fs.readFileSync(path.join(project.worktreePath, '.devaim', 'issue.md'), 'utf8'),
+      '# Spike on the cache layer\n\n_No description._\n',
+    );
+  });
+
+  it('refuses a title only for a project that is not free, before creating the worktree', async () => {
+    const { dependencies, repoPath } = await setUpProjects();
+    const issue = generateTitleOnlyIssue({ title: 'Spike on the cache layer' });
+
+    const act = () => createProject(dependencies, generateProjectDraft({ issue, type: 'bug', branch: 'dev-fix-spike-cache-layer' }));
+
+    await assert.rejects(act, /Only a free project can start from a title\./);
+    assert.equal(runGit(repoPath, 'worktree', 'list').trim().split('\n').length, 1);
   });
 
   it('places the project in the chosen folder', async () => {
@@ -115,7 +167,20 @@ describe('createProject', () => {
     assert.equal(runGit(repoPath, 'worktree', 'list').trim().split('\n').length, 1);
   });
 
-  it('returns the existing project when its worktree already exists', async () => {
+  it('refuses the base branch, before creating the worktree', async () => {
+    const { dependencies, repoPath } = await setUpProjects();
+
+    const act = () => createProject(dependencies, generateProjectDraft({ branch: 'dev' }));
+
+    await assert.rejects(
+      act,
+      (error: unknown) =>
+        error instanceof UserFacingError && error.text.key === 'Pick a branch other than {branch}.' && error.text.params.branch === 'dev',
+    );
+    assert.equal(runGit(repoPath, 'worktree', 'list').trim().split('\n').length, 1);
+  });
+
+  it('returns the existing project when a project of the same type already uses the branch', async () => {
     const { dependencies } = await setUpProjects();
     const draft = generateProjectDraft();
     const firstProject = await createProject(dependencies, draft);
@@ -123,6 +188,24 @@ describe('createProject', () => {
     const secondProject = await createProject(dependencies, draft);
 
     assert.deepEqual(secondProject, firstProject);
+    assert.equal(dependencies.projects.fetchAll().length, 1);
+  });
+
+  it('refuses a branch that a project of another type uses, with the type in the app language', async () => {
+    const { dependencies } = await setUpProjects();
+    dependencies.settings.update({ appLanguage: 'fr' });
+    const issue = generateIssue({ title: 'CSV invite ignores the new users limit' });
+    await createProject(dependencies, generateProjectDraft({ issue, type: 'bug', branch: 'dev-101-csv-invite' }));
+
+    const error = await createProject(dependencies, generateProjectDraft({ issue, type: 'free', branch: 'dev-101-csv-invite' })).catch(
+      (caught: unknown) => caught,
+    );
+
+    assert.ok(error instanceof UserFacingError);
+    assert.deepEqual(error.text, {
+      key: 'The project "{title}" ({type}) already uses the branch {branch}. Pick another branch.',
+      params: { title: 'CSV invite ignores the new users limit', type: 'Investigation de bug', branch: 'dev-101-csv-invite' },
+    });
     assert.equal(dependencies.projects.fetchAll().length, 1);
   });
 });
@@ -146,6 +229,21 @@ describe('updateProject', () => {
       assert.equal(dependencies.projects.fetch(project.id).folderId, folderId);
     },
   );
+});
+
+describe('refreshIssueContext', () => {
+  it('keeps the issue file of a project that has no issue', async () => {
+    const { dependencies } = await setUpProjects();
+    const issue = generateTitleOnlyIssue({ title: 'Spike on the cache layer' });
+    const project = await createProject(dependencies, generateProjectDraft({ issue, type: 'free', branch: 'dev-spike-cache-layer' }));
+
+    await refreshIssueContext(dependencies, project.id);
+
+    assert.equal(
+      fs.readFileSync(path.join(project.worktreePath, '.devaim', 'issue.md'), 'utf8'),
+      '# Spike on the cache layer\n\n_No description._\n',
+    );
+  });
 });
 
 describe('deleteProject', () => {

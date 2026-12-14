@@ -13,6 +13,10 @@ export const PROJECT_TYPES: Record<ProjectType, ProjectTypeLabel> = {
     label: 'Feature implementation',
     description: 'Settle the open decisions with the agent, implement, then run the reviews.',
   },
+  free: {
+    label: 'Free project',
+    description: 'Any other work, such as a spike, a refactor, a chore or a question: the agent asks what you want.',
+  },
 };
 
 export const PROJECT_TYPE_NAMES = Object.keys(PROJECT_TYPES) as ProjectType[];

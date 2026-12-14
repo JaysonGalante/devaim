@@ -11,6 +11,7 @@
 | [Bug investigation](en/bug-investigation.md)           | [Investigation de bug](fr/bug-investigation.md)                 |
 | [DRI project](en/dri-project.md)                       | [Projet DRI](fr/dri-project.md)                                 |
 | [Feature implementation](en/feature-implementation.md) | [Développement de fonctionnalité](fr/feature-implementation.md) |
+| [Free project](en/free-project.md)                     | [Projet libre](fr/free-project.md)                              |
 | [Scheduled tasks](en/scheduled-tasks.md)               | [Tâches planifiées](fr/scheduled-tasks.md)                      |
 | [Notifications](en/notifications.md)                   | [Notifications](fr/notifications.md)                            |
 | [Settings](en/settings.md)                             | [Paramètres](fr/settings.md)                                    |

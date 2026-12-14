@@ -15,6 +15,7 @@ const TYPE_HINTS: Record<ProjectType, string> = {
   bug: 'The brief asks the agent to investigate with the skills turned on.',
   dri: 'The brief asks the agent to use the skills turned on.',
   feature: 'The skills used for the brief go in the brief. Each skill used as a review runs in the Review tab.',
+  free: 'The brief asks the agent to use the skills turned on.',
 };
 const USAGE_LABELS: Record<SkillUsage, string> = { review: 'As a review', brief: 'For the brief' };
 const USAGE_HINTS: Record<SkillUsage, string> = { review: 'Used as a review', brief: 'Used for the brief' };

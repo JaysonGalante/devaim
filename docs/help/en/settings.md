@@ -65,6 +65,7 @@ devaim gives the agents a few core skills. Each one is used **for the brief**, w
 | Bug investigation      | `investigation-fundamentals`, `investigate-bug` | None                                                                                            |
 | DRI project            | `dri-fundamentals`                              | None                                                                                            |
 | Feature implementation | `feature-fundamentals`                          | `functional-review`, `accessibility-check`, `ui-regression-hunt`, and `fresh-review` (a plugin) |
+| Free project           | None                                            | None                                                                                            |
 
 The three **fundamentals** are devaim's own skills: methods learned on past investigations, features and DRI work. They live in the `skills/` folder of the devaim repository. devaim ships a copy of them, then keeps them up to date like any GitHub skill. If your `gh` account cannot read the repository, devaim keeps using its copy.
 

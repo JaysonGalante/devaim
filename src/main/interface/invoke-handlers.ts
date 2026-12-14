@@ -34,6 +34,7 @@ import { applyImport, scanImport } from '#main/migration/application/import-sett
 import { deleteNotifications, listNotifications, markNotificationsRead } from '#main/notifications/application/manage-notifications.ts';
 import { createFolder, deleteFolder, updateFolder } from '#main/projects/application/manage-folders.ts';
 import {
+  buildTitlePreview,
   createProject,
   deleteProject,
   fetchIssuePreview,
@@ -69,6 +70,7 @@ export function buildInvokeHandlers(dependencies: Dependencies): InvokeHandlers 
     listModels: (refresh) => fetchModelCatalog(dependencies, { refresh }),
 
     fetchIssuePreview: (reference) => fetchIssuePreview(dependencies, reference),
+    buildTitlePreview: (title) => buildTitlePreview(dependencies, title),
     fetchAssignedIssues: () => fetchAssignedIssues(dependencies),
     createProject: (draft) => createProject(dependencies, draft),
     updateProject: (projectId, changes) => updateProject(dependencies, projectId, changes),

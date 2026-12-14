@@ -97,7 +97,11 @@ export function createProjectSidebar({
     setChildren(
       list,
       state.projects.length === 0 && state.folders.length === 0
-        ? h('p', { class: 'sidebar-empty' }, t('No project yet. Create one from a GitHub issue or a Trello card.'))
+        ? h(
+            'p',
+            { class: 'sidebar-empty' },
+            t('No project yet. Create one from a GitHub issue, a Trello card or, for a free project, a title only.'),
+          )
         : buildGroup(buildFolderTree(state.folders, state.projects), { depth: 0, folderId: null }),
     );
   }

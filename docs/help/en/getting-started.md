@@ -1,6 +1,6 @@
 # Getting started
 
-devaim turns a GitHub issue or a Trello card into a **project**: a git worktree on its own branch, an OpenCode agent that already knows the issue, and the panels that kind of work needs.
+devaim turns a GitHub issue or a Trello card into a **project**: a git worktree on its own branch, an OpenCode agent that already knows the issue, and the panels that kind of work needs. A free project can also start from a title only.
 
 ![The devaim window before the first project](../images/en/welcome.png)
 
@@ -14,12 +14,12 @@ devaim turns a GitHub issue or a Trello card into a **project**: a git worktree 
 ## Walkthrough: create your first project
 
 1. Click **+** next to **Projects**, or **New project** in the middle of the window.
-2. Under **Assigned to you**, click an issue or a card. You can also paste a GitHub URL, `#12345` or a Trello card URL, then click **Fetch**.
+2. Under **Assigned to you**, click an issue or a card. You can also paste a GitHub URL, `#12345` or a Trello card URL, then click **Fetch**. For a free project, you can choose **A title only** and type a title instead.
 3. Check the preview: the title, the labels and the start of the description.
-4. Choose the kind of project: **Bug investigation**, **DRI project** or **Feature implementation**.
+4. Choose the kind of project: **Bug investigation**, **DRI project**, **Feature implementation** or **Free project**.
 5. Check the model, the effort and the branch, then click **Create project**.
 
-![The New project dialog, with the issues assigned to you and the three kinds of project](../images/en/new-project.png)
+![The New project dialog, with the issues assigned to you and the kinds of project](../images/en/new-project.png)
 
 devaim creates the worktree from `origin/<base branch>`, runs the setup command in the **Setup** tab, then starts the agent in the **Agent** tab.
 

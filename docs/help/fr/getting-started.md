@@ -1,6 +1,6 @@
 # Bien démarrer
 
-devaim transforme un ticket GitHub ou une carte Trello en **projet** : un worktree git sur sa propre branche, un agent OpenCode qui connaît déjà le ticket, et les panneaux dont ce type de travail a besoin.
+devaim transforme un ticket GitHub ou une carte Trello en **projet** : un worktree git sur sa propre branche, un agent OpenCode qui connaît déjà le ticket, et les panneaux dont ce type de travail a besoin. Un projet libre peut aussi partir d'un titre seulement.
 
 ![La fenêtre de devaim avant le premier projet](../images/fr/welcome.png)
 
@@ -14,12 +14,12 @@ devaim transforme un ticket GitHub ou une carte Trello en **projet** : un workt
 ## Pas à pas : créer votre premier projet
 
 1. Cliquez sur **+** à côté de **Projets**, ou sur **Nouveau projet** au milieu de la fenêtre.
-2. Sous **Qui vous sont assignés**, cliquez sur un ticket ou une carte. Vous pouvez aussi coller une URL GitHub, `#12345` ou l'URL d'une carte Trello, puis cliquer sur **Charger**.
+2. Sous **Qui vous sont assignés**, cliquez sur un ticket ou une carte. Vous pouvez aussi coller une URL GitHub, `#12345` ou l'URL d'une carte Trello, puis cliquer sur **Charger**. Pour un projet libre, vous pouvez choisir **Un titre seulement** et saisir un titre à la place.
 3. Vérifiez l'aperçu : le titre, les étiquettes et le début de la description.
-4. Choisissez le type de projet : **Investigation de bug**, **Projet DRI** ou **Développement de fonctionnalité**.
+4. Choisissez le type de projet : **Investigation de bug**, **Projet DRI**, **Développement de fonctionnalité** ou **Projet libre**.
 5. Vérifiez le modèle, l'effort et la branche, puis cliquez sur **Créer le projet**.
 
-![La fenêtre « Nouveau projet », avec les tickets qui vous sont assignés et les trois types de projet](../images/fr/new-project.png)
+![La fenêtre « Nouveau projet », avec les tickets qui vous sont assignés et les types de projet](../images/fr/new-project.png)
 
 devaim crée le worktree depuis `origin/<branche de base>`, lance la commande d'installation dans l'onglet **Installation**, puis démarre l'agent dans l'onglet **Agent**.
 

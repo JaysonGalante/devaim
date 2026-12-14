@@ -1,6 +1,6 @@
 import type { Issue, IssueSource } from './issues.ts';
 
-export type ProjectType = 'bug' | 'dri' | 'feature';
+export type ProjectType = 'bug' | 'dri' | 'feature' | 'free';
 
 export type ProjectStatus = 'setting-up' | 'setup-failed' | 'ready';
 

@@ -37,6 +37,7 @@ export function formatDateTime(isoDate: string): string {
 }
 
 export function formatIssueReference(issue: IssueSummary): string {
+  if (issue.source === 'none') return t('No issue');
   return issue.source === 'github' ? `#${issue.number}` : t('Trello card');
 }
 

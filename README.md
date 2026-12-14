@@ -8,11 +8,12 @@
 
 ## What it does
 
-| Project                | What you get                                                                                                     |
-| ---------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| Bug investigation      | A confidence score, the root cause, the possible fixes, an editable report, and connectors you can turn off.     |
-| DRI project            | A feature summary, the specs, the open questions, a two-way copy of the Confluence pages, and the Figma mockups. |
-| Feature implementation | A "grill me" round for the open decisions, the pull request stack, and four reviews.                             |
+| Project                | What you get                                                                                                                                |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Bug investigation      | A confidence score, the root cause, the possible fixes, an editable report, and connectors you can turn off.                                |
+| DRI project            | A feature summary, the specs, the open questions, a two-way copy of the Confluence pages, and the Figma mockups.                            |
+| Feature implementation | A "grill me" round for the open decisions, the pull request stack, and four reviews.                                                        |
+| Free project           | Any other work, from an issue, a card or only a title: the agent asks you what you want, then shows the changes and the pull request stack. |
 
 Around the projects:
 

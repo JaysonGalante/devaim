@@ -1,7 +1,7 @@
 import type { TranslatableText } from '../errors.ts';
 import type { ProjectType } from './projects.ts';
 
-export type IssueSource = 'github' | 'trello';
+export type IssueSource = 'github' | 'trello' | 'none';
 
 export interface IssueComment {
   author: string;

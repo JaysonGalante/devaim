@@ -9,6 +9,7 @@ const PAGES = [
   'bug-investigation',
   'dri-project',
   'feature-implementation',
+  'free-project',
   'scheduled-tasks',
   'notifications',
   'settings',

@@ -13,6 +13,7 @@ describe('buildBranchName', () => {
       { projectType: 'bug', issue: { number: 92900, title: LONG_TITLE }, expected: 'dev-92900-fix-new-users-limit-ignored-inviting' },
       { projectType: 'bug', issue: { number: 1, title: 'Fix the crash' }, expected: 'dev-1-fix-crash' },
       { projectType: 'dri', issue: { number: null, title: 'Améliorer le résumé' }, expected: 'dev-ameliorer-le-resume' },
+      { projectType: 'free', issue: { number: 92900, title: LONG_TITLE }, expected: 'dev-92900-new-users-limit-ignored-inviting' },
     ] as const,
     ({ projectType, issue, expected }) => {
       const branch = buildBranchName({ baseBranch: 'dev', issue, projectType });

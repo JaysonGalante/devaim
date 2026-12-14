@@ -1,12 +1,15 @@
 # Projets
 
-## Les trois types de projet
+## Les quatre types de projet
 
-| Type                            | À utiliser pour                                          | L'agent commence par                                                    |
-| ------------------------------- | -------------------------------------------------------- | ----------------------------------------------------------------------- |
-| Investigation de bug            | Trouver la cause racine d'un bug et choisir un correctif | Enquêter, puis rédiger un rapport et un fichier de statut               |
-| Projet DRI                      | Piloter une fonctionnalité de bout en bout               | Résumer la fonctionnalité, les spécifications et les questions ouvertes |
-| Développement de fonctionnalité | Construire une fonctionnalité                            | Vous interroger sur les décisions ouvertes, puis proposer un plan       |
+| Type                            | À utiliser pour                                                                             | L'agent commence par                                                    |
+| ------------------------------- | ------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Investigation de bug            | Trouver la cause racine d'un bug et choisir un correctif                                    | Enquêter, puis rédiger un rapport et un fichier de statut               |
+| Projet DRI                      | Piloter une fonctionnalité de bout en bout                                                  | Résumer la fonctionnalité, les spécifications et les questions ouvertes |
+| Développement de fonctionnalité | Construire une fonctionnalité                                                               | Vous interroger sur les décisions ouvertes, puis proposer un plan       |
+| Projet libre                    | Faire tout autre travail : un spike, un refactoring, une tâche de maintenance, une question | Vous demander ce que vous voulez                                        |
+
+Un projet libre peut aussi partir d'un titre seulement, sans ticket ni carte.
 
 ## Dossiers
 

@@ -1,6 +1,7 @@
 import bugInvestigationEn from '#docs/help/en/bug-investigation.md';
 import driProjectEn from '#docs/help/en/dri-project.md';
 import featureImplementationEn from '#docs/help/en/feature-implementation.md';
+import freeProjectEn from '#docs/help/en/free-project.md';
 import gettingStartedEn from '#docs/help/en/getting-started.md';
 import notificationsEn from '#docs/help/en/notifications.md';
 import projectsEn from '#docs/help/en/projects.md';
@@ -10,6 +11,7 @@ import troubleshootingEn from '#docs/help/en/troubleshooting.md';
 import bugInvestigationFr from '#docs/help/fr/bug-investigation.md';
 import driProjectFr from '#docs/help/fr/dri-project.md';
 import featureImplementationFr from '#docs/help/fr/feature-implementation.md';
+import freeProjectFr from '#docs/help/fr/free-project.md';
 import gettingStartedFr from '#docs/help/fr/getting-started.md';
 import notificationsFr from '#docs/help/fr/notifications.md';
 import projectsFr from '#docs/help/fr/projects.md';
@@ -34,6 +36,7 @@ const HELP_PAGES: Array<{ id: string; label: string; content: Record<Language, s
     label: t('Feature implementation'),
     content: { en: featureImplementationEn, fr: featureImplementationFr },
   },
+  { id: 'free-project', label: t('Free project'), content: { en: freeProjectEn, fr: freeProjectFr } },
   { id: 'scheduled-tasks', label: t('Scheduled tasks'), content: { en: scheduledTasksEn, fr: scheduledTasksFr } },
   { id: 'notifications', label: t('Notifications'), content: { en: notificationsEn, fr: notificationsFr } },
   { id: 'settings', label: t('Settings'), content: { en: settingsEn, fr: settingsFr } },

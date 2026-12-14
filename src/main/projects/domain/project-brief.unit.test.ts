@@ -16,7 +16,7 @@ describe('buildProjectBrief', () => {
 
   itParam(
     'lists the skills of a ${value.type} project with their paths, and the missing ones',
-    [{ type: 'bug' }, { type: 'dri' }] as const,
+    [{ type: 'bug' }, { type: 'dri' }, { type: 'free' }] as const,
     ({ type }) => {
       const project = generateProject({ type });
 
@@ -52,6 +52,52 @@ describe('buildProjectBrief', () => {
       assert.match(brief, expected);
     },
   );
+
+  itParam(
+    'points the brief of a ${value.type} project to its issue and to the issue file',
+    [{ type: 'bug' }, { type: 'dri' }, { type: 'feature' }, { type: 'free' }] as const,
+    ({ type }) => {
+      const project = generateProject({
+        type,
+        issue: {
+          source: 'github',
+          key: 'acme/demo#101',
+          number: 101,
+          title: 'CSV invite ignores the new users limit',
+          url: 'https://github.com/acme/demo/issues/101',
+        },
+      });
+
+      const brief = buildProjectBrief(project, { skills: [] });
+
+      assert.match(brief, /^Issue: https:\/\/github\.com\/acme\/demo\/issues\/101$/m);
+      assert.match(brief, /^The issue and its comments are in `\.devaim\/issue\.md`\.$/m);
+    },
+  );
+
+  it('asks the agent of a free project what I want, after it reads the issue', () => {
+    const project = generateProject({ type: 'free' });
+
+    const brief = buildProjectBrief(project, { skills: [] });
+
+    assert.match(brief, /1\. Read the issue in `\.devaim\/issue\.md`, then the code it touches\./);
+    assert.match(brief, /2\. Before you change anything, ask me what I want\. Ask one question at a time\./);
+    assert.match(brief, /Do not post anything on GitHub or Trello\./);
+  });
+
+  it('leaves the issue out of the brief of a free project that has none', () => {
+    const project = generateProject({
+      type: 'free',
+      issue: { source: 'none', key: '', number: null, title: 'Spike on the cache layer', url: '' },
+    });
+
+    const brief = buildProjectBrief(project, { skills: [] });
+
+    assert.doesNotMatch(brief, /^Issue:/m);
+    assert.doesNotMatch(brief, /issue\.md/);
+    assert.match(brief, /^Title: Spike on the cache layer$/m);
+    assert.match(brief, /1\. Read the code that the title is about\./);
+  });
 
   it('lists the brief skills of a feature project too', () => {
     const project = generateProject({ type: 'feature' });

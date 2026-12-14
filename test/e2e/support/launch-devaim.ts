@@ -23,6 +23,7 @@ export interface DevaimSession {
   rootPath: string;
   t(text: string, params?: TranslationParams): string;
   fetchProject(issueNumber: number): Project;
+  fetchProjectByTitle(title: string): Project;
   close(): Promise<void>;
 }
 
@@ -103,6 +104,7 @@ export async function launchDevaim({
     throw error;
   }
   const t = (text: string, params?: TranslationParams) => translate(language, text, params);
+  const fetchProjects = () => JSON.parse(fs.readFileSync(path.join(userDataPath, 'projects.json'), 'utf8')) as Project[];
   return {
     app,
     page,
@@ -111,9 +113,13 @@ export async function launchDevaim({
     rootPath: root,
     t,
     fetchProject(issueNumber) {
-      const projects = JSON.parse(fs.readFileSync(path.join(userDataPath, 'projects.json'), 'utf8')) as Project[];
-      const project = projects.find((candidate) => candidate.issue.number === issueNumber);
+      const project = fetchProjects().find((candidate) => candidate.issue.number === issueNumber);
       if (!project) throw new Error(`No project for issue ${issueNumber}.`);
+      return project;
+    },
+    fetchProjectByTitle(title) {
+      const project = fetchProjects().find((candidate) => candidate.issue.title === title);
+      if (!project) throw new Error(`No project titled ${title}.`);
       return project;
     },
     async close() {

@@ -15,3 +15,17 @@ export function generateIssue(overrides: Partial<Issue> = {}): Issue {
     ...overrides,
   };
 }
+
+export function generateTitleOnlyIssue(overrides: Partial<Issue> = {}): Issue {
+  return {
+    source: 'none',
+    key: '',
+    number: null,
+    title: `Spike ${generateNumber()}`,
+    url: '',
+    labels: [],
+    body: '',
+    comments: [],
+    ...overrides,
+  };
+}
