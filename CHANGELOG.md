@@ -15,6 +15,7 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 
 ### Fixed
 
+- In the **Review** tab, **Report** keeps the keyboard focus, and so does any button of the list when a review ends.
 - When a built-in skill has not synced yet, the agent can read the copy shipped with the app.
 - Primary buttons use a darker blue, so their white label reaches the WCAG AA contrast.
 - The **Review** tab shows how many reviews it holds, and a scrollbar when they do not all fit.

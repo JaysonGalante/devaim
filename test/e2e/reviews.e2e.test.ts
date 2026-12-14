@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, describe, it } from 'node:test';
-import { launchDevaim } from './support/launch-devaim.ts';
+import { type DevaimSession, launchDevaim } from './support/launch-devaim.ts';
 import { createProjectFromAssignedIssue, startNewProject } from './support/project-steps.ts';
 import { addCoreSkillInSettings, openSettingsSection } from './support/settings-steps.ts';
 
@@ -8,17 +8,10 @@ describe('reviews', () => {
   it('shows the number of reviews and a scrollbar when they do not fit', async () => {
     const devaim = await launchDevaim();
     after(() => devaim.close());
-    await openSettingsSection(devaim, 'Skills');
-    for (const name of ['security-review', 'performance-review']) {
-      await addCoreSkillInSettings(devaim, 'Feature implementation', { name, source: 'repository', usage: 'review' });
-      await devaim.page.getByText(name, { exact: true }).waitFor();
-    }
-    await startNewProject(devaim);
-    await createProjectFromAssignedIssue(devaim, { issueTitle: 'Bulk unlock of path steps', typeLabel: 'Feature implementation' });
+    await createFeatureProjectWithSixReviews(devaim);
 
-    await devaim.page.getByRole('tab', { name: 'Review' }).click();
+    await openReviewTab(devaim);
 
-    await devaim.page.locator('.review-row').nth(5).waitFor();
     await devaim.page.getByText('Reviews (6)', { exact: true }).waitFor();
     const scrollbar = await devaim.page.locator('.review-list').evaluate((list: HTMLElement) => ({
       overflows: list.scrollHeight > list.clientHeight,
@@ -26,4 +19,53 @@ describe('reviews', () => {
     }));
     assert.deepEqual(scrollbar, { overflows: true, width: 24 });
   });
+
+  it('keeps the focus and the scroll on the last review when Report rebuilds the list', async () => {
+    const devaim = await launchDevaim();
+    after(() => devaim.close());
+    await createFeatureProjectWithSixReviews(devaim);
+    await openReviewTab(devaim);
+    const lastReport = devaim.page.locator('.review-row').last().getByRole('button', { name: 'Report', exact: true });
+    await lastReport.focus();
+    const list = devaim.page.locator('.review-list');
+    const scrollBefore = await list.evaluate((element) => element.scrollTop);
+
+    await devaim.page.keyboard.press('Enter');
+
+    await devaim.page.getByText('performance-review report').waitFor();
+    const state = {
+      isLastReportFocused: await lastReport.evaluate((button) => button === document.activeElement),
+      scroll: await list.evaluate((element) => element.scrollTop),
+    };
+    assert.deepEqual(state, { isLastReportFocused: true, scroll: scrollBefore });
+  });
+
+  it('sends the focus to the session after Run, so the user can type in it', async () => {
+    const devaim = await launchDevaim();
+    after(() => devaim.close());
+    await createFeatureProjectWithSixReviews(devaim);
+    await openReviewTab(devaim);
+    await devaim.page.locator('.review-row').first().getByRole('button', { name: 'Run', exact: true }).focus();
+
+    await devaim.page.keyboard.press('Enter');
+
+    await devaim.page.locator('.review-row').first().getByRole('button', { name: 'Run again', exact: true }).waitFor();
+    const isInSession = await devaim.page.evaluate(() => Boolean(document.activeElement?.closest('.review-viewer')));
+    assert.equal(isInSession, true);
+  });
 });
+
+async function createFeatureProjectWithSixReviews(devaim: DevaimSession): Promise<void> {
+  await openSettingsSection(devaim, 'Skills');
+  for (const name of ['security-review', 'performance-review']) {
+    await addCoreSkillInSettings(devaim, 'Feature implementation', { name, source: 'repository', usage: 'review' });
+    await devaim.page.getByText(name, { exact: true }).waitFor();
+  }
+  await startNewProject(devaim);
+  await createProjectFromAssignedIssue(devaim, { issueTitle: 'Bulk unlock of path steps', typeLabel: 'Feature implementation' });
+}
+
+async function openReviewTab(devaim: DevaimSession): Promise<void> {
+  await devaim.page.getByRole('tab', { name: 'Review' }).click();
+  await devaim.page.locator('.review-row').nth(5).waitFor();
+}

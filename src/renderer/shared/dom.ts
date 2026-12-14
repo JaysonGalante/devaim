@@ -29,6 +29,13 @@ export function setChildren(element: Element, ...children: Child[]): void {
   element.replaceChildren(...filterRenderable(children));
 }
 
+export function setChildrenKeepingFocus(element: HTMLElement, ...children: Child[]): void {
+  const focused = document.activeElement;
+  const focusKey = focused instanceof HTMLElement && element.contains(focused) ? focused.dataset.focusKey : undefined;
+  setChildren(element, ...children);
+  if (focusKey) element.querySelector<HTMLElement>(`[data-focus-key="${CSS.escape(focusKey)}"]`)?.focus({ preventScroll: true });
+}
+
 export function buildButton(
   label: Child,
   onClick: (event: MouseEvent) => void,
@@ -38,6 +45,7 @@ export function buildButton(
     disabled = false,
     title,
     ariaLabel,
+    focusKey,
     type = 'button',
   }: {
     variant?: 'default' | 'primary' | 'quiet' | 'danger-quiet';
@@ -45,11 +53,12 @@ export function buildButton(
     disabled?: boolean;
     title?: string | null;
     ariaLabel?: string;
+    focusKey?: string;
     type?: 'button' | 'submit';
   } = {},
 ): HTMLButtonElement {
   const classes = ['button', variant !== 'default' && `button-${variant}`, size === 'small' && 'button-small'].filter(Boolean).join(' ');
-  return h('button', { class: classes, type, disabled, title, 'aria-label': ariaLabel, onClick }, label);
+  return h('button', { class: classes, type, disabled, title, 'aria-label': ariaLabel, 'data-focus-key': focusKey, onClick }, label);
 }
 
 export function buildPill(label: Child, tone?: Tone): HTMLSpanElement {

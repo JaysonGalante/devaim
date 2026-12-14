@@ -1,5 +1,5 @@
 import { devaim } from '#renderer/shared/api.ts';
-import { buildButton, buildErrorText, buildPill, buildToolbar, h, setChildren } from '#renderer/shared/dom.ts';
+import { buildButton, buildErrorText, buildPill, buildToolbar, h, setChildren, setChildrenKeepingFocus } from '#renderer/shared/dom.ts';
 import { t } from '#renderer/shared/i18n.ts';
 import { createMarkdownFilePanel } from '#renderer/shared/markdown-panels.ts';
 import type { Panel } from '#renderer/shared/panel.ts';
@@ -52,7 +52,7 @@ export function createReviewPanel(project: Project): Panel {
 
   function renderList(): void {
     reviewsTitle.textContent = reviews.length > 0 ? t('Reviews ({count})', { count: reviews.length }) : t('Reviews');
-    setChildren(
+    setChildrenKeepingFocus(
       list,
       reviews.length === 0
         ? h(
@@ -85,9 +85,16 @@ export function createReviewPanel(project: Project): Panel {
       h(
         'div',
         { class: 'review-actions' },
-        buildButton(terminal ? t('Run again') : t('Run'), () => runReview(review), { disabled: !review.isAvailable }),
-        buildButton(t('Session'), () => showSession(review.id), { variant: 'quiet', disabled: !terminal }),
-        buildButton(t('Report'), () => showReport(review), { variant: 'quiet' }),
+        buildButton(terminal ? t('Run again') : t('Run'), () => runReview(review), {
+          disabled: !review.isAvailable,
+          focusKey: `${review.id}:run`,
+        }),
+        buildButton(t('Session'), () => showSession(review.id), {
+          variant: 'quiet',
+          disabled: !terminal,
+          focusKey: `${review.id}:session`,
+        }),
+        buildButton(t('Report'), () => showReport(review), { variant: 'quiet', focusKey: `${review.id}:report` }),
       ),
     );
   }
