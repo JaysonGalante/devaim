@@ -11,6 +11,7 @@ export function createReviewPanel(project: Project): Panel {
   let reviews: ReviewSummary[] = [];
   let selectedReviewId: string | null = null;
   let disposeViewer: (() => void | Promise<void>) | undefined;
+  const reviewsTitle = h('span', { class: 'review-list-title' }, t('Reviews'));
   const list = h('div', { class: 'review-list' });
   const viewer = h(
     'div',
@@ -21,7 +22,7 @@ export function createReviewPanel(project: Project): Panel {
     'div',
     { class: 'review-panel' },
     buildToolbar(
-      t('Reviews'),
+      reviewsTitle,
       h('span', { class: 'muted' }, t('Each review runs in its own OpenCode session, apart from the main agent.')),
     ),
     list,
@@ -43,10 +44,14 @@ export function createReviewPanel(project: Project): Panel {
         reviews = loadedReviews;
         renderList();
       })
-      .catch((error: unknown) => setChildren(list, buildErrorText(error)));
+      .catch((error: unknown) => {
+        reviewsTitle.textContent = t('Reviews');
+        setChildren(list, buildErrorText(error));
+      });
   }
 
   function renderList(): void {
+    reviewsTitle.textContent = reviews.length > 0 ? t('Reviews ({count})', { count: reviews.length }) : t('Reviews');
     setChildren(
       list,
       reviews.length === 0

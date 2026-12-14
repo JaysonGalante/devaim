@@ -1122,6 +1122,24 @@ p {
   overflow-y: auto;
 }
 
+.review-list-title {
+  white-space: nowrap;
+}
+
+.review-list::-webkit-scrollbar {
+  width: 24px;
+}
+
+.review-list::-webkit-scrollbar-track {
+  background: var(--bg);
+}
+
+.review-list::-webkit-scrollbar-thumb {
+  border: 9px solid var(--bg);
+  border-radius: 999px;
+  background: var(--text-muted);
+}
+
 .review-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;

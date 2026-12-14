@@ -210,6 +210,7 @@ const fr: Record<string, string> = {
   "Dismiss": "Fermer",
   "Run a review to follow its session here, or open its report.": "Lancez une revue pour suivre sa session ici, ou ouvrez son rapport.",
   "Reviews": "Revues",
+  "Reviews ({count})": "Revues ({count})",
   "Each review runs in its own OpenCode session, apart from the main agent.": "Chaque revue tourne dans sa propre session OpenCode, à part de l'agent principal.",
   "Not run": "Non lancée",
   "Running": "En cours",
