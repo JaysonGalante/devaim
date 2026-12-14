@@ -1,5 +1,5 @@
 import type { SecretName, Settings, SettingsChanges, Theme } from '#shared/contract';
-import type { Language } from '#shared/i18n/translate.ts';
+import type { Language } from '#shared/i18n/languages.ts';
 
 export interface SettingsStore {
   fetch(): Settings;

@@ -1,7 +1,8 @@
+import type { Text } from '#shared/i18n/text.ts';
 import { h } from './dom.ts';
 
 export function openModal<Result>(
-  label: string,
+  label: Text | string,
   build: (close: (result: Result | null) => void) => HTMLElement,
   { size = 'wide', describedBy }: { size?: 'wide' | 'narrow'; describedBy?: string[] } = {},
 ): Promise<Result | null> {

@@ -1,4 +1,4 @@
-import type { Language } from '#shared/i18n/translate.ts';
+import type { Language } from '#shared/i18n/languages.ts';
 
 interface DemoContent {
   investigationStatus: object;

@@ -1,6 +1,5 @@
-import type { TranslatableText } from '../errors.ts';
-import type { MessageKey } from '../i18n/translate.ts';
 import type { Issue, IssueSource } from './issues.ts';
+import type { MessageKey, TranslatableText } from '../i18n/text.ts';
 
 export type ProjectType = 'bug' | 'dri' | 'feature' | 'free';
 

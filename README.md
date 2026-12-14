@@ -95,7 +95,7 @@ src/
 ```
 
 - **One contract.** `src/shared/contract/devaim-api.ts` lists every call. The main process, the preload and the window all type-check against it, so a call cannot drift.
-- **Wordings in JSON locales.** Every wording sits in `src/shared/i18n/locales/en.json` and `fr.json` under a dotted key such as `settings.localModels.download`. The keys are typed from `en.json`, so a missing or misspelled key fails `tsc`, and English fills in a missing translation.
+- **Wordings in JSON locales, behind one i18n brick.** Every wording sits in `src/shared/i18n/locales/en.json` and `fr.json` under a dotted key such as `settings.localModels.download`. The keys are typed from `en.json`, so a missing or misspelled key fails `tsc`, and English fills in a missing translation. The code passes keys, never text: only the brick, `src/shared/i18n/`, and a few building blocks turn them into text.
 - **Errors the user can read.** A `UserFacingError` carries a translation key and its parameters across IPC, and the window shows it in the user's language.
 - **Small files, one job each.** Each use case takes only the ports it needs, so tests pass fakes or real adapters on temporary folders.
 - **Imports by alias.** An import that leaves its context uses an alias from `package.json`: `#shared/*` (the code both processes share), `#main/*`, `#renderer/*`, `#docs/*`, `#test-support/*` and `#e2e-support/*`. An import inside a context stays relative.
@@ -112,8 +112,9 @@ To add a wording:
 2. Add the key to both `en.json` and `fr.json`, in sorted order. A unit test checks that both files have the same keys, sorted.
 3. Keep the same `{placeholders}` in both texts. The test checks them too.
 4. In French, put a no-break space (U+00A0, written `\u00a0`) before `?`, `!`, `:` and `%`, and inside `« »`. The test checks it.
-5. In the window, call `t('the.key', params)`. In the main process, pass the key to `UserFacingError` or `text()`.
-6. Brand names stay plain strings, never keys. Text that comes from data, such as an issue title, a model name or a path, goes in the params.
+5. Pass `text('the.key', params)` to the building blocks of the window (`h()`, `buildButton()`, `setText()`…), return it from the main process and the domain, or throw `UserFacingError('the.key', params)`. Never turn it into a string: the building blocks render it in the user's language. A param can be a text too, such as a translated label in a sentence.
+6. Text that comes from data, such as an issue title, a model name, a path or a brand name, is a plain string or `rawText(value)`, so it is never looked up as a key. `joinTexts(items, separator)` joins texts and data into one text.
+7. Only the brick renders a text, through the building blocks listed in `src/architecture.unit.test.ts`: `render-text.ts`, `dom.ts`, `filter-by-query.ts` and the Markdown editor in the window, the desktop notifier, the confirmation dialog and the run logs in the main process. The prompts for the model are in English, through `renderEnglish()`. The test fails on a `t()` call, on a locale file read outside the brick, and on any other file that renders a text.
 
 ### Tests
 

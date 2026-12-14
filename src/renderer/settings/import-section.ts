@@ -1,9 +1,8 @@
 import { devaim } from '#renderer/shared/api.ts';
 import { buildButton, buildCard, buildErrorText, buildMutedText, buildPill, h, renderLoaded, setChildren } from '#renderer/shared/dom.ts';
-import { translateText } from '#renderer/shared/format.ts';
-import { t } from '#renderer/shared/i18n.ts';
 import type { Panel } from '#renderer/shared/panel.ts';
 import type { ImportItemId, ImportResult, ImportScan } from '#shared/contract';
+import { text } from '#shared/i18n/text.ts';
 import type { SettingsContext } from './settings-context.ts';
 
 export function createImportSection(context: SettingsContext): Panel {
@@ -15,10 +14,10 @@ export function createImportSection(context: SettingsContext): Panel {
     h(
       'div',
       { class: 'card-header' },
-      h('h2', { class: 'settings-section-title' }, t('settings.import.title')),
-      buildButton(t('settings.import.scanAgain'), scan, { variant: 'quiet' }),
+      h('h2', { class: 'settings-section-title' }, text('settings.import.title')),
+      buildButton(text('settings.import.scanAgain'), scan, { variant: 'quiet' }),
     ),
-    h('p', { class: 'muted' }, t('settings.import.description')),
+    h('p', { class: 'muted' }, text('settings.import.description')),
     scanArea,
     resultArea,
   );
@@ -26,19 +25,19 @@ export function createImportSection(context: SettingsContext): Panel {
 
   function scan(): void {
     setChildren(resultArea);
-    renderLoaded(scanArea, () => devaim.scanImport(), renderScan, t('settings.import.loading'));
+    renderLoaded(scanArea, () => devaim.scanImport(), renderScan, text('settings.import.loading'));
   }
 
   function renderScan({ source, items }: ImportScan): HTMLElement {
     const checkboxes = new Map<ImportItemId, HTMLInputElement>();
     const importButton = buildButton(
-      t('settings.import.importSelected'),
+      text('settings.import.importSelected'),
       () => applyImport([...checkboxes].filter(([, input]) => input.checked).map(([id]) => id)),
       { variant: 'primary', size: 'regular' },
     );
     const refreshButton = () => (importButton.disabled = ![...checkboxes.values()].some((input) => input.checked));
     return buildCard(
-      { title: t('settings.import.source', { source }) },
+      { title: text('settings.import.source', { source }) },
       h(
         'ul',
         { class: 'connector-list' },
@@ -58,10 +57,13 @@ export function createImportSection(context: SettingsContext): Panel {
             h(
               'label',
               { class: 'connector-text', for: input.id },
-              h('span', { class: 'connector-name' }, t(item.label)),
-              h('span', { class: 'muted' }, t(item.description)),
+              h('span', { class: 'connector-name' }, text(item.label)),
+              h('span', { class: 'muted' }, text(item.description)),
             ),
-            buildPill(item.count === 0 ? t('settings.import.nothingFound') : String(item.count), item.count === 0 ? 'neutral' : 'accent'),
+            buildPill(
+              item.count === 0 ? text('settings.import.nothingFound') : String(item.count),
+              item.count === 0 ? 'neutral' : 'accent',
+            ),
           );
         }),
       ),
@@ -76,7 +78,7 @@ export function createImportSection(context: SettingsContext): Panel {
       context.refreshSettings().catch(() => {});
       setChildren(
         resultArea,
-        buildCard({ title: t('settings.import.done') }, h('ul', { class: 'check-list' }, results.map(buildResultLine))),
+        buildCard({ title: text('settings.import.done') }, h('ul', { class: 'check-list' }, results.map(buildResultLine))),
       );
     } catch (error) {
       setChildren(resultArea, buildErrorText(error));
@@ -91,9 +93,9 @@ export function createImportSection(context: SettingsContext): Panel {
       h(
         'span',
         { class: 'check-text' },
-        h('span', {}, t(label)),
-        h('span', { class: 'muted' }, t('settings.import.result', { imported: importedCount, skipped: skippedCount })),
-        note ? buildMutedText(translateText(note)) : null,
+        h('span', {}, text(label)),
+        h('span', { class: 'muted' }, text('settings.import.result', { imported: importedCount, skipped: skippedCount })),
+        note ? buildMutedText(note) : null,
       ),
     );
   }

@@ -1,10 +1,10 @@
 import { devaim } from '#renderer/shared/api.ts';
-import { buildButton, buildCard, buildMutedText, buildPill, h, renderLoaded } from '#renderer/shared/dom.ts';
-import { formatError, translateText } from '#renderer/shared/format.ts';
-import { t } from '#renderer/shared/i18n.ts';
+import { buildButton, buildCard, buildMutedText, buildPill, h, renderLoaded, setText } from '#renderer/shared/dom.ts';
+import { formatError } from '#renderer/shared/format.ts';
 import { createInlineTerminal } from '#renderer/shared/inline-terminal.ts';
 import type { Panel } from '#renderer/shared/panel.ts';
 import type { McpServerDraftProblem, RecommendedConnectorSummary } from '#shared/contract';
+import { text } from '#shared/i18n/text.ts';
 
 export function createConnectorsSection(): Panel {
   const recommended = h('div');
@@ -13,8 +13,8 @@ export function createConnectorsSection(): Panel {
   const element = h(
     'div',
     { class: 'settings-section' },
-    h('div', { class: 'card-header' }, h('h2', { class: 'settings-section-title' }, t('common.connectors'))),
-    h('p', { class: 'muted' }, t('settings.connectors.description')),
+    h('div', { class: 'card-header' }, h('h2', { class: 'settings-section-title' }, text('common.connectors'))),
+    h('p', { class: 'muted' }, text('settings.connectors.description')),
     recommended,
     buildAddServerCard(),
     list,
@@ -48,32 +48,32 @@ export function createConnectorsSection(): Panel {
         }
         nameInput.value = '';
         targetInput.value = '';
-        statusText.textContent = t('settings.connectors.serverAdded', { name: draft.name.trim() });
+        setText(statusText, text('settings.connectors.serverAdded', { name: draft.name.trim() }));
         loadServers();
       } catch (error) {
-        errorText.textContent = formatError(error);
+        setText(errorText, formatError(error));
         errorText.hidden = false;
       }
     };
     return buildCard(
-      { title: t('settings.connectors.addServerTitle') },
+      { title: text('settings.connectors.addServerTitle') },
       h(
         'form',
         { class: 'settings-form', onSubmit: addServer },
-        h('div', { class: 'field' }, h('label', { class: 'field-label', for: 'mcp-server-name' }, t('common.name')), nameInput),
+        h('div', { class: 'field' }, h('label', { class: 'field-label', for: 'mcp-server-name' }, text('common.name')), nameInput),
         h(
           'div',
           { class: 'field' },
-          h('label', { class: 'field-label', for: 'mcp-server-target' }, t('settings.connectors.target')),
+          h('label', { class: 'field-label', for: 'mcp-server-target' }, text('settings.connectors.target')),
           targetInput,
-          h('p', { id: 'mcp-server-target-hint', class: 'field-hint' }, t('settings.connectors.targetHint')),
+          h('p', { id: 'mcp-server-target-hint', class: 'field-hint' }, text('settings.connectors.targetHint')),
         ),
         errorText,
         statusText,
         h(
           'div',
           { class: 'form-actions' },
-          buildButton(t('settings.connectors.addServer'), () => {}, { type: 'submit' }),
+          buildButton(text('settings.connectors.addServer'), () => {}, { type: 'submit' }),
         ),
       ),
     );
@@ -85,7 +85,7 @@ export function createConnectorsSection(): Panel {
         const hintIds = field === 'target' ? ['mcp-server-target-hint'] : [];
         input.setAttribute('aria-describedby', [...hintIds, ...(isFaulty ? [errorText.id] : [])].join(' '));
       }
-      errorText.textContent = problem ? translateText(problem.message) : '';
+      setText(errorText, problem?.message ?? '');
       errorText.hidden = !problem;
       if (problem) fields[problem.field].focus();
     }
@@ -94,8 +94,8 @@ export function createConnectorsSection(): Panel {
   function loadRecommended(load: () => Promise<RecommendedConnectorSummary[]> = () => devaim.listRecommendedConnectors()): void {
     renderLoaded(recommended, load, (connectors) =>
       buildCard(
-        { title: t('settings.connectors.recommendedTitle') },
-        h('p', { class: 'field-hint' }, t('settings.connectors.browserHint')),
+        { title: text('settings.connectors.recommendedTitle') },
+        h('p', { class: 'field-hint' }, text('settings.connectors.browserHint')),
         h(
           'ul',
           { class: 'connector-list' },
@@ -106,12 +106,12 @@ export function createConnectorsSection(): Panel {
               h(
                 'span',
                 { class: 'connector-text' },
-                h('span', { class: 'connector-name' }, t(connector.name)),
-                h('span', { class: 'muted' }, t(connector.description)),
+                h('span', { class: 'connector-name' }, text(connector.name)),
+                h('span', { class: 'muted' }, text(connector.description)),
               ),
               connector.isAdded
-                ? buildPill(t('settings.connectors.added'), 'success')
-                : buildButton(t('settings.connectors.add'), () => {
+                ? buildPill(text('settings.connectors.added'), 'success')
+                : buildButton(text('settings.connectors.add'), () => {
                     loadRecommended(() => devaim.addRecommendedConnector(connector.id));
                     loadServers();
                   }),
@@ -128,7 +128,7 @@ export function createConnectorsSection(): Panel {
       () => devaim.listMcpServers(),
       (servers) =>
         servers.length === 0
-          ? buildMutedText(t('settings.connectors.empty'))
+          ? buildMutedText(text('settings.connectors.empty'))
           : servers.map((server) =>
               h(
                 'article',
@@ -140,24 +140,24 @@ export function createConnectorsSection(): Panel {
                   h(
                     'span',
                     { class: 'pill kind-mcp' },
-                    server.type === 'remote' ? t('settings.connectors.remote') : t('settings.connectors.local'),
+                    server.type === 'remote' ? text('settings.connectors.remote') : text('settings.connectors.local'),
                   ),
                   buildPill(server.origin),
                   buildPill(
-                    server.isEnabled ? t('settings.connectors.on') : t('settings.connectors.off'),
+                    server.isEnabled ? text('settings.connectors.on') : text('settings.connectors.off'),
                     server.isEnabled ? 'success' : 'neutral',
                   ),
                   server.canAuthenticate
-                    ? buildButton(t('settings.connectors.logIn'), () =>
-                        terminal.run(`mcp-auth:${server.name}`, t('settings.connectors.logInTo', { name: server.name })),
+                    ? buildButton(text('settings.connectors.logIn'), () =>
+                        terminal.run(`mcp-auth:${server.name}`, text('settings.connectors.logInTo', { name: server.name })),
                       )
                     : null,
                 ),
                 h('p', { class: 'mono muted connector-target' }, server.target),
-                server.origin === 'Claude Code' ? h('p', { class: 'field-hint' }, t('settings.connectors.claudeCodeServer')) : null,
+                server.origin === 'Claude Code' ? h('p', { class: 'field-hint' }, text('settings.connectors.claudeCodeServer')) : null,
               ),
             ),
-      t('settings.connectors.loading'),
+      text('settings.connectors.loading'),
     );
     loadRecommended();
   }

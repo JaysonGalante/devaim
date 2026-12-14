@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { type EditableSettings, type SecretName, type SettingsChanges, THEMES, type Theme } from '#shared/contract';
-import { type Language, isLanguage } from '#shared/i18n/translate.ts';
+import { type Language, isLanguage, resolveLanguage } from '#shared/i18n/languages.ts';
 
 export const SECRET_ENVIRONMENT_VARIABLES: Record<SecretName, string> = {
   trelloToken: 'TRELLO_TOKEN',
@@ -73,7 +73,7 @@ export function buildEditableSettings(stored: StoredSettings, environment: Setti
 
 export function resolveAppLanguage(stored: StoredSettings, locale: string): Language {
   if (isLanguage(stored.appLanguage)) return stored.appLanguage;
-  return locale.startsWith('fr') ? 'fr' : 'en';
+  return resolveLanguage(locale);
 }
 
 export function resolveTheme(stored: StoredSettings): Theme {

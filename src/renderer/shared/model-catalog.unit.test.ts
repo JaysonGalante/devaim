@@ -41,7 +41,7 @@ describe('fetchModels', () => {
       models: [],
       areModelsListed: false,
       disabledProviderIds: ['anthropic'],
-      providerLabels: { anthropic: { key: 'domain.providers.brandName', params: { name: 'Claude API' } } },
+      providerLabels: { anthropic: { raw: 'Claude API' } },
       areFreeModelsEnabled: true,
     };
     pendingListings.splice(0)[0]?.resolve(unlistedList);

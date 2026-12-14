@@ -84,7 +84,7 @@ describe('createTaskProcessRunner', () => {
 
     await runner.stop(TASK_ID, 'quit');
 
-    assert.equal(fs.readFileSync(logPath, 'utf8'), 'started\n\nscheduling.log.stoppedByQuit\n');
+    assert.equal(fs.readFileSync(logPath, 'utf8'), 'started\n\nStopped because devaim quit.\n');
   });
 
   it('closes as soon as every run has ended on SIGTERM, before the grace', { timeout: TEST_TIMEOUT_MS }, async () => {
@@ -108,7 +108,7 @@ function createRunner(binaryPath: string) {
     binaryPath,
     logDirectory: () => logDirectory,
     environment: () => ({}),
-    translateText: ({ key }) => key,
+    fetchLanguage: () => 'en',
   });
   after(() => runner.close());
   return runner;

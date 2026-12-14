@@ -1,7 +1,7 @@
 import type { SettingsStore } from '#main/settings/application/ports.ts';
 import type { Confirmation } from '#main/shared/infrastructure/confirmation-dialog.ts';
 import type { ModelProviderList, Settings, VertexStatus } from '#shared/contract';
-import { type TranslatableText, text } from '#shared/errors.ts';
+import { type TranslatableText, text } from '#shared/i18n/text.ts';
 import { LOCAL_PROVIDER_ID } from '../domain/local-models.ts';
 import { type ProviderAccount, buildModelProviders, isFeaturedProvider, listCredentialIds } from '../domain/model-providers.ts';
 import { assertApiKeyProvider, buildApiKey, buildProviderEnvironment } from '../domain/provider-environment.ts';

@@ -1,7 +1,7 @@
 import { buildOpencodeArgs } from '#main/agents/domain/opencode-command.ts';
 import { buildModelReference } from '#main/agents/domain/opencode-config.ts';
 import type { ScheduledTask, TaskFields, TaskStopCause, TaskView } from '#shared/contract';
-import { type TranslatableText, text } from '#shared/errors.ts';
+import { type TranslatableText, text } from '#shared/i18n/text.ts';
 import { computeLatestDueRunAt, computeNextRunAt } from './schedule.ts';
 
 const MISSED_RUN_GRACE_MS = 10 * 60 * 1000;

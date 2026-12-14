@@ -1,5 +1,5 @@
 import type { ModelProvider, ProviderConnection } from '#shared/contract';
-import { type TranslatableText, text } from '#shared/errors.ts';
+import { type Text, rawText, text } from '#shared/i18n/text.ts';
 import { CLAUDE_AGENT_PROVIDER_ID } from './claude-subscription.ts';
 import { LOCAL_PROVIDER_ID } from './local-models.ts';
 
@@ -120,12 +120,10 @@ export function buildModelProviders({
   });
 }
 
-export function findProviderLabel(providerId: string): TranslatableText {
+export function findProviderLabel(providerId: string): Text {
   if (providerId === CLAUDE_AGENT_PROVIDER_ID) return text('domain.providers.claudeAgent.label');
-  if (providerId === LOCAL_PROVIDER_ID) return text('domain.providers.brandName', { name: 'Ollama' });
-  return text('domain.providers.brandName', {
-    name: FEATURED_PROVIDERS.find((provider) => provider.id === providerId)?.label ?? providerId,
-  });
+  if (providerId === LOCAL_PROVIDER_ID) return rawText('Ollama');
+  return rawText(FEATURED_PROVIDERS.find((provider) => provider.id === providerId)?.label ?? providerId);
 }
 
 export function isFeaturedProvider(providerId: string): boolean {

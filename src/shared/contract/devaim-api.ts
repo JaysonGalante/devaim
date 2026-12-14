@@ -1,4 +1,3 @@
-import type { Language } from '../i18n/translate.ts';
 import type { AppNotification } from './notifications.ts';
 import type { CoreSkillDraft, CoreSkillView } from './skills.ts';
 import type {
@@ -39,6 +38,8 @@ import type { TaskFields, TaskView } from './scheduling.ts';
 import type { Settings, SettingsChanges } from './settings.ts';
 import type { TerminalDataEvent, TerminalExitEvent, TerminalStartRequest, TerminalStartResult } from './terminals.ts';
 import type { UpdateNextStep, UpdateState } from './updates.ts';
+import type { Language } from '../i18n/languages.ts';
+import type { Text } from '../i18n/text.ts';
 
 export interface AppState {
   settings: Settings;
@@ -121,7 +122,7 @@ export interface InvokeApi {
   createMemory(memory: NewMemory): Promise<string>;
   deleteMemory(fileName: string): Promise<boolean>;
   listSessionHistory(): Promise<SessionSummary[]>;
-  deleteSession(sessionId: string, title: string): Promise<boolean>;
+  deleteSession(sessionId: string, title: Text): Promise<boolean>;
   scanImport(): Promise<ImportScan>;
   applyImport(itemIds: ImportItemId[]): Promise<ImportResult[] | null>;
 

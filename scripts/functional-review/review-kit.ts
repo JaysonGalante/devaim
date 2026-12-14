@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Locator } from 'playwright';
 import { type DevaimSession, launchDevaim } from '#e2e-support/launch-devaim.ts';
-import type { Language } from '#shared/i18n/translate.ts';
+import type { Language } from '#shared/i18n/languages.ts';
 
 const ROOT_DIRECTORY = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const AXE_SOURCE = fs.readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');

@@ -1,10 +1,10 @@
 import { devaim } from '#renderer/shared/api.ts';
-import { buildButton, buildMutedText, h, setChildren } from '#renderer/shared/dom.ts';
-import { formatRelativeTime, translateText } from '#renderer/shared/format.ts';
-import { t } from '#renderer/shared/i18n.ts';
+import { buildButton, buildMutedText, h, setAttributeText, setChildren, setText } from '#renderer/shared/dom.ts';
+import { formatRelativeTime } from '#renderer/shared/format.ts';
 import { buildIcon } from '#renderer/shared/icons.ts';
 import { placePopover } from '#renderer/shared/menu.ts';
 import { type AppNotification, NOTIFICATION_LIMIT, type NotificationKind } from '#shared/contract';
+import { text } from '#shared/i18n/text.ts';
 
 const KIND_TONES: Record<NotificationKind, string> = {
   'scheduled-task': 'accent',
@@ -30,15 +30,15 @@ export function createNotificationCenter({
     badge,
   );
   const announcer = h('span', { class: 'visually-hidden', role: 'status' });
-  const clearButton = buildButton(t('notifications.center.clear'), clearAll, { variant: 'quiet' });
+  const clearButton = buildButton(text('notifications.center.clear'), clearAll, { variant: 'quiet' });
   const list = h('ul', { class: 'notification-list' });
   const panel = h(
     'div',
-    { class: 'notification-panel', role: 'dialog', 'aria-label': t('common.notifications'), hidden: true, onKeydown: closeOnEscape },
+    { class: 'notification-panel', role: 'dialog', 'aria-label': text('common.notifications'), hidden: true, onKeydown: closeOnEscape },
     h(
       'div',
       { class: 'notification-panel-header' },
-      h('h2', { class: 'notification-panel-title' }, t('common.notifications')),
+      h('h2', { class: 'notification-panel-title' }, text('common.notifications')),
       clearButton,
     ),
     list,
@@ -50,7 +50,7 @@ export function createNotificationCenter({
   });
   devaim.onNotificationAdded((notification) => {
     notifications = [notification, ...notifications].slice(0, NOTIFICATION_LIMIT);
-    announcer.textContent = translateText(notification.title);
+    setText(announcer, notification.title);
     render();
   });
   devaim.onNotificationOpened(onOpen);
@@ -62,14 +62,14 @@ export function createNotificationCenter({
     const unreadCount = notifications.filter((notification) => !notification.isRead).length;
     badge.textContent = String(unreadCount);
     badge.hidden = unreadCount === 0;
-    const label = unreadCount > 0 ? t('notifications.center.unreadLabel', { count: unreadCount }) : t('common.notifications');
-    button.title = label;
-    button.setAttribute('aria-label', label);
+    const label = unreadCount > 0 ? text('notifications.center.unreadLabel', { count: unreadCount }) : text('common.notifications');
+    setAttributeText(button, 'title', label);
+    setAttributeText(button, 'aria-label', label);
     clearButton.hidden = notifications.length === 0;
     setChildren(
       list,
       notifications.length === 0
-        ? h('li', {}, buildMutedText(t('notifications.center.empty')))
+        ? h('li', {}, buildMutedText(text('notifications.center.empty')))
         : notifications.map((notification) => h('li', {}, buildItem(notification))),
     );
     if (focusedId) list.querySelector<HTMLElement>(`[data-notification-id="${focusedId}"]`)?.focus();
@@ -98,11 +98,11 @@ export function createNotificationCenter({
         h(
           'span',
           { class: 'notification-title' },
-          notification.isRead ? null : h('span', { class: 'visually-hidden' }, `${t('notifications.center.unread')}: `),
-          translateText(notification.title),
+          notification.isRead ? null : h('span', { class: 'visually-hidden' }, text('notifications.center.unread'), ': '),
+          notification.title,
         ),
-        h('span', { class: 'notification-body' }, translateText(notification.body)),
-        isOpenable ? null : h('span', { class: 'notification-time' }, t('notifications.center.projectDeleted')),
+        h('span', { class: 'notification-body' }, notification.body),
+        isOpenable ? null : h('span', { class: 'notification-time' }, text('notifications.center.projectDeleted')),
         h('span', { class: 'notification-time' }, formatRelativeTime(notification.createdAt)),
       ),
     );

@@ -1,10 +1,11 @@
-import { h, setChildren } from './dom.ts';
+import type { Text } from '#shared/i18n/text.ts';
+import { h, setAttributeText, setChildren } from './dom.ts';
 import { readStoredValue, storeValue } from './local-preferences.ts';
 import type { Panel } from './panel.ts';
 
 export interface Section {
   id: string;
-  label: string;
+  label: Text | string;
   create(): Panel;
 }
 
@@ -24,7 +25,7 @@ export function createSectionedView({
   header: HTMLElement;
   sections: Section[];
   storageKey: string;
-  navLabel: string;
+  navLabel: Text | string;
   isContentFocusable?: boolean;
 }): View {
   const panels = new Map<string, Panel>();
@@ -62,7 +63,7 @@ export function createSectionedView({
     panels.set(sectionId, panel);
     setChildren(content, panel.element);
     if (isNewSection) content.scrollTop = 0;
-    if (isContentFocusable) content.setAttribute('aria-label', section.label);
+    if (isContentFocusable) setAttributeText(content, 'aria-label', section.label);
     panel.onShow?.();
     for (const [candidateId, button] of navButtons) {
       button.classList.toggle('is-selected', candidateId === sectionId);

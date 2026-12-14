@@ -1,11 +1,19 @@
 import { devaim } from '#renderer/shared/api.ts';
-import { buildButton, buildErrorText, buildPill, buildToolbar, h, setChildren, setChildrenKeepingFocus } from '#renderer/shared/dom.ts';
-import { translateText } from '#renderer/shared/format.ts';
-import { t } from '#renderer/shared/i18n.ts';
+import {
+  buildButton,
+  buildErrorText,
+  buildPill,
+  buildToolbar,
+  h,
+  setChildren,
+  setChildrenKeepingFocus,
+  setText,
+} from '#renderer/shared/dom.ts';
 import { createMarkdownFilePanel } from '#renderer/shared/markdown-panels.ts';
 import type { Panel } from '#renderer/shared/panel.ts';
 import { type TerminalPanel, createTerminalPanel } from '#renderer/shared/terminal-panel.ts';
 import type { Project, ReviewSummary } from '#shared/contract';
+import { text } from '#shared/i18n/text.ts';
 import { FUNCTIONAL_REVIEW_ID } from '#shared/review-report.ts';
 import { createFunctionalReviewReport } from './functional-review-report.ts';
 
@@ -14,13 +22,13 @@ export function createReviewPanel(project: Project): Panel {
   let reviews: ReviewSummary[] = [];
   let selectedReviewId: string | null = null;
   let disposeViewer: (() => void | Promise<void>) | undefined;
-  const reviewsTitle = h('span', { class: 'review-list-title' }, t('review.panel.title'));
+  const reviewsTitle = h('span', { class: 'review-list-title' }, text('review.panel.title'));
   const list = h('div', { class: 'review-list' });
-  const viewer = h('div', { class: 'review-viewer' }, h('p', { class: 'empty-state' }, t('review.panel.intro')));
+  const viewer = h('div', { class: 'review-viewer' }, h('p', { class: 'empty-state' }, text('review.panel.intro')));
   const element = h(
     'div',
     { class: 'review-panel' },
-    buildToolbar(reviewsTitle, h('span', { class: 'muted' }, t('review.panel.sessionHint'))),
+    buildToolbar(reviewsTitle, h('span', { class: 'muted' }, text('review.panel.sessionHint'))),
     list,
     viewer,
   );
@@ -41,46 +49,46 @@ export function createReviewPanel(project: Project): Panel {
         renderList();
       })
       .catch((error: unknown) => {
-        reviewsTitle.textContent = t('review.panel.title');
+        setText(reviewsTitle, text('review.panel.title'));
         setChildren(list, buildErrorText(error));
       });
   }
 
   function renderList(): void {
-    reviewsTitle.textContent = reviews.length > 0 ? t('review.panel.titleWithCount', { count: reviews.length }) : t('review.panel.title');
+    setText(reviewsTitle, reviews.length > 0 ? text('review.panel.titleWithCount', { count: reviews.length }) : text('review.panel.title'));
     setChildrenKeepingFocus(
       list,
-      reviews.length === 0 ? h('p', { class: 'empty-state' }, t('review.panel.empty')) : reviews.map(buildReviewRow),
+      reviews.length === 0 ? h('p', { class: 'empty-state' }, text('review.panel.empty')) : reviews.map(buildReviewRow),
     );
   }
 
   function buildReviewRow(review: ReviewSummary): HTMLElement {
     const terminal = terminals.get(review.id);
     const isRunning = Boolean(terminal?.isRunning());
-    const state = !terminal ? t('review.panel.notRun') : isRunning ? t('common.running') : t('review.panel.finished');
+    const state = !terminal ? text('review.panel.notRun') : isRunning ? text('common.running') : text('review.panel.finished');
     return h(
       'article',
       { class: `review-row${review.id === selectedReviewId ? ' is-selected' : ''}` },
       h(
         'div',
         { class: 'review-text' },
-        h('h4', { class: 'review-title' }, translateText(review.label)),
-        h('p', { class: 'muted' }, review.isAvailable ? t(review.focus) : t('review.panel.skillMissing')),
+        h('h4', { class: 'review-title' }, review.label),
+        h('p', { class: 'muted' }, review.isAvailable ? text(review.focus) : text('review.panel.skillMissing')),
       ),
       buildPill(state, isRunning ? 'accent' : undefined),
       h(
         'div',
         { class: 'review-actions' },
-        buildButton(terminal ? t('review.panel.runAgain') : t('review.panel.run'), () => runReview(review), {
+        buildButton(terminal ? text('review.panel.runAgain') : text('review.panel.run'), () => runReview(review), {
           disabled: !review.isAvailable,
           focusKey: `${review.id}:run`,
         }),
-        buildButton(t('review.panel.session'), () => showSession(review.id), {
+        buildButton(text('review.panel.session'), () => showSession(review.id), {
           variant: 'quiet',
           disabled: !terminal,
           focusKey: `${review.id}:session`,
         }),
-        buildButton(t('review.panel.report'), () => showReport(review), { variant: 'quiet', focusKey: `${review.id}:report` }),
+        buildButton(text('review.panel.report'), () => showReport(review), { variant: 'quiet', focusKey: `${review.id}:report` }),
       ),
     );
   }
@@ -108,7 +116,7 @@ export function createReviewPanel(project: Project): Panel {
   }
 
   function showReport(review: ReviewSummary): void {
-    const title = t('review.panel.reportTitle', { review: translateText(review.label) });
+    const title = text('review.panel.reportTitle', { review: review.label });
     const report =
       review.id === FUNCTIONAL_REVIEW_ID
         ? createFunctionalReviewReport(project, { title })
@@ -116,7 +124,7 @@ export function createReviewPanel(project: Project): Panel {
             projectId: project.id,
             fileName: `reviews/${review.id}.md`,
             title,
-            emptyText: t('review.report.noReportYet'),
+            emptyText: text('review.report.noReportYet'),
           });
     replaceViewer(review.id, report.element, report.dispose);
   }

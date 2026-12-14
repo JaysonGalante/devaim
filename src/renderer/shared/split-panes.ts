@@ -1,5 +1,5 @@
+import { text } from '#shared/i18n/text.ts';
 import { h } from './dom.ts';
-import { t } from './i18n.ts';
 import { readStoredValue, storeValue } from './local-preferences.ts';
 
 const MIN_RATIO = 0.25;
@@ -13,7 +13,7 @@ export function createSplitPanes(startElement: HTMLElement, endElement: HTMLElem
     role: 'separator',
     tabindex: '0',
     'aria-orientation': 'vertical',
-    'aria-label': t('shared.splitPanes.resizeLabel'),
+    'aria-label': text('shared.splitPanes.resizeLabel'),
   });
   const element = h(
     'div',

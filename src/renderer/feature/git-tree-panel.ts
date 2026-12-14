@@ -1,13 +1,13 @@
 import { devaim } from '#renderer/shared/api.ts';
 import { type Tone, buildButton, buildCard, buildMutedText, buildPill, buildToolbar, h, renderLoaded } from '#renderer/shared/dom.ts';
-import { t } from '#renderer/shared/i18n.ts';
 import type { Panel } from '#renderer/shared/panel.ts';
 import type { GitTree, Project, StackNode } from '#shared/contract';
+import { type Text, text } from '#shared/i18n/text.ts';
 
-const REVIEW_DECISIONS: Record<string, { label: string; tone: Tone }> = {
-  APPROVED: { label: t('feature.gitTree.approved'), tone: 'success' },
-  CHANGES_REQUESTED: { label: t('feature.gitTree.changesRequested'), tone: 'danger' },
-  REVIEW_REQUIRED: { label: t('feature.gitTree.reviewRequired'), tone: 'warning' },
+const REVIEW_DECISIONS: Record<string, { label: Text; tone: Tone }> = {
+  APPROVED: { label: text('feature.gitTree.approved'), tone: 'success' },
+  CHANGES_REQUESTED: { label: text('feature.gitTree.changesRequested'), tone: 'danger' },
+  REVIEW_REQUIRED: { label: text('feature.gitTree.reviewRequired'), tone: 'warning' },
 };
 const GRAPH_LINE = /^([^0-9a-f]*?)([0-9a-f]{7,40})( \([^)]*\))?(.*)$/;
 
@@ -17,7 +17,7 @@ export function createGitTreePanel(project: Project): Panel {
   const element = h(
     'div',
     { class: 'git-tree-panel' },
-    buildToolbar(t('feature.gitTree.title'), buildButton(t('common.refresh'), refresh, { variant: 'quiet' })),
+    buildToolbar(text('feature.gitTree.title'), buildButton(text('common.refresh'), refresh, { variant: 'quiet' })),
     content,
   );
   return {
@@ -29,30 +29,30 @@ export function createGitTreePanel(project: Project): Panel {
 
   function refresh(): void {
     isLoaded = true;
-    renderLoaded(content, () => devaim.fetchGitTree(project.id), renderTree, t('feature.gitTree.loading'));
+    renderLoaded(content, () => devaim.fetchGitTree(project.id), renderTree, text('feature.gitTree.loading'));
   }
 }
 
 function renderTree(tree: GitTree): HTMLElement[] {
   const graphLines = tree.graph.split('\n').filter(Boolean);
-  const divergence = t(tree.ahead === 1 ? 'feature.gitTree.divergenceOneCommit' : 'feature.gitTree.divergence', {
+  const divergence = text(tree.ahead === 1 ? 'feature.gitTree.divergenceOneCommit' : 'feature.gitTree.divergence', {
     ahead: tree.ahead,
     behind: tree.behind,
     base: tree.stack.baseBranch,
   });
   return [
     buildCard(
-      { title: t('feature.gitTree.stack') },
+      { title: text('feature.gitTree.stack') },
       h('div', { class: 'stack-base mono' }, tree.stack.baseBranch),
       h('ul', { class: 'stack-tree' }, buildStackItem(tree.stack.root)),
     ),
     buildCard(
-      { title: t('feature.gitTree.stackCommits') },
+      { title: text('feature.gitTree.stackCommits') },
       buildMutedText(divergence),
       h(
         'pre',
-        { class: 'graph-view', tabindex: '0', 'aria-label': t('feature.gitTree.commitGraphLabel') },
-        graphLines.length === 0 ? h('span', { class: 'muted' }, t('feature.gitTree.noCommitYet')) : graphLines.map(buildGraphLine),
+        { class: 'graph-view', tabindex: '0', 'aria-label': text('feature.gitTree.commitGraphLabel') },
+        graphLines.length === 0 ? h('span', { class: 'muted' }, text('feature.gitTree.noCommitYet')) : graphLines.map(buildGraphLine),
       ),
     ),
   ];
@@ -74,10 +74,10 @@ function buildStackItem(node: StackNode): HTMLLIElement {
             { class: 'link-button', type: 'button', onClick: () => devaim.openExternal(pullRequest.url) },
             `#${pullRequest.number} ${pullRequest.title}`,
           )
-        : h('span', { class: 'muted' }, t('feature.gitTree.noPullRequestYet')),
-      pullRequest?.isDraft ? buildPill(t('feature.gitTree.draft')) : null,
+        : h('span', { class: 'muted' }, text('feature.gitTree.noPullRequestYet')),
+      pullRequest?.isDraft ? buildPill(text('feature.gitTree.draft')) : null,
       decision ? buildPill(decision.label, decision.tone) : null,
-      node.isCurrent ? buildPill(t('feature.gitTree.thisProject'), 'accent') : null,
+      node.isCurrent ? buildPill(text('feature.gitTree.thisProject'), 'accent') : null,
     ),
     node.children.length > 0 ? h('ul', {}, node.children.map(buildStackItem)) : null,
   );

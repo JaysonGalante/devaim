@@ -11,7 +11,7 @@ import {
   startNewProject,
 } from '#e2e-support/project-steps.ts';
 import { addCoreSkillInSettings, openSettingsSection } from '#e2e-support/settings-steps.ts';
-import { LANGUAGES, type Language } from '#shared/i18n/translate.ts';
+import { LANGUAGES, type Language } from '#shared/i18n/languages.ts';
 import { NEWER_VERSION } from '#test-support/fake-release.ts';
 import { createUnmanagedTemporaryDirectory, removeTemporaryDirectory } from '#test-support/temporary.ts';
 import { DEMO_CONTENT } from './demo-content.ts';

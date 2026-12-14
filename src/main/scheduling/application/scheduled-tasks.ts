@@ -10,7 +10,8 @@ import type { Collection } from '#main/shared/infrastructure/json-collection.ts'
 import { STOP_GRACE_MS } from '#main/shared/infrastructure/process-groups.ts';
 import type { Notify } from '#main/terminals/application/project-terminals.ts';
 import type { ScheduledTask, TaskFields, TaskStopCause, TaskView } from '#shared/contract';
-import { type TranslatableText, UserFacingError, text } from '#shared/errors.ts';
+import { UserFacingError } from '#shared/errors.ts';
+import { type TranslatableText, text } from '#shared/i18n/text.ts';
 import type { TurnedOffSwitch } from '#shared/turned-off-models.ts';
 import { assertTaskFields, buildRunArgs, buildScheduledTask, buildTaskView, findDueRun, isRescheduled } from '../domain/scheduled-task.ts';
 import { QuitInProgressError } from './quit-in-progress-error.ts';

@@ -1,5 +1,5 @@
-import type { Language } from '../i18n/translate.ts';
 import type { NotificationKind } from './notifications.ts';
+import type { Language } from '../i18n/languages.ts';
 
 export type SecretName = 'trelloToken' | 'confluenceApiToken' | 'figmaToken';
 

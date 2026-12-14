@@ -1,19 +1,19 @@
 import { devaim } from '#renderer/shared/api.ts';
 import { watchDevaimFile } from '#renderer/shared/devaim-file-feed.ts';
-import { buildButton, buildMutedText, buildToolbar, h, setChildren } from '#renderer/shared/dom.ts';
+import { buildButton, buildMutedText, buildToolbar, h, setChildren, setText } from '#renderer/shared/dom.ts';
 import { formatError, formatRelativeTime } from '#renderer/shared/format.ts';
-import { t } from '#renderer/shared/i18n.ts';
 import { type MarkdownEditor, createMarkdownEditor } from '#renderer/shared/markdown-panels.ts';
 import { renderMarkdown, routeLinksToBrowser } from '#renderer/shared/markdown.ts';
 import type { Panel } from '#renderer/shared/panel.ts';
 import type { Project, PublishedComment } from '#shared/contract';
+import { type Text, text } from '#shared/i18n/text.ts';
 import { FUNCTIONAL_REVIEW_ID } from '#shared/review-report.ts';
 import { openPublishReviewDialog } from './publish-review-dialog.ts';
 import { resolveReportImageUrl, showReportImages } from './report-images.ts';
 
 const REPORT_FILE = `reviews/${FUNCTIONAL_REVIEW_ID}.md`;
 
-export function createFunctionalReviewReport(project: Project, { title }: { title: string }): Panel {
+export function createFunctionalReviewReport(project: Project, { title }: { title: Text | string }): Panel {
   let editor: MarkdownEditor | null = null;
   let publishedComment: PublishedComment | null = null;
   let isPublishing = false;
@@ -24,9 +24,9 @@ export function createFunctionalReviewReport(project: Project, { title }: { titl
     h('div', { class: 'doc-page' }, article),
   );
   const content = h('div', { class: 'doc-panel' }, preview);
-  const modeButton = buildButton(t('common.edit'), toggleMode, { disabled: true });
+  const modeButton = buildButton(text('common.edit'), toggleMode, { disabled: true });
   const publishButton =
-    project.issue.source === 'github' ? buildButton(t('review.report.publish'), publish, { variant: 'primary', disabled: true }) : null;
+    project.issue.source === 'github' ? buildButton(text('review.report.publish'), publish, { variant: 'primary', disabled: true }) : null;
   const publicationBanner = h('div', { class: 'banner', role: 'status', hidden: true });
   const errorBanner = h('div', { class: 'banner banner-danger', role: 'alert', hidden: true });
   routeLinksToBrowser(article);
@@ -40,7 +40,7 @@ export function createFunctionalReviewReport(project: Project, { title }: { titl
     if (!editor) modeButton.disabled = markdown === null;
     if (publishButton) publishButton.disabled = markdown === null;
     if (markdown === null) {
-      setChildren(article, buildMutedText(t('review.report.noReportYet')));
+      setChildren(article, buildMutedText(text('review.report.noReportYet')));
       return;
     }
     renderMarkdown(article, markdown);
@@ -57,11 +57,11 @@ export function createFunctionalReviewReport(project: Project, { title }: { titl
     editor = createMarkdownEditor({
       projectId: project.id,
       fileName: REPORT_FILE,
-      placeholder: t('review.report.editorPlaceholder'),
+      placeholder: text('review.report.editorPlaceholder'),
       resolveImageUrl: (url) => resolveReportImageUrl(project.worktreePath, url) ?? '',
       uploadImage: saveImage,
     });
-    modeButton.textContent = t('review.report.preview');
+    setText(modeButton, text('review.report.preview'));
     setChildren(content, editor.element);
   }
 
@@ -79,7 +79,7 @@ export function createFunctionalReviewReport(project: Project, { title }: { titl
     if (!editor) return;
     const closingEditor = editor;
     editor = null;
-    modeButton.textContent = t('common.edit');
+    setText(modeButton, text('common.edit'));
     setChildren(content, preview);
     await closingEditor.dispose?.();
     renderReport(await devaim.readDevaimFile(project.id, REPORT_FILE));
@@ -121,17 +121,17 @@ export function createFunctionalReviewReport(project: Project, { title }: { titl
     }
     if (isOn) publishButton?.setAttribute('aria-busy', 'true');
     else publishButton?.removeAttribute('aria-busy');
-    if (isOn && publishButton) publishButton.textContent = t('review.report.publishing');
+    if (isOn && publishButton) setText(publishButton, text('review.report.publishing'));
   }
 
   function renderPublication(): void {
-    if (publishButton) publishButton.textContent = publishedComment ? t('review.report.update') : t('review.report.publish');
+    if (publishButton) setText(publishButton, publishedComment ? text('review.report.update') : text('review.report.publish'));
     publicationBanner.hidden = !publishedComment;
     if (!publishedComment) return;
     setChildren(
       publicationBanner,
-      h('span', {}, t('review.report.lastPublished', { time: formatRelativeTime(publishedComment.publishedAt) })),
-      h('a', { class: 'link-button', href: publishedComment.url }, t('review.report.openComment')),
+      h('span', {}, text('review.report.lastPublished', { time: formatRelativeTime(publishedComment.publishedAt) })),
+      h('a', { class: 'link-button', href: publishedComment.url }, text('review.report.openComment')),
     );
   }
 

@@ -1,7 +1,8 @@
+import type { Text } from '#shared/i18n/text.ts';
 import { h } from './dom.ts';
 
 export interface MenuItem {
-  label: string;
+  label: Text | string;
   onSelect(): void;
   isDanger?: boolean;
 }

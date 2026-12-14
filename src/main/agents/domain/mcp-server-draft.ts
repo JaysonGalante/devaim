@@ -1,6 +1,6 @@
 import type { McpServerDraft, McpServerDraftProblem } from '#shared/contract';
 import { UserFacingError } from '#shared/errors.ts';
-import type { MessageKey, TranslationParams } from '#shared/i18n/translate.ts';
+import type { MessageKey, TranslationParams } from '#shared/i18n/text.ts';
 import { parseCommandLine } from './command-line.ts';
 import type { McpConfig } from './opencode-config.ts';
 

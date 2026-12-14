@@ -1,6 +1,7 @@
 import type { Confirmation } from '#main/shared/infrastructure/confirmation-dialog.ts';
 import type { AccountsSummary } from '#shared/contract';
-import { encodeErrorMessage, text } from '#shared/errors.ts';
+import { encodeErrorMessage } from '#shared/errors.ts';
+import { text } from '#shared/i18n/text.ts';
 import type { SettingsStore } from './ports.ts';
 
 export interface AccountGateways {

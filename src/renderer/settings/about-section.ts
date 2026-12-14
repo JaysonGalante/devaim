@@ -1,11 +1,11 @@
 import { devaim } from '#renderer/shared/api.ts';
-import { buildButton, buildCard, buildSwitch, h } from '#renderer/shared/dom.ts';
-import { formatError, formatFileSize, formatRelativeTime, translateText } from '#renderer/shared/format.ts';
-import { t } from '#renderer/shared/i18n.ts';
+import { buildButton, buildCard, buildSwitch, h, updateText } from '#renderer/shared/dom.ts';
+import { formatError, formatFileSize, formatRelativeTime } from '#renderer/shared/format.ts';
 import { renderMarkdown, routeLinksToBrowser } from '#renderer/shared/markdown.ts';
 import type { Panel } from '#renderer/shared/panel.ts';
 import type { ReleaseAsset, UpdateCheck, UpdateNextStep, UpdateState } from '#shared/contract';
 import { decodeErrorMessage } from '#shared/errors.ts';
+import { type Text, text } from '#shared/i18n/text.ts';
 import type { SettingsContext } from './settings-context.ts';
 
 type AvailableCheck = Extract<UpdateCheck, { status: 'available' }>;
@@ -25,13 +25,13 @@ export function createAboutSection(context: SettingsContext): Panel {
   let download: Download = { status: 'idle' };
   let renderedNotes: string | null = null;
   const versionText = h('p', { class: 'muted' });
-  const checkButton = buildButton(t('settings.about.checkNow'), checkNow);
+  const checkButton = buildButton(text('settings.about.checkNow'), checkNow);
   const summary = h('p', { class: 'update-summary', role: 'status' });
   const checkedAt = h('p', { class: 'field-hint' });
   const notes = h('div', { class: 'markdown-body update-notes' });
   routeLinksToBrowser(notes);
-  const downloadButton = buildButton(t('settings.about.downloadAndInstall'), downloadUpdate, { variant: 'primary', size: 'regular' });
-  const releaseLink = h('button', { class: 'link-button', type: 'button', onClick: openRelease }, t('settings.about.seeRelease'));
+  const downloadButton = buildButton(text('settings.about.downloadAndInstall'), downloadUpdate, { variant: 'primary', size: 'regular' });
+  const releaseLink = h('button', { class: 'link-button', type: 'button', onClick: openRelease }, text('settings.about.seeRelease'));
   const downloadStatus = h('p', { class: 'field-hint', role: 'status' });
   const releaseArea = h(
     'div',
@@ -42,16 +42,16 @@ export function createAboutSection(context: SettingsContext): Panel {
   const element = h(
     'div',
     { class: 'settings-section' },
-    h('h2', { class: 'settings-section-title' }, t('settings.about.title')),
+    h('h2', { class: 'settings-section-title' }, text('settings.about.title')),
     versionText,
     buildSwitch({
       id: 'update-check-automatic',
-      label: t('settings.about.autoCheck'),
-      hint: t('settings.about.autoCheckHint'),
+      label: text('settings.about.autoCheck'),
+      hint: text('settings.about.autoCheckHint'),
       checked: context.getSettings().isUpdateCheckAutomatic,
       onChange: (isChecked) => context.saveSettings({ isUpdateCheckAutomatic: isChecked }),
     }),
-    buildCard({ title: t('settings.about.updates'), actions: [checkButton] }, summary, checkedAt, releaseArea),
+    buildCard({ title: text('settings.about.updates'), actions: [checkButton] }, summary, checkedAt, releaseArea),
   );
   devaim.onUpdateChecked((nextState) => {
     state = nextState;
@@ -72,17 +72,17 @@ export function createAboutSection(context: SettingsContext): Panel {
   function render(): void {
     if (!state) return;
     const { currentVersion, check } = state;
-    updateText(versionText, t('settings.about.currentVersion', { version: currentVersion }));
+    updateText(versionText, text('settings.about.currentVersion', { version: currentVersion }));
     updateText(summary, describeSummary(check));
     summary.classList.toggle('form-error', !isChecking && (Boolean(checkError) || check?.status === 'failed'));
-    updateText(checkedAt, check ? t('settings.about.checked', { time: formatRelativeTime(check.checkedAt) }) : '');
+    updateText(checkedAt, check ? text('settings.about.checked', { time: formatRelativeTime(check.checkedAt) }) : '');
     checkButton.disabled = isChecking;
     releaseArea.hidden = check?.status !== 'available';
     if (check?.status === 'available') renderRelease(check);
   }
 
-  function describeSummary(check: UpdateCheck | null): string {
-    if (isChecking) return t('settings.about.checking');
+  function describeSummary(check: UpdateCheck | null): Text {
+    if (isChecking) return text('settings.about.checking');
     if (checkError) return formatError(checkError);
     return describeCheck(check);
   }
@@ -131,35 +131,31 @@ export function createAboutSection(context: SettingsContext): Panel {
   }
 }
 
-function describeCheck(check: UpdateCheck | null): string {
+function describeCheck(check: UpdateCheck | null): Text {
   switch (check?.status) {
     case undefined:
-      return t('settings.about.neverChecked');
+      return text('settings.about.neverChecked');
     case 'up-to-date':
-      return t('settings.about.upToDate');
+      return text('settings.about.upToDate');
     case 'available':
-      return t('settings.about.updateAvailable', { version: check.release.version });
+      return text('settings.about.updateAvailable', { version: check.release.version });
     case 'needs-github-cli':
-      return t('settings.about.needsGithubCli');
+      return text('settings.about.needsGithubCli');
     case 'no-access':
-      return t('settings.about.noReadAccess', { repo: check.repo });
+      return text('settings.about.noReadAccess', { repo: check.repo });
     case 'failed':
-      return t('settings.about.checkFailed', { message: translateText(decodeErrorMessage(check.errorMessage)) });
+      return text('settings.about.checkFailed', { message: decodeErrorMessage(check.errorMessage) });
   }
 }
 
-function describeDownloadStatus(installer: ReleaseAsset | null, download: StartedDownload | null): string {
-  if (!installer) return t('errors.updates.noInstaller');
+function describeDownloadStatus(installer: ReleaseAsset | null, download: StartedDownload | null): Text | string {
+  if (!installer) return text('errors.updates.noInstaller');
   return download ? describeDownload(download) : '';
 }
 
-function describeDownload(download: StartedDownload): string {
-  if (download.status === 'downloading') return t('settings.about.downloading', { size: formatFileSize(download.size) });
+function describeDownload(download: StartedDownload): Text {
+  if (download.status === 'downloading') return text('settings.about.downloading', { size: formatFileSize(download.size) });
   if (download.status === 'failed') return formatError(download.error);
-  if (download.nextStep === 'replace-app-image') return t('settings.about.appImageHint');
-  return t('settings.about.installHint');
-}
-
-function updateText(element: HTMLElement, text: string): void {
-  if (element.textContent !== text) element.textContent = text;
+  if (download.nextStep === 'replace-app-image') return text('settings.about.appImageHint');
+  return text('settings.about.installHint');
 }

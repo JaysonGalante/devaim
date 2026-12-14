@@ -1,30 +1,31 @@
 import { devaim } from '#renderer/shared/api.ts';
 import { buildButton, buildErrorText, buildMutedText, h, setChildren } from '#renderer/shared/dom.ts';
-import { filterByQuery, formatRelativeTime } from '#renderer/shared/format.ts';
-import { t } from '#renderer/shared/i18n.ts';
+import { filterByQuery } from '#renderer/shared/filter-by-query.ts';
+import { formatRelativeTime } from '#renderer/shared/format.ts';
 import type { Panel } from '#renderer/shared/panel.ts';
 import type { SessionSummary } from '#shared/contract';
+import { type Text, joinTexts, rawText, text } from '#shared/i18n/text.ts';
 
 export function createHistorySection(): Panel {
   let sessions: SessionSummary[] = [];
   const searchInput = h('input', {
     class: 'input',
     type: 'search',
-    placeholder: t('settings.history.search'),
-    'aria-label': t('settings.history.search'),
+    placeholder: text('settings.history.search'),
+    'aria-label': text('settings.history.search'),
     onInput: renderSessions,
   });
-  const list = h('div', { class: 'history-list' }, buildMutedText(t('settings.history.loading')));
+  const list = h('div', { class: 'history-list' }, buildMutedText(text('settings.history.loading')));
   const element = h(
     'div',
     { class: 'settings-section' },
     h(
       'div',
       { class: 'card-header' },
-      h('h2', { class: 'settings-section-title' }, t('settings.history.title')),
-      buildButton(t('common.refresh'), loadSessions, { variant: 'quiet' }),
+      h('h2', { class: 'settings-section-title' }, text('settings.history.title')),
+      buildButton(text('common.refresh'), loadSessions, { variant: 'quiet' }),
     ),
-    h('p', { class: 'muted' }, t('settings.history.description')),
+    h('p', { class: 'muted' }, text('settings.history.description')),
     searchInput,
     list,
   );
@@ -40,15 +41,13 @@ export function createHistorySection(): Panel {
   }
 
   function renderSessions(): void {
-    const shownSessions = filterByQuery(
-      sessions,
-      searchInput.value,
-      (session) => `${describeTitle(session)} ${session.projectTitle ?? ''} ${session.directory}`,
+    const shownSessions = filterByQuery(sessions, searchInput.value, (session) =>
+      joinTexts([describeTitle(session), session.projectTitle ?? '', session.directory], ' '),
     );
     setChildren(
       list,
       shownSessions.length === 0
-        ? buildMutedText(t('settings.history.empty'))
+        ? buildMutedText(text('settings.history.empty'))
         : shownSessions.map((session) =>
             h(
               'div',
@@ -60,12 +59,12 @@ export function createHistorySection(): Panel {
                 h(
                   'span',
                   { class: 'muted' },
-                  session.projectTitle ? t('settings.history.project', { title: session.projectTitle }) : session.directory,
+                  session.projectTitle ? text('settings.history.project', { title: session.projectTitle }) : session.directory,
                 ),
               ),
               h('span', { class: 'muted' }, formatRelativeTime(session.updatedAt)),
               buildButton(
-                t('common.delete'),
+                text('common.delete'),
                 async () => {
                   try {
                     if (await devaim.deleteSession(session.id, describeTitle(session))) await loadSessions();
@@ -81,6 +80,6 @@ export function createHistorySection(): Panel {
   }
 }
 
-function describeTitle(session: SessionSummary): string {
-  return session.title || t('settings.history.untitledSession');
+function describeTitle(session: SessionSummary): Text {
+  return session.title ? rawText(session.title) : text('settings.history.untitledSession');
 }

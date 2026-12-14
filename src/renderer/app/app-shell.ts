@@ -12,11 +12,11 @@ import { createSettingsView } from '#renderer/settings/settings-view.ts';
 import { devaim } from '#renderer/shared/api.ts';
 import { startDevaimFileFeed } from '#renderer/shared/devaim-file-feed.ts';
 import { buildButton, h } from '#renderer/shared/dom.ts';
-import { t } from '#renderer/shared/i18n.ts';
 import { readStoredValue, storeValue } from '#renderer/shared/local-preferences.ts';
 import { fetchModels } from '#renderer/shared/model-catalog.ts';
 import type { AppState, Project, ProjectFolder } from '#shared/contract';
 import { collectDescendantIds } from '#shared/folder-tree.ts';
+import { text } from '#shared/i18n/text.ts';
 import { createHelpView } from './help-view.ts';
 import { createNotificationCenter } from './notification-center.ts';
 import { type Selection, type SidebarItem, VIEW_SELECTIONS, createProjectSidebar } from './project-sidebar.ts';
@@ -40,9 +40,9 @@ export async function startApp(root: HTMLElement): Promise<void> {
     { class: 'welcome' },
     h('img', { class: 'welcome-logo', src: logoUrl, alt: '' }),
     h('h1', {}, 'devaim'),
-    h('p', { class: 'welcome-tagline' }, t('app.shell.tagline')),
-    h('p', { class: 'muted' }, t('app.shell.intro')),
-    buildButton(t('common.newProject'), () => createNewProject(null), { variant: 'primary', size: 'regular' }),
+    h('p', { class: 'welcome-tagline' }, text('app.shell.tagline')),
+    h('p', { class: 'muted' }, text('app.shell.intro')),
+    buildButton(text('common.newProject'), () => createNewProject(null), { variant: 'primary', size: 'regular' }),
   );
   const workspaceHost = h(
     'main',
@@ -148,8 +148,8 @@ export async function startApp(root: HTMLElement): Promise<void> {
 
   async function createFolder(parentId: string | null): Promise<void> {
     const folder = await openFolderNameDialog({
-      title: parentId ? t('projects.folders.newSubfolder') : t('projects.folders.newFolder'),
-      confirmLabel: t('projects.folders.createFolder'),
+      title: parentId ? text('projects.folders.newSubfolder') : text('projects.folders.newFolder'),
+      confirmLabel: text('projects.folders.createFolder'),
       save: (name) => devaim.createFolder({ name, parentId }),
     });
     if (!folder) return;
@@ -160,8 +160,8 @@ export async function startApp(root: HTMLElement): Promise<void> {
 
   async function renameFolder(folder: ProjectFolder): Promise<void> {
     const renamedFolder = await openFolderNameDialog({
-      title: t('projects.folders.renameFolder'),
-      confirmLabel: t('projects.folders.rename'),
+      title: text('projects.folders.renameFolder'),
+      confirmLabel: text('projects.folders.rename'),
       initialName: folder.name,
       save: (name) => devaim.updateFolder(folder.id, { name }),
     });
@@ -211,7 +211,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
   async function chooseDestination(item: SidebarItem): Promise<void> {
     const isFolder = item.kind === 'folder';
     await openMoveDialog({
-      title: isFolder ? t('projects.folders.moveFolder') : t('projects.folders.moveProject'),
+      title: isFolder ? text('projects.folders.moveFolder') : text('projects.folders.moveProject'),
       folders: appState.folders,
       currentFolderId: isFolder
         ? (appState.folders.find((folder) => folder.id === item.id)?.parentId ?? null)

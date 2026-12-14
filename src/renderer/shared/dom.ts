@@ -1,8 +1,9 @@
+import { type Text, isText, text } from '#shared/i18n/text.ts';
 import { formatError } from './format.ts';
-import { t } from './i18n.ts';
 import { trackLatestCall } from './latest-call.ts';
+import { renderText } from './render-text.ts';
 
-export type Child = Node | string | number | null | undefined | false | Child[];
+export type Child = Node | Text | string | number | null | undefined | false | Child[];
 export type Tone = 'success' | 'warning' | 'danger' | 'accent' | 'neutral';
 
 type Props = Record<string, unknown>;
@@ -18,16 +19,31 @@ export function h<Tag extends keyof HTMLElementTagNameMap>(
   element.append(...filterRenderable(children));
   for (const [name, value] of Object.entries(props ?? {})) {
     if (value === null || value === undefined || value === false) continue;
-    if (name.startsWith('on') && typeof value === 'function') element.addEventListener(name.slice(2).toLowerCase(), value as EventListener);
-    else if (name === 'class') element.className = String(value);
-    else if (PROPERTY_NAMES.has(name)) Object.assign(element, { [name]: value });
-    else element.setAttribute(name, value === true ? '' : String(value));
+    const content = isText(value) ? renderText(value) : value;
+    if (name.startsWith('on') && typeof content === 'function')
+      element.addEventListener(name.slice(2).toLowerCase(), content as EventListener);
+    else if (name === 'class') element.className = String(content);
+    else if (PROPERTY_NAMES.has(name)) Object.assign(element, { [name]: content });
+    else element.setAttribute(name, content === true ? '' : String(content));
   }
   return element;
 }
 
 export function setChildren(element: Element, ...children: Child[]): void {
   element.replaceChildren(...filterRenderable(children));
+}
+
+export function setText(element: Element, content: Text | string): void {
+  element.textContent = renderText(content);
+}
+
+export function updateText(element: Element, content: Text | string): void {
+  const renderedContent = renderText(content);
+  if (element.textContent !== renderedContent) element.textContent = renderedContent;
+}
+
+export function setAttributeText(element: Element, name: string, content: Text | string): void {
+  element.setAttribute(name, renderText(content));
 }
 
 export function setChildrenKeepingFocus(element: HTMLElement, ...children: Child[]): void {
@@ -56,8 +72,8 @@ export function buildButton(
     variant?: 'default' | 'primary' | 'quiet' | 'danger-quiet';
     size?: 'small' | 'regular';
     disabled?: boolean;
-    title?: string | null;
-    ariaLabel?: string;
+    title?: Text | string | null;
+    ariaLabel?: Text | string;
     focusKey?: string;
     type?: 'button' | 'submit';
   } = {},
@@ -71,7 +87,7 @@ export function buildPill(label: Child, tone?: Tone): HTMLSpanElement {
 }
 
 export function buildCard(
-  { title, count, actions = [], label }: { title?: Child; count?: Child; actions?: Child[]; label?: string },
+  { title, count, actions = [], label }: { title?: Child; count?: Child; actions?: Child[]; label?: Text | string },
   ...children: Child[]
 ): HTMLElement {
   return h(
@@ -119,8 +135,8 @@ export function buildSwitch({
   onChange,
 }: {
   id: string;
-  label: string;
-  hint?: string;
+  label: Text | string;
+  hint?: Text | string;
   checked: boolean;
   onChange(checked: boolean): void;
 }): HTMLElement {
@@ -165,7 +181,7 @@ export async function renderLoaded<Data>(
   element: Element,
   load: () => Promise<Data>,
   render: (data: Data) => Child,
-  loadingText = t('shared.blocks.loading'),
+  loadingText: Child = text('shared.blocks.loading'),
 ): Promise<void> {
   const isLatestLoad = trackLatestCall(element);
   setChildren(element, buildMutedText(loadingText));
@@ -183,6 +199,6 @@ export async function renderLoaded<Data>(
 function filterRenderable(children: Child[]): Array<Node | string> {
   return children
     .flat(Infinity as 1)
-    .filter((child): child is Node | string | number => child !== null && child !== undefined && child !== false)
-    .map((child) => (typeof child === 'number' ? String(child) : child));
+    .filter((child): child is Node | Text | string | number => child !== null && child !== undefined && child !== false)
+    .map((child) => (child instanceof Node ? child : renderText(typeof child === 'number' ? String(child) : child)));
 }

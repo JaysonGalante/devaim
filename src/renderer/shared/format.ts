@@ -1,6 +1,8 @@
 import type { IssueSummary } from '#shared/contract';
-import { type TranslatableText, decodeErrorMessage } from '#shared/errors.ts';
-import { getLanguage, t } from './i18n.ts';
+import { describeError } from '#shared/errors.ts';
+import { getLocale } from '#shared/i18n/languages.ts';
+import { type Text, type TranslatableText, rawText, text } from '#shared/i18n/text.ts';
+import { getLanguage } from './i18n.ts';
 
 const RELATIVE_TIME_UNITS: Array<[Intl.RelativeTimeFormatUnit, number]> = [
   ['day', 86400],
@@ -15,24 +17,20 @@ const FILE_SIZE_UNITS: Array<[string, number]> = [
   ['kilobyte', 1e3],
 ];
 
-export function formatError(error: unknown): string {
-  return translateText(decodeErrorMessage(error instanceof Error ? error.message : String(error)));
+export function formatError(error: unknown): TranslatableText {
+  return describeError(error);
 }
 
-export function translateText({ key, params }: TranslatableText): string {
-  return t(key, params);
-}
-
-export function formatRelativeTime(isoDate: string): string {
+export function formatRelativeTime(isoDate: string): Text {
   const seconds = (new Date(isoDate).getTime() - Date.now()) / 1000;
   for (const [unit, unitSeconds] of RELATIVE_TIME_UNITS) {
-    if (Math.abs(seconds) >= unitSeconds) return relativeTimeFormat.format(Math.round(seconds / unitSeconds), unit);
+    if (Math.abs(seconds) >= unitSeconds) return rawText(relativeTimeFormat.format(Math.round(seconds / unitSeconds), unit));
   }
-  return seconds >= CLOCK_SKEW_SECONDS ? t('shared.format.lessThanMinute') : t('shared.format.justNow');
+  return seconds >= CLOCK_SKEW_SECONDS ? text('shared.format.lessThanMinute') : text('shared.format.justNow');
 }
 
 export function formatDateTime(isoDate: string): string {
-  return new Date(isoDate).toLocaleString(getLanguage() === 'fr' ? 'fr-FR' : 'en-GB', {
+  return new Date(isoDate).toLocaleString(getLocale(getLanguage()), {
     weekday: 'short',
     day: 'numeric',
     month: 'short',
@@ -46,16 +44,11 @@ export function formatFileSize(bytes: number): string {
   return new Intl.NumberFormat(getLanguage(), { style: 'unit', unit, maximumSignificantDigits: 3 }).format(bytes / unitBytes);
 }
 
-export function formatIssueReference(issue: IssueSummary): string {
-  if (issue.source === 'none') return t('shared.format.noIssue');
-  return issue.source === 'github' ? `#${issue.number}` : t('shared.format.trelloCard');
+export function formatIssueReference(issue: IssueSummary): Text {
+  if (issue.source === 'none') return text('shared.format.noIssue');
+  return issue.source === 'github' ? rawText(`#${issue.number}`) : text('shared.format.trelloCard');
 }
 
 export function capitalize(value: string): string {
   return value.charAt(0).toUpperCase() + value.slice(1);
-}
-
-export function filterByQuery<Item>(items: Item[], query: string, describe: (item: Item) => string): Item[] {
-  const normalizedQuery = query.trim().toLowerCase();
-  return normalizedQuery ? items.filter((item) => describe(item).toLowerCase().includes(normalizedQuery)) : items;
 }

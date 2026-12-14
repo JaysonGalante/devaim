@@ -1,8 +1,8 @@
 import { devaim } from '#renderer/shared/api.ts';
 import { buildViewHeader } from '#renderer/shared/dom.ts';
-import { t } from '#renderer/shared/i18n.ts';
 import { type View, createSectionedView } from '#renderer/shared/sectioned-view.ts';
 import type { ProjectTypeLabels, Settings } from '#shared/contract';
+import { text } from '#shared/i18n/text.ts';
 import { createAboutSection } from './about-section.ts';
 import { createAccountsSection } from './accounts-section.ts';
 import { createAgentsSection } from './agents-section.ts';
@@ -48,23 +48,23 @@ export function createSettingsView({
     },
   };
   const view = createSectionedView({
-    header: buildViewHeader({ title: t('common.settings') }),
-    navLabel: t('settings.view.navLabel'),
+    header: buildViewHeader({ title: text('common.settings') }),
+    navLabel: text('settings.view.navLabel'),
     storageKey: 'settingsSection',
     sections: [
-      { id: 'accounts', label: t('settings.accounts.title'), create: () => createAccountsSection(context) },
-      { id: 'providers', label: t('settings.providers.title'), create: () => createProvidersSection(context) },
-      { id: 'local-models', label: t('settings.localModels.title'), create: () => createLocalModelsSection(context) },
-      { id: 'connectors', label: t('common.connectors'), create: createConnectorsSection },
-      { id: 'memories', label: t('settings.memories.title'), create: () => createMemoriesSection(context) },
-      { id: 'history', label: t('settings.history.title'), create: createHistorySection },
-      { id: 'skills', label: t('settings.skills.title'), create: () => createSkillsSection({ projectTypes }) },
-      { id: 'notifications', label: t('common.notifications'), create: () => createNotificationsSection(context) },
-      { id: 'agents', label: t('settings.agents.title'), create: () => createAgentsSection(context) },
-      { id: 'appearance', label: t('settings.appearance.title'), create: () => createAppearanceSection(context) },
-      { id: 'repository', label: t('common.repository'), create: () => createRepositorySection(context) },
-      { id: 'import', label: t('settings.import.title'), create: () => createImportSection(context) },
-      { id: 'about', label: t('settings.about.title'), create: () => createAboutSection(context) },
+      { id: 'accounts', label: text('settings.accounts.title'), create: () => createAccountsSection(context) },
+      { id: 'providers', label: text('settings.providers.title'), create: () => createProvidersSection(context) },
+      { id: 'local-models', label: text('settings.localModels.title'), create: () => createLocalModelsSection(context) },
+      { id: 'connectors', label: text('common.connectors'), create: createConnectorsSection },
+      { id: 'memories', label: text('settings.memories.title'), create: () => createMemoriesSection(context) },
+      { id: 'history', label: text('settings.history.title'), create: createHistorySection },
+      { id: 'skills', label: text('settings.skills.title'), create: () => createSkillsSection({ projectTypes }) },
+      { id: 'notifications', label: text('common.notifications'), create: () => createNotificationsSection(context) },
+      { id: 'agents', label: text('settings.agents.title'), create: () => createAgentsSection(context) },
+      { id: 'appearance', label: text('settings.appearance.title'), create: () => createAppearanceSection(context) },
+      { id: 'repository', label: text('common.repository'), create: () => createRepositorySection(context) },
+      { id: 'import', label: text('settings.import.title'), create: () => createImportSection(context) },
+      { id: 'about', label: text('settings.about.title'), create: () => createAboutSection(context) },
     ],
   });
   return view;

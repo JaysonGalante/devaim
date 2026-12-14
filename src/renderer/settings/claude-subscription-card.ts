@@ -1,7 +1,7 @@
-import { type Child, buildButton, buildPill, h } from '#renderer/shared/dom.ts';
-import { capitalize, formatError, translateText } from '#renderer/shared/format.ts';
-import { t } from '#renderer/shared/i18n.ts';
+import { type Child, buildButton, buildPill, h, setText } from '#renderer/shared/dom.ts';
+import { capitalize, formatError } from '#renderer/shared/format.ts';
 import type { ClaudeSubscriptionSetup, ClaudeSubscriptionStep } from '#shared/contract';
+import { type Text, text } from '#shared/i18n/text.ts';
 import { buildOffPill } from './provider-switch.ts';
 
 export interface ClaudeSubscriptionActions {
@@ -17,11 +17,7 @@ export function buildClaudeSubscriptionCard(
   { isOn, providerSwitch }: { isOn: boolean; providerSwitch: HTMLInputElement },
   actions: ClaudeSubscriptionActions,
 ): HTMLElement {
-  const errorText = h(
-    'p',
-    { class: 'form-error', role: 'alert', hidden: !setup.connectProblem },
-    setup.connectProblem ? translateText(setup.connectProblem) : '',
-  );
+  const errorText = h('p', { class: 'form-error', role: 'alert', hidden: !setup.connectProblem }, setup.connectProblem ?? '');
   const progressText = h('p', { class: 'field-hint', hidden: true });
   return h(
     'article',
@@ -29,18 +25,18 @@ export function buildClaudeSubscriptionCard(
     h(
       'div',
       { class: 'card-header' },
-      h('h3', { class: 'card-title', tabindex: '-1' }, t('domain.providers.claudeAgent.label')),
+      h('h3', { class: 'card-title', tabindex: '-1' }, text('domain.providers.claudeAgent.label')),
       h('span', { class: 'muted' }, 'Anthropic'),
       buildStatePill(setup.state),
       isOn ? null : buildOffPill(),
       providerSwitch,
     ),
-    h('p', { class: 'field-hint' }, t('settings.claudeSubscription.description')),
+    h('p', { class: 'field-hint' }, text('settings.claudeSubscription.description')),
     setup.planOverridingVariable
       ? h(
           'p',
           { class: 'banner banner-inline' },
-          t('settings.claudeSubscription.apiKeyOverride', { variable: setup.planOverridingVariable }),
+          text('settings.claudeSubscription.apiKeyOverride', { variable: setup.planOverridingVariable }),
         )
       : null,
     h(
@@ -53,19 +49,19 @@ export function buildClaudeSubscriptionCard(
     h(
       'p',
       { class: 'field-hint' },
-      t('settings.claudeSubscription.tokenHint'),
+      text('settings.claudeSubscription.tokenHint'),
       ' ',
       h(
         'button',
         { class: 'link-button', type: 'button', onClick: () => actions.openAccounts() },
-        t('settings.claudeSubscription.logOutInAccounts'),
+        text('settings.claudeSubscription.logOutInAccounts'),
       ),
     ),
     setup.canDisconnect && !setup.isConnecting
       ? h(
           'div',
           { class: 'card-actions' },
-          buildButton(t('settings.claudeSubscription.disconnect'), () => actions.disconnect().catch(showError), { variant: 'quiet' }),
+          buildButton(text('settings.claudeSubscription.disconnect'), () => actions.disconnect().catch(showError), { variant: 'quiet' }),
         )
       : null,
   );
@@ -73,24 +69,26 @@ export function buildClaudeSubscriptionCard(
   function buildStepAction(step: ClaudeSubscriptionStep): Child {
     if (step.kind === 'sign-in' && setup.isSignedInWithoutPlan)
       return [
-        h('span', { class: 'muted' }, t('settings.claudeSubscription.noPlan')),
-        buildButton(t('settings.claudeSubscription.signIn'), () => actions.signIn(), { disabled: !isOn }),
+        h('span', { class: 'muted' }, text('settings.claudeSubscription.noPlan')),
+        buildButton(text('settings.claudeSubscription.signIn'), () => actions.signIn(), { disabled: !isOn }),
       ];
     if (step.kind === 'sign-in' && step.isDone && setup.plan)
-      return h('span', { class: 'muted' }, t('settings.claudeSubscription.plan', { plan: capitalize(setup.plan) }));
+      return h('span', { class: 'muted' }, text('settings.claudeSubscription.plan', { plan: capitalize(setup.plan) }));
     if (!step.isActionOffered) return null;
-    if (step.kind === 'install') return buildButton(t('settings.claudeSubscription.install'), () => actions.install(), { disabled: !isOn });
-    if (step.kind === 'sign-in') return buildButton(t('settings.claudeSubscription.signIn'), () => actions.signIn(), { disabled: !isOn });
-    const button = buildButton(t('settings.claudeSubscription.connect'), () => connect(button), { disabled: !isOn });
+    if (step.kind === 'install')
+      return buildButton(text('settings.claudeSubscription.install'), () => actions.install(), { disabled: !isOn });
+    if (step.kind === 'sign-in')
+      return buildButton(text('settings.claudeSubscription.signIn'), () => actions.signIn(), { disabled: !isOn });
+    const button = buildButton(text('settings.claudeSubscription.connect'), () => connect(button), { disabled: !isOn });
     if (setup.isConnecting) connect(button);
     return button;
   }
 
   async function connect(button: HTMLButtonElement): Promise<void> {
     button.disabled = true;
-    button.textContent = t('settings.claudeSubscription.connecting');
+    setText(button, text('settings.claudeSubscription.connecting'));
     errorText.hidden = true;
-    progressText.textContent = t('settings.claudeSubscription.connectingHint');
+    setText(progressText, text('settings.claudeSubscription.connectingHint'));
     progressText.hidden = false;
     try {
       await actions.connect();
@@ -98,12 +96,12 @@ export function buildClaudeSubscriptionCard(
       showError(error);
       progressText.hidden = true;
       button.disabled = false;
-      button.textContent = t('settings.claudeSubscription.connect');
+      setText(button, text('settings.claudeSubscription.connect'));
     }
   }
 
   function showError(error: unknown): void {
-    errorText.textContent = formatError(error);
+    setText(errorText, formatError(error));
     errorText.hidden = false;
   }
 }
@@ -116,20 +114,20 @@ function buildStep(step: ClaudeSubscriptionStep, action: Child): HTMLLIElement {
       'span',
       { class: 'setup-step-title' },
       describeStep(step.kind),
-      step.isDone ? h('span', { class: 'visually-hidden' }, ` (${t('settings.claudeSubscription.done')})`) : null,
+      step.isDone ? h('span', { class: 'visually-hidden' }, ' (', text('settings.claudeSubscription.done'), ')') : null,
     ),
     action,
   );
 }
 
-function describeStep(kind: ClaudeSubscriptionStep['kind']): string {
-  if (kind === 'install') return t('settings.claudeSubscription.installStep');
-  if (kind === 'sign-in') return t('settings.claudeSubscription.signInStep');
-  return t('settings.claudeSubscription.connectStep');
+function describeStep(kind: ClaudeSubscriptionStep['kind']): Text {
+  if (kind === 'install') return text('settings.claudeSubscription.installStep');
+  if (kind === 'sign-in') return text('settings.claudeSubscription.signInStep');
+  return text('settings.claudeSubscription.connectStep');
 }
 
 function buildStatePill(state: ClaudeSubscriptionSetup['state']): HTMLSpanElement {
-  if (state === 'connected') return buildPill(t('common.connected'), 'success');
-  if (state === 'signed-out') return buildPill(t('settings.claudeSubscription.signedOut'), 'warning');
-  return buildPill(t('common.notConnected'), 'neutral');
+  if (state === 'connected') return buildPill(text('common.connected'), 'success');
+  if (state === 'signed-out') return buildPill(text('settings.claudeSubscription.signedOut'), 'warning');
+  return buildPill(text('common.notConnected'), 'neutral');
 }

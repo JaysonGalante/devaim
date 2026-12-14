@@ -1,5 +1,5 @@
 import type { ClaudeSubscriptionSetup, ClaudeSubscriptionState } from '#shared/contract';
-import { type TranslatableText, text } from '#shared/errors.ts';
+import { type TranslatableText, text } from '#shared/i18n/text.ts';
 
 export const CLAUDE_AGENT_PROVIDER_ID = 'claude-agent';
 export const CLAUDE_LOGIN_METHOD_ID = 'claude-login';

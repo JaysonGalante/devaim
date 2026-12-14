@@ -1,12 +1,12 @@
-import { buildPill, h } from '#renderer/shared/dom.ts';
+import { buildPill, h, setText } from '#renderer/shared/dom.ts';
 import { formatError } from '#renderer/shared/format.ts';
-import { t } from '#renderer/shared/i18n.ts';
 import { fetchModels } from '#renderer/shared/model-catalog.ts';
+import { type Text, text } from '#shared/i18n/text.ts';
 import type { SettingsContext } from './settings-context.ts';
 
 export function buildProviderSwitch(
   context: SettingsContext,
-  { providerId, label, errorArea, onToggled }: { providerId: string; label: string; errorArea: HTMLElement; onToggled(): void },
+  { providerId, label, errorArea, onToggled }: { providerId: string; label: Text | string; errorArea: HTMLElement; onToggled(): void },
 ): HTMLInputElement {
   const focusKey = `provider-switch-${providerId}`;
   return h('input', {
@@ -14,7 +14,7 @@ export function buildProviderSwitch(
     type: 'checkbox',
     role: 'switch',
     checked: isProviderOn(context, providerId),
-    'aria-label': t('settings.providers.useProvider', { provider: label }),
+    'aria-label': text('settings.providers.useProvider', { provider: label }),
     'data-focus-key': focusKey,
     onChange: async (event: Event) => {
       const toggle = event.target as HTMLInputElement;
@@ -29,7 +29,7 @@ export function buildProviderSwitch(
         toggle.checked = !toggle.checked;
         toggle.disabled = false;
         toggle.focus();
-        errorArea.textContent = formatError(error);
+        setText(errorArea, formatError(error));
         errorArea.hidden = false;
       }
     },
@@ -41,5 +41,5 @@ export function isProviderOn(context: SettingsContext, providerId: string): bool
 }
 
 export function buildOffPill(): HTMLSpanElement {
-  return buildPill(t('settings.providers.off'), 'neutral');
+  return buildPill(text('settings.providers.off'), 'neutral');
 }

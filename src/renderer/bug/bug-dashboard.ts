@@ -1,6 +1,7 @@
 import {
   type InvestigationFix,
   type InvestigationStatus,
+  describeFixTitle,
   parseInvestigationStatus,
   watchAgentStatus,
 } from '#renderer/shared/agent-status.ts';
@@ -17,24 +18,25 @@ import {
   setChildrenKeepingFocus,
 } from '#renderer/shared/dom.ts';
 import { formatError, formatRelativeTime } from '#renderer/shared/format.ts';
-import { t } from '#renderer/shared/i18n.ts';
 import type { Panel } from '#renderer/shared/panel.ts';
 import type { ConnectorSummary, Project } from '#shared/contract';
+import { type Text, text } from '#shared/i18n/text.ts';
 import { openFixDetailsDialog } from './fix-details-dialog.ts';
 import { buildFixPills, buildImplementButton } from './fix-elements.ts';
+import { buildFixMessage } from './fix-message.ts';
 
-const CONFIDENCE_LEVELS: Array<{ min: number; label: string; tone: Tone }> = [
-  { min: 75, label: t('bug.dashboard.confidenceHigh'), tone: 'success' },
-  { min: 40, label: t('bug.dashboard.confidenceMedium'), tone: 'warning' },
-  { min: 0, label: t('bug.dashboard.confidenceLow'), tone: 'danger' },
+const CONFIDENCE_LEVELS: Array<{ min: number; label: Text; tone: Tone }> = [
+  { min: 75, label: text('bug.dashboard.confidenceHigh'), tone: 'success' },
+  { min: 40, label: text('bug.dashboard.confidenceMedium'), tone: 'warning' },
+  { min: 0, label: text('bug.dashboard.confidenceLow'), tone: 'danger' },
 ];
 
 export function createBugDashboard(initialProject: Project, { onAgentSettingsChange }: { onAgentSettingsChange(): void }): Panel {
   let project = initialProject;
   let status: InvestigationStatus | null = null;
   let connectors: ConnectorSummary[] | null = null;
-  let fixError: string | null = null;
-  const updatingNote = h('p', { class: 'muted dashboard-note', role: 'status', hidden: true }, t('bug.dashboard.statusBeingWritten'));
+  let fixError: Text | null = null;
+  const updatingNote = h('p', { class: 'muted dashboard-note', role: 'status', hidden: true }, text('bug.dashboard.statusBeingWritten'));
   const statusRow = h('div', { class: 'dashboard-row' });
   const fixesArea = h('div');
   const connectorsArea = h('div');
@@ -53,8 +55,8 @@ export function createBugDashboard(initialProject: Project, { onAgentSettingsCha
       statusRow,
       buildConfidenceCard(status),
       buildCard(
-        { title: t('bug.dashboard.rootCause') },
-        status?.rootCause ? h('p', {}, status.rootCause) : buildMutedText(t('bug.dashboard.noHypothesisYet')),
+        { title: text('bug.dashboard.rootCause') },
+        status?.rootCause ? h('p', {}, status.rootCause) : buildMutedText(text('bug.dashboard.noHypothesisYet')),
       ),
     );
     renderFixes();
@@ -65,9 +67,9 @@ export function createBugDashboard(initialProject: Project, { onAgentSettingsCha
     setChildrenKeepingFocus(
       fixesArea,
       buildCard(
-        { title: t('bug.dashboard.possibleFixes'), count: fixes.length > 0 ? fixes.length : null },
+        { title: text('bug.dashboard.possibleFixes'), count: fixes.length > 0 ? fixes.length : null },
         fixError ? h('p', { class: 'form-error', role: 'alert' }, fixError) : null,
-        fixes.length === 0 ? buildMutedText(t('bug.dashboard.noFixYet')) : h('div', { class: 'fix-list' }, fixes.map(buildFixCard)),
+        fixes.length === 0 ? buildMutedText(text('bug.dashboard.noFixYet')) : h('div', { class: 'fix-list' }, fixes.map(buildFixCard)),
       ),
     );
   }
@@ -80,18 +82,18 @@ export function createBugDashboard(initialProject: Project, { onAgentSettingsCha
       h(
         'div',
         { class: 'fix-header' },
-        h('h4', { class: 'fix-title' }, fix.title),
+        h('h4', { class: 'fix-title' }, describeFixTitle(fix)),
         buildFixPills(fix),
-        isChosen ? buildPill(t('bug.dashboard.chosen'), 'accent') : null,
+        isChosen ? buildPill(text('bug.dashboard.chosen'), 'accent') : null,
       ),
       fix.summary ? h('p', {}, fix.summary) : null,
       h(
         'div',
         { class: 'fix-actions' },
-        buildButton(t('bug.dashboard.details'), () => showFixDetails(fix), {
+        buildButton(text('bug.dashboard.details'), () => showFixDetails(fix), {
           variant: 'quiet',
           size: 'regular',
-          ariaLabel: t('bug.dashboard.detailsLabel', { title: fix.title }),
+          ariaLabel: text('bug.dashboard.detailsLabel', { title: describeFixTitle(fix) }),
           focusKey: `${fix.id}:details`,
         }),
         buildImplementButton({ isChosen, onClick: () => implementFix(fix), focusKey: `${fix.id}:implement` }),
@@ -107,7 +109,7 @@ export function createBugDashboard(initialProject: Project, { onAgentSettingsCha
       await implementFix(currentFix);
       return;
     }
-    fixError = t('bug.dashboard.fixRemoved');
+    fixError = text('bug.dashboard.fixRemoved');
     renderFixes();
   }
 
@@ -128,7 +130,7 @@ export function createBugDashboard(initialProject: Project, { onAgentSettingsCha
       connectors = await devaim.listConnectors(project.id);
       renderConnectors();
     } catch (error) {
-      setChildren(connectorsArea, buildCard({ title: t('common.connectors') }, buildErrorText(error)));
+      setChildren(connectorsArea, buildCard({ title: text('common.connectors') }, buildErrorText(error)));
     }
   }
 
@@ -136,12 +138,12 @@ export function createBugDashboard(initialProject: Project, { onAgentSettingsCha
     setChildren(
       connectorsArea,
       buildCard(
-        { title: t('common.connectors') },
-        buildMutedText(t('bug.dashboard.connectorsHint')),
+        { title: text('common.connectors') },
+        buildMutedText(text('bug.dashboard.connectorsHint')),
         connectors === null
-          ? buildMutedText(t('bug.dashboard.loadingConnectors'))
+          ? buildMutedText(text('bug.dashboard.loadingConnectors'))
           : connectors.length === 0
-            ? buildMutedText(t('bug.dashboard.noConnector'))
+            ? buildMutedText(text('bug.dashboard.noConnector'))
             : h('ul', { class: 'connector-list' }, connectors.map(buildConnectorItem)),
       ),
     );
@@ -157,7 +159,7 @@ export function createBugDashboard(initialProject: Project, { onAgentSettingsCha
         'label',
         { class: 'connector-text', for: switchId },
         h('span', { class: 'connector-name' }, connector.name),
-        h('span', { class: 'muted' }, `${t(connector.description)} · ${t(connector.origin)}`),
+        h('span', { class: 'muted' }, text(connector.description), ' · ', text(connector.origin)),
       ),
       h('input', {
         id: switchId,
@@ -182,12 +184,12 @@ export function createBugDashboard(initialProject: Project, { onAgentSettingsCha
 
 function buildConfidenceCard(status: InvestigationStatus | null): HTMLElement {
   if (status?.confidence === null || status?.confidence === undefined) {
-    return buildCard({ title: t('bug.dashboard.confidence') }, buildMutedText(t('bug.dashboard.noConfidenceYet')));
+    return buildCard({ title: text('bug.dashboard.confidence') }, buildMutedText(text('bug.dashboard.noConfidenceYet')));
   }
   const confidence = status.confidence;
   const level = CONFIDENCE_LEVELS.find((candidate) => confidence >= candidate.min) ?? CONFIDENCE_LEVELS[2];
   return buildCard(
-    { title: t('bug.dashboard.confidence') },
+    { title: text('bug.dashboard.confidence') },
     h(
       'div',
       { class: 'confidence-value' },
@@ -199,7 +201,7 @@ function buildConfidenceCard(status: InvestigationStatus | null): HTMLElement {
       {
         class: 'meter',
         role: 'meter',
-        'aria-label': t('bug.dashboard.confidenceLabel'),
+        'aria-label': text('bug.dashboard.confidenceLabel'),
         'aria-valuemin': '0',
         'aria-valuemax': '100',
         'aria-valuenow': String(confidence),
@@ -207,10 +209,6 @@ function buildConfidenceCard(status: InvestigationStatus | null): HTMLElement {
       h('div', { class: `meter-fill tone-${level?.tone}`, style: `width: ${confidence}%` }),
     ),
     status.confidenceReason ? h('p', {}, status.confidenceReason) : null,
-    status.updatedAt ? buildMutedText(t('bug.dashboard.updated', { time: formatRelativeTime(status.updatedAt) })) : null,
+    status.updatedAt ? buildMutedText(text('bug.dashboard.updated', { time: formatRelativeTime(status.updatedAt) })) : null,
   );
-}
-
-function buildFixMessage(fix: InvestigationFix): string {
-  return `Implement the fix "${fix.title}" (id ${fix.id}) from .devaim/investigation-status.json. First say in a few lines what you will change. Then make the change, with a test that fails without the fix.`;
 }

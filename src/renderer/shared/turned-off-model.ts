@@ -1,15 +1,14 @@
 import type { ModelList } from '#shared/contract';
+import { type Text, text } from '#shared/i18n/text.ts';
 import { findTurnedOffSwitch } from '#shared/turned-off-models.ts';
-import { translateText } from './format.ts';
-import { t } from './i18n.ts';
 
-export function describeTurnedOffModel(modelId: string, modelList: ModelList): string | null {
+export function describeTurnedOffModel(modelId: string, modelList: ModelList): Text | null {
   const turnedOffSwitch = findTurnedOffSwitch(modelId, modelList);
   if (!turnedOffSwitch) return null;
-  if (turnedOffSwitch.kind === 'free-models') return t('shared.turnedOffModel.freeModelsOff', { model: modelId });
+  if (turnedOffSwitch.kind === 'free-models') return text('shared.turnedOffModel.freeModelsOff', { model: modelId });
   const providerLabel = modelList.providerLabels[turnedOffSwitch.providerId];
-  return t('shared.turnedOffModel.modelOff', {
+  return text('shared.turnedOffModel.modelOff', {
     model: modelId,
-    provider: providerLabel ? translateText(providerLabel) : turnedOffSwitch.providerId,
+    provider: providerLabel ?? turnedOffSwitch.providerId,
   });
 }

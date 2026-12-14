@@ -185,7 +185,7 @@ describe('startTaskScheduler', () => {
       },
       {
         status: 'failed',
-        log: 'scheduling.tasks.modelOff\n',
+        log: 'devaim did not run this task: anthropic/claude-opus-4-5 is turned off. Pick another model in the task, or turn its provider back on in Settings → Model providers.\n',
         notifications: [{ kind: 'error', titleKey: 'notifications.taskFailed.title' }],
       },
     );
@@ -205,7 +205,7 @@ describe('startTaskScheduler', () => {
       { status, log: logPath ? taskProcesses.readLogTail(logPath) : null },
       {
         status: 'failed',
-        log: 'scheduling.tasks.freeModelsOff\n',
+        log: 'devaim did not run this task: opencode/big-pickle is one of the OpenCode free models, which are turned off. Pick another model in the task, or turn the free models on in Settings → Model providers.\n',
       },
     );
   });
@@ -264,7 +264,7 @@ describe('runTask', () => {
       binaryPath,
       logDirectory: () => logDirectory,
       environment: () => opencodeVariables,
-      translateText: ({ key }) => key,
+      fetchLanguage: () => 'en',
     });
     after(() => taskProcesses.close());
     const task = generateScheduledTask();

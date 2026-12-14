@@ -96,9 +96,9 @@ describe('findProviderLabel', () => {
     'names ${value.providerId} ${value.label}',
     [
       { label: 'with a translated label', providerId: 'claude-agent', expected: { key: 'domain.providers.claudeAgent.label', params: {} } },
-      { label: 'with its brand', providerId: 'anthropic', expected: { key: 'domain.providers.brandName', params: { name: 'Claude API' } } },
-      { label: 'with its brand', providerId: 'ollama', expected: { key: 'domain.providers.brandName', params: { name: 'Ollama' } } },
-      { label: 'with its id', providerId: 'groq', expected: { key: 'domain.providers.brandName', params: { name: 'groq' } } },
+      { label: 'with its brand', providerId: 'anthropic', expected: { raw: 'Claude API' } },
+      { label: 'with its brand', providerId: 'ollama', expected: { raw: 'Ollama' } },
+      { label: 'with its id', providerId: 'groq', expected: { raw: 'groq' } },
     ],
     ({ providerId, expected }) => {
       const label = findProviderLabel(providerId);

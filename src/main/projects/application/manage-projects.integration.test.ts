@@ -196,9 +196,8 @@ describe('createProject', () => {
     assert.equal(dependencies.projects.fetchAll().length, 1);
   });
 
-  it('refuses a branch that a project of another type uses, with the type in the app language', async () => {
+  it('refuses a branch that a project of another type uses, naming the type with its key', async () => {
     const { dependencies } = await setUpProjects();
-    dependencies.settings.update({ appLanguage: 'fr' });
     const issue = generateIssue({ title: 'CSV invite ignores the new users limit' });
     await createProject(dependencies, generateProjectDraft({ issue, type: 'bug', branch: 'dev-101-csv-invite' }));
 
@@ -209,7 +208,11 @@ describe('createProject', () => {
     assert.ok(error instanceof UserFacingError);
     assert.deepEqual(error.text, {
       key: 'errors.projects.branchTaken',
-      params: { title: 'CSV invite ignores the new users limit', type: 'Investigation de bug', branch: 'dev-101-csv-invite' },
+      params: {
+        title: 'CSV invite ignores the new users limit',
+        type: { key: 'domain.projectTypes.bug.label', params: {} },
+        branch: 'dev-101-csv-invite',
+      },
     });
     assert.equal(dependencies.projects.fetchAll().length, 1);
   });

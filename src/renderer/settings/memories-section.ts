@@ -1,9 +1,10 @@
 import { devaim } from '#renderer/shared/api.ts';
-import { buildButton, buildErrorText, buildPill, buildSwitch, h, setChildren } from '#renderer/shared/dom.ts';
-import { filterByQuery, formatError, formatRelativeTime } from '#renderer/shared/format.ts';
-import { t } from '#renderer/shared/i18n.ts';
+import { buildButton, buildErrorText, buildPill, buildSwitch, h, setChildren, setText } from '#renderer/shared/dom.ts';
+import { filterByQuery } from '#renderer/shared/filter-by-query.ts';
+import { formatError, formatRelativeTime } from '#renderer/shared/format.ts';
 import type { Panel } from '#renderer/shared/panel.ts';
 import type { MemorySummary, MemoryType } from '#shared/contract';
+import { text } from '#shared/i18n/text.ts';
 import type { SettingsContext } from './settings-context.ts';
 
 const MEMORY_TYPES: MemoryType[] = ['user', 'feedback', 'project', 'reference'];
@@ -15,26 +16,26 @@ export function createMemoriesSection(context: SettingsContext): Panel {
   const searchInput = h('input', {
     class: 'input',
     type: 'search',
-    placeholder: t('settings.memories.search'),
-    'aria-label': t('settings.memories.search'),
+    placeholder: text('settings.memories.search'),
+    'aria-label': text('settings.memories.search'),
     onInput: renderList,
   });
-  const list = h('ul', { class: 'memory-list', 'aria-label': t('settings.memories.title') });
-  const editor = h('div', { class: 'memory-editor' }, h('p', { class: 'empty-state' }, t('settings.memories.pickMemory')));
+  const list = h('ul', { class: 'memory-list', 'aria-label': text('settings.memories.title') });
+  const editor = h('div', { class: 'memory-editor' }, h('p', { class: 'empty-state' }, text('settings.memories.pickMemory')));
   const element = h(
     'div',
     { class: 'settings-section' },
     h(
       'div',
       { class: 'card-header' },
-      h('h2', { class: 'settings-section-title' }, t('settings.memories.title')),
-      buildButton(t('settings.memories.newMemory'), showCreateForm),
+      h('h2', { class: 'settings-section-title' }, text('settings.memories.title')),
+      buildButton(text('settings.memories.newMemory'), showCreateForm),
     ),
-    h('p', { class: 'muted' }, t('settings.memories.intro')),
+    h('p', { class: 'muted' }, text('settings.memories.intro')),
     buildSwitch({
       id: 'share-memories',
-      label: t('settings.memories.share'),
-      hint: t('settings.memories.shareHint'),
+      label: text('settings.memories.share'),
+      hint: text('settings.memories.shareHint'),
       checked: context.getSettings().shareMemoriesWithAgents,
       onChange: (checked) => context.saveSettings({ shareMemoriesWithAgents: checked }),
     }),
@@ -59,7 +60,7 @@ export function createMemoriesSection(context: SettingsContext): Panel {
     setChildren(
       list,
       shownMemories.length === 0
-        ? h('li', { class: 'muted' }, t('settings.memories.empty'))
+        ? h('li', { class: 'muted' }, text('settings.memories.empty'))
         : shownMemories.map((memory) =>
             h(
               'li',
@@ -84,14 +85,14 @@ export function createMemoriesSection(context: SettingsContext): Panel {
     renderList();
     const textarea = h('textarea', {
       class: 'input textarea memory-textarea mono',
-      'aria-label': t('settings.memories.contentLabel', { file: memory.fileName }),
+      'aria-label': text('settings.memories.contentLabel', { file: memory.fileName }),
       spellcheck: 'false',
     });
     textarea.value = await devaim.readMemory(memory.fileName);
     const status = h(
       'p',
       { class: 'field-hint', role: 'status' },
-      t('settings.memories.changed', { time: formatRelativeTime(memory.modifiedAt) }),
+      text('settings.memories.changed', { time: formatRelativeTime(memory.modifiedAt) }),
     );
     setChildren(
       editor,
@@ -101,19 +102,19 @@ export function createMemoriesSection(context: SettingsContext): Panel {
         'div',
         { class: 'form-actions' },
         buildButton(
-          t('common.save'),
+          text('common.save'),
           async () => {
             try {
               await devaim.writeMemory(memory.fileName, textarea.value);
-              status.textContent = t('settings.memories.saved');
+              setText(status, text('settings.memories.saved'));
               loadMemories();
             } catch (error) {
-              status.textContent = formatError(error);
+              setText(status, formatError(error));
             }
           },
           { variant: 'primary', size: 'regular' },
         ),
-        buildButton(t('common.delete'), () => deleteMemory(memory.fileName), { variant: 'danger-quiet', size: 'regular' }),
+        buildButton(text('common.delete'), () => deleteMemory(memory.fileName), { variant: 'danger-quiet', size: 'regular' }),
         status,
       ),
     );
@@ -122,7 +123,7 @@ export function createMemoriesSection(context: SettingsContext): Panel {
   async function deleteMemory(fileName: string): Promise<void> {
     if (!(await devaim.deleteMemory(fileName))) return;
     selectedFileName = null;
-    setChildren(editor, h('p', { class: 'empty-state' }, t('settings.memories.deleted')));
+    setChildren(editor, h('p', { class: 'empty-state' }, text('settings.memories.deleted')));
     loadMemories();
   }
 
@@ -145,14 +146,14 @@ export function createMemoriesSection(context: SettingsContext): Panel {
       id: 'memory-description',
       class: 'input',
       type: 'text',
-      placeholder: t('settings.memories.descriptionPlaceholder'),
+      placeholder: text('settings.memories.descriptionPlaceholder'),
       required: true,
     });
     const bodyInput = h('textarea', {
       id: 'memory-body',
       class: 'input textarea',
       rows: '8',
-      placeholder: t('settings.memories.contentPlaceholder'),
+      placeholder: text('settings.memories.contentPlaceholder'),
     });
     const error = h('div', { hidden: true });
     setChildren(
@@ -179,20 +180,20 @@ export function createMemoriesSection(context: SettingsContext): Panel {
             }
           },
         },
-        h('h3', { class: 'card-title' }, t('settings.memories.newMemory')),
-        [
-          ['memory-name', t('common.name'), nameInput],
-          ['memory-type', t('settings.memories.typeLabel'), typeSelect],
-          ['memory-description', t('settings.memories.descriptionLabel'), descriptionInput],
-          ['memory-body', t('settings.memories.memoryLabel'), bodyInput],
-        ].map(([id, label, input]) =>
-          h('div', { class: 'field' }, h('label', { class: 'field-label', for: id as string }, label as string), input as HTMLElement),
-        ),
+        h('h3', { class: 'card-title' }, text('settings.memories.newMemory')),
+        (
+          [
+            ['memory-name', text('common.name'), nameInput],
+            ['memory-type', text('settings.memories.typeLabel'), typeSelect],
+            ['memory-description', text('settings.memories.descriptionLabel'), descriptionInput],
+            ['memory-body', text('settings.memories.memoryLabel'), bodyInput],
+          ] as const
+        ).map(([id, label, input]) => h('div', { class: 'field' }, h('label', { class: 'field-label', for: id }, label), input)),
         error,
         h(
           'div',
           { class: 'form-actions' },
-          buildButton(t('settings.memories.create'), () => {}, { variant: 'primary', size: 'regular', type: 'submit' }),
+          buildButton(text('settings.memories.create'), () => {}, { variant: 'primary', size: 'regular', type: 'submit' }),
         ),
       ),
     );

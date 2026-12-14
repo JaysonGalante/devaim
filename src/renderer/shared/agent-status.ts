@@ -1,5 +1,5 @@
+import { type Text, text } from '#shared/i18n/text.ts';
 import { watchDevaimFile } from './devaim-file-feed.ts';
-import { t } from './i18n.ts';
 
 export interface InvestigationStatus {
   confidence: number | null;
@@ -53,6 +53,14 @@ export function watchAgentStatus<Status>(
   });
 }
 
+export function describeFixTitle(fix: InvestigationFix): Text | string {
+  return fix.title || text('shared.agentStatus.untitledFix');
+}
+
+export function describeSpecTitle(spec: DriStatus['specs'][number]): Text | string {
+  return spec.title || text('shared.agentStatus.untitledSpec');
+}
+
 export function parseInvestigationStatus(content: string): InvestigationStatus {
   const status = JSON.parse(content) as RawObject;
   const confidence = Number(status.confidence);
@@ -62,7 +70,7 @@ export function parseInvestigationStatus(content: string): InvestigationStatus {
     rootCause: toText(status.rootCause),
     fixes: toObjects(status.fixes).map((fix, index) => ({
       id: toText(fix.id) || `fix-${index + 1}`,
-      title: toText(fix.title) || t('shared.agentStatus.untitledFix'),
+      title: toText(fix.title),
       summary: toText(fix.summary),
       effort: toText(fix.effort).toUpperCase(),
       risk: toText(fix.risk).toLowerCase(),
@@ -77,7 +85,7 @@ export function parseDriStatus(content: string): DriStatus {
   return {
     summary: toText(status.summary),
     specs: toObjects(status.specs).map((spec) => ({
-      title: toText(spec.title) || t('shared.agentStatus.untitledSpec'),
+      title: toText(spec.title),
       status: SPEC_STATUSES.includes(spec.status as SpecStatus) ? (spec.status as SpecStatus) : 'missing',
       source: toText(spec.source),
     })),

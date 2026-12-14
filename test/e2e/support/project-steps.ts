@@ -1,5 +1,5 @@
 import type { Locator } from 'playwright';
-import type { MessageKey } from '#shared/i18n/translate.ts';
+import type { MessageKey } from '#shared/i18n/text.ts';
 import type { DevaimSession } from './launch-devaim.ts';
 
 export async function createProjectFromAssignedIssue(

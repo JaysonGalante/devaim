@@ -1,8 +1,7 @@
 import { buildSwitch, h, setChildren } from '#renderer/shared/dom.ts';
-import { t } from '#renderer/shared/i18n.ts';
 import type { Panel } from '#renderer/shared/panel.ts';
 import { NOTIFICATION_KINDS, NOTIFICATION_LIMIT, type NotificationKind } from '#shared/contract';
-import type { MessageKey } from '#shared/i18n/translate.ts';
+import { type MessageKey, text } from '#shared/i18n/text.ts';
 import type { SettingsContext } from './settings-context.ts';
 
 const KIND_TEXTS: Record<NotificationKind, { label: MessageKey; hint: MessageKey }> = {
@@ -18,11 +17,11 @@ export function createNotificationsSection(context: SettingsContext): Panel {
   const element = h(
     'div',
     { class: 'settings-section' },
-    h('h2', { class: 'settings-section-title' }, t('common.notifications')),
+    h('h2', { class: 'settings-section-title' }, text('common.notifications')),
     h(
       'p',
       { class: 'muted' },
-      t('settings.notifications.description', {
+      text('settings.notifications.description', {
         count: NOTIFICATION_LIMIT,
       }),
     ),
@@ -37,8 +36,8 @@ export function createNotificationsSection(context: SettingsContext): Panel {
       NOTIFICATION_KINDS.map((kind) =>
         buildSwitch({
           id: `notification-${kind}`,
-          label: t(KIND_TEXTS[kind].label),
-          hint: t(KIND_TEXTS[kind].hint),
+          label: text(KIND_TEXTS[kind].label),
+          hint: text(KIND_TEXTS[kind].hint),
           checked: !mutedKinds.includes(kind),
           onChange: async (isChecked: boolean) => {
             const currentKinds = context.getSettings().mutedNotificationKinds;

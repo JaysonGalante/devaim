@@ -1,11 +1,11 @@
 import { FitAddon } from '@xterm/addon-fit';
 import { Terminal } from '@xterm/xterm';
 import { buildSessionId } from '#shared/contract';
+import { type Text, text } from '#shared/i18n/text.ts';
 import { devaim } from './api.ts';
 import { buildButton, h, setChildren } from './dom.ts';
 import { findControlOutside } from './focus-order.ts';
 import { formatError } from './format.ts';
-import { t } from './i18n.ts';
 import type { ShowOptions } from './panel.ts';
 import { buildTerminalTheme, followTerminalTheme } from './terminal-theme.ts';
 
@@ -43,7 +43,7 @@ export function createTerminalPanel({
   const sessionId = buildSessionId(projectId, kind);
   const screen = h('div', { class: 'terminal-screen' });
   const statusBar = h('div', { class: 'terminal-status', role: 'status', hidden: true });
-  const leaveHint = h('p', { id: `terminal-hint-${sessionId}`, class: 'terminal-hint' }, t('shared.terminal.leaveHint'));
+  const leaveHint = h('p', { id: `terminal-hint-${sessionId}`, class: 'terminal-hint' }, text('shared.terminal.leaveHint'));
   const element = h('div', { class: 'terminal-panel' }, screen, leaveHint, statusBar);
   const terminal = new Terminal({
     fontFamily: '"SF Mono", Menlo, Monaco, monospace',
@@ -121,7 +121,7 @@ export function createTerminalPanel({
       currentLaunchId = result.launchId;
       if (result.replay) terminal.write(result.replay);
     } catch (error) {
-      showStatus(t('shared.terminal.startFailed', { error: formatError(error) }));
+      showStatus(text('shared.terminal.startFailed', { error: formatError(error) }));
     } finally {
       isStarting = false;
       for (const event of pendingEvents.splice(0)) {
@@ -162,15 +162,15 @@ export function createTerminalPanel({
     }
     if (launchId !== currentLaunchId) return;
     currentLaunchId = null;
-    showStatus(t('shared.terminal.exited', { code: exitCode }));
+    showStatus(text('shared.terminal.exited', { code: exitCode }));
     exitListener?.(exitCode);
   }
 
-  function showStatus(message: string): void {
+  function showStatus(message: Text | string): void {
     setChildren(
       statusBar,
       h('span', {}, message),
-      buildButton(t('shared.terminal.restart'), () => restart()),
+      buildButton(text('shared.terminal.restart'), () => restart()),
     );
     statusBar.hidden = false;
   }

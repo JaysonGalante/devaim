@@ -1,4 +1,5 @@
-import { UserFacingError, text } from '#shared/errors.ts';
+import { UserFacingError } from '#shared/errors.ts';
+import { text } from '#shared/i18n/text.ts';
 
 const QUIT_IN_PROGRESS = text('errors.scheduling.quitting');
 

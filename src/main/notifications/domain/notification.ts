@@ -1,6 +1,6 @@
 import type { AgentEvent } from '#main/agents/domain/agent-event.ts';
 import type { AppNotification, Project, ScheduledTask } from '#shared/contract';
-import { text } from '#shared/errors.ts';
+import { text } from '#shared/i18n/text.ts';
 
 export type NotificationDraft = Omit<AppNotification, 'id' | 'createdAt' | 'isRead'>;
 

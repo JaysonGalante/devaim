@@ -1,13 +1,17 @@
+import type { Text } from '#shared/i18n/text.ts';
 import { h } from './dom.ts';
 import type { Panel, ShowOptions } from './panel.ts';
 
 export interface Tab {
   id: string;
-  label: string;
+  label: Text | string;
   create(): Panel;
 }
 
-export function createTabGroup(tabs: Tab[], { initialTabId, label, idPrefix }: { initialTabId?: string; label: string; idPrefix: string }) {
+export function createTabGroup(
+  tabs: Tab[],
+  { initialTabId, label, idPrefix }: { initialTabId?: string; label: Text | string; idPrefix: string },
+) {
   const panels = new Map<string, Panel>();
   const buttons = new Map(tabs.map((tab) => [tab.id, buildTabButton(tab)]));
   const body = h('div', { class: 'tab-body' });

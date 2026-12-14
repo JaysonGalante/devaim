@@ -1,11 +1,11 @@
-import { buildPill, h, setChildren } from '#renderer/shared/dom.ts';
+import { buildPill, h, setAttributeText, setChildren } from '#renderer/shared/dom.ts';
 import { formatIssueReference } from '#renderer/shared/format.ts';
-import { t } from '#renderer/shared/i18n.ts';
 import { type IconName, buildIcon } from '#renderer/shared/icons.ts';
 import { readStoredValue, storeValue } from '#renderer/shared/local-preferences.ts';
 import { type MenuItem, openMenu } from '#renderer/shared/menu.ts';
 import type { Project, ProjectFolder, ProjectTypeLabels } from '#shared/contract';
 import { type FolderNode, type FolderTree, buildFolderTree, collectDescendantIds, listFolderPathIds } from '#shared/folder-tree.ts';
+import { type Text, text } from '#shared/i18n/text.ts';
 
 export type Selection = string | 'tasks' | 'settings' | 'help' | null;
 
@@ -51,18 +51,18 @@ export function createProjectSidebar({
 
   const list = h('nav', {
     class: 'project-list',
-    'aria-label': t('projects.sidebar.projects'),
+    'aria-label': text('projects.sidebar.projects'),
     onDragover: (event: DragEvent) => allowDrop(event, null, list),
     onDragleave: (event: DragEvent) => clearDropTarget(event, list),
     onDrop: (event: DragEvent) => drop(event, null, list),
   });
-  const collapseAllButton = buildIconButton('collapse-all', t('projects.sidebar.collapseAll'), toggleAllFolders);
+  const collapseAllButton = buildIconButton('collapse-all', text('projects.sidebar.collapseAll'), toggleAllFolders);
   const viewButtons = new Map(
     [
-      ['tasks', t('common.scheduledTasks')],
-      ['settings', t('common.settings')],
-      ['help', t('projects.sidebar.help')],
-    ].map(([view = '', label]) => [
+      { view: 'tasks', label: text('common.scheduledTasks') },
+      { view: 'settings', label: text('common.settings') },
+      { view: 'help', label: text('projects.sidebar.help') },
+    ].map(({ view, label }) => [
       view,
       h('button', { class: 'sidebar-nav-item', type: 'button', onClick: () => actions.select(view) }, label),
     ]),
@@ -73,14 +73,14 @@ export function createProjectSidebar({
     h(
       'div',
       { class: 'sidebar-header' },
-      h('span', { class: 'sidebar-title' }, t('projects.sidebar.projects')),
+      h('span', { class: 'sidebar-title' }, text('projects.sidebar.projects')),
       h(
         'div',
         { class: 'sidebar-actions' },
         headerActions,
         collapseAllButton,
-        buildIconButton('folder-plus', t('projects.sidebar.newFolder'), () => actions.createFolder(null)),
-        buildIconButton('plus', t('common.newProject'), () => actions.createProject(null)),
+        buildIconButton('folder-plus', text('projects.sidebar.newFolder'), () => actions.createFolder(null)),
+        buildIconButton('plus', text('common.newProject'), () => actions.createProject(null)),
       ),
     ),
     list,
@@ -100,7 +100,7 @@ export function createProjectSidebar({
     setChildren(
       list,
       state.projects.length === 0 && state.folders.length === 0
-        ? h('p', { class: 'sidebar-empty' }, t('projects.sidebar.empty'))
+        ? h('p', { class: 'sidebar-empty' }, text('projects.sidebar.empty'))
         : buildGroup(buildFolderTree(state.folders, state.projects), { depth: 0, folderId: null, isBusy: false }),
     );
   }
@@ -147,22 +147,22 @@ export function createProjectSidebar({
       buildIcon('folder'),
       h('span', { class: 'folder-name' }, folder.name),
       isDeleting
-        ? h('span', { class: 'folder-status' }, t('projects.sidebar.deleting'))
+        ? h('span', { class: 'folder-status' }, text('projects.sidebar.deleting'))
         : h(
             'span',
-            { class: 'folder-count', title: t('projects.sidebar.projectCount', { count: node.projectCount }) },
+            { class: 'folder-count', title: text('projects.sidebar.projectCount', { count: node.projectCount }) },
             String(node.projectCount),
           ),
     );
     const row = buildRow(
       { item: { kind: 'folder', id: folder.id }, dropFolderId: folder.id, depth, isBusy },
       toggle,
-      buildMenuButton(t('projects.sidebar.actionsLabel', { name: folder.name }), isBusy, [
-        { label: t('projects.sidebar.newProjectHere'), onSelect: () => actions.createProject(folder.id) },
-        { label: t('projects.sidebar.newSubfolder'), onSelect: () => actions.createFolder(folder.id) },
-        { label: t('projects.sidebar.rename'), onSelect: () => actions.renameFolder(folder) },
-        { label: t('projects.sidebar.moveTo'), onSelect: () => actions.chooseDestination({ kind: 'folder', id: folder.id }) },
-        { label: t('projects.sidebar.deleteFolder'), onSelect: () => actions.deleteFolder(folder), isDanger: true },
+      buildMenuButton(text('projects.sidebar.actionsLabel', { name: folder.name }), isBusy, [
+        { label: text('projects.sidebar.newProjectHere'), onSelect: () => actions.createProject(folder.id) },
+        { label: text('projects.sidebar.newSubfolder'), onSelect: () => actions.createFolder(folder.id) },
+        { label: text('projects.sidebar.rename'), onSelect: () => actions.renameFolder(folder) },
+        { label: text('projects.sidebar.moveTo'), onSelect: () => actions.chooseDestination({ kind: 'folder', id: folder.id }) },
+        { label: text('projects.sidebar.deleteFolder'), onSelect: () => actions.deleteFolder(folder), isDanger: true },
       ]),
     );
     updateSelectionMarker();
@@ -204,13 +204,13 @@ export function createProjectSidebar({
           'span',
           { class: 'project-item-text' },
           h('span', { class: 'project-item-title' }, project.issue.title),
-          h('span', { class: 'project-item-meta' }, `${t(projectTypes[project.type].label)} · ${formatIssueReference(project.issue)}`),
+          h('span', { class: 'project-item-meta' }, text(projectTypes[project.type].label), ' · ', formatIssueReference(project.issue)),
         ),
-        project.status === 'setting-up' ? buildPill(t('projects.sidebar.setup')) : null,
-        project.status === 'setup-failed' ? buildPill(t('projects.sidebar.failed'), 'danger') : null,
+        project.status === 'setting-up' ? buildPill(text('projects.sidebar.setup')) : null,
+        project.status === 'setup-failed' ? buildPill(text('projects.sidebar.failed'), 'danger') : null,
       ),
-      buildMenuButton(t('projects.sidebar.actionsLabel', { name: project.issue.title }), isBusy, [
-        { label: t('projects.sidebar.moveTo'), onSelect: () => actions.chooseDestination({ kind: 'project', id: project.id }) },
+      buildMenuButton(text('projects.sidebar.actionsLabel', { name: project.issue.title }), isBusy, [
+        { label: text('projects.sidebar.moveTo'), onSelect: () => actions.chooseDestination({ kind: 'project', id: project.id }) },
       ]),
     );
     row.classList.toggle('is-selected', isSelected);
@@ -293,10 +293,10 @@ export function createProjectSidebar({
   }
 
   function updateCollapseAllButton(): void {
-    const label = isAnyFolderExpanded() ? t('projects.sidebar.collapseAll') : t('projects.sidebar.expandAll');
+    const label = isAnyFolderExpanded() ? text('projects.sidebar.collapseAll') : text('projects.sidebar.expandAll');
     collapseAllButton.hidden = state.folders.length === 0;
-    collapseAllButton.title = label;
-    collapseAllButton.setAttribute('aria-label', label);
+    setAttributeText(collapseAllButton, 'title', label);
+    setAttributeText(collapseAllButton, 'aria-label', label);
     setChildren(collapseAllButton, buildIcon(isAnyFolderExpanded() ? 'collapse-all' : 'expand-all'));
   }
 
@@ -313,11 +313,11 @@ function buildFolderFocusKey(folderId: string): string {
   return `folder:${folderId}`;
 }
 
-function buildIconButton(icon: IconName, label: string, onClick: () => void): HTMLButtonElement {
+function buildIconButton(icon: IconName, label: Text | string, onClick: () => void): HTMLButtonElement {
   return h('button', { class: 'icon-button', type: 'button', title: label, 'aria-label': label, onClick }, buildIcon(icon));
 }
 
-function buildMenuButton(label: string, isDisabled: boolean, items: MenuItem[]): HTMLButtonElement {
+function buildMenuButton(label: Text | string, isDisabled: boolean, items: MenuItem[]): HTMLButtonElement {
   const button = h(
     'button',
     {

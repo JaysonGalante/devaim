@@ -1,6 +1,7 @@
 import type { Confirmation } from '#main/shared/infrastructure/confirmation-dialog.ts';
 import type { ClaudeSubscriptionSetup } from '#shared/contract';
-import { type TranslatableText, UserFacingError, text } from '#shared/errors.ts';
+import { UserFacingError } from '#shared/errors.ts';
+import { type TranslatableText, text } from '#shared/i18n/text.ts';
 import {
   CLAUDE_AGENT_PROVIDER_ID,
   CLAUDE_LOGIN_METHOD_ID,

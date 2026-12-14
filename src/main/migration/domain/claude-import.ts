@@ -1,5 +1,5 @@
 import type { ImportItemId } from '#shared/contract';
-import type { MessageKey } from '#shared/i18n/translate.ts';
+import type { MessageKey } from '#shared/i18n/text.ts';
 
 const BASH_RULE = /^Bash\((.*)\)$/s;
 const FRONTMATTER = /^---\n([\s\S]*?)\n---\n?/;

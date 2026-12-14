@@ -1,5 +1,4 @@
-import type { TranslatableText } from '../errors.ts';
-import type { MessageKey } from '../i18n/translate.ts';
+import type { MessageKey, TranslatableText } from '../i18n/text.ts';
 
 export type ImportItemId =
   | 'memories'

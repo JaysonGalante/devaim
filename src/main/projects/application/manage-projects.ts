@@ -11,8 +11,8 @@ import type { SystemGateway } from '#main/shared/infrastructure/system.ts';
 import type { SkillFinderDependencies } from '#main/skills/application/find-core-skills.ts';
 import { stopProjectTerminals } from '#main/terminals/application/project-terminals.ts';
 import type { Issue, IssuePreview, Project, ProjectChanges, ProjectDraft } from '#shared/contract';
-import { UserFacingError, text } from '#shared/errors.ts';
-import { translate } from '#shared/i18n/translate.ts';
+import { UserFacingError } from '#shared/errors.ts';
+import { rawText, text } from '#shared/i18n/text.ts';
 import { buildBranchName, buildWorktreeName } from '../domain/branch-name.ts';
 import { assertProjectChanges, buildProject } from '../domain/project.ts';
 import { PROJECT_TYPES, PROJECT_TYPE_NAMES, isProjectType } from '../domain/project-types.ts';
@@ -68,7 +68,7 @@ export async function createProject(dependencies: ProjectDependencies, draft: Pr
   if (existingProject && existingProject.type !== draft.type) {
     throw new UserFacingError('errors.projects.branchTaken', {
       title: existingProject.issue.title,
-      type: translate(dependencies.settings.fetchAppLanguage(), PROJECT_TYPES[existingProject.type].label),
+      type: text(PROJECT_TYPES[existingProject.type].label),
       branch: existingProject.branch,
     });
   }
@@ -137,10 +137,7 @@ export async function deleteProject(dependencies: ProjectDependencies, projectId
   if (isForced) {
     const isLossConfirmed = await dependencies.confirmation.confirm({
       message: text('projects.deleteProject.uncommittedConfirm', { count: uncommittedFiles.length }),
-      details: [
-        text('projects.deleteProject.lostChanges'),
-        text('projects.deleteProject.uncommittedFiles', { files: uncommittedFiles.slice(0, MAX_LISTED_FILES).join('\n') }),
-      ],
+      details: [text('projects.deleteProject.lostChanges'), rawText(uncommittedFiles.slice(0, MAX_LISTED_FILES).join('\n'))],
       confirmLabel: text('projects.deleteProject.deleteAndLose'),
     });
     if (!isLossConfirmed) return false;

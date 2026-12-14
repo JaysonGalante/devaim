@@ -1,4 +1,4 @@
-import type { MessageKey } from '#shared/i18n/translate.ts';
+import type { MessageKey } from '#shared/i18n/text.ts';
 
 export type McpConfig =
   | { type: 'local'; command: string[]; environment?: Record<string, string>; disabled?: boolean }

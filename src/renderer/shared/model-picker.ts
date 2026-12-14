@@ -1,8 +1,8 @@
 import type { ModelList } from '#shared/contract';
+import { type Text, text } from '#shared/i18n/text.ts';
 import { isModelTurnedOff } from '#shared/turned-off-models.ts';
-import { h, setChildren } from './dom.ts';
+import { h, setChildren, setText } from './dom.ts';
 import { capitalize } from './format.ts';
-import { t } from './i18n.ts';
 import { describeTurnedOffModel } from './turned-off-model.ts';
 
 export interface ModelSelection {
@@ -32,17 +32,17 @@ export function createModelPicker({
   let selectedVariant = variant;
   pickerCount += 1;
   const turnedOffWarning = h('p', { id: `model-picker-warning-${pickerCount}`, class: 'model-warning', hidden: true });
-  const modelSelect = h('select', { class: 'select', 'aria-label': t('shared.modelPicker.model'), onChange: handleModelChange });
+  const modelSelect = h('select', { class: 'select', 'aria-label': text('shared.modelPicker.model'), onChange: handleModelChange });
   const effortSelect = h('select', {
     class: 'select select-narrow',
-    'aria-label': t('shared.modelPicker.effort'),
+    'aria-label': text('shared.modelPicker.effort'),
     onChange: handleEffortChange,
   });
   const element = h(
     'div',
     { class: 'model-picker' },
-    h('label', { class: 'field-inline' }, h('span', { class: 'field-inline-label' }, t('shared.modelPicker.model')), modelSelect),
-    h('label', { class: 'field-inline' }, h('span', { class: 'field-inline-label' }, t('shared.modelPicker.effort')), effortSelect),
+    h('label', { class: 'field-inline' }, h('span', { class: 'field-inline-label' }, text('shared.modelPicker.model')), modelSelect),
+    h('label', { class: 'field-inline' }, h('span', { class: 'field-inline-label' }, text('shared.modelPicker.effort')), effortSelect),
     turnedOffWarning,
   );
   render();
@@ -73,7 +73,7 @@ export function createModelPicker({
     const isSelectedModelListed = modelList.models.some((candidate) => candidate.id === selectedModel);
     setChildren(
       modelSelect,
-      h('option', { value: '' }, t('shared.modelPicker.openCodeDefault')),
+      h('option', { value: '' }, text('shared.modelPicker.openCodeDefault')),
       selectedModel && !isSelectedModelListed ? h('option', { value: selectedModel }, describeUnlistedModel(selectedModel)) : null,
       [...providers].map(([providerId, providerModels]) =>
         h(
@@ -90,7 +90,7 @@ export function createModelPicker({
     const variants = findVariants(selectedModel);
     setChildren(
       effortSelect,
-      h('option', { value: '' }, t('shared.modelPicker.defaultEffort')),
+      h('option', { value: '' }, text('shared.modelPicker.defaultEffort')),
       selectedVariant && !variants.includes(selectedVariant) ? h('option', { value: selectedVariant }, capitalize(selectedVariant)) : null,
       variants.map((candidate) => h('option', { value: candidate }, capitalize(candidate))),
     );
@@ -100,16 +100,16 @@ export function createModelPicker({
 
   function renderTurnedOffWarning(): void {
     const warning = selectedModel ? describeTurnedOffModel(selectedModel, modelList) : null;
-    turnedOffWarning.textContent = warning ?? '';
+    setText(turnedOffWarning, warning ?? '');
     turnedOffWarning.hidden = !warning;
     if (warning) modelSelect.setAttribute('aria-describedby', turnedOffWarning.id);
     else modelSelect.removeAttribute('aria-describedby');
   }
 
-  function describeUnlistedModel(modelId: string): string {
+  function describeUnlistedModel(modelId: string): Text {
     return isModelTurnedOff(modelId, modelList)
-      ? t('shared.modelPicker.turnedOff', { model: modelId })
-      : t('shared.modelPicker.notListed', { model: modelId });
+      ? text('shared.modelPicker.turnedOff', { model: modelId })
+      : text('shared.modelPicker.notListed', { model: modelId });
   }
 
   function handleModelChange(): void {
@@ -130,8 +130,8 @@ export function createModelPicker({
   }
 }
 
-function describeProvider(providerId: string): string {
-  if (providerId === 'claude-agent') return t('domain.providers.claudeAgent.label');
+function describeProvider(providerId: string): Text | string {
+  if (providerId === 'claude-agent') return text('domain.providers.claudeAgent.label');
   if (providerId === 'anthropic') return 'Claude API';
   return providerId;
 }

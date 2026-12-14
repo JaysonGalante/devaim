@@ -1,4 +1,5 @@
-import { h, setChildren } from './dom.ts';
+import type { Text } from '#shared/i18n/text.ts';
+import { h, setChildren, setText } from './dom.ts';
 import { type TerminalPanel, createTerminalPanel } from './terminal-panel.ts';
 
 export function createInlineTerminal({ onExit }: { onExit?: (kind: string, exitCode: number) => void } = {}) {
@@ -10,7 +11,7 @@ export function createInlineTerminal({ onExit }: { onExit?: (kind: string, exitC
 
   return {
     element,
-    async run(kind: string, hintText?: string): Promise<void> {
+    async run(kind: string, hintText?: Text | string): Promise<void> {
       if (panel && currentKind !== kind) {
         await panel.dispose();
         panel = null;
@@ -21,7 +22,7 @@ export function createInlineTerminal({ onExit }: { onExit?: (kind: string, exitC
         panel.onExit((exitCode) => onExit?.(kind, exitCode));
         setChildren(area, panel.element);
       }
-      hint.textContent = hintText ?? '';
+      setText(hint, hintText ?? '');
       hint.hidden = !hintText;
       element.hidden = false;
       panel.onShow();

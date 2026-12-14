@@ -3,7 +3,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { endProcessTree, signalProcessGroup } from '#main/shared/infrastructure/process-groups.ts';
 import type { TaskStopCause } from '#shared/contract';
-import { type TranslatableText, UserFacingError } from '#shared/errors.ts';
+import { UserFacingError } from '#shared/errors.ts';
+import type { Language } from '#shared/i18n/languages.ts';
+import { createTextRenderer } from '#shared/i18n/render-text.ts';
+import type { Text } from '#shared/i18n/text.ts';
 import { QuitInProgressError } from '../application/quit-in-progress-error.ts';
 import type { TaskProcessRunner } from '../application/scheduled-tasks.ts';
 import { describeStopCause } from '../domain/scheduled-task.ts';
@@ -21,15 +24,16 @@ export function createTaskProcessRunner({
   binaryPath,
   logDirectory,
   environment,
-  translateText,
+  fetchLanguage,
 }: {
   binaryPath: string;
   logDirectory: () => string;
   environment: () => Record<string, string>;
-  translateText: (text: TranslatableText) => string;
+  fetchLanguage: () => Language;
 }): TaskProcessRunner {
   const runs = new Map<string, Run>();
   let isClosed = false;
+  const renderText = (value: Text) => createTextRenderer(fetchLanguage())(value);
 
   const stop = async (taskId: string, cause: TaskStopCause) => {
     const run = runs.get(taskId);
@@ -44,7 +48,7 @@ export function createTaskProcessRunner({
       if (runs.has(taskId)) throw new UserFacingError('errors.scheduling.alreadyRunning');
       fs.mkdirSync(path.dirname(logPath), { recursive: true });
       const logStream = fs.createWriteStream(logPath);
-      if (notice) logStream.write(`${translateText(notice)}\n\n`);
+      if (notice) logStream.write(`${renderText(notice)}\n\n`);
       const child = spawn(binaryPath, args, {
         cwd,
         detached: true,
@@ -59,7 +63,7 @@ export function createTaskProcessRunner({
         if (runs.get(taskId) !== run) return;
         runs.delete(taskId);
         if (errorMessage) logStream.write(`\n${errorMessage}\n`);
-        if (run.stopCause) logStream.write(`\n${translateText(describeStopCause(run.stopCause))}\n`);
+        if (run.stopCause) logStream.write(`\n${renderText(describeStopCause(run.stopCause))}\n`);
         logStream.end(finished.resolve);
         onFinish({ exitCode, errorMessage, stopCause: run.stopCause });
       };
@@ -78,7 +82,7 @@ export function createTaskProcessRunner({
 
     writeLog(logPath, line) {
       fs.mkdirSync(path.dirname(logPath), { recursive: true });
-      fs.writeFileSync(logPath, `${translateText(line)}\n`);
+      fs.writeFileSync(logPath, `${renderText(line)}\n`);
     },
 
     readLogTail(logPath) {

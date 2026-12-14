@@ -1,5 +1,5 @@
 import type { ConnectorSummary, McpServerSummary } from '#shared/contract';
-import type { MessageKey } from '#shared/i18n/translate.ts';
+import type { MessageKey } from '#shared/i18n/text.ts';
 import { MCP_SERVER_NAME_PATTERN } from './mcp-server-draft.ts';
 import type { Connector, McpConfig } from './opencode-config.ts';
 

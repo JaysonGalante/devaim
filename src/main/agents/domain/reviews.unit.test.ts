@@ -38,10 +38,10 @@ describe('buildReviewPrompt', () => {
 
 describe('buildReview', () => {
   itParam(
-    'names the ${value.skillName} review ${value.expectedLabel.key}',
+    'names the ${value.skillName} review ${value.label}',
     [
-      { skillName: 'fresh-review', expectedLabel: { key: 'domain.reviews.freshReview.label', params: {} } },
-      { skillName: 'security-review', expectedLabel: { key: 'domain.reviews.otherSkill.label', params: { skill: 'security-review' } } },
+      { label: 'with its key', skillName: 'fresh-review', expectedLabel: { key: 'domain.reviews.freshReview.label', params: {} } },
+      { label: 'with its skill name, never looked up', skillName: 'security-review', expectedLabel: { raw: 'security-review' } },
     ],
     ({ skillName, expectedLabel }) => {
       const review = buildReview(skillName);

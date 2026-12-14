@@ -1,7 +1,8 @@
 import type { OpencodeConfigTarget } from '#main/migration/application/import-settings.ts';
 import type { SystemGateway } from '#main/shared/infrastructure/system.ts';
 import type { McpServerDraft, McpServerDraftProblem } from '#shared/contract';
-import { UserFacingError, text } from '#shared/errors.ts';
+import { UserFacingError } from '#shared/errors.ts';
+import { text } from '#shared/i18n/text.ts';
 import { mergeMissingMcpServers } from '../domain/global-opencode-config.ts';
 import { McpServerDraftError, buildMcpServer } from '../domain/mcp-server-draft.ts';
 import type { McpConfig } from '../domain/opencode-config.ts';

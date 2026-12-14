@@ -79,7 +79,7 @@ export function createFakeProgramRunner(script: string) {
     binaryPath: writeFakeProgram(script),
     logDirectory: () => logDirectory,
     environment: () => ({}),
-    translateText: ({ key }) => key,
+    fetchLanguage: () => 'en',
   });
   after(() => taskProcesses.close());
   return taskProcesses;

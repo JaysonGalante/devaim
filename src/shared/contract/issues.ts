@@ -1,5 +1,5 @@
-import type { TranslatableText } from '../errors.ts';
 import type { ProjectType } from './projects.ts';
+import type { TranslatableText } from '../i18n/text.ts';
 
 export type IssueSource = 'github' | 'trello' | 'none';
 

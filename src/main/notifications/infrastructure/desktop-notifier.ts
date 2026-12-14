@@ -1,15 +1,16 @@
 import { type BrowserWindow, Notification } from 'electron';
 import type { AppNotification } from '#shared/contract';
-import type { TranslatableText } from '#shared/errors.ts';
+import type { Language } from '#shared/i18n/languages.ts';
+import { createTextRenderer } from '#shared/i18n/render-text.ts';
 import type { DesktopNotifier } from '../application/ports.ts';
 
 export function createDesktopNotifier({
   window,
-  translateText,
+  fetchLanguage,
   onOpen,
 }: {
   window: BrowserWindow;
-  translateText: (text: TranslatableText) => string;
+  fetchLanguage: () => Language;
   onOpen: (notification: AppNotification) => void;
 }): DesktopNotifier {
   const shownNotifications = new Set<Notification>();
@@ -18,7 +19,8 @@ export function createDesktopNotifier({
     isWindowFocused,
     show(notification) {
       if (isWindowFocused() || !Notification.isSupported()) return;
-      const desktopNotification = new Notification({ title: translateText(notification.title), body: translateText(notification.body) });
+      const renderText = createTextRenderer(fetchLanguage());
+      const desktopNotification = new Notification({ title: renderText(notification.title), body: renderText(notification.body) });
       desktopNotification.on('close', () => shownNotifications.delete(desktopNotification));
       desktopNotification.on('click', () => {
         shownNotifications.delete(desktopNotification);

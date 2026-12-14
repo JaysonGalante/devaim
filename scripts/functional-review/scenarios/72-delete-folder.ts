@@ -20,7 +20,7 @@ import {
   openRowMenu,
 } from '#e2e-support/project-steps.ts';
 import type { Project } from '#shared/contract';
-import type { MessageKey } from '#shared/i18n/translate.ts';
+import type { MessageKey } from '#shared/i18n/text.ts';
 import { runGit } from '#test-support/temporary.ts';
 import type { ReviewScenario } from '../review-kit.ts';
 

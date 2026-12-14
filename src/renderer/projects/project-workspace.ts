@@ -6,7 +6,6 @@ import { createReviewPanel } from '#renderer/feature/review-panel.ts';
 import { devaim } from '#renderer/shared/api.ts';
 import { buildButton, h, setChildren } from '#renderer/shared/dom.ts';
 import { formatError, formatIssueReference } from '#renderer/shared/format.ts';
-import { t } from '#renderer/shared/i18n.ts';
 import { createMarkdownEditor, createMarkdownFilePanel } from '#renderer/shared/markdown-panels.ts';
 import { loadModelsInto } from '#renderer/shared/model-catalog.ts';
 import { createModelPicker } from '#renderer/shared/model-picker.ts';
@@ -14,6 +13,7 @@ import { createSplitPanes } from '#renderer/shared/split-panes.ts';
 import { type Tab, createTabGroup } from '#renderer/shared/tab-group.ts';
 import { createTerminalPanel } from '#renderer/shared/terminal-panel.ts';
 import type { Project, ProjectChanges, ProjectTypeLabels } from '#shared/contract';
+import { text } from '#shared/i18n/text.ts';
 import { createChangesPanel } from './changes-panel.ts';
 
 export interface ProjectWorkspace {
@@ -35,19 +35,19 @@ export function createProjectWorkspace(
   const agentPanel = createTerminalPanel({ projectId: project.id, kind: 'agent' });
   const setupPanel = createTerminalPanel({ projectId: project.id, kind: 'setup' });
   const shellPanel = createTerminalPanel({ projectId: project.id, kind: 'shell' });
-  const agentWaitingNote = h('p', { class: 'empty-state' }, t('projects.workspace.waitingForSetup'));
+  const agentWaitingNote = h('p', { class: 'empty-state' }, text('projects.workspace.waitingForSetup'));
   const restartBanner = h(
     'div',
     { class: 'banner', role: 'status', hidden: true },
-    h('span', {}, t('projects.workspace.restartHint')),
-    buildButton(t('projects.workspace.restartAgent'), restartAgent, { variant: 'primary' }),
+    h('span', {}, text('projects.workspace.restartHint')),
+    buildButton(text('projects.workspace.restartAgent'), restartAgent, { variant: 'primary' }),
   );
   const setupFailedBanner = h(
     'div',
     { class: 'banner banner-danger', role: 'alert', hidden: true },
-    h('span', {}, t('projects.workspace.setupFailed')),
-    buildButton(t('projects.workspace.retrySetup'), retrySetup),
-    buildButton(t('projects.workspace.startAnyway'), () => changeProject({ status: 'ready' }, { isAgentSetting: false }), {
+    h('span', {}, text('projects.workspace.setupFailed')),
+    buildButton(text('projects.workspace.retrySetup'), retrySetup),
+    buildButton(text('projects.workspace.startAnyway'), () => changeProject({ status: 'ready' }, { isAgentSetting: false }), {
       variant: 'quiet',
     }),
   );
@@ -66,11 +66,11 @@ export function createProjectWorkspace(
     onChange: () => changeProject({ isAutoMode: autoModeSwitch.checked }, { isAgentSetting: true }),
   });
   const documentTabs = createTabGroup(buildDocumentTabs(), {
-    label: t('projects.workspace.documents'),
+    label: text('projects.workspace.documents'),
     idPrefix: `documents-${project.id}`,
   });
   const terminalTabs = createTabGroup(buildTerminalTabs(), {
-    label: t('projects.workspace.terminals'),
+    label: text('projects.workspace.terminals'),
     idPrefix: `terminals-${project.id}`,
     initialTabId: project.status === 'ready' ? 'agent' : 'setup',
   });
@@ -125,7 +125,7 @@ export function createProjectWorkspace(
         h(
           'div',
           { class: 'workspace-title-row' },
-          h('span', { class: `type-chip type-${project.type}` }, t(projectTypes[project.type].label)),
+          h('span', { class: `type-chip type-${project.type}` }, text(projectTypes[project.type].label)),
           h('h1', { class: 'workspace-title' }, project.issue.title),
         ),
         h(
@@ -135,14 +135,15 @@ export function createProjectWorkspace(
             ? h(
                 'button',
                 { class: 'link-button', type: 'button', onClick: () => devaim.openExternal(project.issue.url) },
-                `${formatIssueReference(project.issue)} ↗`,
+                formatIssueReference(project.issue),
+                ' ↗',
               )
             : h('span', {}, formatIssueReference(project.issue)),
           h('span', { class: 'mono' }, project.branch),
           h(
             'button',
             { class: 'link-button', type: 'button', onClick: () => devaim.revealProject(project.id) },
-            t('projects.workspace.openFolder'),
+            text('projects.workspace.openFolder'),
           ),
         ),
       ),
@@ -155,12 +156,12 @@ export function createProjectWorkspace(
           {
             class: 'field-inline',
             for: autoModeSwitch.id,
-            title: t('projects.workspace.autoModeHint'),
+            title: text('projects.workspace.autoModeHint'),
           },
-          h('span', { class: 'field-inline-label' }, t('projects.workspace.autoMode')),
+          h('span', { class: 'field-inline-label' }, text('projects.workspace.autoMode')),
           autoModeSwitch,
         ),
-        buildButton(t('common.delete'), () => onDelete(project.id), { variant: 'danger-quiet', size: 'regular' }),
+        buildButton(text('common.delete'), () => onDelete(project.id), { variant: 'danger-quiet', size: 'regular' }),
       ),
     );
   }
@@ -168,43 +169,45 @@ export function createProjectWorkspace(
   function buildDocumentTabs(): Tab[] {
     const issueTab: Tab = {
       id: 'issue',
-      label: t('projects.workspace.issue'),
+      label: text('projects.workspace.issue'),
       create: () =>
         createMarkdownFilePanel({
           projectId: project.id,
           fileName: 'issue.md',
-          title: t('projects.workspace.issue'),
-          emptyText: t('projects.workspace.noIssue'),
+          title: text('projects.workspace.issue'),
+          emptyText: text('projects.workspace.noIssue'),
           actions: [
-            buildButton(t('projects.workspace.refreshIssue'), () => runSafely(() => devaim.refreshIssue(project.id)), { variant: 'quiet' }),
+            buildButton(text('projects.workspace.refreshIssue'), () => runSafely(() => devaim.refreshIssue(project.id)), {
+              variant: 'quiet',
+            }),
           ],
         }),
     };
-    const changesTab: Tab = { id: 'changes', label: t('projects.workspace.changes'), create: () => createChangesPanel(project) };
-    const gitTreeTab: Tab = { id: 'git-tree', label: t('projects.workspace.gitTree'), create: () => createGitTreePanel(project) };
+    const changesTab: Tab = { id: 'changes', label: text('projects.workspace.changes'), create: () => createChangesPanel(project) };
+    const gitTreeTab: Tab = { id: 'git-tree', label: text('projects.workspace.gitTree'), create: () => createGitTreePanel(project) };
     const tabsByType: Record<Project['type'], Tab[]> = {
       bug: [
         {
           id: 'dashboard',
-          label: t('projects.workspace.dashboard'),
+          label: text('projects.workspace.dashboard'),
           create: () => createBugDashboard(project, { onAgentSettingsChange: showRestartBanner }),
         },
         {
           id: 'investigation',
-          label: t('projects.workspace.investigation'),
+          label: text('projects.workspace.investigation'),
           create: () =>
             createMarkdownEditor({
               projectId: project.id,
               fileName: 'investigation.md',
-              placeholder: t('projects.workspace.editorPlaceholder'),
+              placeholder: text('projects.workspace.editorPlaceholder'),
             }),
         },
         issueTab,
         changesTab,
       ],
       dri: [
-        { id: 'dashboard', label: t('projects.workspace.dashboard'), create: () => createDriDashboard(project) },
-        { id: 'mockups', label: t('projects.workspace.mockups'), create: () => createMockupsPanel(project) },
+        { id: 'dashboard', label: text('projects.workspace.dashboard'), create: () => createDriDashboard(project) },
+        { id: 'mockups', label: text('projects.workspace.mockups'), create: () => createMockupsPanel(project) },
         issueTab,
         changesTab,
       ],
@@ -212,17 +215,17 @@ export function createProjectWorkspace(
         issueTab,
         {
           id: 'decisions',
-          label: t('projects.workspace.decisions'),
+          label: text('projects.workspace.decisions'),
           create: () =>
             createMarkdownFilePanel({
               projectId: project.id,
               fileName: 'decisions.md',
-              title: t('projects.workspace.decisionsTitle'),
-              emptyText: t('projects.workspace.noDecisionYet'),
+              title: text('projects.workspace.decisionsTitle'),
+              emptyText: text('projects.workspace.noDecisionYet'),
             }),
         },
         gitTreeTab,
-        { id: 'review', label: t('projects.workspace.review'), create: () => createReviewPanel(project) },
+        { id: 'review', label: text('projects.workspace.review'), create: () => createReviewPanel(project) },
         changesTab,
       ],
       free: [...(hasIssue ? [issueTab] : []), changesTab, gitTreeTab],
@@ -234,12 +237,12 @@ export function createProjectWorkspace(
     return [
       {
         id: 'agent',
-        label: t('common.agent'),
+        label: text('common.agent'),
         create: () => ({ element: h('div', { class: 'agent-tab' }, agentWaitingNote, agentPanel.element), onShow: agentPanel.onShow }),
       },
       {
         id: 'shell',
-        label: t('projects.workspace.shell'),
+        label: text('projects.workspace.shell'),
         create: () => ({
           element: shellPanel.element,
           onShow: (options) => {
@@ -252,7 +255,7 @@ export function createProjectWorkspace(
         ? [
             {
               id: 'setup',
-              label: t('projects.workspace.setup'),
+              label: text('projects.workspace.setup'),
               create: () => ({ element: setupPanel.element, onShow: setupPanel.onShow }),
             },
           ]
@@ -316,7 +319,7 @@ export function createProjectWorkspace(
       setChildren(
         errorBanner,
         h('span', {}, formatError(error)),
-        buildButton(t('projects.workspace.dismiss'), () => (errorBanner.hidden = true), { variant: 'quiet' }),
+        buildButton(text('projects.workspace.dismiss'), () => (errorBanner.hidden = true), { variant: 'quiet' }),
       );
       errorBanner.hidden = false;
     }

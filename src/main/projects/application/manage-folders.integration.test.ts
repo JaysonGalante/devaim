@@ -6,6 +6,7 @@ import { setImmediate } from 'node:timers/promises';
 import { createGitCli } from '#main/integrations/git-cli.ts';
 import type { Project, ProjectFolder, ScheduledTask } from '#shared/contract';
 import { UserFacingError } from '#shared/errors.ts';
+import { createTextRenderer } from '#shared/i18n/render-text.ts';
 import { createRecordingWatcher, createScriptedConfirmation, createTestCollection, createTestSettings } from '#test-support/fakes.ts';
 import { generateProject } from '#test-support/generators/project.ts';
 import { generateScheduledTask } from '#test-support/generators/scheduled-task.ts';
@@ -94,6 +95,11 @@ function addProject(
 
 function addUncommittedChanges(project: Project, count: number): void {
   for (let index = 1; index <= count; index++) fs.writeFileSync(path.join(project.worktreePath, `draft-${index}.md`), 'draft\n');
+}
+
+function listLostChangeLines(setup: FolderDeletionSetup): string[] {
+  const lostChanges = setup.dependencies.confirmation.requests[0]?.details?.at(-1);
+  return lostChanges ? createTextRenderer('en')(lostChanges).split('\n') : [];
 }
 
 describe('createFolder', () => {
@@ -229,8 +235,11 @@ describe('deleteFolder', () => {
           { key: 'projects.deleteFolder.alsoDeletesSubfolders', params: { count: 2 } },
           { key: 'projects.deleteFolder.uncommittedProjects', params: {} },
           {
-            key: 'projects.deleteFolder.uncommittedList',
-            params: { projects: `${bugProject.issue.title} (2 changes)\n${firstPathsProject.issue.title} (1 change)` },
+            items: [
+              { key: 'projects.deleteFolder.projectChanges', params: { title: bugProject.issue.title, count: 2 } },
+              { key: 'projects.deleteFolder.projectChange', params: { title: firstPathsProject.issue.title } },
+            ],
+            separator: '\n',
           },
         ],
         confirmLabel: { key: 'projects.deleteFolder.deleteAndLose', params: {} },
@@ -251,8 +260,8 @@ describe('deleteFolder', () => {
 
       await deleteFolder(setup.dependencies, paths.id);
 
-      const listedLines = String(setup.dependencies.confirmation.requests[0]?.details?.at(-1)?.params.projects).split('\n');
-      assert.equal(listedLines?.length, 11);
+      const listedLines = listLostChangeLines(setup);
+      assert.equal(listedLines.length, 11);
       assert.equal(listedLines.at(-1), expectedLastLine);
     },
   );
@@ -267,7 +276,7 @@ describe('deleteFolder', () => {
     await deleteFolder(setup.dependencies, paths.id);
 
     assert.deepEqual(
-      String(setup.dependencies.confirmation.requests[0]?.details?.at(-1)?.params.projects).split('\n').sort(),
+      listLostChangeLines(setup).sort(),
       [
         'Bulk unlock (1 change)',
         `CSV invite · ${firstProject.branch} (1 change)`,
@@ -303,7 +312,7 @@ describe('deleteFolder', () => {
       { key: 'projects.deleteFolder.deletesProject', params: {} },
       { key: 'projects.deleteFolder.alsoDeletesSubfolder', params: {} },
       { key: 'projects.deleteFolder.uncommittedProject', params: {} },
-      { key: 'projects.deleteFolder.uncommittedList', params: { projects: `${project.issue.title} (1 change)` } },
+      { items: [{ key: 'projects.deleteFolder.projectChange', params: { title: project.issue.title } }], separator: '\n' },
     ]);
   });
 

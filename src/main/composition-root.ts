@@ -2,8 +2,6 @@ import os from 'node:os';
 import path from 'node:path';
 import { type BrowserWindow, app, clipboard, powerMonitor, safeStorage, shell } from 'electron';
 import type { AppNotification, DevaimEvents, Project, ProjectFolder, ScheduledTask, SkillSync } from '#shared/contract';
-import type { TranslatableText } from '#shared/errors.ts';
-import { translate } from '#shared/i18n/translate.ts';
 import { resolveOpencodeConfigDirectory } from './agents/domain/opencode-config-directory.ts';
 import { createAgentInstructionsFile } from './agents/infrastructure/agent-instructions-file.ts';
 import { createConfluenceMirror } from './confluence/infrastructure/confluence-mirror.ts';
@@ -68,7 +66,7 @@ export function createDependencies({
 }) {
   const userDataPath = (...segments: string[]) => path.join(app.getPath('userData'), ...segments);
   const system = createSystemGateway();
-  const translateText = ({ key, params }: TranslatableText) => translate(settings.fetchAppLanguage(), key, params);
+  const fetchLanguage = () => settings.fetchAppLanguage();
   const notify = <Event extends keyof DevaimEvents>(event: Event, payload: DevaimEvents[Event]) => {
     if (!window.isDestroyed()) window.webContents.send(event, payload);
   };
@@ -80,7 +78,7 @@ export function createDependencies({
   });
   const desktopNotifier = createDesktopNotifier({
     window,
-    translateText,
+    fetchLanguage,
     onOpen: (notification) => notify('notificationOpened', notification),
   });
   const notificationDependencies = { settings, notifications, desktopNotifier, notify };
@@ -169,7 +167,7 @@ export function createDependencies({
       binaryPath: opencodeBinaryPath,
       logDirectory: () => userDataPath('task-runs'),
       environment: providerEnvironment,
-      translateText,
+      fetchLanguage,
     }),
     googleCloud,
     clipboard: { readText: () => clipboard.readText() },
@@ -177,7 +175,7 @@ export function createDependencies({
       baseUrl: process.env.DEVAIM_OPENROUTER_URL || OPENROUTER_URL,
       openBrowser: (url) => shell.openExternal(url),
     }),
-    confirmation: createConfirmationDialog(window, translateText),
+    confirmation: createConfirmationDialog(window, fetchLanguage),
     accounts: { claude, github, trello, figma, fetchGoogleCloudAccounts: googleCloud.fetchAccounts },
     variables: process.env,
     claudeConnection: createClaudeConnectionState(),

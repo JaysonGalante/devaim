@@ -1,4 +1,4 @@
-import type { TranslatableText } from '../errors.ts';
+import type { TranslatableText } from '../i18n/text.ts';
 
 export const NOTIFICATION_KINDS = ['scheduled-task', 'investigation-done', 'agent-done', 'error', 'update-available'] as const;
 

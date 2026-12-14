@@ -5,7 +5,7 @@ import type { SettingsStore } from '#main/settings/application/ports.ts';
 import type { Confirmation } from '#main/shared/infrastructure/confirmation-dialog.ts';
 import type { SystemGateway } from '#main/shared/infrastructure/system.ts';
 import type { ImportItem, ImportItemId, ImportResult, ImportScan } from '#shared/contract';
-import { text } from '#shared/errors.ts';
+import { text } from '#shared/i18n/text.ts';
 import { IMPORT_ITEMS, appendImportedInstructions, buildPermissionRules, convertClaudeAgent } from '../domain/claude-import.ts';
 
 export interface OrchestratorSnapshot {

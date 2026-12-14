@@ -1,4 +1,4 @@
-import type { MessageKey } from '#shared/i18n/translate.ts';
+import type { MessageKey } from '#shared/i18n/text.ts';
 import type { McpConfig } from './opencode-config.ts';
 
 export interface RecommendedConnector {

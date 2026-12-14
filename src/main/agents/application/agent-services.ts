@@ -2,7 +2,8 @@ import fs from 'node:fs';
 import type { ProjectRepository } from '#main/projects/application/ports.ts';
 import type { Confirmation } from '#main/shared/infrastructure/confirmation-dialog.ts';
 import type { McpServerSummary, ModelInfo, ModelList, OllamaStatus, PullProgress, PullResult, SessionSummary } from '#shared/contract';
-import { UserFacingError, text } from '#shared/errors.ts';
+import { UserFacingError } from '#shared/errors.ts';
+import { type Text, text } from '#shared/i18n/text.ts';
 import { type TurnedOffSwitch, canBeFreeModel, findTurnedOffSwitch } from '#shared/turned-off-models.ts';
 import { findProviderLabel } from '../domain/model-providers.ts';
 import { buildMcpServerSummaries } from '../domain/connectors.ts';
@@ -129,7 +130,7 @@ export async function listSessionHistory({ settings, opencode, projects }: Servi
   }));
 }
 
-export async function deleteSession(dependencies: ServiceDependencies, sessionId: string, title: string): Promise<boolean> {
+export async function deleteSession(dependencies: ServiceDependencies, sessionId: string, title: Text): Promise<boolean> {
   const isConfirmed = await dependencies.confirmation.confirm({
     message: text('settings.history.deleteConfirm', { title }),
     details: [text('settings.history.deleteDetails')],

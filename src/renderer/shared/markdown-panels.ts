@@ -1,14 +1,16 @@
 import { Crepe } from '@milkdown/crepe';
 import type { ListenerManager } from '@milkdown/kit/plugin/listener';
 import { replaceAll } from '@milkdown/kit/utils';
+import { UserFacingError } from '#shared/errors.ts';
+import { type Text, text } from '#shared/i18n/text.ts';
 import { devaim } from './api.ts';
 import { buildCodeBlockTheme, followCodeBlockTheme } from './code-block-theme.ts';
 import { onDevaimFileChanged, watchDevaimFile } from './devaim-file-feed.ts';
-import { type Child, buildButton, buildMutedText, buildToolbar, h, setChildren } from './dom.ts';
+import { type Child, buildButton, buildMutedText, buildToolbar, h, setChildren, setText } from './dom.ts';
 import { formatError } from './format.ts';
-import { t } from './i18n.ts';
 import { renderMarkdown, routeLinksToBrowser } from './markdown.ts';
 import type { Panel } from './panel.ts';
+import { renderText } from './render-text.ts';
 
 export interface MarkdownEditor extends Panel {
   saveChanges(): Promise<void>;
@@ -25,8 +27,8 @@ export function createMarkdownFilePanel({
 }: {
   projectId: string;
   fileName: string;
-  title: string;
-  emptyText: string;
+  title: Text | string;
+  emptyText: Text | string;
   actions?: Child[];
 }): Panel {
   const article = h('article', { class: 'markdown-body' });
@@ -54,13 +56,13 @@ export function createMarkdownEditor({
 }: {
   projectId: string;
   fileName: string;
-  placeholder: string;
+  placeholder: Text | string;
   onSaved?: () => void;
   resolveImageUrl?: (url: string) => string;
   uploadImage?: (file: File) => Promise<string>;
 }): MarkdownEditor {
   const editorRoot = h('div', { class: 'doc-editor-root' });
-  const saveState = h('span', { class: 'muted', role: 'status' }, t('shared.markdown.loading'));
+  const saveState = h('span', { class: 'muted', role: 'status' }, text('shared.markdown.loading'));
   const conflictBanner = h('div', { class: 'banner', hidden: true });
   const element = h(
     'div',
@@ -77,7 +79,7 @@ export function createMarkdownEditor({
   let unsubscribe: (() => void) | null = null;
   let stopFollowingTheme: (() => void) | null = null;
   let agentContent: string | null = null;
-  mount().catch((error: unknown) => setSaveState(t('shared.markdown.openFailed', { error: formatError(error) })));
+  mount().catch((error: unknown) => setSaveState(text('shared.markdown.openFailed', { error: formatError(error) })));
   return { element, dispose, saveChanges };
 
   async function mount(): Promise<void> {
@@ -88,7 +90,7 @@ export function createMarkdownEditor({
       defaultValue: savedMarkdown,
       features: { [Crepe.Feature.TopBar]: true, [Crepe.Feature.Latex]: false },
       featureConfigs: {
-        [Crepe.Feature.Placeholder]: { text: placeholder },
+        [Crepe.Feature.Placeholder]: { text: renderText(placeholder) },
         [Crepe.Feature.CodeMirror]: { theme: buildCodeBlockTheme() },
         [Crepe.Feature.ImageBlock]: { proxyDomURL: resolveImageUrl, onUpload: uploadImage },
       },
@@ -103,7 +105,7 @@ export function createMarkdownEditor({
     await crepe.create();
     stopFollowingTheme = followCodeBlockTheme(crepe);
     unsubscribe = onDevaimFileChanged(projectId, fileName, handleFileChange);
-    setSaveState(t('shared.markdown.saved'));
+    setSaveState(text('shared.markdown.saved'));
   }
 
   async function dispose(): Promise<void> {
@@ -117,14 +119,14 @@ export function createMarkdownEditor({
 
   async function saveChanges(): Promise<void> {
     editorListener?.flush();
-    if (agentContent !== null) throw new Error(t('shared.markdown.agentChangedHint'));
+    if (agentContent !== null) throw new UserFacingError('shared.markdown.agentChangedHint');
     clearTimeout(saveTimer);
     if (editorMarkdown !== savedMarkdown) await writeMarkdown();
   }
 
   function scheduleSave(): void {
     if (editorMarkdown === savedMarkdown) return;
-    setSaveState(t('shared.markdown.unsaved'));
+    setSaveState(text('shared.markdown.unsaved'));
     clearTimeout(saveTimer);
     if (agentContent === null) saveTimer = setTimeout(save, SAVE_DELAY_MS);
   }
@@ -138,23 +140,23 @@ export function createMarkdownEditor({
     try {
       await devaim.writeDevaimFile(projectId, fileName, markdown);
     } catch (error) {
-      const message = t('shared.markdown.saveFailed', { error: formatError(error) });
-      setSaveState(message);
-      throw new Error(message);
+      const failure = new UserFacingError('shared.markdown.saveFailed', { error: formatError(error) });
+      setSaveState(failure.text);
+      throw failure;
     }
     savedMarkdown = markdown;
-    setSaveState(editorMarkdown === savedMarkdown ? t('shared.markdown.saved') : t('shared.markdown.unsaved'));
+    setSaveState(editorMarkdown === savedMarkdown ? text('shared.markdown.saved') : text('shared.markdown.unsaved'));
     onSaved?.();
   }
 
   function handleFileChange(content: string | null): void {
     editorListener?.flush();
     if (content === null || content === savedMarkdown || content === editorMarkdown) return;
-    if (editorMarkdown === savedMarkdown) loadFileContent(content, t('shared.markdown.updatedByAgent'));
+    if (editorMarkdown === savedMarkdown) loadFileContent(content, text('shared.markdown.updatedByAgent'));
     else showConflict(content);
   }
 
-  function loadFileContent(content: string, state: string): void {
+  function loadFileContent(content: string, state: Text | string): void {
     if (!crepe) return;
     clearTimeout(saveTimer);
     agentContent = null;
@@ -170,10 +172,10 @@ export function createMarkdownEditor({
     agentContent = content;
     setChildren(
       conflictBanner,
-      h('span', {}, t('shared.markdown.agentChanged')),
-      buildButton(t('shared.markdown.loadAgentVersion'), () => loadFileContent(content, t('shared.markdown.agentVersionLoaded'))),
+      h('span', {}, text('shared.markdown.agentChanged')),
+      buildButton(text('shared.markdown.loadAgentVersion'), () => loadFileContent(content, text('shared.markdown.agentVersionLoaded'))),
       buildButton(
-        t('shared.markdown.keepMine'),
+        text('shared.markdown.keepMine'),
         () => {
           agentContent = null;
           conflictBanner.hidden = true;
@@ -185,7 +187,7 @@ export function createMarkdownEditor({
     conflictBanner.hidden = false;
   }
 
-  function setSaveState(state: string): void {
-    saveState.textContent = state;
+  function setSaveState(state: Text | string): void {
+    setText(saveState, state);
   }
 }

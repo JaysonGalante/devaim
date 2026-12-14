@@ -1,6 +1,6 @@
 import type { SettingsStore } from '#main/settings/application/ports.ts';
 import type { AssignedIssues, AssignedSource, Issue } from '#shared/contract';
-import { decodeErrorMessage, encodeErrorMessage } from '#shared/errors.ts';
+import { describeError } from '#shared/errors.ts';
 import { parseIssueReference } from '../domain/issue-reference.ts';
 import type { GithubIssueGateway, TrelloCardGateway } from './ports.ts';
 
@@ -28,5 +28,5 @@ export async function fetchAssignedIssues({ github, trello }: Omit<IssueDependen
 
 function buildSourceResult(result: PromiseSettledResult<AssignedSource['items']>): AssignedSource {
   if (result.status === 'fulfilled') return { items: result.value, error: null };
-  return { items: [], error: decodeErrorMessage(encodeErrorMessage(result.reason)) };
+  return { items: [], error: describeError(result.reason) };
 }

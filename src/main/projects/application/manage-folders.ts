@@ -4,8 +4,8 @@ import type { SettingsStore } from '#main/settings/application/ports.ts';
 import type { Confirmation, ConfirmationRequest } from '#main/shared/infrastructure/confirmation-dialog.ts';
 import { stopProjectTerminals } from '#main/terminals/application/project-terminals.ts';
 import type { FolderChanges, FolderDeletion, FolderDraft, Project, ProjectDeletionFailure, ProjectFolder } from '#shared/contract';
-import { type TranslatableText, decodeErrorMessage, encodeErrorMessage, text } from '#shared/errors.ts';
-import { type Language, translate } from '#shared/i18n/translate.ts';
+import { describeError } from '#shared/errors.ts';
+import { type TranslatableText, joinTexts, text } from '#shared/i18n/text.ts';
 import { assertFolderMove, buildFolder, buildFolderName, listFolderIdsDeepestFirst } from '../domain/project-folder.ts';
 import { type StoppedProjectDeletionDependencies, deleteStoppedProject } from './delete-stopped-project.ts';
 import type { FolderRepository, ProjectTaskProcesses, ProjectTasks, ProjectTerminals } from './ports.ts';
@@ -14,7 +14,7 @@ const MAX_LISTED_PROJECTS = 10;
 
 interface FolderDependencies extends StoppedProjectDeletionDependencies {
   folders: FolderRepository;
-  settings: Pick<SettingsStore, 'fetch' | 'fetchAppLanguage'>;
+  settings: Pick<SettingsStore, 'fetch'>;
   terminals: ProjectTerminals;
   tasks: ProjectTasks;
   taskProcesses: ProjectTaskProcesses;
@@ -54,7 +54,7 @@ export async function deleteFolder(dependencies: FolderDependencies, folderId: s
   const folderIds = listFolderIdsDeepestFirst(dependencies.folders.fetchAll(), folderId);
   const projectsInside = await fetchProjectsInside(dependencies, folderIds);
   const isConfirmed = await dependencies.confirmation.confirm(
-    buildDeletionConfirmation(dependencies.settings.fetchAppLanguage(), { folder, subfolderCount: folderIds.length - 1, projectsInside }),
+    buildDeletionConfirmation({ folder, subfolderCount: folderIds.length - 1, projectsInside }),
   );
   if (!isConfirmed) return null;
 
@@ -92,10 +92,15 @@ async function countUncommittedFiles({ worktrees }: FolderDependencies, project:
   }
 }
 
-function buildDeletionConfirmation(
-  language: Language,
-  { folder, subfolderCount, projectsInside }: { folder: ProjectFolder; subfolderCount: number; projectsInside: ProjectInside[] },
-): ConfirmationRequest {
+function buildDeletionConfirmation({
+  folder,
+  subfolderCount,
+  projectsInside,
+}: {
+  folder: ProjectFolder;
+  subfolderCount: number;
+  projectsInside: ProjectInside[];
+}): ConfirmationRequest {
   if (subfolderCount === 0 && projectsInside.length === 0) {
     return { message: text('projects.deleteFolder.confirm', { name: folder.name }), confirmLabel: text('projects.deleteFolder.delete') };
   }
@@ -110,7 +115,7 @@ function buildDeletionConfirmation(
             uncommittedProjects.length === 1
               ? text('projects.deleteFolder.uncommittedProject')
               : text('projects.deleteFolder.uncommittedProjects'),
-            text('projects.deleteFolder.uncommittedList', { projects: listUncommittedProjects(language, uncommittedProjects).join('\n') }),
+            joinTexts(listUncommittedProjects(uncommittedProjects), '\n'),
           ]
         : []),
     ],
@@ -128,23 +133,19 @@ function describeSubfolderCount(count: number, { hasProjects }: { hasProjects: b
   return count === 1 ? text('projects.deleteFolder.alsoDeletesSubfolder') : text('projects.deleteFolder.alsoDeletesSubfolders', { count });
 }
 
-function listUncommittedProjects(language: Language, uncommittedProjects: ProjectInside[]): string[] {
-  const lines = uncommittedProjects
-    .slice(0, MAX_LISTED_PROJECTS)
-    .map((projectInside) => describeUncommittedProject(language, projectInside));
+function listUncommittedProjects(uncommittedProjects: ProjectInside[]): TranslatableText[] {
+  const lines = uncommittedProjects.slice(0, MAX_LISTED_PROJECTS).map(describeUncommittedProject);
   const otherCount = uncommittedProjects.length - MAX_LISTED_PROJECTS;
   if (otherCount <= 0) return lines;
   const otherLine =
     otherCount === 1 ? text('projects.deleteFolder.oneMoreProject') : text('projects.deleteFolder.moreProjects', { count: otherCount });
-  return [...lines, translate(language, otherLine.key, otherLine.params)];
+  return [...lines, otherLine];
 }
 
-function describeUncommittedProject(language: Language, { name, uncommittedCount }: ProjectInside): string {
-  const line =
-    uncommittedCount === 1
-      ? text('projects.deleteFolder.projectChange', { title: name })
-      : text('projects.deleteFolder.projectChanges', { title: name, count: uncommittedCount });
-  return translate(language, line.key, line.params);
+function describeUncommittedProject({ name, uncommittedCount }: ProjectInside): TranslatableText {
+  return uncommittedCount === 1
+    ? text('projects.deleteFolder.projectChange', { title: name })
+    : text('projects.deleteFolder.projectChanges', { title: name, count: uncommittedCount });
 }
 
 async function deleteProjectsInside(dependencies: FolderDependencies, projectsInside: ProjectInside[]): Promise<ProjectDeletionFailure[]> {
@@ -161,7 +162,7 @@ async function deleteProjectsInside(dependencies: FolderDependencies, projectsIn
         projectId: project.id,
         name,
         explanation: await explainDeletionFailure(dependencies, project, { isForced }),
-        error: decodeErrorMessage(encodeErrorMessage(error)),
+        error: describeError(error),
       });
     }
   }

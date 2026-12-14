@@ -1,5 +1,4 @@
-import type { TranslatableText } from '../errors.ts';
-import type { MessageKey } from '../i18n/translate.ts';
+import type { MessageKey, Text, TranslatableText } from '../i18n/text.ts';
 
 export interface ModelInfo {
   id: string;
@@ -12,7 +11,7 @@ export interface ModelList {
   models: ModelInfo[];
   areModelsListed: boolean;
   disabledProviderIds: string[];
-  providerLabels: Record<string, TranslatableText>;
+  providerLabels: Record<string, Text>;
   areFreeModelsEnabled: boolean;
 }
 
@@ -29,7 +28,7 @@ export interface ConnectorSummary {
 
 export interface ReviewSummary {
   id: string;
-  label: TranslatableText;
+  label: Text;
   focus: MessageKey;
   isAvailable: boolean;
 }

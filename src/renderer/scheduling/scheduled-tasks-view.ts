@@ -1,11 +1,11 @@
 import { devaim } from '#renderer/shared/api.ts';
-import { type Tone, buildButton, buildCard, buildPill, buildViewHeader, h, setChildren } from '#renderer/shared/dom.ts';
+import { type Tone, buildButton, buildCard, buildPill, buildViewHeader, h, setChildren, setText } from '#renderer/shared/dom.ts';
 import { formatDateTime, formatError, formatRelativeTime } from '#renderer/shared/format.ts';
-import { t } from '#renderer/shared/i18n.ts';
 import { fetchModels, onModelsChanged } from '#renderer/shared/model-catalog.ts';
 import type { View } from '#renderer/shared/sectioned-view.ts';
 import { describeTurnedOffModel } from '#renderer/shared/turned-off-model.ts';
 import type { ModelList, Project, TaskRunStatus, TaskView } from '#shared/contract';
+import { type Text, text } from '#shared/i18n/text.ts';
 import { describeSchedule } from './schedule-format.ts';
 import { openTaskDialog } from './task-dialog.ts';
 
@@ -28,9 +28,9 @@ export function createScheduledTasksView({ getProjects }: { getProjects(): Proje
   const list = h('div', { class: 'task-list' });
   const errorArea = h('p', { class: 'form-error', role: 'alert', hidden: true });
   const logTitle = h('span');
-  const logView = h('pre', { class: 'log-view', tabindex: '0', 'aria-label': t('scheduling.tasks.logLabel') });
+  const logView = h('pre', { class: 'log-view', tabindex: '0', 'aria-label': text('scheduling.tasks.logLabel') });
   const logCard = buildCard(
-    { title: logTitle, actions: [buildButton(t('common.close'), () => (logCard.hidden = true), { variant: 'quiet' })] },
+    { title: logTitle, actions: [buildButton(text('common.close'), () => (logCard.hidden = true), { variant: 'quiet' })] },
     logView,
   );
   logCard.hidden = true;
@@ -38,9 +38,9 @@ export function createScheduledTasksView({ getProjects }: { getProjects(): Proje
     'section',
     { class: 'tasks-view', hidden: true },
     buildViewHeader({
-      title: t('common.scheduledTasks'),
-      description: t('scheduling.tasks.description'),
-      actions: [buildButton(t('scheduling.tasks.newTask'), () => editTask(null), { variant: 'primary', size: 'regular' })],
+      title: text('common.scheduledTasks'),
+      description: text('scheduling.tasks.description'),
+      actions: [buildButton(text('scheduling.tasks.newTask'), () => editTask(null), { variant: 'primary', size: 'regular' })],
     }),
     h('div', { class: 'panel-scroll tasks-body' }, errorArea, list, logCard),
   );
@@ -81,69 +81,72 @@ export function createScheduledTasksView({ getProjects }: { getProjects(): Proje
   }
 
   function render(): void {
-    setChildren(list, tasks.length === 0 ? h('p', { class: 'empty-state' }, t('scheduling.tasks.empty')) : tasks.map(buildTaskCard));
+    setChildren(list, tasks.length === 0 ? h('p', { class: 'empty-state' }, text('scheduling.tasks.empty')) : tasks.map(buildTaskCard));
   }
 
   function buildTaskCard(task: TaskView): HTMLElement {
     const project = getProjects().find((candidate) => candidate.id === task.projectId);
     const { lastRun } = task;
     const location = project
-      ? t('scheduling.tasks.runsInProject', { title: project.issue.title })
+      ? text('scheduling.tasks.runsInProject', { title: project.issue.title })
       : task.projectId
-        ? t('scheduling.tasks.runsInDeletedProject')
-        : t('scheduling.tasks.runsInRepository');
+        ? text('scheduling.tasks.runsInDeletedProject')
+        : text('scheduling.tasks.runsInRepository');
     return h(
       'article',
       { class: `card task-card${task.isEnabled ? '' : ' is-paused'}` },
       h(
         'div',
         { class: 'task-main' },
-        h('h3', { class: 'card-title' }, task.name, task.isEnabled ? null : buildPill(t('scheduling.tasks.paused'))),
+        h('h3', { class: 'card-title' }, task.name, task.isEnabled ? null : buildPill(text('scheduling.tasks.paused'))),
         h('p', {}, describeSchedule(task.schedule)),
         h(
           'p',
           { class: 'muted' },
           location,
-          task.model ? ` · ${task.model}${task.variant ? ` (${t('scheduling.tasks.effort', { variant: task.variant })})` : ''}` : '',
-          task.isAutoApproved ? ` · ${t('scheduling.tasks.autoApproves')}` : '',
+          task.model
+            ? [` · ${task.model}`, task.variant ? [' (', text('scheduling.tasks.effort', { variant: task.variant }), ')'] : '']
+            : '',
+          task.isAutoApproved ? [' · ', text('scheduling.tasks.autoApproves')] : '',
         ),
         buildTurnedOffWarning(task),
       ),
       h(
         'dl',
         { class: 'task-facts' },
-        h('dt', {}, t('scheduling.tasks.nextRun')),
+        h('dt', {}, text('scheduling.tasks.nextRun')),
         h(
           'dd',
           {},
-          task.nextRunAt ? `${formatDateTime(task.nextRunAt)} (${formatRelativeTime(task.nextRunAt)})` : t('scheduling.tasks.none'),
+          task.nextRunAt ? [formatDateTime(task.nextRunAt), ' (', formatRelativeTime(task.nextRunAt), ')'] : text('scheduling.tasks.none'),
         ),
-        h('dt', {}, t('scheduling.tasks.lastRun')),
+        h('dt', {}, text('scheduling.tasks.lastRun')),
         h(
           'dd',
           {},
           lastRun
             ? [
                 buildPill(describeRunStatus(lastRun.status), RUN_STATUS_TONES[lastRun.status]),
-                ` ${formatRelativeTime(lastRun.startedAt ?? lastRun.scheduledFor ?? '')}`,
+                ' ',
+                formatRelativeTime(lastRun.startedAt ?? lastRun.scheduledFor ?? ''),
               ]
-            : t('scheduling.tasks.never'),
+            : text('scheduling.tasks.never'),
         ),
       ),
       h(
         'div',
         { class: 'task-actions' },
-        buildButton(t('scheduling.tasks.runNow'), () => runNow(task), {
+        buildButton(text('scheduling.tasks.runNow'), () => runNow(task), {
           disabled: lastRun?.status === 'running' || startingTaskIds.has(task.id),
         }),
         buildButton(
-          task.isEnabled ? t('scheduling.tasks.pause') : t('scheduling.tasks.resume'),
+          task.isEnabled ? text('scheduling.tasks.pause') : text('scheduling.tasks.resume'),
           () => perform(async () => upsertTask(await devaim.updateTask(task.id, { isEnabled: !task.isEnabled }))),
           { variant: 'quiet' },
         ),
-        buildButton(t('common.edit'), () => editTask(task), { variant: 'quiet' }),
-        buildButton(t('scheduling.tasks.log'), () => showLog(task), { variant: 'quiet', disabled: !lastRun?.logPath }),
-        buildButton(t('common.delete'), () => perform(() => deleteTask(task)), { variant: 'danger-quiet' }),
+        buildButton(text('common.edit'), () => editTask(task), { variant: 'quiet' }),
+        buildButton(text('scheduling.tasks.log'), () => showLog(task), { variant: 'quiet', disabled: !lastRun?.logPath }),
+        buildButton(text('common.delete'), () => perform(() => deleteTask(task)), { variant: 'danger-quiet' }),
       ),
     );
   }
@@ -179,8 +182,8 @@ export function createScheduledTasksView({ getProjects }: { getProjects(): Proje
   async function showLog(task: TaskView): Promise<void> {
     logTaskId = task.id;
     const log = await devaim.readTaskLog(task.id);
-    logTitle.textContent = t('scheduling.tasks.lastRunTitle', { name: task.name });
-    logView.textContent = log === null ? t('scheduling.tasks.noLog') : log.replace(ANSI_ESCAPE, '');
+    setText(logTitle, text('scheduling.tasks.lastRunTitle', { name: task.name }));
+    setText(logView, log === null ? text('scheduling.tasks.noLog') : log.replace(ANSI_ESCAPE, ''));
     logCard.hidden = false;
   }
 
@@ -189,25 +192,25 @@ export function createScheduledTasksView({ getProjects }: { getProjects(): Proje
     try {
       await action();
     } catch (error) {
-      errorArea.textContent = formatError(error);
+      setText(errorArea, formatError(error));
       errorArea.hidden = false;
     }
   }
 }
 
-function describeRunStatus(status: TaskRunStatus): string {
+function describeRunStatus(status: TaskRunStatus): Text {
   switch (status) {
     case 'running':
-      return t('common.running');
+      return text('common.running');
     case 'succeeded':
-      return t('scheduling.tasks.succeeded');
+      return text('scheduling.tasks.succeeded');
     case 'failed':
-      return t('scheduling.tasks.failed');
+      return text('scheduling.tasks.failed');
     case 'missed':
-      return t('scheduling.tasks.missed');
+      return text('scheduling.tasks.missed');
     case 'interrupted':
-      return t('scheduling.tasks.interrupted');
+      return text('scheduling.tasks.interrupted');
     case 'stopped':
-      return t('scheduling.tasks.stopped');
+      return text('scheduling.tasks.stopped');
   }
 }

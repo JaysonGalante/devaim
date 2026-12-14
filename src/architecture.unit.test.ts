@@ -7,6 +7,23 @@ import { fileURLToPath } from 'node:url';
 const REPO_DIRECTORY = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SOURCE_FOLDERS = ['src', 'test', 'scripts'];
 const IMPORT_SPECIFIER = /(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g;
+const I18N_BRICK = 'src/shared/i18n/';
+const LOCALE_FOLDER = 'src/shared/i18n/locales/';
+const TEXT_RENDERER_MODULES = ['src/shared/i18n/render-text.ts', 'src/renderer/shared/render-text.ts'];
+const IMPORT_ALIASES = listImportAliases();
+const TEXT_RENDERING = /(?<![\w.$'"`])(?:translate|createTextRenderer|renderEnglish|renderText)\b/;
+const TRANSLATION_CALL = /(?<![\w.$'"`])t\(/;
+const TEXT_RENDERERS: Record<string, string> = {
+  'src/renderer/shared/render-text.ts': 'holds the renderer of the window language',
+  'src/renderer/shared/dom.ts': 'h(), setText(), setAttributeText() and updateText() put the texts in the window',
+  'src/renderer/shared/filter-by-query.ts': 'matches the query against the texts as the user reads them',
+  'src/renderer/shared/markdown-panels.ts': 'the Markdown editor takes its placeholder as a string',
+  'src/main/notifications/infrastructure/desktop-notifier.ts': 'shows the desktop notifications',
+  'src/main/shared/infrastructure/confirmation-dialog.ts': 'shows the native confirmation dialog',
+  'src/main/scheduling/infrastructure/task-process-runner.ts': 'writes the run logs the user reads',
+  'src/main/agents/domain/reviews.ts': 'writes the review prompt in English, for the model',
+  'src/main/projects/domain/project-brief.ts': 'writes the agent brief in English, for the model',
+};
 
 describe('imports', () => {
   it('keep relative paths inside their context', () => {
@@ -67,6 +84,42 @@ describe('imports', () => {
   });
 });
 
+describe('wordings', () => {
+  it('are read from the locale files by the i18n brick only', () => {
+    const imports = listImports();
+
+    const localeImports = imports.filter(
+      ({ file, specifier }) => isLocaleFile(resolveImport(file, specifier)) && !file.startsWith(I18N_BRICK),
+    );
+
+    assert.deepEqual(localeImports, []);
+  });
+
+  it('become text in the app only in the allowed building blocks, while tests may render keys to find texts on screen', () => {
+    const appFiles = listAppFiles();
+
+    const renderingFiles = appFiles.filter((file) => isRenderingTexts(file) && !(file in TEXT_RENDERERS));
+
+    assert.deepEqual(renderingFiles, []);
+  });
+
+  it('allow only the building blocks that still render texts', () => {
+    const allowedFiles = Object.keys(TEXT_RENDERERS);
+
+    const idleFiles = allowedFiles.filter((file) => !isRenderingTexts(file));
+
+    assert.deepEqual(idleFiles, []);
+  });
+
+  it('are never translated by a t() call in the app, tests apart', () => {
+    const appFiles = listAppFiles();
+
+    const translatingFiles = appFiles.filter((file) => TRANSLATION_CALL.test(readFile(file)));
+
+    assert.deepEqual(translatingFiles, []);
+  });
+});
+
 function listImports(): Array<{ file: string; specifier: string }> {
   return SOURCE_FOLDERS.flatMap((folder) => listTypeScriptFiles(folder)).flatMap((file) =>
     [...fs.readFileSync(path.join(REPO_DIRECTORY, file), 'utf8').matchAll(IMPORT_SPECIFIER)].map(([, specifier = '']) => ({
@@ -74,6 +127,39 @@ function listImports(): Array<{ file: string; specifier: string }> {
       specifier,
     })),
   );
+}
+
+function isLocaleFile(target: string): boolean {
+  return target.startsWith(LOCALE_FOLDER) && target.endsWith('.json');
+}
+
+function isRenderingTexts(file: string): boolean {
+  const content = readFile(file);
+  const importsRenderer = [...content.matchAll(IMPORT_SPECIFIER)].some(([, specifier = '']) =>
+    TEXT_RENDERER_MODULES.includes(resolveImport(file, specifier)),
+  );
+  return importsRenderer || TEXT_RENDERING.test(content);
+}
+
+function resolveImport(file: string, specifier: string): string {
+  if (specifier.startsWith('.')) return resolveRelative(file, specifier);
+  const alias = IMPORT_ALIASES.find(({ prefix }) => specifier.startsWith(prefix));
+  return alias ? `${alias.folder}${specifier.slice(alias.prefix.length)}` : specifier;
+}
+
+function listImportAliases(): Array<{ prefix: string; folder: string }> {
+  const { imports } = JSON.parse(readFile('package.json')) as { imports: Record<string, string | null> };
+  return Object.entries(imports).flatMap(([alias, target]) =>
+    alias.endsWith('/*') && target ? [{ prefix: alias.slice(0, -1), folder: path.posix.normalize(target.slice(0, -1)) }] : [],
+  );
+}
+
+function listAppFiles(): string[] {
+  return listTypeScriptFiles('src').filter((file) => !isTest(file) && !file.startsWith(I18N_BRICK));
+}
+
+function readFile(file: string): string {
+  return fs.readFileSync(path.join(REPO_DIRECTORY, file), 'utf8');
 }
 
 function listTypeScriptFiles(folder: string): string[] {
