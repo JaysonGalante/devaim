@@ -92,11 +92,12 @@ p {
   white-space: nowrap;
 }
 
-.button:hover:not(:disabled) {
+.button:hover:not(:disabled, [aria-disabled='true']) {
   background: var(--bg-hover);
 }
 
-.button:disabled {
+.button:disabled,
+.button[aria-disabled='true'] {
   opacity: 0.5;
   cursor: default;
 }
@@ -107,7 +108,7 @@ p {
   color: #fff;
 }
 
-.button-primary:hover:not(:disabled) {
+.button-primary:hover:not(:disabled, [aria-disabled='true']) {
   border-color: var(--accent-strong-hover);
   background: var(--accent-strong-hover);
 }
@@ -1670,6 +1671,37 @@ p {
 .switch-row {
   flex-direction: row;
   align-items: center;
+}
+
+.update-summary {
+  font-weight: 600;
+}
+
+.update-release {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.update-notes {
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+
+.update-notes > :first-child {
+  margin-top: 0;
+}
+
+.update-notes > :last-child {
+  margin-bottom: 0;
+}
+
+.update-notes h4 {
+  margin: 14px 0 6px;
+  font-size: 14px;
+  font-weight: 600;
 }
 
 .memory-browser {

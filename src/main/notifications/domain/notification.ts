@@ -62,6 +62,15 @@ export function buildAgentEventNotificationDraft(project: Project, event: AgentE
   };
 }
 
+export function buildUpdateAvailableNotificationDraft(version: string): NotificationDraft {
+  return {
+    target: { kind: 'settings', sectionId: 'about' },
+    kind: 'update-available',
+    title: text('devaim {version} is out', { version }),
+    body: text('See what changed and install it in Settings → About.'),
+  };
+}
+
 export function buildSetupFailedNotificationDraft(project: Project): NotificationDraft {
   return {
     target: { kind: 'project', projectId: project.id },

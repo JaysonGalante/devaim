@@ -13,6 +13,7 @@
 | Language and agents | The language of the app and of the agents, the default model, and auto mode for new projects.                                   |
 | Repository          | The main clone, the worktree folder, the base branch and the setup command.                                                     |
 | Import              | Bring your setup from Claude Code.                                                                                              |
+| About               | See the version of devaim, check for a new release and install it.                                                              |
 
 ## Connect a model provider
 
@@ -104,6 +105,21 @@ See the **Notifications** page of the help.
 ## Import from Claude Code
 
 devaim scans your Claude Code setup and lists what it found: memories, global instructions, MCP servers, command permissions, custom commands, subagents, plugin skills, effort and auto mode. Select what you want, then click **Import the selected items**. devaim adds what is missing to the global OpenCode config and to its own settings. It never overwrites what exists.
+
+## About and updates
+
+![Settings → About with a new release, what changed and Download and install](../images/en/settings-about.png)
+
+**Settings → About** shows the version of devaim you use. devaim checks for a new release at start and once a day, with the sign-in of your GitHub CLI (`gh`). When it finds one, a notification tells you: click it to open **Settings → About**.
+
+1. Open **Settings → About**. **Check now** checks at once.
+2. When a new release is out, read what changed under its version.
+3. Click **Download and install**. devaim downloads the installer of your system, checks its size, then opens it: the DMG on macOS, the `.deb` on Ubuntu.
+4. Install it, then restart devaim. When devaim runs as an AppImage, devaim shows the new AppImage in its folder instead: replace your devaim AppImage with this one, then restart devaim.
+
+Turn off **Check for updates automatically** to stop the checks at start and every day. **Check now** still works.
+
+The releases live in a private repository, so the check needs the GitHub CLI, signed in to an account that can read it. When `gh` is missing or signed out, or when your account cannot read the repository, **Settings → About** says so, with no error notification.
 
 ## Where your data lives
 

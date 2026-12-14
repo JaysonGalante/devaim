@@ -19,10 +19,11 @@ devaim tells you when work ends or fails, so you can do something else while the
 | Investigation done | The agent marks a bug investigation as done.                                      |
 | Agent finished     | The agent of a project waits for you, while devaim is not in front.               |
 | Errors             | A setup, a scheduled run or an agent fails, or a run stops because devaim closed. |
+| New release        | The automatic check finds a new version of devaim.                                |
 
 ## Where notifications appear
 
-- **System notification**: only when the devaim window is not in front. Click it to open the project or the scheduled tasks.
+- **System notification**: only when the devaim window is not in front. Click it to open the project, the scheduled tasks or **Settings → About**.
 - **Bell**: next to **Projects**, with the number of notifications you have not read. It keeps the last 100. New notifications stay marked as unread until you close the list. Click one to open what it is about, or **Clear** to empty the list.
 
 ## Choose your notifications

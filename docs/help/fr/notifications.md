@@ -19,10 +19,11 @@ devaim vous prévient quand un travail se termine ou échoue : vous pouvez fair
 | Investigation terminée | L'agent marque une investigation de bug comme terminée.                                                         |
 | Agent terminé          | L'agent d'un projet vous attend, alors que devaim n'est pas au premier plan.                                    |
 | Erreurs                | Une installation, une exécution planifiée ou un agent échoue, ou une exécution s'arrête car devaim a été fermé. |
+| Nouvelle version       | La vérification automatique trouve une nouvelle version de devaim.                                              |
 
 ## Où apparaissent les notifications
 
-- **Notification système** : seulement quand la fenêtre de devaim n'est pas au premier plan. Cliquez dessus pour ouvrir le projet ou les tâches planifiées.
+- **Notification système** : seulement quand la fenêtre de devaim n'est pas au premier plan. Cliquez dessus pour ouvrir le projet, les tâches planifiées ou **Paramètres → À propos**.
 - **Cloche** : à côté de **Projets**, avec le nombre de notifications non lues. Elle garde les 100 dernières. Les nouvelles notifications restent non lues jusqu'à ce que vous fermiez la liste. Cliquez sur l'une d'elles pour ouvrir ce qu'elle concerne, ou sur **Effacer** pour vider la liste.
 
 ## Choisir vos notifications

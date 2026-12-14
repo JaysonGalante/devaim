@@ -9,6 +9,7 @@ const KIND_TEXTS: Record<NotificationKind, { label: string; hint: string }> = {
   'investigation-done': { label: 'Investigation done', hint: 'When the agent marks a bug investigation as done.' },
   'agent-done': { label: 'Agent finished', hint: 'When a project agent waits for you, while devaim is not in front.' },
   error: { label: 'Errors', hint: 'When a setup, a scheduled run or an agent fails.' },
+  'update-available': { label: 'New release', hint: 'When the automatic check finds a new version of devaim.' },
 };
 
 export function createNotificationsSection(context: SettingsContext): Panel {

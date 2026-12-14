@@ -10,7 +10,7 @@ export interface Section {
 
 export interface View {
   element: HTMLElement;
-  show(): void;
+  show(sectionId?: string): void;
   hide(): void;
 }
 
@@ -43,9 +43,9 @@ export function createSectionedView({
 
   return {
     element,
-    show() {
+    show(sectionId = activeSectionId) {
       element.hidden = false;
-      activate(activeSectionId);
+      activate(sectionId);
     },
     hide() {
       element.hidden = true;

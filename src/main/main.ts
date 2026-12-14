@@ -9,6 +9,7 @@ import { isWebUrl } from './shared/infrastructure/external-url.ts';
 import { loadLoginShellPath } from './shared/infrastructure/system.ts';
 import { buildTitleBarOptions } from './shared/infrastructure/title-bar.ts';
 import { buildUnpackedAppPath } from './shared/infrastructure/unpacked-app-path.ts';
+import { startUpdateCheck } from './updates/application/check-for-update.ts';
 
 const isHeadless = process.env.DEVAIM_HEADLESS === '1';
 
@@ -32,6 +33,7 @@ app.whenReady().then(() => {
   });
   startTaskScheduler(dependencies);
   startCoreSkillSync(dependencies);
+  window.webContents.once('did-finish-load', () => startUpdateCheck(dependencies));
   app.on('before-quit', () => {
     dependencies.terminals.stopAll();
     dependencies.devaimWatcher.unwatchAll();

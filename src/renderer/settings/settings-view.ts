@@ -3,6 +3,7 @@ import { buildViewHeader } from '#renderer/shared/dom.ts';
 import { t } from '#renderer/shared/i18n.ts';
 import { type View, createSectionedView } from '#renderer/shared/sectioned-view.ts';
 import type { ProjectTypeLabels, Settings } from '#shared/contract';
+import { createAboutSection } from './about-section.ts';
 import { createAccountsSection } from './accounts-section.ts';
 import { createAgentsSection } from './agents-section.ts';
 import { createConnectorsSection } from './connectors-section.ts';
@@ -52,6 +53,7 @@ export function createSettingsView({
       { id: 'agents', label: t('Language and agents'), create: () => createAgentsSection(context) },
       { id: 'repository', label: t('Repository'), create: () => createRepositorySection(context) },
       { id: 'import', label: t('Import'), create: () => createImportSection(context) },
+      { id: 'about', label: t('About'), create: () => createAboutSection(context) },
     ],
   });
 }

@@ -6,6 +6,7 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 
 ### Added
 
+- **Settings → About** shows the version of devaim and says when a new release is out, with what changed. devaim checks at start and once a day with your `gh` sign-in, unless you turn the check off, and notifies each new version once. **Download and install** downloads the installer of your system, checks its size and opens it.
 - A fourth project type, **Free project**, for any other work: a spike, a refactor, a chore or a question. It starts from an issue, a card or only a title, and its agent asks you what you want, with no fixed method.
 - devaim runs on Ubuntu 24.04 (x64), with an AppImage and a `.deb` in each release. It installs the Google Cloud CLI and Ollama the Linux way, and keeps tokens in the system keyring.
 - **Settings → Skills** sets the core skills of each project type, each used for the brief or as a review of feature projects. A skill comes from the project's repository, a GitHub folder or a Claude Code plugin. devaim checks the GitHub skills at start and every 6 hours, and downloads them again when they change.

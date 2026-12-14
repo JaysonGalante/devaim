@@ -34,6 +34,7 @@ import type {
 import type { TaskFields, TaskView } from './scheduling.ts';
 import type { Settings, SettingsChanges } from './settings.ts';
 import type { TerminalDataEvent, TerminalExitEvent, TerminalStartRequest, TerminalStartResult } from './terminals.ts';
+import type { UpdateNextStep, UpdateState } from './updates.ts';
 
 export interface AppState {
   settings: Settings;
@@ -121,6 +122,9 @@ export interface InvokeApi {
   removeCoreSkill(skillId: string): Promise<CoreSkillView[]>;
   setCoreSkillEnabled(skillId: string, isEnabled: boolean): Promise<CoreSkillView[]>;
   syncCoreSkills(): Promise<CoreSkillView[]>;
+  fetchUpdateState(): Promise<UpdateState>;
+  checkForUpdate(): Promise<UpdateState>;
+  downloadUpdate(): Promise<UpdateNextStep>;
 }
 
 export interface SendApi {
@@ -138,6 +142,7 @@ export interface DevaimEvents {
   notificationAdded: AppNotification;
   notificationOpened: AppNotification;
   coreSkillsSynced: { checkedAt: string };
+  updateChecked: UpdateState;
 }
 
 export type EventApi = {
@@ -224,6 +229,9 @@ const INVOKE_METHOD_SET: Record<keyof InvokeApi, true> = {
   removeCoreSkill: true,
   setCoreSkillEnabled: true,
   syncCoreSkills: true,
+  fetchUpdateState: true,
+  checkForUpdate: true,
+  downloadUpdate: true,
 };
 const SEND_METHOD_SET: Record<keyof SendApi, true> = { writeTerminal: true, resizeTerminal: true };
 const EVENT_SET: Record<keyof DevaimEvents, true> = {
@@ -236,6 +244,7 @@ const EVENT_SET: Record<keyof DevaimEvents, true> = {
   notificationAdded: true,
   notificationOpened: true,
   coreSkillsSynced: true,
+  updateChecked: true,
 };
 
 export const INVOKE_METHODS = Object.keys(INVOKE_METHOD_SET) as Array<keyof InvokeApi>;

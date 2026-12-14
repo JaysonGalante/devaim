@@ -94,6 +94,17 @@ export async function launchDevaim({
         shownNotifications.push(this);
       };
     });
+    await app.evaluate(({ shell }) => {
+      const openedPaths: string[] = [];
+      Object.assign(globalThis, { openedPaths });
+      shell.openPath = async (filePath: string) => {
+        openedPaths.push(filePath);
+        return '';
+      };
+      shell.showItemInFolder = (filePath: string) => {
+        openedPaths.push(filePath);
+      };
+    });
     page = await app.firstWindow();
     page.setDefaultTimeout(STEP_TIMEOUT_MS);
     await page.getByRole('navigation', { name: translate(language, 'Projects') }).waitFor();
@@ -134,6 +145,14 @@ async function closeApp(app: ElectronApplication): Promise<void> {
   const appProcess = app.process();
   await Promise.race([app.close(), new Promise((resolve) => setTimeout(resolve, CLOSE_TIMEOUT_MS))]);
   if (appProcess.exitCode === null) appProcess.kill('SIGKILL');
+}
+
+export function listOpenedPaths(app: ElectronApplication): Promise<string[]> {
+  return app.evaluate(() => (globalThis as unknown as { openedPaths: string[] }).openedPaths);
+}
+
+export function countShownNotifications(app: ElectronApplication): Promise<number> {
+  return app.evaluate(() => (globalThis as unknown as { shownNotifications: unknown[] }).shownNotifications.length);
 }
 
 export async function answerNextConfirmation(app: ElectronApplication, isConfirmed: boolean): Promise<void> {

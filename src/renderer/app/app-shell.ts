@@ -46,9 +46,10 @@ export async function startApp(root: HTMLElement): Promise<void> {
     Object.values(views).map((view) => view.element),
   );
   const notificationCenter = createNotificationCenter({
-    canOpen: ({ target }) => target.kind === 'scheduled-tasks' || appState.projects.some((project) => project.id === target.projectId),
+    canOpen: ({ target }) => target.kind !== 'project' || appState.projects.some((project) => project.id === target.projectId),
     onOpen: ({ target }) => {
       if (target.kind === 'scheduled-tasks') select('tasks');
+      else if (target.kind === 'settings') select('settings', target.sectionId);
       else if (appState.projects.some((project) => project.id === target.projectId)) select(target.projectId);
     },
   });
@@ -71,13 +72,13 @@ export async function startApp(root: HTMLElement): Promise<void> {
     return appState.projects[0]?.id ?? null;
   }
 
-  function select(nextSelection: Selection): void {
+  function select(nextSelection: Selection, sectionId?: string): void {
     selection = nextSelection;
     storeValue(SELECTION_KEY, selection);
     renderSidebar();
     welcome.hidden = selection !== null;
     for (const [name, view] of Object.entries(views)) {
-      if (name === selection) view.show();
+      if (name === selection) view.show(sectionId);
       else view.hide();
     }
     for (const [projectId, workspace] of workspaces) if (projectId !== selection) workspace.hide();

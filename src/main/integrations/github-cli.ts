@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { runCommand } from '#main/shared/infrastructure/run-command.ts';
 import { isCommandInstalled } from '#main/shared/infrastructure/system.ts';
+import type { DownloadedAsset, LatestReleaseAnswer } from '#main/updates/application/ports.ts';
 import type { AssignedItem, Issue, PullRequest } from '#shared/contract';
 import { UserFacingError } from '#shared/errors.ts';
 
@@ -12,6 +13,8 @@ const PULL_REQUEST_FIELDS = 'number,title,headRefName,baseRefName,url,isDraft,re
 const MAX_PULL_REQUESTS = 100;
 const EXECUTABLE_MODE = '100755';
 const SYMBOLIC_LINK_MODE = '120000';
+const SIGNED_OUT_HINT = 'gh auth login';
+const NOT_FOUND_ERROR = '(HTTP 404)';
 
 interface GithubIssue {
   number: number;
@@ -29,6 +32,13 @@ interface GithubTree {
 
 interface GithubBlob {
   content: string;
+}
+
+interface GithubRelease {
+  tag_name: string;
+  body: string | null;
+  html_url: string;
+  assets: Array<{ name: string; size: number }>;
 }
 
 interface GithubSearchResult {
@@ -123,6 +133,43 @@ export function createGithubCli() {
     },
 
     downloadFolder: downloadGithubFolder,
+
+    async fetchLatestRelease(repo: string): Promise<LatestReleaseAnswer> {
+      try {
+        const release = await runGhJson<GithubRelease>(['api', `repos/${repo}/releases/latest`]);
+        return {
+          status: 'found',
+          release: {
+            tag: release.tag_name,
+            version: release.tag_name.replace(/^v/, ''),
+            notes: release.body ?? '',
+            url: release.html_url,
+            assets: release.assets.map(({ name, size }) => ({ name, size })),
+          },
+        };
+      } catch (error) {
+        const message = error instanceof Error ? error.message : '';
+        if (message.includes(SIGNED_OUT_HINT)) return { status: 'signed-out' };
+        if (message.includes(NOT_FOUND_ERROR)) return { status: 'no-access' };
+        throw error;
+      }
+    },
+
+    async downloadReleaseAsset({
+      repo,
+      tag,
+      assetName,
+      directory,
+    }: {
+      repo: string;
+      tag: string;
+      assetName: string;
+      directory: string;
+    }): Promise<DownloadedAsset> {
+      await runCommand('gh', ['release', 'download', tag, '--repo', repo, '--pattern', assetName, '--dir', directory, '--clobber']);
+      const filePath = path.join(directory, assetName);
+      return { filePath, size: fs.statSync(filePath).size };
+    },
   };
 }
 

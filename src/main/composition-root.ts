@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { type BrowserWindow, app, clipboard, safeStorage, shell } from 'electron';
+import { type BrowserWindow, app, clipboard, powerMonitor, safeStorage, shell } from 'electron';
 import type { AppNotification, DevaimEvents, Project, ProjectFolder, ScheduledTask, SkillSync } from '#shared/contract';
 import type { TranslatableText } from '#shared/errors.ts';
 import { translate } from '#shared/i18n/translate.ts';
@@ -32,6 +32,8 @@ import { createDesktopNotifier } from './notifications/infrastructure/desktop-no
 import { createBundledSkills } from './skills/infrastructure/bundled-skills.ts';
 import { createCoreSkillStore } from './skills/infrastructure/core-skill-store.ts';
 import { createSyncedSkillFolders } from './skills/infrastructure/synced-skill-folders.ts';
+import { createInstallerFiles } from './updates/infrastructure/installer-files.ts';
+import { createUpdateCheckStore } from './updates/infrastructure/update-check-store.ts';
 
 export type Dependencies = ReturnType<typeof createDependencies>;
 
@@ -109,6 +111,17 @@ export function createDependencies(window: BrowserWindow, opencodeBinaryPath: st
     githubFolders: github,
     bundledSkills: createBundledSkills({ appPath: () => app.getAppPath() }),
     pluginSkills: claude,
+    releases: github,
+    updateChecks: createUpdateCheckStore({ filePath: () => userDataPath('update-check.json') }),
+    currentVersion: app.getVersion(),
+    now: () => new Date(),
+    power: { onResume: (listener: () => void) => powerMonitor.on('resume', listener) },
+    installerFiles: createInstallerFiles({
+      directory: () => userDataPath('updates'),
+      shell,
+      runningAppImagePath: process.env.APPIMAGE ?? null,
+    }),
+    installTarget: { platform: process.platform, isAppImage: process.platform === 'linux' && Boolean(process.env.APPIMAGE) },
     agentEventPluginUrl: writeAgentEventPlugin(userDataPath('opencode-plugins', 'devaim-agent-events.js')),
     projects,
     folders: createJsonCollection<ProjectFolder>({

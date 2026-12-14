@@ -26,6 +26,7 @@ const EDITABLE_SETTING_NAMES: Record<keyof EditableSettings, true> = {
   vertexProjectId: true,
   vertexLocation: true,
   mutedNotificationKinds: true,
+  isUpdateCheckAutomatic: true,
 };
 
 export const DEFAULT_VERTEX_LOCATION = 'global';
@@ -61,6 +62,7 @@ export function buildEditableSettings(stored: StoredSettings, environment: Setti
       stored.vertexProjectId ?? environment.variables.GOOGLE_VERTEX_PROJECT ?? environment.variables.GOOGLE_CLOUD_PROJECT ?? '',
     vertexLocation: stored.vertexLocation || environment.variables.GOOGLE_VERTEX_LOCATION || DEFAULT_VERTEX_LOCATION,
     mutedNotificationKinds: stored.mutedNotificationKinds ?? [],
+    isUpdateCheckAutomatic: stored.isUpdateCheckAutomatic ?? true,
   };
 }
 

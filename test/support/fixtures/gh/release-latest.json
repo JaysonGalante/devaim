@@ -1,0 +1,13 @@
+{
+  "tag_name": "v{version}",
+  "name": "devaim {version}",
+  "html_url": "https://github.com/JaysonGalante/devaim/releases/tag/v{version}",
+  "draft": false,
+  "prerelease": false,
+  "body": "**Every ticket, right on target.**\n\n### Added\n\n- **Settings → About** says when a new release is out, and opens its installer.\n\n### Fixed\n\n- The bell counts only the notifications you have not read.",
+  "assets": [
+    { "name": "devaim-{version}-arm64.dmg", "size": 205612277, "content_type": "application/x-apple-diskimage" },
+    { "name": "devaim-{version}-x86_64.AppImage", "size": 205612277, "content_type": "application/octet-stream" },
+    { "name": "devaim_{version}_amd64.deb", "size": 205612277, "content_type": "application/vnd.debian.binary-package" }
+  ]
+}

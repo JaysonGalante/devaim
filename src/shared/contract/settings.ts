@@ -20,6 +20,7 @@ export interface EditableSettings {
   vertexProjectId: string;
   vertexLocation: string;
   mutedNotificationKinds: NotificationKind[];
+  isUpdateCheckAutomatic: boolean;
 }
 
 export interface Settings extends EditableSettings {

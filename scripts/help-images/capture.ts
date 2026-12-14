@@ -12,6 +12,7 @@ import {
 } from '#e2e-support/project-steps.ts';
 import { addCoreSkillInSettings, openSettingsSection } from '#e2e-support/settings-steps.ts';
 import { LANGUAGES, type Language } from '#shared/i18n/translate.ts';
+import { NEWER_VERSION } from '#test-support/fake-release.ts';
 import { DEMO_CONTENT } from './demo-content.ts';
 
 const IMAGE_DIRECTORY = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'docs', 'help', 'images');
@@ -207,6 +208,13 @@ async function captureLanguage(language: Language): Promise<void> {
     await page.getByText('acme/skills', { exact: false }).first().waitFor();
     await page.locator('.settings-section .card').first().locator('summary').click();
     await capture('settings-skills', page.locator('.settings-section .card').first());
+    await devaim.app.evaluate((_electron, version) => {
+      process.env.DEVAIM_FAKE_RELEASE_VERSION = version;
+    }, NEWER_VERSION);
+    await openSettingsSection(devaim, t('About'));
+    await page.getByRole('button', { name: t('Check now') }).click();
+    await page.getByText(t('devaim {version} is out.', { version: NEWER_VERSION })).waitFor();
+    await capture('settings-about');
   } finally {
     await devaim.close();
   }

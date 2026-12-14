@@ -54,6 +54,8 @@ import {
   syncCoreSkills,
 } from '#main/skills/application/manage-core-skills.ts';
 import { sendToAgent, startTerminal } from '#main/terminals/application/project-terminals.ts';
+import { checkForUpdate, fetchUpdateState } from '#main/updates/application/check-for-update.ts';
+import { downloadUpdate } from '#main/updates/application/download-update.ts';
 import type { InvokeHandlers } from '#shared/contract';
 
 export function buildInvokeHandlers(dependencies: Dependencies): InvokeHandlers {
@@ -84,6 +86,9 @@ export function buildInvokeHandlers(dependencies: Dependencies): InvokeHandlers 
     removeCoreSkill: (skillId) => removeCoreSkill(dependencies, skillId),
     setCoreSkillEnabled: (skillId, isEnabled) => setCoreSkillEnabled(dependencies, skillId, isEnabled),
     syncCoreSkills: () => syncCoreSkills(dependencies),
+    fetchUpdateState: () => fetchUpdateState(dependencies),
+    checkForUpdate: () => checkForUpdate(dependencies),
+    downloadUpdate: () => downloadUpdate(dependencies),
     createFolder: (draft) => createFolder(dependencies, draft),
     updateFolder: (folderId, changes) => updateFolder(dependencies, folderId, changes),
     deleteFolder: (folderId) => deleteFolder(dependencies, folderId),

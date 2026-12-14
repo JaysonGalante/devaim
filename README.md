@@ -76,7 +76,7 @@ src/
   main/                the Electron main process
     <context>/         agents, confluence, design, git, issues, memories, migration,
                        notifications, projects, scheduling, settings, skills, terminals,
-                       and shared (the adapters every context uses)
+                       updates, and shared (the adapters every context uses)
       domain/          pure rules, no I/O
       application/     use cases and the ports they need
       infrastructure/  the adapters of the ports: files, keychain, pty

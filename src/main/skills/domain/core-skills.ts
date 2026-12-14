@@ -1,4 +1,5 @@
 import { isProjectType } from '#main/projects/domain/project-types.ts';
+import { DEVAIM_REPOSITORY } from '#main/shared/domain/devaim-repository.ts';
 import type { CoreSkill, CoreSkillDraft, ProjectType, SkillSource, SkillUsage } from '#shared/contract';
 import { UserFacingError } from '#shared/errors.ts';
 
@@ -10,8 +11,6 @@ const SKILL_NAME = new RegExp(`^${SKILL_NAME_PATTERN}$`);
 const GITHUB_REPO = /^[\w.-]+\/[\w.-]+$/;
 const GIT_REF = /^[\w./-]*$/;
 const SOURCE_KINDS: Array<SkillSource['kind']> = ['repository', 'github', 'plugin'];
-
-const DEVAIM_REPOSITORY = 'JaysonGalante/devaim';
 const USAGES: SkillUsage[] = ['brief', 'review'];
 
 export const BUILT_IN_SKILLS: CoreSkill[] = [

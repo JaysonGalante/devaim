@@ -9,6 +9,11 @@ const RELATIVE_TIME_UNITS: Array<[Intl.RelativeTimeFormatUnit, number]> = [
 ];
 const relativeTimeFormat = new Intl.RelativeTimeFormat(getLanguage(), { numeric: 'auto' });
 const CLOCK_SKEW_SECONDS = 1;
+const FILE_SIZE_UNITS: Array<[string, number]> = [
+  ['gigabyte', 1e9],
+  ['megabyte', 1e6],
+  ['kilobyte', 1e3],
+];
 
 export function formatError(error: unknown): string {
   return translateText(decodeErrorMessage(error instanceof Error ? error.message : String(error)));
@@ -34,6 +39,11 @@ export function formatDateTime(isoDate: string): string {
     hour: '2-digit',
     minute: '2-digit',
   });
+}
+
+export function formatFileSize(bytes: number): string {
+  const [unit, unitBytes] = FILE_SIZE_UNITS.find(([, size]) => bytes >= size) ?? ['byte', 1];
+  return new Intl.NumberFormat(getLanguage(), { style: 'unit', unit, maximumSignificantDigits: 3 }).format(bytes / unitBytes);
 }
 
 export function formatIssueReference(issue: IssueSummary): string {

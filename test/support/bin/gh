@@ -1,6 +1,11 @@
 #!/bin/bash
 fixtures="$(cd "$(dirname "$0")/../fixtures/gh" && pwd)"
 repo_root="$(cd "$(dirname "$0")/../../.." && pwd)"
+if [ "$DEVAIM_FAKE_GH_SIGNED_OUT" = "1" ]; then
+  echo "To get started with GitHub CLI, please run:  gh auth login" >&2
+  echo "Alternatively, populate the GH_TOKEN environment variable with a GitHub API authentication token." >&2
+  exit 4
+fi
 case "$1 $2" in
   "issue view") cat "$fixtures/issue-$3.json" ;;
   "search issues") cat "$fixtures/assigned.json" ;;
@@ -34,6 +39,36 @@ case "$1 $2" in
   "api repos/JaysonGalante/devaim/git/blobs/"*)
     file="${2##*/}"; file="${file//\~//}"
     echo "{\"content\":\"$(base64 < "$repo_root/$file" | tr -d '\n')\"}" ;;
+  "api repos/JaysonGalante/devaim/releases/latest")
+    if [ "$DEVAIM_FAKE_GH_NO_ACCESS" = "1" ]; then echo "gh: Not Found (HTTP 404)" >&2; exit 1; fi
+    node -e '
+      const fs = require("node:fs"); const path = require("node:path");
+      const [fixtures, repoRoot] = process.argv.slice(1);
+      const version = process.env.DEVAIM_FAKE_RELEASE_VERSION || require(path.join(repoRoot, "package.json")).version;
+      const announcedSize = Number(process.env.DEVAIM_FAKE_RELEASE_ASSET_SIZE);
+      const release = JSON.parse(fs.readFileSync(path.join(fixtures, "release-latest.json"), "utf8").replaceAll("{version}", version));
+      console.log(JSON.stringify({ ...release, assets: release.assets.map((asset) => ({ ...asset, size: announcedSize || asset.size })) }));
+    ' "$fixtures" "$repo_root" ;;
   "api repos/"*) echo "gh: Not Found (HTTP 404)" >&2; exit 1 ;;
+  "release download")
+    version="${DEVAIM_FAKE_RELEASE_VERSION:-$(node -p 'require(process.argv[1]).version' "$repo_root/package.json")}"
+    if [ "$3" != "v$version" ]; then echo "release not found" >&2; exit 1; fi
+    shift 3
+    while [ $# -gt 0 ]; do
+      case "$1" in
+        --pattern) pattern="$2"; shift 2 ;;
+        --dir) directory="$2"; shift 2 ;;
+        *) shift ;;
+      esac
+    done
+    node -e '
+      const fs = require("node:fs"); const path = require("node:path");
+      const [fixtures, version, pattern, directory] = process.argv.slice(1);
+      const release = JSON.parse(fs.readFileSync(path.join(fixtures, "release-latest.json"), "utf8").replaceAll("{version}", version));
+      const asset = release.assets.find(({ name }) => name === pattern);
+      if (!asset) { console.error("no assets match the file pattern"); process.exit(1); }
+      fs.writeFileSync(path.join(directory, pattern), "");
+      fs.truncateSync(path.join(directory, pattern), asset.size);
+    ' "$fixtures" "$version" "$pattern" "$directory" ;;
   *) echo "gh test double: unknown command $*" >&2; exit 1 ;;
 esac

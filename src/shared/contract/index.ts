@@ -10,3 +10,4 @@ export * from './scheduling.ts';
 export * from './settings.ts';
 export * from './skills.ts';
 export * from './terminals.ts';
+export * from './updates.ts';

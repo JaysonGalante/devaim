@@ -13,6 +13,7 @@
 | Langue et agents        | La langue de l'application et des agents, le modèle par défaut, et le mode auto des nouveaux projets.                                                  |
 | Dépôt                   | Le clone principal, le dossier des worktrees, la branche de base et la commande d'installation.                                                        |
 | Import                  | Récupérer votre configuration Claude Code.                                                                                                             |
+| À propos                | Voir la version de devaim, rechercher une nouvelle version et l'installer.                                                                             |
 
 ## Connecter un fournisseur de modèles
 
@@ -104,6 +105,21 @@ Voir la page **Notifications** de l'aide.
 ## Importer depuis Claude Code
 
 devaim analyse votre configuration Claude Code et liste ce qu'il a trouvé : mémoires, instructions globales, serveurs MCP, permissions de commandes, commandes personnalisées, sous-agents, skills de plugins, effort et mode auto. Cochez ce que vous voulez, puis cliquez sur **Importer les éléments cochés**. devaim ajoute ce qui manque à la configuration globale d'OpenCode et à ses propres paramètres. Il n'écrase jamais l'existant.
+
+## À propos et mises à jour
+
+![Paramètres → À propos avec une nouvelle version, ses nouveautés et Télécharger et installer](../images/fr/settings-about.png)
+
+**Paramètres → À propos** affiche la version de devaim que vous utilisez. devaim recherche une nouvelle version au démarrage puis une fois par jour, avec la connexion de votre CLI GitHub (`gh`). Quand il en trouve une, une notification vous prévient : cliquez dessus pour ouvrir **Paramètres → À propos**.
+
+1. Ouvrez **Paramètres → À propos**. **Vérifier** vérifie tout de suite.
+2. Quand une nouvelle version est disponible, lisez ses nouveautés sous son numéro.
+3. Cliquez sur **Télécharger et installer**. devaim télécharge le programme d'installation de votre système, vérifie sa taille, puis l'ouvre : le DMG sous macOS, le `.deb` sous Ubuntu.
+4. Installez-le, puis redémarrez devaim. Quand devaim tourne en AppImage, il affiche la nouvelle AppImage dans son dossier à la place : remplacez votre AppImage de devaim par celle-ci, puis redémarrez devaim.
+
+Désactivez **Rechercher les mises à jour automatiquement** pour arrêter les vérifications au démarrage et chaque jour. **Vérifier** marche toujours.
+
+Les versions sont dans un dépôt privé : la vérification a donc besoin de la CLI GitHub, connectée à un compte qui peut le lire. Quand `gh` manque ou n'est pas connecté, ou quand votre compte ne peut pas lire le dépôt, **Paramètres → À propos** le dit, sans notification d'erreur.
 
 ## Où sont vos données
 

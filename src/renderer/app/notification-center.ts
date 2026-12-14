@@ -11,6 +11,7 @@ const KIND_TONES: Record<NotificationKind, string> = {
   'investigation-done': 'success',
   'agent-done': 'neutral',
   error: 'danger',
+  'update-available': 'accent',
 };
 
 export function createNotificationCenter({
