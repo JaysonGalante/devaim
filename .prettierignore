@@ -3,3 +3,4 @@ release
 node_modules
 src/shared/i18n/locales/fr.ts
 package-lock.json
+skills/mirrored/*/
