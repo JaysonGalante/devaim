@@ -1,9 +1,10 @@
 import path from 'node:path';
 import { BrowserWindow, app, shell } from 'electron';
-import { createDependencies } from './composition-root.ts';
+import { createAppSettings, createDependencies } from './composition-root.ts';
 import { buildInvokeHandlers } from './interface/invoke-handlers.ts';
 import { registerIpc } from './interface/register-ipc.ts';
 import { startTaskScheduler } from './scheduling/application/scheduled-tasks.ts';
+import { applyThemeSource, computeWindowBackgroundColor } from './settings/infrastructure/window-theme.ts';
 import { startCoreSkillSync } from './skills/application/sync-core-skills.ts';
 import { isWebUrl } from './shared/infrastructure/external-url.ts';
 import { loadLoginShellPath } from './shared/infrastructure/system.ts';
@@ -21,8 +22,10 @@ if (process.env.DEVAIM_EXTRA_PATH) process.env.PATH = `${process.env.DEVAIM_EXTR
 
 app.whenReady().then(() => {
   if (!app.isPackaged) app.dock?.setIcon(path.join(app.getAppPath(), 'build', 'icon.png'));
+  const settings = createAppSettings();
+  applyThemeSource(settings.fetchTheme());
   const window = createMainWindow();
-  const dependencies = createDependencies(window, resolveOpencodeBinary());
+  const dependencies = createDependencies({ window, settings, opencodeBinaryPath: resolveOpencodeBinary() });
   registerIpc({
     invokeHandlers: buildInvokeHandlers(dependencies),
     sendHandlers: {
@@ -50,7 +53,7 @@ function createMainWindow(): BrowserWindow {
     height: 920,
     minWidth: 980,
     minHeight: 620,
-    backgroundColor: '#1e1f22',
+    backgroundColor: computeWindowBackgroundColor(),
     ...buildTitleBarOptions(process.platform),
     webPreferences: {
       preload: path.join(app.getAppPath(), 'dist', 'preload.cjs'),

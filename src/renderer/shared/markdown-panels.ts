@@ -1,6 +1,7 @@
 import { Crepe } from '@milkdown/crepe';
 import { replaceAll } from '@milkdown/kit/utils';
 import { devaim } from './api.ts';
+import { buildCodeBlockTheme, followCodeBlockTheme } from './code-block-theme.ts';
 import { onDevaimFileChanged, watchDevaimFile } from './devaim-file-feed.ts';
 import { type Child, buildButton, buildMutedText, buildToolbar, h, setChildren } from './dom.ts';
 import { formatError } from './format.ts';
@@ -64,6 +65,7 @@ export function createMarkdownEditor({
   let editorMarkdown = '';
   let saveTimer: ReturnType<typeof setTimeout> | undefined;
   let unsubscribe: (() => void) | null = null;
+  let stopFollowingTheme: (() => void) | null = null;
   mount().catch((error: unknown) => setSaveState(t('Could not open the file: {error}', { error: formatError(error) })));
   return { element, dispose };
 
@@ -74,7 +76,10 @@ export function createMarkdownEditor({
       root: editorRoot,
       defaultValue: savedMarkdown,
       features: { [Crepe.Feature.TopBar]: true, [Crepe.Feature.Latex]: false },
-      featureConfigs: { [Crepe.Feature.Placeholder]: { text: placeholder } },
+      featureConfigs: {
+        [Crepe.Feature.Placeholder]: { text: placeholder },
+        [Crepe.Feature.CodeMirror]: { theme: buildCodeBlockTheme() },
+      },
     });
     crepe.on((listener) =>
       listener.markdownUpdated((_context, markdown) => {
@@ -83,6 +88,7 @@ export function createMarkdownEditor({
       }),
     );
     await crepe.create();
+    stopFollowingTheme = followCodeBlockTheme(crepe);
     unsubscribe = onDevaimFileChanged(projectId, fileName, handleFileChange);
     setSaveState(t('Saved'));
   }
@@ -91,6 +97,7 @@ export function createMarkdownEditor({
     clearTimeout(saveTimer);
     if (editorMarkdown !== savedMarkdown) await save();
     unsubscribe?.();
+    stopFollowingTheme?.();
     await crepe?.destroy();
   }
 

@@ -128,7 +128,7 @@ async function runCase(devaim: DevaimSession, reviewCase: ReviewCase, outputDire
   return { ...reviewCase, isIssueTest: reviewCase.isIssueTest ?? false, error, screenshots };
 }
 
-async function runAccessibilityCheck(devaim: DevaimSession, selector: string): Promise<AccessibilityViolation[]> {
+export async function runAccessibilityCheck(devaim: DevaimSession, selector: string): Promise<AccessibilityViolation[]> {
   await devaim.page.evaluate(AXE_SOURCE);
   return devaim.page.evaluate(
     async ({ target, tags }) => {

@@ -32,7 +32,7 @@ async function captureLanguage(language: Language): Promise<void> {
   fs.mkdirSync(directory, { recursive: true });
   const devaim = await launchDevaim({
     language,
-    settings: { vertexProjectId: 'acme-ai-platform' },
+    settings: { vertexProjectId: 'acme-ai-platform', theme: 'dark' },
     userDataFiles: {
       'scheduled-tasks.json': [
         {

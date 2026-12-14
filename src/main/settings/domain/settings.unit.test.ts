@@ -24,6 +24,28 @@ describe('buildEditableSettings', () => {
   });
 });
 
+describe('buildEditableSettings for the theme', () => {
+  const environment = { homedir: '/h', locale: 'en-US', variables: {} };
+
+  it('follows the system by default', () => {
+    const settings = buildEditableSettings({}, environment);
+
+    assert.equal(settings.theme, 'system');
+  });
+
+  itParam('keeps the ${value} theme the user chose', ['dark', 'light'] as const, (theme) => {
+    const settings = buildEditableSettings({ theme }, environment);
+
+    assert.equal(settings.theme, theme);
+  });
+
+  it('follows the system when the saved theme is unknown', () => {
+    const settings = buildEditableSettings({ theme: 'sepia' } as never, environment);
+
+    assert.equal(settings.theme, 'system');
+  });
+});
+
 describe('buildEditableSettings for Vertex AI', () => {
   itParam(
     'uses ${value.label}',

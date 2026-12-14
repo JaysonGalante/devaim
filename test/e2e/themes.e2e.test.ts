@@ -1,0 +1,102 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { after, describe, it } from 'node:test';
+import { type DevaimSession, launchDevaim, readFirstWindowBackground } from './support/launch-devaim.ts';
+import { createProjectFromAssignedIssue, findSidebarProject, startNewProject } from './support/project-steps.ts';
+import { chooseTheme } from './support/settings-steps.ts';
+
+type Scheme = 'dark' | 'light';
+
+const BACKGROUNDS = { dark: 'rgb(30, 31, 34)', light: 'rgb(247, 248, 250)' };
+const WINDOW_BACKGROUNDS = { dark: '#1E1F22', light: '#F7F8FA' };
+const TEXT_COLORS = { dark: 'rgb(223, 225, 229)', light: 'rgb(31, 35, 40)' };
+const BUG_ISSUE = { number: 101, title: 'CSV invite ignores the new users limit' };
+const ONE_DARK_BACKGROUND = 'rgb(40, 44, 52)';
+
+describe('themes', () => {
+  it('switches to the light theme from Settings → Appearance', async () => {
+    const devaim = await launchDevaim({ settings: { theme: 'dark' } });
+    after(() => devaim.close());
+
+    await chooseTheme(devaim, 'light');
+
+    assert.deepEqual(await readAppliedTheme(devaim), { isLight: true, background: BACKGROUNDS.light });
+  });
+
+  it('switches to the dark theme from Settings → Appearance', async () => {
+    const devaim = await launchDevaim({ settings: { theme: 'light' } });
+    after(() => devaim.close());
+
+    await chooseTheme(devaim, 'dark');
+
+    assert.deepEqual(await readAppliedTheme(devaim), { isLight: false, background: BACKGROUNDS.dark });
+  });
+
+  it('starts in the chosen theme after a restart, with the window painted in it from its creation', async () => {
+    const devaim = await launchDevaim({ settings: { theme: 'system' } });
+    after(() => devaim.close());
+    const scheme: Scheme = (await devaim.app.evaluate(({ nativeTheme }) => nativeTheme.shouldUseDarkColors)) ? 'light' : 'dark';
+    await chooseTheme(devaim, scheme);
+
+    await devaim.restart();
+
+    assert.deepEqual(
+      { ...(await readAppliedTheme(devaim)), firstWindowBackground: await readFirstWindowBackground(devaim.app) },
+      { isLight: scheme === 'light', background: BACKGROUNDS[scheme], firstWindowBackground: WINDOW_BACKGROUNDS[scheme] },
+    );
+  });
+
+  it('repaints a running terminal in the new theme', async () => {
+    const devaim = await launchDevaim({ settings: { theme: 'dark' } });
+    after(() => devaim.close());
+    await startNewProject(devaim);
+    await createProjectFromAssignedIssue(devaim, { issueTitle: BUG_ISSUE.title, typeLabel: 'Bug investigation' });
+    const terminal = await devaim.page.locator('.terminal-screen .xterm-scrollable-element').first().elementHandle();
+
+    await chooseTheme(devaim, 'light');
+    await findSidebarProject(devaim, BUG_ISSUE.title).click();
+
+    assert.equal(await terminal?.evaluate((element) => getComputedStyle(element).backgroundColor), BACKGROUNDS.light);
+  });
+
+  it('repaints the code blocks of the Markdown editor in the new theme', async () => {
+    const devaim = await launchDevaim({ settings: { theme: 'dark' } });
+    after(() => devaim.close());
+    await startNewProject(devaim);
+    await createProjectFromAssignedIssue(devaim, { issueTitle: BUG_ISSUE.title, typeLabel: 'Bug investigation' });
+    const { worktreePath } = devaim.fetchProject(BUG_ISSUE.number);
+    fs.writeFileSync(path.join(worktreePath, '.devaim', 'investigation.md'), '# Notes\n\n```js\nconst limit = 500;\n```\n');
+    await devaim.page.getByRole('tab', { name: 'Investigation' }).click();
+    const codeBlock = await devaim.page.locator('.milkdown .cm-editor').first().elementHandle();
+    const darkBackground = await codeBlock?.evaluate((element) => getComputedStyle(element).backgroundColor);
+
+    await chooseTheme(devaim, 'light');
+    await findSidebarProject(devaim, BUG_ISSUE.title).click();
+
+    const lightBackground = await codeBlock?.evaluate((element) => getComputedStyle(element).backgroundColor);
+    assert.deepEqual({ darkBackground, lightBackground }, { darkBackground: ONE_DARK_BACKGROUND, lightBackground: 'rgb(255, 255, 255)' });
+  });
+
+  it('draws the character under the terminal cursor in the background color', async () => {
+    const devaim = await launchDevaim({ settings: { theme: 'light' } });
+    after(() => devaim.close());
+    await startNewProject(devaim);
+
+    await createProjectFromAssignedIssue(devaim, { issueTitle: BUG_ISSUE.title, typeLabel: 'Bug investigation' });
+
+    const cursor = devaim.page.locator('.terminal-screen .xterm-cursor-block').first();
+    const colors = await cursor.evaluate((element) => ({
+      block: getComputedStyle(element).backgroundColor,
+      character: getComputedStyle(element).color,
+    }));
+    assert.deepEqual(colors, { block: TEXT_COLORS.light, character: BACKGROUNDS.light });
+  });
+});
+
+function readAppliedTheme(devaim: DevaimSession) {
+  return devaim.page.evaluate(() => ({
+    isLight: matchMedia('(prefers-color-scheme: light)').matches,
+    background: getComputedStyle(document.body).backgroundColor,
+  }));
+}

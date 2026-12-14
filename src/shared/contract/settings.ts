@@ -3,6 +3,10 @@ import type { NotificationKind } from './notifications.ts';
 
 export type SecretName = 'trelloToken' | 'confluenceApiToken' | 'figmaToken';
 
+export const THEMES = ['system', 'dark', 'light'] as const;
+
+export type Theme = (typeof THEMES)[number];
+
 export interface EditableSettings {
   repoPath: string;
   worktreeDir: string;
@@ -21,6 +25,7 @@ export interface EditableSettings {
   vertexLocation: string;
   mutedNotificationKinds: NotificationKind[];
   isUpdateCheckAutomatic: boolean;
+  theme: Theme;
 }
 
 export interface Settings extends EditableSettings {

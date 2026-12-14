@@ -5,29 +5,9 @@ import { devaim } from './api.ts';
 import { buildButton, h, setChildren } from './dom.ts';
 import { formatError } from './format.ts';
 import { t } from './i18n.ts';
+import { buildTerminalTheme, followTerminalTheme } from './terminal-theme.ts';
 
-const TERMINAL_THEME = {
-  background: '#1e1f22',
-  foreground: '#dfe1e5',
-  cursor: '#dfe1e5',
-  selectionBackground: '#2f4f7f',
-  black: '#2b2d30',
-  red: '#f0726b',
-  green: '#6cc37a',
-  yellow: '#e6c15a',
-  blue: '#5c9df5',
-  magenta: '#c08cf5',
-  cyan: '#4fc8c0',
-  white: '#dfe1e5',
-  brightBlack: '#6f737a',
-  brightRed: '#ff8c85',
-  brightGreen: '#86d993',
-  brightYellow: '#f2d47a',
-  brightBlue: '#7db3ff',
-  brightMagenta: '#d3a8ff',
-  brightCyan: '#73ddd5',
-  brightWhite: '#ffffff',
-};
+const MINIMUM_TEXT_CONTRAST = 4.5;
 
 type PendingEvent = { launchId: number; data: string } | { launchId: number; exitCode: number };
 
@@ -61,8 +41,10 @@ export function createTerminalPanel({ projectId, kind }: { projectId: string | n
     cursorBlink: true,
     scrollback: 10000,
     macOptionIsMeta: true,
-    theme: TERMINAL_THEME,
+    minimumContrastRatio: MINIMUM_TEXT_CONTRAST,
+    theme: buildTerminalTheme(),
   });
+  const stopFollowingTheme = followTerminalTheme(terminal);
   const fitAddon = new FitAddon();
   terminal.loadAddon(fitAddon);
   const pendingEvents: PendingEvent[] = [];
@@ -138,6 +120,7 @@ export function createTerminalPanel({ projectId, kind }: { projectId: string | n
 
   async function dispose(): Promise<void> {
     await stop();
+    stopFollowingTheme();
     terminal.dispose();
     panelsBySessionId.delete(sessionId);
   }

@@ -6,6 +6,7 @@ import type { ProjectTypeLabels, Settings } from '#shared/contract';
 import { createAboutSection } from './about-section.ts';
 import { createAccountsSection } from './accounts-section.ts';
 import { createAgentsSection } from './agents-section.ts';
+import { createAppearanceSection } from './appearance-section.ts';
 import { createConnectorsSection } from './connectors-section.ts';
 import { createHistorySection } from './history-section.ts';
 import { createImportSection } from './import-section.ts';
@@ -51,6 +52,7 @@ export function createSettingsView({
       { id: 'skills', label: t('Skills'), create: () => createSkillsSection({ projectTypes }) },
       { id: 'notifications', label: t('Notifications'), create: () => createNotificationsSection(context) },
       { id: 'agents', label: t('Language and agents'), create: () => createAgentsSection(context) },
+      { id: 'appearance', label: t('Appearance'), create: () => createAppearanceSection(context) },
       { id: 'repository', label: t('Repository'), create: () => createRepositorySection(context) },
       { id: 'import', label: t('Import'), create: () => createImportSection(context) },
       { id: 'about', label: t('About'), create: () => createAboutSection(context) },

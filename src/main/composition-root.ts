@@ -1,3 +1,4 @@
+import os from 'node:os';
 import path from 'node:path';
 import { type BrowserWindow, app, clipboard, powerMonitor, safeStorage, shell } from 'electron';
 import type { AppNotification, DevaimEvents, Project, ProjectFolder, ScheduledTask, SkillSync } from '#shared/contract';
@@ -21,7 +22,9 @@ import { createClaudeCodeSource } from './migration/infrastructure/claude-code-s
 import { createOpencodeConfigTarget } from './migration/infrastructure/opencode-config-target.ts';
 import { createDevaimFileStore, createDevaimFileWatcher } from './projects/infrastructure/devaim-files.ts';
 import { createTaskProcessRunner } from './scheduling/infrastructure/task-process-runner.ts';
+import type { SettingsStore } from './settings/application/ports.ts';
 import { createSettingsStore } from './settings/infrastructure/settings-store.ts';
+import { createWindowTheme } from './settings/infrastructure/window-theme.ts';
 import { createConfirmationDialog } from './shared/infrastructure/confirmation-dialog.ts';
 import { createJsonCollection } from './shared/infrastructure/json-collection.ts';
 import { createSystemGateway } from './shared/infrastructure/system.ts';
@@ -37,19 +40,30 @@ import { createUpdateCheckStore } from './updates/infrastructure/update-check-st
 
 export type Dependencies = ReturnType<typeof createDependencies>;
 
-export function createDependencies(window: BrowserWindow, opencodeBinaryPath: string) {
-  const userDataPath = (...segments: string[]) => path.join(app.getPath('userData'), ...segments);
-  const system = createSystemGateway();
-  const settings = createSettingsStore({
+export function createAppSettings() {
+  return createSettingsStore({
     platform: process.platform,
-    filePath: () => userDataPath('settings.json'),
-    environment: { homedir: system.homedir, locale: app.getLocale(), variables: process.env },
+    filePath: () => path.join(app.getPath('userData'), 'settings.json'),
+    environment: { homedir: os.homedir(), locale: app.getLocale(), variables: process.env },
     encryption: {
       isAvailable: () => safeStorage.isEncryptionAvailable(),
       encrypt: (value) => safeStorage.encryptString(value).toString('base64'),
       decrypt: (encrypted) => safeStorage.decryptString(Buffer.from(encrypted, 'base64')),
     },
   });
+}
+
+export function createDependencies({
+  window,
+  settings,
+  opencodeBinaryPath,
+}: {
+  window: BrowserWindow;
+  settings: SettingsStore;
+  opencodeBinaryPath: string;
+}) {
+  const userDataPath = (...segments: string[]) => path.join(app.getPath('userData'), ...segments);
+  const system = createSystemGateway();
   const translateText = ({ key, params }: TranslatableText) => translate(settings.fetchAppLanguage(), key, params);
   const notify = <Event extends keyof DevaimEvents>(event: Event, payload: DevaimEvents[Event]) => {
     if (!window.isDestroyed()) window.webContents.send(event, payload);
@@ -86,6 +100,7 @@ export function createDependencies(window: BrowserWindow, opencodeBinaryPath: st
   return {
     system,
     settings,
+    windowTheme: createWindowTheme(window),
     notify,
     git,
     worktrees: git,

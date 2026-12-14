@@ -10,6 +10,7 @@ import {
   assertEditableSettings,
   buildEditableSettings,
   resolveAppLanguage,
+  resolveTheme,
 } from '../domain/settings.ts';
 
 export interface SecretEncryption {
@@ -58,6 +59,14 @@ export function createSettingsStore({
     fetch,
     fetchSecret,
     fetchAppLanguage: () => resolveAppLanguage(readStored(), environment.locale),
+    fetchTheme() {
+      try {
+        return resolveTheme(readStored());
+      } catch (error) {
+        console.warn(`The settings cannot be read, so devaim follows the theme of the system: ${(error as Error).message}`);
+        return 'system';
+      }
+    },
     update({ secrets = {}, ...settingChanges }) {
       assertEditableSettings(settingChanges);
       const stored = readStored();

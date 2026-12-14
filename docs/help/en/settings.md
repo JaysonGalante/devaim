@@ -11,6 +11,7 @@
 | Skills              | Choose the core skills of each project type, from the repository, GitHub or a Claude Code plugin.                               |
 | Notifications       | Choose which notifications devaim shows.                                                                                        |
 | Language and agents | The language of the app and of the agents, the default model, and auto mode for new projects.                                   |
+| Appearance          | The theme of the app: System, Dark or Light.                                                                                    |
 | Repository          | The main clone, the worktree folder, the base branch and the setup command.                                                     |
 | Import              | Bring your setup from Claude Code.                                                                                              |
 | About               | See the version of devaim, check for a new release and install it.                                                              |
@@ -101,6 +102,15 @@ See the **Notifications** page of the help.
 - **Language of the app** changes the language of devaim. The app reloads at once, and the terminals keep running.
 - **Language of the agents** is the language the agents write their messages and reports in. Code, branch names and commits stay in English.
 - **Default model for new projects** and **Turn on auto mode in new projects** apply to the projects you create next.
+
+## Appearance
+
+Choose the **Theme** of devaim. It applies at once, to the terminals and the Markdown editor too.
+
+- **System** (the default) follows the light or dark mode of your computer, as soon as it changes.
+- **Dark** and **Light** keep that theme whatever the mode of your computer.
+
+devaim remembers your choice and opens in that theme. Both themes meet the WCAG 2.2 AA contrast.
 
 ## Import from Claude Code
 

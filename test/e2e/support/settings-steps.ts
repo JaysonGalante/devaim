@@ -19,6 +19,12 @@ export async function openSettingsSection(devaim: DevaimSession, sectionLabel: s
     .click();
 }
 
+export async function chooseTheme(devaim: DevaimSession, theme: 'dark' | 'light'): Promise<void> {
+  await openSettingsSection(devaim, devaim.t('Appearance'));
+  await devaim.page.getByRole('radio', { name: devaim.t(theme === 'dark' ? 'Dark' : 'Light'), exact: true }).check();
+  await devaim.page.waitForFunction((query) => matchMedia(query).matches, `(prefers-color-scheme: ${theme})`);
+}
+
 export async function addCoreSkillInSettings(
   devaim: DevaimSession,
   typeLabel: string,

@@ -32,6 +32,22 @@ describe('projects', () => {
     await devaim.page.getByText('2 / 3').waitFor();
   });
 
+  it('rings the mockup stage reached with the keyboard', async () => {
+    const devaim = await launchDevaim();
+    after(() => devaim.close());
+    await startNewProject(devaim);
+    await createProjectFromAssignedIssue(devaim, { issueTitle: 'Learner reminders by manager', typeLabel: 'DRI project' });
+    await devaim.page.getByRole('tab', { name: 'Mockups' }).click();
+    await devaim.page.locator('.mockup-thumbnail').last().focus();
+
+    await devaim.page.keyboard.press('Tab');
+
+    const ring = await devaim.page
+      .locator('.mockup-stage')
+      .evaluate((stage) => ({ isFocused: stage === document.activeElement, style: getComputedStyle(stage).outlineStyle }));
+    assert.deepEqual(ring, { isFocused: true, style: 'solid' });
+  });
+
   it('shows the pull request stack of a feature', async () => {
     const devaim = await launchDevaim();
     after(() => devaim.close());

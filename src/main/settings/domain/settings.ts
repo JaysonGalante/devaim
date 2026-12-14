@@ -1,5 +1,5 @@
 import path from 'node:path';
-import type { EditableSettings, SecretName, SettingsChanges } from '#shared/contract';
+import { type EditableSettings, type SecretName, type SettingsChanges, THEMES, type Theme } from '#shared/contract';
 import { type Language, isLanguage } from '#shared/i18n/translate.ts';
 
 export const SECRET_ENVIRONMENT_VARIABLES: Record<SecretName, string> = {
@@ -27,6 +27,7 @@ const EDITABLE_SETTING_NAMES: Record<keyof EditableSettings, true> = {
   vertexLocation: true,
   mutedNotificationKinds: true,
   isUpdateCheckAutomatic: true,
+  theme: true,
 };
 
 export const DEFAULT_VERTEX_LOCATION = 'global';
@@ -63,12 +64,17 @@ export function buildEditableSettings(stored: StoredSettings, environment: Setti
     vertexLocation: stored.vertexLocation || environment.variables.GOOGLE_VERTEX_LOCATION || DEFAULT_VERTEX_LOCATION,
     mutedNotificationKinds: stored.mutedNotificationKinds ?? [],
     isUpdateCheckAutomatic: stored.isUpdateCheckAutomatic ?? true,
+    theme: resolveTheme(stored),
   };
 }
 
 export function resolveAppLanguage(stored: StoredSettings, locale: string): Language {
   if (isLanguage(stored.appLanguage)) return stored.appLanguage;
   return locale.startsWith('fr') ? 'fr' : 'en';
+}
+
+export function resolveTheme(stored: StoredSettings): Theme {
+  return THEMES.find((theme) => theme === stored.theme) ?? 'system';
 }
 
 export function assertEditableSettings(changes: Omit<SettingsChanges, 'secrets'>): void {

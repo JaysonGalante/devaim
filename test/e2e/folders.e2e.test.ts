@@ -15,6 +15,22 @@ import {
 const ISSUE_TITLE = 'CSV invite ignores the new users limit';
 
 describe('project folders', () => {
+  it('rings the menu item that the keyboard reaches', async () => {
+    const devaim = await launchDevaim({ settings: { theme: 'dark' } });
+    after(() => devaim.close());
+    await createFolder(devaim, { name: 'Paths squad' });
+    await findSidebarFolder(devaim, 'Paths squad').hover();
+    await devaim.page.getByRole('button', { name: 'Actions for Paths squad' }).focus();
+    await devaim.page.keyboard.press('Enter');
+
+    await devaim.page.keyboard.press('ArrowDown');
+
+    const ring = await devaim.page
+      .locator('.menu-item:focus')
+      .evaluate((item) => ({ style: getComputedStyle(item).outlineStyle, color: getComputedStyle(item).outlineColor }));
+    assert.deepEqual(ring, { style: 'solid', color: 'rgb(75, 139, 245)' });
+  });
+
   it('creates a project inside a nested folder and hides it when the folder is collapsed', async () => {
     const devaim = await launchDevaim();
     after(() => devaim.close());

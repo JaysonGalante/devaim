@@ -93,6 +93,23 @@ describe('createSettingsStore', () => {
     assert.deepEqual(settings.fetchProviderKeys(), { anthropic: 'sk-ant-api03-secret-value' });
   });
 
+  it('saves the theme the user chose', () => {
+    const { settings } = createStore();
+
+    settings.update({ theme: 'light' });
+
+    assert.equal(settings.fetch().theme, 'light');
+  });
+
+  it('follows the theme of the system when the settings file is corrupt', () => {
+    const { settings, filePath } = createStore();
+    fs.writeFileSync(filePath, '{"theme": "li');
+
+    const theme = settings.fetchTheme();
+
+    assert.equal(theme, 'system');
+  });
+
   it('keeps the saved secrets when other settings change', () => {
     const { settings } = createStore();
     settings.update({ secrets: { confluenceApiToken: 'confluence-token' } });

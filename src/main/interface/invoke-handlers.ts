@@ -45,6 +45,7 @@ import { assertEditableByUser, assertReadableByUser } from '#main/projects/domai
 import { PROJECT_TYPES } from '#main/projects/domain/project-types.ts';
 import { createTask, deleteTask, listTasks, readTaskLog, runTask, updateTask } from '#main/scheduling/application/scheduled-tasks.ts';
 import { fetchAccounts, logOutOfClaudeCode } from '#main/settings/application/accounts.ts';
+import { updateSettings } from '#main/settings/application/update-settings.ts';
 import { openExternalUrl } from '#main/shared/infrastructure/external-url.ts';
 import {
   addCoreSkill,
@@ -68,7 +69,7 @@ export function buildInvokeHandlers(dependencies: Dependencies): InvokeHandlers 
       allProjects.forEach((project) => devaimWatcher.watch(project));
       return { settings: settings.fetch(), projects: allProjects, folders: folders.fetchAll(), projectTypes: PROJECT_TYPES };
     },
-    updateSettings: (changes) => settings.update(changes),
+    updateSettings: (changes) => updateSettings(dependencies, changes),
     listModels: (refresh) => fetchModelCatalog(dependencies, { refresh }),
 
     fetchIssuePreview: (reference) => fetchIssuePreview(dependencies, reference),

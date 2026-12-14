@@ -11,6 +11,7 @@ import { createDemoRepository, createUnmanagedTemporaryDirectory, removeTemporar
 
 const APP_DIRECTORY = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const ELECTRON_PATH = createRequire(import.meta.url)('electron') as string;
+const FIRST_WINDOW_RECORDER = path.join(path.dirname(fileURLToPath(import.meta.url)), 'record-first-window.cjs');
 const WINDOW_SIZE = { width: 1440, height: 900 };
 const STEP_TIMEOUT_MS = 15_000;
 const CLOSE_TIMEOUT_MS = 5_000;
@@ -24,6 +25,7 @@ export interface DevaimSession {
   t(text: string, params?: TranslationParams): string;
   fetchProject(issueNumber: number): Project;
   fetchProjectByTitle(title: string): Project;
+  restart(): Promise<void>;
   close(): Promise<void>;
 }
 
@@ -56,32 +58,80 @@ export async function launchDevaim({
       trelloApiKey: 'demo-key',
       confluenceSiteUrl: services.confluenceUrl,
       confluenceEmail: 'demo@example.com',
+      theme: 'dark',
       ...settings,
     }),
   );
   for (const [fileName, data] of Object.entries(userDataFiles)) fs.writeFileSync(path.join(userDataPath, fileName), JSON.stringify(data));
+  const environmentVariables = {
+    ...process.env,
+    HOME: homePath,
+    DEVAIM_HEADLESS: process.env.DEVAIM_E2E_HEADED === '1' ? '' : '1',
+    DEVAIM_USER_DATA: userDataPath,
+    DEVAIM_OPENCODE_BIN: path.join(FAKE_BIN_DIRECTORY, 'opencode'),
+    DEVAIM_EXTRA_PATH: FAKE_BIN_DIRECTORY,
+    DEVAIM_TRELLO_API_URL: services.trelloUrl,
+    DEVAIM_FIGMA_API_URL: services.figmaUrl,
+    TRELLO_TOKEN: VALID_TOKEN,
+    CONFLUENCE_API_TOKEN: VALID_TOKEN,
+    FIGMA_TOKEN: VALID_TOKEN,
+    DEVAIM_OPENROUTER_URL: services.openRouterUrl,
+    DEVAIM_OLLAMA_URL: services.ollamaUrl,
+    ...environment,
+  };
+  let launchedApp: { app: ElectronApplication; page: Page };
+  try {
+    launchedApp = await startApp({ language, environmentVariables });
+  } catch (error) {
+    await services.close();
+    removeTemporaryDirectory(root);
+    throw error;
+  }
+  const t = (text: string, params?: TranslationParams) => translate(language, text, params);
+  const fetchProjects = () => JSON.parse(fs.readFileSync(path.join(userDataPath, 'projects.json'), 'utf8')) as Project[];
+  const session: DevaimSession = {
+    ...launchedApp,
+    services,
+    repoPath,
+    rootPath: root,
+    t,
+    fetchProject(issueNumber) {
+      const project = fetchProjects().find((candidate) => candidate.issue.number === issueNumber);
+      if (!project) throw new Error(`No project for issue ${issueNumber}.`);
+      return project;
+    },
+    fetchProjectByTitle(title) {
+      const project = fetchProjects().find((candidate) => candidate.issue.title === title);
+      if (!project) throw new Error(`No project titled ${title}.`);
+      return project;
+    },
+    async restart() {
+      await closeApp(session.app);
+      Object.assign(session, await startApp({ language, environmentVariables }));
+    },
+    async close() {
+      await closeApp(session.app);
+      await services.close();
+      removeTemporaryDirectory(root);
+    },
+  };
+  return session;
+}
+
+async function startApp({
+  language,
+  environmentVariables,
+}: {
+  language: Language;
+  environmentVariables: Record<string, string>;
+}): Promise<{ app: ElectronApplication; page: Page }> {
   const packagedExecutable = process.env.DEVAIM_E2E_EXECUTABLE;
   const app = await electron.launch({
     executablePath: packagedExecutable ?? ELECTRON_PATH,
-    args: packagedExecutable ? ['--use-mock-keychain'] : ['--use-mock-keychain', APP_DIRECTORY],
-    env: {
-      ...process.env,
-      HOME: homePath,
-      DEVAIM_HEADLESS: process.env.DEVAIM_E2E_HEADED === '1' ? '' : '1',
-      DEVAIM_USER_DATA: userDataPath,
-      DEVAIM_OPENCODE_BIN: path.join(FAKE_BIN_DIRECTORY, 'opencode'),
-      DEVAIM_EXTRA_PATH: FAKE_BIN_DIRECTORY,
-      DEVAIM_TRELLO_API_URL: services.trelloUrl,
-      DEVAIM_FIGMA_API_URL: services.figmaUrl,
-      TRELLO_TOKEN: VALID_TOKEN,
-      CONFLUENCE_API_TOKEN: VALID_TOKEN,
-      FIGMA_TOKEN: VALID_TOKEN,
-      DEVAIM_OPENROUTER_URL: services.openRouterUrl,
-      DEVAIM_OLLAMA_URL: services.ollamaUrl,
-      ...environment,
-    },
+    args: ['-r', FIRST_WINDOW_RECORDER, '--use-mock-keychain', ...(packagedExecutable ? [] : [APP_DIRECTORY])],
+    colorScheme: null,
+    env: environmentVariables,
   });
-  let page: Page;
   try {
     await app.evaluate(
       ({ BrowserWindow }, { width, height }) => BrowserWindow.getAllWindows()[0]?.setContentSize(width, height),
@@ -105,40 +155,14 @@ export async function launchDevaim({
         openedPaths.push(filePath);
       };
     });
-    page = await app.firstWindow();
+    const page = await app.firstWindow();
     page.setDefaultTimeout(STEP_TIMEOUT_MS);
     await page.getByRole('navigation', { name: translate(language, 'Projects') }).waitFor();
+    return { app, page };
   } catch (error) {
     await closeApp(app);
-    await services.close();
-    removeTemporaryDirectory(root);
     throw error;
   }
-  const t = (text: string, params?: TranslationParams) => translate(language, text, params);
-  const fetchProjects = () => JSON.parse(fs.readFileSync(path.join(userDataPath, 'projects.json'), 'utf8')) as Project[];
-  return {
-    app,
-    page,
-    services,
-    repoPath,
-    rootPath: root,
-    t,
-    fetchProject(issueNumber) {
-      const project = fetchProjects().find((candidate) => candidate.issue.number === issueNumber);
-      if (!project) throw new Error(`No project for issue ${issueNumber}.`);
-      return project;
-    },
-    fetchProjectByTitle(title) {
-      const project = fetchProjects().find((candidate) => candidate.issue.title === title);
-      if (!project) throw new Error(`No project titled ${title}.`);
-      return project;
-    },
-    async close() {
-      await closeApp(app);
-      await services.close();
-      removeTemporaryDirectory(root);
-    },
-  };
 }
 
 async function closeApp(app: ElectronApplication): Promise<void> {
@@ -149,6 +173,10 @@ async function closeApp(app: ElectronApplication): Promise<void> {
 
 export function listOpenedPaths(app: ElectronApplication): Promise<string[]> {
   return app.evaluate(() => (globalThis as unknown as { openedPaths: string[] }).openedPaths);
+}
+
+export function readFirstWindowBackground(app: ElectronApplication): Promise<string | undefined> {
+  return app.evaluate(() => (globalThis as unknown as { firstWindowBackground?: string }).firstWindowBackground);
 }
 
 export function countShownNotifications(app: ElectronApplication): Promise<number> {

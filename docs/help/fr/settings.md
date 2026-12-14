@@ -11,6 +11,7 @@
 | Skills                  | Choisir les skills de chaque type de projet, depuis le dépôt, GitHub ou un plugin Claude Code.                                                         |
 | Notifications           | Choisir les notifications que devaim affiche.                                                                                                          |
 | Langue et agents        | La langue de l'application et des agents, le modèle par défaut, et le mode auto des nouveaux projets.                                                  |
+| Apparence               | Le thème de l'application : Système, Sombre ou Clair.                                                                                                  |
 | Dépôt                   | Le clone principal, le dossier des worktrees, la branche de base et la commande d'installation.                                                        |
 | Import                  | Récupérer votre configuration Claude Code.                                                                                                             |
 | À propos                | Voir la version de devaim, rechercher une nouvelle version et l'installer.                                                                             |
@@ -101,6 +102,15 @@ Voir la page **Notifications** de l'aide.
 - **Langue de l'application** change la langue de devaim. L'application se recharge tout de suite, et les terminaux continuent de tourner.
 - **Langue des agents** est la langue dans laquelle les agents rédigent leurs messages et leurs rapports. Le code, les noms de branches et les commits restent en anglais.
 - **Modèle par défaut des nouveaux projets** et **Activer le mode auto dans les nouveaux projets** s'appliquent aux projets que vous créerez ensuite.
+
+## Apparence
+
+Choisissez le **Thème** de devaim. Il s'applique tout de suite, aux terminaux et à l'éditeur Markdown aussi.
+
+- **Système** (par défaut) suit le mode clair ou sombre de votre ordinateur, dès qu'il change.
+- **Sombre** et **Clair** gardent ce thème, quel que soit le mode de votre ordinateur.
+
+devaim retient votre choix et s'ouvre dans ce thème. Les deux thèmes respectent le contraste WCAG 2.2 AA.
 
 ## Importer depuis Claude Code
 
