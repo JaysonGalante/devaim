@@ -12,6 +12,8 @@
   --accent: #4b8bf5;
   --accent-hover: #6a9ff7;
   --accent-soft: rgba(75, 139, 245, 0.16);
+  --accent-strong: #0d63f2;
+  --accent-strong-hover: #0b57d5;
   --success: #5fb865;
   --warning: #e0b040;
   --danger: #ec6a62;
@@ -99,13 +101,14 @@ p {
 }
 
 .button-primary {
-  border-color: var(--accent);
-  background: var(--accent);
+  border-color: var(--accent-strong);
+  background: var(--accent-strong);
   color: #fff;
 }
 
 .button-primary:hover:not(:disabled) {
-  background: var(--accent-hover);
+  border-color: var(--accent-strong-hover);
+  background: var(--accent-strong-hover);
 }
 
 .button-quiet {

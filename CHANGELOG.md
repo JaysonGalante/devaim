@@ -15,6 +15,7 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 
 ### Fixed
 
+- Primary buttons use a darker blue, so their white label reaches the WCAG AA contrast.
 - The **Review** tab shows how many reviews it holds, and a scrollbar when they do not all fit.
 - **Cancel** stops the download of a local model, with the mouse or the keyboard. A cancelled download leaves the list without an error, and a second **Download** of the same model keeps the running one.
 - The status pills, the project type chips, the connector pills and the danger buttons on hover meet the WCAG AA contrast.
