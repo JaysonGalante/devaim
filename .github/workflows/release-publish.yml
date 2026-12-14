@@ -9,58 +9,120 @@ on:
         default: true
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: release-publish
 
 jobs:
-  publish:
-    name: Build the installers and publish the release of the version on main
+  resolve:
+    name: Find the commit to release
     if: github.ref == 'refs/heads/main'
-    runs-on: macos-latest
-    env:
-      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.resolve.outputs.version }}
+      commit: ${{ steps.resolve.outputs.commit }}
+      is_tagged: ${{ steps.resolve.outputs.is_tagged }}
     steps:
       - uses: actions/checkout@v4
         with:
           ref: main
           fetch-depth: 0
       - name: Build the released commit when the version is already tagged
-        id: version
+        id: resolve
         run: |
           version=$(node -p "require('./package.json').version")
-          echo "version=$version" >> "$GITHUB_OUTPUT"
+          commit=$(git rev-parse HEAD)
+          is_tagged=false
           if git rev-parse -q --verify "refs/tags/v$version" > /dev/null; then
-            git checkout -q "v$version"
-            echo "is_tagged=true" >> "$GITHUB_OUTPUT"
+            commit=$(git rev-list -n 1 "v$version")
+            is_tagged=true
           fi
+          {
+            echo "version=$version"
+            echo "commit=$commit"
+            echo "is_tagged=$is_tagged"
+          } >> "$GITHUB_OUTPUT"
+
+  build-macos:
+    name: Build the macOS installer
+    needs: resolve
+    runs-on: macos-latest
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.resolve.outputs.commit }}
       - uses: actions/setup-node@v4
         with:
           node-version: 26
           cache: npm
       - run: npm ci
-      - name: Build the macOS installer
-        run: npm run dist -- --publish never
-      - name: Keep the installers on the run
-        if: inputs.dry_run
-        uses: actions/upload-artifact@v4
+      - run: npm run dist -- --publish never
+      - uses: actions/upload-artifact@v4
         with:
-          name: devaim-${{ steps.version.outputs.version }}-installers
+          name: devaim-${{ needs.resolve.outputs.version }}-macos
           path: release/*.dmg
-      - name: Publish the release
-        if: ${{ !inputs.dry_run }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.version.outputs.version }}
-          IS_TAGGED: ${{ steps.version.outputs.is_tagged }}
+          retention-days: ${{ inputs.dry_run && 3 || 1 }}
+
+  build-linux:
+    name: Build the Linux installers and launch the app
+    needs: resolve
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.resolve.outputs.commit }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: npm run dist:linux -- --publish never
+      - name: Install the .deb and run the project tests against it on a virtual display
+        run: |
+          sudo apt-get install -y ./release/devaim_*_amd64.deb
+          xvfb-run -a env DEVAIM_E2E_EXECUTABLE=/opt/devaim/devaim \
+            node --test --test-concurrency=1 --test-timeout=120000 test/e2e/projects.e2e.test.ts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: devaim-${{ needs.resolve.outputs.version }}-linux
+          path: |
+            release/*.AppImage
+            release/*.deb
+          retention-days: ${{ inputs.dry_run && 3 || 1 }}
+
+  publish:
+    name: Publish the release
+    needs: [resolve, build-macos, build-linux]
+    if: ${{ !inputs.dry_run }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.resolve.outputs.version }}
+      COMMIT: ${{ needs.resolve.outputs.commit }}
+      IS_TAGGED: ${{ needs.resolve.outputs.is_tagged }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.resolve.outputs.commit }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - uses: actions/download-artifact@v4
+        with:
+          path: installers
+          merge-multiple: true
+      - name: Publish the release with its installers
         run: |
           node scripts/release/notes.ts "$VERSION" > "$RUNNER_TEMP/notes.md"
-          installer="release/devaim-$VERSION-arm64.dmg"
           if gh release view "v$VERSION" > /dev/null 2>&1; then
-            gh release upload "v$VERSION" "$installer" --clobber
+            gh release upload "v$VERSION" installers/* --clobber
           elif [ "$IS_TAGGED" = "true" ]; then
-            gh release create "v$VERSION" "$installer" --verify-tag --title "devaim $VERSION" --notes-file "$RUNNER_TEMP/notes.md"
+            gh release create "v$VERSION" installers/* --verify-tag --title "devaim $VERSION" --notes-file "$RUNNER_TEMP/notes.md"
           else
-            gh release create "v$VERSION" "$installer" --target "$(git rev-parse HEAD)" --title "devaim $VERSION" --notes-file "$RUNNER_TEMP/notes.md"
+            gh release create "v$VERSION" installers/* --target "$COMMIT" --title "devaim $VERSION" --notes-file "$RUNNER_TEMP/notes.md"
           fi

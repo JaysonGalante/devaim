@@ -35,3 +35,7 @@ devaim crée le worktree depuis `origin/<branche de base>`, lance la commande d'
 ## Le dossier `.devaim`
 
 Chaque worktree a un dossier `.devaim/`, ignoré par git. Il contient le ticket, le brief de l'agent, les rapports et les fichiers de statut qu'affichent les tableaux de bord.
+
+## Installer sur Ubuntu
+
+devaim fonctionne sur Ubuntu 24.04 (x64). Installez le `.deb` de la [dernière version](https://github.com/JaysonGalante/devaim/releases/latest) avec `sudo apt install ./devaim_<version>_amd64.deb`. devaim garde vos jetons dans le trousseau du système : GNOME Keyring ou KWallet doit être installé et déverrouillé. La Google Cloud CLI s'installe avec snap et Ollama avec son script officiel : les deux demandent votre mot de passe dans le terminal.

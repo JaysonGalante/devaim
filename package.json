@@ -22,7 +22,8 @@
     "wiki:build": "node scripts/build-wiki.ts",
     "review:functional": "node scripts/functional-review/run.ts",
     "prepare": "node scripts/install-git-hooks.mjs",
-    "skills:mirror": "node scripts/mirror-skills/run.ts"
+    "skills:mirror": "node scripts/mirror-skills/run.ts",
+    "dist:linux": "npm run build && electron-builder --linux AppImage deb --x64"
   },
   "dependencies": {
     "@milkdown/crepe": "^7.25.0",
@@ -77,7 +78,8 @@
       "docs/help/images/**/*",
       "skills/**/*",
       "!skills/mirrored/**",
-      "package.json"
+      "package.json",
+      "!node_modules/opencode-linux-x64-baseline/**"
     ],
     "asarUnpack": [
       "node_modules/node-pty/**/*",
@@ -100,6 +102,33 @@
     },
     "dmg": {
       "title": "devaim ${version}"
+    },
+    "linux": {
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "deb",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "category": "Development",
+      "icon": "build/icon.png",
+      "executableName": "devaim",
+      "maintainer": "Jayson Galante <galante.jayson@gmail.com>",
+      "synopsis": "Every ticket, right on target."
+    },
+    "appImage": {
+      "artifactName": "devaim-${version}-x86_64.${ext}"
+    },
+    "deb": {
+      "artifactName": "devaim_${version}_amd64.${ext}"
     }
   }
 }

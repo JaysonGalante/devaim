@@ -9,6 +9,7 @@ import type { ProjectRepository } from '#main/projects/application/ports.ts';
 import type { SkillFinderDependencies } from '#main/skills/application/find-core-skills.ts';
 import { type DevaimEvents, type Project, type TerminalStartRequest, type TerminalStartResult, buildSessionId } from '#shared/contract';
 import { UserFacingError } from '#shared/errors.ts';
+import { buildInstallCommand } from '../domain/install-commands.ts';
 import { type GlobalTerminalKind, type TerminalTarget, parseTerminalKind } from '../domain/terminal-kinds.ts';
 import type { TerminalSessions } from './ports.ts';
 
@@ -98,10 +99,10 @@ function buildGlobalCommand(
     'provider-login': { command: opencode.binaryPath, args: ['auth', 'login'], env: opencode.environment() },
     'claude-login': { command: 'claude', args: ['auth', 'login'] },
     'gh-login': { command: 'gh', args: ['auth', 'login'] },
-    'gcloud-install': { command: 'brew', args: ['install', '--cask', 'gcloud-cli'] },
+    'gcloud-install': buildInstallCommand('gcloud-install', process.platform),
     'gcloud-login': { command: 'gcloud', args: ['auth', 'application-default', 'login'] },
     'mcp-add': { command: opencode.binaryPath, args: ['mcp', 'add'], env: opencode.environment() },
-    'ollama-install': { command: 'brew', args: ['install', 'ollama'] },
+    'ollama-install': buildInstallCommand('ollama-install', process.platform),
     'ollama-serve': { command: 'ollama', args: ['serve'] },
   };
   return commands[kind];

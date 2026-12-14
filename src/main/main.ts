@@ -7,6 +7,7 @@ import { startTaskScheduler } from './scheduling/application/scheduled-tasks.ts'
 import { startCoreSkillSync } from './skills/application/sync-core-skills.ts';
 import { isWebUrl } from './shared/infrastructure/external-url.ts';
 import { loadLoginShellPath } from './shared/infrastructure/system.ts';
+import { buildTitleBarOptions } from './shared/infrastructure/title-bar.ts';
 import { buildUnpackedAppPath } from './shared/infrastructure/unpacked-app-path.ts';
 
 const isHeadless = process.env.DEVAIM_HEADLESS === '1';
@@ -48,8 +49,7 @@ function createMainWindow(): BrowserWindow {
     minWidth: 980,
     minHeight: 620,
     backgroundColor: '#1e1f22',
-    titleBarStyle: 'hiddenInset',
-    trafficLightPosition: { x: 14, y: 14 },
+    ...buildTitleBarOptions(process.platform),
     webPreferences: {
       preload: path.join(app.getAppPath(), 'dist', 'preload.cjs'),
       contextIsolation: true,

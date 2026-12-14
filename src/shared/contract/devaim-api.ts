@@ -143,7 +143,7 @@ export type EventApi = {
   [Event in keyof DevaimEvents as `on${Capitalize<Event>}`]: (listener: (payload: DevaimEvents[Event]) => void) => () => void;
 };
 
-export type DevaimApi = InvokeApi & SendApi & EventApi & { appLanguage: Language };
+export type DevaimApi = InvokeApi & SendApi & EventApi & { appLanguage: Language; platform: string };
 
 export type InvokeHandlers = {
   [Method in keyof InvokeApi]: (

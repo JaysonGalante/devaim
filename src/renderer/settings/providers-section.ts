@@ -59,8 +59,11 @@ export function createProvidersSection(context: SettingsContext): Panel {
           title: t('Install the Google Cloud CLI'),
           action: status.isGcloudInstalled
             ? null
-            : buildButton(t('Install with Homebrew'), () =>
-                terminal.run('gcloud-install', t('Homebrew installs the Google Cloud CLI. It takes a few minutes.')),
+            : buildButton(t('Install'), () =>
+                terminal.run(
+                  'gcloud-install',
+                  t('devaim installs the Google Cloud CLI. It takes a few minutes, and may ask for your password.'),
+                ),
               ),
         }),
         buildStep({

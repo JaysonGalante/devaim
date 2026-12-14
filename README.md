@@ -25,15 +25,25 @@ Around the projects:
 
 ## Install
 
-1. Download `devaim-<version>-arm64.dmg` from the [latest release](../../releases/latest). It runs on Apple silicon Macs.
+On macOS (Apple silicon):
+
+1. Download `devaim-<version>-arm64.dmg` from the [latest release](../../releases/latest).
 2. Open the DMG and drag **devaim** to **Applications**.
 3. The app is not signed or notarized yet. The first time, right-click **devaim** in **Applications**, choose **Open**, then confirm.
+
+On Ubuntu (24.04, x64):
+
+1. Download `devaim_<version>_amd64.deb` from the [latest release](../../releases/latest).
+2. Install it with `sudo apt install ./devaim_<version>_amd64.deb`, then start **devaim** from the applications.
+3. devaim keeps your tokens in the system keyring: GNOME Keyring or KWallet must be installed and unlocked.
+
+The release also has `devaim-<version>-x86_64.AppImage`. Ubuntu 24.04 blocks the sandbox of AppImages by default, so prefer the `.deb`, or start the AppImage with `--no-sandbox`.
 
 You also need `git`, the GitHub CLI (`gh auth login`) and a model provider. The [getting started](docs/help/en/getting-started.md) page walks you through the setup.
 
 ## Develop
 
-Requires Node 26 and macOS.
+Requires Node 26. The DMG builds on macOS, the Linux installers on Linux.
 
 ```sh
 npm install          # also makes the node-pty helper executable and installs the git hook
@@ -45,6 +55,7 @@ DEVAIM_E2E_HEADED=1 npm run test:e2e   # the same, with the windows shown
 npm run format       # Prettier
 npm run docs:images  # recaptures the help screenshots, in English and French
 npm run dist         # builds the DMG in release/
+npm run dist:linux   # builds the AppImage and the .deb in release/ (on Linux)
 npm run wiki:build -- <wiki clone>  # writes the help pages as wiki pages
 ```
 
@@ -106,7 +117,7 @@ Tests follow Arrange, Act, Assert, with a blank line between the sections. Cases
 
 Every two days, the **Release** workflow checks the **Unreleased** section of `CHANGELOG.md`. When it has entries, it moves them under the next version (minor when something is added, patch for fixes only), bumps `package.json`, and opens or updates the `main-release` pull request with the `automerge` label, with the `SKILLS_SYNC_TOKEN` secret so that CI runs on it. A major version is bumped by hand.
 
-Once the Automerge workflow merges it, it starts **Publish release**. That workflow builds the macOS installer and publishes the GitHub release, tagged `v<version>`, with the changelog entries as notes. If a release pull request merged without a release, the next **Release** run starts **Publish release** again.
+Once the Automerge workflow merges it, it starts **Publish release**. That workflow builds the macOS and Linux installers, runs the project tests against the packaged Linux app, and publishes the GitHub release, tagged `v<version>`, with the changelog entries as notes. If a release pull request merged without a release, the next **Release** run starts **Publish release** again.
 
 - Run **Release** by hand from the Actions tab to release now, or with **dry_run** to see the next version and its notes.
 - **Publish release** run by hand keeps **dry_run** on by default: it builds the installers of `main` and keeps them on the run. With **dry_run** off, it publishes the version of `main`, and rebuilds a version already tagged from its tag.
@@ -123,7 +134,7 @@ Some copies come from private company repositories, and they stay in the git his
 
 ## Security
 
-- Tokens are encrypted with the macOS keychain and never written in plain text.
+- Tokens are encrypted with the system keychain (the macOS keychain, or GNOME Keyring or KWallet on Linux) and never written in plain text.
 - The agents never post on GitHub, Trello or Confluence by themselves. A Confluence push always asks for your confirmation.
 - `npm audit --omit=dev` is clean. The remaining advisories are in the build tools (`tar`, `glob`, `minimatch` under electron-builder). They only matter when those tools extract untrusted archives, and they do not ship with the app.
 

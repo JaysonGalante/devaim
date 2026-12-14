@@ -94,7 +94,9 @@ export function createLocalModelsSection(): Panel {
           actions: [
             buildPill(isRunning ? t('Running') : isInstalled ? t('Stopped') : t('Not installed'), isRunning ? 'success' : 'neutral'),
             !isInstalled
-              ? buildButton(t('Install Ollama'), () => terminal.run('ollama-install', t('Installs Ollama with Homebrew.')))
+              ? buildButton(t('Install Ollama'), () =>
+                  terminal.run('ollama-install', t('devaim installs Ollama. It may ask for your password.')),
+                )
               : null,
             isInstalled && !isRunning ? buildButton(t('Start Ollama'), startOllama) : null,
           ],
@@ -106,7 +108,7 @@ export function createLocalModelsSection(): Panel {
             ? t('Ollama answers on 127.0.0.1:11434.')
             : isInstalled
               ? t('Start Ollama to download and use models. It runs while devaim is open.')
-              : t('Ollama is not installed. Install it with Homebrew, or from ollama.com.'),
+              : t('Ollama is not installed. Install it here, or from ollama.com.'),
         ),
       ),
     );

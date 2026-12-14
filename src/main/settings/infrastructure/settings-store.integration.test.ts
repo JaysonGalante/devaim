@@ -4,6 +4,7 @@ import path from 'node:path';
 import { describe, it } from 'node:test';
 import { UserFacingError } from '#shared/errors.ts';
 import { REVERSIBLE_ENCRYPTION } from '#test-support/fakes.ts';
+import { itParam } from '#test-support/it-param.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
 import { SECRET_ENVIRONMENT_VARIABLES } from '../domain/settings.ts';
 import { type SecretEncryption, createSettingsStore } from './settings-store.ts';
@@ -11,10 +12,12 @@ import { type SecretEncryption, createSettingsStore } from './settings-store.ts'
 function createStore({
   encryption = REVERSIBLE_ENCRYPTION,
   variables = {},
-}: { encryption?: SecretEncryption; variables?: NodeJS.ProcessEnv } = {}) {
+  platform = 'darwin',
+}: { encryption?: SecretEncryption; variables?: NodeJS.ProcessEnv; platform?: NodeJS.Platform } = {}) {
   const directory = createTemporaryDirectory();
   const filePath = path.join(directory, 'settings.json');
   const settings = createSettingsStore({
+    platform,
     filePath: () => filePath,
     environment: { homedir: directory, locale: 'en-US', variables },
     encryption,
@@ -33,16 +36,43 @@ describe('createSettingsStore', () => {
     assert.equal(settings.fetch().savedSecrets.figmaToken, true);
   });
 
-  it('refuses to save a secret without a system keychain', () => {
-    const { settings } = createStore({ encryption: { ...REVERSIBLE_ENCRYPTION, isAvailable: () => false } });
+  itParam(
+    'refuses to save a secret without a system keychain, with the advice of ${value.platform}',
+    [
+      { platform: 'darwin', expectedKey: 'The system keychain is not available: secrets cannot be saved.' },
+      {
+        platform: 'linux',
+        expectedKey:
+          'The system keychain is not available: secrets cannot be saved. On Linux, install and unlock GNOME Keyring or KWallet, then restart devaim.',
+      },
+    ] as const,
+    ({ platform, expectedKey }) => {
+      const { settings } = createStore({ encryption: { ...REVERSIBLE_ENCRYPTION, isAvailable: () => false }, platform });
 
-    const act = () => settings.update({ secrets: { figmaToken: 'figd_secret_value' } });
+      const act = () => settings.update({ secrets: { figmaToken: 'figd_secret_value' } });
 
-    assert.throws(
-      act,
-      (error: unknown) =>
-        error instanceof UserFacingError && error.text.key === 'The system keychain is not available: secrets cannot be saved.',
-    );
+      assert.throws(act, (error: unknown) => error instanceof UserFacingError && error.text.key === expectedKey);
+    },
+  );
+
+  it('still starts when the system keychain cannot decrypt a saved secret, and treats it as missing', () => {
+    const { settings, filePath } = createStore();
+    settings.update({ secrets: { figmaToken: 'figd_secret_value' } });
+    const broken = createSettingsStore({
+      platform: 'linux',
+      filePath: () => filePath,
+      environment: { homedir: path.dirname(filePath), locale: 'en-US', variables: {} },
+      encryption: {
+        ...REVERSIBLE_ENCRYPTION,
+        decrypt: () => {
+          throw new Error('The key changed.');
+        },
+      },
+    });
+
+    const state = { isSaved: broken.fetch().savedSecrets.figmaToken, secret: broken.fetchSecret('figmaToken') };
+
+    assert.deepEqual(state, { isSaved: true, secret: null });
   });
 
   it('reads a secret from its environment variable when none is saved', () => {

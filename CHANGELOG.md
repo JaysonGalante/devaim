@@ -6,6 +6,7 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 
 ### Added
 
+- devaim runs on Ubuntu 24.04 (x64), with an AppImage and a `.deb` in each release. It installs the Google Cloud CLI and Ollama the Linux way, and keeps tokens in the system keyring.
 - **Settings → Skills** sets the core skills of each project type, each used for the brief or as a review of feature projects. A skill comes from the project's repository, a GitHub folder or a Claude Code plugin. devaim checks the GitHub skills at start and every 6 hours, and downloads them again when they change.
 - devaim ships its own skills, `investigation-fundamentals`, `feature-fundamentals` and `dri-fundamentals`: methods for each project type, in the `skills/` folder of its repository. The built-in skills can be turned off, not removed.
 - Notifications when a scheduled run succeeds or is missed, when the agent marks an investigation as done, when the agent of a project finishes, and when a setup, a run or an agent fails. They show as system notifications when devaim is not in front, and behind a bell in the sidebar, with a switch per kind in **Settings → Notifications**.

@@ -39,6 +39,7 @@ export function createDependencies(window: BrowserWindow, opencodeBinaryPath: st
   const userDataPath = (...segments: string[]) => path.join(app.getPath('userData'), ...segments);
   const system = createSystemGateway();
   const settings = createSettingsStore({
+    platform: process.platform,
     filePath: () => userDataPath('settings.json'),
     environment: { homedir: system.homedir, locale: app.getLocale(), variables: process.env },
     encryption: {

@@ -1,0 +1,28 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { describe } from 'node:test';
+import { itParam } from '#test-support/it-param.ts';
+import { createTemporaryDirectory } from '#test-support/temporary.ts';
+import { buildInstallCommand } from './install-commands.ts';
+
+describe('the Ollama install on Linux', () => {
+  itParam(
+    'fails instead of reporting success when ${value.label}',
+    [
+      { label: 'curl is missing', curlScript: null, expectedOutput: /Install curl first: sudo apt install curl/ },
+      { label: 'the download fails', curlScript: '#!/bin/sh\nexit 22\n', expectedOutput: /^$/ },
+    ],
+    ({ curlScript, expectedOutput }) => {
+      const binDirectory = createTemporaryDirectory('devaim-install-');
+      if (curlScript) fs.writeFileSync(path.join(binDirectory, 'curl'), curlScript, { mode: 0o755 });
+      const { command, args } = buildInstallCommand('ollama-install', 'linux');
+
+      const result = spawnSync(`/bin/${command}`, args, { env: { PATH: binDirectory }, encoding: 'utf8' });
+
+      assert.notEqual(result.status, 0);
+      assert.match(result.stdout, expectedOutput);
+    },
+  );
+});

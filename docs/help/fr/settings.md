@@ -23,7 +23,7 @@
 Vertex AI donne aux agents Claude et Gemini via le projet Google Cloud de votre entreprise. Vous vous connectez avec votre compte Google : aucune clé à copier, et l'utilisation est facturée à l'entreprise.
 
 1. Ouvrez **Paramètres → Fournisseurs de modèles**.
-2. **Installer la Google Cloud CLI.** Si l'étape n'est pas cochée, cliquez sur **Installer avec Homebrew** et attendez la fin de l'installation.
+2. **Installer la Google Cloud CLI.** Si l'étape n'est pas cochée, cliquez sur **Installer** et attendez la fin de l'installation. Sous Linux, l'installation demande votre mot de passe.
 3. **Se connecter avec votre compte Google.** Cliquez sur **Se connecter avec Google**. Votre navigateur s'ouvre : connectez-vous avec votre compte d'entreprise, puis revenez dans devaim.
 4. **Choisir le projet Google Cloud.** Saisissez l'**ID du projet** et la **Région** (`global` par défaut), puis cliquez sur **Enregistrer**.
 5. La carte affiche **Connecté**. Choisissez un modèle `google-vertex` dans vos projets.
@@ -38,7 +38,7 @@ Votre compte doit avoir le rôle Utilisateur Vertex AI sur le projet, et les mod
 | OpenRouter                                      | Cliquez sur **Se connecter avec OpenRouter**. Votre navigateur s'ouvre ; une fois votre accord donné, devaim enregistre la clé.          |
 | Claude API, Gemini API, Mistral, Grok, DeepSeek | Cliquez sur **Obtenir une clé** pour ouvrir la page du fournisseur, copiez la clé, puis cliquez sur **Coller la clé du presse-papiers**. |
 
-devaim enregistre les clés dans le trousseau macOS et ne les affiche jamais. **Déconnecter** supprime la clé.
+devaim enregistre les clés dans le trousseau du système et ne les affiche jamais. **Déconnecter** supprime la clé.
 
 Anthropic n'autorise pas la connexion Claude Pro ou Max dans d'autres outils. Pour utiliser Claude, connectez Vertex AI ou enregistrez une clé d'API Claude.
 
@@ -106,6 +106,6 @@ devaim analyse votre configuration Claude Code et liste ce qu'il a trouvé : m�
 
 ## Où sont vos données
 
-- Paramètres, projets et dossiers : `~/Library/Application Support/devaim/`.
-- Jetons : chiffrés avec le trousseau macOS.
+- Paramètres, projets et dossiers : `~/Library/Application Support/devaim/` sous macOS, `~/.config/devaim/` sous Linux.
+- Jetons : chiffrés avec le trousseau du système (le trousseau macOS, ou GNOME Keyring ou KWallet sous Linux).
 - Chaque projet : le dossier `.devaim/` de son worktree.

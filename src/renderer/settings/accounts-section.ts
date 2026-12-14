@@ -14,7 +14,7 @@ export function createAccountsSection(context: SettingsContext): Panel {
     'div',
     { class: 'settings-section' },
     h('h2', { class: 'settings-section-title' }, t('Accounts')),
-    h('p', { class: 'muted' }, t('The accounts devaim and its agents use. Tokens are encrypted with the macOS keychain.')),
+    h('p', { class: 'muted' }, t('The accounts devaim and its agents use. Tokens are encrypted with the system keychain.')),
     cards,
     terminal.element,
   );

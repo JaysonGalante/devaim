@@ -3,6 +3,7 @@ import { APP_LANGUAGE_CHANNEL, EVENT_NAMES, INVOKE_METHODS, SEND_METHODS, buildE
 
 const api: Record<string, unknown> = {
   appLanguage: ipcRenderer.sendSync(APP_LANGUAGE_CHANNEL),
+  platform: process.platform,
 };
 
 for (const method of INVOKE_METHODS) {

@@ -23,7 +23,7 @@
 Vertex AI gives the agents Claude and Gemini through your company Google Cloud project. You sign in with your Google account: there is no key to copy, and the usage is billed to the company.
 
 1. Open **Settings → Model providers**.
-2. **Install the Google Cloud CLI.** If the step is not checked, click **Install with Homebrew** and wait for the end of the install.
+2. **Install the Google Cloud CLI.** If the step is not checked, click **Install** and wait for the end of the install. On Linux, the install asks for your password.
 3. **Sign in with your Google account.** Click **Sign in with Google**. Your browser opens: sign in with your company account, then come back to devaim.
 4. **Choose the Google Cloud project.** Enter the **Project ID** and the **Region** (`global` by default), then click **Save**.
 5. The card shows **Connected**. Pick a `google-vertex` model in your projects.
@@ -38,7 +38,7 @@ Your account needs the Vertex AI User role on the project, and the models must b
 | OpenRouter                                      | Click **Sign in with OpenRouter**. Your browser opens; once you approve, devaim saves the key.               |
 | Claude API, Gemini API, Mistral, Grok, DeepSeek | Click **Get a key** to open the page of the provider, copy the key, then click **Paste key from clipboard**. |
 
-devaim saves the keys in the macOS keychain and never shows them. **Disconnect** deletes the key.
+devaim saves the keys in the system keychain and never shows them. **Disconnect** deletes the key.
 
 Anthropic does not allow Claude Pro or Max sign-in in other tools. To use Claude, connect Vertex AI or save a Claude API key.
 
@@ -106,6 +106,6 @@ devaim scans your Claude Code setup and lists what it found: memories, global in
 
 ## Where your data lives
 
-- Settings, projects and folders: `~/Library/Application Support/devaim/`.
-- Tokens: encrypted with the macOS keychain.
+- Settings, projects and folders: `~/Library/Application Support/devaim/` on macOS, `~/.config/devaim/` on Linux.
+- Tokens: encrypted with the system keychain (the macOS keychain, or GNOME Keyring or KWallet on Linux).
 - Each project: the `.devaim/` folder of its worktree.

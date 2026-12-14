@@ -27,6 +27,7 @@ export function createScriptedConfirmation(answers: boolean[] = []) {
 
 export function createTestSettings(directory: string, changes: SettingsChanges = {}) {
   const settings = createSettingsStore({
+    platform: 'darwin',
     filePath: () => path.join(directory, 'settings.json'),
     environment: { homedir: directory, locale: 'en-US', variables: {} },
     encryption: REVERSIBLE_ENCRYPTION,

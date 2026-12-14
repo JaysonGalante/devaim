@@ -22,23 +22,37 @@ export function createSettingsStore({
   filePath,
   environment,
   encryption,
+  platform,
 }: {
   filePath: () => string;
   environment: SettingsEnvironment;
   encryption: SecretEncryption;
+  platform: NodeJS.Platform;
 }): SettingsStore {
   const readStored = () => readJsonFile<StoredSettings>(filePath(), {});
 
+  const decryptOrNull = (encrypted: string) => {
+    try {
+      return encryption.decrypt(encrypted);
+    } catch (error) {
+      console.warn(`A saved secret cannot be decrypted with the system keychain: ${(error as Error).message}`);
+      return null;
+    }
+  };
+
   const fetchSecret = (name: SecretName) => {
     const encrypted = readStored().secrets?.[name];
-    if (encrypted) return encryption.decrypt(encrypted);
+    if (encrypted) return decryptOrNull(encrypted);
     return environment.variables[SECRET_ENVIRONMENT_VARIABLES[name]] || null;
   };
 
-  const fetch = () => ({
-    ...buildEditableSettings(readStored(), environment),
-    savedSecrets: Object.fromEntries(SECRET_NAMES.map((name) => [name, Boolean(fetchSecret(name))])) as Record<SecretName, boolean>,
-  });
+  const fetch = () => {
+    const stored = readStored();
+    const savedSecrets = Object.fromEntries(
+      SECRET_NAMES.map((name) => [name, Boolean(stored.secrets?.[name] || environment.variables[SECRET_ENVIRONMENT_VARIABLES[name]])]),
+    ) as Record<SecretName, boolean>;
+    return { ...buildEditableSettings(stored, environment), savedSecrets };
+  };
 
   return {
     fetch,
@@ -50,19 +64,22 @@ export function createSettingsStore({
       writeJsonFile(filePath(), {
         ...stored,
         ...settingChanges,
-        secrets: { ...stored.secrets, ...encryptSecrets(secrets, encryption) },
+        secrets: { ...stored.secrets, ...encryptSecrets(secrets, encryption, platform) },
       });
       return fetch();
     },
 
     fetchProviderKeys() {
       return Object.fromEntries(
-        Object.entries(readStored().providerKeys ?? {}).map(([providerId, encrypted]) => [providerId, encryption.decrypt(encrypted)]),
+        Object.entries(readStored().providerKeys ?? {}).flatMap(([providerId, encrypted]) => {
+          const key = decryptOrNull(encrypted);
+          return key === null ? [] : [[providerId, key]];
+        }),
       );
     },
 
     saveProviderKey(providerId, key) {
-      assertEncryptionAvailable(encryption);
+      assertEncryptionAvailable(encryption, platform);
       const stored = readStored();
       writeJsonFile(filePath(), { ...stored, providerKeys: { ...stored.providerKeys, [providerId]: encryption.encrypt(key) } });
     },
@@ -75,10 +92,10 @@ export function createSettingsStore({
   };
 }
 
-function encryptSecrets(secrets: Partial<Record<SecretName, string>>, encryption: SecretEncryption) {
+function encryptSecrets(secrets: Partial<Record<SecretName, string>>, encryption: SecretEncryption, platform: NodeJS.Platform) {
   const entries = Object.entries(secrets).filter(([, value]) => value) as Array<[SecretName, string]>;
   if (entries.length === 0) return {};
-  assertEncryptionAvailable(encryption);
+  assertEncryptionAvailable(encryption, platform);
   return Object.fromEntries(
     entries.map(([name, value]) => {
       if (!SECRET_NAMES.includes(name)) throw new Error(`Unknown secret ${name}.`);
@@ -87,6 +104,12 @@ function encryptSecrets(secrets: Partial<Record<SecretName, string>>, encryption
   );
 }
 
-function assertEncryptionAvailable(encryption: SecretEncryption): void {
-  if (!encryption.isAvailable()) throw new UserFacingError('The system keychain is not available: secrets cannot be saved.');
+function assertEncryptionAvailable(encryption: SecretEncryption, platform: NodeJS.Platform): void {
+  if (encryption.isAvailable()) return;
+  if (platform === 'linux') {
+    throw new UserFacingError(
+      'The system keychain is not available: secrets cannot be saved. On Linux, install and unlock GNOME Keyring or KWallet, then restart devaim.',
+    );
+  }
+  throw new UserFacingError('The system keychain is not available: secrets cannot be saved.');
 }
