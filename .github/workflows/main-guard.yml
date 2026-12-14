@@ -1,0 +1,53 @@
+name: Main guard
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: read
+
+jobs:
+  guard:
+    name: Check that main only changes through pull requests
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Open an issue for a force push or a commit that did not come from a merged pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.event.after }}
+          FORCED: ${{ github.event.forced }}
+          PUSHER: ${{ github.event.pusher.name }}
+        run: |
+          problems=()
+          if [ "$FORCED" = "true" ]; then
+            problems+=("- \`main\` was force-pushed by $PUSHER.")
+          fi
+          if [ "$BEFORE" = "0000000000000000000000000000000000000000" ]; then
+            commit_shas="$AFTER"
+          else
+            commit_shas=$(gh api --paginate "repos/$GH_REPO/compare/$BEFORE...$AFTER?per_page=100" --jq '.commits[].sha')
+          fi
+          for sha in $commit_shas; do
+            squash_pull_request_count=$(gh api "repos/$GH_REPO/commits/$sha/pulls" \
+              --jq "map(select(.merged_at != null and .base.ref == \"main\" and .merge_commit_sha == \"$sha\")) | length")
+            committer=$(gh api "repos/$GH_REPO/commits/$sha" --jq '.committer.login // ""')
+            if [ "$squash_pull_request_count" = "0" ] || [ "$committer" != "web-flow" ]; then
+              problems+=("- $sha did not come from a pull request merged by GitHub (pushed by $PUSHER).")
+            fi
+          done
+          if [ ${#problems[@]} -eq 0 ]; then
+            echo "Every commit came from a pull request merged by GitHub."
+            exit 0
+          fi
+          {
+            printf 'main changed outside a pull request:\n\n'
+            printf '%s\n' "${problems[@]}"
+            printf '\nReview these changes, and revert them through a pull request if they should not be there.\n'
+          } > body.md
+          gh issue create --title "main changed outside a pull request" --body-file body.md
+          exit 1

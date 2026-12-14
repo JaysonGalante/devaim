@@ -36,7 +36,7 @@ You also need `git`, the GitHub CLI (`gh auth login`) and a model provider. The 
 Requires Node 26 and macOS.
 
 ```sh
-npm install          # also makes the node-pty helper executable
+npm install          # also makes the node-pty helper executable and installs the git hook
 npm start            # builds, then opens the app
 npm run typecheck    # strict TypeScript, no emit
 npm test             # unit and integration tests
@@ -92,6 +92,14 @@ src/
 | End to end  | `test/e2e/*.e2e.test.ts`                      | The real app through Playwright, in development or packaged mode  |
 
 Tests follow Arrange, Act, Assert, with a blank line between the sections. Cases that differ only by their data use `itParam`. Test data comes from the `generate…` functions in `test/support/generators/`.
+
+## Git flow
+
+`main` only changes through a pull request, merged with a squash.
+
+- `npm install` copies a `pre-push` hook into the clone that refuses a push to `main`, on every branch and worktree. `--no-verify` skips it.
+- The **Main guard** workflow opens an issue when a commit pushed to `main` is not the squash commit GitHub made for a pull request merged into `main`, or when `main` is force-pushed. Merges done by the Automerge workflow do not start it.
+- On GitHub Pro, block every change to `main` that skips a pull request with the ruleset in `.github/rulesets/main.json`: `gh api repos/JaysonGalante/devaim/rulesets --method POST --input .github/rulesets/main.json`. It asks for a pull request with no approval, so the automerge keeps working.
 
 ## Security
 
