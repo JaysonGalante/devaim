@@ -148,7 +148,7 @@ export const scenario: ReviewScenario = {
       isIssueTest: true,
       async run({ devaim, capture }) {
         await devaim.page.locator('dialog').getByRole('combobox', { name: 'Effort' }).selectOption('high');
-        await createProjectFromAssignedIssue(devaim, { issueTitle: FEATURE_ISSUE_TITLE, typeLabel: 'Feature implementation' });
+        await createProjectFromAssignedIssue(devaim, { issueTitle: FEATURE_ISSUE_TITLE, typeLabel: 'domain.projectTypes.feature.label' });
         const agent = devaim.page.locator('.agent-tab .xterm');
         await expectTerminalLines(agent, [MODEL_LINE, CLAUDE_PATH_LINE]);
         await capture('6-agent', agent);

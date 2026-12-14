@@ -35,19 +35,21 @@ export function createProjectWorkspace(
   const agentPanel = createTerminalPanel({ projectId: project.id, kind: 'agent' });
   const setupPanel = createTerminalPanel({ projectId: project.id, kind: 'setup' });
   const shellPanel = createTerminalPanel({ projectId: project.id, kind: 'shell' });
-  const agentWaitingNote = h('p', { class: 'empty-state' }, t('The agent starts when the setup is done.'));
+  const agentWaitingNote = h('p', { class: 'empty-state' }, t('projects.workspace.waitingForSetup'));
   const restartBanner = h(
     'div',
     { class: 'banner', role: 'status', hidden: true },
-    h('span', {}, t('The agent settings changed. Restart the agent to apply them: the conversation continues.')),
-    buildButton(t('Restart agent'), restartAgent, { variant: 'primary' }),
+    h('span', {}, t('projects.workspace.restartHint')),
+    buildButton(t('projects.workspace.restartAgent'), restartAgent, { variant: 'primary' }),
   );
   const setupFailedBanner = h(
     'div',
     { class: 'banner banner-danger', role: 'alert', hidden: true },
-    h('span', {}, t('The setup failed. Read the Setup tab, then retry.')),
-    buildButton(t('Retry setup'), retrySetup),
-    buildButton(t('Start the agent anyway'), () => changeProject({ status: 'ready' }, { isAgentSetting: false }), { variant: 'quiet' }),
+    h('span', {}, t('projects.workspace.setupFailed')),
+    buildButton(t('projects.workspace.retrySetup'), retrySetup),
+    buildButton(t('projects.workspace.startAnyway'), () => changeProject({ status: 'ready' }, { isAgentSetting: false }), {
+      variant: 'quiet',
+    }),
   );
   const errorBanner = h('div', { class: 'banner banner-danger', role: 'alert', hidden: true });
   const modelPicker = createModelPicker({
@@ -63,9 +65,12 @@ export function createProjectWorkspace(
     checked: Boolean(project.isAutoMode),
     onChange: () => changeProject({ isAutoMode: autoModeSwitch.checked }, { isAgentSetting: true }),
   });
-  const documentTabs = createTabGroup(buildDocumentTabs(), { label: t('Documents'), idPrefix: `documents-${project.id}` });
+  const documentTabs = createTabGroup(buildDocumentTabs(), {
+    label: t('projects.workspace.documents'),
+    idPrefix: `documents-${project.id}`,
+  });
   const terminalTabs = createTabGroup(buildTerminalTabs(), {
-    label: t('Terminals'),
+    label: t('projects.workspace.terminals'),
     idPrefix: `terminals-${project.id}`,
     initialTabId: project.status === 'ready' ? 'agent' : 'setup',
   });
@@ -134,7 +139,11 @@ export function createProjectWorkspace(
               )
             : h('span', {}, formatIssueReference(project.issue)),
           h('span', { class: 'mono' }, project.branch),
-          h('button', { class: 'link-button', type: 'button', onClick: () => devaim.revealProject(project.id) }, t('Open folder')),
+          h(
+            'button',
+            { class: 'link-button', type: 'button', onClick: () => devaim.revealProject(project.id) },
+            t('projects.workspace.openFolder'),
+          ),
         ),
       ),
       h(
@@ -146,12 +155,12 @@ export function createProjectWorkspace(
           {
             class: 'field-inline',
             for: autoModeSwitch.id,
-            title: t('Approves the agent permissions without asking. The connectors you turned off stay blocked.'),
+            title: t('projects.workspace.autoModeHint'),
           },
-          h('span', { class: 'field-inline-label' }, t('Auto mode')),
+          h('span', { class: 'field-inline-label' }, t('projects.workspace.autoMode')),
           autoModeSwitch,
         ),
-        buildButton(t('Delete'), () => onDelete(project.id), { variant: 'danger-quiet', size: 'regular' }),
+        buildButton(t('common.delete'), () => onDelete(project.id), { variant: 'danger-quiet', size: 'regular' }),
       ),
     );
   }
@@ -159,37 +168,43 @@ export function createProjectWorkspace(
   function buildDocumentTabs(): Tab[] {
     const issueTab: Tab = {
       id: 'issue',
-      label: t('Issue'),
+      label: t('projects.workspace.issue'),
       create: () =>
         createMarkdownFilePanel({
           projectId: project.id,
           fileName: 'issue.md',
-          title: t('Issue'),
-          emptyText: t('The issue was not saved.'),
-          actions: [buildButton(t('Refresh from source'), () => runSafely(() => devaim.refreshIssue(project.id)), { variant: 'quiet' })],
+          title: t('projects.workspace.issue'),
+          emptyText: t('projects.workspace.noIssue'),
+          actions: [
+            buildButton(t('projects.workspace.refreshIssue'), () => runSafely(() => devaim.refreshIssue(project.id)), { variant: 'quiet' }),
+          ],
         }),
     };
-    const changesTab: Tab = { id: 'changes', label: t('Changes'), create: () => createChangesPanel(project) };
-    const gitTreeTab: Tab = { id: 'git-tree', label: t('Git tree'), create: () => createGitTreePanel(project) };
+    const changesTab: Tab = { id: 'changes', label: t('projects.workspace.changes'), create: () => createChangesPanel(project) };
+    const gitTreeTab: Tab = { id: 'git-tree', label: t('projects.workspace.gitTree'), create: () => createGitTreePanel(project) };
     const tabsByType: Record<Project['type'], Tab[]> = {
       bug: [
-        { id: 'dashboard', label: t('Dashboard'), create: () => createBugDashboard(project, { onAgentSettingsChange: showRestartBanner }) },
+        {
+          id: 'dashboard',
+          label: t('projects.workspace.dashboard'),
+          create: () => createBugDashboard(project, { onAgentSettingsChange: showRestartBanner }),
+        },
         {
           id: 'investigation',
-          label: t('Investigation'),
+          label: t('projects.workspace.investigation'),
           create: () =>
             createMarkdownEditor({
               projectId: project.id,
               fileName: 'investigation.md',
-              placeholder: t('Write the investigation, or type / for blocks'),
+              placeholder: t('projects.workspace.editorPlaceholder'),
             }),
         },
         issueTab,
         changesTab,
       ],
       dri: [
-        { id: 'dashboard', label: t('Dashboard'), create: () => createDriDashboard(project) },
-        { id: 'mockups', label: t('Mockups'), create: () => createMockupsPanel(project) },
+        { id: 'dashboard', label: t('projects.workspace.dashboard'), create: () => createDriDashboard(project) },
+        { id: 'mockups', label: t('projects.workspace.mockups'), create: () => createMockupsPanel(project) },
         issueTab,
         changesTab,
       ],
@@ -197,17 +212,17 @@ export function createProjectWorkspace(
         issueTab,
         {
           id: 'decisions',
-          label: t('Decisions'),
+          label: t('projects.workspace.decisions'),
           create: () =>
             createMarkdownFilePanel({
               projectId: project.id,
               fileName: 'decisions.md',
-              title: t('Decisions settled with the agent'),
-              emptyText: t('No decision yet. The agent grills you on the open points before it plans, and writes each decision here.'),
+              title: t('projects.workspace.decisionsTitle'),
+              emptyText: t('projects.workspace.noDecisionYet'),
             }),
         },
         gitTreeTab,
-        { id: 'review', label: t('Review'), create: () => createReviewPanel(project) },
+        { id: 'review', label: t('projects.workspace.review'), create: () => createReviewPanel(project) },
         changesTab,
       ],
       free: [...(hasIssue ? [issueTab] : []), changesTab, gitTreeTab],
@@ -219,12 +234,12 @@ export function createProjectWorkspace(
     return [
       {
         id: 'agent',
-        label: t('Agent'),
+        label: t('common.agent'),
         create: () => ({ element: h('div', { class: 'agent-tab' }, agentWaitingNote, agentPanel.element), onShow: agentPanel.onShow }),
       },
       {
         id: 'shell',
-        label: t('Shell'),
+        label: t('projects.workspace.shell'),
         create: () => ({
           element: shellPanel.element,
           onShow: (options) => {
@@ -234,7 +249,13 @@ export function createProjectWorkspace(
         }),
       },
       ...(project.status !== 'ready'
-        ? [{ id: 'setup', label: t('Setup'), create: () => ({ element: setupPanel.element, onShow: setupPanel.onShow }) }]
+        ? [
+            {
+              id: 'setup',
+              label: t('projects.workspace.setup'),
+              create: () => ({ element: setupPanel.element, onShow: setupPanel.onShow }),
+            },
+          ]
         : []),
     ];
   }
@@ -295,7 +316,7 @@ export function createProjectWorkspace(
       setChildren(
         errorBanner,
         h('span', {}, formatError(error)),
-        buildButton(t('Dismiss'), () => (errorBanner.hidden = true), { variant: 'quiet' }),
+        buildButton(t('projects.workspace.dismiss'), () => (errorBanner.hidden = true), { variant: 'quiet' }),
       );
       errorBanner.hidden = false;
     }

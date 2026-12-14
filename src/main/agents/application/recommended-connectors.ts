@@ -26,7 +26,7 @@ export async function addRecommendedConnector(
 ): Promise<RecommendedConnectorSummary[]> {
   const connector = findRecommendedConnector(connectorId);
   const config = dependencies.opencodeConfig.readConfig();
-  if (!config) throw new UserFacingError('The OpenCode config has comments, so devaim did not change it. Add these entries by hand.');
+  if (!config) throw new UserFacingError('errors.connectors.commentedConfigEntries');
   dependencies.opencodeConfig.writeConfig(mergeMissingMcpServers(config, { [connector.id]: connector.config }).merged);
   return listRecommendedConnectors(dependencies);
 }

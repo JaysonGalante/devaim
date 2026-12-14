@@ -94,7 +94,7 @@ export const scenario: ReviewScenario = {
         'The agent runs on a private server and opens a new session with the first prompt. The build agent gets `anthropic/claude-opus-5-5#high`, and the plugin `devaim-agent-events` loads.',
       isIssueTest: true,
       async run({ devaim, capture }) {
-        await createProjectFromAssignedIssue(devaim, { issueTitle: FEATURE_ISSUE_TITLE, typeLabel: 'Feature implementation' });
+        await createProjectFromAssignedIssue(devaim, { issueTitle: FEATURE_ISSUE_TITLE, typeLabel: 'domain.projectTypes.feature.label' });
         const agent = devaim.page.locator('.agent-tab .xterm');
         await expectTerminalLines(agent, [
           'Runs on a private server (--standalone)',

@@ -128,7 +128,7 @@ export function createGithubCli() {
     async fetchFolderCommit({ repo, ref, folder }: { repo: string; ref: string; folder: string }): Promise<string> {
       const query = new URLSearchParams({ ...(ref && { sha: ref }), path: folder, per_page: '1' });
       const commit = (await runCommand('gh', ['api', `repos/${repo}/commits?${query}`, '--jq', '.[0].sha // ""'])).trim();
-      if (!commit) throw new UserFacingError('The folder {folder} does not exist in {repo}.', { folder, repo });
+      if (!commit) throw new UserFacingError('errors.github.folderMissing', { folder, repo });
       return commit;
     },
 
@@ -185,7 +185,7 @@ async function downloadGithubFolder({
   directory: string;
 }): Promise<void> {
   const tree = await runGhJson<GithubTree>(['api', `repos/${repo}/git/trees/${commit}:${encodePath(folder)}?recursive=1`]);
-  if (tree.truncated) throw new UserFacingError('The folder {folder} of {repo} has too many files to download.', { folder, repo });
+  if (tree.truncated) throw new UserFacingError('errors.github.tooManyFiles', { folder, repo });
   for (const entry of tree.tree) {
     const target = path.resolve(directory, entry.path);
     if (!target.startsWith(`${path.resolve(directory)}${path.sep}`)) throw new Error(`${entry.path} is outside the skill folder.`);
@@ -196,7 +196,7 @@ async function downloadGithubFolder({
       fs.mkdirSync(path.dirname(target), { recursive: true });
       fs.writeFileSync(target, Buffer.from(blob.content, 'base64'), { mode: entry.mode === EXECUTABLE_MODE ? 0o755 : 0o644 });
     } else {
-      throw new UserFacingError('The skill folder holds {path}, a link or a submodule, which devaim cannot download.', {
+      throw new UserFacingError('errors.github.unsupportedEntry', {
         path: entry.path,
       });
     }

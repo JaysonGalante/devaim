@@ -13,8 +13,7 @@ interface ConfluencePageResponse {
 }
 
 export function createConfluenceClient({ siteUrl, email, apiToken }: ConfluenceCredentials): ConfluenceGateway {
-  if (!siteUrl || !email || !apiToken)
-    throw new UserFacingError('Add the Confluence site URL, email and API token in Settings to sync pages.');
+  if (!siteUrl || !email || !apiToken) throw new UserFacingError('errors.confluence.notConfigured');
   const baseUrl = siteUrl.replace(/\/+$/, '').replace(/\/wiki$/, '');
   const authorization = `Basic ${Buffer.from(`${email}:${apiToken}`).toString('base64')}`;
 
@@ -28,7 +27,7 @@ export function createConfluenceClient({ siteUrl, email, apiToken }: ConfluenceC
       ...(body ? { body: JSON.stringify(body) } : {}),
     });
     if (!response.ok)
-      throw new UserFacingError('Confluence answered {status} for {path}.', {
+      throw new UserFacingError('errors.confluence.httpError', {
         status: response.status,
         path: pathAndQuery.split('?')[0] ?? '',
       });

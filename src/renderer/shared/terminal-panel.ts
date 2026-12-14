@@ -43,11 +43,7 @@ export function createTerminalPanel({
   const sessionId = buildSessionId(projectId, kind);
   const screen = h('div', { class: 'terminal-screen' });
   const statusBar = h('div', { class: 'terminal-status', role: 'status', hidden: true });
-  const leaveHint = h(
-    'p',
-    { id: `terminal-hint-${sessionId}`, class: 'terminal-hint' },
-    t('Press Ctrl+Tab or Ctrl+Shift+Tab to leave the terminal.'),
-  );
+  const leaveHint = h('p', { id: `terminal-hint-${sessionId}`, class: 'terminal-hint' }, t('shared.terminal.leaveHint'));
   const element = h('div', { class: 'terminal-panel' }, screen, leaveHint, statusBar);
   const terminal = new Terminal({
     fontFamily: '"SF Mono", Menlo, Monaco, monospace',
@@ -125,7 +121,7 @@ export function createTerminalPanel({
       currentLaunchId = result.launchId;
       if (result.replay) terminal.write(result.replay);
     } catch (error) {
-      showStatus(t('Could not start: {error}', { error: formatError(error) }));
+      showStatus(t('shared.terminal.startFailed', { error: formatError(error) }));
     } finally {
       isStarting = false;
       for (const event of pendingEvents.splice(0)) {
@@ -166,7 +162,7 @@ export function createTerminalPanel({
     }
     if (launchId !== currentLaunchId) return;
     currentLaunchId = null;
-    showStatus(t('The process ended with code {code}.', { code: exitCode }));
+    showStatus(t('shared.terminal.exited', { code: exitCode }));
     exitListener?.(exitCode);
   }
 
@@ -174,7 +170,7 @@ export function createTerminalPanel({
     setChildren(
       statusBar,
       h('span', {}, message),
-      buildButton(t('Restart'), () => restart()),
+      buildButton(t('shared.terminal.restart'), () => restart()),
     );
     statusBar.hidden = false;
   }

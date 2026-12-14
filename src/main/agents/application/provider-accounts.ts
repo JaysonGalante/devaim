@@ -68,9 +68,9 @@ export async function signInToOpenRouter(dependencies: ProviderDependencies): Pr
 
 export async function logOutOfProvider(dependencies: ProviderDependencies, providerId: string): Promise<ModelProviderList> {
   const isConfirmed = await dependencies.confirmation.confirm({
-    message: text('Disconnect {provider}?', { provider: providerId }),
-    details: [text('The agents stop using the models of this provider. devaim deletes the key it saved for it.')],
-    confirmLabel: text('Disconnect'),
+    message: text('settings.providers.disconnectConfirm', { provider: providerId }),
+    details: [text('settings.providers.disconnectDetails')],
+    confirmLabel: text('settings.providers.disconnect'),
   });
   if (!isConfirmed) return listModelProviders(dependencies);
   const credentialIds = listCredentialIds(await dependencies.opencode.listProviderAccounts(), providerId);
@@ -104,7 +104,7 @@ async function fetchProviderAccounts(
   } catch (error) {
     return {
       accounts: [],
-      warning: text('OpenCode did not list its sign-ins, so a provider that you signed in to may show as not connected. Details: {error}', {
+      warning: text('settings.providers.accountsWarning', {
         error: buildErrorDetails(error as Error),
       }),
     };

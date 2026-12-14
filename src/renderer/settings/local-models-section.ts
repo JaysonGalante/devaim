@@ -43,27 +43,21 @@ export function createLocalModelsSection(context: SettingsContext): Panel {
   const element = h(
     'div',
     { class: 'settings-section' },
-    h('h2', { class: 'settings-section-title' }, t('Local models')),
-    h(
-      'p',
-      { class: 'muted' },
-      t(
-        'Run a model on this computer with Ollama: nothing leaves your machine. Pick it in a project’s Model menu, where it shows as ollama/<name>.',
-      ),
-    ),
+    h('h2', { class: 'settings-section-title' }, t('settings.localModels.title')),
+    h('p', { class: 'muted' }, t('settings.localModels.description')),
     statusArea,
     switchError,
     buildCard(
-      { title: t('Download a model') },
+      { title: t('settings.localModels.downloadTitle') },
       h(
         'form',
         { class: 'field', onSubmit: startDownload },
-        h('label', { class: 'field-label', for: nameInput.id }, t('Model to download')),
+        h('label', { class: 'field-label', for: nameInput.id }, t('settings.localModels.modelToDownload')),
         h(
           'div',
           { class: 'input-row' },
           nameInput,
-          buildButton(t('Download'), () => {}, { variant: 'primary', size: 'regular', type: 'submit' }),
+          buildButton(t('settings.localModels.download'), () => {}, { variant: 'primary', size: 'regular', type: 'submit' }),
         ),
       ),
       h(
@@ -73,16 +67,12 @@ export function createLocalModelsSection(context: SettingsContext): Panel {
           h('button', { class: 'pill pill-button', type: 'button', onClick: () => (nameInput.value = name) }, name),
         ),
       ),
-      h(
-        'p',
-        { class: 'field-hint' },
-        t('The agents need a model with tool calling, such as qwen3-coder or gpt-oss. Larger models need more memory.'),
-      ),
+      h('p', { class: 'field-hint' }, t('settings.localModels.modelHint')),
       downloadError,
       downloadStatus,
       downloads,
     ),
-    buildCard({ title: t('Models on this computer') }, installed),
+    buildCard({ title: t('settings.localModels.installedModels') }, installed),
     terminal.element,
   );
   devaim.onOllamaPullProgress((progress) => downloadRows.get(progress.name)?.update(progress));
@@ -95,9 +85,9 @@ export function createLocalModelsSection(context: SettingsContext): Panel {
     setChildren(
       installed,
       !isRunning
-        ? buildMutedText(t('Start Ollama to list your models.'))
+        ? buildMutedText(t('settings.localModels.startOllamaToList'))
         : status.models.length === 0
-          ? buildMutedText(t('No model yet.'))
+          ? buildMutedText(t('settings.localModels.empty'))
           : status.models.map((model) =>
               h(
                 'div',
@@ -110,7 +100,7 @@ export function createLocalModelsSection(context: SettingsContext): Panel {
                     .filter(Boolean)
                     .join(' · '),
                 ),
-                buildButton(t('Delete'), () => deleteModel(model.name), { variant: 'danger-quiet' }),
+                buildButton(t('common.delete'), () => deleteModel(model.name), { variant: 'danger-quiet' }),
               ),
             ),
     );
@@ -123,16 +113,19 @@ export function createLocalModelsSection(context: SettingsContext): Panel {
       {
         title: 'Ollama',
         actions: [
-          buildPill(isRunning ? t('Running') : isInstalled ? t('Not running') : t('Not installed'), isRunning ? 'success' : 'neutral'),
+          buildPill(
+            isRunning ? t('common.running') : isInstalled ? t('settings.localModels.notRunning') : t('settings.localModels.notInstalled'),
+            isRunning ? 'success' : 'neutral',
+          ),
           isOn ? null : buildOffPill(),
           !isInstalled
             ? buildButton(
-                t('Install Ollama'),
-                () => terminal.run('ollama-install', t('devaim installs Ollama. It may ask for your password.')),
+                t('settings.localModels.installOllama'),
+                () => terminal.run('ollama-install', t('settings.localModels.installing')),
                 { disabled: !isOn },
               )
             : null,
-          isInstalled && !isRunning ? buildButton(t('Start Ollama'), startOllama, { disabled: !isOn }) : null,
+          isInstalled && !isRunning ? buildButton(t('settings.localModels.startOllama'), startOllama, { disabled: !isOn }) : null,
           buildProviderSwitch(context, {
             providerId: OLLAMA_PROVIDER_ID,
             label: 'Ollama',
@@ -145,10 +138,10 @@ export function createLocalModelsSection(context: SettingsContext): Panel {
         'p',
         { class: 'field-hint' },
         isRunning
-          ? t('Ollama answers on 127.0.0.1:11434.')
+          ? t('settings.localModels.ollamaAddress')
           : isInstalled
-            ? t('Start Ollama to download and use models. It runs while devaim is open.')
-            : t('Ollama is not installed. Install it here, or from ollama.com.'),
+            ? t('settings.localModels.ollamaStopped')
+            : t('settings.localModels.ollamaMissing'),
       ),
     );
     return card;
@@ -163,15 +156,15 @@ export function createLocalModelsSection(context: SettingsContext): Panel {
       {
         class: 'meter',
         role: 'progressbar',
-        'aria-label': t('Download of {name}', { name }),
+        'aria-label': t('settings.localModels.downloadLabel', { name }),
         'aria-valuemin': '0',
         'aria-valuemax': '100',
       },
       meterFill,
     );
-    const cancelButton = buildButton(t('Cancel'), () => devaim.cancelOllamaPull(name), {
+    const cancelButton = buildButton(t('common.cancel'), () => devaim.cancelOllamaPull(name), {
       variant: 'quiet',
-      ariaLabel: t('Cancel the download of {name}', { name }),
+      ariaLabel: t('settings.localModels.cancelDownload', { name }),
     });
     const row = h(
       'div',
@@ -200,7 +193,7 @@ export function createLocalModelsSection(context: SettingsContext): Panel {
         isRunning = false;
         keepFocusInSection();
         cancelButton.remove();
-        downloadRow.update({ name, status: t('downloaded'), completed: 1, total: 1 });
+        downloadRow.update({ name, status: t('settings.localModels.downloaded'), completed: 1, total: 1 });
       },
       remove() {
         isRunning = false;
@@ -209,7 +202,7 @@ export function createLocalModelsSection(context: SettingsContext): Panel {
         if (downloadRows.get(name) === downloadRow) downloadRows.delete(name);
       },
     };
-    downloadRow.update({ name, status: t('starting'), completed: null, total: null });
+    downloadRow.update({ name, status: t('settings.localModels.starting'), completed: null, total: null });
     downloadRows.set(name, downloadRow);
     return downloadRow;
   }
@@ -220,27 +213,27 @@ export function createLocalModelsSection(context: SettingsContext): Panel {
     if (!name) return;
     downloadError.hidden = true;
     if (!status?.isRunning) {
-      showDownloadError(t('Start Ollama first.'));
+      showDownloadError(t('settings.localModels.startOllamaFirst'));
       return;
     }
     const runningRow = downloadRows.get(name);
     if (runningRow?.isRunning()) {
-      showDownloadError(t('{name} is already downloading.', { name }));
+      showDownloadError(t('errors.localModels.alreadyDownloading', { name }));
       runningRow.focusCancel();
       return;
     }
     runningRow?.remove();
     const downloadRow = addDownloadRow(name);
-    downloadStatus.textContent = t('Downloading {name}…', { name });
+    downloadStatus.textContent = t('settings.localModels.downloading', { name });
     try {
       const result = await devaim.pullOllamaModel(name);
       if (result === 'cancelled') {
         downloadRow.remove();
-        downloadStatus.textContent = t('The download of {name} is cancelled.', { name });
+        downloadStatus.textContent = t('settings.localModels.downloadCancelled', { name });
         nameInput.focus();
       } else {
         downloadRow.finish();
-        downloadStatus.textContent = t('{name} is downloaded.', { name });
+        downloadStatus.textContent = t('settings.localModels.downloadDone', { name });
         fetchModels({ refresh: true }).catch(() => {});
       }
     } catch (error) {
@@ -251,7 +244,7 @@ export function createLocalModelsSection(context: SettingsContext): Panel {
   }
 
   function startOllama(): void {
-    terminal.run('ollama-serve', t('Ollama runs here while devaim is open.'));
+    terminal.run('ollama-serve', t('settings.localModels.ollamaStarted'));
     setTimeout(loadStatus, START_CHECK_DELAY_MS);
   }
 

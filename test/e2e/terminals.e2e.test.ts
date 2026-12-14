@@ -183,7 +183,7 @@ async function focusAgentTerminal(devaim: DevaimSession): Promise<Locator> {
 
 async function startAgent(devaim: DevaimSession): Promise<Locator> {
   await startNewProject(devaim);
-  await createProjectFromAssignedIssue(devaim, { issueTitle: FEATURE_ISSUE_TITLE, typeLabel: 'Feature implementation' });
+  await createProjectFromAssignedIssue(devaim, { issueTitle: FEATURE_ISSUE_TITLE, typeLabel: 'domain.projectTypes.feature.label' });
   const agentTerminal = devaim.page.locator('.agent-tab .xterm');
   await agentTerminal.getByText('Looking at the code paths that send the invitations…').waitFor();
   return agentTerminal;
@@ -191,7 +191,7 @@ async function startAgent(devaim: DevaimSession): Promise<Locator> {
 
 async function focusShellTerminalAfterFailedSetup(devaim: DevaimSession): Promise<void> {
   await startNewProject(devaim);
-  await createProjectFromAssignedIssue(devaim, { issueTitle: FEATURE_ISSUE_TITLE, typeLabel: 'Feature implementation' });
+  await createProjectFromAssignedIssue(devaim, { issueTitle: FEATURE_ISSUE_TITLE, typeLabel: 'domain.projectTypes.feature.label' });
   await devaim.page.getByText('The setup failed. Read the Setup tab, then retry.').waitFor();
   await devaim.page.getByRole('tab', { name: 'Shell', exact: true }).click();
   await devaim.page.locator('.terminal-panel.tab-panel:not([hidden]) .xterm-helper-textarea').focus();
@@ -213,7 +213,7 @@ async function startShellWhileQuitting(app: ElectronApplication, projectId: stri
 
 async function focusReviewSession(devaim: DevaimSession): Promise<void> {
   await startNewProject(devaim);
-  await createProjectFromAssignedIssue(devaim, { issueTitle: FEATURE_ISSUE_TITLE, typeLabel: 'Feature implementation' });
+  await createProjectFromAssignedIssue(devaim, { issueTitle: FEATURE_ISSUE_TITLE, typeLabel: 'domain.projectTypes.feature.label' });
   await devaim.page.getByRole('tab', { name: 'Review' }).click();
   await devaim.page.locator('.review-row').first().getByRole('button', { name: 'Run', exact: true }).click();
   await devaim.page.locator('.review-row').first().getByText('Running', { exact: true }).waitFor();

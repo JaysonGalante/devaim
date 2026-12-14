@@ -30,7 +30,7 @@ export const scenario: ReviewScenario = {
       isIssueTest: true,
       async run({ devaim, capture }) {
         await startNewProject(devaim);
-        await createProjectFromAssignedIssue(devaim, { issueTitle: FEATURE_ISSUE.title, typeLabel: 'Free project' });
+        await createProjectFromAssignedIssue(devaim, { issueTitle: FEATURE_ISSUE.title, typeLabel: 'domain.projectTypes.free.label' });
         await findSidebarProject(devaim, FEATURE_ISSUE.title).getByText('Free project · #103').waitFor();
         if (!runGit(devaim.repoPath, 'worktree', 'list').includes('dev-103-bulk-unlock-path-steps')) {
           throw new Error('No worktree on dev-103-bulk-unlock-path-steps.');

@@ -159,7 +159,10 @@ describe('Claude subscription', () => {
     await modelSelect.selectOption('claude-agent/opus');
     await devaim.page.locator('dialog').getByRole('combobox', { name: 'Effort' }).selectOption('high');
 
-    await createProjectFromAssignedIssue(devaim, { issueTitle: 'Bulk unlock of path steps', typeLabel: 'Feature implementation' });
+    await createProjectFromAssignedIssue(devaim, {
+      issueTitle: 'Bulk unlock of path steps',
+      typeLabel: 'domain.projectTypes.feature.label',
+    });
 
     const agent = devaim.page.locator('.agent-tab .xterm');
     await agent.getByText('Model: claude-agent/opus#high', { exact: true }).waitFor();

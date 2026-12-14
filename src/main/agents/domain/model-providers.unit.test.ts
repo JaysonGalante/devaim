@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { itParam } from '#test-support/it-param.ts';
-import { buildModelProviders } from './model-providers.ts';
+import { buildModelProviders, findProviderLabel } from './model-providers.ts';
 
 const CONNECTED_STATE: Parameters<typeof buildModelProviders>[0] = {
   accounts: [
@@ -17,10 +17,10 @@ describe('buildModelProviders', () => {
   itParam(
     'shows ${value.providerId} as ${value.connection}',
     [
-      { providerId: 'google-vertex', connection: 'Google Cloud' },
-      { providerId: 'openai', connection: 'Signed in' },
-      { providerId: 'anthropic', connection: 'API key' },
-      { providerId: 'google', connection: 'Environment variable' },
+      { providerId: 'google-vertex', connection: 'domain.providers.connection.googleCloud' },
+      { providerId: 'openai', connection: 'domain.providers.connection.signedIn' },
+      { providerId: 'anthropic', connection: 'domain.providers.connection.apiKey' },
+      { providerId: 'google', connection: 'domain.providers.connection.environmentVariable' },
       { providerId: 'deepseek', connection: null },
     ],
     ({ providerId, connection }) => {
@@ -51,9 +51,9 @@ describe('buildModelProviders', () => {
       label: 'Claude subscription',
       company: 'Anthropic',
       connectMethod: 'claude-code',
-      hint: 'Claude Pro, Max or Ultra through your Claude Code login. The usage of the agents counts against your Claude plan.',
+      hint: 'domain.providers.claudeAgent.hint',
       keyPageUrl: null,
-      connection: 'Signed in',
+      connection: 'domain.providers.connection.signedIn',
       canLogOut: true,
     });
   });
@@ -61,10 +61,7 @@ describe('buildModelProviders', () => {
   it('points the Claude API to the Claude subscription for the Pro, Max and Ultra plans', () => {
     const providers = buildModelProviders(CONNECTED_STATE);
 
-    assert.equal(
-      providers.find((provider) => provider.id === 'anthropic')?.hint,
-      'Pay as you go with an API key. For a Claude Pro, Max or Ultra plan, use Claude subscription instead.',
-    );
+    assert.equal(providers.find((provider) => provider.id === 'anthropic')?.hint, 'domain.providers.anthropic.hint');
   });
 
   it('offers a key page to every provider that only gives keys', () => {
@@ -86,10 +83,27 @@ describe('buildModelProviders', () => {
       label: 'Mistral (custom)',
       company: '',
       connectMethod: 'browser-sign-in',
-      hint: '',
+      hint: null,
       keyPageUrl: null,
-      connection: 'API key',
+      connection: 'domain.providers.connection.apiKey',
       canLogOut: true,
     });
   });
+});
+
+describe('findProviderLabel', () => {
+  itParam(
+    'names ${value.providerId} ${value.label}',
+    [
+      { label: 'with a translated label', providerId: 'claude-agent', expected: { key: 'domain.providers.claudeAgent.label', params: {} } },
+      { label: 'with its brand', providerId: 'anthropic', expected: { key: 'domain.providers.brandName', params: { name: 'Claude API' } } },
+      { label: 'with its brand', providerId: 'ollama', expected: { key: 'domain.providers.brandName', params: { name: 'Ollama' } } },
+      { label: 'with its id', providerId: 'groq', expected: { key: 'domain.providers.brandName', params: { name: 'groq' } } },
+    ],
+    ({ providerId, expected }) => {
+      const label = findProviderLabel(providerId);
+
+      assert.deepEqual(label, expected);
+    },
+  );
 });

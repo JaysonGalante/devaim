@@ -1,4 +1,5 @@
 import type { Project } from '#shared/contract';
+import { translate } from '#shared/i18n/translate.ts';
 import { PROJECT_TYPES } from './project-types.ts';
 
 export const AGENT_FIRST_PROMPT = 'Read .devaim/brief.md and follow it.';
@@ -11,7 +12,7 @@ export interface BriefSkill {
 export function buildProjectBrief(project: Project, { skills }: { skills: BriefSkill[] }): string {
   const hasIssue = project.issue.source !== 'none';
   const header = [
-    `# Brief: ${PROJECT_TYPES[project.type].label}`,
+    `# Brief: ${translate('en', PROJECT_TYPES[project.type].label)}`,
     '',
     ...(hasIssue ? [`Issue: ${project.issue.url}`] : []),
     `Title: ${project.issue.title}`,

@@ -13,7 +13,7 @@ export function createSplitPanes(startElement: HTMLElement, endElement: HTMLElem
     role: 'separator',
     tabindex: '0',
     'aria-orientation': 'vertical',
-    'aria-label': t('Resize the panels'),
+    'aria-label': t('shared.splitPanes.resizeLabel'),
   });
   const element = h(
     'div',

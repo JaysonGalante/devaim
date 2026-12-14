@@ -33,7 +33,7 @@ export function createInstallerFiles({
     },
     async open(filePath) {
       const errorMessage = await shell.openPath(filePath);
-      if (errorMessage) throw new UserFacingError('The installer did not open: {message}', { message: errorMessage });
+      if (errorMessage) throw new UserFacingError('errors.updates.installerFailed', { message: errorMessage });
     },
     showExecutableInFolder(filePath) {
       fs.chmodSync(filePath, EXECUTABLE_MODE);

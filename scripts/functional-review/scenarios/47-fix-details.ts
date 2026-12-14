@@ -55,7 +55,7 @@ export const scenario: ReviewScenario = {
       isIssueTest: true,
       async run({ devaim }) {
         await startNewProject(devaim);
-        await createProjectFromAssignedIssue(devaim, { issueTitle: BUG_ISSUE.title, typeLabel: 'Bug investigation' });
+        await createProjectFromAssignedIssue(devaim, { issueTitle: BUG_ISSUE.title, typeLabel: 'domain.projectTypes.bug.label' });
         const brief = fs.readFileSync(path.join(devaim.fetchProject(BUG_ISSUE.number).worktreePath, '.devaim', 'brief.md'), 'utf8');
         if (!brief.includes('- `details`: fill it for each fix, in Markdown')) throw new Error('The brief does not ask for the details.');
         if (!brief.includes('"details": "## Files to change')) throw new Error('The status file example has no details.');

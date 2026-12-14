@@ -10,8 +10,8 @@ import { findPageNode } from '#shared/page-tree.ts';
 
 const STALE_AFTER_MS = 10 * 60 * 1000;
 const LOCAL_STATE_PILLS: Record<string, { label: string; tone: Tone }> = {
-  changed: { label: t('Changed'), tone: 'accent' },
-  conflict: { label: t('Conflict'), tone: 'danger' },
+  changed: { label: t('dri.confluencePages.changed'), tone: 'accent' },
+  conflict: { label: t('dri.confluencePages.conflict'), tone: 'danger' },
 };
 
 export function createConfluencePages(initialProject: Project): Panel {
@@ -21,7 +21,7 @@ export function createConfluencePages(initialProject: Project): Panel {
   let editor: Panel | null = null;
   const syncState = h('span', { class: 'muted', role: 'status' });
   const actionError = h('p', { class: 'form-error', role: 'alert', hidden: true });
-  const treeView = h('nav', { class: 'page-tree', 'aria-label': t('Confluence pages') });
+  const treeView = h('nav', { class: 'page-tree', 'aria-label': t('dri.confluencePages.title') });
   const pageActions = h('div', { class: 'card-actions' });
   const reader = h('article', { class: 'markdown-body page-reader' });
   const pageArea = h('div', { class: 'page-reader-scroll' }, reader);
@@ -33,20 +33,17 @@ export function createConfluencePages(initialProject: Project): Panel {
 
   function render(): void {
     if (!project.confluencePageId) {
-      setChildren(element, buildCard({ title: t('Confluence pages') }, buildLinkForm()));
+      setChildren(element, buildCard({ title: t('dri.confluencePages.title') }, buildLinkForm()));
       return;
     }
     setChildren(
       element,
       buildCard(
-        { title: t('Confluence pages'), actions: [syncState, buildButton(t('Sync now'), sync, { variant: 'quiet' })] },
-        h(
-          'p',
-          { class: 'field-hint' },
-          t(
-            'You and the agent can edit the copied pages. devaim pushes a page to Confluence only when you click “Push to Confluence” and confirm.',
-          ),
-        ),
+        {
+          title: t('dri.confluencePages.title'),
+          actions: [syncState, buildButton(t('dri.confluencePages.syncNow'), sync, { variant: 'quiet' })],
+        },
+        h('p', { class: 'field-hint' }, t('dri.confluencePages.editHint')),
         actionError,
         h('div', { class: 'page-browser' }, treeView, h('div', { class: 'page-pane' }, pageActions, pageArea)),
       ),
@@ -58,7 +55,7 @@ export function createConfluencePages(initialProject: Project): Panel {
       class: 'input',
       type: 'url',
       placeholder: 'https://….atlassian.net/wiki/spaces/KEY/pages/123456/Title',
-      'aria-label': t('Confluence page URL'),
+      'aria-label': t('dri.confluencePages.pageUrlLabel'),
     });
     const error = h('p', { class: 'form-error', role: 'alert', hidden: true });
     return h(
@@ -77,12 +74,12 @@ export function createConfluencePages(initialProject: Project): Panel {
           }
         },
       },
-      buildMutedText(t('Link the root page of the investigation. devaim copies it and its subpages for the agent.')),
+      buildMutedText(t('dri.confluencePages.linkHint')),
       h(
         'div',
         { class: 'input-row' },
         input,
-        buildButton(t('Link page'), () => {}, { variant: 'primary', size: 'regular', type: 'submit' }),
+        buildButton(t('dri.confluencePages.linkPage'), () => {}, { variant: 'primary', size: 'regular', type: 'submit' }),
       ),
       error,
     );
@@ -100,23 +97,23 @@ export function createConfluencePages(initialProject: Project): Panel {
   }
 
   async function sync(): Promise<void> {
-    syncState.textContent = t('Syncing…');
+    syncState.textContent = t('dri.confluencePages.syncing');
     try {
       tree = await devaim.syncConfluence(project.id);
       renderTree();
       if (selectedPageId && !editor) showPage(selectedPageId);
     } catch (error) {
-      syncState.textContent = t('Sync failed: {error}', { error: formatError(error) });
+      syncState.textContent = t('dri.confluencePages.syncFailed', { error: formatError(error) });
     }
   }
 
   function renderTree(): void {
     if (!tree) {
-      syncState.textContent = t('Not synced yet');
-      setChildren(treeView, buildMutedText(t('No page copied yet.')));
+      syncState.textContent = t('dri.confluencePages.notSyncedYet');
+      setChildren(treeView, buildMutedText(t('dri.confluencePages.noPageYet')));
       return;
     }
-    syncState.textContent = t('Synced {time}', { time: formatRelativeTime(tree.syncedAt) });
+    syncState.textContent = t('dri.confluencePages.synced', { time: formatRelativeTime(tree.syncedAt) });
     setChildren(treeView, h('ul', { class: 'page-tree-list' }, buildPageItem(tree.root)));
     if (!selectedPageId) showPage(tree.root.id);
     else renderPageActions();
@@ -150,7 +147,7 @@ export function createConfluencePages(initialProject: Project): Panel {
     renderPageActions();
     setChildren(pageArea, reader);
     const content = await devaim.readConfluencePage(project.id, pageId);
-    if (content === null) setChildren(reader, buildMutedText(t('This page is not copied yet. Sync again.')));
+    if (content === null) setChildren(reader, buildMutedText(t('dri.confluencePages.pageNotCopied')));
     else renderMarkdown(reader, content);
   }
 
@@ -162,23 +159,21 @@ export function createConfluencePages(initialProject: Project): Panel {
     }
     setChildren(
       pageActions,
-      editor ? buildButton(t('Done editing'), () => showPage(node.id)) : buildButton(t('Edit'), () => editPage(node.id)),
-      buildButton(t('Push to Confluence'), () => runAction(() => pushPage(node.id)), {
+      editor
+        ? buildButton(t('dri.confluencePages.doneEditing'), () => showPage(node.id))
+        : buildButton(t('common.edit'), () => editPage(node.id)),
+      buildButton(t('dri.confluencePages.pushToConfluence'), () => runAction(() => pushPage(node.id)), {
         variant: 'primary',
         disabled: node.localState !== 'changed',
-        title: node.localState === 'conflict' ? t('Confluence has a newer version of this page.') : null,
+        title: node.localState === 'conflict' ? t('dri.confluencePages.conflictTitle') : null,
       }),
       node.localState !== 'synced'
-        ? buildButton(t('Discard local changes'), () => runAction(() => discardChanges(node.id)), { variant: 'danger-quiet' })
+        ? buildButton(t('dri.confluencePages.discardLocalChanges'), () => runAction(() => discardChanges(node.id)), {
+            variant: 'danger-quiet',
+          })
         : null,
-      buildButton(t('Open in Confluence'), () => devaim.openExternal(node.url), { variant: 'quiet' }),
-      node.localState === 'conflict'
-        ? h(
-            'p',
-            { class: 'form-error' },
-            t('Confluence has a newer version of this page. Discard your local changes to get it, then apply them again.'),
-          )
-        : null,
+      buildButton(t('dri.confluencePages.openInConfluence'), () => devaim.openExternal(node.url), { variant: 'quiet' }),
+      node.localState === 'conflict' ? h('p', { class: 'form-error' }, t('dri.confluencePages.conflictHint')) : null,
     );
   }
 
@@ -187,7 +182,7 @@ export function createConfluencePages(initialProject: Project): Panel {
     editor = createMarkdownEditor({
       projectId: project.id,
       fileName: `confluence/pages/${pageId}.md`,
-      placeholder: t('Write the page'),
+      placeholder: t('dri.confluencePages.editorPlaceholder'),
       onSaved: refreshTree,
     });
     setChildren(pageArea, editor.element);
@@ -208,7 +203,7 @@ export function createConfluencePages(initialProject: Project): Panel {
     if (!pushedTree) return;
     tree = pushedTree;
     renderTree();
-    syncState.textContent = t('Pushed to Confluence.');
+    syncState.textContent = t('dri.confluencePages.pushed');
   }
 
   async function discardChanges(pageId: string): Promise<void> {

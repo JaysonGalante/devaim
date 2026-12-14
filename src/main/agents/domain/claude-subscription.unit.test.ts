@@ -121,11 +121,19 @@ describe('buildClaudeSubscriptionSetup', () => {
   itParam(
     '${value.label}',
     [
-      { label: 'gives the problem of the last connection', isConnecting: false, expected: { key: 'Problem', params: {} } },
+      {
+        label: 'gives the problem of the last connection',
+        isConnecting: false,
+        expected: { key: 'errors.claudeSubscription.modelsTimeout', params: {} },
+      },
       { label: 'hides the problem of the last connection while a new one runs', isConnecting: true, expected: null },
     ],
     ({ isConnecting, expected }) => {
-      const setup = buildClaudeSubscriptionSetup({ ...SIGNED_IN, isConnecting, connectProblem: { key: 'Problem', params: {} } });
+      const setup = buildClaudeSubscriptionSetup({
+        ...SIGNED_IN,
+        isConnecting,
+        connectProblem: { key: 'errors.claudeSubscription.modelsTimeout', params: {} },
+      });
 
       assert.deepEqual(setup.connectProblem, expected);
     },
@@ -179,18 +187,17 @@ describe('describeConnectProblem', () => {
       {
         problem: 'Claude Code is not logged in. Run `claude auth login` in a terminal.',
         button: 'Sign in',
-        expected:
-          'Claude Code is not signed in for OpenCode. Click Sign in under Claude subscription, then Connect. OpenCode said: {problem}',
+        expected: 'errors.claudeSubscription.claudeCodeSignedOut',
       },
       {
         problem: 'Claude Code is not installed. Install it, then run `claude auth login`.',
         button: 'Install',
-        expected: 'OpenCode did not find Claude Code. Click Install under Claude subscription, then Connect. OpenCode said: {problem}',
+        expected: 'errors.claudeSubscription.claudeCodeMissing',
       },
       {
         problem: 'claude did not start within 30 seconds',
         button: 'nothing',
-        expected: 'OpenCode cannot use your Claude Code login: {problem}',
+        expected: 'errors.claudeSubscription.loginUnusable',
       },
     ],
     ({ problem, expected }) => {

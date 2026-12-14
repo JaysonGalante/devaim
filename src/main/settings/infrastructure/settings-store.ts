@@ -120,9 +120,7 @@ function encryptSecrets(secrets: Partial<Record<SecretName, string>>, encryption
 function assertEncryptionAvailable(encryption: SecretEncryption, platform: NodeJS.Platform): void {
   if (encryption.isAvailable()) return;
   if (platform === 'linux') {
-    throw new UserFacingError(
-      'The system keychain is not available: secrets cannot be saved. On Linux, install and unlock GNOME Keyring or KWallet, then restart devaim.',
-    );
+    throw new UserFacingError('errors.settings.keychainUnavailableOnLinux');
   }
-  throw new UserFacingError('The system keychain is not available: secrets cannot be saved.');
+  throw new UserFacingError('errors.settings.keychainUnavailable');
 }

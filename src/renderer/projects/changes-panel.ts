@@ -8,24 +8,24 @@ import type { ChangedFile, Project } from '#shared/contract';
 const REFRESH_INTERVAL_MS = 5000;
 const MAX_DIFF_LINES = 4000;
 const STATUS_LABELS: Record<string, string> = {
-  M: t('Modified'),
-  A: t('Added'),
-  D: t('Deleted'),
-  R: t('Renamed'),
-  C: t('Copied'),
-  U: t('New'),
+  M: t('projects.changes.modified'),
+  A: t('projects.changes.added'),
+  D: t('projects.changes.deleted'),
+  R: t('projects.changes.renamed'),
+  C: t('projects.changes.copied'),
+  U: t('projects.changes.untracked'),
 };
 
 export function createChangesPanel(project: Project): Panel {
   let files: ChangedFile[] = [];
   let selectedPath: string | null = null;
   const summary = h('span', { class: 'muted' });
-  const fileList = h('ul', { class: 'file-list', 'aria-label': t('Changed files') });
-  const diffView = h('pre', { class: 'diff-view', tabindex: '0', 'aria-label': t('Diff') });
+  const fileList = h('ul', { class: 'file-list', 'aria-label': t('projects.changes.filesLabel') });
+  const diffView = h('pre', { class: 'diff-view', tabindex: '0', 'aria-label': t('projects.changes.diffLabel') });
   const element = h(
     'div',
     { class: 'changes-panel' },
-    buildToolbar(t('Uncommitted changes'), summary, buildButton(t('Refresh'), refresh, { variant: 'quiet' })),
+    buildToolbar(t('projects.changes.title'), summary, buildButton(t('common.refresh'), refresh, { variant: 'quiet' })),
     h('div', { class: 'changes-body' }, fileList, diffView),
   );
   setInterval(() => {
@@ -41,11 +41,13 @@ export function createChangesPanel(project: Project): Panel {
       return;
     }
     summary.textContent =
-      files.length === 0 ? t('No change') : t(files.length === 1 ? '1 changed file' : '{count} changed files', { count: files.length });
+      files.length === 0
+        ? t('projects.changes.noChange')
+        : t(files.length === 1 ? 'projects.changes.changedFile' : 'projects.changes.changedFiles', { count: files.length });
     renderFileList();
     const selectedFile = files.find((file) => file.path === selectedPath);
     if (selectedFile) showDiff(selectedFile);
-    else if (files.length === 0) setChildren(diffView, h('span', { class: 'muted' }, t('The working tree is clean.')));
+    else if (files.length === 0) setChildren(diffView, h('span', { class: 'muted' }, t('projects.changes.clean')));
   }
 
   function renderFileList(): void {
@@ -84,7 +86,7 @@ export function createChangesPanel(project: Project): Panel {
         diffView,
         lines.slice(0, MAX_DIFF_LINES).map((line) => h('span', { class: classifyDiffLine(line) }, `${line}\n`)),
         lines.length > MAX_DIFF_LINES
-          ? h('span', { class: 'diff-meta' }, t('… {count} more lines', { count: lines.length - MAX_DIFF_LINES }))
+          ? h('span', { class: 'diff-meta' }, t('projects.changes.moreLines', { count: lines.length - MAX_DIFF_LINES }))
           : null,
       );
     } catch (error) {

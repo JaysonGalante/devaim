@@ -9,18 +9,18 @@ export function createRepositorySection(context: SettingsContext): Panel {
     element: h(
       'div',
       { class: 'settings-section' },
-      h('h2', { class: 'settings-section-title' }, t('Repository')),
+      h('h2', { class: 'settings-section-title' }, t('common.repository')),
       createSettingsForm({
         context,
         fields: [
           {
             name: 'repoPath',
-            label: t('Repository'),
-            hint: t('The main clone. Worktrees branch from it, and its GitHub remote completes #12345 references.'),
+            label: t('common.repository'),
+            hint: t('settings.repository.repositoryHint'),
           },
-          { name: 'worktreeDir', label: t('Worktree folder') },
-          { name: 'baseBranch', label: t('Base branch') },
-          { name: 'setupCommand', label: t('Setup command'), hint: t('Runs in each new worktree. Leave it empty to skip the setup.') },
+          { name: 'worktreeDir', label: t('settings.repository.worktreeFolder') },
+          { name: 'baseBranch', label: t('settings.repository.baseBranch') },
+          { name: 'setupCommand', label: t('settings.repository.setupCommand'), hint: t('settings.repository.setupHint') },
         ],
       }),
     ),

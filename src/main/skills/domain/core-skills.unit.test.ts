@@ -67,26 +67,26 @@ describe('buildCoreSkill', () => {
   itParam(
     'refuses ${value.label}',
     [
-      { label: 'a name with spaces', draft: { ...GITHUB_DRAFT, name: 'bug triage' }, expected: /lowercase letters, digits and dashes/ },
+      { label: 'a name with spaces', draft: { ...GITHUB_DRAFT, name: 'bug triage' }, expected: /errors\.skills\.invalidName/ },
       {
         label: 'a folder outside the repository',
         draft: { ...GITHUB_DRAFT, source: { ...GITHUB_SOURCE, path: '../secrets' } },
-        expected: /a path inside the repository/,
+        expected: /errors\.skills\.invalidFolder/,
       },
       {
         label: 'an absolute folder',
         draft: { projectType: 'bug', name: 'bug-triage', source: { kind: 'repository', path: '/etc/skills' }, usage: 'brief' },
-        expected: /a path inside the repository/,
+        expected: /errors\.skills\.invalidFolder/,
       },
       {
         label: 'a repository without its owner',
         draft: { ...GITHUB_DRAFT, source: { ...GITHUB_SOURCE, repo: 'skills' } },
-        expected: /written owner\/name/,
+        expected: /errors\.skills\.invalidRepository/,
       },
       {
         label: 'a branch with a space',
         draft: { ...GITHUB_DRAFT, source: { ...GITHUB_SOURCE, ref: 'feature x' } },
-        expected: /branch, tag or commit/,
+        expected: /errors\.skills\.invalidRef/,
       },
       {
         label: 'an unknown project type',
@@ -125,6 +125,6 @@ describe('buildCoreSkill', () => {
 
     const act = () => buildCoreSkill({ ...GITHUB_DRAFT, source: { kind: 'plugin' } }, [existingSkill]);
 
-    assert.throws(act, /already has the \{name\} skill/);
+    assert.throws(act, /errors\.skills\.skillTaken/);
   });
 });

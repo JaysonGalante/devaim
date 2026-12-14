@@ -17,8 +17,8 @@ export function generateNotificationDraft(overrides: Partial<NotificationDraft> 
   const number = generateNumber();
   return {
     kind: 'scheduled-task',
-    title: { key: 'Scheduled task done', params: {} },
-    body: { key: '{name} ran successfully.', params: { name: `Task ${number}` } },
+    title: { key: 'notifications.taskDone.title', params: {} },
+    body: { key: 'notifications.taskDone.body', params: { name: `Task ${number}` } },
     target: { kind: 'scheduled-tasks', taskId: `task-${number}` },
     ...overrides,
   };

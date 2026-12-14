@@ -106,9 +106,9 @@ async function captureLanguage(language: Language): Promise<void> {
       .first()
       .click();
     await dialog.locator('.issue-preview-title').waitFor();
-    await dialog.getByText(t('Bug investigation'), { exact: true }).click();
+    await dialog.getByText(t('domain.projectTypes.bug.label'), { exact: true }).click();
     await capture('new-project', dialog);
-    await dialog.getByRole('button', { name: t('Create project') }).click();
+    await dialog.getByRole('button', { name: t('projects.newProject.create') }).click();
     await dialog.waitFor({ state: 'detached' });
 
     writeDevaimFile(
@@ -123,24 +123,24 @@ async function captureLanguage(language: Language): Promise<void> {
     await page
       .locator('.fix')
       .first()
-      .getByRole('button', { name: new RegExp(`^${t('Details')}`) })
+      .getByRole('button', { name: new RegExp(`^${t('bug.dashboard.details')}`) })
       .click();
     await page.getByRole('dialog').locator('.fix-details').waitFor();
     await capture('fix-details', page.getByRole('dialog'));
     await page.keyboard.press('Escape');
     await page.getByRole('dialog').waitFor({ state: 'detached' });
-    await page.getByRole('button', { name: t('Notifications (unread: {count})', { count: 1 }) }).click();
+    await page.getByRole('button', { name: t('notifications.center.unreadLabel', { count: 1 }) }).click();
     await page.locator('.notification-panel').waitFor();
     await capture('notifications', page.locator('.notification-panel'));
     await page.keyboard.press('Escape');
-    await page.getByRole('tab', { name: t('Investigation') }).click();
+    await page.getByRole('tab', { name: t('projects.workspace.investigation') }).click();
     await page.locator('.milkdown').first().waitFor();
     await capture('investigation-editor');
 
     await startNewProject(devaim);
     await createProjectFromAssignedIssue(devaim, {
       issueTitle: ISSUES.dri.title,
-      typeLabel: 'DRI project',
+      typeLabel: 'domain.projectTypes.dri.label',
       confluencePageUrl: `${devaim.services.confluenceUrl}/wiki/spaces/P/pages/100`,
     });
     writeDevaimFile(
@@ -149,17 +149,17 @@ async function captureLanguage(language: Language): Promise<void> {
       'dri-status.json',
       JSON.stringify({ ...demo.driStatus, updatedAt: new Date().toISOString() }, null, 2),
     );
-    await page.getByRole('button', { name: t('Sync now') }).click();
+    await page.getByRole('button', { name: t('dri.confluencePages.syncNow') }).click();
     await page.getByText('Rate limit').first().waitFor();
     await capture('dri-dashboard');
-    await page.getByRole('tab', { name: t('Mockups') }).click();
+    await page.getByRole('tab', { name: t('projects.workspace.mockups') }).click();
     await page.getByRole('button', { name: /Team list/ }).waitFor();
     await capture('mockups');
 
     await startNewProject(devaim);
-    await createProjectFromAssignedIssue(devaim, { issueTitle: ISSUES.feature.title, typeLabel: 'Feature implementation' });
+    await createProjectFromAssignedIssue(devaim, { issueTitle: ISSUES.feature.title, typeLabel: 'domain.projectTypes.feature.label' });
     writeDevaimFile(devaim, ISSUES.feature.number, 'decisions.md', demo.decisionsMarkdown);
-    await page.getByRole('tab', { name: t('Git tree') }).click();
+    await page.getByRole('tab', { name: t('projects.workspace.gitTree') }).click();
     await page.getByText('Bulk unlock: admin screen').waitFor();
     await capture('git-tree');
     writeDevaimFile(
@@ -169,30 +169,30 @@ async function captureLanguage(language: Language): Promise<void> {
       await captureMockup(page, buildBulkUnlockMockup(demo.bulkUnlockMockup)),
     );
     writeDevaimFile(devaim, ISSUES.feature.number, 'reviews/functional-review.md', demo.functionalReviewMarkdown);
-    await page.getByRole('tab', { name: t('Review') }).click();
+    await page.getByRole('tab', { name: t('projects.workspace.review') }).click();
     await page
-      .locator('.review-row', { has: page.getByRole('heading', { name: t('Functional review') }) })
-      .getByRole('button', { name: t('Report'), exact: true })
+      .locator('.review-row', { has: page.getByRole('heading', { name: t('domain.reviews.functionalReview.label') }) })
+      .getByRole('button', { name: t('review.panel.report'), exact: true })
       .click();
     await page.locator('.review-viewer img').evaluate((image: HTMLImageElement) => image.decode());
     await page.locator('.review-row').last().scrollIntoViewIfNeeded();
     await capture('review');
     const reviewViewer = page.locator('.review-viewer');
-    await reviewViewer.getByRole('button', { name: t('Publish on the issue') }).click();
+    await reviewViewer.getByRole('button', { name: t('review.report.publish') }).click();
     await capture('review-publish', page.getByRole('dialog'));
     await page
       .getByRole('dialog')
-      .getByRole('button', { name: t('Publish on the issue') })
+      .getByRole('button', { name: t('review.publish.publish') })
       .click();
-    await reviewViewer.getByRole('button', { name: t('Update the comment') }).waitFor();
+    await reviewViewer.getByRole('button', { name: t('review.report.update') }).waitFor();
     await capture('review-published', reviewViewer);
 
     await startNewProject(devaim);
-    await dialog.getByLabel(t('A title only')).check();
-    await dialog.getByLabel(t('Title'), { exact: true }).fill(demo.freeProjectTitle);
+    await dialog.getByLabel(t('projects.newProject.titleOnly')).check();
+    await dialog.getByLabel(t('projects.newProject.projectTitle'), { exact: true }).fill(demo.freeProjectTitle);
     await waitForBranchSuggestion(page);
     await capture('free-project', dialog);
-    await dialog.getByRole('button', { name: t('Cancel') }).click();
+    await dialog.getByRole('button', { name: t('common.cancel') }).click();
     await dialog.waitFor({ state: 'detached' });
 
     await createFolder(devaim, { name: demo.folders.squad });
@@ -204,52 +204,49 @@ async function captureLanguage(language: Language): Promise<void> {
     await findSidebarFolder(devaim, demo.folders.squad).hover();
     await page
       .locator('.tree-row', { has: page.getByText(demo.folders.squad, { exact: true }) })
-      .getByRole('button', { name: t('Actions for {name}', { name: demo.folders.squad }) })
+      .getByRole('button', { name: t('projects.sidebar.actionsLabel', { name: demo.folders.squad }) })
       .click();
     await captureSidebar('folder-menu', page.locator('.menu'));
     await page.keyboard.press('Escape');
 
-    await page.getByRole('button', { name: t('Scheduled tasks') }).click();
+    await page.getByRole('button', { name: t('common.scheduledTasks') }).click();
     await page.getByText(demo.scheduledTaskName).first().waitFor();
     await capture('scheduled-tasks');
 
-    await page.getByRole('button', { name: t('Settings'), exact: true }).click();
+    await page.getByRole('button', { name: t('common.settings'), exact: true }).click();
     await page
-      .getByRole('navigation', { name: t('Settings sections') })
-      .getByRole('button', { name: t('Connectors') })
+      .getByRole('navigation', { name: t('settings.view.navLabel') })
+      .getByRole('button', { name: t('common.connectors') })
       .click();
-    await page.getByText(t('Recommended: browser control')).waitFor();
+    await page.getByText(t('settings.connectors.recommendedTitle')).waitFor();
     await capture('settings-connectors');
     await page
-      .getByRole('navigation', { name: t('Settings sections') })
-      .getByRole('button', { name: t('Language and agents') })
+      .getByRole('navigation', { name: t('settings.view.navLabel') })
+      .getByRole('button', { name: t('settings.agents.title') })
       .click();
     await capture('settings-agents');
     await page
-      .getByRole('navigation', { name: t('Settings sections') })
-      .getByRole('button', { name: t('Model providers') })
+      .getByRole('navigation', { name: t('settings.view.navLabel') })
+      .getByRole('button', { name: t('settings.providers.title') })
       .click();
-    await page.getByRole('button', { name: t('Sign in with Google') }).click();
-    await page
-      .locator('section.card', { hasText: t('Vertex AI') })
-      .getByText(t('Connected'), { exact: true })
-      .waitFor();
+    await page.getByRole('button', { name: t('settings.providers.signInWithGoogle') }).click();
+    await page.locator('section.card', { hasText: 'Vertex AI' }).getByText(t('common.connected'), { exact: true }).waitFor();
     const claudeSubscriptionCard = page.locator('article.card', {
-      has: page.getByRole('heading', { name: t('Claude subscription'), exact: true }),
+      has: page.getByRole('heading', { name: t('domain.providers.claudeAgent.label'), exact: true }),
     });
-    await claudeSubscriptionCard.getByText(t('Connected'), { exact: true }).waitFor();
+    await claudeSubscriptionCard.getByText(t('common.connected'), { exact: true }).waitFor();
     await capture('settings-providers');
     await capture('settings-claude-subscription', claudeSubscriptionCard);
-    const claudeApiCard = page.locator('.provider-card', { has: page.getByRole('heading', { name: t('Claude API'), exact: true }) });
+    const claudeApiCard = page.locator('.provider-card', { has: page.getByRole('heading', { name: 'Claude API', exact: true }) });
     await devaim.app.evaluate(({ clipboard }, key) => clipboard.writeText(key), DEMO_CLAUDE_API_KEY);
-    await claudeApiCard.getByRole('button', { name: t('Paste key from clipboard') }).click();
-    await claudeApiCard.getByText(t('API key'), { exact: true }).waitFor();
+    await claudeApiCard.getByRole('button', { name: t('settings.providers.pasteKey') }).click();
+    await claudeApiCard.getByText(t('domain.providers.connection.apiKey'), { exact: true }).waitFor();
     await devaim.app.evaluate(({ clipboard }) => clipboard.writeText(''));
-    await claudeApiCard.getByRole('switch', { name: t('Use {provider}', { provider: t('Claude API') }) }).click();
-    await claudeApiCard.getByText(t('Off'), { exact: true }).waitFor();
+    await claudeApiCard.getByRole('switch', { name: t('settings.providers.useProvider', { provider: 'Claude API' }) }).click();
+    await claudeApiCard.getByText(t('settings.providers.off'), { exact: true }).waitFor();
     await capture('settings-provider-off', claudeApiCard);
-    await openSettingsSection(devaim, t('Skills'));
-    await addCoreSkillInSettings(devaim, t('Bug investigation'), {
+    await openSettingsSection(devaim, t('settings.skills.title'));
+    await addCoreSkillInSettings(devaim, t('domain.projectTypes.bug.label'), {
       name: 'bug-triage',
       source: 'github',
       repo: 'acme/skills',
@@ -261,9 +258,9 @@ async function captureLanguage(language: Language): Promise<void> {
     await devaim.app.evaluate((_electron, version) => {
       process.env.DEVAIM_FAKE_RELEASE_VERSION = version;
     }, NEWER_VERSION);
-    await openSettingsSection(devaim, t('About'));
-    await page.getByRole('button', { name: t('Check now') }).click();
-    await page.getByText(t('devaim {version} is out.', { version: NEWER_VERSION })).waitFor();
+    await openSettingsSection(devaim, t('settings.about.title'));
+    await page.getByRole('button', { name: t('settings.about.checkNow') }).click();
+    await page.getByText(t('settings.about.updateAvailable', { version: NEWER_VERSION })).waitFor();
     await capture('settings-about');
   } finally {
     await devaim.close();

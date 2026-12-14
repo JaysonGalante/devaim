@@ -56,6 +56,6 @@ export function assertApiKeyProvider(providerId: string): void {
 
 export function buildApiKey(clipboardText: string): string {
   const key = clipboardText.trim();
-  if (!API_KEY.test(key)) throw new UserFacingError('The clipboard does not hold an API key. Copy the key, then try again.');
+  if (!API_KEY.test(key)) throw new UserFacingError('errors.providers.noKeyInClipboard');
   return key;
 }

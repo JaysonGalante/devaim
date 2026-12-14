@@ -97,36 +97,35 @@ function buildDeletionConfirmation(
   { folder, subfolderCount, projectsInside }: { folder: ProjectFolder; subfolderCount: number; projectsInside: ProjectInside[] },
 ): ConfirmationRequest {
   if (subfolderCount === 0 && projectsInside.length === 0) {
-    return { message: text('Delete the folder "{name}"?', { name: folder.name }), confirmLabel: text('Delete folder') };
+    return { message: text('projects.deleteFolder.confirm', { name: folder.name }), confirmLabel: text('projects.deleteFolder.delete') };
   }
   const uncommittedProjects = projectsInside.filter(({ uncommittedCount }) => uncommittedCount > 0);
   return {
-    message: text('Delete the folder "{name}" and everything inside?', { name: folder.name }),
+    message: text('projects.deleteFolder.confirmWithContent', { name: folder.name }),
     details: [
       ...(projectsInside.length > 0 ? [describeProjectCount(projectsInside.length)] : []),
       ...(subfolderCount > 0 ? [describeSubfolderCount(subfolderCount, { hasProjects: projectsInside.length > 0 })] : []),
       ...(uncommittedProjects.length > 0
         ? [
             uncommittedProjects.length === 1
-              ? text('This project has uncommitted changes, which will be lost:')
-              : text('These projects have uncommitted changes, which will be lost:'),
-            text(listUncommittedProjects(language, uncommittedProjects).join('\n')),
+              ? text('projects.deleteFolder.uncommittedProject')
+              : text('projects.deleteFolder.uncommittedProjects'),
+            text('projects.deleteFolder.uncommittedList', { projects: listUncommittedProjects(language, uncommittedProjects).join('\n') }),
           ]
         : []),
     ],
-    confirmLabel: uncommittedProjects.length > 0 ? text('Delete and lose the changes') : text('Delete folder'),
+    confirmLabel: uncommittedProjects.length > 0 ? text('projects.deleteFolder.deleteAndLose') : text('projects.deleteFolder.delete'),
   };
 }
 
 function describeProjectCount(count: number) {
-  return count === 1
-    ? text('This deletes 1 project: its worktree folder is deleted, and its branch stays in the repository.')
-    : text('This deletes {count} projects: their worktree folders are deleted, and their branches stay in the repository.', { count });
+  return count === 1 ? text('projects.deleteFolder.deletesProject') : text('projects.deleteFolder.deletesProjects', { count });
 }
 
 function describeSubfolderCount(count: number, { hasProjects }: { hasProjects: boolean }) {
-  if (!hasProjects) return count === 1 ? text('This deletes 1 subfolder.') : text('This deletes {count} subfolders.', { count });
-  return count === 1 ? text('It also deletes 1 subfolder.') : text('It also deletes {count} subfolders.', { count });
+  if (!hasProjects)
+    return count === 1 ? text('projects.deleteFolder.deletesSubfolder') : text('projects.deleteFolder.deletesSubfolders', { count });
+  return count === 1 ? text('projects.deleteFolder.alsoDeletesSubfolder') : text('projects.deleteFolder.alsoDeletesSubfolders', { count });
 }
 
 function listUncommittedProjects(language: Language, uncommittedProjects: ProjectInside[]): string[] {
@@ -135,15 +134,16 @@ function listUncommittedProjects(language: Language, uncommittedProjects: Projec
     .map((projectInside) => describeUncommittedProject(language, projectInside));
   const otherCount = uncommittedProjects.length - MAX_LISTED_PROJECTS;
   if (otherCount <= 0) return lines;
-  const otherLine = otherCount === 1 ? text('… and 1 more project') : text('… and {count} more projects', { count: otherCount });
+  const otherLine =
+    otherCount === 1 ? text('projects.deleteFolder.oneMoreProject') : text('projects.deleteFolder.moreProjects', { count: otherCount });
   return [...lines, translate(language, otherLine.key, otherLine.params)];
 }
 
 function describeUncommittedProject(language: Language, { name, uncommittedCount }: ProjectInside): string {
   const line =
     uncommittedCount === 1
-      ? text('{title} (1 change)', { title: name })
-      : text('{title} ({count} changes)', { title: name, count: uncommittedCount });
+      ? text('projects.deleteFolder.projectChange', { title: name })
+      : text('projects.deleteFolder.projectChanges', { title: name, count: uncommittedCount });
   return translate(language, line.key, line.params);
 }
 
@@ -179,14 +179,14 @@ async function explainDeletionFailure(
   if (lock) {
     const folder = project.worktreePath;
     return lock.reason
-      ? text('Its worktree is locked: {reason}. Unlock it with git worktree unlock "{folder}", then delete the folder again.', {
+      ? text('projects.deleteFolder.lockedWithReason', {
           reason: lock.reason,
           folder,
         })
-      : text('Its worktree is locked. Unlock it with git worktree unlock "{folder}", then delete the folder again.', { folder });
+      : text('projects.deleteFolder.locked', { folder });
   }
   if (!isForced && (await countUncommittedFiles(dependencies, project)) > 0) {
-    return text('It changed after you confirmed. Delete the folder again to see the changes and confirm.');
+    return text('projects.deleteFolder.changedAfterConfirm');
   }
   return null;
 }

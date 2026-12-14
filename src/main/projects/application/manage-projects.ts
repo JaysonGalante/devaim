@@ -62,11 +62,11 @@ export async function createProject(dependencies: ProjectDependencies, draft: Pr
   assertFolderExists(dependencies, draft.folderId);
   const confluencePageId = draft.type === 'dri' ? parseConfluencePageId(draft.confluencePageUrl) : null;
   const settings = dependencies.settings.fetch();
-  if (draft.branch === settings.baseBranch) throw new UserFacingError('Pick a branch other than {branch}.', { branch: draft.branch });
+  if (draft.branch === settings.baseBranch) throw new UserFacingError('errors.projects.baseBranch', { branch: draft.branch });
   const worktreePath = path.join(settings.worktreeDir, buildWorktreeName(draft.branch, settings.baseBranch));
   const existingProject = dependencies.projects.fetchAll().find((project) => project.worktreePath === worktreePath);
   if (existingProject && existingProject.type !== draft.type) {
-    throw new UserFacingError('The project "{title}" ({type}) already uses the branch {branch}. Pick another branch.', {
+    throw new UserFacingError('errors.projects.branchTaken', {
       title: existingProject.issue.title,
       type: translate(dependencies.settings.fetchAppLanguage(), PROJECT_TYPES[existingProject.type].label),
       branch: existingProject.branch,
@@ -121,14 +121,14 @@ export async function refreshIssueContext(dependencies: ProjectDependencies, pro
 export async function deleteProject(dependencies: ProjectDependencies, projectId: string): Promise<boolean> {
   const project = dependencies.projects.fetch(projectId);
   const isConfirmed = await dependencies.confirmation.confirm({
-    message: text('Delete the project "{title}"?', { title: project.issue.title }),
+    message: text('projects.deleteProject.confirm', { title: project.issue.title }),
     details: [
-      text('This deletes the worktree folder {folder}. The branch {branch} stays in the repository.', {
+      text('projects.deleteProject.details', {
         folder: project.worktreePath,
         branch: project.branch,
       }),
     ],
-    confirmLabel: text('Delete project'),
+    confirmLabel: text('projects.deleteProject.delete'),
   });
   if (!isConfirmed) return false;
 
@@ -136,9 +136,12 @@ export async function deleteProject(dependencies: ProjectDependencies, projectId
   const isForced = uncommittedFiles.length > 0;
   if (isForced) {
     const isLossConfirmed = await dependencies.confirmation.confirm({
-      message: text('The worktree has {count} uncommitted changes. Delete it anyway?', { count: uncommittedFiles.length }),
-      details: [text('These changes will be lost:'), text(uncommittedFiles.slice(0, MAX_LISTED_FILES).join('\n'))],
-      confirmLabel: text('Delete and lose the changes'),
+      message: text('projects.deleteProject.uncommittedConfirm', { count: uncommittedFiles.length }),
+      details: [
+        text('projects.deleteProject.lostChanges'),
+        text('projects.deleteProject.uncommittedFiles', { files: uncommittedFiles.slice(0, MAX_LISTED_FILES).join('\n') }),
+      ],
+      confirmLabel: text('projects.deleteProject.deleteAndLose'),
     });
     if (!isLossConfirmed) return false;
   }

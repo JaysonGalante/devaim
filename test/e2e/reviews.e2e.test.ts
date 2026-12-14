@@ -62,7 +62,7 @@ async function createFeatureProjectWithSixReviews(devaim: DevaimSession): Promis
     await devaim.page.getByText(name, { exact: true }).waitFor();
   }
   await startNewProject(devaim);
-  await createProjectFromAssignedIssue(devaim, { issueTitle: 'Bulk unlock of path steps', typeLabel: 'Feature implementation' });
+  await createProjectFromAssignedIssue(devaim, { issueTitle: 'Bulk unlock of path steps', typeLabel: 'domain.projectTypes.feature.label' });
 }
 
 async function openReviewTab(devaim: DevaimSession): Promise<void> {

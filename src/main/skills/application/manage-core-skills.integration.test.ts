@@ -123,7 +123,7 @@ describe('addCoreSkill', () => {
     const triage = skills.find(({ id }) => id === 'bug-bug-triage');
     assert.equal(triage?.isFound, false);
     assert.deepEqual(decodeErrorMessage(triage?.sync?.errorMessage ?? ''), {
-      key: 'The skill folder holds {path}, a link or a submodule, which devaim cannot download.',
+      key: 'errors.github.unsupportedEntry',
       params: { path: 'shared' },
     });
   });
@@ -133,7 +133,7 @@ describe('addCoreSkill', () => {
 
     const act = () => addCoreSkill(dependencies, { ...TRIAGE_SKILL, name: 'investigate-bug' });
 
-    await assert.rejects(act, /already has the \{name\} skill/);
+    await assert.rejects(act, /errors\.skills\.skillTaken/);
   });
 });
 

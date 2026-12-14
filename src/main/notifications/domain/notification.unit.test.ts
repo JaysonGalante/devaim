@@ -10,10 +10,10 @@ describe('buildScheduledRunNotificationDraft', () => {
   itParam(
     'notifies a ${value.status} run as ${value.kind}',
     [
-      { status: 'succeeded', kind: 'scheduled-task', titleKey: 'Scheduled task done' },
-      { status: 'missed', kind: 'scheduled-task', titleKey: 'Scheduled task missed' },
-      { status: 'failed', kind: 'error', titleKey: 'Scheduled task failed' },
-      { status: 'interrupted', kind: 'error', titleKey: 'Scheduled task interrupted' },
+      { status: 'succeeded', kind: 'scheduled-task', titleKey: 'notifications.taskDone.title' },
+      { status: 'missed', kind: 'scheduled-task', titleKey: 'notifications.taskMissed.title' },
+      { status: 'failed', kind: 'error', titleKey: 'notifications.taskFailed.title' },
+      { status: 'interrupted', kind: 'error', titleKey: 'notifications.taskInterrupted.title' },
     ] as const,
     ({ status, kind, titleKey }) => {
       const task = generateScheduledTask({ lastRun: { status } });
@@ -29,7 +29,10 @@ describe('buildScheduledRunNotificationDraft', () => {
 
     const draft = buildScheduledRunNotificationDraft(task);
 
-    assert.deepEqual({ kind: draft?.kind, titleKey: draft?.title.key }, { kind: 'scheduled-task', titleKey: 'Scheduled task stopped' });
+    assert.deepEqual(
+      { kind: draft?.kind, titleKey: draft?.title.key },
+      { kind: 'scheduled-task', titleKey: 'notifications.taskStopped.title' },
+    );
   });
 
   it('does not notify a running run', () => {
@@ -53,8 +56,8 @@ describe('buildAgentEventNotificationDraft', () => {
   itParam(
     'notifies an agent ${value.type} event as ${value.kind}',
     [
-      { type: 'idle', kind: 'agent-done', titleKey: 'Agent finished' },
-      { type: 'error', kind: 'error', titleKey: 'Agent stopped on an error' },
+      { type: 'idle', kind: 'agent-done', titleKey: 'notifications.agentDone.title' },
+      { type: 'error', kind: 'error', titleKey: 'notifications.agentError.title' },
     ] as const,
     ({ type, kind, titleKey }) => {
       const project = generateProject();

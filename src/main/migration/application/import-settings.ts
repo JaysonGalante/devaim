@@ -62,9 +62,9 @@ export function scanImport(dependencies: ImportDependencies): ImportScan {
 
 export async function applyImport(dependencies: ImportDependencies, itemIds: ImportItemId[]): Promise<ImportResult[] | null> {
   const isConfirmed = await dependencies.confirmation.confirm({
-    message: text('Import {count} items from {source}?', { count: itemIds.length, source: dependencies.importSource.name }),
-    details: [text('devaim adds what is missing to the global OpenCode config and to its own settings. It never overwrites what exists.')],
-    confirmLabel: text('Import'),
+    message: text('settings.import.importConfirm', { count: itemIds.length, source: dependencies.importSource.name }),
+    details: [text('settings.import.importDetails')],
+    confirmLabel: text('settings.import.import'),
   });
   if (!isConfirmed) return null;
   const snapshot = dependencies.importSource.readSnapshot(dependencies.settings.fetch().repoPath);
@@ -136,6 +136,6 @@ function buildUnreadableConfigOutcome(): ImportOutcome {
   return {
     importedCount: 0,
     skippedCount: 0,
-    note: text('The OpenCode config has comments, so devaim did not change it. Add these entries by hand.'),
+    note: text('errors.connectors.commentedConfigEntries'),
   };
 }

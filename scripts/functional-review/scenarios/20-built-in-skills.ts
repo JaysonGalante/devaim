@@ -77,7 +77,7 @@ export const scenario: ReviewScenario = {
         if (!(await toggle.isVisible())) throw new Error('The turned-off skill left the list.');
         await capture('2-skill-turned-off', devaim.page.locator('.settings-section .card').first());
         await startNewProject(devaim);
-        await createProjectFromAssignedIssue(devaim, { issueTitle: BUG_ISSUE.title, typeLabel: 'Bug investigation' });
+        await createProjectFromAssignedIssue(devaim, { issueTitle: BUG_ISSUE.title, typeLabel: 'domain.projectTypes.bug.label' });
         const brief = readBrief(devaim, BUG_ISSUE.number);
         if (!/- `investigation-fundamentals`: `.*\/skills\/bug-investigation-fundamentals\/SKILL\.md`/.test(brief)) {
           throw new Error('The brief does not list investigation-fundamentals.');
@@ -96,7 +96,7 @@ export const scenario: ReviewScenario = {
         await addCoreSkillInSettings(devaim, 'Feature implementation', { name: 'spec-notes', source: 'repository', usage: 'brief' });
         await findSkillRow(devaim.page, 'Feature implementation', 'spec-notes').getByText('Used for the brief', { exact: true }).waitFor();
         await startNewProject(devaim);
-        await createProjectFromAssignedIssue(devaim, { issueTitle: FEATURE_ISSUE.title, typeLabel: 'Feature implementation' });
+        await createProjectFromAssignedIssue(devaim, { issueTitle: FEATURE_ISSUE.title, typeLabel: 'domain.projectTypes.feature.label' });
         const brief = readBrief(devaim, FEATURE_ISSUE.number);
         for (const expected of [/- `feature-fundamentals`: `/, /- `spec-notes`: not found on this machine/]) {
           if (!expected.test(brief)) throw new Error(`The feature brief does not match ${expected}.`);

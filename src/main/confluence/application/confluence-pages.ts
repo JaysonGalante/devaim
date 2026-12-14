@@ -39,7 +39,7 @@ export function readConfluenceTree(
 
 export async function syncConfluence(dependencies: ConfluenceDependencies, projectId: string): Promise<ConfluenceTree | null> {
   const project = dependencies.projects.fetch(projectId);
-  if (!project.confluencePageId) throw new UserFacingError('Link a Confluence page to this project first.');
+  if (!project.confluencePageId) throw new UserFacingError('errors.confluence.noLinkedPage');
   const pages: ConfluencePage[] = [];
   const remoteRoot = await fetchPageTree(buildGateway(dependencies), project.confluencePageId, { depth: 0, pages });
   const previousTree = readConfluenceTree(dependencies, project);
@@ -76,32 +76,27 @@ export async function pushConfluencePage(
   const project = dependencies.projects.fetch(projectId);
   const tree = readConfluenceTree(dependencies, project);
   const node = tree && findPageNode(tree.root, pageId);
-  if (!node || node.localState === 'synced') throw new UserFacingError('This page has no local change to push.');
+  if (!node || node.localState === 'synced') throw new UserFacingError('errors.confluence.nothingToPush');
 
   const gateway = buildGateway(dependencies);
   const remotePage = await gateway.fetchPage(pageId);
   if (remotePage.version !== node.baseVersion) {
-    throw new UserFacingError('Confluence has a newer version of this page. Discard your local changes, sync, then apply them again.');
+    throw new UserFacingError('errors.confluence.newerVersion');
   }
   const localContent = dependencies.confluenceMirror.readPage(project, pageId) ?? '';
   const { title, markdown } = parseMirrorPage(localContent);
   const pageTitle = title ?? node.title;
   const isConfirmed = await dependencies.confirmation.confirm({
-    message: text('Push "{title}" to Confluence?', { title: pageTitle }),
+    message: text('dri.confluencePages.pushConfirm', { title: pageTitle }),
     details: [
-      text('Your local version replaces the page on Confluence (version {version}). Everyone with access to the page sees it.', {
+      text('dri.confluencePages.pushDetails', {
         version: remotePage.version,
       }),
       ...(remotePage.lossyElementCount > 0
-        ? [
-            text(
-              'The page has {count} Confluence elements that devaim cannot copy, such as macros, Jira links or images: the push removes them.',
-              { count: remotePage.lossyElementCount },
-            ),
-          ]
+        ? [text('dri.confluencePages.pushRemovesElements', { count: remotePage.lossyElementCount })]
         : []),
     ],
-    confirmLabel: text('Push to Confluence'),
+    confirmLabel: text('dri.confluencePages.pushToConfluence'),
   });
   if (!isConfirmed) return null;
 
@@ -127,9 +122,9 @@ export async function discardConfluenceChanges(
   const node = tree ? findPageNode(tree.root, pageId) : null;
   if (!node) throw new Error(`Unknown Confluence page ${pageId}.`);
   const isConfirmed = await dependencies.confirmation.confirm({
-    message: text('Discard the local changes of "{title}"?', { title: node.title }),
-    details: [text('The page goes back to its last synced version. Your changes and the agent changes are lost.')],
-    confirmLabel: text('Discard changes'),
+    message: text('dri.confluencePages.discardConfirm', { title: node.title }),
+    details: [text('dri.confluencePages.discardDetails')],
+    confirmLabel: text('dri.confluencePages.discard'),
   });
   if (!isConfirmed) return null;
   dependencies.confluenceMirror.writePage(project, pageId, dependencies.confluenceMirror.readSyncedPage(project, pageId) ?? '');

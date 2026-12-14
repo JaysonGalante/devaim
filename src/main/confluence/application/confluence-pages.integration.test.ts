@@ -107,10 +107,7 @@ describe('pushConfluencePage', () => {
 
     const act = () => pushConfluencePage(dependencies, project.id, '101');
 
-    await assert.rejects(
-      act,
-      (error: unknown) => error instanceof UserFacingError && error.text.key.startsWith('Confluence has a newer version of this page.'),
-    );
+    await assert.rejects(act, (error: unknown) => error instanceof UserFacingError && error.text.key === 'errors.confluence.newerVersion');
   });
 });
 

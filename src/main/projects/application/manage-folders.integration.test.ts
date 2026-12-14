@@ -220,17 +220,20 @@ describe('deleteFolder', () => {
 
     assert.deepEqual(setup.dependencies.confirmation.requests, [
       {
-        message: { key: 'Delete the folder "{name}" and everything inside?', params: { name: 'Paths squad' } },
+        message: { key: 'projects.deleteFolder.confirmWithContent', params: { name: 'Paths squad' } },
         details: [
           {
-            key: 'This deletes {count} projects: their worktree folders are deleted, and their branches stay in the repository.',
+            key: 'projects.deleteFolder.deletesProjects',
             params: { count: 3 },
           },
-          { key: 'It also deletes {count} subfolders.', params: { count: 2 } },
-          { key: 'These projects have uncommitted changes, which will be lost:', params: {} },
-          { key: `${bugProject.issue.title} (2 changes)\n${firstPathsProject.issue.title} (1 change)`, params: {} },
+          { key: 'projects.deleteFolder.alsoDeletesSubfolders', params: { count: 2 } },
+          { key: 'projects.deleteFolder.uncommittedProjects', params: {} },
+          {
+            key: 'projects.deleteFolder.uncommittedList',
+            params: { projects: `${bugProject.issue.title} (2 changes)\n${firstPathsProject.issue.title} (1 change)` },
+          },
         ],
-        confirmLabel: { key: 'Delete and lose the changes', params: {} },
+        confirmLabel: { key: 'projects.deleteFolder.deleteAndLose', params: {} },
       },
     ]);
   });
@@ -248,7 +251,7 @@ describe('deleteFolder', () => {
 
       await deleteFolder(setup.dependencies, paths.id);
 
-      const listedLines = setup.dependencies.confirmation.requests[0]?.details?.at(-1)?.key.split('\n');
+      const listedLines = String(setup.dependencies.confirmation.requests[0]?.details?.at(-1)?.params.projects).split('\n');
       assert.equal(listedLines?.length, 11);
       assert.equal(listedLines.at(-1), expectedLastLine);
     },
@@ -264,7 +267,7 @@ describe('deleteFolder', () => {
     await deleteFolder(setup.dependencies, paths.id);
 
     assert.deepEqual(
-      setup.dependencies.confirmation.requests[0]?.details?.at(-1)?.key.split('\n').sort(),
+      String(setup.dependencies.confirmation.requests[0]?.details?.at(-1)?.params.projects).split('\n').sort(),
       [
         'Bulk unlock (1 change)',
         `CSV invite · ${firstProject.branch} (1 change)`,
@@ -297,18 +300,18 @@ describe('deleteFolder', () => {
     await deleteFolder(setup.dependencies, paths.id);
 
     assert.deepEqual(setup.dependencies.confirmation.requests[0]?.details, [
-      { key: 'This deletes 1 project: its worktree folder is deleted, and its branch stays in the repository.', params: {} },
-      { key: 'It also deletes 1 subfolder.', params: {} },
-      { key: 'This project has uncommitted changes, which will be lost:', params: {} },
-      { key: `${project.issue.title} (1 change)`, params: {} },
+      { key: 'projects.deleteFolder.deletesProject', params: {} },
+      { key: 'projects.deleteFolder.alsoDeletesSubfolder', params: {} },
+      { key: 'projects.deleteFolder.uncommittedProject', params: {} },
+      { key: 'projects.deleteFolder.uncommittedList', params: { projects: `${project.issue.title} (1 change)` } },
     ]);
   });
 
   itParam(
     'counts ${value.label} with no project as what it deletes',
     [
-      { label: 'one empty subfolder', subfolderCount: 1, expected: { key: 'This deletes 1 subfolder.', params: {} } },
-      { label: 'empty subfolders', subfolderCount: 2, expected: { key: 'This deletes {count} subfolders.', params: { count: 2 } } },
+      { label: 'one empty subfolder', subfolderCount: 1, expected: { key: 'projects.deleteFolder.deletesSubfolder', params: {} } },
+      { label: 'empty subfolders', subfolderCount: 2, expected: { key: 'projects.deleteFolder.deletesSubfolders', params: { count: 2 } } },
     ],
     async ({ subfolderCount, expected }) => {
       const setup = setUpFolderDeletion([false]);
@@ -348,7 +351,7 @@ describe('deleteFolder', () => {
       [
         {
           projectId: bugProject.id,
-          explanation: { key: 'It changed after you confirmed. Delete the folder again to see the changes and confirm.', params: {} },
+          explanation: { key: 'projects.deleteFolder.changedAfterConfirm', params: {} },
         },
       ],
     );
@@ -406,13 +409,13 @@ describe('deleteFolder', () => {
           projectId: bugProject.id,
           name: bugProject.issue.title,
           explanation: {
-            key: 'Its worktree is locked: {reason}. Unlock it with git worktree unlock "{folder}", then delete the folder again.',
+            key: 'projects.deleteFolder.lockedWithReason',
             params: { reason: 'on a USB drive', folder: bugProject.worktreePath },
           },
         },
       ],
     );
-    assert.match(deletion?.failures[0]?.error.key ?? '', /cannot remove a locked working tree, lock reason: on a USB drive/);
+    assert.match(String(deletion?.failures[0]?.error.params.message), /cannot remove a locked working tree, lock reason: on a USB drive/);
     assert.deepEqual(setup.dependencies.projects.fetchAll(), [outsideProject, bugProject]);
     assert.deepEqual(setup.dependencies.folders.fetchAll(), [otherFolder, bugs, paths]);
     assert.deepEqual(
@@ -429,7 +432,7 @@ describe('deleteFolder', () => {
     const deletion = await deleteFolder(setup.dependencies, paths.id);
 
     assert.deepEqual(deletion?.failures[0]?.explanation, {
-      key: 'Its worktree is locked. Unlock it with git worktree unlock "{folder}", then delete the folder again.',
+      key: 'projects.deleteFolder.locked',
       params: { folder: bugProject.worktreePath },
     });
   });
@@ -455,8 +458,8 @@ describe('deleteFolder', () => {
 
     assert.deepEqual(setup.dependencies.confirmation.requests, [
       {
-        message: { key: 'Delete the folder "{name}"?', params: { name: 'Paths squad' } },
-        confirmLabel: { key: 'Delete folder', params: {} },
+        message: { key: 'projects.deleteFolder.confirm', params: { name: 'Paths squad' } },
+        confirmLabel: { key: 'projects.deleteFolder.delete', params: {} },
       },
     ]);
     assert.deepEqual(deletion, { projects: [], folders: [], failures: [] });

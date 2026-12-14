@@ -11,7 +11,7 @@ export function createReportImage(
 ): string {
   const project = projects.fetch(projectId);
   const imageName = buildReportImageName(name);
-  if (!imageName || !isImageContent(bytes)) throw new UserFacingError('Only PNG, JPEG, GIF and WebP images can go in the report.');
+  if (!imageName || !isImageContent(bytes)) throw new UserFacingError('errors.review.unsupportedImage');
   let copyNumber = 1;
   while (reportImages.exists(project, buildReportImagePath(imageName, copyNumber))) copyNumber += 1;
   const imagePath = buildReportImagePath(imageName, copyNumber);

@@ -32,7 +32,7 @@ export const scenario: ReviewScenario = {
       isIssueTest: true,
       async run({ devaim, capture }) {
         await startNewProject(devaim);
-        await createProjectFromAssignedIssue(devaim, { issueTitle: FEATURE_ISSUE_TITLE, typeLabel: 'Feature implementation' });
+        await createProjectFromAssignedIssue(devaim, { issueTitle: FEATURE_ISSUE_TITLE, typeLabel: 'domain.projectTypes.feature.label' });
         await devaim.page.getByText('The setup failed. Read the Setup tab, then retry.').waitFor();
         await devaim.page.getByRole('tab', { name: 'Shell', exact: true }).click();
         await devaim.page.locator(SHOWN_TERMINAL_INPUT).focus();

@@ -1,4 +1,5 @@
 import type { Locator } from 'playwright';
+import type { MessageKey } from '#shared/i18n/translate.ts';
 import type { DevaimSession } from './launch-devaim.ts';
 
 export async function createProjectFromAssignedIssue(
@@ -8,7 +9,7 @@ export async function createProjectFromAssignedIssue(
     typeLabel,
     folderName,
     confluencePageUrl,
-  }: { issueTitle: string; typeLabel: string; folderName?: string; confluencePageUrl?: string },
+  }: { issueTitle: string; typeLabel: MessageKey; folderName?: string; confluencePageUrl?: string },
 ): Promise<void> {
   const dialog = page.getByRole('dialog');
   await dialog
@@ -17,23 +18,23 @@ export async function createProjectFromAssignedIssue(
     .click();
   await dialog.locator('.issue-preview-title', { hasText: issueTitle }).waitFor();
   await dialog.getByText(t(typeLabel), { exact: true }).click();
-  if (confluencePageUrl) await dialog.getByLabel(t('Confluence root page (optional)')).fill(confluencePageUrl);
-  if (folderName) await dialog.getByLabel(t('Folder')).selectOption({ label: folderName });
-  await dialog.getByRole('button', { name: t('Create project') }).click();
+  if (confluencePageUrl) await dialog.getByLabel(t('projects.newProject.confluencePage')).fill(confluencePageUrl);
+  if (folderName) await dialog.getByLabel(t('common.folder')).selectOption({ label: folderName });
+  await dialog.getByRole('button', { name: t('projects.newProject.create') }).click();
   await dialog.waitFor({ state: 'detached' });
 }
 
 export async function createProjectFromTitle({ page, t }: DevaimSession, { title }: { title: string }): Promise<void> {
   const dialog = page.getByRole('dialog');
-  await dialog.getByLabel(t('A title only')).check();
-  await dialog.getByLabel(t('Title'), { exact: true }).fill(title);
-  await dialog.getByRole('button', { name: t('Create project') }).click();
+  await dialog.getByLabel(t('projects.newProject.titleOnly')).check();
+  await dialog.getByLabel(t('projects.newProject.projectTitle'), { exact: true }).fill(title);
+  await dialog.getByRole('button', { name: t('projects.newProject.create') }).click();
   await page.locator('dialog').waitFor({ state: 'detached' });
 }
 
 export async function startNewProject({ page, t }: DevaimSession): Promise<void> {
   await page
-    .getByRole('button', { name: t('New project') })
+    .getByRole('button', { name: t('common.newProject') })
     .first()
     .click();
 }
@@ -48,7 +49,7 @@ export async function startAgentAndHangupProofShell(devaim: DevaimSession): Prom
 export async function startAgentAndShell(devaim: DevaimSession): Promise<Locator> {
   const { page } = devaim;
   await startNewProject(devaim);
-  await createProjectFromAssignedIssue(devaim, { issueTitle: 'Bulk unlock of path steps', typeLabel: 'Feature implementation' });
+  await createProjectFromAssignedIssue(devaim, { issueTitle: 'Bulk unlock of path steps', typeLabel: 'domain.projectTypes.feature.label' });
   await page.locator('.agent-tab .xterm').getByText('Looking at the code paths that send the invitations…').waitFor();
   await page.getByRole('tab', { name: 'Shell' }).click();
   const shellRows = page.getByRole('tabpanel').locator('.xterm-rows');
@@ -58,41 +59,41 @@ export async function startAgentAndShell(devaim: DevaimSession): Promise<Locator
 
 export async function createFolder(devaim: DevaimSession, { name, parentName }: { name: string; parentName?: string }): Promise<void> {
   const { page, t } = devaim;
-  if (parentName) await openRowMenu(devaim, parentName, 'New subfolder');
-  else await page.getByRole('button', { name: t('New folder') }).click();
+  if (parentName) await openRowMenu(devaim, parentName, 'projects.sidebar.newSubfolder');
+  else await page.getByRole('button', { name: t('projects.sidebar.newFolder') }).click();
   const dialog = page.getByRole('dialog');
-  await dialog.getByLabel(t('Name')).fill(name);
-  await dialog.getByRole('button', { name: t('Create folder') }).click();
+  await dialog.getByLabel(t('common.name')).fill(name);
+  await dialog.getByRole('button', { name: t('projects.folders.createFolder') }).click();
   await dialog.waitFor({ state: 'detached' });
 }
 
 export async function moveToFolder(devaim: DevaimSession, { rowName, folderName }: { rowName: string; folderName: string }): Promise<void> {
   const { page, t } = devaim;
-  await openRowMenu(devaim, rowName, 'Move to…');
+  await openRowMenu(devaim, rowName, 'projects.sidebar.moveTo');
   const dialog = page.getByRole('dialog');
-  await dialog.getByLabel(t('Folder')).selectOption({ label: folderName });
-  await dialog.getByRole('button', { name: t('Move') }).click();
+  await dialog.getByLabel(t('common.folder')).selectOption({ label: folderName });
+  await dialog.getByRole('button', { name: t('projects.folders.move') }).click();
   await dialog.waitFor({ state: 'detached' });
 }
 
-export async function openRowMenu({ page, t }: DevaimSession, rowName: string, itemLabel: string): Promise<void> {
+export async function openRowMenu({ page, t }: DevaimSession, rowName: string, itemLabel: MessageKey): Promise<void> {
   const row = page.locator('.tree-row', { has: page.getByText(rowName, { exact: true }) }).first();
   await row.hover();
-  await row.getByRole('button', { name: t('Actions for {name}', { name: rowName }) }).click();
+  await row.getByRole('button', { name: t('projects.sidebar.actionsLabel', { name: rowName }) }).click();
   await page.getByRole('menuitem', { name: t(itemLabel) }).click();
 }
 
 export function findSidebarProject({ page, t }: DevaimSession, title: string) {
-  return page.getByRole('navigation', { name: t('Projects') }).getByRole('button', { name: new RegExp(`^${title}`) });
+  return page.getByRole('navigation', { name: t('projects.sidebar.projects') }).getByRole('button', { name: new RegExp(`^${title}`) });
 }
 
 export function findSidebarFolderGroup({ page, t }: DevaimSession, name: string) {
   return page
-    .getByRole('navigation', { name: t('Projects') })
+    .getByRole('navigation', { name: t('projects.sidebar.projects') })
     .locator('li.tree-item')
     .filter({ has: page.getByRole('button', { name: new RegExp(`^${name}`) }) });
 }
 
 export function findSidebarFolder({ page, t }: DevaimSession, name: string) {
-  return page.getByRole('navigation', { name: t('Projects') }).getByRole('button', { name: new RegExp(`^${name}`) });
+  return page.getByRole('navigation', { name: t('projects.sidebar.projects') }).getByRole('button', { name: new RegExp(`^${name}`) });
 }

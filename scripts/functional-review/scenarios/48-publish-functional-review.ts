@@ -52,7 +52,7 @@ export const scenario: ReviewScenario = {
       isIssueTest: true,
       async run({ devaim, capture }) {
         await startNewProject(devaim);
-        await createProjectFromAssignedIssue(devaim, { issueTitle: FEATURE_ISSUE.title, typeLabel: 'Feature implementation' });
+        await createProjectFromAssignedIssue(devaim, { issueTitle: FEATURE_ISSUE.title, typeLabel: 'domain.projectTypes.feature.label' });
         const issuePanel = devaim.page.locator('.doc-panel', { hasText: 'Admins unlock several steps at once.' });
         const screenshot = await issuePanel.screenshot();
         writeReport(devaim, FEATURE_ISSUE.title, screenshot);

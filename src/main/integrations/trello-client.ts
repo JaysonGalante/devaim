@@ -27,10 +27,10 @@ interface TrelloMemberCard {
 export function createTrelloClient(getCredentials: () => TrelloCredentials, apiUrl = TRELLO_API_URL) {
   async function fetchJson<Result>(path: string, params: Record<string, string> = {}): Promise<Result> {
     const { apiKey, token } = getCredentials();
-    if (!apiKey || !token) throw new UserFacingError('Add your Trello API key and token in Settings to load Trello cards.');
+    if (!apiKey || !token) throw new UserFacingError('errors.trello.notConfigured');
     const response = await fetch(`${apiUrl}${path}?${new URLSearchParams({ key: apiKey, token, ...params })}`);
     if (!response.ok) {
-      throw new UserFacingError('Trello answered {status}: {message}', {
+      throw new UserFacingError('errors.trello.httpError', {
         status: response.status,
         message: (await response.text()).slice(0, 200),
       });

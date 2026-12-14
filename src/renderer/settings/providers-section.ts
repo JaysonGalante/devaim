@@ -23,10 +23,8 @@ export function createProvidersSection(context: SettingsContext): Panel {
   const claudeSubscriptionError = h('p', { class: 'form-error', role: 'alert', hidden: true });
   const freeModelsSwitch = buildSwitch({
     id: 'free-models',
-    label: t('OpenCode free models'),
-    hint: t(
-      'They appear in every model list, and OpenCode may pick one when a project uses the OpenCode default. They send your prompts to third parties: do not use them with company data.',
-    ),
+    label: t('settings.providers.freeModels'),
+    hint: t('settings.providers.freeModelsHint'),
     checked: context.getSettings().areFreeModelsEnabled,
     onChange: saveFreeModels,
   });
@@ -39,8 +37,8 @@ export function createProvidersSection(context: SettingsContext): Panel {
   const element = h(
     'div',
     { class: 'settings-section' },
-    h('h2', { class: 'settings-section-title' }, t('Model providers')),
-    h('p', { class: 'muted' }, t('The agents run with OpenCode. Connect a provider to use its models, then pick a model in each project.')),
+    h('h2', { class: 'settings-section-title' }, t('settings.providers.title')),
+    h('p', { class: 'muted' }, t('settings.providers.description')),
     freeModelsSwitch,
     freeModelsError,
     vertexArea,
@@ -50,7 +48,7 @@ export function createProvidersSection(context: SettingsContext): Panel {
     claudeSubscriptionError,
     claudeSubscriptionStatus,
     claudeSubscriptionTerminal.element,
-    h('h3', { class: 'settings-subtitle' }, t('Other providers')),
+    h('h3', { class: 'settings-subtitle' }, t('settings.providers.otherProviders')),
     errorArea,
     warningArea,
     grid,
@@ -93,7 +91,7 @@ export function createProvidersSection(context: SettingsContext): Panel {
     const isOn = isProviderOn(context, CLAUDE_AGENT_PROVIDER_ID);
     const providerSwitch = buildProviderSwitch(context, {
       providerId: CLAUDE_AGENT_PROVIDER_ID,
-      label: t('Claude subscription'),
+      label: t('domain.providers.claudeAgent.label'),
       errorArea: claudeSubscriptionError,
       onToggled: () => card.replaceWith(buildClaudeCard(setup)),
     });
@@ -101,22 +99,12 @@ export function createProvidersSection(context: SettingsContext): Panel {
       setup,
       { isOn, providerSwitch },
       {
-        install: () =>
-          claudeSubscriptionTerminal.run(
-            'claude-install',
-            t('devaim installs Claude Code with the installer of Anthropic. It takes a minute.'),
-          ),
-        signIn: () =>
-          claudeSubscriptionTerminal.run(
-            'claude-login',
-            t('Your browser opens. Sign in with the Claude account of your plan, then come back here.'),
-          ),
+        install: () => claudeSubscriptionTerminal.run('claude-install', t('settings.providers.installingClaudeCode')),
+        signIn: () => claudeSubscriptionTerminal.run('claude-login', t('settings.providers.claudeSignInSteps')),
         connect: async () => {
-          claudeSubscriptionStatus.textContent = t(
-            'OpenCode checks your Claude Code login and loads the Claude models. It can take a minute.',
-          );
+          claudeSubscriptionStatus.textContent = t('settings.providers.connectingClaude');
           try {
-            showChangedClaudeSubscription(await devaim.connectClaudeSubscription(), t('Connected'));
+            showChangedClaudeSubscription(await devaim.connectClaudeSubscription(), t('common.connected'));
           } catch (error) {
             claudeSubscriptionStatus.textContent = '';
             throw error;
@@ -124,7 +112,7 @@ export function createProvidersSection(context: SettingsContext): Panel {
         },
         disconnect: async () => {
           const setup = await devaim.disconnectClaudeSubscription();
-          if (!setup.canDisconnect) showChangedClaudeSubscription(setup, t('Disconnected'));
+          if (!setup.canDisconnect) showChangedClaudeSubscription(setup, t('settings.providers.disconnected'));
         },
         openAccounts: () => context.openSection('accounts'),
       },
@@ -144,67 +132,55 @@ export function createProvidersSection(context: SettingsContext): Panel {
     const isOn = isProviderOn(context, VERTEX_PROVIDER_ID);
     const card = buildCard(
       {
-        title: t('Vertex AI'),
+        title: 'Vertex AI',
         actions: [
-          isConnected ? buildPill(t('Connected'), 'success') : isOn ? buildPill(t('Recommended'), 'accent') : null,
+          isConnected
+            ? buildPill(t('common.connected'), 'success')
+            : isOn
+              ? buildPill(t('settings.providers.recommended'), 'accent')
+              : null,
           isOn ? null : buildOffPill(),
           buildProviderSwitch(context, {
             providerId: VERTEX_PROVIDER_ID,
-            label: t('Vertex AI'),
+            label: 'Vertex AI',
             errorArea: vertexError,
             onToggled: () => card.replaceWith(buildVertexCard(status)),
           }),
         ],
       },
-      h(
-        'p',
-        { class: 'field-hint' },
-        t('Claude and Gemini through your company Google Cloud project. You sign in with your Google account: there is no key to copy.'),
-      ),
+      h('p', { class: 'field-hint' }, t('settings.providers.vertexDescription')),
       h(
         'ol',
         { class: 'setup-steps' },
         buildStep({
           isDone: status.isGcloudInstalled,
-          title: t('Install the Google Cloud CLI'),
+          title: t('settings.providers.installGoogleCloudCli'),
           action: status.isGcloudInstalled
             ? null
             : buildButton(
-                t('Install'),
-                () =>
-                  vertexTerminal.run(
-                    'gcloud-install',
-                    t('devaim installs the Google Cloud CLI. It takes a few minutes, and may ask for your password.'),
-                  ),
+                t('settings.providers.install'),
+                () => vertexTerminal.run('gcloud-install', t('settings.providers.installingGoogleCloudCli')),
                 { disabled: !isOn },
               ),
         }),
         buildStep({
           isDone: status.isSignedIn,
-          title: t('Sign in with your Google account'),
+          title: t('settings.providers.googleSignInTitle'),
           action: status.isGcloudInstalled
             ? buildButton(
-                status.isSignedIn ? t('Sign in again') : t('Sign in with Google'),
-                () =>
-                  vertexTerminal.run(
-                    'gcloud-login',
-                    t('Your browser opens. Sign in with your company Google account, then come back here.'),
-                  ),
+                status.isSignedIn ? t('settings.providers.signInAgain') : t('settings.providers.signInWithGoogle'),
+                () => vertexTerminal.run('gcloud-login', t('settings.providers.googleSignInSteps')),
                 { disabled: !isOn },
               )
             : null,
         }),
         buildStep({
           isDone: Boolean(status.projectId),
-          title: t('Choose the Google Cloud project'),
+          title: t('settings.providers.chooseProject'),
           action: buildVertexForm(status, { isOn }),
         }),
       ),
-      h(
-        'p',
-        { class: 'field-hint' },
-        t('Your account needs the Vertex AI User role on the project, and the models must be turned on in Model Garden.'),
-      ),
+      h('p', { class: 'field-hint' }, t('settings.providers.vertexRoleHint')),
     );
     return card;
   }
@@ -239,9 +215,9 @@ export function createProvidersSection(context: SettingsContext): Panel {
           refresh();
         },
       },
-      h('label', { class: 'field' }, h('span', { class: 'field-label' }, t('Project ID')), projectInput),
-      h('label', { class: 'field' }, h('span', { class: 'field-label' }, t('Region')), locationInput),
-      buildButton(t('Save'), () => {}, { type: 'submit', disabled: !isOn }),
+      h('label', { class: 'field' }, h('span', { class: 'field-label' }, t('settings.providers.projectId')), projectInput),
+      h('label', { class: 'field' }, h('span', { class: 'field-label' }, t('settings.providers.region')), locationInput),
+      buildButton(t('common.save'), () => {}, { type: 'submit', disabled: !isOn }),
     );
   }
 
@@ -273,7 +249,7 @@ export function createProvidersSection(context: SettingsContext): Panel {
       h(
         'div',
         { class: 'label-row' },
-        buildPill(provider.connection ? t(provider.connection) : t('Not connected'), provider.connection ? 'success' : 'neutral'),
+        buildPill(provider.connection ? t(provider.connection) : t('common.notConnected'), provider.connection ? 'success' : 'neutral'),
         isOn ? null : buildOffPill(),
       ),
       provider.hint ? h('p', { class: 'field-hint' }, t(provider.hint)) : null,
@@ -282,7 +258,9 @@ export function createProvidersSection(context: SettingsContext): Panel {
         { class: 'card-actions' },
         buildConnectActions(provider, { isOn }),
         provider.canLogOut
-          ? buildButton(t('Disconnect'), () => runProviderAction(() => devaim.logOutOfProvider(provider.id)), { variant: 'quiet' })
+          ? buildButton(t('settings.providers.disconnect'), () => runProviderAction(() => devaim.logOutOfProvider(provider.id)), {
+              variant: 'quiet',
+            })
           : null,
       ),
     );
@@ -293,11 +271,11 @@ export function createProvidersSection(context: SettingsContext): Panel {
     if (provider.connectMethod === 'browser-sign-in') {
       return [
         buildButton(
-          provider.connection ? t('Sign in again') : t('Sign in'),
+          provider.connection ? t('settings.providers.signInAgain') : t('settings.providers.signIn'),
           () =>
             providerTerminal.run(
               'provider-login',
-              provider.hint ? t(provider.hint) : t('Pick {provider} in the list.', { provider: provider.label }),
+              provider.hint ? t(provider.hint) : t('settings.providers.pickProvider', { provider: provider.label }),
             ),
           { disabled: !isOn },
         ),
@@ -305,10 +283,10 @@ export function createProvidersSection(context: SettingsContext): Panel {
     }
     if (provider.connectMethod === 'openrouter-sign-in') {
       const button = buildButton(
-        provider.connection ? t('Sign in again') : t('Sign in with OpenRouter'),
+        provider.connection ? t('settings.providers.signInAgain') : t('settings.providers.signInWithOpenRouter'),
         () => {
           button.disabled = true;
-          button.textContent = t('Waiting for your browser…');
+          button.textContent = t('settings.providers.waitingForBrowser');
           runProviderAction(() => devaim.signInToOpenRouter());
         },
         { disabled: !isOn },
@@ -317,8 +295,10 @@ export function createProvidersSection(context: SettingsContext): Panel {
     }
     if (provider.connectMethod === 'api-key') {
       return [
-        provider.keyPageUrl ? buildButton(t('Get a key'), () => devaim.openExternal(provider.keyPageUrl ?? ''), { disabled: !isOn }) : null,
-        buildButton(t('Paste key from clipboard'), () => runProviderAction(() => devaim.saveProviderKeyFromClipboard(provider.id)), {
+        provider.keyPageUrl
+          ? buildButton(t('settings.providers.getKey'), () => devaim.openExternal(provider.keyPageUrl ?? ''), { disabled: !isOn })
+          : null,
+        buildButton(t('settings.providers.pasteKey'), () => runProviderAction(() => devaim.saveProviderKeyFromClipboard(provider.id)), {
           disabled: !isOn,
         }),
       ];
@@ -344,7 +324,12 @@ function buildStep({ isDone, title, action }: { isDone: boolean; title: string; 
   return h(
     'li',
     { class: `setup-step${isDone ? ' is-done' : ''}` },
-    h('span', { class: 'setup-step-title' }, title, isDone ? h('span', { class: 'visually-hidden' }, ` (${t('done')})`) : null),
+    h(
+      'span',
+      { class: 'setup-step-title' },
+      title,
+      isDone ? h('span', { class: 'visually-hidden' }, ` (${t('settings.providers.done')})`) : null,
+    ),
     action,
   );
 }

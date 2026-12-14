@@ -75,7 +75,7 @@ describe('startTaskScheduler', () => {
     assert.equal(dependencies.tasks.fetch(task.id).lastRun?.status, 'interrupted');
     assert.deepEqual(
       dependencies.notifications.fetchAll().map(({ kind, title }) => ({ kind, titleKey: title.key })),
-      [{ kind: 'error', titleKey: 'Scheduled task interrupted' }],
+      [{ kind: 'error', titleKey: 'notifications.taskInterrupted.title' }],
     );
   });
 
@@ -90,7 +90,7 @@ describe('startTaskScheduler', () => {
     assert.equal(dependencies.tasks.fetch(task.id).lastRun?.status, 'failed');
     assert.deepEqual(
       dependencies.notifications.fetchAll().map(({ kind, title }) => ({ kind, titleKey: title.key })),
-      [{ kind: 'error', titleKey: 'Scheduled task failed' }],
+      [{ kind: 'error', titleKey: 'notifications.taskFailed.title' }],
     );
   });
 
@@ -136,7 +136,7 @@ describe('startTaskScheduler', () => {
           stopCause,
           titleKeys: listNotificationTitleKeys(dependencies),
         },
-        { isWithinTheGrace: true, status: 'stopped', stopCause: 'quit', titleKeys: ['Scheduled task stopped'] },
+        { isWithinTheGrace: true, status: 'stopped', stopCause: 'quit', titleKeys: ['notifications.taskStopped.title'] },
       );
     },
   );
@@ -158,7 +158,7 @@ describe('startTaskScheduler', () => {
 
     assert.deepEqual(
       { isRunning: quittingDependencies.taskProcesses.isRunning(task.id), titleKeys: listNotificationTitleKeys(dependencies) },
-      { isRunning: false, titleKeys: ['Scheduled task stopped'] },
+      { isRunning: false, titleKeys: ['notifications.taskStopped.title'] },
     );
   });
 
@@ -180,8 +180,8 @@ describe('startTaskScheduler', () => {
       },
       {
         status: 'failed',
-        log: 'devaim did not run this task: {model} is turned off. Pick another model in the task, or turn its provider back on in Settings → Model providers.\n',
-        notifications: [{ kind: 'error', titleKey: 'Scheduled task failed' }],
+        log: 'scheduling.tasks.modelOff\n',
+        notifications: [{ kind: 'error', titleKey: 'notifications.taskFailed.title' }],
       },
     );
   });
@@ -200,7 +200,7 @@ describe('startTaskScheduler', () => {
       { status, log: logPath ? taskProcesses.readLogTail(logPath) : null },
       {
         status: 'failed',
-        log: 'devaim did not run this task: {model} is one of the OpenCode free models, which are turned off. Pick another model in the task, or turn the free models on in Settings → Model providers.\n',
+        log: 'scheduling.tasks.freeModelsOff\n',
       },
     );
   });
@@ -230,7 +230,7 @@ describe('runTask', () => {
 
     assert.deepEqual(
       startedRuns.map(({ args, notice }) => ({ model: args[args.indexOf('--model') + 1], notice: notice?.key })),
-      [{ model: 'anthropic/claude-opus-4-5', notice: 'devaim ran this task without the effort {variant}, which {model} does not offer.' }],
+      [{ model: 'anthropic/claude-opus-4-5', notice: 'scheduling.tasks.effortDropped' }],
     );
   });
 
@@ -258,7 +258,7 @@ describe('runTask', () => {
 
     const act = () => runTask({ ...dependencies, taskProcesses }, task.id);
 
-    await assert.rejects(act, new UserFacingError('devaim is quitting: the task does not start.'));
+    await assert.rejects(act, new UserFacingError('errors.scheduling.quitting'));
   });
 
   it('records a run stopped by the quit, and notifies it in the bell only, not on the desktop', async () => {
@@ -281,7 +281,7 @@ describe('runTask', () => {
       {
         status: 'stopped',
         stopCause: 'quit',
-        notifications: [{ kind: 'scheduled-task', titleKey: 'Scheduled task stopped' }],
+        notifications: [{ kind: 'scheduled-task', titleKey: 'notifications.taskStopped.title' }],
         shownNotifications: [],
       },
     );

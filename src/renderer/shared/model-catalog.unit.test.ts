@@ -37,11 +37,11 @@ describe('fetchModels', () => {
     const receivedLists: ModelList[] = [];
     onModelsChanged((modelList) => receivedLists.push(modelList));
     const refresh = fetchModels({ refresh: true });
-    const unlistedList = {
+    const unlistedList: ModelList = {
       models: [],
       areModelsListed: false,
       disabledProviderIds: ['anthropic'],
-      providerLabels: { anthropic: 'Claude API' },
+      providerLabels: { anthropic: { key: 'domain.providers.brandName', params: { name: 'Claude API' } } },
       areFreeModelsEnabled: true,
     };
     pendingListings.splice(0)[0]?.resolve(unlistedList);

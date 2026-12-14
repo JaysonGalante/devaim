@@ -86,7 +86,7 @@ export const scenario: ReviewScenario = {
       expected: 'The workspace, the terminal and the dialog keep the dark look of the help screenshots.',
       async run({ devaim, capture }) {
         await startNewProject(devaim);
-        await createProjectFromAssignedIssue(devaim, { issueTitle: FEATURE_ISSUE_TITLE, typeLabel: 'Feature implementation' });
+        await createProjectFromAssignedIssue(devaim, { issueTitle: FEATURE_ISSUE_TITLE, typeLabel: 'domain.projectTypes.feature.label' });
         await capture('4-workspace-dark');
         await openShell(devaim);
         await capture('4-terminal-dark', devaim.page.locator('.terminal-panel:visible'));

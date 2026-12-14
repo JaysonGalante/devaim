@@ -1,4 +1,6 @@
 import type { ModelProvider, ProviderConnection } from '#shared/contract';
+import { type TranslatableText, text } from '#shared/errors.ts';
+import { CLAUDE_AGENT_PROVIDER_ID } from './claude-subscription.ts';
 import { LOCAL_PROVIDER_ID } from './local-models.ts';
 
 type FeaturedProvider = Omit<ModelProvider, 'connection' | 'canLogOut'>;
@@ -9,7 +11,7 @@ const FEATURED_PROVIDERS: FeaturedProvider[] = [
     label: 'Vertex AI',
     company: 'Google Cloud',
     connectMethod: 'google-cloud',
-    hint: 'Claude and Gemini through your company Google Cloud project. You sign in with your Google account: there is no key to copy.',
+    hint: 'domain.providers.googleVertex.hint',
     keyPageUrl: null,
   },
   {
@@ -17,7 +19,7 @@ const FEATURED_PROVIDERS: FeaturedProvider[] = [
     label: 'ChatGPT',
     company: 'OpenAI',
     connectMethod: 'browser-sign-in',
-    hint: 'Pick OpenAI, then Sign in with ChatGPT. Your browser opens to sign in.',
+    hint: 'domain.providers.openai.hint',
     keyPageUrl: null,
   },
   {
@@ -25,7 +27,7 @@ const FEATURED_PROVIDERS: FeaturedProvider[] = [
     label: 'GitHub Copilot',
     company: 'GitHub',
     connectMethod: 'browser-sign-in',
-    hint: 'Pick GitHub Copilot, then approve the code in your browser.',
+    hint: 'domain.providers.githubCopilot.hint',
     keyPageUrl: null,
   },
   {
@@ -33,7 +35,7 @@ const FEATURED_PROVIDERS: FeaturedProvider[] = [
     label: 'OpenRouter',
     company: 'OpenRouter',
     connectMethod: 'openrouter-sign-in',
-    hint: 'One account for Claude, Gemini, GPT and more. Your browser opens to sign in.',
+    hint: 'domain.providers.openrouter.hint',
     keyPageUrl: null,
   },
   {
@@ -41,7 +43,7 @@ const FEATURED_PROVIDERS: FeaturedProvider[] = [
     label: 'Claude subscription',
     company: 'Anthropic',
     connectMethod: 'claude-code',
-    hint: 'Claude Pro, Max or Ultra through your Claude Code login. The usage of the agents counts against your Claude plan.',
+    hint: 'domain.providers.claudeAgent.hint',
     keyPageUrl: null,
   },
   {
@@ -49,7 +51,7 @@ const FEATURED_PROVIDERS: FeaturedProvider[] = [
     label: 'Claude API',
     company: 'Anthropic',
     connectMethod: 'api-key',
-    hint: 'Pay as you go with an API key. For a Claude Pro, Max or Ultra plan, use Claude subscription instead.',
+    hint: 'domain.providers.anthropic.hint',
     keyPageUrl: 'https://console.anthropic.com/settings/keys',
   },
   {
@@ -57,7 +59,7 @@ const FEATURED_PROVIDERS: FeaturedProvider[] = [
     label: 'Gemini API',
     company: 'Google',
     connectMethod: 'api-key',
-    hint: '',
+    hint: null,
     keyPageUrl: 'https://aistudio.google.com/app/apikey',
   },
   {
@@ -65,26 +67,18 @@ const FEATURED_PROVIDERS: FeaturedProvider[] = [
     label: 'Mistral',
     company: 'Mistral AI',
     connectMethod: 'api-key',
-    hint: '',
+    hint: null,
     keyPageUrl: 'https://console.mistral.ai/api-keys',
   },
-  { id: 'xai', label: 'Grok', company: 'xAI', connectMethod: 'api-key', hint: '', keyPageUrl: 'https://console.x.ai' },
+  { id: 'xai', label: 'Grok', company: 'xAI', connectMethod: 'api-key', hint: null, keyPageUrl: 'https://console.x.ai' },
   {
     id: 'deepseek',
     label: 'DeepSeek',
     company: 'DeepSeek',
     connectMethod: 'api-key',
-    hint: '',
+    hint: null,
     keyPageUrl: 'https://platform.deepseek.com/api_keys',
   },
-];
-
-export const FEATURED_PROVIDER_TEXTS = [
-  ...FEATURED_PROVIDERS.map((provider) => provider.hint).filter(Boolean),
-  'Signed in',
-  'API key',
-  'Environment variable',
-  'Google Cloud',
 ];
 
 export type ProviderConnectionSource = { type: 'credential'; id: string; method: string } | { type: 'env'; name: string };
@@ -112,7 +106,7 @@ export function buildModelProviders({
       label: account.name,
       company: '',
       connectMethod: 'browser-sign-in',
-      hint: '',
+      hint: null,
       keyPageUrl: null,
     }));
   return [...FEATURED_PROVIDERS, ...otherConnectedProviders].map((provider) => {
@@ -126,9 +120,12 @@ export function buildModelProviders({
   });
 }
 
-export function findProviderLabel(providerId: string): string {
-  if (providerId === LOCAL_PROVIDER_ID) return 'Ollama';
-  return FEATURED_PROVIDERS.find((provider) => provider.id === providerId)?.label ?? providerId;
+export function findProviderLabel(providerId: string): TranslatableText {
+  if (providerId === CLAUDE_AGENT_PROVIDER_ID) return text('domain.providers.claudeAgent.label');
+  if (providerId === LOCAL_PROVIDER_ID) return text('domain.providers.brandName', { name: 'Ollama' });
+  return text('domain.providers.brandName', {
+    name: FEATURED_PROVIDERS.find((provider) => provider.id === providerId)?.label ?? providerId,
+  });
 }
 
 export function isFeaturedProvider(providerId: string): boolean {
@@ -152,10 +149,10 @@ function describeConnection(
     isVertexConnected: boolean;
   },
 ): ProviderConnection {
-  if (connectMethod === 'google-cloud') return isVertexConnected ? 'Google Cloud' : null;
+  if (connectMethod === 'google-cloud') return isVertexConnected ? 'domain.providers.connection.googleCloud' : null;
   const credentialMethods = connections.flatMap((connection) => (connection.type === 'credential' ? [connection.method] : []));
-  if (credentialMethods.some((method) => method !== 'key')) return 'Signed in';
-  if (credentialMethods.length > 0 || hasSavedKey) return 'API key';
-  if (connections.some(({ type }) => type === 'env')) return 'Environment variable';
+  if (credentialMethods.some((method) => method !== 'key')) return 'domain.providers.connection.signedIn';
+  if (credentialMethods.length > 0 || hasSavedKey) return 'domain.providers.connection.apiKey';
+  if (connections.some(({ type }) => type === 'env')) return 'domain.providers.connection.environmentVariable';
   return null;
 }

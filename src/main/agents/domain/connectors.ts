@@ -1,4 +1,5 @@
 import type { ConnectorSummary, McpServerSummary } from '#shared/contract';
+import type { MessageKey } from '#shared/i18n/translate.ts';
 import { MCP_SERVER_NAME_PATTERN } from './mcp-server-draft.ts';
 import type { Connector, McpConfig } from './opencode-config.ts';
 
@@ -11,20 +12,12 @@ export interface ClaudeMcpServer {
   headers?: Record<string, string>;
 }
 
-const CLI_CONNECTORS = [
-  { command: 'gh', name: 'GitHub CLI', description: 'Issues, pull requests and code search' },
-  { command: 'mongosh', name: 'MongoDB shell', description: 'Queries on MongoDB databases' },
-  { command: 'snow', name: 'Snowflake CLI', description: 'Queries on Snowflake' },
-  { command: 'az', name: 'Azure CLI', description: 'CI builds and their logs' },
-  { command: 'curl', name: 'HTTP requests (curl)', description: 'Datadog API, image downloads and other web calls' },
-];
-
-export const CLI_CONNECTOR_TEXTS = [
-  ...CLI_CONNECTORS.map((connector) => connector.description),
-  'MCP server',
-  'OpenCode config',
-  'Claude Code config',
-  'Command line',
+const CLI_CONNECTORS: Array<{ command: string; name: string; description: MessageKey }> = [
+  { command: 'gh', name: 'GitHub CLI', description: 'domain.connectors.gh.description' },
+  { command: 'mongosh', name: 'MongoDB shell', description: 'domain.connectors.mongosh.description' },
+  { command: 'snow', name: 'Snowflake CLI', description: 'domain.connectors.snow.description' },
+  { command: 'az', name: 'Azure CLI', description: 'domain.connectors.az.description' },
+  { command: 'curl', name: 'HTTP requests (curl)', description: 'domain.connectors.curl.description' },
 ];
 
 export function buildConnectors({
@@ -46,8 +39,8 @@ export function buildConnectors({
         id,
         kind: 'mcp',
         name,
-        origin: 'OpenCode config',
-        description: 'MCP server',
+        origin: 'domain.connectors.fromOpencodeConfig',
+        description: 'domain.connectors.mcpServer',
         mcpName: name,
         mcpConfig,
         enabled: isEnabled(id),
@@ -61,8 +54,8 @@ export function buildConnectors({
           id,
           kind: 'mcp',
           name,
-          origin: 'Claude Code config',
-          description: 'MCP server',
+          origin: 'domain.connectors.fromClaudeCodeConfig',
+          description: 'domain.connectors.mcpServer',
           mcpName: name,
           mcpConfig: convertClaudeMcpServer(server),
           enabled: isEnabled(id),
@@ -70,7 +63,7 @@ export function buildConnectors({
       }),
     ...CLI_CONNECTORS.filter(({ command }) => isCommandInstalled(command)).map((connector) => {
       const id = `cli:${connector.command}`;
-      return { ...connector, id, kind: 'cli', origin: 'Command line', enabled: isEnabled(id) } as const;
+      return { ...connector, id, kind: 'cli', origin: 'domain.connectors.fromCommandLine', enabled: isEnabled(id) } as const;
     }),
   ];
 }

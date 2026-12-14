@@ -6,7 +6,11 @@ import { THEMES, type Theme } from '#shared/contract';
 import type { SettingsContext } from './settings-context.ts';
 
 export function createAppearanceSection(context: SettingsContext): Panel {
-  const themeLabels: Record<Theme, string> = { system: t('System'), dark: t('Dark'), light: t('Light') };
+  const themeLabels: Record<Theme, string> = {
+    system: t('settings.appearance.system'),
+    dark: t('settings.appearance.dark'),
+    light: t('settings.appearance.light'),
+  };
   const choices = THEMES.map((theme) => ({
     theme,
     input: h('input', { type: 'radio', name: 'theme', value: theme, onChange: () => saveTheme(theme) }),
@@ -15,21 +19,17 @@ export function createAppearanceSection(context: SettingsContext): Panel {
   const element = h(
     'div',
     { class: 'settings-section' },
-    h('h2', { class: 'settings-section-title' }, t('Appearance')),
+    h('h2', { class: 'settings-section-title' }, t('settings.appearance.title')),
     h(
       'fieldset',
       { class: 'field', 'aria-describedby': 'theme-hint' },
-      h('legend', { class: 'field-label' }, t('Theme')),
+      h('legend', { class: 'field-label' }, t('settings.appearance.theme')),
       h(
         'div',
         { class: 'radio-row' },
         choices.map(({ theme, input }) => h('label', { class: 'radio-option' }, input, themeLabels[theme])),
       ),
-      h(
-        'p',
-        { id: 'theme-hint', class: 'field-hint' },
-        t('System follows the light or dark mode of your computer, as soon as it changes.'),
-      ),
+      h('p', { id: 'theme-hint', class: 'field-hint' }, t('settings.appearance.systemHint')),
     ),
     status,
   );

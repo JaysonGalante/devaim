@@ -10,16 +10,15 @@ export function buildFolder(draft: FolderDraft, { id, createdAt }: { id: string;
 
 export function buildFolderName(name: string): string {
   const trimmedName = name.trim();
-  if (!trimmedName) throw new UserFacingError('Give the folder a name.');
-  if (trimmedName.length > MAX_NAME_LENGTH)
-    throw new UserFacingError('Keep the folder name under {max} characters.', { max: MAX_NAME_LENGTH });
+  if (!trimmedName) throw new UserFacingError('errors.projects.missingFolderName');
+  if (trimmedName.length > MAX_NAME_LENGTH) throw new UserFacingError('errors.projects.folderNameTooLong', { max: MAX_NAME_LENGTH });
   return trimmedName;
 }
 
 export function assertFolderMove(folders: ProjectFolder[], folderId: string, parentId: string | null): void {
   if (parentId === null) return;
   if (parentId === folderId || collectDescendantIds(folders, folderId).includes(parentId)) {
-    throw new UserFacingError('A folder cannot go inside itself or one of its subfolders.');
+    throw new UserFacingError('errors.projects.folderInsideItself');
   }
 }
 

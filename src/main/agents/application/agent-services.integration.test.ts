@@ -159,7 +159,7 @@ describe('listModels', () => {
       models: [{ id: 'openai/gpt-5', name: 'GPT-5', providerId: 'openai', variants: [] }],
       areModelsListed: true,
       disabledProviderIds: ['anthropic'],
-      providerLabels: { anthropic: 'Claude API' },
+      providerLabels: { anthropic: { key: 'domain.providers.brandName', params: { name: 'Claude API' } } },
       areFreeModelsEnabled: false,
     });
   });
@@ -181,7 +181,7 @@ describe('listModels', () => {
       models: [],
       areModelsListed: false,
       disabledProviderIds: ['anthropic'],
-      providerLabels: { anthropic: 'Claude API' },
+      providerLabels: { anthropic: { key: 'domain.providers.brandName', params: { name: 'Claude API' } } },
       areFreeModelsEnabled: false,
     });
   });

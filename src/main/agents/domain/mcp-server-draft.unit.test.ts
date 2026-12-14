@@ -63,7 +63,7 @@ describe('buildMcpServer', () => {
         label: 'a host without https://',
         draft: { name: 'sentry', target: 'mcp.sentry.dev/mcp' },
         expected: {
-          key: '{target} looks like a web address. Start it with https:// to add a remote server.',
+          key: 'errors.connectors.bareHost',
           params: { target: 'mcp.sentry.dev/mcp' },
         },
       },
@@ -71,7 +71,7 @@ describe('buildMcpServer', () => {
         label: 'a command that starts with an environment variable',
         draft: { name: 'github', target: 'GITHUB_TOKEN=ghp_demo npx -y @modelcontextprotocol/server-github' },
         expected: {
-          key: 'devaim cannot set environment variables for a server. Add {name} under "mcp" in {path} by hand, with its variables under "environment".',
+          key: 'errors.connectors.environmentVariables',
           params: { name: 'github', path: '/Users/demo/.config/opencode/opencode.json' },
         },
       },

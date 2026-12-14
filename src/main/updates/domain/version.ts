@@ -14,7 +14,7 @@ export function isNewerVersion(candidate: string, current: string): boolean {
 
 function parseVersion(version: string): ParsedVersion {
   const match = version.match(VERSION);
-  if (!match) throw new UserFacingError('The version {version} does not read like 1.2.3.', { version });
+  if (!match) throw new UserFacingError('errors.updates.invalidVersion', { version });
   const [, major, minor, patch, preRelease] = match;
   return { core: [Number(major), Number(minor), Number(patch)], preRelease: preRelease ? preRelease.split('.') : [] };
 }

@@ -12,21 +12,21 @@ export function createMockupsPanel(project: Project): Panel {
   let isLoaded = false;
   const linkSelect = h('select', {
     class: 'select',
-    'aria-label': t('Figma file'),
+    'aria-label': t('dri.mockups.fileLabel'),
     onChange: () => loadMockups(links[Number(linkSelect.value)]),
   });
   const counter = h('span', { class: 'muted', 'aria-live': 'polite' });
-  const thumbnails = h('nav', { class: 'mockup-thumbnails', 'aria-label': t('Mockup pages') });
+  const thumbnails = h('nav', { class: 'mockup-thumbnails', 'aria-label': t('dri.mockups.pagesLabel') });
   const stage = h('div', { class: 'mockup-stage', tabindex: '0', onKeydown: handleKeydown });
   const content = h('div', { class: 'mockups-body' }, thumbnails, stage);
   const element = h(
     'div',
     { class: 'mockups-panel' },
     buildToolbar(
-      t('Mockups'),
+      t('dri.mockups.title'),
       linkSelect,
       counter,
-      buildButton(t('Refresh'), () => loadLinks(), { variant: 'quiet' }),
+      buildButton(t('common.refresh'), () => loadLinks(), { variant: 'quiet' }),
     ),
     content,
   );
@@ -50,12 +50,7 @@ export function createMockupsPanel(project: Project): Panel {
     if (!firstLink) {
       setChildren(
         content,
-        h(
-          'div',
-          { class: 'empty-state' },
-          h('p', {}, t('No Figma link in the issue or the Confluence pages.')),
-          buildMutedText(t('Add a Figma link to the issue or to a Confluence page, then refresh.')),
-        ),
+        h('div', { class: 'empty-state' }, h('p', {}, t('dri.mockups.noLink')), buildMutedText(t('dri.mockups.noLinkHint'))),
       );
       return;
     }
@@ -65,7 +60,7 @@ export function createMockupsPanel(project: Project): Panel {
 
   async function loadMockups(link: FigmaLink | undefined): Promise<void> {
     if (!link) return;
-    setChildren(stage, buildMutedText(t('Loading the mockups…')));
+    setChildren(stage, buildMutedText(t('dri.mockups.loading')));
     setChildren(thumbnails);
     try {
       const mockups = await devaim.fetchFigmaMockups(link);
@@ -109,9 +104,9 @@ export function createMockupsPanel(project: Project): Panel {
 
   function renderStage(): void {
     const frame = frames[currentIndex];
-    counter.textContent = frames.length > 0 ? t('{current} / {total}', { current: currentIndex + 1, total: frames.length }) : '';
+    counter.textContent = frames.length > 0 ? t('dri.mockups.position', { current: currentIndex + 1, total: frames.length }) : '';
     if (!frame) {
-      setChildren(stage, buildMutedText(t('This Figma file has no frame to show.')));
+      setChildren(stage, buildMutedText(t('dri.mockups.noFrame')));
       return;
     }
     setChildren(
@@ -122,32 +117,32 @@ export function createMockupsPanel(project: Project): Panel {
         buildButton('←', () => showFrame(currentIndex - 1), {
           variant: 'quiet',
           disabled: currentIndex === 0,
-          title: t('Previous mockup'),
-          ariaLabel: t('Previous mockup'),
+          title: t('dri.mockups.previous'),
+          ariaLabel: t('dri.mockups.previous'),
         }),
         h('div', { class: 'mockup-title' }, h('strong', {}, frame.name), h('span', { class: 'muted' }, frame.pageName)),
         buildButton('→', () => showFrame(currentIndex + 1), {
           variant: 'quiet',
           disabled: currentIndex === frames.length - 1,
-          title: t('Next mockup'),
-          ariaLabel: t('Next mockup'),
+          title: t('dri.mockups.next'),
+          ariaLabel: t('dri.mockups.next'),
         }),
         buildButton(
-          isFitted ? t('Actual size') : t('Fit to screen'),
+          isFitted ? t('dri.mockups.actualSize') : t('dri.mockups.fitToScreen'),
           () => {
             isFitted = !isFitted;
             renderStage();
           },
           { variant: 'quiet' },
         ),
-        buildButton(t('Open in Figma'), () => devaim.openExternal(frame.url), { variant: 'quiet' }),
+        buildButton(t('dri.mockups.openInFigma'), () => devaim.openExternal(frame.url), { variant: 'quiet' }),
       ),
       h(
         'div',
         { class: `mockup-canvas${isFitted ? ' is-fitted' : ''}` },
         frame.imageUrl
           ? h('img', { src: frame.imageUrl, alt: frame.name, width: frame.width || null, height: frame.height || null })
-          : buildMutedText(t('Figma did not render this frame.')),
+          : buildMutedText(t('dri.mockups.frameNotRendered')),
       ),
     );
   }

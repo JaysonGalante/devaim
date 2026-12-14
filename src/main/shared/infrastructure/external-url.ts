@@ -12,6 +12,6 @@ export function isWebUrl(url: string): boolean {
 }
 
 export async function openExternalUrl(url: string): Promise<void> {
-  if (!isWebUrl(url)) throw new UserFacingError('Only web links open outside the app.');
+  if (!isWebUrl(url)) throw new UserFacingError('errors.links.notWebLink');
   await shell.openExternal(url);
 }

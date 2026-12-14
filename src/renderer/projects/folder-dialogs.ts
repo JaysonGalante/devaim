@@ -31,7 +31,7 @@ export function openFolderNameDialog({
         maxlength: String(MAX_FOLDER_NAME_LENGTH),
         value: initialName,
       });
-      return buildDialogForm({ title, confirmLabel, field: buildField(t('Name'), input), close, submit: () => save(input.value) });
+      return buildDialogForm({ title, confirmLabel, field: buildField(t('common.name'), input), close, submit: () => save(input.value) });
     },
     { size: 'narrow' },
   );
@@ -56,8 +56,8 @@ export async function openMoveDialog({
       const select = buildFolderSelect({ id: 'destination-folder', folders, selectedId: currentFolderId, excludedIds });
       return buildDialogForm({
         title,
-        confirmLabel: t('Move'),
-        field: buildField(t('Folder'), select),
+        confirmLabel: t('projects.folders.move'),
+        field: buildField(t('common.folder'), select),
         close,
         submit: async () => {
           await move(select.value || null);
@@ -73,15 +73,9 @@ export async function openMoveDialog({
 export async function openUndeletedProjectsDialog(failures: ProjectDeletionFailure[]): Promise<void> {
   const [summaryId, listId, stoppedId] = ['deletion-summary', 'deletion-failures', 'deletion-stopped'];
   await openMessageDialog(
-    t(failures.length === 1 ? '1 project was not deleted' : '{count} projects were not deleted', { count: failures.length }),
+    t(failures.length === 1 ? 'projects.folders.projectNotDeleted' : 'projects.folders.projectsNotDeleted', { count: failures.length }),
     [
-      h(
-        'p',
-        { id: summaryId },
-        t(
-          'devaim deleted everything else. The folders that still hold a project stay, so that you can delete them again once the cause is fixed.',
-        ),
-      ),
+      h('p', { id: summaryId }, t('projects.folders.partialDeletion')),
       h(
         'ul',
         { id: listId, class: 'deletion-failures' },
@@ -95,15 +89,7 @@ export async function openUndeletedProjectsDialog(failures: ProjectDeletionFailu
           ),
         ),
       ),
-      h(
-        'p',
-        { id: stoppedId },
-        t(
-          failures.length === 1
-            ? 'The agent and the terminals of this project were stopped.'
-            : 'The agents and the terminals of these projects were stopped.',
-        ),
-      ),
+      h('p', { id: stoppedId }, t(failures.length === 1 ? 'projects.folders.stoppedProject' : 'projects.folders.stoppedProjects')),
     ],
     { describedBy: [summaryId, listId, stoppedId] },
   );
@@ -111,7 +97,9 @@ export async function openUndeletedProjectsDialog(failures: ProjectDeletionFailu
 
 export async function openFolderDeletionErrorDialog(error: unknown): Promise<void> {
   const errorId = 'deletion-error';
-  await openMessageDialog(t('The folder was not deleted'), [h('p', { id: errorId }, formatError(error))], { describedBy: [errorId] });
+  await openMessageDialog(t('projects.folders.folderNotDeleted'), [h('p', { id: errorId }, formatError(error))], {
+    describedBy: [errorId],
+  });
 }
 
 export function buildFolderSelect({
@@ -128,7 +116,7 @@ export function buildFolderSelect({
   return h(
     'select',
     { id, class: 'input' },
-    h('option', { value: '' }, t('No folder')),
+    h('option', { value: '' }, t('projects.folders.noFolder')),
     listFolderChoices(folders)
       .filter(({ folder }) => !excludedIds.includes(folder.id))
       .map(({ folder, depth }) =>
@@ -165,7 +153,7 @@ function buildDialogForm<Result>({
     h(
       'div',
       { class: 'dialog-footer' },
-      buildButton(t('Cancel'), () => close(null), { variant: 'quiet', size: 'regular' }),
+      buildButton(t('common.cancel'), () => close(null), { variant: 'quiet', size: 'regular' }),
       confirmButton,
     ),
   );
@@ -196,7 +184,7 @@ function openMessageDialog(title: string, content: Child[], { describedBy }: { d
         h(
           'div',
           { class: 'dialog-footer' },
-          buildButton(t('Close'), () => close(null), { variant: 'primary', size: 'regular' }),
+          buildButton(t('common.close'), () => close(null), { variant: 'primary', size: 'regular' }),
         ),
       ),
     { size: 'narrow', describedBy },

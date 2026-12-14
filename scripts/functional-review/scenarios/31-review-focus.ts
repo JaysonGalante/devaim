@@ -26,7 +26,10 @@ export const scenario: ReviewScenario = {
           await devaim.page.getByText(name, { exact: true }).waitFor();
         }
         await startNewProject(devaim);
-        await createProjectFromAssignedIssue(devaim, { issueTitle: 'Bulk unlock of path steps', typeLabel: 'Feature implementation' });
+        await createProjectFromAssignedIssue(devaim, {
+          issueTitle: 'Bulk unlock of path steps',
+          typeLabel: 'domain.projectTypes.feature.label',
+        });
         await openReviewTab(devaim);
         const lastReport = devaim.page.locator('.review-row').last().getByRole('button', { name: 'Report', exact: true });
         await lastReport.focus();

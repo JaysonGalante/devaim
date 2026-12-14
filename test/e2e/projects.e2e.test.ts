@@ -17,7 +17,10 @@ describe('projects', () => {
     after(() => devaim.close());
     await startNewProject(devaim);
 
-    await createProjectFromAssignedIssue(devaim, { issueTitle: 'CSV invite ignores the new users limit', typeLabel: 'Bug investigation' });
+    await createProjectFromAssignedIssue(devaim, {
+      issueTitle: 'CSV invite ignores the new users limit',
+      typeLabel: 'domain.projectTypes.bug.label',
+    });
 
     await findSidebarProject(devaim, 'CSV invite ignores the new users limit').waitFor();
     await devaim.page.getByRole('tab', { name: 'Dashboard' }).waitFor();
@@ -28,7 +31,10 @@ describe('projects', () => {
     const devaim = await launchDevaim();
     after(() => devaim.close());
     await startNewProject(devaim);
-    await createProjectFromAssignedIssue(devaim, { issueTitle: 'Learner reminders by manager', typeLabel: 'DRI project' });
+    await createProjectFromAssignedIssue(devaim, {
+      issueTitle: 'Learner reminders by manager',
+      typeLabel: 'domain.projectTypes.dri.label',
+    });
 
     await devaim.page.getByRole('tab', { name: 'Mockups' }).click();
 
@@ -41,7 +47,10 @@ describe('projects', () => {
     const devaim = await launchDevaim();
     after(() => devaim.close());
     await startNewProject(devaim);
-    await createProjectFromAssignedIssue(devaim, { issueTitle: 'Learner reminders by manager', typeLabel: 'DRI project' });
+    await createProjectFromAssignedIssue(devaim, {
+      issueTitle: 'Learner reminders by manager',
+      typeLabel: 'domain.projectTypes.dri.label',
+    });
     await devaim.page.getByRole('tab', { name: 'Mockups' }).click();
     await devaim.page.locator('.mockup-thumbnail').last().focus();
 
@@ -57,7 +66,10 @@ describe('projects', () => {
     const devaim = await launchDevaim();
     after(() => devaim.close());
     await startNewProject(devaim);
-    await createProjectFromAssignedIssue(devaim, { issueTitle: 'Bulk unlock of path steps', typeLabel: 'Feature implementation' });
+    await createProjectFromAssignedIssue(devaim, {
+      issueTitle: 'Bulk unlock of path steps',
+      typeLabel: 'domain.projectTypes.feature.label',
+    });
 
     await devaim.page.getByRole('tab', { name: 'Git tree' }).click();
 
@@ -69,7 +81,7 @@ describe('projects', () => {
     after(() => devaim.close());
     await startNewProject(devaim);
 
-    await createProjectFromAssignedIssue(devaim, { issueTitle: 'Bulk unlock of path steps', typeLabel: 'Free project' });
+    await createProjectFromAssignedIssue(devaim, { issueTitle: 'Bulk unlock of path steps', typeLabel: 'domain.projectTypes.free.label' });
 
     await findSidebarProject(devaim, 'Bulk unlock of path steps').waitFor();
     assert.deepEqual(await readDocumentTabs(devaim), ['Issue', 'Changes', 'Git tree']);

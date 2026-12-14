@@ -47,17 +47,14 @@ export function buildClaudeSubscriptionSetup({
 
 export function describeConnectProblem(problem: string): TranslatableText {
   if (problem.startsWith(SIGNED_OUT_PROBLEM))
-    return text(
-      'Claude Code is not signed in for OpenCode. Click Sign in under Claude subscription, then Connect. OpenCode said: {problem}',
-      {
-        problem,
-      },
-    );
-  if (problem.startsWith(MISSING_PROBLEM))
-    return text('OpenCode did not find Claude Code. Click Install under Claude subscription, then Connect. OpenCode said: {problem}', {
+    return text('errors.claudeSubscription.claudeCodeSignedOut', {
       problem,
     });
-  return text('OpenCode cannot use your Claude Code login: {problem}', { problem });
+  if (problem.startsWith(MISSING_PROBLEM))
+    return text('errors.claudeSubscription.claudeCodeMissing', {
+      problem,
+    });
+  return text('errors.claudeSubscription.loginUnusable', { problem });
 }
 
 function describeState({ hasPlan, hasConnection }: { hasPlan: boolean; hasConnection: boolean }): ClaudeSubscriptionState {

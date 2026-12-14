@@ -126,7 +126,7 @@ describe('checkForUpdate', () => {
     const { check } = await checkForUpdate(dependencies);
 
     assert.deepEqual(check?.status === 'failed' ? decodeErrorMessage(check.errorMessage) : null, {
-      key: 'The version {version} does not read like 1.2.3.',
+      key: 'errors.updates.invalidVersion',
       params: { version: 'nightly' },
     });
   });
@@ -163,7 +163,7 @@ describe('checkForUpdateWhenDue', () => {
       [
         {
           kind: 'update-available',
-          title: { key: 'devaim {version} is out', params: { version: '0.3.0' } },
+          title: { key: 'notifications.updateAvailable.title', params: { version: '0.3.0' } },
           target: { kind: 'settings', sectionId: 'about' },
         },
       ],

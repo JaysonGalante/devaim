@@ -9,10 +9,10 @@ const NODE_DEPTH = '2';
 export function createFigmaClient(getToken: () => string | null, apiUrl = FIGMA_API_URL) {
   async function fetchJson<Result>(path: string, params: Record<string, string> = {}): Promise<Result> {
     const token = getToken();
-    if (!token) throw new UserFacingError('Add your Figma personal access token in Settings to see the mockups.');
+    if (!token) throw new UserFacingError('errors.figma.notConfigured');
     const response = await fetch(`${apiUrl}${path}?${new URLSearchParams(params)}`, { headers: { 'X-Figma-Token': token } });
     if (!response.ok)
-      throw new UserFacingError('Figma answered {status}: {message}', {
+      throw new UserFacingError('errors.figma.httpError', {
         status: response.status,
         message: (await response.text()).slice(0, 200),
       });

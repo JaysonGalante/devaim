@@ -51,7 +51,7 @@ describe('themes', () => {
     const devaim = await launchDevaim({ settings: { theme: 'dark' } });
     after(() => devaim.close());
     await startNewProject(devaim);
-    await createProjectFromAssignedIssue(devaim, { issueTitle: BUG_ISSUE.title, typeLabel: 'Bug investigation' });
+    await createProjectFromAssignedIssue(devaim, { issueTitle: BUG_ISSUE.title, typeLabel: 'domain.projectTypes.bug.label' });
     const terminal = await devaim.page.locator('.terminal-screen .xterm-scrollable-element').first().elementHandle();
 
     await chooseTheme(devaim, 'light');
@@ -64,7 +64,7 @@ describe('themes', () => {
     const devaim = await launchDevaim({ settings: { theme: 'dark' } });
     after(() => devaim.close());
     await startNewProject(devaim);
-    await createProjectFromAssignedIssue(devaim, { issueTitle: BUG_ISSUE.title, typeLabel: 'Bug investigation' });
+    await createProjectFromAssignedIssue(devaim, { issueTitle: BUG_ISSUE.title, typeLabel: 'domain.projectTypes.bug.label' });
     const { worktreePath } = devaim.fetchProject(BUG_ISSUE.number);
     fs.writeFileSync(path.join(worktreePath, '.devaim', 'investigation.md'), '# Notes\n\n```js\nconst limit = 500;\n```\n');
     await devaim.page.getByRole('tab', { name: 'Investigation' }).click();
@@ -84,7 +84,7 @@ describe('themes', () => {
     await stopCursorBlink(devaim);
     await startNewProject(devaim);
 
-    await createProjectFromAssignedIssue(devaim, { issueTitle: BUG_ISSUE.title, typeLabel: 'Bug investigation' });
+    await createProjectFromAssignedIssue(devaim, { issueTitle: BUG_ISSUE.title, typeLabel: 'domain.projectTypes.bug.label' });
 
     assert.deepEqual(await readCursorColors(devaim), { block: TEXT_COLORS.light, character: BACKGROUNDS.light });
   });

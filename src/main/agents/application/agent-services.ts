@@ -97,15 +97,15 @@ export async function pullLocalModel(
   onProgress: (progress: PullProgress) => void,
 ): Promise<PullResult> {
   assertLocalModelName(name);
-  if (localModels.listPullingModels().includes(name)) throw new UserFacingError('{name} is already downloading.', { name });
+  if (localModels.listPullingModels().includes(name)) throw new UserFacingError('errors.localModels.alreadyDownloading', { name });
   return localModels.pull(name, onProgress);
 }
 
 export async function deleteLocalModel(dependencies: ServiceDependencies, name: string): Promise<boolean> {
   const isConfirmed = await dependencies.confirmation.confirm({
-    message: text('Delete the local model {name}?', { name }),
-    details: [text('Projects that use it fall back to the OpenCode default model.')],
-    confirmLabel: text('Delete model'),
+    message: text('settings.localModels.deleteConfirm', { name }),
+    details: [text('settings.localModels.deleteDetails')],
+    confirmLabel: text('settings.localModels.deleteModel'),
   });
   if (!isConfirmed) return false;
   await dependencies.localModels.deleteModel(name);
@@ -131,9 +131,9 @@ export async function listSessionHistory({ settings, opencode, projects }: Servi
 
 export async function deleteSession(dependencies: ServiceDependencies, sessionId: string, title: string): Promise<boolean> {
   const isConfirmed = await dependencies.confirmation.confirm({
-    message: text('Delete the session "{title}"?', { title }),
-    details: [text('Its conversation is deleted from OpenCode. A project that used it starts a new session next time.')],
-    confirmLabel: text('Delete session'),
+    message: text('settings.history.deleteConfirm', { title }),
+    details: [text('settings.history.deleteDetails')],
+    confirmLabel: text('settings.history.deleteSession'),
   });
   if (!isConfirmed) return false;
   await dependencies.opencode.deleteSession(sessionId, dependencies.settings.fetch().repoPath);

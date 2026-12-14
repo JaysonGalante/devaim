@@ -30,12 +30,17 @@ export function createNotificationCenter({
     badge,
   );
   const announcer = h('span', { class: 'visually-hidden', role: 'status' });
-  const clearButton = buildButton(t('Clear'), clearAll, { variant: 'quiet' });
+  const clearButton = buildButton(t('notifications.center.clear'), clearAll, { variant: 'quiet' });
   const list = h('ul', { class: 'notification-list' });
   const panel = h(
     'div',
-    { class: 'notification-panel', role: 'dialog', 'aria-label': t('Notifications'), hidden: true, onKeydown: closeOnEscape },
-    h('div', { class: 'notification-panel-header' }, h('h2', { class: 'notification-panel-title' }, t('Notifications')), clearButton),
+    { class: 'notification-panel', role: 'dialog', 'aria-label': t('common.notifications'), hidden: true, onKeydown: closeOnEscape },
+    h(
+      'div',
+      { class: 'notification-panel-header' },
+      h('h2', { class: 'notification-panel-title' }, t('common.notifications')),
+      clearButton,
+    ),
     list,
   );
   const element = h('span', { class: 'notification-center', onFocusout: closeOnFocusLeave }, button, panel, announcer);
@@ -57,14 +62,14 @@ export function createNotificationCenter({
     const unreadCount = notifications.filter((notification) => !notification.isRead).length;
     badge.textContent = String(unreadCount);
     badge.hidden = unreadCount === 0;
-    const label = unreadCount > 0 ? t('Notifications (unread: {count})', { count: unreadCount }) : t('Notifications');
+    const label = unreadCount > 0 ? t('notifications.center.unreadLabel', { count: unreadCount }) : t('common.notifications');
     button.title = label;
     button.setAttribute('aria-label', label);
     clearButton.hidden = notifications.length === 0;
     setChildren(
       list,
       notifications.length === 0
-        ? h('li', {}, buildMutedText(t('No notification yet.')))
+        ? h('li', {}, buildMutedText(t('notifications.center.empty')))
         : notifications.map((notification) => h('li', {}, buildItem(notification))),
     );
     if (focusedId) list.querySelector<HTMLElement>(`[data-notification-id="${focusedId}"]`)?.focus();
@@ -93,11 +98,11 @@ export function createNotificationCenter({
         h(
           'span',
           { class: 'notification-title' },
-          notification.isRead ? null : h('span', { class: 'visually-hidden' }, `${t('Unread')}: `),
+          notification.isRead ? null : h('span', { class: 'visually-hidden' }, `${t('notifications.center.unread')}: `),
           translateText(notification.title),
         ),
         h('span', { class: 'notification-body' }, translateText(notification.body)),
-        isOpenable ? null : h('span', { class: 'notification-time' }, t('Project deleted')),
+        isOpenable ? null : h('span', { class: 'notification-time' }, t('notifications.center.projectDeleted')),
         h('span', { class: 'notification-time' }, formatRelativeTime(notification.createdAt)),
       ),
     );

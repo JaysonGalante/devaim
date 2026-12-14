@@ -180,7 +180,7 @@ describe('createProject', () => {
     await assert.rejects(
       act,
       (error: unknown) =>
-        error instanceof UserFacingError && error.text.key === 'Pick a branch other than {branch}.' && error.text.params.branch === 'dev',
+        error instanceof UserFacingError && error.text.key === 'errors.projects.baseBranch' && error.text.params.branch === 'dev',
     );
     assert.equal(runGit(repoPath, 'worktree', 'list').trim().split('\n').length, 1);
   });
@@ -208,7 +208,7 @@ describe('createProject', () => {
 
     assert.ok(error instanceof UserFacingError);
     assert.deepEqual(error.text, {
-      key: 'The project "{title}" ({type}) already uses the branch {branch}. Pick another branch.',
+      key: 'errors.projects.branchTaken',
       params: { title: 'CSV invite ignores the new users limit', type: 'Investigation de bug', branch: 'dev-101-csv-invite' },
     });
     assert.equal(dependencies.projects.fetchAll().length, 1);
@@ -313,7 +313,7 @@ describe('deleteProject', () => {
 
       assert.equal(isDeleted, secondAnswer);
       assert.equal(fs.existsSync(project.worktreePath), !secondAnswer);
-      assert.equal(dependencies.confirmation.requests[1]?.message.key, 'The worktree has {count} uncommitted changes. Delete it anyway?');
+      assert.equal(dependencies.confirmation.requests[1]?.message.key, 'projects.deleteProject.uncommittedConfirm');
     },
   );
 });

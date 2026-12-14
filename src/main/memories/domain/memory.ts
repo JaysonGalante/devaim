@@ -39,9 +39,9 @@ export function parseMemoryFrontmatter(content: string): { name: string | null; 
 }
 
 export function buildNewMemoryFile({ name, type, description, body }: NewMemory): { fileName: string; content: string; indexLine: string } {
-  if (!MEMORY_NAME.test(name)) throw new UserFacingError('The name must be in kebab-case, for example run-types-sync.');
-  if (!MEMORY_TYPES.includes(type)) throw new UserFacingError('The type must be one of {types}.', { types: MEMORY_TYPES.join(', ') });
-  if (!description.trim()) throw new UserFacingError('Add a one-line description.');
+  if (!MEMORY_NAME.test(name)) throw new UserFacingError('errors.memories.invalidName');
+  if (!MEMORY_TYPES.includes(type)) throw new UserFacingError('errors.memories.invalidType', { types: MEMORY_TYPES.join(', ') });
+  if (!description.trim()) throw new UserFacingError('errors.memories.missingDescription');
   const fileName = `${name}.md`;
   const frontmatter = ['---', `name: ${name}`, `description: ${description.trim()}`, 'metadata:', `  type: ${type}`, '---'].join('\n');
   const title = name.split('-').join(' ');

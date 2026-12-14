@@ -25,15 +25,14 @@ export async function buildReviewLaunch(
   reviewId: string,
 ): Promise<TerminalLaunch> {
   const skillPath = findProjectSkills(dependencies, project, 'review').find(({ skill }) => skill.name === reviewId)?.skillPath;
-  if (!skillPath) throw new UserFacingError('The {skill} skill was not found on this machine.', { skill: reviewId });
+  if (!skillPath) throw new UserFacingError('errors.agents.skillNotFound', { skill: reviewId });
   const review = buildReview(reviewId);
   const prompt = buildReviewPrompt(review, { project, baseBranch: dependencies.settings.fetch().baseBranch, skillPath });
   return buildOpencodeLaunch(dependencies, project, { hasAgentEvents: false, sessionArgs: ['--prompt', prompt] });
 }
 
 export async function assertModelIsOn(dependencies: Parameters<typeof findTurnedOffSwitchNow>[0], model: string | null): Promise<void> {
-  if (model && (await findTurnedOffSwitchNow(dependencies, model)))
-    throw new UserFacingError('{model} is turned off. Pick another model.', { model });
+  if (model && (await findTurnedOffSwitchNow(dependencies, model))) throw new UserFacingError('errors.agents.modelOff', { model });
 }
 
 export function listReviews(dependencies: SkillFinderDependencies, project: Project): ReviewSummary[] {

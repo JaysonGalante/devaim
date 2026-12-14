@@ -47,11 +47,11 @@ export function fetchFunctionalReviewPublication(dependencies: ReviewPublishingD
 export async function publishFunctionalReview(dependencies: ReviewPublishingDependencies, projectId: string): Promise<PublishedComment> {
   const project = dependencies.projects.fetch(projectId);
   const target = buildIssueTarget(project);
-  if (!target) throw new UserFacingError('Only a project made from a GitHub issue can publish its review.');
+  if (!target) throw new UserFacingError('errors.review.notGithubProject');
   const report = dependencies.devaimFiles.read(project, REPORT_FILE);
-  if (report === null) throw new UserFacingError('No report yet. Run the review first.');
+  if (report === null) throw new UserFacingError('review.report.noReportYet');
   if (!dependencies.githubPublisher.isInstalled()) {
-    throw new UserFacingError('Publishing needs the GitHub CLI, signed in. See Settings → Accounts.');
+    throw new UserFacingError('errors.review.needsGithubCli');
   }
   const images = readReportImages(dependencies, project, report, target);
   const body = replaceReportImageLinks(report, new Map(images.map(({ imagePath, url }) => [imagePath, url])));
@@ -63,7 +63,7 @@ export async function publishFunctionalReview(dependencies: ReviewPublishingDepe
   });
   if (!comment) {
     dependencies.devaimFiles.delete(project, PUBLISHED_COMMENT_FILE);
-    throw new UserFacingError('The comment on {issue} no longer exists. Publish again to post a new one.', {
+    throw new UserFacingError('errors.review.commentGone', {
       issue: `${target.repo}#${target.issueNumber}`,
     });
   }
@@ -87,7 +87,7 @@ function readReportImages(
 ): ReportImage[] {
   return listReportImagePaths(report).map((imagePath) => {
     const content = reportImages.read(project, imagePath);
-    if (!content) throw new UserFacingError('The report shows {file}, which is not in .devaim/reviews/.', { file: imagePath });
+    if (!content) throw new UserFacingError('errors.review.imageOutsideReviews', { file: imagePath });
     const contentHash = crypto.createHash('sha256').update(content).digest('hex');
     const remotePath = buildRemoteImagePath({ issueNumber, imagePath, contentHash });
     return { imagePath, content, remotePath, url: buildRawImageUrl(repo, remotePath) };
@@ -97,7 +97,7 @@ function readReportImages(
 function assertImagesShowOnGithub(body: string): void {
   const [unpublishableImage] = listUnpublishableImages(body);
   if (unpublishableImage === undefined) return;
-  throw new UserFacingError('The report shows {image}, which GitHub cannot show. Save it in .devaim/reviews/ or link it from the web.', {
+  throw new UserFacingError('errors.review.imageNotOnGithub', {
     image: unpublishableImage,
   });
 }
@@ -111,7 +111,7 @@ async function uploadReportImages(
   await explainFailure(
     () => githubPublisher.ensureBranch({ repo, branch: REVIEWS_BRANCH }),
     (error) =>
-      new UserFacingError('Could not prepare the branch {branch} of {repo}, so nothing was posted: {error}', {
+      new UserFacingError('errors.review.branchFailed', {
         branch: REVIEWS_BRANCH,
         repo,
         error,
@@ -124,7 +124,7 @@ async function uploadReportImages(
         const message = buildImageCommitMessage({ issueNumber, imagePath });
         await githubPublisher.uploadFile({ repo, branch: REVIEWS_BRANCH, path: remotePath, content, message });
       },
-      (error) => new UserFacingError('Could not upload the screenshot {file}, so nothing was posted: {error}', { file: imagePath, error }),
+      (error) => new UserFacingError('errors.review.uploadFailed', { file: imagePath, error }),
     );
   }
 }
@@ -138,13 +138,13 @@ async function postReport(
   if (previousComment) {
     const answer = await explainFailure(
       () => githubPublisher.updateIssueComment({ repo, commentId: previousComment.id, body }),
-      (error) => new UserFacingError('Could not update the comment on {issue}: {error}', { issue, error }),
+      (error) => new UserFacingError('errors.review.updateFailed', { issue, error }),
     );
     return answer === 'updated' ? { ...previousComment, publishedAt: now().toISOString() } : null;
   }
   const comment = await explainFailure(
     () => githubPublisher.createIssueComment({ repo, issueNumber, body }),
-    (error) => new UserFacingError('Could not post the comment on {issue}: {error}', { issue, error }),
+    (error) => new UserFacingError('errors.review.postFailed', { issue, error }),
   );
   return { ...comment, publishedAt: now().toISOString() };
 }

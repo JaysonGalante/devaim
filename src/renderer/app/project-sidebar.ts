@@ -51,17 +51,17 @@ export function createProjectSidebar({
 
   const list = h('nav', {
     class: 'project-list',
-    'aria-label': t('Projects'),
+    'aria-label': t('projects.sidebar.projects'),
     onDragover: (event: DragEvent) => allowDrop(event, null, list),
     onDragleave: (event: DragEvent) => clearDropTarget(event, list),
     onDrop: (event: DragEvent) => drop(event, null, list),
   });
-  const collapseAllButton = buildIconButton('collapse-all', t('Collapse all folders'), toggleAllFolders);
+  const collapseAllButton = buildIconButton('collapse-all', t('projects.sidebar.collapseAll'), toggleAllFolders);
   const viewButtons = new Map(
     [
-      ['tasks', t('Scheduled tasks')],
-      ['settings', t('Settings')],
-      ['help', t('Help')],
+      ['tasks', t('common.scheduledTasks')],
+      ['settings', t('common.settings')],
+      ['help', t('projects.sidebar.help')],
     ].map(([view = '', label]) => [
       view,
       h('button', { class: 'sidebar-nav-item', type: 'button', onClick: () => actions.select(view) }, label),
@@ -73,14 +73,14 @@ export function createProjectSidebar({
     h(
       'div',
       { class: 'sidebar-header' },
-      h('span', { class: 'sidebar-title' }, t('Projects')),
+      h('span', { class: 'sidebar-title' }, t('projects.sidebar.projects')),
       h(
         'div',
         { class: 'sidebar-actions' },
         headerActions,
         collapseAllButton,
-        buildIconButton('folder-plus', t('New folder'), () => actions.createFolder(null)),
-        buildIconButton('plus', t('New project'), () => actions.createProject(null)),
+        buildIconButton('folder-plus', t('projects.sidebar.newFolder'), () => actions.createFolder(null)),
+        buildIconButton('plus', t('common.newProject'), () => actions.createProject(null)),
       ),
     ),
     list,
@@ -100,11 +100,7 @@ export function createProjectSidebar({
     setChildren(
       list,
       state.projects.length === 0 && state.folders.length === 0
-        ? h(
-            'p',
-            { class: 'sidebar-empty' },
-            t('No project yet. Create one from a GitHub issue, a Trello card or, for a free project, a title only.'),
-          )
+        ? h('p', { class: 'sidebar-empty' }, t('projects.sidebar.empty'))
         : buildGroup(buildFolderTree(state.folders, state.projects), { depth: 0, folderId: null, isBusy: false }),
     );
   }
@@ -151,18 +147,22 @@ export function createProjectSidebar({
       buildIcon('folder'),
       h('span', { class: 'folder-name' }, folder.name),
       isDeleting
-        ? h('span', { class: 'folder-status' }, t('Deleting…'))
-        : h('span', { class: 'folder-count', title: t('{count} projects', { count: node.projectCount }) }, String(node.projectCount)),
+        ? h('span', { class: 'folder-status' }, t('projects.sidebar.deleting'))
+        : h(
+            'span',
+            { class: 'folder-count', title: t('projects.sidebar.projectCount', { count: node.projectCount }) },
+            String(node.projectCount),
+          ),
     );
     const row = buildRow(
       { item: { kind: 'folder', id: folder.id }, dropFolderId: folder.id, depth, isBusy },
       toggle,
-      buildMenuButton(t('Actions for {name}', { name: folder.name }), isBusy, [
-        { label: t('New project here'), onSelect: () => actions.createProject(folder.id) },
-        { label: t('New subfolder'), onSelect: () => actions.createFolder(folder.id) },
-        { label: t('Rename'), onSelect: () => actions.renameFolder(folder) },
-        { label: t('Move to…'), onSelect: () => actions.chooseDestination({ kind: 'folder', id: folder.id }) },
-        { label: t('Delete folder'), onSelect: () => actions.deleteFolder(folder), isDanger: true },
+      buildMenuButton(t('projects.sidebar.actionsLabel', { name: folder.name }), isBusy, [
+        { label: t('projects.sidebar.newProjectHere'), onSelect: () => actions.createProject(folder.id) },
+        { label: t('projects.sidebar.newSubfolder'), onSelect: () => actions.createFolder(folder.id) },
+        { label: t('projects.sidebar.rename'), onSelect: () => actions.renameFolder(folder) },
+        { label: t('projects.sidebar.moveTo'), onSelect: () => actions.chooseDestination({ kind: 'folder', id: folder.id }) },
+        { label: t('projects.sidebar.deleteFolder'), onSelect: () => actions.deleteFolder(folder), isDanger: true },
       ]),
     );
     updateSelectionMarker();
@@ -206,11 +206,11 @@ export function createProjectSidebar({
           h('span', { class: 'project-item-title' }, project.issue.title),
           h('span', { class: 'project-item-meta' }, `${t(projectTypes[project.type].label)} · ${formatIssueReference(project.issue)}`),
         ),
-        project.status === 'setting-up' ? buildPill(t('Setup')) : null,
-        project.status === 'setup-failed' ? buildPill(t('Failed'), 'danger') : null,
+        project.status === 'setting-up' ? buildPill(t('projects.sidebar.setup')) : null,
+        project.status === 'setup-failed' ? buildPill(t('projects.sidebar.failed'), 'danger') : null,
       ),
-      buildMenuButton(t('Actions for {name}', { name: project.issue.title }), isBusy, [
-        { label: t('Move to…'), onSelect: () => actions.chooseDestination({ kind: 'project', id: project.id }) },
+      buildMenuButton(t('projects.sidebar.actionsLabel', { name: project.issue.title }), isBusy, [
+        { label: t('projects.sidebar.moveTo'), onSelect: () => actions.chooseDestination({ kind: 'project', id: project.id }) },
       ]),
     );
     row.classList.toggle('is-selected', isSelected);
@@ -293,7 +293,7 @@ export function createProjectSidebar({
   }
 
   function updateCollapseAllButton(): void {
-    const label = isAnyFolderExpanded() ? t('Collapse all folders') : t('Expand all folders');
+    const label = isAnyFolderExpanded() ? t('projects.sidebar.collapseAll') : t('projects.sidebar.expandAll');
     collapseAllButton.hidden = state.folders.length === 0;
     collapseAllButton.title = label;
     collapseAllButton.setAttribute('aria-label', label);

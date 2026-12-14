@@ -69,8 +69,8 @@ export function updateTask({ tasks }: TaskDependencies, taskId: string, changes:
 export async function deleteTask({ tasks, confirmation }: TaskDependencies, taskId: string): Promise<boolean> {
   const task = tasks.fetch(taskId);
   const isConfirmed = await confirmation.confirm({
-    message: text('Delete the scheduled task "{name}"?', { name: task.name }),
-    confirmLabel: text('Delete task'),
+    message: text('scheduling.tasks.deleteConfirm', { name: task.name }),
+    confirmLabel: text('scheduling.tasks.deleteTask'),
   });
   if (isConfirmed) tasks.remove(taskId);
   return isConfirmed;
@@ -78,7 +78,7 @@ export async function deleteTask({ tasks, confirmation }: TaskDependencies, task
 
 export async function runTask(dependencies: TaskDependencies, taskId: string): Promise<void> {
   const { tasks, projects, taskProcesses, settings } = dependencies;
-  if (taskProcesses.isRunning(taskId)) throw new UserFacingError('This task is already running.');
+  if (taskProcesses.isRunning(taskId)) throw new UserFacingError('errors.scheduling.alreadyRunning');
   const task = tasks.fetch(taskId);
   const startedAt = new Date().toISOString();
   const logPath = taskProcesses.buildLogPath(taskId, startedAt);
@@ -140,7 +140,7 @@ async function findRunVariant(
   if (isVariantOffered(models, model, variant)) return { variant, notice: null };
   return {
     variant: null,
-    notice: text('devaim ran this task without the effort {variant}, which {model} does not offer.', { variant, model }),
+    notice: text('scheduling.tasks.effortDropped', { variant, model }),
   };
 }
 
@@ -151,15 +151,7 @@ function recordRunOnTurnedOffModel(
 ): void {
   dependencies.taskProcesses.writeLog(
     logPath,
-    turnedOffSwitch.kind === 'provider'
-      ? text(
-          'devaim did not run this task: {model} is turned off. Pick another model in the task, or turn its provider back on in Settings → Model providers.',
-          { model },
-        )
-      : text(
-          'devaim did not run this task: {model} is one of the OpenCode free models, which are turned off. Pick another model in the task, or turn the free models on in Settings → Model providers.',
-          { model },
-        ),
+    turnedOffSwitch.kind === 'provider' ? text('scheduling.tasks.modelOff', { model }) : text('scheduling.tasks.freeModelsOff', { model }),
   );
   const failedTask = dependencies.tasks.update(taskId, {
     lastRun: { status: 'failed', startedAt, finishedAt: new Date().toISOString(), exitCode: null, logPath },

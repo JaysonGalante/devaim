@@ -10,25 +10,21 @@ export function createHistorySection(): Panel {
   const searchInput = h('input', {
     class: 'input',
     type: 'search',
-    placeholder: t('Search the sessions'),
-    'aria-label': t('Search the sessions'),
+    placeholder: t('settings.history.search'),
+    'aria-label': t('settings.history.search'),
     onInput: renderSessions,
   });
-  const list = h('div', { class: 'history-list' }, buildMutedText(t('Loading the history…')));
+  const list = h('div', { class: 'history-list' }, buildMutedText(t('settings.history.loading')));
   const element = h(
     'div',
     { class: 'settings-section' },
     h(
       'div',
       { class: 'card-header' },
-      h('h2', { class: 'settings-section-title' }, t('History')),
-      buildButton(t('Refresh'), loadSessions, { variant: 'quiet' }),
+      h('h2', { class: 'settings-section-title' }, t('settings.history.title')),
+      buildButton(t('common.refresh'), loadSessions, { variant: 'quiet' }),
     ),
-    h(
-      'p',
-      { class: 'muted' },
-      t('The agent sessions OpenCode kept for this repository, newest first. Deleting a session deletes its conversation.'),
-    ),
+    h('p', { class: 'muted' }, t('settings.history.description')),
     searchInput,
     list,
   );
@@ -52,7 +48,7 @@ export function createHistorySection(): Panel {
     setChildren(
       list,
       shownSessions.length === 0
-        ? buildMutedText(t('No session found.'))
+        ? buildMutedText(t('settings.history.empty'))
         : shownSessions.map((session) =>
             h(
               'div',
@@ -64,12 +60,12 @@ export function createHistorySection(): Panel {
                 h(
                   'span',
                   { class: 'muted' },
-                  session.projectTitle ? t('Project: {title}', { title: session.projectTitle }) : session.directory,
+                  session.projectTitle ? t('settings.history.project', { title: session.projectTitle }) : session.directory,
                 ),
               ),
               h('span', { class: 'muted' }, formatRelativeTime(session.updatedAt)),
               buildButton(
-                t('Delete'),
+                t('common.delete'),
                 async () => {
                   try {
                     if (await devaim.deleteSession(session.id, describeTitle(session))) await loadSessions();
@@ -86,5 +82,5 @@ export function createHistorySection(): Panel {
 }
 
 function describeTitle(session: SessionSummary): string {
-  return session.title || t('Untitled session');
+  return session.title || t('settings.history.untitledSession');
 }

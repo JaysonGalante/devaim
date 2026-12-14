@@ -28,7 +28,7 @@ describe('core skills', () => {
     await triageRow.getByText('Commit 0a1b2c3, checked just now').waitFor();
     await triageRow.getByText('Found', { exact: true }).waitFor();
     await startNewProject(devaim);
-    await createProjectFromAssignedIssue(devaim, { issueTitle: BUG_ISSUE.title, typeLabel: 'Bug investigation' });
+    await createProjectFromAssignedIssue(devaim, { issueTitle: BUG_ISSUE.title, typeLabel: 'domain.projectTypes.bug.label' });
     const { worktreePath } = devaim.fetchProject(BUG_ISSUE.number);
     const brief = fs.readFileSync(path.join(worktreePath, '.devaim', 'brief.md'), 'utf8');
     assert.match(brief, /- `investigate-bug`: `.*\/\.claude\/skills\/investigate-bug\/SKILL\.md`/);

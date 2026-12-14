@@ -58,9 +58,9 @@ export async function disconnectClaudeSubscription(
   dependencies: ClaudeSubscriptionDependencies & { confirmation: Confirmation },
 ): Promise<ClaudeSubscriptionSetup> {
   const isConfirmed = await dependencies.confirmation.confirm({
-    message: text('Disconnect the Claude subscription?'),
-    details: [text('The agents stop using the Claude models of your plan. Claude Code stays signed in.')],
-    confirmLabel: text('Disconnect'),
+    message: text('settings.claudeSubscription.disconnectConfirm'),
+    details: [text('settings.claudeSubscription.disconnectDetails')],
+    confirmLabel: text('settings.claudeSubscription.disconnect'),
   });
   if (isConfirmed) await removeClaudeAgentConnection(dependencies.opencode);
   return fetchClaudeSubscription(dependencies);
@@ -83,9 +83,9 @@ async function waitForClaudeAgentModels(opencode: ClaudeSubscriptionDependencies
       const { key, params } = describeConnectProblem(result.problem);
       return new UserFacingError(key, params);
     }
-    return new UserFacingError('OpenCode did not list the Claude models in time. Try again in a moment.');
+    return new UserFacingError('errors.claudeSubscription.modelsTimeout');
   } catch (error) {
-    return new UserFacingError('OpenCode stopped before it listed the Claude models: {error}', { error: (error as Error).message });
+    return new UserFacingError('errors.claudeSubscription.modelsFailed', { error: (error as Error).message });
   }
 }
 

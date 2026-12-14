@@ -13,30 +13,40 @@ export function buildScheduledRunNotificationDraft(task: ScheduledTask): Notific
   const name = task.name;
   switch (task.lastRun?.status) {
     case 'succeeded':
-      return { target, kind: 'scheduled-task', title: text('Scheduled task done'), body: text('{name} ran successfully.', { name }) };
+      return {
+        target,
+        kind: 'scheduled-task',
+        title: text('notifications.taskDone.title'),
+        body: text('notifications.taskDone.body', { name }),
+      };
     case 'missed':
-      return { target, kind: 'scheduled-task', title: text('Scheduled task missed'), body: text('{name} did not run on time.', { name }) };
+      return {
+        target,
+        kind: 'scheduled-task',
+        title: text('notifications.taskMissed.title'),
+        body: text('notifications.taskMissed.body', { name }),
+      };
     case 'interrupted':
       return {
         target,
         kind: 'error',
-        title: text('Scheduled task interrupted'),
-        body: text('{name} stopped because devaim ended unexpectedly during the run.', { name }),
+        title: text('notifications.taskInterrupted.title'),
+        body: text('notifications.taskInterrupted.body', { name }),
       };
     case 'failed':
       return {
         target,
         kind: 'error',
-        title: text('Scheduled task failed'),
-        body: text('{name} failed. Open its log to see why.', { name }),
+        title: text('notifications.taskFailed.title'),
+        body: text('notifications.taskFailed.body', { name }),
       };
     case 'stopped':
       return task.lastRun.stopCause === 'quit'
         ? {
             target,
             kind: 'scheduled-task',
-            title: text('Scheduled task stopped'),
-            body: text('{name} stopped because devaim quit. Run it again if it still makes sense.', { name }),
+            title: text('notifications.taskStopped.title'),
+            body: text('notifications.taskStopped.body', { name }),
           }
         : null;
     default:
@@ -48,8 +58,8 @@ export function buildInvestigationDoneNotificationDraft(project: Project): Notif
   return {
     target: { kind: 'project', projectId: project.id },
     kind: 'investigation-done',
-    title: text('Investigation done'),
-    body: text('The agent finished the investigation of "{title}".', { title: project.issue.title }),
+    title: text('notifications.investigationDone.title'),
+    body: text('notifications.investigationDone.body', { title: project.issue.title }),
   };
 }
 
@@ -59,15 +69,15 @@ export function buildAgentEventNotificationDraft(project: Project, event: AgentE
     return {
       target,
       kind: 'error',
-      title: text('Agent stopped on an error'),
-      body: text('{title}: {message}', { title: project.issue.title, message: event.message }),
+      title: text('notifications.agentError.title'),
+      body: text('notifications.agentError.body', { title: project.issue.title, message: event.message }),
     };
   }
   return {
     target,
     kind: 'agent-done',
-    title: text('Agent finished'),
-    body: text('"{title}" waits for you.', { title: project.issue.title }),
+    title: text('notifications.agentDone.title'),
+    body: text('notifications.agentDone.body', { title: project.issue.title }),
   };
 }
 
@@ -75,8 +85,8 @@ export function buildUpdateAvailableNotificationDraft(version: string): Notifica
   return {
     target: { kind: 'settings', sectionId: 'about' },
     kind: 'update-available',
-    title: text('devaim {version} is out', { version }),
-    body: text('See what changed and install it in Settings → About.'),
+    title: text('notifications.updateAvailable.title', { version }),
+    body: text('notifications.updateAvailable.body'),
   };
 }
 
@@ -84,7 +94,7 @@ export function buildSetupFailedNotificationDraft(project: Project): Notificatio
   return {
     target: { kind: 'project', projectId: project.id },
     kind: 'error',
-    title: text('Setup failed'),
-    body: text('The setup of "{title}" failed. Read the Setup tab, then retry.', { title: project.issue.title }),
+    title: text('notifications.setupFailed.title'),
+    body: text('notifications.setupFailed.body', { title: project.issue.title }),
   };
 }

@@ -19,7 +19,7 @@ describe('findRecommendedConnector', () => {
   it('finds a connector by its id', () => {
     const connector = findRecommendedConnector('playwright');
 
-    assert.equal(connector.name, 'Browser (Playwright)');
+    assert.equal(connector.name, 'domain.recommendedConnectors.playwright.name');
   });
 
   it('refuses an unknown connector', () => {

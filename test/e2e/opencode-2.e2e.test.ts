@@ -34,7 +34,10 @@ describe('OpenCode 2', () => {
     });
     after(() => devaim.close());
     await startNewProject(devaim);
-    await createProjectFromAssignedIssue(devaim, { issueTitle: 'Bulk unlock of path steps', typeLabel: 'Feature implementation' });
+    await createProjectFromAssignedIssue(devaim, {
+      issueTitle: 'Bulk unlock of path steps',
+      typeLabel: 'domain.projectTypes.feature.label',
+    });
     recordAgentSession(devaim, 'Bulk unlock of path steps', 'ses_main');
     await devaim.restart();
     await findSidebarProject(devaim, 'Bulk unlock of path steps').click();

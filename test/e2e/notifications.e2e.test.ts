@@ -11,7 +11,7 @@ describe('notifications', () => {
     const devaim = await launchDevaim();
     after(() => devaim.close());
     await startNewProject(devaim);
-    await createProjectFromAssignedIssue(devaim, { issueTitle: BUG_ISSUE.title, typeLabel: 'Bug investigation' });
+    await createProjectFromAssignedIssue(devaim, { issueTitle: BUG_ISSUE.title, typeLabel: 'domain.projectTypes.bug.label' });
     await leaveProject(devaim);
     const { worktreePath } = devaim.fetchProject(BUG_ISSUE.number);
 

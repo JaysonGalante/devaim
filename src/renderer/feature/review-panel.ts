@@ -1,5 +1,6 @@
 import { devaim } from '#renderer/shared/api.ts';
 import { buildButton, buildErrorText, buildPill, buildToolbar, h, setChildren, setChildrenKeepingFocus } from '#renderer/shared/dom.ts';
+import { translateText } from '#renderer/shared/format.ts';
 import { t } from '#renderer/shared/i18n.ts';
 import { createMarkdownFilePanel } from '#renderer/shared/markdown-panels.ts';
 import type { Panel } from '#renderer/shared/panel.ts';
@@ -13,20 +14,13 @@ export function createReviewPanel(project: Project): Panel {
   let reviews: ReviewSummary[] = [];
   let selectedReviewId: string | null = null;
   let disposeViewer: (() => void | Promise<void>) | undefined;
-  const reviewsTitle = h('span', { class: 'review-list-title' }, t('Reviews'));
+  const reviewsTitle = h('span', { class: 'review-list-title' }, t('review.panel.title'));
   const list = h('div', { class: 'review-list' });
-  const viewer = h(
-    'div',
-    { class: 'review-viewer' },
-    h('p', { class: 'empty-state' }, t('Run a review to follow its session here, or open its report.')),
-  );
+  const viewer = h('div', { class: 'review-viewer' }, h('p', { class: 'empty-state' }, t('review.panel.intro')));
   const element = h(
     'div',
     { class: 'review-panel' },
-    buildToolbar(
-      reviewsTitle,
-      h('span', { class: 'muted' }, t('Each review runs in its own OpenCode session, apart from the main agent.')),
-    ),
+    buildToolbar(reviewsTitle, h('span', { class: 'muted' }, t('review.panel.sessionHint'))),
     list,
     viewer,
   );
@@ -47,56 +41,46 @@ export function createReviewPanel(project: Project): Panel {
         renderList();
       })
       .catch((error: unknown) => {
-        reviewsTitle.textContent = t('Reviews');
+        reviewsTitle.textContent = t('review.panel.title');
         setChildren(list, buildErrorText(error));
       });
   }
 
   function renderList(): void {
-    reviewsTitle.textContent = reviews.length > 0 ? t('Reviews ({count})', { count: reviews.length }) : t('Reviews');
+    reviewsTitle.textContent = reviews.length > 0 ? t('review.panel.titleWithCount', { count: reviews.length }) : t('review.panel.title');
     setChildrenKeepingFocus(
       list,
-      reviews.length === 0
-        ? h(
-            'p',
-            { class: 'empty-state' },
-            t('No review yet. Turn on or add review skills under Feature implementation in Settings → Skills.'),
-          )
-        : reviews.map(buildReviewRow),
+      reviews.length === 0 ? h('p', { class: 'empty-state' }, t('review.panel.empty')) : reviews.map(buildReviewRow),
     );
   }
 
   function buildReviewRow(review: ReviewSummary): HTMLElement {
     const terminal = terminals.get(review.id);
     const isRunning = Boolean(terminal?.isRunning());
-    const state = !terminal ? t('Not run') : isRunning ? t('Running') : t('Finished');
+    const state = !terminal ? t('review.panel.notRun') : isRunning ? t('common.running') : t('review.panel.finished');
     return h(
       'article',
       { class: `review-row${review.id === selectedReviewId ? ' is-selected' : ''}` },
       h(
         'div',
         { class: 'review-text' },
-        h('h4', { class: 'review-title' }, t(review.label)),
-        h(
-          'p',
-          { class: 'muted' },
-          review.isAvailable ? t(review.focus) : t('The skill is not found on this machine. Check it in Settings → Skills.'),
-        ),
+        h('h4', { class: 'review-title' }, translateText(review.label)),
+        h('p', { class: 'muted' }, review.isAvailable ? t(review.focus) : t('review.panel.skillMissing')),
       ),
       buildPill(state, isRunning ? 'accent' : undefined),
       h(
         'div',
         { class: 'review-actions' },
-        buildButton(terminal ? t('Run again') : t('Run'), () => runReview(review), {
+        buildButton(terminal ? t('review.panel.runAgain') : t('review.panel.run'), () => runReview(review), {
           disabled: !review.isAvailable,
           focusKey: `${review.id}:run`,
         }),
-        buildButton(t('Session'), () => showSession(review.id), {
+        buildButton(t('review.panel.session'), () => showSession(review.id), {
           variant: 'quiet',
           disabled: !terminal,
           focusKey: `${review.id}:session`,
         }),
-        buildButton(t('Report'), () => showReport(review), { variant: 'quiet', focusKey: `${review.id}:report` }),
+        buildButton(t('review.panel.report'), () => showReport(review), { variant: 'quiet', focusKey: `${review.id}:report` }),
       ),
     );
   }
@@ -124,7 +108,7 @@ export function createReviewPanel(project: Project): Panel {
   }
 
   function showReport(review: ReviewSummary): void {
-    const title = t('{review} report', { review: t(review.label) });
+    const title = t('review.panel.reportTitle', { review: translateText(review.label) });
     const report =
       review.id === FUNCTIONAL_REVIEW_ID
         ? createFunctionalReviewReport(project, { title })
@@ -132,7 +116,7 @@ export function createReviewPanel(project: Project): Panel {
             projectId: project.id,
             fileName: `reviews/${review.id}.md`,
             title,
-            emptyText: t('No report yet. Run the review first.'),
+            emptyText: t('review.report.noReportYet'),
           });
     replaceViewer(review.id, report.element, report.dispose);
   }

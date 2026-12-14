@@ -1,4 +1,5 @@
 import type { TranslatableText } from '../errors.ts';
+import type { MessageKey } from '../i18n/translate.ts';
 
 export interface ModelInfo {
   id: string;
@@ -11,7 +12,7 @@ export interface ModelList {
   models: ModelInfo[];
   areModelsListed: boolean;
   disabledProviderIds: string[];
-  providerLabels: Record<string, string>;
+  providerLabels: Record<string, TranslatableText>;
   areFreeModelsEnabled: boolean;
 }
 
@@ -21,28 +22,28 @@ export interface ConnectorSummary {
   id: string;
   kind: ConnectorKind;
   name: string;
-  origin: string;
-  description: string;
+  origin: MessageKey;
+  description: MessageKey;
   enabled: boolean;
 }
 
 export interface ReviewSummary {
   id: string;
-  label: string;
-  focus: string;
+  label: TranslatableText;
+  focus: MessageKey;
   isAvailable: boolean;
 }
 
 export type ProviderConnectMethod = 'google-cloud' | 'claude-code' | 'browser-sign-in' | 'openrouter-sign-in' | 'api-key';
 
-export type ProviderConnection = 'Signed in' | 'API key' | 'Environment variable' | 'Google Cloud' | null;
+export type ProviderConnection = Extract<MessageKey, `domain.providers.connection.${string}`> | null;
 
 export interface ModelProvider {
   id: string;
   label: string;
   company: string;
   connectMethod: ProviderConnectMethod;
-  hint: string;
+  hint: MessageKey | null;
   keyPageUrl: string | null;
   connection: ProviderConnection;
   canLogOut: boolean;
@@ -126,8 +127,8 @@ export interface McpServerDraftProblem {
 
 export interface RecommendedConnectorSummary {
   id: string;
-  name: string;
-  description: string;
+  name: MessageKey;
+  description: MessageKey;
   isAdded: boolean;
 }
 

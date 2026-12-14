@@ -15,14 +15,10 @@ export function createImportSection(context: SettingsContext): Panel {
     h(
       'div',
       { class: 'card-header' },
-      h('h2', { class: 'settings-section-title' }, t('Import')),
-      buildButton(t('Scan again'), scan, { variant: 'quiet' }),
+      h('h2', { class: 'settings-section-title' }, t('settings.import.title')),
+      buildButton(t('settings.import.scanAgain'), scan, { variant: 'quiet' }),
     ),
-    h(
-      'p',
-      { class: 'muted' },
-      t('Bring your setup from another orchestrator. devaim adds what is missing and never overwrites what exists.'),
-    ),
+    h('p', { class: 'muted' }, t('settings.import.description')),
     scanArea,
     resultArea,
   );
@@ -30,19 +26,19 @@ export function createImportSection(context: SettingsContext): Panel {
 
   function scan(): void {
     setChildren(resultArea);
-    renderLoaded(scanArea, () => devaim.scanImport(), renderScan, t('Looking at your setup…'));
+    renderLoaded(scanArea, () => devaim.scanImport(), renderScan, t('settings.import.loading'));
   }
 
   function renderScan({ source, items }: ImportScan): HTMLElement {
     const checkboxes = new Map<ImportItemId, HTMLInputElement>();
     const importButton = buildButton(
-      t('Import the selected items'),
+      t('settings.import.importSelected'),
       () => applyImport([...checkboxes].filter(([, input]) => input.checked).map(([id]) => id)),
       { variant: 'primary', size: 'regular' },
     );
     const refreshButton = () => (importButton.disabled = ![...checkboxes.values()].some((input) => input.checked));
     return buildCard(
-      { title: t('From {source}', { source }) },
+      { title: t('settings.import.source', { source }) },
       h(
         'ul',
         { class: 'connector-list' },
@@ -65,7 +61,7 @@ export function createImportSection(context: SettingsContext): Panel {
               h('span', { class: 'connector-name' }, t(item.label)),
               h('span', { class: 'muted' }, t(item.description)),
             ),
-            buildPill(item.count === 0 ? t('Nothing found') : String(item.count), item.count === 0 ? 'neutral' : 'accent'),
+            buildPill(item.count === 0 ? t('settings.import.nothingFound') : String(item.count), item.count === 0 ? 'neutral' : 'accent'),
           );
         }),
       ),
@@ -78,7 +74,10 @@ export function createImportSection(context: SettingsContext): Panel {
       const results = await devaim.applyImport(itemIds);
       if (!results) return;
       context.refreshSettings().catch(() => {});
-      setChildren(resultArea, buildCard({ title: t('Import done') }, h('ul', { class: 'check-list' }, results.map(buildResultLine))));
+      setChildren(
+        resultArea,
+        buildCard({ title: t('settings.import.done') }, h('ul', { class: 'check-list' }, results.map(buildResultLine))),
+      );
     } catch (error) {
       setChildren(resultArea, buildErrorText(error));
     }
@@ -93,11 +92,7 @@ export function createImportSection(context: SettingsContext): Panel {
         'span',
         { class: 'check-text' },
         h('span', {}, t(label)),
-        h(
-          'span',
-          { class: 'muted' },
-          t('{imported} imported, {skipped} already there', { imported: importedCount, skipped: skippedCount }),
-        ),
+        h('span', { class: 'muted' }, t('settings.import.result', { imported: importedCount, skipped: skippedCount })),
         note ? buildMutedText(translateText(note)) : null,
       ),
     );

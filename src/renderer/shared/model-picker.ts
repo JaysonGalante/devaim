@@ -32,13 +32,17 @@ export function createModelPicker({
   let selectedVariant = variant;
   pickerCount += 1;
   const turnedOffWarning = h('p', { id: `model-picker-warning-${pickerCount}`, class: 'model-warning', hidden: true });
-  const modelSelect = h('select', { class: 'select', 'aria-label': t('Model'), onChange: handleModelChange });
-  const effortSelect = h('select', { class: 'select select-narrow', 'aria-label': t('Effort'), onChange: handleEffortChange });
+  const modelSelect = h('select', { class: 'select', 'aria-label': t('shared.modelPicker.model'), onChange: handleModelChange });
+  const effortSelect = h('select', {
+    class: 'select select-narrow',
+    'aria-label': t('shared.modelPicker.effort'),
+    onChange: handleEffortChange,
+  });
   const element = h(
     'div',
     { class: 'model-picker' },
-    h('label', { class: 'field-inline' }, h('span', { class: 'field-inline-label' }, t('Model')), modelSelect),
-    h('label', { class: 'field-inline' }, h('span', { class: 'field-inline-label' }, t('Effort')), effortSelect),
+    h('label', { class: 'field-inline' }, h('span', { class: 'field-inline-label' }, t('shared.modelPicker.model')), modelSelect),
+    h('label', { class: 'field-inline' }, h('span', { class: 'field-inline-label' }, t('shared.modelPicker.effort')), effortSelect),
     turnedOffWarning,
   );
   render();
@@ -69,7 +73,7 @@ export function createModelPicker({
     const isSelectedModelListed = modelList.models.some((candidate) => candidate.id === selectedModel);
     setChildren(
       modelSelect,
-      h('option', { value: '' }, t('OpenCode default')),
+      h('option', { value: '' }, t('shared.modelPicker.openCodeDefault')),
       selectedModel && !isSelectedModelListed ? h('option', { value: selectedModel }, describeUnlistedModel(selectedModel)) : null,
       [...providers].map(([providerId, providerModels]) =>
         h(
@@ -86,7 +90,7 @@ export function createModelPicker({
     const variants = findVariants(selectedModel);
     setChildren(
       effortSelect,
-      h('option', { value: '' }, t('Default')),
+      h('option', { value: '' }, t('shared.modelPicker.defaultEffort')),
       selectedVariant && !variants.includes(selectedVariant) ? h('option', { value: selectedVariant }, capitalize(selectedVariant)) : null,
       variants.map((candidate) => h('option', { value: candidate }, capitalize(candidate))),
     );
@@ -104,8 +108,8 @@ export function createModelPicker({
 
   function describeUnlistedModel(modelId: string): string {
     return isModelTurnedOff(modelId, modelList)
-      ? t('{model} (turned off)', { model: modelId })
-      : t('{model} (not listed)', { model: modelId });
+      ? t('shared.modelPicker.turnedOff', { model: modelId })
+      : t('shared.modelPicker.notListed', { model: modelId });
   }
 
   function handleModelChange(): void {
@@ -127,7 +131,7 @@ export function createModelPicker({
 }
 
 function describeProvider(providerId: string): string {
-  if (providerId === 'claude-agent') return t('Claude subscription');
-  if (providerId === 'anthropic') return t('Claude API');
+  if (providerId === 'claude-agent') return t('domain.providers.claudeAgent.label');
+  if (providerId === 'anthropic') return 'Claude API';
   return providerId;
 }

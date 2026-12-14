@@ -32,7 +32,7 @@ export const scenario: ReviewScenario = {
       async run({ devaim }) {
         await setWindowInFront(devaim, true);
         await startNewProject(devaim);
-        await createProjectFromAssignedIssue(devaim, { issueTitle: BUG_ISSUE.title, typeLabel: 'Bug investigation' });
+        await createProjectFromAssignedIssue(devaim, { issueTitle: BUG_ISSUE.title, typeLabel: 'domain.projectTypes.bug.label' });
         await findBell(devaim.page, 1).waitFor();
         await expectNotificationTitles(devaim, ['Setup failed']);
       },

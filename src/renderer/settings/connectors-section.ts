@@ -13,14 +13,8 @@ export function createConnectorsSection(): Panel {
   const element = h(
     'div',
     { class: 'settings-section' },
-    h('div', { class: 'card-header' }, h('h2', { class: 'settings-section-title' }, t('Connectors'))),
-    h(
-      'p',
-      { class: 'muted' },
-      t(
-        'MCP servers give the agents other tools, such as Google Drive, Datadog or Trello. Bug projects can turn each one off in their dashboard.',
-      ),
-    ),
+    h('div', { class: 'card-header' }, h('h2', { class: 'settings-section-title' }, t('common.connectors'))),
+    h('p', { class: 'muted' }, t('settings.connectors.description')),
     recommended,
     buildAddServerCard(),
     list,
@@ -54,7 +48,7 @@ export function createConnectorsSection(): Panel {
         }
         nameInput.value = '';
         targetInput.value = '';
-        statusText.textContent = t('Added {name}.', { name: draft.name.trim() });
+        statusText.textContent = t('settings.connectors.serverAdded', { name: draft.name.trim() });
         loadServers();
       } catch (error) {
         errorText.textContent = formatError(error);
@@ -62,30 +56,24 @@ export function createConnectorsSection(): Panel {
       }
     };
     return buildCard(
-      { title: t('Add an MCP server') },
+      { title: t('settings.connectors.addServerTitle') },
       h(
         'form',
         { class: 'settings-form', onSubmit: addServer },
-        h('div', { class: 'field' }, h('label', { class: 'field-label', for: 'mcp-server-name' }, t('Name')), nameInput),
+        h('div', { class: 'field' }, h('label', { class: 'field-label', for: 'mcp-server-name' }, t('common.name')), nameInput),
         h(
           'div',
           { class: 'field' },
-          h('label', { class: 'field-label', for: 'mcp-server-target' }, t('URL or command')),
+          h('label', { class: 'field-label', for: 'mcp-server-target' }, t('settings.connectors.target')),
           targetInput,
-          h(
-            'p',
-            { id: 'mcp-server-target-hint', class: 'field-hint' },
-            t(
-              'The https:// URL of a remote server, or the command that starts a local server, such as npx -y @playwright/mcp. Put quotes around an argument that has spaces.',
-            ),
-          ),
+          h('p', { id: 'mcp-server-target-hint', class: 'field-hint' }, t('settings.connectors.targetHint')),
         ),
         errorText,
         statusText,
         h(
           'div',
           { class: 'form-actions' },
-          buildButton(t('Add the server'), () => {}, { type: 'submit' }),
+          buildButton(t('settings.connectors.addServer'), () => {}, { type: 'submit' }),
         ),
       ),
     );
@@ -106,12 +94,8 @@ export function createConnectorsSection(): Panel {
   function loadRecommended(load: () => Promise<RecommendedConnectorSummary[]> = () => devaim.listRecommendedConnectors()): void {
     renderLoaded(recommended, load, (connectors) =>
       buildCard(
-        { title: t('Recommended: browser control') },
-        h(
-          'p',
-          { class: 'field-hint' },
-          t('Let the agents drive a browser, for example to test a change in the app. Claude in Chrome only works in the Claude apps.'),
-        ),
+        { title: t('settings.connectors.recommendedTitle') },
+        h('p', { class: 'field-hint' }, t('settings.connectors.browserHint')),
         h(
           'ul',
           { class: 'connector-list' },
@@ -126,8 +110,8 @@ export function createConnectorsSection(): Panel {
                 h('span', { class: 'muted' }, t(connector.description)),
               ),
               connector.isAdded
-                ? buildPill(t('Added'), 'success')
-                : buildButton(t('Add'), () => {
+                ? buildPill(t('settings.connectors.added'), 'success')
+                : buildButton(t('settings.connectors.add'), () => {
                     loadRecommended(() => devaim.addRecommendedConnector(connector.id));
                     loadServers();
                   }),
@@ -145,7 +129,7 @@ export function createConnectorsSection(): Panel {
       () => devaim.listMcpServers(),
       (servers) =>
         servers.length === 0
-          ? buildMutedText(t('No MCP server yet.'))
+          ? buildMutedText(t('settings.connectors.empty'))
           : servers.map((server) =>
               h(
                 'article',
@@ -154,20 +138,27 @@ export function createConnectorsSection(): Panel {
                   'div',
                   { class: 'card-header' },
                   h('h3', { class: 'card-title' }, server.name),
-                  h('span', { class: 'pill kind-mcp' }, server.type === 'remote' ? t('Remote') : t('Local')),
-                  buildPill(t(server.origin)),
-                  buildPill(server.isEnabled ? t('On') : t('Off'), server.isEnabled ? 'success' : 'neutral'),
+                  h(
+                    'span',
+                    { class: 'pill kind-mcp' },
+                    server.type === 'remote' ? t('settings.connectors.remote') : t('settings.connectors.local'),
+                  ),
+                  buildPill(server.origin),
+                  buildPill(
+                    server.isEnabled ? t('settings.connectors.on') : t('settings.connectors.off'),
+                    server.isEnabled ? 'success' : 'neutral',
+                  ),
                   server.canAuthenticate
-                    ? buildButton(t('Log in'), () => terminal.run(`mcp-auth:${server.name}`, t('Log in to {name}.', { name: server.name })))
+                    ? buildButton(t('settings.connectors.logIn'), () =>
+                        terminal.run(`mcp-auth:${server.name}`, t('settings.connectors.logInTo', { name: server.name })),
+                      )
                     : null,
                 ),
                 h('p', { class: 'mono muted connector-target' }, server.target),
-                server.origin === 'Claude Code'
-                  ? h('p', { class: 'field-hint' }, t('From your Claude Code config. Change it in Claude Code.'))
-                  : null,
+                server.origin === 'Claude Code' ? h('p', { class: 'field-hint' }, t('settings.connectors.claudeCodeServer')) : null,
               ),
             ),
-      t('Loading the MCP servers…'),
+      t('settings.connectors.loading'),
     );
   }
 }

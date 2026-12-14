@@ -22,6 +22,6 @@ describe('buildTitleOnlyIssue', () => {
   it('refuses a blank title', () => {
     const act = () => buildTitleOnlyIssue('   ');
 
-    assert.throws(act, (error: unknown) => error instanceof UserFacingError && error.text.key === 'Enter a title for the project.');
+    assert.throws(act, (error: unknown) => error instanceof UserFacingError && error.text.key === 'errors.issues.missingTitle');
   });
 });

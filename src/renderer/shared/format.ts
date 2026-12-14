@@ -28,7 +28,7 @@ export function formatRelativeTime(isoDate: string): string {
   for (const [unit, unitSeconds] of RELATIVE_TIME_UNITS) {
     if (Math.abs(seconds) >= unitSeconds) return relativeTimeFormat.format(Math.round(seconds / unitSeconds), unit);
   }
-  return seconds >= CLOCK_SKEW_SECONDS ? t('in less than a minute') : t('just now');
+  return seconds >= CLOCK_SKEW_SECONDS ? t('shared.format.lessThanMinute') : t('shared.format.justNow');
 }
 
 export function formatDateTime(isoDate: string): string {
@@ -47,8 +47,8 @@ export function formatFileSize(bytes: number): string {
 }
 
 export function formatIssueReference(issue: IssueSummary): string {
-  if (issue.source === 'none') return t('No issue');
-  return issue.source === 'github' ? `#${issue.number}` : t('Trello card');
+  if (issue.source === 'none') return t('shared.format.noIssue');
+  return issue.source === 'github' ? `#${issue.number}` : t('shared.format.trelloCard');
 }
 
 export function capitalize(value: string): string {

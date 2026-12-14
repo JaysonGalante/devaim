@@ -20,6 +20,7 @@ import {
   openRowMenu,
 } from '#e2e-support/project-steps.ts';
 import type { Project } from '#shared/contract';
+import type { MessageKey } from '#shared/i18n/translate.ts';
 import { runGit } from '#test-support/temporary.ts';
 import type { ReviewScenario } from '../review-kit.ts';
 
@@ -95,7 +96,7 @@ export const scenario: ReviewScenario = {
         const spikeWorktree = devaim.fetchProjectByTitle(SPIKE_TITLE).worktreePath;
         for (const fileName of ['notes.md', 'cache.md']) fs.writeFileSync(path.join(spikeWorktree, fileName), 'draft\n');
         await answerNextConfirmation(devaim.app, false);
-        await openRowMenu(devaim, 'Paths squad', 'Delete folder');
+        await openRowMenu(devaim, 'Paths squad', 'projects.sidebar.deleteFolder');
         await expectConfirmation(devaim, {
           message: 'Delete the folder "Paths squad" and everything inside?',
           detail: [
@@ -119,7 +120,7 @@ export const scenario: ReviewScenario = {
         await devaim.page.getByRole('tab', { name: 'Shell', exact: true }).click();
         await waitForProcessCount(devaim, projects, (count) => count >= projects.length + 1);
         await holdNextConfirmation(devaim.app);
-        await openRowMenu(devaim, 'Paths squad', 'Delete folder');
+        await openRowMenu(devaim, 'Paths squad', 'projects.sidebar.deleteFolder');
         const folderItem = findSidebarFolderGroup(devaim, 'Paths squad');
         await folderItem.getByText('Deleting…').waitFor();
         await capture('4-folder-being-deleted', devaim.page.locator('.sidebar'));
@@ -158,7 +159,7 @@ export const scenario: ReviewScenario = {
       async run({ devaim }) {
         await createFolder(devaim, { name: 'Empty' });
         await answerNextConfirmation(devaim.app, true);
-        await openRowMenu(devaim, 'Empty', 'Delete folder');
+        await openRowMenu(devaim, 'Empty', 'projects.sidebar.deleteFolder');
         await findSidebarFolder(devaim, 'Empty').waitFor({ state: 'detached' });
         await expectConfirmation(devaim, { message: 'Delete the folder "Empty"?', detail: '' });
       },
@@ -170,13 +171,13 @@ export const scenario: ReviewScenario = {
       isIssueTest: true,
       async run({ devaim, capture }) {
         await createFolder(devaim, { name: 'Done' });
-        await addProjectToFolder(devaim, 'Done', BUG_ISSUE.title, 'Bug investigation');
-        await addProjectToFolder(devaim, 'Done', FEATURE_ISSUE.title, 'Feature implementation');
+        await addProjectToFolder(devaim, 'Done', BUG_ISSUE.title, 'domain.projectTypes.bug.label');
+        await addProjectToFolder(devaim, 'Done', FEATURE_ISSUE.title, 'domain.projectTypes.feature.label');
         const featureWorktree = devaim.fetchProject(FEATURE_ISSUE.number).worktreePath;
         const lockedWorktree = devaim.fetchProject(BUG_ISSUE.number).worktreePath;
         runGit(devaim.repoPath, 'worktree', 'lock', '--reason', LOCK_REASON, lockedWorktree);
         await answerNextConfirmation(devaim.app, true);
-        await openRowMenu(devaim, 'Done', 'Delete folder');
+        await openRowMenu(devaim, 'Done', 'projects.sidebar.deleteFolder');
         const dialog = devaim.page.getByRole('dialog', { name: '1 project was not deleted' });
         await dialog.getByText(BUG_ISSUE.title, { exact: true }).waitFor();
         await dialog
@@ -207,7 +208,7 @@ export const scenario: ReviewScenario = {
         const worktreePath = devaim.fetchProject(BUG_ISSUE.number).worktreePath;
         runGit(devaim.repoPath, 'worktree', 'unlock', worktreePath);
         await answerNextConfirmation(devaim.app, true);
-        await openRowMenu(devaim, 'Done', 'Delete folder');
+        await openRowMenu(devaim, 'Done', 'projects.sidebar.deleteFolder');
         await findSidebarFolder(devaim, 'Done').waitFor({ state: 'detached' });
         if (fs.existsSync(worktreePath)) throw new Error('The worktree of #101 is still on disk.');
       },
@@ -246,15 +247,15 @@ export const scenario: ReviewScenario = {
 async function buildPathsSquad(devaim: DevaimSession): Promise<void> {
   await createFolder(devaim, { name: 'Paths squad' });
   await createFolder(devaim, { name: 'Bugs', parentName: 'Paths squad' });
-  await addProjectToFolder(devaim, 'Paths squad', BUG_ISSUE.title, 'Bug investigation');
-  await addProjectToFolder(devaim, 'Paths squad', REMINDERS_ISSUE.title, 'Bug investigation');
-  await openRowMenu(devaim, 'Bugs', 'New project here');
+  await addProjectToFolder(devaim, 'Paths squad', BUG_ISSUE.title, 'domain.projectTypes.bug.label');
+  await addProjectToFolder(devaim, 'Paths squad', REMINDERS_ISSUE.title, 'domain.projectTypes.bug.label');
+  await openRowMenu(devaim, 'Bugs', 'projects.sidebar.newProjectHere');
   await createProjectFromTitle(devaim, { title: SPIKE_TITLE });
   await findSidebarProject(devaim, SPIKE_TITLE).waitFor();
 }
 
-async function addProjectToFolder(devaim: DevaimSession, folderName: string, issueTitle: string, typeLabel: string): Promise<void> {
-  await openRowMenu(devaim, folderName, 'New project here');
+async function addProjectToFolder(devaim: DevaimSession, folderName: string, issueTitle: string, typeLabel: MessageKey): Promise<void> {
+  await openRowMenu(devaim, folderName, 'projects.sidebar.newProjectHere');
   await createProjectFromAssignedIssue(devaim, { issueTitle, typeLabel });
   await findSidebarProject(devaim, issueTitle).waitFor();
 }
@@ -308,10 +309,10 @@ function countProcessesInWorktrees(devaim: DevaimSession, projects: Project[]): 
 
 async function openFailureDialog(devaim: DevaimSession): Promise<void> {
   await createFolder(devaim, { name: 'Archive' });
-  await addProjectToFolder(devaim, 'Archive', REMINDERS_ISSUE.title, 'Bug investigation');
+  await addProjectToFolder(devaim, 'Archive', REMINDERS_ISSUE.title, 'domain.projectTypes.bug.label');
   runGit(devaim.repoPath, 'worktree', 'lock', '--reason', LOCK_REASON, devaim.fetchProject(REMINDERS_ISSUE.number).worktreePath);
   await answerNextConfirmation(devaim.app, true);
-  await openRowMenu(devaim, 'Archive', 'Delete folder');
+  await openRowMenu(devaim, 'Archive', 'projects.sidebar.deleteFolder');
   await devaim.page.getByRole('dialog', { name: '1 project was not deleted' }).waitFor();
 }
 

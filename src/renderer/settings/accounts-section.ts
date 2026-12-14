@@ -14,92 +14,111 @@ export function createAccountsSection(context: SettingsContext): Panel {
   const element = h(
     'div',
     { class: 'settings-section' },
-    h('h2', { class: 'settings-section-title' }, t('Accounts')),
-    h('p', { class: 'muted' }, t('The accounts devaim and its agents use. Tokens are encrypted with the system keychain.')),
+    h('h2', { class: 'settings-section-title' }, t('settings.accounts.title')),
+    h('p', { class: 'muted' }, t('settings.accounts.description')),
     cards,
     terminal.element,
   );
   return { element, onShow: () => loadAccounts() };
 
   function loadAccounts(load: () => Promise<AccountsSummary> = () => devaim.fetchAccounts()): void {
-    renderLoaded(cards, load, buildAccountCards, t('Loading your accounts…'));
+    renderLoaded(cards, load, buildAccountCards, t('settings.accounts.loading'));
   }
 
   function buildAccountCards({ claudeCode, github, googleCloud, trello, confluence, figma }: AccountsSummary): HTMLElement[] {
     return [
       buildAccountCard({
         title: 'Claude',
-        status: claudeCode.isLoggedIn ? t('Signed in') : claudeCode.isInstalled ? t('Signed out') : t('Claude Code is not installed'),
+        status: claudeCode.isLoggedIn
+          ? t('settings.accounts.signedIn')
+          : claudeCode.isInstalled
+            ? t('settings.accounts.signedOut')
+            : t('settings.accounts.claudeCodeMissing'),
         isConnected: claudeCode.isLoggedIn,
         details: claudeCode.isLoggedIn
-          ? [claudeCode.email, claudeCode.organization, claudeCode.plan && t('{plan} plan', { plan: capitalize(claudeCode.plan) })]
+          ? [
+              claudeCode.email,
+              claudeCode.organization,
+              claudeCode.plan && t('settings.accounts.plan', { plan: capitalize(claudeCode.plan) }),
+            ]
               .filter(Boolean)
               .join(' · ')
           : null,
-        hint: t(
-          'Your Claude Code account. Your memories belong to it. To run the agents with Claude, also connect Claude in Model providers.',
-        ),
+        hint: t('settings.accounts.claudeHint'),
         actions: claudeCode.isInstalled
           ? [
               claudeCode.isLoggedIn
-                ? buildButton(t('Log out'), () => loadAccounts(() => devaim.logOutOfClaudeCode()), { variant: 'quiet' })
-                : buildButton(t('Log in'), () => terminal.run('claude-login', t('Follow the steps to sign in to Claude.'))),
+                ? buildButton(t('settings.accounts.logOut'), () => loadAccounts(() => devaim.logOutOfClaudeCode()), { variant: 'quiet' })
+                : buildButton(t('settings.accounts.logIn'), () => terminal.run('claude-login', t('settings.accounts.claudeSignInSteps'))),
             ]
           : [],
       }),
       buildAccountCard({
         title: 'GitHub',
-        status: github.isLoggedIn ? t('Signed in') : github.isInstalled ? t('Signed out') : t('The GitHub CLI is not installed'),
+        status: github.isLoggedIn
+          ? t('settings.accounts.signedIn')
+          : github.isInstalled
+            ? t('settings.accounts.signedOut')
+            : t('settings.accounts.githubCliMissing'),
         isConnected: github.isLoggedIn,
         details: github.login ? `@${github.login}` : null,
-        hint: t('Used to load issues, pull requests and stacks.'),
+        hint: t('settings.accounts.githubHint'),
         actions:
           github.isInstalled && !github.isLoggedIn
-            ? [buildButton(t('Log in'), () => terminal.run('gh-login', t('Follow the steps to sign in to GitHub.')))]
+            ? [buildButton(t('settings.accounts.logIn'), () => terminal.run('gh-login', t('settings.accounts.githubSignInSteps')))]
             : [],
       }),
       buildAccountCard({
         title: 'Google',
         status: googleCloud.isInstalled
-          ? t('{count} Google Cloud accounts', { count: googleCloud.accounts.length })
-          : t('The Google Cloud CLI is not installed'),
+          ? t('settings.accounts.googleCloudAccounts', { count: googleCloud.accounts.length })
+          : t('settings.accounts.googleCloudCliMissing'),
         isConnected: googleCloud.accounts.length > 0,
-        details: googleCloud.accounts.map((account) => `${account.email}${account.isActive ? ` (${t('active')})` : ''}`).join(', ') || null,
-        hint: t('Google Drive, Gmail and Calendar reach the agents through MCP servers: add them in Connectors, then log in there.'),
+        details:
+          googleCloud.accounts
+            .map((account) => `${account.email}${account.isActive ? ` (${t('settings.accounts.active')})` : ''}`)
+            .join(', ') || null,
+        hint: t('settings.accounts.googleHint'),
       }),
       buildAccountCard({
         title: 'Figma',
-        status: figma.isConnected ? t('Connected') : t('Not connected'),
+        status: figma.isConnected ? t('common.connected') : t('common.notConnected'),
         isConnected: figma.isConnected,
         details: figma.name ?? null,
-        hint: t('Used to show the mockups of DRI projects. Create a personal access token in Figma, under Settings > Security.'),
-        body: createSettingsForm({ context, secrets: [{ name: 'figmaToken', label: t('Figma personal access token') }] }),
+        hint: t('settings.accounts.figmaHint'),
+        body: createSettingsForm({ context, secrets: [{ name: 'figmaToken', label: t('settings.accounts.figmaToken') }] }),
       }),
       buildAccountCard({
         title: 'Trello',
-        status: trello.isConnected ? t('Connected') : t('Not connected'),
+        status: trello.isConnected ? t('common.connected') : t('common.notConnected'),
         isConnected: trello.isConnected,
         details: trello.name ?? null,
-        hint: t('Used to load cards and the cards assigned to you. Create a key and a token at trello.com/power-ups/admin.'),
+        hint: t('settings.accounts.trelloHint'),
         body: createSettingsForm({
           context,
-          fields: [{ name: 'trelloApiKey', label: t('Trello API key') }],
-          secrets: [{ name: 'trelloToken', label: t('Trello token') }],
+          fields: [{ name: 'trelloApiKey', label: t('settings.accounts.trelloApiKey') }],
+          secrets: [{ name: 'trelloToken', label: t('settings.accounts.trelloToken') }],
         }),
       }),
       buildAccountCard({
         title: 'Confluence',
-        status: confluence.isConfigured ? t('Configured') : t('Not configured'),
+        status: confluence.isConfigured ? t('settings.accounts.configured') : t('settings.accounts.notConfigured'),
         isConnected: confluence.isConfigured,
-        details: confluence.isConfigured ? t('{email} on {site}', { email: confluence.email ?? '', site: confluence.site ?? '' }) : null,
-        hint: t('Used to copy the pages of DRI projects. Create an API token at id.atlassian.com.'),
+        details: confluence.isConfigured
+          ? t('settings.accounts.confluenceAccount', { email: confluence.email ?? '', site: confluence.site ?? '' })
+          : null,
+        hint: t('settings.accounts.confluenceHint'),
         body: createSettingsForm({
           context,
           fields: [
-            { name: 'confluenceSiteUrl', label: t('Confluence site URL'), placeholder: 'https://your-company.atlassian.net' },
-            { name: 'confluenceEmail', label: t('Confluence email') },
+            {
+              name: 'confluenceSiteUrl',
+              label: t('settings.accounts.confluenceSiteUrl'),
+              placeholder: 'https://your-company.atlassian.net',
+            },
+            { name: 'confluenceEmail', label: t('settings.accounts.confluenceEmail') },
           ],
-          secrets: [{ name: 'confluenceApiToken', label: t('Confluence API token') }],
+          secrets: [{ name: 'confluenceApiToken', label: t('settings.accounts.confluenceApiToken') }],
         }),
       }),
     ];

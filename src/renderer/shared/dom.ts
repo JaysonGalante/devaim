@@ -164,7 +164,7 @@ export async function renderLoaded<Data>(
   element: Element,
   load: () => Promise<Data>,
   render: (data: Data) => Child,
-  loadingText = t('Loading…'),
+  loadingText = t('shared.blocks.loading'),
 ): Promise<void> {
   setChildren(element, buildMutedText(loadingText));
   try {

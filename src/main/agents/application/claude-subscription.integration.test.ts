@@ -224,10 +224,7 @@ describe('connectClaudeSubscription', () => {
 
     const setup = await fetchClaudeSubscription(dependencies);
 
-    assert.equal(
-      setup.connectProblem?.key,
-      'Claude Code is not signed in for OpenCode. Click Sign in under Claude subscription, then Connect. OpenCode said: {problem}',
-    );
+    assert.equal(setup.connectProblem?.key, 'errors.claudeSubscription.claudeCodeSignedOut');
   });
 
   it('leaves OpenCode without the login, and says why, when OpenCode stops answering while it lists the models', async () => {
@@ -240,8 +237,7 @@ describe('connectClaudeSubscription', () => {
 
     await assert.rejects(
       act,
-      (error: unknown) =>
-        error instanceof UserFacingError && error.text.key === 'OpenCode stopped before it listed the Claude models: {error}',
+      (error: unknown) => error instanceof UserFacingError && error.text.key === 'errors.claudeSubscription.modelsFailed',
     );
     assert.deepEqual(readOpencodeAccounts(), []);
   });
@@ -255,8 +251,7 @@ describe('connectClaudeSubscription', () => {
       act,
       (error: unknown) =>
         error instanceof UserFacingError &&
-        error.text.key ===
-          'Claude Code is not signed in for OpenCode. Click Sign in under Claude subscription, then Connect. OpenCode said: {problem}' &&
+        error.text.key === 'errors.claudeSubscription.claudeCodeSignedOut' &&
         error.text.params.problem === 'Claude Code is not logged in. Run `claude auth login` in a terminal.',
     );
     assert.deepEqual(readOpencodeAccounts(), []);

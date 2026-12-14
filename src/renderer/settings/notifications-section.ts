@@ -2,14 +2,15 @@ import { buildSwitch, h, setChildren } from '#renderer/shared/dom.ts';
 import { t } from '#renderer/shared/i18n.ts';
 import type { Panel } from '#renderer/shared/panel.ts';
 import { NOTIFICATION_KINDS, NOTIFICATION_LIMIT, type NotificationKind } from '#shared/contract';
+import type { MessageKey } from '#shared/i18n/translate.ts';
 import type { SettingsContext } from './settings-context.ts';
 
-const KIND_TEXTS: Record<NotificationKind, { label: string; hint: string }> = {
-  'scheduled-task': { label: 'Scheduled tasks', hint: 'When a scheduled run succeeds or is missed.' },
-  'investigation-done': { label: 'Investigation done', hint: 'When the agent marks a bug investigation as done.' },
-  'agent-done': { label: 'Agent finished', hint: 'When a project agent waits for you, while devaim is not in front.' },
-  error: { label: 'Errors', hint: 'When a setup, a scheduled run or an agent fails.' },
-  'update-available': { label: 'New release', hint: 'When the automatic check finds a new version of devaim.' },
+const KIND_TEXTS: Record<NotificationKind, { label: MessageKey; hint: MessageKey }> = {
+  'scheduled-task': { label: 'settings.notifications.scheduledTasks', hint: 'settings.notifications.scheduledTasksHint' },
+  'investigation-done': { label: 'settings.notifications.investigationDone', hint: 'settings.notifications.investigationDoneHint' },
+  'agent-done': { label: 'settings.notifications.agentDone', hint: 'settings.notifications.agentDoneHint' },
+  error: { label: 'settings.notifications.errors', hint: 'settings.notifications.errorsHint' },
+  'update-available': { label: 'settings.notifications.updateAvailable', hint: 'settings.notifications.updateAvailableHint' },
 };
 
 export function createNotificationsSection(context: SettingsContext): Panel {
@@ -17,11 +18,11 @@ export function createNotificationsSection(context: SettingsContext): Panel {
   const element = h(
     'div',
     { class: 'settings-section' },
-    h('h2', { class: 'settings-section-title' }, t('Notifications')),
+    h('h2', { class: 'settings-section-title' }, t('common.notifications')),
     h(
       'p',
       { class: 'muted' },
-      t('devaim shows a system notification when its window is not in front, and keeps the last {count} notifications behind the bell.', {
+      t('settings.notifications.description', {
         count: NOTIFICATION_LIMIT,
       }),
     ),

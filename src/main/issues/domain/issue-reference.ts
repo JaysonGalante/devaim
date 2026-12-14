@@ -16,9 +16,9 @@ export function parseIssueReference(reference: string, defaultGithubRepo: string
 
   const shorthandMatch = trimmedReference.match(GITHUB_ISSUE_SHORTHAND);
   if (!shorthandMatch) {
-    throw new UserFacingError('Paste a GitHub issue URL, an issue number such as #12345, or a Trello card URL.');
+    throw new UserFacingError('errors.issues.invalidReference');
   }
   const repo = shorthandMatch[1] ?? defaultGithubRepo;
-  if (!repo) throw new UserFacingError('Paste the full GitHub issue URL: the repository in Settings has no GitHub remote.');
+  if (!repo) throw new UserFacingError('errors.issues.noGithubRemote');
   return { source: 'github', repo, number: Number(shorthandMatch[2]) };
 }

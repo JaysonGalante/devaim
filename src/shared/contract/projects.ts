@@ -1,4 +1,5 @@
 import type { TranslatableText } from '../errors.ts';
+import type { MessageKey } from '../i18n/translate.ts';
 import type { Issue, IssueSource } from './issues.ts';
 
 export type ProjectType = 'bug' | 'dri' | 'feature' | 'free';
@@ -32,8 +33,8 @@ export interface Project {
 }
 
 export interface ProjectTypeLabel {
-  label: string;
-  description: string;
+  label: MessageKey;
+  description: MessageKey;
 }
 
 export type ProjectTypeLabels = Record<ProjectType, ProjectTypeLabel>;

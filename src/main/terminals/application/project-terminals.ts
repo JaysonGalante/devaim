@@ -58,7 +58,7 @@ export async function sendToAgent(
   message: string,
 ): Promise<void> {
   const sessionId = buildSessionId(projectId, 'agent');
-  if (!terminals.write(sessionId, message)) throw new UserFacingError('The agent is not running: start it first.');
+  if (!terminals.write(sessionId, message)) throw new UserFacingError('errors.terminals.agentNotRunning');
   await new Promise((resolve) => setTimeout(resolve, SUBMIT_DELAY_MS));
   terminals.write(sessionId, '\r');
 }

@@ -14,7 +14,7 @@ export function buildProviderSwitch(
     type: 'checkbox',
     role: 'switch',
     checked: isProviderOn(context, providerId),
-    'aria-label': t('Use {provider}', { provider: label }),
+    'aria-label': t('settings.providers.useProvider', { provider: label }),
     'data-focus-key': focusKey,
     onChange: async (event: Event) => {
       const toggle = event.target as HTMLInputElement;
@@ -41,5 +41,5 @@ export function isProviderOn(context: SettingsContext, providerId: string): bool
 }
 
 export function buildOffPill(): HTMLSpanElement {
-  return buildPill(t('Off'), 'neutral');
+  return buildPill(t('settings.providers.off'), 'neutral');
 }

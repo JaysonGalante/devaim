@@ -42,9 +42,9 @@ export async function fetchAccounts({ settings, accounts }: AccountDependencies)
 
 export async function logOutOfClaudeCode(dependencies: AccountDependencies): Promise<AccountsSummary> {
   const isConfirmed = await dependencies.confirmation.confirm({
-    message: text('Log out of Claude Code?'),
-    details: [text('Every Claude Code session on this computer is logged out too.')],
-    confirmLabel: text('Log out'),
+    message: text('settings.accounts.logOutConfirm'),
+    details: [text('settings.accounts.logOutDetails')],
+    confirmLabel: text('settings.accounts.logOut'),
   });
   if (isConfirmed) await dependencies.accounts.claude.logOut();
   return fetchAccounts(dependencies);

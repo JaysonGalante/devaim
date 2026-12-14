@@ -74,10 +74,6 @@ describe('fetchFigmaMockups', () => {
 
     const act = () => fetchFigmaMockups(dependencies, { fileKey: 'FigKey1', nodeId: null, url: '' });
 
-    await assert.rejects(
-      act,
-      (error: unknown) =>
-        error instanceof UserFacingError && error.text.key === 'Add your Figma personal access token in Settings to see the mockups.',
-    );
+    await assert.rejects(act, (error: unknown) => error instanceof UserFacingError && error.text.key === 'errors.figma.notConfigured');
   });
 });

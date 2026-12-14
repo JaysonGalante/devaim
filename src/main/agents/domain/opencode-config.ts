@@ -1,10 +1,21 @@
+import type { MessageKey } from '#shared/i18n/translate.ts';
+
 export type McpConfig =
   | { type: 'local'; command: string[]; environment?: Record<string, string>; disabled?: boolean }
   | { type: 'remote'; url: string; headers?: Record<string, string>; disabled?: boolean };
 
 export type Connector =
-  | { id: string; kind: 'mcp'; name: string; origin: string; description: string; enabled: boolean; mcpName: string; mcpConfig: McpConfig }
-  | { id: string; kind: 'cli'; name: string; origin: string; description: string; enabled: boolean; command: string };
+  | {
+      id: string;
+      kind: 'mcp';
+      name: string;
+      origin: MessageKey;
+      description: MessageKey;
+      enabled: boolean;
+      mcpName: string;
+      mcpConfig: McpConfig;
+    }
+  | { id: string; kind: 'cli'; name: string; origin: MessageKey; description: MessageKey; enabled: boolean; command: string };
 
 export type PolicyStatement = { action: string; resource: string; effect: 'allow' | 'deny' };
 

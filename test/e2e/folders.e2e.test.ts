@@ -51,8 +51,8 @@ describe('project folders', () => {
     after(() => devaim.close());
     await createFolder(devaim, { name: 'Paths squad' });
     await createFolder(devaim, { name: 'Bugs', parentName: 'Paths squad' });
-    await openRowMenu(devaim, 'Bugs', 'New project here');
-    await createProjectFromAssignedIssue(devaim, { issueTitle: ISSUE_TITLE, typeLabel: 'Bug investigation' });
+    await openRowMenu(devaim, 'Bugs', 'projects.sidebar.newProjectHere');
+    await createProjectFromAssignedIssue(devaim, { issueTitle: ISSUE_TITLE, typeLabel: 'domain.projectTypes.bug.label' });
 
     await findSidebarFolder(devaim, 'Paths squad').click();
 
@@ -65,16 +65,16 @@ describe('project folders', () => {
     after(() => devaim.close());
     await createFolder(devaim, { name: 'Paths squad' });
     await createFolder(devaim, { name: 'Bugs', parentName: 'Paths squad' });
-    await openRowMenu(devaim, 'Paths squad', 'New project here');
-    await createProjectFromAssignedIssue(devaim, { issueTitle: ISSUE_TITLE, typeLabel: 'Bug investigation' });
-    await openRowMenu(devaim, 'Paths squad', 'New project here');
-    await createProjectFromAssignedIssue(devaim, { issueTitle: OTHER_ISSUE_TITLE, typeLabel: 'Bug investigation' });
-    await openRowMenu(devaim, 'Bugs', 'New project here');
+    await openRowMenu(devaim, 'Paths squad', 'projects.sidebar.newProjectHere');
+    await createProjectFromAssignedIssue(devaim, { issueTitle: ISSUE_TITLE, typeLabel: 'domain.projectTypes.bug.label' });
+    await openRowMenu(devaim, 'Paths squad', 'projects.sidebar.newProjectHere');
+    await createProjectFromAssignedIssue(devaim, { issueTitle: OTHER_ISSUE_TITLE, typeLabel: 'domain.projectTypes.bug.label' });
+    await openRowMenu(devaim, 'Bugs', 'projects.sidebar.newProjectHere');
     await createProjectFromTitle(devaim, { title: SPIKE_TITLE });
     const projects = [ISSUE_TITLE, OTHER_ISSUE_TITLE, SPIKE_TITLE].map((title) => devaim.fetchProjectByTitle(title));
     await answerNextConfirmation(devaim.app, true);
 
-    await openRowMenu(devaim, 'Paths squad', 'Delete folder');
+    await openRowMenu(devaim, 'Paths squad', 'projects.sidebar.deleteFolder');
 
     await findSidebarFolder(devaim, 'Paths squad').waitFor({ state: 'detached' });
     assert.deepEqual(await listShownConfirmations(devaim.app), [
@@ -100,11 +100,11 @@ describe('project folders', () => {
     const devaim = await launchDevaim();
     after(() => devaim.close());
     await createFolder(devaim, { name: 'Paths squad' });
-    await openRowMenu(devaim, 'Paths squad', 'New project here');
-    await createProjectFromAssignedIssue(devaim, { issueTitle: ISSUE_TITLE, typeLabel: 'Bug investigation' });
+    await openRowMenu(devaim, 'Paths squad', 'projects.sidebar.newProjectHere');
+    await createProjectFromAssignedIssue(devaim, { issueTitle: ISSUE_TITLE, typeLabel: 'domain.projectTypes.bug.label' });
     await holdNextConfirmation(devaim.app);
 
-    await openRowMenu(devaim, 'Paths squad', 'Delete folder');
+    await openRowMenu(devaim, 'Paths squad', 'projects.sidebar.deleteFolder');
 
     const folderItem = findSidebarFolderGroup(devaim, 'Paths squad');
     await folderItem.getByText('Deleting…').waitFor();
@@ -122,12 +122,12 @@ describe('project folders', () => {
     const devaim = await launchDevaim();
     after(() => devaim.close());
     await createFolder(devaim, { name: 'Paths squad' });
-    await openRowMenu(devaim, 'Paths squad', 'New project here');
-    await createProjectFromAssignedIssue(devaim, { issueTitle: ISSUE_TITLE, typeLabel: 'Bug investigation' });
+    await openRowMenu(devaim, 'Paths squad', 'projects.sidebar.newProjectHere');
+    await createProjectFromAssignedIssue(devaim, { issueTitle: ISSUE_TITLE, typeLabel: 'domain.projectTypes.bug.label' });
     await devaim.page.locator('.project-workspace:not([hidden])').waitFor();
     await answerNextConfirmation(devaim.app, true);
 
-    await openRowMenu(devaim, 'Paths squad', 'Delete folder');
+    await openRowMenu(devaim, 'Paths squad', 'projects.sidebar.deleteFolder');
 
     await devaim.page.locator('.project-workspace').waitFor({ state: 'detached' });
     assert.equal(await devaim.page.locator('.welcome').isVisible(), true);
@@ -138,7 +138,7 @@ describe('project folders', () => {
     after(() => devaim.close());
     const { worktreePath } = await addLockedProjectToFolder(devaim, 'Paths squad');
 
-    await openRowMenu(devaim, 'Paths squad', 'Delete folder');
+    await openRowMenu(devaim, 'Paths squad', 'projects.sidebar.deleteFolder');
 
     const dialog = devaim.page.getByRole('dialog', { name: '1 project was not deleted' });
     await dialog
@@ -157,7 +157,7 @@ describe('project folders', () => {
     after(() => devaim.close());
     await addLockedProjectToFolder(devaim, 'Paths squad');
 
-    await openRowMenu(devaim, 'Paths squad', 'Delete folder');
+    await openRowMenu(devaim, 'Paths squad', 'projects.sidebar.deleteFolder');
 
     await devaim.page.getByRole('dialog', { name: '1 project was not deleted' }).waitFor();
     const description = await readAccessibleDescription(devaim.page, 'dialog');
@@ -170,7 +170,7 @@ describe('project folders', () => {
     const devaim = await launchDevaim();
     after(() => devaim.close());
     await addLockedProjectToFolder(devaim, 'Paths squad');
-    await openRowMenu(devaim, 'Paths squad', 'Delete folder');
+    await openRowMenu(devaim, 'Paths squad', 'projects.sidebar.deleteFolder');
     const dialog = devaim.page.getByRole('dialog', { name: '1 project was not deleted' });
 
     await dialog.getByRole('button', { name: 'Close' }).click();
@@ -186,7 +186,7 @@ describe('project folders', () => {
     const folderId = findSavedFolderId(devaim, 'Paths squad');
     fs.writeFileSync(path.join(devaim.rootPath, 'user-data', 'folders.json'), '[]');
 
-    await openRowMenu(devaim, 'Paths squad', 'Delete folder');
+    await openRowMenu(devaim, 'Paths squad', 'projects.sidebar.deleteFolder');
 
     const dialog = devaim.page.getByRole('dialog', { name: 'The folder was not deleted' });
     await dialog.getByText(`No folder with id ${folderId}.`).waitFor();
@@ -197,7 +197,7 @@ describe('project folders', () => {
     after(() => devaim.close());
     await createFolder(devaim, { name: 'Done' });
     await startNewProject(devaim);
-    await createProjectFromAssignedIssue(devaim, { issueTitle: ISSUE_TITLE, typeLabel: 'Bug investigation' });
+    await createProjectFromAssignedIssue(devaim, { issueTitle: ISSUE_TITLE, typeLabel: 'domain.projectTypes.bug.label' });
 
     await moveToFolder(devaim, { rowName: ISSUE_TITLE, folderName: 'Done' });
 
@@ -215,8 +215,8 @@ function findSavedFolderId({ rootPath }: DevaimSession, name: string): string {
 
 async function addLockedProjectToFolder(devaim: DevaimSession, folderName: string): Promise<{ worktreePath: string }> {
   await createFolder(devaim, { name: folderName });
-  await openRowMenu(devaim, folderName, 'New project here');
-  await createProjectFromAssignedIssue(devaim, { issueTitle: ISSUE_TITLE, typeLabel: 'Bug investigation' });
+  await openRowMenu(devaim, folderName, 'projects.sidebar.newProjectHere');
+  await createProjectFromAssignedIssue(devaim, { issueTitle: ISSUE_TITLE, typeLabel: 'domain.projectTypes.bug.label' });
   const { worktreePath } = devaim.fetchProject(101);
   runGit(devaim.repoPath, 'worktree', 'lock', '--reason', 'on a USB drive', worktreePath);
   await answerNextConfirmation(devaim.app, true);

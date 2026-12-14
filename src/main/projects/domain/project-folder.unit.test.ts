@@ -15,8 +15,8 @@ describe('buildFolderName', () => {
   itParam(
     'refuses ${value.label}',
     [
-      { label: 'an empty name', name: '   ', key: 'Give the folder a name.' },
-      { label: 'a name over 60 characters', name: 'x'.repeat(61), key: 'Keep the folder name under {max} characters.' },
+      { label: 'an empty name', name: '   ', key: 'errors.projects.missingFolderName' },
+      { label: 'a name over 60 characters', name: 'x'.repeat(61), key: 'errors.projects.folderNameTooLong' },
     ],
     ({ name, key }) => {
       const act = () => buildFolderName(name);

@@ -162,7 +162,7 @@ describe('bug dashboard', () => {
 
 async function openBugDashboardWithFixes(devaim: DevaimSession, fixes: object[] = [DETAILED_FIX, PLAIN_FIX]): Promise<void> {
   await startNewProject(devaim);
-  await createProjectFromAssignedIssue(devaim, { issueTitle: BUG_ISSUE.title, typeLabel: 'Bug investigation' });
+  await createProjectFromAssignedIssue(devaim, { issueTitle: BUG_ISSUE.title, typeLabel: 'domain.projectTypes.bug.label' });
   writeInvestigationStatus(devaim, { fixes });
   await devaim.page
     .locator('.fix')

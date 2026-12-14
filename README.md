@@ -79,7 +79,7 @@ skills/                devaim's own built-in skills, shipped in the app and sync
 src/
   shared/              code used by the main process and the window
     contract/          the typed IPC contract: one interface per call, event and payload
-    i18n/              the translate function and the French dictionary
+    i18n/              the translate function and the English and French JSON locales, keyed by area
   main/                the Electron main process
     <context>/         agents, confluence, design, git, issues, memories, migration,
                        notifications, projects, reviews, scheduling, settings, skills,
@@ -95,6 +95,7 @@ src/
 ```
 
 - **One contract.** `src/shared/contract/devaim-api.ts` lists every call. The main process, the preload and the window all type-check against it, so a call cannot drift.
+- **Wordings in JSON locales.** Every wording sits in `src/shared/i18n/locales/en.json` and `fr.json` under a dotted key such as `settings.localModels.download`. The keys are typed from `en.json`, so a missing or misspelled key fails `tsc`, and English fills in a missing translation.
 - **Errors the user can read.** A `UserFacingError` carries a translation key and its parameters across IPC, and the window shows it in the user's language.
 - **Small files, one job each.** Each use case takes only the ports it needs, so tests pass fakes or real adapters on temporary folders.
 - **Imports by alias.** An import that leaves its context uses an alias from `package.json`: `#shared/*` (the code both processes share), `#main/*`, `#renderer/*`, `#docs/*`, `#test-support/*` and `#e2e-support/*`. An import inside a context stays relative.
@@ -102,6 +103,17 @@ src/
   - Outside `src/shared`, the IPC contract is imported from its one entry point, `#shared/contract`. `#shared/contract/<file>` does not resolve.
   - From another context, import its `domain/` and `application/`. Only the composition root wires the `infrastructure/` folders of the contexts and `integrations/`. `#main/shared` is open to every context.
   - `src/architecture.unit.test.ts` checks these rules.
+
+### Wordings
+
+To add a wording:
+
+1. Name its key after where it shows, `<area>.<subArea>.<name>`, such as `settings.localModels.download`. A wording shown in three or more places goes to `common.`. The last segment says what the text is for (`title`, `…Hint`, `…Label`, `…Confirm`), not the sentence.
+2. Add the key to both `en.json` and `fr.json`, in sorted order. A unit test checks that both files have the same keys, sorted.
+3. Keep the same `{placeholders}` in both texts. The test checks them too.
+4. In French, put a no-break space (U+00A0, written `\u00a0`) before `?`, `!`, `:` and `%`, and inside `« »`. The test checks it.
+5. In the window, call `t('the.key', params)`. In the main process, pass the key to `UserFacingError` or `text()`.
+6. Brand names stay plain strings, never keys. Text that comes from data, such as an issue title, a model name or a path, goes in the params.
 
 ### Tests
 

@@ -23,7 +23,7 @@ export function createSettingsForm({
   secrets?: Array<FieldDefinition<SecretName>>;
 }): HTMLFormElement {
   const settings = context.getSettings();
-  const savedPlaceholder = t('Saved. Type a new value to replace it.');
+  const savedPlaceholder = t('settings.form.savedPlaceholder');
   const inputs = fields.map((field) => ({
     field,
     input: h('input', {
@@ -61,14 +61,14 @@ export function createSettingsForm({
     h(
       'div',
       { class: 'form-actions' },
-      buildButton(t('Save'), () => {}, { variant: 'primary', size: 'regular', type: 'submit' }),
+      buildButton(t('common.save'), () => {}, { variant: 'primary', size: 'regular', type: 'submit' }),
       status,
     ),
   );
 
   async function save(event: Event): Promise<void> {
     event.preventDefault();
-    status.textContent = t('Saving…');
+    status.textContent = t('settings.form.saving');
     try {
       const secretValues = Object.fromEntries(
         secretInputs.map(({ field, input }) => [field.name, input.value.trim()]).filter(([, value]) => value),
@@ -81,7 +81,7 @@ export function createSettingsForm({
         input.value = '';
         input.placeholder = savedPlaceholder;
       }
-      status.textContent = t('Saved.');
+      status.textContent = t('settings.form.saved');
     } catch (error) {
       status.textContent = formatError(error);
     }

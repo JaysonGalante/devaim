@@ -102,7 +102,7 @@ describe('notifyUserOfFileChange', () => {
         label: 'notifies when the investigation becomes done',
         previousContent: '{"status":"investigating"}',
         content: '{"status":"done"}',
-        expectedTitleKeys: ['Investigation done'],
+        expectedTitleKeys: ['notifications.investigationDone.title'],
       },
       {
         label: 'stays quiet when an investigation already done changes again',
@@ -134,7 +134,7 @@ describe('notifyUserOfFileChange', () => {
       {
         label: 'notifies an event of the main agent',
         content: '{"type":"error","at":"t2","sessionId":"ses_main","message":"Quota"}',
-        expectedTitleKeys: ['Agent stopped on an error'],
+        expectedTitleKeys: ['notifications.agentError.title'],
       },
       {
         label: 'stays quiet on an event of a sub-agent',

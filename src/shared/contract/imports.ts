@@ -1,4 +1,5 @@
 import type { TranslatableText } from '../errors.ts';
+import type { MessageKey } from '../i18n/translate.ts';
 
 export type ImportItemId =
   | 'memories'
@@ -12,8 +13,8 @@ export type ImportItemId =
 
 export interface ImportItem {
   id: ImportItemId;
-  label: string;
-  description: string;
+  label: MessageKey;
+  description: MessageKey;
   count: number;
 }
 
@@ -24,7 +25,7 @@ export interface ImportScan {
 
 export interface ImportResult {
   id: ImportItemId;
-  label: string;
+  label: MessageKey;
   importedCount: number;
   skippedCount: number;
   note: TranslatableText | null;

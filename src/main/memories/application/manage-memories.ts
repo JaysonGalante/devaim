@@ -58,7 +58,7 @@ export function createMemory(dependencies: MemoryDependencies, memory: NewMemory
   const directory = resolveDirectory(dependencies);
   const { fileName, content, indexLine } = buildNewMemoryFile(memory);
   if (dependencies.memoryFiles.read(directory, fileName) !== null)
-    throw new UserFacingError('A memory named {name} already exists.', { name: memory.name });
+    throw new UserFacingError('errors.memories.nameTaken', { name: memory.name });
   dependencies.memoryFiles.write(directory, fileName, content);
   dependencies.memoryFiles.write(
     directory,
@@ -71,9 +71,9 @@ export function createMemory(dependencies: MemoryDependencies, memory: NewMemory
 export async function deleteMemory(dependencies: MemoryDependencies, fileName: string): Promise<boolean> {
   assertMemoryFileName(fileName);
   const isConfirmed = await dependencies.confirmation.confirm({
-    message: text('Delete the memory {file}?', { file: fileName }),
-    details: [text('Claude Code and the agents stop using it. This cannot be undone.')],
-    confirmLabel: text('Delete memory'),
+    message: text('settings.memories.deleteConfirm', { file: fileName }),
+    details: [text('settings.memories.deleteDetails')],
+    confirmLabel: text('settings.memories.deleteMemory'),
   });
   if (!isConfirmed) return false;
   const directory = resolveDirectory(dependencies);

@@ -5,20 +5,21 @@ import { t } from '#renderer/shared/i18n.ts';
 import type { Panel } from '#renderer/shared/panel.ts';
 import type { CoreSkillView, ProjectType, ProjectTypeLabels, SkillSource, SkillSync, SkillUsage } from '#shared/contract';
 import { decodeErrorMessage } from '#shared/errors.ts';
+import type { MessageKey } from '#shared/i18n/translate.ts';
 
-const SOURCE_KINDS: Array<{ kind: SkillSource['kind']; label: string }> = [
-  { kind: 'repository', label: "The project's repository" },
-  { kind: 'github', label: 'A GitHub repository' },
-  { kind: 'plugin', label: 'A Claude Code plugin' },
+const SOURCE_KINDS: Array<{ kind: SkillSource['kind']; label: MessageKey }> = [
+  { kind: 'repository', label: 'settings.skills.repositoryKind' },
+  { kind: 'github', label: 'settings.skills.githubKind' },
+  { kind: 'plugin', label: 'settings.skills.pluginSource' },
 ];
-const TYPE_HINTS: Record<ProjectType, string> = {
-  bug: 'The brief asks the agent to investigate with the skills turned on.',
-  dri: 'The brief asks the agent to use the skills turned on.',
-  feature: 'The skills used for the brief go in the brief. Each skill used as a review runs in the Review tab.',
-  free: 'The brief asks the agent to use the skills turned on.',
+const TYPE_HINTS: Record<ProjectType, MessageKey> = {
+  bug: 'settings.skills.bugHint',
+  dri: 'settings.skills.driHint',
+  feature: 'settings.skills.featureHint',
+  free: 'settings.skills.freeHint',
 };
-const USAGE_LABELS: Record<SkillUsage, string> = { review: 'As a review', brief: 'For the brief' };
-const USAGE_HINTS: Record<SkillUsage, string> = { review: 'Used as a review', brief: 'Used for the brief' };
+const USAGE_LABELS: Record<SkillUsage, MessageKey> = { review: 'settings.skills.asReview', brief: 'settings.skills.forBrief' };
+const USAGE_HINTS: Record<SkillUsage, MessageKey> = { review: 'settings.skills.usedAsReview', brief: 'settings.skills.usedForBrief' };
 const SHORT_COMMIT_LENGTH = 7;
 
 interface TypeCard {
@@ -28,22 +29,14 @@ interface TypeCard {
 
 export function createSkillsSection({ projectTypes }: { projectTypes: ProjectTypeLabels }): Panel {
   const status = h('p', { class: 'field-hint', role: 'status' });
-  const syncButton = buildButton(t('Sync now'), syncNow);
+  const syncButton = buildButton(t('settings.skills.syncNow'), syncNow);
   const cards = new Map((Object.keys(projectTypes) as ProjectType[]).map((projectType) => [projectType, createTypeCard(projectType)]));
   const element = h(
     'div',
     { class: 'settings-section' },
-    h('div', { class: 'card-header' }, h('h2', { class: 'settings-section-title' }, t('Skills')), syncButton),
-    h(
-      'p',
-      { class: 'muted' },
-      t('The core skills devaim gives the agents, for each project type. devaim checks the skills from GitHub at start and every 6 hours.'),
-    ),
-    h(
-      'p',
-      { class: 'field-hint' },
-      t('Here, devaim looks for the repository skills in the main clone. Each project uses the ones of its own worktree.'),
-    ),
+    h('div', { class: 'card-header' }, h('h2', { class: 'settings-section-title' }, t('settings.skills.title')), syncButton),
+    h('p', { class: 'muted' }, t('settings.skills.description')),
+    h('p', { class: 'field-hint' }, t('settings.skills.repositoryHint')),
     status,
     h(
       'div',
@@ -70,7 +63,7 @@ export function createSkillsSection({ projectTypes }: { projectTypes: ProjectTyp
 
   async function syncNow(): Promise<void> {
     syncButton.disabled = true;
-    status.textContent = t('Checking the skills from GitHub…');
+    status.textContent = t('settings.skills.checking');
     try {
       const skills = await devaim.syncCoreSkills();
       renderAllSkills(skills);
@@ -93,10 +86,10 @@ export function createSkillsSection({ projectTypes }: { projectTypes: ProjectTyp
       setChildren(
         list,
         skills.length === 0
-          ? buildMutedText(t('No skill yet.'))
+          ? buildMutedText(t('settings.skills.empty'))
           : h(
               'ul',
-              { class: 'skill-list', 'aria-label': t('Skills of {type}', { type: typeLabel }) },
+              { class: 'skill-list', 'aria-label': t('settings.skills.typeSkillsLabel', { type: typeLabel }) },
               skills.map((skill, index) => buildSkillRow(skill, index)),
             ),
       );
@@ -113,7 +106,7 @@ export function createSkillsSection({ projectTypes }: { projectTypes: ProjectTyp
             'span',
             { class: 'skill-heading' },
             h('span', { class: 'skill-name mono' }, skill.name),
-            skill.isBuiltIn ? buildPill(t('Built-in'), 'neutral') : null,
+            skill.isBuiltIn ? buildPill(t('settings.skills.builtIn'), 'neutral') : null,
           ),
           projectType === 'feature' ? h('span', { class: 'field-hint' }, t(USAGE_HINTS[skill.usage])) : null,
           h('span', { class: 'field-hint' }, describeSource(skill.source)),
@@ -131,7 +124,7 @@ export function createSkillsSection({ projectTypes }: { projectTypes: ProjectTyp
         type: 'checkbox',
         role: 'switch',
         checked: skill.isEnabled,
-        'aria-label': t('Use the {name} skill', { name: skill.name }),
+        'aria-label': t('settings.skills.useSkillLabel', { name: skill.name }),
         onChange: async (event: Event) => {
           const toggle = event.target as HTMLInputElement;
           const row = toggle.closest('.skill-row');
@@ -151,9 +144,9 @@ export function createSkillsSection({ projectTypes }: { projectTypes: ProjectTyp
     }
 
     function buildRemoveButton(skill: CoreSkillView, index: number): HTMLButtonElement {
-      return buildButton(t('Remove'), () => removeSkill(skill, index), {
+      return buildButton(t('settings.skills.remove'), () => removeSkill(skill, index), {
         variant: 'danger-quiet',
-        ariaLabel: t('Remove the {name} skill', { name: skill.name }),
+        ariaLabel: t('settings.skills.removeLabel', { name: skill.name }),
       });
     }
 
@@ -189,32 +182,35 @@ export function createSkillsSection({ projectTypes }: { projectTypes: ProjectTyp
     const githubFields = h(
       'div',
       { class: 'skill-form-row' },
-      buildField(t('Repository'), repoInput),
-      buildField(t('Branch'), refInput, t('Leave it empty for the default branch.')),
+      buildField(t('common.repository'), repoInput),
+      buildField(t('settings.skills.branch'), refInput, t('settings.skills.branchHint')),
     );
     const folderField = h(
       'div',
       { class: 'field' },
-      h('label', { class: 'field-label', for: folderInput.id }, t('Folder')),
+      h('label', { class: 'field-label', for: folderInput.id }, t('common.folder')),
       folderInput,
       folderHint,
     );
     const error = h('p', { class: 'form-error', role: 'alert', hidden: true });
-    const addButton = buildButton(t('Add'), () => {}, { type: 'submit', ariaLabel: t('Add a skill to {type}', { type: typeLabel }) });
+    const addButton = buildButton(t('settings.skills.add'), () => {}, {
+      type: 'submit',
+      ariaLabel: t('settings.skills.addSkillLabel', { type: typeLabel }),
+    });
     nameInput.addEventListener('input', showSourceFields);
     const details = h(
       'details',
       { class: 'skill-add' },
-      h('summary', { class: 'skill-add-summary' }, t('Add a skill')),
+      h('summary', { class: 'skill-add-summary' }, t('settings.skills.addSkill')),
       h(
         'form',
-        { class: 'skill-form', 'aria-label': t('Add a skill to {type}', { type: typeLabel }), onSubmit: submit },
+        { class: 'skill-form', 'aria-label': t('settings.skills.addSkillLabel', { type: typeLabel }), onSubmit: submit },
         h(
           'div',
           { class: 'skill-form-row' },
-          buildField(t('Name'), nameInput, t('Lowercase letters, digits and dashes.')),
-          buildField(t('Source'), sourceSelect),
-          projectType === 'feature' ? buildField(t('Use as'), usageSelect) : null,
+          buildField(t('common.name'), nameInput, t('settings.skills.nameHint')),
+          buildField(t('settings.skills.source'), sourceSelect),
+          projectType === 'feature' ? buildField(t('settings.skills.useAs'), usageSelect) : null,
         ),
         githubFields,
         folderField,
@@ -233,8 +229,8 @@ export function createSkillsSection({ projectTypes }: { projectTypes: ProjectTyp
       folderInput.placeholder = kind === 'github' ? `skills/${skillName}` : `.claude/skills/${skillName}`;
       folderHint.textContent =
         kind === 'github'
-          ? t('The folder that holds SKILL.md.')
-          : t('Leave it empty for {folder}.', { folder: `.claude/skills/${skillName}` });
+          ? t('settings.skills.folderHint')
+          : t('settings.skills.folderDefaultHint', { folder: `.claude/skills/${skillName}` });
     }
 
     async function submit(event: Event): Promise<void> {
@@ -269,22 +265,22 @@ export function createSkillsSection({ projectTypes }: { projectTypes: ProjectTyp
 }
 
 function buildFoundPill(skill: CoreSkillView): HTMLSpanElement {
-  return skill.isFound ? buildPill(t('Found'), 'success') : buildPill(t('Not found'), 'warning');
+  return skill.isFound ? buildPill(t('settings.skills.found'), 'success') : buildPill(t('settings.skills.notFound'), 'warning');
 }
 
 function describeSource(source: SkillSource): string {
   if (source.kind === 'github') {
     return source.ref
-      ? t('GitHub: {repo}, {ref}, {folder}', { repo: source.repo, ref: source.ref, folder: source.path })
-      : t('GitHub: {repo}, default branch, {folder}', { repo: source.repo, folder: source.path });
+      ? t('settings.skills.githubSource', { repo: source.repo, ref: source.ref, folder: source.path })
+      : t('settings.skills.githubSourceDefaultBranch', { repo: source.repo, folder: source.path });
   }
-  if (source.kind === 'repository') return t("The project's repository: {folder}", { folder: source.path });
-  return t('A Claude Code plugin');
+  if (source.kind === 'repository') return t('settings.skills.repositorySource', { folder: source.path });
+  return t('settings.skills.pluginSource');
 }
 
 function buildNotFoundHint(source: SkillSource): HTMLElement | null {
-  if (source.kind === 'plugin') return h('span', { class: 'field-hint' }, t('Install the Claude Code plugin that holds it.'));
-  if (source.kind === 'repository') return h('span', { class: 'field-hint' }, t('The main clone has no SKILL.md in this folder.'));
+  if (source.kind === 'plugin') return h('span', { class: 'field-hint' }, t('settings.skills.installPlugin'));
+  if (source.kind === 'repository') return h('span', { class: 'field-hint' }, t('settings.skills.notInMainClone'));
   return null;
 }
 
@@ -294,26 +290,22 @@ function buildSyncLines(skill: CoreSkillView, sync: SkillSync): HTMLElement[] {
     'span',
     { class: 'field-hint' },
     sync.commit
-      ? t('Commit {commit}, checked {time}', { commit: sync.commit.slice(0, SHORT_COMMIT_LENGTH), time })
-      : t('Checked {time}', { time }),
+      ? t('settings.skills.commitChecked', { commit: sync.commit.slice(0, SHORT_COMMIT_LENGTH), time })
+      : t('settings.skills.checked', { time }),
   );
   if (!sync.errorMessage) return [checkLine];
   const message = translateText(decodeErrorMessage(sync.errorMessage));
-  const errorLine = h('span', { class: 'form-error' }, t('Last check failed: {message}', { message }));
+  const errorLine = h('span', { class: 'form-error' }, t('settings.skills.lastCheckFailed', { message }));
   const fallbackLine =
-    skill.isBuiltIn && skill.isFound && !sync.commit
-      ? h('span', { class: 'field-hint' }, t('devaim uses the copy shipped with the app.'))
-      : null;
+    skill.isBuiltIn && skill.isFound && !sync.commit ? h('span', { class: 'field-hint' }, t('settings.skills.bundledCopy')) : null;
   return fallbackLine ? [checkLine, errorLine, fallbackLine] : [checkLine, errorLine];
 }
 
 function describeSyncResult(skills: CoreSkillView[]): string {
   const githubSkills = skills.filter((skill) => skill.source.kind === 'github' && skill.isEnabled);
-  if (githubSkills.length === 0) return t('No skill comes from GitHub.');
+  if (githubSkills.length === 0) return t('settings.skills.noGithubSkill');
   const failedCount = githubSkills.filter((skill) => skill.sync?.errorMessage).length;
-  return failedCount > 0
-    ? t('The check failed for {count} of the skills from GitHub.', { count: failedCount })
-    : t('The skills from GitHub are up to date.');
+  return failedCount > 0 ? t('settings.skills.checkFailedCount', { count: failedCount }) : t('settings.skills.upToDate');
 }
 
 function buildTextInput(id: string, placeholder: string): HTMLInputElement {

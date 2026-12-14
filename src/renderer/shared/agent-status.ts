@@ -62,7 +62,7 @@ export function parseInvestigationStatus(content: string): InvestigationStatus {
     rootCause: toText(status.rootCause),
     fixes: toObjects(status.fixes).map((fix, index) => ({
       id: toText(fix.id) || `fix-${index + 1}`,
-      title: toText(fix.title) || t('Untitled fix'),
+      title: toText(fix.title) || t('shared.agentStatus.untitledFix'),
       summary: toText(fix.summary),
       effort: toText(fix.effort).toUpperCase(),
       risk: toText(fix.risk).toLowerCase(),
@@ -77,7 +77,7 @@ export function parseDriStatus(content: string): DriStatus {
   return {
     summary: toText(status.summary),
     specs: toObjects(status.specs).map((spec) => ({
-      title: toText(spec.title) || t('Untitled spec'),
+      title: toText(spec.title) || t('shared.agentStatus.untitledSpec'),
       status: SPEC_STATUSES.includes(spec.status as SpecStatus) ? (spec.status as SpecStatus) : 'missing',
       source: toText(spec.source),
     })),

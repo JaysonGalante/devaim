@@ -57,10 +57,7 @@ describe('fetchIssue', () => {
 
     const act = () => fetchIssue(dependencies, 'https://trello.com/c/Rem1');
 
-    await assert.rejects(
-      act,
-      (error: unknown) => error instanceof UserFacingError && error.text.key === 'Trello answered {status}: {message}',
-    );
+    await assert.rejects(act, (error: unknown) => error instanceof UserFacingError && error.text.key === 'errors.trello.httpError');
   });
 });
 
@@ -93,6 +90,6 @@ describe('fetchAssignedIssues', () => {
 
     assert.equal(assignedIssues.github.items.length, 3);
     assert.deepEqual(assignedIssues.trello.items, []);
-    assert.equal(assignedIssues.trello.error?.key, 'Trello answered {status}: {message}');
+    assert.equal(assignedIssues.trello.error?.key, 'errors.trello.httpError');
   });
 });

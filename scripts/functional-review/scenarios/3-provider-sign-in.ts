@@ -110,7 +110,7 @@ export const scenario: ReviewScenario = {
         await startNewProject(devaim);
         await createProjectFromAssignedIssue(devaim, {
           issueTitle: 'CSV invite ignores the new users limit',
-          typeLabel: 'Bug investigation',
+          typeLabel: 'domain.projectTypes.bug.label',
         });
         const terminal = devaim.page.locator('.xterm-rows').filter({ hasText: 'Vertex project' });
         await terminal.getByText('Vertex project: acme-ai-platform, region: global').waitFor();

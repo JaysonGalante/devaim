@@ -29,7 +29,7 @@ export const scenario: ReviewScenario = {
           await devaim.page.getByText(name, { exact: true }).waitFor();
         }
         await startNewProject(devaim);
-        await createProjectFromAssignedIssue(devaim, { issueTitle: FEATURE_ISSUE_TITLE, typeLabel: 'Feature implementation' });
+        await createProjectFromAssignedIssue(devaim, { issueTitle: FEATURE_ISSUE_TITLE, typeLabel: 'domain.projectTypes.feature.label' });
         await openReviewTab(devaim);
         await devaim.page.getByText('Reviews (6)', { exact: true }).waitFor();
         await capture('1-six-reviews', devaim.page.locator('.review-panel'));

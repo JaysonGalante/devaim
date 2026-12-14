@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { type ElectronApplication, type Page, _electron as electron } from 'playwright';
 import type { Project } from '#shared/contract';
-import { type Language, type TranslationParams, translate } from '#shared/i18n/translate.ts';
+import { type Language, type MessageKey, type TranslationParams, translate } from '#shared/i18n/translate.ts';
 import { FAKE_BIN_DIRECTORY } from '#test-support/fake-binaries.ts';
 import { installFakeClaudeCode, signInToFakeClaudeCode } from '#test-support/fake-claude-code.ts';
 import { type RecordedGhCall, readRecordedGhCalls } from '#test-support/fake-gh-calls.ts';
@@ -43,7 +43,7 @@ export interface DevaimSession {
   services: FakeServices;
   repoPath: string;
   rootPath: string;
-  t(text: string, params?: TranslationParams): string;
+  t(key: MessageKey, params?: TranslationParams): string;
   fetchProject(issueNumber: number): Project;
   fetchProjectByTitle(title: string): Project;
   listRecordedGhCalls(): RecordedGhCall[];
@@ -130,7 +130,7 @@ export async function launchDevaim({
     await runEveryStep([() => services.close(), () => removeRunDirectory(root)]);
     throw error;
   }
-  const t = (text: string, params?: TranslationParams) => translate(language, text, params);
+  const t = (key: MessageKey, params?: TranslationParams) => translate(language, key, params);
   const fetchProjects = () => JSON.parse(fs.readFileSync(path.join(userDataPath, 'projects.json'), 'utf8')) as Project[];
   let closing: Promise<{ hasQuitInTime: boolean }> | undefined;
   const session: DevaimSession = {
@@ -270,7 +270,7 @@ async function startApp({
     });
     const page = await app.firstWindow();
     page.setDefaultTimeout(STEP_TIMEOUT_MS);
-    await page.getByRole('navigation', { name: translate(language, 'Projects') }).waitFor();
+    await page.getByRole('navigation', { name: translate(language, 'projects.sidebar.projects') }).waitFor();
     return { app, page };
   } catch (error) {
     await closeApp(app).catch(() => {});

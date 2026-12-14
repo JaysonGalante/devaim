@@ -7,7 +7,7 @@ export async function openPublishReviewDialog(publication: ReviewPublication): P
   const issue = `${publication.repo}#${publication.issueNumber}`;
   const isUpdate = publication.comment !== null;
   const hasImages = publication.imageCount > 0;
-  const title = isUpdate ? t('Update the comment on {issue}?', { issue }) : t('Publish the report on {issue}?', { issue });
+  const title = isUpdate ? t('review.publish.updateConfirm', { issue }) : t('review.publish.publishConfirm', { issue });
   const result = await openModal<true>(
     title,
     (close) =>
@@ -15,40 +15,25 @@ export async function openPublishReviewDialog(publication: ReviewPublication): P
         'div',
         { class: 'dialog-form' },
         h('h2', { class: 'dialog-title' }, title),
-        h(
-          'p',
-          {},
-          isUpdate
-            ? t('devaim replaces the text of your comment on {issue} with the report.', { issue })
-            : t('devaim posts the report as a comment on {issue}.', { issue }),
-        ),
+        h('p', {}, isUpdate ? t('review.publish.replacesComment', { issue }) : t('review.publish.postsComment', { issue })),
         hasImages
           ? h(
               'p',
               {},
-              t(
-                publication.imageCount === 1
-                  ? 'The screenshot of the report goes to the branch {branch} of {repo}, so that GitHub shows it.'
-                  : 'The {count} screenshots of the report go to the branch {branch} of {repo}, so that GitHub shows them.',
-                { count: publication.imageCount, branch: publication.branch, repo: publication.repo },
-              ),
+              t(publication.imageCount === 1 ? 'review.publish.screenshotUpload' : 'review.publish.screenshotsUpload', {
+                count: publication.imageCount,
+                branch: publication.branch,
+                repo: publication.repo,
+              }),
             )
           : null,
-        h('p', { class: 'muted' }, t('Everyone who can see the issue can read the comment.')),
-        hasImages
-          ? h(
-              'p',
-              { class: 'muted' },
-              t(
-                'The screenshots stay on that branch, readable by anyone who can read the repository, even if the comment is edited or deleted.',
-              ),
-            )
-          : null,
+        h('p', { class: 'muted' }, t('review.publish.audience')),
+        hasImages ? h('p', { class: 'muted' }, t('review.publish.screenshotsStay')) : null,
         h(
           'div',
           { class: 'dialog-footer' },
-          buildButton(t('Cancel'), () => close(null), { variant: 'quiet', size: 'regular' }),
-          buildButton(isUpdate ? t('Update the comment') : t('Publish on the issue'), () => close(true), {
+          buildButton(t('common.cancel'), () => close(null), { variant: 'quiet', size: 'regular' }),
+          buildButton(isUpdate ? t('review.publish.update') : t('review.publish.publish'), () => close(true), {
             variant: 'primary',
             size: 'regular',
           }),

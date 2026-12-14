@@ -27,9 +27,6 @@ describe('parseIssueReference', () => {
   it('refuses a bare number without a default repository, with a translatable error', () => {
     const act = () => parseIssueReference('12', null);
 
-    assert.throws(
-      act,
-      (error: unknown) => error instanceof UserFacingError && error.text.key.startsWith('Paste the full GitHub issue URL'),
-    );
+    assert.throws(act, (error: unknown) => error instanceof UserFacingError && error.text.key === 'errors.issues.noGithubRemote');
   });
 });

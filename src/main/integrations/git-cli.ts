@@ -25,7 +25,7 @@ export function createGitCli() {
       if (fs.existsSync(worktreePath)) {
         const currentBranch = (await git(worktreePath, ['rev-parse', '--abbrev-ref', 'HEAD'])).trim();
         if (currentBranch !== branch) {
-          throw new UserFacingError('{folder} already exists, on branch {branch}. Pick another branch name.', {
+          throw new UserFacingError('errors.git.worktreeExists', {
             folder: worktreePath,
             branch: currentBranch,
           });

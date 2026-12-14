@@ -29,22 +29,18 @@ export function buildClaudeSubscriptionCard(
     h(
       'div',
       { class: 'card-header' },
-      h('h3', { class: 'card-title', tabindex: '-1' }, t('Claude subscription')),
+      h('h3', { class: 'card-title', tabindex: '-1' }, t('domain.providers.claudeAgent.label')),
       h('span', { class: 'muted' }, 'Anthropic'),
       buildStatePill(setup.state),
       isOn ? null : buildOffPill(),
       providerSwitch,
     ),
-    h(
-      'p',
-      { class: 'field-hint' },
-      t('Claude Pro, Max or Ultra through your Claude Code login. The usage of the agents counts against your Claude plan.'),
-    ),
+    h('p', { class: 'field-hint' }, t('settings.claudeSubscription.description')),
     setup.planOverridingVariable
       ? h(
           'p',
           { class: 'banner banner-inline' },
-          t('{variable} is set: Claude Code bills that key instead of your plan.', { variable: setup.planOverridingVariable }),
+          t('settings.claudeSubscription.apiKeyOverride', { variable: setup.planOverridingVariable }),
         )
       : null,
     h(
@@ -57,15 +53,19 @@ export function buildClaudeSubscriptionCard(
     h(
       'p',
       { class: 'field-hint' },
-      t('devaim stores no Claude token: the login stays in Claude Code.'),
+      t('settings.claudeSubscription.tokenHint'),
       ' ',
-      h('button', { class: 'link-button', type: 'button', onClick: () => actions.openAccounts() }, t('Log out of Claude Code in Accounts')),
+      h(
+        'button',
+        { class: 'link-button', type: 'button', onClick: () => actions.openAccounts() },
+        t('settings.claudeSubscription.logOutInAccounts'),
+      ),
     ),
     setup.canDisconnect && !setup.isConnecting
       ? h(
           'div',
           { class: 'card-actions' },
-          buildButton(t('Disconnect'), () => actions.disconnect().catch(showError), { variant: 'quiet' }),
+          buildButton(t('settings.claudeSubscription.disconnect'), () => actions.disconnect().catch(showError), { variant: 'quiet' }),
         )
       : null,
   );
@@ -73,24 +73,24 @@ export function buildClaudeSubscriptionCard(
   function buildStepAction(step: ClaudeSubscriptionStep): Child {
     if (step.kind === 'sign-in' && setup.isSignedInWithoutPlan)
       return [
-        h('span', { class: 'muted' }, t('Claude Code is not signed in with a Claude plan.')),
-        buildButton(t('Sign in'), () => actions.signIn(), { disabled: !isOn }),
+        h('span', { class: 'muted' }, t('settings.claudeSubscription.noPlan')),
+        buildButton(t('settings.claudeSubscription.signIn'), () => actions.signIn(), { disabled: !isOn }),
       ];
     if (step.kind === 'sign-in' && step.isDone && setup.plan)
-      return h('span', { class: 'muted' }, t('Plan: {plan}', { plan: capitalize(setup.plan) }));
+      return h('span', { class: 'muted' }, t('settings.claudeSubscription.plan', { plan: capitalize(setup.plan) }));
     if (!step.isActionOffered) return null;
-    if (step.kind === 'install') return buildButton(t('Install'), () => actions.install(), { disabled: !isOn });
-    if (step.kind === 'sign-in') return buildButton(t('Sign in'), () => actions.signIn(), { disabled: !isOn });
-    const button = buildButton(t('Connect'), () => connect(button), { disabled: !isOn });
+    if (step.kind === 'install') return buildButton(t('settings.claudeSubscription.install'), () => actions.install(), { disabled: !isOn });
+    if (step.kind === 'sign-in') return buildButton(t('settings.claudeSubscription.signIn'), () => actions.signIn(), { disabled: !isOn });
+    const button = buildButton(t('settings.claudeSubscription.connect'), () => connect(button), { disabled: !isOn });
     if (setup.isConnecting) connect(button);
     return button;
   }
 
   async function connect(button: HTMLButtonElement): Promise<void> {
     button.disabled = true;
-    button.textContent = t('Connecting…');
+    button.textContent = t('settings.claudeSubscription.connecting');
     errorText.hidden = true;
-    progressText.textContent = t('OpenCode checks your Claude Code login and loads the Claude models. It can take a minute.');
+    progressText.textContent = t('settings.claudeSubscription.connectingHint');
     progressText.hidden = false;
     try {
       await actions.connect();
@@ -98,7 +98,7 @@ export function buildClaudeSubscriptionCard(
       showError(error);
       progressText.hidden = true;
       button.disabled = false;
-      button.textContent = t('Connect');
+      button.textContent = t('settings.claudeSubscription.connect');
     }
   }
 
@@ -116,20 +116,20 @@ function buildStep(step: ClaudeSubscriptionStep, action: Child): HTMLLIElement {
       'span',
       { class: 'setup-step-title' },
       describeStep(step.kind),
-      step.isDone ? h('span', { class: 'visually-hidden' }, ` (${t('done')})`) : null,
+      step.isDone ? h('span', { class: 'visually-hidden' }, ` (${t('settings.claudeSubscription.done')})`) : null,
     ),
     action,
   );
 }
 
 function describeStep(kind: ClaudeSubscriptionStep['kind']): string {
-  if (kind === 'install') return t('Install Claude Code');
-  if (kind === 'sign-in') return t('Sign in to Claude Code');
-  return t('Connect the agents to Claude Code');
+  if (kind === 'install') return t('settings.claudeSubscription.installStep');
+  if (kind === 'sign-in') return t('settings.claudeSubscription.signInStep');
+  return t('settings.claudeSubscription.connectStep');
 }
 
 function buildStatePill(state: ClaudeSubscriptionSetup['state']): HTMLSpanElement {
-  if (state === 'connected') return buildPill(t('Connected'), 'success');
-  if (state === 'signed-out') return buildPill(t('Signed out'), 'warning');
-  return buildPill(t('Not connected'), 'neutral');
+  if (state === 'connected') return buildPill(t('common.connected'), 'success');
+  if (state === 'signed-out') return buildPill(t('settings.claudeSubscription.signedOut'), 'warning');
+  return buildPill(t('common.notConnected'), 'neutral');
 }

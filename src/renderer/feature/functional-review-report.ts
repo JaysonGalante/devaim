@@ -24,9 +24,9 @@ export function createFunctionalReviewReport(project: Project, { title }: { titl
     h('div', { class: 'doc-page' }, article),
   );
   const content = h('div', { class: 'doc-panel' }, preview);
-  const modeButton = buildButton(t('Edit'), toggleMode, { disabled: true });
+  const modeButton = buildButton(t('common.edit'), toggleMode, { disabled: true });
   const publishButton =
-    project.issue.source === 'github' ? buildButton(t('Publish on the issue'), publish, { variant: 'primary', disabled: true }) : null;
+    project.issue.source === 'github' ? buildButton(t('review.report.publish'), publish, { variant: 'primary', disabled: true }) : null;
   const publicationBanner = h('div', { class: 'banner', role: 'status', hidden: true });
   const errorBanner = h('div', { class: 'banner banner-danger', role: 'alert', hidden: true });
   routeLinksToBrowser(article);
@@ -40,7 +40,7 @@ export function createFunctionalReviewReport(project: Project, { title }: { titl
     if (!editor) modeButton.disabled = markdown === null;
     if (publishButton) publishButton.disabled = markdown === null;
     if (markdown === null) {
-      setChildren(article, buildMutedText(t('No report yet. Run the review first.')));
+      setChildren(article, buildMutedText(t('review.report.noReportYet')));
       return;
     }
     renderMarkdown(article, markdown);
@@ -57,11 +57,11 @@ export function createFunctionalReviewReport(project: Project, { title }: { titl
     editor = createMarkdownEditor({
       projectId: project.id,
       fileName: REPORT_FILE,
-      placeholder: t('Write the report, or type / for blocks'),
+      placeholder: t('review.report.editorPlaceholder'),
       resolveImageUrl: (url) => resolveReportImageUrl(project.worktreePath, url) ?? '',
       uploadImage: saveImage,
     });
-    modeButton.textContent = t('Preview');
+    modeButton.textContent = t('review.report.preview');
     setChildren(content, editor.element);
   }
 
@@ -79,7 +79,7 @@ export function createFunctionalReviewReport(project: Project, { title }: { titl
     if (!editor) return;
     const closingEditor = editor;
     editor = null;
-    modeButton.textContent = t('Edit');
+    modeButton.textContent = t('common.edit');
     setChildren(content, preview);
     await closingEditor.dispose?.();
     renderReport(await devaim.readDevaimFile(project.id, REPORT_FILE));
@@ -121,17 +121,17 @@ export function createFunctionalReviewReport(project: Project, { title }: { titl
     }
     if (isOn) publishButton?.setAttribute('aria-busy', 'true');
     else publishButton?.removeAttribute('aria-busy');
-    if (isOn && publishButton) publishButton.textContent = t('Publishing…');
+    if (isOn && publishButton) publishButton.textContent = t('review.report.publishing');
   }
 
   function renderPublication(): void {
-    if (publishButton) publishButton.textContent = publishedComment ? t('Update the comment') : t('Publish on the issue');
+    if (publishButton) publishButton.textContent = publishedComment ? t('review.report.update') : t('review.report.publish');
     publicationBanner.hidden = !publishedComment;
     if (!publishedComment) return;
     setChildren(
       publicationBanner,
-      h('span', {}, t('Last published {time}.', { time: formatRelativeTime(publishedComment.publishedAt) })),
-      h('a', { class: 'link-button', href: publishedComment.url }, t('Open the comment on GitHub')),
+      h('span', {}, t('review.report.lastPublished', { time: formatRelativeTime(publishedComment.publishedAt) })),
+      h('a', { class: 'link-button', href: publishedComment.url }, t('review.report.openComment')),
     );
   }
 

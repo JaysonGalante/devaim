@@ -297,7 +297,7 @@ describe('functional review report', () => {
 
 async function createFeatureProjectWithReport(devaim: DevaimSession): Promise<void> {
   await startNewProject(devaim);
-  await createProjectFromAssignedIssue(devaim, { issueTitle: FEATURE_ISSUE.title, typeLabel: 'Feature implementation' });
+  await createProjectFromAssignedIssue(devaim, { issueTitle: FEATURE_ISSUE.title, typeLabel: 'domain.projectTypes.feature.label' });
   writeReport(devaim, FEATURE_ISSUE.title);
 }
 

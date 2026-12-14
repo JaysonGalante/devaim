@@ -39,7 +39,7 @@ describe('createTaskProcessRunner', () => {
 
     const act = () => startRun(runner);
 
-    assert.throws(act, new UserFacingError('This task is already running.'));
+    assert.throws(act, new UserFacingError('errors.scheduling.alreadyRunning'));
   });
 
   it(
@@ -84,7 +84,7 @@ describe('createTaskProcessRunner', () => {
 
     await runner.stop(TASK_ID, 'quit');
 
-    assert.equal(fs.readFileSync(logPath, 'utf8'), 'started\n\nStopped because devaim quit.\n');
+    assert.equal(fs.readFileSync(logPath, 'utf8'), 'started\n\nscheduling.log.stoppedByQuit\n');
   });
 
   it('closes as soon as every run has ended on SIGTERM, before the grace', { timeout: TEST_TIMEOUT_MS }, async () => {

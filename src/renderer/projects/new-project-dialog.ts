@@ -33,7 +33,7 @@ export function openNewProjectDialog({
   folders: ProjectFolder[];
   folderId: string | null;
 }): Promise<Project | null> {
-  return openModal<Project>(t('New project'), (close) => {
+  return openModal<Project>(t('common.newProject'), (close) => {
     let preview: IssuePreview | null = null;
     let selectedType: ProjectType | null = null;
     let isBranchEdited = false;
@@ -59,7 +59,7 @@ export function openNewProjectDialog({
       class: 'input',
       type: 'text',
       autocomplete: 'off',
-      placeholder: t('https://github.com/…/issues/12345, #12345 or https://trello.com/c/…'),
+      placeholder: t('projects.newProject.issuePlaceholder'),
       onInput: clearPreview,
       onKeydown: (event: KeyboardEvent) => {
         if (event.key !== 'Enter') return;
@@ -67,17 +67,22 @@ export function openNewProjectDialog({
         loadPreview();
       },
     });
-    const fetchButton = buildButton(t('Fetch'), loadPreview, { size: 'regular' });
+    const fetchButton = buildButton(t('projects.newProject.fetch'), loadPreview, { size: 'regular' });
     const assignedArea = h(
       'div',
       { class: 'assigned-issues', 'aria-live': 'polite' },
-      buildMutedText(t('Loading what is assigned to you…')),
+      buildMutedText(t('projects.newProject.loadingAssigned')),
     );
-    const assignedField = h('div', { class: 'field' }, h('span', { class: 'field-label' }, t('Assigned to you')), assignedArea);
+    const assignedField = h(
+      'div',
+      { class: 'field' },
+      h('span', { class: 'field-label' }, t('projects.newProject.assignedToYou')),
+      assignedArea,
+    );
     const referenceField = h(
       'div',
       { class: 'field' },
-      h('label', { class: 'field-label', for: 'issue-reference' }, t('GitHub issue or Trello card')),
+      h('label', { class: 'field-label', for: 'issue-reference' }, t('projects.newProject.issue')),
       h('div', { class: 'input-row' }, referenceInput, fetchButton),
     );
     const titleInput = h('input', {
@@ -85,7 +90,7 @@ export function openNewProjectDialog({
       class: 'input',
       type: 'text',
       autocomplete: 'off',
-      placeholder: t('Refactor the CSV import'),
+      placeholder: t('projects.newProject.titlePlaceholder'),
       'aria-describedby': 'project-title-hint',
       onInput: loadTitlePreview,
       onKeydown: (event: KeyboardEvent) => {
@@ -95,9 +100,9 @@ export function openNewProjectDialog({
     const titleField = h(
       'div',
       { class: 'field', hidden: true },
-      h('label', { class: 'field-label', for: 'project-title' }, t('Title')),
+      h('label', { class: 'field-label', for: 'project-title' }, t('projects.newProject.projectTitle')),
       titleInput,
-      h('p', { id: 'project-title-hint', class: 'field-hint' }, t('No issue: the agent starts from the title.')),
+      h('p', { id: 'project-title-hint', class: 'field-hint' }, t('projects.newProject.titleOnlyHint')),
     );
     const typeInputs = new Map(
       (Object.keys(projectTypes) as ProjectType[]).map((type) => [
@@ -105,11 +110,11 @@ export function openNewProjectDialog({
         h('input', { class: 'type-option-input', type: 'radio', name: 'project-type', value: type, onChange: () => selectType(type) }),
       ]),
     );
-    const typeHint = h('p', { id: 'project-type-hint', class: 'field-hint', hidden: true }, t('The other kinds need an issue or a card.'));
+    const typeHint = h('p', { id: 'project-type-hint', class: 'field-hint', hidden: true }, t('projects.newProject.otherTypesNeedIssue'));
     const typeFieldset = h(
       'fieldset',
       { class: 'field' },
-      h('legend', { class: 'field-label' }, t('What kind of project is it?')),
+      h('legend', { class: 'field-label' }, t('projects.newProject.typeLegend')),
       h(
         'div',
         { class: 'type-options' },
@@ -135,7 +140,7 @@ export function openNewProjectDialog({
     const confluenceField = h(
       'div',
       { class: 'field', hidden: true },
-      h('label', { class: 'field-label', for: 'confluence-page' }, t('Confluence root page (optional)')),
+      h('label', { class: 'field-label', for: 'confluence-page' }, t('projects.newProject.confluencePage')),
       confluenceInput,
     );
     const folderSelect = buildFolderSelect({ id: 'project-folder', folders, selectedId: folderId });
@@ -154,10 +159,10 @@ export function openNewProjectDialog({
     const branchError = h(
       'p',
       { id: 'project-branch-error', class: 'form-error', hidden: true },
-      t('Pick a branch other than {branch}.', { branch: settings.baseBranch }),
+      t('errors.projects.baseBranch', { branch: settings.baseBranch }),
     );
     const errorArea = h('p', { class: 'form-error', role: 'alert', hidden: true });
-    const createButton = buildButton(t('Create project'), () => {}, {
+    const createButton = buildButton(t('projects.newProject.create'), () => {}, {
       variant: 'primary',
       size: 'regular',
       type: 'submit',
@@ -169,16 +174,16 @@ export function openNewProjectDialog({
     return h(
       'form',
       { class: 'dialog-form', onSubmit: submit },
-      h('h2', { class: 'dialog-title' }, t('New project')),
+      h('h2', { class: 'dialog-title' }, t('common.newProject')),
       h(
         'fieldset',
         { class: 'field' },
-        h('legend', { class: 'field-label' }, t('Start from')),
+        h('legend', { class: 'field-label' }, t('projects.newProject.startFrom')),
         h(
           'div',
           { class: 'radio-row' },
-          h('label', { class: 'radio-option' }, issueStartInput, t('An issue or a card')),
-          h('label', { class: 'radio-option' }, titleStartInput, t('A title only')),
+          h('label', { class: 'radio-option' }, issueStartInput, t('projects.newProject.issueOrCard')),
+          h('label', { class: 'radio-option' }, titleStartInput, t('projects.newProject.titleOnly')),
         ),
       ),
       assignedField,
@@ -188,38 +193,28 @@ export function openNewProjectDialog({
       typeFieldset,
       confluenceField,
       folders.length > 0
-        ? h('div', { class: 'field' }, h('label', { class: 'field-label', for: 'project-folder' }, t('Folder')), folderSelect)
+        ? h('div', { class: 'field' }, h('label', { class: 'field-label', for: 'project-folder' }, t('common.folder')), folderSelect)
         : null,
       h(
         'div',
         { class: 'field' },
-        h('span', { class: 'field-label' }, t('Agent')),
+        h('span', { class: 'field-label' }, t('common.agent')),
         modelPicker.element,
-        h(
-          'p',
-          { class: 'field-hint' },
-          t(
-            'With “OpenCode default”, OpenCode picks the model, and may pick one of its free models if you turned them on in Settings. They send your prompts to third parties. Connect Claude or another provider in Settings, or pick a local model.',
-          ),
-        ),
+        h('p', { class: 'field-hint' }, t('projects.newProject.defaultModelWarning')),
       ),
       h(
         'div',
         { class: 'field' },
-        h('label', { class: 'field-label', for: 'project-branch' }, t('Branch')),
+        h('label', { class: 'field-label', for: 'project-branch' }, t('projects.newProject.branch')),
         branchInput,
         branchError,
-        h(
-          'p',
-          { class: 'field-hint' },
-          t('Created from origin/{base}, in a worktree under {folder}.', { base: settings.baseBranch, folder: settings.worktreeDir }),
-        ),
+        h('p', { class: 'field-hint' }, t('projects.newProject.branchHint', { base: settings.baseBranch, folder: settings.worktreeDir })),
       ),
       errorArea,
       h(
         'div',
         { class: 'dialog-footer' },
-        buildButton(t('Cancel'), () => close(null), { variant: 'quiet', size: 'regular' }),
+        buildButton(t('common.cancel'), () => close(null), { variant: 'quiet', size: 'regular' }),
         createButton,
       ),
     );
@@ -227,7 +222,11 @@ export function openNewProjectDialog({
     async function loadAssignedIssues(): Promise<void> {
       try {
         const { github, trello } = await devaim.fetchAssignedIssues();
-        setChildren(assignedArea, buildAssignedGroup(t('GitHub issues'), github), buildAssignedGroup(t('Trello cards'), trello));
+        setChildren(
+          assignedArea,
+          buildAssignedGroup(t('projects.newProject.githubIssues'), github),
+          buildAssignedGroup(t('projects.newProject.trelloCards'), trello),
+        );
       } catch (error) {
         setChildren(assignedArea, buildMutedText(formatError(error)));
       }
@@ -241,7 +240,7 @@ export function openNewProjectDialog({
         error
           ? h('p', { class: 'field-hint' }, translateText(error))
           : items.length === 0
-            ? h('p', { class: 'field-hint' }, t('Nothing assigned to you.'))
+            ? h('p', { class: 'field-hint' }, t('projects.newProject.nothingAssigned'))
             : h(
                 'ul',
                 { class: 'assigned-list' },
@@ -332,7 +331,7 @@ export function openNewProjectDialog({
       const reference = referenceInput.value.trim();
       if (!reference) return;
       fetchButton.disabled = true;
-      fetchButton.textContent = t('Fetching…');
+      fetchButton.textContent = t('projects.newProject.fetching');
       errorArea.hidden = true;
       try {
         const issuePreview = await devaim.fetchIssuePreview(reference);
@@ -344,7 +343,7 @@ export function openNewProjectDialog({
         }
       } finally {
         fetchButton.disabled = false;
-        fetchButton.textContent = t('Fetch');
+        fetchButton.textContent = t('projects.newProject.fetch');
         refreshCreateButton();
       }
     }
@@ -402,7 +401,7 @@ export function openNewProjectDialog({
       event.preventDefault();
       if (!preview || !selectedType) return;
       createButton.disabled = true;
-      createButton.textContent = t('Creating the worktree…');
+      createButton.textContent = t('projects.newProject.creating');
       errorArea.hidden = true;
       try {
         close(
@@ -417,7 +416,7 @@ export function openNewProjectDialog({
         );
       } catch (error) {
         showError(formatError(error));
-        createButton.textContent = t('Create project');
+        createButton.textContent = t('projects.newProject.create');
         refreshCreateButton();
       }
     }
@@ -430,5 +429,5 @@ export function openNewProjectDialog({
 }
 
 function formatPreviewSource(issue: Issue): string {
-  return issue.source === 'github' ? `GitHub #${issue.number}` : t('Trello card');
+  return issue.source === 'github' ? `GitHub #${issue.number}` : t('projects.newProject.trelloCard');
 }

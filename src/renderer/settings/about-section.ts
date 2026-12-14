@@ -25,13 +25,13 @@ export function createAboutSection(context: SettingsContext): Panel {
   let download: Download = { status: 'idle' };
   let renderedNotes: string | null = null;
   const versionText = h('p', { class: 'muted' });
-  const checkButton = buildButton(t('Check now'), checkNow);
+  const checkButton = buildButton(t('settings.about.checkNow'), checkNow);
   const summary = h('p', { class: 'update-summary', role: 'status' });
   const checkedAt = h('p', { class: 'field-hint' });
   const notes = h('div', { class: 'markdown-body update-notes' });
   routeLinksToBrowser(notes);
-  const downloadButton = buildButton(t('Download and install'), downloadUpdate, { variant: 'primary', size: 'regular' });
-  const releaseLink = h('button', { class: 'link-button', type: 'button', onClick: openRelease }, t('See the release on GitHub'));
+  const downloadButton = buildButton(t('settings.about.downloadAndInstall'), downloadUpdate, { variant: 'primary', size: 'regular' });
+  const releaseLink = h('button', { class: 'link-button', type: 'button', onClick: openRelease }, t('settings.about.seeRelease'));
   const downloadStatus = h('p', { class: 'field-hint', role: 'status' });
   const releaseArea = h(
     'div',
@@ -42,16 +42,16 @@ export function createAboutSection(context: SettingsContext): Panel {
   const element = h(
     'div',
     { class: 'settings-section' },
-    h('h2', { class: 'settings-section-title' }, t('About')),
+    h('h2', { class: 'settings-section-title' }, t('settings.about.title')),
     versionText,
     buildSwitch({
       id: 'update-check-automatic',
-      label: t('Check for updates automatically'),
-      hint: t('devaim checks at start and once a day, with your GitHub CLI sign-in.'),
+      label: t('settings.about.autoCheck'),
+      hint: t('settings.about.autoCheckHint'),
       checked: context.getSettings().isUpdateCheckAutomatic,
       onChange: (isChecked) => context.saveSettings({ isUpdateCheckAutomatic: isChecked }),
     }),
-    buildCard({ title: t('Updates'), actions: [checkButton] }, summary, checkedAt, releaseArea),
+    buildCard({ title: t('settings.about.updates'), actions: [checkButton] }, summary, checkedAt, releaseArea),
   );
   devaim.onUpdateChecked((nextState) => {
     state = nextState;
@@ -72,17 +72,17 @@ export function createAboutSection(context: SettingsContext): Panel {
   function render(): void {
     if (!state) return;
     const { currentVersion, check } = state;
-    updateText(versionText, t('You use devaim {version}.', { version: currentVersion }));
+    updateText(versionText, t('settings.about.currentVersion', { version: currentVersion }));
     updateText(summary, describeSummary(check));
     summary.classList.toggle('form-error', !isChecking && (Boolean(checkError) || check?.status === 'failed'));
-    updateText(checkedAt, check ? t('Checked {time}', { time: formatRelativeTime(check.checkedAt) }) : '');
+    updateText(checkedAt, check ? t('settings.about.checked', { time: formatRelativeTime(check.checkedAt) }) : '');
     checkButton.disabled = isChecking;
     releaseArea.hidden = check?.status !== 'available';
     if (check?.status === 'available') renderRelease(check);
   }
 
   function describeSummary(check: UpdateCheck | null): string {
-    if (isChecking) return t('Checking for updates…');
+    if (isChecking) return t('settings.about.checking');
     if (checkError) return formatError(checkError);
     return describeCheck(check);
   }
@@ -134,30 +134,30 @@ export function createAboutSection(context: SettingsContext): Panel {
 function describeCheck(check: UpdateCheck | null): string {
   switch (check?.status) {
     case undefined:
-      return t('devaim has not checked for updates yet.');
+      return t('settings.about.neverChecked');
     case 'up-to-date':
-      return t('devaim is up to date.');
+      return t('settings.about.upToDate');
     case 'available':
-      return t('devaim {version} is out.', { version: check.release.version });
+      return t('settings.about.updateAvailable', { version: check.release.version });
     case 'needs-github-cli':
-      return t('The check needs the GitHub CLI, signed in. See Settings → Accounts.');
+      return t('settings.about.needsGithubCli');
     case 'no-access':
-      return t('Your GitHub account cannot read {repo}. Ask for access, or sign in with another account.', { repo: check.repo });
+      return t('settings.about.noReadAccess', { repo: check.repo });
     case 'failed':
-      return t('The check failed: {message}', { message: translateText(decodeErrorMessage(check.errorMessage)) });
+      return t('settings.about.checkFailed', { message: translateText(decodeErrorMessage(check.errorMessage)) });
   }
 }
 
 function describeDownloadStatus(installer: ReleaseAsset | null, download: StartedDownload | null): string {
-  if (!installer) return t('This release has no installer for your system.');
+  if (!installer) return t('errors.updates.noInstaller');
   return download ? describeDownload(download) : '';
 }
 
 function describeDownload(download: StartedDownload): string {
-  if (download.status === 'downloading') return t('Downloading {size}…', { size: formatFileSize(download.size) });
+  if (download.status === 'downloading') return t('settings.about.downloading', { size: formatFileSize(download.size) });
   if (download.status === 'failed') return formatError(download.error);
-  if (download.nextStep === 'replace-app-image') return t('Replace your devaim AppImage with this one, then restart devaim.');
-  return t('Install it, then restart devaim.');
+  if (download.nextStep === 'replace-app-image') return t('settings.about.appImageHint');
+  return t('settings.about.installHint');
 }
 
 function updateText(element: HTMLElement, text: string): void {

@@ -92,7 +92,7 @@ function isNotFoundError(error: unknown): boolean {
 
 function explainGhError(error: unknown, repo: string): unknown {
   const message = error instanceof Error ? error.message : String(error);
-  if (message.includes(SIGNED_OUT_HINT)) return new UserFacingError('Publishing needs the GitHub CLI, signed in. See Settings → Accounts.');
-  if (NO_ACCESS_ERROR.test(message)) return new UserFacingError('Your GitHub account cannot write to {repo}.', { repo });
+  if (message.includes(SIGNED_OUT_HINT)) return new UserFacingError('errors.review.needsGithubCli');
+  if (NO_ACCESS_ERROR.test(message)) return new UserFacingError('errors.github.cannotWrite', { repo });
   return error;
 }

@@ -24,9 +24,9 @@ import { openFixDetailsDialog } from './fix-details-dialog.ts';
 import { buildFixPills, buildImplementButton } from './fix-elements.ts';
 
 const CONFIDENCE_LEVELS: Array<{ min: number; label: string; tone: Tone }> = [
-  { min: 75, label: t('High'), tone: 'success' },
-  { min: 40, label: t('Medium'), tone: 'warning' },
-  { min: 0, label: t('Low'), tone: 'danger' },
+  { min: 75, label: t('bug.dashboard.confidenceHigh'), tone: 'success' },
+  { min: 40, label: t('bug.dashboard.confidenceMedium'), tone: 'warning' },
+  { min: 0, label: t('bug.dashboard.confidenceLow'), tone: 'danger' },
 ];
 
 export function createBugDashboard(initialProject: Project, { onAgentSettingsChange }: { onAgentSettingsChange(): void }): Panel {
@@ -34,11 +34,7 @@ export function createBugDashboard(initialProject: Project, { onAgentSettingsCha
   let status: InvestigationStatus | null = null;
   let connectors: ConnectorSummary[] | null = null;
   let fixError: string | null = null;
-  const updatingNote = h(
-    'p',
-    { class: 'muted dashboard-note', role: 'status', hidden: true },
-    t('The agent is writing the status file. The dashboard shows the last valid version.'),
-  );
+  const updatingNote = h('p', { class: 'muted dashboard-note', role: 'status', hidden: true }, t('bug.dashboard.statusBeingWritten'));
   const statusRow = h('div', { class: 'dashboard-row' });
   const fixesArea = h('div');
   const connectorsArea = h('div');
@@ -56,7 +52,10 @@ export function createBugDashboard(initialProject: Project, { onAgentSettingsCha
     setChildren(
       statusRow,
       buildConfidenceCard(status),
-      buildCard({ title: t('Root cause') }, status?.rootCause ? h('p', {}, status.rootCause) : buildMutedText(t('No hypothesis yet.'))),
+      buildCard(
+        { title: t('bug.dashboard.rootCause') },
+        status?.rootCause ? h('p', {}, status.rootCause) : buildMutedText(t('bug.dashboard.noHypothesisYet')),
+      ),
     );
     renderFixes();
   }
@@ -66,11 +65,9 @@ export function createBugDashboard(initialProject: Project, { onAgentSettingsCha
     setChildrenKeepingFocus(
       fixesArea,
       buildCard(
-        { title: t('Possible fixes'), count: fixes.length > 0 ? fixes.length : null },
+        { title: t('bug.dashboard.possibleFixes'), count: fixes.length > 0 ? fixes.length : null },
         fixError ? h('p', { class: 'form-error', role: 'alert' }, fixError) : null,
-        fixes.length === 0
-          ? buildMutedText(t('The agent has not proposed a fix yet.'))
-          : h('div', { class: 'fix-list' }, fixes.map(buildFixCard)),
+        fixes.length === 0 ? buildMutedText(t('bug.dashboard.noFixYet')) : h('div', { class: 'fix-list' }, fixes.map(buildFixCard)),
       ),
     );
   }
@@ -85,16 +82,16 @@ export function createBugDashboard(initialProject: Project, { onAgentSettingsCha
         { class: 'fix-header' },
         h('h4', { class: 'fix-title' }, fix.title),
         buildFixPills(fix),
-        isChosen ? buildPill(t('Chosen'), 'accent') : null,
+        isChosen ? buildPill(t('bug.dashboard.chosen'), 'accent') : null,
       ),
       fix.summary ? h('p', {}, fix.summary) : null,
       h(
         'div',
         { class: 'fix-actions' },
-        buildButton(t('Details'), () => showFixDetails(fix), {
+        buildButton(t('bug.dashboard.details'), () => showFixDetails(fix), {
           variant: 'quiet',
           size: 'regular',
-          ariaLabel: t('Details of {title}', { title: fix.title }),
+          ariaLabel: t('bug.dashboard.detailsLabel', { title: fix.title }),
           focusKey: `${fix.id}:details`,
         }),
         buildImplementButton({ isChosen, onClick: () => implementFix(fix), focusKey: `${fix.id}:implement` }),
@@ -110,7 +107,7 @@ export function createBugDashboard(initialProject: Project, { onAgentSettingsCha
       await implementFix(currentFix);
       return;
     }
-    fixError = t('The agent removed this fix. Pick another one.');
+    fixError = t('bug.dashboard.fixRemoved');
     renderFixes();
   }
 
@@ -131,7 +128,7 @@ export function createBugDashboard(initialProject: Project, { onAgentSettingsCha
       connectors = await devaim.listConnectors(project.id);
       renderConnectors();
     } catch (error) {
-      setChildren(connectorsArea, buildCard({ title: t('Connectors') }, buildErrorText(error)));
+      setChildren(connectorsArea, buildCard({ title: t('common.connectors') }, buildErrorText(error)));
     }
   }
 
@@ -139,12 +136,12 @@ export function createBugDashboard(initialProject: Project, { onAgentSettingsCha
     setChildren(
       connectorsArea,
       buildCard(
-        { title: t('Connectors') },
-        buildMutedText(t('Turn off what the agent must not use. Changes apply when the agent restarts.')),
+        { title: t('common.connectors') },
+        buildMutedText(t('bug.dashboard.connectorsHint')),
         connectors === null
-          ? buildMutedText(t('Looking for connectors…'))
+          ? buildMutedText(t('bug.dashboard.loadingConnectors'))
           : connectors.length === 0
-            ? buildMutedText(t('No MCP server or command-line tool found.'))
+            ? buildMutedText(t('bug.dashboard.noConnector'))
             : h('ul', { class: 'connector-list' }, connectors.map(buildConnectorItem)),
       ),
     );
@@ -185,12 +182,12 @@ export function createBugDashboard(initialProject: Project, { onAgentSettingsCha
 
 function buildConfidenceCard(status: InvestigationStatus | null): HTMLElement {
   if (status?.confidence === null || status?.confidence === undefined) {
-    return buildCard({ title: t('Confidence') }, buildMutedText(t('The agent has not rated its confidence yet.')));
+    return buildCard({ title: t('bug.dashboard.confidence') }, buildMutedText(t('bug.dashboard.noConfidenceYet')));
   }
   const confidence = status.confidence;
   const level = CONFIDENCE_LEVELS.find((candidate) => confidence >= candidate.min) ?? CONFIDENCE_LEVELS[2];
   return buildCard(
-    { title: t('Confidence') },
+    { title: t('bug.dashboard.confidence') },
     h(
       'div',
       { class: 'confidence-value' },
@@ -202,7 +199,7 @@ function buildConfidenceCard(status: InvestigationStatus | null): HTMLElement {
       {
         class: 'meter',
         role: 'meter',
-        'aria-label': t('Confidence in the root cause'),
+        'aria-label': t('bug.dashboard.confidenceLabel'),
         'aria-valuemin': '0',
         'aria-valuemax': '100',
         'aria-valuenow': String(confidence),
@@ -210,7 +207,7 @@ function buildConfidenceCard(status: InvestigationStatus | null): HTMLElement {
       h('div', { class: `meter-fill tone-${level?.tone}`, style: `width: ${confidence}%` }),
     ),
     status.confidenceReason ? h('p', {}, status.confidenceReason) : null,
-    status.updatedAt ? buildMutedText(t('Updated {time}', { time: formatRelativeTime(status.updatedAt) })) : null,
+    status.updatedAt ? buildMutedText(t('bug.dashboard.updated', { time: formatRelativeTime(status.updatedAt) })) : null,
   );
 }
 

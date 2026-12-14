@@ -117,10 +117,7 @@ describe('downloadUpdate', () => {
 
     const act = () => downloadUpdate(dependencies);
 
-    await assert.rejects(
-      act,
-      (error: unknown) => error instanceof UserFacingError && error.text.key === 'This release has no installer for your system.',
-    );
+    await assert.rejects(act, (error: unknown) => error instanceof UserFacingError && error.text.key === 'errors.updates.noInstaller');
   });
 
   it('refuses to download when the last check found no newer release', async () => {

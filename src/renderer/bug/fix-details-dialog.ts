@@ -14,11 +14,11 @@ export function openFixDetailsDialog(fix: InvestigationFix, { isChosen }: { isCh
       fix.effort || fix.risk ? h('div', { class: 'fix-header' }, buildFixPills(fix)) : null,
       fix.details.trim()
         ? buildDetails(fix.details)
-        : [fix.summary ? h('p', {}, fix.summary) : null, buildMutedText(t('The agent gave no details for this fix.'))],
+        : [fix.summary ? h('p', {}, fix.summary) : null, buildMutedText(t('bug.fixDetails.noDetails'))],
       h(
         'div',
         { class: 'dialog-footer' },
-        buildButton(t('Close'), () => close(null), { variant: 'quiet', size: 'regular' }),
+        buildButton(t('common.close'), () => close(null), { variant: 'quiet', size: 'regular' }),
         buildImplementButton({ isChosen, onClick: () => close('implement') }),
       ),
     ),

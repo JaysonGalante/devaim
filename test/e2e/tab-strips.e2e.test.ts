@@ -93,7 +93,7 @@ describe('tab strips', () => {
     const devaim = await launchDevaim();
     after(() => devaim.close());
     await startNewProject(devaim);
-    await createProjectFromAssignedIssue(devaim, { issueTitle: DRI_ISSUE_TITLE, typeLabel: 'DRI project' });
+    await createProjectFromAssignedIssue(devaim, { issueTitle: DRI_ISSUE_TITLE, typeLabel: 'domain.projectTypes.dri.label' });
     await devaim.page.getByRole('tab', { name: 'Dashboard', exact: true }).focus();
     await recordFocusPath(devaim);
 
@@ -148,7 +148,7 @@ describe('tab strips', () => {
 
 async function createFeatureProject(devaim: DevaimSession): Promise<void> {
   await startNewProject(devaim);
-  await createProjectFromAssignedIssue(devaim, { issueTitle: FEATURE_ISSUE_TITLE, typeLabel: 'Feature implementation' });
+  await createProjectFromAssignedIssue(devaim, { issueTitle: FEATURE_ISSUE_TITLE, typeLabel: 'domain.projectTypes.feature.label' });
 }
 
 async function runFunctionalReview({ page }: DevaimSession): Promise<void> {

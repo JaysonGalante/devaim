@@ -165,7 +165,7 @@ export const scenario: ReviewScenario = {
         const dialog = devaim.page.locator('dialog');
         await dialog.getByRole('combobox', { name: 'Model' }).locator('option', { hasText: GPT.name }).waitFor({ state: 'attached' });
         await dialog.getByRole('combobox', { name: 'Model' }).selectOption(GPT.id);
-        await createProjectFromAssignedIssue(devaim, { issueTitle: FEATURE_ISSUE_TITLE, typeLabel: 'Feature implementation' });
+        await createProjectFromAssignedIssue(devaim, { issueTitle: FEATURE_ISSUE_TITLE, typeLabel: 'domain.projectTypes.feature.label' });
         await expectTerminalLines(devaim.page.locator('.project-workspace:visible .agent-tab .xterm'), ['Providers denied: anthropic']);
         await devaim.page.getByRole('tab', { name: 'Review' }).click();
         await devaim.page

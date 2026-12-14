@@ -11,17 +11,19 @@ export interface SkillFormEntry {
 export async function openSettingsSection(devaim: DevaimSession, sectionLabel: string): Promise<void> {
   await devaim.page
     .locator('.sidebar')
-    .getByRole('button', { name: devaim.t('Settings'), exact: true })
+    .getByRole('button', { name: devaim.t('common.settings'), exact: true })
     .click();
   await devaim.page
-    .getByRole('navigation', { name: devaim.t('Settings sections') })
+    .getByRole('navigation', { name: devaim.t('settings.view.navLabel') })
     .getByRole('button', { name: sectionLabel })
     .click();
 }
 
 export async function chooseTheme(devaim: DevaimSession, theme: 'dark' | 'light'): Promise<void> {
-  await openSettingsSection(devaim, devaim.t('Appearance'));
-  await devaim.page.getByRole('radio', { name: devaim.t(theme === 'dark' ? 'Dark' : 'Light'), exact: true }).check();
+  await openSettingsSection(devaim, devaim.t('settings.appearance.title'));
+  await devaim.page
+    .getByRole('radio', { name: devaim.t(theme === 'dark' ? 'settings.appearance.dark' : 'settings.appearance.light'), exact: true })
+    .check();
   await devaim.page.waitForFunction((query) => matchMedia(query).matches, `(prefers-color-scheme: ${theme})`);
 }
 
@@ -30,7 +32,7 @@ export async function addCoreSkillInSettings(
   typeLabel: string,
   { name, source, repo, folder, usage }: SkillFormEntry,
 ): Promise<void> {
-  const formName = devaim.t('Add a skill to {type}', { type: typeLabel });
+  const formName = devaim.t('settings.skills.addSkillLabel', { type: typeLabel });
   const form = devaim.page.getByRole('form', { name: formName });
   if (!(await form.isVisible())) {
     await devaim.page
@@ -38,10 +40,10 @@ export async function addCoreSkillInSettings(
       .locator('summary')
       .click();
   }
-  await form.getByLabel(devaim.t('Name'), { exact: true }).fill(name);
-  await form.getByLabel(devaim.t('Source'), { exact: true }).selectOption(source);
-  if (repo) await form.getByLabel(devaim.t('Repository'), { exact: true }).fill(repo);
-  if (folder) await form.getByLabel(devaim.t('Folder'), { exact: true }).fill(folder);
-  if (usage) await form.getByLabel(devaim.t('Use as'), { exact: true }).selectOption(usage);
+  await form.getByLabel(devaim.t('common.name'), { exact: true }).fill(name);
+  await form.getByLabel(devaim.t('settings.skills.source'), { exact: true }).selectOption(source);
+  if (repo) await form.getByLabel(devaim.t('common.repository'), { exact: true }).fill(repo);
+  if (folder) await form.getByLabel(devaim.t('common.folder'), { exact: true }).fill(folder);
+  if (usage) await form.getByLabel(devaim.t('settings.skills.useAs'), { exact: true }).selectOption(usage);
   await form.getByRole('button', { name: formName }).click();
 }

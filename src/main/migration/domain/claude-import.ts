@@ -1,17 +1,18 @@
 import type { ImportItemId } from '#shared/contract';
+import type { MessageKey } from '#shared/i18n/translate.ts';
 
 const BASH_RULE = /^Bash\((.*)\)$/s;
 const FRONTMATTER = /^---\n([\s\S]*?)\n---\n?/;
 
-export const IMPORT_ITEMS: Record<ImportItemId, { label: string; description: string }> = {
-  memories: { label: 'Memories', description: 'The agents read your memories of this repository.' },
-  instructions: { label: 'Global instructions', description: 'Your CLAUDE.md goes into the global OpenCode instructions.' },
-  'mcp-servers': { label: 'MCP servers', description: 'Added to the global OpenCode config.' },
-  permissions: { label: 'Command permissions', description: 'Your Bash allow and deny rules become OpenCode permissions.' },
-  commands: { label: 'Custom commands', description: 'Copied as OpenCode commands.' },
-  agents: { label: 'Subagents', description: 'Copied as OpenCode subagents.' },
-  'plugin-skills': { label: 'Plugin skills', description: 'The skills of your enabled plugins, copied for OpenCode.' },
-  'agent-defaults': { label: 'Effort and auto mode', description: 'Your effort level and auto mode become the defaults of new projects.' },
+export const IMPORT_ITEMS: Record<ImportItemId, { label: MessageKey; description: MessageKey }> = {
+  memories: { label: 'domain.importItems.memories.label', description: 'domain.importItems.memories.description' },
+  instructions: { label: 'domain.importItems.instructions.label', description: 'domain.importItems.instructions.description' },
+  'mcp-servers': { label: 'domain.importItems.mcpServers.label', description: 'domain.importItems.mcpServers.description' },
+  permissions: { label: 'domain.importItems.permissions.label', description: 'domain.importItems.permissions.description' },
+  commands: { label: 'domain.importItems.commands.label', description: 'domain.importItems.commands.description' },
+  agents: { label: 'domain.importItems.agents.label', description: 'domain.importItems.agents.description' },
+  'plugin-skills': { label: 'domain.importItems.pluginSkills.label', description: 'domain.importItems.pluginSkills.description' },
+  'agent-defaults': { label: 'domain.importItems.agentDefaults.label', description: 'domain.importItems.agentDefaults.description' },
 };
 
 export function convertClaudePermission(rule: string): string | null {

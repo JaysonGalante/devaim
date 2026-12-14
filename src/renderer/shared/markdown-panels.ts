@@ -60,7 +60,7 @@ export function createMarkdownEditor({
   uploadImage?: (file: File) => Promise<string>;
 }): MarkdownEditor {
   const editorRoot = h('div', { class: 'doc-editor-root' });
-  const saveState = h('span', { class: 'muted', role: 'status' }, t('Loading…'));
+  const saveState = h('span', { class: 'muted', role: 'status' }, t('shared.markdown.loading'));
   const conflictBanner = h('div', { class: 'banner', hidden: true });
   const element = h(
     'div',
@@ -77,7 +77,7 @@ export function createMarkdownEditor({
   let unsubscribe: (() => void) | null = null;
   let stopFollowingTheme: (() => void) | null = null;
   let agentContent: string | null = null;
-  mount().catch((error: unknown) => setSaveState(t('Could not open the file: {error}', { error: formatError(error) })));
+  mount().catch((error: unknown) => setSaveState(t('shared.markdown.openFailed', { error: formatError(error) })));
   return { element, dispose, saveChanges };
 
   async function mount(): Promise<void> {
@@ -103,7 +103,7 @@ export function createMarkdownEditor({
     await crepe.create();
     stopFollowingTheme = followCodeBlockTheme(crepe);
     unsubscribe = onDevaimFileChanged(projectId, fileName, handleFileChange);
-    setSaveState(t('Saved'));
+    setSaveState(t('shared.markdown.saved'));
   }
 
   async function dispose(): Promise<void> {
@@ -117,15 +117,14 @@ export function createMarkdownEditor({
 
   async function saveChanges(): Promise<void> {
     editorListener?.flush();
-    if (agentContent !== null)
-      throw new Error(t('The agent changed this file while you were editing it. Load the agent version or keep yours first.'));
+    if (agentContent !== null) throw new Error(t('shared.markdown.agentChangedHint'));
     clearTimeout(saveTimer);
     if (editorMarkdown !== savedMarkdown) await writeMarkdown();
   }
 
   function scheduleSave(): void {
     if (editorMarkdown === savedMarkdown) return;
-    setSaveState(t('Unsaved changes'));
+    setSaveState(t('shared.markdown.unsaved'));
     clearTimeout(saveTimer);
     if (agentContent === null) saveTimer = setTimeout(save, SAVE_DELAY_MS);
   }
@@ -139,19 +138,19 @@ export function createMarkdownEditor({
     try {
       await devaim.writeDevaimFile(projectId, fileName, markdown);
     } catch (error) {
-      const message = t('Not saved: {error}', { error: formatError(error) });
+      const message = t('shared.markdown.saveFailed', { error: formatError(error) });
       setSaveState(message);
       throw new Error(message);
     }
     savedMarkdown = markdown;
-    setSaveState(editorMarkdown === savedMarkdown ? t('Saved') : t('Unsaved changes'));
+    setSaveState(editorMarkdown === savedMarkdown ? t('shared.markdown.saved') : t('shared.markdown.unsaved'));
     onSaved?.();
   }
 
   function handleFileChange(content: string | null): void {
     editorListener?.flush();
     if (content === null || content === savedMarkdown || content === editorMarkdown) return;
-    if (editorMarkdown === savedMarkdown) loadFileContent(content, t('Updated by the agent'));
+    if (editorMarkdown === savedMarkdown) loadFileContent(content, t('shared.markdown.updatedByAgent'));
     else showConflict(content);
   }
 
@@ -171,10 +170,10 @@ export function createMarkdownEditor({
     agentContent = content;
     setChildren(
       conflictBanner,
-      h('span', {}, t('The agent changed this file while you were editing it.')),
-      buildButton(t('Load the agent version'), () => loadFileContent(content, t('Loaded the agent version'))),
+      h('span', {}, t('shared.markdown.agentChanged')),
+      buildButton(t('shared.markdown.loadAgentVersion'), () => loadFileContent(content, t('shared.markdown.agentVersionLoaded'))),
       buildButton(
-        t('Keep my version'),
+        t('shared.markdown.keepMine'),
         () => {
           agentContent = null;
           conflictBanner.hidden = true;

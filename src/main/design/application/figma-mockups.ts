@@ -51,7 +51,7 @@ async function fetchMockupRoots(
 ): Promise<{ fileName: string; roots: Array<{ node: FigmaNode; pageName: string }> }> {
   if (link.nodeId) {
     const { name, node } = await figma.fetchNode(link.fileKey, link.nodeId);
-    if (!node) throw new UserFacingError('This Figma link points to a frame that no longer exists.');
+    if (!node) throw new UserFacingError('errors.figma.frameGone');
     return { fileName: name, roots: [{ node, pageName: node.name }] };
   }
   const { name, document } = await figma.fetchFile(link.fileKey);

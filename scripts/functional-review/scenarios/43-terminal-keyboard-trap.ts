@@ -34,7 +34,7 @@ export const scenario: ReviewScenario = {
       isIssueTest: true,
       async run({ devaim, capture }) {
         await startNewProject(devaim);
-        await createProjectFromAssignedIssue(devaim, { issueTitle: FEATURE_ISSUE_TITLE, typeLabel: 'Feature implementation' });
+        await createProjectFromAssignedIssue(devaim, { issueTitle: FEATURE_ISSUE_TITLE, typeLabel: 'domain.projectTypes.feature.label' });
         await focusAgentTerminal(devaim);
         await devaim.page.keyboard.press('Control+Tab');
         await expectFocusOn(devaim, 'the bell', () => document.activeElement?.getAttribute('aria-label') === 'Notifications');

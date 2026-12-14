@@ -92,7 +92,12 @@ describe('listModelProviders', () => {
     [
       { label: 'without a project', vertexProjectId: '', isSignedIn: true, expected: null },
       { label: 'before the Google sign-in', vertexProjectId: 'acme-ai', isSignedIn: false, expected: null },
-      { label: 'with a project and the Google sign-in', vertexProjectId: 'acme-ai', isSignedIn: true, expected: 'Google Cloud' },
+      {
+        label: 'with a project and the Google sign-in',
+        vertexProjectId: 'acme-ai',
+        isSignedIn: true,
+        expected: 'domain.providers.connection.googleCloud',
+      },
     ],
     async ({ vertexProjectId, isSignedIn, expected }) => {
       const { dependencies, homedir } = await setUpProviders({ vertexProjectId });
@@ -116,8 +121,8 @@ describe('listModelProviders', () => {
     assert.deepEqual(
       { connection: findConnection(providerList, 'anthropic'), warningKey: providerList.warning?.key },
       {
-        connection: 'API key',
-        warningKey: 'OpenCode did not list its sign-ins, so a provider that you signed in to may show as not connected. Details: {error}',
+        connection: 'domain.providers.connection.apiKey',
+        warningKey: 'settings.providers.accountsWarning',
       },
     );
   });
@@ -137,7 +142,7 @@ describe('listModelProviders', () => {
 
     const providers = await listModelProviders(dependencies);
 
-    assert.equal(findConnection(providers, 'openai'), 'Signed in');
+    assert.equal(findConnection(providers, 'openai'), 'domain.providers.connection.signedIn');
   });
 });
 
@@ -210,7 +215,11 @@ describe('saveProviderKeyFromClipboard', () => {
         config: configProviders.anthropic,
         environment: fetchProviderEnvironment(dependencies),
       },
-      { connection: 'API key', config: { settings: { apiKey: CLIPBOARD_KEY } }, environment: { OPENCODE_DISABLE_FREE_MODELS: '1' } },
+      {
+        connection: 'domain.providers.connection.apiKey',
+        config: { settings: { apiKey: CLIPBOARD_KEY } },
+        environment: { OPENCODE_DISABLE_FREE_MODELS: '1' },
+      },
     );
   });
 
@@ -230,7 +239,7 @@ describe('signInToOpenRouter', () => {
 
     const providers = await signInToOpenRouter(dependencies);
 
-    assert.equal(findConnection(providers, 'openrouter'), 'API key');
+    assert.equal(findConnection(providers, 'openrouter'), 'domain.providers.connection.apiKey');
     assert.equal(fetchProviderEnvironment(dependencies).OPENROUTER_API_KEY, OPENROUTER_KEY);
   });
 });
@@ -240,7 +249,7 @@ describe('logOutOfProvider', () => {
     '${value.label}',
     [
       { label: 'deletes the saved key after the user confirms', isConfirmed: true, expected: null },
-      { label: 'keeps the key when the user cancels', isConfirmed: false, expected: 'API key' },
+      { label: 'keeps the key when the user cancels', isConfirmed: false, expected: 'domain.providers.connection.apiKey' },
     ],
     async ({ isConfirmed, expected }) => {
       const { dependencies } = await setUpProviders({ confirmationAnswers: [isConfirmed] });
@@ -292,7 +301,7 @@ describe('setProviderEnabled', () => {
         disabledProviderIds: settings.disabledProviderIds,
         connection: findConnection(await listModelProviders(dependencies), 'anthropic'),
       },
-      { disabledProviderIds: ['anthropic'], connection: 'API key' },
+      { disabledProviderIds: ['anthropic'], connection: 'domain.providers.connection.apiKey' },
     );
   });
 

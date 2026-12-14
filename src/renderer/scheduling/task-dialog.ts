@@ -11,7 +11,7 @@ import { WEEK_DAYS } from './schedule-format.ts';
 const DEFAULT_SCHEDULE: Schedule = { kind: 'weekly', days: [1], time: '12:00' };
 
 export function openTaskDialog({ task, projects }: { task: TaskView | null; projects: Project[] }): Promise<TaskView | null> {
-  return openModal<TaskView>(task ? t('Edit the scheduled task') : t('New scheduled task'), (close) => {
+  return openModal<TaskView>(task ? t('scheduling.taskDialog.editTitle') : t('scheduling.taskDialog.newTitle'), (close) => {
     const schedule = task?.schedule ?? DEFAULT_SCHEDULE;
     const nameInput = h('input', {
       id: 'task-name',
@@ -19,21 +19,21 @@ export function openTaskDialog({ task, projects }: { task: TaskView | null; proj
       type: 'text',
       required: true,
       value: task?.name ?? '',
-      placeholder: t('Monday release'),
+      placeholder: t('scheduling.taskDialog.namePlaceholder'),
     });
     const promptInput = h('textarea', {
       id: 'task-prompt',
       class: 'input textarea',
       required: true,
       rows: '5',
-      placeholder: t('What the agent must do, step by step.'),
+      placeholder: t('scheduling.taskDialog.promptPlaceholder'),
     });
     promptInput.value = task?.prompt ?? '';
     const directorySelect = h(
       'select',
       { id: 'task-directory', class: 'select' },
-      h('option', { value: '' }, t('The repository')),
-      projects.map((project) => h('option', { value: project.id }, t('Project: {title}', { title: project.issue.title }))),
+      h('option', { value: '' }, t('scheduling.taskDialog.repository')),
+      projects.map((project) => h('option', { value: project.id }, t('scheduling.taskDialog.project', { title: project.issue.title }))),
     );
     directorySelect.value = task?.projectId ?? '';
     const weeklyRadio = h('input', {
@@ -71,15 +71,25 @@ export function openTaskDialog({ task, projects }: { task: TaskView | null; proj
       { class: 'schedule-fields' },
       h(
         'div',
-        { class: 'day-row', role: 'group', 'aria-label': t('Days') },
+        { class: 'day-row', role: 'group', 'aria-label': t('scheduling.taskDialog.days') },
         dayInputs.map(({ input, label }) => h('label', { class: 'day-option' }, input, h('span', {}, label.slice(0, 3)))),
       ),
-      h('label', { class: 'field-inline', for: 'task-time' }, h('span', { class: 'field-inline-label' }, t('At')), timeInput),
+      h(
+        'label',
+        { class: 'field-inline', for: 'task-time' },
+        h('span', { class: 'field-inline-label' }, t('scheduling.taskDialog.at')),
+        timeInput,
+      ),
     );
     const onceFields = h(
       'div',
       { class: 'schedule-fields' },
-      h('label', { class: 'field-inline', for: 'task-once' }, h('span', { class: 'field-inline-label' }, t('Date')), onceInput),
+      h(
+        'label',
+        { class: 'field-inline', for: 'task-once' },
+        h('span', { class: 'field-inline-label' }, t('scheduling.taskDialog.date')),
+        onceInput,
+      ),
     );
     const modelPicker = createModelPicker({ model: task?.model ?? null, variant: task?.variant ?? null });
     const autoApproveInput = h('input', { id: 'task-auto-approve', type: 'checkbox', checked: Boolean(task?.isAutoApproved) });
@@ -90,42 +100,50 @@ export function openTaskDialog({ task, projects }: { task: TaskView | null; proj
     return h(
       'form',
       { class: 'dialog-form', onSubmit: save },
-      h('h2', { class: 'dialog-title' }, task ? t('Edit the scheduled task') : t('New scheduled task')),
-      h('div', { class: 'field' }, h('label', { class: 'field-label', for: 'task-name' }, t('Name')), nameInput),
-      h('div', { class: 'field' }, h('label', { class: 'field-label', for: 'task-prompt' }, t('Prompt')), promptInput),
-      h('div', { class: 'field' }, h('label', { class: 'field-label', for: 'task-directory' }, t('Run in')), directorySelect),
+      h('h2', { class: 'dialog-title' }, task ? t('scheduling.taskDialog.editTitle') : t('scheduling.taskDialog.newTitle')),
+      h('div', { class: 'field' }, h('label', { class: 'field-label', for: 'task-name' }, t('common.name')), nameInput),
+      h(
+        'div',
+        { class: 'field' },
+        h('label', { class: 'field-label', for: 'task-prompt' }, t('scheduling.taskDialog.prompt')),
+        promptInput,
+      ),
+      h(
+        'div',
+        { class: 'field' },
+        h('label', { class: 'field-label', for: 'task-directory' }, t('scheduling.taskDialog.runIn')),
+        directorySelect,
+      ),
       h(
         'fieldset',
         { class: 'field' },
-        h('legend', { class: 'field-label' }, t('When')),
+        h('legend', { class: 'field-label' }, t('scheduling.taskDialog.when')),
         h(
           'div',
           { class: 'radio-row' },
-          h('label', { class: 'radio-option' }, weeklyRadio, t('Every week')),
-          h('label', { class: 'radio-option' }, onceRadio, t('Once')),
+          h('label', { class: 'radio-option' }, weeklyRadio, t('scheduling.taskDialog.everyWeek')),
+          h('label', { class: 'radio-option' }, onceRadio, t('scheduling.taskDialog.once')),
         ),
         weeklyFields,
         onceFields,
       ),
-      h('div', { class: 'field' }, h('span', { class: 'field-label' }, t('Agent')), modelPicker.element),
+      h('div', { class: 'field' }, h('span', { class: 'field-label' }, t('common.agent')), modelPicker.element),
       h(
         'div',
         { class: 'field' },
-        h('label', { class: 'checkbox-option', for: 'task-auto-approve' }, autoApproveInput, t('Auto-approve tool permissions')),
-        h(
-          'p',
-          { class: 'field-hint' },
-          t(
-            'A scheduled run cannot ask you. Without this, the agent stops at the first command that needs your approval. Only turn it on for prompts you trust.',
-          ),
-        ),
+        h('label', { class: 'checkbox-option', for: 'task-auto-approve' }, autoApproveInput, t('scheduling.taskDialog.autoApprove')),
+        h('p', { class: 'field-hint' }, t('scheduling.taskDialog.autoApproveHint')),
       ),
       errorArea,
       h(
         'div',
         { class: 'dialog-footer' },
-        buildButton(t('Cancel'), () => close(null), { variant: 'quiet', size: 'regular' }),
-        buildButton(task ? t('Save') : t('Create task'), () => {}, { variant: 'primary', size: 'regular', type: 'submit' }),
+        buildButton(t('common.cancel'), () => close(null), { variant: 'quiet', size: 'regular' }),
+        buildButton(task ? t('common.save') : t('scheduling.taskDialog.create'), () => {}, {
+          variant: 'primary',
+          size: 'regular',
+          type: 'submit',
+        }),
       ),
     );
 
@@ -136,12 +154,12 @@ export function openTaskDialog({ task, projects }: { task: TaskView | null; proj
 
     function buildSchedule(): Schedule {
       if (onceRadio.checked) {
-        if (!onceInput.value) throw new Error(t('Pick the date and time of the run.'));
+        if (!onceInput.value) throw new Error(t('scheduling.taskDialog.missingDateTime'));
         return { kind: 'once', at: onceInput.value };
       }
       const days = dayInputs.filter(({ input }) => input.checked).map(({ value }) => value);
-      if (days.length === 0) throw new Error(t('Pick at least one day.'));
-      if (!timeInput.value) throw new Error(t('Pick the time of the run.'));
+      if (days.length === 0) throw new Error(t('scheduling.taskDialog.missingDay'));
+      if (!timeInput.value) throw new Error(t('scheduling.taskDialog.missingTime'));
       return { kind: 'weekly', days, time: timeInput.value };
     }
 

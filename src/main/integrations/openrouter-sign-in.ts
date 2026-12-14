@@ -32,7 +32,7 @@ export function createOpenRouterSignIn({
         body: JSON.stringify({ code, code_verifier: codeVerifier, code_challenge_method: 'S256' }),
       });
       if (!response.ok)
-        throw new UserFacingError('OpenRouter answered {status}: {message}', {
+        throw new UserFacingError('errors.openRouter.httpError', {
           status: response.status,
           message: (await response.text()).slice(0, 200),
         });
@@ -53,10 +53,7 @@ function receiveAuthorizationCode(openSignInPage: (callbackUrl: string) => Promi
       response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(SIGNED_IN_PAGE);
       finish(() => resolve(code));
     });
-    const timeout = setTimeout(
-      () => finish(() => reject(new UserFacingError('The OpenRouter sign-in took too long. Try again.'))),
-      SIGN_IN_TIMEOUT_MS,
-    );
+    const timeout = setTimeout(() => finish(() => reject(new UserFacingError('errors.openRouter.signInTimeout'))), SIGN_IN_TIMEOUT_MS);
     server.listen(0, 'localhost', () => {
       const { port } = server.address() as AddressInfo;
       openSignInPage(`http://localhost:${port}${CALLBACK_PATH}`).catch((error: unknown) => finish(() => reject(error)));

@@ -38,10 +38,10 @@ describe('buildReviewPrompt', () => {
 
 describe('buildReview', () => {
   itParam(
-    'names the ${value.skillName} review ${value.expectedLabel}',
+    'names the ${value.skillName} review ${value.expectedLabel.key}',
     [
-      { skillName: 'fresh-review', expectedLabel: 'Fresh review' },
-      { skillName: 'security-review', expectedLabel: 'security-review' },
+      { skillName: 'fresh-review', expectedLabel: { key: 'domain.reviews.freshReview.label', params: {} } },
+      { skillName: 'security-review', expectedLabel: { key: 'domain.reviews.otherSkill.label', params: { skill: 'security-review' } } },
     ],
     ({ skillName, expectedLabel }) => {
       const review = buildReview(skillName);
@@ -53,6 +53,6 @@ describe('buildReview', () => {
   it('gives a skill added by the user a generic focus', () => {
     const review = buildReview('security-review');
 
-    assert.equal(review.focus, 'Review the work of this branch with this skill.');
+    assert.equal(review.focus, 'domain.reviews.otherSkill.focus');
   });
 });

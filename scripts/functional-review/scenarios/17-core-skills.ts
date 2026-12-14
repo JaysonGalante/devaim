@@ -105,7 +105,7 @@ export const scenario: ReviewScenario = {
         await addCoreSkillInSettings(devaim, 'Bug investigation', { name: 'bug-checklist', source: 'repository' });
         await findSkillRow(devaim.page, 'Bug investigation', 'bug-checklist').waitFor();
         await startNewProject(devaim);
-        await createProjectFromAssignedIssue(devaim, { issueTitle: BUG_ISSUE.title, typeLabel: 'Bug investigation' });
+        await createProjectFromAssignedIssue(devaim, { issueTitle: BUG_ISSUE.title, typeLabel: 'domain.projectTypes.bug.label' });
         const brief = readBrief(devaim, BUG_ISSUE.number);
         for (const expected of [
           /with the method of the skills listed under Skills, but skip the steps that post: do not post anything on GitHub or Trello/,
@@ -126,7 +126,7 @@ export const scenario: ReviewScenario = {
       isIssueTest: true,
       async run({ devaim, capture }) {
         await startNewProject(devaim);
-        await createProjectFromAssignedIssue(devaim, { issueTitle: FEATURE_ISSUE.title, typeLabel: 'Feature implementation' });
+        await createProjectFromAssignedIssue(devaim, { issueTitle: FEATURE_ISSUE.title, typeLabel: 'domain.projectTypes.feature.label' });
         await devaim.page.getByRole('tab', { name: 'Review' }).click();
         await devaim.page.locator('.review-row').nth(3).waitFor();
         await openSkills(devaim);

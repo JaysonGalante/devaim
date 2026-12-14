@@ -28,9 +28,9 @@ export function createScheduledTasksView({ getProjects }: { getProjects(): Proje
   const list = h('div', { class: 'task-list' });
   const errorArea = h('p', { class: 'form-error', role: 'alert', hidden: true });
   const logTitle = h('span');
-  const logView = h('pre', { class: 'log-view', tabindex: '0', 'aria-label': t('Run log') });
+  const logView = h('pre', { class: 'log-view', tabindex: '0', 'aria-label': t('scheduling.tasks.logLabel') });
   const logCard = buildCard(
-    { title: logTitle, actions: [buildButton(t('Close'), () => (logCard.hidden = true), { variant: 'quiet' })] },
+    { title: logTitle, actions: [buildButton(t('common.close'), () => (logCard.hidden = true), { variant: 'quiet' })] },
     logView,
   );
   logCard.hidden = true;
@@ -38,9 +38,9 @@ export function createScheduledTasksView({ getProjects }: { getProjects(): Proje
     'section',
     { class: 'tasks-view', hidden: true },
     buildViewHeader({
-      title: t('Scheduled tasks'),
-      description: t('Tasks run with OpenCode while devaim is open. A run missed while the app was closed shows as missed.'),
-      actions: [buildButton(t('New task'), () => editTask(null), { variant: 'primary', size: 'regular' })],
+      title: t('common.scheduledTasks'),
+      description: t('scheduling.tasks.description'),
+      actions: [buildButton(t('scheduling.tasks.newTask'), () => editTask(null), { variant: 'primary', size: 'regular' })],
     }),
     h('div', { class: 'panel-scroll tasks-body' }, errorArea, list, logCard),
   );
@@ -81,49 +81,44 @@ export function createScheduledTasksView({ getProjects }: { getProjects(): Proje
   }
 
   function render(): void {
-    setChildren(
-      list,
-      tasks.length === 0
-        ? h(
-            'p',
-            { class: 'empty-state' },
-            t('No scheduled task yet. A task runs a prompt with OpenCode at the time you choose, for example a Monday release.'),
-          )
-        : tasks.map(buildTaskCard),
-    );
+    setChildren(list, tasks.length === 0 ? h('p', { class: 'empty-state' }, t('scheduling.tasks.empty')) : tasks.map(buildTaskCard));
   }
 
   function buildTaskCard(task: TaskView): HTMLElement {
     const project = getProjects().find((candidate) => candidate.id === task.projectId);
     const { lastRun } = task;
     const location = project
-      ? t('Runs in the project "{title}"', { title: project.issue.title })
+      ? t('scheduling.tasks.runsInProject', { title: project.issue.title })
       : task.projectId
-        ? t('Runs in a deleted project')
-        : t('Runs in the repository');
+        ? t('scheduling.tasks.runsInDeletedProject')
+        : t('scheduling.tasks.runsInRepository');
     return h(
       'article',
       { class: `card task-card${task.isEnabled ? '' : ' is-paused'}` },
       h(
         'div',
         { class: 'task-main' },
-        h('h3', { class: 'card-title' }, task.name, task.isEnabled ? null : buildPill(t('Paused'))),
+        h('h3', { class: 'card-title' }, task.name, task.isEnabled ? null : buildPill(t('scheduling.tasks.paused'))),
         h('p', {}, describeSchedule(task.schedule)),
         h(
           'p',
           { class: 'muted' },
           location,
-          task.model ? ` · ${task.model}${task.variant ? ` (${t('{variant} effort', { variant: task.variant })})` : ''}` : '',
-          task.isAutoApproved ? ` · ${t('auto-approves permissions')}` : '',
+          task.model ? ` · ${task.model}${task.variant ? ` (${t('scheduling.tasks.effort', { variant: task.variant })})` : ''}` : '',
+          task.isAutoApproved ? ` · ${t('scheduling.tasks.autoApproves')}` : '',
         ),
         buildTurnedOffWarning(task),
       ),
       h(
         'dl',
         { class: 'task-facts' },
-        h('dt', {}, t('Next run')),
-        h('dd', {}, task.nextRunAt ? `${formatDateTime(task.nextRunAt)} (${formatRelativeTime(task.nextRunAt)})` : t('None')),
-        h('dt', {}, t('Last run')),
+        h('dt', {}, t('scheduling.tasks.nextRun')),
+        h(
+          'dd',
+          {},
+          task.nextRunAt ? `${formatDateTime(task.nextRunAt)} (${formatRelativeTime(task.nextRunAt)})` : t('scheduling.tasks.none'),
+        ),
+        h('dt', {}, t('scheduling.tasks.lastRun')),
         h(
           'dd',
           {},
@@ -132,21 +127,23 @@ export function createScheduledTasksView({ getProjects }: { getProjects(): Proje
                 buildPill(describeRunStatus(lastRun.status), RUN_STATUS_TONES[lastRun.status]),
                 ` ${formatRelativeTime(lastRun.startedAt ?? lastRun.scheduledFor ?? '')}`,
               ]
-            : t('Never'),
+            : t('scheduling.tasks.never'),
         ),
       ),
       h(
         'div',
         { class: 'task-actions' },
-        buildButton(t('Run now'), () => runNow(task), { disabled: lastRun?.status === 'running' || startingTaskIds.has(task.id) }),
+        buildButton(t('scheduling.tasks.runNow'), () => runNow(task), {
+          disabled: lastRun?.status === 'running' || startingTaskIds.has(task.id),
+        }),
         buildButton(
-          task.isEnabled ? t('Pause') : t('Resume'),
+          task.isEnabled ? t('scheduling.tasks.pause') : t('scheduling.tasks.resume'),
           () => perform(async () => upsertTask(await devaim.updateTask(task.id, { isEnabled: !task.isEnabled }))),
           { variant: 'quiet' },
         ),
-        buildButton(t('Edit'), () => editTask(task), { variant: 'quiet' }),
-        buildButton(t('Log'), () => showLog(task), { variant: 'quiet', disabled: !lastRun?.logPath }),
-        buildButton(t('Delete'), () => perform(() => deleteTask(task)), { variant: 'danger-quiet' }),
+        buildButton(t('common.edit'), () => editTask(task), { variant: 'quiet' }),
+        buildButton(t('scheduling.tasks.log'), () => showLog(task), { variant: 'quiet', disabled: !lastRun?.logPath }),
+        buildButton(t('common.delete'), () => perform(() => deleteTask(task)), { variant: 'danger-quiet' }),
       ),
     );
   }
@@ -182,8 +179,8 @@ export function createScheduledTasksView({ getProjects }: { getProjects(): Proje
   async function showLog(task: TaskView): Promise<void> {
     logTaskId = task.id;
     const log = await devaim.readTaskLog(task.id);
-    logTitle.textContent = t('Last run of "{name}"', { name: task.name });
-    logView.textContent = log === null ? t('No log for this run.') : log.replace(ANSI_ESCAPE, '');
+    logTitle.textContent = t('scheduling.tasks.lastRunTitle', { name: task.name });
+    logView.textContent = log === null ? t('scheduling.tasks.noLog') : log.replace(ANSI_ESCAPE, '');
     logCard.hidden = false;
   }
 
@@ -201,16 +198,16 @@ export function createScheduledTasksView({ getProjects }: { getProjects(): Proje
 function describeRunStatus(status: TaskRunStatus): string {
   switch (status) {
     case 'running':
-      return t('Running');
+      return t('common.running');
     case 'succeeded':
-      return t('Succeeded');
+      return t('scheduling.tasks.succeeded');
     case 'failed':
-      return t('Failed');
+      return t('scheduling.tasks.failed');
     case 'missed':
-      return t('Missed');
+      return t('scheduling.tasks.missed');
     case 'interrupted':
-      return t('Interrupted');
+      return t('scheduling.tasks.interrupted');
     case 'stopped':
-      return t('Stopped');
+      return t('scheduling.tasks.stopped');
   }
 }

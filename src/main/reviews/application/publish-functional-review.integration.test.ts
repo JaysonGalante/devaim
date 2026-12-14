@@ -164,7 +164,7 @@ describe('publishFunctionalReview', () => {
 
     await assert.rejects(act, {
       text: {
-        key: 'The comment on {issue} no longer exists. Publish again to post a new one.',
+        key: 'errors.review.commentGone',
         params: { issue: 'acme/demo#103' },
       },
     });
@@ -195,7 +195,7 @@ describe('publishFunctionalReview', () => {
 
     await assert.rejects(act, {
       text: {
-        key: 'Could not upload the screenshot {file}, so nothing was posted: {error}',
+        key: 'errors.review.uploadFailed',
         params: { file: 'functional-review/new-button.png', error: 'gh: Server Error (HTTP 502)' },
       },
     });
@@ -239,7 +239,7 @@ describe('publishFunctionalReview', () => {
     const act = publishFunctionalReview(dependencies, project.id);
 
     await assert.rejects(act, {
-      text: { key: 'The report shows {file}, which is not in .devaim/reviews/.', params: { file: 'functional-review/missing.png' } },
+      text: { key: 'errors.review.imageOutsideReviews', params: { file: 'functional-review/missing.png' } },
     });
     assert.deepEqual(github.calls, []);
   });
@@ -255,7 +255,7 @@ describe('publishFunctionalReview', () => {
 
     await assert.rejects(act, {
       text: {
-        key: 'The report shows {image}, which GitHub cannot show. Save it in .devaim/reviews/ or link it from the web.',
+        key: 'errors.review.imageNotOnGithub',
         params: { image: '../outside.png' },
       },
     });
@@ -274,7 +274,7 @@ describe('publishFunctionalReview', () => {
     const act = publishFunctionalReview(dependencies, project.id);
 
     await assert.rejects(act, {
-      text: { key: 'The report shows {file}, which is not in .devaim/reviews/.', params: { file: 'functional-review/secret.png' } },
+      text: { key: 'errors.review.imageOutsideReviews', params: { file: 'functional-review/secret.png' } },
     });
     assert.deepEqual(github.calls, []);
   });
@@ -285,7 +285,7 @@ describe('publishFunctionalReview', () => {
 
     const act = publishFunctionalReview(dependencies, project.id);
 
-    await assert.rejects(act, { text: { key: 'Only a project made from a GitHub issue can publish its review.', params: {} } });
+    await assert.rejects(act, { text: { key: 'errors.review.notGithubProject', params: {} } });
     assert.deepEqual(github.calls, []);
   });
 
@@ -295,7 +295,7 @@ describe('publishFunctionalReview', () => {
 
     const act = publishFunctionalReview(dependencies, project.id);
 
-    await assert.rejects(act, { text: { key: 'Publishing needs the GitHub CLI, signed in. See Settings → Accounts.', params: {} } });
+    await assert.rejects(act, { text: { key: 'errors.review.needsGithubCli', params: {} } });
     assert.deepEqual(github.calls, []);
   });
 });
@@ -380,7 +380,7 @@ describe('publishFunctionalReview with the GitHub CLI', () => {
 
     await assert.rejects(act, {
       text: {
-        key: 'The comment on {issue} no longer exists. Publish again to post a new one.',
+        key: 'errors.review.commentGone',
         params: { issue: 'acme/demo#103' },
       },
     });
@@ -392,7 +392,7 @@ describe('publishFunctionalReview with the GitHub CLI', () => {
 
     const act = publishFunctionalReview(dependencies, project.id);
 
-    await assert.rejects(act, { text: { key: 'Publishing needs the GitHub CLI, signed in. See Settings → Accounts.', params: {} } });
+    await assert.rejects(act, { text: { key: 'errors.review.needsGithubCli', params: {} } });
   });
 
   it('says that the account cannot write to the repository', async () => {
@@ -401,6 +401,6 @@ describe('publishFunctionalReview with the GitHub CLI', () => {
 
     const act = publishFunctionalReview(dependencies, project.id);
 
-    await assert.rejects(act, { text: { key: 'Your GitHub account cannot write to {repo}.', params: { repo: 'acme/demo' } } });
+    await assert.rejects(act, { text: { key: 'errors.github.cannotWrite', params: { repo: 'acme/demo' } } });
   });
 });

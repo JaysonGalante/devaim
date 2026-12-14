@@ -112,7 +112,7 @@ describe('applyImport', () => {
     const results = await applyImport(dependencies, ['mcp-servers']);
 
     assert.equal(results?.[0]?.importedCount, 0);
-    assert.equal(results?.[0]?.note?.key, 'The OpenCode config has comments, so devaim did not change it. Add these entries by hand.');
+    assert.equal(results?.[0]?.note?.key, 'errors.connectors.commentedConfigEntries');
     assert.equal(fs.readFileSync(path.join(opencodeDir, 'opencode.jsonc'), 'utf8'), commentedConfig);
   });
 });

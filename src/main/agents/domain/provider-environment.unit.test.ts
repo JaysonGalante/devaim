@@ -104,11 +104,7 @@ describe('buildApiKey', () => {
     ({ clipboardText }) => {
       const act = () => buildApiKey(clipboardText);
 
-      assert.throws(
-        act,
-        (error: unknown) =>
-          error instanceof UserFacingError && error.text.key === 'The clipboard does not hold an API key. Copy the key, then try again.',
-      );
+      assert.throws(act, (error: unknown) => error instanceof UserFacingError && error.text.key === 'errors.providers.noKeyInClipboard');
     },
   );
 });

@@ -26,8 +26,7 @@ export function addMcpServer(
   const manualEntry = { path: configPath, entry: buildConfigEntry(server) };
   const currentConfig = readEditableConfig(opencodeConfig, manualEntry);
   const { merged, addedCount } = mergeMissingMcpServers(currentConfig, { [server.name]: server.config });
-  if (addedCount === 0)
-    return { field: 'name', message: text('The OpenCode config already has a server named {name}.', { name: server.name }) };
+  if (addedCount === 0) return { field: 'name', message: text('errors.connectors.nameTaken', { name: server.name }) };
   try {
     opencodeConfig.writeConfig(merged);
   } catch (error) {
@@ -48,14 +47,14 @@ function readEditableConfig(opencodeConfig: OpencodeConfigTarget, manualEntry: M
     throw buildManualEntryError(error as Error, manualEntry);
   }
   if (!config)
-    throw new UserFacingError('{path} has comments, so devaim did not change it. Add this entry under "mcp" by hand: {entry}', {
+    throw new UserFacingError('errors.connectors.commentedConfig', {
       ...manualEntry,
     });
   return config;
 }
 
 function buildManualEntryError(error: Error, manualEntry: ManualEntry): UserFacingError {
-  return new UserFacingError('devaim could not edit {path} ({error}). Add this entry under "mcp" by hand: {entry}', {
+  return new UserFacingError('errors.connectors.configNotEdited', {
     ...manualEntry,
     error: error.message,
   });

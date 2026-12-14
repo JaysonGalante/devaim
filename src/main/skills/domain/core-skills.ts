@@ -52,10 +52,10 @@ export function buildCoreSkill(draft: CoreSkillDraft, skillsOfType: CoreSkill[])
     isEnabled: true,
   };
   if (!SKILL_NAME.test(skill.name)) {
-    throw new UserFacingError('A skill name uses lowercase letters, digits and dashes, like investigate-bug.');
+    throw new UserFacingError('errors.skills.invalidName');
   }
   if (skillsOfType.some((existingSkill) => existingSkill.id === skill.id)) {
-    throw new UserFacingError('This project type already has the {name} skill.', { name: skill.name });
+    throw new UserFacingError('errors.skills.skillTaken', { name: skill.name });
   }
   assertSkillSource(skill.source);
   return skill;
@@ -97,13 +97,13 @@ function trimFolder(folder: string): string {
 function assertSkillSource(source: SkillSource): void {
   if (source.kind === 'plugin') return;
   if (!isRelativeFolder(source.path)) {
-    throw new UserFacingError('The folder of a skill is a path inside the repository, like .claude/skills/investigate-bug.');
+    throw new UserFacingError('errors.skills.invalidFolder');
   }
   if (source.kind === 'github' && !GITHUB_REPO.test(source.repo)) {
-    throw new UserFacingError('A GitHub repository is written owner/name, like acme/app.');
+    throw new UserFacingError('errors.skills.invalidRepository');
   }
   if (source.kind === 'github' && !GIT_REF.test(source.ref)) {
-    throw new UserFacingError('Enter a branch, tag or commit, like main, or leave it empty for the default branch.');
+    throw new UserFacingError('errors.skills.invalidRef');
   }
 }
 

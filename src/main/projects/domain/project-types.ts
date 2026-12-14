@@ -1,22 +1,10 @@
 import type { ProjectType, ProjectTypeLabel } from '#shared/contract';
 
 export const PROJECT_TYPES: Record<ProjectType, ProjectTypeLabel> = {
-  bug: {
-    label: 'Bug investigation',
-    description: 'Find the root cause, rate how sure the agent is, and list the possible fixes.',
-  },
-  dri: {
-    label: 'DRI project',
-    description: 'Own a feature end to end: summary, specs, open questions and Confluence pages.',
-  },
-  feature: {
-    label: 'Feature implementation',
-    description: 'Settle the open decisions with the agent, implement, then run the reviews.',
-  },
-  free: {
-    label: 'Free project',
-    description: 'Any other work, such as a spike, a refactor, a chore or a question: the agent asks what you want.',
-  },
+  bug: { label: 'domain.projectTypes.bug.label', description: 'domain.projectTypes.bug.description' },
+  dri: { label: 'domain.projectTypes.dri.label', description: 'domain.projectTypes.dri.description' },
+  feature: { label: 'domain.projectTypes.feature.label', description: 'domain.projectTypes.feature.description' },
+  free: { label: 'domain.projectTypes.free.label', description: 'domain.projectTypes.free.description' },
 };
 
 export const PROJECT_TYPE_NAMES = Object.keys(PROJECT_TYPES) as ProjectType[];

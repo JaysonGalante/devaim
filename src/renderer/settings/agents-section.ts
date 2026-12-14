@@ -4,10 +4,18 @@ import { LANGUAGES, getLanguage, t } from '#renderer/shared/i18n.ts';
 import { loadModelsInto } from '#renderer/shared/model-catalog.ts';
 import { createModelPicker } from '#renderer/shared/model-picker.ts';
 import type { Panel } from '#renderer/shared/panel.ts';
-import type { Language } from '#shared/i18n/translate.ts';
+import type { Language, MessageKey } from '#shared/i18n/translate.ts';
 import type { SettingsContext } from './settings-context.ts';
 
-const AGENT_LANGUAGES = ['English', 'French', 'Spanish', 'German', 'Italian', 'Portuguese', 'Dutch'];
+const AGENT_LANGUAGES: Array<{ value: string; label: MessageKey }> = [
+  { value: 'English', label: 'settings.agents.english' },
+  { value: 'French', label: 'settings.agents.french' },
+  { value: 'Spanish', label: 'settings.agents.spanish' },
+  { value: 'German', label: 'settings.agents.german' },
+  { value: 'Italian', label: 'settings.agents.italian' },
+  { value: 'Portuguese', label: 'settings.agents.portuguese' },
+  { value: 'Dutch', label: 'settings.agents.dutch' },
+];
 
 export function createAgentsSection(context: SettingsContext): Panel {
   const settings = context.getSettings();
@@ -20,8 +28,8 @@ export function createAgentsSection(context: SettingsContext): Panel {
   const agentLanguageSelect = h(
     'select',
     { id: 'agent-language', class: 'select select-narrow' },
-    h('option', { value: '' }, t('Same as my messages')),
-    AGENT_LANGUAGES.map((language) => h('option', { value: language }, t(language))),
+    h('option', { value: '' }, t('settings.agents.sameAsMessages')),
+    AGENT_LANGUAGES.map(({ value, label }) => h('option', { value }, t(label))),
   );
   agentLanguageSelect.value = settings.agentLanguage;
   const autoModeInput = h('input', { id: 'default-auto-mode', type: 'checkbox', checked: settings.defaultAutoMode });
@@ -34,36 +42,34 @@ export function createAgentsSection(context: SettingsContext): Panel {
   const element = h(
     'div',
     { class: 'settings-section' },
-    h('h2', { class: 'settings-section-title' }, t('Language and agents')),
+    h('h2', { class: 'settings-section-title' }, t('settings.agents.title')),
     h(
       'form',
       { class: 'settings-form', onSubmit: save },
       field(
-        h('label', { class: 'field-label', for: 'app-language' }, t('Language of the app')),
+        h('label', { class: 'field-label', for: 'app-language' }, t('settings.agents.appLanguage')),
         appLanguageSelect,
-        t('The app reloads in the new language. The terminals keep running.'),
+        t('settings.agents.appLanguageHint'),
       ),
       field(
-        h('label', { class: 'field-label', for: 'agent-language' }, t('Language of the agents')),
+        h('label', { class: 'field-label', for: 'agent-language' }, t('settings.agents.agentLanguage')),
         agentLanguageSelect,
-        t('The agents write their messages and reports in this language. Code, branch names and commits stay in English.'),
+        t('settings.agents.agentLanguageHint'),
       ),
       field(
-        h('span', { class: 'field-label' }, t('Default model for new projects')),
+        h('span', { class: 'field-label' }, t('settings.agents.defaultModel')),
         modelPicker.element,
-        t(
-          'Each project can change it. With “OpenCode default”, OpenCode picks the model, and may pick one of its free models if you turned them on in Model providers. They send your prompts to third parties.',
-        ),
+        t('settings.agents.defaultModelHint'),
       ),
       field(
-        h('label', { class: 'checkbox-option', for: 'default-auto-mode' }, autoModeInput, t('Turn on auto mode in new projects')),
+        h('label', { class: 'checkbox-option', for: 'default-auto-mode' }, autoModeInput, t('settings.agents.autoMode')),
         h('span'),
-        t('Auto mode approves the agent permissions without asking. The connectors you turned off stay blocked.'),
+        t('settings.agents.autoModeHint'),
       ),
       h(
         'div',
         { class: 'form-actions' },
-        buildButton(t('Save'), () => {}, { variant: 'primary', size: 'regular', type: 'submit' }),
+        buildButton(t('common.save'), () => {}, { variant: 'primary', size: 'regular', type: 'submit' }),
         status,
       ),
     ),
@@ -85,7 +91,7 @@ export function createAgentsSection(context: SettingsContext): Panel {
         window.location.reload();
         return;
       }
-      status.textContent = t('Saved. It applies to agents started from now on.');
+      status.textContent = t('settings.agents.saved');
     } catch (error) {
       status.textContent = formatError(error);
     }

@@ -49,7 +49,7 @@ export const scenario: ReviewScenario = {
       isIssueTest: true,
       async run({ devaim, capture }) {
         await startNewProject(devaim);
-        await createProjectFromAssignedIssue(devaim, { issueTitle: BUG_ISSUE_TITLE, typeLabel: 'Bug investigation' });
+        await createProjectFromAssignedIssue(devaim, { issueTitle: BUG_ISSUE_TITLE, typeLabel: 'domain.projectTypes.bug.label' });
         await devaim.page.getByRole('tab', { name: 'Dashboard' }).waitFor();
         await capture('3-bug-dashboard');
       },

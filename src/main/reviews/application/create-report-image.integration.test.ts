@@ -47,7 +47,7 @@ describe('createReportImage', () => {
 
     const act = () => createReportImage(dependencies, project.id, { name: 'notes.png', bytes: Uint8Array.from(Buffer.from('# Notes')) });
 
-    assert.throws(act, { text: { key: 'Only PNG, JPEG, GIF and WebP images can go in the report.', params: {} } });
+    assert.throws(act, { text: { key: 'errors.review.unsupportedImage', params: {} } });
     assert.equal(fs.existsSync(path.join(reviewsPath, 'functional-review')), false);
   });
 
@@ -56,6 +56,6 @@ describe('createReportImage', () => {
 
     const act = () => createReportImage(dependencies, project.id, { name: 'diagram.svg', bytes: PNG_BYTES });
 
-    assert.throws(act, { text: { key: 'Only PNG, JPEG, GIF and WebP images can go in the report.', params: {} } });
+    assert.throws(act, { text: { key: 'errors.review.unsupportedImage', params: {} } });
   });
 });

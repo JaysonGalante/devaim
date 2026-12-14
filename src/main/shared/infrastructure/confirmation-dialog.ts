@@ -1,5 +1,5 @@
 import { type BrowserWindow, dialog } from 'electron';
-import type { TranslatableText } from '#shared/errors.ts';
+import { type TranslatableText, text } from '#shared/errors.ts';
 
 export interface ConfirmationRequest {
   message: TranslatableText;
@@ -16,7 +16,7 @@ export function createConfirmationDialog(window: BrowserWindow, translateText: (
     async confirm({ message, details = [], confirmLabel }) {
       const { response } = await dialog.showMessageBox(window, {
         type: 'warning',
-        buttons: [translateText(confirmLabel), translateText({ key: 'Cancel', params: {} })],
+        buttons: [translateText(confirmLabel), translateText(text('common.cancel'))],
         defaultId: 1,
         cancelId: 1,
         message: translateText(message),

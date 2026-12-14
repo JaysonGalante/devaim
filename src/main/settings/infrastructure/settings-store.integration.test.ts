@@ -52,12 +52,8 @@ describe('createSettingsStore', () => {
   itParam(
     'refuses to save a secret without a system keychain, with the advice of ${value.platform}',
     [
-      { platform: 'darwin', expectedKey: 'The system keychain is not available: secrets cannot be saved.' },
-      {
-        platform: 'linux',
-        expectedKey:
-          'The system keychain is not available: secrets cannot be saved. On Linux, install and unlock GNOME Keyring or KWallet, then restart devaim.',
-      },
+      { platform: 'darwin', expectedKey: 'errors.settings.keychainUnavailable' },
+      { platform: 'linux', expectedKey: 'errors.settings.keychainUnavailableOnLinux' },
     ] as const,
     ({ platform, expectedKey }) => {
       const { settings } = createStore({ encryption: { ...REVERSIBLE_ENCRYPTION, isAvailable: () => false }, platform });

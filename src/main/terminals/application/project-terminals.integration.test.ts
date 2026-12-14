@@ -68,7 +68,7 @@ describe('startTerminal', () => {
     'marks the project as ${value.status} when its setup ends on its own with code ${value.exitCode}',
     [
       { exitCode: 0, status: 'ready', notificationTitles: [] },
-      { exitCode: 3, status: 'setup-failed', notificationTitles: ['Setup failed'] },
+      { exitCode: 3, status: 'setup-failed', notificationTitles: ['notifications.setupFailed.title'] },
     ],
     async ({ exitCode, status, notificationTitles }) => {
       const { dependencies, project, setupExited } = setUpSetupTerminal(`exit ${exitCode}`);
@@ -95,7 +95,10 @@ describe('startTerminal', () => {
       await startSetup(dependencies, project.id);
       await restartedSetupExited;
 
-      assert.deepEqual(describeSetupOutcome(dependencies, project.id), { status: 'setup-failed', notificationTitles: ['Setup failed'] });
+      assert.deepEqual(describeSetupOutcome(dependencies, project.id), {
+        status: 'setup-failed',
+        notificationTitles: ['notifications.setupFailed.title'],
+      });
     },
   );
 
@@ -133,7 +136,7 @@ describe('startTerminal', () => {
 
       const act = () => startTerminal(dependencies, { projectId: project.id, kind, cols: 80, rows: 24 });
 
-      await assert.rejects(act, new UserFacingError('{model} is turned off. Pick another model.', { model: 'anthropic/claude-opus-5-5' }));
+      await assert.rejects(act, new UserFacingError('errors.agents.modelOff', { model: 'anthropic/claude-opus-5-5' }));
       assert.deepEqual({ launches, alignedSessionIds }, { launches: [], alignedSessionIds: [] });
     },
   );
@@ -162,7 +165,7 @@ describe('startTerminal', () => {
 
     const act = () => startTerminal(dependencies, { projectId: project.id, kind: 'agent', cols: 80, rows: 24 });
 
-    await assert.rejects(act, new UserFacingError('{model} is turned off. Pick another model.', { model: 'opencode/big-pickle' }));
+    await assert.rejects(act, new UserFacingError('errors.agents.modelOff', { model: 'opencode/big-pickle' }));
     assert.deepEqual(launches, []);
   });
 

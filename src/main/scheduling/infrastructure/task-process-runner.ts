@@ -41,7 +41,7 @@ export function createTaskProcessRunner({
 
     start({ taskId, args, cwd, configContent, logPath, notice }, onFinish) {
       if (isClosed) throw new QuitInProgressError();
-      if (runs.has(taskId)) throw new UserFacingError('This task is already running.');
+      if (runs.has(taskId)) throw new UserFacingError('errors.scheduling.alreadyRunning');
       fs.mkdirSync(path.dirname(logPath), { recursive: true });
       const logStream = fs.createWriteStream(logPath);
       if (notice) logStream.write(`${translateText(notice)}\n\n`);

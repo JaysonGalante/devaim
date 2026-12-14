@@ -40,9 +40,9 @@ export async function startApp(root: HTMLElement): Promise<void> {
     { class: 'welcome' },
     h('img', { class: 'welcome-logo', src: logoUrl, alt: '' }),
     h('h1', {}, 'devaim'),
-    h('p', { class: 'welcome-tagline' }, t('Every ticket, right on target.')),
-    h('p', { class: 'muted' }, t('Turn a GitHub issue or a Trello card into a worktree with its own OpenCode agent.')),
-    buildButton(t('New project'), () => createNewProject(null), { variant: 'primary', size: 'regular' }),
+    h('p', { class: 'welcome-tagline' }, t('app.shell.tagline')),
+    h('p', { class: 'muted' }, t('app.shell.intro')),
+    buildButton(t('common.newProject'), () => createNewProject(null), { variant: 'primary', size: 'regular' }),
   );
   const workspaceHost = h(
     'main',
@@ -148,8 +148,8 @@ export async function startApp(root: HTMLElement): Promise<void> {
 
   async function createFolder(parentId: string | null): Promise<void> {
     const folder = await openFolderNameDialog({
-      title: parentId ? t('New subfolder') : t('New folder'),
-      confirmLabel: t('Create folder'),
+      title: parentId ? t('projects.folders.newSubfolder') : t('projects.folders.newFolder'),
+      confirmLabel: t('projects.folders.createFolder'),
       save: (name) => devaim.createFolder({ name, parentId }),
     });
     if (!folder) return;
@@ -160,8 +160,8 @@ export async function startApp(root: HTMLElement): Promise<void> {
 
   async function renameFolder(folder: ProjectFolder): Promise<void> {
     const renamedFolder = await openFolderNameDialog({
-      title: t('Rename folder'),
-      confirmLabel: t('Rename'),
+      title: t('projects.folders.renameFolder'),
+      confirmLabel: t('projects.folders.rename'),
       initialName: folder.name,
       save: (name) => devaim.updateFolder(folder.id, { name }),
     });
@@ -211,7 +211,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
   async function chooseDestination(item: SidebarItem): Promise<void> {
     const isFolder = item.kind === 'folder';
     await openMoveDialog({
-      title: isFolder ? t('Move the folder') : t('Move the project'),
+      title: isFolder ? t('projects.folders.moveFolder') : t('projects.folders.moveProject'),
       folders: appState.folders,
       currentFolderId: isFolder
         ? (appState.folders.find((folder) => folder.id === item.id)?.parentId ?? null)

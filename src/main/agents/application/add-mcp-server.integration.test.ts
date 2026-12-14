@@ -39,7 +39,7 @@ describe('addMcpServer', () => {
     assert.deepEqual(
       { problem, config: readConfig() },
       {
-        problem: { field: 'name', message: { key: 'The OpenCode config already has a server named {name}.', params: { name: 'sentry' } } },
+        problem: { field: 'name', message: { key: 'errors.connectors.nameTaken', params: { name: 'sentry' } } },
         config,
       },
     );
@@ -59,13 +59,13 @@ describe('addMcpServer', () => {
       {
         label: 'the config has comments',
         breakConfig: (configPath: string) => fs.writeFileSync(configPath, '{\n  // mine\n}\n'),
-        expectedKey: '{path} has comments, so devaim did not change it. Add this entry under "mcp" by hand: {entry}',
+        expectedKey: 'errors.connectors.commentedConfig',
         expectedError: undefined,
       },
       {
         label: 'devaim cannot read the config',
         breakConfig: (configPath: string) => fs.chmodSync(configPath, 0o000),
-        expectedKey: 'devaim could not edit {path} ({error}). Add this entry under "mcp" by hand: {entry}',
+        expectedKey: 'errors.connectors.configNotEdited',
         expectedError: "EACCES: permission denied, open '{path}'",
       },
     ],
