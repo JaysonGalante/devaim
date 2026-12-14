@@ -18,7 +18,7 @@ jobs:
   publish:
     name: Build the installers and publish the release of the version on main
     if: github.ref == 'refs/heads/main'
-    runs-on: macos-14
+    runs-on: macos-latest
     env:
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
     steps:
