@@ -4,6 +4,10 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Fixed
+
+- macOS no longer says that devaim is damaged when you download it from a release. The first time you open it, click **Open Anyway** in **System Settings → Privacy & Security**: **Help → Getting started** shows the steps.
+
 ## [0.2.0] - 2026-12-14
 
 ### Added

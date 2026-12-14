@@ -30,7 +30,14 @@ On macOS (Apple silicon):
 
 1. Download `devaim-<version>-arm64.dmg` from the [latest release](../../releases/latest).
 2. Open the DMG and drag **devaim** to **Applications**.
-3. The app is not signed or notarized yet. The first time, right-click **devaim** in **Applications**, choose **Open**, then confirm.
+3. Open **devaim** from **Applications**. devaim is not notarized by Apple, so the first time macOS says it cannot verify the app. Click **Done**, then open **System Settings → Privacy & Security**, scroll down to **Security** and click **Open Anyway** next to the message about devaim. macOS asks again: click **Open Anyway**, then enter your password. **Open Anyway** shows for about an hour after you try to open devaim.
+4. After an update, macOS may ask for your password so that devaim can read its saved tokens in **devaim Safe Storage**: click **Always Allow**.
+
+If macOS says that devaim **is damaged and can't be opened** (v0.2.0 and older), close the message without moving devaim to the Trash, run this command in Terminal, then open devaim again. It removes the download flag from devaim only.
+
+```sh
+xattr -dr com.apple.quarantine /Applications/devaim.app
+```
 
 On Ubuntu (24.04, x64):
 

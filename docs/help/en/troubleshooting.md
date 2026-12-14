@@ -22,4 +22,4 @@
 
 **The agent does not see my memories.** Turn on **Share my memories with the agents** in **Settings → Memories**, then restart the agent.
 
-**macOS refuses to open devaim.** The app is not notarized yet. Right-click devaim in **Applications**, choose **Open**, then confirm.
+**macOS refuses to open devaim.** devaim is not notarized by Apple. Open **System Settings → Privacy & Security**, click **Open Anyway** next to the message about devaim, then confirm with your password: **Install on macOS** in **Getting started** shows each step. If macOS says that devaim is damaged (v0.2.0 and older), run `xattr -dr com.apple.quarantine /Applications/devaim.app` in Terminal, then open devaim again.

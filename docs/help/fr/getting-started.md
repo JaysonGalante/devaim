@@ -37,6 +37,22 @@ devaim crée le worktree depuis `origin/<branche de base>`, lance la commande d'
 
 Chaque worktree a un dossier `.devaim/`, ignoré par git. Il contient le ticket, le brief de l'agent, les rapports et les fichiers de statut qu'affichent les tableaux de bord.
 
+## Installer sur macOS
+
+devaim fonctionne sur macOS avec une puce Apple. Téléchargez le `-arm64.dmg` de la [dernière version](https://github.com/JaysonGalante/devaim/releases/latest), ouvrez-le, faites glisser **devaim** dans **Applications**, puis ouvrez-le depuis ce dossier. devaim n'est pas notarisé par Apple, donc la première fois, macOS indique qu'il ne peut pas vérifier l'app :
+
+1. Cliquez sur **Terminé**.
+2. Ouvrez **Réglages Système → Confidentialité et sécurité**, faites défiler jusqu'à **Sécurité** et cliquez sur **Ouvrir quand même** à côté du message sur devaim.
+3. macOS redemande : cliquez sur **Ouvrir quand même**, puis saisissez votre mot de passe.
+
+**Ouvrir quand même** reste proposé environ une heure après votre tentative d'ouverture. Après une mise à jour, macOS peut demander votre mot de passe pour que devaim lise ses jetons enregistrés : cliquez sur **Toujours autoriser**.
+
+Si macOS indique que devaim est endommagé (v0.2.0 et versions antérieures), fermez le message sans placer devaim dans la corbeille, lancez cette commande dans le Terminal, puis rouvrez devaim. Elle retire l'indicateur de téléchargement de devaim uniquement.
+
+```sh
+xattr -dr com.apple.quarantine /Applications/devaim.app
+```
+
 ## Installer sur Ubuntu
 
 devaim fonctionne sur Ubuntu 24.04 (x64). Installez le `.deb` de la [dernière version](https://github.com/JaysonGalante/devaim/releases/latest) avec `sudo apt install ./devaim_<version>_amd64.deb`. devaim garde vos jetons dans le trousseau du système : GNOME Keyring ou KWallet doit être installé et déverrouillé. La Google Cloud CLI s'installe avec snap et Ollama avec son script officiel : les deux demandent votre mot de passe dans le terminal.

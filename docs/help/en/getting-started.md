@@ -37,6 +37,22 @@ devaim creates the worktree from `origin/<base branch>`, runs the setup command 
 
 Each worktree has a `.devaim/` folder, ignored by git. It holds the issue, the brief of the agent, the reports and the status files that the dashboards show.
 
+## Install on macOS
+
+devaim runs on macOS with Apple silicon. Download the `-arm64.dmg` of the [latest release](https://github.com/JaysonGalante/devaim/releases/latest), open it, drag **devaim** to **Applications**, then open it from there. devaim is not notarized by Apple, so the first time macOS says it cannot verify the app:
+
+1. Click **Done**.
+2. Open **System Settings → Privacy & Security**, scroll down to **Security** and click **Open Anyway** next to the message about devaim.
+3. macOS asks again: click **Open Anyway**, then enter your password.
+
+**Open Anyway** shows for about an hour after you try to open devaim. After an update, macOS may ask for your password so that devaim can read its saved tokens: click **Always Allow**.
+
+If macOS says that devaim is damaged (v0.2.0 and older), close the message without moving devaim to the Trash, run this command in Terminal, then open devaim again. It removes the download flag from devaim only.
+
+```sh
+xattr -dr com.apple.quarantine /Applications/devaim.app
+```
+
 ## Install on Ubuntu
 
 devaim runs on Ubuntu 24.04 (x64). Install the `.deb` of the [latest release](https://github.com/JaysonGalante/devaim/releases/latest) with `sudo apt install ./devaim_<version>_amd64.deb`. devaim keeps your tokens in the system keyring, so GNOME Keyring or KWallet must be installed and unlocked. The Google Cloud CLI installs with snap and Ollama with its official script: both ask for your password in the terminal.
