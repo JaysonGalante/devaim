@@ -1,0 +1,24 @@
+#!/bin/bash
+describe_arguments() {
+  local server='the shared background service' session='a new session' model='' auto='no' previous='' argument
+  for argument in "$@"; do
+    [ "$argument" = '--standalone' ] && server='a private server (--standalone)'
+    [ "$argument" = '--auto' ] && auto='yes'
+    [ "$previous" = '--session' ] && session="session $argument"
+    [ "$previous" = '--model' ] && model="$argument"
+    previous="$argument"
+  done
+  printf 'Runs on %s\n' "$server"
+  [ "$1" = 'run' ] || printf 'Opens %s\n' "$session"
+  printf 'Model: %s\n' "${model:-$(node -e 'console.log(JSON.parse(process.env.OPENCODE_CONFIG_CONTENT ?? "{}").agents?.build?.model ?? "none")')}"
+  printf 'Auto-approves permissions: %s\n' "$auto"
+}
+case "$1" in
+  serve | api | session | auth | mcp) exec "$(dirname "$0")/../../../test/support/bin/opencode" "$@" ;;
+  run) describe_arguments "$@" ;;
+  *)
+    describe_arguments "$@"
+    node -e 'console.log(`Plugins: ${(JSON.parse(process.env.OPENCODE_CONFIG_CONTENT ?? "{}").plugins ?? []).map((url) => url.split("/").at(-1)).join(", ") || "none"}`)'
+    while IFS= read -r line; do :; done
+    ;;
+esac

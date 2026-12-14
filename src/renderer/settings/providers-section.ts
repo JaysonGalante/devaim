@@ -1,16 +1,17 @@
 import { devaim } from '#renderer/shared/api.ts';
 import { type Child, buildButton, buildCard, buildPill, h, renderLoaded, setChildren } from '#renderer/shared/dom.ts';
-import { formatError } from '#renderer/shared/format.ts';
+import { formatError, translateText } from '#renderer/shared/format.ts';
 import { t } from '#renderer/shared/i18n.ts';
 import { createInlineTerminal } from '#renderer/shared/inline-terminal.ts';
 import { fetchModels } from '#renderer/shared/model-catalog.ts';
 import type { Panel } from '#renderer/shared/panel.ts';
-import type { ModelProvider, VertexStatus } from '#shared/contract';
+import type { ModelProvider, ModelProviderList, VertexStatus } from '#shared/contract';
 import type { SettingsContext } from './settings-context.ts';
 
 export function createProvidersSection(context: SettingsContext): Panel {
   const vertexArea = h('div');
   const errorArea = h('p', { class: 'form-error', role: 'alert', hidden: true });
+  const warningArea = h('p', { class: 'banner banner-inline', role: 'status', hidden: true });
   const grid = h('div', { class: 'provider-grid' });
   const terminal = createInlineTerminal({ onExit: refresh });
   const element = h(
@@ -29,6 +30,7 @@ export function createProvidersSection(context: SettingsContext): Panel {
     terminal.element,
     h('h3', { class: 'settings-subtitle' }, t('Other providers')),
     errorArea,
+    warningArea,
     grid,
   );
   return { element, onShow: refresh };
@@ -119,10 +121,12 @@ export function createProvidersSection(context: SettingsContext): Panel {
     );
   }
 
-  function loadProviders(load: () => Promise<ModelProvider[]>): void {
-    renderLoaded(grid, load, (providers) =>
-      providers.filter((provider) => provider.connectMethod !== 'google-cloud').map(buildProviderCard),
-    );
+  function loadProviders(load: () => Promise<ModelProviderList>): void {
+    renderLoaded(grid, load, ({ providers, warning }) => {
+      warningArea.textContent = warning ? translateText(warning) : '';
+      warningArea.hidden = !warning;
+      return providers.filter((provider) => provider.connectMethod !== 'google-cloud').map(buildProviderCard);
+    });
   }
 
   function buildProviderCard(provider: ModelProvider): HTMLElement {
@@ -176,11 +180,11 @@ export function createProvidersSection(context: SettingsContext): Panel {
     return [];
   }
 
-  async function runProviderAction(action: () => Promise<ModelProvider[]>): Promise<void> {
+  async function runProviderAction(action: () => Promise<ModelProviderList>): Promise<void> {
     errorArea.hidden = true;
     try {
-      const providers = await action();
-      loadProviders(async () => providers);
+      const providerList = await action();
+      loadProviders(async () => providerList);
       fetchModels({ refresh: true }).catch(() => {});
     } catch (error) {
       errorArea.textContent = formatError(error);

@@ -12,6 +12,7 @@ export function createOpencodeConfigTarget(configDir: string): OpencodeConfigTar
     path.join(configDir, 'opencode.json');
 
   return {
+    findConfigPath,
     readConfig() {
       const content = readTextFile(findConfigPath());
       if (content === null) return { $schema: 'https://opencode.ai/config.json' };

@@ -12,4 +12,21 @@ describe('model providers', () => {
 
     await devaim.page.getByText('Connected', { exact: true }).waitFor();
   });
+
+  it('keeps the provider cards and says why when OpenCode cannot list its sign-ins', async () => {
+    const devaim = await launchDevaim({ environment: { DEVAIM_OPENCODE_BIN: '/nonexistent/opencode' } });
+    after(() => devaim.close());
+    await devaim.page.getByRole('button', { name: 'Settings', exact: true }).click();
+
+    await devaim.page.getByRole('navigation', { name: 'Settings sections' }).getByRole('button', { name: 'Model providers' }).click();
+
+    await devaim.page
+      .getByRole('status')
+      .getByText(/^OpenCode did not list its sign-ins/)
+      .waitFor();
+    await devaim.page
+      .locator('.provider-card', { has: devaim.page.getByRole('heading', { name: 'Claude API', exact: true }) })
+      .getByRole('button', { name: 'Paste key from clipboard' })
+      .waitFor();
+  });
 });

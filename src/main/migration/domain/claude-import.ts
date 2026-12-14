@@ -38,18 +38,6 @@ export function buildPermissionRules({ allow, deny }: { allow: string[]; deny: s
   return rules;
 }
 
-export function mergeMissingEntries<Value>(
-  existing: Record<string, Value>,
-  additions: Record<string, Value>,
-): { merged: Record<string, Value>; addedCount: number; skippedCount: number } {
-  const newKeys = Object.keys(additions).filter((key) => !(key in existing));
-  return {
-    merged: { ...existing, ...Object.fromEntries(newKeys.map((key) => [key, additions[key] as Value])) },
-    addedCount: newKeys.length,
-    skippedCount: Object.keys(additions).length - newKeys.length,
-  };
-}
-
 export function convertClaudeAgent(content: string): string {
   const frontmatter = content.match(FRONTMATTER)?.[1] ?? '';
   const description = frontmatter.match(/^description:\s*(.+)$/m)?.[1]?.trim() ?? 'Imported from Claude Code';

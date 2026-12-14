@@ -1,48 +1,83 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { describe } from 'node:test';
+import { describe, it } from 'node:test';
+import { pathToFileURL } from 'node:url';
 import { itParam } from '#test-support/it-param.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
 import { parseAgentEvent } from '../domain/agent-event.ts';
 import { writeAgentEventPlugin } from './agent-event-plugin.ts';
 
-const QUOTA_ERROR = {
-  type: 'session.error',
-  properties: { sessionID: 'ses_main', error: { name: 'APIError', data: { message: 'Quota exceeded' } } },
-};
-const IDLE = { type: 'session.idle', properties: { sessionID: 'ses_main' } };
+interface OpencodeEvent {
+  type: string;
+  data: Record<string, unknown>;
+}
 
-async function loadPluginHooks(projectDirectory: string) {
-  const pluginUrl = writeAgentEventPlugin(path.join(createTemporaryDirectory(), 'devaim-agent-events.js'));
-  const { DevaimAgentEvents } = (await import(pluginUrl)) as {
-    DevaimAgentEvents(context: { directory: string }): Promise<{ event(input: { event: unknown }): Promise<void> }>;
-  };
-  return DevaimAgentEvents({ directory: projectDirectory });
+interface PluginDefinition {
+  id: string;
+  setup(context: unknown): () => void;
+}
+
+const SUCCEEDED = { type: 'session.execution.succeeded', data: { sessionID: 'ses_main' } };
+const QUOTA_FAILURE = {
+  type: 'session.execution.failed',
+  data: { sessionID: 'ses_main', error: { type: 'provider.auth', message: 'Quota exceeded', status: 401 } },
+};
+const STEP_FAILURE = {
+  type: 'session.step.failed',
+  data: { sessionID: 'ses_main', error: { type: 'provider.auth', message: 'Retrying' } },
+};
+
+async function loadPlugin(): Promise<PluginDefinition> {
+  const pluginDirectory = path.join(createTemporaryDirectory(), 'devaim-agent-events');
+  writeAgentEventPlugin(pluginDirectory);
+  const pluginModule = (await import(pathToFileURL(path.join(pluginDirectory, 'index.js')).href)) as { default: PluginDefinition };
+  return pluginModule.default;
+}
+
+async function runPlugin(plugin: PluginDefinition, projectDirectory: string, events: OpencodeEvent[]): Promise<void> {
+  let markDrained = () => {};
+  const drained = new Promise<void>((resolve) => (markDrained = resolve));
+  async function* subscribe({ types }: { types?: string[] }) {
+    try {
+      yield* events.filter((event) => !types || types.includes(event.type));
+    } finally {
+      markDrained();
+    }
+  }
+  const cleanUp = plugin.setup({ location: { directory: projectDirectory }, event: { subscribe } });
+  await drained;
+  cleanUp();
 }
 
 describe('writeAgentEventPlugin', () => {
+  it('writes a plugin that OpenCode 2 loads by its id', async () => {
+    const plugin = await loadPlugin();
+
+    assert.equal(plugin.id, 'devaim.agent-events');
+  });
+
   itParam(
     'writes ${value.expected.type} when OpenCode sends ${value.label}',
     [
-      { label: 'an idle event', events: [IDLE], expected: { type: 'idle', sessionId: 'ses_main', message: '' } },
+      { label: 'a finished run', events: [SUCCEEDED], expected: { type: 'idle', sessionId: 'ses_main', message: '' } },
       {
-        label: 'an error, then an idle event',
-        events: [QUOTA_ERROR, IDLE],
+        label: 'a failed run',
+        events: [STEP_FAILURE, QUOTA_FAILURE],
         expected: { type: 'error', sessionId: 'ses_main', message: 'Quota exceeded' },
       },
       {
-        label: 'an idle event after an earlier error',
-        events: [QUOTA_ERROR, IDLE, IDLE],
+        label: 'a finished run after a failed one',
+        events: [QUOTA_FAILURE, SUCCEEDED],
         expected: { type: 'idle', sessionId: 'ses_main', message: '' },
       },
     ],
     async ({ events, expected }) => {
       const projectDirectory = createTemporaryDirectory();
       fs.mkdirSync(path.join(projectDirectory, '.devaim'));
-      const hooks = await loadPluginHooks(projectDirectory);
+      const plugin = await loadPlugin();
 
-      for (const event of events) await hooks.event({ event });
+      await runPlugin(plugin, projectDirectory, events);
 
       const agentEvent = parseAgentEvent(fs.readFileSync(path.join(projectDirectory, '.devaim', 'agent-event.json'), 'utf8'));
       assert.deepEqual({ type: agentEvent?.type, sessionId: agentEvent?.sessionId, message: agentEvent?.message }, expected);

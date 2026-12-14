@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { appendImportedInstructions, buildPermissionRules, convertClaudeAgent, mergeMissingEntries } from './claude-import.ts';
+import { appendImportedInstructions, buildPermissionRules, convertClaudeAgent } from './claude-import.ts';
 
 describe('buildPermissionRules', () => {
   it('converts Bash permission rules, deny winning over allow', () => {
@@ -9,14 +9,6 @@ describe('buildPermissionRules', () => {
     const rules = buildPermissionRules(permissions);
 
     assert.deepEqual(rules, { 'git status *': 'allow', 'npm test': 'allow', 'git push *': 'deny' });
-  });
-});
-
-describe('mergeMissingEntries', () => {
-  it('adds only the missing entries', () => {
-    const result = mergeMissingEntries({ a: 1 }, { a: 2, b: 3 });
-
-    assert.deepEqual(result, { merged: { a: 1, b: 3 }, addedCount: 1, skippedCount: 1 });
   });
 });
 

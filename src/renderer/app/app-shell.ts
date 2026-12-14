@@ -70,6 +70,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
   startDevaimFileFeed();
   fetchModels().catch(() => {});
   devaim.onProjectUpdated(handleProjectUpdated);
+  devaim.onSettingsUpdated((settings) => (appState.settings = settings));
   select(findInitialSelection());
 
   function findInitialSelection(): Selection {

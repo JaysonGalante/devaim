@@ -4,6 +4,7 @@ import { type BrowserWindow, app, clipboard, powerMonitor, safeStorage, shell } 
 import type { AppNotification, DevaimEvents, Project, ProjectFolder, ScheduledTask, SkillSync } from '#shared/contract';
 import type { TranslatableText } from '#shared/errors.ts';
 import { translate } from '#shared/i18n/translate.ts';
+import { resolveOpencodeConfigDirectory } from './agents/domain/opencode-config-directory.ts';
 import { createAgentInstructionsFile } from './agents/infrastructure/agent-instructions-file.ts';
 import { createConfluenceMirror } from './confluence/infrastructure/confluence-mirror.ts';
 import { createClaudeCli } from './integrations/claude-cli.ts';
@@ -141,7 +142,7 @@ export function createDependencies({
       runningAppImagePath: process.env.APPIMAGE ?? null,
     }),
     installTarget: { platform: process.platform, isAppImage: process.platform === 'linux' && Boolean(process.env.APPIMAGE) },
-    agentEventPluginUrl: writeAgentEventPlugin(userDataPath('opencode-plugins', 'devaim-agent-events.js')),
+    agentEventPluginUrl: writeAgentEventPlugin(userDataPath('opencode-plugins', 'devaim-agent-events')),
     projects,
     folders: createJsonCollection<ProjectFolder>({
       filePath: () => userDataPath('folders.json'),
@@ -163,6 +164,7 @@ export function createDependencies({
       binaryPath: opencodeBinaryPath,
       logDirectory: () => userDataPath('task-runs'),
       environment: providerEnvironment,
+      translateText,
     }),
     googleCloud,
     clipboard: { readText: () => clipboard.readText() },
@@ -173,6 +175,6 @@ export function createDependencies({
     confirmation: createConfirmationDialog(window, translateText),
     accounts: { claude, github, trello, figma, fetchGoogleCloudAccounts: googleCloud.fetchAccounts },
     importSource: createClaudeCodeSource({ homedir: system.homedir, readMcpServers: claude.readMcpServers }),
-    opencodeConfig: createOpencodeConfigTarget(path.join(system.homedir, '.config', 'opencode')),
+    opencodeConfig: createOpencodeConfigTarget(resolveOpencodeConfigDirectory(system.homedir, process.env)),
   };
 }

@@ -197,12 +197,15 @@ export const scenario: ReviewScenario = {
     {
       name: 'Ctrl+Tab leaves a terminal of Settings',
       steps:
-        'Open **Settings → Connectors** and click **Add an MCP server**. When the command ends, with the focus in its terminal, press Ctrl+Tab.',
+        'Open **Settings → Model providers** and click **Sign in** on the ChatGPT card. When the command ends, with the focus in its terminal, press Ctrl+Tab.',
       expected: 'The focus goes to **Restart**, the next control, under the terminal, and shows its focus ring.',
       isIssueTest: true,
       async run({ devaim, capture }) {
-        await openSettingsSection(devaim, 'Connectors');
-        await devaim.page.getByRole('button', { name: 'Add an MCP server' }).click();
+        await openSettingsSection(devaim, 'Model providers');
+        await devaim.page
+          .locator('.provider-card', { has: devaim.page.getByRole('heading', { name: 'ChatGPT', exact: true }) })
+          .getByRole('button', { name: 'Sign in', exact: true })
+          .click();
         const settingsTerminal = devaim.page.locator('.inline-terminal-block:not([hidden])');
         await settingsTerminal.getByText('The process ended with code 0.').waitFor();
         await settingsTerminal.locator('.xterm-helper-textarea').focus();

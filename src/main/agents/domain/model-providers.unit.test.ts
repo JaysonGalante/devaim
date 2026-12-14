@@ -3,11 +3,13 @@ import { describe, it } from 'node:test';
 import { itParam } from '#test-support/it-param.ts';
 import { buildModelProviders } from './model-providers.ts';
 
-const CONNECTED_STATE = {
-  credentials: { openai: { type: 'oauth' }, mistralai: { type: 'api' } },
+const CONNECTED_STATE: Parameters<typeof buildModelProviders>[0] = {
+  accounts: [
+    { id: 'openai', name: 'OpenAI', connections: [{ type: 'credential', id: 'cred_chatgpt', method: 'oauth' }] },
+    { id: 'mistralai', name: 'Mistral (custom)', connections: [{ type: 'credential', id: 'cred_mistral', method: 'key' }] },
+    { id: 'google', name: 'Google', connections: [{ type: 'env', name: 'GEMINI_API_KEY' }] },
+  ],
   savedKeyProviderIds: ['anthropic'],
-  catalog: { google: { env: ['GEMINI_API_KEY'] }, mistralai: { name: 'Mistral (custom)' } },
-  environment: { GEMINI_API_KEY: 'x' },
   isVertexConnected: true,
 };
 
@@ -45,7 +47,7 @@ describe('buildModelProviders', () => {
     );
   });
 
-  it('lists the other connected providers last, with their catalog name', () => {
+  it('lists the other providers signed in to OpenCode last, with their OpenCode name', () => {
     const providers = buildModelProviders(CONNECTED_STATE);
 
     assert.deepEqual(providers.at(-1), {

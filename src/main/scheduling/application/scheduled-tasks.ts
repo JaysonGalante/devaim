@@ -1,5 +1,7 @@
 import crypto from 'node:crypto';
 import { type AgentConfigDependencies, buildSharedConfigContent } from '#main/agents/application/agent-config.ts';
+import { fetchModelCatalog } from '#main/agents/application/agent-services.ts';
+import { isVariantOffered } from '#main/agents/domain/model-catalog.ts';
 import { type NotificationDependencies, notifyUser } from '#main/notifications/application/notify-user.ts';
 import { buildScheduledRunNotificationDraft } from '#main/notifications/domain/notification.ts';
 import type { ProjectRepository } from '#main/projects/application/ports.ts';
@@ -7,7 +9,7 @@ import type { Confirmation } from '#main/shared/infrastructure/confirmation-dial
 import type { Collection } from '#main/shared/infrastructure/json-collection.ts';
 import type { Notify } from '#main/terminals/application/project-terminals.ts';
 import type { ScheduledTask, TaskFields, TaskView } from '#shared/contract';
-import { UserFacingError, text } from '#shared/errors.ts';
+import { type TranslatableText, UserFacingError, text } from '#shared/errors.ts';
 import { assertTaskFields, buildRunArgs, buildScheduledTask, buildTaskView, findDueRun, isRescheduled } from '../domain/scheduled-task.ts';
 
 const CHECK_INTERVAL_MS = 30 * 1000;
@@ -17,7 +19,7 @@ export type TaskRepository = Collection<ScheduledTask>;
 export interface TaskProcessRunner {
   isRunning(taskId: string): boolean;
   start(
-    request: { taskId: string; args: string[]; cwd: string; configContent: string; logPath: string },
+    request: { taskId: string; args: string[]; cwd: string; configContent: string; logPath: string; notice: TranslatableText | null },
     onFinish: (exitCode: number | null, errorMessage?: string) => void,
   ): void;
   buildLogPath(taskId: string, startedAt: string): string;
@@ -65,14 +67,20 @@ export async function runTask(dependencies: TaskDependencies, taskId: string): P
   const startedAt = new Date().toISOString();
   const logPath = taskProcesses.buildLogPath(taskId, startedAt);
   const configContent = await buildSharedConfigContent(dependencies);
+  const { variant, notice } = await findRunVariant(dependencies, task);
   const cwd = task.projectId ? projects.fetch(task.projectId).worktreePath : settings.fetch().repoPath;
 
-  taskProcesses.start({ taskId, args: buildRunArgs(task), cwd, configContent, logPath }, (exitCode, errorMessage) => {
-    const status = errorMessage || exitCode !== 0 ? 'failed' : 'succeeded';
-    const finishedTask = tasks.update(taskId, { lastRun: { status, startedAt, finishedAt: new Date().toISOString(), exitCode, logPath } });
-    notifyTask(dependencies, finishedTask);
-    notifyUserOfRunEnd(dependencies, finishedTask);
-  });
+  taskProcesses.start(
+    { taskId, args: buildRunArgs({ ...task, variant }), cwd, configContent, logPath, notice },
+    (exitCode, errorMessage) => {
+      const status = errorMessage || exitCode !== 0 ? 'failed' : 'succeeded';
+      const finishedTask = tasks.update(taskId, {
+        lastRun: { status, startedAt, finishedAt: new Date().toISOString(), exitCode, logPath },
+      });
+      notifyTask(dependencies, finishedTask);
+      notifyUserOfRunEnd(dependencies, finishedTask);
+    },
+  );
   notifyTask(dependencies, tasks.update(taskId, { lastRun: { status: 'running', startedAt, logPath } }));
 }
 
@@ -86,6 +94,19 @@ export function startTaskScheduler(dependencies: TaskDependencies): NodeJS.Timeo
   const check = () => runDueTasks(dependencies);
   check();
   return setInterval(check, CHECK_INTERVAL_MS);
+}
+
+async function findRunVariant(
+  dependencies: TaskDependencies,
+  { model, variant }: ScheduledTask,
+): Promise<{ variant: string | null; notice: TranslatableText | null }> {
+  if (!model || !variant) return { variant, notice: null };
+  const models = await fetchModelCatalog(dependencies, { refresh: false }).catch(() => []);
+  if (isVariantOffered(models, model, variant)) return { variant, notice: null };
+  return {
+    variant: null,
+    notice: text('devaim ran this task without the effort {variant}, which {model} does not offer.', { variant, model }),
+  };
 }
 
 function runDueTasks(dependencies: TaskDependencies): void {

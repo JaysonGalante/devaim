@@ -1,12 +1,16 @@
 import path from 'node:path';
 import { BrowserWindow, app, shell } from 'electron';
+import { migrateLegacyModelIds } from './agents/application/legacy-model-ids.ts';
+import { clearStaleVariants } from './agents/application/stale-variants.ts';
 import { createAppSettings, createDependencies } from './composition-root.ts';
 import { buildInvokeHandlers } from './interface/invoke-handlers.ts';
 import { registerIpc } from './interface/register-ipc.ts';
 import { startTaskScheduler } from './scheduling/application/scheduled-tasks.ts';
+import { buildTaskView } from './scheduling/domain/scheduled-task.ts';
 import { applyThemeSource, computeWindowBackgroundColor } from './settings/infrastructure/window-theme.ts';
 import { startCoreSkillSync } from './skills/application/sync-core-skills.ts';
 import { isWebUrl } from './shared/infrastructure/external-url.ts';
+import { buildOpencodeBinaryPath } from './shared/infrastructure/opencode-binary-path.ts';
 import { loadLoginShellPath } from './shared/infrastructure/system.ts';
 import { buildTitleBarOptions } from './shared/infrastructure/title-bar.ts';
 import { buildUnpackedAppPath } from './shared/infrastructure/unpacked-app-path.ts';
@@ -26,6 +30,14 @@ Promise.all([app.whenReady(), waitForStartRelease()]).then(() => {
   applyThemeSource(settings.fetchTheme());
   const window = createMainWindow();
   const dependencies = createDependencies({ window, settings, opencodeBinaryPath: resolveOpencodeBinary() });
+  migrateLegacyModelIds(dependencies);
+  clearStaleVariants(dependencies)
+    .then(({ settings: clearedSettings, projects, tasks }) => {
+      if (clearedSettings) dependencies.notify('settingsUpdated', clearedSettings);
+      for (const project of projects) dependencies.notify('projectUpdated', project);
+      for (const task of tasks) dependencies.notify('taskUpdated', buildTaskView(task, new Date()));
+    })
+    .catch((error: Error) => console.warn(`Could not check the efforts against the models of OpenCode: ${error.message}`));
   registerIpc({
     invokeHandlers: buildInvokeHandlers(dependencies),
     sendHandlers: {
@@ -90,8 +102,5 @@ function createMainWindow(): BrowserWindow {
 
 function resolveOpencodeBinary(): string {
   if (process.env.DEVAIM_OPENCODE_BIN) return process.env.DEVAIM_OPENCODE_BIN;
-  const platformName = process.platform === 'win32' ? 'windows' : process.platform;
-  const binaryName = process.platform === 'win32' ? 'opencode.exe' : 'opencode';
-  const appDirectory = buildUnpackedAppPath(app.getAppPath());
-  return path.join(appDirectory, 'node_modules', `opencode-${platformName}-${process.arch}`, 'bin', binaryName);
+  return buildOpencodeBinaryPath({ appDirectory: buildUnpackedAppPath(app.getAppPath()), platform: process.platform, arch: process.arch });
 }

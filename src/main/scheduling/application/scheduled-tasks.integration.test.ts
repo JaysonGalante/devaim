@@ -5,13 +5,14 @@ import type { AppNotification, Project, ScheduledTask } from '#shared/contract';
 import { createScriptedConfirmation, createTestCollection, createTestSettings, createTestSystem } from '#test-support/fakes.ts';
 import { generateScheduledTask } from '#test-support/generators/scheduled-task.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
-import { startTaskScheduler } from './scheduled-tasks.ts';
+import { runTask, startTaskScheduler } from './scheduled-tasks.ts';
 
 type TaskDependencies = Parameters<typeof startTaskScheduler>[0];
 
 function setUpScheduler({ runningTaskIds = [] as string[] } = {}) {
   const directory = createTemporaryDirectory();
   const startedTaskIds: string[] = [];
+  const startedRuns: Array<{ args: string[]; notice: { key: string } | null }> = [];
   const dependencies = {
     settings: createTestSettings(directory),
     tasks: createTestCollection<ScheduledTask>(directory, 'task'),
@@ -21,17 +22,25 @@ function setUpScheduler({ runningTaskIds = [] as string[] } = {}) {
     notify: () => {},
     confirmation: createScriptedConfirmation(),
     system: createTestSystem(),
-    localModels: { isRunning: async () => false },
+    localModels: { baseUrl: 'http://127.0.0.1:11434', isRunning: async () => false, listModels: async () => [] },
+    opencode: {
+      listModels: async () => [
+        { id: 'anthropic/claude-opus-4-5', name: 'Claude Opus 4.5', providerId: 'anthropic', variants: ['low', 'medium', 'high'] },
+      ],
+    },
     agentInstructions: { write: () => null },
     agentEventPluginUrl: 'file:///plugins/devaim-agent-events.js',
     taskProcesses: {
       isRunning: (taskId: string) => runningTaskIds.includes(taskId),
-      start: ({ taskId }: { taskId: string }) => startedTaskIds.push(taskId),
+      start: ({ taskId, args, notice }: { taskId: string; args: string[]; notice: { key: string } | null }) => {
+        startedTaskIds.push(taskId);
+        startedRuns.push({ args, notice });
+      },
       buildLogPath: (taskId: string) => `${directory}/${taskId}.log`,
       readLogTail: () => null,
     },
   } as unknown as TaskDependencies;
-  return { dependencies, startedTaskIds };
+  return { dependencies, startedTaskIds, startedRuns };
 }
 
 async function runSchedulerOnce(dependencies: TaskDependencies): Promise<void> {
@@ -85,5 +94,20 @@ describe('startTaskScheduler', () => {
 
     assert.equal(dependencies.tasks.fetch(task.id).lastRun?.status, 'running');
     assert.deepEqual(dependencies.notifications.fetchAll(), []);
+  });
+});
+
+describe('runTask', () => {
+  it('runs without an effort that the model no longer offers in OpenCode 2, and says so in the log', async () => {
+    const { dependencies, startedRuns } = setUpScheduler();
+    const task = generateScheduledTask({ name: 'Monday release', model: 'anthropic/claude-opus-4-5', variant: 'max' });
+    dependencies.tasks.insert(task);
+
+    await runTask(dependencies, task.id);
+
+    assert.deepEqual(
+      startedRuns.map(({ args, notice }) => ({ model: args[args.indexOf('--model') + 1], notice: notice?.key })),
+      [{ model: 'anthropic/claude-opus-4-5', notice: 'devaim ran this task without the effort {variant}, which {model} does not offer.' }],
+    );
   });
 });

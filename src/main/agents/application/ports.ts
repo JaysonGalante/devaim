@@ -1,11 +1,12 @@
 import type { ModelInfo, OllamaModel, PullProgress, PullResult } from '#shared/contract';
 import type { ClaudeMcpServer } from '../domain/connectors.ts';
-import type { ProviderCatalogEntry, ProviderCredential } from '../domain/model-providers.ts';
+import type { SessionModel } from '../domain/session-model.ts';
+import type { ProviderAccount } from '../domain/model-providers.ts';
 import type { McpConfig } from '../domain/opencode-config.ts';
 
 export interface OpencodeSession {
   id: string;
-  title: string;
+  title?: string;
   created: number;
   updated: number;
   directory: string;
@@ -18,9 +19,9 @@ export interface OpencodeGateway {
   fetchMcpServers(directory: string): Promise<Record<string, McpConfig>>;
   listSessions(directory: string, count: number): Promise<OpencodeSession[]>;
   deleteSession(sessionId: string, directory: string): Promise<void>;
-  logOut(providerId: string): Promise<void>;
-  readCredentials(): Record<string, ProviderCredential>;
-  readProviderCatalog(): Record<string, ProviderCatalogEntry>;
+  updateSessionModel(sessionId: string, buildModel: (current: SessionModel | null) => SessionModel | null): Promise<SessionModel | null>;
+  listProviderAccounts(): Promise<ProviderAccount[]>;
+  logOut(providerId: string, credentialIds: string[]): Promise<void>;
 }
 
 export interface GoogleCloudGateway {

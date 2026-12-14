@@ -23,3 +23,9 @@
 **L'agent ne voit pas mes mémoires.** Activez **Partager mes mémoires avec les agents** dans **Paramètres → Mémoires**, puis redémarrez l'agent.
 
 **macOS refuse d'ouvrir devaim.** devaim n'est pas notarisé par Apple. Ouvrez **Réglages Système → Confidentialité et sécurité**, cliquez sur **Ouvrir quand même** à côté du message sur devaim, puis confirmez avec votre mot de passe : **Installer sur macOS** dans **Bien démarrer** montre chaque étape. Si macOS indique que devaim est endommagé (v0.2.0 et versions antérieures), lancez `xattr -dr com.apple.quarantine /Applications/devaim.app` dans le Terminal, puis rouvrez devaim.
+
+**Mon OpenCode 1 ne montre pas ce que devaim a fait.** devaim utilise OpenCode 2. OpenCode 1 lit toujours la configuration globale d'OpenCode et liste les sessions de devaim, mais pas les messages écrits par OpenCode 2, ni les connexions faites dans devaim. Passez aussi à OpenCode 2.
+
+**Un modèle de `google-vertex-anthropic` n'est pas disponible.** OpenCode 2 a fusionné ce fournisseur dans `google-vertex`. Au démarrage, devaim déplace les modèles de vos projets, de vos tâches planifiées et de votre configuration globale d'OpenCode. Une session d'agent se déplace aussi quand elle reprend. devaim ne modifie pas une configuration avec des commentaires ni la configuration d'un dépôt : remplacez-y `google-vertex-anthropic/` par `google-vertex/`.
+
+**Un effort est revenu à Par défaut.** OpenCode 2 liste d'autres efforts pour certains modèles. Au démarrage, devaim remet à **Par défaut** un effort que le modèle ne propose plus dans vos projets, vos tâches planifiées et **Paramètres → Langue et agents**, et une session d'agent qui reprend l'abandonne aussi. Choisissez l'un des efforts que la liste **Effort** affiche maintenant.

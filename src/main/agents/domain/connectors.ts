@@ -1,4 +1,5 @@
 import type { ConnectorSummary, McpServerSummary } from '#shared/contract';
+import { MCP_SERVER_NAME_PATTERN } from './mcp-server-draft.ts';
 import type { Connector, McpConfig } from './opencode-config.ts';
 
 export interface ClaudeMcpServer {
@@ -88,8 +89,8 @@ export function buildMcpServerSummaries(
       origin: 'OpenCode' as const,
       type: config.type,
       target: config.type === 'remote' ? config.url : describeCommand(config.command),
-      isEnabled: config.enabled !== false,
-      canAuthenticate: config.type === 'remote',
+      isEnabled: config.disabled !== true,
+      canAuthenticate: config.type === 'remote' && new RegExp(`^${MCP_SERVER_NAME_PATTERN}$`).test(name),
     })),
     ...Object.entries(claudeServers)
       .filter(([name]) => !(name in opencodeServers))

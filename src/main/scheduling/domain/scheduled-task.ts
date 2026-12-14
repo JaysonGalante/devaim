@@ -1,3 +1,5 @@
+import { buildOpencodeArgs } from '#main/agents/domain/opencode-command.ts';
+import { buildModelReference } from '#main/agents/domain/opencode-config.ts';
 import type { ScheduledTask, TaskFields, TaskView } from '#shared/contract';
 import { computeLatestDueRunAt, computeNextRunAt } from './schedule.ts';
 
@@ -39,13 +41,12 @@ export function findDueRun(task: ScheduledTask, now: Date): { dueRunAt: Date; is
 }
 
 export function buildRunArgs(task: ScheduledTask): string[] {
-  return [
+  return buildOpencodeArgs([
     'run',
     '--title',
     `Scheduled: ${task.name}`,
-    ...(task.model ? ['--model', task.model] : []),
-    ...(task.model && task.variant ? ['--variant', task.variant] : []),
+    ...(task.model ? ['--model', buildModelReference(task.model, task.variant)] : []),
     ...(task.isAutoApproved ? ['--auto'] : []),
     task.prompt,
-  ];
+  ]);
 }

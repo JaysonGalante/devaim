@@ -1,8 +1,8 @@
 import type { OpencodeConfigTarget } from '#main/migration/application/import-settings.ts';
-import { mergeMissingEntries } from '#main/migration/domain/claude-import.ts';
 import type { SettingsStore } from '#main/settings/application/ports.ts';
 import type { RecommendedConnectorSummary } from '#shared/contract';
 import { UserFacingError } from '#shared/errors.ts';
+import { mergeMissingMcpServers } from '../domain/global-opencode-config.ts';
 import { RECOMMENDED_CONNECTORS, findRecommendedConnector } from '../domain/recommended-connectors.ts';
 import type { OpencodeGateway } from './ports.ts';
 
@@ -27,7 +27,6 @@ export async function addRecommendedConnector(
   const connector = findRecommendedConnector(connectorId);
   const config = dependencies.opencodeConfig.readConfig();
   if (!config) throw new UserFacingError('The OpenCode config has comments, so devaim did not change it. Add these entries by hand.');
-  const { merged } = mergeMissingEntries((config.mcp ?? {}) as Record<string, unknown>, { [connector.id]: connector.config });
-  dependencies.opencodeConfig.writeConfig({ ...config, mcp: merged });
+  dependencies.opencodeConfig.writeConfig(mergeMissingMcpServers(config, { [connector.id]: connector.config }).merged);
   return listRecommendedConnectors(dependencies);
 }

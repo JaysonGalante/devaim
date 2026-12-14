@@ -1,3 +1,5 @@
+import type { TranslatableText } from '../errors.ts';
+
 export interface ModelInfo {
   id: string;
   name: string;
@@ -38,6 +40,11 @@ export interface ModelProvider {
   canLogOut: boolean;
 }
 
+export interface ModelProviderList {
+  providers: ModelProvider[];
+  warning: TranslatableText | null;
+}
+
 export interface VertexStatus {
   isGcloudInstalled: boolean;
   isSignedIn: boolean;
@@ -76,6 +83,16 @@ export interface McpServerSummary {
   target: string;
   isEnabled: boolean;
   canAuthenticate: boolean;
+}
+
+export interface McpServerDraft {
+  name: string;
+  target: string;
+}
+
+export interface McpServerDraftProblem {
+  field: keyof McpServerDraft;
+  message: TranslatableText;
 }
 
 export interface RecommendedConnectorSummary {

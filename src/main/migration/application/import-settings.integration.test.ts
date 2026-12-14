@@ -60,14 +60,20 @@ describe('scanImport', () => {
 });
 
 describe('applyImport', () => {
-  it('writes the instructions, servers, permissions, commands and agents to the OpenCode config', async () => {
+  it('writes the instructions, servers, permissions, commands and agents to the OpenCode config, in the shape OpenCode 1 reads too', async () => {
     const { dependencies, opencodeDir } = setUpClaudeCodeHome([true]);
 
     await applyImport(dependencies, ['instructions', 'mcp-servers', 'permissions', 'commands', 'agents', 'agent-defaults']);
 
     const config = JSON.parse(fs.readFileSync(path.join(opencodeDir, 'opencode.json'), 'utf8'));
-    assert.deepEqual(config.mcp, { trello: { type: 'local', command: ['npx', '-y', 'trello-mcp'] } });
-    assert.deepEqual(config.permission, { bash: { 'git status *': 'allow', 'git push *': 'deny' } });
+    assert.deepEqual(
+      { mcp: config.mcp, permission: config.permission, permissions: config.permissions },
+      {
+        mcp: { trello: { type: 'local', command: ['npx', '-y', 'trello-mcp'] } },
+        permission: { bash: { 'git status *': 'allow', 'git push *': 'deny' } },
+        permissions: undefined,
+      },
+    );
     assert.match(fs.readFileSync(path.join(opencodeDir, 'AGENTS.md'), 'utf8'), /Answer in short sentences\./);
     assert.equal(fs.readFileSync(path.join(opencodeDir, 'command', 'release.md'), 'utf8'), 'Flip the release flags.');
     assert.match(fs.readFileSync(path.join(opencodeDir, 'agent', 'reviewer.md'), 'utf8'), /mode: subagent/);

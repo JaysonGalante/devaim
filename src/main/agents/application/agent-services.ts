@@ -5,7 +5,8 @@ import type { McpServerSummary, ModelInfo, OllamaStatus, PullProgress, PullResul
 import { UserFacingError, text } from '#shared/errors.ts';
 import { buildMcpServerSummaries } from '../domain/connectors.ts';
 import { assertLocalModelName } from '../domain/local-models.ts';
-import { type AgentConfigDependencies, buildRunningLocalProviderConfig } from './agent-config.ts';
+import { type AgentConfigDependencies, buildModelListConfigContent } from './agent-config.ts';
+import type { OpencodeGateway } from './ports.ts';
 
 const SESSION_POLL_INTERVAL_MS = 3000;
 const MAX_SESSION_POLLS = 60;
@@ -17,12 +18,26 @@ interface ServiceDependencies extends AgentConfigDependencies {
   projects: ProjectRepository;
 }
 
-let cachedModels: ModelInfo[] | null = null;
+interface ModelCatalog {
+  configContent: string;
+  models: Promise<ModelInfo[]>;
+}
 
-export async function fetchModelCatalog(dependencies: AgentConfigDependencies, { refresh }: { refresh: boolean }): Promise<ModelInfo[]> {
-  if (cachedModels && !refresh) return cachedModels;
-  cachedModels = await dependencies.opencode.listModels(JSON.stringify(await buildRunningLocalProviderConfig(dependencies)));
-  return cachedModels;
+let cachedCatalog: ModelCatalog | null = null;
+
+export async function fetchModelCatalog(
+  dependencies: Parameters<typeof buildModelListConfigContent>[0] & { opencode: Pick<OpencodeGateway, 'listModels'> },
+  { refresh }: { refresh: boolean },
+): Promise<ModelInfo[]> {
+  const configContent = await buildModelListConfigContent(dependencies);
+  if (cachedCatalog?.configContent === configContent && !refresh) return cachedCatalog.models;
+  const previousCatalog = cachedCatalog;
+  const catalog = { configContent, models: dependencies.opencode.listModels(configContent) };
+  cachedCatalog = catalog;
+  catalog.models.catch(() => {
+    if (cachedCatalog === catalog) cachedCatalog = previousCatalog;
+  });
+  return catalog.models;
 }
 
 export async function waitForAgentSessionId(
@@ -57,9 +72,7 @@ export async function pullLocalModel(
 ): Promise<PullResult> {
   assertLocalModelName(name);
   if (localModels.listPullingModels().includes(name)) throw new UserFacingError('{name} is already downloading.', { name });
-  const result = await localModels.pull(name, onProgress);
-  if (result === 'downloaded') cachedModels = null;
-  return result;
+  return localModels.pull(name, onProgress);
 }
 
 export async function deleteLocalModel(dependencies: ServiceDependencies, name: string): Promise<boolean> {
@@ -70,7 +83,6 @@ export async function deleteLocalModel(dependencies: ServiceDependencies, name: 
   });
   if (!isConfirmed) return false;
   await dependencies.localModels.deleteModel(name);
-  cachedModels = null;
   return true;
 }
 
@@ -84,7 +96,7 @@ export async function listSessionHistory({ settings, opencode, projects }: Servi
   const allProjects = projects.fetchAll();
   return sessions.map((session) => ({
     id: session.id,
-    title: session.title,
+    title: session.title ?? '',
     directory: session.directory,
     updatedAt: new Date(session.updated).toISOString(),
     projectTitle: allProjects.find((project) => session.directory.endsWith(project.worktreePath))?.issue.title ?? null,

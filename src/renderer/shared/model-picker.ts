@@ -37,6 +37,11 @@ export function createModelPicker({
       render();
     },
     getValue: (): ModelSelection => ({ model: selectedModel, variant: selectedVariant }),
+    setValue(selection: ModelSelection): void {
+      selectedModel = selection.model;
+      selectedVariant = selection.variant;
+      render();
+    },
   };
 
   function render(): void {

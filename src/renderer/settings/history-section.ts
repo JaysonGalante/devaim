@@ -47,7 +47,7 @@ export function createHistorySection(): Panel {
     const shownSessions = filterByQuery(
       sessions,
       searchInput.value,
-      (session) => `${session.title} ${session.projectTitle ?? ''} ${session.directory}`,
+      (session) => `${describeTitle(session)} ${session.projectTitle ?? ''} ${session.directory}`,
     );
     setChildren(
       list,
@@ -60,7 +60,7 @@ export function createHistorySection(): Panel {
               h(
                 'div',
                 { class: 'history-text' },
-                h('span', { class: 'connector-name' }, session.title),
+                h('span', { class: 'connector-name' }, describeTitle(session)),
                 h(
                   'span',
                   { class: 'muted' },
@@ -72,7 +72,7 @@ export function createHistorySection(): Panel {
                 t('Delete'),
                 async () => {
                   try {
-                    if (await devaim.deleteSession(session.id, session.title)) await loadSessions();
+                    if (await devaim.deleteSession(session.id, describeTitle(session))) await loadSessions();
                   } catch (error) {
                     setChildren(list, buildErrorText(error));
                   }
@@ -83,4 +83,8 @@ export function createHistorySection(): Panel {
           ),
     );
   }
+}
+
+function describeTitle(session: SessionSummary): string {
+  return session.title || t('Untitled session');
 }

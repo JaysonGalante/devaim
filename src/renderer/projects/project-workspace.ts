@@ -100,6 +100,7 @@ export function createProjectWorkspace(
     update(nextProject) {
       const wasReady = project.status === 'ready';
       project = nextProject;
+      modelPicker.setValue({ model: project.model, variant: project.variant });
       renderStatus();
       if (!wasReady && project.status === 'ready' && isStarted) startAgent();
     },

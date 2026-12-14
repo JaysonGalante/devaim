@@ -4,8 +4,8 @@ import type { SystemGateway } from '#main/shared/infrastructure/system.ts';
 import type { Project } from '#shared/contract';
 import { buildAgentInstructionLines } from '../domain/agent-instructions.ts';
 import { buildConnectors } from '../domain/connectors.ts';
-import { buildLocalProviderConfig } from '../domain/local-models.ts';
-import { type Connector, type ProviderConfig, buildOpencodeConfig } from '../domain/opencode-config.ts';
+import { buildLocalProviders } from '../domain/local-models.ts';
+import { type Connector, type ProviderSelection, buildOpencodeConfig } from '../domain/opencode-config.ts';
 import type { AgentInstructionsFile, ClaudeConfigGateway, LocalModelGateway, OpencodeGateway } from './ports.ts';
 
 export interface AgentConfigDependencies {
@@ -35,9 +35,9 @@ export async function buildProjectConfigContent(
   project: Project,
   { hasAgentEvents }: { hasAgentEvents: boolean },
 ): Promise<string> {
-  const [connectors, providerConfig] = await Promise.all([
+  const [connectors, providerSelection] = await Promise.all([
     fetchProjectConnectors(dependencies, project),
-    buildRunningLocalProviderConfig(dependencies),
+    buildProviderSelection(dependencies),
   ]);
   return JSON.stringify(
     buildOpencodeConfig({
@@ -46,7 +46,7 @@ export async function buildProjectConfigContent(
       connectors,
       instructionsPath: writeAgentInstructions(dependencies),
       pluginUrls: hasAgentEvents ? [dependencies.agentEventPluginUrl] : [],
-      providerConfig,
+      providerSelection,
     }),
   );
 }
@@ -55,16 +55,20 @@ export async function buildSharedConfigContent(dependencies: AgentConfigDependen
   return JSON.stringify(
     buildOpencodeConfig({
       instructionsPath: writeAgentInstructions(dependencies),
-      providerConfig: await buildRunningLocalProviderConfig(dependencies),
+      providerSelection: await buildProviderSelection(dependencies),
     }),
   );
 }
 
-export async function buildRunningLocalProviderConfig({
-  localModels,
-}: Pick<AgentConfigDependencies, 'localModels'>): Promise<ProviderConfig> {
-  if (!(await localModels.isRunning())) return {};
-  return buildLocalProviderConfig(await localModels.listModels(), localModels.baseUrl);
+type ProviderSelectionDependencies = { localModels: Pick<LocalModelGateway, 'baseUrl' | 'isRunning' | 'listModels'> };
+
+export async function buildModelListConfigContent(dependencies: ProviderSelectionDependencies): Promise<string> {
+  return JSON.stringify(buildOpencodeConfig({ providerSelection: await buildProviderSelection(dependencies) }));
+}
+
+export async function buildProviderSelection({ localModels }: ProviderSelectionDependencies): Promise<ProviderSelection> {
+  const providers = (await localModels.isRunning()) ? buildLocalProviders(await localModels.listModels(), localModels.baseUrl) : {};
+  return { providers, policies: [] };
 }
 
 function writeAgentInstructions({ settings, agentInstructions, system }: AgentConfigDependencies): string | null {

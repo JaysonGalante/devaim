@@ -114,7 +114,7 @@ devaim remembers your choice and opens in that theme. Both themes meet the WCAG 
 
 ## Import from Claude Code
 
-devaim scans your Claude Code setup and lists what it found: memories, global instructions, MCP servers, command permissions, custom commands, subagents, plugin skills, effort and auto mode. Select what you want, then click **Import the selected items**. devaim adds what is missing to the global OpenCode config and to its own settings. It never overwrites what exists.
+devaim scans your Claude Code setup and lists what it found: memories, global instructions, MCP servers, command permissions, custom commands, subagents, plugin skills, effort and auto mode. Select what you want, then click **Import the selected items**. devaim adds what is missing to the global OpenCode config and to its own settings. It never overwrites what exists, and it keeps the config readable by OpenCode 1 too.
 
 ## About and updates
 

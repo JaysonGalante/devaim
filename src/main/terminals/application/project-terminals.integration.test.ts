@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import { EventEmitter, once } from 'node:events';
 import { after, describe, it } from 'node:test';
 import { setTimeout } from 'node:timers/promises';
+import type { TerminalLaunch } from '#main/agents/application/agent-launch.ts';
 import { type AppNotification, type Project, buildSessionId } from '#shared/contract';
-import { createTestCollection, createTestSettings, createTestSystem } from '#test-support/fakes.ts';
+import { createTestCollection, createTestSettings, createTestSkillFinder, createTestSystem } from '#test-support/fakes.ts';
 import { generateProject } from '#test-support/generators/project.ts';
 import { itParam } from '#test-support/it-param.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
@@ -18,6 +19,7 @@ const SETUP_STARTED_OUTPUT = 'setup started';
 const RUNNING_SETUP_COMMAND = `printf '${SETUP_STARTED_OUTPUT}\\n'; sleep 60`;
 const HANGUP_FAILING_SETUP_COMMAND = `trap 'kill $!; exit 1' HUP; printf '${SETUP_STARTED_OUTPUT}\\n'; sleep 60 & wait`;
 const SETUP_TIMEOUT_MS = 10_000;
+const OPENCODE_BINARY = '/app/node_modules/@opencode/cli-darwin-arm64/bin/opencode';
 
 describe('startTerminal', () => {
   itParam(
@@ -93,6 +95,44 @@ describe('startTerminal', () => {
       assert.deepEqual(describeSetupOutcome(dependencies, project.id), { status: 'setup-failed', notificationTitles: ['Setup failed'] });
     },
   );
+
+  it('resumes the session of the agent on a private OpenCode server, with the model in the config and in the session', async () => {
+    const { dependencies, launches, alignedSessionIds } = setUpTerminals();
+    const project = generateProject({ model: 'google-vertex/claude-opus-5-5@default', variant: 'high', agentSessionId: 'ses_main' });
+    dependencies.projects.insert(project);
+
+    await startTerminal(dependencies, { projectId: project.id, kind: 'agent', cols: 80, rows: 24 });
+
+    const [launch] = launches;
+    const config = JSON.parse(launch?.env?.OPENCODE_CONFIG_CONTENT ?? '{}') as { agents?: { build?: { model?: string } } };
+    assert.deepEqual(
+      { alignedSessionIds, command: launch?.command, args: launch?.args, agentModel: config.agents?.build?.model },
+      {
+        alignedSessionIds: ['ses_main'],
+        command: OPENCODE_BINARY,
+        args: [project.worktreePath, '--session', 'ses_main', '--standalone'],
+        agentModel: 'google-vertex/claude-opus-5-5@default#high',
+      },
+    );
+  });
+
+  itParam(
+    'starts ${value.kind} with the arguments of OpenCode 2',
+    [
+      { kind: 'provider-login', expectedArgs: ['auth', 'login', '--standalone'] },
+      { kind: 'mcp-auth:datadog', expectedArgs: ['mcp', 'auth', 'datadog', '--standalone'] },
+    ],
+    async ({ kind, expectedArgs }) => {
+      const { dependencies, launches } = setUpTerminals();
+
+      await startTerminal(dependencies, { projectId: null, kind, cols: 80, rows: 24 });
+
+      assert.deepEqual(
+        launches.map(({ command, args, env }) => ({ command, args, env })),
+        [{ command: OPENCODE_BINARY, args: expectedArgs, env: { ANTHROPIC_API_KEY: 'sk-ant-demo' } }],
+      );
+    },
+  );
 });
 
 describe('stopProjectTerminals', () => {
@@ -152,4 +192,41 @@ function describeSetupOutcome(dependencies: TerminalDependencies, projectId: str
     status: dependencies.projects.fetch(projectId).status,
     notificationTitles: dependencies.notifications.fetchAll().map(({ title }) => title.key),
   };
+}
+
+function setUpTerminals() {
+  const directory = createTemporaryDirectory();
+  const launches: TerminalLaunch[] = [];
+  const alignedSessionIds: string[] = [];
+  const dependencies = {
+    ...createTestSkillFinder(directory),
+    settings: createTestSettings(directory, { repoPath: directory }),
+    projects: createTestCollection<Project>(directory, 'project'),
+    notifications: createTestCollection<AppNotification>(directory, 'notification'),
+    desktopNotifier: { isWindowFocused: () => false, show: () => {} },
+    notify: () => {},
+    system: createTestSystem({ isCommandInstalled: () => false }),
+    opencode: {
+      binaryPath: OPENCODE_BINARY,
+      environment: () => ({ ANTHROPIC_API_KEY: 'sk-ant-demo' }),
+      fetchMcpServers: async () => ({}),
+      listModels: async () => [],
+      updateSessionModel: async (sessionId: string) => {
+        alignedSessionIds.push(sessionId);
+        return null;
+      },
+    },
+    claude: { readMcpServers: () => ({}) },
+    localModels: { isRunning: async () => false },
+    agentInstructions: { write: () => null },
+    agentEventPluginUrl: 'file:///plugins/devaim-agent-events',
+    terminals: {
+      isRunning: () => false,
+      start: (_sessionId: string, launch: TerminalLaunch) => {
+        launches.push(launch);
+        return { launchId: 1, replay: '' };
+      },
+    },
+  } as unknown as TerminalDependencies;
+  return { dependencies, launches, alignedSessionIds };
 }

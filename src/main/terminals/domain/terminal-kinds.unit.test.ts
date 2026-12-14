@@ -19,8 +19,8 @@ describe('parseTerminalKind', () => {
     },
   );
 
-  it('refuses an unknown kind', () => {
-    const act = () => parseTerminalKind('rm -rf');
+  itParam('refuses ${value}', ['rm -rf', 'mcp-auth:--help'], (kind) => {
+    const act = () => parseTerminalKind(kind);
 
     assert.throws(act);
   });

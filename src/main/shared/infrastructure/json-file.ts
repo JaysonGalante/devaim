@@ -11,12 +11,21 @@ export function writeJsonFile(filePath: string, value: unknown): void {
 }
 
 export function writeFileAtomically(filePath: string, content: string): void {
-  fs.mkdirSync(path.dirname(filePath), { recursive: true });
-  const temporaryPath = `${filePath}.${process.pid}.tmp`;
-  fs.writeFileSync(temporaryPath, content);
-  fs.renameSync(temporaryPath, filePath);
+  const existingFile = findExistingFile(filePath);
+  const targetPath = existingFile?.path ?? filePath;
+  fs.mkdirSync(path.dirname(targetPath), { recursive: true });
+  const temporaryPath = `${targetPath}.${process.pid}.tmp`;
+  fs.writeFileSync(temporaryPath, content, { mode: existingFile?.mode });
+  if (existingFile) fs.chmodSync(temporaryPath, existingFile.mode);
+  fs.renameSync(temporaryPath, targetPath);
 }
 
 export function readTextFile(filePath: string): string | null {
   return fs.existsSync(filePath) ? fs.readFileSync(filePath, 'utf8') : null;
+}
+
+function findExistingFile(filePath: string): { path: string; mode: number } | null {
+  if (!fs.existsSync(filePath)) return null;
+  const realPath = fs.realpathSync(filePath);
+  return { path: realPath, mode: fs.statSync(realPath).mode & 0o7777 };
 }

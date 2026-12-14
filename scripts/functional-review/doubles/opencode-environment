@@ -1,6 +1,6 @@
 #!/bin/bash
 case "$1" in
-  models | debug | session | auth | mcp | run) exec "$(dirname "$0")/../../../test/support/bin/opencode" "$@" ;;
+  serve | api | session | auth | mcp | run) exec "$(dirname "$0")/../../../test/support/bin/opencode" "$@" ;;
   *)
     printf 'Vertex project: %s, region: %s\n' "${GOOGLE_VERTEX_PROJECT:-none}" "${GOOGLE_VERTEX_LOCATION:-none}"
     if [ -n "$ANTHROPIC_API_KEY" ]; then echo "Claude API key: received"; else echo "Claude API key: none"; fi

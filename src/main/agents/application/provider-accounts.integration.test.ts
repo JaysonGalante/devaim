@@ -7,6 +7,7 @@ import { createOpencodeCli } from '#main/integrations/opencode-cli.ts';
 import { createOpenRouterSignIn } from '#main/integrations/openrouter-sign-in.ts';
 import { UserFacingError } from '#shared/errors.ts';
 import { FAKE_BIN_DIRECTORY } from '#test-support/fake-binaries.ts';
+import { createFakeOpencodeRecord } from '#test-support/fake-opencode-calls.ts';
 import { OPENROUTER_KEY, startFakeServices } from '#test-support/fake-services.ts';
 import { createScriptedConfirmation, createTestSettings } from '#test-support/fakes.ts';
 import { itParam } from '#test-support/it-param.ts';
@@ -21,19 +22,38 @@ import {
 
 delete process.env.GOOGLE_APPLICATION_CREDENTIALS;
 delete process.env.CLOUDSDK_CONFIG;
-delete process.env.XDG_DATA_HOME;
 
 const CLIPBOARD_KEY = 'sk-ant-api03-demo-key-0123456789';
+const CHATGPT_SIGN_IN = {
+  id: 'openai',
+  name: 'OpenAI',
+  connections: [{ type: 'credential', id: 'cred_chatgpt', label: 'OAuth', method: 'oauth' }],
+};
 
-async function setUpProviders({ clipboardText = CLIPBOARD_KEY, confirmationAnswers = [] as boolean[], vertexProjectId = '' } = {}) {
+async function setUpProviders({
+  clipboardText = CLIPBOARD_KEY,
+  confirmationAnswers = [] as boolean[],
+  vertexProjectId = '',
+  opencodeAccounts = [] as unknown[],
+  opencodeBinaryPath = path.join(FAKE_BIN_DIRECTORY, 'opencode'),
+} = {}) {
   const homedir = createTemporaryDirectory();
   const services = await startFakeServices();
   after(() => services.close());
+  const accountsPath = path.join(homedir, 'opencode-accounts.json');
+  fs.writeFileSync(accountsPath, JSON.stringify(opencodeAccounts));
+  const record = createFakeOpencodeRecord();
+  const opencodeEnvironment = { DEVAIM_FAKE_OPENCODE_ACCOUNTS: accountsPath, DEVAIM_FAKE_OPENCODE_RECORD: record.recordPath };
   return {
     homedir,
+    readOpencodeCalls: record.readCalls,
     dependencies: {
       settings: createTestSettings(homedir, { vertexProjectId }),
-      opencode: createOpencodeCli({ binaryPath: path.join(FAKE_BIN_DIRECTORY, 'opencode'), homedir, environment: () => ({}) }),
+      opencode: createOpencodeCli({
+        binaryPath: opencodeBinaryPath,
+        homedir,
+        environment: () => opencodeEnvironment,
+      }),
       googleCloud: createGoogleCloudCli({ homedir }),
       clipboard: { readText: async () => clipboardText },
       openRouter: createOpenRouterSignIn({
@@ -47,7 +67,7 @@ async function setUpProviders({ clipboardText = CLIPBOARD_KEY, confirmationAnswe
   };
 }
 
-function findConnection(providers: Array<{ id: string; connection: string | null }>, providerId: string) {
+function findConnection({ providers }: { providers: Array<{ id: string; connection: string | null }> }, providerId: string) {
   return providers.find((provider) => provider.id === providerId)?.connection;
 }
 
@@ -66,11 +86,44 @@ describe('listModelProviders', () => {
         fs.writeFileSync(path.join(homedir, '.config', 'gcloud', 'application_default_credentials.json'), '{"type":"authorized_user"}');
       }
 
-      const providers = listModelProviders(dependencies);
+      const providers = await listModelProviders(dependencies);
 
       assert.equal(findConnection(providers, 'google-vertex'), expected);
     },
   );
+
+  it('still lists the providers and the saved keys when OpenCode cannot list its sign-ins, with a warning', async () => {
+    const { dependencies } = await setUpProviders({ opencodeBinaryPath: path.join(createTemporaryDirectory(), 'missing-opencode') });
+    await saveProviderKeyFromClipboard(dependencies, 'anthropic');
+
+    const providerList = await listModelProviders(dependencies);
+
+    assert.deepEqual(
+      { connection: findConnection(providerList, 'anthropic'), warningKey: providerList.warning?.key },
+      {
+        connection: 'API key',
+        warningKey: 'OpenCode did not list its sign-ins, so a provider that you signed in to may show as not connected. Details: {error}',
+      },
+    );
+  });
+
+  it('cuts a long error of OpenCode short in the warning', async () => {
+    const opencodeBinaryPath = path.join(createTemporaryDirectory(), 'opencode');
+    fs.writeFileSync(opencodeBinaryPath, "#!/bin/sh\nprintf '%0500d' 0 >&2\nexit 1\n", { mode: 0o755 });
+    const { dependencies } = await setUpProviders({ opencodeBinaryPath });
+
+    const { warning } = await listModelProviders(dependencies);
+
+    assert.equal(warning?.params.error, `${'0'.repeat(240)}…`);
+  });
+
+  it('shows ChatGPT as signed in when OpenCode holds its sign-in', async () => {
+    const { dependencies } = await setUpProviders({ opencodeAccounts: [CHATGPT_SIGN_IN] });
+
+    const providers = await listModelProviders(dependencies);
+
+    assert.equal(findConnection(providers, 'openai'), 'Signed in');
+  });
 });
 
 describe('fetchProviderEnvironment', () => {
@@ -130,4 +183,31 @@ describe('logOutOfProvider', () => {
       assert.equal(findConnection(providers, 'anthropic'), expected);
     },
   );
+
+  it('signs out of the provider in OpenCode on a private server', async () => {
+    const { dependencies, readOpencodeCalls } = await setUpProviders({ confirmationAnswers: [true], opencodeAccounts: [CHATGPT_SIGN_IN] });
+
+    const providers = await logOutOfProvider(dependencies, 'openai');
+
+    assert.deepEqual(
+      {
+        connection: findConnection(providers, 'openai'),
+        logOutCalls: readOpencodeCalls().filter(([, subcommand]) => subcommand === 'logout'),
+      },
+      { connection: null, logOutCalls: [['auth', 'logout', 'openai', 'cred_chatgpt', '--standalone']] },
+    );
+  });
+
+  it('fails and keeps the saved key when OpenCode cannot list its sign-ins', async () => {
+    const { dependencies } = await setUpProviders({
+      confirmationAnswers: [true],
+      opencodeBinaryPath: path.join(createTemporaryDirectory(), 'missing-opencode'),
+    });
+    await saveProviderKeyFromClipboard(dependencies, 'anthropic');
+
+    const act = () => logOutOfProvider(dependencies, 'anthropic');
+
+    await assert.rejects(act, /ENOENT/);
+    assert.deepEqual(Object.keys(dependencies.settings.fetchProviderKeys()), ['anthropic']);
+  });
 });

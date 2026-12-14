@@ -44,13 +44,13 @@ describe('buildTaskView', () => {
 
 describe('buildRunArgs', () => {
   itParam(
-    'passes ${value.label} to opencode run',
+    'passes ${value.label} to opencode run, on a private server',
     [
       { label: 'only the title and the prompt by default', overrides: {}, expectedOptions: [] },
       {
-        label: 'the model, the effort and auto-approval when set',
-        overrides: { model: 'm', variant: 'high', isAutoApproved: true },
-        expectedOptions: ['--model', 'm', '--variant', 'high', '--auto'],
+        label: 'the model with its effort, and auto-approval when set',
+        overrides: { model: 'anthropic/claude-opus-5-5', variant: 'high', isAutoApproved: true },
+        expectedOptions: ['--model', 'anthropic/claude-opus-5-5#high', '--auto'],
       },
     ],
     ({ overrides, expectedOptions }) => {
@@ -58,7 +58,14 @@ describe('buildRunArgs', () => {
 
       const args = buildRunArgs(task);
 
-      assert.deepEqual(args, ['run', '--title', 'Scheduled: Monday release', ...expectedOptions, 'Flip the release flags.']);
+      assert.deepEqual(args, [
+        'run',
+        '--title',
+        'Scheduled: Monday release',
+        ...expectedOptions,
+        'Flip the release flags.',
+        '--standalone',
+      ]);
     },
   );
 });

@@ -66,9 +66,14 @@ export async function launchDevaim({
     }),
   );
   for (const [fileName, data] of Object.entries(userDataFiles)) fs.writeFileSync(path.join(userDataPath, fileName), JSON.stringify(data));
+  const { OPENCODE_CONFIG_DIR: _opencodeConfigDirectory, ...inheritedVariables } = process.env;
   const environmentVariables = {
-    ...process.env,
+    ...inheritedVariables,
     HOME: homePath,
+    XDG_CONFIG_HOME: path.join(homePath, '.config'),
+    XDG_DATA_HOME: path.join(homePath, '.local', 'share'),
+    XDG_STATE_HOME: path.join(homePath, '.local', 'state'),
+    XDG_CACHE_HOME: path.join(homePath, '.cache'),
     DEVAIM_HEADLESS: process.env.DEVAIM_E2E_HEADED === '1' ? '' : '1',
     DEVAIM_USER_DATA: userDataPath,
     DEVAIM_OPENCODE_BIN: path.join(FAKE_BIN_DIRECTORY, 'opencode'),

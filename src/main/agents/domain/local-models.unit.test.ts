@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { assertLocalModelName, buildLocalProviderConfig } from './local-models.ts';
+import { generateOllamaModel } from '#test-support/generators/ollama-model.ts';
+import { assertLocalModelName, buildLocalProviders } from './local-models.ts';
 
 describe('assertLocalModelName', () => {
   it('accepts a model name with a namespace and a tag', () => {
@@ -16,10 +17,22 @@ describe('assertLocalModelName', () => {
   });
 });
 
-describe('buildLocalProviderConfig', () => {
+describe('buildLocalProviders', () => {
   it('adds no provider without downloaded models', () => {
-    const config = buildLocalProviderConfig([], 'http://127.0.0.1:11434');
+    const providers = buildLocalProviders([], 'http://127.0.0.1:11434');
 
-    assert.deepEqual(config, {});
+    assert.deepEqual(providers, {});
+  });
+
+  it('points the Ollama provider of OpenCode to the local server, with a name per downloaded model', () => {
+    const providers = buildLocalProviders([generateOllamaModel({ name: 'qwen3-coder:30b' })], 'http://127.0.0.1:11434');
+
+    assert.deepEqual(providers, {
+      ollama: {
+        name: 'Ollama (local)',
+        settings: { baseURL: 'http://127.0.0.1:11434/v1' },
+        models: { 'qwen3-coder:30b': { name: 'qwen3-coder:30b (local)' } },
+      },
+    });
   });
 });

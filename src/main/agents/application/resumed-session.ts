@@ -1,0 +1,32 @@
+import type { Project } from '#shared/contract';
+import { buildResumedSessionModel } from '../domain/session-model.ts';
+import { fetchModelCatalog } from './agent-services.ts';
+import type { LocalModelGateway, OpencodeGateway } from './ports.ts';
+
+const SESSION_MODEL_TIMEOUT_MS = 10_000;
+
+interface ResumeDependencies {
+  opencode: Pick<OpencodeGateway, 'listModels' | 'updateSessionModel'>;
+  localModels: Pick<LocalModelGateway, 'baseUrl' | 'isRunning' | 'listModels'>;
+}
+
+export async function alignResumedSessionModel(dependencies: ResumeDependencies, project: Project): Promise<void> {
+  const { agentSessionId } = project;
+  if (!agentSessionId) return;
+  const alignment = fetchModelCatalog(dependencies, { refresh: false })
+    .catch(() => [])
+    .then((models) =>
+      dependencies.opencode.updateSessionModel(agentSessionId, (current) => buildResumedSessionModel(current, project, models)),
+    );
+  const timeout = new Promise<never>((_, reject) => {
+    setTimeout(
+      () => reject(new Error(`OpenCode did not answer within ${SESSION_MODEL_TIMEOUT_MS / 1000} seconds.`)),
+      SESSION_MODEL_TIMEOUT_MS,
+    ).unref();
+  });
+  try {
+    await Promise.race([alignment, timeout]);
+  } catch (error) {
+    console.warn(`Could not give the session of ${project.id} the model of its project: ${(error as Error).message}`);
+  }
+}

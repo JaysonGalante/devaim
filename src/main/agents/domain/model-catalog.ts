@@ -1,22 +1,29 @@
 import type { ModelInfo } from '#shared/contract';
 
-const MODEL_ENTRY = /^(\S+\/\S+)\n(\{[\s\S]*?\n\})$/gm;
-const ANSI_ESCAPE = /\u001b\[[0-9;]*m/g;
+const DEFAULT_VARIANT = 'default';
 
-interface VerboseModel {
+interface OpencodeModel {
+  id: string;
+  providerID: string;
   name?: string;
-  providerID?: string;
-  variants?: Record<string, unknown>;
+  variants?: Array<{ id: string }>;
+  enabled?: boolean;
 }
 
 export function parseModelCatalog(output: string): ModelInfo[] {
-  return [...output.replace(ANSI_ESCAPE, '').matchAll(MODEL_ENTRY)].map(([, id = '', json = '{}']) => {
-    const model = JSON.parse(json) as VerboseModel;
-    return {
-      id,
-      name: model.name ?? id,
-      providerId: model.providerID ?? id.split('/')[0] ?? id,
-      variants: Object.keys(model.variants ?? {}),
-    };
-  });
+  const { data } = JSON.parse(output) as { data: OpencodeModel[] };
+  return data
+    .filter((model) => model.enabled !== false)
+    .map((model) => ({
+      id: `${model.providerID}/${model.id}`,
+      name: model.name ?? model.id,
+      providerId: model.providerID,
+      variants: (model.variants ?? []).map((variant) => variant.id),
+    }))
+    .sort((first, second) => first.id.localeCompare(second.id));
+}
+
+export function isVariantOffered(models: ModelInfo[], modelId: string, variant: string | null | undefined): boolean {
+  const model = models.find((candidate) => candidate.id === modelId);
+  return !variant || variant === DEFAULT_VARIANT || !model || model.variants.includes(variant);
 }

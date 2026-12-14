@@ -2,6 +2,7 @@ import { AGENT_FIRST_PROMPT } from '#main/projects/domain/project-brief.ts';
 import { type SkillFinderDependencies, findProjectSkills } from '#main/skills/application/find-core-skills.ts';
 import type { Project, ReviewSummary } from '#shared/contract';
 import { UserFacingError } from '#shared/errors.ts';
+import { buildOpencodeArgs } from '../domain/opencode-command.ts';
 import { buildReview, buildReviewPrompt } from '../domain/reviews.ts';
 import { type AgentConfigDependencies, buildProjectConfigContent } from './agent-config.ts';
 
@@ -13,9 +14,8 @@ export interface TerminalLaunch {
 }
 
 export async function buildAgentLaunch(dependencies: AgentConfigDependencies, project: Project): Promise<TerminalLaunch> {
-  const launch = await buildOpencodeLaunch(dependencies, project, { hasAgentEvents: true });
   const sessionArgs = project.agentSessionId ? ['--session', project.agentSessionId] : ['--prompt', AGENT_FIRST_PROMPT];
-  return { ...launch, args: [...launch.args, ...sessionArgs] };
+  return buildOpencodeLaunch(dependencies, project, { hasAgentEvents: true, sessionArgs });
 }
 
 export async function buildReviewLaunch(
@@ -26,9 +26,8 @@ export async function buildReviewLaunch(
   const skillPath = findProjectSkills(dependencies, project, 'review').find(({ skill }) => skill.name === reviewId)?.skillPath;
   if (!skillPath) throw new UserFacingError('The {skill} skill was not found on this machine.', { skill: reviewId });
   const review = buildReview(reviewId);
-  const launch = await buildOpencodeLaunch(dependencies, project, { hasAgentEvents: false });
   const prompt = buildReviewPrompt(review, { project, baseBranch: dependencies.settings.fetch().baseBranch, skillPath });
-  return { ...launch, args: [...launch.args, '--prompt', prompt] };
+  return buildOpencodeLaunch(dependencies, project, { hasAgentEvents: false, sessionArgs: ['--prompt', prompt] });
 }
 
 export function listReviews(dependencies: SkillFinderDependencies, project: Project): ReviewSummary[] {
@@ -41,15 +40,15 @@ export function listReviews(dependencies: SkillFinderDependencies, project: Proj
 async function buildOpencodeLaunch(
   dependencies: AgentConfigDependencies,
   project: Project,
-  configOptions: { hasAgentEvents: boolean },
+  { hasAgentEvents, sessionArgs }: { hasAgentEvents: boolean; sessionArgs: string[] },
 ): Promise<TerminalLaunch> {
   return {
     command: dependencies.opencode.binaryPath,
-    args: [project.worktreePath, ...(project.model ? ['--model', project.model] : []), ...(project.isAutoMode ? ['--auto'] : [])],
+    args: buildOpencodeArgs([project.worktreePath, ...(project.isAutoMode ? ['--auto'] : []), ...sessionArgs]),
     cwd: project.worktreePath,
     env: {
       ...dependencies.opencode.environment(),
-      OPENCODE_CONFIG_CONTENT: await buildProjectConfigContent(dependencies, project, configOptions),
+      OPENCODE_CONFIG_CONTENT: await buildProjectConfigContent(dependencies, project, { hasAgentEvents }),
     },
   };
 }

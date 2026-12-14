@@ -4,39 +4,45 @@ import { pathToFileURL } from 'node:url';
 import { DEVAIM_DIR } from '#main/projects/domain/devaim-files.ts';
 import { AGENT_EVENT_FILE } from '../domain/agent-event.ts';
 
-export function writeAgentEventPlugin(pluginPath: string): string {
-  fs.mkdirSync(path.dirname(pluginPath), { recursive: true });
-  fs.writeFileSync(pluginPath, buildAgentEventPluginSource());
-  return pathToFileURL(pluginPath).href;
+const PLUGIN_ENTRY_FILE = 'index.js';
+
+export function writeAgentEventPlugin(pluginDirectory: string): string {
+  fs.mkdirSync(pluginDirectory, { recursive: true });
+  fs.writeFileSync(path.join(pluginDirectory, PLUGIN_ENTRY_FILE), buildAgentEventPluginSource());
+  return pathToFileURL(pluginDirectory).href;
 }
 
 function buildAgentEventPluginSource(): string {
   return `import fs from 'node:fs/promises';
 import path from 'node:path';
 
-export const DevaimAgentEvents = async ({ directory }) => {
-  const eventFile = path.join(directory, ${JSON.stringify(DEVAIM_DIR)}, ${JSON.stringify(AGENT_EVENT_FILE)});
-  const errorMessages = new Map();
-  const writeEvent = async (event) => {
-    const temporaryFile = eventFile + '.' + process.pid + '.tmp';
-    await fs.writeFile(temporaryFile, JSON.stringify({ ...event, at: new Date().toISOString() }));
-    await fs.rename(temporaryFile, eventFile);
-  };
-  return {
-    event: async ({ event }) => {
-      const sessionId = event.properties?.sessionID ?? null;
-      if (event.type === 'session.error') {
-        const error = event.properties?.error;
-        errorMessages.set(sessionId, String(error?.data?.message ?? error?.name ?? 'Unknown error'));
+const SUCCEEDED = 'session.execution.succeeded';
+const FAILED = 'session.execution.failed';
+
+export default {
+  id: 'devaim.agent-events',
+  setup(ctx) {
+    const eventFile = path.join(ctx.location.directory, ${JSON.stringify(DEVAIM_DIR)}, ${JSON.stringify(AGENT_EVENT_FILE)});
+    const writeEvent = async (event) => {
+      const temporaryFile = eventFile + '.' + process.pid + '.tmp';
+      await fs.writeFile(temporaryFile, JSON.stringify({ ...event, at: new Date().toISOString() }));
+      await fs.rename(temporaryFile, eventFile);
+    };
+    const subscription = new AbortController();
+    const listen = async () => {
+      for await (const event of ctx.event.subscribe({ types: [SUCCEEDED, FAILED], signal: subscription.signal })) {
+        const sessionId = event.data?.sessionID ?? null;
+        const error = event.data?.error;
+        const agentEvent =
+          event.type === FAILED
+            ? { type: 'error', sessionId, message: String(error?.message || error?.type || 'Unknown error') }
+            : { type: 'idle', sessionId };
+        await writeEvent(agentEvent).catch(() => {});
       }
-      if (event.type === 'session.idle') {
-        const message = errorMessages.get(sessionId) ?? errorMessages.get(null);
-        errorMessages.delete(sessionId);
-        errorMessages.delete(null);
-        await writeEvent(message === undefined ? { type: 'idle', sessionId } : { type: 'error', sessionId, message }).catch(() => {});
-      }
-    },
-  };
+    };
+    listen().catch(() => {});
+    return () => subscription.abort();
+  },
 };
 `;
 }

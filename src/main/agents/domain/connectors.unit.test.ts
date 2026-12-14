@@ -57,4 +57,34 @@ describe('buildMcpServerSummaries', () => {
 
     assert.equal(server?.target, 'npx trello-mcp');
   });
+
+  itParam(
+    'shows an OpenCode server ${value.label} as ${value.expected}',
+    [
+      { label: 'turned off in the OpenCode config', disabled: true, expected: 'off' },
+      { label: 'with no switch', disabled: undefined, expected: 'on' },
+    ],
+    ({ disabled, expected }) => {
+      const opencodeServers: Record<string, McpConfig> = { sentry: { type: 'remote', url: 'https://mcp.sentry.dev/mcp', disabled } };
+
+      const [server] = buildMcpServerSummaries(opencodeServers, {});
+
+      assert.equal(server?.isEnabled ? 'on' : 'off', expected);
+    },
+  );
+
+  itParam(
+    '${value.label}',
+    [
+      { label: 'offers Log in for a remote server', name: 'sentry', expected: true },
+      { label: 'offers no Log in for a name that OpenCode would read as an option', name: '-sentry', expected: false },
+    ],
+    ({ name, expected }) => {
+      const opencodeServers: Record<string, McpConfig> = { [name]: { type: 'remote', url: 'https://mcp.sentry.dev/mcp' } };
+
+      const [server] = buildMcpServerSummaries(opencodeServers, {});
+
+      assert.equal(server?.canAuthenticate, expected);
+    },
+  );
 });

@@ -1,3 +1,4 @@
+import { type ConfigMerge, mergeMissingMcpServers, mergeMissingShellRules } from '#main/agents/domain/global-opencode-config.ts';
 import type { McpConfig } from '#main/agents/domain/opencode-config.ts';
 import { listMemories, type MemoryFileStore } from '#main/memories/application/manage-memories.ts';
 import type { SettingsStore } from '#main/settings/application/ports.ts';
@@ -5,13 +6,7 @@ import type { Confirmation } from '#main/shared/infrastructure/confirmation-dial
 import type { SystemGateway } from '#main/shared/infrastructure/system.ts';
 import type { ImportItem, ImportItemId, ImportResult, ImportScan } from '#shared/contract';
 import { text } from '#shared/errors.ts';
-import {
-  IMPORT_ITEMS,
-  appendImportedInstructions,
-  buildPermissionRules,
-  convertClaudeAgent,
-  mergeMissingEntries,
-} from '../domain/claude-import.ts';
+import { IMPORT_ITEMS, appendImportedInstructions, buildPermissionRules, convertClaudeAgent } from '../domain/claude-import.ts';
 
 export interface OrchestratorSnapshot {
   instructions: string | null;
@@ -30,6 +25,7 @@ export interface OrchestratorSource {
 }
 
 export interface OpencodeConfigTarget {
+  findConfigPath(): string;
   readConfig(): Record<string, unknown> | null;
   writeConfig(config: Record<string, unknown>): void;
   readInstructions(): string | null;
@@ -88,16 +84,9 @@ const IMPORTERS: Record<ImportItemId, (dependencies: ImportDependencies, snapsho
     if (content) opencodeConfig.writeInstructions(content);
     return { importedCount: content ? 1 : 0, skippedCount: content ? 0 : 1, note: null };
   },
-  'mcp-servers': (dependencies, { mcpServers }) => mergeIntoConfig(dependencies, 'mcp', mcpServers),
-  permissions(dependencies, { permissions }) {
-    const config = dependencies.opencodeConfig.readConfig();
-    if (!config) return buildUnreadableConfigOutcome();
-    const permission = (config.permission ?? {}) as Record<string, unknown>;
-    const currentBash = typeof permission.bash === 'object' && permission.bash !== null ? (permission.bash as Record<string, string>) : {};
-    const { merged, addedCount, skippedCount } = mergeMissingEntries(currentBash, buildPermissionRules(permissions));
-    dependencies.opencodeConfig.writeConfig({ ...config, permission: { ...permission, bash: merged } });
-    return { importedCount: addedCount, skippedCount, note: null };
-  },
+  'mcp-servers': (dependencies, { mcpServers }) => mergeIntoConfig(dependencies, (config) => mergeMissingMcpServers(config, mcpServers)),
+  permissions: (dependencies, { permissions }) =>
+    mergeIntoConfig(dependencies, (config) => mergeMissingShellRules(config, buildPermissionRules(permissions))),
   commands: ({ opencodeConfig }, { commands }) => copyFiles(opencodeConfig, 'command', commands),
   agents: ({ opencodeConfig }, { agents }) =>
     copyFiles(
@@ -125,11 +114,11 @@ const IMPORTERS: Record<ImportItemId, (dependencies: ImportDependencies, snapsho
   },
 };
 
-function mergeIntoConfig({ opencodeConfig }: ImportDependencies, key: 'mcp', additions: Record<string, unknown>): ImportOutcome {
+function mergeIntoConfig({ opencodeConfig }: ImportDependencies, merge: (config: Record<string, unknown>) => ConfigMerge): ImportOutcome {
   const config = opencodeConfig.readConfig();
   if (!config) return buildUnreadableConfigOutcome();
-  const { merged, addedCount, skippedCount } = mergeMissingEntries((config[key] ?? {}) as Record<string, unknown>, additions);
-  opencodeConfig.writeConfig({ ...config, [key]: merged });
+  const { merged, addedCount, skippedCount } = merge(config);
+  opencodeConfig.writeConfig(merged);
   return { importedCount: addedCount, skippedCount, note: null };
 }
 

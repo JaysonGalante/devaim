@@ -1,4 +1,5 @@
 import { shell } from 'electron';
+import { addMcpServer } from '#main/agents/application/add-mcp-server.ts';
 import { fetchProjectConnectors } from '#main/agents/application/agent-config.ts';
 import { listReviews } from '#main/agents/application/agent-launch.ts';
 import {
@@ -149,6 +150,7 @@ export function buildInvokeHandlers(dependencies: Dependencies): InvokeHandlers 
     cancelOllamaPull: (name) => localModels.cancelPull(name),
     deleteOllamaModel: (name) => deleteLocalModel(dependencies, name),
     listMcpServers: () => listMcpServers(dependencies),
+    addMcpServer: (draft) => addMcpServer(dependencies, draft),
     listRecommendedConnectors: () => listRecommendedConnectors(dependencies),
     addRecommendedConnector: (connectorId) => addRecommendedConnector(dependencies, connectorId),
     listMemories: () => listMemories(dependencies),

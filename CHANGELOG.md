@@ -6,10 +6,12 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 
 ### Changed
 
+- devaim runs OpenCode 2.5.1 instead of OpenCode 1, with each agent, review and scheduled task on its own OpenCode server that ends with it. The sessions, sign-ins and connectors of OpenCode 1 keep working: the Claude models of Vertex AI move to the `google-vertex` provider of OpenCode 2, an effort that a model no longer offers is dropped, and the global OpenCode config stays readable by OpenCode 1. A resumed agent takes the model and the effort of its project. **Add an MCP server** in **Settings → Connectors** is a form now. Stopping the agent with Escape no longer notifies an error.
 - **Delete folder** deletes the folder and everything inside, instead of moving its projects and subfolders up one level. One confirmation counts the projects and subfolders, and lists the projects whose uncommitted changes are lost. Each project is deleted as with **Delete**: its worktree folder goes and its branch stays. If a project cannot be deleted, devaim deletes the rest and says why.
 
 ### Fixed
 
+- When `XDG_CONFIG_HOME` or `OPENCODE_CONFIG_DIR` is set, devaim changes the global OpenCode config that OpenCode reads, in that folder, instead of `~/.config/opencode`: the MCP servers you add, the imports and the moved models reach the agents.
 - macOS no longer says that devaim is damaged when you download it from a release. The first time you open it, click **Open Anyway** in **System Settings → Privacy & Security**: **Help → Getting started** shows the steps.
 - Quitting devaim while a terminal starts, for example right after **Create project** or **Run**, no longer leaves devaim hanging and the terminal running.
 - Quitting devaim no longer hangs when a program in a terminal ignores the hang-up signal, for example after `trap '' HUP` in the **Shell** tab. devaim gives it 1.5 seconds, then ends it with every program it started. Restarting a terminal and deleting a project end it the same way.

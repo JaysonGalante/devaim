@@ -1,4 +1,6 @@
+import { MCP_SERVER_NAME_PATTERN } from '#main/agents/domain/mcp-server-draft.ts';
 import { SKILL_NAME_PATTERN } from '#main/skills/domain/core-skills.ts';
+
 export type TerminalTarget =
   | { scope: 'project'; kind: 'agent' | 'shell' | 'setup' }
   | { scope: 'review'; reviewId: string }
@@ -11,7 +13,6 @@ export const GLOBAL_TERMINAL_KINDS = [
   'gh-login',
   'gcloud-install',
   'gcloud-login',
-  'mcp-add',
   'ollama-install',
   'ollama-serve',
 ] as const;
@@ -19,7 +20,7 @@ export type GlobalTerminalKind = (typeof GLOBAL_TERMINAL_KINDS)[number];
 
 const PROJECT_KINDS = ['agent', 'shell', 'setup'] as const;
 const REVIEW_KIND = new RegExp(`^review:(${SKILL_NAME_PATTERN})$`);
-const MCP_AUTH_KIND = /^mcp-auth:([\w.-]+)$/;
+const MCP_AUTH_KIND = new RegExp(`^mcp-auth:(${MCP_SERVER_NAME_PATTERN})$`);
 
 export function parseTerminalKind(kind: string): TerminalTarget {
   if ((PROJECT_KINDS as readonly string[]).includes(kind)) return { scope: 'project', kind: kind as (typeof PROJECT_KINDS)[number] };

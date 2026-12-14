@@ -1,12 +1,17 @@
 export type McpConfig =
-  | { type: 'local'; command: string[]; environment?: Record<string, string>; enabled?: boolean }
-  | { type: 'remote'; url: string; headers?: Record<string, string>; enabled?: boolean };
+  | { type: 'local'; command: string[]; environment?: Record<string, string>; disabled?: boolean }
+  | { type: 'remote'; url: string; headers?: Record<string, string>; disabled?: boolean };
 
 export type Connector =
   | { id: string; kind: 'mcp'; name: string; origin: string; description: string; enabled: boolean; mcpName: string; mcpConfig: McpConfig }
   | { id: string; kind: 'cli'; name: string; origin: string; description: string; enabled: boolean; command: string };
 
-export type ProviderConfig = { provider?: Record<string, unknown> };
+export type PolicyStatement = { action: string; resource: string; effect: 'allow' | 'deny' };
+
+export interface ProviderSelection {
+  providers: Record<string, unknown>;
+  policies: PolicyStatement[];
+}
 
 const AGENT_NAMES = ['build', 'plan'];
 
@@ -15,43 +20,54 @@ export function buildOpencodeConfig({
   variant = null,
   connectors = [],
   instructionsPath = null,
-  providerConfig = {},
+  providerSelection = { providers: {}, policies: [] },
   pluginUrls = [],
 }: {
   model?: string | null;
   variant?: string | null;
   connectors?: Connector[];
   instructionsPath?: string | null;
-  providerConfig?: ProviderConfig;
+  providerSelection?: ProviderSelection;
   pluginUrls?: string[];
 }): Record<string, unknown> {
   return {
-    ...providerConfig,
+    ...(Object.keys(providerSelection.providers).length > 0 && { providers: providerSelection.providers }),
+    ...(providerSelection.policies.length > 0 && { policies: providerSelection.policies }),
     ...buildModelConfig(model, variant),
     ...buildMcpConfig(connectors),
     ...buildPermissionConfig(connectors),
     ...(instructionsPath && { instructions: [instructionsPath] }),
-    ...(pluginUrls.length > 0 && { plugin: pluginUrls }),
+    ...(pluginUrls.length > 0 && { plugins: pluginUrls }),
   };
+}
+
+export function buildModelReference(model: string, variant: string | null): string {
+  return variant ? `${model}#${variant}` : model;
+}
+
+export function buildShellRule(resource: string, effect: 'allow' | 'deny') {
+  return { action: 'shell', resource, effect } as const;
+}
+
+export function buildOpencode1McpServer({ disabled, ...server }: McpConfig): Record<string, unknown> {
+  return disabled === undefined ? server : { ...server, enabled: !disabled };
 }
 
 function buildModelConfig(model: string | null, variant: string | null) {
   if (!model) return {};
-  const agentConfig = { model, ...(variant && { variant }) };
-  return { model, agent: Object.fromEntries(AGENT_NAMES.map((name) => [name, agentConfig])) };
+  const agentConfig = { model: buildModelReference(model, variant) };
+  return { model, agents: Object.fromEntries(AGENT_NAMES.map((name) => [name, agentConfig])) };
 }
 
 function buildMcpConfig(connectors: Connector[]) {
-  const mcpEntries = connectors.flatMap((connector) =>
-    connector.kind === 'mcp' ? [[connector.mcpName, { ...connector.mcpConfig, enabled: connector.enabled }] as const] : [],
+  const servers = connectors.flatMap((connector) =>
+    connector.kind === 'mcp' ? [[connector.mcpName, { ...connector.mcpConfig, disabled: !connector.enabled }] as const] : [],
   );
-  return mcpEntries.length > 0 ? { mcp: Object.fromEntries(mcpEntries) } : {};
+  return servers.length > 0 ? { mcp: { servers: Object.fromEntries(servers) } } : {};
 }
 
 function buildPermissionConfig(connectors: Connector[]) {
-  const deniedPatterns = connectors.flatMap((connector) =>
-    connector.kind === 'cli' && !connector.enabled ? [connector.command, `${connector.command} *`] : [],
-  );
-  if (deniedPatterns.length === 0) return {};
-  return { permission: { bash: Object.fromEntries(deniedPatterns.map((pattern) => [pattern, 'deny'])) } };
+  const deniedCommands = connectors.flatMap((connector) => (connector.kind === 'cli' && !connector.enabled ? [connector.command] : []));
+  if (deniedCommands.length === 0) return {};
+  return { permissions: deniedCommands.map((command) => buildShellRule(`${command} *`, 'deny')) };
 }

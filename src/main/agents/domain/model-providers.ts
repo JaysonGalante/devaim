@@ -16,7 +16,7 @@ const FEATURED_PROVIDERS: FeaturedProvider[] = [
     label: 'ChatGPT',
     company: 'OpenAI',
     connectMethod: 'browser-sign-in',
-    hint: 'Pick OpenAI, then ChatGPT Pro/Plus. Your browser opens to sign in.',
+    hint: 'Pick OpenAI, then Sign in with ChatGPT. Your browser opens to sign in.',
     keyPageUrl: null,
   },
   {
@@ -78,75 +78,66 @@ export const FEATURED_PROVIDER_TEXTS = [
   'Google Cloud',
 ];
 
-export interface ProviderCredential {
-  type?: string;
-}
+export type ProviderConnectionSource = { type: 'credential'; id: string; method: string } | { type: 'env'; name: string };
 
-export interface ProviderCatalogEntry {
-  name?: string;
-  env?: string[];
+export interface ProviderAccount {
+  id: string;
+  name: string;
+  connections: ProviderConnectionSource[];
 }
 
 export function buildModelProviders({
-  credentials,
+  accounts,
   savedKeyProviderIds,
-  catalog,
-  environment,
   isVertexConnected,
 }: {
-  credentials: Record<string, ProviderCredential>;
+  accounts: ProviderAccount[];
   savedKeyProviderIds: string[];
-  catalog: Record<string, ProviderCatalogEntry>;
-  environment: NodeJS.ProcessEnv;
   isVertexConnected: boolean;
 }): ModelProvider[] {
   const featuredIds = new Set(FEATURED_PROVIDERS.map((provider) => provider.id));
-  const otherConnectedProviders: FeaturedProvider[] = Object.keys(credentials)
-    .filter((providerId) => !featuredIds.has(providerId))
-    .map((providerId) => ({
-      id: providerId,
-      label: catalog[providerId]?.name ?? providerId,
+  const otherConnectedProviders: FeaturedProvider[] = accounts
+    .filter((account) => !featuredIds.has(account.id) && account.connections.some(({ type }) => type === 'credential'))
+    .map((account) => ({
+      id: account.id,
+      label: account.name,
       company: '',
       connectMethod: 'browser-sign-in',
       hint: '',
       keyPageUrl: null,
     }));
   return [...FEATURED_PROVIDERS, ...otherConnectedProviders].map((provider) => {
-    const credential = credentials[provider.id];
+    const connections = accounts.find((account) => account.id === provider.id)?.connections ?? [];
     const hasSavedKey = savedKeyProviderIds.includes(provider.id);
     return {
       ...provider,
-      connection: describeConnection(provider, {
-        credential,
-        hasSavedKey,
-        variables: catalog[provider.id]?.env ?? [],
-        environment,
-        isVertexConnected,
-      }),
-      canLogOut: provider.connectMethod !== 'google-cloud' && Boolean(credential || hasSavedKey),
+      connection: describeConnection(provider, { connections, hasSavedKey, isVertexConnected }),
+      canLogOut: provider.connectMethod !== 'google-cloud' && (hasSavedKey || listCredentialIds(accounts, provider.id).length > 0),
     };
   });
+}
+
+export function listCredentialIds(accounts: ProviderAccount[], providerId: string): string[] {
+  const connections = accounts.find((account) => account.id === providerId)?.connections ?? [];
+  return connections.flatMap((connection) => (connection.type === 'credential' ? [connection.id] : []));
 }
 
 function describeConnection(
   { connectMethod }: FeaturedProvider,
   {
-    credential,
+    connections,
     hasSavedKey,
-    variables,
-    environment,
     isVertexConnected,
   }: {
-    credential: ProviderCredential | undefined;
+    connections: ProviderConnectionSource[];
     hasSavedKey: boolean;
-    variables: string[];
-    environment: NodeJS.ProcessEnv;
     isVertexConnected: boolean;
   },
 ): ProviderConnection {
   if (connectMethod === 'google-cloud') return isVertexConnected ? 'Google Cloud' : null;
-  if (credential?.type === 'oauth') return 'Signed in';
-  if (credential || hasSavedKey) return 'API key';
-  if (variables.some((name) => environment[name])) return 'Environment variable';
+  const credentialMethods = connections.flatMap((connection) => (connection.type === 'credential' ? [connection.method] : []));
+  if (credentialMethods.some((method) => method !== 'key')) return 'Signed in';
+  if (credentialMethods.length > 0 || hasSavedKey) return 'API key';
+  if (connections.some(({ type }) => type === 'env')) return 'Environment variable';
   return null;
 }

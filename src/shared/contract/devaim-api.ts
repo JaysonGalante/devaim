@@ -4,9 +4,11 @@ import type { CoreSkillDraft, CoreSkillView } from './skills.ts';
 import type {
   AccountsSummary,
   ConnectorSummary,
+  McpServerDraft,
+  McpServerDraftProblem,
   McpServerSummary,
   ModelInfo,
-  ModelProvider,
+  ModelProviderList,
   OllamaStatus,
   PullProgress,
   PullResult,
@@ -95,16 +97,17 @@ export interface InvokeApi {
 
   fetchAccounts(): Promise<AccountsSummary>;
   logOutOfClaudeCode(): Promise<AccountsSummary>;
-  listModelProviders(): Promise<ModelProvider[]>;
-  logOutOfProvider(providerId: string): Promise<ModelProvider[]>;
+  listModelProviders(): Promise<ModelProviderList>;
+  logOutOfProvider(providerId: string): Promise<ModelProviderList>;
   fetchVertexStatus(): Promise<VertexStatus>;
-  saveProviderKeyFromClipboard(providerId: string): Promise<ModelProvider[]>;
-  signInToOpenRouter(): Promise<ModelProvider[]>;
+  saveProviderKeyFromClipboard(providerId: string): Promise<ModelProviderList>;
+  signInToOpenRouter(): Promise<ModelProviderList>;
   fetchOllamaStatus(): Promise<OllamaStatus>;
   pullOllamaModel(name: string): Promise<PullResult>;
   cancelOllamaPull(name: string): Promise<void>;
   deleteOllamaModel(name: string): Promise<boolean>;
   listMcpServers(): Promise<McpServerSummary[]>;
+  addMcpServer(draft: McpServerDraft): Promise<McpServerDraftProblem | null>;
   listRecommendedConnectors(): Promise<RecommendedConnectorSummary[]>;
   addRecommendedConnector(connectorId: string): Promise<RecommendedConnectorSummary[]>;
   listMemories(): Promise<MemoryList>;
@@ -142,6 +145,7 @@ export interface DevaimEvents {
   projectUpdated: Project;
   devaimFileChanged: DevaimFileChange;
   taskUpdated: TaskView;
+  settingsUpdated: Settings;
   ollamaPullProgress: PullProgress;
   notificationAdded: AppNotification;
   notificationOpened: AppNotification;
@@ -216,6 +220,7 @@ const INVOKE_METHOD_SET: Record<keyof InvokeApi, true> = {
   cancelOllamaPull: true,
   deleteOllamaModel: true,
   listMcpServers: true,
+  addMcpServer: true,
   listRecommendedConnectors: true,
   addRecommendedConnector: true,
   listMemories: true,
@@ -247,6 +252,7 @@ const EVENT_SET: Record<keyof DevaimEvents, true> = {
   projectUpdated: true,
   devaimFileChanged: true,
   taskUpdated: true,
+  settingsUpdated: true,
   ollamaPullProgress: true,
   notificationAdded: true,
   notificationOpened: true,
