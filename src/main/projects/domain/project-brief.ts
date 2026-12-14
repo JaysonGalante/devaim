@@ -21,7 +21,7 @@ export function buildProjectBrief(project: Project, { skills }: { skills: BriefS
   const body = {
     bug: () => [...buildBugBrief(skills), ...buildSkillsSection(skills)],
     dri: () => [...buildDriBrief(project), ...buildSkillsSection(skills)],
-    feature: buildFeatureBrief,
+    feature: () => [...buildFeatureBrief(), ...buildSkillsSection(skills)],
   }[project.type]();
   return `${[...header, '', ...body].join('\n')}\n`;
 }

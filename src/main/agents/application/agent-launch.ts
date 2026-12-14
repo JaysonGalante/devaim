@@ -23,7 +23,7 @@ export async function buildReviewLaunch(
   project: Project,
   reviewId: string,
 ): Promise<TerminalLaunch> {
-  const skillPath = findProjectSkills(dependencies, project).find(({ skill }) => skill.name === reviewId)?.skillPath;
+  const skillPath = findProjectSkills(dependencies, project, 'review').find(({ skill }) => skill.name === reviewId)?.skillPath;
   if (!skillPath) throw new UserFacingError('The {skill} skill was not found on this machine.', { skill: reviewId });
   const review = buildReview(reviewId);
   const launch = await buildOpencodeLaunch(dependencies, project, { hasAgentEvents: false });
@@ -32,7 +32,7 @@ export async function buildReviewLaunch(
 }
 
 export function listReviews(dependencies: SkillFinderDependencies, project: Project): ReviewSummary[] {
-  return findProjectSkills(dependencies, project).map(({ skill, skillPath }) => {
+  return findProjectSkills(dependencies, project, 'review').map(({ skill, skillPath }) => {
     const review = buildReview(skill.name);
     return { id: review.id, label: review.label, focus: review.focus, isAvailable: skillPath !== null };
   });

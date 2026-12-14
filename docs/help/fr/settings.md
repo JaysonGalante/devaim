@@ -58,13 +58,17 @@ Claude in Chrome ne fonctionne que dans les applications Claude : les agents Op
 
 ![Les skills de chaque type de projet, avec un skill synchronisé depuis GitHub](../images/fr/settings-skills.png)
 
-devaim donne aux agents quelques skills principaux :
+devaim donne aux agents quelques skills principaux. Chacun sert **pour le brief**, qui demande à l'agent de le suivre, ou **comme revue**, une revue de l'onglet **Revue** des projets de fonctionnalité.
 
-| Type de projet                  | Ce que font les skills                            | Par défaut                                                                                      |
-| ------------------------------- | ------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| Investigation de bug            | Le brief demande à l'agent d'enquêter avec eux.   | `investigate-bug`                                                                               |
-| Projet DRI                      | Le brief demande à l'agent de les utiliser.       | Aucun                                                                                           |
-| Développement de fonctionnalité | Chaque skill est une revue de l'onglet **Revue**. | `functional-review`, `accessibility-check`, `ui-regression-hunt`, et `fresh-review` (un plugin) |
+| Type de projet                  | Skills intégrés pour le brief                   | Skills de revue intégrés                                                                        |
+| ------------------------------- | ----------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Investigation de bug            | `investigation-fundamentals`, `investigate-bug` | Aucun                                                                                           |
+| Projet DRI                      | `dri-fundamentals`                              | Aucun                                                                                           |
+| Développement de fonctionnalité | `feature-fundamentals`                          | `functional-review`, `accessibility-check`, `ui-regression-hunt`, et `fresh-review` (un plugin) |
+
+Les trois **fundamentals** sont les skills de devaim : des méthodes tirées d'investigations, de fonctionnalités et de travail de DRI passés. Ils vivent dans le dossier `skills/` du dépôt devaim. devaim en livre une copie, puis les tient à jour comme tout skill GitHub. Si votre compte `gh` ne peut pas lire le dépôt, devaim garde sa copie.
+
+Un skill intégré ne peut pas être retiré : désactivez-le avec son interrupteur, et réactivez-le quand vous voulez. Un skill désactivé reste dans la liste et sort des briefs et de l'onglet **Revue**. Les skills que vous ajoutez ont **Retirer** à la place.
 
 Un skill vient de l'un de ces trois endroits :
 
@@ -76,11 +80,11 @@ Un skill vient de l'un de ces trois endroits :
 
 1. Ouvrez **Paramètres → Skills**.
 2. Sous le type de projet, ouvrez **Ajouter un skill** et saisissez le **Nom** du skill, par exemple `bug-triage`.
-3. Choisissez **Un dépôt GitHub** comme **Source**.
+3. Choisissez **Un dépôt GitHub** comme **Source**. Pour un projet de fonctionnalité, choisissez aussi son **Utilisation**.
 4. Saisissez le **Dépôt** (`propriétaire/nom`) et le **Dossier** qui contient `SKILL.md`. Laissez la **Branche** vide pour la branche par défaut du dépôt.
 5. Cliquez sur **Ajouter**. Le skill affiche **Trouvé** et le commit dont il vient.
 
-Les nouveaux projets de bug et DRI reçoivent les skills dans leur brief, et l'onglet Revue des projets de fonctionnalité suit les skills tout de suite. **Retirer** enlève un skill, et **Rétablir les valeurs par défaut** remet les skills du type.
+Les nouveaux projets reçoivent les skills dans leur brief, et l'onglet **Revue** des projets de fonctionnalité suit les skills de revue tout de suite.
 
 Dans **Paramètres → Skills**, devaim cherche les skills du dépôt dans le clone principal. Chaque projet utilise ceux de son propre worktree : un skill ajouté sur une branche n'apparaît que dans les projets de cette branche.
 

@@ -25,7 +25,7 @@ The **Git tree** tab shows:
 
 ![The four reviews of a feature](../images/en/review.png)
 
-The **Review** tab runs one review per skill of feature projects, each in its own OpenCode session. Choose them in **Settings → Skills**. By default, there are four:
+The **Review** tab runs one review per review skill of feature projects, each in its own OpenCode session. Choose them in **Settings → Skills**. By default, there are four:
 
 | Review              | What it checks                                        |
 | ------------------- | ----------------------------------------------------- |

@@ -1,5 +1,5 @@
 import { isProjectType } from '#main/projects/domain/project-types.ts';
-import type { CoreSkill, CoreSkillDraft, ProjectType, SkillSource } from '#shared/contract';
+import type { CoreSkill, CoreSkillDraft, ProjectType, SkillSource, SkillUsage } from '#shared/contract';
 import { UserFacingError } from '#shared/errors.ts';
 
 export const SKILL_SYNC_INTERVAL_MS = 6 * 60 * 60 * 1000;
@@ -11,12 +11,28 @@ const GITHUB_REPO = /^[\w.-]+\/[\w.-]+$/;
 const GIT_REF = /^[\w./-]*$/;
 const SOURCE_KINDS: Array<SkillSource['kind']> = ['repository', 'github', 'plugin'];
 
-export const DEFAULT_CORE_SKILLS: CoreSkill[] = [
-  buildDefaultSkill('bug', 'investigate-bug', { kind: 'repository', path: buildRepositorySkillPath('investigate-bug') }),
-  buildDefaultSkill('feature', 'functional-review', { kind: 'repository', path: buildRepositorySkillPath('functional-review') }),
-  buildDefaultSkill('feature', 'accessibility-check', { kind: 'repository', path: buildRepositorySkillPath('accessibility-check') }),
-  buildDefaultSkill('feature', 'fresh-review', { kind: 'plugin' }),
-  buildDefaultSkill('feature', 'ui-regression-hunt', { kind: 'repository', path: buildRepositorySkillPath('ui-regression-hunt') }),
+const DEVAIM_REPOSITORY = 'JaysonGalante/devaim';
+const USAGES: SkillUsage[] = ['brief', 'review'];
+
+export const BUILT_IN_SKILLS: CoreSkill[] = [
+  buildBuiltInSkill('bug', 'investigation-fundamentals', buildDevaimSkillSource('investigation-fundamentals'), 'brief'),
+  buildBuiltInSkill('bug', 'investigate-bug', { kind: 'repository', path: buildRepositorySkillPath('investigate-bug') }, 'brief'),
+  buildBuiltInSkill('dri', 'dri-fundamentals', buildDevaimSkillSource('dri-fundamentals'), 'brief'),
+  buildBuiltInSkill('feature', 'feature-fundamentals', buildDevaimSkillSource('feature-fundamentals'), 'brief'),
+  buildBuiltInSkill('feature', 'functional-review', { kind: 'repository', path: buildRepositorySkillPath('functional-review') }, 'review'),
+  buildBuiltInSkill(
+    'feature',
+    'accessibility-check',
+    { kind: 'repository', path: buildRepositorySkillPath('accessibility-check') },
+    'review',
+  ),
+  buildBuiltInSkill('feature', 'fresh-review', { kind: 'plugin' }, 'review'),
+  buildBuiltInSkill(
+    'feature',
+    'ui-regression-hunt',
+    { kind: 'repository', path: buildRepositorySkillPath('ui-regression-hunt') },
+    'review',
+  ),
 ];
 
 export function buildRepositorySkillPath(name: string): string {
@@ -24,8 +40,18 @@ export function buildRepositorySkillPath(name: string): string {
 }
 
 export function buildCoreSkill(draft: CoreSkillDraft, skillsOfType: CoreSkill[]): CoreSkill {
-  if (!isProjectType(draft.projectType) || !SOURCE_KINDS.includes(draft.source?.kind)) throw new Error('The skill draft is not valid.');
-  const skill = { ...draft, id: buildCoreSkillId(draft), source: normalizeSource(draft.source, draft.name) };
+  if (!isProjectType(draft.projectType) || !SOURCE_KINDS.includes(draft.source?.kind) || !USAGES.includes(draft.usage)) {
+    throw new Error('The skill draft is not valid.');
+  }
+  const skill: CoreSkill = {
+    id: buildCoreSkillId(draft),
+    projectType: draft.projectType,
+    name: draft.name,
+    source: normalizeSource(draft.source, draft.name),
+    usage: draft.projectType === 'feature' ? draft.usage : 'brief',
+    isBuiltIn: false,
+    isEnabled: true,
+  };
   if (!SKILL_NAME.test(skill.name)) {
     throw new UserFacingError('A skill name uses lowercase letters, digits and dashes, like investigate-bug.');
   }
@@ -41,11 +67,15 @@ export function filterSkillsOfType(skills: CoreSkill[], projectType: ProjectType
 }
 
 export function isSameSkill(first: CoreSkill, second: CoreSkill): boolean {
-  return first.id === second.id && JSON.stringify(first.source) === JSON.stringify(second.source);
+  return first.id === second.id && first.isEnabled === second.isEnabled && JSON.stringify(first.source) === JSON.stringify(second.source);
 }
 
-function buildDefaultSkill(projectType: ProjectType, name: string, source: SkillSource): CoreSkill {
-  return { id: buildCoreSkillId({ projectType, name }), projectType, name, source };
+function buildBuiltInSkill(projectType: ProjectType, name: string, source: SkillSource, usage: SkillUsage): CoreSkill {
+  return { id: buildCoreSkillId({ projectType, name }), projectType, name, source, usage, isBuiltIn: true, isEnabled: true };
+}
+
+function buildDevaimSkillSource(name: string): SkillSource {
+  return { kind: 'github', repo: DEVAIM_REPOSITORY, ref: '', path: `skills/${name}` };
 }
 
 function buildCoreSkillId({ projectType, name }: Pick<CoreSkillDraft, 'projectType' | 'name'>): string {

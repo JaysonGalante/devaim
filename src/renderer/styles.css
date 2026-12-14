@@ -2302,8 +2302,22 @@ p {
   overflow-wrap: anywhere;
 }
 
+.skill-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
 .skill-name {
   font-weight: 500;
+}
+
+.skill-action {
+  display: flex;
+  flex: none;
+  justify-content: flex-end;
+  min-width: 84px;
 }
 
 .skill-add {

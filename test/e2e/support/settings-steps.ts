@@ -5,6 +5,7 @@ export interface SkillFormEntry {
   source: 'repository' | 'github' | 'plugin';
   repo?: string;
   folder?: string;
+  usage?: 'brief' | 'review';
 }
 
 export async function openSettingsSection(devaim: DevaimSession, sectionLabel: string): Promise<void> {
@@ -21,7 +22,7 @@ export async function openSettingsSection(devaim: DevaimSession, sectionLabel: s
 export async function addCoreSkillInSettings(
   devaim: DevaimSession,
   typeLabel: string,
-  { name, source, repo, folder }: SkillFormEntry,
+  { name, source, repo, folder, usage }: SkillFormEntry,
 ): Promise<void> {
   const formName = devaim.t('Add a skill to {type}', { type: typeLabel });
   const form = devaim.page.getByRole('form', { name: formName });
@@ -35,5 +36,6 @@ export async function addCoreSkillInSettings(
   await form.getByLabel(devaim.t('Source'), { exact: true }).selectOption(source);
   if (repo) await form.getByLabel(devaim.t('Repository'), { exact: true }).fill(repo);
   if (folder) await form.getByLabel(devaim.t('Folder'), { exact: true }).fill(folder);
+  if (usage) await form.getByLabel(devaim.t('Use as'), { exact: true }).selectOption(usage);
   await form.getByRole('button', { name: formName }).click();
 }

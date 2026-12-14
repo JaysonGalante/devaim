@@ -117,7 +117,7 @@ export interface InvokeApi {
   listCoreSkills(): Promise<CoreSkillView[]>;
   addCoreSkill(draft: CoreSkillDraft): Promise<CoreSkillView[]>;
   removeCoreSkill(skillId: string): Promise<CoreSkillView[]>;
-  restoreDefaultCoreSkills(projectType: ProjectType): Promise<boolean>;
+  setCoreSkillEnabled(skillId: string, isEnabled: boolean): Promise<CoreSkillView[]>;
   syncCoreSkills(): Promise<CoreSkillView[]>;
 }
 
@@ -135,6 +135,7 @@ export interface DevaimEvents {
   ollamaPullProgress: PullProgress;
   notificationAdded: AppNotification;
   notificationOpened: AppNotification;
+  coreSkillsSynced: { checkedAt: string };
 }
 
 export type EventApi = {
@@ -218,7 +219,7 @@ const INVOKE_METHOD_SET: Record<keyof InvokeApi, true> = {
   listCoreSkills: true,
   addCoreSkill: true,
   removeCoreSkill: true,
-  restoreDefaultCoreSkills: true,
+  setCoreSkillEnabled: true,
   syncCoreSkills: true,
 };
 const SEND_METHOD_SET: Record<keyof SendApi, true> = { writeTerminal: true, resizeTerminal: true };
@@ -231,6 +232,7 @@ const EVENT_SET: Record<keyof DevaimEvents, true> = {
   ollamaPullProgress: true,
   notificationAdded: true,
   notificationOpened: true,
+  coreSkillsSynced: true,
 };
 
 export const INVOKE_METHODS = Object.keys(INVOKE_METHOD_SET) as Array<keyof InvokeApi>;

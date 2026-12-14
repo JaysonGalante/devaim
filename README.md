@@ -54,6 +54,8 @@ The end-to-end tests and the screenshots run the app against a demo repository, 
 devaim is an Electron app in TypeScript, organized by domain.
 
 ```text
+skills/                devaim's own built-in skills, shipped in the app and synced from GitHub;
+                       released apps read these folders: add folders, never rename or move them
 src/
   shared/              code used by the main process and the window
     contract/          the typed IPC contract: one interface per call, event and payload

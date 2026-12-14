@@ -25,7 +25,7 @@ L'onglet **Arbre Git** affiche :
 
 ![Les quatre revues d'une fonctionnalité](../images/fr/review.png)
 
-L'onglet **Revue** lance une revue par skill des projets de fonctionnalité, chacune dans sa propre session OpenCode. Choisissez-les dans **Paramètres → Skills**. Par défaut, il y en a quatre :
+L'onglet **Revue** lance une revue par skill de revue des projets de fonctionnalité, chacune dans sa propre session OpenCode. Choisissez-les dans **Paramètres → Skills**. Par défaut, il y en a quatre :
 
 | Revue                              | Ce qu'elle vérifie                                                |
 | ---------------------------------- | ----------------------------------------------------------------- |

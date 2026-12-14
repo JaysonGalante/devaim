@@ -32,13 +32,6 @@ import { fetchAssignedIssues } from '#main/issues/application/fetch-issue.ts';
 import { createMemory, deleteMemory, listMemories, readMemory, writeMemory } from '#main/memories/application/manage-memories.ts';
 import { applyImport, scanImport } from '#main/migration/application/import-settings.ts';
 import { deleteNotifications, listNotifications, markNotificationsRead } from '#main/notifications/application/manage-notifications.ts';
-import {
-  addCoreSkill,
-  listCoreSkills,
-  removeCoreSkill,
-  restoreDefaultCoreSkills,
-  syncCoreSkills,
-} from '#main/skills/application/manage-core-skills.ts';
 import { createFolder, deleteFolder, updateFolder } from '#main/projects/application/manage-folders.ts';
 import {
   createProject,
@@ -52,6 +45,13 @@ import { PROJECT_TYPES } from '#main/projects/domain/project-types.ts';
 import { createTask, deleteTask, listTasks, readTaskLog, runTask, updateTask } from '#main/scheduling/application/scheduled-tasks.ts';
 import { fetchAccounts, logOutOfClaudeCode } from '#main/settings/application/accounts.ts';
 import { openExternalUrl } from '#main/shared/infrastructure/external-url.ts';
+import {
+  addCoreSkill,
+  listCoreSkills,
+  removeCoreSkill,
+  setCoreSkillEnabled,
+  syncCoreSkills,
+} from '#main/skills/application/manage-core-skills.ts';
 import { sendToAgent, startTerminal } from '#main/terminals/application/project-terminals.ts';
 import type { InvokeHandlers } from '#shared/contract';
 
@@ -80,7 +80,7 @@ export function buildInvokeHandlers(dependencies: Dependencies): InvokeHandlers 
     listCoreSkills: () => listCoreSkills(dependencies),
     addCoreSkill: (draft) => addCoreSkill(dependencies, draft),
     removeCoreSkill: (skillId) => removeCoreSkill(dependencies, skillId),
-    restoreDefaultCoreSkills: (projectType) => restoreDefaultCoreSkills(dependencies, projectType),
+    setCoreSkillEnabled: (skillId, isEnabled) => setCoreSkillEnabled(dependencies, skillId, isEnabled),
     syncCoreSkills: () => syncCoreSkills(dependencies),
     createFolder: (draft) => createFolder(dependencies, draft),
     updateFolder: (folderId, changes) => updateFolder(dependencies, folderId, changes),

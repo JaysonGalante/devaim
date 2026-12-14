@@ -73,6 +73,7 @@
       "!dist/**/*.map",
       "src/renderer/index.html",
       "docs/help/images/**/*",
+      "skills/**/*",
       "package.json"
     ],
     "asarUnpack": [

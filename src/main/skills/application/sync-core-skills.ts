@@ -1,4 +1,4 @@
-import type { CoreSkill, SkillSync } from '#shared/contract';
+import type { CoreSkill, DevaimEvents, SkillSync } from '#shared/contract';
 import { encodeErrorMessage } from '#shared/errors.ts';
 import { SKILL_SYNC_INTERVAL_MS, isSameSkill } from '../domain/core-skills.ts';
 import type { CoreSkillStore, GithubFolderSource, SkillSyncRepository, SyncedSkillFolders } from './ports.ts';
@@ -12,14 +12,21 @@ export interface SkillSyncDependencies {
 
 type GithubSkill = CoreSkill & { source: { kind: 'github' } };
 
-export function startCoreSkillSync(dependencies: SkillSyncDependencies): NodeJS.Timeout {
-  const sync = () => syncGithubSkills(dependencies).catch((error: Error) => console.warn(`The skills did not sync: ${error.message}`));
+export function startCoreSkillSync(
+  dependencies: SkillSyncDependencies & { notify(event: 'coreSkillsSynced', payload: DevaimEvents['coreSkillsSynced']): void },
+): NodeJS.Timeout {
+  const sync = () =>
+    syncGithubSkills(dependencies)
+      .then(() => dependencies.notify('coreSkillsSynced', { checkedAt: new Date().toISOString() }))
+      .catch((error: Error) => console.warn(`The skills did not sync: ${error.message}`));
   void sync();
   return setInterval(sync, SKILL_SYNC_INTERVAL_MS);
 }
 
 export async function syncGithubSkills(dependencies: SkillSyncDependencies): Promise<void> {
-  const githubSkills = dependencies.coreSkills.fetchAll().filter((skill): skill is GithubSkill => skill.source.kind === 'github');
+  const githubSkills = dependencies.coreSkills
+    .fetchAll()
+    .filter((skill): skill is GithubSkill => skill.source.kind === 'github' && skill.isEnabled);
   for (const skill of githubSkills) await syncGithubSkill(dependencies, skill);
 }
 

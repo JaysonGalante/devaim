@@ -3,7 +3,7 @@ import { buildButton, buildCard, buildMutedText, buildPill, h, setChildren } fro
 import { formatError, formatRelativeTime, translateText } from '#renderer/shared/format.ts';
 import { t } from '#renderer/shared/i18n.ts';
 import type { Panel } from '#renderer/shared/panel.ts';
-import type { CoreSkillView, ProjectType, ProjectTypeLabels, SkillSource, SkillSync } from '#shared/contract';
+import type { CoreSkillView, ProjectType, ProjectTypeLabels, SkillSource, SkillSync, SkillUsage } from '#shared/contract';
 import { decodeErrorMessage } from '#shared/errors.ts';
 
 const SOURCE_KINDS: Array<{ kind: SkillSource['kind']; label: string }> = [
@@ -12,10 +12,12 @@ const SOURCE_KINDS: Array<{ kind: SkillSource['kind']; label: string }> = [
   { kind: 'plugin', label: 'A Claude Code plugin' },
 ];
 const TYPE_HINTS: Record<ProjectType, string> = {
-  bug: 'The brief asks the agent to investigate with these skills.',
-  dri: 'The brief asks the agent to use these skills.',
-  feature: 'Each skill is a review in the Review tab.',
+  bug: 'The brief asks the agent to investigate with the skills turned on.',
+  dri: 'The brief asks the agent to use the skills turned on.',
+  feature: 'The skills used for the brief go in the brief. Each skill used as a review runs in the Review tab.',
 };
+const USAGE_LABELS: Record<SkillUsage, string> = { review: 'As a review', brief: 'For the brief' };
+const USAGE_HINTS: Record<SkillUsage, string> = { review: 'Used as a review', brief: 'Used for the brief' };
 const SHORT_COMMIT_LENGTH = 7;
 
 interface TypeCard {
@@ -48,6 +50,9 @@ export function createSkillsSection({ projectTypes }: { projectTypes: ProjectTyp
       [...cards.values()].map((card) => card.element),
     ),
   );
+  devaim.onCoreSkillsSynced(() => {
+    if (element.isConnected) void refresh();
+  });
   return { element, onShow: refresh };
 
   async function refresh(): Promise<void> {
@@ -80,20 +85,7 @@ export function createSkillsSection({ projectTypes }: { projectTypes: ProjectTyp
     const typeLabel = t(projectTypes[projectType].label);
     const list = h('div', { class: 'skill-list-area' });
     const addForm = createAddForm(projectType, typeLabel);
-    const element = buildCard(
-      {
-        title: typeLabel,
-        actions: [
-          buildButton(t('Restore the defaults'), restoreDefaults, {
-            variant: 'quiet',
-            ariaLabel: t('Restore the defaults of {type}', { type: typeLabel }),
-          }),
-        ],
-      },
-      h('p', { class: 'field-hint' }, t(TYPE_HINTS[projectType])),
-      list,
-      addForm,
-    );
+    const element = buildCard({ title: typeLabel }, h('p', { class: 'field-hint' }, t(TYPE_HINTS[projectType])), list, addForm);
     return { element, renderSkills };
 
     function renderSkills(skills: CoreSkillView[]): void {
@@ -116,32 +108,59 @@ export function createSkillsSection({ projectTypes }: { projectTypes: ProjectTyp
         h(
           'span',
           { class: 'skill-text' },
-          h('span', { class: 'skill-name mono' }, skill.name),
+          h(
+            'span',
+            { class: 'skill-heading' },
+            h('span', { class: 'skill-name mono' }, skill.name),
+            skill.isBuiltIn ? buildPill(t('Built-in'), 'neutral') : null,
+          ),
+          projectType === 'feature' ? h('span', { class: 'field-hint' }, t(USAGE_HINTS[skill.usage])) : null,
           h('span', { class: 'field-hint' }, describeSource(skill.source)),
-          skill.isFound ? null : buildNotFoundHint(skill.source),
-          skill.sync ? buildSyncLines(skill.sync) : null,
+          skill.isEnabled && !skill.isFound ? buildNotFoundHint(skill.source) : null,
+          skill.isEnabled && skill.sync ? buildSyncLines(skill, skill.sync) : null,
         ),
-        skill.isFound ? buildPill(t('Found'), 'success') : buildPill(t('Not found'), 'warning'),
-        buildButton(t('Remove'), () => removeSkill(skill, index), {
-          variant: 'danger-quiet',
-          ariaLabel: t('Remove the {name} skill', { name: skill.name }),
-        }),
+        skill.isEnabled ? buildFoundPill(skill) : null,
+        h('span', { class: 'skill-action' }, skill.isBuiltIn ? buildEnabledSwitch(skill) : buildRemoveButton(skill, index)),
       );
+    }
+
+    function buildEnabledSwitch(skill: CoreSkillView): HTMLInputElement {
+      return h('input', {
+        class: 'switch',
+        type: 'checkbox',
+        role: 'switch',
+        checked: skill.isEnabled,
+        'aria-label': t('Use the {name} skill', { name: skill.name }),
+        onChange: async (event: Event) => {
+          const toggle = event.target as HTMLInputElement;
+          const row = toggle.closest('.skill-row');
+          toggle.disabled = true;
+          row?.setAttribute('aria-busy', 'true');
+          try {
+            renderAllSkills(await devaim.setCoreSkillEnabled(skill.id, toggle.checked));
+            list.querySelector<HTMLInputElement>(`[aria-label="${toggle.getAttribute('aria-label')}"]`)?.focus();
+          } catch (error) {
+            toggle.checked = !toggle.checked;
+            toggle.disabled = false;
+            row?.removeAttribute('aria-busy');
+            status.textContent = formatError(error);
+          }
+        },
+      });
+    }
+
+    function buildRemoveButton(skill: CoreSkillView, index: number): HTMLButtonElement {
+      return buildButton(t('Remove'), () => removeSkill(skill, index), {
+        variant: 'danger-quiet',
+        ariaLabel: t('Remove the {name} skill', { name: skill.name }),
+      });
     }
 
     async function removeSkill(skill: CoreSkillView, index: number): Promise<void> {
       try {
         renderAllSkills(await devaim.removeCoreSkill(skill.id));
-        const removeButtons = list.querySelectorAll<HTMLButtonElement>('.skill-row .button-danger-quiet');
-        (removeButtons[Math.min(index, removeButtons.length - 1)] ?? addForm.querySelector('summary'))?.focus();
-      } catch (error) {
-        status.textContent = formatError(error);
-      }
-    }
-
-    async function restoreDefaults(): Promise<void> {
-      try {
-        if (await devaim.restoreDefaultCoreSkills(projectType)) renderAllSkills(await devaim.listCoreSkills());
+        const rowControls = list.querySelectorAll<HTMLElement>('.skill-row .button-danger-quiet, .skill-row .switch');
+        (rowControls[Math.min(index, rowControls.length - 1)] ?? addForm.querySelector('summary'))?.focus();
       } catch (error) {
         status.textContent = formatError(error);
       }
@@ -151,6 +170,11 @@ export function createSkillsSection({ projectTypes }: { projectTypes: ProjectTyp
   function createAddForm(projectType: ProjectType, typeLabel: string): HTMLDetailsElement {
     const idPrefix = `skill-${projectType}`;
     const nameInput = buildTextInput(`${idPrefix}-name`, 'bug-triage');
+    const usageSelect = h(
+      'select',
+      { id: `${idPrefix}-usage`, class: 'select' },
+      (['review', 'brief'] as const).map((usage) => h('option', { value: usage }, t(USAGE_LABELS[usage]))),
+    );
     const sourceSelect = h(
       'select',
       { id: `${idPrefix}-source`, class: 'select', onChange: showSourceFields },
@@ -189,6 +213,7 @@ export function createSkillsSection({ projectTypes }: { projectTypes: ProjectTyp
           { class: 'skill-form-row' },
           buildField(t('Name'), nameInput, t('Lowercase letters, digits and dashes.')),
           buildField(t('Source'), sourceSelect),
+          projectType === 'feature' ? buildField(t('Use as'), usageSelect) : null,
         ),
         githubFields,
         folderField,
@@ -220,6 +245,7 @@ export function createSkillsSection({ projectTypes }: { projectTypes: ProjectTyp
           projectType,
           name: nameInput.value.trim(),
           source: buildSource(sourceSelect.value as SkillSource['kind']),
+          usage: usageSelect.value as SkillUsage,
         });
         renderAllSkills(skills);
         for (const input of [nameInput, repoInput, refInput, folderInput]) input.value = '';
@@ -241,6 +267,10 @@ export function createSkillsSection({ projectTypes }: { projectTypes: ProjectTyp
   }
 }
 
+function buildFoundPill(skill: CoreSkillView): HTMLSpanElement {
+  return skill.isFound ? buildPill(t('Found'), 'success') : buildPill(t('Not found'), 'warning');
+}
+
 function describeSource(source: SkillSource): string {
   if (source.kind === 'github') {
     return source.ref
@@ -257,7 +287,7 @@ function buildNotFoundHint(source: SkillSource): HTMLElement | null {
   return null;
 }
 
-function buildSyncLines(sync: SkillSync): HTMLElement[] {
+function buildSyncLines(skill: CoreSkillView, sync: SkillSync): HTMLElement[] {
   const time = formatRelativeTime(sync.checkedAt);
   const checkLine = h(
     'span',
@@ -268,11 +298,16 @@ function buildSyncLines(sync: SkillSync): HTMLElement[] {
   );
   if (!sync.errorMessage) return [checkLine];
   const message = translateText(decodeErrorMessage(sync.errorMessage));
-  return [checkLine, h('span', { class: 'form-error' }, t('Last check failed: {message}', { message }))];
+  const errorLine = h('span', { class: 'form-error' }, t('Last check failed: {message}', { message }));
+  const fallbackLine =
+    skill.isBuiltIn && skill.isFound && !sync.commit
+      ? h('span', { class: 'field-hint' }, t('devaim uses the copy shipped with the app.'))
+      : null;
+  return fallbackLine ? [checkLine, errorLine, fallbackLine] : [checkLine, errorLine];
 }
 
 function describeSyncResult(skills: CoreSkillView[]): string {
-  const githubSkills = skills.filter((skill) => skill.source.kind === 'github');
+  const githubSkills = skills.filter((skill) => skill.source.kind === 'github' && skill.isEnabled);
   if (githubSkills.length === 0) return t('No skill comes from GitHub.');
   const failedCount = githubSkills.filter((skill) => skill.sync?.errorMessage).length;
   return failedCount > 0

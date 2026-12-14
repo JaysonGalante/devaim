@@ -7,10 +7,11 @@ import { createSystemGateway } from '#main/shared/infrastructure/system.ts';
 import type { CoreSkillDraft, SkillSync } from '#shared/contract';
 import { decodeErrorMessage } from '#shared/errors.ts';
 import { useFakeBinaries } from '#test-support/fake-binaries.ts';
-import { createScriptedConfirmation, createTestCollection, createTestSettings, createTestSkillFinder } from '#test-support/fakes.ts';
+import { createTestCollection, createTestSettings, createTestSkillFinder } from '#test-support/fakes.ts';
+import { itParam } from '#test-support/it-param.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
 import type { GithubFolderSource } from './ports.ts';
-import { addCoreSkill, listCoreSkills, removeCoreSkill, restoreDefaultCoreSkills, syncCoreSkills } from './manage-core-skills.ts';
+import { addCoreSkill, listCoreSkills, removeCoreSkill, setCoreSkillEnabled, syncCoreSkills } from './manage-core-skills.ts';
 
 useFakeBinaries();
 
@@ -21,15 +22,12 @@ const TRIAGE_SKILL: CoreSkillDraft = {
   projectType: 'bug',
   name: 'bug-triage',
   source: { kind: 'github', repo: SKILLS_REPO_SERVED_BY_FAKE_GH, ref: 'main', path: 'skills/bug-triage' },
+  usage: 'brief',
 };
 const FIRST_COMMIT = '0a1b2c3d4e5f60718293a4b5c6d7e8f901234567';
 const SECOND_COMMIT = 'fedcba9876543210fedcba9876543210fedcba98';
 
-function setUpCoreSkills({
-  confirmationAnswers = [] as boolean[],
-  repositorySkills = [] as string[],
-  githubFolders = createGithubCli() as GithubFolderSource,
-} = {}) {
+function setUpCoreSkills({ repositorySkills = [] as string[], githubFolders = createGithubCli() as GithubFolderSource } = {}) {
   const directory = createTemporaryDirectory();
   const repoPath = path.join(directory, 'platform');
   for (const skillName of repositorySkills) writeFile(path.join(repoPath, '.claude', 'skills', skillName, 'SKILL.md'), `# ${skillName}`);
@@ -38,7 +36,6 @@ function setUpCoreSkills({
     dependencies: {
       ...createTestSkillFinder(directory, { pluginSkillPaths: { 'fresh-review': '/plugins/review-tools/skills/fresh-review/SKILL.md' } }),
       settings: createTestSettings(directory, { repoPath }),
-      confirmation: createScriptedConfirmation(confirmationAnswers),
       skillSyncs: createTestCollection<SkillSync>(directory, 'skill-sync'),
       githubFolders,
       system: createSystemGateway(),
@@ -57,7 +54,7 @@ function useFakeSkillCommit(commit: string): void {
 }
 
 describe('listCoreSkills', () => {
-  it('lists the default skills, found in the main clone or the Claude Code plugins', () => {
+  it('lists the built-in skills, found in the main clone, the synced folders or the Claude Code plugins', () => {
     const { dependencies } = setUpCoreSkills({ repositorySkills: ['investigate-bug', 'functional-review'] });
 
     const skills = listCoreSkills(dependencies);
@@ -65,7 +62,10 @@ describe('listCoreSkills', () => {
     assert.deepEqual(
       skills.map(({ id, isFound }) => `${id} ${isFound ? 'found' : 'missing'}`),
       [
+        'bug-investigation-fundamentals missing',
         'bug-investigate-bug found',
+        'dri-dri-fundamentals missing',
+        'feature-feature-fundamentals missing',
         'feature-functional-review found',
         'feature-accessibility-check missing',
         'feature-fresh-review found',
@@ -82,10 +82,14 @@ describe('addCoreSkill', () => {
 
     const skills = await addCoreSkill(dependencies, TRIAGE_SKILL);
 
+    assert.deepEqual(
+      skills.filter(({ projectType }) => projectType === 'bug').map(({ id }) => id),
+      ['bug-investigation-fundamentals', 'bug-investigate-bug', 'bug-bug-triage'],
+    );
     const triage = skills.find(({ id }) => id === 'bug-bug-triage');
     assert.deepEqual(
-      { isFound: triage?.isFound, commit: triage?.sync?.commit, errorMessage: triage?.sync?.errorMessage },
-      { isFound: true, commit: FIRST_COMMIT, errorMessage: null },
+      { isFound: triage?.isFound, isBuiltIn: triage?.isBuiltIn, commit: triage?.sync?.commit, errorMessage: triage?.sync?.errorMessage },
+      { isFound: true, isBuiltIn: false, commit: FIRST_COMMIT, errorMessage: null },
     );
     assert.match(fs.readFileSync(path.join(skillsDirectory, 'bug-bug-triage', 'SKILL.md'), 'utf8'), /^---\nname: bug-triage/);
     assert.equal(
@@ -123,9 +127,28 @@ describe('addCoreSkill', () => {
       params: { path: 'shared' },
     });
   });
+
+  it('refuses the name of a built-in skill of the same type', async () => {
+    const { dependencies } = setUpCoreSkills();
+
+    const act = () => addCoreSkill(dependencies, { ...TRIAGE_SKILL, name: 'investigate-bug' });
+
+    await assert.rejects(act, /already has the \{name\} skill/);
+  });
 });
 
 describe('syncCoreSkills', () => {
+  it('downloads the fundamentals of devaim from its repository', async () => {
+    const { dependencies } = setUpCoreSkills();
+
+    const skills = await syncCoreSkills(dependencies);
+
+    assert.deepEqual(
+      skills.filter(({ name }) => name.endsWith('-fundamentals')).map(({ name, isFound }) => `${name} ${isFound}`),
+      ['investigation-fundamentals true', 'dri-fundamentals true', 'feature-fundamentals true'],
+    );
+  });
+
   it('downloads a GitHub skill again when its folder has a new commit', async () => {
     useFakeSkillCommit(FIRST_COMMIT);
     const { dependencies, skillsDirectory } = setUpCoreSkills();
@@ -163,13 +186,20 @@ describe('syncCoreSkills', () => {
 
   it('does not bring back a skill removed while its check was running', async () => {
     let releaseCheck = () => {};
+    let markCheckStarted = () => {};
+    const checkStarted = new Promise<void>((resolve) => (markCheckStarted = resolve));
     const githubFolders: GithubFolderSource = {
-      fetchFolderCommit: () => new Promise((resolve) => (releaseCheck = () => resolve(FIRST_COMMIT))),
+      fetchFolderCommit: ({ repo }) => {
+        if (repo !== SKILLS_REPO_SERVED_BY_FAKE_GH) return Promise.reject(new Error('Not served in this test.'));
+        markCheckStarted();
+        return new Promise((resolve) => (releaseCheck = () => resolve(FIRST_COMMIT)));
+      },
       downloadFolder: async ({ directory }) => fs.writeFileSync(path.join(directory, 'SKILL.md'), '# Bug triage'),
     };
     const { dependencies, skillsDirectory } = setUpCoreSkills({ githubFolders });
-    dependencies.coreSkills.saveSkillsOfType('bug', [{ ...TRIAGE_SKILL, id: 'bug-bug-triage' }]);
+    dependencies.coreSkills.saveAddedSkills('bug', [{ ...TRIAGE_SKILL, id: 'bug-bug-triage', isBuiltIn: false, isEnabled: true }]);
     const runningSync = syncCoreSkills(dependencies);
+    await checkStarted;
     removeCoreSkill(dependencies, 'bug-bug-triage');
 
     releaseCheck();
@@ -196,43 +226,64 @@ describe('removeCoreSkill', () => {
     assert.equal(dependencies.skillSyncs.has('bug-bug-triage'), false);
   });
 
-  it('refuses an id that is not a configured skill, so it never deletes another folder', () => {
-    const { dependencies } = setUpCoreSkills();
+  itParam(
+    'refuses ${value.label}, so it never deletes another folder',
+    [
+      { label: 'an id that is not a skill', skillId: '..' },
+      { label: 'a built-in skill', skillId: 'bug-investigate-bug' },
+    ],
+    ({ skillId }) => {
+      const { dependencies } = setUpCoreSkills();
 
-    const act = () => removeCoreSkill(dependencies, '..');
+      const act = () => removeCoreSkill(dependencies, skillId);
 
-    assert.throws(act, /No core skill with id \.\./);
-  });
+      assert.throws(act, /No added core skill with id/);
+    },
+  );
 });
 
-describe('restoreDefaultCoreSkills', () => {
-  it('puts back the defaults of one project type when the user confirms, and leaves the other types as they are', async () => {
-    useFakeSkillCommit(FIRST_COMMIT);
-    const { dependencies, skillsDirectory } = setUpCoreSkills({ confirmationAnswers: [true] });
-    await addCoreSkill(dependencies, TRIAGE_SKILL);
-    removeCoreSkill(dependencies, 'feature-fresh-review');
+describe('setCoreSkillEnabled', () => {
+  it('keeps every other turned-off skill of the type when one is turned back on', async () => {
+    const { dependencies } = setUpCoreSkills();
+    await setCoreSkillEnabled(dependencies, 'feature-functional-review', false);
+    await setCoreSkillEnabled(dependencies, 'feature-fresh-review', false);
 
-    const isRestored = await restoreDefaultCoreSkills(dependencies, 'bug');
+    const skills = await setCoreSkillEnabled(dependencies, 'feature-functional-review', true);
 
-    assert.equal(isRestored, true);
     assert.deepEqual(
-      listCoreSkills(dependencies).map(({ id }) => id),
-      ['bug-investigate-bug', 'feature-functional-review', 'feature-accessibility-check', 'feature-ui-regression-hunt'],
+      skills.filter(({ projectType }) => projectType === 'feature').map(({ name, isEnabled }) => `${name} ${isEnabled}`),
+      ['feature-fundamentals true', 'functional-review true', 'accessibility-check true', 'fresh-review false', 'ui-regression-hunt true'],
     );
-    assert.equal(fs.existsSync(path.join(skillsDirectory, 'bug-bug-triage')), false);
   });
 
-  it('changes nothing when the user cancels', async () => {
+  it('turns a built-in skill off and keeps it listed', async () => {
+    const { dependencies } = setUpCoreSkills();
+
+    const skills = await setCoreSkillEnabled(dependencies, 'feature-fresh-review', false);
+
+    assert.deepEqual(
+      skills.filter(({ projectType }) => projectType === 'feature').map(({ name, isEnabled }) => `${name} ${isEnabled}`),
+      ['feature-fundamentals true', 'functional-review true', 'accessibility-check true', 'fresh-review false', 'ui-regression-hunt true'],
+    );
+  });
+
+  it('downloads a built-in GitHub skill when it is turned back on', async () => {
+    const { dependencies } = setUpCoreSkills();
+    await setCoreSkillEnabled(dependencies, 'dri-dri-fundamentals', false);
+
+    const skills = await setCoreSkillEnabled(dependencies, 'dri-dri-fundamentals', true);
+
+    const fundamentals = skills.find(({ id }) => id === 'dri-dri-fundamentals');
+    assert.deepEqual({ isEnabled: fundamentals?.isEnabled, isFound: fundamentals?.isFound }, { isEnabled: true, isFound: true });
+  });
+
+  it('refuses a skill the user added, which can be removed instead', async () => {
     useFakeSkillCommit(FIRST_COMMIT);
-    const { dependencies } = setUpCoreSkills({ confirmationAnswers: [false] });
+    const { dependencies } = setUpCoreSkills();
     await addCoreSkill(dependencies, TRIAGE_SKILL);
 
-    const isRestored = await restoreDefaultCoreSkills(dependencies, 'bug');
+    const act = () => setCoreSkillEnabled(dependencies, 'bug-bug-triage', false);
 
-    assert.equal(isRestored, false);
-    assert.equal(
-      listCoreSkills(dependencies).some(({ id }) => id === 'bug-bug-triage'),
-      true,
-    );
+    await assert.rejects(act, /No built-in core skill with id bug-bug-triage/);
   });
 });

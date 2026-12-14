@@ -3,7 +3,8 @@ import type { CoreSkill, ProjectType, SkillSync } from '#shared/contract';
 
 export interface CoreSkillStore {
   fetchAll(): CoreSkill[];
-  saveSkillsOfType(projectType: ProjectType, skills: CoreSkill[] | null): void;
+  saveAddedSkills(projectType: ProjectType, skills: CoreSkill[]): void;
+  saveDisabledSkillIds(projectType: ProjectType, skillIds: string[]): void;
 }
 
 export type SkillSyncRepository = Collection<SkillSync>;
@@ -18,6 +19,10 @@ export interface SyncedSkillFolders {
 export interface GithubFolderSource {
   fetchFolderCommit(request: { repo: string; ref: string; folder: string }): Promise<string>;
   downloadFolder(request: { repo: string; commit: string; folder: string; directory: string }): Promise<void>;
+}
+
+export interface BundledSkills {
+  findBundledSkillPath(skillName: string): string | null;
 }
 
 export interface PluginSkillFinder {

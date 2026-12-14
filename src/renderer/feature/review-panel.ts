@@ -50,7 +50,11 @@ export function createReviewPanel(project: Project): Panel {
     setChildren(
       list,
       reviews.length === 0
-        ? h('p', { class: 'empty-state' }, t('No review yet. Add skills to Feature implementation in Settings → Skills.'))
+        ? h(
+            'p',
+            { class: 'empty-state' },
+            t('No review yet. Turn on or add review skills under Feature implementation in Settings → Skills.'),
+          )
         : reviews.map(buildReviewRow),
     );
   }

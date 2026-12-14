@@ -2,22 +2,39 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { itParam } from '#test-support/it-param.ts';
 import type { CoreSkillDraft } from '#shared/contract';
-import { DEFAULT_CORE_SKILLS, buildCoreSkill } from './core-skills.ts';
+import { BUILT_IN_SKILLS, buildCoreSkill } from './core-skills.ts';
 
 const GITHUB_SOURCE = { kind: 'github', repo: 'acme/skills', ref: 'main', path: 'skills/bug-triage' } as const;
-const GITHUB_DRAFT: CoreSkillDraft = { projectType: 'bug', name: 'bug-triage', source: GITHUB_SOURCE };
+const GITHUB_DRAFT: CoreSkillDraft = { projectType: 'bug', name: 'bug-triage', source: GITHUB_SOURCE, usage: 'brief' };
 
-describe('DEFAULT_CORE_SKILLS', () => {
-  it('holds the skills devaim used before they could be configured', () => {
-    const skills = DEFAULT_CORE_SKILLS.map(({ projectType, name, source }) => `${projectType} ${name} ${source.kind}`);
+describe('BUILT_IN_SKILLS', () => {
+  it('holds the fundamentals of devaim and the skills used before they could be configured', () => {
+    const skills = BUILT_IN_SKILLS.map(({ projectType, name, source, usage }) => `${projectType} ${name} ${source.kind} ${usage}`);
 
     assert.deepEqual(skills, [
-      'bug investigate-bug repository',
-      'feature functional-review repository',
-      'feature accessibility-check repository',
-      'feature fresh-review plugin',
-      'feature ui-regression-hunt repository',
+      'bug investigation-fundamentals github brief',
+      'bug investigate-bug repository brief',
+      'dri dri-fundamentals github brief',
+      'feature feature-fundamentals github brief',
+      'feature functional-review repository review',
+      'feature accessibility-check repository review',
+      'feature fresh-review plugin review',
+      'feature ui-regression-hunt repository review',
     ]);
+  });
+
+  it('syncs the fundamentals from the skills folder of the devaim repository, on its default branch', () => {
+    const fundamentals = BUILT_IN_SKILLS.filter(({ name }) => name.endsWith('-fundamentals'));
+
+    assert.deepEqual(
+      fundamentals.map(({ source }) => source),
+      ['investigation', 'dri', 'feature'].map((prefix) => ({
+        kind: 'github',
+        repo: 'JaysonGalante/devaim',
+        ref: '',
+        path: `skills/${prefix}-fundamentals`,
+      })),
+    );
   });
 });
 
@@ -35,11 +52,14 @@ describe('buildCoreSkill', () => {
       projectType: 'bug',
       name: 'bug-triage',
       source: { kind: 'github', repo: 'acme/skills', ref: 'main', path: 'skills/bug-triage' },
+      usage: 'brief',
+      isBuiltIn: false,
+      isEnabled: true,
     });
   });
 
   it('places a repository skill in .claude/skills when its folder is left empty', () => {
-    const skill = buildCoreSkill({ projectType: 'dri', name: 'spec-audit', source: { kind: 'repository', path: ' ' } }, []);
+    const skill = buildCoreSkill({ projectType: 'dri', name: 'spec-audit', source: { kind: 'repository', path: ' ' }, usage: 'brief' }, []);
 
     assert.deepEqual(skill.source, { kind: 'repository', path: '.claude/skills/spec-audit' });
   });
@@ -55,7 +75,7 @@ describe('buildCoreSkill', () => {
       },
       {
         label: 'an absolute folder',
-        draft: { projectType: 'bug', name: 'bug-triage', source: { kind: 'repository', path: '/etc/skills' } },
+        draft: { projectType: 'bug', name: 'bug-triage', source: { kind: 'repository', path: '/etc/skills' }, usage: 'brief' },
         expected: /a path inside the repository/,
       },
       {
@@ -86,6 +106,19 @@ describe('buildCoreSkill', () => {
 
     assert.deepEqual(skill.source, { kind: 'github', repo: 'acme/skills', ref: '', path: 'skills/bug-triage' });
   });
+
+  itParam(
+    'uses a ${value.projectType} skill ${value.expectedUsage}',
+    [
+      { projectType: 'feature', usage: 'review', expectedUsage: 'review' },
+      { projectType: 'bug', usage: 'review', expectedUsage: 'brief' },
+    ] as const,
+    ({ projectType, usage, expectedUsage }) => {
+      const skill = buildCoreSkill({ ...GITHUB_DRAFT, projectType, usage }, []);
+
+      assert.equal(skill.usage, expectedUsage);
+    },
+  );
 
   it('refuses a skill the project type already has', () => {
     const existingSkill = buildCoreSkill(GITHUB_DRAFT, []);

@@ -7,7 +7,7 @@ import type { Project } from '#shared/contract';
 import { type Language, type TranslationParams, translate } from '#shared/i18n/translate.ts';
 import { FAKE_BIN_DIRECTORY } from '#test-support/fake-binaries.ts';
 import { type FakeServices, VALID_TOKEN, startFakeServices } from '#test-support/fake-services.ts';
-import { createDemoRepository, createTemporaryDirectory } from '#test-support/temporary.ts';
+import { createDemoRepository, createUnmanagedTemporaryDirectory, removeTemporaryDirectory } from '#test-support/temporary.ts';
 
 const APP_DIRECTORY = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const ELECTRON_PATH = createRequire(import.meta.url)('electron') as string;
@@ -37,7 +37,7 @@ export async function launchDevaim({
   userDataFiles?: Record<string, unknown>;
   environment?: Record<string, string>;
 } = {}): Promise<DevaimSession> {
-  const root = createTemporaryDirectory('devaim-e2e-');
+  const root = createUnmanagedTemporaryDirectory('devaim-e2e-');
   const services = await startFakeServices();
   const { repoPath, worktreeDir } = createDemoRepository(root);
   const userDataPath = path.join(root, 'user-data');
@@ -78,21 +78,29 @@ export async function launchDevaim({
       ...environment,
     },
   });
-  await app.evaluate(
-    ({ BrowserWindow }, { width, height }) => BrowserWindow.getAllWindows()[0]?.setContentSize(width, height),
-    WINDOW_SIZE,
-  );
-  await app.evaluate(({ Notification }) => {
-    const shownNotifications: Electron.Notification[] = [];
-    Object.assign(globalThis, { shownNotifications });
-    Notification.prototype.show = function show(this: Electron.Notification) {
-      shownNotifications.push(this);
-    };
-  });
-  const page = await app.firstWindow();
-  page.setDefaultTimeout(STEP_TIMEOUT_MS);
+  let page: Page;
+  try {
+    await app.evaluate(
+      ({ BrowserWindow }, { width, height }) => BrowserWindow.getAllWindows()[0]?.setContentSize(width, height),
+      WINDOW_SIZE,
+    );
+    await app.evaluate(({ Notification }) => {
+      const shownNotifications: Electron.Notification[] = [];
+      Object.assign(globalThis, { shownNotifications });
+      Notification.prototype.show = function show(this: Electron.Notification) {
+        shownNotifications.push(this);
+      };
+    });
+    page = await app.firstWindow();
+    page.setDefaultTimeout(STEP_TIMEOUT_MS);
+    await page.getByRole('navigation', { name: translate(language, 'Projects') }).waitFor();
+  } catch (error) {
+    await closeApp(app);
+    await services.close();
+    removeTemporaryDirectory(root);
+    throw error;
+  }
   const t = (text: string, params?: TranslationParams) => translate(language, text, params);
-  await page.getByRole('navigation', { name: t('Projects') }).waitFor();
   return {
     app,
     page,
@@ -107,12 +115,17 @@ export async function launchDevaim({
       return project;
     },
     async close() {
-      const appProcess = app.process();
-      await Promise.race([app.close(), new Promise((resolve) => setTimeout(resolve, CLOSE_TIMEOUT_MS))]);
-      if (appProcess.exitCode === null) appProcess.kill('SIGKILL');
+      await closeApp(app);
       await services.close();
+      removeTemporaryDirectory(root);
     },
   };
+}
+
+async function closeApp(app: ElectronApplication): Promise<void> {
+  const appProcess = app.process();
+  await Promise.race([app.close(), new Promise((resolve) => setTimeout(resolve, CLOSE_TIMEOUT_MS))]);
+  if (appProcess.exitCode === null) appProcess.kill('SIGKILL');
 }
 
 export async function answerNextConfirmation(app: ElectronApplication, isConfirmed: boolean): Promise<void> {

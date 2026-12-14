@@ -53,12 +53,14 @@ describe('buildProjectBrief', () => {
     },
   );
 
-  it('leaves the skills out of a feature brief, since they are its reviews', () => {
+  it('lists the brief skills of a feature project too', () => {
     const project = generateProject({ type: 'feature' });
 
-    const brief = buildProjectBrief(project, { skills: [{ name: 'fresh-review', skillPath: '/skills/fresh-review/SKILL.md' }] });
+    const brief = buildProjectBrief(project, {
+      skills: [{ name: 'feature-fundamentals', skillPath: '/skills/feature-fundamentals/SKILL.md' }],
+    });
 
-    assert.doesNotMatch(brief, /## Skills/);
+    assert.match(brief, /- `feature-fundamentals`: `\/skills\/feature-fundamentals\/SKILL\.md`/);
   });
 });
 

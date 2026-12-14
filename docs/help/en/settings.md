@@ -58,13 +58,17 @@ Claude in Chrome only works in the Claude apps, so OpenCode agents cannot use it
 
 ![The skills of each project type, with a skill synced from GitHub](../images/en/settings-skills.png)
 
-devaim gives the agents a few core skills:
+devaim gives the agents a few core skills. Each one is used **for the brief**, which asks the agent to follow it, or **as a review**, a review of the **Review** tab of feature projects.
 
-| Project type           | What the skills do                                 | Defaults                                                                                        |
-| ---------------------- | -------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| Bug investigation      | The brief asks the agent to investigate with them. | `investigate-bug`                                                                               |
-| DRI project            | The brief asks the agent to use them.              | None                                                                                            |
-| Feature implementation | Each skill is a review in the **Review** tab.      | `functional-review`, `accessibility-check`, `ui-regression-hunt`, and `fresh-review` (a plugin) |
+| Project type           | Built-in skills for the brief                   | Built-in review skills                                                                          |
+| ---------------------- | ----------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Bug investigation      | `investigation-fundamentals`, `investigate-bug` | None                                                                                            |
+| DRI project            | `dri-fundamentals`                              | None                                                                                            |
+| Feature implementation | `feature-fundamentals`                          | `functional-review`, `accessibility-check`, `ui-regression-hunt`, and `fresh-review` (a plugin) |
+
+The three **fundamentals** are devaim's own skills: methods learned on past investigations, features and DRI work. They live in the `skills/` folder of the devaim repository. devaim ships a copy of them, then keeps them up to date like any GitHub skill. If your `gh` account cannot read the repository, devaim keeps using its copy.
+
+A built-in skill cannot be removed: turn it off with its switch, and back on at any time. A turned-off skill stays in the list and leaves the briefs and the **Review** tab. The skills you add have **Remove** instead.
 
 A skill comes from one of three places:
 
@@ -76,11 +80,11 @@ A skill comes from one of three places:
 
 1. Open **Settings → Skills**.
 2. Under the project type, open **Add a skill** and enter the **Name** of the skill, for example `bug-triage`.
-3. Choose **A GitHub repository** as the **Source**.
+3. Choose **A GitHub repository** as the **Source**. For a feature project, choose its **Use** too.
 4. Enter the **Repository** (`owner/name`) and the **Folder** that holds `SKILL.md`. Leave the **Branch** empty for the default branch of the repository.
 5. Click **Add**. The skill shows **Found** and the commit it comes from.
 
-New bug and DRI projects get the skills in their brief, and the Review tab of feature projects follows the skills at once. **Remove** takes a skill out, and **Restore the defaults** puts back the skills of the type.
+New projects get the skills in their brief, and the **Review** tab of feature projects follows the review skills at once.
 
 In **Settings → Skills**, devaim looks for the repository skills in the main clone. Each project uses the ones of its own worktree, so a skill added on a branch shows up in the projects of that branch only.
 

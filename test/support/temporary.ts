@@ -5,9 +5,17 @@ import path from 'node:path';
 import { after } from 'node:test';
 
 export function createTemporaryDirectory(prefix = 'devaim-test-'): string {
-  const directory = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), prefix)));
-  after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  const directory = createUnmanagedTemporaryDirectory(prefix);
+  after(() => removeTemporaryDirectory(directory));
   return directory;
+}
+
+export function createUnmanagedTemporaryDirectory(prefix: string): string {
+  return fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), prefix)));
+}
+
+export function removeTemporaryDirectory(directory: string): void {
+  fs.rmSync(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 }
 
 const DEMO_REPOSITORY_SKILLS = ['investigate-bug', 'functional-review', 'accessibility-check', 'ui-regression-hunt'];

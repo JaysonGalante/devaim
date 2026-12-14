@@ -23,6 +23,6 @@ export function writeIssueContext({ devaimFiles }: Pick<ContextDependencies, 'de
 }
 
 export function writeProjectBrief(dependencies: ContextDependencies, project: Project): void {
-  const skills = findProjectSkills(dependencies, project).map(({ skill, skillPath }) => ({ name: skill.name, skillPath }));
+  const skills = findProjectSkills(dependencies, project, 'brief').map(({ skill, skillPath }) => ({ name: skill.name, skillPath }));
   dependencies.devaimFiles.write(project, 'brief.md', buildProjectBrief(project, { skills }));
 }

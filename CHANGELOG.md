@@ -6,7 +6,8 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 
 ### Added
 
-- **Settings → Skills** sets the core skills of each project type: the bug and DRI briefs list them, and the skills of feature projects are their reviews. A skill comes from the project's repository, a GitHub folder or a Claude Code plugin. devaim checks the GitHub skills at start and every 6 hours, and downloads them again when they change.
+- **Settings → Skills** sets the core skills of each project type, each used for the brief or as a review of feature projects. A skill comes from the project's repository, a GitHub folder or a Claude Code plugin. devaim checks the GitHub skills at start and every 6 hours, and downloads them again when they change.
+- devaim ships its own skills, `investigation-fundamentals`, `feature-fundamentals` and `dri-fundamentals`: methods for each project type, in the `skills/` folder of its repository. The built-in skills can be turned off, not removed.
 - Notifications when a scheduled run succeeds or is missed, when the agent marks an investigation as done, when the agent of a project finishes, and when a setup, a run or an agent fails. They show as system notifications when devaim is not in front, and behind a bell in the sidebar, with a switch per kind in **Settings → Notifications**.
 - Vertex AI as the recommended model provider: install the Google Cloud CLI, sign in with your Google account and choose the project, with no key to copy. The agents, reviews and scheduled tasks get the project and region.
 - Browser sign-in for ChatGPT, GitHub Copilot and OpenRouter. devaim runs the OpenRouter sign-in itself and saves the key it receives.

@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Page } from 'playwright';
-import { type DevaimSession, answerNextConfirmation } from '#e2e-support/launch-devaim.ts';
+import type { DevaimSession } from '#e2e-support/launch-devaim.ts';
 import { createProjectFromAssignedIssue, startNewProject } from '#e2e-support/project-steps.ts';
 import { addCoreSkillInSettings, openSettingsSection } from '#e2e-support/settings-steps.ts';
 import type { ReviewScenario } from '../review-kit.ts';
@@ -167,8 +167,8 @@ export const scenario: ReviewScenario = {
       },
     },
     {
-      name: 'Remove a skill, then restore the defaults',
-      steps: 'In **Settings → Skills**, remove `bug-triage`, then click **Restore the defaults** of Feature implementation and confirm.',
+      name: 'Remove the added skills',
+      steps: 'In **Settings → Skills**, remove `bug-triage`, then remove `a11y-check` and `security-review` from Feature implementation.',
       expected:
         'The focus moves to the next skill. Bug investigation keeps `investigate-bug` and `bug-checklist`. Feature implementation is back to its four reviews.',
       isIssueTest: true,
@@ -180,8 +180,12 @@ export const scenario: ReviewScenario = {
         await findSkillRow(devaim.page, 'Bug investigation', 'bug-triage').waitFor({ state: 'detached' });
         const focusedLabel = await devaim.page.evaluate(() => document.activeElement?.getAttribute('aria-label'));
         if (focusedLabel !== 'Remove the bug-checklist skill') throw new Error(`The focus went to ${focusedLabel}.`);
-        await answerNextConfirmation(devaim.app, true);
-        await devaim.page.getByRole('button', { name: 'Restore the defaults of Feature implementation' }).click();
+        await findSkillRow(devaim.page, 'Feature implementation', 'security-review')
+          .getByRole('button', { name: 'Remove the security-review skill' })
+          .click();
+        await findSkillRow(devaim.page, 'Feature implementation', 'a11y-check')
+          .getByRole('button', { name: 'Remove the a11y-check skill' })
+          .click();
         await findSkillRow(devaim.page, 'Feature implementation', 'security-review').waitFor({ state: 'detached' });
         const rows = await readSkillRows(devaim.page);
         const expectedRows = [
