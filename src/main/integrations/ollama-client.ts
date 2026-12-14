@@ -2,7 +2,7 @@ import type { LocalModelGateway } from '#main/agents/application/ports.ts';
 import { isCommandInstalled } from '#main/shared/infrastructure/system.ts';
 import type { OllamaModel } from '#shared/contract';
 
-const OLLAMA_URL = 'http://127.0.0.1:11434';
+export const OLLAMA_URL = 'http://127.0.0.1:11434';
 const STATUS_TIMEOUT_MS = 1500;
 
 interface OllamaTag {
@@ -19,23 +19,23 @@ interface OllamaPullEvent {
   error?: string;
 }
 
-export function createOllamaClient(): LocalModelGateway {
+export function createOllamaClient({ baseUrl = OLLAMA_URL }: { baseUrl?: string } = {}): LocalModelGateway {
   const pullControllers = new Map<string, AbortController>();
 
   return {
-    baseUrl: OLLAMA_URL,
+    baseUrl,
     isInstalled: () => isCommandInstalled('ollama'),
 
     async isRunning() {
       try {
-        return (await fetch(`${OLLAMA_URL}/api/version`, { signal: AbortSignal.timeout(STATUS_TIMEOUT_MS) })).ok;
+        return (await fetch(`${baseUrl}/api/version`, { signal: AbortSignal.timeout(STATUS_TIMEOUT_MS) })).ok;
       } catch {
         return false;
       }
     },
 
     async listModels(): Promise<OllamaModel[]> {
-      const { models } = (await (await fetch(`${OLLAMA_URL}/api/tags`)).json()) as { models: OllamaTag[] };
+      const { models } = (await (await fetch(`${baseUrl}/api/tags`)).json()) as { models: OllamaTag[] };
       return models.map((model) => ({
         name: model.name,
         sizeBytes: model.size,
@@ -49,7 +49,7 @@ export function createOllamaClient(): LocalModelGateway {
       const controller = new AbortController();
       pullControllers.set(name, controller);
       try {
-        const response = await fetch(`${OLLAMA_URL}/api/pull`, {
+        const response = await fetch(`${baseUrl}/api/pull`, {
           method: 'POST',
           body: JSON.stringify({ model: name, stream: true }),
           signal: controller.signal,
@@ -59,6 +59,10 @@ export function createOllamaClient(): LocalModelGateway {
           if (event.error) throw new Error(event.error);
           onProgress({ name, status: event.status, completed: event.completed ?? null, total: event.total ?? null });
         });
+        return 'downloaded';
+      } catch (error) {
+        if (controller.signal.aborted) return 'cancelled';
+        throw error;
       } finally {
         pullControllers.delete(name);
       }
@@ -67,7 +71,7 @@ export function createOllamaClient(): LocalModelGateway {
     cancelPull: (name) => pullControllers.get(name)?.abort(),
 
     async deleteModel(name) {
-      const response = await fetch(`${OLLAMA_URL}/api/delete`, { method: 'DELETE', body: JSON.stringify({ model: name }) });
+      const response = await fetch(`${baseUrl}/api/delete`, { method: 'DELETE', body: JSON.stringify({ model: name }) });
       if (!response.ok) throw new Error(`Ollama answered ${response.status}: ${await response.text()}`);
     },
 
@@ -84,4 +88,6 @@ async function readJsonLines<Event>(body: ReadableStream<Uint8Array>, onEvent: (
     pending = lines.pop() ?? '';
     for (const line of lines.filter(Boolean)) onEvent(JSON.parse(line) as Event);
   }
+  pending += decoder.decode();
+  if (pending.trim()) onEvent(JSON.parse(pending) as Event);
 }

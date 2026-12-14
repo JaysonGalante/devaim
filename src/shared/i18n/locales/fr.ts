@@ -626,6 +626,13 @@ const fr: Record<string, string> = {
   "The brief asks the agent to investigate with the skills turned on.": "Le brief demande à l'agent d'enquêter avec les skills activés.",
   "The brief asks the agent to use the skills turned on.": "Le brief demande à l'agent d'utiliser les skills activés.",
   "The skills used for the brief go in the brief. Each skill used as a review runs in the Review tab.": "Les skills utilisés pour le brief vont dans le brief. Chaque skill utilisé comme revue se lance dans l'onglet «\u00a0Revue\u00a0».",
+  "Cancel the download of {name}": "Annuler le téléchargement de {name}",
+  "downloaded": "téléchargé",
+  "starting": "démarrage",
+  "The download of {name} is cancelled.": "Le téléchargement de {name} est annulé.",
+  "{name} is downloaded.": "{name} est téléchargé.",
+  "Model to download": "Modèle à télécharger",
+  "Downloading {name}…": "Téléchargement de {name}…",
 };
 
 export default fr;

@@ -1537,6 +1537,18 @@ p {
   color: var(--text);
 }
 
+.download-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.download-status {
+  flex: 1;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+
 .download-row,
 .model-row,
 .history-row {

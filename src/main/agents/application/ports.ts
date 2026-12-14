@@ -1,4 +1,4 @@
-import type { ModelInfo, OllamaModel, PullProgress } from '#shared/contract';
+import type { ModelInfo, OllamaModel, PullProgress, PullResult } from '#shared/contract';
 import type { ClaudeMcpServer } from '../domain/connectors.ts';
 import type { ProviderCatalogEntry, ProviderCredential } from '../domain/model-providers.ts';
 import type { McpConfig } from '../domain/opencode-config.ts';
@@ -45,7 +45,7 @@ export interface LocalModelGateway {
   isInstalled(): boolean;
   isRunning(): Promise<boolean>;
   listModels(): Promise<OllamaModel[]>;
-  pull(name: string, onProgress: (progress: PullProgress) => void): Promise<void>;
+  pull(name: string, onProgress: (progress: PullProgress) => void): Promise<PullResult>;
   cancelPull(name: string): void;
   deleteModel(name: string): Promise<void>;
   listPullingModels(): string[];

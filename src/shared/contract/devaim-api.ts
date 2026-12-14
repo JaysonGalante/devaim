@@ -9,6 +9,7 @@ import type {
   ModelProvider,
   OllamaStatus,
   PullProgress,
+  PullResult,
   RecommendedConnectorSummary,
   ReviewSummary,
   SessionSummary,
@@ -94,7 +95,7 @@ export interface InvokeApi {
   saveProviderKeyFromClipboard(providerId: string): Promise<ModelProvider[]>;
   signInToOpenRouter(): Promise<ModelProvider[]>;
   fetchOllamaStatus(): Promise<OllamaStatus>;
-  pullOllamaModel(name: string): Promise<void>;
+  pullOllamaModel(name: string): Promise<PullResult>;
   cancelOllamaPull(name: string): Promise<void>;
   deleteOllamaModel(name: string): Promise<boolean>;
   listMcpServers(): Promise<McpServerSummary[]>;

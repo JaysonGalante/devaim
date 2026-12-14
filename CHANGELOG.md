@@ -15,6 +15,7 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 
 ### Fixed
 
+- **Cancel** stops the download of a local model, with the mouse or the keyboard. A cancelled download leaves the list without an error, and a second **Download** of the same model keeps the running one.
 - The status pills, the project type chips, the connector pills and the danger buttons on hover meet the WCAG AA contrast.
 - A paused scheduled task keeps the WCAG AA contrast: it shows a dashed border instead of fading.
 - The help page area is always a keyboard stop, named after the page for screen readers: Tab past the list of pages to reach it, then use the arrow keys to scroll.

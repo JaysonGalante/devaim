@@ -19,9 +19,13 @@ export interface FakeServices {
   confluenceUrl: string;
   figmaUrl: string;
   openRouterUrl: string;
+  ollamaUrl: string;
   confluencePages: Map<string, FakeConfluencePage>;
   close(): Promise<void>;
 }
+
+const OLLAMA_SLOW_PULL_STEPS = 200;
+const OLLAMA_SLOW_PULL_STEP_MS = 50;
 
 const FIGMA_PAGES = [
   {
@@ -175,6 +179,24 @@ export async function startFakeServices(): Promise<FakeServices> {
       return send(200, { key: OPENROUTER_KEY });
     }
 
+    if (url.pathname === '/ollama/api/version') return send(200, { version: '0.13.0' });
+    if (url.pathname === '/ollama/api/tags') return send(200, { models: [] });
+    if (url.pathname === '/ollama/api/pull' && request.method === 'POST') {
+      const { model } = JSON.parse(body) as { model: string };
+      if (model.includes('missing')) return send(200, { error: `pull model manifest: file does not exist` });
+      const isSlow = model.includes('slow');
+      const steps = isSlow ? OLLAMA_SLOW_PULL_STEPS : 3;
+      let isClosed = false;
+      response.on('close', () => (isClosed = true));
+      response.writeHead(200, { 'Content-Type': 'application/x-ndjson' });
+      for (let step = 1; step <= steps && !isClosed; step += 1) {
+        response.write(`${JSON.stringify({ status: 'pulling layer', completed: step, total: steps })}\n`);
+        await new Promise((resolve) => setTimeout(resolve, isSlow ? OLLAMA_SLOW_PULL_STEP_MS : 1));
+      }
+      if (!isClosed) response.end(`${JSON.stringify({ status: 'success' })}\n`);
+      return;
+    }
+
     if (url.pathname.startsWith('/figma-images/')) {
       const frameId = decodeURIComponent(url.pathname.slice('/figma-images/'.length, -'.svg'.length));
       const frame = FIGMA_PAGES.flatMap((page) => page.frames).find((candidate) => candidate.id === frameId);
@@ -190,6 +212,7 @@ export async function startFakeServices(): Promise<FakeServices> {
     confluenceUrl: `${baseUrl}/confluence`,
     figmaUrl: `${baseUrl}/figma/v1`,
     openRouterUrl: `${baseUrl}/openrouter`,
+    ollamaUrl: `${baseUrl}/ollama`,
     confluencePages,
     close: () =>
       new Promise((resolve) => {

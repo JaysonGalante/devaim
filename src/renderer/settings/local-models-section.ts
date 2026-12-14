@@ -7,12 +7,20 @@ import { fetchModels } from '#renderer/shared/model-catalog.ts';
 import type { Panel } from '#renderer/shared/panel.ts';
 import type { OllamaStatus, PullProgress } from '#shared/contract';
 
+interface DownloadRow {
+  isRunning(): boolean;
+  focusCancel(): void;
+  update(progress: PullProgress): void;
+  finish(): void;
+  remove(): void;
+}
+
 const SUGGESTED_MODELS = ['qwen3-coder:30b', 'gpt-oss:20b', 'qwen2.5-coder:7b', 'deepseek-r1:8b', 'llama3.2:3b'];
 const START_CHECK_DELAY_MS = 2500;
 const BYTES_PER_GIGABYTE = 1e9;
 
 export function createLocalModelsSection(): Panel {
-  const progressByModel = new Map<string, PullProgress>();
+  const downloadRows = new Map<string, DownloadRow>();
   let status: OllamaStatus | null = null;
   const statusArea = h('div');
   const nameInput = h('input', {
@@ -24,7 +32,8 @@ export function createLocalModelsSection(): Panel {
     spellcheck: 'false',
   });
   const downloadError = h('p', { class: 'form-error', role: 'alert', hidden: true });
-  const downloads = h('div', { class: 'download-list', 'aria-live': 'polite' });
+  const downloads = h('div', { class: 'download-list' });
+  const downloadStatus = h('p', { class: 'visually-hidden', role: 'status' });
   const installed = h('div', { class: 'model-list' });
   const terminal = createInlineTerminal({ onExit: loadStatus });
   const element = h(
@@ -43,9 +52,14 @@ export function createLocalModelsSection(): Panel {
       { title: t('Download a model') },
       h(
         'form',
-        { class: 'input-row', onSubmit: startDownload },
-        nameInput,
-        buildButton(t('Download'), () => {}, { variant: 'primary', size: 'regular', type: 'submit' }),
+        { class: 'field', onSubmit: startDownload },
+        h('label', { class: 'field-label', for: nameInput.id }, t('Model to download')),
+        h(
+          'div',
+          { class: 'input-row' },
+          nameInput,
+          buildButton(t('Download'), () => {}, { variant: 'primary', size: 'regular', type: 'submit' }),
+        ),
       ),
       h(
         'div',
@@ -60,15 +74,13 @@ export function createLocalModelsSection(): Panel {
         t('The agents need a model with tool calling, such as qwen3-coder or gpt-oss. Larger models need more memory.'),
       ),
       downloadError,
+      downloadStatus,
       downloads,
     ),
     buildCard({ title: t('Models on this computer') }, installed),
     terminal.element,
   );
-  devaim.onOllamaPullProgress((progress) => {
-    progressByModel.set(progress.name, progress);
-    renderDownloads();
-  });
+  devaim.onOllamaPullProgress((progress) => downloadRows.get(progress.name)?.update(progress));
   return { element, onShow: loadStatus };
 
   async function loadStatus(): Promise<void> {
@@ -122,36 +134,64 @@ export function createLocalModelsSection(): Panel {
     );
   }
 
-  function renderDownloads(): void {
-    setChildren(
-      downloads,
-      [...progressByModel.values()].map((progress) => {
-        const percent = progress.total ? Math.round(((progress.completed ?? 0) / progress.total) * 100) : null;
-        return h(
-          'div',
-          { class: 'download-row' },
-          h(
-            'div',
-            { class: 'card-header' },
-            h('span', { class: 'mono model-name' }, progress.name),
-            h('span', { class: 'muted' }, percent === null ? progress.status : `${progress.status} · ${percent}%`),
-            progress.isDone ? null : buildButton(t('Cancel'), () => devaim.cancelOllamaPull(progress.name), { variant: 'quiet' }),
-          ),
-          h(
-            'div',
-            {
-              class: 'meter',
-              role: 'progressbar',
-              'aria-label': t('Download of {name}', { name: progress.name }),
-              'aria-valuemin': '0',
-              'aria-valuemax': '100',
-              'aria-valuenow': String(percent ?? 0),
-            },
-            h('div', { class: 'meter-fill tone-accent', style: `width: ${percent ?? 0}%` }),
-          ),
-        );
-      }),
+  function addDownloadRow(name: string): DownloadRow {
+    const statusText = h('span', { class: 'muted download-status' });
+    let isRunning = true;
+    const meterFill = h('div', { class: 'meter-fill tone-accent' });
+    const meter = h(
+      'div',
+      {
+        class: 'meter',
+        role: 'progressbar',
+        'aria-label': t('Download of {name}', { name }),
+        'aria-valuemin': '0',
+        'aria-valuemax': '100',
+      },
+      meterFill,
     );
+    const cancelButton = buildButton(t('Cancel'), () => devaim.cancelOllamaPull(name), {
+      variant: 'quiet',
+      ariaLabel: t('Cancel the download of {name}', { name }),
+    });
+    const row = h(
+      'div',
+      { class: 'download-row' },
+      h('div', { class: 'download-header' }, h('span', { class: 'mono model-name' }, name), statusText, cancelButton),
+      meter,
+    );
+    downloads.append(row);
+    const keepFocusInSection = () => {
+      if (row.contains(document.activeElement)) nameInput.focus();
+    };
+    const downloadRow: DownloadRow = {
+      isRunning: () => isRunning,
+      focusCancel: () => cancelButton.focus(),
+      update({ status: progressStatus, completed, total }) {
+        const percent = total ? Math.round(((completed ?? 0) / total) * 100) : null;
+        statusText.textContent = percent === null ? progressStatus : `${progressStatus} · ${percent}%`;
+        if (percent === null) {
+          meter.removeAttribute('aria-valuenow');
+          return;
+        }
+        meter.setAttribute('aria-valuenow', String(percent));
+        meterFill.style.width = `${percent}%`;
+      },
+      finish() {
+        isRunning = false;
+        keepFocusInSection();
+        cancelButton.remove();
+        downloadRow.update({ name, status: t('downloaded'), completed: 1, total: 1 });
+      },
+      remove() {
+        isRunning = false;
+        keepFocusInSection();
+        row.remove();
+        if (downloadRows.get(name) === downloadRow) downloadRows.delete(name);
+      },
+    };
+    downloadRow.update({ name, status: t('starting'), completed: null, total: null });
+    downloadRows.set(name, downloadRow);
+    return downloadRow;
   }
 
   async function startDownload(event: Event): Promise<void> {
@@ -163,17 +203,30 @@ export function createLocalModelsSection(): Panel {
       showDownloadError(t('Start Ollama first.'));
       return;
     }
-    progressByModel.set(name, { name, status: 'starting', completed: null, total: null });
-    renderDownloads();
+    const runningRow = downloadRows.get(name);
+    if (runningRow?.isRunning()) {
+      showDownloadError(t('{name} is already downloading.', { name }));
+      runningRow.focusCancel();
+      return;
+    }
+    runningRow?.remove();
+    const downloadRow = addDownloadRow(name);
+    downloadStatus.textContent = t('Downloading {name}…', { name });
     try {
-      await devaim.pullOllamaModel(name);
-      progressByModel.set(name, { name, status: 'downloaded', completed: 1, total: 1, isDone: true });
-      fetchModels({ refresh: true }).catch(() => {});
+      const result = await devaim.pullOllamaModel(name);
+      if (result === 'cancelled') {
+        downloadRow.remove();
+        downloadStatus.textContent = t('The download of {name} is cancelled.', { name });
+        nameInput.focus();
+      } else {
+        downloadRow.finish();
+        downloadStatus.textContent = t('{name} is downloaded.', { name });
+        fetchModels({ refresh: true }).catch(() => {});
+      }
     } catch (error) {
-      progressByModel.delete(name);
+      downloadRow.remove();
       showDownloadError(formatError(error));
     }
-    renderDownloads();
     loadStatus();
   }
 

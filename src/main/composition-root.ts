@@ -13,7 +13,7 @@ import { createGoogleCloudCli } from './integrations/google-cloud-cli.ts';
 import { OPENROUTER_URL, createOpenRouterSignIn } from './integrations/openrouter-sign-in.ts';
 import { createGitCli } from './integrations/git-cli.ts';
 import { createGithubCli } from './integrations/github-cli.ts';
-import { createOllamaClient } from './integrations/ollama-client.ts';
+import { OLLAMA_URL, createOllamaClient } from './integrations/ollama-client.ts';
 import { createOpencodeCli } from './integrations/opencode-cli.ts';
 import { TRELLO_API_URL, createTrelloClient } from './integrations/trello-client.ts';
 import { createMemoryFileStore } from './memories/infrastructure/memory-file-store.ts';
@@ -120,7 +120,7 @@ export function createDependencies(window: BrowserWindow, opencodeBinaryPath: st
       itemLabel: 'scheduled task',
       insertPosition: 'last',
     }),
-    localModels: createOllamaClient(),
+    localModels: createOllamaClient({ baseUrl: process.env.DEVAIM_OLLAMA_URL || OLLAMA_URL }),
     terminals: createPtySessions(),
     agentInstructions: createAgentInstructionsFile(() => userDataPath('agent-instructions.md')),
     confluenceMirror: createConfluenceMirror(devaimFiles),

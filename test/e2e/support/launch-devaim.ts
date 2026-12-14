@@ -75,6 +75,7 @@ export async function launchDevaim({
       CONFLUENCE_API_TOKEN: VALID_TOKEN,
       FIGMA_TOKEN: VALID_TOKEN,
       DEVAIM_OPENROUTER_URL: services.openRouterUrl,
+      DEVAIM_OLLAMA_URL: services.ollamaUrl,
       ...environment,
     },
   });

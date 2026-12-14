@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import type { ProjectRepository } from '#main/projects/application/ports.ts';
 import type { Confirmation } from '#main/shared/infrastructure/confirmation-dialog.ts';
-import type { McpServerSummary, ModelInfo, OllamaStatus, PullProgress, SessionSummary } from '#shared/contract';
+import type { McpServerSummary, ModelInfo, OllamaStatus, PullProgress, PullResult, SessionSummary } from '#shared/contract';
 import { UserFacingError, text } from '#shared/errors.ts';
 import { buildMcpServerSummaries } from '../domain/connectors.ts';
 import { assertLocalModelName } from '../domain/local-models.ts';
@@ -54,11 +54,12 @@ export async function pullLocalModel(
   { localModels }: AgentConfigDependencies,
   name: string,
   onProgress: (progress: PullProgress) => void,
-): Promise<void> {
+): Promise<PullResult> {
   assertLocalModelName(name);
   if (localModels.listPullingModels().includes(name)) throw new UserFacingError('{name} is already downloading.', { name });
-  await localModels.pull(name, onProgress);
-  cachedModels = null;
+  const result = await localModels.pull(name, onProgress);
+  if (result === 'downloaded') cachedModels = null;
+  return result;
 }
 
 export async function deleteLocalModel(dependencies: ServiceDependencies, name: string): Promise<boolean> {

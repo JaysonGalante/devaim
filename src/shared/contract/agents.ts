@@ -60,12 +60,13 @@ export interface OllamaStatus {
   pullingModels: string[];
 }
 
+export type PullResult = 'downloaded' | 'cancelled';
+
 export interface PullProgress {
   name: string;
   status: string;
   completed: number | null;
   total: number | null;
-  isDone?: boolean;
 }
 
 export interface McpServerSummary {
