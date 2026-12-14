@@ -9,6 +9,7 @@ export type TerminalTarget =
 
 export const GLOBAL_TERMINAL_KINDS = [
   'provider-login',
+  'claude-install',
   'claude-login',
   'gh-login',
   'gcloud-install',

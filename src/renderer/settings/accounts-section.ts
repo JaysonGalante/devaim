@@ -1,5 +1,6 @@
 import { devaim } from '#renderer/shared/api.ts';
 import { type Child, buildButton, buildCard, buildPill, h, renderLoaded } from '#renderer/shared/dom.ts';
+import { capitalize } from '#renderer/shared/format.ts';
 import { t } from '#renderer/shared/i18n.ts';
 import { createInlineTerminal } from '#renderer/shared/inline-terminal.ts';
 import type { Panel } from '#renderer/shared/panel.ts';
@@ -31,7 +32,7 @@ export function createAccountsSection(context: SettingsContext): Panel {
         status: claudeCode.isLoggedIn ? t('Signed in') : claudeCode.isInstalled ? t('Signed out') : t('Claude Code is not installed'),
         isConnected: claudeCode.isLoggedIn,
         details: claudeCode.isLoggedIn
-          ? [claudeCode.email, claudeCode.organization, claudeCode.plan && t('{plan} plan', { plan: claudeCode.plan })]
+          ? [claudeCode.email, claudeCode.organization, claudeCode.plan && t('{plan} plan', { plan: capitalize(claudeCode.plan) })]
               .filter(Boolean)
               .join(' · ')
           : null,

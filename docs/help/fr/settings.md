@@ -1,24 +1,24 @@
 # Paramètres
 
-| Section                 | Ce que vous y faites                                                                                                                                   |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Comptes                 | Vérifier vos comptes Claude Code, GitHub et Google. Ajouter vos jetons Figma, Trello et Confluence.                                                    |
-| Fournisseurs de modèles | Connecter Vertex AI avec votre compte Google, vous connecter à ChatGPT, GitHub Copilot ou OpenRouter, ou enregistrer une clé depuis le presse-papiers. |
-| Modèles locaux          | Installer et démarrer Ollama, télécharger un modèle, et supprimer ceux que vous n'utilisez plus.                                                       |
-| Connecteurs             | Voir les serveurs MCP, en ajouter un, vous connecter à un serveur distant, ou ajouter un connecteur de navigateur.                                     |
-| Mémoires                | Lire, modifier, créer et supprimer vos mémoires Claude Code. Les partager avec les agents.                                                             |
-| Historique              | Retrouver et supprimer les sessions d'agent.                                                                                                           |
-| Skills                  | Choisir les skills de chaque type de projet, depuis le dépôt, GitHub ou un plugin Claude Code.                                                         |
-| Notifications           | Choisir les notifications que devaim affiche.                                                                                                          |
-| Langue et agents        | La langue de l'application et des agents, le modèle par défaut, et le mode auto des nouveaux projets.                                                  |
-| Apparence               | Le thème de l'application : Système, Sombre ou Clair.                                                                                                  |
-| Dépôt                   | Le clone principal, le dossier des worktrees, la branche de base et la commande d'installation.                                                        |
-| Import                  | Récupérer votre configuration Claude Code.                                                                                                             |
-| À propos                | Voir la version de devaim, rechercher une nouvelle version et l'installer.                                                                             |
+| Section                 | Ce que vous y faites                                                                                                                                                                                |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Comptes                 | Vérifier vos comptes Claude Code, GitHub et Google. Ajouter vos jetons Figma, Trello et Confluence.                                                                                                 |
+| Fournisseurs de modèles | Connecter Vertex AI avec votre compte Google, utiliser votre offre Claude via Claude Code, vous connecter à ChatGPT, GitHub Copilot ou OpenRouter, ou enregistrer une clé depuis le presse-papiers. |
+| Modèles locaux          | Installer et démarrer Ollama, télécharger un modèle, et supprimer ceux que vous n'utilisez plus.                                                                                                    |
+| Connecteurs             | Voir les serveurs MCP, en ajouter un, vous connecter à un serveur distant, ou ajouter un connecteur de navigateur.                                                                                  |
+| Mémoires                | Lire, modifier, créer et supprimer vos mémoires Claude Code. Les partager avec les agents.                                                                                                          |
+| Historique              | Retrouver et supprimer les sessions d'agent.                                                                                                                                                        |
+| Skills                  | Choisir les skills de chaque type de projet, depuis le dépôt, GitHub ou un plugin Claude Code.                                                                                                      |
+| Notifications           | Choisir les notifications que devaim affiche.                                                                                                                                                       |
+| Langue et agents        | La langue de l'application et des agents, le modèle par défaut, et le mode auto des nouveaux projets.                                                                                               |
+| Apparence               | Le thème de l'application : Système, Sombre ou Clair.                                                                                                                                               |
+| Dépôt                   | Le clone principal, le dossier des worktrees, la branche de base et la commande d'installation.                                                                                                     |
+| Import                  | Récupérer votre configuration Claude Code.                                                                                                                                                          |
+| À propos                | Voir la version de devaim, rechercher une nouvelle version et l'installer.                                                                                                                          |
 
 ## Connecter un fournisseur de modèles
 
-![Vertex AI connecté avec une connexion Google, et les autres fournisseurs](../images/fr/settings-providers.png)
+![Vertex AI connecté avec une connexion Google, et l'abonnement Claude connecté via Claude Code](../images/fr/settings-providers.png)
 
 ### Pas à pas : connecter Vertex AI
 
@@ -32,6 +32,22 @@ Vertex AI donne aux agents Claude et Gemini via le projet Google Cloud de votre 
 
 Votre compte doit avoir le rôle Utilisateur Vertex AI sur le projet, et les modèles doivent être activés dans Model Garden. Demandez à votre admin Google Cloud si une étape échoue.
 
+### Pas à pas : utiliser votre abonnement Claude
+
+![La carte Abonnement Claude, connectée à Claude Code avec une offre Max](../images/fr/settings-claude-subscription.png)
+
+Avec une offre Claude Pro, Max ou Ultra, les agents utilisent Claude via votre connexion Claude Code. L'utilisation des agents est décomptée des limites de votre offre, comme vos propres sessions Claude Code.
+
+1. Ouvrez **Paramètres → Fournisseurs de modèles**.
+2. **Installer Claude Code.** Si l'étape n'est pas cochée, cliquez sur **Installer**. devaim lance l'installateur d'Anthropic, qui place `claude` dans `~/.local/bin`.
+3. **Se connecter à Claude Code.** Cliquez sur **Se connecter**. Votre navigateur s'ouvre : connectez-vous avec le compte Claude de votre offre, puis revenez dans devaim. L'étape affiche votre offre, par exemple **Offre Max**.
+4. **Connecter les agents à Claude Code.** Cliquez sur **Connecter**. OpenCode vérifie votre connexion et charge les modèles Claude : cela peut prendre une minute.
+5. La carte affiche **Connecté**. Choisissez un modèle sous **Abonnement Claude** dans un projet, dans **Paramètres → Langue et agents** ou dans une tâche planifiée.
+
+devaim n'enregistre aucun jeton Claude : la connexion reste dans Claude Code. devaim trouve `claude` dans votre PATH, dans `~/.local/bin` ou dans le dossier global de npm, et donne son chemin à OpenCode. **Déconnecter** empêche les agents d'utiliser votre offre et garde Claude Code connecté. Pour vous déconnecter de Claude Code, cliquez sur **Se déconnecter** dans **Paramètres → Comptes**.
+
+Une clé d'API Claude enregistrée dans devaim ne sert qu'aux modèles de Claude API. Si `ANTHROPIC_API_KEY` ou `ANTHROPIC_AUTH_TOKEN` est défini là où devaim démarre, Claude Code facture cette clé au lieu de votre offre, et la carte l'indique.
+
 ### Les autres fournisseurs
 
 | Fournisseur                                     | Comment le connecter                                                                                                                     |
@@ -42,7 +58,7 @@ Votre compte doit avoir le rôle Utilisateur Vertex AI sur le projet, et les mod
 
 devaim enregistre les clés dans le trousseau du système et ne les affiche jamais. **Déconnecter** supprime la clé.
 
-Anthropic n'autorise pas la connexion Claude Pro ou Max dans d'autres outils. Pour utiliser Claude, connectez Vertex AI ou enregistrez une clé d'API Claude.
+Une clé d'API Claude est facturée à l'usage. Pour une offre Claude Pro, Max ou Ultra, utilisez plutôt l'abonnement Claude.
 
 ## Laisser les agents utiliser un navigateur
 

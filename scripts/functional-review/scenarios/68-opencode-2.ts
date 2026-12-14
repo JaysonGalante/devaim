@@ -81,7 +81,7 @@ export const scenario: ReviewScenario = {
         const groups = await modelSelect
           .locator('optgroup')
           .evaluateAll((elements) => elements.map((group) => `${group.getAttribute('label')}: ${group.textContent}`));
-        if (groups.join(' / ') !== 'anthropic: Claude Opus 5.5 / openai: GPT-5') throw new Error(`The groups are ${groups.join(' / ')}.`);
+        if (groups.join(' / ') !== 'Claude API: Claude Opus 5.5 / openai: GPT-5') throw new Error(`The groups are ${groups.join(' / ')}.`);
         const efforts = await dialog.getByRole('combobox', { name: 'Effort' }).locator('option').allTextContents();
         if (efforts.join(', ') !== 'Default, High, Max') throw new Error(`The efforts are ${efforts.join(', ')}.`);
         await capture('1-model-list', dialog);

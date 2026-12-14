@@ -1,0 +1,25 @@
+#!/bin/bash
+login_file="${DEVAIM_FAKE_CLAUDE_LOGIN:?Set DEVAIM_FAKE_CLAUDE_LOGIN to the login file of the Claude Code test double}"
+if [ -n "$DEVAIM_FAKE_CLAUDE_RECORD" ]; then
+  node -e 'require("node:fs").appendFileSync(process.argv[1], `${JSON.stringify({ args: process.argv.slice(2), hasAnthropicApiKey: Boolean(process.env.ANTHROPIC_API_KEY) })}\n`)' "$DEVAIM_FAKE_CLAUDE_RECORD" "$@"
+fi
+signed_in_status='{"loggedIn":true,"authMethod":"claude.ai","apiProvider":"firstParty","email":"demo@acme.dev","orgName":"Acme","subscriptionType":"max"}'
+case "$1 $2" in
+  "--version "*) echo "2.1.311 (Claude Code)" ;;
+  "auth status")
+    if [ -f "$login_file" ]; then cat "$login_file"; else
+      echo '{"loggedIn":false,"authMethod":"none","apiProvider":"firstParty"}'
+      exit 1
+    fi
+    ;;
+  "auth login")
+    echo "Opening your browser to sign in to Claude…"
+    echo "$signed_in_status" > "$login_file"
+    echo "Login successful."
+    ;;
+  "auth logout")
+    rm -f "$login_file"
+    echo "Successfully logged out from your Anthropic account."
+    ;;
+  *) echo "Claude Code test double: unknown command $*" >&2; exit 1 ;;
+esac

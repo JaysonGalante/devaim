@@ -133,11 +133,13 @@ export const scenario: ReviewScenario = {
     {
       name: 'The Claude API card has no Claude account sign-in',
       steps: 'Read the Claude API card.',
-      expected: 'It explains that Anthropic does not allow the Claude Pro or Max sign-in, and only offers a key.',
+      expected: 'It points the Claude Pro, Max and Ultra plans to Claude subscription, and only offers a key.',
       isIssueTest: true,
       async run({ devaim }) {
         const card = findProviderCard(devaim.page, 'Claude API');
-        await card.getByText('Anthropic does not allow Claude Pro or Max sign-in in other tools. Use Vertex AI, or an API key.').waitFor();
+        await card
+          .getByText('Pay as you go with an API key. For a Claude Pro, Max or Ultra plan, use Claude subscription instead.')
+          .waitFor();
         if ((await card.getByRole('button', { name: /^Sign in/ }).count()) > 0) throw new Error('The Claude API card offers a sign-in.');
       },
     },

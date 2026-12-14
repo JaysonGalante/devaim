@@ -5,15 +5,22 @@ import { t } from '#renderer/shared/i18n.ts';
 import { createInlineTerminal } from '#renderer/shared/inline-terminal.ts';
 import { fetchModels } from '#renderer/shared/model-catalog.ts';
 import type { Panel } from '#renderer/shared/panel.ts';
-import type { ModelProvider, ModelProviderList, VertexStatus } from '#shared/contract';
+import type { ClaudeSubscriptionSetup, ModelProvider, ModelProviderList, ProviderConnectMethod, VertexStatus } from '#shared/contract';
+import { buildClaudeSubscriptionCard } from './claude-subscription-card.ts';
 import type { SettingsContext } from './settings-context.ts';
+
+const SETUP_CARD_METHODS = new Set<ProviderConnectMethod>(['google-cloud', 'claude-code']);
 
 export function createProvidersSection(context: SettingsContext): Panel {
   const vertexArea = h('div');
+  const claudeSubscriptionArea = h('div');
+  const claudeSubscriptionStatus = h('p', { class: 'visually-hidden', role: 'status' });
   const errorArea = h('p', { class: 'form-error', role: 'alert', hidden: true });
   const warningArea = h('p', { class: 'banner banner-inline', role: 'status', hidden: true });
   const grid = h('div', { class: 'provider-grid' });
-  const terminal = createInlineTerminal({ onExit: refresh });
+  const vertexTerminal = createInlineTerminal({ onExit: refresh });
+  const claudeSubscriptionTerminal = createInlineTerminal({ onExit: refresh });
+  const providerTerminal = createInlineTerminal({ onExit: refresh });
   const element = h(
     'div',
     { class: 'settings-section' },
@@ -27,16 +34,61 @@ export function createProvidersSection(context: SettingsContext): Panel {
       ),
     ),
     vertexArea,
-    terminal.element,
+    vertexTerminal.element,
+    claudeSubscriptionArea,
+    claudeSubscriptionStatus,
+    claudeSubscriptionTerminal.element,
     h('h3', { class: 'settings-subtitle' }, t('Other providers')),
     errorArea,
     warningArea,
     grid,
+    providerTerminal.element,
   );
   return { element, onShow: refresh };
 
   function refresh(): void {
     renderLoaded(vertexArea, () => devaim.fetchVertexStatus(), buildVertexCard);
+    loadClaudeSubscription(() => devaim.fetchClaudeSubscription());
+    loadProviders(() => devaim.listModelProviders());
+    fetchModels({ refresh: true }).catch(() => {});
+  }
+
+  function loadClaudeSubscription(load: () => Promise<ClaudeSubscriptionSetup>): Promise<void> {
+    return renderLoaded(claudeSubscriptionArea, load, (setup) =>
+      buildClaudeSubscriptionCard(setup, {
+        install: () =>
+          claudeSubscriptionTerminal.run(
+            'claude-install',
+            t('devaim installs Claude Code with the installer of Anthropic. It takes a minute.'),
+          ),
+        signIn: () =>
+          claudeSubscriptionTerminal.run(
+            'claude-login',
+            t('Your browser opens. Sign in with the Claude account of your plan, then come back here.'),
+          ),
+        connect: async () => {
+          claudeSubscriptionStatus.textContent = t(
+            'OpenCode checks your Claude Code login and loads the Claude models. It can take a minute.',
+          );
+          try {
+            showChangedClaudeSubscription(await devaim.connectClaudeSubscription(), t('Connected'));
+          } catch (error) {
+            claudeSubscriptionStatus.textContent = '';
+            throw error;
+          }
+        },
+        disconnect: async () => {
+          const setup = await devaim.disconnectClaudeSubscription();
+          if (!setup.canDisconnect) showChangedClaudeSubscription(setup, t('Disconnected'));
+        },
+        openAccounts: () => context.openSection('accounts'),
+      }),
+    );
+  }
+
+  function showChangedClaudeSubscription(setup: ClaudeSubscriptionSetup, announcement: string): void {
+    claudeSubscriptionStatus.textContent = announcement;
+    loadClaudeSubscription(async () => setup).then(() => claudeSubscriptionArea.querySelector<HTMLElement>('.card-title')?.focus());
     loadProviders(() => devaim.listModelProviders());
     fetchModels({ refresh: true }).catch(() => {});
   }
@@ -62,7 +114,7 @@ export function createProvidersSection(context: SettingsContext): Panel {
           action: status.isGcloudInstalled
             ? null
             : buildButton(t('Install'), () =>
-                terminal.run(
+                vertexTerminal.run(
                   'gcloud-install',
                   t('devaim installs the Google Cloud CLI. It takes a few minutes, and may ask for your password.'),
                 ),
@@ -73,7 +125,7 @@ export function createProvidersSection(context: SettingsContext): Panel {
           title: t('Sign in with your Google account'),
           action: status.isGcloudInstalled
             ? buildButton(status.isSignedIn ? t('Sign in again') : t('Sign in with Google'), () =>
-                terminal.run('gcloud-login', t('Your browser opens. Sign in with your company Google account, then come back here.')),
+                vertexTerminal.run('gcloud-login', t('Your browser opens. Sign in with your company Google account, then come back here.')),
               )
             : null,
         }),
@@ -125,7 +177,7 @@ export function createProvidersSection(context: SettingsContext): Panel {
     renderLoaded(grid, load, ({ providers, warning }) => {
       warningArea.textContent = warning ? translateText(warning) : '';
       warningArea.hidden = !warning;
-      return providers.filter((provider) => provider.connectMethod !== 'google-cloud').map(buildProviderCard);
+      return providers.filter((provider) => !SETUP_CARD_METHODS.has(provider.connectMethod)).map(buildProviderCard);
     });
   }
 
@@ -156,7 +208,7 @@ export function createProvidersSection(context: SettingsContext): Panel {
     if (provider.connectMethod === 'browser-sign-in') {
       return [
         buildButton(provider.connection ? t('Sign in again') : t('Sign in'), () =>
-          terminal.run(
+          providerTerminal.run(
             'provider-login',
             provider.hint ? t(provider.hint) : t('Pick {provider} in the list.', { provider: provider.label }),
           ),

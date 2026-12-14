@@ -7,9 +7,10 @@ import { translate } from '#shared/i18n/translate.ts';
 import { resolveOpencodeConfigDirectory } from './agents/domain/opencode-config-directory.ts';
 import { createAgentInstructionsFile } from './agents/infrastructure/agent-instructions-file.ts';
 import { createConfluenceMirror } from './confluence/infrastructure/confluence-mirror.ts';
-import { createClaudeCli } from './integrations/claude-cli.ts';
+import { CLAUDE_INSTALLER_URL, createClaudeCli, createClaudeExecutableFinder } from './integrations/claude-cli.ts';
 import { createConfluenceClient } from './integrations/confluence-client.ts';
 import { FIGMA_API_URL, createFigmaClient } from './integrations/figma-client.ts';
+import { createClaudeConnectionState } from './agents/application/claude-subscription.ts';
 import { fetchProviderEnvironment } from './agents/application/provider-accounts.ts';
 import { createGoogleCloudCli } from './integrations/google-cloud-cli.ts';
 import { OPENROUTER_URL, createOpenRouterSignIn } from './integrations/openrouter-sign-in.ts';
@@ -95,8 +96,12 @@ export function createDependencies({
     process.env.DEVAIM_TRELLO_API_URL || TRELLO_API_URL,
   );
   const figma = createFigmaClient(() => settings.fetchSecret('figmaToken'), process.env.DEVAIM_FIGMA_API_URL || FIGMA_API_URL);
-  const claude = createClaudeCli({ homedir: system.homedir });
-  const providerEnvironment = () => fetchProviderEnvironment({ settings });
+  const claude = createClaudeCli({
+    homedir: system.homedir,
+    installerUrl: process.env.DEVAIM_CLAUDE_INSTALLER_URL || CLAUDE_INSTALLER_URL,
+    findExecutable: createClaudeExecutableFinder({ homedir: system.homedir, overridePath: process.env.DEVAIM_CLAUDE_BIN || undefined }),
+  });
+  const providerEnvironment = () => fetchProviderEnvironment({ settings, claude });
   const opencode = createOpencodeCli({ binaryPath: opencodeBinaryPath, homedir: system.homedir, environment: providerEnvironment });
   const googleCloud = createGoogleCloudCli({ homedir: system.homedir });
 
@@ -174,6 +179,8 @@ export function createDependencies({
     }),
     confirmation: createConfirmationDialog(window, translateText),
     accounts: { claude, github, trello, figma, fetchGoogleCloudAccounts: googleCloud.fetchAccounts },
+    variables: process.env,
+    claudeConnection: createClaudeConnectionState(),
     importSource: createClaudeCodeSource({ homedir: system.homedir, readMcpServers: claude.readMcpServers }),
     opencodeConfig: createOpencodeConfigTarget(resolveOpencodeConfigDirectory(system.homedir, process.env)),
   };

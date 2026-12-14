@@ -36,11 +36,19 @@ const FEATURED_PROVIDERS: FeaturedProvider[] = [
     keyPageUrl: null,
   },
   {
+    id: 'claude-agent',
+    label: 'Claude subscription',
+    company: 'Anthropic',
+    connectMethod: 'claude-code',
+    hint: 'Claude Pro, Max or Ultra through your Claude Code login. The usage of the agents counts against your Claude plan.',
+    keyPageUrl: null,
+  },
+  {
     id: 'anthropic',
     label: 'Claude API',
     company: 'Anthropic',
     connectMethod: 'api-key',
-    hint: 'Anthropic does not allow Claude Pro or Max sign-in in other tools. Use Vertex AI, or an API key.',
+    hint: 'Pay as you go with an API key. For a Claude Pro, Max or Ultra plan, use Claude subscription instead.',
     keyPageUrl: 'https://console.anthropic.com/settings/keys',
   },
   {

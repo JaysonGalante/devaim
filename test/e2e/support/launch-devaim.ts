@@ -6,6 +6,7 @@ import { type ElectronApplication, type Page, _electron as electron } from 'play
 import type { Project } from '#shared/contract';
 import { type Language, type TranslationParams, translate } from '#shared/i18n/translate.ts';
 import { FAKE_BIN_DIRECTORY } from '#test-support/fake-binaries.ts';
+import { installFakeClaudeCode, signInToFakeClaudeCode } from '#test-support/fake-claude-code.ts';
 import { type RecordedGhCall, readRecordedGhCalls } from '#test-support/fake-gh-calls.ts';
 import { type FakeServices, VALID_TOKEN, startFakeServices } from '#test-support/fake-services.ts';
 import { createDemoRepository, createUnmanagedTemporaryDirectory, removeTemporaryDirectory } from '#test-support/temporary.ts';
@@ -36,11 +37,13 @@ export async function launchDevaim({
   settings = {},
   userDataFiles = {},
   environment = {},
+  claudeCode = 'missing',
 }: {
   language?: Language;
   settings?: Record<string, unknown>;
   userDataFiles?: Record<string, unknown>;
   environment?: Record<string, string>;
+  claudeCode?: 'missing' | 'signed-out' | 'signed-in';
 } = {}): Promise<DevaimSession> {
   const root = createUnmanagedTemporaryDirectory('devaim-e2e-');
   const services = await startFakeServices();
@@ -48,8 +51,11 @@ export async function launchDevaim({
   const userDataPath = path.join(root, 'user-data');
   const homePath = path.join(root, 'home');
   const ghRecordPath = path.join(root, 'gh-calls.jsonl');
+  const claudeLoginPath = path.join(root, 'claude-login.json');
   fs.mkdirSync(userDataPath);
   fs.mkdirSync(homePath);
+  if (claudeCode !== 'missing') installFakeClaudeCode(homePath);
+  if (claudeCode === 'signed-in') signInToFakeClaudeCode(claudeLoginPath);
   fs.writeFileSync(
     path.join(userDataPath, 'settings.json'),
     JSON.stringify({
@@ -66,7 +72,12 @@ export async function launchDevaim({
     }),
   );
   for (const [fileName, data] of Object.entries(userDataFiles)) fs.writeFileSync(path.join(userDataPath, fileName), JSON.stringify(data));
-  const { OPENCODE_CONFIG_DIR: _opencodeConfigDirectory, ...inheritedVariables } = process.env;
+  const {
+    OPENCODE_CONFIG_DIR: _opencodeConfigDirectory,
+    ANTHROPIC_API_KEY: _anthropicApiKey,
+    ANTHROPIC_AUTH_TOKEN: _anthropicAuthToken,
+    ...inheritedVariables
+  } = process.env;
   const environmentVariables = {
     ...inheritedVariables,
     HOME: homePath,
@@ -86,6 +97,9 @@ export async function launchDevaim({
     DEVAIM_OPENROUTER_URL: services.openRouterUrl,
     DEVAIM_OLLAMA_URL: services.ollamaUrl,
     DEVAIM_FAKE_GH_RECORD: ghRecordPath,
+    DEVAIM_CLAUDE_BIN: path.join(homePath, '.local', 'bin', 'claude'),
+    DEVAIM_CLAUDE_INSTALLER_URL: services.claudeInstallerUrl,
+    DEVAIM_FAKE_CLAUDE_LOGIN: claudeLoginPath,
     ...environment,
   };
   let launchedApp: { app: ElectronApplication; page: Page };

@@ -4,6 +4,10 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Added
+
+- **Claude subscription** in **Settings → Model providers**: with a Claude Pro, Max or Ultra plan, the agents, the reviews and the scheduled tasks run Claude through your Claude Code login, with the Claude Agent provider of OpenCode, and the usage counts against your plan. Three steps install Claude Code, sign you in with `claude auth login` and connect OpenCode. devaim stores no Claude token, and finds `claude` even outside the PATH of the app. A Claude API key saved in devaim no longer reaches Claude Code, and the card warns when `ANTHROPIC_API_KEY` from your environment would bill instead of the plan. The Claude API card now points the Pro, Max and Ultra plans there.
+
 ### Changed
 
 - devaim runs OpenCode 2.5.1 instead of OpenCode 1, with each agent, review and scheduled task on its own OpenCode server that ends with it. The sessions, sign-ins and connectors of OpenCode 1 keep working: the Claude models of Vertex AI move to the `google-vertex` provider of OpenCode 2, an effort that a model no longer offers is dropped, and the global OpenCode config stays readable by OpenCode 1. A resumed agent takes the model and the effort of its project. **Add an MCP server** in **Settings → Connectors** is a form now. Stopping the agent with Escape no longer notifies an error.

@@ -1,3 +1,4 @@
+import type { SettingsStore } from '#main/settings/application/ports.ts';
 import type { Project } from '#shared/contract';
 import { buildResumedSessionModel } from '../domain/session-model.ts';
 import { fetchModelCatalog } from './agent-services.ts';
@@ -6,6 +7,7 @@ import type { LocalModelGateway, OpencodeGateway } from './ports.ts';
 const SESSION_MODEL_TIMEOUT_MS = 10_000;
 
 interface ResumeDependencies {
+  settings: Pick<SettingsStore, 'fetchProviderKeys'>;
   opencode: Pick<OpencodeGateway, 'listModels' | 'updateSessionModel'>;
   localModels: Pick<LocalModelGateway, 'baseUrl' | 'isRunning' | 'listModels'>;
 }

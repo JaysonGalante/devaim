@@ -1,4 +1,4 @@
-import type { ModelInfo, OllamaModel, PullProgress, PullResult } from '#shared/contract';
+import type { AccountsSummary, ModelInfo, OllamaModel, PullProgress, PullResult } from '#shared/contract';
 import type { ClaudeMcpServer } from '../domain/connectors.ts';
 import type { SessionModel } from '../domain/session-model.ts';
 import type { ProviderAccount } from '../domain/model-providers.ts';
@@ -21,8 +21,11 @@ export interface OpencodeGateway {
   deleteSession(sessionId: string, directory: string): Promise<void>;
   updateSessionModel(sessionId: string, buildModel: (current: SessionModel | null) => SessionModel | null): Promise<SessionModel | null>;
   listProviderAccounts(): Promise<ProviderAccount[]>;
+  connectExternalLogin(providerId: string, methodId: string): Promise<ExternalLoginResult>;
   logOut(providerId: string, credentialIds: string[]): Promise<void>;
 }
+
+export type ExternalLoginResult = { isConnected: true } | { isConnected: false; problem: string | null };
 
 export interface GoogleCloudGateway {
   isInstalled(): boolean;
@@ -39,6 +42,13 @@ export interface OpenRouterSignIn {
 
 export interface ClaudeConfigGateway {
   readMcpServers(paths: { repoPath: string; worktreePath: string }): Record<string, ClaudeMcpServer>;
+}
+
+export interface ClaudeCodeGateway {
+  installerUrl: string;
+  findExecutable(): string | null;
+  fetchAccount(): Promise<AccountsSummary['claudeCode']>;
+  logOut(): Promise<void>;
 }
 
 export interface LocalModelGateway {

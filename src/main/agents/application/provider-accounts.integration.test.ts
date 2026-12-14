@@ -2,16 +2,19 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { after, describe, it } from 'node:test';
+import { CLAUDE_INSTALLER_URL, createClaudeCli } from '#main/integrations/claude-cli.ts';
 import { createGoogleCloudCli } from '#main/integrations/google-cloud-cli.ts';
 import { createOpencodeCli } from '#main/integrations/opencode-cli.ts';
 import { createOpenRouterSignIn } from '#main/integrations/openrouter-sign-in.ts';
 import { UserFacingError } from '#shared/errors.ts';
 import { FAKE_BIN_DIRECTORY } from '#test-support/fake-binaries.ts';
+import { createFakeClaudeCode } from '#test-support/fake-claude-code.ts';
 import { createFakeOpencodeRecord } from '#test-support/fake-opencode-calls.ts';
 import { OPENROUTER_KEY, startFakeServices } from '#test-support/fake-services.ts';
 import { createScriptedConfirmation, createTestSettings } from '#test-support/fakes.ts';
 import { itParam } from '#test-support/it-param.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
+import { buildProviderSelection } from './agent-config.ts';
 import {
   fetchProviderEnvironment,
   listModelProviders,
@@ -24,6 +27,7 @@ delete process.env.GOOGLE_APPLICATION_CREDENTIALS;
 delete process.env.CLOUDSDK_CONFIG;
 
 const CLIPBOARD_KEY = 'sk-ant-api03-demo-key-0123456789';
+const NO_LOCAL_MODELS = { baseUrl: 'http://127.0.0.1:11434', isRunning: async () => false, listModels: async () => [] };
 const CHATGPT_SIGN_IN = {
   id: 'openai',
   name: 'OpenAI',
@@ -36,8 +40,11 @@ async function setUpProviders({
   vertexProjectId = '',
   opencodeAccounts = [] as unknown[],
   opencodeBinaryPath = path.join(FAKE_BIN_DIRECTORY, 'opencode'),
+  claudeCode = 'missing' as 'missing' | 'signed-out' | 'signed-in',
 } = {}) {
   const homedir = createTemporaryDirectory();
+  const claudeExecutable =
+    claudeCode === 'missing' ? null : createFakeClaudeCode(createTemporaryDirectory(), { isSignedIn: claudeCode === 'signed-in' });
   const services = await startFakeServices();
   after(() => services.close());
   const accountsPath = path.join(homedir, 'opencode-accounts.json');
@@ -46,6 +53,7 @@ async function setUpProviders({
   const opencodeEnvironment = { DEVAIM_FAKE_OPENCODE_ACCOUNTS: accountsPath, DEVAIM_FAKE_OPENCODE_RECORD: record.recordPath };
   return {
     homedir,
+    claudeExecutable,
     readOpencodeCalls: record.readCalls,
     dependencies: {
       settings: createTestSettings(homedir, { vertexProjectId }),
@@ -55,6 +63,7 @@ async function setUpProviders({
         environment: () => opencodeEnvironment,
       }),
       googleCloud: createGoogleCloudCli({ homedir }),
+      claude: createClaudeCli({ homedir, installerUrl: CLAUDE_INSTALLER_URL, findExecutable: () => claudeExecutable }),
       clipboard: { readText: async () => clipboardText },
       openRouter: createOpenRouterSignIn({
         baseUrl: services.openRouterUrl,
@@ -134,16 +143,31 @@ describe('fetchProviderEnvironment', () => {
 
     assert.deepEqual(environment, { GOOGLE_VERTEX_PROJECT: 'acme-ai', GOOGLE_VERTEX_LOCATION: 'global' });
   });
+
+  it('gives OpenCode the path of the Claude Code it found', async () => {
+    const { dependencies, claudeExecutable } = await setUpProviders({ claudeCode: 'signed-in' });
+
+    const environment = fetchProviderEnvironment(dependencies);
+
+    assert.deepEqual(environment, { OPENCODE_CLAUDE_PATH: claudeExecutable });
+  });
 });
 
 describe('saveProviderKeyFromClipboard', () => {
-  it('saves the key of the clipboard and passes it to the agents', async () => {
+  it('saves the key of the clipboard and gives it to the anthropic provider of OpenCode, out of the environment', async () => {
     const { dependencies } = await setUpProviders();
 
     const providers = await saveProviderKeyFromClipboard(dependencies, 'anthropic');
 
-    assert.equal(findConnection(providers, 'anthropic'), 'API key');
-    assert.equal(fetchProviderEnvironment(dependencies).ANTHROPIC_API_KEY, CLIPBOARD_KEY);
+    const { providers: configProviders } = await buildProviderSelection({ settings: dependencies.settings, localModels: NO_LOCAL_MODELS });
+    assert.deepEqual(
+      {
+        connection: findConnection(providers, 'anthropic'),
+        config: configProviders.anthropic,
+        environment: fetchProviderEnvironment(dependencies),
+      },
+      { connection: 'API key', config: { settings: { apiKey: CLIPBOARD_KEY } }, environment: {} },
+    );
   });
 
   it('refuses a clipboard that does not hold a key', async () => {

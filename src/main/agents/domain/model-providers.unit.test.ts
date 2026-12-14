@@ -36,6 +36,37 @@ describe('buildModelProviders', () => {
     assert.deepEqual(providers[0], { ...providers[0], id: 'google-vertex', connectMethod: 'google-cloud', canLogOut: false });
   });
 
+  it('offers the Claude subscription through Claude Code right before the Claude API, signed in once OpenCode holds the login', () => {
+    const providers = buildModelProviders({
+      ...CONNECTED_STATE,
+      accounts: [
+        { id: 'claude-agent', name: 'Claude Agent', connections: [{ type: 'credential', id: 'cred_claude', method: 'external' }] },
+      ],
+    });
+
+    const claudeApiIndex = providers.findIndex((provider) => provider.id === 'anthropic');
+
+    assert.deepEqual(providers[claudeApiIndex - 1], {
+      id: 'claude-agent',
+      label: 'Claude subscription',
+      company: 'Anthropic',
+      connectMethod: 'claude-code',
+      hint: 'Claude Pro, Max or Ultra through your Claude Code login. The usage of the agents counts against your Claude plan.',
+      keyPageUrl: null,
+      connection: 'Signed in',
+      canLogOut: true,
+    });
+  });
+
+  it('points the Claude API to the Claude subscription for the Pro, Max and Ultra plans', () => {
+    const providers = buildModelProviders(CONNECTED_STATE);
+
+    assert.equal(
+      providers.find((provider) => provider.id === 'anthropic')?.hint,
+      'Pay as you go with an API key. For a Claude Pro, Max or Ultra plan, use Claude subscription instead.',
+    );
+  });
+
   it('offers a key page to every provider that only gives keys', () => {
     const providers = buildModelProviders({ ...CONNECTED_STATE, isVertexConnected: false });
 

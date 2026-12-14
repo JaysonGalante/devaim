@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { buildFakeClaudeInstaller } from './fake-claude-code.ts';
 
 export const VALID_TOKEN = 'valid-token';
 export const OPENROUTER_KEY = 'sk-or-v1-demo-key-from-the-sign-in';
@@ -20,6 +21,7 @@ export interface FakeServices {
   figmaUrl: string;
   openRouterUrl: string;
   ollamaUrl: string;
+  claudeInstallerUrl: string;
   confluencePages: Map<string, FakeConfluencePage>;
   close(): Promise<void>;
 }
@@ -179,6 +181,7 @@ export async function startFakeServices(): Promise<FakeServices> {
       return send(200, { key: OPENROUTER_KEY });
     }
 
+    if (url.pathname === '/claude/install.sh') return send(200, buildFakeClaudeInstaller(), 'text/plain');
     if (url.pathname === '/ollama/api/version') return send(200, { version: '0.13.0' });
     if (url.pathname === '/ollama/api/tags') return send(200, { models: [] });
     if (url.pathname === '/ollama/api/pull' && request.method === 'POST') {
@@ -213,6 +216,7 @@ export async function startFakeServices(): Promise<FakeServices> {
     figmaUrl: `${baseUrl}/figma/v1`,
     openRouterUrl: `${baseUrl}/openrouter`,
     ollamaUrl: `${baseUrl}/ollama`,
+    claudeInstallerUrl: `${baseUrl}/claude/install.sh`,
     confluencePages,
     close: () =>
       new Promise((resolve) => {

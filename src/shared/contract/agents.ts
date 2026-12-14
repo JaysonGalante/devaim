@@ -25,7 +25,7 @@ export interface ReviewSummary {
   isAvailable: boolean;
 }
 
-export type ProviderConnectMethod = 'google-cloud' | 'browser-sign-in' | 'openrouter-sign-in' | 'api-key';
+export type ProviderConnectMethod = 'google-cloud' | 'claude-code' | 'browser-sign-in' | 'openrouter-sign-in' | 'api-key';
 
 export type ProviderConnection = 'Signed in' | 'API key' | 'Environment variable' | 'Google Cloud' | null;
 
@@ -50,6 +50,27 @@ export interface VertexStatus {
   isSignedIn: boolean;
   projectId: string;
   location: string;
+}
+
+export type ClaudeSubscriptionStepKind = 'install' | 'sign-in' | 'connect';
+
+export interface ClaudeSubscriptionStep {
+  kind: ClaudeSubscriptionStepKind;
+  isDone: boolean;
+  isActionOffered: boolean;
+}
+
+export type ClaudeSubscriptionState = 'connected' | 'signed-out' | 'not-connected';
+
+export interface ClaudeSubscriptionSetup {
+  state: ClaudeSubscriptionState;
+  isConnecting: boolean;
+  connectProblem: TranslatableText | null;
+  plan: string | null;
+  isSignedInWithoutPlan: boolean;
+  planOverridingVariable: string | null;
+  canDisconnect: boolean;
+  steps: ClaudeSubscriptionStep[];
 }
 
 export interface OllamaModel {
@@ -111,7 +132,14 @@ export interface SessionSummary {
 }
 
 export interface AccountsSummary {
-  claudeCode: { isInstalled: boolean; isLoggedIn: boolean; email?: string | null; organization?: string | null; plan?: string | null };
+  claudeCode: {
+    isInstalled: boolean;
+    isLoggedIn: boolean;
+    authMethod?: string | null;
+    email?: string | null;
+    organization?: string | null;
+    plan?: string | null;
+  };
   github: { isInstalled: boolean; isLoggedIn: boolean; login?: string };
   googleCloud: { isInstalled: boolean; accounts: Array<{ email: string; isActive: boolean }> };
   trello: { isConnected: boolean; name?: string; error?: string };

@@ -37,8 +37,12 @@ export function createSettingsView({
     refreshSettings() {
       return context.saveSettings({});
     },
+    openSection(sectionId) {
+      view.show(sectionId);
+      view.element.querySelector<HTMLElement>('.settings-nav-item.is-selected')?.focus();
+    },
   };
-  return createSectionedView({
+  const view = createSectionedView({
     header: buildViewHeader({ title: t('Settings') }),
     navLabel: t('Settings sections'),
     storageKey: 'settingsSection',
@@ -58,4 +62,5 @@ export function createSettingsView({
       { id: 'about', label: t('About'), create: () => createAboutSection(context) },
     ],
   });
+  return view;
 }

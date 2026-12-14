@@ -3,14 +3,23 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 import { FAKE_BIN_DIRECTORY } from '#test-support/fake-binaries.ts';
+import { createFakeClaudeCode } from '#test-support/fake-claude-code.ts';
 import { createFakeOpencodeRecord } from '#test-support/fake-opencode-calls.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
 import { createOpencodeCli } from './opencode-cli.ts';
 
-function setUpOpencode({ binaryPath = path.join(FAKE_BIN_DIRECTORY, 'opencode'), sessions = [] as unknown[] } = {}) {
+function setUpOpencode({
+  binaryPath = path.join(FAKE_BIN_DIRECTORY, 'opencode'),
+  sessions = [] as unknown[],
+  claudeCode = 'missing' as 'missing' | 'signed-out' | 'signed-in',
+} = {}) {
   const configHome = createTemporaryDirectory();
   const sessionsPath = path.join(configHome, 'opencode-sessions.json');
+  const accountsPath = path.join(configHome, 'opencode-accounts.json');
   fs.writeFileSync(sessionsPath, JSON.stringify(sessions));
+  fs.writeFileSync(accountsPath, '[]');
+  const claudeExecutable =
+    claudeCode === 'missing' ? null : createFakeClaudeCode(createTemporaryDirectory(), { isSignedIn: claudeCode === 'signed-in' });
   const record = createFakeOpencodeRecord();
   const opencode = createOpencodeCli({
     binaryPath,
@@ -19,6 +28,8 @@ function setUpOpencode({ binaryPath = path.join(FAKE_BIN_DIRECTORY, 'opencode'),
       XDG_CONFIG_HOME: configHome,
       DEVAIM_FAKE_OPENCODE_RECORD: record.recordPath,
       DEVAIM_FAKE_OPENCODE_SESSIONS: sessionsPath,
+      DEVAIM_FAKE_OPENCODE_ACCOUNTS: accountsPath,
+      ...(claudeExecutable && { OPENCODE_CLAUDE_PATH: claudeExecutable }),
     }),
   });
   return { opencode, configHome, readCalls: record.readCalls };
@@ -107,5 +118,31 @@ describe('createOpencodeCli', () => {
         directory: '/Users/demo/code/acme',
       },
     ]);
+  });
+
+  it('connects the Claude Code login on a private server, and waits until OpenCode lists its models', async () => {
+    const { opencode, readCalls } = setUpOpencode({ claudeCode: 'signed-in' });
+
+    const result = await opencode.connectExternalLogin('claude-agent', 'claude-login');
+
+    assert.deepEqual(
+      { result, calls: readCalls(), modelsOfNextServer: (await opencode.listModels('{}')).map(({ id }) => id) },
+      {
+        result: { isConnected: true },
+        calls: [
+          ['serve', '--stdio', '--port', '0'],
+          ['POST', '/api/integration/claude-agent/connect/external', JSON.stringify({ methodID: 'claude-login' })],
+        ],
+        modelsOfNextServer: ['anthropic/claude-opus-5-5', 'claude-agent/haiku', 'claude-agent/opus', 'claude-agent/sonnet', 'openai/gpt-5'],
+      },
+    );
+  });
+
+  it('gives the problem that OpenCode reports when it cannot use the Claude Code login', async () => {
+    const { opencode } = setUpOpencode({ claudeCode: 'signed-out' });
+
+    const result = await opencode.connectExternalLogin('claude-agent', 'claude-login');
+
+    assert.deepEqual(result, { isConnected: false, problem: 'Claude Code is not logged in. Run `claude auth login` in a terminal.' });
   });
 });

@@ -3,7 +3,7 @@ import type { AgentConfigDependencies } from '#main/agents/application/agent-con
 import { type TerminalLaunch, buildAgentLaunch, buildReviewLaunch } from '#main/agents/application/agent-launch.ts';
 import { waitForAgentSessionId } from '#main/agents/application/agent-services.ts';
 import { alignResumedSessionModel } from '#main/agents/application/resumed-session.ts';
-import type { OpencodeGateway } from '#main/agents/application/ports.ts';
+import type { ClaudeCodeGateway, OpencodeGateway } from '#main/agents/application/ports.ts';
 import { buildOpencodeArgs } from '#main/agents/domain/opencode-command.ts';
 import { type NotificationDependencies, notifyUser } from '#main/notifications/application/notify-user.ts';
 import { buildSetupFailedNotificationDraft } from '#main/notifications/domain/notification.ts';
@@ -11,7 +11,7 @@ import type { ProjectRepository } from '#main/projects/application/ports.ts';
 import type { SkillFinderDependencies } from '#main/skills/application/find-core-skills.ts';
 import { type DevaimEvents, type Project, type TerminalStartRequest, type TerminalStartResult, buildSessionId } from '#shared/contract';
 import { UserFacingError } from '#shared/errors.ts';
-import { buildInstallCommand } from '../domain/install-commands.ts';
+import { buildClaudeInstallCommand, buildInstallCommand } from '../domain/install-commands.ts';
 import { type GlobalTerminalKind, type TerminalTarget, parseTerminalKind } from '../domain/terminal-kinds.ts';
 import type { TerminalSessions } from './ports.ts';
 
@@ -23,6 +23,7 @@ interface TerminalDependencies extends AgentConfigDependencies, NotificationDepe
   projects: ProjectRepository;
   terminals: TerminalSessions;
   notify: Notify;
+  claude: AgentConfigDependencies['claude'] & Pick<ClaudeCodeGateway, 'findExecutable' | 'installerUrl'>;
 }
 
 export async function startTerminal(
@@ -74,8 +75,8 @@ async function buildTerminalLaunch(
   target: TerminalTarget,
   project: Project | null,
 ): Promise<TerminalLaunch> {
-  const { settings, opencode, system } = dependencies;
-  if (target.scope === 'global') return { ...buildGlobalCommand(target.kind, opencode), cwd: os.homedir() };
+  const { settings, opencode, claude, system } = dependencies;
+  if (target.scope === 'global') return { ...buildGlobalCommand(target.kind, { opencode, claude }), cwd: os.homedir() };
   if (target.scope === 'mcp-auth')
     return {
       command: opencode.binaryPath,
@@ -96,11 +97,15 @@ async function buildTerminalLaunch(
 
 function buildGlobalCommand(
   kind: GlobalTerminalKind,
-  opencode: Pick<OpencodeGateway, 'binaryPath' | 'environment'>,
+  {
+    opencode,
+    claude,
+  }: { opencode: Pick<OpencodeGateway, 'binaryPath' | 'environment'>; claude: Pick<ClaudeCodeGateway, 'findExecutable' | 'installerUrl'> },
 ): { command: string; args: string[]; env?: Record<string, string> } {
   const commands: Record<GlobalTerminalKind, { command: string; args: string[]; env?: Record<string, string> }> = {
     'provider-login': { command: opencode.binaryPath, args: buildOpencodeArgs(['auth', 'login']), env: opencode.environment() },
-    'claude-login': { command: 'claude', args: ['auth', 'login'] },
+    'claude-install': buildClaudeInstallCommand(process.platform, claude.installerUrl),
+    'claude-login': { command: claude.findExecutable() ?? 'claude', args: ['auth', 'login', '--claudeai'] },
     'gh-login': { command: 'gh', args: ['auth', 'login'] },
     'gcloud-install': buildInstallCommand('gcloud-install', process.platform),
     'gcloud-login': { command: 'gcloud', args: ['auth', 'application-default', 'login'] },

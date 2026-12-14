@@ -61,7 +61,7 @@ export function createModelPicker({
       [...providers].map(([providerId, providerModels]) =>
         h(
           'optgroup',
-          { label: providerId },
+          { label: describeProvider(providerId) },
           providerModels.map((candidate) => h('option', { value: candidate.id }, candidate.name)),
         ),
       ),
@@ -96,4 +96,10 @@ export function createModelPicker({
   function findVariants(modelId: string | null): string[] {
     return models.find((candidate) => candidate.id === modelId)?.variants ?? [];
   }
+}
+
+function describeProvider(providerId: string): string {
+  if (providerId === 'claude-agent') return t('Claude subscription');
+  if (providerId === 'anthropic') return t('Claude API');
+  return providerId;
 }

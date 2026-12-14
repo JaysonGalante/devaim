@@ -20,6 +20,8 @@ const RUNNING_SETUP_COMMAND = `printf '${SETUP_STARTED_OUTPUT}\\n'; sleep 60`;
 const HANGUP_FAILING_SETUP_COMMAND = `trap 'kill $!; exit 1' HUP; printf '${SETUP_STARTED_OUTPUT}\\n'; sleep 60 & wait`;
 const SETUP_TIMEOUT_MS = 10_000;
 const OPENCODE_BINARY = '/app/node_modules/@opencode/cli-darwin-arm64/bin/opencode';
+const CLAUDE_EXECUTABLE = '/Users/demo/.local/bin/claude';
+const CLAUDE_INSTALLER_URL = 'http://127.0.0.1:4000/claude/install.sh';
 
 describe('startTerminal', () => {
   itParam(
@@ -133,6 +135,31 @@ describe('startTerminal', () => {
       );
     },
   );
+
+  it('installs Claude Code with the installer it was given', async () => {
+    const { dependencies, launches } = setUpTerminals();
+
+    await startTerminal(dependencies, { projectId: null, kind: 'claude-install', cols: 80, rows: 24 });
+
+    assert.deepEqual(
+      launches.map(({ command, args }) => ({
+        command,
+        downloadsTheInstaller: args.at(-1)?.includes(`curl -fsSL '${CLAUDE_INSTALLER_URL}'`),
+      })),
+      [{ command: 'bash', downloadsTheInstaller: true }],
+    );
+  });
+
+  it('signs in to the Claude plan with the Claude Code that devaim found, even out of the PATH', async () => {
+    const { dependencies, launches } = setUpTerminals();
+
+    await startTerminal(dependencies, { projectId: null, kind: 'claude-login', cols: 80, rows: 24 });
+
+    assert.deepEqual(
+      launches.map(({ command, args }) => ({ command, args })),
+      [{ command: CLAUDE_EXECUTABLE, args: ['auth', 'login', '--claudeai'] }],
+    );
+  });
 });
 
 describe('stopProjectTerminals', () => {
@@ -216,7 +243,7 @@ function setUpTerminals() {
         return null;
       },
     },
-    claude: { readMcpServers: () => ({}) },
+    claude: { readMcpServers: () => ({}), findExecutable: () => CLAUDE_EXECUTABLE, installerUrl: CLAUDE_INSTALLER_URL },
     localModels: { isRunning: async () => false },
     agentInstructions: { write: () => null },
     agentEventPluginUrl: 'file:///plugins/devaim-agent-events',

@@ -13,11 +13,17 @@ import {
 import { addCoreSkillInSettings, openSettingsSection } from '#e2e-support/settings-steps.ts';
 import { LANGUAGES, type Language } from '#shared/i18n/translate.ts';
 import { NEWER_VERSION } from '#test-support/fake-release.ts';
+import { createUnmanagedTemporaryDirectory, removeTemporaryDirectory } from '#test-support/temporary.ts';
 import { DEMO_CONTENT } from './demo-content.ts';
 
 const IMAGE_DIRECTORY = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'docs', 'help', 'images');
 const DEMO_CONFLUENCE_URL = 'https://acme.atlassian.net';
 const SIDEBAR_MARGIN = 16;
+const CLAUDE_AGENT_SIGN_IN = {
+  id: 'claude-agent',
+  name: 'Claude Agent',
+  connections: [{ type: 'credential', id: 'cred_claude', label: 'Claude Agent', method: 'external' }],
+};
 const ISSUES = {
   bug: { number: 101, title: 'CSV invite ignores the new users limit' },
   dri: { number: 102, title: 'Learner reminders by manager' },
@@ -30,8 +36,13 @@ async function captureLanguage(language: Language): Promise<void> {
   const demo = DEMO_CONTENT[language];
   const directory = path.join(IMAGE_DIRECTORY, language);
   fs.mkdirSync(directory, { recursive: true });
+  const opencodeAccountsDirectory = createUnmanagedTemporaryDirectory('devaim-help-images-');
+  const opencodeAccountsPath = path.join(opencodeAccountsDirectory, 'opencode-accounts.json');
+  fs.writeFileSync(opencodeAccountsPath, JSON.stringify([CLAUDE_AGENT_SIGN_IN]));
   const devaim = await launchDevaim({
     language,
+    claudeCode: 'signed-in',
+    environment: { DEVAIM_FAKE_OPENCODE_ACCOUNTS: opencodeAccountsPath },
     settings: { vertexProjectId: 'acme-ai-platform', theme: 'dark' },
     userDataFiles: {
       'scheduled-tasks.json': [
@@ -218,8 +229,16 @@ async function captureLanguage(language: Language): Promise<void> {
       .getByRole('button', { name: t('Model providers') })
       .click();
     await page.getByRole('button', { name: t('Sign in with Google') }).click();
-    await page.getByText(t('Connected'), { exact: true }).waitFor();
+    await page
+      .locator('section.card', { hasText: t('Vertex AI') })
+      .getByText(t('Connected'), { exact: true })
+      .waitFor();
+    const claudeSubscriptionCard = page.locator('article.card', {
+      has: page.getByRole('heading', { name: t('Claude subscription'), exact: true }),
+    });
+    await claudeSubscriptionCard.getByText(t('Connected'), { exact: true }).waitFor();
     await capture('settings-providers');
+    await capture('settings-claude-subscription', claudeSubscriptionCard);
     await openSettingsSection(devaim, t('Skills'));
     await addCoreSkillInSettings(devaim, t('Bug investigation'), {
       name: 'bug-triage',
@@ -239,6 +258,7 @@ async function captureLanguage(language: Language): Promise<void> {
     await capture('settings-about');
   } finally {
     await devaim.close();
+    removeTemporaryDirectory(opencodeAccountsDirectory);
   }
 }
 

@@ -1,12 +1,17 @@
 import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import readline from 'node:readline';
+import type { ExternalLoginResult } from '#main/agents/application/ports.ts';
 
 const READY_TIMEOUT_MS = 30_000;
 const MODEL_LIST_TIMEOUT_MS = 15_000;
 const MODEL_LIST_SETTLE_MS = 1_000;
 const MODEL_LIST_POLL_MS = 100;
 const REQUEST_TIMEOUT_MS = 10_000;
+const PLUGINS_TIMEOUT_MS = 30_000;
+const PLUGINS_POLL_MS = 100;
+const PROVIDER_MODELS_TIMEOUT_MS = 120_000;
+const PROVIDER_MODELS_POLL_MS = 500;
 const STOP_GRACE_MS = 3_000;
 const MAX_ERROR_OUTPUT_CHARS = 2_000;
 
@@ -48,10 +53,19 @@ export async function fetchSettledModelList(api: OpencodeServerApi): Promise<str
     } else if (reading) {
       settling = { ...reading, since: Date.now() };
     }
-    await new Promise((resolve) => setTimeout(resolve, MODEL_LIST_POLL_MS));
+    await wait(MODEL_LIST_POLL_MS);
   }
   if (settling) return settling.body;
   throw new Error(`OpenCode did not list its models in time.${lastError ? ` Last error: ${lastError.message}` : ''}`);
+}
+
+export async function connectExternalLogin(
+  api: OpencodeServerApi,
+  { providerId, methodId }: { providerId: string; methodId: string },
+): Promise<ExternalLoginResult> {
+  await waitForPlugins(api);
+  await api.post(`/api/integration/${encodeURIComponent(providerId)}/connect/external`, { methodID: methodId });
+  return waitForProviderModels(api, providerId);
 }
 
 function readServerUrl(server: ChildProcessWithoutNullStreams): Promise<string> {
@@ -106,6 +120,39 @@ function buildServerApi(url: string, password: string): OpencodeServerApi {
   };
 }
 
+async function waitForPlugins(api: OpencodeServerApi): Promise<void> {
+  const deadline = Date.now() + PLUGINS_TIMEOUT_MS;
+  while (Date.now() < deadline) {
+    const { data: plugins } = JSON.parse(await api.get('/api/plugin')) as { data: unknown[] };
+    if (plugins.length > 0) return;
+    await wait(PLUGINS_POLL_MS);
+  }
+  throw new Error('OpenCode did not load its plugins in time.');
+}
+
+async function waitForProviderModels(api: OpencodeServerApi, providerId: string): Promise<ExternalLoginResult> {
+  const deadline = Date.now() + PROVIDER_MODELS_TIMEOUT_MS;
+  while (Date.now() < deadline) {
+    if (await hasProviderModels(api, providerId)) return { isConnected: true };
+    const problem = await readConnectionProblem(api, providerId);
+    if (problem) return { isConnected: false, problem };
+    await wait(PROVIDER_MODELS_POLL_MS);
+  }
+  return { isConnected: false, problem: null };
+}
+
+async function hasProviderModels(api: OpencodeServerApi, providerId: string): Promise<boolean> {
+  const { data: models } = JSON.parse(await api.get('/api/model')) as { data: Array<{ providerID: string; enabled?: boolean }> };
+  return models.some((model) => model.providerID === providerId && model.enabled !== false);
+}
+
+async function readConnectionProblem(api: OpencodeServerApi, providerId: string): Promise<string | null> {
+  const { data } = JSON.parse(await api.get(`/api/integration/${encodeURIComponent(providerId)}`)) as {
+    data: { connections: Array<{ status?: { message: string } }> };
+  };
+  return data.connections.find((connection) => connection.status)?.status?.message ?? null;
+}
+
 async function readModelList(api: OpencodeServerApi): Promise<{ body: string; modelIds: string } | null> {
   const { data: plugins } = JSON.parse(await api.get('/api/plugin')) as { data: unknown[] };
   if (plugins.length === 0) return null;
@@ -125,4 +172,8 @@ function stopServer(server: ChildProcessWithoutNullStreams): void {
   setTimeout(() => {
     if (server.exitCode === null && server.signalCode === null) server.kill('SIGTERM');
   }, STOP_GRACE_MS).unref();
+}
+
+function wait(durationMs: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, durationMs));
 }

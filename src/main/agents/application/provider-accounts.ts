@@ -4,7 +4,7 @@ import type { ModelProviderList, VertexStatus } from '#shared/contract';
 import { type TranslatableText, text } from '#shared/errors.ts';
 import { type ProviderAccount, buildModelProviders, listCredentialIds } from '../domain/model-providers.ts';
 import { assertApiKeyProvider, buildApiKey, buildProviderEnvironment } from '../domain/provider-environment.ts';
-import type { ClipboardReader, GoogleCloudGateway, OpencodeGateway, OpenRouterSignIn } from './ports.ts';
+import type { ClaudeCodeGateway, ClipboardReader, GoogleCloudGateway, OpencodeGateway, OpenRouterSignIn } from './ports.ts';
 
 const OPENROUTER_PROVIDER_ID = 'openrouter';
 const MAX_ERROR_DETAILS_CHARS = 240;
@@ -13,6 +13,7 @@ interface ProviderDependencies {
   settings: SettingsStore;
   opencode: Pick<OpencodeGateway, 'listProviderAccounts' | 'logOut'>;
   googleCloud: GoogleCloudGateway;
+  claude: Pick<ClaudeCodeGateway, 'findExecutable'>;
   clipboard: ClipboardReader;
   openRouter: OpenRouterSignIn;
   confirmation: Confirmation;
@@ -42,11 +43,12 @@ export function fetchVertexStatus({ settings, googleCloud }: Pick<ProviderDepend
   };
 }
 
-export function fetchProviderEnvironment({ settings }: Pick<ProviderDependencies, 'settings'>): Record<string, string> {
+export function fetchProviderEnvironment({ settings, claude }: Pick<ProviderDependencies, 'settings' | 'claude'>): Record<string, string> {
   const { vertexProjectId, vertexLocation } = settings.fetch();
   return buildProviderEnvironment({
     vertex: { projectId: vertexProjectId, location: vertexLocation },
     apiKeys: settings.fetchProviderKeys(),
+    claudeExecutable: claude.findExecutable(),
   });
 }
 

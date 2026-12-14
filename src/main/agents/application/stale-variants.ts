@@ -28,7 +28,7 @@ export async function clearStaleVariants<Project extends VariantOwner, Task exte
   opencode: Pick<OpencodeGateway, 'listModels'>;
   localModels: Pick<LocalModelGateway, 'baseUrl' | 'isRunning' | 'listModels'>;
 }): Promise<{ settings: Settings | null; projects: Project[]; tasks: Task[] }> {
-  const models = await fetchModelCatalog({ opencode, localModels }, { refresh: false });
+  const models = await fetchModelCatalog({ settings, opencode, localModels }, { refresh: false });
   const { defaultModel, defaultVariant } = settings.fetch();
   const isDefaultVariantStale = Boolean(defaultModel) && !isVariantOffered(models, defaultModel ?? '', defaultVariant);
   return {

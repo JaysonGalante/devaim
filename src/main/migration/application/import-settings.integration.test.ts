@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, it } from 'node:test';
-import { createClaudeCli } from '#main/integrations/claude-cli.ts';
+import { CLAUDE_INSTALLER_URL, createClaudeCli } from '#main/integrations/claude-cli.ts';
 import { createMemoryFileStore } from '#main/memories/infrastructure/memory-file-store.ts';
 import { createScriptedConfirmation, createTestSettings, createTestSystem } from '#test-support/fakes.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
@@ -25,7 +25,7 @@ function setUpClaudeCodeHome(confirmationAnswers: boolean[] = []) {
   write('.claude/agents/reviewer.md', '---\nname: reviewer\ndescription: Reviews code\n---\nYou review code.\n');
   write('.claude.json', JSON.stringify({ mcpServers: { trello: { command: 'npx', args: ['-y', 'trello-mcp'] } } }));
   const opencodeDir = path.join(homedir, '.config', 'opencode');
-  const claude = createClaudeCli({ homedir });
+  const claude = createClaudeCli({ homedir, installerUrl: CLAUDE_INSTALLER_URL, findExecutable: () => null });
   return {
     opencodeDir,
     dependencies: {

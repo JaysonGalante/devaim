@@ -12,6 +12,11 @@ import {
   pullLocalModel,
 } from '#main/agents/application/agent-services.ts';
 import {
+  connectClaudeSubscription,
+  disconnectClaudeSubscription,
+  fetchClaudeSubscription,
+} from '#main/agents/application/claude-subscription.ts';
+import {
   fetchVertexStatus,
   listModelProviders,
   logOutOfProvider,
@@ -143,6 +148,9 @@ export function buildInvokeHandlers(dependencies: Dependencies): InvokeHandlers 
     listModelProviders: () => listModelProviders(dependencies),
     logOutOfProvider: (providerId) => logOutOfProvider(dependencies, providerId),
     fetchVertexStatus: () => fetchVertexStatus(dependencies),
+    fetchClaudeSubscription: () => fetchClaudeSubscription(dependencies),
+    connectClaudeSubscription: () => connectClaudeSubscription(dependencies),
+    disconnectClaudeSubscription: () => disconnectClaudeSubscription(dependencies),
     saveProviderKeyFromClipboard: (providerId) => saveProviderKeyFromClipboard(dependencies, providerId),
     signInToOpenRouter: () => signInToOpenRouter(dependencies),
     fetchOllamaStatus: () => fetchLocalModelStatus(dependencies),

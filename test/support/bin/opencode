@@ -38,6 +38,11 @@ case "$1" in
     prompt="${@: -1}"
     printf '\033[1mopencode\033[0m  build agent · demo session\n\n'
     printf '\033[36m>\033[0m %s\n\n' "$prompt"
+    if [ -n "$DEVAIM_FAKE_OPENCODE_DESCRIBE_LAUNCH" ]; then
+      node -e 'console.log(`Model: ${JSON.parse(process.env.OPENCODE_CONFIG_CONTENT ?? "{}").agents?.build?.model ?? "none"}`)'
+      claude_path="${OPENCODE_CLAUDE_PATH:-none}"
+      printf 'Claude Code: %s\n\n' "${claude_path/#$HOME/~}"
+    fi
     printf 'Reading .devaim/brief.md and the issue…\nLooking at the code paths that send the invitations…\n'
     while IFS= read -r line; do printf '\033[36m>\033[0m %s\n' "$line"; done
     ;;

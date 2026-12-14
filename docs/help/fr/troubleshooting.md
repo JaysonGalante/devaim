@@ -6,6 +6,12 @@
 
 **Vertex AI ne marche plus au bout d'un moment.** Votre connexion Google a expiré. Dans **Paramètres → Fournisseurs de modèles**, cliquez sur **Se reconnecter** sous **Vertex AI**.
 
+**Connecter échoue sous Abonnement Claude.** La carte indique ce qu'OpenCode a trouvé. Les causes habituelles :
+
+- Claude Code est déconnecté, ou connecté sans offre Claude, par exemple avec une clé d'API : cliquez sur **Se connecter**, puis sur **Connecter**.
+- OpenCode n'a pas trouvé `claude` : cliquez sur **Installer**, puis sur **Connecter**.
+- OpenCode a mis plus de deux minutes à vérifier la connexion, ce qui peut arriver lors d'un premier démarrage lent : cliquez de nouveau sur **Connecter**.
+
 **L'installation a échoué.** Lisez l'onglet **Installation**, corrigez la cause, puis cliquez sur **Relancer l'installation**. Cliquez sur **Démarrer l'agent quand même** pour la sauter.
 
 **Trello répond 401.** La clé ou le jeton Trello est faux ou expiré. Créez-en de nouveaux et enregistrez-les dans **Paramètres → Comptes**.

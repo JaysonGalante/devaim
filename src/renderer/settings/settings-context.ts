@@ -4,4 +4,5 @@ export interface SettingsContext {
   getSettings(): Settings;
   saveSettings(changes: SettingsChanges): Promise<Settings>;
   refreshSettings(): Promise<Settings>;
+  openSection(sectionId: string): void;
 }

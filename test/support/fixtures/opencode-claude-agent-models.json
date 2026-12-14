@@ -1,0 +1,26 @@
+[
+  {
+    "id": "opus",
+    "modelID": "opus",
+    "providerID": "claude-agent",
+    "name": "Opus 5.5",
+    "variants": [{ "id": "low" }, { "id": "medium" }, { "id": "high" }, { "id": "xhigh" }, { "id": "max" }],
+    "enabled": true
+  },
+  {
+    "id": "sonnet",
+    "modelID": "sonnet",
+    "providerID": "claude-agent",
+    "name": "Sonnet 5.5",
+    "variants": [{ "id": "low" }, { "id": "medium" }, { "id": "high" }],
+    "enabled": true
+  },
+  {
+    "id": "haiku",
+    "modelID": "haiku",
+    "providerID": "claude-agent",
+    "name": "Haiku 5.5",
+    "variants": [],
+    "enabled": true
+  }
+]

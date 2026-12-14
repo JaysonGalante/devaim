@@ -1,12 +1,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import type { ClaudeConfigGateway } from '#main/agents/application/ports.ts';
+import type { ClaudeCodeGateway, ClaudeConfigGateway } from '#main/agents/application/ports.ts';
+import { resolveClaudeExecutable } from '#main/agents/domain/claude-executable.ts';
 import type { ClaudeMcpServer } from '#main/agents/domain/connectors.ts';
 import { readJsonFile } from '#main/shared/infrastructure/json-file.ts';
 import { runCommand } from '#main/shared/infrastructure/run-command.ts';
-import { isCommandInstalled } from '#main/shared/infrastructure/system.ts';
 import type { PluginSkillFinder } from '#main/skills/application/ports.ts';
-import type { AccountsSummary } from '#shared/contract';
+
+export const CLAUDE_INSTALLER_URL = 'https://claude.ai/install.sh';
+const NPM_TIMEOUT_MS = 5000;
 
 interface ClaudeConfig {
   mcpServers?: Record<string, ClaudeMcpServer>;
@@ -15,12 +17,21 @@ interface ClaudeConfig {
 
 interface ClaudeAuthStatus {
   loggedIn?: boolean;
+  authMethod?: string;
   email?: string;
   orgName?: string;
   subscriptionType?: string;
 }
 
-export function createClaudeCli({ homedir }: { homedir: string }) {
+export function createClaudeCli({
+  homedir,
+  installerUrl,
+  findExecutable,
+}: {
+  homedir: string;
+  installerUrl: string;
+  findExecutable: () => string | null;
+}) {
   const pluginCacheDir = path.join(homedir, '.claude', 'plugins', 'cache');
 
   const configGateway: ClaudeConfigGateway & PluginSkillFinder = {
@@ -52,16 +63,19 @@ export function createClaudeCli({ homedir }: { homedir: string }) {
     },
   };
 
-  return {
-    ...configGateway,
+  const claudeCode: ClaudeCodeGateway = {
+    installerUrl,
+    findExecutable,
 
-    async fetchAccount(): Promise<AccountsSummary['claudeCode']> {
-      if (!isCommandInstalled('claude')) return { isInstalled: false, isLoggedIn: false };
+    async fetchAccount() {
+      const executablePath = findExecutable();
+      if (!executablePath) return { isInstalled: false, isLoggedIn: false };
       try {
-        const status = JSON.parse(await runCommand('claude', ['auth', 'status'])) as ClaudeAuthStatus;
+        const status = JSON.parse(await runCommand(executablePath, ['auth', 'status'])) as ClaudeAuthStatus;
         return {
           isInstalled: true,
           isLoggedIn: Boolean(status.loggedIn),
+          authMethod: status.authMethod ?? null,
           email: status.email ?? null,
           organization: status.orgName ?? null,
           plan: status.subscriptionType ?? null,
@@ -71,10 +85,59 @@ export function createClaudeCli({ homedir }: { homedir: string }) {
       }
     },
 
-    async logOut(): Promise<void> {
-      await runCommand('claude', ['auth', 'logout']);
+    async logOut() {
+      await runCommand(findExecutable() ?? 'claude', ['auth', 'logout']);
     },
   };
+
+  return { ...configGateway, ...claudeCode };
+}
+
+export function createClaudeExecutableFinder({
+  homedir,
+  overridePath,
+  searchPath = () => process.env.PATH ?? '',
+  fetchNpmGlobalPrefix = runNpmGlobalPrefix,
+}: {
+  homedir: string;
+  overridePath?: string;
+  searchPath?: () => string;
+  fetchNpmGlobalPrefix?: () => Promise<string | null>;
+}): () => string | null {
+  let npmGlobalPrefix: string | null = null;
+  let npmLookup: Promise<void> | null = null;
+  const readNpmGlobalPrefix = () => {
+    npmLookup ??= fetchNpmGlobalPrefix().then((prefix) => {
+      npmGlobalPrefix = prefix;
+    });
+    return npmGlobalPrefix;
+  };
+  return () => {
+    if (overridePath) return isExecutableFile(overridePath) ? overridePath : null;
+    return resolveClaudeExecutable({
+      searchPath: searchPath(),
+      homedir,
+      fetchNpmGlobalPrefix: readNpmGlobalPrefix,
+      isExecutable: isExecutableFile,
+    });
+  };
+}
+
+async function runNpmGlobalPrefix(): Promise<string | null> {
+  try {
+    return (await runCommand('npm', ['prefix', '--global'], { timeoutMs: NPM_TIMEOUT_MS })).trim() || null;
+  } catch {
+    return null;
+  }
+}
+
+function isExecutableFile(filePath: string): boolean {
+  try {
+    fs.accessSync(filePath, fs.constants.X_OK);
+    return fs.statSync(filePath).isFile();
+  } catch {
+    return false;
+  }
 }
 
 function readDirectoryNames(directory: string): string[] {

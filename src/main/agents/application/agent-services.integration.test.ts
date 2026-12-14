@@ -47,6 +47,7 @@ describe('fetchModelCatalog', () => {
     let isOllamaRunning = false;
     const configContents: string[] = [];
     const dependencies = {
+      settings: { fetchProviderKeys: () => ({}) },
       opencode: {
         listModels: async (configContent: string) => {
           configContents.push(configContent);
@@ -74,6 +75,7 @@ describe('fetchModelCatalog', () => {
   it('shares a model list that OpenCode is still building', async () => {
     let listingCount = 0;
     const dependencies = {
+      settings: { fetchProviderKeys: () => ({}) },
       opencode: {
         listModels: async () => {
           listingCount += 1;

@@ -5,7 +5,7 @@ import { buildOpencodeArgs } from '#main/agents/domain/opencode-command.ts';
 import { parseMcpServers } from '#main/agents/domain/opencode-mcp-servers.ts';
 import type { SessionModel } from '#main/agents/domain/session-model.ts';
 import { type CommandOptions, runCommand } from '#main/shared/infrastructure/run-command.ts';
-import { type OpencodeServerApi, fetchSettledModelList, withOpencodeServer } from './opencode-server.ts';
+import { type OpencodeServerApi, connectExternalLogin, fetchSettledModelList, withOpencodeServer } from './opencode-server.ts';
 
 export function createOpencodeCli({
   binaryPath,
@@ -53,6 +53,12 @@ export function createOpencodeCli({
     async listProviderAccounts() {
       const output = await opencode(buildOpencodeArgs(['auth', 'list', '--format', 'json']), { cwd: homedir });
       return output.trim() ? (JSON.parse(output) as ProviderAccount[]) : [];
+    },
+
+    connectExternalLogin(providerId, methodId) {
+      return withOpencodeServer({ binaryPath, cwd: homedir, env: environment() }, (api) =>
+        connectExternalLogin(api, { providerId, methodId }),
+      );
     },
 
     async logOut(providerId, credentialIds) {

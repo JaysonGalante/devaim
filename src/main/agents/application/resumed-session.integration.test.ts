@@ -9,6 +9,7 @@ const OPUS_4_5 = { id: 'anthropic/claude-opus-4-5', name: 'Claude Opus 4.5', pro
 function setUpSession(current: SessionModel | null, { isAnswering = true } = {}) {
   const switchedModels: SessionModel[] = [];
   const dependencies = {
+    settings: { fetchProviderKeys: () => ({}) },
     localModels: { baseUrl: 'http://127.0.0.1:11434', isRunning: async () => false, listModels: async () => [] },
     opencode: {
       listModels: async () => [OPUS_4_5],

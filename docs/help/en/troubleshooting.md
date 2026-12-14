@@ -6,6 +6,12 @@
 
 **Vertex AI stopped working after a while.** Your Google sign-in expired. In **Settings → Model providers**, click **Sign in again** under **Vertex AI**.
 
+**Connect fails under Claude subscription.** The card says what OpenCode found. The usual causes:
+
+- Claude Code is signed out, or signed in without a Claude plan, for example with an API key: click **Sign in**, then **Connect**.
+- OpenCode did not find `claude`: click **Install**, then **Connect**.
+- OpenCode took more than two minutes to check the login, which can happen on a slow first start: click **Connect** again.
+
 **The setup failed.** Read the **Setup** tab, fix the cause, then click **Retry setup**. Click **Start the agent anyway** to skip it.
 
 **Trello answers 401.** The Trello key or token is wrong or expired. Create new ones and save them in **Settings → Accounts**.

@@ -3,6 +3,7 @@ import type { AppNotification } from './notifications.ts';
 import type { CoreSkillDraft, CoreSkillView } from './skills.ts';
 import type {
   AccountsSummary,
+  ClaudeSubscriptionSetup,
   ConnectorSummary,
   McpServerDraft,
   McpServerDraftProblem,
@@ -100,6 +101,9 @@ export interface InvokeApi {
   listModelProviders(): Promise<ModelProviderList>;
   logOutOfProvider(providerId: string): Promise<ModelProviderList>;
   fetchVertexStatus(): Promise<VertexStatus>;
+  fetchClaudeSubscription(): Promise<ClaudeSubscriptionSetup>;
+  connectClaudeSubscription(): Promise<ClaudeSubscriptionSetup>;
+  disconnectClaudeSubscription(): Promise<ClaudeSubscriptionSetup>;
   saveProviderKeyFromClipboard(providerId: string): Promise<ModelProviderList>;
   signInToOpenRouter(): Promise<ModelProviderList>;
   fetchOllamaStatus(): Promise<OllamaStatus>;
@@ -213,6 +217,9 @@ const INVOKE_METHOD_SET: Record<keyof InvokeApi, true> = {
   listModelProviders: true,
   logOutOfProvider: true,
   fetchVertexStatus: true,
+  fetchClaudeSubscription: true,
+  connectClaudeSubscription: true,
+  disconnectClaudeSubscription: true,
   saveProviderKeyFromClipboard: true,
   signInToOpenRouter: true,
   fetchOllamaStatus: true,
