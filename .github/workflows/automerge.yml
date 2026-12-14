@@ -10,7 +10,7 @@ on:
 permissions:
   contents: write
   pull-requests: write
-  actions: read
+  actions: write
 
 jobs:
   merge:
@@ -33,3 +33,6 @@ jobs:
           ci_conclusion=$(gh run list --workflow ci.yml --commit "$HEAD_SHA" --event pull_request --json conclusion --jq '.[0].conclusion')
           if [ "$ci_conclusion" != "success" ]; then exit 0; fi
           gh pr merge "$(jq -r .number <<< "$pull_request")" --squash --delete-branch
+          if [ "$HEAD_BRANCH" = "main-release" ]; then
+            gh workflow run release-publish.yml --ref main -f dry_run=false
+          fi

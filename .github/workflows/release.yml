@@ -1,0 +1,75 @@
+name: Release
+
+on:
+  schedule:
+    - cron: '0 6 */2 * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Show the next version and its notes without opening the release pull request
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: release
+
+jobs:
+  prepare:
+    name: Open the release pull request when the changelog has news
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ secrets.SKILLS_SYNC_TOKEN }}
+      BRANCH: main-release
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          token: ${{ secrets.SKILLS_SYNC_TOKEN }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - name: Publish the last version if its pull request merged without a release
+        if: ${{ !inputs.dry_run }}
+        env:
+          WORKFLOW_TOKEN: ${{ github.token }}
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if grep -qF "## [$version] " CHANGELOG.md && ! gh release view "v$version" > /dev/null 2>&1; then
+            GH_TOKEN="$WORKFLOW_TOKEN" gh workflow run release-publish.yml --ref main -f dry_run=false
+            echo "v$version merged without a release: Publish release started." | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Move the unreleased entries under the next version
+        id: prepare
+        run: |
+          version=$(node scripts/release/prepare.ts)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [ -z "$version" ]; then
+            echo "The changelog has nothing new since the last release." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          npm version "$version" --no-git-tag-version --ignore-scripts
+          {
+            printf '## devaim %s\n\n' "$version"
+            node scripts/release/notes.ts "$version"
+          } | tee "$RUNNER_TEMP/notes.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Open or update the release pull request
+        if: steps.prepare.outputs.version != '' && !inputs.dry_run
+        env:
+          VERSION: ${{ steps.prepare.outputs.version }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -C "$BRANCH"
+          git add CHANGELOG.md package.json package-lock.json
+          git commit -q -m "chore(release): v$VERSION"
+          git push -q --force origin "$BRANCH"
+          if [ -n "$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number // empty')" ]; then
+            gh pr edit "$BRANCH" --title "chore(release): v$VERSION" --body-file "$RUNNER_TEMP/notes.md"
+          else
+            gh pr create --base main --head "$BRANCH" --title "chore(release): v$VERSION" --body-file "$RUNNER_TEMP/notes.md" --label automerge
+          fi
