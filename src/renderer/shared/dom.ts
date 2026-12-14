@@ -32,8 +32,12 @@ export function setChildren(element: Element, ...children: Child[]): void {
 export function setChildrenKeepingFocus(element: HTMLElement, ...children: Child[]): void {
   const focused = document.activeElement;
   const focusKey = focused instanceof HTMLElement && element.contains(focused) ? focused.dataset.focusKey : undefined;
+  const isFocusVisible = focused?.matches(':focus-visible') ?? false;
   setChildren(element, ...children);
-  if (focusKey) element.querySelector<HTMLElement>(`[data-focus-key="${CSS.escape(focusKey)}"]`)?.focus({ preventScroll: true });
+  if (focusKey)
+    element
+      .querySelector<HTMLElement>(`[data-focus-key="${CSS.escape(focusKey)}"]`)
+      ?.focus({ preventScroll: true, focusVisible: isFocusVisible });
 }
 
 export function buildButton(

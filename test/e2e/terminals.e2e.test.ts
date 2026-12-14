@@ -1,0 +1,178 @@
+import assert from 'node:assert/strict';
+import { after, describe, it } from 'node:test';
+import type { Locator } from 'playwright';
+import { type SendApi, buildSessionId } from '#shared/contract';
+import { readAccessibleDescription } from './support/accessibility-tree.ts';
+import { type DevaimSession, launchDevaim } from './support/launch-devaim.ts';
+import { createProjectFromAssignedIssue, startNewProject } from './support/project-steps.ts';
+
+const FEATURE_ISSUE_TITLE = 'Bulk unlock of path steps';
+const LEAVE_HINT = 'Press Ctrl+Tab or Ctrl+Shift+Tab to leave the terminal.';
+
+describe('terminals', () => {
+  it('sends Tab to the program and keeps the focus in the terminal', async () => {
+    const devaim = await launchDevaim();
+    after(() => devaim.close());
+    const agentTerminal = await focusAgentTerminal(devaim);
+
+    await devaim.page.keyboard.type('left');
+    await devaim.page.keyboard.press('Tab');
+    await devaim.page.keyboard.type('right');
+    await devaim.page.keyboard.press('Enter');
+
+    await agentTerminal
+      .locator('.xterm-rows')
+      .getByText(/^> left\s+right$/)
+      .waitFor();
+    assert.equal(await agentTerminal.evaluate((terminal) => terminal.contains(document.activeElement)), true);
+  });
+
+  it('keeps Ctrl+Tab away from the program', async () => {
+    const devaim = await launchDevaim();
+    after(() => devaim.close());
+    const agentTerminal = await focusAgentTerminal(devaim);
+
+    await devaim.page.keyboard.type('x');
+    await devaim.page.keyboard.press('Control+Tab');
+    await agentTerminal.locator('.xterm-helper-textarea').focus();
+    await devaim.page.keyboard.type('y');
+    await devaim.page.keyboard.press('Enter');
+
+    const echoedLine = agentTerminal.locator('.xterm-rows > div').filter({ hasText: /^> x/ });
+    await echoedLine.waitFor();
+    assert.equal(await echoedLine.textContent(), '> xy');
+  });
+
+  it('moves the focus from a review session to the next control with Ctrl+Tab', async () => {
+    const devaim = await launchDevaim();
+    after(() => devaim.close());
+    await focusReviewSession(devaim);
+
+    await devaim.page.keyboard.press('Control+Tab');
+
+    assert.deepEqual(await describeFocusedControl(devaim), { name: 'Resize the panels', review: null, isFocusVisible: true });
+  });
+
+  it('moves the focus from a review session to the previous control with Ctrl+Shift+Tab', async () => {
+    const devaim = await launchDevaim();
+    after(() => devaim.close());
+    await focusReviewSession(devaim);
+
+    await devaim.page.keyboard.press('Control+Shift+Tab');
+
+    assert.deepEqual(await describeFocusedControl(devaim), { name: 'Report', review: 'UI regression hunt', isFocusVisible: true });
+  });
+
+  it('keeps the focus ring on the control reached with Ctrl+Shift+Tab when the review ends', async () => {
+    const devaim = await launchDevaim();
+    after(() => devaim.close());
+    await focusReviewSession(devaim);
+    await devaim.page.keyboard.press('Control+Shift+Tab');
+
+    await endFunctionalReview(devaim);
+
+    await devaim.page.locator('.review-row').first().getByText('Finished', { exact: true }).waitFor();
+    assert.deepEqual(await describeFocusedControl(devaim), { name: 'Report', review: 'UI regression hunt', isFocusVisible: true });
+  });
+
+  it('draws the whole focus ring of the Shell tab reached with Ctrl+Shift+Tab', async () => {
+    const devaim = await launchDevaim();
+    after(() => devaim.close());
+    await focusAgentTerminal(devaim);
+
+    await devaim.page.keyboard.press('Control+Shift+Tab');
+
+    const ring = await devaim.page.evaluate(() => {
+      const tab = document.activeElement as HTMLElement;
+      const strip = tab.closest('.tab-strip') as HTMLElement;
+      const style = getComputedStyle(tab);
+      const reach = parseFloat(style.outlineOffset) + parseFloat(style.outlineWidth);
+      const tabBox = tab.getBoundingClientRect();
+      const stripBox = strip.getBoundingClientRect();
+      const [left, top] = [stripBox.left + strip.clientLeft, stripBox.top + strip.clientTop];
+      return {
+        tab: tab.textContent,
+        isInsideTheStrip:
+          tabBox.left - reach >= left &&
+          tabBox.top - reach >= top &&
+          tabBox.right + reach <= left + strip.clientWidth &&
+          tabBox.bottom + reach <= top + strip.clientHeight,
+      };
+    });
+
+    assert.deepEqual(ring, { tab: 'Shell', isInsideTheStrip: true });
+  });
+
+  it('shows how to leave the terminal under its last line, only while it has the focus', async () => {
+    const devaim = await launchDevaim();
+    after(() => devaim.close());
+    const agentTerminal = await focusAgentTerminal(devaim);
+
+    const hintWhileFocused = await describeLeaveHint(devaim);
+    await agentTerminal.locator('.xterm-helper-textarea').blur();
+    const hintAfterBlur = await describeLeaveHint(devaim);
+
+    assert.deepEqual(
+      { hintWhileFocused, hintAfterBlur },
+      { hintWhileFocused: { isShown: true, isBelowTheRows: true }, hintAfterBlur: { isShown: false, isBelowTheRows: true } },
+    );
+  });
+
+  it('tells screen readers how to leave the terminal', async () => {
+    const devaim = await launchDevaim();
+    after(() => devaim.close());
+    await focusAgentTerminal(devaim);
+
+    const description = await readAccessibleDescription(devaim.page, '.agent-tab .xterm-helper-textarea');
+
+    assert.equal(description, LEAVE_HINT);
+  });
+});
+
+async function focusAgentTerminal(devaim: DevaimSession): Promise<Locator> {
+  await startNewProject(devaim);
+  await createProjectFromAssignedIssue(devaim, { issueTitle: FEATURE_ISSUE_TITLE, typeLabel: 'Feature implementation' });
+  const agentTerminal = devaim.page.locator('.agent-tab .xterm');
+  await agentTerminal.getByText('Looking at the code paths that send the invitations…').waitFor();
+  await agentTerminal.locator('.xterm-helper-textarea').focus();
+  return agentTerminal;
+}
+
+async function focusReviewSession(devaim: DevaimSession): Promise<void> {
+  await startNewProject(devaim);
+  await createProjectFromAssignedIssue(devaim, { issueTitle: FEATURE_ISSUE_TITLE, typeLabel: 'Feature implementation' });
+  await devaim.page.getByRole('tab', { name: 'Review' }).click();
+  await devaim.page.locator('.review-row').first().getByRole('button', { name: 'Run', exact: true }).click();
+  await devaim.page.locator('.review-row').first().getByText('Running', { exact: true }).waitFor();
+  await devaim.page.locator('.review-viewer .xterm-helper-textarea').focus();
+}
+
+async function endFunctionalReview(devaim: DevaimSession): Promise<void> {
+  const sessionId = buildSessionId(devaim.fetchProjectByTitle(FEATURE_ISSUE_TITLE).id, 'review:functional-review');
+  await devaim.page.evaluate((id) => (window as unknown as { devaim: SendApi }).devaim.writeTerminal(id, '\u0004'), sessionId);
+}
+
+function describeFocusedControl({ page }: DevaimSession) {
+  return page.evaluate(() => {
+    const control = document.activeElement;
+    return {
+      name: control?.getAttribute('aria-label') ?? control?.textContent,
+      review: control?.closest('.review-row')?.querySelector('.review-title')?.textContent ?? null,
+      isFocusVisible: control?.matches(':focus-visible'),
+    };
+  });
+}
+
+function describeLeaveHint({ page }: DevaimSession) {
+  return page
+    .locator('.agent-tab')
+    .getByText(LEAVE_HINT)
+    .evaluate((hint) => {
+      const hintBox = hint.getBoundingClientRect();
+      const rowsBox = hint.closest('.terminal-panel')?.querySelector('.xterm-screen')?.getBoundingClientRect();
+      return {
+        isShown: hint.checkVisibility({ visibilityProperty: true }) && hintBox.height > 1,
+        isBelowTheRows: rowsBox !== undefined && hintBox.top >= rowsBox.bottom,
+      };
+    });
+}

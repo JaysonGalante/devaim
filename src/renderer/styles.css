@@ -599,6 +599,10 @@ p {
   color: var(--text);
 }
 
+.tab:focus-visible {
+  outline-offset: -2px;
+}
+
 .tab-body {
   display: flex;
   flex: 1;
@@ -665,8 +669,21 @@ p {
 
 .terminal-screen {
   flex: 1;
+  box-sizing: content-box;
   min-height: 0;
   padding: 6px 0 0 8px;
+}
+
+.terminal-hint {
+  flex: none;
+  padding: 2px 12px 4px 8px;
+  color: var(--text-muted);
+  font-size: 12px;
+  visibility: hidden;
+}
+
+.terminal-panel:has(.xterm-helper-textarea:focus) .terminal-hint {
+  visibility: visible;
 }
 
 .terminal-status {

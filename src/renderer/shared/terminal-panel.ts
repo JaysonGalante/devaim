@@ -3,6 +3,7 @@ import { Terminal } from '@xterm/xterm';
 import { buildSessionId } from '#shared/contract';
 import { devaim } from './api.ts';
 import { buildButton, h, setChildren } from './dom.ts';
+import { findControlOutside } from './focus-order.ts';
 import { formatError } from './format.ts';
 import { t } from './i18n.ts';
 import { buildTerminalTheme, followTerminalTheme } from './terminal-theme.ts';
@@ -33,7 +34,12 @@ export function createTerminalPanel({ projectId, kind }: { projectId: string | n
   const sessionId = buildSessionId(projectId, kind);
   const screen = h('div', { class: 'terminal-screen' });
   const statusBar = h('div', { class: 'terminal-status', role: 'status', hidden: true });
-  const element = h('div', { class: 'terminal-panel' }, screen, statusBar);
+  const leaveHint = h(
+    'p',
+    { id: `terminal-hint-${sessionId}`, class: 'terminal-hint' },
+    t('Press Ctrl+Tab or Ctrl+Shift+Tab to leave the terminal.'),
+  );
+  const element = h('div', { class: 'terminal-panel' }, screen, leaveHint, statusBar);
   const terminal = new Terminal({
     fontFamily: '"SF Mono", Menlo, Monaco, monospace',
     fontSize: 12,
@@ -53,6 +59,7 @@ export function createTerminalPanel({ projectId, kind }: { projectId: string | n
   let currentLaunchId: number | null = null;
   let exitListener: ((exitCode: number) => void) | null = null;
 
+  terminal.attachCustomKeyEventHandler(leaveOnControlTab);
   terminal.onData((data) => {
     if (currentLaunchId !== null) devaim.writeTerminal(sessionId, data);
   });
@@ -78,6 +85,7 @@ export function createTerminalPanel({ projectId, kind }: { projectId: string | n
   function onShow(): void {
     if (!isOpened) {
       terminal.open(screen);
+      terminal.textarea?.setAttribute('aria-describedby', leaveHint.id);
       isOpened = true;
     }
     fit();
@@ -86,6 +94,15 @@ export function createTerminalPanel({ projectId, kind }: { projectId: string | n
 
   function fit(): void {
     if (isOpened && screen.clientWidth > 0 && screen.clientHeight > 0) fitAddon.fit();
+  }
+
+  function leaveOnControlTab(event: KeyboardEvent): boolean {
+    if (event.key !== 'Tab' || !event.ctrlKey || event.altKey || event.metaKey) return true;
+    if (event.type === 'keydown') {
+      event.preventDefault();
+      findControlOutside(screen, event.shiftKey ? 'previous' : 'next')?.focus({ focusVisible: true });
+    }
+    return false;
   }
 
   async function start(): Promise<void> {

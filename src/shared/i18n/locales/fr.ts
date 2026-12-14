@@ -406,6 +406,7 @@ const fr: Record<string, string> = {
   "Could not start: {error}": "Impossible de démarrer\u00a0: {error}",
   "The process ended with code {code}.": "Le processus s'est terminé avec le code {code}.",
   "Restart": "Redémarrer",
+  "Press Ctrl+Tab or Ctrl+Shift+Tab to leave the terminal.": "Appuyez sur Ctrl+Tab ou Ctrl+Maj+Tab pour sortir du terminal.",
   "No log for this run.": "Aucun journal pour cette exécution.",
   "Low risk": "Risque faible",
   "Medium risk": "Risque moyen",

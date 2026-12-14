@@ -20,6 +20,7 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 
 ### Fixed
 
+- The keyboard no longer stays stuck in a terminal: **Ctrl+Tab** leaves it for the next control, and **Ctrl+Shift+Tab** for the previous one. Tab and Escape still go to the program. This works in the Agent, Shell and Setup tabs, the review sessions and the terminals of **Settings**, and a line under a terminal shows these keys while it has the focus. The focus ring of a tab is no longer cut by the tab strip.
 - In the **Review** tab, **Report** keeps the keyboard focus, and so does any button of the list when a review ends.
 - When a built-in skill has not synced yet, the agent can read the copy shipped with the app.
 - Primary buttons use a darker blue, so their white label reaches the WCAG AA contrast.
