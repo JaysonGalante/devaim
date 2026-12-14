@@ -1,11 +1,8 @@
-import { setTimeout } from 'node:timers/promises';
 import pty from 'node-pty';
+import { endProcessTree } from '#main/shared/infrastructure/process-groups.ts';
 import type { TerminalSessions } from '../application/ports.ts';
-import { isProcessGroupRunning, killProcessGroups, listProcessGroupIds } from './terminal-processes.ts';
 
 const MAX_REPLAY_CHARACTERS = 512 * 1024;
-export const HANGUP_GRACE_MS = 1_500;
-const END_POLL_MS = 20;
 
 interface Session {
   launchId: number;
@@ -93,14 +90,5 @@ export function createPtySessions(): TerminalSessions & { close(): Promise<void>
 async function endTerminal(terminal: pty.IPty) {
   let hasExited = false;
   terminal.onExit(() => (hasExited = true));
-  const groupIds = await listProcessGroupIds(terminal.pid);
-  terminal.kill();
-  const graceEndsAt = performance.now() + HANGUP_GRACE_MS;
-  while (!hasExited || groupIds.some(isProcessGroupRunning)) {
-    if (performance.now() >= graceEndsAt) {
-      killProcessGroups(groupIds);
-      return;
-    }
-    await setTimeout(END_POLL_MS);
-  }
+  await endProcessTree({ leaderId: terminal.pid, sendStopSignal: () => terminal.kill(), hasExited: () => hasExited });
 }

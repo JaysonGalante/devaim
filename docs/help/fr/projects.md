@@ -30,7 +30,7 @@ Les dossiers regroupent vos projets dans la barre latérale, par exemple par squ
 - Le bouton avec les deux flèches replie ou déplie tous les dossiers d'un coup.
 - Quand le projet ouvert est dans un dossier replié, le nom du dossier devient bleu.
 - **Supprimer le dossier** supprime le dossier et tout son contenu, après une seule confirmation. La confirmation indique combien de projets et de sous-dossiers seront supprimés, et liste les projets qui ont des modifications non commitées, qui seront perdues.
-- Chaque projet du dossier est supprimé comme avec **Supprimer** : son agent et ses terminaux s'arrêtent, le dossier de son worktree est supprimé, et sa branche reste dans le dépôt.
+- Chaque projet du dossier est supprimé comme avec **Supprimer** : son agent, ses terminaux et ses tâches planifiées en cours s'arrêtent, le dossier de son worktree est supprimé, et sa branche reste dans le dépôt.
 - Si devaim ne peut pas supprimer un projet, il supprime le reste et indique quel projet a échoué, et pourquoi. Les dossiers qui contiennent encore ce projet restent : supprimez à nouveau le dossier une fois la cause corrigée.
 
 ## L'agent
@@ -46,4 +46,4 @@ L'onglet **Modifications** liste les fichiers modifiés et pas encore commités.
 
 ## Supprimer un projet
 
-**Supprimer** efface le dossier du worktree. La branche reste dans le dépôt. Si le worktree contient des modifications non commitées, devaim les liste et vous redemande confirmation.
+**Supprimer** arrête l'agent, les terminaux et les tâches planifiées en cours dans le projet, puis efface le dossier du worktree. La branche reste dans le dépôt. Si le worktree contient des modifications non commitées, devaim les liste et vous redemande confirmation.

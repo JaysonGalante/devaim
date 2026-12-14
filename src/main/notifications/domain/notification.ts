@@ -21,7 +21,7 @@ export function buildScheduledRunNotificationDraft(task: ScheduledTask): Notific
         target,
         kind: 'error',
         title: text('Scheduled task interrupted'),
-        body: text('{name} stopped because devaim was closed during the run.', { name }),
+        body: text('{name} stopped because devaim ended unexpectedly during the run.', { name }),
       };
     case 'failed':
       return {
@@ -30,6 +30,15 @@ export function buildScheduledRunNotificationDraft(task: ScheduledTask): Notific
         title: text('Scheduled task failed'),
         body: text('{name} failed. Open its log to see why.', { name }),
       };
+    case 'stopped':
+      return task.lastRun.stopCause === 'quit'
+        ? {
+            target,
+            kind: 'scheduled-task',
+            title: text('Scheduled task stopped'),
+            body: text('{name} stopped because devaim quit. Run it again if it still makes sense.', { name }),
+          }
+        : null;
     default:
       return null;
   }

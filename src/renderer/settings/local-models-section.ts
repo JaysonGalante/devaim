@@ -92,7 +92,7 @@ export function createLocalModelsSection(): Panel {
         {
           title: 'Ollama',
           actions: [
-            buildPill(isRunning ? t('Running') : isInstalled ? t('Stopped') : t('Not installed'), isRunning ? 'success' : 'neutral'),
+            buildPill(isRunning ? t('Running') : isInstalled ? t('Not running') : t('Not installed'), isRunning ? 'success' : 'neutral'),
             !isInstalled
               ? buildButton(t('Install Ollama'), () =>
                   terminal.run('ollama-install', t('devaim installs Ollama. It may ask for your password.')),

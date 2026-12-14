@@ -4,6 +4,7 @@ import { parseConfluencePageId } from '#main/confluence/domain/confluence-page-i
 import { fetchIssue } from '#main/issues/application/fetch-issue.ts';
 import type { GithubIssueGateway, TrelloCardGateway } from '#main/issues/application/ports.ts';
 import { buildTitleOnlyIssue } from '#main/issues/domain/title-only-issue.ts';
+import { stopTasksOnProjectDeletion } from '#main/scheduling/application/scheduled-tasks.ts';
 import type { SettingsStore } from '#main/settings/application/ports.ts';
 import type { Confirmation } from '#main/shared/infrastructure/confirmation-dialog.ts';
 import type { SystemGateway } from '#main/shared/infrastructure/system.ts';
@@ -23,6 +24,8 @@ import type {
   DevaimFileWatcher,
   FolderRepository,
   ProjectRepository,
+  ProjectTaskProcesses,
+  ProjectTasks,
   ProjectTerminals,
   WorktreeGateway,
 } from './ports.ts';
@@ -41,6 +44,8 @@ interface ProjectDependencies extends SkillFinderDependencies {
   trello: TrelloCardGateway;
   confirmation: Confirmation;
   terminals: ProjectTerminals;
+  tasks: ProjectTasks;
+  taskProcesses: ProjectTaskProcesses;
 }
 
 export async function fetchIssuePreview(dependencies: ProjectDependencies, reference: string): Promise<IssuePreview> {
@@ -138,7 +143,7 @@ export async function deleteProject(dependencies: ProjectDependencies, projectId
     if (!isLossConfirmed) return false;
   }
 
-  await stopProjectTerminals(dependencies, [projectId]);
+  await Promise.all([stopProjectTerminals(dependencies, [projectId]), stopTasksOnProjectDeletion(dependencies, [projectId])]);
   await deleteStoppedProject(dependencies, project, { isForced });
   return true;
 }

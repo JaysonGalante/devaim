@@ -1,6 +1,7 @@
 import { buildOpencodeArgs } from '#main/agents/domain/opencode-command.ts';
 import { buildModelReference } from '#main/agents/domain/opencode-config.ts';
-import type { ScheduledTask, TaskFields, TaskView } from '#shared/contract';
+import type { ScheduledTask, TaskFields, TaskStopCause, TaskView } from '#shared/contract';
+import { type TranslatableText, text } from '#shared/errors.ts';
 import { computeLatestDueRunAt, computeNextRunAt } from './schedule.ts';
 
 const MISSED_RUN_GRACE_MS = 10 * 60 * 1000;
@@ -49,4 +50,8 @@ export function buildRunArgs(task: ScheduledTask): string[] {
     ...(task.isAutoApproved ? ['--auto'] : []),
     task.prompt,
   ]);
+}
+
+export function describeStopCause(cause: TaskStopCause): TranslatableText {
+  return cause === 'quit' ? text('Stopped because devaim quit.') : text('Stopped to delete the project.');
 }

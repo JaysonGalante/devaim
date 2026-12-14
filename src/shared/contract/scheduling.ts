@@ -1,6 +1,8 @@
 export type Schedule = { kind: 'weekly'; days: number[]; time: string } | { kind: 'once'; at: string };
 
-export type TaskRunStatus = 'running' | 'succeeded' | 'failed' | 'missed' | 'interrupted';
+export type TaskRunStatus = 'running' | 'succeeded' | 'failed' | 'missed' | 'interrupted' | 'stopped';
+
+export type TaskStopCause = 'quit' | 'project-deletion';
 
 export interface TaskRun {
   status: TaskRunStatus;
@@ -9,6 +11,7 @@ export interface TaskRun {
   scheduledFor?: string;
   exitCode?: number | null;
   logPath?: string;
+  stopCause?: TaskStopCause;
 }
 
 export interface TaskFields {

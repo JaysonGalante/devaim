@@ -1,4 +1,6 @@
 import path from 'node:path';
+import { after } from 'node:test';
+import { createTaskProcessRunner } from '#main/scheduling/infrastructure/task-process-runner.ts';
 import { type SecretEncryption, createSettingsStore } from '#main/settings/infrastructure/settings-store.ts';
 import type { ConfirmationRequest } from '#main/shared/infrastructure/confirmation-dialog.ts';
 import { type Collection, createJsonCollection } from '#main/shared/infrastructure/json-collection.ts';
@@ -7,6 +9,8 @@ import { createBundledSkills } from '#main/skills/infrastructure/bundled-skills.
 import { createCoreSkillStore } from '#main/skills/infrastructure/core-skill-store.ts';
 import { createSyncedSkillFolders } from '#main/skills/infrastructure/synced-skill-folders.ts';
 import type { Project, SettingsChanges } from '#shared/contract';
+import { writeFakeProgram } from './fake-binaries.ts';
+import { createTemporaryDirectory } from './temporary.ts';
 
 export const REVERSIBLE_ENCRYPTION: SecretEncryption = {
   isAvailable: () => true,
@@ -67,6 +71,18 @@ export function createRecordingTerminals() {
       stoppedPrefixes.push(prefix);
     },
   };
+}
+
+export function createFakeProgramRunner(script: string) {
+  const logDirectory = createTemporaryDirectory();
+  const taskProcesses = createTaskProcessRunner({
+    binaryPath: writeFakeProgram(script),
+    logDirectory: () => logDirectory,
+    environment: () => ({}),
+    translateText: ({ key }) => key,
+  });
+  after(() => taskProcesses.close());
+  return taskProcesses;
 }
 
 export function createRecordingWatcher() {

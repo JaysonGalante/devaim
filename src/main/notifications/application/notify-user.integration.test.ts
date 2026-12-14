@@ -7,7 +7,7 @@ import { generateProject } from '#test-support/generators/project.ts';
 import { itParam } from '#test-support/it-param.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
 import { buildInvestigationDoneNotificationDraft } from '../domain/notification.ts';
-import { notifyUser, notifyUserOfFileChange } from './notify-user.ts';
+import { createNotification, notifyUser, notifyUserOfFileChange } from './notify-user.ts';
 
 function setUpNotifications({ mutedNotificationKinds = [] as NotificationKind[], isWindowFocused = false } = {}) {
   const directory = createTemporaryDirectory();
@@ -79,6 +79,19 @@ describe('notifyUser', () => {
       assert.deepEqual(shownNotifications, []);
     },
   );
+});
+
+describe('createNotification', () => {
+  it('saves the notification and sends it to the window, without showing it on the desktop', () => {
+    const { dependencies, shownNotifications, sentEvents } = setUpNotifications();
+
+    const notification = createNotification(dependencies, generateNotificationDraft());
+
+    assert.deepEqual(
+      { saved: dependencies.notifications.fetchAll(), sentEvents, shownNotifications },
+      { saved: [notification], sentEvents: [{ event: 'notificationAdded', payload: notification }], shownNotifications: [] },
+    );
+  });
 });
 
 describe('notifyUserOfFileChange', () => {

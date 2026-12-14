@@ -16,8 +16,14 @@ Une exécution planifiée ne peut rien vous demander. Sans **Approuver automatiq
 
 ## Suivre les exécutions
 
-Chaque tâche affiche sa prochaine et sa dernière exécution : en cours, réussie, échec, manquée ou interrompue. Cliquez sur **Journal** pour lire ce qu'a fait l'agent, sur **Lancer maintenant** pour la lancer tout de suite, et sur **Mettre en pause** pour arrêter la planification.
+Chaque tâche affiche sa prochaine et sa dernière exécution : **En cours**, **Réussie**, **Échec**, **Manquée**, **Interrompue** ou **Arrêtée**. Cliquez sur **Journal** pour lire ce qu'a fait l'agent, sur **Lancer maintenant** pour la lancer tout de suite, et sur **Mettre en pause** pour arrêter la planification.
 
 ## Quand devaim est fermé
 
-Les tâches s'exécutent tant que devaim est ouvert. Une exécution manquée pendant qu'il était fermé apparaît comme **manquée**. Cliquez sur **Lancer maintenant** si elle a encore un sens.
+Les tâches s'exécutent tant que devaim est ouvert. Une exécution manquée pendant qu'il était fermé apparaît comme **Manquée**. Cliquez sur **Lancer maintenant** si elle a encore un sens.
+
+## Quand une exécution s'arrête avant la fin
+
+- Quitter devaim arrête une tâche en cours et tous les programmes qu'elle a lancés. Sa dernière exécution apparaît comme **Arrêtée**, son journal se termine par la raison, et une notification derrière la cloche vous rappelle de la relancer.
+- Supprimer le projet dans lequel une tâche s'exécute, ou le dossier qui contient ce projet, arrête l'exécution de la même façon, sans notification.
+- Si devaim se ferme de façon inattendue pendant une exécution, après un plantage ou une fermeture forcée, il ne peut plus la suivre : elle apparaît comme **Interrompue** à la prochaine ouverture de devaim.

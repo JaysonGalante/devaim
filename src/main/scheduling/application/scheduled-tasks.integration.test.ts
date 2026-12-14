@@ -2,23 +2,35 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { setImmediate } from 'node:timers/promises';
 import type { AppNotification, Project, ScheduledTask } from '#shared/contract';
-import { createScriptedConfirmation, createTestCollection, createTestSettings, createTestSystem } from '#test-support/fakes.ts';
+import { STOP_GRACE_MS } from '#main/shared/infrastructure/process-groups.ts';
+import { UserFacingError } from '#shared/errors.ts';
+import {
+  createFakeProgramRunner,
+  createScriptedConfirmation,
+  createTestCollection,
+  createTestSettings,
+  createTestSystem,
+} from '#test-support/fakes.ts';
 import { generateScheduledTask } from '#test-support/generators/scheduled-task.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
-import { runTask, startTaskScheduler } from './scheduled-tasks.ts';
+import { runTask, startTaskScheduler, stopTasksOnQuit } from './scheduled-tasks.ts';
 
 type TaskDependencies = Parameters<typeof startTaskScheduler>[0];
+
+const QUIT_MARGIN_MS = 500;
+const QUIT_TEST_TIMEOUT_MS = 10_000;
 
 function setUpScheduler({ runningTaskIds = [] as string[] } = {}) {
   const directory = createTemporaryDirectory();
   const startedTaskIds: string[] = [];
   const startedRuns: Array<{ args: string[]; notice: { key: string } | null }> = [];
+  const shownNotifications: AppNotification[] = [];
   const dependencies = {
-    settings: createTestSettings(directory),
+    settings: createTestSettings(directory, { repoPath: directory }),
     tasks: createTestCollection<ScheduledTask>(directory, 'task'),
     projects: createTestCollection<Project>(directory, 'project'),
     notifications: createTestCollection<AppNotification>(directory, 'notification'),
-    desktopNotifier: { isWindowFocused: () => false, show: () => {} },
+    desktopNotifier: { isWindowFocused: () => false, show: (notification: AppNotification) => shownNotifications.push(notification) },
     notify: () => {},
     confirmation: createScriptedConfirmation(),
     system: createTestSystem(),
@@ -40,11 +52,11 @@ function setUpScheduler({ runningTaskIds = [] as string[] } = {}) {
       readLogTail: () => null,
     },
   } as unknown as TaskDependencies;
-  return { dependencies, startedTaskIds, startedRuns };
+  return { dependencies, startedTaskIds, startedRuns, shownNotifications };
 }
 
 async function runSchedulerOnce(dependencies: TaskDependencies): Promise<void> {
-  clearInterval(startTaskScheduler(dependencies));
+  clearInterval(startTaskScheduler(dependencies).timer);
   await setImmediate();
 }
 
@@ -53,7 +65,7 @@ function buildDueSchedule(): ScheduledTask['schedule'] {
 }
 
 describe('startTaskScheduler', () => {
-  it('marks a run cut off by a quit as interrupted, and notifies an error', async () => {
+  it('marks a run cut off by a crash of devaim as interrupted, and notifies an error', async () => {
     const { dependencies } = setUpScheduler();
     const task = generateScheduledTask({ isEnabled: false, lastRun: { status: 'running', startedAt: '2026-12-13T09:00:00.000Z' } });
     dependencies.tasks.insert(task);
@@ -79,6 +91,74 @@ describe('startTaskScheduler', () => {
     assert.deepEqual(
       dependencies.notifications.fetchAll().map(({ kind, title }) => ({ kind, titleKey: title.key })),
       [{ kind: 'error', titleKey: 'Scheduled task failed' }],
+    );
+  });
+
+  it('records a due run that starts while devaim quits as stopped by the quit, not as failed', async () => {
+    const { dependencies } = setUpScheduler();
+    const quittingDependencies = { ...dependencies, taskProcesses: createFakeProgramRunner('exec sleep 60') };
+    const task = generateScheduledTask({ schedule: buildDueSchedule() });
+    dependencies.tasks.insert(task);
+    const scheduler = startTaskScheduler(quittingDependencies);
+
+    await stopTasksOnQuit(quittingDependencies, scheduler);
+
+    const { status, stopCause } = dependencies.tasks.fetch(task.id).lastRun ?? {};
+    assert.deepEqual(
+      { status, stopCause, notificationKinds: dependencies.notifications.fetchAll().map(({ kind }) => kind) },
+      { status: 'stopped', stopCause: 'quit', notificationKinds: ['scheduled-task'] },
+    );
+  });
+
+  it(
+    'quits within the grace when a due run never gets ready, and records it as stopped by the quit',
+    { timeout: QUIT_TEST_TIMEOUT_MS },
+    async () => {
+      const { dependencies } = setUpScheduler();
+      const quittingDependencies = {
+        ...dependencies,
+        localModels: { ...dependencies.localModels, isRunning: () => new Promise<boolean>(() => {}) },
+        taskProcesses: createFakeProgramRunner('exec sleep 60'),
+      };
+      const task = generateScheduledTask({ schedule: buildDueSchedule() });
+      dependencies.tasks.insert(task);
+      const scheduler = startTaskScheduler(quittingDependencies);
+
+      const quitStartedAt = performance.now();
+      await stopTasksOnQuit(quittingDependencies, scheduler);
+      const quitMs = performance.now() - quitStartedAt;
+
+      const { status, stopCause } = dependencies.tasks.fetch(task.id).lastRun ?? {};
+      assert.deepEqual(
+        {
+          isWithinTheGrace: quitMs < STOP_GRACE_MS + QUIT_MARGIN_MS,
+          status,
+          stopCause,
+          titleKeys: listNotificationTitleKeys(dependencies),
+        },
+        { isWithinTheGrace: true, status: 'stopped', stopCause: 'quit', titleKeys: ['Scheduled task stopped'] },
+      );
+    },
+  );
+
+  it('records a due run that gets ready after the quit only once, and never starts it', { timeout: QUIT_TEST_TIMEOUT_MS }, async () => {
+    const { dependencies } = setUpScheduler();
+    const ollamaCheck = Promise.withResolvers<boolean>();
+    const quittingDependencies = {
+      ...dependencies,
+      localModels: { ...dependencies.localModels, isRunning: () => ollamaCheck.promise },
+      taskProcesses: createFakeProgramRunner('exec sleep 60'),
+    };
+    const task = generateScheduledTask({ schedule: buildDueSchedule() });
+    dependencies.tasks.insert(task);
+    await stopTasksOnQuit(quittingDependencies, startTaskScheduler(quittingDependencies));
+
+    ollamaCheck.resolve(false);
+    await setImmediate();
+
+    assert.deepEqual(
+      { isRunning: quittingDependencies.taskProcesses.isRunning(task.id), titleKeys: listNotificationTitleKeys(dependencies) },
+      { isRunning: false, titleKeys: ['Scheduled task stopped'] },
     );
   });
 
@@ -110,4 +190,61 @@ describe('runTask', () => {
       [{ model: 'anthropic/claude-opus-4-5', notice: 'devaim ran this task without the effort {variant}, which {model} does not offer.' }],
     );
   });
+
+  it('records a run that devaim stops as stopped, without a notification', async () => {
+    const { dependencies } = setUpScheduler();
+    const taskProcesses = createFakeProgramRunner('exec sleep 60');
+    const task = generateScheduledTask();
+    dependencies.tasks.insert(task);
+    await runTask({ ...dependencies, taskProcesses }, task.id);
+
+    await taskProcesses.stop(task.id, 'project-deletion');
+
+    assert.deepEqual(
+      { status: dependencies.tasks.fetch(task.id).lastRun?.status, notifications: dependencies.notifications.fetchAll() },
+      { status: 'stopped', notifications: [] },
+    );
+  });
+
+  it('refuses to run a task while devaim quits, with a message the user can read', async () => {
+    const { dependencies } = setUpScheduler();
+    const taskProcesses = createFakeProgramRunner('exec sleep 60');
+    const task = generateScheduledTask();
+    dependencies.tasks.insert(task);
+    await taskProcesses.close();
+
+    const act = () => runTask({ ...dependencies, taskProcesses }, task.id);
+
+    await assert.rejects(act, new UserFacingError('devaim is quitting: the task does not start.'));
+  });
+
+  it('records a run stopped by the quit, and notifies it in the bell only, not on the desktop', async () => {
+    const { dependencies, shownNotifications } = setUpScheduler();
+    const taskProcesses = createFakeProgramRunner('exec sleep 60');
+    const task = generateScheduledTask();
+    dependencies.tasks.insert(task);
+    await runTask({ ...dependencies, taskProcesses }, task.id);
+
+    await taskProcesses.close();
+
+    const { status, stopCause } = dependencies.tasks.fetch(task.id).lastRun ?? {};
+    assert.deepEqual(
+      {
+        status,
+        stopCause,
+        notifications: dependencies.notifications.fetchAll().map(({ kind, title }) => ({ kind, titleKey: title.key })),
+        shownNotifications,
+      },
+      {
+        status: 'stopped',
+        stopCause: 'quit',
+        notifications: [{ kind: 'scheduled-task', titleKey: 'Scheduled task stopped' }],
+        shownNotifications: [],
+      },
+    );
+  });
 });
+
+function listNotificationTitleKeys(dependencies: TaskDependencies): string[] {
+  return dependencies.notifications.fetchAll().map(({ title }) => title.key);
+}

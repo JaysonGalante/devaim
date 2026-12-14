@@ -29,7 +29,11 @@ case "$1" in
     esac
     ;;
   mcp) echo "OpenCode test double: $*" ;;
-  run) echo "OpenCode test double ran: ${@: -1}" ;;
+  run)
+    if [ -n "$DEVAIM_FAKE_OPENCODE_RUN_HANGS" ]; then trap '' TERM HUP; sleep 600 & fi
+    echo "OpenCode test double ran: ${@: -1}"
+    wait
+    ;;
   *)
     prompt="${@: -1}"
     printf '\033[1mopencode\033[0m  build agent · demo session\n\n'

@@ -2,11 +2,13 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, it } from 'node:test';
+import { setImmediate } from 'node:timers/promises';
 import { createGitCli } from '#main/integrations/git-cli.ts';
-import type { Project, ProjectFolder } from '#shared/contract';
+import type { Project, ProjectFolder, ScheduledTask } from '#shared/contract';
 import { UserFacingError } from '#shared/errors.ts';
 import { createRecordingWatcher, createScriptedConfirmation, createTestCollection, createTestSettings } from '#test-support/fakes.ts';
 import { generateProject } from '#test-support/generators/project.ts';
+import { generateScheduledTask } from '#test-support/generators/scheduled-task.ts';
 import { itParam } from '#test-support/it-param.ts';
 import { createDemoRepository, createTemporaryDirectory, runGit } from '#test-support/temporary.ts';
 import { createFolder, deleteFolder, updateFolder } from './manage-folders.ts';
@@ -36,6 +38,13 @@ function setUpFolderDeletion(confirmationAnswers: boolean[] = []) {
       terminals: {
         async stopWithPrefix(prefix: string): Promise<void> {
           events.push(`stop ${prefix}`);
+        },
+      },
+      tasks: createTestCollection<ScheduledTask>(root, 'task'),
+      taskProcesses: {
+        async stop(taskId: string): Promise<void> {
+          await setImmediate();
+          events.push(`stop run ${taskId}`);
         },
       },
       worktrees: {
@@ -169,6 +178,26 @@ describe('deleteFolder', () => {
     assert.deepEqual(setup.events.slice(0, 3).sort(), [...pathsProjects, bugProject].map((project) => `stop ${project.id}:`).sort());
   });
 
+  it('stops the scheduled runs of the projects inside, and only those, before it deletes a worktree', async () => {
+    const setup = setUpFolderDeletion([true]);
+    const { paths, bugProject, outsideProject } = addFolderTree(setup);
+    const bugTask = generateScheduledTask({ projectId: bugProject.id });
+    setup.dependencies.tasks.insert(bugTask);
+    setup.dependencies.tasks.insert(generateScheduledTask({ projectId: outsideProject.id }));
+    setup.dependencies.tasks.insert(generateScheduledTask({ projectId: null }));
+
+    await deleteFolder(setup.dependencies, paths.id);
+
+    const eventsBeforeDeletion = setup.events.slice(
+      0,
+      setup.events.findIndex((event) => event.startsWith('delete ')),
+    );
+    assert.deepEqual(
+      eventsBeforeDeletion.filter((event) => event.startsWith('stop run ')),
+      [`stop run ${bugTask.id}`],
+    );
+  });
+
   it('deletes the projects of the deepest subfolders first', async () => {
     const setup = setUpFolderDeletion([true]);
     const { paths, bugProject } = addFolderTree(setup);
@@ -234,11 +263,14 @@ describe('deleteFolder', () => {
 
     await deleteFolder(setup.dependencies, paths.id);
 
-    assert.deepEqual(setup.dependencies.confirmation.requests[0]?.details?.at(-1)?.key.split('\n').sort(), [
-      'Bulk unlock (1 change)',
-      `CSV invite · ${firstProject.branch} (1 change)`,
-      `CSV invite · ${secondProject.branch} (1 change)`,
-    ]);
+    assert.deepEqual(
+      setup.dependencies.confirmation.requests[0]?.details?.at(-1)?.key.split('\n').sort(),
+      [
+        'Bulk unlock (1 change)',
+        `CSV invite · ${firstProject.branch} (1 change)`,
+        `CSV invite · ${secondProject.branch} (1 change)`,
+      ].sort(),
+    );
   });
 
   it('adds the branch to the title of a project it could not delete when another project inside shares it', async () => {

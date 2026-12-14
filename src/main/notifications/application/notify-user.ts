@@ -20,12 +20,17 @@ export interface NotificationDependencies {
 }
 
 export function notifyUser(dependencies: NotificationDependencies, draft: NotificationDraft): AppNotification | null {
+  const notification = createNotification(dependencies, draft);
+  if (notification) dependencies.desktopNotifier.show(notification);
+  return notification;
+}
+
+export function createNotification(dependencies: NotificationDependencies, draft: NotificationDraft): AppNotification | null {
   if (dependencies.settings.fetch().mutedNotificationKinds.includes(draft.kind)) return null;
   if (draft.kind === 'agent-done' && dependencies.desktopNotifier.isWindowFocused()) return null;
   const notification = buildNotification(draft, { id: crypto.randomUUID(), createdAt: new Date().toISOString() });
   dependencies.notifications.replaceAll([notification, ...dependencies.notifications.fetchAll()].slice(0, NOTIFICATION_LIMIT));
   dependencies.notify('notificationAdded', notification);
-  dependencies.desktopNotifier.show(notification);
   return notification;
 }
 

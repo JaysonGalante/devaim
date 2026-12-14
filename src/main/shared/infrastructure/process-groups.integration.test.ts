@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, describe, it } from 'node:test';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
-import { listProcessGroupIds } from './terminal-processes.ts';
+import { listProcessGroupIds } from './process-groups.ts';
 
 const LEADER_ID = 4242;
 

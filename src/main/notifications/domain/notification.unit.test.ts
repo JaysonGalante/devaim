@@ -24,6 +24,14 @@ describe('buildScheduledRunNotificationDraft', () => {
     },
   );
 
+  it('notifies a run stopped by the quit as a scheduled task, not as an error', () => {
+    const task = generateScheduledTask({ lastRun: { status: 'stopped', stopCause: 'quit' } });
+
+    const draft = buildScheduledRunNotificationDraft(task);
+
+    assert.deepEqual({ kind: draft?.kind, titleKey: draft?.title.key }, { kind: 'scheduled-task', titleKey: 'Scheduled task stopped' });
+  });
+
   it('does not notify a running run', () => {
     const task = generateScheduledTask({ lastRun: { status: 'running' satisfies TaskRunStatus } });
 

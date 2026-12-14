@@ -16,8 +16,14 @@ A scheduled run cannot ask you anything. Without **Auto-approve tool permissions
 
 ## Follow the runs
 
-Each task shows its next run and its last run: running, succeeded, failed, missed or interrupted. Click **Log** to read what the agent did, **Run now** to start it at once, and **Pause** to stop the schedule.
+Each task shows its next run and its last run: **Running**, **Succeeded**, **Failed**, **Missed**, **Interrupted** or **Stopped**. Click **Log** to read what the agent did, **Run now** to start it at once, and **Pause** to stop the schedule.
 
 ## When devaim is closed
 
-Tasks run while devaim is open. A run missed while it was closed shows as **missed**. Click **Run now** if it still makes sense.
+Tasks run while devaim is open. A run missed while it was closed shows as **Missed**. Click **Run now** if it still makes sense.
+
+## When a run stops early
+
+- Quitting devaim stops a running task and every program it started. Its last run shows as **Stopped**, its log ends with the reason, and a notification behind the bell reminds you to run it again.
+- Deleting the project that a task runs in, or the folder that holds the project, stops the run the same way, without a notification.
+- If devaim ends unexpectedly during a run, after a crash or a force quit, it can no longer follow the run: the run shows as **Interrupted** the next time devaim opens.

@@ -1,6 +1,6 @@
 import { devaim } from '#renderer/shared/api.ts';
 import { type Tone, buildButton, buildCard, buildPill, buildViewHeader, h, setChildren } from '#renderer/shared/dom.ts';
-import { capitalize, formatDateTime, formatError, formatRelativeTime } from '#renderer/shared/format.ts';
+import { formatDateTime, formatError, formatRelativeTime } from '#renderer/shared/format.ts';
 import { t } from '#renderer/shared/i18n.ts';
 import type { View } from '#renderer/shared/sectioned-view.ts';
 import type { Project, TaskRunStatus, TaskView } from '#shared/contract';
@@ -13,6 +13,7 @@ const RUN_STATUS_TONES: Record<TaskRunStatus, Tone> = {
   failed: 'danger',
   missed: 'warning',
   interrupted: 'warning',
+  stopped: 'neutral',
 };
 const RELATIVE_TIME_REFRESH_MS = 60 * 1000;
 const ANSI_ESCAPE = /\u001b\[[0-9;?]*[A-Za-z]/g;
@@ -20,6 +21,7 @@ const ANSI_ESCAPE = /\u001b\[[0-9;?]*[A-Za-z]/g;
 export function createScheduledTasksView({ getProjects }: { getProjects(): Project[] }): View {
   let tasks: TaskView[] = [];
   let logTaskId: string | null = null;
+  const startingTaskIds = new Set<string>();
   const list = h('div', { class: 'task-list' });
   const errorArea = h('p', { class: 'form-error', role: 'alert', hidden: true });
   const logTitle = h('span');
@@ -114,7 +116,7 @@ export function createScheduledTasksView({ getProjects }: { getProjects(): Proje
           {},
           lastRun
             ? [
-                buildPill(t(capitalize(lastRun.status)), RUN_STATUS_TONES[lastRun.status]),
+                buildPill(describeRunStatus(lastRun.status), RUN_STATUS_TONES[lastRun.status]),
                 ` ${formatRelativeTime(lastRun.startedAt ?? lastRun.scheduledFor ?? '')}`,
               ]
             : t('Never'),
@@ -123,15 +125,7 @@ export function createScheduledTasksView({ getProjects }: { getProjects(): Proje
       h(
         'div',
         { class: 'task-actions' },
-        buildButton(
-          t('Run now'),
-          () =>
-            perform(async () => {
-              await devaim.runTask(task.id);
-              logTaskId = task.id;
-            }),
-          { disabled: lastRun?.status === 'running' },
-        ),
+        buildButton(t('Run now'), () => runNow(task), { disabled: lastRun?.status === 'running' || startingTaskIds.has(task.id) }),
         buildButton(
           task.isEnabled ? t('Pause') : t('Resume'),
           () => perform(async () => upsertTask(await devaim.updateTask(task.id, { isEnabled: !task.isEnabled }))),
@@ -142,6 +136,17 @@ export function createScheduledTasksView({ getProjects }: { getProjects(): Proje
         buildButton(t('Delete'), () => perform(() => deleteTask(task)), { variant: 'danger-quiet' }),
       ),
     );
+  }
+
+  async function runNow(task: TaskView): Promise<void> {
+    startingTaskIds.add(task.id);
+    render();
+    await perform(async () => {
+      await devaim.runTask(task.id);
+      logTaskId = task.id;
+    });
+    startingTaskIds.delete(task.id);
+    render();
   }
 
   async function editTask(task: TaskView | null): Promise<void> {
@@ -172,5 +177,22 @@ export function createScheduledTasksView({ getProjects }: { getProjects(): Proje
       errorArea.textContent = formatError(error);
       errorArea.hidden = false;
     }
+  }
+}
+
+function describeRunStatus(status: TaskRunStatus): string {
+  switch (status) {
+    case 'running':
+      return t('Running');
+    case 'succeeded':
+      return t('Succeeded');
+    case 'failed':
+      return t('Failed');
+    case 'missed':
+      return t('Missed');
+    case 'interrupted':
+      return t('Interrupted');
+    case 'stopped':
+      return t('Stopped');
   }
 }

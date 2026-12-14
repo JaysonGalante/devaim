@@ -6,11 +6,13 @@ import { createGitCli } from '#main/integrations/git-cli.ts';
 import { createGithubCli } from '#main/integrations/github-cli.ts';
 import { createTrelloClient } from '#main/integrations/trello-client.ts';
 import { createSystemGateway } from '#main/shared/infrastructure/system.ts';
-import type { Project, ProjectFolder } from '#shared/contract';
+import type { TaskProcessRunner } from '#main/scheduling/application/scheduled-tasks.ts';
+import type { Project, ProjectFolder, ScheduledTask, TaskStopCause } from '#shared/contract';
 import { UserFacingError } from '#shared/errors.ts';
 import { useFakeBinaries } from '#test-support/fake-binaries.ts';
 import { VALID_TOKEN, startFakeServices } from '#test-support/fake-services.ts';
 import {
+  createFakeProgramRunner,
   createRecordingTerminals,
   createRecordingWatcher,
   createScriptedConfirmation,
@@ -20,6 +22,7 @@ import {
 } from '#test-support/fakes.ts';
 import { generateIssue, generateTitleOnlyIssue } from '#test-support/generators/issue.ts';
 import { generateProjectDraft } from '#test-support/generators/project-draft.ts';
+import { generateScheduledTask } from '#test-support/generators/scheduled-task.ts';
 import { itParam } from '#test-support/it-param.ts';
 import { createDemoRepository, createTemporaryDirectory, runGit } from '#test-support/temporary.ts';
 import { createDevaimFileStore } from '../infrastructure/devaim-files.ts';
@@ -65,6 +68,8 @@ async function setUpProjects(confirmationAnswers: boolean[] = []) {
       ),
       confirmation: createScriptedConfirmation(confirmationAnswers),
       terminals: createRecordingTerminals(),
+      tasks: createTestCollection<ScheduledTask>(root, 'task'),
+      taskProcesses: createFakeProgramRunner('exec sleep 60'),
       ...createTestSkillFinder(root),
     },
   };
@@ -272,6 +277,18 @@ describe('deleteProject', () => {
     assert.equal(dependencies.devaimWatcher.watchedProjectIds.has(project.id), false);
   });
 
+  it('stops the running scheduled run of the project before it deletes the worktree', async () => {
+    const { dependencies } = await setUpProjects([true]);
+    const project = await createProject(dependencies, generateProjectDraft());
+    const task = generateScheduledTask({ projectId: project.id });
+    dependencies.tasks.insert(task);
+    const runEnds = startRecordedRun(dependencies.taskProcesses, { taskId: task.id, cwd: project.worktreePath });
+
+    await deleteProject(dependencies, project.id);
+
+    assert.deepEqual(runEnds, [{ stopCause: 'project-deletion', hasWorktree: true }]);
+  });
+
   it('keeps watching the files of the project when its worktree cannot be removed', async () => {
     const { dependencies, repoPath } = await setUpProjects([true]);
     const project = await createProject(dependencies, generateProjectDraft());
@@ -300,3 +317,12 @@ describe('deleteProject', () => {
     },
   );
 });
+
+function startRecordedRun(taskProcesses: TaskProcessRunner, { taskId, cwd }: { taskId: string; cwd: string }) {
+  const runEnds: Array<{ stopCause: TaskStopCause | null; hasWorktree: boolean }> = [];
+  const logPath = taskProcesses.buildLogPath(taskId, new Date().toISOString());
+  taskProcesses.start({ taskId, args: [], cwd, configContent: '{}', logPath, notice: null }, ({ stopCause }) =>
+    runEnds.push({ stopCause, hasWorktree: fs.existsSync(cwd) }),
+  );
+  return runEnds;
+}

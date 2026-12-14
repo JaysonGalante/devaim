@@ -5,7 +5,7 @@ import { clearStaleVariants } from './agents/application/stale-variants.ts';
 import { createAppSettings, createDependencies } from './composition-root.ts';
 import { buildInvokeHandlers } from './interface/invoke-handlers.ts';
 import { registerIpc } from './interface/register-ipc.ts';
-import { startTaskScheduler } from './scheduling/application/scheduled-tasks.ts';
+import { startTaskScheduler, stopTasksOnQuit } from './scheduling/application/scheduled-tasks.ts';
 import { buildTaskView } from './scheduling/domain/scheduled-task.ts';
 import { applyThemeSource, computeWindowBackgroundColor } from './settings/infrastructure/window-theme.ts';
 import { startCoreSkillSync } from './skills/application/sync-core-skills.ts';
@@ -46,16 +46,16 @@ Promise.all([app.whenReady(), waitForStartRelease()]).then(() => {
     },
     fetchAppLanguage: () => dependencies.settings.fetchAppLanguage(),
   });
-  startTaskScheduler(dependencies);
+  const taskScheduler = startTaskScheduler(dependencies);
   startCoreSkillSync(dependencies);
   window.webContents.once('did-finish-load', () => startUpdateCheck(dependencies));
-  let haveTerminalsEnded = false;
+  let haveProcessesEnded = false;
   app.on('before-quit', (event) => {
-    if (haveTerminalsEnded) return;
+    if (haveProcessesEnded) return;
     event.preventDefault();
     dependencies.devaimWatcher.unwatchAll();
-    dependencies.terminals.close().then(() => {
-      haveTerminalsEnded = true;
+    Promise.allSettled([dependencies.terminals.close(), stopTasksOnQuit(dependencies, taskScheduler)]).then(() => {
+      haveProcessesEnded = true;
       app.quit();
     });
   });

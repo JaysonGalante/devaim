@@ -3,8 +3,9 @@ import os from 'node:os';
 import { after, describe, it } from 'node:test';
 import { setTimeout } from 'node:timers/promises';
 import { isProcessAlive } from '#e2e-support/process-tree.ts';
+import { STOP_GRACE_MS } from '#main/shared/infrastructure/process-groups.ts';
 import { itParam } from '#test-support/it-param.ts';
-import { HANGUP_GRACE_MS, createPtySessions } from './pty-sessions.ts';
+import { createPtySessions } from './pty-sessions.ts';
 
 const SHELL_SESSION_ID = 'project:shell';
 const SHORT_LAUNCH = { command: 'true', args: [], cwd: os.tmpdir(), cols: 80, rows: 24 };
@@ -56,7 +57,7 @@ describe('createPtySessions', () => {
     await terminals.close();
     const closingMs = performance.now() - closingStartedAt;
 
-    assert.deepEqual({ hasExited, isBeforeTheGrace: closingMs < HANGUP_GRACE_MS }, { hasExited: true, isBeforeTheGrace: true });
+    assert.deepEqual({ hasExited, isBeforeTheGrace: closingMs < STOP_GRACE_MS }, { hasExited: true, isBeforeTheGrace: true });
   });
 });
 

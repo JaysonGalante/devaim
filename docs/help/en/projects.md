@@ -30,7 +30,7 @@ Folders group your projects in the sidebar, for example by squad, by epic or by 
 - The button with the two arrows folds or unfolds all the folders at once.
 - When the open project is in a folded folder, the folder name turns blue.
 - **Delete folder** deletes the folder and everything inside, after one confirmation. The confirmation says how many projects and subfolders it deletes, and lists the projects with uncommitted changes, which are lost.
-- Each project inside is deleted as with **Delete**: its agent and terminals stop, its worktree folder is deleted, and its branch stays in the repository.
+- Each project inside is deleted as with **Delete**: its agent, its terminals and its running scheduled tasks stop, its worktree folder is deleted, and its branch stays in the repository.
 - If devaim cannot delete a project, it deletes the rest and says which project failed, and why. The folders that still hold that project stay: delete the folder again once the cause is fixed.
 
 ## The agent
@@ -46,4 +46,4 @@ The **Changes** tab lists the files changed and not committed yet. Click a file 
 
 ## Delete a project
 
-**Delete** removes the worktree folder. The branch stays in the repository. If the worktree has changes that are not committed, devaim lists them and asks again.
+**Delete** stops the agent, the terminals and the scheduled tasks running in the project, then removes the worktree folder. The branch stays in the repository. If the worktree has changes that are not committed, devaim lists them and asks again.

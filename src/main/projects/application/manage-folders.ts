@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { stopTasksOnProjectDeletion } from '#main/scheduling/application/scheduled-tasks.ts';
 import type { SettingsStore } from '#main/settings/application/ports.ts';
 import type { Confirmation, ConfirmationRequest } from '#main/shared/infrastructure/confirmation-dialog.ts';
 import { stopProjectTerminals } from '#main/terminals/application/project-terminals.ts';
@@ -7,7 +8,7 @@ import { type TranslatableText, decodeErrorMessage, encodeErrorMessage, text } f
 import { type Language, translate } from '#shared/i18n/translate.ts';
 import { assertFolderMove, buildFolder, buildFolderName, listFolderIdsDeepestFirst } from '../domain/project-folder.ts';
 import { type StoppedProjectDeletionDependencies, deleteStoppedProject } from './delete-stopped-project.ts';
-import type { FolderRepository, ProjectTerminals } from './ports.ts';
+import type { FolderRepository, ProjectTaskProcesses, ProjectTasks, ProjectTerminals } from './ports.ts';
 
 const MAX_LISTED_PROJECTS = 10;
 
@@ -15,6 +16,8 @@ interface FolderDependencies extends StoppedProjectDeletionDependencies {
   folders: FolderRepository;
   settings: Pick<SettingsStore, 'fetch' | 'fetchAppLanguage'>;
   terminals: ProjectTerminals;
+  tasks: ProjectTasks;
+  taskProcesses: ProjectTaskProcesses;
   confirmation: Confirmation;
 }
 
@@ -146,10 +149,8 @@ function describeUncommittedProject(language: Language, { name, uncommittedCount
 
 async function deleteProjectsInside(dependencies: FolderDependencies, projectsInside: ProjectInside[]): Promise<ProjectDeletionFailure[]> {
   if (projectsInside.length === 0) return [];
-  await stopProjectTerminals(
-    dependencies,
-    projectsInside.map(({ project }) => project.id),
-  );
+  const projectIds = projectsInside.map(({ project }) => project.id);
+  await Promise.all([stopProjectTerminals(dependencies, projectIds), stopTasksOnProjectDeletion(dependencies, projectIds)]);
   const failures: ProjectDeletionFailure[] = [];
   for (const { project, name, uncommittedCount } of projectsInside) {
     const isForced = uncommittedCount > 0;

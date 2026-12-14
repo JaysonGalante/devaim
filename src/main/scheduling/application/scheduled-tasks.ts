@@ -2,26 +2,40 @@ import crypto from 'node:crypto';
 import { type AgentConfigDependencies, buildSharedConfigContent } from '#main/agents/application/agent-config.ts';
 import { fetchModelCatalog } from '#main/agents/application/agent-services.ts';
 import { isVariantOffered } from '#main/agents/domain/model-catalog.ts';
-import { type NotificationDependencies, notifyUser } from '#main/notifications/application/notify-user.ts';
+import { type NotificationDependencies, createNotification, notifyUser } from '#main/notifications/application/notify-user.ts';
 import { buildScheduledRunNotificationDraft } from '#main/notifications/domain/notification.ts';
 import type { ProjectRepository } from '#main/projects/application/ports.ts';
 import type { Confirmation } from '#main/shared/infrastructure/confirmation-dialog.ts';
 import type { Collection } from '#main/shared/infrastructure/json-collection.ts';
+import { STOP_GRACE_MS } from '#main/shared/infrastructure/process-groups.ts';
 import type { Notify } from '#main/terminals/application/project-terminals.ts';
-import type { ScheduledTask, TaskFields, TaskView } from '#shared/contract';
+import type { ScheduledTask, TaskFields, TaskStopCause, TaskView } from '#shared/contract';
 import { type TranslatableText, UserFacingError, text } from '#shared/errors.ts';
 import { assertTaskFields, buildRunArgs, buildScheduledTask, buildTaskView, findDueRun, isRescheduled } from '../domain/scheduled-task.ts';
+import { QuitInProgressError } from './quit-in-progress-error.ts';
 
 const CHECK_INTERVAL_MS = 30 * 1000;
 
 export type TaskRepository = Collection<ScheduledTask>;
 
+export interface TaskScheduler {
+  timer: NodeJS.Timeout;
+  startingRuns: Map<Promise<void>, StartingRun>;
+}
+
+interface StartingRun {
+  taskId: string;
+  scheduledFor: string;
+}
+
 export interface TaskProcessRunner {
   isRunning(taskId: string): boolean;
   start(
     request: { taskId: string; args: string[]; cwd: string; configContent: string; logPath: string; notice: TranslatableText | null },
-    onFinish: (exitCode: number | null, errorMessage?: string) => void,
+    onFinish: (end: { exitCode: number | null; errorMessage?: string; stopCause: TaskStopCause | null }) => void,
   ): void;
+  stop(taskId: string, cause: TaskStopCause): Promise<void>;
+  close(): Promise<void>;
   buildLogPath(taskId: string, startedAt: string): string;
   readLogTail(logPath: string): string | null;
 }
@@ -72,10 +86,10 @@ export async function runTask(dependencies: TaskDependencies, taskId: string): P
 
   taskProcesses.start(
     { taskId, args: buildRunArgs({ ...task, variant }), cwd, configContent, logPath, notice },
-    (exitCode, errorMessage) => {
-      const status = errorMessage || exitCode !== 0 ? 'failed' : 'succeeded';
+    ({ exitCode, errorMessage, stopCause }) => {
+      const status = stopCause ? 'stopped' : errorMessage || exitCode !== 0 ? 'failed' : 'succeeded';
       const finishedTask = tasks.update(taskId, {
-        lastRun: { status, startedAt, finishedAt: new Date().toISOString(), exitCode, logPath },
+        lastRun: { status, ...(stopCause && { stopCause }), startedAt, finishedAt: new Date().toISOString(), exitCode, logPath },
       });
       notifyTask(dependencies, finishedTask);
       notifyUserOfRunEnd(dependencies, finishedTask);
@@ -89,11 +103,25 @@ export function readTaskLog({ tasks, taskProcesses }: TaskDependencies, taskId: 
   return logPath ? taskProcesses.readLogTail(logPath) : null;
 }
 
-export function startTaskScheduler(dependencies: TaskDependencies): NodeJS.Timeout {
+export function startTaskScheduler(dependencies: TaskDependencies): TaskScheduler {
   markInterruptedRuns(dependencies);
-  const check = () => runDueTasks(dependencies);
+  const startingRuns = new Map<Promise<void>, StartingRun>();
+  const check = () => runDueTasks(dependencies, startingRuns);
   check();
-  return setInterval(check, CHECK_INTERVAL_MS);
+  return { timer: setInterval(check, CHECK_INTERVAL_MS), startingRuns };
+}
+
+export async function stopTasksOnQuit(dependencies: TaskDependencies, { timer, startingRuns }: TaskScheduler): Promise<void> {
+  clearInterval(timer);
+  await Promise.all([dependencies.taskProcesses.close(), stopStartingRuns(dependencies, startingRuns)]);
+}
+
+export async function stopTasksOnProjectDeletion(
+  { tasks, taskProcesses }: { tasks: Pick<TaskRepository, 'fetchAll'>; taskProcesses: Pick<TaskProcessRunner, 'stop'> },
+  projectIds: string[],
+): Promise<void> {
+  const projectTasks = tasks.fetchAll().filter((task) => task.projectId !== null && projectIds.includes(task.projectId));
+  await Promise.all(projectTasks.map((task) => taskProcesses.stop(task.id, 'project-deletion')));
 }
 
 async function findRunVariant(
@@ -109,7 +137,7 @@ async function findRunVariant(
   };
 }
 
-function runDueTasks(dependencies: TaskDependencies): void {
+function runDueTasks(dependencies: TaskDependencies, startingRuns: Map<Promise<void>, StartingRun>): void {
   const now = new Date();
   for (const task of dependencies.tasks.fetchAll()) {
     const dueRun = findDueRun(task, now);
@@ -124,7 +152,13 @@ function runDueTasks(dependencies: TaskDependencies): void {
     if (dueRun.isMissed) {
       notifyUserOfRunEnd(dependencies, scheduledTask);
     } else {
-      runTask(dependencies, task.id).catch(() => recordRunThatDidNotStart(dependencies, task.id, scheduledFor));
+      const startingRun = { taskId: task.id, scheduledFor };
+      const starting = runTask(dependencies, task.id)
+        .catch((error: unknown) => {
+          if (startingRuns.has(starting)) recordRunThatDidNotStart(dependencies, startingRun, error);
+        })
+        .finally(() => startingRuns.delete(starting));
+      startingRuns.set(starting, startingRun);
     }
   }
 }
@@ -138,13 +172,32 @@ function markInterruptedRuns(dependencies: TaskDependencies): void {
   }
 }
 
-function recordRunThatDidNotStart(dependencies: TaskDependencies, taskId: string, scheduledFor: string): void {
+async function stopStartingRuns(dependencies: TaskDependencies, startingRuns: Map<Promise<void>, StartingRun>): Promise<void> {
+  if (startingRuns.size === 0) return;
+  await waitAtMost(Promise.all(startingRuns.keys()), STOP_GRACE_MS);
+  for (const [starting, startingRun] of startingRuns) {
+    startingRuns.delete(starting);
+    recordRunThatDidNotStart(dependencies, startingRun, new QuitInProgressError());
+  }
+}
+
+async function waitAtMost(promise: Promise<unknown>, timeoutMs: number): Promise<void> {
+  let timer: NodeJS.Timeout | undefined;
+  await Promise.race([promise, new Promise((resolve) => (timer = setTimeout(resolve, timeoutMs)))]);
+  clearTimeout(timer);
+}
+
+function recordRunThatDidNotStart(dependencies: TaskDependencies, { taskId, scheduledFor }: StartingRun, error: unknown): void {
   if (!dependencies.tasks.has(taskId) || dependencies.taskProcesses.isRunning(taskId)) return;
-  const failedTask = dependencies.tasks.update(taskId, {
-    lastRun: { status: 'failed', scheduledFor, finishedAt: new Date().toISOString() },
+  const finishedAt = new Date().toISOString();
+  const endedTask = dependencies.tasks.update(taskId, {
+    lastRun:
+      error instanceof QuitInProgressError
+        ? { status: 'stopped', stopCause: 'quit', scheduledFor, finishedAt }
+        : { status: 'failed', scheduledFor, finishedAt },
   });
-  notifyTask(dependencies, failedTask);
-  notifyUserOfRunEnd(dependencies, failedTask);
+  notifyTask(dependencies, endedTask);
+  notifyUserOfRunEnd(dependencies, endedTask);
 }
 
 function notifyTask({ notify }: TaskDependencies, task: ScheduledTask): void {
@@ -153,5 +206,7 @@ function notifyTask({ notify }: TaskDependencies, task: ScheduledTask): void {
 
 function notifyUserOfRunEnd(dependencies: TaskDependencies, task: ScheduledTask): void {
   const draft = buildScheduledRunNotificationDraft(task);
-  if (draft) notifyUser(dependencies, draft);
+  if (!draft) return;
+  if (task.lastRun?.stopCause === 'quit') createNotification(dependencies, draft);
+  else notifyUser(dependencies, draft);
 }
