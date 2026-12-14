@@ -1,5 +1,9 @@
 export interface Panel {
   element: HTMLElement;
-  onShow?(): void;
+  onShow?(options?: ShowOptions): void;
   dispose?(): void | Promise<void>;
+}
+
+export interface ShowOptions {
+  isFocusKept?: boolean;
 }

@@ -33,9 +33,9 @@ export function createReviewPanel(project: Project): Panel {
   loadReviews();
   return {
     element,
-    onShow: () => {
+    onShow: (options) => {
       loadReviews();
-      if (selectedReviewId) terminals.get(selectedReviewId)?.onShow();
+      if (selectedReviewId) terminals.get(selectedReviewId)?.onShow(options);
     },
   };
 
@@ -103,7 +103,11 @@ export function createReviewPanel(project: Project): Panel {
 
   async function runReview(review: ReviewSummary): Promise<void> {
     if (!terminals.has(review.id)) {
-      const terminal = createTerminalPanel({ projectId: project.id, kind: `review:${review.id}` });
+      const terminal = createTerminalPanel({
+        projectId: project.id,
+        kind: `review:${review.id}`,
+        findPreviousControl: () => findSessionButton(review.id),
+      });
       terminal.onExit(renderList);
       terminals.set(review.id, terminal);
     }
@@ -131,6 +135,10 @@ export function createReviewPanel(project: Project): Panel {
             emptyText: t('No report yet. Run the review first.'),
           });
     replaceViewer(review.id, report.element, report.dispose);
+  }
+
+  function findSessionButton(reviewId: string): HTMLElement | undefined {
+    return list.querySelector<HTMLElement>(`[data-focus-key="${CSS.escape(`${reviewId}:session`)}"]`) ?? undefined;
   }
 
   function replaceViewer(reviewId: string, content: HTMLElement, dispose?: () => void | Promise<void>): void {

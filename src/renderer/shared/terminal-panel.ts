@@ -6,6 +6,7 @@ import { buildButton, h, setChildren } from './dom.ts';
 import { findControlOutside } from './focus-order.ts';
 import { formatError } from './format.ts';
 import { t } from './i18n.ts';
+import type { ShowOptions } from './panel.ts';
 import { buildTerminalTheme, followTerminalTheme } from './terminal-theme.ts';
 
 const MINIMUM_TEXT_CONTRAST = 4.5;
@@ -14,7 +15,7 @@ type PendingEvent = { launchId: number; data: string } | { launchId: number; exi
 
 export interface TerminalPanel {
   element: HTMLElement;
-  onShow(): void;
+  onShow(options?: ShowOptions): void;
   start(): Promise<void>;
   restart(): Promise<void>;
   stop(): Promise<void>;
@@ -29,7 +30,15 @@ const panelsBySessionId = new Map<
 >();
 let isFeedStarted = false;
 
-export function createTerminalPanel({ projectId, kind }: { projectId: string | null; kind: string }): TerminalPanel {
+export function createTerminalPanel({
+  projectId,
+  kind,
+  findPreviousControl,
+}: {
+  projectId: string | null;
+  kind: string;
+  findPreviousControl?: () => HTMLElement | undefined;
+}): TerminalPanel {
   startTerminalFeed();
   const sessionId = buildSessionId(projectId, kind);
   const screen = h('div', { class: 'terminal-screen' });
@@ -82,14 +91,14 @@ export function createTerminalPanel({ projectId, kind }: { projectId: string | n
     },
   };
 
-  function onShow(): void {
+  function onShow({ isFocusKept = false }: ShowOptions = {}): void {
     if (!isOpened) {
       terminal.open(screen);
       terminal.textarea?.setAttribute('aria-describedby', leaveHint.id);
       isOpened = true;
     }
     fit();
-    terminal.focus();
+    if (!isFocusKept) terminal.focus();
   }
 
   function fit(): void {
@@ -100,7 +109,10 @@ export function createTerminalPanel({ projectId, kind }: { projectId: string | n
     if (event.key !== 'Tab' || !event.ctrlKey || event.altKey || event.metaKey) return true;
     if (event.type === 'keydown') {
       event.preventDefault();
-      findControlOutside(screen, event.shiftKey ? 'previous' : 'next')?.focus({ focusVisible: true });
+      const control = event.shiftKey
+        ? (findPreviousControl?.() ?? findControlOutside(screen, 'previous'))
+        : findControlOutside(screen, 'next');
+      control?.focus({ focusVisible: true });
     }
     return false;
   }

@@ -30,6 +30,7 @@ devaim creates the worktree from `origin/<base branch>`, runs the setup command 
 - **Left sidebar**: your projects and folders, the notification bell, **Scheduled tasks**, **Settings** and **Help**.
 - **Left panel**: the documents of the project: dashboard, issue, changes…
 - **Right panel**: the terminals: **Agent**, **Shell** and **Setup**. Drag the bar between the panels to resize them.
+- **Keyboard in the tabs**: Tab stops only on the open tab of each panel, then the left and right arrow keys open the previous or next tab, and Home and End (Fn+Left and Fn+Right on a Mac laptop) the first or last one.
 - **Keyboard in a terminal**: Tab, Shift+Tab and Escape go to the program. Press **Ctrl+Tab** to leave the terminal for the next control, or **Ctrl+Shift+Tab** for the previous one. This works in every terminal: **Agent**, **Shell**, **Setup**, the review sessions and the terminals of **Settings**. While a terminal has the focus, a line under it reminds you of these keys.
 - **Header**: the model, the effort and the **Auto mode** of the agent. When you change them, click **Restart agent**: the conversation continues.
 

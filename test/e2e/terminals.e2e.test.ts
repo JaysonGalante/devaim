@@ -53,14 +53,14 @@ describe('terminals', () => {
     assert.deepEqual(await describeFocusedControl(devaim), { name: 'Resize the panels', review: null, isFocusVisible: true });
   });
 
-  it('moves the focus from a review session to the previous control with Ctrl+Shift+Tab', async () => {
+  it('moves the focus from a review session to the Session button of its review with Ctrl+Shift+Tab', async () => {
     const devaim = await launchDevaim();
     after(() => devaim.close());
     await focusReviewSession(devaim);
 
     await devaim.page.keyboard.press('Control+Shift+Tab');
 
-    assert.deepEqual(await describeFocusedControl(devaim), { name: 'Report', review: 'UI regression hunt', isFocusVisible: true });
+    assert.deepEqual(await describeFocusedControl(devaim), { name: 'Session', review: 'Functional review', isFocusVisible: true });
   });
 
   it('keeps the focus ring on the control reached with Ctrl+Shift+Tab when the review ends', async () => {
@@ -72,10 +72,30 @@ describe('terminals', () => {
     await endFunctionalReview(devaim);
 
     await devaim.page.locator('.review-row').first().getByText('Finished', { exact: true }).waitFor();
-    assert.deepEqual(await describeFocusedControl(devaim), { name: 'Report', review: 'UI regression hunt', isFocusVisible: true });
+    assert.deepEqual(await describeFocusedControl(devaim), { name: 'Session', review: 'Functional review', isFocusVisible: true });
   });
 
-  it('draws the whole focus ring of the Shell tab reached with Ctrl+Shift+Tab', async () => {
+  it('moves the focus from the Agent terminal to the Agent tab with Ctrl+Shift+Tab', async () => {
+    const devaim = await launchDevaim();
+    after(() => devaim.close());
+    await focusAgentTerminal(devaim);
+
+    await devaim.page.keyboard.press('Control+Shift+Tab');
+
+    assert.deepEqual(await describeFocusedControl(devaim), { name: 'Agent', review: null, isFocusVisible: true });
+  });
+
+  it('moves the focus from the Shell terminal to the Shell tab with Ctrl+Shift+Tab when the Setup tab follows it', async () => {
+    const devaim = await launchDevaim({ settings: { setupCommand: 'exit 1' } });
+    after(() => devaim.close());
+    await focusShellTerminalAfterFailedSetup(devaim);
+
+    await devaim.page.keyboard.press('Control+Shift+Tab');
+
+    assert.deepEqual(await describeFocusedControl(devaim), { name: 'Shell', review: null, isFocusVisible: true });
+  });
+
+  it('draws the whole focus ring of the Agent tab reached with Ctrl+Shift+Tab', async () => {
     const devaim = await launchDevaim();
     after(() => devaim.close());
     await focusAgentTerminal(devaim);
@@ -100,7 +120,7 @@ describe('terminals', () => {
       };
     });
 
-    assert.deepEqual(ring, { tab: 'Shell', isInsideTheStrip: true });
+    assert.deepEqual(ring, { tab: 'Agent', isInsideTheStrip: true });
   });
 
   it('shows how to leave the terminal under its last line, only while it has the focus', async () => {
@@ -152,6 +172,14 @@ async function startAgent(devaim: DevaimSession): Promise<Locator> {
   const agentTerminal = devaim.page.locator('.agent-tab .xterm');
   await agentTerminal.getByText('Looking at the code paths that send the invitations…').waitFor();
   return agentTerminal;
+}
+
+async function focusShellTerminalAfterFailedSetup(devaim: DevaimSession): Promise<void> {
+  await startNewProject(devaim);
+  await createProjectFromAssignedIssue(devaim, { issueTitle: FEATURE_ISSUE_TITLE, typeLabel: 'Feature implementation' });
+  await devaim.page.getByText('The setup failed. Read the Setup tab, then retry.').waitFor();
+  await devaim.page.getByRole('tab', { name: 'Shell', exact: true }).click();
+  await devaim.page.locator('.terminal-panel.tab-panel:not([hidden]) .xterm-helper-textarea').focus();
 }
 
 async function startShellWhileQuitting(app: ElectronApplication, projectId: string): Promise<void> {

@@ -30,6 +30,7 @@ devaim crée le worktree depuis `origin/<branche de base>`, lance la commande d'
 - **Barre latérale de gauche** : vos projets et dossiers, la cloche des notifications, **Tâches planifiées**, **Paramètres** et **Aide**.
 - **Panneau de gauche** : les documents du projet : tableau de bord, ticket, modifications…
 - **Panneau de droite** : les terminaux : **Agent**, **Shell** et **Installation**. Faites glisser la barre entre les panneaux pour les redimensionner.
+- **Clavier dans les onglets** : Tab ne s'arrête que sur l'onglet ouvert de chaque panneau, puis les flèches gauche et droite ouvrent l'onglet précédent ou suivant, et Début et Fin (Fn+flèche gauche et Fn+flèche droite sur un Mac portable) le premier ou le dernier.
 - **Clavier dans un terminal** : Tab, Maj+Tab et Échap vont au programme. Appuyez sur **Ctrl+Tab** pour sortir du terminal vers l'élément suivant, ou sur **Ctrl+Maj+Tab** vers l'élément précédent. Cela fonctionne dans tous les terminaux : **Agent**, **Shell**, **Installation**, les sessions de revue et les terminaux des **Paramètres**. Tant qu'un terminal a le focus, une ligne en dessous rappelle ces touches.
 - **En-tête** : le modèle, l'effort et le **Mode auto** de l'agent. Quand vous les changez, cliquez sur **Redémarrer l'agent** : la conversation continue.
 

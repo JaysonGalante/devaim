@@ -63,9 +63,10 @@ export function createProjectWorkspace(
     checked: Boolean(project.isAutoMode),
     onChange: () => changeProject({ isAutoMode: autoModeSwitch.checked }, { isAgentSetting: true }),
   });
-  const documentTabs = createTabGroup(buildDocumentTabs(), { label: t('Documents') });
+  const documentTabs = createTabGroup(buildDocumentTabs(), { label: t('Documents'), idPrefix: `documents-${project.id}` });
   const terminalTabs = createTabGroup(buildTerminalTabs(), {
     label: t('Terminals'),
+    idPrefix: `terminals-${project.id}`,
     initialTabId: project.status === 'ready' ? 'agent' : 'setup',
   });
   const element = h(
@@ -225,8 +226,8 @@ export function createProjectWorkspace(
         label: t('Shell'),
         create: () => ({
           element: shellPanel.element,
-          onShow: () => {
-            shellPanel.onShow();
+          onShow: (options) => {
+            shellPanel.onShow(options);
             if (!shellPanel.isRunning()) shellPanel.start();
           },
         }),

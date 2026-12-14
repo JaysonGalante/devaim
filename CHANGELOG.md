@@ -8,6 +8,7 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 
 - macOS no longer says that devaim is damaged when you download it from a release. The first time you open it, click **Open Anyway** in **System Settings → Privacy & Security**: **Help → Getting started** shows the steps.
 - Quitting devaim while a terminal starts, for example right after **Create project** or **Run**, no longer leaves devaim hanging and the terminal running.
+- Each tab strip is a single Tab stop, on its open tab, and the left and right arrow keys, Home and End move between its tabs. **Ctrl+Shift+Tab** from a terminal goes to the tab of that terminal, and from a review session to the **Session** button of that review.
 
 ## [0.2.0] - 2026-12-14
 

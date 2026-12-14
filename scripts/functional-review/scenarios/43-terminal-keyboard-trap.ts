@@ -45,13 +45,12 @@ export const scenario: ReviewScenario = {
     {
       name: 'Ctrl+Shift+Tab leaves the Agent terminal for the previous control',
       steps: 'Move the focus back to the **Agent** terminal and press Ctrl+Shift+Tab.',
-      expected:
-        'The focus goes to the **Shell** tab, the control just before the terminal. Its focus ring shows whole, not cut by the tab strip.',
+      expected: 'The focus goes to the **Agent** tab, the tab of the terminal. Its focus ring shows whole, not cut by the tab strip.',
       isIssueTest: true,
       async run({ devaim, capture }) {
         await focusAgentTerminal(devaim);
         await devaim.page.keyboard.press('Control+Shift+Tab');
-        await expectFocusOn(devaim, 'the Shell tab', () => document.activeElement?.textContent === 'Shell');
+        await expectFocusOn(devaim, 'the Agent tab', () => document.activeElement?.textContent === 'Agent');
         await expectFocusRing(devaim);
         const isRingInsideTheStrip = await devaim.page.evaluate(() => {
           const tab = document.activeElement as HTMLElement;
@@ -62,8 +61,8 @@ export const scenario: ReviewScenario = {
           const stripTop = strip.getBoundingClientRect().top + strip.clientTop;
           return tabBox.top - reach >= stripTop && tabBox.bottom + reach <= stripTop + strip.clientHeight;
         });
-        if (!isRingInsideTheStrip) throw new Error('The tab strip cuts the focus ring of the Shell tab.');
-        await capture('2-agent-terminal-left-for-the-shell-tab', devaim.page.getByRole('tablist', { name: 'Terminals' }));
+        if (!isRingInsideTheStrip) throw new Error('The tab strip cuts the focus ring of the Agent tab.');
+        await capture('2-agent-terminal-left-for-the-agent-tab', devaim.page.getByRole('tablist', { name: 'Terminals' }));
       },
     },
     {
@@ -167,7 +166,7 @@ export const scenario: ReviewScenario = {
       steps:
         'Open **Review** and click **Run** on the functional review. With the focus in its session, press Ctrl+Tab. Move the focus back to the session and press Ctrl+Shift+Tab.',
       expected:
-        'Ctrl+Tab moves the focus to the bar that resizes the panels, the next control. Ctrl+Shift+Tab moves it to **Report** of the last review, the previous control. Each shows its focus ring.',
+        'Ctrl+Tab moves the focus to the bar that resizes the panels, the next control. Ctrl+Shift+Tab moves it to **Session** of the functional review, the review whose session is open. Each shows its focus ring.',
       isIssueTest: true,
       async run({ devaim, capture }) {
         await devaim.page.getByRole('tab', { name: 'Review' }).click();
@@ -187,10 +186,10 @@ export const scenario: ReviewScenario = {
         await devaim.page.keyboard.press('Control+Shift+Tab');
         await expectFocusOn(
           devaim,
-          'Report of the last review',
+          'Session of the functional review',
           () =>
-            document.activeElement?.textContent === 'Report' &&
-            document.activeElement.closest('.review-row') === document.querySelector('.review-row:last-child'),
+            document.activeElement?.textContent === 'Session' &&
+            document.activeElement.closest('.review-row') === document.querySelector('.review-row:first-child'),
         );
         await expectFocusRing(devaim);
       },

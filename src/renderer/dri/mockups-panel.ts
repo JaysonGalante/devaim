@@ -32,9 +32,9 @@ export function createMockupsPanel(project: Project): Panel {
   );
   return {
     element,
-    onShow: () => {
+    onShow: ({ isFocusKept = false } = {}) => {
       if (!isLoaded) loadLinks();
-      stage.focus();
+      if (!isFocusKept) stage.focus();
     },
   };
 
