@@ -8,7 +8,7 @@ import type {
   McpServerDraft,
   McpServerDraftProblem,
   McpServerSummary,
-  ModelInfo,
+  ModelList,
   ModelProviderList,
   OllamaStatus,
   PullProgress,
@@ -50,7 +50,7 @@ export interface AppState {
 export interface InvokeApi {
   loadApp(): Promise<AppState>;
   updateSettings(changes: SettingsChanges): Promise<Settings>;
-  listModels(refresh: boolean): Promise<ModelInfo[]>;
+  listModels(refresh: boolean): Promise<ModelList>;
 
   fetchIssuePreview(reference: string): Promise<IssuePreview>;
   buildTitlePreview(title: string): Promise<IssuePreview>;
@@ -100,6 +100,7 @@ export interface InvokeApi {
   logOutOfClaudeCode(): Promise<AccountsSummary>;
   listModelProviders(): Promise<ModelProviderList>;
   logOutOfProvider(providerId: string): Promise<ModelProviderList>;
+  setProviderEnabled(providerId: string, isEnabled: boolean): Promise<Settings>;
   fetchVertexStatus(): Promise<VertexStatus>;
   fetchClaudeSubscription(): Promise<ClaudeSubscriptionSetup>;
   connectClaudeSubscription(): Promise<ClaudeSubscriptionSetup>;
@@ -216,6 +217,7 @@ const INVOKE_METHOD_SET: Record<keyof InvokeApi, true> = {
   logOutOfClaudeCode: true,
   listModelProviders: true,
   logOutOfProvider: true,
+  setProviderEnabled: true,
   fetchVertexStatus: true,
   fetchClaudeSubscription: true,
   connectClaudeSubscription: true,

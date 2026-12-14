@@ -37,6 +37,11 @@ export function createSettingsView({
     refreshSettings() {
       return context.saveSettings({});
     },
+    async setProviderEnabled(providerId, isEnabled) {
+      const settings = await devaim.setProviderEnabled(providerId, isEnabled);
+      onSettingsChange(settings);
+      return settings;
+    },
     openSection(sectionId) {
       view.show(sectionId);
       view.element.querySelector<HTMLElement>('.settings-nav-item.is-selected')?.focus();
@@ -49,7 +54,7 @@ export function createSettingsView({
     sections: [
       { id: 'accounts', label: t('Accounts'), create: () => createAccountsSection(context) },
       { id: 'providers', label: t('Model providers'), create: () => createProvidersSection(context) },
-      { id: 'local-models', label: t('Local models'), create: createLocalModelsSection },
+      { id: 'local-models', label: t('Local models'), create: () => createLocalModelsSection(context) },
       { id: 'connectors', label: t('Connectors'), create: createConnectorsSection },
       { id: 'memories', label: t('Memories'), create: () => createMemoriesSection(context) },
       { id: 'history', label: t('History'), create: createHistorySection },

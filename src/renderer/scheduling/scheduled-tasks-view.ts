@@ -2,8 +2,10 @@ import { devaim } from '#renderer/shared/api.ts';
 import { type Tone, buildButton, buildCard, buildPill, buildViewHeader, h, setChildren } from '#renderer/shared/dom.ts';
 import { formatDateTime, formatError, formatRelativeTime } from '#renderer/shared/format.ts';
 import { t } from '#renderer/shared/i18n.ts';
+import { fetchModels, onModelsChanged } from '#renderer/shared/model-catalog.ts';
 import type { View } from '#renderer/shared/sectioned-view.ts';
-import type { Project, TaskRunStatus, TaskView } from '#shared/contract';
+import { describeTurnedOffModel } from '#renderer/shared/turned-off-model.ts';
+import type { ModelList, Project, TaskRunStatus, TaskView } from '#shared/contract';
 import { describeSchedule } from './schedule-format.ts';
 import { openTaskDialog } from './task-dialog.ts';
 
@@ -20,6 +22,7 @@ const ANSI_ESCAPE = /\u001b\[[0-9;?]*[A-Za-z]/g;
 
 export function createScheduledTasksView({ getProjects }: { getProjects(): Project[] }): View {
   let tasks: TaskView[] = [];
+  let modelList: ModelList | null = null;
   let logTaskId: string | null = null;
   const startingTaskIds = new Set<string>();
   const list = h('div', { class: 'task-list' });
@@ -42,6 +45,7 @@ export function createScheduledTasksView({ getProjects }: { getProjects(): Proje
     h('div', { class: 'panel-scroll tasks-body' }, errorArea, list, logCard),
   );
   devaim.onTaskUpdated(upsertTask);
+  onModelsChanged(loadModelList);
   setInterval(() => {
     if (!element.hidden) render();
   }, RELATIVE_TIME_REFRESH_MS);
@@ -54,11 +58,19 @@ export function createScheduledTasksView({ getProjects }: { getProjects(): Proje
         tasks = loadedTasks;
         render();
       });
+      fetchModels()
+        .then(loadModelList)
+        .catch(() => {});
     },
     hide() {
       element.hidden = true;
     },
   };
+
+  function loadModelList(nextModelList: ModelList): void {
+    modelList = nextModelList;
+    if (tasks.length > 0) render();
+  }
 
   function upsertTask(task: TaskView): void {
     tasks = tasks.some((candidate) => candidate.id === task.id)
@@ -104,6 +116,7 @@ export function createScheduledTasksView({ getProjects }: { getProjects(): Proje
           task.model ? ` · ${task.model}${task.variant ? ` (${t('{variant} effort', { variant: task.variant })})` : ''}` : '',
           task.isAutoApproved ? ` · ${t('auto-approves permissions')}` : '',
         ),
+        buildTurnedOffWarning(task),
       ),
       h(
         'dl',
@@ -136,6 +149,11 @@ export function createScheduledTasksView({ getProjects }: { getProjects(): Proje
         buildButton(t('Delete'), () => perform(() => deleteTask(task)), { variant: 'danger-quiet' }),
       ),
     );
+  }
+
+  function buildTurnedOffWarning(task: TaskView): HTMLParagraphElement | null {
+    const warning = task.model && modelList ? describeTurnedOffModel(task.model, modelList) : null;
+    return warning ? h('p', { class: 'model-warning' }, warning) : null;
   }
 
   async function runNow(task: TaskView): Promise<void> {

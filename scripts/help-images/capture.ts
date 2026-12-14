@@ -19,6 +19,7 @@ import { DEMO_CONTENT } from './demo-content.ts';
 const IMAGE_DIRECTORY = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'docs', 'help', 'images');
 const DEMO_CONFLUENCE_URL = 'https://acme.atlassian.net';
 const SIDEBAR_MARGIN = 16;
+const DEMO_CLAUDE_API_KEY = 'sk-ant-api03-help-images-0123456789';
 const CLAUDE_AGENT_SIGN_IN = {
   id: 'claude-agent',
   name: 'Claude Agent',
@@ -239,6 +240,14 @@ async function captureLanguage(language: Language): Promise<void> {
     await claudeSubscriptionCard.getByText(t('Connected'), { exact: true }).waitFor();
     await capture('settings-providers');
     await capture('settings-claude-subscription', claudeSubscriptionCard);
+    const claudeApiCard = page.locator('.provider-card', { has: page.getByRole('heading', { name: t('Claude API'), exact: true }) });
+    await devaim.app.evaluate(({ clipboard }, key) => clipboard.writeText(key), DEMO_CLAUDE_API_KEY);
+    await claudeApiCard.getByRole('button', { name: t('Paste key from clipboard') }).click();
+    await claudeApiCard.getByText(t('API key'), { exact: true }).waitFor();
+    await devaim.app.evaluate(({ clipboard }) => clipboard.writeText(''));
+    await claudeApiCard.getByRole('switch', { name: t('Use {provider}', { provider: t('Claude API') }) }).click();
+    await claudeApiCard.getByText(t('Off'), { exact: true }).waitFor();
+    await capture('settings-provider-off', claudeApiCard);
     await openSettingsSection(devaim, t('Skills'));
     await addCoreSkillInSettings(devaim, t('Bug investigation'), {
       name: 'bug-triage',

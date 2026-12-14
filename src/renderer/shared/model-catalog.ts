@@ -1,19 +1,39 @@
-import type { ModelInfo } from '#shared/contract';
+import type { ModelList } from '#shared/contract';
 import { devaim } from './api.ts';
 
-type ModelsListener = (models: ModelInfo[]) => void;
+type ModelsListener = (modelList: ModelList) => void;
 
+const EMPTY_MODEL_LIST: ModelList = {
+  models: [],
+  areModelsListed: false,
+  disabledProviderIds: [],
+  providerLabels: {},
+  areFreeModelsEnabled: false,
+};
 const listeners = new Set<ModelsListener>();
-let modelsPromise: Promise<ModelInfo[]> | null = null;
+let modelsPromise: Promise<ModelList> | null = null;
+let latestRequest: Promise<ModelList> | null = null;
 
-export function fetchModels({ refresh = false }: { refresh?: boolean } = {}): Promise<ModelInfo[]> {
+export function fetchModels({ refresh = false }: { refresh?: boolean } = {}): Promise<ModelList> {
   if (modelsPromise && !refresh) return modelsPromise;
-  const request = devaim.listModels(refresh).catch((error: unknown) => {
-    modelsPromise = null;
-    throw error;
-  });
+  const request: Promise<ModelList> = devaim.listModels(refresh).then(
+    (modelList) => {
+      if (!modelList.areModelsListed) forgetModels(request);
+      return modelList;
+    },
+    (error: unknown) => {
+      forgetModels(request);
+      throw error;
+    },
+  );
   modelsPromise = request;
-  if (refresh) request.then((models) => listeners.forEach((listener) => listener(models))).catch(() => {});
+  latestRequest = request;
+  if (refresh)
+    request
+      .then((modelList) => {
+        if (latestRequest === request) listeners.forEach((listener) => listener(modelList));
+      })
+      .catch(() => {});
   return request;
 }
 
@@ -22,9 +42,13 @@ export function onModelsChanged(listener: ModelsListener): () => void {
   return () => listeners.delete(listener);
 }
 
-export function loadModelsInto(picker: { setModels(models: ModelInfo[]): void }): void {
+function forgetModels(request: Promise<ModelList>): void {
+  if (modelsPromise === request) modelsPromise = null;
+}
+
+export function loadModelsInto(target: { setModelList(modelList: ModelList): void }): void {
   fetchModels()
-    .then((models) => picker.setModels(models))
-    .catch(() => picker.setModels([]));
-  onModelsChanged((models) => picker.setModels(models));
+    .then((modelList) => target.setModelList(modelList))
+    .catch(() => target.setModelList(EMPTY_MODEL_LIST));
+  onModelsChanged((modelList) => target.setModelList(modelList));
 }

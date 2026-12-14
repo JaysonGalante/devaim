@@ -52,7 +52,7 @@ export function createAgentsSection(context: SettingsContext): Panel {
         h('span', { class: 'field-label' }, t('Default model for new projects')),
         modelPicker.element,
         t(
-          'Each project can change it. With “OpenCode default” and no provider connected, OpenCode uses free models that send your prompts to third parties.',
+          'Each project can change it. With “OpenCode default”, OpenCode picks the model, and may pick one of its free models if you turned them on in Model providers. They send your prompts to third parties.',
         ),
       ),
       field(

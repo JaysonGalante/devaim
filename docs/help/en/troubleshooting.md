@@ -1,6 +1,6 @@
 # Troubleshooting
 
-**The agent uses a free model I did not choose.** OpenCode falls back to a free model when the chosen one is not available, or when no provider is connected. Connect a provider in **Settings → Model providers**, then pick the model in the project header and restart the agent.
+**The agent uses a free model I did not choose.** You turned **OpenCode free models** on in **Settings → Model providers**, and OpenCode falls back to a free model when the chosen one is not available, or when no provider is connected. Turn them off, or connect a provider, then pick the model in the project header and restart the agent.
 
 **Vertex AI answers "permission denied".** Your account needs the Vertex AI User role on the project, and the model must be turned on in Model Garden. Ask your Google Cloud admin.
 

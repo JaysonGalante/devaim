@@ -70,10 +70,30 @@ describe('buildEditableSettings for Vertex AI', () => {
   );
 });
 
+describe('buildEditableSettings for the model providers', () => {
+  it('keeps the OpenCode free models off until the user turns them on', () => {
+    const settings = buildEditableSettings({}, { homedir: '/h', locale: 'en-US', variables: {} });
+
+    assert.equal(settings.areFreeModelsEnabled, false);
+  });
+});
+
 describe('assertEditableSettings', () => {
   it('refuses unknown settings', () => {
     const act = () => assertEditableSettings({ savedSecrets: {} } as never);
 
     assert.throws(act);
+  });
+
+  it('leaves the providers turned off to their own switches', () => {
+    const act = () => assertEditableSettings({ disabledProviderIds: ['anthropic'] } as never);
+
+    assert.throws(act, /cannot change the setting disabledProviderIds/);
+  });
+
+  it('refuses a free models switch that is not true or false', () => {
+    const act = () => assertEditableSettings({ areFreeModelsEnabled: 'no' } as never);
+
+    assert.throws(act, /takes true or false/);
   });
 });

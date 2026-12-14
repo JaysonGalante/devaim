@@ -28,6 +28,7 @@ const EDITABLE_SETTING_NAMES: Record<keyof EditableSettings, true> = {
   mutedNotificationKinds: true,
   isUpdateCheckAutomatic: true,
   theme: true,
+  areFreeModelsEnabled: true,
 };
 
 export const DEFAULT_VERTEX_LOCATION = 'global';
@@ -35,6 +36,7 @@ export const DEFAULT_VERTEX_LOCATION = 'global';
 export interface StoredSettings extends Partial<EditableSettings> {
   secrets?: Partial<Record<SecretName, string>>;
   providerKeys?: Record<string, string>;
+  disabledProviderIds?: string[];
 }
 
 export interface SettingsEnvironment {
@@ -65,6 +67,7 @@ export function buildEditableSettings(stored: StoredSettings, environment: Setti
     mutedNotificationKinds: stored.mutedNotificationKinds ?? [],
     isUpdateCheckAutomatic: stored.isUpdateCheckAutomatic ?? true,
     theme: resolveTheme(stored),
+    areFreeModelsEnabled: stored.areFreeModelsEnabled ?? false,
   };
 }
 
@@ -81,4 +84,6 @@ export function assertEditableSettings(changes: Omit<SettingsChanges, 'secrets'>
   for (const name of Object.keys(changes)) {
     if (!(name in EDITABLE_SETTING_NAMES)) throw new Error(`The app cannot change the setting ${name}.`);
   }
+  if ('areFreeModelsEnabled' in changes && typeof changes.areFreeModelsEnabled !== 'boolean')
+    throw new Error('The switch of the OpenCode free models takes true or false.');
 }

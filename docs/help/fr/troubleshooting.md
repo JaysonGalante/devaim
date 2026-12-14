@@ -1,6 +1,6 @@
 # Dépannage
 
-**L'agent utilise un modèle gratuit que je n'ai pas choisi.** OpenCode se rabat sur un modèle gratuit quand le modèle choisi n'est pas disponible, ou quand aucun fournisseur n'est connecté. Connectez un fournisseur dans **Paramètres → Fournisseurs de modèles**, puis choisissez le modèle dans l'en-tête du projet et redémarrez l'agent.
+**L'agent utilise un modèle gratuit que je n'ai pas choisi.** Vous avez activé **Modèles gratuits d'OpenCode** dans **Paramètres → Fournisseurs de modèles**, et OpenCode se rabat sur un modèle gratuit quand le modèle choisi n'est pas disponible, ou quand aucun fournisseur n'est connecté. Désactivez-les, ou connectez un fournisseur, puis choisissez le modèle dans l'en-tête du projet et redémarrez l'agent.
 
 **Vertex AI répond « permission denied ».** Votre compte doit avoir le rôle Utilisateur Vertex AI sur le projet, et le modèle doit être activé dans Model Garden. Demandez à votre admin Google Cloud.
 

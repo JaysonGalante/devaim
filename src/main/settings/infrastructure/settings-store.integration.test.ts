@@ -26,6 +26,19 @@ function createStore({
 }
 
 describe('createSettingsStore', () => {
+  it('keeps every model provider on until one is turned off, next to the other settings', () => {
+    const { settings } = createStore();
+    const before = settings.fetch().disabledProviderIds;
+    settings.update({ theme: 'light' });
+
+    settings.saveDisabledProviderIds(['anthropic']);
+
+    assert.deepEqual(
+      { before, after: settings.fetch().disabledProviderIds, theme: settings.fetch().theme },
+      { before: [], after: ['anthropic'], theme: 'light' },
+    );
+  });
+
   it('saves a secret encrypted, never in plain text', () => {
     const { settings, filePath } = createStore();
 

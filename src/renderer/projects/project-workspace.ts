@@ -273,10 +273,12 @@ export function createProjectWorkspace(
 
   async function changeProject(changes: ProjectChanges, { isAgentSetting }: { isAgentSetting: boolean }): Promise<void> {
     await runSafely(async () => {
+      const isWaitingForModel = !agentPanel.isRunning() && modelPicker.isTurnedOff(project.model);
       const updatedProject = await devaim.updateProject(project.id, changes);
       if (isAgentSetting) {
         project = updatedProject;
         showRestartBanner();
+        if (isWaitingForModel && isStarted && project.status === 'ready' && !modelPicker.isTurnedOff(project.model)) startAgent();
       } else {
         const wasReady = project.status === 'ready';
         project = updatedProject;

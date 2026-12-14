@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict';
+import path from 'node:path';
 import { describe, it } from 'node:test';
-import type { Project } from '#shared/contract';
+import { createOpencodeCli } from '#main/integrations/opencode-cli.ts';
+import type { ModelInfo, Project } from '#shared/contract';
+import { FAKE_BIN_DIRECTORY } from '#test-support/fake-binaries.ts';
 import { createScriptedConfirmation, createTestCollection, createTestSettings } from '#test-support/fakes.ts';
 import { generateOllamaModel } from '#test-support/generators/ollama-model.ts';
 import { generateProject } from '#test-support/generators/project.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
-import { fetchModelCatalog, listSessionHistory } from './agent-services.ts';
+import { fetchModelCatalog, listModels, listSessionHistory } from './agent-services.ts';
 import type { OpencodeSession } from './ports.ts';
 
 type ServiceDependencies = Parameters<typeof listSessionHistory>[0];
@@ -18,6 +21,12 @@ function setUpHistory(sessions: OpencodeSession[]) {
     confirmation: createScriptedConfirmation(),
     opencode: { listSessions: async () => sessions },
   } as unknown as ServiceDependencies;
+}
+
+function createSettingsWithProvidersOff(providerIds: string[]) {
+  const settings = createTestSettings(createTemporaryDirectory());
+  settings.saveDisabledProviderIds(providerIds);
+  return settings;
 }
 
 describe('listSessionHistory', () => {
@@ -47,7 +56,7 @@ describe('fetchModelCatalog', () => {
     let isOllamaRunning = false;
     const configContents: string[] = [];
     const dependencies = {
-      settings: { fetchProviderKeys: () => ({}) },
+      settings: createTestSettings(createTemporaryDirectory()),
       opencode: {
         listModels: async (configContent: string) => {
           configContents.push(configContent);
@@ -72,10 +81,51 @@ describe('fetchModelCatalog', () => {
     );
   });
 
+  it('leaves out the models of a provider turned off', async () => {
+    const homedir = createTemporaryDirectory();
+    const dependencies = {
+      settings: createSettingsWithProvidersOff(['anthropic']),
+      opencode: createOpencodeCli({
+        binaryPath: path.join(FAKE_BIN_DIRECTORY, 'opencode'),
+        homedir,
+        environment: () => ({ XDG_CONFIG_HOME: homedir }),
+      }),
+      localModels: { baseUrl: 'http://127.0.0.1:11434', isRunning: async () => false, listModels: async () => [] },
+    };
+
+    const models = await fetchModelCatalog(dependencies, { refresh: true });
+
+    assert.deepEqual(
+      models.map((model) => model.id),
+      ['openai/gpt-5'],
+    );
+  });
+
+  it('lists the models again once the free models are turned on', async () => {
+    let listingCount = 0;
+    const settings = createTestSettings(createTemporaryDirectory());
+    const dependencies = {
+      settings,
+      opencode: {
+        listModels: async () => {
+          listingCount += 1;
+          return [];
+        },
+      },
+      localModels: { baseUrl: 'http://127.0.0.1:11434', isRunning: async () => false, listModels: async () => [] },
+    };
+    await fetchModelCatalog(dependencies, { refresh: true });
+    settings.update({ areFreeModelsEnabled: true });
+
+    await fetchModelCatalog(dependencies, { refresh: false });
+
+    assert.equal(listingCount, 2);
+  });
+
   it('shares a model list that OpenCode is still building', async () => {
     let listingCount = 0;
     const dependencies = {
-      settings: { fetchProviderKeys: () => ({}) },
+      settings: createTestSettings(createTemporaryDirectory()),
       opencode: {
         listModels: async () => {
           listingCount += 1;
@@ -92,5 +142,67 @@ describe('fetchModelCatalog', () => {
     ]);
 
     assert.deepEqual({ listingCount, isShared: catalogs[0] === catalogs[1] }, { listingCount: 1, isShared: true });
+  });
+});
+
+describe('listModels', () => {
+  it('says which providers are turned off, next to the models', async () => {
+    const dependencies = {
+      settings: createSettingsWithProvidersOff(['anthropic']),
+      opencode: { listModels: async () => [{ id: 'openai/gpt-5', name: 'GPT-5', providerId: 'openai', variants: [] }] },
+      localModels: { baseUrl: 'http://127.0.0.1:11434', isRunning: async () => false, listModels: async () => [] },
+    };
+
+    const modelList = await listModels(dependencies, { refresh: true });
+
+    assert.deepEqual(modelList, {
+      models: [{ id: 'openai/gpt-5', name: 'GPT-5', providerId: 'openai', variants: [] }],
+      areModelsListed: true,
+      disabledProviderIds: ['anthropic'],
+      providerLabels: { anthropic: 'Claude API' },
+      areFreeModelsEnabled: false,
+    });
+  });
+
+  it('still says which providers are turned off when OpenCode cannot list its models', async () => {
+    const dependencies = {
+      settings: createSettingsWithProvidersOff(['anthropic']),
+      opencode: {
+        listModels: async (): Promise<ModelInfo[]> => {
+          throw new Error('OpenCode did not list its models in time.');
+        },
+      },
+      localModels: { baseUrl: 'http://127.0.0.1:11434', isRunning: async () => false, listModels: async () => [] },
+    };
+
+    const modelList = await listModels(dependencies, { refresh: true });
+
+    assert.deepEqual(modelList, {
+      models: [],
+      areModelsListed: false,
+      disabledProviderIds: ['anthropic'],
+      providerLabels: { anthropic: 'Claude API' },
+      areFreeModelsEnabled: false,
+    });
+  });
+
+  it('leaves out the models of a provider turned off even when another OpenCode config allows it', async () => {
+    const dependencies = {
+      settings: createSettingsWithProvidersOff(['anthropic']),
+      opencode: {
+        listModels: async () => [
+          { id: 'anthropic/claude-opus-5-5', name: 'Claude Opus 5.5', providerId: 'anthropic', variants: [] },
+          { id: 'openai/gpt-5', name: 'GPT-5', providerId: 'openai', variants: [] },
+        ],
+      },
+      localModels: { baseUrl: 'http://127.0.0.1:11434', isRunning: async () => false, listModels: async () => [] },
+    };
+
+    const { models } = await listModels(dependencies, { refresh: true });
+
+    assert.deepEqual(
+      models.map(({ id }) => id),
+      ['openai/gpt-5'],
+    );
   });
 });

@@ -7,6 +7,7 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 ### Added
 
 - **Claude subscription** in **Settings → Model providers**: with a Claude Pro, Max or Ultra plan, the agents, the reviews and the scheduled tasks run Claude through your Claude Code login, with the Claude Agent provider of OpenCode, and the usage counts against your plan. Three steps install Claude Code, sign you in with `claude auth login` and connect OpenCode. devaim stores no Claude token, and finds `claude` even outside the PATH of the app. A Claude API key saved in devaim no longer reaches Claude Code, and the card warns when `ANTHROPIC_API_KEY` from your environment would bill instead of the plan. The Claude API card now points the Pro, Max and Ultra plans there.
+- A switch on each card of **Settings → Model providers**, and on **Ollama** in **Settings → Local models**, turns a provider off and back on without losing its sign-in, key or connection. The agents, the reviews and the scheduled tasks stop using it, and its models leave the model lists. A project, the default model or a task on one of its models says so: the agent waits until you pick another model, and a scheduled run fails with the reason in its log. The free models of OpenCode, which send your prompts to third parties, are now off unless you turn on **OpenCode free models**: once on, they sit in every model list and can become the OpenCode default.
 
 ### Changed
 

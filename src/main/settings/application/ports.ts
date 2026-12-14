@@ -10,6 +10,7 @@ export interface SettingsStore {
   fetchProviderKeys(): Record<string, string>;
   saveProviderKey(providerId: string, key: string): void;
   deleteProviderKey(providerId: string): void;
+  saveDisabledProviderIds(providerIds: string[]): void;
 }
 
 export interface WindowTheme {

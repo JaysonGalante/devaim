@@ -162,6 +162,49 @@ describe('startTaskScheduler', () => {
     );
   });
 
+  it('records a due run on a model turned off as failed, says why in its log, and never starts OpenCode', async () => {
+    const { dependencies } = setUpScheduler();
+    const taskProcesses = createFakeProgramRunner('echo "OpenCode ran"');
+    dependencies.settings.saveDisabledProviderIds(['anthropic']);
+    const task = generateScheduledTask({ schedule: buildDueSchedule(), model: 'anthropic/claude-opus-4-5' });
+    dependencies.tasks.insert(task);
+
+    await runSchedulerOnce({ ...dependencies, taskProcesses });
+
+    const { status, logPath } = dependencies.tasks.fetch(task.id).lastRun ?? {};
+    assert.deepEqual(
+      {
+        status,
+        log: logPath ? taskProcesses.readLogTail(logPath) : null,
+        notifications: dependencies.notifications.fetchAll().map(({ kind, title }) => ({ kind, titleKey: title.key })),
+      },
+      {
+        status: 'failed',
+        log: 'devaim did not run this task: {model} is turned off. Pick another model in the task, or turn its provider back on in Settings → Model providers.\n',
+        notifications: [{ kind: 'error', titleKey: 'Scheduled task failed' }],
+      },
+    );
+  });
+
+  it('records a run on a free model of OpenCode as failed while the free models are off, and says why in its log', async () => {
+    const { dependencies } = setUpScheduler();
+    const taskProcesses = createFakeProgramRunner('echo "OpenCode ran"');
+    dependencies.settings.update({ areFreeModelsEnabled: false });
+    const task = generateScheduledTask({ model: 'opencode/big-pickle' });
+    dependencies.tasks.insert(task);
+
+    await runTask({ ...dependencies, taskProcesses }, task.id);
+
+    const { status, logPath } = dependencies.tasks.fetch(task.id).lastRun ?? {};
+    assert.deepEqual(
+      { status, log: logPath ? taskProcesses.readLogTail(logPath) : null },
+      {
+        status: 'failed',
+        log: 'devaim did not run this task: {model} is one of the OpenCode free models, which are turned off. Pick another model in the task, or turn the free models on in Settings → Model providers.\n',
+      },
+    );
+  });
+
   it('leaves a run in progress alone when the task is due again', async () => {
     const task = generateScheduledTask({
       schedule: buildDueSchedule(),

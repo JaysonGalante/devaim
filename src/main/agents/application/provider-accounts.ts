@@ -1,8 +1,9 @@
 import type { SettingsStore } from '#main/settings/application/ports.ts';
 import type { Confirmation } from '#main/shared/infrastructure/confirmation-dialog.ts';
-import type { ModelProviderList, VertexStatus } from '#shared/contract';
+import type { ModelProviderList, Settings, VertexStatus } from '#shared/contract';
 import { type TranslatableText, text } from '#shared/errors.ts';
-import { type ProviderAccount, buildModelProviders, listCredentialIds } from '../domain/model-providers.ts';
+import { LOCAL_PROVIDER_ID } from '../domain/local-models.ts';
+import { type ProviderAccount, buildModelProviders, isFeaturedProvider, listCredentialIds } from '../domain/model-providers.ts';
 import { assertApiKeyProvider, buildApiKey, buildProviderEnvironment } from '../domain/provider-environment.ts';
 import type { ClaudeCodeGateway, ClipboardReader, GoogleCloudGateway, OpencodeGateway, OpenRouterSignIn } from './ports.ts';
 
@@ -44,11 +45,13 @@ export function fetchVertexStatus({ settings, googleCloud }: Pick<ProviderDepend
 }
 
 export function fetchProviderEnvironment({ settings, claude }: Pick<ProviderDependencies, 'settings' | 'claude'>): Record<string, string> {
-  const { vertexProjectId, vertexLocation } = settings.fetch();
+  const { vertexProjectId, vertexLocation, areFreeModelsEnabled, disabledProviderIds } = settings.fetch();
   return buildProviderEnvironment({
     vertex: { projectId: vertexProjectId, location: vertexLocation },
     apiKeys: settings.fetchProviderKeys(),
     claudeExecutable: claude.findExecutable(),
+    areFreeModelsEnabled,
+    disabledProviderIds,
   });
 }
 
@@ -74,6 +77,23 @@ export async function logOutOfProvider(dependencies: ProviderDependencies, provi
   if (providerId in dependencies.settings.fetchProviderKeys()) dependencies.settings.deleteProviderKey(providerId);
   if (credentialIds.length > 0) await dependencies.opencode.logOut(providerId, credentialIds);
   return listModelProviders(dependencies);
+}
+
+export async function setProviderEnabled(
+  { settings, opencode }: Pick<ProviderDependencies, 'settings' | 'opencode'>,
+  providerId: string,
+  isEnabled: boolean,
+): Promise<Settings> {
+  if (!isEnabled) await assertKnownProvider(opencode, providerId);
+  const otherDisabledIds = settings.fetch().disabledProviderIds.filter((disabledId) => disabledId !== providerId);
+  settings.saveDisabledProviderIds(isEnabled ? otherDisabledIds : [...otherDisabledIds, providerId]);
+  return settings.fetch();
+}
+
+async function assertKnownProvider(opencode: Pick<OpencodeGateway, 'listProviderAccounts'>, providerId: string): Promise<void> {
+  if (providerId === LOCAL_PROVIDER_ID || isFeaturedProvider(providerId)) return;
+  if (listCredentialIds(await opencode.listProviderAccounts(), providerId).length === 0)
+    throw new Error(`devaim does not know the provider ${providerId}.`);
 }
 
 async function fetchProviderAccounts(

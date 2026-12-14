@@ -52,7 +52,7 @@ export function createSettingsStore({
     const savedSecrets = Object.fromEntries(
       SECRET_NAMES.map((name) => [name, Boolean(stored.secrets?.[name] || environment.variables[SECRET_ENVIRONMENT_VARIABLES[name]])]),
     ) as Record<SecretName, boolean>;
-    return { ...buildEditableSettings(stored, environment), savedSecrets };
+    return { ...buildEditableSettings(stored, environment), savedSecrets, disabledProviderIds: stored.disabledProviderIds ?? [] };
   };
 
   return {
@@ -97,6 +97,10 @@ export function createSettingsStore({
       const stored = readStored();
       const { [providerId]: _deletedKey, ...providerKeys } = stored.providerKeys ?? {};
       writeJsonFile(filePath(), { ...stored, providerKeys });
+    },
+
+    saveDisabledProviderIds(providerIds) {
+      writeJsonFile(filePath(), { ...readStored(), disabledProviderIds: providerIds });
     },
   };
 }

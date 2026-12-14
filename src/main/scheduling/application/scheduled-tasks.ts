@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { type AgentConfigDependencies, buildSharedConfigContent } from '#main/agents/application/agent-config.ts';
-import { fetchModelCatalog } from '#main/agents/application/agent-services.ts';
+import { fetchModelCatalog, findTurnedOffSwitchNow } from '#main/agents/application/agent-services.ts';
 import { isVariantOffered } from '#main/agents/domain/model-catalog.ts';
 import { type NotificationDependencies, createNotification, notifyUser } from '#main/notifications/application/notify-user.ts';
 import { buildScheduledRunNotificationDraft } from '#main/notifications/domain/notification.ts';
@@ -11,6 +11,7 @@ import { STOP_GRACE_MS } from '#main/shared/infrastructure/process-groups.ts';
 import type { Notify } from '#main/terminals/application/project-terminals.ts';
 import type { ScheduledTask, TaskFields, TaskStopCause, TaskView } from '#shared/contract';
 import { type TranslatableText, UserFacingError, text } from '#shared/errors.ts';
+import type { TurnedOffSwitch } from '#shared/turned-off-models.ts';
 import { assertTaskFields, buildRunArgs, buildScheduledTask, buildTaskView, findDueRun, isRescheduled } from '../domain/scheduled-task.ts';
 import { QuitInProgressError } from './quit-in-progress-error.ts';
 
@@ -37,6 +38,7 @@ export interface TaskProcessRunner {
   stop(taskId: string, cause: TaskStopCause): Promise<void>;
   close(): Promise<void>;
   buildLogPath(taskId: string, startedAt: string): string;
+  writeLog(logPath: string, line: TranslatableText): void;
   readLogTail(logPath: string): string | null;
 }
 
@@ -80,6 +82,11 @@ export async function runTask(dependencies: TaskDependencies, taskId: string): P
   const task = tasks.fetch(taskId);
   const startedAt = new Date().toISOString();
   const logPath = taskProcesses.buildLogPath(taskId, startedAt);
+  const turnedOffSwitch = task.model ? await findTurnedOffSwitchNow(dependencies, task.model) : null;
+  if (task.model && turnedOffSwitch) {
+    recordRunOnTurnedOffModel(dependencies, task.id, { model: task.model, turnedOffSwitch, startedAt, logPath });
+    return;
+  }
   const configContent = await buildSharedConfigContent(dependencies);
   const { variant, notice } = await findRunVariant(dependencies, task);
   const cwd = task.projectId ? projects.fetch(task.projectId).worktreePath : settings.fetch().repoPath;
@@ -135,6 +142,30 @@ async function findRunVariant(
     variant: null,
     notice: text('devaim ran this task without the effort {variant}, which {model} does not offer.', { variant, model }),
   };
+}
+
+function recordRunOnTurnedOffModel(
+  dependencies: TaskDependencies,
+  taskId: string,
+  { model, turnedOffSwitch, startedAt, logPath }: { model: string; turnedOffSwitch: TurnedOffSwitch; startedAt: string; logPath: string },
+): void {
+  dependencies.taskProcesses.writeLog(
+    logPath,
+    turnedOffSwitch.kind === 'provider'
+      ? text(
+          'devaim did not run this task: {model} is turned off. Pick another model in the task, or turn its provider back on in Settings → Model providers.',
+          { model },
+        )
+      : text(
+          'devaim did not run this task: {model} is one of the OpenCode free models, which are turned off. Pick another model in the task, or turn the free models on in Settings → Model providers.',
+          { model },
+        ),
+  );
+  const failedTask = dependencies.tasks.update(taskId, {
+    lastRun: { status: 'failed', startedAt, finishedAt: new Date().toISOString(), exitCode: null, logPath },
+  });
+  notifyTask(dependencies, failedTask);
+  notifyUserOfRunEnd(dependencies, failedTask);
 }
 
 function runDueTasks(dependencies: TaskDependencies, startingRuns: Map<Promise<void>, StartingRun>): void {

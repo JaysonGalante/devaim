@@ -4,6 +4,7 @@ import { after, describe, it } from 'node:test';
 import { setTimeout } from 'node:timers/promises';
 import type { TerminalLaunch } from '#main/agents/application/agent-launch.ts';
 import { type AppNotification, type Project, buildSessionId } from '#shared/contract';
+import { UserFacingError } from '#shared/errors.ts';
 import { createTestCollection, createTestSettings, createTestSkillFinder, createTestSystem } from '#test-support/fakes.ts';
 import { generateProject } from '#test-support/generators/project.ts';
 import { itParam } from '#test-support/it-param.ts';
@@ -116,6 +117,53 @@ describe('startTerminal', () => {
         agentModel: 'google-vertex/claude-opus-5-5@default#high',
       },
     );
+  });
+
+  itParam(
+    'refuses to start ${value.label} on a model turned off, and leaves its session alone',
+    [
+      { label: 'the agent', kind: 'agent' },
+      { label: 'a review', kind: 'review:functional-review' },
+    ],
+    async ({ kind }) => {
+      const { dependencies, launches, alignedSessionIds } = setUpTerminals();
+      dependencies.settings.saveDisabledProviderIds(['anthropic']);
+      const project = generateProject({ model: 'anthropic/claude-opus-5-5', agentSessionId: 'ses_main' });
+      dependencies.projects.insert(project);
+
+      const act = () => startTerminal(dependencies, { projectId: project.id, kind, cols: 80, rows: 24 });
+
+      await assert.rejects(act, new UserFacingError('{model} is turned off. Pick another model.', { model: 'anthropic/claude-opus-5-5' }));
+      assert.deepEqual({ launches, alignedSessionIds }, { launches: [], alignedSessionIds: [] });
+    },
+  );
+
+  it('starts the agent on a model of another provider without listing the models while the free models are off', async () => {
+    const { dependencies, launches } = setUpTerminals();
+    let listingCount = 0;
+    dependencies.opencode.listModels = async () => {
+      listingCount += 1;
+      return [];
+    };
+    dependencies.settings.update({ areFreeModelsEnabled: false });
+    const project = generateProject({ model: 'anthropic/claude-opus-5-5' });
+    dependencies.projects.insert(project);
+
+    await startTerminal(dependencies, { projectId: project.id, kind: 'agent', cols: 80, rows: 24 });
+
+    assert.deepEqual({ listingCount, launchCount: launches.length }, { listingCount: 0, launchCount: 1 });
+  });
+
+  it('refuses to start the agent on a free model of OpenCode while the free models are off', async () => {
+    const { dependencies, launches } = setUpTerminals();
+    dependencies.settings.update({ areFreeModelsEnabled: false });
+    const project = generateProject({ model: 'opencode/big-pickle' });
+    dependencies.projects.insert(project);
+
+    const act = () => startTerminal(dependencies, { projectId: project.id, kind: 'agent', cols: 80, rows: 24 });
+
+    await assert.rejects(act, new UserFacingError('{model} is turned off. Pick another model.', { model: 'opencode/big-pickle' }));
+    assert.deepEqual(launches, []);
   });
 
   itParam(

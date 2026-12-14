@@ -5,6 +5,7 @@ import { UserFacingError } from '#shared/errors.ts';
 import { buildOpencodeArgs } from '../domain/opencode-command.ts';
 import { buildReview, buildReviewPrompt } from '../domain/reviews.ts';
 import { type AgentConfigDependencies, buildProjectConfigContent } from './agent-config.ts';
+import { findTurnedOffSwitchNow } from './agent-services.ts';
 
 export interface TerminalLaunch {
   command: string;
@@ -28,6 +29,11 @@ export async function buildReviewLaunch(
   const review = buildReview(reviewId);
   const prompt = buildReviewPrompt(review, { project, baseBranch: dependencies.settings.fetch().baseBranch, skillPath });
   return buildOpencodeLaunch(dependencies, project, { hasAgentEvents: false, sessionArgs: ['--prompt', prompt] });
+}
+
+export async function assertModelIsOn(dependencies: Parameters<typeof findTurnedOffSwitchNow>[0], model: string | null): Promise<void> {
+  if (model && (await findTurnedOffSwitchNow(dependencies, model)))
+    throw new UserFacingError('{model} is turned off. Pick another model.', { model });
 }
 
 export function listReviews(dependencies: SkillFinderDependencies, project: Project): ReviewSummary[] {

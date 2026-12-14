@@ -1499,6 +1499,16 @@ p {
   max-width: 260px;
 }
 
+.model-warning {
+  color: var(--warning);
+  font-size: 12px;
+}
+
+.model-picker .model-warning {
+  flex-basis: 100%;
+  contain: inline-size;
+}
+
 .form-error {
   color: var(--danger);
 }
@@ -1717,6 +1727,25 @@ input[type='checkbox'] {
   align-items: flex-start;
 }
 
+.provider-card .card-header {
+  align-self: stretch;
+}
+
+.provider-card .card-title {
+  flex: 0 1 auto;
+}
+
+.provider-card .card-header .switch {
+  margin-left: auto;
+}
+
+.provider-company {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .pill-button {
   border: 0;
   font-family: var(--font-mono);
@@ -1778,6 +1807,10 @@ input[type='checkbox'] {
 .switch-row {
   flex-direction: row;
   align-items: center;
+}
+
+.switch-row.banner-inline .muted {
+  color: var(--text);
 }
 
 .update-summary {

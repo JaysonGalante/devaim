@@ -76,6 +76,11 @@ export function createTaskProcessRunner({
 
     buildLogPath: (taskId, startedAt) => path.join(logDirectory(), taskId, `${startedAt.replace(/[:.]/g, '-')}.log`),
 
+    writeLog(logPath, line) {
+      fs.mkdirSync(path.dirname(logPath), { recursive: true });
+      fs.writeFileSync(logPath, `${translateText(line)}\n`);
+    },
+
     readLogTail(logPath) {
       if (!fs.existsSync(logPath)) return null;
       const content = fs.readFileSync(logPath);

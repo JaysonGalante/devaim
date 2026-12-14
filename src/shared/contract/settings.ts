@@ -26,10 +26,12 @@ export interface EditableSettings {
   mutedNotificationKinds: NotificationKind[];
   isUpdateCheckAutomatic: boolean;
   theme: Theme;
+  areFreeModelsEnabled: boolean;
 }
 
 export interface Settings extends EditableSettings {
   savedSecrets: Record<SecretName, boolean>;
+  disabledProviderIds: string[];
 }
 
 export type SettingsChanges = Partial<EditableSettings> & { secrets?: Partial<Record<SecretName, string>> };

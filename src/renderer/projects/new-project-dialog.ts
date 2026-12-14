@@ -199,7 +199,7 @@ export function openNewProjectDialog({
           'p',
           { class: 'field-hint' },
           t(
-            'With “OpenCode default” and no provider connected, OpenCode uses free models that send your prompts to third parties. Connect Claude or another provider in Settings, or pick a local model.',
+            'With “OpenCode default”, OpenCode picks the model, and may pick one of its free models if you turned them on in Settings. They send your prompts to third parties. Connect Claude or another provider in Settings, or pick a local model.',
           ),
         ),
       ),

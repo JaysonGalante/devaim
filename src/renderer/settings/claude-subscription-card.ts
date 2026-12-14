@@ -2,6 +2,7 @@ import { type Child, buildButton, buildPill, h } from '#renderer/shared/dom.ts';
 import { capitalize, formatError, translateText } from '#renderer/shared/format.ts';
 import { t } from '#renderer/shared/i18n.ts';
 import type { ClaudeSubscriptionSetup, ClaudeSubscriptionStep } from '#shared/contract';
+import { buildOffPill } from './provider-switch.ts';
 
 export interface ClaudeSubscriptionActions {
   install(): void;
@@ -11,7 +12,11 @@ export interface ClaudeSubscriptionActions {
   openAccounts(): void;
 }
 
-export function buildClaudeSubscriptionCard(setup: ClaudeSubscriptionSetup, actions: ClaudeSubscriptionActions): HTMLElement {
+export function buildClaudeSubscriptionCard(
+  setup: ClaudeSubscriptionSetup,
+  { isOn, providerSwitch }: { isOn: boolean; providerSwitch: HTMLInputElement },
+  actions: ClaudeSubscriptionActions,
+): HTMLElement {
   const errorText = h(
     'p',
     { class: 'form-error', role: 'alert', hidden: !setup.connectProblem },
@@ -27,6 +32,8 @@ export function buildClaudeSubscriptionCard(setup: ClaudeSubscriptionSetup, acti
       h('h3', { class: 'card-title', tabindex: '-1' }, t('Claude subscription')),
       h('span', { class: 'muted' }, 'Anthropic'),
       buildStatePill(setup.state),
+      isOn ? null : buildOffPill(),
+      providerSwitch,
     ),
     h(
       'p',
@@ -67,14 +74,14 @@ export function buildClaudeSubscriptionCard(setup: ClaudeSubscriptionSetup, acti
     if (step.kind === 'sign-in' && setup.isSignedInWithoutPlan)
       return [
         h('span', { class: 'muted' }, t('Claude Code is not signed in with a Claude plan.')),
-        buildButton(t('Sign in'), () => actions.signIn()),
+        buildButton(t('Sign in'), () => actions.signIn(), { disabled: !isOn }),
       ];
     if (step.kind === 'sign-in' && step.isDone && setup.plan)
       return h('span', { class: 'muted' }, t('Plan: {plan}', { plan: capitalize(setup.plan) }));
     if (!step.isActionOffered) return null;
-    if (step.kind === 'install') return buildButton(t('Install'), () => actions.install());
-    if (step.kind === 'sign-in') return buildButton(t('Sign in'), () => actions.signIn());
-    const button = buildButton(t('Connect'), () => connect(button));
+    if (step.kind === 'install') return buildButton(t('Install'), () => actions.install(), { disabled: !isOn });
+    if (step.kind === 'sign-in') return buildButton(t('Sign in'), () => actions.signIn(), { disabled: !isOn });
+    const button = buildButton(t('Connect'), () => connect(button), { disabled: !isOn });
     if (setup.isConnecting) connect(button);
     return button;
   }

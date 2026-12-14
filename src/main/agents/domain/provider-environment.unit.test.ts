@@ -10,6 +10,8 @@ describe('buildProviderEnvironment', () => {
     vertex: { projectId: string; location: string };
     apiKeys: Record<string, string>;
     claudeExecutable: string | null;
+    areFreeModelsEnabled: boolean;
+    disabledProviderIds: string[];
     expected: Record<string, string>;
   }>(
     'sets ${value.label}',
@@ -19,6 +21,8 @@ describe('buildProviderEnvironment', () => {
         vertex: { projectId: '', location: 'global' },
         apiKeys: {},
         claudeExecutable: null,
+        areFreeModelsEnabled: true,
+        disabledProviderIds: [],
         expected: {},
       },
       {
@@ -26,6 +30,8 @@ describe('buildProviderEnvironment', () => {
         vertex: { projectId: 'acme-ai', location: 'europe-west1' },
         apiKeys: {},
         claudeExecutable: null,
+        areFreeModelsEnabled: true,
+        disabledProviderIds: [],
         expected: { GOOGLE_VERTEX_PROJECT: 'acme-ai', GOOGLE_VERTEX_LOCATION: 'europe-west1' },
       },
       {
@@ -33,6 +39,8 @@ describe('buildProviderEnvironment', () => {
         vertex: { projectId: '', location: 'global' },
         apiKeys: { anthropic: 'anthropic-key', openrouter: 'openrouter-key', unknown: 'ignored-key' },
         claudeExecutable: null,
+        areFreeModelsEnabled: true,
+        disabledProviderIds: [],
         expected: { OPENROUTER_API_KEY: 'openrouter-key' },
       },
       {
@@ -40,11 +48,31 @@ describe('buildProviderEnvironment', () => {
         vertex: { projectId: '', location: 'global' },
         apiKeys: {},
         claudeExecutable: '/Users/demo/.local/bin/claude',
+        areFreeModelsEnabled: true,
+        disabledProviderIds: [],
         expected: { OPENCODE_CLAUDE_PATH: '/Users/demo/.local/bin/claude' },
       },
+      {
+        label: 'the switch that hides the free models of OpenCode once they are turned off',
+        vertex: { projectId: '', location: 'global' },
+        apiKeys: {},
+        claudeExecutable: null,
+        areFreeModelsEnabled: false,
+        disabledProviderIds: [],
+        expected: { OPENCODE_DISABLE_FREE_MODELS: '1' },
+      },
+      {
+        label: 'neither the key nor the Vertex project of a provider turned off',
+        vertex: { projectId: 'acme-ai', location: 'europe-west1' },
+        apiKeys: { openrouter: 'openrouter-key', mistral: 'mistral-key' },
+        claudeExecutable: null,
+        areFreeModelsEnabled: true,
+        disabledProviderIds: ['google-vertex', 'openrouter'],
+        expected: { MISTRAL_API_KEY: 'mistral-key' },
+      },
     ],
-    ({ vertex, apiKeys, claudeExecutable, expected }) => {
-      const environment = buildProviderEnvironment({ vertex, apiKeys, claudeExecutable });
+    ({ vertex, apiKeys, claudeExecutable, areFreeModelsEnabled, disabledProviderIds, expected }) => {
+      const environment = buildProviderEnvironment({ vertex, apiKeys, claudeExecutable, areFreeModelsEnabled, disabledProviderIds });
 
       assert.deepEqual(environment, expected);
     },

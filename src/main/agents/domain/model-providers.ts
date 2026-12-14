@@ -1,4 +1,5 @@
 import type { ModelProvider, ProviderConnection } from '#shared/contract';
+import { LOCAL_PROVIDER_ID } from './local-models.ts';
 
 type FeaturedProvider = Omit<ModelProvider, 'connection' | 'canLogOut'>;
 
@@ -123,6 +124,15 @@ export function buildModelProviders({
       canLogOut: provider.connectMethod !== 'google-cloud' && (hasSavedKey || listCredentialIds(accounts, provider.id).length > 0),
     };
   });
+}
+
+export function findProviderLabel(providerId: string): string {
+  if (providerId === LOCAL_PROVIDER_ID) return 'Ollama';
+  return FEATURED_PROVIDERS.find((provider) => provider.id === providerId)?.label ?? providerId;
+}
+
+export function isFeaturedProvider(providerId: string): boolean {
+  return FEATURED_PROVIDERS.some((provider) => provider.id === providerId);
 }
 
 export function listCredentialIds(accounts: ProviderAccount[], providerId: string): string[] {

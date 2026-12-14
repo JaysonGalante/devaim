@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { createTestSettings } from '#test-support/fakes.ts';
 import { generateProject } from '#test-support/generators/project.ts';
+import { createTemporaryDirectory } from '#test-support/temporary.ts';
 import type { SessionModel } from '../domain/session-model.ts';
 import { alignResumedSessionModel } from './resumed-session.ts';
 
@@ -9,7 +11,7 @@ const OPUS_4_5 = { id: 'anthropic/claude-opus-4-5', name: 'Claude Opus 4.5', pro
 function setUpSession(current: SessionModel | null, { isAnswering = true } = {}) {
   const switchedModels: SessionModel[] = [];
   const dependencies = {
-    settings: { fetchProviderKeys: () => ({}) },
+    settings: createTestSettings(createTemporaryDirectory()),
     localModels: { baseUrl: 'http://127.0.0.1:11434', isRunning: async () => false, listModels: async () => [] },
     opencode: {
       listModels: async () => [OPUS_4_5],

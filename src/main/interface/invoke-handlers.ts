@@ -6,8 +6,8 @@ import {
   deleteLocalModel,
   deleteSession,
   fetchLocalModelStatus,
-  fetchModelCatalog,
   listMcpServers,
+  listModels,
   listSessionHistory,
   pullLocalModel,
 } from '#main/agents/application/agent-services.ts';
@@ -21,6 +21,7 @@ import {
   listModelProviders,
   logOutOfProvider,
   saveProviderKeyFromClipboard,
+  setProviderEnabled,
   signInToOpenRouter,
 } from '#main/agents/application/provider-accounts.ts';
 import { addRecommendedConnector, listRecommendedConnectors } from '#main/agents/application/recommended-connectors.ts';
@@ -78,7 +79,7 @@ export function buildInvokeHandlers(dependencies: Dependencies): InvokeHandlers 
       return { settings: settings.fetch(), projects: allProjects, folders: folders.fetchAll(), projectTypes: PROJECT_TYPES };
     },
     updateSettings: (changes) => updateSettings(dependencies, changes),
-    listModels: (refresh) => fetchModelCatalog(dependencies, { refresh }),
+    listModels: (refresh) => listModels(dependencies, { refresh }),
 
     fetchIssuePreview: (reference) => fetchIssuePreview(dependencies, reference),
     buildTitlePreview: (title) => buildTitlePreview(dependencies, title),
@@ -147,6 +148,7 @@ export function buildInvokeHandlers(dependencies: Dependencies): InvokeHandlers 
     logOutOfClaudeCode: () => logOutOfClaudeCode(dependencies),
     listModelProviders: () => listModelProviders(dependencies),
     logOutOfProvider: (providerId) => logOutOfProvider(dependencies, providerId),
+    setProviderEnabled: (providerId, isEnabled) => setProviderEnabled(dependencies, providerId, isEnabled),
     fetchVertexStatus: () => fetchVertexStatus(dependencies),
     fetchClaudeSubscription: () => fetchClaudeSubscription(dependencies),
     connectClaudeSubscription: () => connectClaudeSubscription(dependencies),

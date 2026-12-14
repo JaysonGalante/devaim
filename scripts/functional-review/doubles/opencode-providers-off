@@ -1,0 +1,23 @@
+#!/bin/bash
+describe_launch() {
+  local model='' previous='' argument
+  for argument in "$@"; do
+    [ "$previous" = '--model' ] && model="$argument"
+    previous="$argument"
+  done
+  printf 'Model: %s\n' "${model:-$(node -e 'console.log(JSON.parse(process.env.OPENCODE_CONFIG_CONTENT ?? "{}").agents?.build?.model ?? "none")')}"
+  node -e '
+    const policies = JSON.parse(process.env.OPENCODE_CONFIG_CONTENT ?? "{}").policies ?? [];
+    const denied = policies.filter((policy) => policy.action === "provider.use" && policy.effect === "deny").map((policy) => policy.resource);
+    console.log(`Providers denied: ${denied.join(", ") || "none"}`);
+  '
+  if [ "$OPENCODE_DISABLE_FREE_MODELS" = 1 ]; then echo 'Free models: off'; else echo 'Free models: on'; fi
+}
+case "$1" in
+  serve | api | session | auth | mcp) exec "$(dirname "$0")/../../../test/support/bin/opencode" "$@" ;;
+  run) describe_launch "$@" ;;
+  *)
+    describe_launch "$@"
+    while IFS= read -r line; do :; done
+    ;;
+esac

@@ -1,8 +1,10 @@
 import fs from 'node:fs';
 import type { ProjectRepository } from '#main/projects/application/ports.ts';
 import type { Confirmation } from '#main/shared/infrastructure/confirmation-dialog.ts';
-import type { McpServerSummary, ModelInfo, OllamaStatus, PullProgress, PullResult, SessionSummary } from '#shared/contract';
+import type { McpServerSummary, ModelInfo, ModelList, OllamaStatus, PullProgress, PullResult, SessionSummary } from '#shared/contract';
 import { UserFacingError, text } from '#shared/errors.ts';
+import { type TurnedOffSwitch, canBeFreeModel, findTurnedOffSwitch } from '#shared/turned-off-models.ts';
+import { findProviderLabel } from '../domain/model-providers.ts';
 import { buildMcpServerSummaries } from '../domain/connectors.ts';
 import { assertLocalModelName } from '../domain/local-models.ts';
 import { type AgentConfigDependencies, buildModelListConfigContent } from './agent-config.ts';
@@ -19,20 +21,44 @@ interface ServiceDependencies extends AgentConfigDependencies {
 }
 
 interface ModelCatalog {
-  configContent: string;
+  key: string;
   models: Promise<ModelInfo[]>;
 }
 
+type ModelCatalogDependencies = Parameters<typeof buildModelListConfigContent>[0] & { opencode: Pick<OpencodeGateway, 'listModels'> };
+
 let cachedCatalog: ModelCatalog | null = null;
 
-export async function fetchModelCatalog(
-  dependencies: Parameters<typeof buildModelListConfigContent>[0] & { opencode: Pick<OpencodeGateway, 'listModels'> },
-  { refresh }: { refresh: boolean },
-): Promise<ModelInfo[]> {
+export async function listModels(dependencies: ModelCatalogDependencies, { refresh }: { refresh: boolean }): Promise<ModelList> {
+  const models = await fetchModelCatalog(dependencies, { refresh }).catch((error: Error) => {
+    console.warn(`OpenCode did not list its models: ${error.message}`);
+    return null;
+  });
+  const { disabledProviderIds, areFreeModelsEnabled } = dependencies.settings.fetch();
+  return {
+    models: (models ?? []).filter(({ providerId }) => !disabledProviderIds.includes(providerId)),
+    areModelsListed: models !== null,
+    disabledProviderIds,
+    providerLabels: Object.fromEntries(disabledProviderIds.map((providerId) => [providerId, findProviderLabel(providerId)])),
+    areFreeModelsEnabled,
+  };
+}
+
+export async function findTurnedOffSwitchNow(dependencies: ModelCatalogDependencies, modelId: string): Promise<TurnedOffSwitch | null> {
+  const { disabledProviderIds, areFreeModelsEnabled } = dependencies.settings.fetch();
+  const modelList =
+    !areFreeModelsEnabled && canBeFreeModel(modelId)
+      ? await listModels(dependencies, { refresh: false })
+      : { models: [], areModelsListed: false, disabledProviderIds, areFreeModelsEnabled };
+  return findTurnedOffSwitch(modelId, modelList);
+}
+
+export async function fetchModelCatalog(dependencies: ModelCatalogDependencies, { refresh }: { refresh: boolean }): Promise<ModelInfo[]> {
   const configContent = await buildModelListConfigContent(dependencies);
-  if (cachedCatalog?.configContent === configContent && !refresh) return cachedCatalog.models;
+  const key = JSON.stringify({ configContent, areFreeModelsEnabled: dependencies.settings.fetch().areFreeModelsEnabled });
+  if (cachedCatalog?.key === key && !refresh) return cachedCatalog.models;
   const previousCatalog = cachedCatalog;
-  const catalog = { configContent, models: dependencies.opencode.listModels(configContent) };
+  const catalog = { key, models: dependencies.opencode.listModels(configContent) };
   cachedCatalog = catalog;
   catalog.models.catch(() => {
     if (cachedCatalog === catalog) cachedCatalog = previousCatalog;

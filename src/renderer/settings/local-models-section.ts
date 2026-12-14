@@ -6,6 +6,8 @@ import { createInlineTerminal } from '#renderer/shared/inline-terminal.ts';
 import { fetchModels } from '#renderer/shared/model-catalog.ts';
 import type { Panel } from '#renderer/shared/panel.ts';
 import type { OllamaStatus, PullProgress } from '#shared/contract';
+import { buildOffPill, buildProviderSwitch, isProviderOn } from './provider-switch.ts';
+import type { SettingsContext } from './settings-context.ts';
 
 interface DownloadRow {
   isRunning(): boolean;
@@ -15,11 +17,12 @@ interface DownloadRow {
   remove(): void;
 }
 
+const OLLAMA_PROVIDER_ID = 'ollama';
 const SUGGESTED_MODELS = ['qwen3-coder:30b', 'gpt-oss:20b', 'qwen2.5-coder:7b', 'deepseek-r1:8b', 'llama3.2:3b'];
 const START_CHECK_DELAY_MS = 2500;
 const BYTES_PER_GIGABYTE = 1e9;
 
-export function createLocalModelsSection(): Panel {
+export function createLocalModelsSection(context: SettingsContext): Panel {
   const downloadRows = new Map<string, DownloadRow>();
   let status: OllamaStatus | null = null;
   const statusArea = h('div');
@@ -31,6 +34,7 @@ export function createLocalModelsSection(): Panel {
     autocomplete: 'off',
     spellcheck: 'false',
   });
+  const switchError = h('p', { class: 'form-error', role: 'alert', hidden: true });
   const downloadError = h('p', { class: 'form-error', role: 'alert', hidden: true });
   const downloads = h('div', { class: 'download-list' });
   const downloadStatus = h('p', { class: 'visually-hidden', role: 'status' });
@@ -48,6 +52,7 @@ export function createLocalModelsSection(): Panel {
       ),
     ),
     statusArea,
+    switchError,
     buildCard(
       { title: t('Download a model') },
       h(
@@ -85,33 +90,8 @@ export function createLocalModelsSection(): Panel {
 
   async function loadStatus(): Promise<void> {
     status = await devaim.fetchOllamaStatus();
-    const { isInstalled, isRunning } = status;
-    setChildren(
-      statusArea,
-      buildCard(
-        {
-          title: 'Ollama',
-          actions: [
-            buildPill(isRunning ? t('Running') : isInstalled ? t('Not running') : t('Not installed'), isRunning ? 'success' : 'neutral'),
-            !isInstalled
-              ? buildButton(t('Install Ollama'), () =>
-                  terminal.run('ollama-install', t('devaim installs Ollama. It may ask for your password.')),
-                )
-              : null,
-            isInstalled && !isRunning ? buildButton(t('Start Ollama'), startOllama) : null,
-          ],
-        },
-        h(
-          'p',
-          { class: 'field-hint' },
-          isRunning
-            ? t('Ollama answers on 127.0.0.1:11434.')
-            : isInstalled
-              ? t('Start Ollama to download and use models. It runs while devaim is open.')
-              : t('Ollama is not installed. Install it here, or from ollama.com.'),
-        ),
-      ),
-    );
+    const { isRunning } = status;
+    setChildren(statusArea, buildOllamaCard(status));
     setChildren(
       installed,
       !isRunning
@@ -134,6 +114,44 @@ export function createLocalModelsSection(): Panel {
               ),
             ),
     );
+  }
+
+  function buildOllamaCard(ollamaStatus: OllamaStatus): HTMLElement {
+    const { isInstalled, isRunning } = ollamaStatus;
+    const isOn = isProviderOn(context, OLLAMA_PROVIDER_ID);
+    const card = buildCard(
+      {
+        title: 'Ollama',
+        actions: [
+          buildPill(isRunning ? t('Running') : isInstalled ? t('Not running') : t('Not installed'), isRunning ? 'success' : 'neutral'),
+          isOn ? null : buildOffPill(),
+          !isInstalled
+            ? buildButton(
+                t('Install Ollama'),
+                () => terminal.run('ollama-install', t('devaim installs Ollama. It may ask for your password.')),
+                { disabled: !isOn },
+              )
+            : null,
+          isInstalled && !isRunning ? buildButton(t('Start Ollama'), startOllama, { disabled: !isOn }) : null,
+          buildProviderSwitch(context, {
+            providerId: OLLAMA_PROVIDER_ID,
+            label: 'Ollama',
+            errorArea: switchError,
+            onToggled: () => card.replaceWith(buildOllamaCard(ollamaStatus)),
+          }),
+        ],
+      },
+      h(
+        'p',
+        { class: 'field-hint' },
+        isRunning
+          ? t('Ollama answers on 127.0.0.1:11434.')
+          : isInstalled
+            ? t('Start Ollama to download and use models. It runs while devaim is open.')
+            : t('Ollama is not installed. Install it here, or from ollama.com.'),
+      ),
+    );
+    return card;
   }
 
   function addDownloadRow(name: string): DownloadRow {

@@ -4,9 +4,10 @@ import type { SystemGateway } from '#main/shared/infrastructure/system.ts';
 import type { Project } from '#shared/contract';
 import { buildAgentInstructionLines } from '../domain/agent-instructions.ts';
 import { buildConnectors } from '../domain/connectors.ts';
-import { buildLocalProviders } from '../domain/local-models.ts';
+import { LOCAL_PROVIDER_ID, buildLocalProviders } from '../domain/local-models.ts';
 import { type Connector, type ProviderSelection, buildOpencodeConfig } from '../domain/opencode-config.ts';
-import { buildProviderKeyConfig } from '../domain/provider-environment.ts';
+import { buildProviderKeyConfig, filterProviderKeys } from '../domain/provider-environment.ts';
+import { buildProviderPolicies } from '../domain/provider-policies.ts';
 import type { AgentInstructionsFile, ClaudeConfigGateway, LocalModelGateway, OpencodeGateway } from './ports.ts';
 
 export interface AgentConfigDependencies {
@@ -62,7 +63,7 @@ export async function buildSharedConfigContent(dependencies: AgentConfigDependen
 }
 
 type ProviderSelectionDependencies = {
-  settings: Pick<SettingsStore, 'fetchProviderKeys'>;
+  settings: Pick<SettingsStore, 'fetch' | 'fetchProviderKeys'>;
   localModels: Pick<LocalModelGateway, 'baseUrl' | 'isRunning' | 'listModels'>;
 };
 
@@ -71,8 +72,14 @@ export async function buildModelListConfigContent(dependencies: ProviderSelectio
 }
 
 export async function buildProviderSelection({ settings, localModels }: ProviderSelectionDependencies): Promise<ProviderSelection> {
-  const localProviders = (await localModels.isRunning()) ? buildLocalProviders(await localModels.listModels(), localModels.baseUrl) : {};
-  return { providers: { ...localProviders, ...buildProviderKeyConfig(settings.fetchProviderKeys()) }, policies: [] };
+  const { disabledProviderIds } = settings.fetch();
+  const isOllamaOn = !disabledProviderIds.includes(LOCAL_PROVIDER_ID);
+  const localProviders =
+    isOllamaOn && (await localModels.isRunning()) ? buildLocalProviders(await localModels.listModels(), localModels.baseUrl) : {};
+  return {
+    providers: { ...localProviders, ...buildProviderKeyConfig(filterProviderKeys(settings.fetchProviderKeys(), disabledProviderIds)) },
+    policies: buildProviderPolicies(disabledProviderIds),
+  };
 }
 
 function writeAgentInstructions({ settings, agentInstructions, system }: AgentConfigDependencies): string | null {

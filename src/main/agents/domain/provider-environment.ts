@@ -8,26 +8,37 @@ const API_KEY_ENVIRONMENT_VARIABLES: Record<string, string> = {
   deepseek: 'DEEPSEEK_API_KEY',
 };
 const CONFIG_API_KEY_PROVIDER_IDS = ['anthropic'];
+const VERTEX_PROVIDER_ID = 'google-vertex';
 const API_KEY = /^\S{16,512}$/;
 
 export function buildProviderEnvironment({
   vertex,
   apiKeys,
   claudeExecutable,
+  areFreeModelsEnabled,
+  disabledProviderIds,
 }: {
   vertex: { projectId: string; location: string };
   apiKeys: Record<string, string>;
   claudeExecutable: string | null;
+  areFreeModelsEnabled: boolean;
+  disabledProviderIds: string[];
 }): Record<string, string> {
-  const keyVariables = Object.entries(apiKeys).flatMap(([providerId, key]) => {
+  const keyVariables = Object.entries(filterProviderKeys(apiKeys, disabledProviderIds)).flatMap(([providerId, key]) => {
     const variableName = API_KEY_ENVIRONMENT_VARIABLES[providerId];
     return variableName ? [[variableName, key]] : [];
   });
+  const isVertexOn = !disabledProviderIds.includes(VERTEX_PROVIDER_ID);
   return {
-    ...(vertex.projectId && { GOOGLE_VERTEX_PROJECT: vertex.projectId, GOOGLE_VERTEX_LOCATION: vertex.location }),
+    ...(isVertexOn && vertex.projectId && { GOOGLE_VERTEX_PROJECT: vertex.projectId, GOOGLE_VERTEX_LOCATION: vertex.location }),
     ...Object.fromEntries(keyVariables),
     ...(claudeExecutable && { OPENCODE_CLAUDE_PATH: claudeExecutable }),
+    ...(!areFreeModelsEnabled && { OPENCODE_DISABLE_FREE_MODELS: '1' }),
   };
+}
+
+export function filterProviderKeys(apiKeys: Record<string, string>, disabledProviderIds: string[]): Record<string, string> {
+  return Object.fromEntries(Object.entries(apiKeys).filter(([providerId]) => !disabledProviderIds.includes(providerId)));
 }
 
 export function buildProviderKeyConfig(apiKeys: Record<string, string>): Record<string, unknown> {

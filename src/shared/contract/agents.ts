@@ -7,6 +7,14 @@ export interface ModelInfo {
   variants: string[];
 }
 
+export interface ModelList {
+  models: ModelInfo[];
+  areModelsListed: boolean;
+  disabledProviderIds: string[];
+  providerLabels: Record<string, string>;
+  areFreeModelsEnabled: boolean;
+}
+
 export type ConnectorKind = 'mcp' | 'cli';
 
 export interface ConnectorSummary {

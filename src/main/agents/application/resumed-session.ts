@@ -7,7 +7,7 @@ import type { LocalModelGateway, OpencodeGateway } from './ports.ts';
 const SESSION_MODEL_TIMEOUT_MS = 10_000;
 
 interface ResumeDependencies {
-  settings: Pick<SettingsStore, 'fetchProviderKeys'>;
+  settings: Pick<SettingsStore, 'fetch' | 'fetchProviderKeys'>;
   opencode: Pick<OpencodeGateway, 'listModels' | 'updateSessionModel'>;
   localModels: Pick<LocalModelGateway, 'baseUrl' | 'isRunning' | 'listModels'>;
 }

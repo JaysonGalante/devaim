@@ -20,6 +20,7 @@ import {
   listModelProviders,
   logOutOfProvider,
   saveProviderKeyFromClipboard,
+  setProviderEnabled,
   signInToOpenRouter,
 } from './provider-accounts.ts';
 
@@ -28,6 +29,11 @@ delete process.env.CLOUDSDK_CONFIG;
 
 const CLIPBOARD_KEY = 'sk-ant-api03-demo-key-0123456789';
 const NO_LOCAL_MODELS = { baseUrl: 'http://127.0.0.1:11434', isRunning: async () => false, listModels: async () => [] };
+const GROQ_SIGN_IN = {
+  id: 'groq',
+  name: 'Groq',
+  connections: [{ type: 'credential', id: 'cred_groq', label: 'API key', method: 'key' }],
+};
 const CHATGPT_SIGN_IN = {
   id: 'openai',
   name: 'OpenAI',
@@ -141,7 +147,11 @@ describe('fetchProviderEnvironment', () => {
 
     const environment = fetchProviderEnvironment(dependencies);
 
-    assert.deepEqual(environment, { GOOGLE_VERTEX_PROJECT: 'acme-ai', GOOGLE_VERTEX_LOCATION: 'global' });
+    assert.deepEqual(environment, {
+      GOOGLE_VERTEX_PROJECT: 'acme-ai',
+      GOOGLE_VERTEX_LOCATION: 'global',
+      OPENCODE_DISABLE_FREE_MODELS: '1',
+    });
   });
 
   it('gives OpenCode the path of the Claude Code it found', async () => {
@@ -149,8 +159,42 @@ describe('fetchProviderEnvironment', () => {
 
     const environment = fetchProviderEnvironment(dependencies);
 
-    assert.deepEqual(environment, { OPENCODE_CLAUDE_PATH: claudeExecutable });
+    assert.deepEqual(environment, { OPENCODE_CLAUDE_PATH: claudeExecutable, OPENCODE_DISABLE_FREE_MODELS: '1' });
   });
+
+  itParam(
+    'lists ${value.expected} once the user ${value.action}',
+    [
+      {
+        action: 'left the free models of OpenCode off',
+        changes: {},
+        expected: 'no free model',
+        modelIds: ['anthropic/claude-opus-5-5', 'openai/gpt-5'],
+      },
+      {
+        action: 'turned the free models of OpenCode on',
+        changes: { areFreeModelsEnabled: true },
+        expected: 'the free models',
+        modelIds: ['anthropic/claude-opus-5-5', 'openai/gpt-5', 'opencode/big-pickle'],
+      },
+    ],
+    async ({ changes, modelIds }) => {
+      const { dependencies, homedir } = await setUpProviders();
+      dependencies.settings.update(changes);
+      const opencode = createOpencodeCli({
+        binaryPath: path.join(FAKE_BIN_DIRECTORY, 'opencode'),
+        homedir,
+        environment: () => ({ ...fetchProviderEnvironment(dependencies), DEVAIM_FAKE_OPENCODE_FREE_MODELS: '1' }),
+      });
+
+      const models = await opencode.listModels('{}');
+
+      assert.deepEqual(
+        models.map((model) => model.id),
+        modelIds,
+      );
+    },
+  );
 });
 
 describe('saveProviderKeyFromClipboard', () => {
@@ -166,7 +210,7 @@ describe('saveProviderKeyFromClipboard', () => {
         config: configProviders.anthropic,
         environment: fetchProviderEnvironment(dependencies),
       },
-      { connection: 'API key', config: { settings: { apiKey: CLIPBOARD_KEY } }, environment: {} },
+      { connection: 'API key', config: { settings: { apiKey: CLIPBOARD_KEY } }, environment: { OPENCODE_DISABLE_FREE_MODELS: '1' } },
     );
   });
 
@@ -233,5 +277,62 @@ describe('logOutOfProvider', () => {
 
     await assert.rejects(act, /ENOENT/);
     assert.deepEqual(Object.keys(dependencies.settings.fetchProviderKeys()), ['anthropic']);
+  });
+});
+
+describe('setProviderEnabled', () => {
+  it('turns a provider off and keeps its key in the provider list', async () => {
+    const { dependencies } = await setUpProviders();
+    await saveProviderKeyFromClipboard(dependencies, 'anthropic');
+
+    const settings = await setProviderEnabled(dependencies, 'anthropic', false);
+
+    assert.deepEqual(
+      {
+        disabledProviderIds: settings.disabledProviderIds,
+        connection: findConnection(await listModelProviders(dependencies), 'anthropic'),
+      },
+      { disabledProviderIds: ['anthropic'], connection: 'API key' },
+    );
+  });
+
+  it('turns a provider back on', async () => {
+    const { dependencies } = await setUpProviders();
+    await setProviderEnabled(dependencies, 'claude-agent', false);
+    await setProviderEnabled(dependencies, 'ollama', false);
+
+    const settings = await setProviderEnabled(dependencies, 'claude-agent', true);
+
+    assert.deepEqual(settings.disabledProviderIds, ['ollama']);
+  });
+
+  it('turns off a provider that OpenCode holds a sign-in for', async () => {
+    const { dependencies } = await setUpProviders({ opencodeAccounts: [GROQ_SIGN_IN] });
+
+    const settings = await setProviderEnabled(dependencies, 'groq', false);
+
+    assert.deepEqual(settings.disabledProviderIds, ['groq']);
+  });
+
+  it('keeps the saved key of a provider turned off away from OpenCode, and keeps it saved', async () => {
+    const { dependencies } = await setUpProviders();
+    await saveProviderKeyFromClipboard(dependencies, 'anthropic');
+
+    await setProviderEnabled(dependencies, 'anthropic', false);
+
+    const { providers } = await buildProviderSelection({ settings: dependencies.settings, localModels: NO_LOCAL_MODELS });
+    assert.deepEqual(
+      { config: providers.anthropic, savedKeys: Object.keys(dependencies.settings.fetchProviderKeys()) },
+      { config: undefined, savedKeys: ['anthropic'] },
+    );
+  });
+
+  it('refuses to turn off a provider that devaim does not know', async () => {
+    const { dependencies } = await setUpProviders({ opencodeAccounts: [GROQ_SIGN_IN] });
+
+    const act = () => setProviderEnabled(dependencies, 'unknown-provider', false);
+
+    await assert.rejects(act, /devaim does not know the provider unknown-provider/);
+    assert.deepEqual(dependencies.settings.fetch().disabledProviderIds, []);
   });
 });

@@ -1,20 +1,20 @@
 # Paramètres
 
-| Section                 | Ce que vous y faites                                                                                                                                                                                |
-| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Comptes                 | Vérifier vos comptes Claude Code, GitHub et Google. Ajouter vos jetons Figma, Trello et Confluence.                                                                                                 |
-| Fournisseurs de modèles | Connecter Vertex AI avec votre compte Google, utiliser votre offre Claude via Claude Code, vous connecter à ChatGPT, GitHub Copilot ou OpenRouter, ou enregistrer une clé depuis le presse-papiers. |
-| Modèles locaux          | Installer et démarrer Ollama, télécharger un modèle, et supprimer ceux que vous n'utilisez plus.                                                                                                    |
-| Connecteurs             | Voir les serveurs MCP, en ajouter un, vous connecter à un serveur distant, ou ajouter un connecteur de navigateur.                                                                                  |
-| Mémoires                | Lire, modifier, créer et supprimer vos mémoires Claude Code. Les partager avec les agents.                                                                                                          |
-| Historique              | Retrouver et supprimer les sessions d'agent.                                                                                                                                                        |
-| Skills                  | Choisir les skills de chaque type de projet, depuis le dépôt, GitHub ou un plugin Claude Code.                                                                                                      |
-| Notifications           | Choisir les notifications que devaim affiche.                                                                                                                                                       |
-| Langue et agents        | La langue de l'application et des agents, le modèle par défaut, et le mode auto des nouveaux projets.                                                                                               |
-| Apparence               | Le thème de l'application : Système, Sombre ou Clair.                                                                                                                                               |
-| Dépôt                   | Le clone principal, le dossier des worktrees, la branche de base et la commande d'installation.                                                                                                     |
-| Import                  | Récupérer votre configuration Claude Code.                                                                                                                                                          |
-| À propos                | Voir la version de devaim, rechercher une nouvelle version et l'installer.                                                                                                                          |
+| Section                 | Ce que vous y faites                                                                                                                                                                                                                                                       |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Comptes                 | Vérifier vos comptes Claude Code, GitHub et Google. Ajouter vos jetons Figma, Trello et Confluence.                                                                                                                                                                        |
+| Fournisseurs de modèles | Connecter Vertex AI avec votre compte Google, utiliser votre offre Claude via Claude Code, vous connecter à ChatGPT, GitHub Copilot ou OpenRouter, ou enregistrer une clé depuis le presse-papiers. Désactiver un fournisseur, ou activer les modèles gratuits d'OpenCode. |
+| Modèles locaux          | Installer et démarrer Ollama, télécharger un modèle, et supprimer ceux que vous n'utilisez plus.                                                                                                                                                                           |
+| Connecteurs             | Voir les serveurs MCP, en ajouter un, vous connecter à un serveur distant, ou ajouter un connecteur de navigateur.                                                                                                                                                         |
+| Mémoires                | Lire, modifier, créer et supprimer vos mémoires Claude Code. Les partager avec les agents.                                                                                                                                                                                 |
+| Historique              | Retrouver et supprimer les sessions d'agent.                                                                                                                                                                                                                               |
+| Skills                  | Choisir les skills de chaque type de projet, depuis le dépôt, GitHub ou un plugin Claude Code.                                                                                                                                                                             |
+| Notifications           | Choisir les notifications que devaim affiche.                                                                                                                                                                                                                              |
+| Langue et agents        | La langue de l'application et des agents, le modèle par défaut, et le mode auto des nouveaux projets.                                                                                                                                                                      |
+| Apparence               | Le thème de l'application : Système, Sombre ou Clair.                                                                                                                                                                                                                      |
+| Dépôt                   | Le clone principal, le dossier des worktrees, la branche de base et la commande d'installation.                                                                                                                                                                            |
+| Import                  | Récupérer votre configuration Claude Code.                                                                                                                                                                                                                                 |
+| À propos                | Voir la version de devaim, rechercher une nouvelle version et l'installer.                                                                                                                                                                                                 |
 
 ## Connecter un fournisseur de modèles
 
@@ -59,6 +59,20 @@ Une clé d'API Claude enregistrée dans devaim ne sert qu'aux modèles de Claude
 devaim enregistre les clés dans le trousseau du système et ne les affiche jamais. **Déconnecter** supprime la clé.
 
 Une clé d'API Claude est facturée à l'usage. Pour une offre Claude Pro, Max ou Ultra, utilisez plutôt l'abonnement Claude.
+
+### Désactiver un fournisseur
+
+![La carte Claude API désactivée : sa clé reste, et Déconnecter reste utilisable](../images/fr/settings-provider-off.png)
+
+Chaque carte de **Paramètres → Fournisseurs de modèles** a un interrupteur en haut à droite, tout comme la carte **Ollama** de **Paramètres → Modèles locaux**. Désactivez un fournisseur pour que les agents, les revues et les tâches planifiées ne l'utilisent plus, sans perdre sa connexion, sa clé ni son lien avec OpenCode. Réactivez-le pour l'utiliser de nouveau. L'interrupteur s'applique aux agents et aux revues qui démarrent ensuite : redémarrez un agent déjà lancé.
+
+- La carte affiche **Désactivé**, et ses boutons sont estompés, sauf **Déconnecter**.
+- Ses modèles quittent les listes **Modèle** : dans les projets, dans **Paramètres → Langue et agents** et dans les tâches planifiées.
+- Un projet, le modèle par défaut ou une tâche planifiée qui utilise l'un de ses modèles indique « *modèle* est désactivé. Choisissez un autre modèle, ou réactivez _fournisseur_ dans les paramètres ». L'agent d'un tel projet ne démarre pas : choisissez un autre modèle dans l'en-tête du projet, et l'agent démarre dessus. Une exécution planifiée sur un tel modèle ne démarre pas non plus : elle s'affiche en **Échec**, et son **Journal** dit pourquoi.
+
+Une règle `provider.use` dans votre propre config OpenCode, dans la config OpenCode d'un dépôt ou venant de votre organisation l'emporte sur l'interrupteur : OpenCode peut alors encore proposer ce fournisseur aux agents. devaim garde ses modèles hors des listes et garde la clé qu'il a enregistrée pour lui loin d'OpenCode.
+
+**Modèles gratuits d'OpenCode**, en haut de la page, sont désactivés tant que vous ne les activez pas, car ils envoient vos prompts à des tiers. Une fois activés, ils apparaissent dans chaque liste de modèles, même avec un fournisseur connecté, et OpenCode peut en choisir un quand un projet utilise « Par défaut (OpenCode) » : ne les utilisez jamais avec des données de l'entreprise. Tant qu'ils sont désactivés, un projet, le modèle par défaut ou une tâche planifiée sur un modèle gratuit l'indique, comme pour un fournisseur désactivé.
 
 ## Laisser les agents utiliser un navigateur
 
