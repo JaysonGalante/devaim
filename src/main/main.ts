@@ -20,7 +20,7 @@ if (process.env.DEVAIM_USER_DATA) app.setPath('userData', process.env.DEVAIM_USE
 loadLoginShellPath();
 if (process.env.DEVAIM_EXTRA_PATH) process.env.PATH = `${process.env.DEVAIM_EXTRA_PATH}${path.delimiter}${process.env.PATH ?? ''}`;
 
-app.whenReady().then(() => {
+Promise.all([app.whenReady(), waitForStartRelease()]).then(() => {
   if (!app.isPackaged) app.dock?.setIcon(path.join(app.getAppPath(), 'build', 'icon.png'));
   const settings = createAppSettings();
   applyThemeSource(settings.fetchTheme());
@@ -51,6 +51,13 @@ app.whenReady().then(() => {
 });
 
 app.on('window-all-closed', () => app.quit());
+
+function waitForStartRelease(): Promise<void> {
+  if (process.env.DEVAIM_HOLD_START !== '1') return Promise.resolve();
+  const { promise, resolve } = Promise.withResolvers<void>();
+  Object.assign(globalThis, { releaseStart: resolve });
+  return promise;
+}
 
 function createMainWindow(): BrowserWindow {
   const window = new BrowserWindow({

@@ -13,7 +13,6 @@ import { killProcessTree } from './process-tree.ts';
 
 const APP_DIRECTORY = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const ELECTRON_PATH = createRequire(import.meta.url)('electron') as string;
-const FIRST_WINDOW_RECORDER = path.join(path.dirname(fileURLToPath(import.meta.url)), 'record-first-window.cjs');
 const WINDOW_SIZE = { width: 1440, height: 900 };
 const STEP_TIMEOUT_MS = 15_000;
 const CLOSE_TIMEOUT_MS = 5_000;
@@ -144,11 +143,23 @@ async function startApp({
   const packagedExecutable = process.env.DEVAIM_E2E_EXECUTABLE;
   const app = await electron.launch({
     executablePath: packagedExecutable ?? ELECTRON_PATH,
-    args: ['-r', FIRST_WINDOW_RECORDER, '--use-mock-keychain', ...(packagedExecutable ? [] : [APP_DIRECTORY])],
+    args: ['--use-mock-keychain', ...(packagedExecutable ? [] : [APP_DIRECTORY])],
     colorScheme: null,
-    env: environmentVariables,
+    env: { ...environmentVariables, DEVAIM_HOLD_START: '1' },
   });
   try {
+    await app.evaluate(
+      ({ app: electronApp }) =>
+        new Promise<void>((resolve) => {
+          electronApp.once('browser-window-created', (_event, window) => {
+            window.webContents.once('did-start-loading', () => {
+              Object.assign(globalThis, { firstWindowBackground: window.getBackgroundColor() });
+            });
+            resolve();
+          });
+          (globalThis as unknown as { releaseStart(): void }).releaseStart();
+        }),
+    );
     await app.evaluate(
       ({ BrowserWindow }, { width, height }) => BrowserWindow.getAllWindows()[0]?.setContentSize(width, height),
       WINDOW_SIZE,
