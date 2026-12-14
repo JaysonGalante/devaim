@@ -1,3 +1,4 @@
+import type { Locator } from 'playwright';
 import type { DevaimSession } from './launch-devaim.ts';
 
 export async function createProjectFromAssignedIssue(
@@ -38,6 +39,13 @@ export async function startNewProject({ page, t }: DevaimSession): Promise<void>
 }
 
 export async function startAgentAndHangupProofShell(devaim: DevaimSession): Promise<void> {
+  const shellRows = await startAgentAndShell(devaim);
+  await devaim.page.keyboard.type("trap '' HUP; printf 'hangup %s\\n' ignored; sleep 60");
+  await devaim.page.keyboard.press('Enter');
+  await shellRows.getByText(/^hangup ignored\s*$/).waitFor();
+}
+
+export async function startAgentAndShell(devaim: DevaimSession): Promise<Locator> {
   const { page } = devaim;
   await startNewProject(devaim);
   await createProjectFromAssignedIssue(devaim, { issueTitle: 'Bulk unlock of path steps', typeLabel: 'Feature implementation' });
@@ -45,9 +53,7 @@ export async function startAgentAndHangupProofShell(devaim: DevaimSession): Prom
   await page.getByRole('tab', { name: 'Shell' }).click();
   const shellRows = page.getByRole('tabpanel').locator('.xterm-rows');
   await shellRows.getByText(/\S/).first().waitFor();
-  await page.keyboard.type("trap '' HUP; printf 'hangup %s\\n' ignored; sleep 60");
-  await page.keyboard.press('Enter');
-  await shellRows.getByText(/^hangup ignored\s*$/).waitFor();
+  return shellRows;
 }
 
 export async function createFolder(devaim: DevaimSession, { name, parentName }: { name: string; parentName?: string }): Promise<void> {

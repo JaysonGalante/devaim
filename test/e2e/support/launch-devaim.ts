@@ -9,14 +9,33 @@ import { FAKE_BIN_DIRECTORY } from '#test-support/fake-binaries.ts';
 import { installFakeClaudeCode, signInToFakeClaudeCode } from '#test-support/fake-claude-code.ts';
 import { type RecordedGhCall, readRecordedGhCalls } from '#test-support/fake-gh-calls.ts';
 import { type FakeServices, VALID_TOKEN, startFakeServices } from '#test-support/fake-services.ts';
-import { createDemoRepository, createUnmanagedTemporaryDirectory, removeTemporaryDirectory } from '#test-support/temporary.ts';
-import { killProcessTree } from './process-tree.ts';
+import { createDemoRepository } from '#test-support/temporary.ts';
+import { buildAllowedProgramLocations } from './allowed-programs.ts';
+import { createIsolatedPathDirectories, findForeignPathDirectories, writeLoginProfiles } from './isolated-path.ts';
+import { endProcesses, killProcessTree } from './process-tree.ts';
+import { createRunDirectory, removeRunDirectory } from './run-directory.ts';
+import { RUN_MARKER_VARIABLE, type RunProcess, buildRunMarkerArgument, findForeignPrograms, listRunProcesses } from './run-processes.ts';
 
 const APP_DIRECTORY = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const ELECTRON_PATH = createRequire(import.meta.url)('electron') as string;
 const WINDOW_SIZE = { width: 1440, height: 900 };
 const STEP_TIMEOUT_MS = 15_000;
 const CLOSE_TIMEOUT_MS = 5_000;
+const SYSTEM_SHELL = process.platform === 'darwin' ? '/bin/zsh' : '/bin/bash';
+const INHERITED_VARIABLES = [
+  'TMPDIR',
+  'TZ',
+  'LANG',
+  'USER',
+  'LOGNAME',
+  '__CF_USER_TEXT_ENCODING',
+  'DISPLAY',
+  'WAYLAND_DISPLAY',
+  'XAUTHORITY',
+  'XDG_RUNTIME_DIR',
+  'DBUS_SESSION_BUS_ADDRESS',
+  'ELECTRON_ENABLE_LOGGING',
+];
 
 export interface DevaimSession {
   app: ElectronApplication;
@@ -45,7 +64,7 @@ export async function launchDevaim({
   environment?: Record<string, string>;
   claudeCode?: 'missing' | 'signed-out' | 'signed-in';
 } = {}): Promise<DevaimSession> {
-  const root = createUnmanagedTemporaryDirectory('devaim-e2e-');
+  const root = await createRunDirectory();
   const services = await startFakeServices();
   const { repoPath, worktreeDir } = createDemoRepository(root);
   const userDataPath = path.join(root, 'user-data');
@@ -72,14 +91,11 @@ export async function launchDevaim({
     }),
   );
   for (const [fileName, data] of Object.entries(userDataFiles)) fs.writeFileSync(path.join(userDataPath, fileName), JSON.stringify(data));
-  const {
-    OPENCODE_CONFIG_DIR: _opencodeConfigDirectory,
-    ANTHROPIC_API_KEY: _anthropicApiKey,
-    ANTHROPIC_AUTH_TOKEN: _anthropicAuthToken,
-    ...inheritedVariables
-  } = process.env;
+  const pathDirectories = createIsolatedPathDirectories(root);
   const environmentVariables = {
-    ...inheritedVariables,
+    ...pickInheritedVariables(),
+    PATH: pathDirectories.join(path.delimiter),
+    SHELL: SYSTEM_SHELL,
     HOME: homePath,
     XDG_CONFIG_HOME: path.join(homePath, '.config'),
     XDG_DATA_HOME: path.join(homePath, '.local', 'share'),
@@ -87,8 +103,9 @@ export async function launchDevaim({
     XDG_CACHE_HOME: path.join(homePath, '.cache'),
     DEVAIM_HEADLESS: process.env.DEVAIM_E2E_HEADED === '1' ? '' : '1',
     DEVAIM_USER_DATA: userDataPath,
+    DEVAIM_KEEP_PATH: '1',
+    [RUN_MARKER_VARIABLE]: root,
     DEVAIM_OPENCODE_BIN: path.join(FAKE_BIN_DIRECTORY, 'opencode'),
-    DEVAIM_EXTRA_PATH: FAKE_BIN_DIRECTORY,
     DEVAIM_TRELLO_API_URL: services.trelloUrl,
     DEVAIM_FIGMA_API_URL: services.figmaUrl,
     TRELLO_TOKEN: VALID_TOKEN,
@@ -96,18 +113,21 @@ export async function launchDevaim({
     FIGMA_TOKEN: VALID_TOKEN,
     DEVAIM_OPENROUTER_URL: services.openRouterUrl,
     DEVAIM_OLLAMA_URL: services.ollamaUrl,
+    OPENCODE_CONFIG: writeLocalModelServersConfig(root, services),
+    OPENCODE_DISABLE_MODELS_FETCH: '1',
+    OPENCODE_DISABLE_AUTOUPDATE: '1',
     DEVAIM_FAKE_GH_RECORD: ghRecordPath,
     DEVAIM_CLAUDE_BIN: path.join(homePath, '.local', 'bin', 'claude'),
     DEVAIM_CLAUDE_INSTALLER_URL: services.claudeInstallerUrl,
     DEVAIM_FAKE_CLAUDE_LOGIN: claudeLoginPath,
     ...environment,
   };
+  writeLoginProfiles(homePath, environmentVariables.PATH);
   let launchedApp: { app: ElectronApplication; page: Page };
   try {
-    launchedApp = await startApp({ language, environmentVariables });
+    launchedApp = await startApp({ root, language, environmentVariables, pathDirectories });
   } catch (error) {
-    await services.close();
-    removeTemporaryDirectory(root);
+    await runEveryStep([() => services.close(), () => removeRunDirectory(root)]);
     throw error;
   }
   const t = (text: string, params?: TranslationParams) => translate(language, text, params);
@@ -132,7 +152,7 @@ export async function launchDevaim({
     listRecordedGhCalls: () => readRecordedGhCalls(ghRecordPath),
     async restart() {
       const { hasQuitInTime } = await closeApp(session.app);
-      Object.assign(session, await startApp({ language, environmentVariables }));
+      Object.assign(session, await startApp({ root, language, environmentVariables, pathDirectories }));
       return { hasQuitInTime };
     },
     close(options) {
@@ -143,30 +163,77 @@ export async function launchDevaim({
   return session;
 
   async function closeSession({ timeoutMs }: { timeoutMs?: number } = {}) {
-    try {
-      return await closeApp(session.app, timeoutMs);
-    } finally {
-      await services.close();
-      removeTemporaryDirectory(root);
-    }
+    let runProcesses: RunProcess[] = [];
+    let closeResult = { hasQuitInTime: false };
+    await runEveryStep([
+      () => {
+        runProcesses = listRunProcesses(root);
+        assertOnlyFakesRan(runProcesses, root);
+      },
+      async () => {
+        closeResult = await closeApp(session.app, timeoutMs);
+      },
+      () => endProcesses(runProcesses.map(({ processId }) => processId)),
+      () => services.close(),
+      () => removeRunDirectory(root),
+    ]);
+    return closeResult;
   }
 }
 
+async function runEveryStep(steps: Array<() => unknown>): Promise<void> {
+  const errors: unknown[] = [];
+  for (const step of steps) {
+    try {
+      await step();
+    } catch (error) {
+      errors.push(error);
+    }
+  }
+  if (errors.length === 1) throw errors[0];
+  if (errors.length > 1) throw new AggregateError(errors, 'Several steps of closing devaim failed.');
+}
+
+function assertOnlyFakesRan(runProcesses: RunProcess[], root: string): void {
+  const foreignPrograms = findForeignPrograms(runProcesses, buildAllowedProgramLocations(root));
+  if (foreignPrograms.length > 0) throw new Error(`devaim ran tools from outside the fakes: ${foreignPrograms.join(', ')}.`);
+}
+
+function pickInheritedVariables() {
+  return Object.fromEntries(Object.entries(process.env).filter(([name]) => INHERITED_VARIABLES.includes(name) || name.startsWith('LC_')));
+}
+
+function writeLocalModelServersConfig(root: string, services: FakeServices): string {
+  const configPath = path.join(root, 'opencode.json');
+  const providers = {
+    ollama: { settings: { baseURL: `${services.ollamaUrl}/v1` } },
+    lmstudio: { settings: { baseURL: `${services.lmStudioUrl}/v1` } },
+  };
+  fs.writeFileSync(configPath, JSON.stringify({ providers }));
+  return configPath;
+}
+
 async function startApp({
+  root,
   language,
   environmentVariables,
+  pathDirectories,
 }: {
+  root: string;
   language: Language;
   environmentVariables: Record<string, string>;
+  pathDirectories: string[];
 }): Promise<{ app: ElectronApplication; page: Page }> {
   const packagedExecutable = process.env.DEVAIM_E2E_EXECUTABLE;
   const app = await electron.launch({
-    executablePath: packagedExecutable ?? ELECTRON_PATH,
-    args: ['--use-mock-keychain', ...(packagedExecutable ? [] : [APP_DIRECTORY])],
+    executablePath: packagedExecutable ? path.resolve(packagedExecutable) : ELECTRON_PATH,
+    cwd: root,
+    args: ['--use-mock-keychain', buildRunMarkerArgument(root), ...(packagedExecutable ? [] : [APP_DIRECTORY])],
     colorScheme: null,
     env: { ...environmentVariables, DEVAIM_HOLD_START: '1' },
   });
   try {
+    await assertIsolatedPath(app, pathDirectories);
     await app.evaluate(
       ({ app: electronApp }) =>
         new Promise<void>((resolve) => {
@@ -209,6 +276,12 @@ async function startApp({
     await closeApp(app).catch(() => {});
     throw error;
   }
+}
+
+async function assertIsolatedPath(app: ElectronApplication, allowedDirectories: string[]): Promise<void> {
+  const foreignDirectories = findForeignPathDirectories(await app.evaluate(() => process.env.PATH ?? ''), allowedDirectories);
+  if (foreignDirectories.length > 0)
+    throw new Error(`devaim would run tools from outside the fakes: its PATH holds ${foreignDirectories.join(', ')}.`);
 }
 
 async function closeApp(app: ElectronApplication, timeoutMs = CLOSE_TIMEOUT_MS) {

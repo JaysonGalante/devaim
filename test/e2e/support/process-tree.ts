@@ -1,4 +1,4 @@
-import { type ChildProcess, execFileSync } from 'node:child_process';
+import { type ChildProcess, execFileSync, spawnSync } from 'node:child_process';
 
 const EXIT_POLL_MS = 50;
 const EXIT_TIMEOUT_MS = 5_000;
@@ -7,6 +7,12 @@ export async function killProcessTree(rootProcess: ChildProcess): Promise<void> 
   const processIds = freezeProcessTree(rootProcess);
   for (const processId of processIds) sendSignal(processId, 'SIGKILL');
   await waitForExit(processIds);
+}
+
+export async function endProcesses(processIds: number[]): Promise<void> {
+  const runningIds = processIds.filter(isProcessAlive);
+  for (const processId of runningIds) sendSignal(processId, 'SIGKILL');
+  await waitForExit(runningIds);
 }
 
 export function listProcessTree({ pid }: ChildProcess): number[] {
@@ -24,6 +30,11 @@ export function isProcessAlive(processId: number): boolean {
   } catch (error) {
     return (error as NodeJS.ErrnoException).code === 'EPERM';
   }
+}
+
+export function readProcessStart(processId: number): string | null {
+  const { stdout } = spawnSync('ps', ['-o', 'lstart=', '-p', String(processId)], { encoding: 'utf8' });
+  return stdout?.trim() || null;
 }
 
 function freezeProcessTree(rootProcess: ChildProcess) {

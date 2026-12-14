@@ -21,8 +21,7 @@ const isHeadless = process.env.DEVAIM_HEADLESS === '1';
 app.setName('devaim');
 if (isHeadless) app.dock?.hide();
 if (process.env.DEVAIM_USER_DATA) app.setPath('userData', process.env.DEVAIM_USER_DATA);
-loadLoginShellPath();
-if (process.env.DEVAIM_EXTRA_PATH) process.env.PATH = `${process.env.DEVAIM_EXTRA_PATH}${path.delimiter}${process.env.PATH ?? ''}`;
+if (process.env.DEVAIM_KEEP_PATH !== '1') loadLoginShellPath();
 
 Promise.all([app.whenReady(), waitForStartRelease()]).then(() => {
   if (!app.isPackaged) app.dock?.setIcon(path.join(app.getAppPath(), 'build', 'icon.png'));

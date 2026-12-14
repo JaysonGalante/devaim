@@ -21,6 +21,7 @@ export interface FakeServices {
   figmaUrl: string;
   openRouterUrl: string;
   ollamaUrl: string;
+  lmStudioUrl: string;
   claudeInstallerUrl: string;
   confluencePages: Map<string, FakeConfluencePage>;
   close(): Promise<void>;
@@ -200,6 +201,8 @@ export async function startFakeServices(): Promise<FakeServices> {
       return;
     }
 
+    if (url.pathname === '/lmstudio/api/v1/models') return send(200, { models: [] });
+
     if (url.pathname.startsWith('/figma-images/')) {
       const frameId = decodeURIComponent(url.pathname.slice('/figma-images/'.length, -'.svg'.length));
       const frame = FIGMA_PAGES.flatMap((page) => page.frames).find((candidate) => candidate.id === frameId);
@@ -216,6 +219,7 @@ export async function startFakeServices(): Promise<FakeServices> {
     figmaUrl: `${baseUrl}/figma/v1`,
     openRouterUrl: `${baseUrl}/openrouter`,
     ollamaUrl: `${baseUrl}/ollama`,
+    lmStudioUrl: `${baseUrl}/lmstudio`,
     claudeInstallerUrl: `${baseUrl}/claude/install.sh`,
     confluencePages,
     close: () =>
