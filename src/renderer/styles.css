@@ -830,6 +830,39 @@ p {
 .fix-actions {
   display: flex;
   justify-content: flex-end;
+  gap: 8px;
+}
+
+.fix-details > :first-child {
+  margin-top: 0;
+}
+
+.fix-details h2 {
+  font-size: 16px;
+}
+
+.fix-details h3 {
+  font-size: 15px;
+}
+
+.fix-details h4,
+.fix-details h5,
+.fix-details h6 {
+  margin: 14px 0 6px;
+  font-weight: 600;
+}
+
+.fix-details h4 {
+  font-size: 14px;
+}
+
+.fix-details h5,
+.fix-details h6 {
+  font-size: 13px;
+}
+
+.fix-details code {
+  background: var(--bg-input);
 }
 
 .connector-list,

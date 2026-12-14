@@ -7,6 +7,7 @@ export function openModal<Result>(
 ): Promise<Result | null> {
   return new Promise((resolve) => {
     let result: Result | null = null;
+    const opener = document.activeElement;
     const dialog = h('dialog', { class: `dialog dialog-${size}`, 'aria-label': label });
     const close = (value: Result | null) => {
       result = value;
@@ -15,9 +16,16 @@ export function openModal<Result>(
     dialog.append(build(close));
     dialog.addEventListener('close', () => {
       dialog.remove();
+      focusRebuiltOpener(opener);
       resolve(result);
     });
     document.body.append(dialog);
     dialog.showModal();
   });
+}
+
+function focusRebuiltOpener(opener: Element | null): void {
+  if (!(opener instanceof HTMLElement) || opener.isConnected || !opener.dataset.focusKey) return;
+  const copies = document.querySelectorAll<HTMLElement>(`[data-focus-key="${CSS.escape(opener.dataset.focusKey)}"]`);
+  [...copies].find((copy) => copy.checkVisibility())?.focus();
 }

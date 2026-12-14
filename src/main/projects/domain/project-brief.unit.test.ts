@@ -14,6 +14,22 @@ describe('buildProjectBrief', () => {
     assert.match(brief, /\.devaim\/investigation-status\.json/);
   });
 
+  it('asks a bug investigation to fill the Markdown details of each fix', () => {
+    const project = generateProject({ type: 'bug' });
+
+    const brief = buildProjectBrief(project, { skills: [] });
+
+    assert.match(brief, /- `details`: fill it for each fix, in Markdown: the files to change, the steps, the tests and the trade-offs\./);
+  });
+
+  it('shows the details of a fix in the status file example of a bug investigation', () => {
+    const project = generateProject({ type: 'bug' });
+
+    const brief = buildProjectBrief(project, { skills: [] });
+
+    assert.match(brief, /"details": "## Files to change\\n\\n- `path\/to\/file\.ts`: what changes\./);
+  });
+
   itParam(
     'lists the skills of a ${value.type} project with their paths, and the missing ones',
     [{ type: 'bug' }, { type: 'dri' }, { type: 'free' }] as const,

@@ -1,17 +1,33 @@
-import { type InvestigationStatus, parseInvestigationStatus, watchAgentStatus } from '#renderer/shared/agent-status.ts';
+import {
+  type InvestigationFix,
+  type InvestigationStatus,
+  parseInvestigationStatus,
+  watchAgentStatus,
+} from '#renderer/shared/agent-status.ts';
 import { devaim } from '#renderer/shared/api.ts';
-import { type Tone, buildButton, buildCard, buildErrorText, buildMutedText, buildPill, h, setChildren } from '#renderer/shared/dom.ts';
-import { capitalize, formatError, formatRelativeTime } from '#renderer/shared/format.ts';
+import {
+  type Tone,
+  buildButton,
+  buildCard,
+  buildErrorText,
+  buildMutedText,
+  buildPill,
+  h,
+  setChildren,
+  setChildrenKeepingFocus,
+} from '#renderer/shared/dom.ts';
+import { formatError, formatRelativeTime } from '#renderer/shared/format.ts';
 import { t } from '#renderer/shared/i18n.ts';
 import type { Panel } from '#renderer/shared/panel.ts';
 import type { ConnectorSummary, Project } from '#shared/contract';
+import { openFixDetailsDialog } from './fix-details-dialog.ts';
+import { buildFixPills, buildImplementButton } from './fix-elements.ts';
 
 const CONFIDENCE_LEVELS: Array<{ min: number; label: string; tone: Tone }> = [
   { min: 75, label: t('High'), tone: 'success' },
   { min: 40, label: t('Medium'), tone: 'warning' },
   { min: 0, label: t('Low'), tone: 'danger' },
 ];
-const RISK_TONES: Record<string, Tone> = { low: 'success', medium: 'warning', high: 'danger' };
 
 export function createBugDashboard(initialProject: Project, { onAgentSettingsChange }: { onAgentSettingsChange(): void }): Panel {
   let project = initialProject;
@@ -47,7 +63,7 @@ export function createBugDashboard(initialProject: Project, { onAgentSettingsCha
 
   function renderFixes(): void {
     const fixes = status?.fixes ?? [];
-    setChildren(
+    setChildrenKeepingFocus(
       fixesArea,
       buildCard(
         { title: t('Possible fixes'), count: fixes.length > 0 ? fixes.length : null },
@@ -59,7 +75,7 @@ export function createBugDashboard(initialProject: Project, { onAgentSettingsCha
     );
   }
 
-  function buildFixCard(fix: InvestigationStatus['fixes'][number]): HTMLElement {
+  function buildFixCard(fix: InvestigationFix): HTMLElement {
     const isChosen = fix.id === project.chosenFixId;
     return h(
       'article',
@@ -68,23 +84,37 @@ export function createBugDashboard(initialProject: Project, { onAgentSettingsCha
         'div',
         { class: 'fix-header' },
         h('h4', { class: 'fix-title' }, fix.title),
-        fix.effort ? buildPill(t('Effort {effort}', { effort: fix.effort })) : null,
-        fix.risk ? buildPill(t(`${capitalize(fix.risk)} risk`), RISK_TONES[fix.risk] ?? 'neutral') : null,
+        buildFixPills(fix),
         isChosen ? buildPill(t('Chosen'), 'accent') : null,
       ),
       fix.summary ? h('p', {}, fix.summary) : null,
       h(
         'div',
         { class: 'fix-actions' },
-        buildButton(isChosen ? t('Send to the agent again') : t('Implement this fix'), () => implementFix(fix), {
-          variant: isChosen ? 'quiet' : 'primary',
+        buildButton(t('Details'), () => showFixDetails(fix), {
+          variant: 'quiet',
           size: 'regular',
+          ariaLabel: t('Details of {title}', { title: fix.title }),
+          focusKey: `${fix.id}:details`,
         }),
+        buildImplementButton({ isChosen, onClick: () => implementFix(fix), focusKey: `${fix.id}:implement` }),
       ),
     );
   }
 
-  async function implementFix(fix: InvestigationStatus['fixes'][number]): Promise<void> {
+  async function showFixDetails(fix: InvestigationFix): Promise<void> {
+    const choice = await openFixDetailsDialog(fix, { isChosen: fix.id === project.chosenFixId });
+    if (choice !== 'implement') return;
+    const currentFix = status?.fixes.find((candidate) => candidate.id === fix.id);
+    if (currentFix) {
+      await implementFix(currentFix);
+      return;
+    }
+    fixError = t('The agent removed this fix. Pick another one.');
+    renderFixes();
+  }
+
+  async function implementFix(fix: InvestigationFix): Promise<void> {
     fixError = null;
     try {
       await devaim.sendToAgent(project.id, buildFixMessage(fix));
@@ -184,6 +214,6 @@ function buildConfidenceCard(status: InvestigationStatus | null): HTMLElement {
   );
 }
 
-function buildFixMessage(fix: InvestigationStatus['fixes'][number]): string {
+function buildFixMessage(fix: InvestigationFix): string {
   return `Implement the fix "${fix.title}" (id ${fix.id}) from .devaim/investigation-status.json. First say in a few lines what you will change. Then make the change, with a test that fails without the fix.`;
 }

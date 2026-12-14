@@ -58,6 +58,8 @@ function buildBugBrief(skills: BriefSkill[]): string[] {
           id: 'short-kebab-case-id',
           title: 'Short title',
           summary: 'What the fix changes, and why it solves the bug.',
+          details:
+            '## Files to change\n\n- `path/to/file.ts`: what changes.\n\n## Steps\n\n1. The first step.\n\n## Tests\n\n- The test that fails without the fix.\n\n## Trade-offs\n\n- What the fix costs or leaves out.',
           effort: 'S',
           risk: 'low',
         },
@@ -66,6 +68,7 @@ function buildBugBrief(skills: BriefSkill[]): string[] {
     }),
     '- `confidence`: from 0 to 100, how sure you are of the root cause.',
     '- `effort`: `S`, `M` or `L`. `risk`: `low`, `medium` or `high`.',
+    '- `details`: fill it for each fix, in Markdown: the files to change, the steps, the tests and the trade-offs. I read it before I pick a fix.',
     '- Write the whole file each time, as valid JSON.',
   ];
 }

@@ -5,8 +5,17 @@ export interface InvestigationStatus {
   confidence: number | null;
   confidenceReason: string;
   rootCause: string;
-  fixes: Array<{ id: string; title: string; summary: string; effort: string; risk: string }>;
+  fixes: InvestigationFix[];
   updatedAt: string | null;
+}
+
+export interface InvestigationFix {
+  id: string;
+  title: string;
+  summary: string;
+  effort: string;
+  risk: string;
+  details: string;
 }
 
 export type SpecStatus = 'filled' | 'partial' | 'missing';
@@ -57,6 +66,7 @@ export function parseInvestigationStatus(content: string): InvestigationStatus {
       summary: toText(fix.summary),
       effort: toText(fix.effort).toUpperCase(),
       risk: toText(fix.risk).toLowerCase(),
+      details: typeof fix.details === 'string' ? fix.details : '',
     })),
     updatedAt: toText(status.updatedAt) || null,
   };

@@ -14,6 +14,7 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 - Vertex AI as the recommended model provider: install the Google Cloud CLI, sign in with your Google account and choose the project, with no key to copy. The agents, reviews and scheduled tasks get the project and region.
 - Browser sign-in for ChatGPT, GitHub Copilot and OpenRouter. devaim runs the OpenRouter sign-in itself and saves the key it receives.
 - **Get a key** and **Paste key from clipboard** for the providers that only give keys. The keys stay in the macOS keychain and devaim never shows them.
+- **Details** on each fix of a bug investigation: the files to change, the steps, the tests and the trade-offs that the agent wrote, with **Implement this fix** at the bottom.
 
 ### Fixed
 

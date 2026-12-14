@@ -1,9 +1,21 @@
 import DOMPurify from 'dompurify';
-import { marked } from 'marked';
+import { type Tokens, marked } from 'marked';
 import { devaim } from './api.ts';
 
-export function renderMarkdown(element: HTMLElement, markdown: string | null): void {
-  element.innerHTML = DOMPurify.sanitize(marked.parse(markdown ?? '', { async: false, gfm: true }) as string);
+const DEEPEST_HEADING_DEPTH = 6;
+
+export function renderMarkdown(
+  element: HTMLElement,
+  markdown: string | null,
+  { headingOffset = 0 }: { headingOffset?: number } = {},
+): void {
+  const tokens = marked.lexer(markdown ?? '', { gfm: true });
+  marked.walkTokens(tokens, (token) => {
+    if (token.type !== 'heading') return;
+    const heading = token as Tokens.Heading;
+    heading.depth = Math.min(heading.depth + headingOffset, DEEPEST_HEADING_DEPTH);
+  });
+  element.innerHTML = DOMPurify.sanitize(marked.parser(tokens, { gfm: true }));
 }
 
 export function routeLinksToBrowser(element: HTMLElement): void {
