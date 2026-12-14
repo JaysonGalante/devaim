@@ -4,6 +4,8 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-14
+
 ### Added
 
 - In the **Review** tab, the report of the **Functional review** shows as a page with its screenshots, and **Edit** opens it in the editor, which saves the images you paste next to the report. **Publish on the issue** posts it as a comment on the GitHub issue, after you confirm, with its screenshots uploaded to the `devaim-reviews` branch so that they show on GitHub. **Update the comment** then edits that comment.
@@ -57,4 +59,5 @@ First release.
 - Help pages with walkthroughs and screenshots, in the app and in `docs/help`.
 - A macOS DMG for Apple silicon. It is not signed or notarized yet.
 
+[0.2.0]: ../../releases/tag/v0.2.0
 [0.1.0]: ../../releases/tag/v0.1.0
