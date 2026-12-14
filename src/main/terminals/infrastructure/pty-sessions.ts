@@ -11,6 +11,7 @@ interface Session {
   launchId: number;
   output: string;
   process: pty.IPty;
+  isStoppedByDevaim: boolean;
 }
 
 export function createPtySessions(): TerminalSessions & { close(): Promise<void> } {
@@ -23,6 +24,7 @@ export function createPtySessions(): TerminalSessions & { close(): Promise<void>
     const session = sessions.get(sessionId);
     if (!session) return;
     sessions.delete(sessionId);
+    session.isStoppedByDevaim = true;
     const ending = endTerminal(session.process);
     endings.add(ending);
     await ending;
@@ -45,6 +47,7 @@ export function createPtySessions(): TerminalSessions & { close(): Promise<void>
           cwd,
           env: { ...process.env, ...env, TERM: 'xterm-256color', COLORTERM: 'truecolor', TERM_PROGRAM: 'devaim' } as Record<string, string>,
         }),
+        isStoppedByDevaim: false,
       };
       sessions.set(sessionId, session);
       session.process.onData((data) => {
@@ -53,7 +56,7 @@ export function createPtySessions(): TerminalSessions & { close(): Promise<void>
       });
       session.process.onExit(({ exitCode }) => {
         if (sessions.get(sessionId) === session) sessions.delete(sessionId);
-        onExit(session.launchId, exitCode);
+        onExit(session.launchId, { exitCode, isStoppedByDevaim: session.isStoppedByDevaim });
       });
       return { launchId: session.launchId, replay: '' };
     },

@@ -2,9 +2,14 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { after, describe, it } from 'node:test';
+import type { InvokeApi } from '#shared/contract';
 import { runGit } from '#test-support/temporary.ts';
 import { type DevaimSession, launchDevaim } from './support/launch-devaim.ts';
 import { createProjectFromAssignedIssue, createProjectFromTitle, findSidebarProject, startNewProject } from './support/project-steps.ts';
+
+const SETUP_PROJECT_TITLE = 'Spike on the setup';
+const SETUP_STARTED_OUTPUT = 'setup started';
+const RUNNING_SETUP_COMMAND = `printf '${SETUP_STARTED_OUTPUT}\\n'; sleep 60`;
 
 describe('projects', () => {
   it('creates a bug investigation from an issue assigned to the user, in its own worktree', async () => {
@@ -121,10 +126,41 @@ describe('projects', () => {
     assert.equal(await dialog.getByLabel('Branch', { exact: true }).inputValue(), 'dev');
     assert.equal(await dialog.getByRole('button', { name: 'Create project' }).isDisabled(), true);
   });
+
+  it('runs the setup again at the next start when devaim quits during it, with the project neither ready nor failed', async () => {
+    const devaim = await launchDevaim({ settings: { setupCommand: RUNNING_SETUP_COMMAND } });
+    after(() => devaim.close());
+    await startNewProject(devaim);
+    await createProjectFromTitle(devaim, { title: SETUP_PROJECT_TITLE });
+    await findSetupOutput(devaim).waitFor();
+
+    const { hasQuitInTime } = await devaim.restart();
+
+    assert.deepEqual(
+      {
+        hasQuitInTime,
+        status: devaim.fetchProjectByTitle(SETUP_PROJECT_TITLE).status,
+        notificationTitles: await listNotificationTitles(devaim),
+      },
+      { hasQuitInTime: true, status: 'setting-up', notificationTitles: [] },
+    );
+    await findSetupOutput(devaim).waitFor();
+  });
 });
 
 async function readDocumentTabs({ page }: DevaimSession): Promise<string[]> {
   const tabList = page.getByRole('tablist', { name: 'Documents' });
   await tabList.getByRole('tab', { name: 'Git tree' }).waitFor();
   return tabList.getByRole('tab').allInnerTexts();
+}
+
+function findSetupOutput({ page }: DevaimSession) {
+  return page.getByRole('tabpanel', { name: 'Setup' }).locator('.xterm-rows').getByText(SETUP_STARTED_OUTPUT);
+}
+
+function listNotificationTitles({ page }: DevaimSession): Promise<string[]> {
+  return page.evaluate(async () => {
+    const notifications = await (window as unknown as { devaim: InvokeApi }).devaim.listNotifications();
+    return notifications.map(({ title }) => title.key);
+  });
 }

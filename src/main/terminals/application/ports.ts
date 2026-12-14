@@ -4,7 +4,10 @@ export interface TerminalSessions {
   start(
     sessionId: string,
     launch: TerminalLaunch & { cols: number; rows: number },
-    handlers: { onData(launchId: number, data: string): void; onExit(launchId: number, exitCode: number): void },
+    handlers: {
+      onData(launchId: number, data: string): void;
+      onExit(launchId: number, exit: { exitCode: number; isStoppedByDevaim: boolean }): void;
+    },
   ): { launchId: number; replay: string };
   attach(sessionId: string, cols: number, rows: number): { launchId: number; replay: string };
   isRunning(sessionId: string): boolean;

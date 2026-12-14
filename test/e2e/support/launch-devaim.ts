@@ -28,7 +28,7 @@ export interface DevaimSession {
   fetchProject(issueNumber: number): Project;
   fetchProjectByTitle(title: string): Project;
   listRecordedGhCalls(): RecordedGhCall[];
-  restart(): Promise<void>;
+  restart(): Promise<{ hasQuitInTime: boolean }>;
   close(options?: { timeoutMs?: number }): Promise<{ hasQuitInTime: boolean }>;
 }
 
@@ -113,8 +113,9 @@ export async function launchDevaim({
     },
     listRecordedGhCalls: () => readRecordedGhCalls(ghRecordPath),
     async restart() {
-      await closeApp(session.app);
+      const { hasQuitInTime } = await closeApp(session.app);
       Object.assign(session, await startApp({ language, environmentVariables }));
+      return { hasQuitInTime };
     },
     close(options) {
       closing ??= closeSession(options);

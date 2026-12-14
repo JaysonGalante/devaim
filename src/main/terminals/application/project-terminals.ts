@@ -39,9 +39,9 @@ export async function startTerminal(
     { ...launch, cols, rows },
     {
       onData: (launchId, data) => dependencies.notify('terminalData', { sessionId, launchId, data }),
-      onExit: (launchId, exitCode) => {
+      onExit: (launchId, { exitCode, isStoppedByDevaim }) => {
         dependencies.notify('terminalExit', { sessionId, launchId, exitCode });
-        if (project && kind === 'setup') finishSetup(dependencies, project.id, exitCode);
+        if (project && kind === 'setup' && !isStoppedByDevaim) finishSetup(dependencies, project.id, exitCode);
       },
     },
   );

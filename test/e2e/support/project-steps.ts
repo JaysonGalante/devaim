@@ -27,7 +27,7 @@ export async function createProjectFromTitle({ page, t }: DevaimSession, { title
   await dialog.getByLabel(t('A title only')).check();
   await dialog.getByLabel(t('Title'), { exact: true }).fill(title);
   await dialog.getByRole('button', { name: t('Create project') }).click();
-  await dialog.waitFor({ state: 'detached' });
+  await page.locator('dialog').waitFor({ state: 'detached' });
 }
 
 export async function startNewProject({ page, t }: DevaimSession): Promise<void> {

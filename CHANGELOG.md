@@ -9,6 +9,7 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 - macOS no longer says that devaim is damaged when you download it from a release. The first time you open it, click **Open Anyway** in **System Settings → Privacy & Security**: **Help → Getting started** shows the steps.
 - Quitting devaim while a terminal starts, for example right after **Create project** or **Run**, no longer leaves devaim hanging and the terminal running.
 - Quitting devaim no longer hangs when a program in a terminal ignores the hang-up signal, for example after `trap '' HUP` in the **Shell** tab. devaim gives it 1.5 seconds, then ends it with every program it started. Restarting a terminal and deleting a project end it the same way.
+- Quitting devaim during the setup of a project no longer marks the project as ready, or as failed with a notification: the setup runs again the next time you open the project, or devaim asks you to retry it. Deleting a project during its setup no longer notifies a failure either.
 - Each tab strip is a single Tab stop, on its open tab, and the left and right arrow keys, Home and End move between its tabs. **Ctrl+Shift+Tab** from a terminal goes to the tab of that terminal, and from a review session to the **Session** button of that review.
 
 ## [0.2.0] - 2026-12-14
