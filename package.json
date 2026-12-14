@@ -1,6 +1,6 @@
 {
   "name": "devaim",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "Every ticket, right on target. An Electron workspace that turns GitHub issues and Trello cards into OpenCode projects.",
   "main": "dist/main.cjs",

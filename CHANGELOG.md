@@ -4,6 +4,8 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-14
+
 ### Added
 
 - **Claude subscription** in **Settings → Model providers**: with a Claude Pro, Max or Ultra plan, the agents, the reviews and the scheduled tasks run Claude through your Claude Code login, with the Claude Agent provider of OpenCode, and the usage counts against your plan. Three steps install Claude Code, sign you in with `claude auth login` and connect OpenCode. devaim stores no Claude token, and finds `claude` even outside the PATH of the app. A Claude API key saved in devaim no longer reaches Claude Code, and the card warns when `ANTHROPIC_API_KEY` from your environment would bill instead of the plan. The Claude API card now points the Pro, Max and Ultra plans there.
@@ -79,5 +81,6 @@ First release.
 - Help pages with walkthroughs and screenshots, in the app and in `docs/help`.
 - A macOS DMG for Apple silicon. It is not signed or notarized yet.
 
+[0.3.0]: ../../releases/tag/v0.3.0
 [0.2.0]: ../../releases/tag/v0.2.0
 [0.1.0]: ../../releases/tag/v0.1.0
