@@ -37,9 +37,15 @@ app.whenReady().then(() => {
   startTaskScheduler(dependencies);
   startCoreSkillSync(dependencies);
   window.webContents.once('did-finish-load', () => startUpdateCheck(dependencies));
-  app.on('before-quit', () => {
-    dependencies.terminals.close();
+  let haveTerminalsEnded = false;
+  app.on('before-quit', (event) => {
+    if (haveTerminalsEnded) return;
+    event.preventDefault();
     dependencies.devaimWatcher.unwatchAll();
+    dependencies.terminals.close().then(() => {
+      haveTerminalsEnded = true;
+      app.quit();
+    });
   });
   window.loadFile(path.join(app.getAppPath(), 'src', 'renderer', 'index.html'));
 });

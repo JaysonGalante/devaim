@@ -14,7 +14,6 @@ import { type GlobalTerminalKind, type TerminalTarget, parseTerminalKind } from 
 import type { TerminalSessions } from './ports.ts';
 
 const SUBMIT_DELAY_MS = 150;
-const STOP_GRACE_MS = 500;
 
 export type Notify = <Event extends keyof DevaimEvents>(event: Event, payload: DevaimEvents[Event]) => void;
 
@@ -65,8 +64,7 @@ export async function stopProjectTerminals(
   { terminals }: { terminals: Pick<TerminalSessions, 'stopWithPrefix'> },
   projectId: string,
 ): Promise<void> {
-  terminals.stopWithPrefix(`${projectId}:`);
-  await new Promise((resolve) => setTimeout(resolve, STOP_GRACE_MS));
+  await terminals.stopWithPrefix(`${projectId}:`);
 }
 
 async function buildTerminalLaunch(

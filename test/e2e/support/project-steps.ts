@@ -37,6 +37,19 @@ export async function startNewProject({ page, t }: DevaimSession): Promise<void>
     .click();
 }
 
+export async function startAgentAndHangupProofShell(devaim: DevaimSession): Promise<void> {
+  const { page } = devaim;
+  await startNewProject(devaim);
+  await createProjectFromAssignedIssue(devaim, { issueTitle: 'Bulk unlock of path steps', typeLabel: 'Feature implementation' });
+  await page.locator('.agent-tab .xterm').getByText('Looking at the code paths that send the invitations…').waitFor();
+  await page.getByRole('tab', { name: 'Shell' }).click();
+  const shellRows = page.getByRole('tabpanel').locator('.xterm-rows');
+  await shellRows.getByText(/\S/).first().waitFor();
+  await page.keyboard.type("trap '' HUP; printf 'hangup %s\\n' ignored; sleep 60");
+  await page.keyboard.press('Enter');
+  await shellRows.getByText(/^hangup ignored\s*$/).waitFor();
+}
+
 export async function createFolder(devaim: DevaimSession, { name, parentName }: { name: string; parentName?: string }): Promise<void> {
   const { page, t } = devaim;
   if (parentName) await openRowMenu(devaim, parentName, 'New subfolder');

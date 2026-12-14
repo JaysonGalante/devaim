@@ -10,6 +10,6 @@ export interface TerminalSessions {
   isRunning(sessionId: string): boolean;
   write(sessionId: string, data: string): boolean;
   resize(sessionId: string, cols: number, rows: number): void;
-  stop(sessionId: string): void;
-  stopWithPrefix(prefix: string): void;
+  stop(sessionId: string): Promise<void>;
+  stopWithPrefix(prefix: string): Promise<void>;
 }

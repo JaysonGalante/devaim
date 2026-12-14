@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { after, describe, it } from 'node:test';
 import type { ElectronApplication } from 'playwright';
-import { type DevaimSession, launchDevaim } from './launch-devaim.ts';
+import { launchDevaim } from './launch-devaim.ts';
 import { isProcessAlive, listProcessTree } from './process-tree.ts';
-import { createProjectFromAssignedIssue, startNewProject } from './project-steps.ts';
+import { startAgentAndHangupProofShell } from './project-steps.ts';
 
 const QUICK_CLOSE_TIMEOUT_MS = 500;
 
@@ -23,19 +23,6 @@ describe('closing devaim in a test', () => {
     );
   });
 });
-
-async function startAgentAndHangupProofShell(devaim: DevaimSession): Promise<void> {
-  const { page } = devaim;
-  await startNewProject(devaim);
-  await createProjectFromAssignedIssue(devaim, { issueTitle: 'Bulk unlock of path steps', typeLabel: 'Feature implementation' });
-  await page.locator('.agent-tab .xterm').getByText('Looking at the code paths that send the invitations…').waitFor();
-  await page.getByRole('tab', { name: 'Shell' }).click();
-  const shellRows = page.getByRole('tabpanel').locator('.xterm-rows');
-  await shellRows.getByText(/\S/).first().waitFor();
-  await page.keyboard.type("trap '' HUP; printf 'hangup %s\\n' ignored; sleep 60");
-  await page.keyboard.press('Enter');
-  await shellRows.getByText(/^hangup ignored\s*$/).waitFor();
-}
 
 async function preventQuit(app: ElectronApplication): Promise<void> {
   await app.evaluate(({ app: electronApp }) => {

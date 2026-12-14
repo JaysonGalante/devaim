@@ -4,7 +4,8 @@ import type { ElectronApplication, Locator } from 'playwright';
 import { type SendApi, buildSessionId } from '#shared/contract';
 import { readAccessibleDescription } from './support/accessibility-tree.ts';
 import { type DevaimSession, launchDevaim } from './support/launch-devaim.ts';
-import { createProjectFromAssignedIssue, startNewProject } from './support/project-steps.ts';
+import { isProcessAlive, listProcessTree } from './support/process-tree.ts';
+import { createProjectFromAssignedIssue, startAgentAndHangupProofShell, startNewProject } from './support/project-steps.ts';
 
 const FEATURE_ISSUE_TITLE = 'Bulk unlock of path steps';
 const LEAVE_HINT = 'Press Ctrl+Tab or Ctrl+Shift+Tab to leave the terminal.';
@@ -157,6 +158,20 @@ describe('terminals', () => {
     const closing = await devaim.close();
 
     assert.deepEqual(closing, { hasQuitInTime: true });
+  });
+
+  it('quits in time and ends the program of the Shell tab when it ignores SIGHUP', async () => {
+    const devaim = await launchDevaim();
+    after(() => devaim.close());
+    await startAgentAndHangupProofShell(devaim);
+    const appProcessIds = listProcessTree(devaim.app.process());
+
+    const { hasQuitInTime } = await devaim.close();
+
+    assert.deepEqual(
+      { hasQuitInTime, survivingProcessIds: appProcessIds.filter(isProcessAlive) },
+      { hasQuitInTime: true, survivingProcessIds: [] },
+    );
   });
 });
 

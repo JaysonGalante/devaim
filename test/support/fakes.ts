@@ -63,7 +63,7 @@ export function createRecordingTerminals() {
   const stoppedPrefixes: string[] = [];
   return {
     stoppedPrefixes,
-    stopWithPrefix(prefix: string): void {
+    async stopWithPrefix(prefix: string): Promise<void> {
       stoppedPrefixes.push(prefix);
     },
   };

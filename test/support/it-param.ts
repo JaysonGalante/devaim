@@ -1,9 +1,14 @@
-import { it } from 'node:test';
+import { type TestOptions, it } from 'node:test';
 
 const VALUE_PLACEHOLDER = /\$\{value((?:\.\w+)*)\}/g;
 
-export function itParam<Value>(title: string, values: readonly Value[], run: (value: Value) => void | Promise<void>): void {
-  for (const value of values) it(formatTitle(title, value), () => run(value));
+export function itParam<Value>(
+  title: string,
+  values: readonly Value[],
+  run: (value: Value) => void | Promise<void>,
+  options: TestOptions = {},
+): void {
+  for (const value of values) it(formatTitle(title, value), options, () => run(value));
 }
 
 function formatTitle(title: string, value: unknown): string {

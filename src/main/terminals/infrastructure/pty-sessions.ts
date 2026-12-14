@@ -1,7 +1,11 @@
+import { setTimeout } from 'node:timers/promises';
 import pty from 'node-pty';
 import type { TerminalSessions } from '../application/ports.ts';
+import { isProcessGroupRunning, killProcessGroups, listProcessGroupIds } from './terminal-processes.ts';
 
 const MAX_REPLAY_CHARACTERS = 512 * 1024;
+export const HANGUP_GRACE_MS = 1_500;
+const END_POLL_MS = 20;
 
 interface Session {
   launchId: number;
@@ -9,19 +13,23 @@ interface Session {
   process: pty.IPty;
 }
 
-export function createPtySessions(): TerminalSessions & { close(): void } {
+export function createPtySessions(): TerminalSessions & { close(): Promise<void> } {
   const sessions = new Map<string, Session>();
+  const endings = new Set<Promise<void>>();
   let nextLaunchId = 1;
   let isClosed = false;
 
-  const stop = (sessionId: string) => {
+  const stop = async (sessionId: string) => {
     const session = sessions.get(sessionId);
     if (!session) return;
     sessions.delete(sessionId);
-    session.process.kill();
+    const ending = endTerminal(session.process);
+    endings.add(ending);
+    await ending;
+    endings.delete(ending);
   };
-  const stopWithPrefix = (prefix: string) => {
-    for (const sessionId of [...sessions.keys()]) if (sessionId.startsWith(prefix)) stop(sessionId);
+  const stopWithPrefix = async (prefix: string) => {
+    await Promise.all([...sessions.keys()].filter((sessionId) => sessionId.startsWith(prefix)).map(stop));
   };
 
   return {
@@ -72,9 +80,24 @@ export function createPtySessions(): TerminalSessions & { close(): void } {
     stop,
     stopWithPrefix,
 
-    close() {
+    async close() {
       isClosed = true;
-      stopWithPrefix('');
+      await Promise.all([stopWithPrefix(''), ...endings]);
     },
   };
+}
+
+async function endTerminal(terminal: pty.IPty) {
+  let hasExited = false;
+  terminal.onExit(() => (hasExited = true));
+  const groupIds = await listProcessGroupIds(terminal.pid);
+  terminal.kill();
+  const graceEndsAt = performance.now() + HANGUP_GRACE_MS;
+  while (!hasExited || groupIds.some(isProcessGroupRunning)) {
+    if (performance.now() >= graceEndsAt) {
+      killProcessGroups(groupIds);
+      return;
+    }
+    await setTimeout(END_POLL_MS);
+  }
 }
