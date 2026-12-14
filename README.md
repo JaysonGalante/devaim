@@ -40,7 +40,8 @@ npm install          # also makes the node-pty helper executable and installs th
 npm start            # builds, then opens the app
 npm run typecheck    # strict TypeScript, no emit
 npm test             # unit and integration tests
-npm run test:e2e     # end-to-end tests in Electron, on demo data
+npm run test:e2e     # end-to-end tests in Electron, on demo data, with hidden windows
+DEVAIM_E2E_HEADED=1 npm run test:e2e   # the same, with the windows shown
 npm run format       # Prettier
 npm run docs:images  # recaptures the help screenshots, in English and French
 npm run dist         # builds the DMG in release/

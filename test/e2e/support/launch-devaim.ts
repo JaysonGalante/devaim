@@ -66,6 +66,7 @@ export async function launchDevaim({
     env: {
       ...process.env,
       HOME: homePath,
+      DEVAIM_HEADLESS: process.env.DEVAIM_E2E_HEADED === '1' ? '' : '1',
       DEVAIM_USER_DATA: userDataPath,
       DEVAIM_OPENCODE_BIN: path.join(FAKE_BIN_DIRECTORY, 'opencode'),
       DEVAIM_EXTRA_PATH: FAKE_BIN_DIRECTORY,
