@@ -60,7 +60,9 @@ describe('mirrorSkills', () => {
       },
     };
 
-    await assert.rejects(mirrorSkills({ origin, mirrorDirectory }), /Not Found/);
+    await assert.rejects(mirrorSkills({ origin, mirrorDirectory }), {
+      message: 'Cannot mirror risk-review from acme/skills (main, skills/risk-review): Not Found',
+    });
 
     assert.deepEqual(readFolder(mirrorDirectory), { 'risk-review/SKILL.md': 'old', [MIRRORED_SKILLS_FILE]: JSON.stringify([SKILL]) });
     assert.deepEqual(fs.readdirSync(mirrorDirectory).sort(), [MIRRORED_SKILLS_FILE, 'risk-review']);
