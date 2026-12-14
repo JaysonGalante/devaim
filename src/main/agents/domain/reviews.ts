@@ -1,4 +1,5 @@
 import type { Project } from '#shared/contract';
+import { FUNCTIONAL_REVIEW_ID } from '#shared/review-report.ts';
 
 export interface Review {
   id: string;
@@ -7,7 +8,7 @@ export interface Review {
 }
 
 export const KNOWN_REVIEW_TEXTS: Record<string, Pick<Review, 'label' | 'focus'>> = {
-  'functional-review': {
+  [FUNCTIONAL_REVIEW_ID]: {
     label: 'Functional review',
     focus: 'Review the change in the running app, as a user would. Ask me before you create or change a test container.',
   },
@@ -40,7 +41,14 @@ export function buildReviewPrompt(
     `Review the work on branch ${project.branch}, compared with origin/${baseBranch}.`,
     `Use the ${review.id} skill: its instructions are in ${skillPath}.`,
     review.focus,
-    `Do not post anything on GitHub. Write your report in .devaim/reviews/${review.id}.md:`,
+    'Do not post anything on GitHub or Trello: I publish the report myself from devaim.',
+    `Write your report in .devaim/reviews/${review.id}.md:`,
     'a one-line verdict first, then the findings, most severe first.',
+    ...(review.id === FUNCTIONAL_REVIEW_ID
+      ? [
+          `Save each screenshot in .devaim/reviews/${review.id}/ and show it in the report with a link relative to the report,`,
+          `such as ![The new button](${review.id}/new-button.png).`,
+        ]
+      : []),
   ].join(' ');
 }

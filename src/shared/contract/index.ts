@@ -6,6 +6,7 @@ export * from './issues.ts';
 export * from './knowledge.ts';
 export * from './notifications.ts';
 export * from './projects.ts';
+export * from './reviews.ts';
 export * from './scheduling.ts';
 export * from './settings.ts';
 export * from './skills.ts';

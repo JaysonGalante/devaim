@@ -5,14 +5,34 @@ import { itParam } from '#test-support/it-param.ts';
 import { buildReview, buildReviewPrompt } from './reviews.ts';
 
 describe('buildReviewPrompt', () => {
-  it('asks a review to write its report and never post', () => {
+  it('asks a review to write its report in its own file', () => {
     const review = buildReview('fresh-review');
     const project = generateProject();
 
     const prompt = buildReviewPrompt(review, { project, baseBranch: 'dev', skillPath: '/skills/fresh-review/SKILL.md' });
 
     assert.match(prompt, /\.devaim\/reviews\/fresh-review\.md/);
-    assert.match(prompt, /Do not post anything on GitHub/);
+  });
+
+  it('tells a review never to post, since the user publishes the report', () => {
+    const review = buildReview('functional-review');
+    const project = generateProject();
+
+    const prompt = buildReviewPrompt(review, { project, baseBranch: 'dev', skillPath: '/skills/functional-review/SKILL.md' });
+
+    assert.match(prompt, /Do not post anything on GitHub or Trello: I publish the report myself from devaim\./);
+  });
+
+  it('asks the functional review to save its screenshots next to its report, with relative links', () => {
+    const review = buildReview('functional-review');
+    const project = generateProject();
+
+    const prompt = buildReviewPrompt(review, { project, baseBranch: 'dev', skillPath: '/skills/functional-review/SKILL.md' });
+
+    assert.match(
+      prompt,
+      /Save each screenshot in \.devaim\/reviews\/functional-review\/ and show it in the report with a link relative to the report, such as !\[The new button\]\(functional-review\/new-button\.png\)\.$/,
+    );
   });
 });
 

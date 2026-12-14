@@ -1,5 +1,6 @@
 import { AGENT_EVENT_FILE } from '#main/agents/domain/agent-event.ts';
 import { SKILL_NAME_PATTERN } from '#main/skills/domain/core-skills.ts';
+import { FUNCTIONAL_REVIEW_ID } from '#shared/review-report.ts';
 import { INVESTIGATION_STATUS_FILE } from './investigation-status.ts';
 
 export const DEVAIM_DIR = '.devaim';
@@ -15,7 +16,7 @@ export const WATCHED_FILES = [
   AGENT_EVENT_FILE,
 ];
 const WATCHED_PATTERNS = [new RegExp(`^reviews/${SKILL_NAME_PATTERN}\\.md$`), /^confluence\/pages\/\d+\.md$/];
-const EDITABLE_FILES = ['investigation.md'];
+const EDITABLE_FILES = ['investigation.md', `reviews/${FUNCTIONAL_REVIEW_ID}.md`];
 const EDITABLE_PATTERNS = [/^confluence\/pages\/\d+\.md$/];
 
 export function isWatchedDevaimFile(relativePath: string): boolean {

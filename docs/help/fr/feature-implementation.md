@@ -6,7 +6,7 @@
 2. **Répondez aux questions.** Dans l'onglet **Agent**, l'agent vous interroge sur chaque décision ouverte, une à la fois, avec sa réponse recommandée. Vos réponses vont dans l'onglet **Décisions**.
 3. **Approuvez le plan.** L'agent propose un plan et attend votre accord avant de modifier le code.
 4. **Suivez la pile.** L'onglet **Arbre Git** affiche vos pull requests et leur statut de revue.
-5. **Lancez les revues.** Dans l'onglet **Revue**, lancez chaque revue, puis lisez son rapport.
+5. **Lancez les revues.** Dans l'onglet **Revue**, lancez chaque revue, puis lisez son rapport. Publiez le rapport de la revue fonctionnelle sur le ticket.
 
 ## Décisions
 
@@ -23,7 +23,7 @@ L'onglet **Arbre Git** affiche :
 
 ## Revues
 
-![Les quatre revues d'une fonctionnalité](../images/fr/review.png)
+![Les quatre revues d'une fonctionnalité, et le rapport de la revue fonctionnelle avec sa capture d'écran](../images/fr/review.png)
 
 L'onglet **Revue** lance une revue par skill de revue des projets de fonctionnalité, chacune dans sa propre session OpenCode. Choisissez-les dans **Paramètres → Skills**. Par défaut, il y en a quatre :
 
@@ -37,3 +37,18 @@ L'onglet **Revue** lance une revue par skill de revue des projets de fonctionnal
 Cliquez sur **Lancer**, suivez la session, puis ouvrez le **Rapport**. Une revue a besoin de son skill. Choisissez les skills des projets de fonctionnalité dans **Paramètres → Skills**.
 
 Pour qu'une revue puisse utiliser un navigateur, ajoutez d'abord un connecteur de navigateur : voir **Paramètres → Connecteurs**.
+
+### Le rapport de la revue fonctionnelle
+
+Le rapport de la **Revue fonctionnelle** s'affiche comme une page, avec les captures d'écran que la revue enregistre dans `.devaim/reviews/functional-review/`.
+
+- **Modifier** ouvre le rapport dans l'éditeur, et **Aperçu** affiche de nouveau la page. Vos modifications sont enregistrées dans `.devaim/reviews/functional-review.md`.
+- **Publier sur le ticket** publie le rapport en commentaire sur le ticket GitHub du projet. devaim vous demande d'abord de confirmer, et nomme le ticket et, quand le rapport a des captures d'écran, la branche `devaim-reviews` du dépôt où il les envoie, pour que GitHub les affiche. Les captures d'écran restent sur cette branche, même si le commentaire est modifié ou supprimé.
+- Ensuite, l'onglet affiche le lien vers le commentaire, et **Mettre à jour le commentaire** remplace son texte par le rapport. Si le commentaire a été supprimé sur GitHub, devaim le signale et propose de nouveau **Publier sur le ticket**.
+- Une image que vous collez ou envoyez dans l'éditeur est enregistrée dans `.devaim/reviews/functional-review/`, pour qu'elle s'affiche dans le rapport et parte sur GitHub avec lui.
+
+![La confirmation avant que devaim publie le rapport](../images/fr/review-publish.png)
+
+![Le rapport publié, avec le lien vers le commentaire](../images/fr/review-published.png)
+
+La publication a besoin de la CLI GitHub, connectée. Elle n'est pas proposée pour une carte Trello ni pour un projet sans ticket. Les revues ne publient jamais rien elles-mêmes : seul le bouton publie.

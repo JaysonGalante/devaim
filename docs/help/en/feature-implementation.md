@@ -6,7 +6,7 @@
 2. **Answer the questions.** In the **Agent** tab, the agent asks you about each open decision, one at a time, with its recommended answer. Your answers go to the **Decisions** tab.
 3. **Approve the plan.** The agent proposes a plan and waits for your go before it changes code.
 4. **Follow the stack.** The **Git tree** tab shows your pull requests and their review status.
-5. **Run the reviews.** In the **Review** tab, run each review, then read its report.
+5. **Run the reviews.** In the **Review** tab, run each review, then read its report. Publish the report of the functional review on the issue.
 
 ## Decisions
 
@@ -23,7 +23,7 @@ The **Git tree** tab shows:
 
 ## Reviews
 
-![The four reviews of a feature](../images/en/review.png)
+![The four reviews of a feature, and the report of the functional review with its screenshot](../images/en/review.png)
 
 The **Review** tab runs one review per review skill of feature projects, each in its own OpenCode session. Choose them in **Settings → Skills**. By default, there are four:
 
@@ -37,3 +37,18 @@ The **Review** tab runs one review per review skill of feature projects, each in
 Click **Run**, follow the session, then open the **Report**. A review needs its skill. Choose the skills of feature projects in **Settings → Skills**.
 
 To let a review use a browser, add a browser connector first: see **Settings → Connectors**.
+
+### The report of the functional review
+
+The report of the **Functional review** shows as a page, with the screenshots that the review saves in `.devaim/reviews/functional-review/`.
+
+- **Edit** opens the report in the editor, and **Preview** shows the page again. Your changes are saved in `.devaim/reviews/functional-review.md`.
+- **Publish on the issue** posts the report as a comment on the GitHub issue of the project. devaim first asks you to confirm, and names the issue and, when the report has screenshots, the `devaim-reviews` branch of the repository where it uploads them, so that GitHub shows them. The screenshots stay on that branch, even if the comment is edited or deleted.
+- Then the tab links to the comment, and **Update the comment** replaces its text with the report. If the comment was deleted on GitHub, devaim says so and offers **Publish on the issue** again.
+- An image that you paste or upload in the editor is saved in `.devaim/reviews/functional-review/`, so that it shows in the report and goes to GitHub with it.
+
+![The confirmation before devaim publishes the report](../images/en/review-publish.png)
+
+![The published report, with the link to the comment](../images/en/review-published.png)
+
+Publishing needs the GitHub CLI, signed in. It is not offered for a Trello card or a project without an issue. The reviews never post anything themselves: only the button publishes.

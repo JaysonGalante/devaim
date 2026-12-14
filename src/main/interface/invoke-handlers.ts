@@ -43,6 +43,8 @@ import {
 } from '#main/projects/application/manage-projects.ts';
 import { assertEditableByUser, assertReadableByUser } from '#main/projects/domain/devaim-files.ts';
 import { PROJECT_TYPES } from '#main/projects/domain/project-types.ts';
+import { createReportImage } from '#main/reviews/application/create-report-image.ts';
+import { fetchFunctionalReviewPublication, publishFunctionalReview } from '#main/reviews/application/publish-functional-review.ts';
 import { createTask, deleteTask, listTasks, readTaskLog, runTask, updateTask } from '#main/scheduling/application/scheduled-tasks.ts';
 import { fetchAccounts, logOutOfClaudeCode } from '#main/settings/application/accounts.ts';
 import { updateSettings } from '#main/settings/application/update-settings.ts';
@@ -98,6 +100,9 @@ export function buildInvokeHandlers(dependencies: Dependencies): InvokeHandlers 
     },
     listConnectors: async (projectId) => (await fetchProjectConnectors(dependencies, fetchProject(projectId))).map(buildConnectorSummary),
     listReviews: (projectId) => listReviews(dependencies, fetchProject(projectId)),
+    fetchFunctionalReviewPublication: (projectId) => fetchFunctionalReviewPublication(dependencies, fetchProject(projectId)),
+    publishFunctionalReview: (projectId) => publishFunctionalReview(dependencies, projectId),
+    createFunctionalReviewImage: (projectId, image) => createReportImage(dependencies, projectId, image),
 
     readDevaimFile(projectId, fileName) {
       assertReadableByUser(fileName);

@@ -6,6 +6,7 @@ import { type ElectronApplication, type Page, _electron as electron } from 'play
 import type { Project } from '#shared/contract';
 import { type Language, type TranslationParams, translate } from '#shared/i18n/translate.ts';
 import { FAKE_BIN_DIRECTORY } from '#test-support/fake-binaries.ts';
+import { type RecordedGhCall, readRecordedGhCalls } from '#test-support/fake-gh-calls.ts';
 import { type FakeServices, VALID_TOKEN, startFakeServices } from '#test-support/fake-services.ts';
 import { createDemoRepository, createUnmanagedTemporaryDirectory, removeTemporaryDirectory } from '#test-support/temporary.ts';
 
@@ -25,6 +26,7 @@ export interface DevaimSession {
   t(text: string, params?: TranslationParams): string;
   fetchProject(issueNumber: number): Project;
   fetchProjectByTitle(title: string): Project;
+  listRecordedGhCalls(): RecordedGhCall[];
   restart(): Promise<void>;
   close(): Promise<void>;
 }
@@ -45,6 +47,7 @@ export async function launchDevaim({
   const { repoPath, worktreeDir } = createDemoRepository(root);
   const userDataPath = path.join(root, 'user-data');
   const homePath = path.join(root, 'home');
+  const ghRecordPath = path.join(root, 'gh-calls.jsonl');
   fs.mkdirSync(userDataPath);
   fs.mkdirSync(homePath);
   fs.writeFileSync(
@@ -77,6 +80,7 @@ export async function launchDevaim({
     FIGMA_TOKEN: VALID_TOKEN,
     DEVAIM_OPENROUTER_URL: services.openRouterUrl,
     DEVAIM_OLLAMA_URL: services.ollamaUrl,
+    DEVAIM_FAKE_GH_RECORD: ghRecordPath,
     ...environment,
   };
   let launchedApp: { app: ElectronApplication; page: Page };
@@ -105,6 +109,7 @@ export async function launchDevaim({
       if (!project) throw new Error(`No project titled ${title}.`);
       return project;
     },
+    listRecordedGhCalls: () => readRecordedGhCalls(ghRecordPath),
     async restart() {
       await closeApp(session.app);
       Object.assign(session, await startApp({ language, environmentVariables }));

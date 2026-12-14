@@ -150,8 +150,30 @@ async function captureLanguage(language: Language): Promise<void> {
     await page.getByRole('tab', { name: t('Git tree') }).click();
     await page.getByText('Bulk unlock: admin screen').waitFor();
     await capture('git-tree');
+    writeDevaimFile(
+      devaim,
+      ISSUES.feature.number,
+      'reviews/functional-review/bulk-unlock.png',
+      await captureMockup(page, buildBulkUnlockMockup(demo.bulkUnlockMockup)),
+    );
+    writeDevaimFile(devaim, ISSUES.feature.number, 'reviews/functional-review.md', demo.functionalReviewMarkdown);
     await page.getByRole('tab', { name: t('Review') }).click();
+    await page
+      .locator('.review-row', { has: page.getByRole('heading', { name: t('Functional review') }) })
+      .getByRole('button', { name: t('Report'), exact: true })
+      .click();
+    await page.locator('.review-viewer img').evaluate((image: HTMLImageElement) => image.decode());
+    await page.locator('.review-row').last().scrollIntoViewIfNeeded();
     await capture('review');
+    const reviewViewer = page.locator('.review-viewer');
+    await reviewViewer.getByRole('button', { name: t('Publish on the issue') }).click();
+    await capture('review-publish', page.getByRole('dialog'));
+    await page
+      .getByRole('dialog')
+      .getByRole('button', { name: t('Publish on the issue') })
+      .click();
+    await reviewViewer.getByRole('button', { name: t('Update the comment') }).waitFor();
+    await capture('review-published', reviewViewer);
 
     await startNewProject(devaim);
     await dialog.getByLabel(t('A title only')).check();
@@ -229,9 +251,32 @@ async function replaceTemporaryValues(page: Page, replacements: Array<{ from: st
   }, replacements);
 }
 
-function writeDevaimFile(devaim: DevaimSession, issueNumber: number, fileName: string, content: string): void {
-  const { worktreePath } = devaim.fetchProject(issueNumber);
-  fs.writeFileSync(path.join(worktreePath, '.devaim', fileName), content);
+function writeDevaimFile(devaim: DevaimSession, issueNumber: number, fileName: string, content: string | Buffer): void {
+  const filePath = path.join(devaim.fetchProject(issueNumber).worktreePath, '.devaim', fileName);
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  fs.writeFileSync(filePath, content);
+}
+
+async function captureMockup(page: Page, html: string): Promise<Buffer> {
+  await page.evaluate((markup) => document.body.insertAdjacentHTML('beforeend', markup), html);
+  const mockup = page.locator('#help-mockup');
+  const image = await mockup.screenshot();
+  await mockup.evaluate((element) => element.remove());
+  return image;
+}
+
+function buildBulkUnlockMockup({ title, steps, button }: { title: string; steps: string[]; button: string }): string {
+  const rows = steps.map(
+    (step) =>
+      `<label style="display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid #e5e7eb"><input type="checkbox" checked>${step}</label>`,
+  );
+  return [
+    '<div id="help-mockup" style="position:fixed;top:0;left:0;z-index:9999;width:460px;padding:24px;background:#fff;color:#1f2328;font:15px system-ui">',
+    `<div style="margin-bottom:8px;font-size:18px;font-weight:600">${title}</div>`,
+    ...rows,
+    `<button style="margin-top:18px;padding:10px 16px;border:0;border-radius:6px;background:#1d4ed8;color:#fff;font:inherit">${button}</button>`,
+    '</div>',
+  ].join('');
 }
 
 async function waitForBranchSuggestion(page: Page): Promise<void> {

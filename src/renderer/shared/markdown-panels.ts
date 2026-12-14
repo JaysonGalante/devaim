@@ -1,4 +1,5 @@
 import { Crepe } from '@milkdown/crepe';
+import type { ListenerManager } from '@milkdown/kit/plugin/listener';
 import { replaceAll } from '@milkdown/kit/utils';
 import { devaim } from './api.ts';
 import { buildCodeBlockTheme, followCodeBlockTheme } from './code-block-theme.ts';
@@ -8,6 +9,10 @@ import { formatError } from './format.ts';
 import { t } from './i18n.ts';
 import { renderMarkdown, routeLinksToBrowser } from './markdown.ts';
 import type { Panel } from './panel.ts';
+
+export interface MarkdownEditor extends Panel {
+  saveChanges(): Promise<void>;
+}
 
 const SAVE_DELAY_MS = 600;
 
@@ -44,12 +49,16 @@ export function createMarkdownEditor({
   fileName,
   placeholder,
   onSaved,
+  resolveImageUrl,
+  uploadImage,
 }: {
   projectId: string;
   fileName: string;
   placeholder: string;
   onSaved?: () => void;
-}): Panel {
+  resolveImageUrl?: (url: string) => string;
+  uploadImage?: (file: File) => Promise<string>;
+}): MarkdownEditor {
   const editorRoot = h('div', { class: 'doc-editor-root' });
   const saveState = h('span', { class: 'muted', role: 'status' }, t('Loading…'));
   const conflictBanner = h('div', { class: 'banner', hidden: true });
@@ -61,13 +70,15 @@ export function createMarkdownEditor({
     h('div', { class: 'doc-scroll' }, h('div', { class: 'doc-page doc-page-editable' }, editorRoot)),
   );
   let crepe: Crepe | null = null;
+  let editorListener: ListenerManager | null = null;
   let savedMarkdown = '';
   let editorMarkdown = '';
   let saveTimer: ReturnType<typeof setTimeout> | undefined;
   let unsubscribe: (() => void) | null = null;
   let stopFollowingTheme: (() => void) | null = null;
+  let agentContent: string | null = null;
   mount().catch((error: unknown) => setSaveState(t('Could not open the file: {error}', { error: formatError(error) })));
-  return { element, dispose };
+  return { element, dispose, saveChanges };
 
   async function mount(): Promise<void> {
     savedMarkdown = (await devaim.readDevaimFile(projectId, fileName)) ?? '';
@@ -79,14 +90,16 @@ export function createMarkdownEditor({
       featureConfigs: {
         [Crepe.Feature.Placeholder]: { text: placeholder },
         [Crepe.Feature.CodeMirror]: { theme: buildCodeBlockTheme() },
+        [Crepe.Feature.ImageBlock]: { proxyDomURL: resolveImageUrl, onUpload: uploadImage },
       },
     });
-    crepe.on((listener) =>
+    crepe.on((listener) => {
+      editorListener = listener;
       listener.markdownUpdated((_context, markdown) => {
         editorMarkdown = markdown;
         scheduleSave();
-      }),
-    );
+      });
+    });
     await crepe.create();
     stopFollowingTheme = followCodeBlockTheme(crepe);
     unsubscribe = onDevaimFileChanged(projectId, fileName, handleFileChange);
@@ -94,6 +107,7 @@ export function createMarkdownEditor({
   }
 
   async function dispose(): Promise<void> {
+    editorListener?.flush();
     clearTimeout(saveTimer);
     if (editorMarkdown !== savedMarkdown) await save();
     unsubscribe?.();
@@ -101,26 +115,41 @@ export function createMarkdownEditor({
     await crepe?.destroy();
   }
 
+  async function saveChanges(): Promise<void> {
+    editorListener?.flush();
+    if (agentContent !== null)
+      throw new Error(t('The agent changed this file while you were editing it. Load the agent version or keep yours first.'));
+    clearTimeout(saveTimer);
+    if (editorMarkdown !== savedMarkdown) await writeMarkdown();
+  }
+
   function scheduleSave(): void {
     if (editorMarkdown === savedMarkdown) return;
     setSaveState(t('Unsaved changes'));
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(save, SAVE_DELAY_MS);
+    if (agentContent === null) saveTimer = setTimeout(save, SAVE_DELAY_MS);
   }
 
   async function save(): Promise<void> {
+    await writeMarkdown().catch(() => {});
+  }
+
+  async function writeMarkdown(): Promise<void> {
     const markdown = editorMarkdown;
     try {
       await devaim.writeDevaimFile(projectId, fileName, markdown);
-      savedMarkdown = markdown;
-      setSaveState(editorMarkdown === savedMarkdown ? t('Saved') : t('Unsaved changes'));
-      onSaved?.();
     } catch (error) {
-      setSaveState(t('Not saved: {error}', { error: formatError(error) }));
+      const message = t('Not saved: {error}', { error: formatError(error) });
+      setSaveState(message);
+      throw new Error(message);
     }
+    savedMarkdown = markdown;
+    setSaveState(editorMarkdown === savedMarkdown ? t('Saved') : t('Unsaved changes'));
+    onSaved?.();
   }
 
   function handleFileChange(content: string | null): void {
+    editorListener?.flush();
     if (content === null || content === savedMarkdown || content === editorMarkdown) return;
     if (editorMarkdown === savedMarkdown) loadFileContent(content, t('Updated by the agent'));
     else showConflict(content);
@@ -129,6 +158,7 @@ export function createMarkdownEditor({
   function loadFileContent(content: string, state: string): void {
     if (!crepe) return;
     clearTimeout(saveTimer);
+    agentContent = null;
     conflictBanner.hidden = true;
     crepe.editor.action(replaceAll(content));
     savedMarkdown = crepe.getMarkdown();
@@ -137,6 +167,8 @@ export function createMarkdownEditor({
   }
 
   function showConflict(content: string): void {
+    clearTimeout(saveTimer);
+    agentContent = content;
     setChildren(
       conflictBanner,
       h('span', {}, t('The agent changed this file while you were editing it.')),
@@ -144,6 +176,7 @@ export function createMarkdownEditor({
       buildButton(
         t('Keep my version'),
         () => {
+          agentContent = null;
           conflictBanner.hidden = true;
           save();
         },

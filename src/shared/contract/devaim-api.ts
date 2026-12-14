@@ -31,6 +31,7 @@ import type {
   ProjectTypeLabels,
   ProjectsAndFolders,
 } from './projects.ts';
+import type { PublishedComment, ReportImageUpload, ReviewPublication } from './reviews.ts';
 import type { TaskFields, TaskView } from './scheduling.ts';
 import type { Settings, SettingsChanges } from './settings.ts';
 import type { TerminalDataEvent, TerminalExitEvent, TerminalStartRequest, TerminalStartResult } from './terminals.ts';
@@ -61,6 +62,9 @@ export interface InvokeApi {
   revealProject(projectId: string): Promise<void>;
   listConnectors(projectId: string): Promise<ConnectorSummary[]>;
   listReviews(projectId: string): Promise<ReviewSummary[]>;
+  fetchFunctionalReviewPublication(projectId: string): Promise<ReviewPublication | null>;
+  publishFunctionalReview(projectId: string): Promise<PublishedComment>;
+  createFunctionalReviewImage(projectId: string, image: ReportImageUpload): Promise<string>;
 
   readDevaimFile(projectId: string, fileName: string): Promise<string | null>;
   writeDevaimFile(projectId: string, fileName: string, content: string): Promise<void>;
@@ -176,6 +180,9 @@ const INVOKE_METHOD_SET: Record<keyof InvokeApi, true> = {
   revealProject: true,
   listConnectors: true,
   listReviews: true,
+  fetchFunctionalReviewPublication: true,
+  publishFunctionalReview: true,
+  createFunctionalReviewImage: true,
   readDevaimFile: true,
   writeDevaimFile: true,
   listChanges: true,

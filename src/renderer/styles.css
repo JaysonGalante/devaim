@@ -794,6 +794,11 @@ p {
   max-width: 100%;
 }
 
+.review-viewer .markdown-body img {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
 .markdown-body table {
   border-collapse: collapse;
 }

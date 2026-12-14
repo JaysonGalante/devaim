@@ -4,13 +4,17 @@ import { itParam } from '#test-support/it-param.ts';
 import { assertEditableByUser, assertReadableByUser, isWatchedDevaimFile } from './devaim-files.ts';
 
 describe('assertEditableByUser', () => {
-  itParam('lets the user edit ${value}', ['investigation.md', 'confluence/pages/123.md'], (relativePath) => {
-    const act = () => assertEditableByUser(relativePath);
+  itParam(
+    'lets the user edit ${value}',
+    ['investigation.md', 'confluence/pages/123.md', 'reviews/functional-review.md'],
+    (relativePath) => {
+      const act = () => assertEditableByUser(relativePath);
 
-    assert.doesNotThrow(act);
-  });
+      assert.doesNotThrow(act);
+    },
+  );
 
-  itParam('refuses to let the user edit ${value}', ['brief.md', '../.git/config'], (relativePath) => {
+  itParam('refuses to let the user edit ${value}', ['brief.md', '../.git/config', 'reviews/fresh-review.md'], (relativePath) => {
     const act = () => assertEditableByUser(relativePath);
 
     assert.throws(act);

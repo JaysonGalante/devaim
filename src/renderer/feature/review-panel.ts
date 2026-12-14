@@ -5,6 +5,8 @@ import { createMarkdownFilePanel } from '#renderer/shared/markdown-panels.ts';
 import type { Panel } from '#renderer/shared/panel.ts';
 import { type TerminalPanel, createTerminalPanel } from '#renderer/shared/terminal-panel.ts';
 import type { Project, ReviewSummary } from '#shared/contract';
+import { FUNCTIONAL_REVIEW_ID } from '#shared/review-report.ts';
+import { createFunctionalReviewReport } from './functional-review-report.ts';
 
 export function createReviewPanel(project: Project): Panel {
   const terminals = new Map<string, TerminalPanel>();
@@ -118,12 +120,16 @@ export function createReviewPanel(project: Project): Panel {
   }
 
   function showReport(review: ReviewSummary): void {
-    const report = createMarkdownFilePanel({
-      projectId: project.id,
-      fileName: `reviews/${review.id}.md`,
-      title: t('{review} report', { review: t(review.label) }),
-      emptyText: t('No report yet. Run the review first.'),
-    });
+    const title = t('{review} report', { review: t(review.label) });
+    const report =
+      review.id === FUNCTIONAL_REVIEW_ID
+        ? createFunctionalReviewReport(project, { title })
+        : createMarkdownFilePanel({
+            projectId: project.id,
+            fileName: `reviews/${review.id}.md`,
+            title,
+            emptyText: t('No report yet. Run the review first.'),
+          });
     replaceViewer(review.id, report.element, report.dispose);
   }
 

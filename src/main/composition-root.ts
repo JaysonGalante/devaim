@@ -14,6 +14,7 @@ import { createGoogleCloudCli } from './integrations/google-cloud-cli.ts';
 import { OPENROUTER_URL, createOpenRouterSignIn } from './integrations/openrouter-sign-in.ts';
 import { createGitCli } from './integrations/git-cli.ts';
 import { createGithubCli } from './integrations/github-cli.ts';
+import { createGithubPublisher } from './integrations/github-publisher.ts';
 import { OLLAMA_URL, createOllamaClient } from './integrations/ollama-client.ts';
 import { createOpencodeCli } from './integrations/opencode-cli.ts';
 import { TRELLO_API_URL, createTrelloClient } from './integrations/trello-client.ts';
@@ -21,6 +22,7 @@ import { createMemoryFileStore } from './memories/infrastructure/memory-file-sto
 import { createClaudeCodeSource } from './migration/infrastructure/claude-code-source.ts';
 import { createOpencodeConfigTarget } from './migration/infrastructure/opencode-config-target.ts';
 import { createDevaimFileStore, createDevaimFileWatcher } from './projects/infrastructure/devaim-files.ts';
+import { createReportImageFiles } from './reviews/infrastructure/report-image-files.ts';
 import { createTaskProcessRunner } from './scheduling/infrastructure/task-process-runner.ts';
 import type { SettingsStore } from './settings/application/ports.ts';
 import { createSettingsStore } from './settings/infrastructure/settings-store.ts';
@@ -105,11 +107,13 @@ export function createDependencies({
     git,
     worktrees: git,
     github,
+    githubPublisher: createGithubPublisher(),
     trello,
     figma,
     claude,
     opencode,
     devaimFiles,
+    reportImages: createReportImageFiles(devaimFiles),
     devaimWatcher: createDevaimFileWatcher(devaimFiles, (change, { previousContent }) => {
       notify('devaimFileChanged', change);
       notifyUserOfFileChange({ ...notificationDependencies, projects }, { change, previousContent });

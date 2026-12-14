@@ -13,6 +13,7 @@ export function createDevaimFileStore(): DevaimFileStore {
     buildPath,
     read: (project, relativePath) => readTextFile(buildPath(project, relativePath)),
     write: (project, relativePath, content) => writeFileAtomically(buildPath(project, relativePath), content),
+    delete: (project, relativePath) => fs.rmSync(buildPath(project, relativePath), { force: true }),
   };
 }
 

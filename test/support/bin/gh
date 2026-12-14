@@ -6,6 +6,16 @@ if [ "$DEVAIM_FAKE_GH_SIGNED_OUT" = "1" ]; then
   echo "Alternatively, populate the GH_TOKEN environment variable with a GitHub API authentication token." >&2
   exit 4
 fi
+record_call() {
+  [ -n "$DEVAIM_FAKE_GH_RECORD" ] || return 0
+  node -e '
+    const fs = require("node:fs");
+    const [recordPath, ...args] = process.argv.slice(1);
+    const fileIndex = args.findIndex((arg) => arg === "--input" || arg === "--body-file");
+    const body = fileIndex === -1 ? null : fs.readFileSync(args[fileIndex + 1], "utf8");
+    fs.appendFileSync(recordPath, `${JSON.stringify({ args, body })}\n`);
+  ' "$DEVAIM_FAKE_GH_RECORD" "$@"
+}
 case "$1 $2" in
   "issue view") cat "$fixtures/issue-$3.json" ;;
   "search issues") cat "$fixtures/assigned.json" ;;
@@ -20,6 +30,25 @@ case "$1 $2" in
   "api repos/acme/"*"/git/blobs/skill") echo "{\"content\":\"$(base64 < "$fixtures/skills/SKILL.md" | tr -d '\n')\"}" ;;
   "api repos/acme/skills/git/blobs/example") echo "{\"content\":\"$(base64 < "$fixtures/skills/example.md" | tr -d '\n')\"}" ;;
   "api repos/acme/skills/git/blobs/check") echo "{\"content\":\"$(base64 < "$fixtures/skills/scripts/check.sh" | tr -d '\n')\"}" ;;
+  "api repos/acme/demo") echo "dev" ;;
+  "api repos/acme/demo/git/ref/heads/dev") echo "5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b" ;;
+  "api -X")
+    if [ "$DEVAIM_FAKE_GH_NO_ACCESS" = "1" ]; then echo "gh: Not Found (HTTP 404)" >&2; exit 1; fi
+    case "$3 $4" in
+      "PUT repos/"*"/contents/"*)
+        if [ "$DEVAIM_FAKE_GH_FAILING_UPLOAD" = "1" ]; then echo "gh: Server Error (HTTP 502)" >&2; exit 1; fi ;;
+      "PATCH repos/"*"/issues/comments/"*)
+        if [ "$DEVAIM_FAKE_GH_DELETED_COMMENT" = "1" ]; then echo "gh: Not Found (HTTP 404)" >&2; exit 1; fi ;;
+      "POST repos/"*"/git/refs") ;;
+      *) echo "gh test double: unknown command $*" >&2; exit 1 ;;
+    esac
+    record_call "$@" ;;
+  "issue comment")
+    if [ "$DEVAIM_FAKE_GH_NO_ACCESS" = "1" ]; then echo "gh: Not Found (HTTP 404)" >&2; exit 1; fi
+    sleep "${DEVAIM_FAKE_GH_COMMENT_DELAY:-0}"
+    record_call "$@"
+    repo="$(printf '%s\n' "$@" | sed -n '/^--repo$/{n;p;}')"
+    echo "https://github.com/$repo/issues/$3#issuecomment-1000001" ;;
   "api repos/JaysonGalante/devaim/commits?"*) echo "${DEVAIM_FAKE_DEVAIM_COMMIT:-d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f70819203}" ;;
   "api repos/JaysonGalante/devaim/git/trees/"*)
     folder="${2#*:}"; folder="${folder%%\?*}"

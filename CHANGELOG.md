@@ -6,6 +6,7 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 
 ### Added
 
+- In the **Review** tab, the report of the **Functional review** shows as a page with its screenshots, and **Edit** opens it in the editor, which saves the images you paste next to the report. **Publish on the issue** posts it as a comment on the GitHub issue, after you confirm, with its screenshots uploaded to the `devaim-reviews` branch so that they show on GitHub. **Update the comment** then edits that comment.
 - **Settings → Appearance** offers a light theme next to the dark one. **System**, the default, follows the light or dark mode of the computer as soon as it changes. The terminals and the Markdown editor follow the theme, and both themes meet the WCAG AA contrast.
 - **Settings → About** shows the version of devaim and says when a new release is out, with what changed. devaim checks at start and once a day with your `gh` sign-in, unless you turn the check off, and notifies each new version once. **Download and install** downloads the installer of your system, checks its size and opens it.
 - A fourth project type, **Free project**, for any other work: a spike, a refactor, a chore or a question. It starts from an issue, a card or only a title, and its agent asks you what you want, with no fixed method.
@@ -20,6 +21,7 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 
 ### Fixed
 
+- The Markdown editors keep the last keystrokes when they close right after you type, for example on **Preview** or **Done editing**.
 - The keyboard no longer stays stuck in a terminal: **Ctrl+Tab** leaves it for the next control, and **Ctrl+Shift+Tab** for the previous one. Tab and Escape still go to the program. This works in the Agent, Shell and Setup tabs, the review sessions and the terminals of **Settings**, and a line under a terminal shows these keys while it has the focus. The focus ring of a tab is no longer cut by the tab strip.
 - In the **Review** tab, **Report** keeps the keyboard focus, and so does any button of the list when a review ends.
 - When a built-in skill has not synced yet, the agent can read the copy shipped with the app.

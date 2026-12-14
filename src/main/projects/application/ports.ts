@@ -10,6 +10,7 @@ export interface DevaimFileStore {
   buildPath(project: Project, relativePath: string): string;
   read(project: Project, relativePath: string): string | null;
   write(project: Project, relativePath: string, content: string): void;
+  delete(project: Project, relativePath: string): void;
 }
 
 export interface DevaimFileWatcher {

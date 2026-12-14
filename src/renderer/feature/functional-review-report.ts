@@ -1,0 +1,147 @@
+import { devaim } from '#renderer/shared/api.ts';
+import { watchDevaimFile } from '#renderer/shared/devaim-file-feed.ts';
+import { buildButton, buildMutedText, buildToolbar, h, setChildren } from '#renderer/shared/dom.ts';
+import { formatError, formatRelativeTime } from '#renderer/shared/format.ts';
+import { t } from '#renderer/shared/i18n.ts';
+import { type MarkdownEditor, createMarkdownEditor } from '#renderer/shared/markdown-panels.ts';
+import { renderMarkdown, routeLinksToBrowser } from '#renderer/shared/markdown.ts';
+import type { Panel } from '#renderer/shared/panel.ts';
+import type { Project, PublishedComment } from '#shared/contract';
+import { FUNCTIONAL_REVIEW_ID } from '#shared/review-report.ts';
+import { openPublishReviewDialog } from './publish-review-dialog.ts';
+import { resolveReportImageUrl, showReportImages } from './report-images.ts';
+
+const REPORT_FILE = `reviews/${FUNCTIONAL_REVIEW_ID}.md`;
+
+export function createFunctionalReviewReport(project: Project, { title }: { title: string }): Panel {
+  let editor: MarkdownEditor | null = null;
+  let publishedComment: PublishedComment | null = null;
+  let isPublishing = false;
+  const article = h('article', { class: 'markdown-body' });
+  const preview = h(
+    'div',
+    { class: 'doc-scroll', tabindex: '0', role: 'region', 'aria-label': title },
+    h('div', { class: 'doc-page' }, article),
+  );
+  const content = h('div', { class: 'doc-panel' }, preview);
+  const modeButton = buildButton(t('Edit'), toggleMode, { disabled: true });
+  const publishButton =
+    project.issue.source === 'github' ? buildButton(t('Publish on the issue'), publish, { variant: 'primary', disabled: true }) : null;
+  const publicationBanner = h('div', { class: 'banner', role: 'status', hidden: true });
+  const errorBanner = h('div', { class: 'banner banner-danger', role: 'alert', hidden: true });
+  routeLinksToBrowser(article);
+  routeLinksToBrowser(publicationBanner);
+  const element = h('div', { class: 'doc-panel' }, buildToolbar(title, modeButton, publishButton), publicationBanner, errorBanner, content);
+  const stopWatching = watchDevaimFile(project.id, REPORT_FILE, renderReport);
+  if (publishButton) loadPublishedComment();
+  return { element, dispose };
+
+  function renderReport(markdown: string | null): void {
+    if (!editor) modeButton.disabled = markdown === null;
+    if (publishButton) publishButton.disabled = markdown === null;
+    if (markdown === null) {
+      setChildren(article, buildMutedText(t('No report yet. Run the review first.')));
+      return;
+    }
+    renderMarkdown(article, markdown);
+    showReportImages(article, project.worktreePath);
+  }
+
+  async function toggleMode(): Promise<void> {
+    if (isPublishing) return;
+    if (editor) await showPreview();
+    else showEditor();
+  }
+
+  function showEditor(): void {
+    editor = createMarkdownEditor({
+      projectId: project.id,
+      fileName: REPORT_FILE,
+      placeholder: t('Write the report, or type / for blocks'),
+      resolveImageUrl: (url) => resolveReportImageUrl(project.worktreePath, url) ?? '',
+      uploadImage: saveImage,
+    });
+    modeButton.textContent = t('Preview');
+    setChildren(content, editor.element);
+  }
+
+  async function saveImage(file: File): Promise<string> {
+    errorBanner.hidden = true;
+    try {
+      return await devaim.createFunctionalReviewImage(project.id, { name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) });
+    } catch (error) {
+      showError(error);
+      throw error;
+    }
+  }
+
+  async function showPreview(): Promise<void> {
+    if (!editor) return;
+    const closingEditor = editor;
+    editor = null;
+    modeButton.textContent = t('Edit');
+    setChildren(content, preview);
+    await closingEditor.dispose?.();
+    renderReport(await devaim.readDevaimFile(project.id, REPORT_FILE));
+  }
+
+  async function loadPublishedComment(): Promise<void> {
+    try {
+      publishedComment = (await devaim.fetchFunctionalReviewPublication(project.id))?.comment ?? null;
+      renderPublication();
+    } catch (error) {
+      showError(error);
+    }
+  }
+
+  async function publish(): Promise<void> {
+    if (isPublishing) return;
+    errorBanner.hidden = true;
+    try {
+      await editor?.saveChanges();
+      await showPreview();
+      const publication = await devaim.fetchFunctionalReviewPublication(project.id);
+      if (!publication || !(await openPublishReviewDialog(publication))) return;
+      setPublishing(true);
+      publishedComment = await devaim.publishFunctionalReview(project.id);
+    } catch (error) {
+      showError(error);
+      await loadPublishedComment();
+    } finally {
+      setPublishing(false);
+      renderPublication();
+    }
+  }
+
+  function setPublishing(isOn: boolean): void {
+    isPublishing = isOn;
+    for (const button of [modeButton, publishButton]) {
+      if (isOn) button?.setAttribute('aria-disabled', 'true');
+      else button?.removeAttribute('aria-disabled');
+    }
+    if (isOn) publishButton?.setAttribute('aria-busy', 'true');
+    else publishButton?.removeAttribute('aria-busy');
+    if (isOn && publishButton) publishButton.textContent = t('Publishing…');
+  }
+
+  function renderPublication(): void {
+    if (publishButton) publishButton.textContent = publishedComment ? t('Update the comment') : t('Publish on the issue');
+    publicationBanner.hidden = !publishedComment;
+    if (!publishedComment) return;
+    setChildren(
+      publicationBanner,
+      h('span', {}, t('Last published {time}.', { time: formatRelativeTime(publishedComment.publishedAt) })),
+      h('a', { class: 'link-button', href: publishedComment.url }, t('Open the comment on GitHub')),
+    );
+  }
+
+  function showError(error: unknown): void {
+    setChildren(errorBanner, h('span', {}, formatError(error)));
+    errorBanner.hidden = false;
+  }
+
+  async function dispose(): Promise<void> {
+    stopWatching();
+    await editor?.dispose?.();
+  }
+}

@@ -5,6 +5,8 @@ interface DemoContent {
   investigationMarkdown: string;
   driStatus: object;
   decisionsMarkdown: string;
+  functionalReviewMarkdown: string;
+  bulkUnlockMockup: { title: string; steps: string[]; button: string };
   scheduledTaskName: string;
   scheduledTaskPrompt: string;
   folders: { squad: string; bugs: string; specs: string };
@@ -132,6 +134,20 @@ export const DEMO_CONTENT: Record<Language, DemoContent> = {
       'They stay completed. The bulk unlock only changes locked steps.',
       '',
     ].join('\n'),
+    functionalReviewMarkdown: [
+      '# Functional review of #103',
+      '',
+      '✅ Admins unlock several steps at once. The three cases of the issue pass.',
+      '',
+      '![The bulk unlock of three steps](functional-review/bulk-unlock.png)',
+      '',
+      '## Findings',
+      '',
+      '1. **Minor**: on a phone 360 pixels wide, the label of the button is cut.',
+      '2. **Minor**: the confirmation does not say how many steps were unlocked.',
+      '',
+    ].join('\n'),
+    bulkUnlockMockup: { title: 'Path steps', steps: ['Welcome video', 'Safety quiz', 'Final assessment'], button: 'Unlock 3 steps' },
     scheduledTaskName: 'Monday release',
     scheduledTaskPrompt: 'List the feature flags to turn on for this week release, then wait for my go.',
     folders: { squad: 'Paths squad', bugs: 'Bugs', specs: 'Specs' },
@@ -259,6 +275,24 @@ export const DEMO_CONTENT: Record<Language, DemoContent> = {
       'Elles restent terminées. Le déblocage en masse ne change que les étapes verrouillées.',
       '',
     ].join('\n'),
+    functionalReviewMarkdown: [
+      '# Revue fonctionnelle du #103',
+      '',
+      "✅ Les admins débloquent plusieurs étapes d'un coup. Les trois cas du ticket passent.",
+      '',
+      '![Le déblocage de trois étapes](functional-review/bulk-unlock.png)',
+      '',
+      '## Constats',
+      '',
+      '1. **Mineur**\u00a0: sur un téléphone de 360 pixels de large, le libellé du bouton est coupé.',
+      "2. **Mineur**\u00a0: la confirmation ne dit pas combien d'étapes ont été débloquées.",
+      '',
+    ].join('\n'),
+    bulkUnlockMockup: {
+      title: 'Étapes du parcours',
+      steps: ['Vidéo de bienvenue', 'Quiz sécurité', 'Évaluation finale'],
+      button: 'Débloquer 3 étapes',
+    },
     scheduledTaskName: 'Release du lundi',
     scheduledTaskPrompt: 'Liste les feature flags à activer pour la release de la semaine, puis attends mon feu vert.',
     folders: { squad: 'Squad Paths', bugs: 'Bugs', specs: 'Specs' },

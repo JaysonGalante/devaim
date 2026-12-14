@@ -75,8 +75,8 @@ src/
     i18n/              the translate function and the French dictionary
   main/                the Electron main process
     <context>/         agents, confluence, design, git, issues, memories, migration,
-                       notifications, projects, scheduling, settings, skills, terminals,
-                       updates, and shared (the adapters every context uses)
+                       notifications, projects, reviews, scheduling, settings, skills,
+                       terminals, updates, and shared (the adapters every context uses)
       domain/          pure rules, no I/O
       application/     use cases and the ports they need
       infrastructure/  the adapters of the ports: files, keychain, pty
@@ -136,7 +136,7 @@ Some copies come from private company repositories, and they stay in the git his
 ## Security
 
 - Tokens are encrypted with the system keychain (the macOS keychain, or GNOME Keyring or KWallet on Linux) and never written in plain text.
-- The agents never post on GitHub, Trello or Confluence by themselves. A Confluence push always asks for your confirmation.
+- The agents never post on GitHub, Trello or Confluence by themselves. A Confluence push and the publishing of a functional review on GitHub always ask for your confirmation.
 - `npm audit --omit=dev` is clean. The remaining advisories are in the build tools (`tar`, `glob`, `minimatch` under electron-builder). They only matter when those tools extract untrusted archives, and they do not ship with the app.
 
 ## License
