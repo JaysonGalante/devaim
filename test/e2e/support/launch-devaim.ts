@@ -9,6 +9,7 @@ import { FAKE_BIN_DIRECTORY } from '#test-support/fake-binaries.ts';
 import { type RecordedGhCall, readRecordedGhCalls } from '#test-support/fake-gh-calls.ts';
 import { type FakeServices, VALID_TOKEN, startFakeServices } from '#test-support/fake-services.ts';
 import { createDemoRepository, createUnmanagedTemporaryDirectory, removeTemporaryDirectory } from '#test-support/temporary.ts';
+import { killProcessTree } from './process-tree.ts';
 
 const APP_DIRECTORY = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const ELECTRON_PATH = createRequire(import.meta.url)('electron') as string;
@@ -28,7 +29,7 @@ export interface DevaimSession {
   fetchProjectByTitle(title: string): Project;
   listRecordedGhCalls(): RecordedGhCall[];
   restart(): Promise<void>;
-  close(): Promise<void>;
+  close(options?: { timeoutMs?: number }): Promise<{ hasQuitInTime: boolean }>;
 }
 
 export async function launchDevaim({
@@ -93,6 +94,7 @@ export async function launchDevaim({
   }
   const t = (text: string, params?: TranslationParams) => translate(language, text, params);
   const fetchProjects = () => JSON.parse(fs.readFileSync(path.join(userDataPath, 'projects.json'), 'utf8')) as Project[];
+  let closing: Promise<{ hasQuitInTime: boolean }> | undefined;
   const session: DevaimSession = {
     ...launchedApp,
     services,
@@ -114,13 +116,21 @@ export async function launchDevaim({
       await closeApp(session.app);
       Object.assign(session, await startApp({ language, environmentVariables }));
     },
-    async close() {
-      await closeApp(session.app);
-      await services.close();
-      removeTemporaryDirectory(root);
+    close(options) {
+      closing ??= closeSession(options);
+      return closing;
     },
   };
   return session;
+
+  async function closeSession({ timeoutMs }: { timeoutMs?: number } = {}) {
+    try {
+      return await closeApp(session.app, timeoutMs);
+    } finally {
+      await services.close();
+      removeTemporaryDirectory(root);
+    }
+  }
 }
 
 async function startApp({
@@ -165,15 +175,17 @@ async function startApp({
     await page.getByRole('navigation', { name: translate(language, 'Projects') }).waitFor();
     return { app, page };
   } catch (error) {
-    await closeApp(app);
+    await closeApp(app).catch(() => {});
     throw error;
   }
 }
 
-async function closeApp(app: ElectronApplication): Promise<void> {
+async function closeApp(app: ElectronApplication, timeoutMs = CLOSE_TIMEOUT_MS) {
   const appProcess = app.process();
-  await Promise.race([app.close(), new Promise((resolve) => setTimeout(resolve, CLOSE_TIMEOUT_MS))]);
-  if (appProcess.exitCode === null) appProcess.kill('SIGKILL');
+  await Promise.race([app.close(), new Promise((resolve) => setTimeout(resolve, timeoutMs))]);
+  const hasQuitInTime = appProcess.exitCode !== null || appProcess.signalCode !== null;
+  if (!hasQuitInTime) await killProcessTree(appProcess);
+  return { hasQuitInTime };
 }
 
 export function listOpenedPaths(app: ElectronApplication): Promise<string[]> {

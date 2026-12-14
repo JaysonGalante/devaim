@@ -9,9 +9,10 @@ interface Session {
   process: pty.IPty;
 }
 
-export function createPtySessions(): TerminalSessions & { stopAll(): void } {
+export function createPtySessions(): TerminalSessions & { close(): void } {
   const sessions = new Map<string, Session>();
   let nextLaunchId = 1;
+  let isClosed = false;
 
   const stop = (sessionId: string) => {
     const session = sessions.get(sessionId);
@@ -25,6 +26,7 @@ export function createPtySessions(): TerminalSessions & { stopAll(): void } {
 
   return {
     start(sessionId, { command, args, cwd, env, cols, rows }, { onData, onExit }) {
+      if (isClosed) throw new Error(`devaim is quitting: the terminal ${sessionId} does not start.`);
       const session: Session = {
         launchId: nextLaunchId++,
         output: '',
@@ -69,6 +71,10 @@ export function createPtySessions(): TerminalSessions & { stopAll(): void } {
 
     stop,
     stopWithPrefix,
-    stopAll: () => stopWithPrefix(''),
+
+    close() {
+      isClosed = true;
+      stopWithPrefix('');
+    },
   };
 }

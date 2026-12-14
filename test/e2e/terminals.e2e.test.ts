@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, describe, it } from 'node:test';
-import type { Locator } from 'playwright';
+import type { ElectronApplication, Locator } from 'playwright';
 import { type SendApi, buildSessionId } from '#shared/contract';
 import { readAccessibleDescription } from './support/accessibility-tree.ts';
 import { type DevaimSession, launchDevaim } from './support/launch-devaim.ts';
@@ -127,15 +127,45 @@ describe('terminals', () => {
 
     assert.equal(description, LEAVE_HINT);
   });
+
+  it('quits in time when a terminal start reaches devaim while it quits', async () => {
+    const devaim = await launchDevaim();
+    after(() => devaim.close());
+    await startAgent(devaim);
+    await startShellWhileQuitting(devaim.app, devaim.fetchProjectByTitle(FEATURE_ISSUE_TITLE).id);
+
+    const closing = await devaim.close();
+
+    assert.deepEqual(closing, { hasQuitInTime: true });
+  });
 });
 
 async function focusAgentTerminal(devaim: DevaimSession): Promise<Locator> {
+  const agentTerminal = await startAgent(devaim);
+  await agentTerminal.locator('.xterm-helper-textarea').focus();
+  return agentTerminal;
+}
+
+async function startAgent(devaim: DevaimSession): Promise<Locator> {
   await startNewProject(devaim);
   await createProjectFromAssignedIssue(devaim, { issueTitle: FEATURE_ISSUE_TITLE, typeLabel: 'Feature implementation' });
   const agentTerminal = devaim.page.locator('.agent-tab .xterm');
   await agentTerminal.getByText('Looking at the code paths that send the invitations…').waitFor();
-  await agentTerminal.locator('.xterm-helper-textarea').focus();
   return agentTerminal;
+}
+
+async function startShellWhileQuitting(app: ElectronApplication, projectId: string): Promise<void> {
+  await app.evaluate(
+    ({ app: electronApp, ipcMain }, shellRequest) => {
+      type InvokeHandler = (event: unknown, args: unknown[]) => Promise<unknown>;
+      const startTerminal = (ipcMain as unknown as { _invokeHandlers: Map<string, InvokeHandler> })._invokeHandlers.get('startTerminal');
+      if (!startTerminal) throw new Error('No startTerminal handler in the main process.');
+      electronApp.once('will-quit', () => {
+        startTerminal({}, [shellRequest]).catch(() => {});
+      });
+    },
+    { projectId, kind: 'shell', cols: 80, rows: 24 },
+  );
 }
 
 async function focusReviewSession(devaim: DevaimSession): Promise<void> {

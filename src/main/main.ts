@@ -38,7 +38,7 @@ app.whenReady().then(() => {
   startCoreSkillSync(dependencies);
   window.webContents.once('did-finish-load', () => startUpdateCheck(dependencies));
   app.on('before-quit', () => {
-    dependencies.terminals.stopAll();
+    dependencies.terminals.close();
     dependencies.devaimWatcher.unwatchAll();
   });
   window.loadFile(path.join(app.getAppPath(), 'src', 'renderer', 'index.html'));
