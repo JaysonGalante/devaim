@@ -81,16 +81,12 @@ describe('themes', () => {
   it('draws the character under the terminal cursor in the background color', async () => {
     const devaim = await launchDevaim({ settings: { theme: 'light' } });
     after(() => devaim.close());
+    await stopCursorBlink(devaim);
     await startNewProject(devaim);
 
     await createProjectFromAssignedIssue(devaim, { issueTitle: BUG_ISSUE.title, typeLabel: 'Bug investigation' });
 
-    const cursor = devaim.page.locator('.terminal-screen .xterm-cursor-block').first();
-    const colors = await cursor.evaluate((element) => ({
-      block: getComputedStyle(element).backgroundColor,
-      character: getComputedStyle(element).color,
-    }));
-    assert.deepEqual(colors, { block: TEXT_COLORS.light, character: BACKGROUNDS.light });
+    assert.deepEqual(await readCursorColors(devaim), { block: TEXT_COLORS.light, character: BACKGROUNDS.light });
   });
 });
 
@@ -99,4 +95,18 @@ function readAppliedTheme(devaim: DevaimSession) {
     isLight: matchMedia('(prefers-color-scheme: light)').matches,
     background: getComputedStyle(document.body).backgroundColor,
   }));
+}
+
+async function stopCursorBlink(devaim: DevaimSession) {
+  await devaim.page.addStyleTag({ content: '.xterm-cursor { animation: none !important; }' });
+}
+
+async function readCursorColors(devaim: DevaimSession) {
+  const colors = await devaim.page.waitForFunction(() => {
+    const cursor = document.querySelector('.terminal-screen .xterm-cursor-block');
+    if (!cursor) return null;
+    const style = getComputedStyle(cursor);
+    return { block: style.backgroundColor, character: style.color };
+  });
+  return colors.jsonValue();
 }
