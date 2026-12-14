@@ -1,5 +1,6 @@
 import { formatError } from './format.ts';
 import { t } from './i18n.ts';
+import { trackLatestCall } from './latest-call.ts';
 
 export type Child = Node | string | number | null | undefined | false | Child[];
 export type Tone = 'success' | 'warning' | 'danger' | 'accent' | 'neutral';
@@ -166,11 +167,16 @@ export async function renderLoaded<Data>(
   render: (data: Data) => Child,
   loadingText = t('shared.blocks.loading'),
 ): Promise<void> {
+  const isLatestLoad = trackLatestCall(element);
   setChildren(element, buildMutedText(loadingText));
+  element.setAttribute('aria-busy', 'true');
   try {
-    setChildren(element, render(await load()));
+    const data = await load();
+    if (isLatestLoad()) setChildren(element, render(data));
   } catch (error) {
-    setChildren(element, buildErrorText(error));
+    if (isLatestLoad()) setChildren(element, buildErrorText(error));
+  } finally {
+    if (isLatestLoad()) element.removeAttribute('aria-busy');
   }
 }
 

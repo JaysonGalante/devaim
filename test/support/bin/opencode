@@ -2,6 +2,15 @@
 if [ -n "$DEVAIM_FAKE_OPENCODE_RECORD" ]; then
   node -e 'require("node:fs").appendFileSync(process.argv[1], `${JSON.stringify(process.argv.slice(2))}\n`)' "$DEVAIM_FAKE_OPENCODE_RECORD" "$@"
 fi
+if [ -n "$DEVAIM_FAKE_OPENCODE_DATA" ] && { [ "$1" = serve ] || [ "${@: -1}" = --standalone ]; }; then
+  database="$DEVAIM_FAKE_OPENCODE_DATA/opencode.db"
+  if [ ! -e "$database" ]; then
+    mkdir "$database.setup" 2>/dev/null || { echo 'SQLiteError: table `account_state` already exists' >&2; exit 1; }
+    sleep 0.5
+    : > "$database"
+    rmdir "$database.setup"
+  fi
+fi
 case "$1" in
   serve) exec node "$(dirname "$0")/../fake-opencode-server.mjs" ;;
   session)

@@ -83,6 +83,7 @@ describe('createOpencodeCli', () => {
     await opencode.deleteSession('ses_main', directory);
 
     assert.deepEqual(readCalls(), [
+      ['serve', '--stdio', '--port', '0'],
       ['session', 'list', '--format', 'json', '-n', '20', '--standalone'],
       ['session', 'delete', 'ses_main', '--standalone'],
     ]);

@@ -2,12 +2,13 @@ import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import readline from 'node:readline';
 import type { ExternalLoginResult } from '#main/agents/application/ports.ts';
+import type { OpencodeDatabaseGate } from './opencode-database-gate.ts';
 
-const READY_TIMEOUT_MS = 30_000;
+export const READY_TIMEOUT_MS = 30_000;
 const MODEL_LIST_TIMEOUT_MS = 15_000;
 const MODEL_LIST_SETTLE_MS = 1_000;
 const MODEL_LIST_POLL_MS = 100;
-const REQUEST_TIMEOUT_MS = 10_000;
+export const REQUEST_TIMEOUT_MS = 10_000;
 const PLUGINS_TIMEOUT_MS = 30_000;
 const PLUGINS_POLL_MS = 100;
 const PROVIDER_MODELS_TIMEOUT_MS = 120_000;
@@ -20,18 +21,21 @@ export interface OpencodeServerApi {
   post(apiPath: string, body: unknown): Promise<string>;
 }
 
+interface ServerOptions {
+  binaryPath: string;
+  cwd: string;
+  env: Record<string, string>;
+  databaseGate: OpencodeDatabaseGate;
+}
+
 export async function withOpencodeServer<Result>(
-  { binaryPath, cwd, env }: { binaryPath: string; cwd: string; env: Record<string, string> },
+  options: ServerOptions,
   use: (api: OpencodeServerApi) => Promise<Result>,
 ): Promise<Result> {
   const password = randomBytes(32).toString('base64url');
-  const server = spawn(binaryPath, ['serve', '--stdio', '--port', '0'], {
-    cwd,
-    env: { ...process.env, ...env, OPENCODE_PASSWORD: password },
-  });
-  server.stdin.on('error', () => {});
+  const { server, url } = await options.databaseGate.startServer(() => spawnServer(options, password));
   try {
-    return await use(buildServerApi(await readServerUrl(server), password));
+    return await use(buildServerApi(url, password));
   } finally {
     stopServer(server);
   }
@@ -66,6 +70,20 @@ export async function connectExternalLogin(
   await waitForPlugins(api);
   await api.post(`/api/integration/${encodeURIComponent(providerId)}/connect/external`, { methodID: methodId });
   return waitForProviderModels(api, providerId);
+}
+
+async function spawnServer({ binaryPath, cwd, env }: ServerOptions, password: string) {
+  const server = spawn(binaryPath, ['serve', '--stdio', '--port', '0'], {
+    cwd,
+    env: { ...process.env, ...env, OPENCODE_PASSWORD: password },
+  });
+  server.stdin.on('error', () => {});
+  try {
+    return { server, url: await readServerUrl(server) };
+  } catch (error) {
+    stopServer(server);
+    throw error;
+  }
 }
 
 function readServerUrl(server: ChildProcessWithoutNullStreams): Promise<string> {

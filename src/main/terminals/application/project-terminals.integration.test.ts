@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict';
 import { EventEmitter, once } from 'node:events';
+import path from 'node:path';
 import { after, describe, it } from 'node:test';
 import { setTimeout } from 'node:timers/promises';
 import type { TerminalLaunch } from '#main/agents/application/agent-launch.ts';
+import { createOpencodeCli } from '#main/integrations/opencode-cli.ts';
 import { type AppNotification, type Project, buildSessionId } from '#shared/contract';
 import { UserFacingError } from '#shared/errors.ts';
+import { FAKE_BIN_DIRECTORY } from '#test-support/fake-binaries.ts';
 import { createTestCollection, createTestSettings, createTestSkillFinder, createTestSystem } from '#test-support/fakes.ts';
 import { generateProject } from '#test-support/generators/project.ts';
 import { itParam } from '#test-support/it-param.ts';
@@ -187,6 +190,42 @@ describe('startTerminal', () => {
     },
   );
 
+  itParam(
+    'starts ${value.terminal} on a new OpenCode database once the private server that starts with it has set it up',
+    [
+      { terminal: 'the provider sign-in', kind: 'provider-login', startedOutput: 'OpenCode test double: auth login --standalone' },
+      { terminal: 'the MCP server log-in', kind: 'mcp-auth:datadog', startedOutput: 'OpenCode test double: mcp auth datadog --standalone' },
+    ],
+    async ({ kind, startedOutput }) => {
+      const { dependencies, readOutput } = setUpTerminalsOnNewDatabase();
+      const output = readOutput(buildSessionId(null, kind), startedOutput);
+
+      const [models] = await Promise.all([
+        dependencies.opencode.listModels('{}'),
+        startTerminal(dependencies, { projectId: null, kind, cols: 80, rows: 24 }),
+      ]);
+
+      assert.deepEqual(
+        { modelCount: models.length, hasStarted: (await output).includes(startedOutput) },
+        { modelCount: 2, hasStarted: true },
+      );
+    },
+    { timeout: SETUP_TIMEOUT_MS },
+  );
+
+  it(
+    'starts the provider sign-in once when a second click comes while OpenCode sets up a new database',
+    { timeout: SETUP_TIMEOUT_MS },
+    async () => {
+      const { dependencies } = setUpTerminalsOnNewDatabase();
+      const request = { projectId: null, kind: 'provider-login', cols: 80, rows: 24 };
+
+      const [first, second] = await Promise.all([startTerminal(dependencies, request), startTerminal(dependencies, request)]);
+
+      assert.equal(second.launchId, first.launchId);
+    },
+  );
+
   it('installs Claude Code with the installer it was given', async () => {
     const { dependencies, launches } = setUpTerminals();
 
@@ -242,6 +281,7 @@ function setUpSetupTerminal(setupCommand: string) {
     notifications: createTestCollection<AppNotification>(directory, 'notification'),
     desktopNotifier: { isWindowFocused: () => false, show: () => {} },
     system: createTestSystem({ userShell: '/bin/sh' }),
+    opencode: { binaryPath: OPENCODE_BINARY },
     terminals,
     notify: (event: string, payload: { data?: string }) => {
       if (event === 'terminalData') setupOutput += payload.data;
@@ -287,6 +327,7 @@ function setUpTerminals() {
     opencode: {
       binaryPath: OPENCODE_BINARY,
       environment: () => ({ ANTHROPIC_API_KEY: 'sk-ant-demo' }),
+      waitForDatabase: async () => {},
       fetchMcpServers: async () => ({}),
       listModels: async () => [],
       updateSessionModel: async (sessionId: string) => {
@@ -307,4 +348,37 @@ function setUpTerminals() {
     },
   } as unknown as TerminalDependencies;
   return { dependencies, launches, alignedSessionIds };
+}
+
+function setUpTerminalsOnNewDatabase() {
+  const { dependencies } = setUpTerminals();
+  const home = createTemporaryDirectory();
+  const opencodeVariables = { XDG_CONFIG_HOME: home, DEVAIM_FAKE_OPENCODE_DATA: createTemporaryDirectory() };
+  const terminals = createPtySessions();
+  after(() => terminals.close());
+  const outputs = new EventEmitter();
+  Object.assign(dependencies, {
+    opencode: createOpencodeCli({
+      binaryPath: path.join(FAKE_BIN_DIRECTORY, 'opencode'),
+      homedir: home,
+      environment: () => opencodeVariables,
+    }),
+    terminals,
+    notify: (event: string, payload: { sessionId: string; data?: string }) => outputs.emit(event, payload),
+  });
+  return { dependencies, readOutput: (sessionId: string, awaitedOutput: string) => readOutput(outputs, sessionId, awaitedOutput) };
+}
+
+function readOutput(outputs: EventEmitter, sessionId: string, awaitedOutput: string): Promise<string> {
+  let output = '';
+  return new Promise((resolve) => {
+    outputs.on('terminalData', (payload: { sessionId: string; data: string }) => {
+      if (payload.sessionId !== sessionId) return;
+      output += payload.data;
+      if (output.includes(awaitedOutput)) resolve(output);
+    });
+    outputs.on('terminalExit', (payload: { sessionId: string }) => {
+      if (payload.sessionId === sessionId) resolve(output);
+    });
+  });
 }

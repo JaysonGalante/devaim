@@ -32,10 +32,13 @@ export async function startTerminal(
 ): Promise<TerminalStartResult> {
   const target = parseTerminalKind(kind);
   const sessionId = buildSessionId(projectId, kind);
-  if (dependencies.terminals.isRunning(sessionId)) return { sessionId, ...dependencies.terminals.attach(sessionId, cols, rows) };
+  const attach = () => ({ sessionId, ...dependencies.terminals.attach(sessionId, cols, rows) });
+  if (dependencies.terminals.isRunning(sessionId)) return attach();
 
   const project = projectId ? dependencies.projects.fetch(projectId) : null;
   const launch = await buildTerminalLaunch(dependencies, target, project);
+  if (launch.command === dependencies.opencode.binaryPath) await dependencies.opencode.waitForDatabase();
+  if (dependencies.terminals.isRunning(sessionId)) return attach();
   const launchedAt = Date.now();
   const result = dependencies.terminals.start(
     sessionId,

@@ -2,11 +2,16 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { after, describe, it } from 'node:test';
+import { READY_TIMEOUT_MS, REQUEST_TIMEOUT_MS } from '#main/integrations/opencode-server.ts';
 import { generateProject } from '#test-support/generators/project.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
 import { type DevaimSession, launchDevaim } from './support/launch-devaim.ts';
 import { createProjectFromAssignedIssue, findSidebarProject, startNewProject } from './support/project-steps.ts';
 import { openSettingsSection } from './support/settings-steps.ts';
+
+const DATABASE_SET_UP_WAIT_MS = READY_TIMEOUT_MS;
+const MARGIN_MS = 10_000;
+const MCP_SERVER_LIST_TIMEOUT_MS = DATABASE_SET_UP_WAIT_MS + READY_TIMEOUT_MS + REQUEST_TIMEOUT_MS + MARGIN_MS;
 
 describe('OpenCode 2', () => {
   it('moves the Claude models of Vertex AI from their OpenCode 1 provider at start', async () => {
@@ -77,9 +82,17 @@ describe('OpenCode 2', () => {
 
     await openSettingsSection(devaim, 'Connectors');
 
-    const serverCard = devaim.page.locator('article', { has: devaim.page.getByRole('heading', { name: 'demo-docs' }) });
-    await serverCard.getByText('https://docs.example.invalid/mcp').waitFor();
-    assert.equal(await serverCard.getByText('Off', { exact: true }).isVisible(), true);
+    await devaim.page.locator('.connector-table[aria-busy="true"]').waitFor({ state: 'detached', timeout: MCP_SERVER_LIST_TIMEOUT_MS });
+    const serverList = devaim.page.locator('.connector-table');
+    const serverCard = serverList.locator('article', { has: devaim.page.getByRole('heading', { name: 'demo-docs' }) });
+    assert.deepEqual(
+      {
+        errors: await serverList.getByRole('alert').allTextContents(),
+        targets: await serverCard.locator('.connector-target').allTextContents(),
+        isOff: await serverCard.getByText('Off', { exact: true }).isVisible(),
+      },
+      { errors: [], targets: ['https://docs.example.invalid/mcp'], isOff: true },
+    );
   });
 
   it('adds a local MCP server to the global OpenCode config from Settings → Connectors', async () => {

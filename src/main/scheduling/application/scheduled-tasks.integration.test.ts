@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
-import { setImmediate } from 'node:timers/promises';
+import path from 'node:path';
+import { after, describe, it } from 'node:test';
+import { setImmediate, setTimeout } from 'node:timers/promises';
+import { createOpencodeCli } from '#main/integrations/opencode-cli.ts';
 import type { AppNotification, Project, ScheduledTask } from '#shared/contract';
 import { STOP_GRACE_MS } from '#main/shared/infrastructure/process-groups.ts';
 import { UserFacingError } from '#shared/errors.ts';
+import { FAKE_BIN_DIRECTORY } from '#test-support/fake-binaries.ts';
 import {
   createFakeProgramRunner,
   createScriptedConfirmation,
@@ -13,6 +16,7 @@ import {
 } from '#test-support/fakes.ts';
 import { generateScheduledTask } from '#test-support/generators/scheduled-task.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
+import { createTaskProcessRunner } from '../infrastructure/task-process-runner.ts';
 import { runTask, startTaskScheduler, stopTasksOnQuit } from './scheduled-tasks.ts';
 
 type TaskDependencies = Parameters<typeof startTaskScheduler>[0];
@@ -36,6 +40,7 @@ function setUpScheduler({ runningTaskIds = [] as string[] } = {}) {
     system: createTestSystem(),
     localModels: { baseUrl: 'http://127.0.0.1:11434', isRunning: async () => false, listModels: async () => [] },
     opencode: {
+      waitForDatabase: async () => {},
       listModels: async () => [
         { id: 'anthropic/claude-opus-4-5', name: 'Claude Opus 4.5', providerId: 'anthropic', variants: ['low', 'medium', 'high'] },
       ],
@@ -246,6 +251,31 @@ describe('runTask', () => {
     assert.deepEqual(
       { status: dependencies.tasks.fetch(task.id).lastRun?.status, notifications: dependencies.notifications.fetchAll() },
       { status: 'stopped', notifications: [] },
+    );
+  });
+
+  it('runs the task on a new OpenCode database once the private server that starts with it has set it up', async () => {
+    const { dependencies } = setUpScheduler();
+    const binaryPath = path.join(FAKE_BIN_DIRECTORY, 'opencode');
+    const opencodeVariables = { XDG_CONFIG_HOME: createTemporaryDirectory(), DEVAIM_FAKE_OPENCODE_DATA: createTemporaryDirectory() };
+    const opencode = createOpencodeCli({ binaryPath, homedir: createTemporaryDirectory(), environment: () => opencodeVariables });
+    const logDirectory = createTemporaryDirectory();
+    const taskProcesses = createTaskProcessRunner({
+      binaryPath,
+      logDirectory: () => logDirectory,
+      environment: () => opencodeVariables,
+      translateText: ({ key }) => key,
+    });
+    after(() => taskProcesses.close());
+    const task = generateScheduledTask();
+    dependencies.tasks.insert(task);
+
+    const [models] = await Promise.all([opencode.listModels('{}'), runTask({ ...dependencies, opencode, taskProcesses }, task.id)]);
+
+    while (taskProcesses.isRunning(task.id)) await setTimeout(50);
+    assert.deepEqual(
+      { modelCount: models.length, status: dependencies.tasks.fetch(task.id).lastRun?.status },
+      { modelCount: 2, status: 'succeeded' },
     );
   });
 

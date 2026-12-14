@@ -15,6 +15,7 @@ export interface OpencodeSession {
 export interface OpencodeGateway {
   binaryPath: string;
   environment(): Record<string, string>;
+  waitForDatabase(): Promise<void>;
   listModels(configContent: string): Promise<ModelInfo[]>;
   fetchMcpServers(directory: string): Promise<Record<string, McpConfig>>;
   listSessions(directory: string, count: number): Promise<OpencodeSession[]>;

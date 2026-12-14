@@ -90,6 +90,7 @@ export async function runTask(dependencies: TaskDependencies, taskId: string): P
   const configContent = await buildSharedConfigContent(dependencies);
   const { variant, notice } = await findRunVariant(dependencies, task);
   const cwd = task.projectId ? projects.fetch(task.projectId).worktreePath : settings.fetch().repoPath;
+  await dependencies.opencode.waitForDatabase();
 
   taskProcesses.start(
     { taskId, args: buildRunArgs({ ...task, variant }), cwd, configContent, logPath, notice },

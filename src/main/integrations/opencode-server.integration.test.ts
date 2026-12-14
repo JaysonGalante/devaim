@@ -3,6 +3,7 @@ import path from 'node:path';
 import { type TestContext, describe, it } from 'node:test';
 import { FAKE_BIN_DIRECTORY } from '#test-support/fake-binaries.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
+import { createOpencodeDatabaseGate } from './opencode-database-gate.ts';
 import { fetchSettledModelList, withOpencodeServer } from './opencode-server.ts';
 
 describe('withOpencodeServer', () => {
@@ -11,11 +12,26 @@ describe('withOpencodeServer', () => {
       binaryPath: path.join(FAKE_BIN_DIRECTORY, 'opencode'),
       cwd: createTemporaryDirectory(),
       env: { DEVAIM_FAKE_OPENCODE_STALLED_ROUTE: 'GET /api/config' },
+      databaseGate: createOpencodeDatabaseGate(),
     };
 
     const act = () => withOpencodeServer(server, (api) => api.get('/api/config'));
 
     await assert.rejects(act, { message: 'OpenCode did not answer /api/config within 10 seconds.' });
+  });
+
+  it('starts no other server until a first one has set up a new OpenCode database', async () => {
+    const server = {
+      binaryPath: path.join(FAKE_BIN_DIRECTORY, 'opencode'),
+      cwd: createTemporaryDirectory(),
+      env: { XDG_CONFIG_HOME: createTemporaryDirectory(), DEVAIM_FAKE_OPENCODE_DATA: createTemporaryDirectory() },
+      databaseGate: createOpencodeDatabaseGate(),
+    };
+    const readConfig = () => withOpencodeServer(server, (api) => api.get('/api/config'));
+
+    const configs = await Promise.all([readConfig(), readConfig()]);
+
+    assert.deepEqual(configs, ['[]', '[]']);
   });
 });
 

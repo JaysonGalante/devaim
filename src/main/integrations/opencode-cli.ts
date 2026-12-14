@@ -5,6 +5,7 @@ import { buildOpencodeArgs } from '#main/agents/domain/opencode-command.ts';
 import { parseMcpServers } from '#main/agents/domain/opencode-mcp-servers.ts';
 import type { SessionModel } from '#main/agents/domain/session-model.ts';
 import { type CommandOptions, runCommand } from '#main/shared/infrastructure/run-command.ts';
+import { createOpencodeDatabaseGate } from './opencode-database-gate.ts';
 import { type OpencodeServerApi, connectExternalLogin, fetchSettledModelList, withOpencodeServer } from './opencode-server.ts';
 
 export function createOpencodeCli({
@@ -16,20 +17,26 @@ export function createOpencodeCli({
   homedir: string;
   environment: () => Record<string, string>;
 }): OpencodeGateway {
-  const opencode = (args: string[], { cwd, env }: CommandOptions = {}) =>
-    runCommand(binaryPath, args, { cwd, env: { ...environment(), ...env } });
+  const databaseGate = createOpencodeDatabaseGate();
+  const serverOptions = (cwd: string, env = environment()) => ({ binaryPath, cwd, env, databaseGate });
+  const waitForDatabase = () => databaseGate.waitForSetUp(() => withOpencodeServer(serverOptions(homedir), async () => {}));
+  const opencode = async (args: string[], { cwd, env }: CommandOptions = {}) => {
+    await waitForDatabase();
+    return runCommand(binaryPath, args, { cwd, env: { ...environment(), ...env } });
+  };
 
   return {
     binaryPath,
     environment,
+    waitForDatabase,
 
     async listModels(configContent) {
       const env = { ...environment(), OPENCODE_CONFIG_CONTENT: configContent };
-      return parseModelCatalog(await withOpencodeServer({ binaryPath, cwd: homedir, env }, fetchSettledModelList));
+      return parseModelCatalog(await withOpencodeServer(serverOptions(homedir, env), fetchSettledModelList));
     },
 
     async fetchMcpServers(directory) {
-      const configOutput = await withOpencodeServer({ binaryPath, cwd: directory, env: environment() }, (api) => api.get('/api/config'));
+      const configOutput = await withOpencodeServer(serverOptions(directory), (api) => api.get('/api/config'));
       return parseMcpServers(configOutput);
     },
 
@@ -43,7 +50,7 @@ export function createOpencodeCli({
     },
 
     async updateSessionModel(sessionId, buildModel) {
-      return withOpencodeServer({ binaryPath, cwd: homedir, env: environment() }, async (api) => {
+      return withOpencodeServer(serverOptions(homedir), async (api) => {
         const model = buildModel(await readSessionModel(api, sessionId));
         if (model) await api.post(`/api/session/${encodeURIComponent(sessionId)}/model`, { model });
         return model;
@@ -56,9 +63,7 @@ export function createOpencodeCli({
     },
 
     connectExternalLogin(providerId, methodId) {
-      return withOpencodeServer({ binaryPath, cwd: homedir, env: environment() }, (api) =>
-        connectExternalLogin(api, { providerId, methodId }),
-      );
+      return withOpencodeServer(serverOptions(homedir), (api) => connectExternalLogin(api, { providerId, methodId }));
     },
 
     async logOut(providerId, credentialIds) {

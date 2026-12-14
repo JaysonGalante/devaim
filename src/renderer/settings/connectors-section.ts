@@ -123,7 +123,6 @@ export function createConnectorsSection(): Panel {
   }
 
   function loadServers(): void {
-    loadRecommended();
     renderLoaded(
       list,
       () => devaim.listMcpServers(),
@@ -160,5 +159,6 @@ export function createConnectorsSection(): Panel {
             ),
       t('settings.connectors.loading'),
     );
+    loadRecommended();
   }
 }
