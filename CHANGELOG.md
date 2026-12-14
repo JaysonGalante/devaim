@@ -4,6 +4,10 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Changed
+
+- **Delete folder** deletes the folder and everything inside, instead of moving its projects and subfolders up one level. One confirmation counts the projects and subfolders, and lists the projects whose uncommitted changes are lost. Each project is deleted as with **Delete**: its worktree folder goes and its branch stays. If a project cannot be deleted, devaim deletes the rest and says why.
+
 ### Fixed
 
 - macOS no longer says that devaim is damaged when you download it from a release. The first time you open it, click **Open Anyway** in **System Settings → Privacy & Security**: **Help → Getting started** shows the steps.

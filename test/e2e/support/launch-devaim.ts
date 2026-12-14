@@ -204,8 +204,44 @@ export function countShownNotifications(app: ElectronApplication): Promise<numbe
 export async function answerNextConfirmation(app: ElectronApplication, isConfirmed: boolean): Promise<void> {
   await app.evaluate(
     ({ dialog }, response) => {
-      dialog.showMessageBox = (async () => ({ response, checkboxChecked: false })) as unknown as typeof dialog.showMessageBox;
+      const shownConfirmations: Electron.MessageBoxOptions[] = [];
+      Object.assign(globalThis, { shownConfirmations });
+      dialog.showMessageBox = (async (...args: unknown[]) => {
+        shownConfirmations.push(args.at(-1) as Electron.MessageBoxOptions);
+        return { response, checkboxChecked: false };
+      }) as unknown as typeof dialog.showMessageBox;
     },
     isConfirmed ? 0 : 1,
+  );
+}
+
+export async function holdNextConfirmation(app: ElectronApplication): Promise<void> {
+  await app.evaluate(({ dialog }) => {
+    const shownConfirmations: Electron.MessageBoxOptions[] = [];
+    const { promise: response, resolve: releaseConfirmation } = Promise.withResolvers<number>();
+    Object.assign(globalThis, { shownConfirmations, releaseConfirmation });
+    dialog.showMessageBox = (async (...args: unknown[]) => {
+      shownConfirmations.push(args.at(-1) as Electron.MessageBoxOptions);
+      return { response: await response, checkboxChecked: false };
+    }) as unknown as typeof dialog.showMessageBox;
+  });
+}
+
+export async function releaseConfirmation(app: ElectronApplication, isConfirmed: boolean): Promise<void> {
+  await app.evaluate(
+    (_electron, response) => (globalThis as unknown as { releaseConfirmation(response: number): void }).releaseConfirmation(response),
+    isConfirmed ? 0 : 1,
+  );
+}
+
+export function listShownConfirmations(app: ElectronApplication): Promise<Array<{ message: string; detail?: string; buttons?: string[] }>> {
+  return app.evaluate(() =>
+    (globalThis as unknown as { shownConfirmations: Electron.MessageBoxOptions[] }).shownConfirmations.map(
+      ({ message, detail, buttons }) => ({
+        message,
+        detail,
+        buttons,
+      }),
+    ),
   );
 }

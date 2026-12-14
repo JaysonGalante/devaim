@@ -1,3 +1,4 @@
+import type { TranslatableText } from '../errors.ts';
 import type { Issue, IssueSource } from './issues.ts';
 
 export type ProjectType = 'bug' | 'dri' | 'feature' | 'free';
@@ -75,9 +76,17 @@ export interface FolderChanges {
   parentId?: string | null;
 }
 
-export interface ProjectsAndFolders {
+export interface FolderDeletion {
   projects: Project[];
   folders: ProjectFolder[];
+  failures: ProjectDeletionFailure[];
+}
+
+export interface ProjectDeletionFailure {
+  projectId: string;
+  name: string;
+  explanation: TranslatableText | null;
+  error: TranslatableText;
 }
 
 export interface DevaimFileChange {

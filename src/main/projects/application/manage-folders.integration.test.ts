@@ -1,19 +1,90 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, it } from 'node:test';
+import { createGitCli } from '#main/integrations/git-cli.ts';
 import type { Project, ProjectFolder } from '#shared/contract';
 import { UserFacingError } from '#shared/errors.ts';
-import { createScriptedConfirmation, createTestCollection } from '#test-support/fakes.ts';
+import { createRecordingWatcher, createScriptedConfirmation, createTestCollection, createTestSettings } from '#test-support/fakes.ts';
 import { generateProject } from '#test-support/generators/project.ts';
-import { createTemporaryDirectory } from '#test-support/temporary.ts';
+import { itParam } from '#test-support/it-param.ts';
+import { createDemoRepository, createTemporaryDirectory, runGit } from '#test-support/temporary.ts';
 import { createFolder, deleteFolder, updateFolder } from './manage-folders.ts';
 
-function setUpFolders(confirmationAnswers: boolean[] = []) {
+type FolderDeletionSetup = ReturnType<typeof setUpFolderDeletion>;
+
+function setUpFolders() {
   const root = createTemporaryDirectory();
+  return { folders: createTestCollection<ProjectFolder>(root, 'folder') };
+}
+
+function setUpFolderDeletion(confirmationAnswers: boolean[] = []) {
+  const root = createTemporaryDirectory();
+  const { repoPath, worktreeDir } = createDemoRepository(root);
+  const git = createGitCli();
+  const events: string[] = [];
   return {
-    folders: createTestCollection<ProjectFolder>(root, 'folder'),
-    projects: createTestCollection<Project>(root, 'project'),
-    confirmation: createScriptedConfirmation(confirmationAnswers),
+    repoPath,
+    worktreeDir,
+    events,
+    dependencies: {
+      settings: createTestSettings(root, { repoPath, worktreeDir, baseBranch: 'dev' }),
+      folders: createTestCollection<ProjectFolder>(root, 'folder'),
+      projects: createTestCollection<Project>(root, 'project'),
+      confirmation: createScriptedConfirmation(confirmationAnswers),
+      devaimWatcher: createRecordingWatcher(),
+      terminals: {
+        async stopWithPrefix(prefix: string): Promise<void> {
+          events.push(`stop ${prefix}`);
+        },
+      },
+      worktrees: {
+        ...git,
+        async deleteWorktree(request: Parameters<typeof git.deleteWorktree>[0]): Promise<void> {
+          events.push(`delete ${request.worktreePath}`);
+          await git.deleteWorktree(request);
+        },
+      },
+    },
   };
+}
+
+function addFolderTree(setup: FolderDeletionSetup) {
+  const { dependencies } = setup;
+  const paths = createFolder(dependencies, { name: 'Paths squad', parentId: null });
+  const bugs = createFolder(dependencies, { name: 'Bugs', parentId: paths.id });
+  const archive = createFolder(dependencies, { name: 'Archive', parentId: bugs.id });
+  const otherFolder = createFolder(dependencies, { name: 'Done', parentId: null });
+  return {
+    paths,
+    bugs,
+    archive,
+    otherFolder,
+    pathsProjects: [addProject(setup, paths.id), addProject(setup, paths.id)],
+    bugProject: addProject(setup, bugs.id),
+    outsideProject: addProject(setup, null),
+  };
+}
+
+function addProject(
+  { dependencies, repoPath, worktreeDir }: FolderDeletionSetup,
+  folderId: string | null,
+  { title }: { title?: string } = {},
+): Project {
+  const generatedProject = generateProject({ folderId });
+  const project = {
+    ...generatedProject,
+    issue: { ...generatedProject.issue, title: title ?? generatedProject.issue.title },
+    worktreePath: path.join(worktreeDir, generatedProject.branch),
+  };
+  runGit(repoPath, 'worktree', 'add', '-q', '-b', project.branch, project.worktreePath, 'dev');
+  dependencies.projects.insert(project);
+  dependencies.devaimWatcher.watch(project);
+  return project;
+}
+
+function addUncommittedChanges(project: Project, count: number): void {
+  for (let index = 1; index <= count; index++) fs.writeFileSync(path.join(project.worktreePath, `draft-${index}.md`), 'draft\n');
 }
 
 describe('createFolder', () => {
@@ -60,34 +131,302 @@ describe('updateFolder', () => {
 });
 
 describe('deleteFolder', () => {
-  it('moves the projects and subfolders up one level, after the user confirms', async () => {
-    const dependencies = setUpFolders([true]);
-    const parent = createFolder(dependencies, { name: 'Paths', parentId: null });
-    const folder = createFolder(dependencies, { name: 'Reminders', parentId: parent.id });
-    const subfolder = createFolder(dependencies, { name: 'Emails', parentId: folder.id });
-    const project = generateProject({ folderId: folder.id });
-    dependencies.projects.insert(project);
+  it('deletes every project inside as Delete project does: worktree folder deleted, branch kept', async () => {
+    const setup = setUpFolderDeletion([true]);
+    const { paths, pathsProjects, bugProject, outsideProject } = addFolderTree(setup);
+    const projectsInside = [...pathsProjects, bugProject];
 
-    const projectsAndFolders = await deleteFolder(dependencies, folder.id);
+    await deleteFolder(setup.dependencies, paths.id);
 
-    assert.deepEqual(projectsAndFolders?.projects, [{ ...project, folderId: parent.id }]);
     assert.deepEqual(
-      projectsAndFolders?.folders.map((candidate) => [candidate.name, candidate.parentId]),
-      [
-        ['Emails', parent.id],
-        ['Paths', null],
-      ],
+      projectsInside.map((project) => fs.existsSync(project.worktreePath)),
+      [false, false, false],
     );
-    assert.equal(dependencies.folders.has(subfolder.id), true);
+    assert.deepEqual(
+      projectsInside.map((project) => runGit(setup.repoPath, 'branch', '--list', project.branch).trim()),
+      projectsInside.map((project) => project.branch),
+    );
+    assert.deepEqual([...setup.dependencies.devaimWatcher.watchedProjectIds], [outsideProject.id]);
   });
 
-  it('keeps the folder when the user cancels', async () => {
-    const dependencies = setUpFolders([false]);
-    const folder = createFolder(dependencies, { name: 'Paths', parentId: null });
+  it('deletes the subfolders and the folder, and keeps what is outside', async () => {
+    const setup = setUpFolderDeletion([true]);
+    const { paths, otherFolder, outsideProject } = addFolderTree(setup);
 
-    const projectsAndFolders = await deleteFolder(dependencies, folder.id);
+    const deletion = await deleteFolder(setup.dependencies, paths.id);
 
-    assert.equal(projectsAndFolders, null);
-    assert.equal(dependencies.folders.has(folder.id), true);
+    assert.deepEqual(deletion, { projects: [outsideProject], folders: [otherFolder], failures: [] });
+    assert.deepEqual(setup.dependencies.folders.fetchAll(), [otherFolder]);
+    assert.deepEqual(setup.dependencies.projects.fetchAll(), [outsideProject]);
+  });
+
+  it('stops the agent, the terminals and the reviews of every project inside before it deletes a worktree', async () => {
+    const setup = setUpFolderDeletion([true]);
+    const { paths, pathsProjects, bugProject } = addFolderTree(setup);
+
+    await deleteFolder(setup.dependencies, paths.id);
+
+    assert.deepEqual(setup.events.slice(0, 3).sort(), [...pathsProjects, bugProject].map((project) => `stop ${project.id}:`).sort());
+  });
+
+  it('deletes the projects of the deepest subfolders first', async () => {
+    const setup = setUpFolderDeletion([true]);
+    const { paths, bugProject } = addFolderTree(setup);
+
+    await deleteFolder(setup.dependencies, paths.id);
+
+    const deletedPaths = setup.events.filter((event) => event.startsWith('delete ')).map((event) => event.slice('delete '.length));
+    assert.equal(deletedPaths[0], bugProject.worktreePath);
+    assert.equal(deletedPaths.length, 3);
+  });
+
+  it('names the folder, counts the projects and subfolders inside, and lists the projects whose changes are lost', async () => {
+    const setup = setUpFolderDeletion([false]);
+    const { paths, pathsProjects, bugProject } = addFolderTree(setup);
+    const [firstPathsProject] = pathsProjects as [Project, Project];
+    addUncommittedChanges(bugProject, 2);
+    addUncommittedChanges(firstPathsProject, 1);
+
+    await deleteFolder(setup.dependencies, paths.id);
+
+    assert.deepEqual(setup.dependencies.confirmation.requests, [
+      {
+        message: { key: 'Delete the folder "{name}" and everything inside?', params: { name: 'Paths squad' } },
+        details: [
+          {
+            key: 'This deletes {count} projects: their worktree folders are deleted, and their branches stay in the repository.',
+            params: { count: 3 },
+          },
+          { key: 'It also deletes {count} subfolders.', params: { count: 2 } },
+          { key: 'These projects have uncommitted changes, which will be lost:', params: {} },
+          { key: `${bugProject.issue.title} (2 changes)\n${firstPathsProject.issue.title} (1 change)`, params: {} },
+        ],
+        confirmLabel: { key: 'Delete and lose the changes', params: {} },
+      },
+    ]);
+  });
+
+  itParam(
+    'lists 10 projects whose changes are lost, then ${value.label}',
+    [
+      { label: 'one more', projectCount: 11, expectedLastLine: '… and 1 more project' },
+      { label: 'how many more', projectCount: 12, expectedLastLine: '… and 2 more projects' },
+    ],
+    async ({ projectCount, expectedLastLine }) => {
+      const setup = setUpFolderDeletion([false]);
+      const paths = createFolder(setup.dependencies, { name: 'Paths squad', parentId: null });
+      for (let index = 0; index < projectCount; index++) addUncommittedChanges(addProject(setup, paths.id), 1);
+
+      await deleteFolder(setup.dependencies, paths.id);
+
+      const listedLines = setup.dependencies.confirmation.requests[0]?.details?.at(-1)?.key.split('\n');
+      assert.equal(listedLines?.length, 11);
+      assert.equal(listedLines.at(-1), expectedLastLine);
+    },
+  );
+
+  it('adds the branch to the titles that two projects share in the list of lost changes', async () => {
+    const setup = setUpFolderDeletion([false]);
+    const paths = createFolder(setup.dependencies, { name: 'Paths squad', parentId: null });
+    const [firstProject, secondProject] = [1, 2].map(() => addProject(setup, paths.id, { title: 'CSV invite' })) as [Project, Project];
+    const otherProject = addProject(setup, paths.id, { title: 'Bulk unlock' });
+    for (const project of [firstProject, secondProject, otherProject]) addUncommittedChanges(project, 1);
+
+    await deleteFolder(setup.dependencies, paths.id);
+
+    assert.deepEqual(setup.dependencies.confirmation.requests[0]?.details?.at(-1)?.key.split('\n').sort(), [
+      'Bulk unlock (1 change)',
+      `CSV invite · ${firstProject.branch} (1 change)`,
+      `CSV invite · ${secondProject.branch} (1 change)`,
+    ]);
+  });
+
+  it('adds the branch to the title of a project it could not delete when another project inside shares it', async () => {
+    const setup = setUpFolderDeletion([true]);
+    const paths = createFolder(setup.dependencies, { name: 'Paths squad', parentId: null });
+    const [lockedProject] = [1, 2].map(() => addProject(setup, paths.id, { title: 'CSV invite' })) as [Project, Project];
+    runGit(setup.repoPath, 'worktree', 'lock', lockedProject.worktreePath);
+
+    const deletion = await deleteFolder(setup.dependencies, paths.id);
+
+    assert.deepEqual(
+      deletion?.failures.map(({ name }) => name),
+      [`CSV invite · ${lockedProject.branch}`],
+    );
+  });
+
+  it('uses the singular for one project, one subfolder and one project whose changes are lost', async () => {
+    const setup = setUpFolderDeletion([false]);
+    const paths = createFolder(setup.dependencies, { name: 'Paths squad', parentId: null });
+    const bugs = createFolder(setup.dependencies, { name: 'Bugs', parentId: paths.id });
+    const project = addProject(setup, bugs.id);
+    addUncommittedChanges(project, 1);
+
+    await deleteFolder(setup.dependencies, paths.id);
+
+    assert.deepEqual(setup.dependencies.confirmation.requests[0]?.details, [
+      { key: 'This deletes 1 project: its worktree folder is deleted, and its branch stays in the repository.', params: {} },
+      { key: 'It also deletes 1 subfolder.', params: {} },
+      { key: 'This project has uncommitted changes, which will be lost:', params: {} },
+      { key: `${project.issue.title} (1 change)`, params: {} },
+    ]);
+  });
+
+  itParam(
+    'counts ${value.label} with no project as what it deletes',
+    [
+      { label: 'one empty subfolder', subfolderCount: 1, expected: { key: 'This deletes 1 subfolder.', params: {} } },
+      { label: 'empty subfolders', subfolderCount: 2, expected: { key: 'This deletes {count} subfolders.', params: { count: 2 } } },
+    ],
+    async ({ subfolderCount, expected }) => {
+      const setup = setUpFolderDeletion([false]);
+      const paths = createFolder(setup.dependencies, { name: 'Paths squad', parentId: null });
+      for (let index = 1; index <= subfolderCount; index++) createFolder(setup.dependencies, { name: `Bugs ${index}`, parentId: paths.id });
+
+      await deleteFolder(setup.dependencies, paths.id);
+
+      assert.deepEqual(setup.dependencies.confirmation.requests[0]?.details, [expected]);
+    },
+  );
+
+  it('deletes the worktrees whose uncommitted changes the user agreed to lose', async () => {
+    const setup = setUpFolderDeletion([true]);
+    const { paths, bugProject, outsideProject } = addFolderTree(setup);
+    addUncommittedChanges(bugProject, 2);
+
+    await deleteFolder(setup.dependencies, paths.id);
+
+    assert.equal(fs.existsSync(bugProject.worktreePath), false);
+    assert.deepEqual(setup.dependencies.projects.fetchAll(), [outsideProject]);
+  });
+
+  it('keeps a project whose worktree changed after the confirmation, and reports it', async () => {
+    const setup = setUpFolderDeletion([true]);
+    const { paths, bugProject, outsideProject } = addFolderTree(setup);
+    setup.dependencies.terminals = {
+      async stopWithPrefix(prefix: string): Promise<void> {
+        if (prefix === `${bugProject.id}:`) addUncommittedChanges(bugProject, 1);
+      },
+    };
+
+    const deletion = await deleteFolder(setup.dependencies, paths.id);
+
+    assert.deepEqual(
+      deletion?.failures.map(({ projectId, explanation }) => ({ projectId, explanation })),
+      [
+        {
+          projectId: bugProject.id,
+          explanation: { key: 'It changed after you confirmed. Delete the folder again to see the changes and confirm.', params: {} },
+        },
+      ],
+    );
+    assert.equal(fs.existsSync(path.join(bugProject.worktreePath, 'draft-1.md')), true);
+    assert.deepEqual(setup.dependencies.projects.fetchAll(), [outsideProject, bugProject]);
+  });
+
+  it('deletes the other projects when git cannot read a worktree, and reports that one', async () => {
+    const setup = setUpFolderDeletion([true]);
+    const { paths, pathsProjects, bugProject, outsideProject } = addFolderTree(setup);
+    fs.rmSync(path.join(bugProject.worktreePath, '.git'));
+
+    const deletion = await deleteFolder(setup.dependencies, paths.id);
+
+    assert.deepEqual(
+      deletion?.failures.map(({ projectId, explanation }) => ({ projectId, explanation })),
+      [{ projectId: bugProject.id, explanation: null }],
+    );
+    assert.deepEqual(
+      pathsProjects.map((project) => fs.existsSync(project.worktreePath)),
+      [false, false],
+    );
+    assert.deepEqual(setup.dependencies.projects.fetchAll(), [outsideProject, bugProject]);
+  });
+
+  it('deletes nothing when the user cancels', async () => {
+    const setup = setUpFolderDeletion([false]);
+    const { paths, pathsProjects, bugProject } = addFolderTree(setup);
+    const foldersBefore = setup.dependencies.folders.fetchAll();
+    const projectsBefore = setup.dependencies.projects.fetchAll();
+
+    const deletion = await deleteFolder(setup.dependencies, paths.id);
+
+    assert.equal(deletion, null);
+    assert.deepEqual(setup.dependencies.folders.fetchAll(), foldersBefore);
+    assert.deepEqual(setup.dependencies.projects.fetchAll(), projectsBefore);
+    assert.deepEqual(
+      [...pathsProjects, bugProject].map((project) => fs.existsSync(project.worktreePath)),
+      [true, true, true],
+    );
+    assert.deepEqual(setup.events, []);
+  });
+
+  it('deletes the other projects, keeps the folders that hold the one it could not delete, and says why', async () => {
+    const setup = setUpFolderDeletion([true]);
+    const { paths, bugs, pathsProjects, bugProject, outsideProject, otherFolder } = addFolderTree(setup);
+    runGit(setup.repoPath, 'worktree', 'lock', '--reason', 'on a USB drive', bugProject.worktreePath);
+
+    const deletion = await deleteFolder(setup.dependencies, paths.id);
+
+    assert.deepEqual(
+      deletion?.failures.map(({ projectId, name, explanation }) => ({ projectId, name, explanation })),
+      [
+        {
+          projectId: bugProject.id,
+          name: bugProject.issue.title,
+          explanation: {
+            key: 'Its worktree is locked: {reason}. Unlock it with git worktree unlock "{folder}", then delete the folder again.',
+            params: { reason: 'on a USB drive', folder: bugProject.worktreePath },
+          },
+        },
+      ],
+    );
+    assert.match(deletion?.failures[0]?.error.key ?? '', /cannot remove a locked working tree, lock reason: on a USB drive/);
+    assert.deepEqual(setup.dependencies.projects.fetchAll(), [outsideProject, bugProject]);
+    assert.deepEqual(setup.dependencies.folders.fetchAll(), [otherFolder, bugs, paths]);
+    assert.deepEqual(
+      pathsProjects.map((project) => fs.existsSync(project.worktreePath)),
+      [false, false],
+    );
+  });
+
+  it('explains how to unlock a worktree locked with no reason', async () => {
+    const setup = setUpFolderDeletion([true]);
+    const { paths, bugProject } = addFolderTree(setup);
+    runGit(setup.repoPath, 'worktree', 'lock', bugProject.worktreePath);
+
+    const deletion = await deleteFolder(setup.dependencies, paths.id);
+
+    assert.deepEqual(deletion?.failures[0]?.explanation, {
+      key: 'Its worktree is locked. Unlock it with git worktree unlock "{folder}", then delete the folder again.',
+      params: { folder: bugProject.worktreePath },
+    });
+  });
+
+  it('deletes what is left when the user deletes the folder again', async () => {
+    const setup = setUpFolderDeletion([true, true]);
+    const { paths, bugProject, outsideProject, otherFolder } = addFolderTree(setup);
+    runGit(setup.repoPath, 'worktree', 'lock', bugProject.worktreePath);
+    await deleteFolder(setup.dependencies, paths.id);
+    runGit(setup.repoPath, 'worktree', 'unlock', bugProject.worktreePath);
+
+    const deletion = await deleteFolder(setup.dependencies, paths.id);
+
+    assert.deepEqual(deletion, { projects: [outsideProject], folders: [otherFolder], failures: [] });
+    assert.equal(fs.existsSync(bugProject.worktreePath), false);
+  });
+
+  it('deletes an empty folder after a simple confirmation', async () => {
+    const setup = setUpFolderDeletion([true]);
+    const folder = createFolder(setup.dependencies, { name: 'Paths squad', parentId: null });
+
+    const deletion = await deleteFolder(setup.dependencies, folder.id);
+
+    assert.deepEqual(setup.dependencies.confirmation.requests, [
+      {
+        message: { key: 'Delete the folder "{name}"?', params: { name: 'Paths squad' } },
+        confirmLabel: { key: 'Delete folder', params: {} },
+      },
+    ]);
+    assert.deepEqual(deletion, { projects: [], folders: [], failures: [] });
   });
 });

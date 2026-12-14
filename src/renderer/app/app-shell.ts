@@ -1,5 +1,10 @@
 import logoUrl from '#renderer/assets/logo.svg';
-import { openFolderNameDialog, openMoveDialog } from '#renderer/projects/folder-dialogs.ts';
+import {
+  openFolderDeletionErrorDialog,
+  openFolderNameDialog,
+  openMoveDialog,
+  openUndeletedProjectsDialog,
+} from '#renderer/projects/folder-dialogs.ts';
 import { openNewProjectDialog } from '#renderer/projects/new-project-dialog.ts';
 import { type ProjectWorkspace, createProjectWorkspace } from '#renderer/projects/project-workspace.ts';
 import { createScheduledTasksView } from '#renderer/scheduling/scheduled-tasks-view.ts';
@@ -59,6 +64,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
     actions: { select, createProject: createNewProject, createFolder, renameFolder, deleteFolder, moveItem, chooseDestination },
   });
   let selection: Selection = null;
+  const deletingFolderIds = new Set<string>();
 
   root.append(sidebar.element, workspaceHost);
   startDevaimFileFeed();
@@ -86,7 +92,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
   }
 
   function renderSidebar(): void {
-    sidebar.render({ projects: appState.projects, folders: appState.folders, selection });
+    sidebar.render({ projects: appState.projects, folders: appState.folders, selection, deletingFolderIds: [...deletingFolderIds] });
   }
 
   function findOrCreateWorkspace(projectId: string): ProjectWorkspace | null {
@@ -129,10 +135,14 @@ export async function startApp(root: HTMLElement): Promise<void> {
 
   async function deleteProject(projectId: string): Promise<void> {
     if (!(await devaim.deleteProject(projectId))) return;
-    await workspaces.get(projectId)?.dispose();
-    workspaces.delete(projectId);
+    await closeWorkspace(projectId);
     appState.projects = appState.projects.filter((project) => project.id !== projectId);
     select(appState.projects[0]?.id ?? null);
+  }
+
+  async function closeWorkspace(projectId: string): Promise<void> {
+    await workspaces.get(projectId)?.dispose();
+    workspaces.delete(projectId);
   }
 
   async function createFolder(parentId: string | null): Promise<void> {
@@ -160,10 +170,33 @@ export async function startApp(root: HTMLElement): Promise<void> {
   }
 
   async function deleteFolder(folder: ProjectFolder): Promise<void> {
-    const projectsAndFolders = await devaim.deleteFolder(folder.id);
-    if (!projectsAndFolders) return;
-    appState.projects = projectsAndFolders.projects;
-    appState.folders = projectsAndFolders.folders;
+    markFolderDeleting(folder.id, true);
+    const result = await devaim.deleteFolder(folder.id).then(
+      (deletion) => ({ deletion }),
+      (error: unknown) => ({ error }),
+    );
+    markFolderDeleting(folder.id, false);
+    if ('error' in result) {
+      await openFolderDeletionErrorDialog(result.error);
+      return;
+    }
+    const { deletion } = result;
+    if (!deletion) return;
+    const remainingIds = new Set(deletion.projects.map((project) => project.id));
+    const deletedIds = appState.projects.map((project) => project.id).filter((projectId) => !remainingIds.has(projectId));
+    await Promise.all(deletedIds.map(closeWorkspace));
+    appState.projects = deletion.projects;
+    appState.folders = deletion.folders;
+    if (selection && deletedIds.includes(selection)) select(appState.projects[0]?.id ?? null);
+    else renderSidebar();
+    if (deletion.failures.length === 0) return;
+    sidebar.focusFolder(folder.id);
+    await openUndeletedProjectsDialog(deletion.failures);
+  }
+
+  function markFolderDeleting(folderId: string, isDeleting: boolean): void {
+    if (isDeleting) deletingFolderIds.add(folderId);
+    else deletingFolderIds.delete(folderId);
     renderSidebar();
   }
 

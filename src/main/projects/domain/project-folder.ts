@@ -22,3 +22,13 @@ export function assertFolderMove(folders: ProjectFolder[], folderId: string, par
     throw new UserFacingError('A folder cannot go inside itself or one of its subfolders.');
   }
 }
+
+export function listFolderIdsDeepestFirst(folders: ProjectFolder[], folderId: string): string[] {
+  return listLevelsDeepestFirst(folders, [folderId]).flat();
+}
+
+function listLevelsDeepestFirst(folders: ProjectFolder[], levelIds: string[]): string[][] {
+  if (levelIds.length === 0) return [];
+  const childIds = folders.filter((folder) => folder.parentId !== null && levelIds.includes(folder.parentId)).map((folder) => folder.id);
+  return [...listLevelsDeepestFirst(folders, childIds), levelIds];
+}

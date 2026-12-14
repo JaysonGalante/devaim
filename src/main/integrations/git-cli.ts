@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { buildNewFileDiff, parseGitStatus } from '#main/git/domain/git-status.ts';
+import { type LockedWorktree, parseLockedWorktrees } from '#main/git/domain/worktree-list.ts';
 import { DEVAIM_EXCLUDE_PATTERN } from '#main/projects/domain/devaim-files.ts';
 import { isCommandSuccessful, runCommand } from '#main/shared/infrastructure/run-command.ts';
 import type { ChangedFile } from '#shared/contract';
@@ -71,6 +72,12 @@ export function createGitCli() {
       await git(repoPath, ['worktree', 'prune']);
     },
 
+    async fetchWorktreeLock({ repoPath, worktreePath }: { repoPath: string; worktreePath: string }): Promise<LockedWorktree | null> {
+      const lockedWorktrees = parseLockedWorktrees(await git(repoPath, ['worktree', 'list', '--porcelain']));
+      const realWorktreePath = resolveRealPath(worktreePath);
+      return lockedWorktrees.find((lockedWorktree) => resolveRealPath(lockedWorktree.worktreePath) === realWorktreePath) ?? null;
+    },
+
     async fetchChangedFiles(worktreePath: string): Promise<ChangedFile[]> {
       return parseGitStatus(await git(worktreePath, ['status', '--porcelain=v1', '-z', '--untracked-files=all']));
     },
@@ -118,4 +125,8 @@ export function createGitCli() {
       return { ahead, behind };
     },
   };
+}
+
+function resolveRealPath(filePath: string): string {
+  return fs.existsSync(filePath) ? fs.realpathSync(filePath) : filePath;
 }

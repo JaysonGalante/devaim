@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 import { UserFacingError } from '#shared/errors.ts';
 import { generateProjectFolder } from '#test-support/generators/project-folder.ts';
 import { itParam } from '#test-support/it-param.ts';
-import { assertFolderMove, buildFolderName } from './project-folder.ts';
+import { assertFolderMove, buildFolderName, listFolderIdsDeepestFirst } from './project-folder.ts';
 
 describe('buildFolderName', () => {
   it('trims the name', () => {
@@ -59,4 +59,18 @@ describe('assertFolderMove', () => {
       assert.doesNotThrow(act);
     },
   );
+});
+
+describe('listFolderIdsDeepestFirst', () => {
+  it('lists the folder after its subfolders, the deepest ones first', () => {
+    const parent = generateProjectFolder();
+    const shallowChild = generateProjectFolder({ parentId: parent.id });
+    const deepChild = generateProjectFolder({ parentId: parent.id });
+    const grandchild = generateProjectFolder({ parentId: deepChild.id });
+    const otherFolder = generateProjectFolder();
+
+    const folderIds = listFolderIdsDeepestFirst([parent, shallowChild, deepChild, grandchild, otherFolder], parent.id);
+
+    assert.deepEqual(folderIds, [grandchild.id, shallowChild.id, deepChild.id, parent.id]);
+  });
 });

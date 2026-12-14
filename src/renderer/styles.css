@@ -2216,6 +2216,20 @@ input[type='checkbox'] {
   font-variant-numeric: tabular-nums;
 }
 
+.folder-status {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.tree-row .project-item:disabled {
+  color: var(--text-muted);
+  cursor: default;
+}
+
+.row-menu-button:disabled {
+  visibility: hidden;
+}
+
 .folder-row.contains-selection .folder-name {
   color: var(--accent-hover);
 }
@@ -2287,6 +2301,29 @@ input[type='checkbox'] {
 
 .dialog-narrow {
   width: min(440px, calc(100vw - 32px));
+}
+
+.deletion-failures {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.deletion-failure {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow-wrap: anywhere;
+}
+
+.deletion-failure-error {
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  white-space: pre-line;
 }
 
 @media (prefers-reduced-motion: reduce) {

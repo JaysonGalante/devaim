@@ -24,6 +24,7 @@ export interface WorktreeGateway {
   excludeDevaimDirectory(worktreePath: string): Promise<void>;
   fetchUncommittedFiles(worktreePath: string): Promise<string[]>;
   deleteWorktree(request: { repoPath: string; worktreePath: string; isForced: boolean }): Promise<void>;
+  fetchWorktreeLock(request: { repoPath: string; worktreePath: string }): Promise<{ reason: string } | null>;
 }
 
 export type ProjectTerminals = Pick<TerminalSessions, 'stopWithPrefix'>;

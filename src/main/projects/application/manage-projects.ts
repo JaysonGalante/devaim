@@ -15,6 +15,7 @@ import { translate } from '#shared/i18n/translate.ts';
 import { buildBranchName, buildWorktreeName } from '../domain/branch-name.ts';
 import { assertProjectChanges, buildProject } from '../domain/project.ts';
 import { PROJECT_TYPES, PROJECT_TYPE_NAMES, isProjectType } from '../domain/project-types.ts';
+import { deleteStoppedProject } from './delete-stopped-project.ts';
 import { writeIssueContext, writeProjectBrief, writeProjectContext } from './project-context.ts';
 import { assertFolderExists } from './manage-folders.ts';
 import type {
@@ -137,14 +138,8 @@ export async function deleteProject(dependencies: ProjectDependencies, projectId
     if (!isLossConfirmed) return false;
   }
 
-  await stopProjectTerminals(dependencies, projectId);
-  dependencies.devaimWatcher.unwatch(projectId);
-  await dependencies.worktrees.deleteWorktree({
-    repoPath: dependencies.settings.fetch().repoPath,
-    worktreePath: project.worktreePath,
-    isForced,
-  });
-  dependencies.projects.remove(projectId);
+  await stopProjectTerminals(dependencies, [projectId]);
+  await deleteStoppedProject(dependencies, project, { isForced });
   return true;
 }
 

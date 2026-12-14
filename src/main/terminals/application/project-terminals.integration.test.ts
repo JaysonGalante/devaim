@@ -30,7 +30,7 @@ describe('startTerminal', () => {
       },
       {
         action: 'the deletion of the project',
-        stopSetup: (terminals: PtySessions, projectId: string) => stopProjectTerminals({ terminals }, projectId),
+        stopSetup: (terminals: PtySessions, projectId: string) => stopProjectTerminals({ terminals }, [projectId]),
       },
     ],
     async ({ stopSetup }) => {
@@ -105,7 +105,7 @@ describe('stopProjectTerminals', () => {
       },
     };
 
-    await stopProjectTerminals({ terminals }, 'project-1');
+    await stopProjectTerminals({ terminals }, ['project-1']);
 
     assert.equal(haveTerminalsEnded, true);
   });

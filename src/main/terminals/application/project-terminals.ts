@@ -62,9 +62,9 @@ export async function sendToAgent(
 
 export async function stopProjectTerminals(
   { terminals }: { terminals: Pick<TerminalSessions, 'stopWithPrefix'> },
-  projectId: string,
+  projectIds: string[],
 ): Promise<void> {
-  await terminals.stopWithPrefix(`${projectId}:`);
+  await Promise.all(projectIds.map((projectId) => terminals.stopWithPrefix(`${projectId}:`)));
 }
 
 async function buildTerminalLaunch(

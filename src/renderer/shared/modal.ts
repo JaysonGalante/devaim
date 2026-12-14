@@ -3,12 +3,12 @@ import { h } from './dom.ts';
 export function openModal<Result>(
   label: string,
   build: (close: (result: Result | null) => void) => HTMLElement,
-  { size = 'wide' }: { size?: 'wide' | 'narrow' } = {},
+  { size = 'wide', describedBy }: { size?: 'wide' | 'narrow'; describedBy?: string[] } = {},
 ): Promise<Result | null> {
   return new Promise((resolve) => {
     let result: Result | null = null;
     const opener = document.activeElement;
-    const dialog = h('dialog', { class: `dialog dialog-${size}`, 'aria-label': label });
+    const dialog = h('dialog', { class: `dialog dialog-${size}`, 'aria-label': label, 'aria-describedby': describedBy?.join(' ') });
     const close = (value: Result | null) => {
       result = value;
       dialog.close();

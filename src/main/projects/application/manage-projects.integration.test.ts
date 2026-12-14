@@ -272,6 +272,18 @@ describe('deleteProject', () => {
     assert.equal(dependencies.devaimWatcher.watchedProjectIds.has(project.id), false);
   });
 
+  it('keeps watching the files of the project when its worktree cannot be removed', async () => {
+    const { dependencies, repoPath } = await setUpProjects([true]);
+    const project = await createProject(dependencies, generateProjectDraft());
+    runGit(repoPath, 'worktree', 'lock', project.worktreePath);
+
+    const act = () => deleteProject(dependencies, project.id);
+
+    await assert.rejects(act, /cannot remove a locked working tree/);
+    assert.deepEqual(dependencies.projects.fetchAll(), [project]);
+    assert.equal(dependencies.devaimWatcher.watchedProjectIds.has(project.id), true);
+  });
+
   itParam(
     'deletes a worktree with uncommitted changes only after a second yes (second answer: ${value.secondAnswer})',
     [{ secondAnswer: false }, { secondAnswer: true }],

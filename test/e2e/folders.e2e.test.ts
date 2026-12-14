@@ -1,9 +1,22 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { after, describe, it } from 'node:test';
-import { answerNextConfirmation, launchDevaim } from './support/launch-devaim.ts';
+import type { ProjectFolder } from '#shared/contract';
+import { runGit } from '#test-support/temporary.ts';
+import { readAccessibleDescription } from './support/accessibility-tree.ts';
+import {
+  type DevaimSession,
+  answerNextConfirmation,
+  holdNextConfirmation,
+  launchDevaim,
+  listShownConfirmations,
+  releaseConfirmation,
+} from './support/launch-devaim.ts';
 import {
   createFolder,
   createProjectFromAssignedIssue,
+  createProjectFromTitle,
   findSidebarFolder,
   findSidebarFolderGroup,
   findSidebarProject,
@@ -13,6 +26,8 @@ import {
 } from './support/project-steps.ts';
 
 const ISSUE_TITLE = 'CSV invite ignores the new users limit';
+const OTHER_ISSUE_TITLE = 'Learner reminders by manager';
+const SPIKE_TITLE = 'Spike on the cache layer';
 
 describe('project folders', () => {
   it('rings the menu item that the keyboard reaches', async () => {
@@ -45,18 +60,136 @@ describe('project folders', () => {
     assert.equal(await findSidebarFolder(devaim, 'Paths squad').getAttribute('aria-expanded'), 'false');
   });
 
-  it('keeps the projects of a deleted folder, one level up', async () => {
+  it('deletes a folder with its projects and subfolder after one confirmation, and keeps the branches', async () => {
     const devaim = await launchDevaim();
     after(() => devaim.close());
     await createFolder(devaim, { name: 'Paths squad' });
+    await createFolder(devaim, { name: 'Bugs', parentName: 'Paths squad' });
     await openRowMenu(devaim, 'Paths squad', 'New project here');
     await createProjectFromAssignedIssue(devaim, { issueTitle: ISSUE_TITLE, typeLabel: 'Bug investigation' });
+    await openRowMenu(devaim, 'Paths squad', 'New project here');
+    await createProjectFromAssignedIssue(devaim, { issueTitle: OTHER_ISSUE_TITLE, typeLabel: 'Bug investigation' });
+    await openRowMenu(devaim, 'Bugs', 'New project here');
+    await createProjectFromTitle(devaim, { title: SPIKE_TITLE });
+    const projects = [ISSUE_TITLE, OTHER_ISSUE_TITLE, SPIKE_TITLE].map((title) => devaim.fetchProjectByTitle(title));
     await answerNextConfirmation(devaim.app, true);
 
     await openRowMenu(devaim, 'Paths squad', 'Delete folder');
 
     await findSidebarFolder(devaim, 'Paths squad').waitFor({ state: 'detached' });
-    assert.equal(await findSidebarProject(devaim, ISSUE_TITLE).isVisible(), true);
+    assert.deepEqual(await listShownConfirmations(devaim.app), [
+      {
+        message: 'Delete the folder "Paths squad" and everything inside?',
+        detail:
+          'This deletes 3 projects: their worktree folders are deleted, and their branches stay in the repository.\n\nIt also deletes 1 subfolder.',
+        buttons: ['Delete folder', 'Cancel'],
+      },
+    ]);
+    assert.equal(await devaim.page.locator('.project-list .tree-item').count(), 0);
+    assert.deepEqual(
+      projects.map((project) => fs.existsSync(project.worktreePath)),
+      [false, false, false],
+    );
+    assert.deepEqual(
+      projects.map((project) => runGit(devaim.repoPath, 'branch', '--list', project.branch).trim()),
+      projects.map((project) => project.branch),
+    );
+  });
+
+  it('marks the folder as being deleted and disables what is inside until the deletion ends', async () => {
+    const devaim = await launchDevaim();
+    after(() => devaim.close());
+    await createFolder(devaim, { name: 'Paths squad' });
+    await openRowMenu(devaim, 'Paths squad', 'New project here');
+    await createProjectFromAssignedIssue(devaim, { issueTitle: ISSUE_TITLE, typeLabel: 'Bug investigation' });
+    await holdNextConfirmation(devaim.app);
+
+    await openRowMenu(devaim, 'Paths squad', 'Delete folder');
+
+    const folderItem = findSidebarFolderGroup(devaim, 'Paths squad');
+    await folderItem.getByText('Deleting…').waitFor();
+    const busyState = {
+      ariaBusy: await folderItem.getAttribute('aria-busy'),
+      isMenuDisabled: await folderItem.locator(':scope > .folder-row .row-menu-button').isDisabled(),
+      isProjectDisabled: await findSidebarProject(devaim, ISSUE_TITLE).isDisabled(),
+    };
+    await releaseConfirmation(devaim.app, true);
+    await findSidebarFolder(devaim, 'Paths squad').waitFor({ state: 'detached' });
+    assert.deepEqual(busyState, { ariaBusy: 'true', isMenuDisabled: true, isProjectDisabled: true });
+  });
+
+  it('closes the open project when its folder is deleted', async () => {
+    const devaim = await launchDevaim();
+    after(() => devaim.close());
+    await createFolder(devaim, { name: 'Paths squad' });
+    await openRowMenu(devaim, 'Paths squad', 'New project here');
+    await createProjectFromAssignedIssue(devaim, { issueTitle: ISSUE_TITLE, typeLabel: 'Bug investigation' });
+    await devaim.page.locator('.project-workspace:not([hidden])').waitFor();
+    await answerNextConfirmation(devaim.app, true);
+
+    await openRowMenu(devaim, 'Paths squad', 'Delete folder');
+
+    await devaim.page.locator('.project-workspace').waitFor({ state: 'detached' });
+    assert.equal(await devaim.page.locator('.welcome').isVisible(), true);
+  });
+
+  it('says which project it could not delete and why, and keeps its folder', async () => {
+    const devaim = await launchDevaim();
+    after(() => devaim.close());
+    const { worktreePath } = await addLockedProjectToFolder(devaim, 'Paths squad');
+
+    await openRowMenu(devaim, 'Paths squad', 'Delete folder');
+
+    const dialog = devaim.page.getByRole('dialog', { name: '1 project was not deleted' });
+    await dialog
+      .getByText(
+        `Its worktree is locked: on a USB drive. Unlock it with git worktree unlock "${worktreePath}", then delete the folder again.`,
+      )
+      .waitFor();
+    await dialog.getByText(/cannot remove a locked working tree, lock reason: on a USB drive/).waitFor();
+    assert.equal(await dialog.getByText(ISSUE_TITLE, { exact: true }).isVisible(), true);
+    assert.equal(await dialog.getByText('The agent and the terminals of this project were stopped.').isVisible(), true);
+    assert.equal(await findSidebarFolder(devaim, 'Paths squad').isVisible(), true);
+  });
+
+  it('reads the explanation and the list of projects not deleted to screen readers', async () => {
+    const devaim = await launchDevaim();
+    after(() => devaim.close());
+    await addLockedProjectToFolder(devaim, 'Paths squad');
+
+    await openRowMenu(devaim, 'Paths squad', 'Delete folder');
+
+    await devaim.page.getByRole('dialog', { name: '1 project was not deleted' }).waitFor();
+    const description = await readAccessibleDescription(devaim.page, 'dialog');
+    assert.match(description ?? '', /^devaim deleted everything else\./);
+    assert.match(description ?? '', new RegExp(ISSUE_TITLE));
+    assert.match(description ?? '', /The agent and the terminals of this project were stopped\.$/);
+  });
+
+  it('puts the focus back on the kept folder when the dialog of projects not deleted closes', async () => {
+    const devaim = await launchDevaim();
+    after(() => devaim.close());
+    await addLockedProjectToFolder(devaim, 'Paths squad');
+    await openRowMenu(devaim, 'Paths squad', 'Delete folder');
+    const dialog = devaim.page.getByRole('dialog', { name: '1 project was not deleted' });
+
+    await dialog.getByRole('button', { name: 'Close' }).click();
+
+    await devaim.page.locator('dialog').waitFor({ state: 'detached' });
+    assert.equal(await findSidebarFolder(devaim, 'Paths squad').evaluate((toggle) => toggle === document.activeElement), true);
+  });
+
+  it('says why a folder cannot be deleted', async () => {
+    const devaim = await launchDevaim();
+    after(() => devaim.close());
+    await createFolder(devaim, { name: 'Paths squad' });
+    const folderId = findSavedFolderId(devaim, 'Paths squad');
+    fs.writeFileSync(path.join(devaim.rootPath, 'user-data', 'folders.json'), '[]');
+
+    await openRowMenu(devaim, 'Paths squad', 'Delete folder');
+
+    const dialog = devaim.page.getByRole('dialog', { name: 'The folder was not deleted' });
+    await dialog.getByText(`No folder with id ${folderId}.`).waitFor();
   });
 
   it('moves a project to another folder from its menu', async () => {
@@ -72,3 +205,20 @@ describe('project folders', () => {
     await doneGroup.getByRole('button', { name: new RegExp(`^${ISSUE_TITLE}`) }).waitFor();
   });
 });
+
+function findSavedFolderId({ rootPath }: DevaimSession, name: string): string {
+  const folders = JSON.parse(fs.readFileSync(path.join(rootPath, 'user-data', 'folders.json'), 'utf8')) as ProjectFolder[];
+  const folder = folders.find((candidate) => candidate.name === name);
+  if (!folder) throw new Error(`No folder named ${name}.`);
+  return folder.id;
+}
+
+async function addLockedProjectToFolder(devaim: DevaimSession, folderName: string): Promise<{ worktreePath: string }> {
+  await createFolder(devaim, { name: folderName });
+  await openRowMenu(devaim, folderName, 'New project here');
+  await createProjectFromAssignedIssue(devaim, { issueTitle: ISSUE_TITLE, typeLabel: 'Bug investigation' });
+  const { worktreePath } = devaim.fetchProject(101);
+  runGit(devaim.repoPath, 'worktree', 'lock', '--reason', 'on a USB drive', worktreePath);
+  await answerNextConfirmation(devaim.app, true);
+  return { worktreePath };
+}

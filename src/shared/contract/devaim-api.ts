@@ -22,6 +22,7 @@ import type { ConfluenceTree, FigmaLink, FigmaMockups, MemoryList, NewMemory } f
 import type {
   DevaimFileChange,
   FolderChanges,
+  FolderDeletion,
   FolderDraft,
   Project,
   ProjectChanges,
@@ -29,7 +30,6 @@ import type {
   ProjectFolder,
   ProjectType,
   ProjectTypeLabels,
-  ProjectsAndFolders,
 } from './projects.ts';
 import type { PublishedComment, ReportImageUpload, ReviewPublication } from './reviews.ts';
 import type { TaskFields, TaskView } from './scheduling.ts';
@@ -58,7 +58,7 @@ export interface InvokeApi {
   deleteProject(projectId: string): Promise<boolean>;
   createFolder(draft: FolderDraft): Promise<ProjectFolder>;
   updateFolder(folderId: string, changes: FolderChanges): Promise<ProjectFolder>;
-  deleteFolder(folderId: string): Promise<ProjectsAndFolders | null>;
+  deleteFolder(folderId: string): Promise<FolderDeletion | null>;
   revealProject(projectId: string): Promise<void>;
   listConnectors(projectId: string): Promise<ConnectorSummary[]>;
   listReviews(projectId: string): Promise<ReviewSummary[]>;
