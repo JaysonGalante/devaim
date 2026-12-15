@@ -6,6 +6,7 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 
 ### Added
 
+- **Move** on a project moves it to a new branch of any configured repository: devaim creates the worktree, copies `.devaim/`, moves the OpenCode agent session to keep the conversation, restarts terminals, setup and running scheduled tasks in the new folder, offers to delete the old worktree and branch only when clean and pushed (otherwise keeps them and explains why), and rolls back the new worktree if any step fails.
 - **Settings → Repositories** manages a list of repositories, each with its path, worktree folder, base branch and setup command, with one default repository. Existing single-repository settings become the first and default entry automatically, and devaim refuses to remove the default repository or one still used by a project. The **New project** dialog has a repository picker that auto-matches GitHub issue links against each repository's `origin` remote (or warns with a link to Settings if unmatched), resolves short `#number` references against the chosen repository, and runs each project's worktree, setup, branch suggestions, Git tree, agents, reviews, terminals and scheduled tasks against its own repository.
 
 ### Changed

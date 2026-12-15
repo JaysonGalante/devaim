@@ -135,6 +135,7 @@ function recordAgentSessionId(dependencies: TerminalDependencies, project: Proje
   waitForAgentSessionId(dependencies, project.worktreePath, launchedAt)
     .then((agentSessionId) => {
       if (!agentSessionId || !dependencies.projects.has(project.id)) return;
+      if (dependencies.projects.fetch(project.id).worktreePath !== project.worktreePath) return;
       dependencies.notify('projectUpdated', dependencies.projects.update(project.id, { agentSessionId }));
     })
     .catch((error: Error) => console.warn(`Could not record the agent session of ${project.id}: ${error.message}`));

@@ -57,6 +57,12 @@ export function createOpencodeCli({
       });
     },
 
+    async moveSession(sessionId, directory) {
+      await withOpencodeServer(serverOptions(homedir), async (api) => {
+        await api.post(`/api/session/${encodeURIComponent(sessionId)}/move`, { directory });
+      });
+    },
+
     async listProviderAccounts() {
       const output = await opencode(buildOpencodeArgs(['auth', 'list', '--format', 'json']), { cwd: homedir });
       return output.trim() ? (JSON.parse(output) as ProviderAccount[]) : [];

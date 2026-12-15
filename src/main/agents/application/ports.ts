@@ -21,6 +21,7 @@ export interface OpencodeGateway {
   listSessions(directory: string, count: number): Promise<OpencodeSession[]>;
   deleteSession(sessionId: string, directory: string): Promise<void>;
   updateSessionModel(sessionId: string, buildModel: (current: SessionModel | null) => SessionModel | null): Promise<SessionModel | null>;
+  moveSession(sessionId: string, directory: string): Promise<void>;
   listProviderAccounts(): Promise<ProviderAccount[]>;
   connectExternalLogin(providerId: string, methodId: string): Promise<ExternalLoginResult>;
   logOut(providerId: string, credentialIds: string[]): Promise<void>;

@@ -13,7 +13,7 @@ import { createSplitPanes } from '#renderer/shared/split-panes.ts';
 import { type Tab, createTabGroup } from '#renderer/shared/tab-group.ts';
 import { createTerminalPanel } from '#renderer/shared/terminal-panel.ts';
 import type { Project, ProjectChanges, ProjectTypeLabels } from '#shared/contract';
-import { text } from '#shared/i18n/text.ts';
+import { type Text, text } from '#shared/i18n/text.ts';
 import { createChangesPanel } from './changes-panel.ts';
 
 export interface ProjectWorkspace {
@@ -21,12 +21,17 @@ export interface ProjectWorkspace {
   show(): void;
   hide(): void;
   update(project: Project): void;
+  showNotice(message: Text | string): void;
   dispose(): Promise<void>;
 }
 
 export function createProjectWorkspace(
   initialProject: Project,
-  { projectTypes, onDelete }: { projectTypes: ProjectTypeLabels; onDelete(projectId: string): void },
+  {
+    projectTypes,
+    onMove,
+    onDelete,
+  }: { projectTypes: ProjectTypeLabels; onMove(projectId: string): void; onDelete(projectId: string): void },
 ): ProjectWorkspace {
   let project = initialProject;
   const hasIssue = project.issue.source !== 'none';
@@ -51,6 +56,7 @@ export function createProjectWorkspace(
       variant: 'quiet',
     }),
   );
+  const noticeBanner = h('div', { class: 'banner', role: 'status', hidden: true });
   const errorBanner = h('div', { class: 'banner banner-danger', role: 'alert', hidden: true });
   const modelPicker = createModelPicker({
     model: project.model,
@@ -80,6 +86,7 @@ export function createProjectWorkspace(
     buildHeader(),
     restartBanner,
     setupFailedBanner,
+    noticeBanner,
     errorBanner,
     createSplitPanes(documentTabs.element, terminalTabs.element, { storageKey: 'workspaceSplit' }),
   );
@@ -108,6 +115,14 @@ export function createProjectWorkspace(
       modelPicker.setValue({ model: project.model, variant: project.variant });
       renderStatus();
       if (!wasReady && project.status === 'ready' && isStarted) startAgent();
+    },
+    showNotice(message) {
+      setChildren(
+        noticeBanner,
+        h('span', {}, message),
+        buildButton(text('common.close'), () => (noticeBanner.hidden = true), { variant: 'quiet' }),
+      );
+      noticeBanner.hidden = false;
     },
     async dispose() {
       await Promise.all([agentPanel.dispose(), setupPanel.dispose(), shellPanel.dispose()]);
@@ -161,6 +176,7 @@ export function createProjectWorkspace(
           h('span', { class: 'field-inline-label' }, text('projects.workspace.autoMode')),
           autoModeSwitch,
         ),
+        buildButton(text('projects.moveProject.action'), () => onMove(project.id), { variant: 'quiet', size: 'regular' }),
         buildButton(text('common.delete'), () => onDelete(project.id), { variant: 'danger-quiet', size: 'regular' }),
       ),
     );

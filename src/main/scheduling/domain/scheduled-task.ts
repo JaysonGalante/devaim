@@ -53,5 +53,7 @@ export function buildRunArgs(task: ScheduledTask): string[] {
 }
 
 export function describeStopCause(cause: TaskStopCause): TranslatableText {
-  return cause === 'quit' ? text('scheduling.log.stoppedByQuit') : text('scheduling.log.stoppedByDeletion');
+  if (cause === 'quit') return text('scheduling.log.stoppedByQuit');
+  if (cause === 'project-move') return text('scheduling.log.stoppedByMove');
+  return text('scheduling.log.stoppedByDeletion');
 }

@@ -49,11 +49,22 @@ import {
   suggestBranches,
   updateProject,
 } from '#main/projects/application/manage-projects.ts';
+import { moveProject } from '#main/projects/application/move-project.ts';
+import { writeProjectBrief } from '#main/projects/application/project-context.ts';
 import { assertEditableByUser, assertReadableByUser } from '#main/projects/domain/devaim-files.ts';
+import { runCommand } from '#main/shared/infrastructure/run-command.ts';
 import { PROJECT_TYPES } from '#main/projects/domain/project-types.ts';
 import { createReportImage } from '#main/reviews/application/create-report-image.ts';
 import { fetchFunctionalReviewPublication, publishFunctionalReview } from '#main/reviews/application/publish-functional-review.ts';
-import { createTask, deleteTask, listTasks, readTaskLog, runTask, updateTask } from '#main/scheduling/application/scheduled-tasks.ts';
+import {
+  createTask,
+  deleteTask,
+  listTasks,
+  readTaskLog,
+  runTask,
+  stopRunningTasksForProject,
+  updateTask,
+} from '#main/scheduling/application/scheduled-tasks.ts';
 import { fetchAccounts, logOutOfClaudeCode } from '#main/settings/application/accounts.ts';
 import { addRepository, removeRepository, setDefaultRepository, updateRepository } from '#main/settings/application/manage-repositories.ts';
 import { updateSettings } from '#main/settings/application/update-settings.ts';
@@ -100,6 +111,22 @@ export function buildInvokeHandlers(dependencies: Dependencies): InvokeHandlers 
     suggestBranches: (issue, repositoryId) => suggestBranches(dependencies, issue, repositoryId),
     fetchAssignedIssues: () => fetchAssignedIssues(dependencies),
     createProject: (draft) => createProject(dependencies, draft),
+    moveProject: (projectId, draft) =>
+      moveProject(
+        {
+          ...dependencies,
+          runSetupCommand: async ({ command, cwd }) => {
+            await runCommand(dependencies.system.userShell, ['-l', '-c', command], { cwd });
+          },
+          writeBrief: (project) => writeProjectBrief(dependencies, project),
+          stopRunningTasks: (id) => stopRunningTasksForProject(dependencies, id),
+          restartTasks: (taskIds) => {
+            for (const taskId of taskIds) void runTask(dependencies, taskId).catch(() => {});
+          },
+        },
+        projectId,
+        draft,
+      ),
     updateProject: (projectId, changes) => updateProject(dependencies, projectId, changes),
     refreshIssue: (projectId) => refreshIssueContext(dependencies, projectId),
     deleteProject: (projectId) => deleteProject(dependencies, projectId),

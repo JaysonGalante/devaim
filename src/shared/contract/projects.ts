@@ -61,6 +61,25 @@ export interface ProjectChanges {
   folderId?: string | null;
 }
 
+export interface MoveProjectDraft {
+  repositoryId: string;
+  branch: string;
+}
+
+export type OldWorktreeCleanupStatus = 'deleted' | 'kept-by-user' | 'kept-unsafe';
+
+export interface OldWorktreeCleanup {
+  status: OldWorktreeCleanupStatus;
+  worktreePath: string;
+  branch: string;
+  reason: TranslatableText | null;
+}
+
+export interface MoveProjectResult {
+  project: Project;
+  cleanup: OldWorktreeCleanup;
+}
+
 export interface ProjectFolder {
   id: string;
   name: string;

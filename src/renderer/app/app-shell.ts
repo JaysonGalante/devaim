@@ -5,6 +5,7 @@ import {
   openMoveDialog,
   openUndeletedProjectsDialog,
 } from '#renderer/projects/folder-dialogs.ts';
+import { openMoveProjectDialog } from '#renderer/projects/move-project-dialog.ts';
 import { openNewProjectDialog } from '#renderer/projects/new-project-dialog.ts';
 import { type ProjectWorkspace, createProjectWorkspace } from '#renderer/projects/project-workspace.ts';
 import { createScheduledTasksView } from '#renderer/scheduling/scheduled-tasks-view.ts';
@@ -101,7 +102,11 @@ export async function startApp(root: HTMLElement): Promise<void> {
     if (existingWorkspace) return existingWorkspace;
     const project = appState.projects.find((candidate) => candidate.id === projectId);
     if (!project) return null;
-    const workspace = createProjectWorkspace(project, { projectTypes: appState.projectTypes, onDelete: deleteProject });
+    const workspace = createProjectWorkspace(project, {
+      projectTypes: appState.projectTypes,
+      onMove: moveProject,
+      onDelete: deleteProject,
+    });
     workspaceHost.append(workspace.element);
     workspaces.set(projectId, workspace);
     return workspace;
@@ -136,6 +141,17 @@ export async function startApp(root: HTMLElement): Promise<void> {
     if (!appState.projects.some((candidate) => candidate.id === project.id)) appState.projects = [project, ...appState.projects];
     sidebar.revealFolder(project.folderId);
     select(project.id);
+  }
+
+  async function moveProject(projectId: string): Promise<void> {
+    const project = appState.projects.find((candidate) => candidate.id === projectId);
+    if (!project) return;
+    const result = await openMoveProjectDialog({ project, settings: appState.settings });
+    if (!result) return;
+    await closeWorkspace(projectId);
+    appState.projects = appState.projects.map((candidate) => (candidate.id === projectId ? result.project : candidate));
+    select(projectId);
+    if (result.cleanup.reason) workspaces.get(projectId)?.showNotice(result.cleanup.reason);
   }
 
   async function deleteProject(projectId: string): Promise<void> {

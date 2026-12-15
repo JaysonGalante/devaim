@@ -48,6 +48,14 @@ Folders group your projects in the sidebar, for example by squad, by epic or by 
 
 The **Changes** tab lists the files changed and not committed yet. Click a file to see its diff.
 
+## Move a project
+
+**Move** in the project header moves the project to a new branch of any configured repository:
+
+- devaim suggests a branch from the project, refuses the base branch or a branch used by another project, creates the new worktree, copies `.devaim/` into it, moves the agent's OpenCode session so the conversation stays intact, and restarts the terminals, setup command and running scheduled tasks in the new folder.
+- Once moved, devaim offers to delete the old worktree and its branch if they have no uncommitted change and no commit missing from the remote. Otherwise it keeps them and explains why.
+- If a step fails, the project stays on its old folder and devaim removes the new worktree it created.
+
 ## Delete a project
 
 **Delete** stops the agent, the terminals and the scheduled tasks running in the project, then removes the worktree folder. The branch stays in the repository. If the worktree has changes that are not committed, devaim lists them and asks again.

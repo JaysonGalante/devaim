@@ -12,6 +12,7 @@ export interface DevaimFileStore {
   read(project: Project, relativePath: string): string | null;
   write(project: Project, relativePath: string, content: string): void;
   delete(project: Project, relativePath: string): void;
+  copyDirectory(fromWorktreePath: string, toWorktreePath: string): void;
 }
 
 export interface DevaimFileWatcher {
@@ -26,6 +27,10 @@ export interface WorktreeGateway {
   fetchUncommittedFiles(worktreePath: string): Promise<string[]>;
   deleteWorktree(request: { repoPath: string; worktreePath: string; isForced: boolean }): Promise<void>;
   fetchWorktreeLock(request: { repoPath: string; worktreePath: string }): Promise<{ reason: string } | null>;
+  branchExists?(request: { repoPath: string; branch: string }): Promise<boolean>;
+  deleteBranch?(request: { repoPath: string; branch: string }): Promise<void>;
+  countUnpushedCommits?(request: { repoPath: string; worktreePath?: string; branch: string }): Promise<number>;
+  fetchWorktreeBranch?(worktreePath: string): Promise<string | null>;
 }
 
 export type ProjectTerminals = Pick<TerminalSessions, 'stopWithPrefix'>;

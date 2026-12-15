@@ -136,6 +136,18 @@ export async function stopTasksOnProjectDeletion(
   await Promise.all(projectTasks.map((task) => taskProcesses.stop(task.id, 'project-deletion')));
 }
 
+export async function stopRunningTasksForProject(
+  { tasks, taskProcesses }: { tasks: Pick<TaskRepository, 'fetchAll'>; taskProcesses: Pick<TaskProcessRunner, 'isRunning' | 'stop'> },
+  projectId: string,
+): Promise<string[]> {
+  const runningIds = tasks
+    .fetchAll()
+    .filter((task) => task.projectId === projectId && taskProcesses.isRunning(task.id))
+    .map((task) => task.id);
+  await Promise.all(runningIds.map((taskId) => taskProcesses.stop(taskId, 'project-move')));
+  return runningIds;
+}
+
 async function findRunVariant(
   dependencies: TaskDependencies,
   { model, variant }: ScheduledTask,

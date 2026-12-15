@@ -4,7 +4,7 @@ import { h } from './dom.ts';
 export function openModal<Result>(
   label: Text | string,
   build: (close: (result: Result | null) => void) => HTMLElement,
-  { size = 'wide', describedBy }: { size?: 'wide' | 'narrow'; describedBy?: string[] } = {},
+  { size = 'wide', describedBy, canClose }: { size?: 'wide' | 'narrow'; describedBy?: string[]; canClose?: () => boolean } = {},
 ): Promise<Result | null> {
   return new Promise((resolve) => {
     let result: Result | null = null;
@@ -15,6 +15,9 @@ export function openModal<Result>(
       dialog.close();
     };
     dialog.append(build(close));
+    dialog.addEventListener('cancel', (event) => {
+      if (canClose && !canClose()) event.preventDefault();
+    });
     dialog.addEventListener('close', () => {
       dialog.remove();
       focusRebuiltOpener(opener);

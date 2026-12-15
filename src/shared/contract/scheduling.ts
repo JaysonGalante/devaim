@@ -2,7 +2,7 @@ export type Schedule = { kind: 'weekly'; days: number[]; time: string } | { kind
 
 export type TaskRunStatus = 'running' | 'succeeded' | 'failed' | 'missed' | 'interrupted' | 'stopped';
 
-export type TaskStopCause = 'quit' | 'project-deletion';
+export type TaskStopCause = 'quit' | 'project-deletion' | 'project-move';
 
 export interface TaskRun {
   status: TaskRunStatus;

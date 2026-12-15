@@ -14,6 +14,12 @@ export function createDevaimFileStore(): DevaimFileStore {
     read: (project, relativePath) => readTextFile(buildPath(project, relativePath)),
     write: (project, relativePath, content) => writeFileAtomically(buildPath(project, relativePath), content),
     delete: (project, relativePath) => fs.rmSync(buildPath(project, relativePath), { force: true }),
+    copyDirectory(fromWorktreePath, toWorktreePath) {
+      const source = path.join(fromWorktreePath, DEVAIM_DIR);
+      if (!fs.existsSync(source)) return;
+      const target = path.join(toWorktreePath, DEVAIM_DIR);
+      fs.cpSync(source, target, { recursive: true, force: true });
+    },
   };
 }
 

@@ -20,7 +20,7 @@ const startedAt = Date.now();
 let claudeConnectedAt = null;
 let claudeProblem;
 
-const SESSION_ROUTE = /^(GET|POST) \/api\/session\/([^/]+)(\/model)?$/;
+const SESSION_ROUTE = /^(GET|POST) \/api\/session\/([^/]+)(\/(?:model|move))?$/;
 const POLLED_ROUTES = new Set(['GET /api/plugin', 'GET /api/model', `GET /api/integration/${CLAUDE_AGENT_ID}`]);
 
 const ROUTES = {
@@ -140,17 +140,25 @@ function parseLoginStatus(output) {
 }
 
 function answerSessionRoute(route, body) {
-  const [, method, sessionId, modelPath] = route.match(SESSION_ROUTE) ?? [];
+  const [, method, sessionId, subPath] = route.match(SESSION_ROUTE) ?? [];
   const sessionsPath = process.env.DEVAIM_FAKE_OPENCODE_SESSIONS;
   if (!sessionId || !sessionsPath || !fs.existsSync(sessionsPath)) return undefined;
   const sessions = readJson(sessionsPath);
   const session = sessions.find((candidate) => candidate.id === decodeURIComponent(sessionId));
   if (!session) return undefined;
-  if (method === 'GET' && !modelPath) return { data: session };
-  if (method !== 'POST' || !modelPath) return undefined;
-  session.model = JSON.parse(body).model;
-  fs.writeFileSync(sessionsPath, JSON.stringify(sessions));
-  return null;
+  if (method === 'GET' && !subPath) return { data: session };
+  if (method !== 'POST') return undefined;
+  if (subPath === '/model') {
+    session.model = JSON.parse(body).model;
+    fs.writeFileSync(sessionsPath, JSON.stringify(sessions));
+    return null;
+  }
+  if (subPath === '/move') {
+    session.directory = JSON.parse(body).directory;
+    fs.writeFileSync(sessionsPath, JSON.stringify(sessions));
+    return null;
+  }
+  return undefined;
 }
 
 function normalizeConfig({ mcp, ...config }) {

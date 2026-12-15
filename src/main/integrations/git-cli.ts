@@ -78,6 +78,45 @@ export function createGitCli() {
       return lockedWorktrees.find((lockedWorktree) => resolveRealPath(lockedWorktree.worktreePath) === realWorktreePath) ?? null;
     },
 
+    async branchExists({ repoPath, branch }: { repoPath: string; branch: string }): Promise<boolean> {
+      return isCommandSuccessful('git', ['show-ref', '--verify', '--quiet', `refs/heads/${branch}`], { cwd: repoPath });
+    },
+
+    async deleteBranch({ repoPath, branch }: { repoPath: string; branch: string }): Promise<void> {
+      if (!(await isCommandSuccessful('git', ['show-ref', '--verify', '--quiet', `refs/heads/${branch}`], { cwd: repoPath }))) return;
+      await git(repoPath, ['branch', '-D', branch]);
+    },
+
+    async fetchWorktreeBranch(worktreePath: string): Promise<string | null> {
+      if (!fs.existsSync(worktreePath)) return null;
+      try {
+        return (await git(worktreePath, ['rev-parse', '--abbrev-ref', 'HEAD'])).trim() || null;
+      } catch {
+        return null;
+      }
+    },
+
+    async countUnpushedCommits({
+      repoPath,
+      worktreePath,
+      branch,
+    }: {
+      repoPath: string;
+      worktreePath?: string;
+      branch: string;
+    }): Promise<number> {
+      let maxUnpushed = 0;
+      if (worktreePath && fs.existsSync(worktreePath)) {
+        const headCount = (await git(worktreePath, ['rev-list', '--count', 'HEAD', '--not', '--remotes'])).trim();
+        maxUnpushed = Math.max(maxUnpushed, Number(headCount) || 0);
+      }
+      if (await isCommandSuccessful('git', ['show-ref', '--verify', '--quiet', `refs/heads/${branch}`], { cwd: repoPath })) {
+        const branchCount = (await git(repoPath, ['rev-list', '--count', `refs/heads/${branch}`, '--not', '--remotes'])).trim();
+        maxUnpushed = Math.max(maxUnpushed, Number(branchCount) || 0);
+      }
+      return maxUnpushed;
+    },
+
     async fetchChangedFiles(worktreePath: string): Promise<ChangedFile[]> {
       return parseGitStatus(await git(worktreePath, ['status', '--porcelain=v1', '-z', '--untracked-files=all']));
     },

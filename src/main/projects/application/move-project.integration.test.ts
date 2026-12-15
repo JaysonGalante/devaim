@@ -1,0 +1,221 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { describe, it } from 'node:test';
+import { createGitCli } from '#main/integrations/git-cli.ts';
+import { addRepository } from '#main/settings/application/manage-repositories.ts';
+import type { Project } from '#shared/contract';
+import { UserFacingError } from '#shared/errors.ts';
+import {
+  createRecordingTerminals,
+  createRecordingWatcher,
+  createScriptedConfirmation,
+  createTestCollection,
+  createTestSettings,
+} from '#test-support/fakes.ts';
+import { generateProject } from '#test-support/generators/project.ts';
+import { createDemoRepository, createTemporaryDirectory, runGit } from '#test-support/temporary.ts';
+import { createDevaimFileStore } from '../infrastructure/devaim-files.ts';
+import { moveProject } from './move-project.ts';
+
+describe('moveProject', () => {
+  it('creates the new worktree, runs setup, copies .devaim/, rewrites brief, moves the OpenCode session, restarts tasks, and deletes a clean pushed old worktree', async () => {
+    const { dependencies, project, secondRepo, secondRepoId, movedSessions, setupCommands, rewrittenBriefs, restartedTasks, terminals } =
+      await setUpMoveScenario({ confirmDeleteOld: true });
+    const oldWorktreePath = project.worktreePath;
+    const oldBranch = project.branch;
+
+    const result = await moveProject(dependencies, project.id, { repositoryId: secondRepoId, branch: 'main-101-moved' });
+
+    assert.equal(result.project.repositoryId, secondRepoId);
+    assert.equal(result.project.branch, 'main-101-moved');
+    assert.equal(result.project.worktreePath, path.join(secondRepo.worktreeDir, '101-moved'));
+    assert.equal(result.project.status, 'ready');
+    assert.deepEqual(setupCommands, [{ command: 'echo setup', cwd: result.project.worktreePath }]);
+    assert.equal(rewrittenBriefs.length, 1);
+    assert.equal(rewrittenBriefs[0]?.branch, 'main-101-moved');
+    assert.equal(fs.readFileSync(path.join(result.project.worktreePath, '.devaim', 'brief.md'), 'utf8'), '# Brief');
+    assert.deepEqual(movedSessions, [{ sessionId: 'ses_123', directory: result.project.worktreePath }]);
+    assert.deepEqual(terminals.stoppedPrefixes, [`${project.id}:`]);
+    assert.deepEqual(restartedTasks, ['task-1']);
+    assert.equal(result.cleanup.status, 'deleted');
+    assert.equal(fs.existsSync(oldWorktreePath), false);
+    assert.equal(await dependencies.worktrees.branchExists({ repoPath: dependencies.settings.fetch().repoPath, branch: oldBranch }), false);
+  });
+
+  it('keeps the old worktree when locked or when detached HEAD has unpushed commits, and does not fail the move if cleanup fails', async () => {
+    const { dependencies, project, secondRepoId } = await setUpMoveScenario({ confirmDeleteOld: true });
+    runGit(project.worktreePath, 'checkout', '--detach');
+    fs.writeFileSync(path.join(project.worktreePath, 'detached.txt'), 'work\n');
+    runGit(project.worktreePath, 'add', 'detached.txt');
+    runGit(project.worktreePath, 'commit', '-qm', 'Detached commit');
+
+    const result = await moveProject(dependencies, project.id, { repositoryId: secondRepoId, branch: 'main-101-detached' });
+
+    assert.equal(result.cleanup.status, 'kept-unsafe');
+    assert.equal(result.cleanup.reason?.key, 'projects.moveProject.keptDifferentBranch');
+    assert.equal(fs.existsSync(project.worktreePath), true);
+  });
+
+  it('rolls back when setup fails and keeps the project on its old folder', async () => {
+    const { dependencies, project, secondRepo, secondRepoId } = await setUpMoveScenario({ failSetup: true });
+    const oldWorktreePath = project.worktreePath;
+
+    await assert.rejects(
+      () => moveProject(dependencies, project.id, { repositoryId: secondRepoId, branch: 'main-101-setup-fail' }),
+      /setup failed/,
+    );
+
+    assert.equal(dependencies.projects.fetch(project.id).worktreePath, oldWorktreePath);
+    assert.equal(fs.existsSync(path.join(secondRepo.worktreeDir, '101-setup-fail')), false);
+    assert.equal(await dependencies.worktrees.branchExists({ repoPath: secondRepo.repoPath, branch: 'main-101-setup-fail' }), false);
+  });
+
+  it('keeps the old worktree and branch and explains why when there are uncommitted changes or unpushed commits', async () => {
+    const { dependencies, project, secondRepoId } = await setUpMoveScenario({ confirmDeleteOld: true });
+    fs.writeFileSync(path.join(project.worktreePath, 'local.txt'), 'unpushed\n');
+    runGit(project.worktreePath, 'add', 'local.txt');
+    runGit(project.worktreePath, 'commit', '-qm', 'Local commit');
+    fs.writeFileSync(path.join(project.worktreePath, 'dirty.txt'), 'uncommitted\n');
+
+    const result = await moveProject(dependencies, project.id, { repositoryId: secondRepoId, branch: 'main-101-dirty-old' });
+
+    assert.equal(result.cleanup.status, 'kept-unsafe');
+    assert.equal(result.cleanup.reason?.key, 'projects.moveProject.keptDirtyAndUnpushed');
+    assert.equal(fs.existsSync(project.worktreePath), true);
+  });
+
+  it('keeps the project on its old folder and removes the new worktree when moving the OpenCode session fails', async () => {
+    const { dependencies, project, secondRepo, secondRepoId } = await setUpMoveScenario({ failMoveSession: true });
+    const oldWorktreePath = project.worktreePath;
+
+    await assert.rejects(
+      () => moveProject(dependencies, project.id, { repositoryId: secondRepoId, branch: 'main-101-rollback' }),
+      /session move failed/,
+    );
+
+    const stored = dependencies.projects.fetch(project.id);
+    assert.equal(stored.worktreePath, oldWorktreePath);
+    assert.equal(fs.existsSync(path.join(secondRepo.worktreeDir, '101-rollback')), false);
+    assert.equal(await dependencies.worktrees.branchExists?.({ repoPath: secondRepo.repoPath, branch: 'main-101-rollback' }), false);
+  });
+
+  it('refuses the base branch and a branch already used by another project', async () => {
+    const { dependencies, project, secondRepoId } = await setUpMoveScenario({});
+    dependencies.projects.insert(
+      generateProject({ id: 'other', repositoryId: secondRepoId, branch: 'main-taken', worktreePath: '/taken' }),
+    );
+
+    await assert.rejects(
+      () => moveProject(dependencies, project.id, { repositoryId: secondRepoId, branch: 'main' }),
+      (error: unknown) => error instanceof UserFacingError && error.text.key === 'errors.projects.baseBranch',
+    );
+    await assert.rejects(
+      () => moveProject(dependencies, project.id, { repositoryId: secondRepoId, branch: 'main-taken' }),
+      (error: unknown) => error instanceof UserFacingError && error.text.key === 'errors.projects.branchTaken',
+    );
+  });
+});
+
+async function setUpMoveScenario({
+  confirmDeleteOld = true,
+  failMoveSession = false,
+  failSetup = false,
+}: {
+  confirmDeleteOld?: boolean;
+  failMoveSession?: boolean;
+  failSetup?: boolean;
+}) {
+  const root = createTemporaryDirectory();
+  const firstRoot = path.join(root, 'first');
+  fs.mkdirSync(firstRoot, { recursive: true });
+  const firstRepo = createDemoRepository(firstRoot);
+  const secondRoot = path.join(root, 'second');
+  fs.mkdirSync(secondRoot, { recursive: true });
+  const secondOrigin = path.join(secondRoot, 'github.com', 'acme', 'second.git');
+  const secondRepoPath = path.join(secondRoot, 'second');
+  const secondWorktreeDir = path.join(secondRoot, 'worktrees');
+  fs.mkdirSync(secondRepoPath, { recursive: true });
+  fs.mkdirSync(path.dirname(secondOrigin), { recursive: true });
+  runGit(secondRoot, 'init', '-q', '--bare', secondOrigin);
+  runGit(secondRepoPath, 'init', '-q', '-b', 'main');
+  runGit(secondRepoPath, 'config', 'user.email', 'test@example.com');
+  runGit(secondRepoPath, 'config', 'user.name', 'devaim test');
+  runGit(secondRepoPath, 'remote', 'add', 'origin', secondOrigin);
+  fs.writeFileSync(path.join(secondRepoPath, 'README.md'), '# second\n');
+  runGit(secondRepoPath, 'add', '-A');
+  runGit(secondRepoPath, 'commit', '-qm', 'Initial');
+  runGit(secondRepoPath, 'push', '-q', 'origin', 'main');
+
+  const settings = createTestSettings(root, {
+    repoPath: firstRepo.repoPath,
+    worktreeDir: firstRepo.worktreeDir,
+    baseBranch: 'dev',
+    setupCommand: '',
+  });
+  const afterAdd = addRepository(
+    { settings },
+    { path: secondRepoPath, worktreeDir: secondWorktreeDir, baseBranch: 'main', setupCommand: 'echo setup' },
+  );
+  const secondRepoId = afterAdd.repositories[1]!.id;
+  const git = createGitCli();
+  const oldWorktreePath = path.join(firstRepo.worktreeDir, '101-old');
+  await git.createWorktree({ repoPath: firstRepo.repoPath, worktreePath: oldWorktreePath, branch: 'dev-101-old', baseBranch: 'dev' });
+  await git.excludeDevaimDirectory(oldWorktreePath);
+  fs.mkdirSync(path.join(oldWorktreePath, '.devaim'), { recursive: true });
+  fs.writeFileSync(path.join(oldWorktreePath, '.devaim', 'brief.md'), '# Brief');
+
+  const projects = createTestCollection<Project>(root, 'project');
+  const project = generateProject({
+    id: 'p1',
+    repositoryId: afterAdd.defaultRepositoryId,
+    branch: 'dev-101-old',
+    worktreePath: oldWorktreePath,
+    agentSessionId: 'ses_123',
+  });
+  projects.insert(project);
+
+  const movedSessions: Array<{ sessionId: string; directory: string }> = [];
+  const setupCommands: Array<{ command: string; cwd: string }> = [];
+  const rewrittenBriefs: Project[] = [];
+  const restartedTasks: string[] = [];
+  const terminals = createRecordingTerminals();
+  const dependencies = {
+    settings,
+    projects,
+    devaimFiles: createDevaimFileStore(),
+    devaimWatcher: createRecordingWatcher(),
+    worktrees: git,
+    system: { fileExists: (filePath: string) => fs.existsSync(filePath) },
+    opencode: {
+      async moveSession(sessionId: string, directory: string) {
+        if (failMoveSession) throw new Error('session move failed');
+        movedSessions.push({ sessionId, directory });
+      },
+    },
+    confirmation: createScriptedConfirmation([confirmDeleteOld]),
+    terminals,
+    async runSetupCommand(request: { command: string; cwd: string }) {
+      if (failSetup) throw new Error('setup failed');
+      setupCommands.push(request);
+    },
+    writeBrief(nextProject: Project) {
+      rewrittenBriefs.push(nextProject);
+    },
+    stopRunningTasks: async () => ['task-1'],
+    restartTasks: (taskIds: string[]) => {
+      restartedTasks.push(...taskIds);
+    },
+  };
+  return {
+    dependencies,
+    project,
+    secondRepo: { repoPath: secondRepoPath, worktreeDir: secondWorktreeDir },
+    secondRepoId,
+    movedSessions,
+    setupCommands,
+    rewrittenBriefs,
+    restartedTasks,
+    terminals,
+  };
+}

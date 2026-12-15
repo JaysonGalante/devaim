@@ -26,6 +26,8 @@ import type {
   FolderChanges,
   FolderDeletion,
   FolderDraft,
+  MoveProjectDraft,
+  MoveProjectResult,
   Project,
   ProjectChanges,
   ProjectDraft,
@@ -62,6 +64,7 @@ export interface InvokeApi {
   suggestBranches(issue: Issue, repositoryId?: string): Promise<Record<ProjectType, string>>;
   fetchAssignedIssues(): Promise<AssignedIssues>;
   createProject(draft: ProjectDraft): Promise<Project>;
+  moveProject(projectId: string, draft: MoveProjectDraft): Promise<MoveProjectResult>;
   updateProject(projectId: string, changes: ProjectChanges): Promise<Project>;
   refreshIssue(projectId: string): Promise<void>;
   deleteProject(projectId: string): Promise<boolean>;
@@ -191,6 +194,7 @@ const INVOKE_METHOD_SET: Record<keyof InvokeApi, true> = {
   suggestBranches: true,
   fetchAssignedIssues: true,
   createProject: true,
+  moveProject: true,
   updateProject: true,
   refreshIssue: true,
   deleteProject: true,
