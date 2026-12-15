@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { after, describe, it } from 'node:test';
+import { type TestContext, after, describe, it } from 'node:test';
 import type { ElectronApplication } from 'playwright';
 import { FAKE_BIN_DIRECTORY, writeFakeProgram } from '#test-support/fake-binaries.ts';
 import { createTemporaryDirectory, removeTemporaryDirectory } from '#test-support/temporary.ts';
@@ -33,17 +33,16 @@ describe('closing devaim in a test', () => {
 });
 
 describe('removing the folder of a run', () => {
-  it('quits devaim even when the processes of the run cannot be listed', async () => {
+  it('quits devaim even when the processes of the run cannot be listed', async (context) => {
     const devaim = await launchDevaim();
     const appProcess = devaim.app.process();
     after(() => {
       appProcess.kill('SIGKILL');
       removeTemporaryDirectory(devaim.rootPath);
     });
-    const testPath = process.env.PATH;
-    process.env.PATH = '';
+    const restoreProcessListing = breakProcessListing(context);
 
-    const closing = devaim.close().finally(() => (process.env.PATH = testPath));
+    const closing = devaim.close().finally(restoreProcessListing);
 
     await assert.rejects(closing);
     assert.equal(appProcess.exitCode !== null || appProcess.signalCode !== null, true);
@@ -244,4 +243,20 @@ async function preventQuit(app: ElectronApplication): Promise<void> {
   await app.evaluate(({ app: electronApp }) => {
     electronApp.on('will-quit', (event) => event.preventDefault());
   });
+}
+
+function breakProcessListing(context: TestContext): () => void {
+  if (process.platform === 'darwin') {
+    const testPath = process.env.PATH;
+    process.env.PATH = '';
+    return () => {
+      process.env.PATH = testPath;
+    };
+  }
+  const originalReaddirSync = fs.readdirSync.bind(fs);
+  const mocked = context.mock.method(fs, 'readdirSync', ((target: fs.PathLike, ...rest: unknown[]) => {
+    if (target === '/proc') throw new Error("Cannot read '/proc'.");
+    return (originalReaddirSync as (...args: unknown[]) => unknown)(target, ...rest);
+  }) as typeof fs.readdirSync);
+  return () => mocked.mock.restore();
 }

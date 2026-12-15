@@ -52,9 +52,14 @@ describe('Claude subscription', () => {
   });
 
   it('still shows the connection after the user leaves Model providers and comes back, then its outcome', async () => {
+    const probeHoldPath = createProbeHoldFile();
     const devaim = await launchDevaim({
       claudeCode: 'signed-in',
-      environment: { DEVAIM_FAKE_OPENCODE_ACCOUNTS: createOpencodeAccounts(), DEVAIM_FAKE_CLAUDE_PROBE_DELAY_MS: '4000' },
+      environment: {
+        DEVAIM_FAKE_OPENCODE_ACCOUNTS: createOpencodeAccounts(),
+        DEVAIM_FAKE_CLAUDE_PROBE_DELAY_MS: '0',
+        DEVAIM_FAKE_CLAUDE_PROBE_HOLD: probeHoldPath,
+      },
     });
     after(() => devaim.close());
     await openSettingsSection(devaim, 'Model providers');
@@ -65,6 +70,7 @@ describe('Claude subscription', () => {
 
     const card = findClaudeSubscriptionCard(devaim.page);
     await card.getByRole('button', { name: 'Connecting…', exact: true }).waitFor();
+    fs.rmSync(probeHoldPath, { force: true });
     await card.locator('.setup-step.is-done').nth(2).waitFor();
   });
 
@@ -178,4 +184,10 @@ function createOpencodeAccounts(accounts: unknown[] = []): string {
   const accountsPath = path.join(createTemporaryDirectory(), 'opencode-accounts.json');
   fs.writeFileSync(accountsPath, JSON.stringify(accounts));
   return accountsPath;
+}
+
+function createProbeHoldFile(): string {
+  const holdPath = path.join(createTemporaryDirectory(), 'claude-probe.hold');
+  fs.writeFileSync(holdPath, '');
+  return holdPath;
 }

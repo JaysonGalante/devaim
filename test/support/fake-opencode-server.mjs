@@ -115,6 +115,8 @@ function findClaudeAgentConnections() {
 }
 
 function hasProbedClaudeCode() {
+  const holdPath = process.env.DEVAIM_FAKE_CLAUDE_PROBE_HOLD;
+  if (holdPath && fs.existsSync(holdPath)) return false;
   return Date.now() - claudeConnectedAt >= CLAUDE_PROBE_DELAY_MS;
 }
 

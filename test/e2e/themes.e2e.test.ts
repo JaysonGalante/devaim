@@ -68,14 +68,19 @@ describe('themes', () => {
     const { worktreePath } = devaim.fetchProject(BUG_ISSUE.number);
     fs.writeFileSync(path.join(worktreePath, '.devaim', 'investigation.md'), '# Notes\n\n```js\nconst limit = 500;\n```\n');
     await devaim.page.getByRole('tab', { name: 'Investigation' }).click();
-    const codeBlock = await devaim.page.locator('.milkdown .cm-editor').first().elementHandle();
-    const darkBackground = await codeBlock?.evaluate((element) => getComputedStyle(element).backgroundColor);
+    const editor = await devaim.page.locator('.milkdown').first().elementHandle();
+    const codeBlock = devaim.page.locator('.milkdown .cm-editor').first();
+    const darkBackground = await codeBlock.evaluate((element) => getComputedStyle(element).backgroundColor);
 
     await chooseTheme(devaim, 'light');
     await findSidebarProject(devaim, BUG_ISSUE.title).click();
 
-    const lightBackground = await codeBlock?.evaluate((element) => getComputedStyle(element).backgroundColor);
-    assert.deepEqual({ darkBackground, lightBackground }, { darkBackground: ONE_DARK_BACKGROUND, lightBackground: 'rgb(255, 255, 255)' });
+    const isSameEditor = await editor?.evaluate((element) => element.isConnected);
+    const lightBackground = await codeBlock.evaluate((element) => getComputedStyle(element).backgroundColor);
+    assert.deepEqual(
+      { isSameEditor, darkBackground, lightBackground },
+      { isSameEditor: true, darkBackground: ONE_DARK_BACKGROUND, lightBackground: 'rgb(255, 255, 255)' },
+    );
   });
 
   it('draws the character under the terminal cursor in the background color', async () => {
