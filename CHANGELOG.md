@@ -4,6 +4,10 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Added
+
+- **Settings → Repositories** manages a list of repositories, each with its path, worktree folder, base branch and setup command, with one default repository. Existing single-repository settings become the first and default entry automatically, and devaim refuses to remove the default repository or one still used by a project. The **New project** dialog has a repository picker that auto-matches GitHub issue links against each repository's `origin` remote (or warns with a link to Settings if unmatched), resolves short `#number` references against the chosen repository, and runs each project's worktree, setup, branch suggestions, Git tree, agents, reviews, terminals and scheduled tasks against its own repository.
+
 ### Changed
 
 - On the dashboard of a DRI project, **Specs** and **Questions left to answer** stop growing at 40% of the window height. A longer list scrolls inside its own box, and the rest of the dashboard stays in place. Tab reaches each box, named by its title and count, and the arrow keys scroll it. When the agent updates the status, the box keeps its focus and its scroll position.

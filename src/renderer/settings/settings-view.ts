@@ -29,6 +29,7 @@ export function createSettingsView({
 }): View {
   const context: SettingsContext = {
     getSettings,
+    applySettings: onSettingsChange,
     async saveSettings(changes) {
       const settings = await devaim.updateSettings(changes);
       onSettingsChange(settings);
@@ -62,7 +63,7 @@ export function createSettingsView({
       { id: 'notifications', label: text('common.notifications'), create: () => createNotificationsSection(context) },
       { id: 'agents', label: text('settings.agents.title'), create: () => createAgentsSection(context) },
       { id: 'appearance', label: text('settings.appearance.title'), create: () => createAppearanceSection(context) },
-      { id: 'repository', label: text('common.repository'), create: () => createRepositorySection(context) },
+      { id: 'repository', label: text('settings.repositories.title'), create: () => createRepositorySection(context) },
       { id: 'import', label: text('settings.import.title'), create: () => createImportSection(context) },
       { id: 'about', label: text('settings.about.title'), create: () => createAboutSection(context) },
     ],

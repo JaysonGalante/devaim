@@ -1,4 +1,5 @@
 import type { SettingsStore } from '#main/settings/application/ports.ts';
+import { findProjectRepository } from '#main/settings/domain/repositories.ts';
 import type { ChangedFile, GitTree, Project, PullRequest } from '#shared/contract';
 import { buildPullRequestStack, collectStackBranches } from '../domain/pull-request-stack.ts';
 
@@ -19,7 +20,7 @@ export async function fetchGitTree(
   { settings, git, github }: { settings: SettingsStore; git: GitHistoryGateway; github: PullRequestGateway },
   project: Project,
 ): Promise<GitTree> {
-  const { repoPath, baseBranch } = settings.fetch();
+  const { path: repoPath, baseBranch } = findProjectRepository(settings.fetch(), project);
   const repo = await github.fetchRepoName(repoPath);
   const pullRequests = repo ? await github.listMyOpenPullRequests(repo) : [];
   const stack = buildPullRequestStack(pullRequests, { branch: project.branch, baseBranch });

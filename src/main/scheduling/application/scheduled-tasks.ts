@@ -5,6 +5,7 @@ import { isVariantOffered } from '#main/agents/domain/model-catalog.ts';
 import { type NotificationDependencies, createNotification, notifyUser } from '#main/notifications/application/notify-user.ts';
 import { buildScheduledRunNotificationDraft } from '#main/notifications/domain/notification.ts';
 import type { ProjectRepository } from '#main/projects/application/ports.ts';
+import { findProjectRepository } from '#main/settings/domain/repositories.ts';
 import type { Confirmation } from '#main/shared/infrastructure/confirmation-dialog.ts';
 import type { Collection } from '#main/shared/infrastructure/json-collection.ts';
 import { STOP_GRACE_MS } from '#main/shared/infrastructure/process-groups.ts';
@@ -88,9 +89,11 @@ export async function runTask(dependencies: TaskDependencies, taskId: string): P
     recordRunOnTurnedOffModel(dependencies, task.id, { model: task.model, turnedOffSwitch, startedAt, logPath });
     return;
   }
-  const configContent = await buildSharedConfigContent(dependencies);
+  const project = task.projectId ? projects.fetch(task.projectId) : null;
+  const repoPath = project ? findProjectRepository(settings.fetch(), project).path : settings.fetch().repoPath;
+  const configContent = await buildSharedConfigContent(dependencies, repoPath);
   const { variant, notice } = await findRunVariant(dependencies, task);
-  const cwd = task.projectId ? projects.fetch(task.projectId).worktreePath : settings.fetch().repoPath;
+  const cwd = project ? project.worktreePath : repoPath;
   await dependencies.opencode.waitForDatabase();
 
   taskProcesses.start(

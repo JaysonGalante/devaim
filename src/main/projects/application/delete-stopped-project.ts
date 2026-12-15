@@ -1,4 +1,5 @@
 import type { SettingsStore } from '#main/settings/application/ports.ts';
+import { findProjectRepository } from '#main/settings/domain/repositories.ts';
 import type { Project } from '#shared/contract';
 import type { DevaimFileWatcher, ProjectRepository, WorktreeGateway } from './ports.ts';
 
@@ -17,7 +18,7 @@ export async function deleteStoppedProject(
   dependencies.devaimWatcher.unwatch(project.id);
   try {
     await dependencies.worktrees.deleteWorktree({
-      repoPath: dependencies.settings.fetch().repoPath,
+      repoPath: findProjectRepository(dependencies.settings.fetch(), project).path,
       worktreePath: project.worktreePath,
       isForced,
     });

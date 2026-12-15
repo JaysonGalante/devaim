@@ -1,6 +1,7 @@
 import { devaim } from '#renderer/shared/api.ts';
 import { buildButton, buildMutedText, buildPill, h, setChildren, setText } from '#renderer/shared/dom.ts';
 import { formatError } from '#renderer/shared/format.ts';
+import { trackLatestCall } from '#renderer/shared/latest-call.ts';
 import { openModal } from '#renderer/shared/modal.ts';
 import { loadModelsInto } from '#renderer/shared/model-catalog.ts';
 import { createModelPicker } from '#renderer/shared/model-picker.ts';
@@ -12,6 +13,7 @@ import type {
   ProjectFolder,
   ProjectType,
   ProjectTypeLabels,
+  Repository,
   Settings,
 } from '#shared/contract';
 import { type Text, text } from '#shared/i18n/text.ts';
@@ -22,24 +24,29 @@ const TITLE_ONLY_TYPE: ProjectType = 'free';
 
 type StartingPoint = 'issue' | 'title';
 
-export function openNewProjectDialog({
+export async function openNewProjectDialog({
   projectTypes,
   settings,
   folders,
   folderId,
+  onOpenRepositories,
 }: {
   projectTypes: ProjectTypeLabels;
   settings: Settings;
   folders: ProjectFolder[];
   folderId: string | null;
+  onOpenRepositories?: () => void;
 }): Promise<Project | null> {
-  return openModal<Project>(text('common.newProject'), (close) => {
+  let shouldOpenRepositories = false;
+  const project = await openModal<Project>(text('common.newProject'), (close) => {
     let preview: IssuePreview | null = null;
     let selectedType: ProjectType | null = null;
+    let selectedRepositoryId = settings.defaultRepositoryId;
     let isBranchEdited = false;
     let startingPoint: StartingPoint = 'issue';
     let keptIssuePreview: IssuePreview | null = null;
     let keptIssueType: ProjectType | null = null;
+    let keptIssueRepositoryId: string | null = null;
 
     const issueStartInput = h('input', {
       type: 'radio',
@@ -148,6 +155,18 @@ export function openNewProjectDialog({
       confluenceInput,
     );
     const folderSelect = buildFolderSelect({ id: 'project-folder', folders, selectedId: folderId });
+    const repositorySelect = h(
+      'select',
+      {
+        id: 'project-repository',
+        class: 'select',
+        onChange: () => void handleRepositoryChanged(repositorySelect.value),
+      },
+      settings.repositories.map((repository) =>
+        h('option', { value: repository.id, selected: repository.id === selectedRepositoryId }, formatRepositoryOption(repository)),
+      ),
+    );
+    const unmatchedRepoHint = h('p', { id: 'project-unmatched-repo-hint', class: 'field-hint', role: 'status', hidden: true });
     const modelPicker = createModelPicker({ model: settings.defaultModel, variant: settings.defaultVariant });
     const branchInput = h('input', {
       id: 'project-branch',
@@ -163,7 +182,15 @@ export function openNewProjectDialog({
     const branchError = h(
       'p',
       { id: 'project-branch-error', class: 'form-error', hidden: true },
-      text('errors.projects.baseBranch', { branch: settings.baseBranch }),
+      text('errors.projects.baseBranch', { branch: getSelectedRepository().baseBranch }),
+    );
+    const branchHint = h(
+      'p',
+      { class: 'field-hint' },
+      text('projects.newProject.branchHint', {
+        base: getSelectedRepository().baseBranch,
+        folder: getSelectedRepository().worktreeDir,
+      }),
     );
     const errorArea = h('p', { class: 'form-error', role: 'alert', hidden: true });
     const createButton = buildButton(text('projects.newProject.create'), () => {}, {
@@ -209,14 +236,17 @@ export function openNewProjectDialog({
       h(
         'div',
         { class: 'field' },
+        h('label', { class: 'field-label', for: 'project-repository' }, text('common.repository')),
+        repositorySelect,
+        unmatchedRepoHint,
+      ),
+      h(
+        'div',
+        { class: 'field' },
         h('label', { class: 'field-label', for: 'project-branch' }, text('projects.newProject.branch')),
         branchInput,
         branchError,
-        h(
-          'p',
-          { class: 'field-hint' },
-          text('projects.newProject.branchHint', { base: settings.baseBranch, folder: settings.worktreeDir }),
-        ),
+        branchHint,
       ),
       errorArea,
       h(
@@ -299,12 +329,18 @@ export function openNewProjectDialog({
     function keepIssueChoice(): void {
       keptIssuePreview = preview;
       keptIssueType = selectedType;
+      keptIssueRepositoryId = selectedRepositoryId;
     }
 
     function restoreIssueChoice(): void {
       checkTypeOption(keptIssueType);
-      if (keptIssuePreview) showPreview(keptIssuePreview);
-      else void loadPreview();
+      if (keptIssuePreview) {
+        const needsSuggestionRefresh = keptIssueRepositoryId !== selectedRepositoryId;
+        showPreview(keptIssuePreview);
+        if (needsSuggestionRefresh) void refreshBranchSuggestions(selectedRepositoryId);
+      } else {
+        void loadPreview();
+      }
     }
 
     function checkTypeOption(type: ProjectType | null): void {
@@ -326,10 +362,20 @@ export function openNewProjectDialog({
         clearPreview();
         return;
       }
+      const isLatest = trackLatestCall(titleInput);
+      const requestedRepositoryId = selectedRepositoryId;
       try {
-        const titlePreview = await devaim.buildTitlePreview(title);
-        if (startingPoint === 'title' && titleInput.value.trim() === title) applyPreview(titlePreview);
+        const titlePreview = await devaim.buildTitlePreview(title, requestedRepositoryId);
+        if (
+          isLatest() &&
+          startingPoint === 'title' &&
+          titleInput.value.trim() === title &&
+          selectedRepositoryId === requestedRepositoryId
+        ) {
+          applyPreview(titlePreview);
+        }
       } catch (error) {
+        if (!isLatest()) return;
         clearPreview();
         showError(formatError(error));
       }
@@ -338,21 +384,25 @@ export function openNewProjectDialog({
     async function loadPreview(): Promise<void> {
       const reference = referenceInput.value.trim();
       if (!reference) return;
+      const isLatest = trackLatestCall(referenceInput);
+      const requestedRepositoryId = selectedRepositoryId;
       fetchButton.disabled = true;
       setText(fetchButton, text('projects.newProject.fetching'));
       errorArea.hidden = true;
       try {
-        const issuePreview = await devaim.fetchIssuePreview(reference);
-        if (startingPoint === 'issue') showPreview(issuePreview);
+        const issuePreview = await devaim.fetchIssuePreview(reference, requestedRepositoryId);
+        if (isLatest() && startingPoint === 'issue' && referenceInput.value.trim() === reference) showPreview(issuePreview);
       } catch (error) {
-        if (startingPoint === 'issue') {
+        if (isLatest() && startingPoint === 'issue') {
           clearPreview();
           showError(formatError(error));
         }
       } finally {
-        fetchButton.disabled = false;
-        setText(fetchButton, text('projects.newProject.fetch'));
-        refreshCreateButton();
+        if (isLatest()) {
+          fetchButton.disabled = false;
+          setText(fetchButton, text('projects.newProject.fetch'));
+          refreshCreateButton();
+        }
       }
     }
 
@@ -363,8 +413,81 @@ export function openNewProjectDialog({
 
     function applyPreview(nextPreview: IssuePreview): void {
       preview = nextPreview;
+      if (nextPreview.matchedRepositoryId) {
+        selectedRepositoryId = nextPreview.matchedRepositoryId;
+        repositorySelect.value = selectedRepositoryId;
+        updateRepositoryHints();
+      }
+      renderUnmatchedRepoHint(nextPreview.unmatchedGithubRepo);
       if (selectedType && !isBranchEdited) branchInput.value = nextPreview.branchSuggestions[selectedType];
       refreshCreateButton();
+    }
+
+    async function handleRepositoryChanged(repositoryId: string): Promise<void> {
+      selectedRepositoryId = repositoryId;
+      updateRepositoryHints();
+      await refreshBranchSuggestions(repositoryId);
+      refreshCreateButton();
+    }
+
+    async function refreshBranchSuggestions(repositoryId: string): Promise<void> {
+      if (!preview || isBranchEdited) return;
+      const isLatest = trackLatestCall(repositorySelect);
+      const currentIssue = preview.issue;
+      try {
+        const branchSuggestions = await devaim.suggestBranches(currentIssue, repositoryId);
+        if (isLatest() && preview?.issue === currentIssue && selectedRepositoryId === repositoryId) {
+          preview = { ...preview, branchSuggestions };
+          if (selectedType && !isBranchEdited) branchInput.value = branchSuggestions[selectedType];
+        }
+      } catch (error) {
+        if (isLatest()) showError(formatError(error));
+      }
+    }
+
+    function getSelectedRepository(): Repository {
+      return (
+        settings.repositories.find((repository) => repository.id === selectedRepositoryId) ??
+        settings.repositories.find((repository) => repository.id === settings.defaultRepositoryId) ??
+        settings.repositories[0]!
+      );
+    }
+
+    function updateRepositoryHints(): void {
+      const repository = getSelectedRepository();
+      setText(branchError, text('errors.projects.baseBranch', { branch: repository.baseBranch }));
+      setText(branchHint, text('projects.newProject.branchHint', { base: repository.baseBranch, folder: repository.worktreeDir }));
+    }
+
+    function renderUnmatchedRepoHint(githubRepo: string | null): void {
+      if (!githubRepo) {
+        unmatchedRepoHint.hidden = true;
+        repositorySelect.removeAttribute('aria-describedby');
+        return;
+      }
+      setChildren(
+        unmatchedRepoHint,
+        text('projects.newProject.unmatchedRepoHint', { repo: githubRepo }),
+        onOpenRepositories
+          ? [
+              ' ',
+              h(
+                'button',
+                {
+                  class: 'link-button',
+                  type: 'button',
+                  onClick: () => {
+                    shouldOpenRepositories = true;
+                    close(null);
+                  },
+                },
+                text('projects.newProject.openRepositoriesSettings'),
+              ),
+            ]
+          : null,
+      );
+      unmatchedRepoHint.hidden = false;
+      repositorySelect.setAttribute('aria-describedby', unmatchedRepoHint.id);
     }
 
     function renderPreview({ issue }: IssuePreview): void {
@@ -388,12 +511,14 @@ export function openNewProjectDialog({
     function clearPreview(): void {
       preview = null;
       previewArea.hidden = true;
+      unmatchedRepoHint.hidden = true;
+      repositorySelect.removeAttribute('aria-describedby');
       refreshCreateButton();
     }
 
     function refreshCreateButton(): void {
       const branch = branchInput.value.trim();
-      const isBaseBranch = branch === settings.baseBranch;
+      const isBaseBranch = branch === getSelectedRepository().baseBranch;
       showBranchError(isBaseBranch);
       createButton.disabled = !preview || !selectedType || !branch || isBaseBranch;
     }
@@ -416,6 +541,7 @@ export function openNewProjectDialog({
           await devaim.createProject({
             issue: preview.issue,
             type: selectedType,
+            repositoryId: selectedRepositoryId,
             branch: branchInput.value.trim(),
             ...modelPicker.getValue(),
             confluencePageUrl: confluenceInput.value,
@@ -434,8 +560,16 @@ export function openNewProjectDialog({
       errorArea.hidden = false;
     }
   });
+  if (shouldOpenRepositories) onOpenRepositories?.();
+  return project;
 }
 
 function formatPreviewSource(issue: Issue): Text | string {
   return issue.source === 'github' ? `GitHub #${issue.number}` : text('projects.newProject.trelloCard');
+}
+
+function formatRepositoryOption(repository: Repository): string {
+  const trimmed = repository.path.replace(/[/\\]+$/, '');
+  const name = trimmed.split(/[/\\]/).filter(Boolean).at(-1) ?? repository.path;
+  return `${name} (${repository.baseBranch}) — ${repository.path}`;
 }

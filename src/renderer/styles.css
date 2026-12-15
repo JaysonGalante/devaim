@@ -2672,3 +2672,18 @@ input[type='checkbox'] {
   gap: 10px;
   align-self: stretch;
 }
+
+.repo-details {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 14px;
+  margin: 0;
+  font-size: 12px;
+}
+
+.repo-details dt,
+.repo-details dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

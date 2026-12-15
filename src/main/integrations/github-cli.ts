@@ -6,7 +6,11 @@ import type { DownloadedAsset, LatestReleaseAnswer } from '#main/updates/applica
 import type { AssignedItem, Issue, PullRequest } from '#shared/contract';
 import { UserFacingError } from '#shared/errors.ts';
 
-const GITHUB_REMOTE = /github\.com[:/]([\w.-]+\/[\w.-]+?)(?:\.git)?$/;
+const GITHUB_REMOTE = /github\.com(?::\d+)?[:/]([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/i;
+
+export function parseGithubRemoteRepo(remoteUrl: string): string | null {
+  return remoteUrl.trim().match(GITHUB_REMOTE)?.[1] ?? null;
+}
 const ISSUE_FIELDS = 'number,title,body,url,labels,comments';
 const SEARCH_FIELDS = 'number,title,url,repository,updatedAt';
 const PULL_REQUEST_FIELDS = 'number,title,headRefName,baseRefName,url,isDraft,reviewDecision';
@@ -56,7 +60,7 @@ export function createGithubCli() {
     async fetchRepoName(repoPath: string): Promise<string | null> {
       try {
         const remoteUrl = (await runCommand('git', ['remote', 'get-url', 'origin'], { cwd: repoPath })).trim();
-        return remoteUrl.match(GITHUB_REMOTE)?.[1] ?? null;
+        return parseGithubRemoteRepo(remoteUrl);
       } catch {
         return null;
       }

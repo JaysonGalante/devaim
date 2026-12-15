@@ -14,17 +14,27 @@ export function buildProject(
   draft: ProjectDraft,
   {
     id,
+    repositoryId,
     worktreePath,
     confluencePageId,
     hasSetup,
     isAutoMode,
     createdAt,
-  }: { id: string; worktreePath: string; confluencePageId: string | null; hasSetup: boolean; isAutoMode: boolean; createdAt: string },
+  }: {
+    id: string;
+    repositoryId: string;
+    worktreePath: string;
+    confluencePageId: string | null;
+    hasSetup: boolean;
+    isAutoMode: boolean;
+    createdAt: string;
+  },
 ): Project {
   const { source, key, number, title, url } = draft.issue;
   return {
     id,
     type: draft.type,
+    repositoryId,
     issue: { source, key, number, title, url },
     branch: draft.branch,
     worktreePath,

@@ -29,7 +29,24 @@ export interface EditableSettings {
   areFreeModelsEnabled: boolean;
 }
 
+export interface Repository {
+  id: string;
+  path: string;
+  worktreeDir: string;
+  baseBranch: string;
+  setupCommand: string;
+}
+
+export interface RepositoryDraft {
+  path: string;
+  worktreeDir: string;
+  baseBranch: string;
+  setupCommand: string;
+}
+
 export interface Settings extends EditableSettings {
+  repositories: Repository[];
+  defaultRepositoryId: string;
   savedSecrets: Record<SecretName, boolean>;
   disabledProviderIds: string[];
 }

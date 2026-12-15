@@ -1,4 +1,4 @@
-import type { SecretName, Settings, SettingsChanges, Theme } from '#shared/contract';
+import type { Repository, SecretName, Settings, SettingsChanges, Theme } from '#shared/contract';
 import type { Language } from '#shared/i18n/languages.ts';
 
 export interface SettingsStore {
@@ -11,6 +11,7 @@ export interface SettingsStore {
   saveProviderKey(providerId: string, key: string): void;
   deleteProviderKey(providerId: string): void;
   saveDisabledProviderIds(providerIds: string[]): void;
+  saveRepositories(repositories: Repository[], defaultRepositoryId: string): Settings;
 }
 
 export interface WindowTheme {

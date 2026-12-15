@@ -12,7 +12,7 @@
 | Notifications       | Choose which notifications devaim shows.                                                                                                                                                                                       |
 | Language and agents | The language of the app and of the agents, the default model, and auto mode for new projects.                                                                                                                                  |
 | Appearance          | The theme of the app: System, Dark or Light.                                                                                                                                                                                   |
-| Repository          | The main clone, the worktree folder, the base branch and the setup command.                                                                                                                                                    |
+| Repositories        | Add, edit and remove repositories, choose the default, and configure each repository's worktree folder, base branch and setup command.                                                                                         |
 | Import              | Bring your setup from Claude Code.                                                                                                                                                                                             |
 | About               | See the version of devaim, check for a new release and install it.                                                                                                                                                             |
 
@@ -141,6 +141,14 @@ Choose the **Theme** of devaim. It applies at once, to the terminals and the Mar
 - **Dark** and **Light** keep that theme whatever the mode of your computer.
 
 devaim remembers your choice and opens in that theme. Both themes meet the WCAG 2.2 AA contrast.
+
+## Repositories
+
+Configure one or more local repositories in **Settings → Repositories**. Each entry sets the main clone path, the folder where worktrees are created, the base branch and an optional setup command.
+
+- One repository is marked **Default** and pre-selected in **New project**.
+- Click **Add repository** to add another clone, **Edit** to update its settings, or **Set as default** to change the default.
+- devaim refuses to remove the default repository or any repository still used by a project, and explains why.
 
 ## Import from Claude Code
 

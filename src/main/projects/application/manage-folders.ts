@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { stopTasksOnProjectDeletion } from '#main/scheduling/application/scheduled-tasks.ts';
 import type { SettingsStore } from '#main/settings/application/ports.ts';
+import { findProjectRepository } from '#main/settings/domain/repositories.ts';
 import type { Confirmation, ConfirmationRequest } from '#main/shared/infrastructure/confirmation-dialog.ts';
 import { stopProjectTerminals } from '#main/terminals/application/project-terminals.ts';
 import type { FolderChanges, FolderDeletion, FolderDraft, Project, ProjectDeletionFailure, ProjectFolder } from '#shared/contract';
@@ -175,7 +176,10 @@ async function explainDeletionFailure(
   { isForced }: { isForced: boolean },
 ): Promise<TranslatableText | null> {
   const lock = await dependencies.worktrees
-    .fetchWorktreeLock({ repoPath: dependencies.settings.fetch().repoPath, worktreePath: project.worktreePath })
+    .fetchWorktreeLock({
+      repoPath: findProjectRepository(dependencies.settings.fetch(), project).path,
+      worktreePath: project.worktreePath,
+    })
     .catch(() => null);
   if (lock) {
     const folder = project.worktreePath;

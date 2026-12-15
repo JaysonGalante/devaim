@@ -23,6 +23,8 @@ export interface Issue {
 export interface IssuePreview {
   issue: Issue;
   branchSuggestions: Record<ProjectType, string>;
+  matchedRepositoryId: string | null;
+  unmatchedGithubRepo: string | null;
 }
 
 export interface AssignedItem {

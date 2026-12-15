@@ -1,6 +1,6 @@
-import path from 'node:path';
-import { type EditableSettings, type SecretName, type SettingsChanges, THEMES, type Theme } from '#shared/contract';
+import { type EditableSettings, type Repository, type SecretName, type SettingsChanges, THEMES, type Theme } from '#shared/contract';
 import { type Language, isLanguage, resolveLanguage } from '#shared/i18n/languages.ts';
+import { findRepository, resolveRepositories } from './repositories.ts';
 
 export const SECRET_ENVIRONMENT_VARIABLES: Record<SecretName, string> = {
   trelloToken: 'TRELLO_TOKEN',
@@ -34,6 +34,8 @@ const EDITABLE_SETTING_NAMES: Record<keyof EditableSettings, true> = {
 export const DEFAULT_VERTEX_LOCATION = 'global';
 
 export interface StoredSettings extends Partial<EditableSettings> {
+  repositories?: Repository[];
+  defaultRepositoryId?: string;
   secrets?: Partial<Record<SecretName, string>>;
   providerKeys?: Record<string, string>;
   disabledProviderIds?: string[];
@@ -46,12 +48,13 @@ export interface SettingsEnvironment {
 }
 
 export function buildEditableSettings(stored: StoredSettings, environment: SettingsEnvironment): EditableSettings {
-  const repoPath = stored.repoPath ?? path.join(environment.homedir, 'git', 'platform');
+  const { repositories, defaultRepositoryId } = resolveRepositories(stored, environment.homedir);
+  const defaultRepository = findRepository({ repositories, defaultRepositoryId });
   return {
-    repoPath,
-    worktreeDir: stored.worktreeDir ?? `${repoPath}-worktrees`,
-    baseBranch: stored.baseBranch ?? 'dev',
-    setupCommand: stored.setupCommand ?? './utils/devenv/scripts/setup-worktree.sh',
+    repoPath: defaultRepository.path,
+    worktreeDir: defaultRepository.worktreeDir,
+    baseBranch: defaultRepository.baseBranch,
+    setupCommand: defaultRepository.setupCommand,
     defaultModel: stored.defaultModel ?? null,
     defaultVariant: stored.defaultVariant ?? null,
     trelloApiKey: stored.trelloApiKey ?? environment.variables.TRELLO_API_KEY ?? '',

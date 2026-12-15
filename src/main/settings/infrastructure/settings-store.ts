@@ -2,6 +2,7 @@ import { readJsonFile, writeJsonFile } from '#main/shared/infrastructure/json-fi
 import type { SecretName } from '#shared/contract';
 import { UserFacingError } from '#shared/errors.ts';
 import type { SettingsStore } from '../application/ports.ts';
+import { findRepository, resolveRepositories } from '../domain/repositories.ts';
 import {
   SECRET_ENVIRONMENT_VARIABLES,
   SECRET_NAMES,
@@ -49,10 +50,17 @@ export function createSettingsStore({
 
   const fetch = () => {
     const stored = readStored();
+    const { repositories, defaultRepositoryId } = resolveRepositories(stored, environment.homedir);
     const savedSecrets = Object.fromEntries(
       SECRET_NAMES.map((name) => [name, Boolean(stored.secrets?.[name] || environment.variables[SECRET_ENVIRONMENT_VARIABLES[name]])]),
     ) as Record<SecretName, boolean>;
-    return { ...buildEditableSettings(stored, environment), savedSecrets, disabledProviderIds: stored.disabledProviderIds ?? [] };
+    return {
+      ...buildEditableSettings(stored, environment),
+      repositories,
+      defaultRepositoryId,
+      savedSecrets,
+      disabledProviderIds: stored.disabledProviderIds ?? [],
+    };
   };
 
   return {
@@ -70,9 +78,11 @@ export function createSettingsStore({
     update({ secrets = {}, ...settingChanges }) {
       assertEditableSettings(settingChanges);
       const stored = readStored();
+      const updatedRepositories = syncDefaultRepositoryFields(stored, settingChanges, environment.homedir);
       writeJsonFile(filePath(), {
         ...stored,
         ...settingChanges,
+        ...updatedRepositories,
         secrets: { ...stored.secrets, ...encryptSecrets(secrets, encryption, platform) },
       });
       return fetch();
@@ -102,6 +112,51 @@ export function createSettingsStore({
     saveDisabledProviderIds(providerIds) {
       writeJsonFile(filePath(), { ...readStored(), disabledProviderIds: providerIds });
     },
+
+    saveRepositories(repositories, defaultRepositoryId) {
+      const defaultRepository = findRepository({ repositories, defaultRepositoryId });
+      writeJsonFile(filePath(), {
+        ...readStored(),
+        repositories,
+        defaultRepositoryId: defaultRepository.id,
+        repoPath: defaultRepository.path,
+        worktreeDir: defaultRepository.worktreeDir,
+        baseBranch: defaultRepository.baseBranch,
+        setupCommand: defaultRepository.setupCommand,
+      });
+      return fetch();
+    },
+  };
+}
+
+function syncDefaultRepositoryFields(
+  stored: StoredSettings,
+  changes: Partial<StoredSettings>,
+  homedir: string,
+): Pick<StoredSettings, 'repositories' | 'defaultRepositoryId'> | Record<string, never> {
+  if (
+    !stored.repositories?.length ||
+    (changes.repoPath === undefined &&
+      changes.worktreeDir === undefined &&
+      changes.baseBranch === undefined &&
+      changes.setupCommand === undefined)
+  ) {
+    return {};
+  }
+  const { repositories, defaultRepositoryId } = resolveRepositories(stored, homedir);
+  return {
+    defaultRepositoryId,
+    repositories: repositories.map((repository) =>
+      repository.id === defaultRepositoryId
+        ? {
+            ...repository,
+            ...(changes.repoPath !== undefined && { path: changes.repoPath }),
+            ...(changes.worktreeDir !== undefined && { worktreeDir: changes.worktreeDir }),
+            ...(changes.baseBranch !== undefined && { baseBranch: changes.baseBranch }),
+            ...(changes.setupCommand !== undefined && { setupCommand: changes.setupCommand }),
+          }
+        : repository,
+    ),
   };
 }
 

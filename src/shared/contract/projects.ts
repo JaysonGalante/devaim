@@ -16,6 +16,7 @@ export interface IssueSummary {
 export interface Project {
   id: string;
   type: ProjectType;
+  repositoryId?: string;
   issue: IssueSummary;
   branch: string;
   worktreePath: string;
@@ -41,6 +42,7 @@ export type ProjectTypeLabels = Record<ProjectType, ProjectTypeLabel>;
 export interface ProjectDraft {
   issue: Issue;
   type: ProjectType;
+  repositoryId?: string;
   branch: string;
   model: string | null;
   variant: string | null;

@@ -6,11 +6,12 @@ import type { GithubIssueGateway, TrelloCardGateway } from '#main/issues/applica
 import { buildTitleOnlyIssue } from '#main/issues/domain/title-only-issue.ts';
 import { stopTasksOnProjectDeletion } from '#main/scheduling/application/scheduled-tasks.ts';
 import type { SettingsStore } from '#main/settings/application/ports.ts';
+import { findRepository, findRepositoryById, resolveProjectRepositoryId } from '#main/settings/domain/repositories.ts';
 import type { Confirmation } from '#main/shared/infrastructure/confirmation-dialog.ts';
 import type { SystemGateway } from '#main/shared/infrastructure/system.ts';
 import type { SkillFinderDependencies } from '#main/skills/application/find-core-skills.ts';
 import { stopProjectTerminals } from '#main/terminals/application/project-terminals.ts';
-import type { Issue, IssuePreview, Project, ProjectChanges, ProjectDraft } from '#shared/contract';
+import type { Issue, IssuePreview, Project, ProjectChanges, ProjectDraft, ProjectType } from '#shared/contract';
 import { UserFacingError } from '#shared/errors.ts';
 import { rawText, text } from '#shared/i18n/text.ts';
 import { buildBranchName, buildWorktreeName } from '../domain/branch-name.ts';
@@ -48,12 +49,48 @@ interface ProjectDependencies extends SkillFinderDependencies {
   taskProcesses: ProjectTaskProcesses;
 }
 
-export async function fetchIssuePreview(dependencies: ProjectDependencies, reference: string): Promise<IssuePreview> {
-  return buildIssuePreview(dependencies, await fetchIssue(dependencies, reference));
+export async function fetchIssuePreview(
+  dependencies: ProjectDependencies,
+  reference: string,
+  repositoryId?: string,
+): Promise<IssuePreview> {
+  const issue = await fetchIssue(dependencies, reference, repositoryId);
+  const settings = dependencies.settings.fetch();
+  const selectedRepository = findRepository(settings, repositoryId);
+  const githubRepo = hasExplicitGithubRepo(reference) ? extractGithubRepo(issue) : null;
+  if (!githubRepo) {
+    return buildIssuePreview(issue, selectedRepository.baseBranch, { matchedRepositoryId: null, unmatchedGithubRepo: null });
+  }
+  const orderedRepositories = [
+    selectedRepository,
+    ...settings.repositories.filter((repository) => repository.id !== selectedRepository.id),
+  ];
+  const repoNames = await Promise.all(
+    orderedRepositories.map(async (repository) => ({
+      repository,
+      name: await dependencies.github.fetchRepoName(repository.path).catch(() => null),
+    })),
+  );
+  const matched = repoNames.find(({ name }) => name?.toLowerCase() === githubRepo.toLowerCase())?.repository ?? null;
+  const effectiveRepository = matched ?? selectedRepository;
+  return buildIssuePreview(issue, effectiveRepository.baseBranch, {
+    matchedRepositoryId: matched?.id ?? null,
+    unmatchedGithubRepo: matched ? null : githubRepo,
+  });
 }
 
-export function buildTitlePreview(dependencies: Pick<ProjectDependencies, 'settings'>, title: string): IssuePreview {
-  return buildIssuePreview(dependencies, buildTitleOnlyIssue(title));
+export function buildTitlePreview(dependencies: Pick<ProjectDependencies, 'settings'>, title: string, repositoryId?: string): IssuePreview {
+  const repository = findRepository(dependencies.settings.fetch(), repositoryId);
+  return buildIssuePreview(buildTitleOnlyIssue(title), repository.baseBranch, { matchedRepositoryId: null, unmatchedGithubRepo: null });
+}
+
+export function suggestBranches(
+  dependencies: Pick<ProjectDependencies, 'settings'>,
+  issue: Issue,
+  repositoryId?: string,
+): Record<ProjectType, string> {
+  const repository = findRepository(dependencies.settings.fetch(), repositoryId);
+  return buildBranchSuggestions(issue, repository.baseBranch);
 }
 
 export async function createProject(dependencies: ProjectDependencies, draft: ProjectDraft): Promise<Project> {
@@ -62,10 +99,14 @@ export async function createProject(dependencies: ProjectDependencies, draft: Pr
   assertFolderExists(dependencies, draft.folderId);
   const confluencePageId = draft.type === 'dri' ? parseConfluencePageId(draft.confluencePageUrl) : null;
   const settings = dependencies.settings.fetch();
-  if (draft.branch === settings.baseBranch) throw new UserFacingError('errors.projects.baseBranch', { branch: draft.branch });
-  const worktreePath = path.join(settings.worktreeDir, buildWorktreeName(draft.branch, settings.baseBranch));
+  if (draft.repositoryId !== undefined && !findRepositoryById(settings, draft.repositoryId)) {
+    throw new Error(`Unknown repository ${draft.repositoryId}.`);
+  }
+  const repository = findRepository(settings, draft.repositoryId);
+  if (draft.branch === repository.baseBranch) throw new UserFacingError('errors.projects.baseBranch', { branch: draft.branch });
+  const worktreePath = path.join(repository.worktreeDir, buildWorktreeName(draft.branch, repository.baseBranch));
   const existingProject = dependencies.projects.fetchAll().find((project) => project.worktreePath === worktreePath);
-  if (existingProject && existingProject.type !== draft.type) {
+  if (existingProject && (existingProject.type !== draft.type || resolveProjectRepositoryId(existingProject, settings) !== repository.id)) {
     throw new UserFacingError('errors.projects.branchTaken', {
       title: existingProject.issue.title,
       type: text(PROJECT_TYPES[existingProject.type].label),
@@ -75,17 +116,18 @@ export async function createProject(dependencies: ProjectDependencies, draft: Pr
   if (existingProject) return existingProject;
 
   await dependencies.worktrees.createWorktree({
-    repoPath: settings.repoPath,
+    repoPath: repository.path,
     worktreePath,
     branch: draft.branch,
-    baseBranch: settings.baseBranch,
+    baseBranch: repository.baseBranch,
   });
   await dependencies.worktrees.excludeDevaimDirectory(worktreePath);
   const project = buildProject(draft, {
     id: crypto.randomUUID(),
+    repositoryId: repository.id,
     worktreePath,
     confluencePageId,
-    hasSetup: settings.setupCommand.trim() !== '',
+    hasSetup: repository.setupCommand.trim() !== '',
     isAutoMode: settings.defaultAutoMode,
     createdAt: new Date().toISOString(),
   });
@@ -115,7 +157,7 @@ export function updateProject(
 export async function refreshIssueContext(dependencies: ProjectDependencies, projectId: string): Promise<void> {
   const project = dependencies.projects.fetch(projectId);
   if (project.issue.source === 'none') return;
-  writeIssueContext(dependencies, project, await fetchIssue(dependencies, project.issue.url));
+  writeIssueContext(dependencies, project, await fetchIssue(dependencies, project.issue.url, project.repositoryId));
 }
 
 export async function deleteProject(dependencies: ProjectDependencies, projectId: string): Promise<boolean> {
@@ -148,10 +190,29 @@ export async function deleteProject(dependencies: ProjectDependencies, projectId
   return true;
 }
 
-function buildIssuePreview({ settings }: Pick<ProjectDependencies, 'settings'>, issue: Issue): IssuePreview {
-  const { baseBranch } = settings.fetch();
-  const branchSuggestions = Object.fromEntries(
+function buildIssuePreview(
+  issue: Issue,
+  baseBranch: string,
+  { matchedRepositoryId, unmatchedGithubRepo }: { matchedRepositoryId: string | null; unmatchedGithubRepo: string | null },
+): IssuePreview {
+  return { issue, branchSuggestions: buildBranchSuggestions(issue, baseBranch), matchedRepositoryId, unmatchedGithubRepo };
+}
+
+function buildBranchSuggestions(issue: Issue, baseBranch: string): Record<ProjectType, string> {
+  return Object.fromEntries(
     PROJECT_TYPE_NAMES.map((projectType) => [projectType, buildBranchName({ baseBranch, issue, projectType })]),
-  ) as IssuePreview['branchSuggestions'];
-  return { issue, branchSuggestions };
+  ) as Record<ProjectType, string>;
+}
+
+function hasExplicitGithubRepo(reference: string): boolean {
+  const trimmed = reference.trim();
+  return /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/issues\/\d+/.test(trimmed) || /^[\w.-]+\/[\w.-]+#?\d+$/.test(trimmed);
+}
+
+function extractGithubRepo(issue: Issue): string | null {
+  if (issue.source !== 'github') return null;
+  const match = /^([\w.-]+\/[\w.-]+)#\d+$/.exec(issue.key);
+  if (match?.[1]) return match[1];
+  const urlMatch = /github\.com\/([\w.-]+\/[\w.-]+)\/issues\/\d+/.exec(issue.url);
+  return urlMatch?.[1] ?? null;
 }

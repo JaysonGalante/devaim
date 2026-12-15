@@ -1,4 +1,5 @@
 import { AGENT_FIRST_PROMPT } from '#main/projects/domain/project-brief.ts';
+import { findProjectRepository } from '#main/settings/domain/repositories.ts';
 import { type SkillFinderDependencies, findProjectSkills } from '#main/skills/application/find-core-skills.ts';
 import type { Project, ReviewSummary } from '#shared/contract';
 import { UserFacingError } from '#shared/errors.ts';
@@ -27,7 +28,8 @@ export async function buildReviewLaunch(
   const skillPath = findProjectSkills(dependencies, project, 'review').find(({ skill }) => skill.name === reviewId)?.skillPath;
   if (!skillPath) throw new UserFacingError('errors.agents.skillNotFound', { skill: reviewId });
   const review = buildReview(reviewId);
-  const prompt = buildReviewPrompt(review, { project, baseBranch: dependencies.settings.fetch().baseBranch, skillPath });
+  const { baseBranch } = findProjectRepository(dependencies.settings.fetch(), project);
+  const prompt = buildReviewPrompt(review, { project, baseBranch, skillPath });
   return buildOpencodeLaunch(dependencies, project, { hasAgentEvents: false, sessionArgs: ['--prompt', prompt] });
 }
 

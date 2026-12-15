@@ -12,6 +12,7 @@ describe('buildProject', () => {
 
     const project = buildProject(draft, {
       id: 'p1',
+      repositoryId: 'default',
       worktreePath: '/w/fix',
       confluencePageId: null,
       hasSetup: false,
@@ -34,6 +35,7 @@ describe('buildProject', () => {
 
       const project = buildProject(draft, {
         id: 'p1',
+        repositoryId: 'default',
         worktreePath: '/w/feature',
         confluencePageId: null,
         hasSetup,
@@ -58,6 +60,7 @@ describe('buildProject', () => {
 
       const project = buildProject(draft, {
         id: 'p1',
+        repositoryId: 'default',
         worktreePath: '/w/feature',
         confluencePageId: null,
         hasSetup: false,

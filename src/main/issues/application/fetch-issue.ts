@@ -1,4 +1,5 @@
 import type { SettingsStore } from '#main/settings/application/ports.ts';
+import { findRepository } from '#main/settings/domain/repositories.ts';
 import type { AssignedIssues, AssignedSource, Issue } from '#shared/contract';
 import { describeError } from '#shared/errors.ts';
 import { parseIssueReference } from '../domain/issue-reference.ts';
@@ -12,8 +13,13 @@ interface IssueDependencies {
   trello: TrelloCardGateway;
 }
 
-export async function fetchIssue({ settings, github, trello }: IssueDependencies, reference: string): Promise<Issue> {
-  const parsedReference = parseIssueReference(reference, await github.fetchRepoName(settings.fetch().repoPath));
+export async function fetchIssue(
+  { settings, github, trello }: IssueDependencies,
+  reference: string,
+  repositoryId?: string,
+): Promise<Issue> {
+  const repository = findRepository(settings.fetch(), repositoryId);
+  const parsedReference = parseIssueReference(reference, await github.fetchRepoName(repository.path));
   if (parsedReference.source === 'trello') return trello.fetchCard(parsedReference.cardId);
   return github.fetchIssue(parsedReference.repo, parsedReference.number);
 }

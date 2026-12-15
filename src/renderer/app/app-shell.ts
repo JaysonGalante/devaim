@@ -127,6 +127,10 @@ export async function startApp(root: HTMLElement): Promise<void> {
       settings: appState.settings,
       folders: appState.folders,
       folderId,
+      onOpenRepositories: () => {
+        select('settings', 'repository');
+        views.settings.element.querySelector<HTMLElement>('.settings-nav-item.is-selected')?.focus();
+      },
     });
     if (!project) return;
     if (!appState.projects.some((candidate) => candidate.id === project.id)) appState.projects = [project, ...appState.projects];

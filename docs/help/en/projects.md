@@ -11,6 +11,10 @@
 
 A free project can also start from a title only, with no issue or card.
 
+## Repository
+
+Each project belongs to one of the repositories configured in **Settings → Repositories**. The **New project** dialog defaults to the default repository. When you fetch a GitHub issue link, devaim selects the repository whose `origin` remote matches its `owner/repo` and suggests the branch from that repository's base branch. Short references (`#95`) read from the selected repository. If no configured repository matches the link, devaim keeps the selected repository, explains which `owner/repo` the issue comes from, and links to **Settings → Repositories**; you can still create the project.
+
 ## Folders
 
 Folders group your projects in the sidebar, for example by squad, by epic or by kind of work. A folder can hold other folders.

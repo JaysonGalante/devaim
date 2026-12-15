@@ -8,6 +8,7 @@ import { buildOpencodeArgs } from '#main/agents/domain/opencode-command.ts';
 import { type NotificationDependencies, notifyUser } from '#main/notifications/application/notify-user.ts';
 import { buildSetupFailedNotificationDraft } from '#main/notifications/domain/notification.ts';
 import type { ProjectRepository } from '#main/projects/application/ports.ts';
+import { findProjectRepository } from '#main/settings/domain/repositories.ts';
 import type { SkillFinderDependencies } from '#main/skills/application/find-core-skills.ts';
 import { type DevaimEvents, type Project, type TerminalStartRequest, type TerminalStartResult, buildSessionId } from '#shared/contract';
 import { UserFacingError } from '#shared/errors.ts';
@@ -95,7 +96,11 @@ async function buildTerminalLaunch(
     return buildAgentLaunch(dependencies, dependencies.projects.fetch(project.id));
   }
   if (target.kind === 'setup')
-    return { command: system.userShell, args: ['-l', '-i', '-c', settings.fetch().setupCommand], cwd: project.worktreePath };
+    return {
+      command: system.userShell,
+      args: ['-l', '-i', '-c', findProjectRepository(settings.fetch(), project).setupCommand],
+      cwd: project.worktreePath,
+    };
   return { command: system.userShell, args: ['-l'], cwd: project.worktreePath };
 }
 

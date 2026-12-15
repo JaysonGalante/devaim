@@ -11,6 +11,10 @@
 
 Un projet libre peut aussi partir d'un titre seulement, sans ticket ni carte.
 
+## Dépôt
+
+Chaque projet appartient à l'un des dépôts configurés dans **Paramètres → Dépôts**. La fenêtre **Nouveau projet** sélectionne le dépôt par défaut. Lorsque vous chargez le lien d'un ticket GitHub, devaim sélectionne le dépôt dont le remote `origin` correspond à son `owner/repo` et propose une branche basée sur la branche de base de ce dépôt. Les références courtes (`#95`) sont lues depuis le dépôt sélectionné. Si aucun dépôt configuré ne correspond au lien, devaim conserve le dépôt choisi, indique de quel `owner/repo` vient le ticket et propose un lien vers **Paramètres → Dépôts** ; vous pouvez quand même créer le projet.
+
 ## Dossiers
 
 Les dossiers regroupent vos projets dans la barre latérale, par exemple par squad, par epic ou par type de travail. Un dossier peut contenir d'autres dossiers.

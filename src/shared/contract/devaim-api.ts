@@ -19,7 +19,7 @@ import type {
 } from './agents.ts';
 import type { ChangedFile, GitTree } from './git.ts';
 import type { ImportItemId, ImportResult, ImportScan } from './imports.ts';
-import type { AssignedIssues, IssuePreview } from './issues.ts';
+import type { AssignedIssues, Issue, IssuePreview } from './issues.ts';
 import type { ConfluenceTree, FigmaLink, FigmaMockups, MemoryList, NewMemory } from './knowledge.ts';
 import type {
   DevaimFileChange,
@@ -35,7 +35,7 @@ import type {
 } from './projects.ts';
 import type { PublishedComment, ReportImageUpload, ReviewPublication } from './reviews.ts';
 import type { TaskFields, TaskView } from './scheduling.ts';
-import type { Settings, SettingsChanges } from './settings.ts';
+import type { RepositoryDraft, Settings, SettingsChanges } from './settings.ts';
 import type { TerminalDataEvent, TerminalExitEvent, TerminalStartRequest, TerminalStartResult } from './terminals.ts';
 import type { UpdateNextStep, UpdateState } from './updates.ts';
 import type { Language } from '../i18n/languages.ts';
@@ -51,10 +51,15 @@ export interface AppState {
 export interface InvokeApi {
   loadApp(): Promise<AppState>;
   updateSettings(changes: SettingsChanges): Promise<Settings>;
+  addRepository(draft: RepositoryDraft): Promise<Settings>;
+  updateRepository(repositoryId: string, draft: RepositoryDraft): Promise<Settings>;
+  removeRepository(repositoryId: string): Promise<Settings>;
+  setDefaultRepository(repositoryId: string): Promise<Settings>;
   listModels(refresh: boolean): Promise<ModelList>;
 
-  fetchIssuePreview(reference: string): Promise<IssuePreview>;
-  buildTitlePreview(title: string): Promise<IssuePreview>;
+  fetchIssuePreview(reference: string, repositoryId?: string): Promise<IssuePreview>;
+  buildTitlePreview(title: string, repositoryId?: string): Promise<IssuePreview>;
+  suggestBranches(issue: Issue, repositoryId?: string): Promise<Record<ProjectType, string>>;
   fetchAssignedIssues(): Promise<AssignedIssues>;
   createProject(draft: ProjectDraft): Promise<Project>;
   updateProject(projectId: string, changes: ProjectChanges): Promise<Project>;
@@ -176,9 +181,14 @@ export type SendHandlers = { [Method in keyof SendApi]: (...args: Parameters<Sen
 const INVOKE_METHOD_SET: Record<keyof InvokeApi, true> = {
   loadApp: true,
   updateSettings: true,
+  addRepository: true,
+  updateRepository: true,
+  removeRepository: true,
+  setDefaultRepository: true,
   listModels: true,
   fetchIssuePreview: true,
   buildTitlePreview: true,
+  suggestBranches: true,
   fetchAssignedIssues: true,
   createProject: true,
   updateProject: true,

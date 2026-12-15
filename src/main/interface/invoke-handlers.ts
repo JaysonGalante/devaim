@@ -46,6 +46,7 @@ import {
   deleteProject,
   fetchIssuePreview,
   refreshIssueContext,
+  suggestBranches,
   updateProject,
 } from '#main/projects/application/manage-projects.ts';
 import { assertEditableByUser, assertReadableByUser } from '#main/projects/domain/devaim-files.ts';
@@ -54,6 +55,7 @@ import { createReportImage } from '#main/reviews/application/create-report-image
 import { fetchFunctionalReviewPublication, publishFunctionalReview } from '#main/reviews/application/publish-functional-review.ts';
 import { createTask, deleteTask, listTasks, readTaskLog, runTask, updateTask } from '#main/scheduling/application/scheduled-tasks.ts';
 import { fetchAccounts, logOutOfClaudeCode } from '#main/settings/application/accounts.ts';
+import { addRepository, removeRepository, setDefaultRepository, updateRepository } from '#main/settings/application/manage-repositories.ts';
 import { updateSettings } from '#main/settings/application/update-settings.ts';
 import { openExternalUrl } from '#main/shared/infrastructure/external-url.ts';
 import {
@@ -66,6 +68,7 @@ import {
 import { sendToAgent, startTerminal } from '#main/terminals/application/project-terminals.ts';
 import { checkForUpdate, fetchUpdateState } from '#main/updates/application/check-for-update.ts';
 import { downloadUpdate } from '#main/updates/application/download-update.ts';
+import { resolveProjectRepositoryId } from '#main/settings/domain/repositories.ts';
 import type { InvokeHandlers } from '#shared/contract';
 
 export function buildInvokeHandlers(dependencies: Dependencies): InvokeHandlers {
@@ -74,15 +77,27 @@ export function buildInvokeHandlers(dependencies: Dependencies): InvokeHandlers 
 
   return {
     loadApp() {
-      const allProjects = projects.fetchAll();
-      allProjects.forEach((project) => devaimWatcher.watch(project));
-      return { settings: settings.fetch(), projects: allProjects, folders: folders.fetchAll(), projectTypes: PROJECT_TYPES };
+      const currentSettings = settings.fetch();
+      const allProjects = projects.fetchAll().map((project) => {
+        const synced =
+          project.repositoryId === undefined
+            ? projects.update(project.id, { repositoryId: resolveProjectRepositoryId(project, currentSettings) })
+            : project;
+        devaimWatcher.watch(synced);
+        return synced;
+      });
+      return { settings: currentSettings, projects: allProjects, folders: folders.fetchAll(), projectTypes: PROJECT_TYPES };
     },
     updateSettings: (changes) => updateSettings(dependencies, changes),
+    addRepository: (draft) => addRepository(dependencies, draft),
+    updateRepository: (repositoryId, draft) => updateRepository(dependencies, repositoryId, draft),
+    removeRepository: (repositoryId) => removeRepository(dependencies, repositoryId),
+    setDefaultRepository: (repositoryId) => setDefaultRepository(dependencies, repositoryId),
     listModels: (refresh) => listModels(dependencies, { refresh }),
 
-    fetchIssuePreview: (reference) => fetchIssuePreview(dependencies, reference),
-    buildTitlePreview: (title) => buildTitlePreview(dependencies, title),
+    fetchIssuePreview: (reference, repositoryId) => fetchIssuePreview(dependencies, reference, repositoryId),
+    buildTitlePreview: (title, repositoryId) => buildTitlePreview(dependencies, title, repositoryId),
+    suggestBranches: (issue, repositoryId) => suggestBranches(dependencies, issue, repositoryId),
     fetchAssignedIssues: () => fetchAssignedIssues(dependencies),
     createProject: (draft) => createProject(dependencies, draft),
     updateProject: (projectId, changes) => updateProject(dependencies, projectId, changes),

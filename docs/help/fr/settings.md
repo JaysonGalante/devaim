@@ -12,7 +12,7 @@
 | Notifications           | Choisir les notifications que devaim affiche.                                                                                                                                                                                                                              |
 | Langue et agents        | La langue de l'application et des agents, le modèle par défaut, et le mode auto des nouveaux projets.                                                                                                                                                                      |
 | Apparence               | Le thème de l'application : Système, Sombre ou Clair.                                                                                                                                                                                                                      |
-| Dépôt                   | Le clone principal, le dossier des worktrees, la branche de base et la commande d'installation.                                                                                                                                                                            |
+| Dépôts                  | Ajouter, modifier et supprimer des dépôts, choisir celui par défaut, et régler le dossier des worktrees, la branche de base et la commande d'installation de chacun.                                                                                                       |
 | Import                  | Récupérer votre configuration Claude Code.                                                                                                                                                                                                                                 |
 | À propos                | Voir la version de devaim, rechercher une nouvelle version et l'installer.                                                                                                                                                                                                 |
 
@@ -141,6 +141,14 @@ Choisissez le **Thème** de devaim. Il s'applique tout de suite, aux terminaux e
 - **Sombre** et **Clair** gardent ce thème, quel que soit le mode de votre ordinateur.
 
 devaim retient votre choix et s'ouvre dans ce thème. Les deux thèmes respectent le contraste WCAG 2.2 AA.
+
+## Dépôts
+
+Configurez un ou plusieurs dépôts locaux dans **Paramètres → Dépôts**. Chaque entrée définit le chemin du clone principal, le dossier des worktrees, la branche de base et une commande d'installation optionnelle.
+
+- Un dépôt est marqué **Par défaut** et présélectionné dans **Nouveau projet**.
+- Cliquez sur **Ajouter un dépôt** pour ajouter un autre clone, **Modifier** pour ajuster ses paramètres ou **Définir par défaut** pour changer le dépôt par défaut.
+- devaim refuse de retirer le dépôt par défaut ou un dépôt encore utilisé par un projet, et explique pourquoi.
 
 ## Importer depuis Claude Code
 
