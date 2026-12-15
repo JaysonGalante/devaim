@@ -873,6 +873,18 @@ p {
   font-weight: 400;
 }
 
+.card-scroll {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: max(240px, 40vh);
+  overflow-y: auto;
+}
+
+.card-scroll:focus-visible {
+  outline-offset: -2px;
+}
+
 .confidence-value {
   display: flex;
   align-items: baseline;

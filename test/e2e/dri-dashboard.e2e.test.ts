@@ -1,0 +1,191 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { after, describe, it } from 'node:test';
+import { itParam } from '#test-support/it-param.ts';
+import { type DevaimSession, launchDevaim } from './support/launch-devaim.ts';
+import { createProjectFromAssignedIssue, startNewProject } from './support/project-steps.ts';
+
+const DRI_ISSUE = { number: 102, title: 'Learner reminders by manager' };
+const LONG_LIST_LENGTH = 30;
+const MAXIMUM_TAB_PRESSES = 30;
+const SCROLL_TIMEOUT_MS = 5000;
+const KEPT_SCROLL_TOP = 200;
+
+describe('DRI dashboard', () => {
+  it('scrolls a long Specs list inside its box, and keeps the rest of the dashboard in place', async () => {
+    const devaim = await launchDevaim();
+    after(() => devaim.close());
+    await openDriDashboard(devaim, { specs: generateSpecs(LONG_LIST_LENGTH) });
+    const summaryTop = await readTop(devaim.page.locator('.card').first());
+
+    await findScrollBox(devaim, 'Specs').hover();
+    await devaim.page.mouse.wheel(0, 300);
+
+    await waitForWheelScroll(devaim);
+    const layout = {
+      box: await readBoxSize(findScrollBox(devaim, 'Specs')),
+      isBoxScrolled: await findScrollBox(devaim, 'Specs').evaluate((box) => box.scrollTop > 0),
+      dashboardScrollTop: await devaim.page.locator('.dashboard').evaluate((dashboard) => dashboard.scrollTop),
+      summaryTop: await readTop(devaim.page.locator('.card').first()),
+    };
+    assert.deepEqual(layout, {
+      box: { height: await computeMaximumHeight(devaim), isScrollable: true },
+      isBoxScrolled: true,
+      dashboardScrollTop: 0,
+      summaryTop,
+    });
+  });
+
+  it('scrolls the answered questions in the same box as the questions left to answer', async () => {
+    const devaim = await launchDevaim();
+    after(() => devaim.close());
+    await openDriDashboard(devaim, { questions: [...generateQuestions(3, 'open'), ...generateQuestions(LONG_LIST_LENGTH, 'answered')] });
+
+    await devaim.page.getByText(`Answered (${LONG_LIST_LENGTH})`).click();
+
+    assert.deepEqual(await readBoxSize(findScrollBox(devaim, 'Questions left to answer')), {
+      height: await computeMaximumHeight(devaim),
+      isScrollable: true,
+    });
+  });
+
+  it('keeps the natural height of a short list, without a scroll bar', async () => {
+    const devaim = await launchDevaim();
+    after(() => devaim.close());
+    await openDriDashboard(devaim, { specs: generateSpecs(2) });
+
+    const box = await findScrollBox(devaim, 'Specs').evaluate((element) => ({
+      isScrollable: element.scrollHeight > element.clientHeight,
+      hasEmptySpace: element.clientHeight > element.scrollHeight,
+    }));
+    assert.deepEqual(box, { isScrollable: false, hasEmptySpace: false });
+  });
+
+  itParam(
+    'reaches the ${value.title} box with Tab, by the name of its heading, and scrolls it with ${value.key}',
+    [
+      { title: 'Specs', name: `Specs ${LONG_LIST_LENGTH}/${LONG_LIST_LENGTH} filled`, key: 'PageDown' },
+      { title: 'Questions left to answer', name: `Questions left to answer ${LONG_LIST_LENGTH}`, key: 'ArrowDown' },
+    ],
+    async ({ name, key }) => {
+      const devaim = await launchDevaim();
+      after(() => devaim.close());
+      await openDriDashboard(devaim, { specs: generateSpecs(LONG_LIST_LENGTH), questions: generateQuestions(LONG_LIST_LENGTH, 'open') });
+      const box = devaim.page.getByRole('region', { name });
+      await tabTo(devaim, box);
+
+      await devaim.page.keyboard.press(key);
+
+      const isScrolled = await devaim.page
+        .waitForFunction((element) => element.scrollTop > 0, await box.elementHandle(), { timeout: SCROLL_TIMEOUT_MS })
+        .then(() => true)
+        .catch(() => false);
+      assert.equal(isScrolled, true);
+    },
+  );
+
+  itParam('rings the focused box inside its edges in the ${value} theme', ['light', 'dark'], async (theme) => {
+    const devaim = await launchDevaim({ settings: { theme } });
+    after(() => devaim.close());
+    await openDriDashboard(devaim, { specs: generateSpecs(LONG_LIST_LENGTH) });
+
+    await tabTo(devaim, findScrollBox(devaim, 'Specs'));
+
+    const ring = await findScrollBox(devaim, 'Specs').evaluate((box) => {
+      const style = getComputedStyle(box);
+      const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
+      const probe = document.body.appendChild(Object.assign(document.createElement('span'), { style: `color: ${accent}` }));
+      const accentColor = getComputedStyle(probe).color;
+      probe.remove();
+      return { style: style.outlineStyle, offset: style.outlineOffset, isAccent: style.outlineColor === accentColor };
+    });
+    assert.deepEqual(ring, { style: 'solid', offset: '-2px', isAccent: true });
+  });
+
+  it('keeps the focus and the scroll position of a box when the agent rewrites the status', async () => {
+    const devaim = await launchDevaim();
+    after(() => devaim.close());
+    await openDriDashboard(devaim, { specs: generateSpecs(LONG_LIST_LENGTH) });
+    await tabTo(devaim, findScrollBox(devaim, 'Specs'));
+    await findScrollBox(devaim, 'Specs').evaluate((box, top) => box.scrollTo({ top }), KEPT_SCROLL_TOP);
+
+    writeDriStatus(devaim, { summary: 'Remind the learners and their manager.', specs: generateSpecs(LONG_LIST_LENGTH + 1) });
+
+    await devaim.page.getByText('Remind the learners and their manager.').waitFor();
+    const box = await findScrollBox(devaim, 'Specs').evaluate((element) => ({
+      isFocused: element === document.activeElement,
+      scrollTop: element.scrollTop,
+    }));
+    assert.deepEqual(box, { isFocused: true, scrollTop: KEPT_SCROLL_TOP });
+  });
+
+  itParam('fits the box to a window ${value} pixels high', [700, 1000], async (windowHeight) => {
+    const devaim = await launchDevaim();
+    after(() => devaim.close());
+    await openDriDashboard(devaim, { specs: generateSpecs(LONG_LIST_LENGTH) });
+
+    await devaim.app.evaluate(({ BrowserWindow }, height) => BrowserWindow.getAllWindows()[0]?.setContentSize(1480, height), windowHeight);
+
+    await devaim.page.waitForFunction((height) => window.innerHeight === height, windowHeight);
+    assert.deepEqual(await readBoxSize(findScrollBox(devaim, 'Specs')), { height: windowHeight * 0.4, isScrollable: true });
+  });
+});
+
+async function openDriDashboard(devaim: DevaimSession, status: { specs?: object[]; questions?: object[] }): Promise<void> {
+  await startNewProject(devaim);
+  await createProjectFromAssignedIssue(devaim, { issueTitle: DRI_ISSUE.title, typeLabel: 'domain.projectTypes.dri.label' });
+  writeDriStatus(devaim, { summary: 'Remind the learners through their manager.', ...status });
+  await devaim.page.getByText('Remind the learners through their manager.').waitFor();
+}
+
+function writeDriStatus(devaim: DevaimSession, status: object): void {
+  const { worktreePath } = devaim.fetchProject(DRI_ISSUE.number);
+  fs.writeFileSync(path.join(worktreePath, '.devaim', 'dri-status.json'), JSON.stringify(status));
+}
+
+function generateSpecs(count: number): object[] {
+  return Array.from({ length: count }, (_, index) => ({ title: `Spec ${index + 1}`, status: 'filled', source: 'Product brief' }));
+}
+
+function generateQuestions(count: number, status: 'open' | 'answered'): object[] {
+  return Array.from({ length: count }, (_, index) => ({
+    question: `Question ${status} ${index + 1}`,
+    owner: 'Product designer',
+    status,
+    answer: status === 'answered' ? 'Yes' : '',
+  }));
+}
+
+function findScrollBox(devaim: DevaimSession, cardTitle: string) {
+  return devaim.page
+    .locator('.card', { has: devaim.page.getByRole('heading', { name: new RegExp(`^${cardTitle}`) }) })
+    .locator('.card-scroll');
+}
+
+function readBoxSize(box: ReturnType<typeof findScrollBox>) {
+  return box.evaluate((element) => ({ height: element.clientHeight, isScrollable: element.scrollHeight > element.clientHeight }));
+}
+
+function readTop(locator: ReturnType<typeof findScrollBox>) {
+  return locator.evaluate((element) => element.getBoundingClientRect().top);
+}
+
+function computeMaximumHeight(devaim: DevaimSession) {
+  return devaim.page.evaluate(() => Math.round(Math.max(240, window.innerHeight * 0.4)));
+}
+
+async function tabTo(devaim: DevaimSession, target: ReturnType<typeof findScrollBox>): Promise<void> {
+  await devaim.page.getByRole('tab', { name: 'Dashboard' }).focus();
+  for (let presses = 0; presses < MAXIMUM_TAB_PRESSES; presses++) {
+    await devaim.page.keyboard.press('Tab');
+    if (await target.evaluate((element) => element === document.activeElement)) return;
+  }
+  assert.fail(`Tab did not reach the box in ${MAXIMUM_TAB_PRESSES} presses`);
+}
+
+function waitForWheelScroll(devaim: DevaimSession) {
+  return devaim.page.waitForFunction(() =>
+    [...document.querySelectorAll('.dashboard, .card-scroll')].some((element) => element.scrollTop > 0),
+  );
+}

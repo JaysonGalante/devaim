@@ -4,6 +4,10 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Changed
+
+- On the dashboard of a DRI project, **Specs** and **Questions left to answer** stop growing at 40% of the window height. A longer list scrolls inside its own box, and the rest of the dashboard stays in place. Tab reaches each box, named by its title and count, and the arrow keys scroll it. When the agent updates the status, the box keeps its focus and its scroll position.
+
 ## [0.3.0] - 2026-12-14
 
 ### Added

@@ -87,7 +87,13 @@ export function buildPill(label: Child, tone?: Tone): HTMLSpanElement {
 }
 
 export function buildCard(
-  { title, count, actions = [], label }: { title?: Child; count?: Child; actions?: Child[]; label?: Text | string },
+  {
+    title,
+    titleId,
+    count,
+    actions = [],
+    label,
+  }: { title?: Child; titleId?: string; count?: Child; actions?: Child[]; label?: Text | string },
   ...children: Child[]
 ): HTMLElement {
   return h(
@@ -97,7 +103,12 @@ export function buildCard(
       ? h(
           'div',
           { class: 'card-header' },
-          h('h3', { class: 'card-title' }, title, count !== undefined && count !== null ? h('span', { class: 'card-count' }, count) : null),
+          h(
+            'h3',
+            { class: 'card-title', id: titleId },
+            title,
+            count !== undefined && count !== null ? h('span', { class: 'card-count' }, count) : null,
+          ),
           actions,
         )
       : null,
