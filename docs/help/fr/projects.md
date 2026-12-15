@@ -46,16 +46,16 @@ Les dossiers regroupent vos projets dans la barre latérale, par exemple par squ
 
 ## Modifications
 
-L'onglet **Modifications** liste les fichiers modifiés et pas encore commités. Cliquez sur un fichier pour voir son diff.
+L'onglet **Modifications** liste les fichiers modifiés et pas encore commités. Cliquez sur un fichier pour voir son diff. Quand le projet suit des branches supplémentaires créées par l'agent, un sélecteur **Branche** permet de voir les modifications de chaque worktree.
 
 ## Déplacer un projet
 
 **Déplacer** dans l'en-tête du projet déplace le projet vers une nouvelle branche de n'importe quel dépôt configuré :
 
 - devaim propose une branche à partir du projet, refuse la branche de base ou une branche déjà utilisée par un autre projet, crée le nouveau worktree, y copie `.devaim/`, déplace la session OpenCode de l'agent pour conserver la conversation, et redémarre les terminaux, la commande d'installation et les tâches planifiées en cours dans le nouveau dossier.
-- Une fois le projet déplacé, devaim propose de supprimer l'ancien worktree et sa branche s'ils n'ont aucune modification non commitée ni aucun commit manquant sur le dépôt distant. Sinon il les conserve et explique pourquoi.
+- Une fois le projet déplacé, devaim propose de supprimer l'ancien worktree et sa branche (ainsi que les autres worktrees et branches suivis) s'ils n'ont aucune modification non commitée ni aucun commit manquant sur le dépôt distant. Sinon il les conserve et explique pourquoi.
 - Si une étape échoue, le projet reste sur son ancien dossier et devaim supprime le nouveau worktree qu'il avait créé.
 
 ## Supprimer un projet
 
-**Supprimer** arrête l'agent, les terminaux et les tâches planifiées en cours dans le projet, puis efface le dossier du worktree. La branche reste dans le dépôt. Si le worktree contient des modifications non commitées, devaim les liste et vous redemande confirmation.
+**Supprimer** arrête l'agent, les terminaux et les tâches planifiées en cours dans le projet, propose de supprimer les autres worktrees et branches suivis qui sont propres et poussés, puis efface le dossier du worktree principal. Sa branche reste dans le dépôt. Si le worktree contient des modifications non commitées, devaim les liste et vous redemande confirmation.

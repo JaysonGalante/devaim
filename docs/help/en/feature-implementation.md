@@ -18,7 +18,8 @@ Before it plans, the agent asks you about each decision the issue leaves open: o
 
 The **Git tree** tab shows:
 
-- your **pull request stack**: the pull requests built on top of each other, their draft and review status, and the branch of this project;
+- your **pull request stack** and every extra branch the agent tracks in `.devaim/branches.json` or moves its session to (`session.moved`), stacked or side by side, local or pushed, across any configured repository, with its pull request and review status;
+- where the agent is currently working (**Agent here**) and any branch whose worktree was removed by hand (**Worktree gone**, with a **Remove from list** button);
 - the **commits** of the stack on top of the base branch, and how far this branch is ahead or behind.
 
 ## Reviews

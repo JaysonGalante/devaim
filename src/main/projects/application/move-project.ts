@@ -10,12 +10,15 @@ import { UserFacingError } from '#shared/errors.ts';
 import { text } from '#shared/i18n/text.ts';
 import { buildWorktreeName } from '../domain/branch-name.ts';
 import { PROJECT_TYPES } from '../domain/project-types.ts';
+import { BRANCHES_FILE, normalizePath, removeBranchFromFileContent } from '../domain/tracked-branches.ts';
 import type { DevaimFileStore, DevaimFileWatcher, ProjectRepository, ProjectTerminals, WorktreeGateway } from './ports.ts';
+import { offerExtraBranchesCleanup } from './tracked-branches.ts';
 import { type WorktreeSafetyGateway, evaluateWorktreeSafety } from './worktree-safety.ts';
 
 export type MoveWorktreeGateway = Required<
   Pick<WorktreeGateway, 'createWorktree' | 'excludeDevaimDirectory' | 'deleteWorktree' | 'branchExists' | 'deleteBranch'>
 > &
+  Pick<WorktreeGateway, 'inspectWorktree'> &
   WorktreeSafetyGateway;
 
 export interface MoveProjectDependencies {
@@ -160,7 +163,29 @@ export async function moveProject(
     worktreePath: oldWorktreePath,
     branch: oldBranch,
   });
-  return { project: updatedProject, cleanup };
+  const extrasCleanup = await offerExtraBranchesCleanup(dependencies, updatedProject);
+  const deletedSet = new Set(extrasCleanup.deletedPaths.map(normalizePath));
+  const newPrimaryKey = normalizePath(updatedProject.worktreePath);
+  const cleanedBranches = (updatedProject.branches ?? [])
+    .filter((entry) => {
+      const key = normalizePath(entry.worktreePath);
+      return key !== newPrimaryKey && !deletedSet.has(key);
+    })
+    .map((entry) => ({ ...entry, isAgentActive: false }));
+  if (extrasCleanup.deletedPaths.length > 0) {
+    let branchesContent = dependencies.devaimFiles.read(updatedProject, BRANCHES_FILE);
+    for (const deletedPath of extrasCleanup.deletedPaths) {
+      const nextContent = removeBranchFromFileContent(branchesContent, deletedPath, updatedProject.worktreePath);
+      if (nextContent !== null) branchesContent = nextContent;
+    }
+    if (branchesContent !== null) dependencies.devaimFiles.write(updatedProject, BRANCHES_FILE, branchesContent);
+  }
+  updatedProject = dependencies.projects.update(updatedProject.id, { branches: cleanedBranches });
+  return {
+    project: updatedProject,
+    cleanup,
+    ...(extrasCleanup.keptReasons.length > 0 && { keptExtraReasons: extrasCleanup.keptReasons }),
+  };
 }
 
 async function offerOldWorktreeCleanup(

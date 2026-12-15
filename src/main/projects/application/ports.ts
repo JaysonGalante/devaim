@@ -31,6 +31,7 @@ export interface WorktreeGateway {
   deleteBranch?(request: { repoPath: string; branch: string }): Promise<void>;
   countUnpushedCommits?(request: { repoPath: string; worktreePath?: string; branch: string }): Promise<number>;
   fetchWorktreeBranch?(worktreePath: string): Promise<string | null>;
+  inspectWorktree?(worktreePath: string): Promise<{ branch: string; repoPath: string } | null>;
 }
 
 export type ProjectTerminals = Pick<TerminalSessions, 'stopWithPrefix'>;

@@ -1,7 +1,8 @@
-import { AGENT_EVENT_FILE } from '#main/agents/domain/agent-event.ts';
+import { AGENT_EVENT_FILE, AGENT_LOCATION_FILE } from '#main/agents/domain/agent-event.ts';
 import { SKILL_NAME_PATTERN } from '#main/skills/domain/core-skills.ts';
 import { FUNCTIONAL_REVIEW_ID } from '#shared/review-report.ts';
 import { INVESTIGATION_STATUS_FILE } from './investigation-status.ts';
+import { BRANCHES_FILE } from './tracked-branches.ts';
 
 export const DEVAIM_DIR = '.devaim';
 export const DEVAIM_EXCLUDE_PATTERN = `/${DEVAIM_DIR}/`;
@@ -13,7 +14,9 @@ export const WATCHED_FILES = [
   'investigation.md',
   INVESTIGATION_STATUS_FILE,
   'dri-status.json',
+  BRANCHES_FILE,
   AGENT_EVENT_FILE,
+  AGENT_LOCATION_FILE,
 ];
 const WATCHED_PATTERNS = [new RegExp(`^reviews/${SKILL_NAME_PATTERN}\\.md$`), /^confluence\/pages\/\d+\.md$/];
 const EDITABLE_FILES = ['investigation.md', `reviews/${FUNCTIONAL_REVIEW_ID}.md`];

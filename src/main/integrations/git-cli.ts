@@ -117,6 +117,19 @@ export function createGitCli() {
       return maxUnpushed;
     },
 
+    async inspectWorktree(worktreePath: string): Promise<{ branch: string; repoPath: string } | null> {
+      if (!fs.existsSync(worktreePath)) return null;
+      try {
+        const branch = (await git(worktreePath, ['rev-parse', '--abbrev-ref', 'HEAD'])).trim();
+        if (!branch || branch === 'HEAD') return null;
+        const commonDir = (await git(worktreePath, ['rev-parse', '--path-format=absolute', '--git-common-dir'])).trim();
+        const repoPath = path.basename(commonDir) === '.git' ? path.dirname(commonDir) : commonDir;
+        return { branch, repoPath };
+      } catch {
+        return null;
+      }
+    },
+
     async fetchChangedFiles(worktreePath: string): Promise<ChangedFile[]> {
       return parseGitStatus(await git(worktreePath, ['status', '--porcelain=v1', '-z', '--untracked-files=all']));
     },

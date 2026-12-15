@@ -628,6 +628,10 @@ p {
   border-bottom: 1px solid var(--border);
 }
 
+.panel-toolbar .select-narrow {
+  max-width: 260px;
+}
+
 .panel-toolbar-title {
   color: var(--text-muted);
   font-family: var(--font-mono);

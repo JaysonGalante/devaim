@@ -20,6 +20,7 @@ import { PROJECT_TYPES, PROJECT_TYPE_NAMES, isProjectType } from '../domain/proj
 import { deleteStoppedProject } from './delete-stopped-project.ts';
 import { writeIssueContext, writeProjectBrief, writeProjectContext } from './project-context.ts';
 import { assertFolderExists } from './manage-folders.ts';
+import { offerExtraBranchesCleanup } from './tracked-branches.ts';
 import type {
   DevaimFileStore,
   DevaimFileWatcher,
@@ -186,6 +187,7 @@ export async function deleteProject(dependencies: ProjectDependencies, projectId
   }
 
   await Promise.all([stopProjectTerminals(dependencies, [projectId]), stopTasksOnProjectDeletion(dependencies, [projectId])]);
+  await offerExtraBranchesCleanup(dependencies, project);
   await deleteStoppedProject(dependencies, project, { isForced });
   return true;
 }

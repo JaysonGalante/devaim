@@ -38,7 +38,13 @@ export function removeRepository({ settings, projects }: RepositoryDependencies,
   const current = settings.fetch();
   if (!findRepositoryById(current, repositoryId)) throw new Error(`Unknown repository ${repositoryId}.`);
   if (repositoryId === current.defaultRepositoryId) throw new UserFacingError('errors.repositories.cannotRemoveDefault');
-  const projectCount = projects.fetchAll().filter((project) => resolveProjectRepositoryId(project, current) === repositoryId).length;
+  const projectCount = projects
+    .fetchAll()
+    .filter(
+      (project) =>
+        resolveProjectRepositoryId(project, current) === repositoryId ||
+        (project.branches ?? []).some((branch) => branch.repositoryId === repositoryId),
+    ).length;
   if (projectCount === 1) throw new UserFacingError('errors.repositories.inUseOne');
   if (projectCount > 1) throw new UserFacingError('errors.repositories.inUseMany', { count: projectCount });
   const next = current.repositories.filter((repository) => repository.id !== repositoryId);

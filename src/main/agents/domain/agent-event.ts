@@ -1,21 +1,24 @@
 export const AGENT_EVENT_FILE = 'agent-event.json';
+export const AGENT_LOCATION_FILE = 'agent-location.json';
 
 export interface AgentEvent {
-  type: 'idle' | 'error';
+  type: 'idle' | 'error' | 'moved';
   at: string;
   sessionId: string | null;
   message: string;
+  directory?: string | null;
 }
 
 export function parseAgentEvent(eventContent: string | null): AgentEvent | null {
   try {
     const event = JSON.parse(eventContent ?? '') as Partial<Record<keyof AgentEvent, unknown>>;
-    if ((event.type !== 'idle' && event.type !== 'error') || typeof event.at !== 'string') return null;
+    if ((event.type !== 'idle' && event.type !== 'error' && event.type !== 'moved') || typeof event.at !== 'string') return null;
     return {
       type: event.type,
       at: event.at,
       sessionId: typeof event.sessionId === 'string' ? event.sessionId : null,
       message: typeof event.message === 'string' ? event.message : '',
+      ...(event.type === 'moved' && { directory: typeof event.directory === 'string' ? event.directory : null }),
     };
   } catch {
     return null;

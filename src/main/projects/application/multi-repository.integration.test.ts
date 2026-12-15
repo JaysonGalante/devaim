@@ -127,6 +127,7 @@ describe('multi-repository projects', () => {
           fetchRepoName: dependencies.github.fetchRepoName,
           listMyOpenPullRequests: async () => [],
         },
+        system: { fileExists: () => true },
       },
       project,
     );

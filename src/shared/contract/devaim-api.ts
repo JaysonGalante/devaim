@@ -68,6 +68,7 @@ export interface InvokeApi {
   updateProject(projectId: string, changes: ProjectChanges): Promise<Project>;
   refreshIssue(projectId: string): Promise<void>;
   deleteProject(projectId: string): Promise<boolean>;
+  removeTrackedBranch(projectId: string, worktreePath: string): Promise<Project>;
   createFolder(draft: FolderDraft): Promise<ProjectFolder>;
   updateFolder(folderId: string, changes: FolderChanges): Promise<ProjectFolder>;
   deleteFolder(folderId: string): Promise<FolderDeletion | null>;
@@ -81,8 +82,8 @@ export interface InvokeApi {
   readDevaimFile(projectId: string, fileName: string): Promise<string | null>;
   writeDevaimFile(projectId: string, fileName: string, content: string): Promise<void>;
 
-  listChanges(projectId: string): Promise<ChangedFile[]>;
-  fetchDiff(projectId: string, file: ChangedFile): Promise<string>;
+  listChanges(projectId: string, worktreePath?: string): Promise<ChangedFile[]>;
+  fetchDiff(projectId: string, file: ChangedFile, worktreePath?: string): Promise<string>;
   fetchGitTree(projectId: string): Promise<GitTree>;
 
   syncConfluence(projectId: string): Promise<ConfluenceTree | null>;
@@ -198,6 +199,7 @@ const INVOKE_METHOD_SET: Record<keyof InvokeApi, true> = {
   updateProject: true,
   refreshIssue: true,
   deleteProject: true,
+  removeTrackedBranch: true,
   createFolder: true,
   updateFolder: true,
   deleteFolder: true,

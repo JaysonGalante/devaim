@@ -17,7 +17,7 @@ import { readStoredValue, storeValue } from '#renderer/shared/local-preferences.
 import { fetchModels } from '#renderer/shared/model-catalog.ts';
 import type { AppState, Project, ProjectFolder } from '#shared/contract';
 import { collectDescendantIds } from '#shared/folder-tree.ts';
-import { text } from '#shared/i18n/text.ts';
+import { joinTexts, text } from '#shared/i18n/text.ts';
 import { createHelpView } from './help-view.ts';
 import { createNotificationCenter } from './notification-center.ts';
 import { type Selection, type SidebarItem, VIEW_SELECTIONS, createProjectSidebar } from './project-sidebar.ts';
@@ -66,6 +66,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
   });
   let selection: Selection = null;
   const deletingFolderIds = new Set<string>();
+  const deletedProjectIds = new Set<string>();
 
   root.append(sidebar.element, workspaceHost);
   startDevaimFileFeed();
@@ -118,7 +119,12 @@ export async function startApp(root: HTMLElement): Promise<void> {
   }
 
   function replaceProject(project: Project): void {
-    appState.projects = appState.projects.map((candidate) => (candidate.id === project.id ? project : candidate));
+    if (deletedProjectIds.has(project.id)) return;
+    if (appState.projects.some((candidate) => candidate.id === project.id)) {
+      appState.projects = appState.projects.map((candidate) => (candidate.id === project.id ? project : candidate));
+    } else {
+      appState.projects = [project, ...appState.projects];
+    }
     workspaces.get(project.id)?.update(project);
   }
 
@@ -151,11 +157,13 @@ export async function startApp(root: HTMLElement): Promise<void> {
     await closeWorkspace(projectId);
     appState.projects = appState.projects.map((candidate) => (candidate.id === projectId ? result.project : candidate));
     select(projectId);
-    if (result.cleanup.reason) workspaces.get(projectId)?.showNotice(result.cleanup.reason);
+    const notices = [result.cleanup.reason, ...(result.keptExtraReasons ?? [])].filter((notice) => notice !== null && notice !== undefined);
+    if (notices.length > 0) workspaces.get(projectId)?.showNotice(joinTexts(notices, ' '));
   }
 
   async function deleteProject(projectId: string): Promise<void> {
     if (!(await devaim.deleteProject(projectId))) return;
+    deletedProjectIds.add(projectId);
     await closeWorkspace(projectId);
     appState.projects = appState.projects.filter((project) => project.id !== projectId);
     select(appState.projects[0]?.id ?? null);
@@ -205,6 +213,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
     if (!deletion) return;
     const remainingIds = new Set(deletion.projects.map((project) => project.id));
     const deletedIds = appState.projects.map((project) => project.id).filter((projectId) => !remainingIds.has(projectId));
+    for (const deletedId of deletedIds) deletedProjectIds.add(deletedId);
     await Promise.all(deletedIds.map(closeWorkspace));
     appState.projects = deletion.projects;
     appState.folders = deletion.folders;

@@ -83,4 +83,23 @@ describe('writeAgentEventPlugin', () => {
       assert.deepEqual({ type: agentEvent?.type, sessionId: agentEvent?.sessionId, message: agentEvent?.message }, expected);
     },
   );
+
+  it('writes moved with location.directory to agent-location.json without clobbering agent-event.json', async () => {
+    const projectDirectory = createTemporaryDirectory();
+    fs.mkdirSync(path.join(projectDirectory, '.devaim'));
+    const plugin = await loadPlugin();
+
+    await runPlugin(plugin, projectDirectory, [
+      { type: 'session.moved', data: { sessionID: 'ses_main', location: { directory: '/wt/other' } } },
+      SUCCEEDED,
+    ]);
+
+    const movedEvent = parseAgentEvent(fs.readFileSync(path.join(projectDirectory, '.devaim', 'agent-location.json'), 'utf8'));
+    const idleEvent = parseAgentEvent(fs.readFileSync(path.join(projectDirectory, '.devaim', 'agent-event.json'), 'utf8'));
+    assert.deepEqual(
+      { type: movedEvent?.type, sessionId: movedEvent?.sessionId, directory: movedEvent?.directory },
+      { type: 'moved', sessionId: 'ses_main', directory: '/wt/other' },
+    );
+    assert.equal(idleEvent?.type, 'idle');
+  });
 });

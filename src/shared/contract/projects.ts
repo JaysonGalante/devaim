@@ -13,6 +13,13 @@ export interface IssueSummary {
   url: string;
 }
 
+export interface TrackedBranch {
+  branch: string;
+  worktreePath: string;
+  repositoryId: string;
+  isAgentActive?: boolean;
+}
+
 export interface Project {
   id: string;
   type: ProjectType;
@@ -20,6 +27,7 @@ export interface Project {
   issue: IssueSummary;
   branch: string;
   worktreePath: string;
+  branches?: TrackedBranch[];
   model: string | null;
   variant: string | null;
   isAutoMode: boolean;
@@ -78,6 +86,7 @@ export interface OldWorktreeCleanup {
 export interface MoveProjectResult {
   project: Project;
   cleanup: OldWorktreeCleanup;
+  keptExtraReasons?: TranslatableText[];
 }
 
 export interface ProjectFolder {

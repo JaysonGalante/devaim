@@ -18,6 +18,9 @@ export interface StackNode {
   branch: string;
   pullRequest: PullRequest | null;
   isCurrent: boolean;
+  worktreePath?: string;
+  isAgentActive?: boolean;
+  isGone?: boolean;
   children: StackNode[];
 }
 
@@ -26,10 +29,22 @@ export interface PullRequestStack {
   root: StackNode;
 }
 
+export interface GitTreeGroup {
+  repositoryId: string;
+  repositoryName: string;
+  repo: string | null;
+  baseBranch: string;
+  roots: StackNode[];
+  graph: string;
+  ahead: number;
+  behind: number;
+}
+
 export interface GitTree {
   repo: string | null;
   stack: PullRequestStack;
   graph: string;
   ahead: number;
   behind: number;
+  groups: GitTreeGroup[];
 }

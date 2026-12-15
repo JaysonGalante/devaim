@@ -1,6 +1,7 @@
 import { devaim } from '#renderer/shared/api.ts';
 import { buildButton, buildErrorText, buildToolbar, h, setChildren, setText } from '#renderer/shared/dom.ts';
 import { formatError } from '#renderer/shared/format.ts';
+import { trackLatestCall } from '#renderer/shared/latest-call.ts';
 import type { Panel } from '#renderer/shared/panel.ts';
 import type { ChangedFile, Project } from '#shared/contract';
 import { type Text, text } from '#shared/i18n/text.ts';
@@ -16,28 +17,96 @@ const STATUS_LABELS: Record<string, Text> = {
   U: text('projects.changes.untracked'),
 };
 
-export function createChangesPanel(project: Project): Panel {
+export interface ChangesPanel extends Panel {
+  update(project: Project): void;
+}
+
+export function createChangesPanel(initialProject: Project): ChangesPanel {
+  let project = initialProject;
   let files: ChangedFile[] = [];
   let selectedPath: string | null = null;
+  let selectedWorktreePath = initialProject.worktreePath;
+  const branchSelect = h('select', {
+    class: 'select select-narrow',
+    'aria-label': text('projects.changes.branchLabel'),
+    hidden: true,
+    onChange: () => {
+      selectedWorktreePath = branchSelect.value;
+      selectedPath = null;
+      setChildren(diffView);
+      void refresh();
+    },
+  });
   const summary = h('span', { class: 'muted' });
   const fileList = h('ul', { class: 'file-list', 'aria-label': text('projects.changes.filesLabel') });
   const diffView = h('pre', { class: 'diff-view', tabindex: '0', 'aria-label': text('projects.changes.diffLabel') });
   const element = h(
     'div',
     { class: 'changes-panel' },
-    buildToolbar(text('projects.changes.title'), summary, buildButton(text('common.refresh'), refresh, { variant: 'quiet' })),
+    buildToolbar(text('projects.changes.title'), branchSelect, summary, buildButton(text('common.refresh'), refresh, { variant: 'quiet' })),
     h('div', { class: 'changes-body' }, fileList, diffView),
   );
+  renderBranchPicker();
   setInterval(() => {
-    if (element.offsetParent !== null) refresh();
+    if (element.offsetParent !== null) void refresh();
   }, REFRESH_INTERVAL_MS);
-  return { element, onShow: refresh };
+  return {
+    element,
+    onShow: refresh,
+    update(nextProject) {
+      project = nextProject;
+      renderBranchPicker();
+      if (element.offsetParent !== null) void refresh();
+    },
+  };
+
+  function listBranchOptions(): Array<{ branch: string; worktreePath: string; label: string }> {
+    const raw = [
+      { branch: project.branch, worktreePath: project.worktreePath },
+      ...(project.branches ?? []).filter((entry) => entry.worktreePath !== project.worktreePath),
+    ];
+    const counts = new Map<string, number>();
+    for (const option of raw) counts.set(option.branch, (counts.get(option.branch) ?? 0) + 1);
+    return raw.map((option) => {
+      const isDuplicate = (counts.get(option.branch) ?? 0) > 1;
+      const folder =
+        option.worktreePath
+          .replace(/[/\\]+$/, '')
+          .split(/[/\\]/)
+          .at(-1) ?? option.worktreePath;
+      return { ...option, label: isDuplicate ? `${option.branch} (${folder})` : option.branch };
+    });
+  }
+
+  function renderBranchPicker(): void {
+    const options = listBranchOptions();
+    if (!options.some((option) => option.worktreePath === selectedWorktreePath)) {
+      selectedWorktreePath = project.worktreePath;
+      selectedPath = null;
+      setChildren(diffView);
+    }
+    branchSelect.hidden = options.length <= 1;
+    setChildren(
+      branchSelect,
+      options.map((option) =>
+        h('option', { value: option.worktreePath, selected: option.worktreePath === selectedWorktreePath }, option.label),
+      ),
+    );
+  }
 
   async function refresh(): Promise<void> {
+    const isLatest = trackLatestCall(fileList);
+    const requestedWorktree = selectedWorktreePath;
     try {
-      files = await devaim.listChanges(project.id);
+      const nextFiles = await devaim.listChanges(project.id, requestedWorktree);
+      if (!isLatest() || selectedWorktreePath !== requestedWorktree) return;
+      files = nextFiles;
     } catch (error) {
+      if (!isLatest() || selectedWorktreePath !== requestedWorktree) return;
+      files = [];
+      renderFileList();
       setText(summary, formatError(error));
+      setChildren(diffView, buildErrorText(error));
       return;
     }
     setText(
@@ -48,8 +117,13 @@ export function createChangesPanel(project: Project): Panel {
     );
     renderFileList();
     const selectedFile = files.find((file) => file.path === selectedPath);
-    if (selectedFile) showDiff(selectedFile);
-    else if (files.length === 0) setChildren(diffView, h('span', { class: 'muted' }, text('projects.changes.clean')));
+    if (selectedFile) {
+      void showDiff(selectedFile);
+    } else if (files.length === 0) {
+      setChildren(diffView, h('span', { class: 'muted' }, text('projects.changes.clean')));
+    } else {
+      setChildren(diffView);
+    }
   }
 
   function renderFileList(): void {
@@ -78,12 +152,15 @@ export function createChangesPanel(project: Project): Panel {
   function selectFile(file: ChangedFile): void {
     selectedPath = file.path;
     renderFileList();
-    showDiff(file);
+    void showDiff(file);
   }
 
   async function showDiff(file: ChangedFile): Promise<void> {
+    const isLatest = trackLatestCall(diffView);
+    const requestedWorktree = selectedWorktreePath;
     try {
-      const lines = (await devaim.fetchDiff(project.id, file)).split('\n');
+      const lines = (await devaim.fetchDiff(project.id, file, requestedWorktree)).split('\n');
+      if (!isLatest() || selectedWorktreePath !== requestedWorktree) return;
       setChildren(
         diffView,
         lines.slice(0, MAX_DIFF_LINES).map((line) => h('span', { class: classifyDiffLine(line) }, `${line}\n`)),
@@ -92,6 +169,7 @@ export function createChangesPanel(project: Project): Panel {
           : null,
       );
     } catch (error) {
+      if (!isLatest() || selectedWorktreePath !== requestedWorktree) return;
       setChildren(diffView, buildErrorText(error));
     }
   }

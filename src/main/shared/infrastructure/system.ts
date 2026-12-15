@@ -12,6 +12,7 @@ export interface SystemGateway {
   userShell: string;
   isCommandInstalled(command: string): boolean;
   fileExists(filePath: string): boolean;
+  realPath?(filePath: string): string;
 }
 
 export function createSystemGateway(): SystemGateway {
@@ -20,6 +21,7 @@ export function createSystemGateway(): SystemGateway {
     userShell: resolveUserShell(process.platform, process.env),
     isCommandInstalled,
     fileExists: (filePath) => fs.existsSync(filePath),
+    realPath: (filePath) => (fs.existsSync(filePath) ? fs.realpathSync(filePath) : path.resolve(filePath)),
   };
 }
 

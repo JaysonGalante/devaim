@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { DEVAIM_DIR } from '#main/projects/domain/devaim-files.ts';
-import { AGENT_EVENT_FILE } from '../domain/agent-event.ts';
+import { AGENT_EVENT_FILE, AGENT_LOCATION_FILE } from '../domain/agent-event.ts';
 
 const PLUGIN_ENTRY_FILE = 'index.js';
 
@@ -18,26 +18,33 @@ import path from 'node:path';
 
 const SUCCEEDED = 'session.execution.succeeded';
 const FAILED = 'session.execution.failed';
+const MOVED = 'session.moved';
 
 export default {
   id: 'devaim.agent-events',
   setup(ctx) {
     const eventFile = path.join(ctx.location.directory, ${JSON.stringify(DEVAIM_DIR)}, ${JSON.stringify(AGENT_EVENT_FILE)});
-    const writeEvent = async (event) => {
-      const temporaryFile = eventFile + '.' + process.pid + '.tmp';
-      await fs.writeFile(temporaryFile, JSON.stringify({ ...event, at: new Date().toISOString() }));
-      await fs.rename(temporaryFile, eventFile);
+    const locationFile = path.join(ctx.location.directory, ${JSON.stringify(DEVAIM_DIR)}, ${JSON.stringify(AGENT_LOCATION_FILE)});
+    const writeJson = async (targetFile, payload) => {
+      const temporaryFile = targetFile + '.' + process.pid + '.tmp';
+      await fs.writeFile(temporaryFile, JSON.stringify({ ...payload, at: new Date().toISOString() }));
+      await fs.rename(temporaryFile, targetFile);
     };
     const subscription = new AbortController();
     const listen = async () => {
-      for await (const event of ctx.event.subscribe({ types: [SUCCEEDED, FAILED], signal: subscription.signal })) {
+      for await (const event of ctx.event.subscribe({ types: [SUCCEEDED, FAILED, MOVED], signal: subscription.signal })) {
         const sessionId = event.data?.sessionID ?? null;
+        if (event.type === MOVED) {
+          const directory = event.data?.location?.directory ?? event.data?.directory ?? event.data?.to ?? null;
+          await writeJson(locationFile, { type: 'moved', sessionId, directory }).catch(() => {});
+          continue;
+        }
         const error = event.data?.error;
         const agentEvent =
           event.type === FAILED
             ? { type: 'error', sessionId, message: String(error?.message || error?.type || 'Unknown error') }
             : { type: 'idle', sessionId };
-        await writeEvent(agentEvent).catch(() => {});
+        await writeJson(eventFile, agentEvent).catch(() => {});
       }
     };
     listen().catch(() => {});

@@ -51,8 +51,11 @@ import {
 } from '#main/projects/application/manage-projects.ts';
 import { moveProject } from '#main/projects/application/move-project.ts';
 import { writeProjectBrief } from '#main/projects/application/project-context.ts';
+import { removeTrackedBranch, syncTrackedBranchesFromFile } from '#main/projects/application/tracked-branches.ts';
 import { assertEditableByUser, assertReadableByUser } from '#main/projects/domain/devaim-files.ts';
+import { BRANCHES_FILE, normalizePath } from '#main/projects/domain/tracked-branches.ts';
 import { runCommand } from '#main/shared/infrastructure/run-command.ts';
+import { UserFacingError } from '#shared/errors.ts';
 import { PROJECT_TYPES } from '#main/projects/domain/project-types.ts';
 import { createReportImage } from '#main/reviews/application/create-report-image.ts';
 import { fetchFunctionalReviewPublication, publishFunctionalReview } from '#main/reviews/application/publish-functional-review.ts';
@@ -95,6 +98,10 @@ export function buildInvokeHandlers(dependencies: Dependencies): InvokeHandlers 
             ? projects.update(project.id, { repositoryId: resolveProjectRepositoryId(project, currentSettings) })
             : project;
         devaimWatcher.watch(synced);
+        const existingBranchesFile = devaimFiles.read(synced, BRANCHES_FILE);
+        if (existingBranchesFile) {
+          void syncTrackedBranchesFromFile(dependencies, synced.id, existingBranchesFile).catch(() => {});
+        }
         return synced;
       });
       return { settings: currentSettings, projects: allProjects, folders: folders.fetchAll(), projectTypes: PROJECT_TYPES };
@@ -130,6 +137,7 @@ export function buildInvokeHandlers(dependencies: Dependencies): InvokeHandlers 
     updateProject: (projectId, changes) => updateProject(dependencies, projectId, changes),
     refreshIssue: (projectId) => refreshIssueContext(dependencies, projectId),
     deleteProject: (projectId) => deleteProject(dependencies, projectId),
+    removeTrackedBranch: (projectId, worktreePath) => removeTrackedBranch(dependencies, projectId, worktreePath),
     listNotifications: () => listNotifications(dependencies),
     markNotificationsRead: () => markNotificationsRead(dependencies),
     deleteNotifications: () => deleteNotifications(dependencies),
@@ -162,8 +170,16 @@ export function buildInvokeHandlers(dependencies: Dependencies): InvokeHandlers 
       devaimFiles.write(fetchProject(projectId), fileName, content);
     },
 
-    listChanges: (projectId) => git.fetchChangedFiles(fetchProject(projectId).worktreePath),
-    fetchDiff: (projectId, file) => git.fetchFileDiff(fetchProject(projectId).worktreePath, file),
+    listChanges: (projectId, worktreePath) => {
+      const resolved = resolveAllowedWorktreePath(fetchProject(projectId), worktreePath);
+      if (!dependencies.system.fileExists(resolved)) throw new UserFacingError('errors.projects.worktreeGone', { folder: resolved });
+      return git.fetchChangedFiles(resolved);
+    },
+    fetchDiff: (projectId, file, worktreePath) => {
+      const resolved = resolveAllowedWorktreePath(fetchProject(projectId), worktreePath);
+      if (!dependencies.system.fileExists(resolved)) throw new UserFacingError('errors.projects.worktreeGone', { folder: resolved });
+      return git.fetchFileDiff(resolved, file);
+    },
     fetchGitTree: (projectId) => fetchGitTree(dependencies, fetchProject(projectId)),
 
     syncConfluence: (projectId) => syncConfluence(dependencies, projectId),
@@ -217,4 +233,16 @@ export function buildInvokeHandlers(dependencies: Dependencies): InvokeHandlers 
 
     openExternal: (url) => openExternalUrl(url),
   };
+}
+
+function resolveAllowedWorktreePath(
+  project: { worktreePath: string; branches?: Array<{ worktreePath: string }> },
+  worktreePath?: string,
+): string {
+  if (!worktreePath) return project.worktreePath;
+  const targetKey = normalizePath(worktreePath);
+  const allowed = [project.worktreePath, ...(project.branches ?? []).map((entry) => entry.worktreePath)];
+  const matched = allowed.find((candidate) => normalizePath(candidate) === targetKey);
+  if (!matched) throw new Error(`The folder ${worktreePath} does not belong to this project.`);
+  return matched;
 }

@@ -7,6 +7,14 @@ interface StackContext {
   visited: Set<string>;
 }
 
+export interface TrackedBranchMeta {
+  branch: string;
+  worktreePath: string;
+  isCurrent: boolean;
+  isAgentActive: boolean;
+  isGone: boolean;
+}
+
 export function buildPullRequestStack(
   pullRequests: PullRequest[],
   { branch, baseBranch }: { branch: string; baseBranch: string },
@@ -19,8 +27,61 @@ export function buildPullRequestStack(
   };
 }
 
+export function buildPullRequestForest(
+  pullRequests: PullRequest[],
+  { branches, baseBranch }: { branches: TrackedBranchMeta[]; baseBranch: string },
+): { baseBranch: string; roots: StackNode[] } {
+  const pullRequestsByHead = new Map(pullRequests.map((pullRequest) => [pullRequest.headRefName, pullRequest]));
+  const metaByBranch = new Map<string, TrackedBranchMeta>();
+  for (const entry of branches) {
+    const previous = metaByBranch.get(entry.branch);
+    if (!previous || (!previous.isCurrent && (entry.isCurrent || (previous.isGone && !entry.isGone)))) {
+      metaByBranch.set(entry.branch, entry);
+    }
+  }
+  const visited = new Set<string>();
+  const roots: StackNode[] = [];
+
+  for (const entry of branches) {
+    const bottomBranch = findBottomBranch(entry.branch, pullRequestsByHead);
+    if (visited.has(bottomBranch)) continue;
+    roots.push(buildForestNode(bottomBranch, { pullRequests, pullRequestsByHead, metaByBranch, visited }));
+  }
+
+  const firstBottom = roots[0]?.branch;
+  const resolvedBase = (firstBottom && pullRequestsByHead.get(firstBottom)?.baseRefName) || baseBranch;
+  return { baseBranch: resolvedBase, roots };
+}
+
 export function collectStackBranches(node: StackNode): string[] {
   return [node.branch, ...node.children.flatMap(collectStackBranches)];
+}
+
+export function collectForestBranches(roots: StackNode[]): string[] {
+  return [...new Set(roots.flatMap(collectStackBranches))];
+}
+
+function buildForestNode(
+  branch: string,
+  context: {
+    pullRequests: PullRequest[];
+    pullRequestsByHead: Map<string, PullRequest>;
+    metaByBranch: Map<string, TrackedBranchMeta>;
+    visited: Set<string>;
+  },
+): StackNode {
+  context.visited.add(branch);
+  const meta = context.metaByBranch.get(branch);
+  const children = context.pullRequests
+    .filter((pullRequest) => pullRequest.baseRefName === branch && !context.visited.has(pullRequest.headRefName))
+    .map((pullRequest) => buildForestNode(pullRequest.headRefName, context));
+  return {
+    branch,
+    pullRequest: context.pullRequestsByHead.get(branch) ?? null,
+    isCurrent: meta?.isCurrent ?? false,
+    ...(meta && { worktreePath: meta.worktreePath, isAgentActive: meta.isAgentActive, isGone: meta.isGone }),
+    children,
+  };
 }
 
 function findBottomBranch(branch: string, pullRequestsByHead: Map<string, PullRequest>): string {

@@ -1,7 +1,7 @@
 import { createBugDashboard } from '#renderer/bug/bug-dashboard.ts';
 import { createDriDashboard } from '#renderer/dri/dri-dashboard.ts';
 import { createMockupsPanel } from '#renderer/dri/mockups-panel.ts';
-import { createGitTreePanel } from '#renderer/feature/git-tree-panel.ts';
+import { type GitTreePanel, createGitTreePanel } from '#renderer/feature/git-tree-panel.ts';
 import { createReviewPanel } from '#renderer/feature/review-panel.ts';
 import { devaim } from '#renderer/shared/api.ts';
 import { buildButton, h, setChildren } from '#renderer/shared/dom.ts';
@@ -14,7 +14,7 @@ import { type Tab, createTabGroup } from '#renderer/shared/tab-group.ts';
 import { createTerminalPanel } from '#renderer/shared/terminal-panel.ts';
 import type { Project, ProjectChanges, ProjectTypeLabels } from '#shared/contract';
 import { type Text, text } from '#shared/i18n/text.ts';
-import { createChangesPanel } from './changes-panel.ts';
+import { type ChangesPanel, createChangesPanel } from './changes-panel.ts';
 
 export interface ProjectWorkspace {
   element: HTMLElement;
@@ -40,6 +40,8 @@ export function createProjectWorkspace(
   const agentPanel = createTerminalPanel({ projectId: project.id, kind: 'agent' });
   const setupPanel = createTerminalPanel({ projectId: project.id, kind: 'setup' });
   const shellPanel = createTerminalPanel({ projectId: project.id, kind: 'shell' });
+  let changesPanel: ChangesPanel | null = null;
+  let gitTreePanel: GitTreePanel | null = null;
   const agentWaitingNote = h('p', { class: 'empty-state' }, text('projects.workspace.waitingForSetup'));
   const restartBanner = h(
     'div',
@@ -113,6 +115,8 @@ export function createProjectWorkspace(
       const wasReady = project.status === 'ready';
       project = nextProject;
       modelPicker.setValue({ model: project.model, variant: project.variant });
+      changesPanel?.update(project);
+      gitTreePanel?.update(project);
       renderStatus();
       if (!wasReady && project.status === 'ready' && isStarted) startAgent();
     },
@@ -199,8 +203,16 @@ export function createProjectWorkspace(
           ],
         }),
     };
-    const changesTab: Tab = { id: 'changes', label: text('projects.workspace.changes'), create: () => createChangesPanel(project) };
-    const gitTreeTab: Tab = { id: 'git-tree', label: text('projects.workspace.gitTree'), create: () => createGitTreePanel(project) };
+    const changesTab: Tab = {
+      id: 'changes',
+      label: text('projects.workspace.changes'),
+      create: () => (changesPanel = createChangesPanel(project)),
+    };
+    const gitTreeTab: Tab = {
+      id: 'git-tree',
+      label: text('projects.workspace.gitTree'),
+      create: () => (gitTreePanel = createGitTreePanel(project)),
+    };
     const tabsByType: Record<Project['type'], Tab[]> = {
       bug: [
         {

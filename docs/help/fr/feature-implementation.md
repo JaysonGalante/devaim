@@ -18,7 +18,8 @@ Avant de planifier, l'agent vous interroge sur chaque décision que le ticket la
 
 L'onglet **Arbre Git** affiche :
 
-- votre **pile de pull requests** : les pull requests construites les unes sur les autres, leur statut de brouillon et de revue, et la branche de ce projet ;
+- votre **pile de pull requests** et chaque branche supplémentaire que l'agent inscrit dans `.devaim/branches.json` ou vers laquelle il déplace sa session (`session.moved`), empilée ou côte à côte, locale ou poussée, dans n'importe quel dépôt configuré, avec sa pull request et son statut de revue ;
+- la branche où travaille actuellement l'agent (**Agent ici**) ainsi que toute branche dont le worktree a été supprimé à la main (**Worktree absent**, avec un bouton **Retirer de la liste**) ;
 - les **commits** de la pile au-dessus de la branche de base, et l'avance ou le retard de cette branche.
 
 ## Revues

@@ -45,7 +45,7 @@ export function notifyUserOfFileChange(
   }
   if (change.fileName === AGENT_EVENT_FILE) {
     const event = parseAgentEvent(change.content);
-    if (event && isMainAgentEvent(event, project.agentSessionId))
+    if (event && event.type !== 'moved' && isMainAgentEvent(event, project.agentSessionId))
       notifyUser(dependencies, buildAgentEventNotificationDraft(project, event));
   }
 }
