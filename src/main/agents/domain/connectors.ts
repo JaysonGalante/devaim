@@ -1,7 +1,9 @@
 import type { ConnectorSummary, McpServerSummary } from '#shared/contract';
 import type { MessageKey } from '#shared/i18n/text.ts';
+import { formatCommandLine } from './command-line.ts';
 import { MCP_SERVER_NAME_PATTERN } from './mcp-server-draft.ts';
 import type { Connector, McpConfig } from './opencode-config.ts';
+import type { OpencodeMcpServerEntry } from './opencode-mcp-servers.ts';
 
 export interface ClaudeMcpServer {
   type?: 'stdio' | 'http' | 'sse';
@@ -73,18 +75,29 @@ export function buildConnectorSummary({ id, kind, name, origin, description, ena
 }
 
 export function buildMcpServerSummaries(
-  opencodeServers: Record<string, McpConfig>,
+  opencodeServers: Record<string, OpencodeMcpServerEntry>,
   claudeServers: Record<string, ClaudeMcpServer>,
+  {
+    globalConfigPath = null,
+    normalizePath = (filePath: string) => filePath,
+  }: { globalConfigPath?: string | null; normalizePath?: (filePath: string) => string } = {},
 ): McpServerSummary[] {
+  const normalizedGlobalPath = globalConfigPath ? normalizePath(globalConfigPath) : null;
   return [
-    ...Object.entries(opencodeServers).map(([name, config]) => ({
-      name,
-      origin: 'OpenCode' as const,
-      type: config.type,
-      target: config.type === 'remote' ? config.url : describeCommand(config.command),
-      isEnabled: config.disabled !== true,
-      canAuthenticate: config.type === 'remote' && new RegExp(`^${MCP_SERVER_NAME_PATTERN}$`).test(name),
-    })),
+    ...Object.entries(opencodeServers).map(([name, { config, sourcePath }]) => {
+      const isEditable = normalizedGlobalPath !== null && sourcePath !== null && normalizePath(sourcePath) === normalizedGlobalPath;
+      return {
+        name,
+        origin: 'OpenCode' as const,
+        type: config.type,
+        target: config.type === 'remote' ? config.url : describeCommand(config.command),
+        editTarget: isEditable ? formatEditableMcpTarget(config) : null,
+        isEditable,
+        sourcePath,
+        isEnabled: config.disabled !== true,
+        canAuthenticate: config.type === 'remote' && new RegExp(`^${MCP_SERVER_NAME_PATTERN}$`).test(name),
+      };
+    }),
     ...Object.entries(claudeServers)
       .filter(([name]) => !(name in opencodeServers))
       .map(([name, server]) => {
@@ -94,6 +107,9 @@ export function buildMcpServerSummaries(
           origin: 'Claude Code' as const,
           type: config.type,
           target: config.type === 'remote' ? config.url : describeCommand(config.command),
+          editTarget: null,
+          isEditable: false,
+          sourcePath: null,
           isEnabled: true,
           canAuthenticate: false,
         };
@@ -106,6 +122,29 @@ export function convertClaudeMcpServer(server: ClaudeMcpServer): McpConfig {
     return { type: 'remote', url: server.url ?? '', ...(server.headers && { headers: server.headers }) };
   }
   return { type: 'local', command: [server.command ?? '', ...(server.args ?? [])], ...(server.env && { environment: server.env }) };
+}
+
+export function formatEditableMcpTarget(config: McpConfig): string {
+  return config.type === 'remote' ? config.url : formatCommandLine(config.command);
+}
+
+export function renameDisabledConnector(disabledIds: string[], currentName: string, nextName: string): string[] | null {
+  if (currentName === nextName) return null;
+  const currentId = `mcp:opencode:${currentName}`;
+  if (!disabledIds.includes(currentId)) return null;
+  const nextId = `mcp:opencode:${nextName}`;
+  const updated: string[] = [];
+  for (const id of disabledIds) {
+    const mapped = id === currentId ? nextId : id;
+    if (!updated.includes(mapped)) updated.push(mapped);
+  }
+  return updated;
+}
+
+export function removeDisabledConnector(disabledIds: string[], name: string): string[] | null {
+  const targetId = `mcp:opencode:${name}`;
+  if (!disabledIds.includes(targetId)) return null;
+  return disabledIds.filter((id) => id !== targetId);
 }
 
 function describeCommand([command, ...args]: string[]): string {

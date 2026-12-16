@@ -17,12 +17,17 @@ export function createOpencodeConfigTarget(configDir: string): OpencodeConfigTar
       const content = readTextFile(findConfigPath());
       if (content === null) return { $schema: 'https://opencode.ai/config.json' };
       try {
-        return JSON.parse(content) as Record<string, unknown>;
+        const parsed: unknown = JSON.parse(content);
+        return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : null;
       } catch {
         return null;
       }
     },
-    writeConfig: (config) => writeJsonFile(findConfigPath(), config),
+    writeConfig(config) {
+      const configPath = findConfigPath();
+      if (fs.existsSync(configPath)) fs.accessSync(configPath, fs.constants.W_OK);
+      writeJsonFile(configPath, config);
+    },
     readInstructions: () => readTextFile(path.join(configDir, 'AGENTS.md')),
     writeInstructions: (content) => writeFileAtomically(path.join(configDir, 'AGENTS.md'), content),
     hasFile: (kind, name) =>

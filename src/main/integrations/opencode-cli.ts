@@ -2,7 +2,7 @@ import type { OpencodeGateway, OpencodeSession, ProviderOAuthSession } from '#ma
 import { parseModelCatalog } from '#main/agents/domain/model-catalog.ts';
 import type { ProviderAccount } from '#main/agents/domain/model-providers.ts';
 import { buildOpencodeArgs } from '#main/agents/domain/opencode-command.ts';
-import { parseMcpServers } from '#main/agents/domain/opencode-mcp-servers.ts';
+import { parseMcpServerEntries, parseMcpServers } from '#main/agents/domain/opencode-mcp-servers.ts';
 import { type RawIntegrationInfo, parseProviderSignInMethods } from '#main/agents/domain/provider-sign-in.ts';
 import type { SessionModel } from '#main/agents/domain/session-model.ts';
 import type { ProviderOAuthStatus } from '#shared/contract';
@@ -47,6 +47,11 @@ export function createOpencodeCli({
     async fetchMcpServers(directory) {
       const configOutput = await withOpencodeServer(serverOptions(directory), (api) => api.get('/api/config'));
       return parseMcpServers(configOutput);
+    },
+
+    async fetchMcpServerEntries(directory) {
+      const configOutput = await withOpencodeServer(serverOptions(directory), (api) => api.get('/api/config'));
+      return parseMcpServerEntries(configOutput);
     },
 
     async listSessions(directory, count) {

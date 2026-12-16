@@ -1,4 +1,4 @@
-import { createBugDashboard } from '#renderer/bug/bug-dashboard.ts';
+import { type BugDashboardPanel, createBugDashboard } from '#renderer/bug/bug-dashboard.ts';
 import { createDriDashboard } from '#renderer/dri/dri-dashboard.ts';
 import { createMockupsPanel } from '#renderer/dri/mockups-panel.ts';
 import { type GitTreePanel, createGitTreePanel } from '#renderer/feature/git-tree-panel.ts';
@@ -40,6 +40,7 @@ export function createProjectWorkspace(
   const agentPanel = createTerminalPanel({ projectId: project.id, kind: 'agent' });
   const setupPanel = createTerminalPanel({ projectId: project.id, kind: 'setup' });
   const shellPanel = createTerminalPanel({ projectId: project.id, kind: 'shell' });
+  let bugDashboardPanel: BugDashboardPanel | null = null;
   let changesPanel: ChangesPanel | null = null;
   let gitTreePanel: GitTreePanel | null = null;
   const agentWaitingNote = h('p', { class: 'empty-state' }, text('projects.workspace.waitingForSetup'));
@@ -116,6 +117,7 @@ export function createProjectWorkspace(
       const wasWaitingForModel = !agentPanel.isRunning() && (modelPicker.isUnavailable(project) || agentPanel.hasStartFailed());
       project = nextProject;
       modelPicker.setValue({ model: project.model, variant: project.variant });
+      bugDashboardPanel?.update(project);
       changesPanel?.update(project);
       gitTreePanel?.update(project);
       renderStatus();
@@ -222,7 +224,7 @@ export function createProjectWorkspace(
         {
           id: 'dashboard',
           label: text('projects.workspace.dashboard'),
-          create: () => createBugDashboard(project, { onAgentSettingsChange: showRestartBanner }),
+          create: () => (bugDashboardPanel = createBugDashboard(project, { onAgentSettingsChange: showRestartBanner })),
         },
         {
           id: 'investigation',

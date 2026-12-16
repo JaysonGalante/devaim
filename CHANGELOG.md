@@ -4,6 +4,10 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Added
+
+- **Settings → Connectors** now lets you **Edit** and **Delete** MCP servers defined in your global OpenCode config. Editing updates the name and command or URL with the same field validation as adding, while keeping hidden entry keys (environment variables, headers, on/off state and extra keys) and the rest of the config file and connector order untouched; deleting asks for confirmation and restores **Add** on deleted recommended browser connectors. Projects that turned a connector off keep it off when renamed and drop it when deleted; Claude Code and project-config connectors stay read-only with a hint pointing to where they are defined; uneditable or commented config files show the path and manual entry; running agents keep their connectors until the next agent or review starts, with WCAG 2.2 AA focus return after edit or delete.
+
 ## [0.4.0] - 2026-12-16
 
 ### Added

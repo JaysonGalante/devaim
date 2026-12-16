@@ -1886,6 +1886,14 @@ input[type='checkbox'] {
   overflow-wrap: anywhere;
 }
 
+.connector-card .card-header {
+  flex-wrap: wrap;
+}
+
+.connector-table:focus-visible {
+  border-radius: 6px;
+}
+
 .switch-row {
   flex-direction: row;
   align-items: center;

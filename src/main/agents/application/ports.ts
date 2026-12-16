@@ -12,6 +12,7 @@ import type { ClaudeMcpServer } from '../domain/connectors.ts';
 import type { SessionModel } from '../domain/session-model.ts';
 import type { ProviderAccount } from '../domain/model-providers.ts';
 import type { McpConfig } from '../domain/opencode-config.ts';
+import type { OpencodeMcpServerEntry } from '../domain/opencode-mcp-servers.ts';
 
 export interface OpencodeSession {
   id: string;
@@ -27,6 +28,7 @@ export interface OpencodeGateway {
   waitForDatabase(): Promise<void>;
   listModels(configContent: string): Promise<ModelInfo[]>;
   fetchMcpServers(directory: string): Promise<Record<string, McpConfig>>;
+  fetchMcpServerEntries(directory: string): Promise<Record<string, OpencodeMcpServerEntry>>;
   listSessions(directory: string, count: number): Promise<OpencodeSession[]>;
   deleteSession(sessionId: string, directory: string): Promise<void>;
   updateSessionModel(sessionId: string, buildModel: (current: SessionModel | null) => SessionModel | null): Promise<SessionModel | null>;

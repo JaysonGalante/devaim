@@ -133,6 +133,8 @@ export interface InvokeApi {
   deleteOllamaModel(name: string): Promise<boolean>;
   listMcpServers(): Promise<McpServerSummary[]>;
   addMcpServer(draft: McpServerDraft): Promise<McpServerDraftProblem | null>;
+  updateMcpServer(currentName: string, draft: McpServerDraft): Promise<McpServerDraftProblem | null>;
+  deleteMcpServer(name: string): Promise<boolean>;
   listRecommendedConnectors(): Promise<RecommendedConnectorSummary[]>;
   addRecommendedConnector(connectorId: string): Promise<RecommendedConnectorSummary[]>;
   listMemories(): Promise<MemoryList>;
@@ -264,6 +266,8 @@ const INVOKE_METHOD_SET: Record<keyof InvokeApi, true> = {
   deleteOllamaModel: true,
   listMcpServers: true,
   addMcpServer: true,
+  updateMcpServer: true,
+  deleteMcpServer: true,
   listRecommendedConnectors: true,
   addRecommendedConnector: true,
   listMemories: true,

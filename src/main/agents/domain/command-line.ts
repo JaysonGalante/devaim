@@ -3,6 +3,8 @@ const WORD_PART = /'([^']*)'|"((?:[^"\\]|\\[\s\S])*)"|\\([\s\S])|[^'"\\]+/g;
 const DOUBLE_QUOTED_ESCAPE = /\\([\\"$`])/g;
 const SPACES = /\s*/y;
 
+const UNQUOTED_WORD_DISALLOWED = /[\s'"\\]/;
+
 export function parseCommandLine(commandLine: string, homeDirectory: string): string[] | null {
   const words: string[] = [];
   let position = skipSpaces(commandLine, 0);
@@ -14,6 +16,16 @@ export function parseCommandLine(commandLine: string, homeDirectory: string): st
     position = skipSpaces(commandLine, position + rawWord.length);
   }
   return words;
+}
+
+export function formatCommandLine(words: string[]): string {
+  return words.map(formatWord).join(' ');
+}
+
+function formatWord(word: string): string {
+  if (word.length > 0 && !UNQUOTED_WORD_DISALLOWED.test(word) && word !== '~' && !word.startsWith('~/')) return word;
+  if (!word.includes("'")) return `'${word}'`;
+  return `"${word.replace(/([\\"])/g, '\\$1')}"`;
 }
 
 function skipSpaces(commandLine: string, position: number): number {

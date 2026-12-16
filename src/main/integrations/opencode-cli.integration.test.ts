@@ -62,12 +62,16 @@ describe('createOpencodeCli', () => {
     fs.writeFileSync(path.join(configHome, 'opencode', 'opencode.json'), JSON.stringify({ mcp: { servers: { sentry } } }));
 
     const servers = await opencode.fetchMcpServers(createTemporaryDirectory());
+    const entries = await opencode.fetchMcpServerEntries(createTemporaryDirectory());
 
     assert.deepEqual(
-      { servers, calls: readCalls() },
+      { servers, entries, calls: readCalls() },
       {
         servers: { sentry },
+        entries: { sentry: { config: sentry, sourcePath: path.join(configHome, 'opencode', 'opencode.json') } },
         calls: [
+          ['serve', '--stdio', '--port', '0'],
+          ['GET', '/api/config'],
           ['serve', '--stdio', '--port', '0'],
           ['GET', '/api/config'],
         ],

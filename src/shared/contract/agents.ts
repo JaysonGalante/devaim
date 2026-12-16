@@ -151,6 +151,9 @@ export interface McpServerSummary {
   origin: 'OpenCode' | 'Claude Code';
   type: 'local' | 'remote';
   target: string;
+  editTarget: string | null;
+  isEditable: boolean;
+  sourcePath: string | null;
   isEnabled: boolean;
   canAuthenticate: boolean;
 }

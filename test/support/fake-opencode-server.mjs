@@ -14,7 +14,8 @@ const CLAUDE_MISSING = 'Claude Code is not installed. Install it, then run `clau
 const CLAUDE_SIGNED_OUT = 'Claude Code is not logged in. Run `claude auth login` in a terminal.';
 const PLUGINS = [{ id: 'opencode.models.dev', source: { type: 'builtin' }, features: { server: true }, state: { status: 'active' } }];
 const AUTHORIZATION = `Basic ${Buffer.from(`opencode:${process.env.OPENCODE_PASSWORD ?? ''}`).toString('base64')}`;
-const GLOBAL_CONFIG_PATH = path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), 'opencode', 'opencode.json');
+const GLOBAL_CONFIG_DIRECTORY =
+  process.env.OPENCODE_CONFIG_DIR || path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), 'opencode');
 const PROVIDER_POLICIES = listProviderPolicies();
 const startedAt = Date.now();
 let claudeConnectedAt = null;
@@ -36,10 +37,7 @@ const ROUTES = {
   }),
   [`GET /api/integration/${CLAUDE_AGENT_ID}`]: () => ({ location: { directory: process.cwd() }, data: describeClaudeAgentIntegration() }),
   [`POST /api/integration/${CLAUDE_AGENT_ID}/connect/external`]: () => connectClaudeAgent(),
-  'GET /api/config': () =>
-    fs.existsSync(GLOBAL_CONFIG_PATH)
-      ? [{ type: 'document', path: GLOBAL_CONFIG_PATH, info: normalizeConfig(readJson(GLOBAL_CONFIG_PATH)) }]
-      : [],
+  'GET /api/config': () => listConfigDocuments(),
 };
 
 const server = http.createServer((request, response) => {
@@ -346,6 +344,29 @@ function saveAccountConnection(providerId, connection) {
     accountsPath,
     JSON.stringify([...others, { id: providerId, name: existing?.name ?? providerId, connections: nextConnections }]),
   );
+}
+
+function listConfigDocuments() {
+  const directories = [GLOBAL_CONFIG_DIRECTORY, process.cwd()];
+  const seen = new Set();
+  const documents = [];
+  for (const directory of directories) {
+    const configPath = ['opencode.json', 'opencode.jsonc']
+      .map((fileName) => path.join(directory, fileName))
+      .find((candidate) => fs.existsSync(candidate));
+    if (!configPath) continue;
+    const resolved = path.resolve(configPath);
+    if (seen.has(resolved)) continue;
+    seen.add(resolved);
+    documents.push({ type: 'document', path: configPath, info: normalizeConfig(readJsonc(configPath)) });
+  }
+  return documents;
+}
+
+function readJsonc(filePath) {
+  const raw = fs.readFileSync(filePath, 'utf8');
+  const stripped = raw.replace(/"(?:\\[\s\S]|[^"\\])*"|\/\/[^\n]*|\/\*[\s\S]*?\*\//g, (match) => (match.startsWith('"') ? match : ''));
+  return JSON.parse(stripped);
 }
 
 function normalizeConfig({ mcp, ...config }) {

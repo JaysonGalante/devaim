@@ -5,7 +5,7 @@
 | Accounts            | Check your Claude Code, GitHub and Google accounts. Add your Figma, Trello and Confluence tokens.                                                                                                                              |
 | Model providers     | Connect Vertex AI with your Google account, use your Claude plan through Claude Code, sign in to ChatGPT, GitHub Copilot or OpenRouter, or save a key from the clipboard. Turn a provider off, or the OpenCode free models on. |
 | Local models        | Install and start Ollama, download a model, and delete the ones you no longer use.                                                                                                                                             |
-| Connectors          | See the MCP servers, add one, log in to a remote one, or add a browser connector.                                                                                                                                              |
+| Connectors          | See the MCP servers, add, edit or delete one in your global OpenCode config, log in to a remote one, or add a browser connector.                                                                                               |
 | Memories            | Read, edit, create and delete your devaim memories. Share them across all projects and models.                                                                                                                                 |
 | History             | Find and delete the agent sessions.                                                                                                                                                                                            |
 | Skills              | Choose the core skills of each project type, from the repository, GitHub or a Claude Code plugin.                                                                                                                              |
@@ -85,6 +85,18 @@ Claude in Chrome only works in the Claude apps, so OpenCode agents cannot use it
    - **Browser (Playwright)**: the agent opens its own browser window. It does not use your logins, so it is the safe choice for testing.
    - **Chrome (DevTools)**: the agent drives a Chrome window and reads the page, the console and the network.
 3. Restart the agents of your open projects.
+
+### Add, edit and delete MCP servers
+
+In **Settings → Connectors**, **Add an MCP server** adds a local command or a remote `https://` server to your global OpenCode config (`~/.config/opencode/opencode.json` or `opencode.jsonc`).
+
+- Each connector defined in your global OpenCode config has **Edit** and **Delete** in the list.
+- **Edit** changes the connector's name and its command or URL while keeping everything the form does not show: environment variables, headers, its on/off state, and any other keys, as well as the rest of the file and the order of the other connectors.
+- **Delete** asks for confirmation, then removes the connector from the file. Deleting a recommended browser connector shows **Add** again under **Recommended: browser control**.
+- A project that turned a connector off keeps it off after you rename it, and drops it once you delete it.
+- Connectors defined in Claude Code or in a repository's own `opencode.json` show no **Edit** or **Delete**, with a hint saying where they are defined.
+- If your global OpenCode config has comments devaim cannot keep or cannot be edited, devaim leaves the file untouched and shows the exact entry to change or remove and the file path.
+- Running agents keep their current connectors: changes apply the next time an agent or review starts.
 
 ## Choose the skills of each project type
 

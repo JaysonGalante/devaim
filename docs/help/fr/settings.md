@@ -5,7 +5,7 @@
 | Comptes                 | Vérifier vos comptes Claude Code, GitHub et Google. Ajouter vos jetons Figma, Trello et Confluence.                                                                                                                                                                        |
 | Fournisseurs de modèles | Connecter Vertex AI avec votre compte Google, utiliser votre offre Claude via Claude Code, vous connecter à ChatGPT, GitHub Copilot ou OpenRouter, ou enregistrer une clé depuis le presse-papiers. Désactiver un fournisseur, ou activer les modèles gratuits d'OpenCode. |
 | Modèles locaux          | Installer et démarrer Ollama, télécharger un modèle, et supprimer ceux que vous n'utilisez plus.                                                                                                                                                                           |
-| Connecteurs             | Voir les serveurs MCP, en ajouter un, vous connecter à un serveur distant, ou ajouter un connecteur de navigateur.                                                                                                                                                         |
+| Connecteurs             | Voir les serveurs MCP, en ajouter, modifier ou supprimer un dans votre configuration globale d'OpenCode, vous connecter à un serveur distant, ou ajouter un connecteur de navigateur.                                                                                      |
 | Mémoires                | Lire, modifier, créer et supprimer vos mémoires devaim. Les partager entre tous les projets et modèles.                                                                                                                                                                    |
 | Historique              | Retrouver et supprimer les sessions d'agent.                                                                                                                                                                                                                               |
 | Skills                  | Choisir les skills de chaque type de projet, depuis le dépôt, GitHub ou un plugin Claude Code.                                                                                                                                                                             |
@@ -85,6 +85,18 @@ Claude in Chrome ne fonctionne que dans les applications Claude : les agents Op
    - **Navigateur (Playwright)** : l'agent ouvre sa propre fenêtre de navigateur. Il n'utilise pas vos connexions : c'est donc le choix sûr pour les tests.
    - **Chrome (DevTools)** : l'agent pilote une fenêtre Chrome et lit la page, la console et le réseau.
 3. Redémarrez les agents de vos projets ouverts.
+
+### Ajouter, modifier et supprimer des serveurs MCP
+
+Dans **Paramètres → Connecteurs**, **Ajouter un serveur MCP** ajoute une commande locale ou un serveur distant `https://` à votre configuration globale d'OpenCode (`~/.config/opencode/opencode.json` ou `opencode.jsonc`).
+
+- Chaque connecteur défini dans votre configuration globale d'OpenCode dispose de **Modifier** et **Supprimer** dans la liste.
+- **Modifier** change le nom du connecteur et sa commande ou son URL tout en conservant ce que le formulaire n'affiche pas : les variables d'environnement, les en-têtes, son état activé/désactivé et toute autre clé, ainsi que le reste du fichier et l'ordre des autres connecteurs.
+- **Supprimer** demande confirmation, puis retire le connecteur du fichier. Supprimer un connecteur de navigateur recommandé réaffiche **Ajouter** sous **Recommandé : contrôle du navigateur**.
+- Un projet qui avait désactivé un connecteur le garde désactivé après son renommage, et l'oublie une fois supprimé.
+- Les connecteurs définis dans Claude Code ou dans le fichier `opencode.json` d'un dépôt n'affichent ni **Modifier** ni **Supprimer**, avec une indication précisant où ils sont définis.
+- Si votre configuration globale d'OpenCode contient des commentaires que devaim ne peut pas conserver ou ne peut pas être modifiée, devaim laisse le fichier intact et affiche l'entrée exacte à modifier ou supprimer ainsi que le chemin du fichier.
+- Les agents en cours gardent leurs connecteurs actuels : les changements s'appliquent au prochain démarrage d'un agent ou d'une revue.
 
 ## Choisir les skills de chaque type de projet
 

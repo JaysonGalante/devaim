@@ -18,6 +18,7 @@ import {
   setChildrenKeepingFocus,
 } from '#renderer/shared/dom.ts';
 import { formatError, formatRelativeTime } from '#renderer/shared/format.ts';
+import { trackLatestCall } from '#renderer/shared/latest-call.ts';
 import type { Panel } from '#renderer/shared/panel.ts';
 import type { ConnectorSummary, Project } from '#shared/contract';
 import { type Text, text } from '#shared/i18n/text.ts';
@@ -31,7 +32,14 @@ const CONFIDENCE_LEVELS: Array<{ min: number; label: Text; tone: Tone }> = [
   { min: 0, label: text('bug.dashboard.confidenceLow'), tone: 'danger' },
 ];
 
-export function createBugDashboard(initialProject: Project, { onAgentSettingsChange }: { onAgentSettingsChange(): void }): Panel {
+export interface BugDashboardPanel extends Panel {
+  update(project: Project): void;
+}
+
+export function createBugDashboard(
+  initialProject: Project,
+  { onAgentSettingsChange }: { onAgentSettingsChange(): void },
+): BugDashboardPanel {
   let project = initialProject;
   let status: InvestigationStatus | null = null;
   let connectors: ConnectorSummary[] | null = null;
@@ -48,7 +56,17 @@ export function createBugDashboard(initialProject: Project, { onAgentSettingsCha
   });
   renderStatus();
   loadConnectors();
-  return { element };
+  return {
+    element,
+    onShow: loadConnectors,
+    update(nextProject) {
+      const connectorsChanged =
+        nextProject.disabledConnectors.length !== project.disabledConnectors.length ||
+        nextProject.disabledConnectors.some((id, index) => id !== project.disabledConnectors[index]);
+      project = nextProject;
+      if (connectorsChanged) loadConnectors();
+    },
+  };
 
   function renderStatus(): void {
     setChildren(
@@ -125,12 +143,15 @@ export function createBugDashboard(initialProject: Project, { onAgentSettingsCha
   }
 
   async function loadConnectors(): Promise<void> {
+    const isLatestLoad = trackLatestCall(connectorsArea);
     renderConnectors();
     try {
-      connectors = await devaim.listConnectors(project.id);
+      const loaded = await devaim.listConnectors(project.id);
+      if (!isLatestLoad()) return;
+      connectors = loaded;
       renderConnectors();
     } catch (error) {
-      setChildren(connectorsArea, buildCard({ title: text('common.connectors') }, buildErrorText(error)));
+      if (isLatestLoad()) setChildren(connectorsArea, buildCard({ title: text('common.connectors') }, buildErrorText(error)));
     }
   }
 

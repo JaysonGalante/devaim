@@ -1,4 +1,6 @@
 import fs from 'node:fs';
+import path from 'node:path';
+import type { OpencodeConfigTarget } from '#main/migration/application/import-settings.ts';
 import type { ProjectRepository } from '#main/projects/application/ports.ts';
 import type { Confirmation } from '#main/shared/infrastructure/confirmation-dialog.ts';
 import type { McpServerSummary, ModelInfo, ModelList, OllamaStatus, PullProgress, PullResult, SessionSummary } from '#shared/contract';
@@ -147,9 +149,29 @@ export async function deleteLocalModel(dependencies: ServiceDependencies, name: 
   return true;
 }
 
-export async function listMcpServers({ settings, opencode, claude }: AgentConfigDependencies): Promise<McpServerSummary[]> {
+export async function listMcpServers({
+  settings,
+  opencode,
+  claude,
+  opencodeConfig,
+}: AgentConfigDependencies & { opencodeConfig: Pick<OpencodeConfigTarget, 'findConfigPath'> }): Promise<McpServerSummary[]> {
   const { repoPath } = settings.fetch();
-  return buildMcpServerSummaries(await opencode.fetchMcpServers(repoPath), claude.readMcpServers({ repoPath, worktreePath: repoPath }));
+  return buildMcpServerSummaries(
+    await opencode.fetchMcpServerEntries(repoPath),
+    claude.readMcpServers({ repoPath, worktreePath: repoPath }),
+    {
+      globalConfigPath: opencodeConfig.findConfigPath(),
+      normalizePath: normalizeExistingPath,
+    },
+  );
+}
+
+function normalizeExistingPath(filePath: string): string {
+  try {
+    return fs.realpathSync.native(filePath);
+  } catch {
+    return path.resolve(filePath);
+  }
 }
 
 export async function listSessionHistory({ settings, opencode, projects }: ServiceDependencies): Promise<SessionSummary[]> {

@@ -90,8 +90,10 @@ describe('OpenCode 2', () => {
         errors: await serverList.getByRole('alert').allTextContents(),
         targets: await serverCard.locator('.connector-target').allTextContents(),
         isOff: await serverCard.getByText('Off', { exact: true }).isVisible(),
+        hasEdit: await serverCard.getByRole('button', { name: 'Edit demo-docs', exact: true }).isVisible(),
+        hasDelete: await serverCard.getByRole('button', { name: 'Delete demo-docs', exact: true }).isVisible(),
       },
-      { errors: [], targets: ['https://docs.example.invalid/mcp'], isOff: true },
+      { errors: [], targets: ['https://docs.example.invalid/mcp'], isOff: true, hasEdit: true, hasDelete: true },
     );
   });
 
