@@ -31,10 +31,9 @@ const ROUTES = {
   'GET /api/plugin': () => ({ location: { directory: process.cwd() }, data: hasWaited(PLUGINS_DELAY_MS) ? PLUGINS : [] }),
   'GET /api/model': () => ({
     location: { directory: process.cwd() },
-    data: [...listModels(), ...listClaudeAgentModels(), ...listLocalProviderModels(), ...listFreeModels()].filter((model) =>
-      isProviderAllowed(model.providerID),
-    ),
+    data: listVisibleModels(),
   }),
+  'POST /api/session': () => createSession(),
   [`GET /api/integration/${CLAUDE_AGENT_ID}`]: () => ({ location: { directory: process.cwd() }, data: describeClaudeAgentIntegration() }),
   [`POST /api/integration/${CLAUDE_AGENT_ID}/connect/external`]: () => connectClaudeAgent(),
   'GET /api/config': () => listConfigDocuments(),
@@ -57,6 +56,15 @@ const server = http.createServer((request, response) => {
 });
 server.listen(0, '127.0.0.1', () => process.stdout.write(`${JSON.stringify({ url: `http://127.0.0.1:${server.address().port}` })}\n`));
 process.stdin.on('end', () => process.exit(0)).resume();
+
+function listVisibleModels() {
+  if (process.env.DEVAIM_FAKE_OPENCODE_FREE_MODELS && !hasWaited(LATE_MODELS_DELAY_MS)) {
+    return readJson(path.join(FIXTURES_DIRECTORY, 'opencode-free-models.json'));
+  }
+  return [...listModels(), ...listClaudeAgentModels(), ...listLocalProviderModels(), ...listFreeModels()].filter((model) =>
+    isProviderAllowed(model.providerID),
+  );
+}
 
 function listModels() {
   const models = readJson(path.join(FIXTURES_DIRECTORY, 'opencode-models.json'));
@@ -162,10 +170,27 @@ function parseLoginStatus(output) {
   }
 }
 
+function findSessionsPath() {
+  if (process.env.DEVAIM_FAKE_OPENCODE_SESSIONS) return process.env.DEVAIM_FAKE_OPENCODE_SESSIONS;
+  const dataHome = process.env.XDG_DATA_HOME || path.join(os.homedir(), '.local', 'share');
+  return path.join(dataHome, 'opencode', 'fake-sessions.json');
+}
+
+function createSession() {
+  const sessionsPath = findSessionsPath();
+  const sessions = fs.existsSync(sessionsPath) ? readJson(sessionsPath) : [];
+  const now = Date.now();
+  const id = `ses_fake_${now}_${sessions.length + 1}`;
+  const session = { id, title: '', directory: process.cwd(), created: now, updated: now };
+  fs.mkdirSync(path.dirname(sessionsPath), { recursive: true });
+  fs.writeFileSync(sessionsPath, JSON.stringify([...sessions, session]));
+  return { data: session };
+}
+
 function answerSessionRoute(route, body) {
   const [, method, sessionId, subPath] = route.match(SESSION_ROUTE) ?? [];
-  const sessionsPath = process.env.DEVAIM_FAKE_OPENCODE_SESSIONS;
-  if (!sessionId || !sessionsPath || !fs.existsSync(sessionsPath)) return undefined;
+  const sessionsPath = findSessionsPath();
+  if (!sessionId || !fs.existsSync(sessionsPath)) return undefined;
   const sessions = readJson(sessionsPath);
   const session = sessions.find((candidate) => candidate.id === decodeURIComponent(sessionId));
   if (!session) return undefined;

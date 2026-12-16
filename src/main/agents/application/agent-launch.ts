@@ -1,13 +1,15 @@
 import { AGENT_FIRST_PROMPT } from '#main/projects/domain/project-brief.ts';
 import { findProjectRepository } from '#main/settings/domain/repositories.ts';
 import { type SkillFinderDependencies, findProjectSkills } from '#main/skills/application/find-core-skills.ts';
-import type { Project, ReviewSummary } from '#shared/contract';
+import type { ModelInfo, Project, ReviewSummary } from '#shared/contract';
 import { UserFacingError } from '#shared/errors.ts';
 import { findModelInfo, isVariantOffered } from '../domain/model-catalog.ts';
 import { buildOpencodeArgs } from '../domain/opencode-command.ts';
 import { buildReview, buildReviewPrompt } from '../domain/reviews.ts';
+import { buildSessionModel } from '../domain/session-model.ts';
 import { type AgentConfigDependencies, buildProjectConfigContent } from './agent-config.ts';
 import { fetchModelCatalogForCheck, findTurnedOffSwitchNow } from './agent-services.ts';
+import { alignResumedSessionModel } from './resumed-session.ts';
 
 export interface TerminalLaunch {
   command: string;
@@ -16,9 +18,10 @@ export interface TerminalLaunch {
   env?: Record<string, string>;
 }
 
-export async function buildAgentLaunch(dependencies: AgentConfigDependencies, project: Project): Promise<TerminalLaunch> {
-  const sessionArgs = project.agentSessionId ? ['--session', project.agentSessionId] : ['--prompt', AGENT_FIRST_PROMPT];
-  return buildOpencodeLaunch(dependencies, project, { hasAgentEvents: true, sessionArgs });
+export interface PreparedOpencodeLaunch {
+  launch: TerminalLaunch;
+  createdSessionId: string | null;
+  createdAgentSessionId: string | null;
 }
 
 export async function buildReviewLaunch(
@@ -26,21 +29,63 @@ export async function buildReviewLaunch(
   project: Project,
   reviewId: string,
 ): Promise<TerminalLaunch> {
-  const skillPath = findProjectSkills(dependencies, project, 'review').find(({ skill }) => skill.name === reviewId)?.skillPath;
-  if (!skillPath) throw new UserFacingError('errors.agents.skillNotFound', { skill: reviewId });
-  const review = buildReview(reviewId);
-  const { baseBranch } = findProjectRepository(dependencies.settings.fetch(), project);
-  const prompt = buildReviewPrompt(review, { project, baseBranch, skillPath });
+  const prompt = resolveReviewPrompt(dependencies, project, reviewId);
   return buildOpencodeLaunch(dependencies, project, { hasAgentEvents: false, sessionArgs: ['--prompt', prompt] });
+}
+
+export async function prepareAgentLaunch(
+  dependencies: AgentConfigDependencies,
+  project: Project,
+  models: ModelInfo[] | null,
+): Promise<PreparedOpencodeLaunch> {
+  if (project.agentSessionId) {
+    await alignResumedSessionModel(dependencies, project, models);
+    return {
+      launch: await buildOpencodeLaunch(dependencies, project, {
+        hasAgentEvents: true,
+        sessionArgs: ['--session', project.agentSessionId],
+      }),
+      createdSessionId: null,
+      createdAgentSessionId: null,
+    };
+  }
+  const configContent = await buildProjectConfigContent(dependencies, project, { hasAgentEvents: true });
+  const createdSessionId = await dependencies.opencode.createSession(project.worktreePath, buildSessionModel(project, models ?? []));
+  return {
+    launch: buildOpencodeLaunchWithConfig(dependencies, project, configContent, [
+      '--session',
+      createdSessionId,
+      '--prompt',
+      AGENT_FIRST_PROMPT,
+    ]),
+    createdSessionId,
+    createdAgentSessionId: createdSessionId,
+  };
+}
+
+export async function prepareReviewLaunch(
+  dependencies: AgentConfigDependencies & SkillFinderDependencies,
+  project: Project,
+  reviewId: string,
+  models: ModelInfo[] | null,
+): Promise<PreparedOpencodeLaunch> {
+  const prompt = resolveReviewPrompt(dependencies, project, reviewId);
+  const configContent = await buildProjectConfigContent(dependencies, project, { hasAgentEvents: false });
+  const createdSessionId = await dependencies.opencode.createSession(project.worktreePath, buildSessionModel(project, models ?? []));
+  return {
+    launch: buildOpencodeLaunchWithConfig(dependencies, project, configContent, ['--session', createdSessionId, '--prompt', prompt]),
+    createdSessionId,
+    createdAgentSessionId: null,
+  };
 }
 
 export async function assertModelCanBeUsed(
   dependencies: Parameters<typeof fetchModelCatalogForCheck>[0],
   target: { model: string | null; variant: string | null } | (() => { model: string | null; variant: string | null }),
-): Promise<void> {
+): Promise<ModelInfo[] | null> {
   const readTarget = typeof target === 'function' ? target : () => target;
   const initial = readTarget();
-  if (!initial.model) return;
+  if (!initial.model) return null;
   if (await findTurnedOffSwitchNow(dependencies, initial.model)) {
     throw new UserFacingError('errors.agents.modelOff', { model: initial.model });
   }
@@ -52,13 +97,14 @@ export async function assertModelCanBeUsed(
     );
   });
   const latest = readTarget();
-  if (!latest.model) return;
+  if (!latest.model) return null;
   if (!models || !findModelInfo(models, latest.model)) {
     throw new UserFacingError('errors.agents.modelUnavailable', { model: latest.model });
   }
   if (latest.variant && !isVariantOffered(models, latest.model, latest.variant)) {
     throw new UserFacingError('errors.agents.variantUnavailable', { model: latest.model, variant: latest.variant });
   }
+  return models;
 }
 
 export function listReviews(dependencies: SkillFinderDependencies, project: Project): ReviewSummary[] {
@@ -68,18 +114,36 @@ export function listReviews(dependencies: SkillFinderDependencies, project: Proj
   });
 }
 
+function resolveReviewPrompt(dependencies: AgentConfigDependencies & SkillFinderDependencies, project: Project, reviewId: string): string {
+  const skillPath = findProjectSkills(dependencies, project, 'review').find(({ skill }) => skill.name === reviewId)?.skillPath;
+  if (!skillPath) throw new UserFacingError('errors.agents.skillNotFound', { skill: reviewId });
+  const review = buildReview(reviewId);
+  const { baseBranch } = findProjectRepository(dependencies.settings.fetch(), project);
+  return buildReviewPrompt(review, { project, baseBranch, skillPath });
+}
+
 async function buildOpencodeLaunch(
   dependencies: AgentConfigDependencies,
   project: Project,
   { hasAgentEvents, sessionArgs }: { hasAgentEvents: boolean; sessionArgs: string[] },
 ): Promise<TerminalLaunch> {
+  const configContent = await buildProjectConfigContent(dependencies, project, { hasAgentEvents });
+  return buildOpencodeLaunchWithConfig(dependencies, project, configContent, sessionArgs);
+}
+
+function buildOpencodeLaunchWithConfig(
+  dependencies: AgentConfigDependencies,
+  project: Project,
+  configContent: string,
+  sessionArgs: string[],
+): TerminalLaunch {
   return {
     command: dependencies.opencode.binaryPath,
     args: buildOpencodeArgs([project.worktreePath, ...(project.isAutoMode ? ['--auto'] : []), ...sessionArgs]),
     cwd: project.worktreePath,
     env: {
       ...dependencies.opencode.environment(),
-      OPENCODE_CONFIG_CONTENT: await buildProjectConfigContent(dependencies, project, { hasAgentEvents }),
+      OPENCODE_CONFIG_CONTENT: configContent,
     },
   };
 }

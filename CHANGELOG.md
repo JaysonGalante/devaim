@@ -8,6 +8,10 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 
 - **Settings → Connectors** now lets you **Edit** and **Delete** MCP servers defined in your global OpenCode config. Editing updates the name and command or URL with the same field validation as adding, while keeping hidden entry keys (environment variables, headers, on/off state and extra keys) and the rest of the config file and connector order untouched; deleting asks for confirmation and restores **Add** on deleted recommended browser connectors. Projects that turned a connector off keep it off when renamed and drop it when deleted; Claude Code and project-config connectors stay read-only with a hint pointing to where they are defined; uneditable or commented config files show the path and manual entry; running agents keep their connectors until the next agent or review starts, with WCAG 2.2 AA focus return after edit or delete.
 
+### Fixed
+
+- Starting a new project's agent or a review from the **Review** tab no longer races OpenCode's provider plugin startup and falls back to a free OpenCode model (such as `opencode/deepseek-v4.1-flash-fast`) with `Model unavailable`. Once the model list has settled and validated that the saved model and effort are available, devaim creates the OpenCode session itself, sets the project's model and effort on that session the same way as on a resume, saves the main agent session ID on the project, and then starts OpenCode on that session with the first prompt — so OpenCode never sends a prompt to any other model, even when free models appear first.
+
 ## [0.4.0] - 2026-12-16
 
 ### Added

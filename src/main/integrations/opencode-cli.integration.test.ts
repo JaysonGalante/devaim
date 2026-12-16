@@ -11,13 +11,15 @@ import { createOpencodeCli } from './opencode-cli.ts';
 function setUpOpencode({
   binaryPath = path.join(FAKE_BIN_DIRECTORY, 'opencode'),
   sessions = [] as unknown[],
+  accounts = [] as unknown[],
   claudeCode = 'missing' as 'missing' | 'signed-out' | 'signed-in',
+  extraEnv = {} as Record<string, string>,
 } = {}) {
   const configHome = createTemporaryDirectory();
   const sessionsPath = path.join(configHome, 'opencode-sessions.json');
   const accountsPath = path.join(configHome, 'opencode-accounts.json');
   fs.writeFileSync(sessionsPath, JSON.stringify(sessions));
-  fs.writeFileSync(accountsPath, '[]');
+  fs.writeFileSync(accountsPath, JSON.stringify(accounts));
   const claudeExecutable =
     claudeCode === 'missing' ? null : createFakeClaudeCode(createTemporaryDirectory(), { isSignedIn: claudeCode === 'signed-in' });
   const record = createFakeOpencodeRecord();
@@ -30,9 +32,10 @@ function setUpOpencode({
       DEVAIM_FAKE_OPENCODE_SESSIONS: sessionsPath,
       DEVAIM_FAKE_OPENCODE_ACCOUNTS: accountsPath,
       ...(claudeExecutable && { OPENCODE_CLAUDE_PATH: claudeExecutable }),
+      ...extraEnv,
     }),
   });
-  return { opencode, configHome, readCalls: record.readCalls };
+  return { opencode, configHome, sessionsPath, readCalls: record.readCalls };
 }
 
 describe('createOpencodeCli', () => {
@@ -105,6 +108,52 @@ describe('createOpencodeCli', () => {
     assert.deepEqual(
       { seenModels, switches: readCalls().filter(([method]) => method === 'POST') },
       { seenModels: [opus, vertexOpus], switches: [['POST', '/api/session/ses_main/model', JSON.stringify({ model: vertexOpus })]] },
+    );
+  });
+
+  it('creates a session in the given folder and sets its model on a private server', async () => {
+    const claudeOpus = { providerID: 'claude-agent', id: 'opus', variant: 'high' };
+    const { opencode, sessionsPath, readCalls } = setUpOpencode();
+    const directory = createTemporaryDirectory();
+
+    const withModelId = await opencode.createSession(directory, claudeOpus);
+    const withoutModelId = await opencode.createSession(directory, null);
+
+    const savedSessions = JSON.parse(fs.readFileSync(sessionsPath, 'utf8')) as Array<{
+      id: string;
+      directory: string;
+      model?: unknown;
+    }>;
+    assert.deepEqual(
+      {
+        sessions: savedSessions.map(({ id, directory: dir, model }) => ({ id, directory: dir, model: model ?? null })),
+        posts: readCalls().filter(([method]) => method === 'POST'),
+      },
+      {
+        sessions: [
+          { id: withModelId, directory: fs.realpathSync(directory), model: claudeOpus },
+          { id: withoutModelId, directory: fs.realpathSync(directory), model: null },
+        ],
+        posts: [
+          ['POST', '/api/session', '{}'],
+          ['POST', `/api/session/${withModelId}/model`, JSON.stringify({ model: claudeOpus })],
+          ['POST', '/api/session', '{}'],
+        ],
+      },
+    );
+  });
+
+  it('waits past early free models until the chosen provider settles when listing models', async () => {
+    const { opencode } = setUpOpencode({
+      accounts: [{ id: 'claude-agent', name: 'Claude Agent', connections: [{ type: 'credential', id: 'cred_1', label: 'Claude Agent' }] }],
+      extraEnv: { DEVAIM_FAKE_OPENCODE_FREE_MODELS: '1', OPENCODE_DISABLE_FREE_MODELS: '1' },
+    });
+
+    const models = await opencode.listModels('{}');
+
+    assert.deepEqual(
+      models.map((model) => model.id),
+      ['anthropic/claude-opus-5-5', 'claude-agent/haiku', 'claude-agent/opus', 'claude-agent/sonnet', 'openai/gpt-5'],
     );
   });
 

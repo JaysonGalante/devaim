@@ -59,6 +59,14 @@ export function createOpencodeCli({
       return output.trim() ? (JSON.parse(output) as OpencodeSession[]) : [];
     },
 
+    async createSession(directory, model) {
+      return withOpencodeServer(serverOptions(directory), async (api) => {
+        const { data } = JSON.parse(await api.post('/api/session', {})) as { data: { id: string } };
+        if (model) await api.post(`/api/session/${encodeURIComponent(data.id)}/model`, { model });
+        return data.id;
+      });
+    },
+
     async deleteSession(sessionId, directory) {
       await opencode(buildOpencodeArgs(['session', 'delete', sessionId]), { cwd: directory });
     },

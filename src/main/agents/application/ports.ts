@@ -30,6 +30,7 @@ export interface OpencodeGateway {
   fetchMcpServers(directory: string): Promise<Record<string, McpConfig>>;
   fetchMcpServerEntries(directory: string): Promise<Record<string, OpencodeMcpServerEntry>>;
   listSessions(directory: string, count: number): Promise<OpencodeSession[]>;
+  createSession(directory: string, model: SessionModel | null): Promise<string>;
   deleteSession(sessionId: string, directory: string): Promise<void>;
   updateSessionModel(sessionId: string, buildModel: (current: SessionModel | null) => SessionModel | null): Promise<SessionModel | null>;
   moveSession(sessionId: string, directory: string): Promise<void>;

@@ -1,5 +1,5 @@
 import type { SettingsStore } from '#main/settings/application/ports.ts';
-import type { Project } from '#shared/contract';
+import type { ModelInfo, Project } from '#shared/contract';
 import { buildResumedSessionModel } from '../domain/session-model.ts';
 import { fetchModelCatalog } from './agent-services.ts';
 import type { ClaudeCodeGateway, LocalModelGateway, OpencodeGateway } from './ports.ts';
@@ -13,14 +13,17 @@ interface ResumeDependencies {
   claude?: Pick<ClaudeCodeGateway, 'fetchSupportedEfforts'>;
 }
 
-export async function alignResumedSessionModel(dependencies: ResumeDependencies, project: Project): Promise<void> {
+export async function alignResumedSessionModel(
+  dependencies: ResumeDependencies,
+  project: Project,
+  models?: ModelInfo[] | null,
+): Promise<void> {
   const { agentSessionId } = project;
   if (!agentSessionId) return;
-  const alignment = fetchModelCatalog(dependencies, { refresh: false })
-    .catch(() => [])
-    .then((models) =>
-      dependencies.opencode.updateSessionModel(agentSessionId, (current) => buildResumedSessionModel(current, project, models)),
-    );
+  const catalog = models ? Promise.resolve(models) : fetchModelCatalog(dependencies, { refresh: false }).catch(() => []);
+  const alignment = catalog.then((resolvedModels) =>
+    dependencies.opencode.updateSessionModel(agentSessionId, (current) => buildResumedSessionModel(current, project, resolvedModels)),
+  );
   const timeout = new Promise<never>((_, reject) => {
     setTimeout(
       () => reject(new Error(`OpenCode did not answer within ${SESSION_MODEL_TIMEOUT_MS / 1000} seconds.`)),

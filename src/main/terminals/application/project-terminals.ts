@@ -1,8 +1,12 @@
 import os from 'node:os';
 import type { AgentConfigDependencies } from '#main/agents/application/agent-config.ts';
-import { type TerminalLaunch, assertModelCanBeUsed, buildAgentLaunch, buildReviewLaunch } from '#main/agents/application/agent-launch.ts';
-import { waitForAgentSessionId } from '#main/agents/application/agent-services.ts';
-import { alignResumedSessionModel } from '#main/agents/application/resumed-session.ts';
+import {
+  type PreparedOpencodeLaunch,
+  type TerminalLaunch,
+  assertModelCanBeUsed,
+  prepareAgentLaunch,
+  prepareReviewLaunch,
+} from '#main/agents/application/agent-launch.ts';
 import type { ClaudeCodeGateway } from '#main/agents/application/ports.ts';
 import { buildOpencodeArgs } from '#main/agents/domain/opencode-command.ts';
 import { type NotificationDependencies, notifyUser } from '#main/notifications/application/notify-user.ts';
@@ -17,6 +21,7 @@ import { type GlobalTerminalKind, type TerminalTarget, parseTerminalKind } from 
 import type { TerminalSessions } from './ports.ts';
 
 const SUBMIT_DELAY_MS = 150;
+const inFlightStarts = new WeakMap<TerminalSessions, Map<string, Promise<TerminalStartResult>>>();
 
 export type Notify = <Event extends keyof DevaimEvents>(event: Event, payload: DevaimEvents[Event]) => void;
 
@@ -27,33 +32,25 @@ interface TerminalDependencies extends AgentConfigDependencies, NotificationDepe
   claude: AgentConfigDependencies['claude'] & Pick<ClaudeCodeGateway, 'findExecutable' | 'installerUrl'>;
 }
 
-export async function startTerminal(
-  dependencies: TerminalDependencies,
-  { projectId, kind, cols, rows }: TerminalStartRequest,
-): Promise<TerminalStartResult> {
-  const target = parseTerminalKind(kind);
-  const sessionId = buildSessionId(projectId, kind);
-  const attach = () => ({ sessionId, ...dependencies.terminals.attach(sessionId, cols, rows) });
-  if (dependencies.terminals.isRunning(sessionId)) return attach();
-
-  const project = projectId ? dependencies.projects.fetch(projectId) : null;
-  const launch = await buildTerminalLaunch(dependencies, target, project);
-  if (launch.command === dependencies.opencode.binaryPath) await dependencies.opencode.waitForDatabase();
-  if (dependencies.terminals.isRunning(sessionId)) return attach();
-  const launchedAt = Date.now();
-  const result = dependencies.terminals.start(
-    sessionId,
-    { ...launch, cols, rows },
-    {
-      onData: (launchId, data) => dependencies.notify('terminalData', { sessionId, launchId, data }),
-      onExit: (launchId, { exitCode, isStoppedByDevaim }) => {
-        dependencies.notify('terminalExit', { sessionId, launchId, exitCode });
-        if (project && kind === 'setup' && !isStoppedByDevaim) finishSetup(dependencies, project.id, exitCode);
-      },
-    },
-  );
-  if (project && kind === 'agent' && !project.agentSessionId) recordAgentSessionId(dependencies, project, launchedAt);
-  return { sessionId, ...result };
+export async function startTerminal(dependencies: TerminalDependencies, request: TerminalStartRequest): Promise<TerminalStartResult> {
+  const sessionId = buildSessionId(request.projectId, request.kind);
+  const attach = () => ({ sessionId, ...dependencies.terminals.attach(sessionId, request.cols, request.rows) });
+  const starts = getInFlightStarts(dependencies.terminals);
+  while (true) {
+    if (dependencies.terminals.isRunning(sessionId)) return attach();
+    const inFlight = starts.get(sessionId);
+    if (inFlight) {
+      await inFlight;
+      continue;
+    }
+    const starting = launchTerminal(dependencies, request, sessionId, attach);
+    starts.set(sessionId, starting);
+    try {
+      return await starting;
+    } finally {
+      if (starts.get(sessionId) === starting) starts.delete(sessionId);
+    }
+  }
 }
 
 export async function sendToAgent(
@@ -74,36 +71,100 @@ export async function stopProjectTerminals(
   await Promise.all(projectIds.map((projectId) => terminals.stopWithPrefix(`${projectId}:`)));
 }
 
+async function launchTerminal(
+  dependencies: TerminalDependencies,
+  { projectId, kind, cols, rows }: TerminalStartRequest,
+  sessionId: string,
+  attach: () => TerminalStartResult,
+): Promise<TerminalStartResult> {
+  const target = parseTerminalKind(kind);
+  const project = projectId ? dependencies.projects.fetch(projectId) : null;
+  const { launch, createdSessionId, createdAgentSessionId } = await buildTerminalLaunch(dependencies, target, project);
+  const discardCreatedSession = () => {
+    if (createdSessionId) dependencies.opencode.deleteSession?.(createdSessionId, launch.cwd).catch(() => {});
+  };
+  let isAgentSessionSaved = false;
+  try {
+    if (launch.command === dependencies.opencode.binaryPath) await dependencies.opencode.waitForDatabase();
+    if (dependencies.terminals.isRunning(sessionId)) {
+      discardCreatedSession();
+      return attach();
+    }
+    if (project) {
+      const latestProject = dependencies.projects.fetch(project.id);
+      if (latestProject.worktreePath !== launch.cwd) throw new Error(`Project ${project.id} moved while starting its terminal.`);
+      if (createdAgentSessionId && latestProject.agentSessionId) {
+        throw new Error(`Project ${project.id} already has an agent session.`);
+      }
+      if (createdAgentSessionId) {
+        dependencies.notify('projectUpdated', dependencies.projects.update(project.id, { agentSessionId: createdAgentSessionId }));
+        isAgentSessionSaved = true;
+      }
+    }
+    const result = dependencies.terminals.start(
+      sessionId,
+      { ...launch, cols, rows },
+      {
+        onData: (launchId, data) => dependencies.notify('terminalData', { sessionId, launchId, data }),
+        onExit: (launchId, { exitCode, isStoppedByDevaim }) => {
+          dependencies.notify('terminalExit', { sessionId, launchId, exitCode });
+          if (project && kind === 'setup' && !isStoppedByDevaim) finishSetup(dependencies, project.id, exitCode);
+        },
+      },
+    );
+    return { sessionId, ...result };
+  } catch (error) {
+    if (isAgentSessionSaved && project && dependencies.projects.has(project.id)) {
+      dependencies.notify('projectUpdated', dependencies.projects.update(project.id, { agentSessionId: null }));
+    }
+    discardCreatedSession();
+    throw error;
+  }
+}
+
 async function buildTerminalLaunch(
   dependencies: TerminalDependencies,
   target: TerminalTarget,
   project: Project | null,
-): Promise<TerminalLaunch> {
+): Promise<PreparedOpencodeLaunch> {
   const { settings, opencode, claude, system } = dependencies;
-  if (target.scope === 'global') return { ...buildGlobalCommand(target.kind, { claude }), cwd: os.homedir() };
+  const withoutSession = (launch: TerminalLaunch): PreparedOpencodeLaunch => ({
+    launch,
+    createdSessionId: null,
+    createdAgentSessionId: null,
+  });
+  if (target.scope === 'global') return withoutSession({ ...buildGlobalCommand(target.kind, { claude }), cwd: os.homedir() });
   if (target.scope === 'mcp-auth')
-    return {
+    return withoutSession({
       command: opencode.binaryPath,
       args: buildOpencodeArgs(['mcp', 'auth', target.serverName]),
       cwd: settings.fetch().repoPath,
       env: opencode.environment(),
-    };
+    });
   if (!project) throw new Error('This terminal needs a project.');
   if (target.scope === 'review' || target.kind === 'agent') {
-    await assertModelCanBeUsed(dependencies, () => dependencies.projects.fetch(project.id));
-  }
-  if (target.scope === 'review') return buildReviewLaunch(dependencies, dependencies.projects.fetch(project.id), target.reviewId);
-  if (target.kind === 'agent') {
-    await alignResumedSessionModel(dependencies, dependencies.projects.fetch(project.id));
-    return buildAgentLaunch(dependencies, dependencies.projects.fetch(project.id));
+    const models = await assertModelCanBeUsed(dependencies, () => dependencies.projects.fetch(project.id));
+    if (target.scope === 'review') {
+      return prepareReviewLaunch(dependencies, dependencies.projects.fetch(project.id), target.reviewId, models);
+    }
+    return prepareAgentLaunch(dependencies, dependencies.projects.fetch(project.id), models);
   }
   if (target.kind === 'setup')
-    return {
+    return withoutSession({
       command: system.userShell,
       args: ['-l', '-i', '-c', findProjectRepository(settings.fetch(), project).setupCommand],
       cwd: project.worktreePath,
-    };
-  return { command: system.userShell, args: ['-l'], cwd: project.worktreePath };
+    });
+  return withoutSession({ command: system.userShell, args: ['-l'], cwd: project.worktreePath });
+}
+
+function getInFlightStarts(terminals: TerminalSessions): Map<string, Promise<TerminalStartResult>> {
+  let starts = inFlightStarts.get(terminals);
+  if (!starts) {
+    starts = new Map();
+    inFlightStarts.set(terminals, starts);
+  }
+  return starts;
 }
 
 function buildGlobalCommand(
@@ -127,14 +188,4 @@ function finishSetup(dependencies: TerminalDependencies, projectId: string, exit
   const project = dependencies.projects.update(projectId, { status: exitCode === 0 ? 'ready' : 'setup-failed' });
   dependencies.notify('projectUpdated', project);
   if (exitCode !== 0) notifyUser(dependencies, buildSetupFailedNotificationDraft(project));
-}
-
-function recordAgentSessionId(dependencies: TerminalDependencies, project: Project, launchedAt: number): void {
-  waitForAgentSessionId(dependencies, project.worktreePath, launchedAt)
-    .then((agentSessionId) => {
-      if (!agentSessionId || !dependencies.projects.has(project.id)) return;
-      if (dependencies.projects.fetch(project.id).worktreePath !== project.worktreePath) return;
-      dependencies.notify('projectUpdated', dependencies.projects.update(project.id, { agentSessionId }));
-    })
-    .catch((error: Error) => console.warn(`Could not record the agent session of ${project.id}: ${error.message}`));
 }

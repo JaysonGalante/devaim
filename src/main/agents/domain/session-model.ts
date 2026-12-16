@@ -10,6 +10,10 @@ export interface SessionModel {
   variant?: string;
 }
 
+export function buildSessionModel(project: { model: string | null; variant: string | null }, models: ModelInfo[]): SessionModel | null {
+  return buildResumedSessionModel(null, project, models);
+}
+
 export function buildResumedSessionModel(
   current: SessionModel | null,
   project: { model: string | null; variant: string | null },

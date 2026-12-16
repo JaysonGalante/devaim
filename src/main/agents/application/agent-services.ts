@@ -14,9 +14,6 @@ import { filterProviderVariants } from '../domain/model-catalog.ts';
 import { type AgentConfigDependencies, buildModelListConfigContent } from './agent-config.ts';
 import type { ClaudeCodeGateway, OpencodeGateway } from './ports.ts';
 
-const SESSION_POLL_INTERVAL_MS = 3000;
-const MAX_SESSION_POLLS = 60;
-const RECENT_SESSION_COUNT = 20;
 const HISTORY_SESSION_COUNT = 300;
 
 const CLAUDE_AGENT_PROVIDER_ID = 'claude-agent';
@@ -98,21 +95,6 @@ async function loadModelCatalog(dependencies: ModelCatalogDependencies, configCo
   }
   const supportedEfforts = await dependencies.claude.fetchSupportedEfforts().catch(() => null);
   return filterProviderVariants(models, CLAUDE_AGENT_PROVIDER_ID, supportedEfforts);
-}
-
-export async function waitForAgentSessionId(
-  { opencode }: AgentConfigDependencies,
-  worktreePath: string,
-  launchedAt: number,
-): Promise<string | null> {
-  const directories = new Set([worktreePath, fs.realpathSync(worktreePath)]);
-  for (let poll = 0; poll < MAX_SESSION_POLLS; poll += 1) {
-    await new Promise((resolve) => setTimeout(resolve, SESSION_POLL_INTERVAL_MS));
-    const sessions = await opencode.listSessions(worktreePath, RECENT_SESSION_COUNT);
-    const session = sessions.find((candidate) => directories.has(candidate.directory) && candidate.created >= launchedAt);
-    if (session) return session.id;
-  }
-  return null;
 }
 
 export async function fetchLocalModelStatus({ localModels }: AgentConfigDependencies): Promise<OllamaStatus> {

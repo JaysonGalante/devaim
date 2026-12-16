@@ -5,13 +5,18 @@ import { after, describe, it } from 'node:test';
 import { READY_TIMEOUT_MS, REQUEST_TIMEOUT_MS } from '#main/integrations/opencode-server.ts';
 import { generateProject } from '#test-support/generators/project.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
-import { type DevaimSession, launchDevaim } from './support/launch-devaim.ts';
+import { launchDevaim } from './support/launch-devaim.ts';
 import { createProjectFromAssignedIssue, findSidebarProject, startNewProject } from './support/project-steps.ts';
 import { openSettingsSection } from './support/settings-steps.ts';
 
 const DATABASE_SET_UP_WAIT_MS = READY_TIMEOUT_MS;
 const MARGIN_MS = 10_000;
 const MCP_SERVER_LIST_TIMEOUT_MS = DATABASE_SET_UP_WAIT_MS + READY_TIMEOUT_MS + REQUEST_TIMEOUT_MS + MARGIN_MS;
+const CLAUDE_AGENT_SIGN_IN = {
+  id: 'claude-agent',
+  name: 'Claude Agent',
+  connections: [{ type: 'credential', id: 'cred_claude', label: 'Claude Agent', method: 'external' }],
+};
 
 describe('OpenCode 2', () => {
   it('moves the Claude models of Vertex AI from their OpenCode 1 provider at start', async () => {
@@ -27,12 +32,7 @@ describe('OpenCode 2', () => {
   it('gives the resumed agent session the model that the project switched to', async () => {
     const sessionsPath = path.join(createTemporaryDirectory(), 'opencode-sessions.json');
     const recordPath = path.join(createTemporaryDirectory(), 'opencode-calls.jsonl');
-    fs.writeFileSync(
-      sessionsPath,
-      JSON.stringify([
-        { id: 'ses_main', title: 'Bulk unlock', model: { providerID: 'anthropic', id: 'claude-opus-5-5', variant: 'high' } },
-      ]),
-    );
+    fs.writeFileSync(sessionsPath, '[]');
     const devaim = await launchDevaim({
       settings: { defaultModel: 'anthropic/claude-opus-5-5', defaultVariant: 'high' },
       environment: { DEVAIM_FAKE_OPENCODE_SESSIONS: sessionsPath, DEVAIM_FAKE_OPENCODE_RECORD: recordPath },
@@ -43,7 +43,9 @@ describe('OpenCode 2', () => {
       issueTitle: 'Bulk unlock of path steps',
       typeLabel: 'domain.projectTypes.feature.label',
     });
-    recordAgentSession(devaim, 'Bulk unlock of path steps', 'ses_main');
+    await devaim.page.locator('.agent-tab .xterm').getByText('Looking at the code paths that send the invitations…').waitFor();
+    const initialSessionId = devaim.fetchProjectByTitle('Bulk unlock of path steps').agentSessionId;
+    assert.ok(initialSessionId);
     await devaim.restart();
     await findSidebarProject(devaim, 'Bulk unlock of path steps').click();
     await devaim.page.locator('.agent-tab .xterm').getByText('Looking at the code paths that send the invitations…').waitFor();
@@ -53,10 +55,109 @@ describe('OpenCode 2', () => {
 
     await devaim.page.getByRole('button', { name: 'Restart agent' }).click();
 
-    await waitUntil(() => readFirstSessionModel(sessionsPath)?.providerID === 'openai');
+    await waitUntil(() => readSessionModel(sessionsPath, initialSessionId)?.providerID === 'openai');
     assert.deepEqual(
-      { sessionModel: readFirstSessionModel(sessionsPath), switchCount: countModelSwitches(recordPath) },
-      { sessionModel: { providerID: 'openai', id: 'gpt-5', variant: 'high' }, switchCount: 1 },
+      {
+        sessionModel: readSessionModel(sessionsPath, initialSessionId),
+        switchCount: countModelSwitches(recordPath, initialSessionId),
+      },
+      { sessionModel: { providerID: 'openai', id: 'gpt-5', variant: 'high' }, switchCount: 2 },
+    );
+  });
+
+  it('starts a new project agent and a review on the chosen model even when free models appear first, without prompting another model', async () => {
+    const directory = createTemporaryDirectory();
+    const sessionsPath = path.join(directory, 'opencode-sessions.json');
+    const accountsPath = path.join(directory, 'opencode-accounts.json');
+    const recordPath = path.join(directory, 'opencode-calls.jsonl');
+    fs.writeFileSync(sessionsPath, '[]');
+    fs.writeFileSync(accountsPath, JSON.stringify([CLAUDE_AGENT_SIGN_IN]));
+    const devaim = await launchDevaim({
+      claudeCode: 'signed-in',
+      settings: { defaultModel: 'claude-agent/opus', defaultVariant: 'high', areFreeModelsEnabled: false },
+      environment: {
+        DEVAIM_FAKE_OPENCODE_ACCOUNTS: accountsPath,
+        DEVAIM_FAKE_OPENCODE_FREE_MODELS: '1',
+        DEVAIM_FAKE_OPENCODE_SESSIONS: sessionsPath,
+        DEVAIM_FAKE_OPENCODE_RECORD: recordPath,
+        DEVAIM_FAKE_OPENCODE_DESCRIBE_LAUNCH: '1',
+      },
+    });
+    after(() => devaim.close());
+
+    await startNewProject(devaim);
+    const dialog = devaim.page.locator('dialog');
+    await dialog.getByRole('combobox', { name: 'Model' }).locator('option[value="claude-agent/opus"]').waitFor({ state: 'attached' });
+    await createProjectFromAssignedIssue(devaim, {
+      issueTitle: 'Bulk unlock of path steps',
+      typeLabel: 'domain.projectTypes.feature.label',
+    });
+
+    const agent = devaim.page.locator('.agent-tab .xterm');
+    await agent.getByText('Model: claude-agent/opus#high', { exact: true }).waitFor();
+    await agent.getByText('Looking at the code paths that send the invitations…').waitFor();
+    const agentSessionId = devaim.fetchProjectByTitle('Bulk unlock of path steps').agentSessionId;
+    assert.ok(agentSessionId);
+
+    await devaim.page.getByRole('tab', { name: 'Review', exact: true }).click();
+    await devaim.page.locator('.review-row').first().getByRole('button', { name: 'Run', exact: true }).click();
+    const reviewTerminal = devaim.page.locator('.review-viewer .xterm');
+    await reviewTerminal.getByText('Model: claude-agent/opus#high', { exact: true }).waitFor();
+    await reviewTerminal.getByText('Looking at the code paths that send the invitations…').waitFor();
+
+    const sessions = readSessions(sessionsPath);
+    const promptedModels = readPromptedModels(recordPath);
+    assert.deepEqual(
+      {
+        agentSessionIdAfterReview: devaim.fetchProjectByTitle('Bulk unlock of path steps').agentSessionId,
+        sessionModels: sessions.map((session) => session.model),
+        promptedModels,
+      },
+      {
+        agentSessionIdAfterReview: agentSessionId,
+        sessionModels: [
+          { providerID: 'claude-agent', id: 'opus', variant: 'high' },
+          { providerID: 'claude-agent', id: 'opus', variant: 'high' },
+        ],
+        promptedModels: ['claude-agent/opus#high', 'claude-agent/opus#high'],
+      },
+    );
+  });
+
+  it('shows a readable error and sends no prompt when the saved model is missing from the settled list, even when free models appear first', async () => {
+    const directory = createTemporaryDirectory();
+    const sessionsPath = path.join(directory, 'opencode-sessions.json');
+    const accountsPath = path.join(directory, 'opencode-accounts.json');
+    const recordPath = path.join(directory, 'opencode-calls.jsonl');
+    fs.writeFileSync(sessionsPath, '[]');
+    fs.writeFileSync(accountsPath, '[]');
+    const project = generateProject({ model: 'claude-agent/opus', variant: 'high', worktreePath: createTemporaryDirectory() });
+    const devaim = await launchDevaim({
+      settings: { areFreeModelsEnabled: false },
+      userDataFiles: { 'projects.json': [project] },
+      environment: {
+        DEVAIM_FAKE_OPENCODE_ACCOUNTS: accountsPath,
+        DEVAIM_FAKE_OPENCODE_FREE_MODELS: '1',
+        DEVAIM_FAKE_OPENCODE_SESSIONS: sessionsPath,
+        DEVAIM_FAKE_OPENCODE_RECORD: recordPath,
+      },
+    });
+    after(() => devaim.close());
+
+    await findSidebarProject(devaim, project.issue.title).click();
+
+    const workspace = devaim.page.locator('.project-workspace:visible');
+    await workspace
+      .locator('.terminal-status')
+      .getByText('Could not start: claude-agent/opus is not available. Pick another model.')
+      .waitFor();
+    assert.deepEqual(
+      {
+        savedSessionId: devaim.fetchProjectByTitle(project.issue.title).agentSessionId,
+        sessions: readSessions(sessionsPath),
+        promptedModels: readPromptedModels(recordPath),
+      },
+      { savedSessionId: null, sessions: [], promptedModels: [] },
     );
   });
 
@@ -158,8 +259,17 @@ describe('OpenCode 2', () => {
   });
 });
 
-function readFirstSessionModel(sessionsPath: string): { providerID: string } | undefined {
-  return (JSON.parse(fs.readFileSync(sessionsPath, 'utf8')) as Array<{ model?: { providerID: string } }>)[0]?.model;
+interface RecordedSession {
+  id: string;
+  model?: { providerID: string; id: string; variant?: string };
+}
+
+function readSessions(sessionsPath: string): RecordedSession[] {
+  return fs.existsSync(sessionsPath) ? (JSON.parse(fs.readFileSync(sessionsPath, 'utf8')) as RecordedSession[]) : [];
+}
+
+function readSessionModel(sessionsPath: string, sessionId: string) {
+  return readSessions(sessionsPath).find((session) => session.id === sessionId)?.model;
 }
 
 async function waitUntil(isDone: () => boolean, timeoutMs = 10_000): Promise<void> {
@@ -167,18 +277,23 @@ async function waitUntil(isDone: () => boolean, timeoutMs = 10_000): Promise<voi
   while (!isDone() && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 100));
 }
 
-function recordAgentSession(devaim: DevaimSession, issueTitle: string, agentSessionId: string): void {
-  const projectsPath = path.join(devaim.rootPath, 'user-data', 'projects.json');
-  const projects = JSON.parse(fs.readFileSync(projectsPath, 'utf8')) as Array<{ issue: { title: string } }>;
-  fs.writeFileSync(
-    projectsPath,
-    JSON.stringify(projects.map((project) => (project.issue.title === issueTitle ? { ...project, agentSessionId } : project))),
-  );
+function countModelSwitches(recordPath: string, sessionId: string): number {
+  const route = `/api/session/${encodeURIComponent(sessionId)}/model`;
+  return readRecordEntries(recordPath).filter(([method, pathName]) => method === 'POST' && pathName === route).length;
 }
 
-function countModelSwitches(recordPath: string): number {
+function readPromptedModels(recordPath: string): string[] {
+  return readRecordEntries(recordPath)
+    .filter(([kind]) => kind === 'PROMPT')
+    .map(([, model]) => model ?? '');
+}
+
+function readRecordEntries(recordPath: string): string[][] {
+  if (!fs.existsSync(recordPath)) return [];
   return fs
     .readFileSync(recordPath, 'utf8')
+    .trim()
     .split('\n')
-    .filter((line) => line.startsWith('["POST"')).length;
+    .filter(Boolean)
+    .map((line) => JSON.parse(line) as string[]);
 }
