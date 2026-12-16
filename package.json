@@ -3,10 +3,11 @@
   "version": "0.4.0",
   "private": true,
   "description": "Every ticket, right on target. An Electron workspace that turns GitHub issues and Trello cards into OpenCode projects.",
-  "main": "dist/main.cjs",
+  "main": "out/main/main.js",
   "scripts": {
+    "dev": "electron-vite dev -w",
     "start": "npm run build && electron .",
-    "build": "node scripts/build.mjs",
+    "build": "electron-vite build",
     "typecheck": "tsc --noEmit",
     "test": "npm run test:unit && npm run test:integration",
     "test:unit": "node --test 'src/**/*.unit.test.ts' 'scripts/**/*.unit.test.ts'",
@@ -44,10 +45,11 @@
     "axe-core": "4.10.3",
     "electron": "^45.7.0",
     "electron-builder": "26.18.1",
-    "esbuild": "^0.28.2",
+    "electron-vite": "^6.0.0",
     "playwright": "^1.66.0",
     "prettier": "3.6.2",
-    "typescript": "^7.0.2"
+    "typescript": "^7.0.2",
+    "vite": "^8.4.4"
   },
   "overrides": {
     "katex": "0.19.1"
@@ -73,9 +75,8 @@
       "buildResources": "build"
     },
     "files": [
-      "dist/**/*",
-      "!dist/**/*.map",
-      "src/renderer/index.html",
+      "out/**/*",
+      "!out/**/*.map",
       "docs/help/images/**/*",
       "skills/**/*",
       "!skills/mirrored/**",

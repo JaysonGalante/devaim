@@ -10,6 +10,7 @@ import { startTaskScheduler, stopTasksOnQuit } from './scheduling/application/sc
 import { buildTaskView } from './scheduling/domain/scheduled-task.ts';
 import { applyThemeSource, computeWindowBackgroundColor } from './settings/infrastructure/window-theme.ts';
 import { startCoreSkillSync } from './skills/application/sync-core-skills.ts';
+import { buildPreloadPath, buildRendererEntry } from './shared/infrastructure/app-entry-paths.ts';
 import { isWebUrl } from './shared/infrastructure/external-url.ts';
 import { buildOpencodeBinaryPath } from './shared/infrastructure/opencode-binary-path.ts';
 import { loadLoginShellPath } from './shared/infrastructure/system.ts';
@@ -64,7 +65,13 @@ Promise.all([app.whenReady(), waitForStartRelease()]).then(() => {
       app.quit();
     });
   });
-  window.loadFile(path.join(app.getAppPath(), 'src', 'renderer', 'index.html'));
+  const rendererEntry = buildRendererEntry({
+    appPath: app.getAppPath(),
+    isPackaged: app.isPackaged,
+    rendererUrl: process.env.ELECTRON_RENDERER_URL,
+  });
+  if (rendererEntry.kind === 'url') window.loadURL(rendererEntry.url);
+  else window.loadFile(rendererEntry.filePath);
 });
 
 app.on('window-all-closed', () => app.quit());
@@ -86,7 +93,7 @@ function createMainWindow(): BrowserWindow {
     backgroundColor: computeWindowBackgroundColor(),
     ...buildTitleBarOptions(process.platform),
     webPreferences: {
-      preload: path.join(app.getAppPath(), 'dist', 'preload.cjs'),
+      preload: buildPreloadPath(app.getAppPath()),
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,

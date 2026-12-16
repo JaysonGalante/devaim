@@ -55,7 +55,9 @@ Requires Node 26. The DMG builds on macOS, the Linux installers on Linux.
 
 ```sh
 npm install          # also makes the node-pty helper executable and installs the git hook
-npm start            # builds, then opens the app
+npm run dev          # opens the app with hot reload of the window, preload reload and main restart
+npm start            # builds the production bundle, then opens the app
+npm run build        # builds the main process, preload and window into out/
 npm run typecheck    # strict TypeScript, no emit
 npm test             # unit and integration tests
 npm run test:e2e     # end-to-end tests in Electron, on demo data, with hidden windows
