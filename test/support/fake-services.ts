@@ -5,13 +5,42 @@ import { buildFakeClaudeInstaller } from './fake-claude-code.ts';
 
 export const VALID_TOKEN = 'valid-token';
 export const OPENROUTER_KEY = 'sk-or-v1-demo-key-from-the-sign-in';
+export const SAMPLE_PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+  'base64',
+);
 const OPENROUTER_CODE = 'demo-authorization-code';
+
+interface FakeConfluenceAttachment {
+  id: string;
+  title: string;
+  mediaType: string;
+  content: Buffer;
+}
 
 interface FakeConfluencePage {
   title: string;
   version: number;
   storage: string;
   children: string[];
+  attachments?: FakeConfluenceAttachment[];
+}
+
+interface FakeTrelloAttachment {
+  id: string;
+  name: string;
+  mimeType: string;
+  content: Buffer;
+}
+
+interface FakeTrelloCard {
+  name: string;
+  desc: string;
+  url: string;
+  labels: Array<{ name: string }>;
+  checklists: Array<{ name: string; checkItems: Array<{ name: string; state: 'complete' | 'incomplete' }> }>;
+  actions: Array<{ memberCreator?: { fullName: string }; date: string; data: { text: string } }>;
+  attachments?: FakeTrelloAttachment[];
 }
 
 export interface FakeServices {
@@ -24,6 +53,7 @@ export interface FakeServices {
   lmStudioUrl: string;
   claudeInstallerUrl: string;
   confluencePages: Map<string, FakeConfluencePage>;
+  trelloCards: Map<string, FakeTrelloCard>;
   close(): Promise<void>;
 }
 
@@ -73,6 +103,30 @@ export async function startFakeServices(): Promise<FakeServices> {
       },
     ],
   ]);
+  const trelloCards = new Map<string, FakeTrelloCard>([
+    [
+      'Rem1',
+      {
+        name: 'Learner reminders by manager',
+        desc: 'Managers send a reminder to late learners.',
+        url: 'https://trello.com/c/Rem1/1-learner-reminders',
+        labels: [{ name: 'DRI' }, { name: '' }],
+        checklists: [
+          {
+            name: 'Specs',
+            checkItems: [
+              { name: 'Rights', state: 'complete' },
+              { name: 'Rate limit', state: 'incomplete' },
+            ],
+          },
+        ],
+        actions: [
+          { memberCreator: { fullName: 'Bea' }, date: '2026-12-11', data: { text: 'Second comment' } },
+          { memberCreator: { fullName: 'Al' }, date: '2026-12-10', data: { text: 'First comment' } },
+        ],
+      },
+    ],
+  ]);
   const openRouterChallenges = new Map<string, string>();
   let baseUrl = '';
   const server = http.createServer(async (request, response) => {
@@ -84,7 +138,9 @@ export async function startFakeServices(): Promise<FakeServices> {
     const body = await readBody(request);
 
     if (url.pathname.startsWith('/trello/1/')) {
-      if (url.searchParams.get('token') !== VALID_TOKEN) return send(401, 'invalid token', 'text/plain');
+      const authHeader = request.headers.authorization ?? '';
+      const hasValidAuth = url.searchParams.get('token') === VALID_TOKEN || authHeader.includes(`oauth_token="${VALID_TOKEN}"`);
+      if (!hasValidAuth) return send(401, 'invalid token', 'text/plain');
       const route = url.pathname.slice('/trello/1'.length);
       if (route === '/members/me') return send(200, { fullName: 'Demo User', username: 'demo' });
       if (route === '/members/me/boards') return send(200, [{ id: 'board-1', name: 'Paths squad' }]);
@@ -99,25 +155,33 @@ export async function startFakeServices(): Promise<FakeServices> {
           },
         ]);
       }
+      const attachmentDownload = /^\/cards\/([^/]+)\/attachments\/([^/]+)\/download\/(.+)$/.exec(route);
+      if (attachmentDownload) {
+        const [, cardId = '', attachmentId = ''] = attachmentDownload;
+        const card = trelloCards.get(decodeURIComponent(cardId)) ?? trelloCards.get('Rem1');
+        const attachment = card?.attachments?.find((item) => item.id === decodeURIComponent(attachmentId));
+        if (!attachment) return send(404, 'attachment not found', 'text/plain');
+        response.writeHead(200, { 'Content-Type': attachment.mimeType });
+        return response.end(attachment.content);
+      }
       if (route.startsWith('/cards/')) {
+        const cardId = decodeURIComponent(route.slice('/cards/'.length).split('/')[0] ?? '');
+        const card = trelloCards.get(cardId) ?? trelloCards.get('Rem1');
+        if (!card) return send(404, 'card not found', 'text/plain');
+        const attachments = (card.attachments ?? []).map((attachment) => ({
+          id: attachment.id,
+          name: attachment.name,
+          mimeType: attachment.mimeType,
+          url: `${baseUrl}/trello/1/cards/${encodeURIComponent(cardId)}/attachments/${encodeURIComponent(attachment.id)}/download/${encodeURIComponent(attachment.name)}`,
+        }));
         return send(200, {
-          name: 'Learner reminders by manager',
-          desc: 'Managers send a reminder to late learners.',
-          url: 'https://trello.com/c/Rem1/1-learner-reminders',
-          labels: [{ name: 'DRI' }, { name: '' }],
-          checklists: [
-            {
-              name: 'Specs',
-              checkItems: [
-                { name: 'Rights', state: 'complete' },
-                { name: 'Rate limit', state: 'incomplete' },
-              ],
-            },
-          ],
-          actions: [
-            { memberCreator: { fullName: 'Bea' }, date: '2026-12-11', data: { text: 'Second comment' } },
-            { memberCreator: { fullName: 'Al' }, date: '2026-12-10', data: { text: 'First comment' } },
-          ],
+          name: card.name,
+          desc: card.desc,
+          url: card.url,
+          labels: card.labels,
+          checklists: card.checklists,
+          actions: card.actions,
+          attachments,
         });
       }
     }
@@ -128,6 +192,18 @@ export async function startFakeServices(): Promise<FakeServices> {
       const page = confluencePages.get(pageId);
       if (!page) return send(404, { message: 'not found' });
       if (suffix === 'children') return send(200, { results: page.children.map((id) => ({ id })), _links: {} });
+      if (suffix === 'attachments') {
+        const attachments = page.attachments ?? [];
+        return send(200, {
+          results: attachments.map((attachment) => ({
+            id: attachment.id,
+            title: attachment.title,
+            mediaType: attachment.mediaType,
+            downloadLink: `/download/attachments/${pageId}/${encodeURIComponent(attachment.title)}`,
+          })),
+          _links: {},
+        });
+      }
       if (request.method === 'PUT') {
         const update = JSON.parse(body) as { title: string; version: { number: number }; body: { value: string } };
         if (update.version.number !== page.version + 1) return send(409, { message: 'version conflict' });
@@ -141,6 +217,18 @@ export async function startFakeServices(): Promise<FakeServices> {
         body: { storage: { value: page.storage } },
         _links: { webui: `/spaces/P/pages/${pageId}` },
       });
+    }
+
+    if (url.pathname.startsWith('/confluence/wiki/download/attachments/')) {
+      if (!request.headers.authorization?.startsWith('Basic ')) return send(401, { message: 'no auth' });
+      const rest = url.pathname.slice('/confluence/wiki/download/attachments/'.length);
+      const slashIndex = rest.indexOf('/');
+      const pageId = slashIndex >= 0 ? rest.slice(0, slashIndex) : '';
+      const fileName = slashIndex >= 0 ? decodeURIComponent(rest.slice(slashIndex + 1)) : '';
+      const attachment = confluencePages.get(pageId)?.attachments?.find((item) => item.title === fileName);
+      if (!attachment) return send(404, { message: 'attachment not found' });
+      response.writeHead(200, { 'Content-Type': attachment.mediaType });
+      return response.end(attachment.content);
     }
 
     if (url.pathname.startsWith('/figma/v1/')) {
@@ -222,6 +310,7 @@ export async function startFakeServices(): Promise<FakeServices> {
     lmStudioUrl: `${baseUrl}/lmstudio`,
     claudeInstallerUrl: `${baseUrl}/claude/install.sh`,
     confluencePages,
+    trelloCards,
     close: () =>
       new Promise((resolve) => {
         server.closeAllConnections();

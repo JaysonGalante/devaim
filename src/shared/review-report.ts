@@ -1,30 +1,15 @@
 import { marked } from 'marked';
+import { resolveLocalImagePath } from './local-media.ts';
 
 export const FUNCTIONAL_REVIEW_ID = 'functional-review';
 
 const IMAGE_EXTENSION = /\.(?:png|jpe?g|gif|webp)$/i;
-const URL_SCHEME = /^[a-z][a-z\d+.-]*:/i;
-const FORBIDDEN_CHARACTER = /[\u0000-\u001f\\]/;
 const CODE = /^ {0,3}(`{3,}|~{3,}).*$[\s\S]*?(?:^ {0,3}\1[`~]*[^\S\n]*$|(?![\s\S]))|(`+)[^`\n]+?\2/gm;
 const MARKDOWN_IMAGE = /(!\[[^\]\n]*\]\(\s*)(<[^>\n]+>|[^\s)]+)/g;
 const HTML_IMAGE = /(<img\b[^>]*?\ssrc\s*=\s*)(["'])(.*?)\2/gi;
 
 export function resolveReportImagePath(reference: string): string | null {
-  const target = reference.replace(/^<(.*)>$/, '$1').replace(/[?#].*$/, '');
-  if (!target || URL_SCHEME.test(target) || target.startsWith('/')) return null;
-  const decodedTarget = decodePath(target);
-  if (decodedTarget === null || FORBIDDEN_CHARACTER.test(decodedTarget)) return null;
-  const segments: string[] = [];
-  for (const segment of decodedTarget.split('/')) {
-    if (segment === '..') {
-      if (segments.length === 0) return null;
-      segments.pop();
-    } else if (segment !== '' && segment !== '.') {
-      segments.push(segment);
-    }
-  }
-  const imagePath = segments.join('/');
-  return IMAGE_EXTENSION.test(imagePath) ? imagePath : null;
+  return resolveLocalImagePath(reference, { extensionPattern: IMAGE_EXTENSION });
 }
 
 export function listReportImagePaths(markdown: string): string[] {
@@ -66,12 +51,4 @@ function mapImageReferencesOutsideCode(text: string, mapReference: (reference: s
     textStart = code.index + code[0].length;
   }
   return mappedText + mapText(text.slice(textStart));
-}
-
-function decodePath(target: string): string | null {
-  try {
-    return decodeURIComponent(target);
-  } catch {
-    return null;
-  }
 }

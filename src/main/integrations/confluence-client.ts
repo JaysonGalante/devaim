@@ -59,6 +59,38 @@ export function createConfluenceClient({ siteUrl, email, apiToken }: ConfluenceC
       return childIds;
     },
 
+    async fetchPageAttachments(pageId) {
+      const attachments: Array<{ id: string; title: string; mediaType: string; downloadLink: string }> = [];
+      let nextPath: string | null = `/wiki/api/v2/pages/${pageId}/attachments?limit=${CHILDREN_PAGE_SIZE}`;
+      while (nextPath) {
+        const result: {
+          results: Array<{ id: string; title: string; mediaType?: string; downloadLink?: string; _links?: { download?: string } }>;
+          _links?: { next?: string };
+        } = await requestJson(nextPath);
+        for (const item of result.results) {
+          const downloadLink = item.downloadLink ?? item._links?.download ?? '';
+          if (downloadLink) attachments.push({ id: item.id, title: item.title, mediaType: item.mediaType ?? '', downloadLink });
+        }
+        nextPath = result._links?.next ?? null;
+      }
+      return attachments;
+    },
+
+    async downloadAttachment(downloadLink) {
+      const targetUrl = resolveDownloadUrl(baseUrl, downloadLink);
+      const isSameOrigin = new URL(targetUrl).origin === new URL(baseUrl).origin;
+      const response = await fetch(targetUrl, {
+        headers: isSameOrigin ? { Authorization: authorization } : {},
+      });
+      if (!response.ok) {
+        throw new UserFacingError('errors.confluence.httpError', {
+          status: response.status,
+          path: new URL(targetUrl).pathname,
+        });
+      }
+      return Buffer.from(await response.arrayBuffer());
+    },
+
     async updatePage({ pageId, title, storageBody, version }) {
       await requestJson(`/wiki/api/v2/pages/${pageId}`, {
         method: 'PUT',
@@ -72,4 +104,11 @@ export function createConfluenceClient({ siteUrl, email, apiToken }: ConfluenceC
       });
     },
   };
+}
+
+function resolveDownloadUrl(baseUrl: string, downloadLink: string): string {
+  if (/^https?:\/\//i.test(downloadLink)) return downloadLink;
+  if (downloadLink.startsWith('/wiki/')) return `${baseUrl}${downloadLink}`;
+  if (downloadLink.startsWith('/')) return `${baseUrl}/wiki${downloadLink}`;
+  return `${baseUrl}/wiki/${downloadLink}`;
 }

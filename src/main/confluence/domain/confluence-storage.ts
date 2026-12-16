@@ -33,9 +33,29 @@ function buildCodeMacro(language: string | undefined, code: string): string {
   return `<ac:structured-macro ac:name="code">${languageParameter}<ac:plain-text-body><![CDATA[${safeCode}]]></ac:plain-text-body></ac:structured-macro>`;
 }
 
+const LOCAL_CONFLUENCE_MEDIA = /^\.\.\/media\/\d+\/([^/?#]+)$/;
+
 function buildImage(attributes: string): string {
   const source = attributes.match(/src="([^"]*)"/)?.[1];
-  return source ? `<ac:image><ri:url ri:value="${source}" /></ac:image>` : '';
+  if (!source) return '';
+  const localMatch = LOCAL_CONFLUENCE_MEDIA.exec(source);
+  if (localMatch?.[1]) {
+    const fileName = decodeAttachmentName(decodeHtml(localMatch[1]));
+    return `<ac:image><ri:attachment ri:filename="${escapeXmlAttribute(fileName)}" /></ac:image>`;
+  }
+  return `<ac:image><ri:url ri:value="${source}" /></ac:image>`;
+}
+
+function decodeAttachmentName(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
+function escapeXmlAttribute(value: string): string {
+  return value.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 }
 
 function decodeHtml(value: string): string {

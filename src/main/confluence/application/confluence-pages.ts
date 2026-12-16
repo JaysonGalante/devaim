@@ -5,10 +5,10 @@ import type { ConfluenceTree, PageNode, Project } from '#shared/contract';
 import { UserFacingError } from '#shared/errors.ts';
 import { text } from '#shared/i18n/text.ts';
 import { findPageNode, mapPageTree } from '#shared/page-tree.ts';
-import { buildConfluenceMarkdownConverter } from '../domain/confluence-markdown.ts';
+import { buildConfluenceMarkdownConverter, listConfluenceImageAttachmentNames } from '../domain/confluence-markdown.ts';
 import { buildMirrorPage, convertMarkdownToStorage, parseMirrorPage } from '../domain/confluence-storage.ts';
 import { buildIndexMarkdown, computeLocalState, setBaseVersions } from '../domain/page-tree.ts';
-import type { ConfluenceCredentials, ConfluenceGateway, ConfluenceMirror, ConfluencePage, MirrorPage } from './ports.ts';
+import type { ConfluenceCredentials, ConfluenceGateway, ConfluenceMirror, ConfluencePage, MirrorMediaFile, MirrorPage } from './ports.ts';
 
 const MAX_DEPTH = 6;
 const MAX_PAGES = 300;
@@ -41,32 +41,81 @@ export function readConfluenceTree(
 export async function syncConfluence(dependencies: ConfluenceDependencies, projectId: string): Promise<ConfluenceTree | null> {
   const project = dependencies.projects.fetch(projectId);
   if (!project.confluencePageId) throw new UserFacingError('errors.confluence.noLinkedPage');
+  const gateway = buildGateway(dependencies);
   const pages: ConfluencePage[] = [];
-  const remoteRoot = await fetchPageTree(buildGateway(dependencies), project.confluencePageId, { depth: 0, pages });
+  const remoteRoot = await fetchPageTree(gateway, project.confluencePageId, { depth: 0, pages });
   const previousTree = readConfluenceTree(dependencies, project);
   const convertToMarkdown = buildConfluenceMarkdownConverter();
   const baseVersions = new Map<string, number>();
-  const mirrorPages: MirrorPage[] = pages.map((page) => {
-    const remoteContent = buildMirrorPage({ title: page.title, url: page.url, markdown: convertToMarkdown(page.storageBody) });
+  const media: MirrorMediaFile[] = [];
+  const preserveMediaPageIds: string[] = [];
+  const mirrorPages: MirrorPage[] = [];
+  for (const page of pages) {
     const previousNode = previousTree ? findPageNode(previousTree.root, page.id) : null;
     if (previousNode && previousNode.localState !== 'synced') {
       baseVersions.set(page.id, previousNode.baseVersion);
-      return {
+      preserveMediaPageIds.push(page.id);
+      const fallbackContent = buildMirrorPage({ title: page.title, url: page.url, markdown: convertToMarkdown(page.storageBody) });
+      mirrorPages.push({
         id: page.id,
-        content: dependencies.confluenceMirror.readPage(project, page.id) ?? remoteContent,
-        syncedContent: dependencies.confluenceMirror.readSyncedPage(project, page.id) ?? remoteContent,
-      };
+        content: dependencies.confluenceMirror.readPage(project, page.id) ?? fallbackContent,
+        syncedContent: dependencies.confluenceMirror.readSyncedPage(project, page.id) ?? fallbackContent,
+      });
+      continue;
     }
+    const attachmentPaths = await downloadPageImageAttachments(gateway, page, media);
+    const markdown = convertToMarkdown(page.storageBody, {
+      resolveAttachment: (fileName) => attachmentPaths.get(fileName) ?? null,
+    });
+    const remoteContent = buildMirrorPage({ title: page.title, url: page.url, markdown });
     baseVersions.set(page.id, page.version);
-    return { id: page.id, content: remoteContent, syncedContent: remoteContent };
-  });
+    mirrorPages.push({ id: page.id, content: remoteContent, syncedContent: remoteContent });
+  }
   const root = setBaseVersions(remoteRoot, baseVersions);
   dependencies.confluenceMirror.replaceMirror(project, {
     tree: { syncedAt: new Date().toISOString(), root },
     index: buildIndexMarkdown(root),
     pages: mirrorPages,
+    media,
+    preserveMediaPageIds,
   });
   return readConfluenceTree(dependencies, project);
+}
+
+async function downloadPageImageAttachments(
+  gateway: ConfluenceGateway,
+  page: ConfluencePage,
+  media: MirrorMediaFile[],
+): Promise<Map<string, string>> {
+  const attachmentPaths = new Map<string, string>();
+  const referencedNames = listConfluenceImageAttachmentNames(page.storageBody);
+  if (referencedNames.length === 0) return attachmentPaths;
+  const attachments = await gateway.fetchPageAttachments(page.id).catch(() => []);
+  if (attachments.length === 0) return attachmentPaths;
+  for (const name of referencedNames) {
+    const attachment =
+      attachments.find((item) => item.title === name) ?? attachments.find((item) => item.title.toLowerCase() === name.toLowerCase());
+    if (!attachment) continue;
+    const safeFileName = sanitizeAttachmentFileName(attachment.title);
+    if (!safeFileName) continue;
+    try {
+      const content = await gateway.downloadAttachment(attachment.downloadLink);
+      media.push({ pageId: page.id, fileName: safeFileName, content });
+      const encodedName = encodeURIComponent(safeFileName).replaceAll('(', '%28').replaceAll(')', '%29');
+      attachmentPaths.set(name, `../media/${page.id}/${encodedName}`);
+    } catch {
+      // Keep syncing remaining attachments and pages if one attachment cannot be downloaded.
+    }
+  }
+  return attachmentPaths;
+}
+
+function sanitizeAttachmentFileName(fileName: string): string {
+  const cleaned = fileName
+    .replace(/[/\\\u0000-\u001f]+/g, '-')
+    .replace(/^\.+/, '')
+    .trim();
+  return cleaned && cleaned !== '.' && cleaned !== '..' ? cleaned : '';
 }
 
 export async function pushConfluencePage(

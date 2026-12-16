@@ -196,6 +196,7 @@ export function createProjectWorkspace(
           fileName: 'issue.md',
           title: text('projects.workspace.issue'),
           emptyText: text('projects.workspace.noIssue'),
+          imageRootPath: `${project.worktreePath}/.devaim`,
           actions: [
             buildButton(text('projects.workspace.refreshIssue'), () => runSafely(() => devaim.refreshIssue(project.id)), {
               variant: 'quiet',

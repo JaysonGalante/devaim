@@ -23,6 +23,11 @@ describe('convertMarkdownToStorage', () => {
         markdown: '![chart](https://x.test/a.png)',
         expected: '<p><ac:image><ri:url ri:value="https://x.test/a.png" /></ac:image></p>',
       },
+      {
+        label: 'a local mirrored Confluence attachment back into an attachment image',
+        markdown: '![Flow](../media/100/flow%20diagram.png)',
+        expected: '<p><ac:image><ri:attachment ri:filename="flow diagram.png" /></ac:image></p>',
+      },
     ],
     ({ markdown, expected }) => {
       const storage = convertMarkdownToStorage(markdown);

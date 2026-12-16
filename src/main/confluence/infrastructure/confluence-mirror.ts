@@ -26,11 +26,28 @@ export function createConfluenceMirror(files: DevaimFileStore): ConfluenceMirror
     writeSyncedPage: (project, pageId, content) => files.write(project, pagePath('synced', pageId), content),
     writeTree,
 
-    replaceMirror(project, { tree, index, pages }) {
+    replaceMirror(project, { tree, index, pages, media = [], preserveMediaPageIds = [] }) {
       const mirrorPath = files.buildPath(project, MIRROR_DIR);
       const stagingPath = `${mirrorPath}.staging`;
       fs.rmSync(stagingPath, { recursive: true, force: true });
       for (const folder of ['pages', 'synced']) fs.mkdirSync(path.join(stagingPath, folder), { recursive: true });
+      for (const pageId of preserveMediaPageIds) {
+        if (!PAGE_ID.test(pageId)) continue;
+        const previousPageMedia = path.join(mirrorPath, 'media', pageId);
+        if (fs.existsSync(previousPageMedia)) {
+          fs.cpSync(previousPageMedia, path.join(stagingPath, 'media', pageId), { recursive: true, force: true });
+        }
+      }
+      for (const item of media) {
+        if (!PAGE_ID.test(item.pageId)) throw new Error(`Invalid Confluence page id ${item.pageId}.`);
+        const safeName = path.basename(item.fileName);
+        if (!safeName || safeName === '.' || safeName === '..' || safeName !== item.fileName) {
+          throw new Error(`Invalid Confluence media filename ${item.fileName}.`);
+        }
+        const pageMediaDir = path.join(stagingPath, 'media', item.pageId);
+        fs.mkdirSync(pageMediaDir, { recursive: true });
+        fs.writeFileSync(path.join(pageMediaDir, safeName), item.content);
+      }
       for (const page of pages) {
         fs.writeFileSync(path.join(stagingPath, 'pages', `${page.id}.md`), page.content);
         fs.writeFileSync(path.join(stagingPath, 'synced', `${page.id}.md`), page.syncedContent);

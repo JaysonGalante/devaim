@@ -1,6 +1,7 @@
 import { devaim } from '#renderer/shared/api.ts';
 import { type Tone, buildButton, buildCard, buildMutedText, buildPill, h, setChildren, setText } from '#renderer/shared/dom.ts';
 import { formatError, formatRelativeTime } from '#renderer/shared/format.ts';
+import { resolveArticleLocalImages, resolveLocalImageUrl } from '#renderer/shared/local-images.ts';
 import { createMarkdownEditor } from '#renderer/shared/markdown-panels.ts';
 import { renderMarkdown, routeLinksToBrowser } from '#renderer/shared/markdown.ts';
 import type { Panel } from '#renderer/shared/panel.ts';
@@ -147,8 +148,12 @@ export function createConfluencePages(initialProject: Project): Panel {
     renderPageActions();
     setChildren(pageArea, reader);
     const content = await devaim.readConfluencePage(project.id, pageId);
-    if (content === null) setChildren(reader, buildMutedText(text('dri.confluencePages.pageNotCopied')));
-    else renderMarkdown(reader, content);
+    if (content === null) {
+      setChildren(reader, buildMutedText(text('dri.confluencePages.pageNotCopied')));
+      return;
+    }
+    renderMarkdown(reader, content);
+    resolveArticleLocalImages(reader, `${project.worktreePath}/.devaim`, { baseSubpath: 'confluence/pages' });
   }
 
   function renderPageActions(): void {
@@ -184,6 +189,7 @@ export function createConfluencePages(initialProject: Project): Panel {
       fileName: `confluence/pages/${pageId}.md`,
       placeholder: text('dri.confluencePages.editorPlaceholder'),
       onSaved: refreshTree,
+      resolveImageUrl: (url) => resolveLocalImageUrl(`${project.worktreePath}/.devaim`, url, { baseSubpath: 'confluence/pages' }) ?? '',
     });
     setChildren(pageArea, editor.element);
     renderPageActions();

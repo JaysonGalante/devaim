@@ -13,7 +13,17 @@ export function createDevaimFileStore(): DevaimFileStore {
     buildPath,
     read: (project, relativePath) => readTextFile(buildPath(project, relativePath)),
     write: (project, relativePath, content) => writeFileAtomically(buildPath(project, relativePath), content),
+    writeBinary(project, relativePath, content) {
+      const rootPath = path.resolve(buildPath(project, ''));
+      const targetPath = path.resolve(rootPath, relativePath);
+      if (targetPath !== rootPath && !targetPath.startsWith(`${rootPath}${path.sep}`)) {
+        throw new Error(`Refusing to write outside .devaim: ${relativePath}`);
+      }
+      fs.mkdirSync(path.dirname(targetPath), { recursive: true });
+      fs.writeFileSync(targetPath, content);
+    },
     delete: (project, relativePath) => fs.rmSync(buildPath(project, relativePath), { force: true }),
+    deleteDirectory: (project, relativePath) => fs.rmSync(buildPath(project, relativePath), { recursive: true, force: true }),
     copyDirectory(fromWorktreePath, toWorktreePath) {
       const source = path.join(fromWorktreePath, DEVAIM_DIR);
       if (!fs.existsSync(source)) return;

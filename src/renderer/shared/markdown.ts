@@ -16,6 +16,17 @@ export function renderMarkdown(
     heading.depth = Math.min(heading.depth + headingOffset, DEEPEST_HEADING_DEPTH);
   });
   element.innerHTML = DOMPurify.sanitize(marked.parser(tokens, { gfm: true }));
+  wrapMarkdownTables(element);
+}
+
+export function wrapMarkdownTables(element: HTMLElement): void {
+  for (const table of element.querySelectorAll('table')) {
+    if (table.parentElement?.classList.contains('markdown-table-scroll')) continue;
+    const wrapper = element.ownerDocument.createElement('div');
+    wrapper.className = 'markdown-table-scroll';
+    table.replaceWith(wrapper);
+    wrapper.append(table);
+  }
 }
 
 export function routeLinksToBrowser(element: HTMLElement): void {

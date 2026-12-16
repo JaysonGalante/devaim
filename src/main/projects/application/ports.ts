@@ -11,7 +11,9 @@ export interface DevaimFileStore {
   buildPath(project: Project, relativePath: string): string;
   read(project: Project, relativePath: string): string | null;
   write(project: Project, relativePath: string, content: string): void;
+  writeBinary(project: Project, relativePath: string, content: Buffer): void;
   delete(project: Project, relativePath: string): void;
+  deleteDirectory(project: Project, relativePath: string): void;
   copyDirectory(fromWorktreePath: string, toWorktreePath: string): void;
 }
 

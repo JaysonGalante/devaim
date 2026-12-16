@@ -132,7 +132,7 @@ export async function createProject(dependencies: ProjectDependencies, draft: Pr
     isAutoMode: settings.defaultAutoMode,
     createdAt: new Date().toISOString(),
   });
-  writeProjectContext(dependencies, project, draft.issue);
+  await writeProjectContext(dependencies, project, draft.issue);
   dependencies.projects.insert(project);
   dependencies.devaimWatcher.watch(project);
   dependencies.settings.update({ defaultModel: project.model, defaultVariant: project.variant });
@@ -158,7 +158,7 @@ export function updateProject(
 export async function refreshIssueContext(dependencies: ProjectDependencies, projectId: string): Promise<void> {
   const project = dependencies.projects.fetch(projectId);
   if (project.issue.source === 'none') return;
-  writeIssueContext(dependencies, project, await fetchIssue(dependencies, project.issue.url, project.repositoryId));
+  await writeIssueContext(dependencies, project, await fetchIssue(dependencies, project.issue.url, project.repositoryId));
 }
 
 export async function deleteProject(dependencies: ProjectDependencies, projectId: string): Promise<boolean> {

@@ -10,7 +10,7 @@ import type { TaskProcessRunner } from '#main/scheduling/application/scheduled-t
 import type { Project, ProjectFolder, ScheduledTask, TaskStopCause } from '#shared/contract';
 import { UserFacingError } from '#shared/errors.ts';
 import { useFakeBinaries } from '#test-support/fake-binaries.ts';
-import { VALID_TOKEN, startFakeServices } from '#test-support/fake-services.ts';
+import { SAMPLE_PNG, VALID_TOKEN, startFakeServices } from '#test-support/fake-services.ts';
 import {
   createFakeProgramRunner,
   createRecordingTerminals,
@@ -53,6 +53,7 @@ async function setUpProjects(confirmationAnswers: boolean[] = []) {
   const git = createGitCli();
   return {
     repoPath,
+    services,
     dependencies: {
       settings,
       projects: createTestCollection<Project>(root, 'project'),
@@ -251,6 +252,32 @@ describe('refreshIssueContext', () => {
       fs.readFileSync(path.join(project.worktreePath, '.devaim', 'issue.md'), 'utf8'),
       '# Spike on the cache layer\n\n_No description._\n',
     );
+  });
+
+  it('downloads Trello card images into .devaim/issue-media and refreshes them when the card changes', async () => {
+    const { dependencies, services } = await setUpProjects();
+    const card = services.trelloCards.get('Rem1');
+    assert.ok(card);
+    card.attachments = [{ id: 'att-1', name: 'before.png', mimeType: 'image/png', content: SAMPLE_PNG }];
+    const preview = await fetchIssuePreview(dependencies, 'https://trello.com/c/Rem1');
+    const project = await createProject(
+      dependencies,
+      generateProjectDraft({ issue: preview.issue, type: 'dri', branch: 'dev-learner-reminders' }),
+    );
+
+    const beforeMarkdown = fs.readFileSync(path.join(project.worktreePath, '.devaim', 'issue.md'), 'utf8');
+    assert.match(beforeMarkdown, /!\[before\.png\]\(issue-media\/before\.png\)/);
+    assert.deepEqual(fs.readFileSync(path.join(project.worktreePath, '.devaim', 'issue-media', 'before.png')), SAMPLE_PNG);
+
+    const updatedBytes = Buffer.concat([SAMPLE_PNG, Buffer.from('v2')]);
+    card.attachments = [{ id: 'att-2', name: 'after.png', mimeType: 'image/png', content: updatedBytes }];
+
+    await refreshIssueContext(dependencies, project.id);
+
+    const afterMarkdown = fs.readFileSync(path.join(project.worktreePath, '.devaim', 'issue.md'), 'utf8');
+    assert.match(afterMarkdown, /!\[after\.png\]\(issue-media\/after\.png\)/);
+    assert.equal(fs.existsSync(path.join(project.worktreePath, '.devaim', 'issue-media', 'before.png')), false);
+    assert.deepEqual(fs.readFileSync(path.join(project.worktreePath, '.devaim', 'issue-media', 'after.png')), updatedBytes);
   });
 });
 

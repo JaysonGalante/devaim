@@ -4,7 +4,7 @@ import { createGithubCli } from '#main/integrations/github-cli.ts';
 import { createTrelloClient } from '#main/integrations/trello-client.ts';
 import { UserFacingError } from '#shared/errors.ts';
 import { useFakeBinaries } from '#test-support/fake-binaries.ts';
-import { VALID_TOKEN, startFakeServices } from '#test-support/fake-services.ts';
+import { SAMPLE_PNG, VALID_TOKEN, startFakeServices } from '#test-support/fake-services.ts';
 import { createTestSettings } from '#test-support/fakes.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
 import { fetchAssignedIssues, fetchIssue } from './fetch-issue.ts';
@@ -16,6 +16,7 @@ async function setUpIssueSources() {
   after(() => services.close());
   const settings = createTestSettings(createTemporaryDirectory(), { trelloApiKey: 'key', secrets: { trelloToken: VALID_TOKEN } });
   return {
+    services,
     settings,
     github: createGithubCli(),
     trello: createTrelloClient(
@@ -49,6 +50,22 @@ describe('fetchIssue', () => {
       issue.comments.map((comment) => comment.body),
       ['First comment', 'Second comment'],
     );
+  });
+
+  it('reads Trello card attachments and downloads image attachments with auth', async () => {
+    const dependencies = await setUpIssueSources();
+    const card = dependencies.services.trelloCards.get('Rem1');
+    if (card) {
+      card.attachments = [{ id: 'att-1', name: 'mockup.png', mimeType: 'image/png', content: SAMPLE_PNG }];
+    }
+
+    const issue = await fetchIssue(dependencies, 'https://trello.com/c/Rem1/1-learner-reminders');
+
+    assert.equal(issue.attachments?.length, 1);
+    assert.equal(issue.attachments?.[0]?.name, 'mockup.png');
+    assert.equal(issue.attachments?.[0]?.isImage, true);
+    const bytes = await dependencies.trello.downloadAttachment(issue.attachments?.[0]?.url ?? '');
+    assert.deepEqual(bytes, SAMPLE_PNG);
   });
 
   it('shows the Trello answer when the token is wrong', async () => {

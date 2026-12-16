@@ -9,6 +9,14 @@ export interface IssueComment {
   body: string;
 }
 
+export interface IssueAttachment {
+  id: string;
+  name: string;
+  url: string;
+  mimeType: string;
+  isImage: boolean;
+}
+
 export interface Issue {
   source: IssueSource;
   key: string;
@@ -18,6 +26,7 @@ export interface Issue {
   labels: string[];
   body: string;
   comments: IssueComment[];
+  attachments?: IssueAttachment[];
 }
 
 export interface IssuePreview {

@@ -9,4 +9,5 @@ export interface GithubIssueGateway {
 export interface TrelloCardGateway {
   fetchCard(cardId: string): Promise<Issue>;
   fetchAssignedCards(limit: number): Promise<AssignedItem[]>;
+  downloadAttachment?(url: string): Promise<Buffer>;
 }

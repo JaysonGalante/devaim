@@ -14,6 +14,10 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 
 - On the dashboard of a DRI project, **Specs** and **Questions left to answer** stop growing at 40% of the window height. A longer list scrolls inside its own box, and the rest of the dashboard stays in place. Tab reaches each box, named by its title and count, and the arrow keys scroll it. When the agent updates the status, the box keeps its focus and its scroll position.
 
+### Fixed
+
+- Trello card and Confluence page images now download with authentication into `.devaim/` so they render in the **Issue** and **Confluence pages** panels and stay accessible to the agent (and **Refresh from source** re-downloads updated Trello images). Confluence tables with `<colgroup>` or multi-paragraph cells now convert cleanly into GFM Markdown tables, and wide tables, code blocks, images, and long links stay contained within their panel without overflowing.
+
 ## [0.3.0] - 2026-12-14
 
 ### Added
