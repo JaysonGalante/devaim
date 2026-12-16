@@ -23,10 +23,13 @@ export interface DevaimFileWatcher {
   unwatchAll(): void;
 }
 
+export type WorktreeState = { kind: 'missing' } | { kind: 'worktree'; uncommittedFiles: string[] } | { kind: 'not-a-worktree' };
+
 export interface WorktreeGateway {
   createWorktree(request: { repoPath: string; worktreePath: string; branch: string; baseBranch: string }): Promise<void>;
   excludeDevaimDirectory(worktreePath: string): Promise<void>;
   fetchUncommittedFiles(worktreePath: string): Promise<string[]>;
+  fetchWorktreeState(request: { repoPath: string; worktreePath: string }): Promise<WorktreeState>;
   deleteWorktree(request: { repoPath: string; worktreePath: string; isForced: boolean }): Promise<void>;
   fetchWorktreeLock(request: { repoPath: string; worktreePath: string }): Promise<{ reason: string } | null>;
   branchExists?(request: { repoPath: string; branch: string }): Promise<boolean>;

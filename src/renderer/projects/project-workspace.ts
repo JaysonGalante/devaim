@@ -31,7 +31,7 @@ export function createProjectWorkspace(
     projectTypes,
     onMove,
     onDelete,
-  }: { projectTypes: ProjectTypeLabels; onMove(projectId: string): void; onDelete(projectId: string): void },
+  }: { projectTypes: ProjectTypeLabels; onMove(projectId: string): void; onDelete(projectId: string): Promise<void> },
 ): ProjectWorkspace {
   let project = initialProject;
   const hasIssue = project.issue.source !== 'none';
@@ -186,7 +186,7 @@ export function createProjectWorkspace(
           autoModeSwitch,
         ),
         buildButton(text('projects.moveProject.action'), () => onMove(project.id), { variant: 'quiet', size: 'regular' }),
-        buildButton(text('common.delete'), () => onDelete(project.id), { variant: 'danger-quiet', size: 'regular' }),
+        buildButton(text('common.delete'), () => runSafely(() => onDelete(project.id)), { variant: 'danger-quiet', size: 'regular' }),
       ),
     );
   }

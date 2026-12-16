@@ -6,7 +6,7 @@ import type { Confirmation } from '#main/shared/infrastructure/confirmation-dial
 import type { SystemGateway } from '#main/shared/infrastructure/system.ts';
 import { stopProjectTerminals } from '#main/terminals/application/project-terminals.ts';
 import type { MoveProjectDraft, MoveProjectResult, OldWorktreeCleanup, Project } from '#shared/contract';
-import { UserFacingError } from '#shared/errors.ts';
+import { UserFacingError, describeError } from '#shared/errors.ts';
 import { text } from '#shared/i18n/text.ts';
 import { buildWorktreeName } from '../domain/branch-name.ts';
 import { PROJECT_TYPES } from '../domain/project-types.ts';
@@ -209,12 +209,11 @@ async function offerOldWorktreeCleanup(
     await dependencies.worktrees.deleteBranch({ repoPath: target.repoPath, branch: target.branch });
     return { status: 'deleted', worktreePath: target.worktreePath, branch: target.branch, reason: null };
   } catch (error) {
-    const detail = error instanceof Error ? error.message : String(error);
     return {
       status: 'kept-unsafe',
       worktreePath: target.worktreePath,
       branch: target.branch,
-      reason: text('projects.moveProject.keptDeleteFailed', { error: detail }),
+      reason: text('projects.moveProject.keptDeleteFailed', { error: describeError(error) }),
     };
   }
 }

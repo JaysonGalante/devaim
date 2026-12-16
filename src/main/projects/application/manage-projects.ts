@@ -6,7 +6,12 @@ import type { GithubIssueGateway, TrelloCardGateway } from '#main/issues/applica
 import { buildTitleOnlyIssue } from '#main/issues/domain/title-only-issue.ts';
 import { stopTasksOnProjectDeletion } from '#main/scheduling/application/scheduled-tasks.ts';
 import type { SettingsStore } from '#main/settings/application/ports.ts';
-import { findRepository, findRepositoryById, resolveProjectRepositoryId } from '#main/settings/domain/repositories.ts';
+import {
+  findProjectRepository,
+  findRepository,
+  findRepositoryById,
+  resolveProjectRepositoryId,
+} from '#main/settings/domain/repositories.ts';
 import type { Confirmation } from '#main/shared/infrastructure/confirmation-dialog.ts';
 import type { SystemGateway } from '#main/shared/infrastructure/system.ts';
 import type { SkillFinderDependencies } from '#main/skills/application/find-core-skills.ts';
@@ -175,12 +180,22 @@ export async function deleteProject(dependencies: ProjectDependencies, projectId
   });
   if (!isConfirmed) return false;
 
-  const uncommittedFiles = await dependencies.worktrees.fetchUncommittedFiles(project.worktreePath);
-  const isForced = uncommittedFiles.length > 0;
-  if (isForced) {
+  const repoPath = findProjectRepository(dependencies.settings.fetch(), project).path;
+  const worktreeState = await dependencies.worktrees.fetchWorktreeState({ repoPath, worktreePath: project.worktreePath });
+  let isForced = false;
+  if (worktreeState.kind === 'not-a-worktree') {
+    const isUntrackedConfirmed = await dependencies.confirmation.confirm({
+      message: text('projects.deleteProject.untrackedConfirm'),
+      details: [text('projects.deleteProject.untrackedDetails', { folder: project.worktreePath })],
+      confirmLabel: text('projects.deleteProject.deleteUntracked'),
+    });
+    if (!isUntrackedConfirmed) return false;
+    isForced = true;
+  } else if (worktreeState.kind === 'worktree' && worktreeState.uncommittedFiles.length > 0) {
+    isForced = true;
     const isLossConfirmed = await dependencies.confirmation.confirm({
-      message: text('projects.deleteProject.uncommittedConfirm', { count: uncommittedFiles.length }),
-      details: [text('projects.deleteProject.lostChanges'), rawText(uncommittedFiles.slice(0, MAX_LISTED_FILES).join('\n'))],
+      message: text('projects.deleteProject.uncommittedConfirm', { count: worktreeState.uncommittedFiles.length }),
+      details: [text('projects.deleteProject.lostChanges'), rawText(worktreeState.uncommittedFiles.slice(0, MAX_LISTED_FILES).join('\n'))],
       confirmLabel: text('projects.deleteProject.deleteAndLose'),
     });
     if (!isLossConfirmed) return false;

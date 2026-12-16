@@ -368,22 +368,50 @@ describe('deleteFolder', () => {
     assert.deepEqual(setup.dependencies.projects.fetchAll(), [outsideProject, bugProject]);
   });
 
-  it('deletes the other projects when git cannot read a worktree, and reports that one', async () => {
+  it('warns and deletes projects whose folders are no longer git worktrees', async () => {
     const setup = setUpFolderDeletion([true]);
-    const { paths, pathsProjects, bugProject, outsideProject } = addFolderTree(setup);
-    fs.rmSync(path.join(bugProject.worktreePath, '.git'));
+    const { paths, pathsProjects, bugProject, outsideProject, otherFolder } = addFolderTree(setup);
+    const [firstPathsProject] = pathsProjects as [Project, Project];
+    fs.rmSync(path.join(setup.repoPath, '.git', 'worktrees', path.basename(bugProject.worktreePath)), { recursive: true, force: true });
+    fs.rmSync(path.join(firstPathsProject.worktreePath, '.git'));
 
     const deletion = await deleteFolder(setup.dependencies, paths.id);
 
-    assert.deepEqual(
-      deletion?.failures.map(({ projectId, explanation }) => ({ projectId, explanation })),
-      [{ projectId: bugProject.id, explanation: null }],
+    assert.equal(setup.dependencies.confirmation.requests[0]?.confirmLabel?.key, 'projects.deleteFolder.deleteAnyway');
+    assert.ok(
+      setup.dependencies.confirmation.requests[0]?.details?.some(
+        (detail) => 'key' in detail && detail.key === 'projects.deleteFolder.untrackedProjects',
+      ),
     );
-    assert.deepEqual(
-      pathsProjects.map((project) => fs.existsSync(project.worktreePath)),
-      [false, false],
-    );
-    assert.deepEqual(setup.dependencies.projects.fetchAll(), [outsideProject, bugProject]);
+    assert.deepEqual(deletion, { projects: [outsideProject], folders: [otherFolder], failures: [] });
+    assert.equal(fs.existsSync(bugProject.worktreePath), false);
+    assert.equal(fs.existsSync(firstPathsProject.worktreePath), false);
+  });
+
+  it('deletes the other projects when a project folder cannot be removed, and reports the git error and blocking file', async () => {
+    const setup = setUpFolderDeletion([true]);
+    const { paths, pathsProjects, bugProject, outsideProject } = addFolderTree(setup);
+    const blockedDir = path.join(bugProject.worktreePath, 'src');
+    const blockedFile = path.join(blockedDir, 'invite.ts');
+    fs.chmodSync(blockedDir, 0o555);
+    try {
+      const deletion = await deleteFolder(setup.dependencies, paths.id);
+
+      assert.deepEqual(
+        deletion?.failures.map(({ projectId, explanation }) => ({ projectId, explanation })),
+        [{ projectId: bugProject.id, explanation: null }],
+      );
+      assert.equal(deletion?.failures[0]?.error.key, 'errors.git.worktreeRemovalBlocked');
+      assert.match(String(deletion?.failures[0]?.error.params.gitError), /failed to delete/i);
+      assert.equal(deletion?.failures[0]?.error.params.file, blockedFile);
+      assert.deepEqual(
+        pathsProjects.map((project) => fs.existsSync(project.worktreePath)),
+        [false, false],
+      );
+      assert.deepEqual(setup.dependencies.projects.fetchAll(), [outsideProject, bugProject]);
+    } finally {
+      if (fs.existsSync(blockedDir)) fs.chmodSync(blockedDir, 0o755);
+    }
   });
 
   it('deletes nothing when the user cancels', async () => {

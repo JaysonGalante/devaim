@@ -152,4 +152,102 @@ describe('tracked branches workflow', () => {
     assert.equal(fs.existsSync(sideWt), true);
     assert.equal(fs.existsSync(firstRepo.repoPath), true);
   });
+
+  it('warns and deletes an extra branch folder whose .git/worktrees metadata was removed, keeping branches with unpushed commits', async () => {
+    const root = createTemporaryDirectory();
+    const repo = createDemoRepository(root);
+    const settings = createTestSettings(root, { repoPath: repo.repoPath, worktreeDir: repo.worktreeDir, baseBranch: 'dev' });
+    const git = createGitCli();
+    const primaryWt = path.join(repo.worktreeDir, 'primary');
+    const orphanedPushedWt = path.join(repo.worktreeDir, 'orphaned-pushed');
+    const orphanedUnpushedWt = path.join(repo.worktreeDir, 'orphaned-unpushed');
+    await git.createWorktree({ repoPath: repo.repoPath, worktreePath: primaryWt, branch: 'dev-primary', baseBranch: 'dev' });
+    await git.createWorktree({ repoPath: repo.repoPath, worktreePath: orphanedPushedWt, branch: 'dev-orphaned-pushed', baseBranch: 'dev' });
+    await git.createWorktree({
+      repoPath: repo.repoPath,
+      worktreePath: orphanedUnpushedWt,
+      branch: 'dev-orphaned-unpushed',
+      baseBranch: 'dev',
+    });
+
+    // Add a local unpushed commit on dev-orphaned-unpushed before removing its worktree metadata
+    fs.writeFileSync(path.join(orphanedUnpushedWt, 'local.txt'), 'unpushed\n');
+    runGit(orphanedUnpushedWt, 'add', 'local.txt');
+    runGit(orphanedUnpushedWt, 'commit', '-qm', 'Local work');
+
+    fs.rmSync(path.join(repo.repoPath, '.git', 'worktrees', 'orphaned-pushed'), { recursive: true, force: true });
+    fs.rmSync(path.join(repo.repoPath, '.git', 'worktrees', 'orphaned-unpushed'), { recursive: true, force: true });
+
+    const projects = createTestCollection<Project>(root, 'project');
+    const project = generateProject({
+      id: 'p-orphaned',
+      repositoryId: settings.fetch().defaultRepositoryId,
+      branch: 'dev-primary',
+      worktreePath: primaryWt,
+      branches: [
+        { branch: 'dev-orphaned-pushed', worktreePath: orphanedPushedWt, repositoryId: settings.fetch().defaultRepositoryId },
+        { branch: 'dev-orphaned-unpushed', worktreePath: orphanedUnpushedWt, repositoryId: settings.fetch().defaultRepositoryId },
+      ],
+    });
+    projects.insert(project);
+
+    const system = {
+      fileExists: (filePath: string) => fs.existsSync(filePath),
+      realPath: (filePath: string) => (fs.existsSync(filePath) ? fs.realpathSync(filePath) : path.resolve(filePath)),
+    };
+    const confirmation = createScriptedConfirmation([true]);
+    const cleanup = await offerExtraBranchesCleanup({ settings, projects, worktrees: git, system, confirmation }, project);
+
+    assert.equal(confirmation.requests[0]?.message.key, 'projects.branches.deleteUntrackedExtrasConfirmMany');
+    assert.deepEqual(cleanup.deletedPaths.sort(), [orphanedPushedWt, orphanedUnpushedWt].sort());
+    assert.equal(fs.existsSync(orphanedPushedWt), false);
+    assert.equal(fs.existsSync(orphanedUnpushedWt), false);
+    assert.equal(runGit(repo.repoPath, 'branch', '--list', 'dev-orphaned-pushed').trim(), '');
+    assert.equal(runGit(repo.repoPath, 'branch', '--list', 'dev-orphaned-unpushed').trim(), 'dev-orphaned-unpushed');
+  });
+
+  it('reports the git error and blocking file when deleting an extra branch worktree is blocked', async () => {
+    const root = createTemporaryDirectory();
+    const repo = createDemoRepository(root);
+    const settings = createTestSettings(root, { repoPath: repo.repoPath, worktreeDir: repo.worktreeDir, baseBranch: 'dev' });
+    const git = createGitCli();
+    const primaryWt = path.join(repo.worktreeDir, 'primary');
+    const blockedWt = path.join(repo.worktreeDir, 'blocked-extra');
+    await git.createWorktree({ repoPath: repo.repoPath, worktreePath: primaryWt, branch: 'dev-primary', baseBranch: 'dev' });
+    await git.createWorktree({ repoPath: repo.repoPath, worktreePath: blockedWt, branch: 'dev-blocked-extra', baseBranch: 'dev' });
+
+    const projects = createTestCollection<Project>(root, 'project');
+    const project = generateProject({
+      id: 'p-blocked',
+      repositoryId: settings.fetch().defaultRepositoryId,
+      branch: 'dev-primary',
+      worktreePath: primaryWt,
+      branches: [{ branch: 'dev-blocked-extra', worktreePath: blockedWt, repositoryId: settings.fetch().defaultRepositoryId }],
+    });
+    projects.insert(project);
+
+    const system = {
+      fileExists: (filePath: string) => fs.existsSync(filePath),
+      realPath: (filePath: string) => (fs.existsSync(filePath) ? fs.realpathSync(filePath) : path.resolve(filePath)),
+    };
+    const blockedDir = path.join(blockedWt, 'src');
+    const blockedFile = path.join(blockedDir, 'invite.ts');
+    fs.chmodSync(blockedDir, 0o555);
+    try {
+      const cleanup = await offerExtraBranchesCleanup(
+        { settings, projects, worktrees: git, system, confirmation: createScriptedConfirmation([true]) },
+        project,
+      );
+
+      assert.deepEqual(cleanup.deletedPaths, []);
+      assert.equal(cleanup.keptReasons.length, 1);
+      assert.equal(cleanup.keptReasons[0]?.key, 'projects.branches.keptDeleteFailed');
+      const errorParam = cleanup.keptReasons[0]?.params.error as { key: string; params: Record<string, unknown> };
+      assert.equal(errorParam.key, 'errors.git.worktreeRemovalBlocked');
+      assert.equal(errorParam.params.file, blockedFile);
+      assert.match(String(errorParam.params.gitError), /failed to delete/i);
+    } finally {
+      if (fs.existsSync(blockedDir)) fs.chmodSync(blockedDir, 0o755);
+    }
+  });
 });

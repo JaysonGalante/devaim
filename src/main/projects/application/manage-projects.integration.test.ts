@@ -5,6 +5,7 @@ import { after, describe, it } from 'node:test';
 import { createGitCli } from '#main/integrations/git-cli.ts';
 import { createGithubCli } from '#main/integrations/github-cli.ts';
 import { createTrelloClient } from '#main/integrations/trello-client.ts';
+import { runCommand } from '#main/shared/infrastructure/run-command.ts';
 import { createSystemGateway } from '#main/shared/infrastructure/system.ts';
 import type { TaskProcessRunner } from '#main/scheduling/application/scheduled-tasks.ts';
 import type { Project, ProjectFolder, ScheduledTask, TaskStopCause } from '#shared/contract';
@@ -346,6 +347,78 @@ describe('deleteProject', () => {
       assert.equal(dependencies.confirmation.requests[1]?.message.key, 'projects.deleteProject.uncommittedConfirm');
     },
   );
+
+  itParam(
+    'deletes a project whose .git/worktrees metadata was removed only after confirming the untracked warning (second answer: ${value.secondAnswer})',
+    [{ secondAnswer: false }, { secondAnswer: true }],
+    async ({ secondAnswer }) => {
+      const { dependencies, repoPath } = await setUpProjects([true, secondAnswer]);
+      const project = await createProject(dependencies, generateProjectDraft());
+      const worktreeName = path.basename(project.worktreePath);
+      fs.rmSync(path.join(repoPath, '.git', 'worktrees', worktreeName), { recursive: true, force: true });
+
+      const isDeleted = await deleteProject(dependencies, project.id);
+
+      assert.equal(isDeleted, secondAnswer);
+      assert.equal(dependencies.confirmation.requests[1]?.message.key, 'projects.deleteProject.untrackedConfirm');
+      assert.equal(fs.existsSync(project.worktreePath), !secondAnswer);
+      assert.equal(dependencies.projects.fetchAll().length, secondAnswer ? 0 : 1);
+      assert.match(runGit(repoPath, 'branch', '--list', project.branch), new RegExp(project.branch));
+    },
+  );
+
+  it('finishes removing the folder and removes the project when git worktree remove fails partway', async () => {
+    const { dependencies, repoPath } = await setUpProjects([true]);
+    const project = await createProject(dependencies, generateProjectDraft());
+    const worktreeName = path.basename(project.worktreePath);
+    const realGit = (cwd: string, args: string[]) => runCommand('git', args, { cwd });
+    dependencies.worktrees = createGitCli({
+      async runGit(cwd, args) {
+        if (args[0] === 'worktree' && args[1] === 'remove') {
+          fs.rmSync(path.join(repoPath, '.git', 'worktrees', worktreeName), { recursive: true, force: true });
+          fs.rmSync(path.join(project.worktreePath, 'src', 'invite.ts'), { force: true });
+          throw new Error(`error: failed to delete '${project.worktreePath}': Directory not empty`);
+        }
+        return realGit(cwd, args);
+      },
+    });
+
+    const isDeleted = await deleteProject(dependencies, project.id);
+
+    assert.equal(isDeleted, true);
+    assert.equal(fs.existsSync(project.worktreePath), false);
+    assert.deepEqual(dependencies.projects.fetchAll(), []);
+    assert.equal(runGit(repoPath, 'worktree', 'list').includes(worktreeName), false);
+  });
+
+  it('shows the git error and blocking file when a partial failure still cannot be removed, then succeeds on retry', async () => {
+    const { dependencies, repoPath } = await setUpProjects([true, true, true]);
+    const project = await createProject(dependencies, generateProjectDraft());
+    const blockedDir = path.join(project.worktreePath, 'src');
+    const blockedFile = path.join(blockedDir, 'invite.ts');
+    fs.chmodSync(blockedDir, 0o555);
+    try {
+      const error = await deleteProject(dependencies, project.id).catch((caught: unknown) => caught);
+
+      assert.ok(error instanceof UserFacingError);
+      assert.equal(error.text.key, 'errors.git.worktreeRemovalBlocked');
+      assert.match(String(error.text.params.gitError), /failed to delete/i);
+      assert.equal(error.text.params.file, blockedFile);
+      assert.deepEqual(dependencies.projects.fetchAll(), [project]);
+      assert.equal(dependencies.devaimWatcher.watchedProjectIds.has(project.id), true);
+
+      fs.chmodSync(blockedDir, 0o755);
+      const retried = await deleteProject(dependencies, project.id);
+
+      assert.equal(retried, true);
+      assert.equal(dependencies.confirmation.requests[2]?.message.key, 'projects.deleteProject.untrackedConfirm');
+      assert.equal(fs.existsSync(project.worktreePath), false);
+      assert.deepEqual(dependencies.projects.fetchAll(), []);
+      assert.match(runGit(repoPath, 'branch', '--list', project.branch), new RegExp(project.branch));
+    } finally {
+      if (fs.existsSync(blockedDir)) fs.chmodSync(blockedDir, 0o755);
+    }
+  });
 });
 
 function startRecordedRun(taskProcesses: TaskProcessRunner, { taskId, cwd }: { taskId: string; cwd: string }) {

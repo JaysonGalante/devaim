@@ -59,7 +59,61 @@ describe('createPtySessions', () => {
 
     assert.deepEqual({ hasExited, isBeforeTheGrace: closingMs < STOP_GRACE_MS }, { hasExited: true, isBeforeTheGrace: true });
   });
+
+  it('stops detached child processes even after their terminal exited on its own', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const terminals = createPtySessions();
+    after(() => terminals.close());
+    const childPid = await startDetachedChildAndExitTerminal(terminals, 'project-detached:agent');
+    after(() => killSurvivors([childPid]));
+
+    assert.equal(isProcessAlive(childPid), true);
+    assert.equal(terminals.isRunning('project-detached:agent'), false);
+
+    await terminals.stopWithPrefix('project-detached:');
+
+    assert.equal(isProcessAlive(childPid), false);
+  });
+
+  it('awaits an already-in-flight stop when stopWithPrefix runs for the same project', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const terminals = createPtySessions();
+    after(() => terminals.close());
+    const command = `trap '' HUP TERM; sh -c 'trap "" HUP TERM; printf "started %s %s\\n" $PPID $$; exec sleep 60'\r`;
+    const processIds = await startHangupProofShell(terminals, command);
+    after(() => killSurvivors(processIds));
+
+    const firstStop = terminals.stop(SHELL_SESSION_ID);
+    await terminals.stopWithPrefix('project:');
+    await firstStop;
+
+    assert.deepEqual(processIds.filter(isProcessAlive), []);
+  });
 });
+
+async function startDetachedChildAndExitTerminal(terminals: ReturnType<typeof createPtySessions>, sessionId: string): Promise<number> {
+  const childStarted = Promise.withResolvers<number>();
+  const terminalExited = Promise.withResolvers<void>();
+  let output = '';
+  const script = [
+    'const { spawn } = require("node:child_process");',
+    'const child = spawn(process.execPath, ["-e", "process.on(\\"SIGHUP\\", () => {}); setInterval(() => {}, 1000)"], { detached: true, stdio: "ignore" });',
+    'child.unref();',
+    'console.log("detached " + child.pid);',
+  ].join(' ');
+  terminals.start(
+    sessionId,
+    { command: process.execPath, args: ['-e', script], cwd: os.tmpdir(), cols: 80, rows: 24 },
+    {
+      onData: (_launchId, data) => {
+        output += data;
+        const match = /detached (\d+)/.exec(output);
+        if (match) childStarted.resolve(Number(match[1]));
+      },
+      onExit: () => terminalExited.resolve(),
+    },
+  );
+  const [childPid] = await Promise.all([childStarted.promise, terminalExited.promise]);
+  return childPid;
+}
 
 async function startHangupProofShell(terminals: ReturnType<typeof createPtySessions>, command: string) {
   const started = Promise.withResolvers<number[]>();

@@ -3,7 +3,8 @@ import type { WorktreeGateway } from './ports.ts';
 
 export type WorktreeSafetyGateway = Required<
   Pick<WorktreeGateway, 'fetchUncommittedFiles' | 'fetchWorktreeLock' | 'countUnpushedCommits' | 'fetchWorktreeBranch'>
->;
+> &
+  Partial<Pick<WorktreeGateway, 'fetchWorktreeState'>>;
 
 export interface WorktreeSafetyResult {
   isSafe: boolean;
@@ -15,6 +16,16 @@ export async function evaluateWorktreeSafety(
   worktrees: WorktreeSafetyGateway,
   { repoPath, worktreePath, branch }: { repoPath: string; worktreePath: string; branch: string },
 ): Promise<WorktreeSafetyResult> {
+  if (worktrees.fetchWorktreeState) {
+    const state = await worktrees.fetchWorktreeState({ repoPath, worktreePath });
+    if (state.kind === 'not-a-worktree') {
+      return {
+        isSafe: false,
+        reason: text('projects.moveProject.keptUntracked'),
+        cause: text('projects.branches.causeUntracked'),
+      };
+    }
+  }
   const lock = await worktrees.fetchWorktreeLock({ repoPath, worktreePath });
   if (lock) {
     return {

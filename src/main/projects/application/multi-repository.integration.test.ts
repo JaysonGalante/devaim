@@ -221,6 +221,9 @@ function setUpTwoRepositories(directory: string) {
       async fetchUncommittedFiles() {
         return [];
       },
+      async fetchWorktreeState() {
+        return { kind: 'worktree' as const, uncommittedFiles: [] };
+      },
       async deleteWorktree(input: { repoPath: string; worktreePath: string; isForced: boolean }) {
         deletedWorktrees.push(input);
       },

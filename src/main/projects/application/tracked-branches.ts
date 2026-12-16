@@ -1,10 +1,12 @@
+import path from 'node:path';
 import { AGENT_EVENT_FILE, AGENT_LOCATION_FILE, isMainAgentEvent, parseAgentEvent } from '#main/agents/domain/agent-event.ts';
 import type { SettingsStore } from '#main/settings/application/ports.ts';
-import { findProjectRepository } from '#main/settings/domain/repositories.ts';
+import { findProjectRepository, findRepositoryById } from '#main/settings/domain/repositories.ts';
 import type { Confirmation } from '#main/shared/infrastructure/confirmation-dialog.ts';
 import type { SystemGateway } from '#main/shared/infrastructure/system.ts';
 import type { DevaimEvents, DevaimFileChange, Project, Repository, TrackedBranch } from '#shared/contract';
-import { type TranslatableText, rawText, text } from '#shared/i18n/text.ts';
+import { describeError } from '#shared/errors.ts';
+import { type Text, type TranslatableText, rawText, text } from '#shared/i18n/text.ts';
 import {
   BRANCHES_FILE,
   markActiveWorktree,
@@ -137,22 +139,53 @@ export async function offerExtraBranchesCleanup(
       .map((candidate) => canonicalPath(candidate.worktreePath, dependencies.system)),
   );
 
-  const safeTargets: Array<{ repoPath: string; worktreePath: string; branch: string }> = [];
+  const protectedPaths = [primaryKey, ...repoRootPaths, ...otherProjectPaths];
+
+  const safeTargets: Array<{ repoPath: string; worktreePath: string; branch: string; isUntracked: false }> = [];
+  const untrackedTargets: Array<{ repoPath: string; worktreePath: string; branch: string; isUntracked: true }> = [];
   const keptReasons: TranslatableText[] = [];
 
   for (const extra of extras) {
     const extraKey = canonicalPath(extra.worktreePath, dependencies.system);
-    if (repoRootPaths.has(extraKey) || otherProjectPaths.has(extraKey)) {
+    if (
+      repoRootPaths.has(extraKey) ||
+      otherProjectPaths.has(extraKey) ||
+      protectedPaths.some((protectedPath) => isInsideDirectory(protectedPath, extraKey))
+    ) {
       keptReasons.push(text('projects.branches.keptProtected', { branch: extra.branch }));
       continue;
     }
     const inspected = await dependencies.worktrees.inspectWorktree?.(extra.worktreePath).catch(() => null);
     if (!inspected) {
-      keptReasons.push(text('projects.branches.keptUnverified', { branch: extra.branch }));
+      const candidateRepo = findRepositoryById(settings, extra.repositoryId);
+      if (!candidateRepo) {
+        keptReasons.push(text('projects.branches.keptUnverified', { branch: extra.branch }));
+        continue;
+      }
+      if (extra.branch === candidateRepo.baseBranch) {
+        keptReasons.push(text('projects.branches.keptProtected', { branch: extra.branch }));
+        continue;
+      }
+      const isInsideWorktreeDir = isInsideDirectory(extraKey, canonicalPath(candidateRepo.worktreeDir, dependencies.system));
+      const state = isInsideWorktreeDir
+        ? await dependencies.worktrees
+            .fetchWorktreeState?.({ repoPath: candidateRepo.path, worktreePath: extra.worktreePath })
+            .catch(() => null)
+        : null;
+      if (state?.kind === 'not-a-worktree') {
+        untrackedTargets.push({
+          repoPath: candidateRepo.path,
+          worktreePath: extra.worktreePath,
+          branch: extra.branch,
+          isUntracked: true,
+        });
+      } else {
+        keptReasons.push(text('projects.branches.keptUnverified', { branch: extra.branch }));
+      }
       continue;
     }
     const matchedRepo = findMatchingRepository(settings.repositories, inspected.repoPath, dependencies.system);
-    if (!matchedRepo || inspected.branch === matchedRepo.baseBranch) {
+    if (!matchedRepo || inspected.branch === matchedRepo.baseBranch || extra.branch === matchedRepo.baseBranch) {
       keptReasons.push(text('projects.branches.keptProtected', { branch: extra.branch }));
       continue;
     }
@@ -165,6 +198,21 @@ export async function offerExtraBranchesCleanup(
       keptReasons.push(text('projects.branches.keptUnverified', { branch: extra.branch }));
       continue;
     }
+    const worktreeState = await dependencies.worktrees
+      .fetchWorktreeState?.({ repoPath: matchedRepo.path, worktreePath: extra.worktreePath })
+      .catch(() => null);
+    if (
+      worktreeState?.kind === 'not-a-worktree' &&
+      isInsideDirectory(extraKey, canonicalPath(matchedRepo.worktreeDir, dependencies.system))
+    ) {
+      untrackedTargets.push({
+        repoPath: matchedRepo.path,
+        worktreePath: extra.worktreePath,
+        branch: inspected.branch,
+        isUntracked: true,
+      });
+      continue;
+    }
     try {
       const safety = await evaluateWorktreeSafety(
         {
@@ -172,11 +220,12 @@ export async function offerExtraBranchesCleanup(
           fetchWorktreeLock: dependencies.worktrees.fetchWorktreeLock,
           countUnpushedCommits: dependencies.worktrees.countUnpushedCommits,
           fetchWorktreeBranch: dependencies.worktrees.fetchWorktreeBranch,
+          fetchWorktreeState: dependencies.worktrees.fetchWorktreeState,
         },
         { repoPath: matchedRepo.path, worktreePath: extra.worktreePath, branch: inspected.branch },
       );
       if (safety.isSafe) {
-        safeTargets.push({ repoPath: matchedRepo.path, worktreePath: extra.worktreePath, branch: inspected.branch });
+        safeTargets.push({ repoPath: matchedRepo.path, worktreePath: extra.worktreePath, branch: inspected.branch, isUntracked: false });
       } else if (safety.cause) {
         keptReasons.push(text('projects.branches.keptWithReason', { branch: inspected.branch, reason: safety.cause }));
       }
@@ -185,31 +234,84 @@ export async function offerExtraBranchesCleanup(
     }
   }
 
-  if (safeTargets.length === 0) return { deletedPaths: [], keptReasons };
+  const allTargets = [...safeTargets, ...untrackedTargets];
+  if (allTargets.length === 0) return { deletedPaths: [], keptReasons };
 
-  const branchList = safeTargets.map((target) => `${target.branch} (${target.worktreePath})`).join('\n');
-  const isConfirmed = await dependencies.confirmation.confirm({
-    message:
-      safeTargets.length === 1
-        ? text('projects.branches.deleteExtrasConfirmOne')
-        : text('projects.branches.deleteExtrasConfirmMany', { count: safeTargets.length }),
-    details: [text('projects.branches.deleteExtrasDetails'), rawText(branchList), ...keptReasons],
-    confirmLabel: text('projects.branches.deleteExtras'),
-  });
+  const isConfirmed = await dependencies.confirmation.confirm(
+    buildExtraBranchesConfirmation({ safeTargets, untrackedTargets, keptReasons }),
+  );
   if (!isConfirmed) return { deletedPaths: [], keptReasons };
 
   const deletedPaths: string[] = [];
-  for (const target of safeTargets) {
+  for (const target of allTargets) {
     try {
-      await dependencies.worktrees.deleteWorktree({ repoPath: target.repoPath, worktreePath: target.worktreePath, isForced: false });
-      await dependencies.worktrees.deleteBranch?.({ repoPath: target.repoPath, branch: target.branch });
+      await dependencies.worktrees.deleteWorktree({
+        repoPath: target.repoPath,
+        worktreePath: target.worktreePath,
+        isForced: target.isUntracked,
+      });
       deletedPaths.push(target.worktreePath);
+      if (!target.isUntracked) {
+        await dependencies.worktrees.deleteBranch?.({ repoPath: target.repoPath, branch: target.branch });
+      } else if (dependencies.worktrees.countUnpushedCommits) {
+        const unpushed = await dependencies.worktrees.countUnpushedCommits({ repoPath: target.repoPath, branch: target.branch });
+        if (unpushed === 0) await dependencies.worktrees.deleteBranch?.({ repoPath: target.repoPath, branch: target.branch });
+      }
     } catch (error) {
-      const detail = error instanceof Error ? error.message : String(error);
-      keptReasons.push(text('projects.branches.keptDeleteFailed', { branch: target.branch, error: detail }));
+      keptReasons.push(text('projects.branches.keptDeleteFailed', { branch: target.branch, error: describeError(error) }));
     }
   }
   return { deletedPaths, keptReasons };
+}
+
+function buildExtraBranchesConfirmation({
+  safeTargets,
+  untrackedTargets,
+  keptReasons,
+}: {
+  safeTargets: Array<{ worktreePath: string; branch: string }>;
+  untrackedTargets: Array<{ worktreePath: string; branch: string }>;
+  keptReasons: TranslatableText[];
+}) {
+  const formatList = (targets: Array<{ worktreePath: string; branch: string }>) =>
+    targets.map((target) => `${target.branch} (${target.worktreePath})`).join('\n');
+  const untrackedDetailsHeader =
+    untrackedTargets.length === 1
+      ? text('projects.branches.deleteUntrackedExtraDetails')
+      : text('projects.branches.deleteUntrackedExtrasDetails');
+
+  if (safeTargets.length === 0) {
+    return {
+      message:
+        untrackedTargets.length === 1
+          ? text('projects.branches.deleteUntrackedExtrasConfirmOne')
+          : text('projects.branches.deleteUntrackedExtrasConfirmMany', { count: untrackedTargets.length }),
+      details: [untrackedDetailsHeader, rawText(formatList(untrackedTargets)), ...keptReasons],
+      confirmLabel:
+        untrackedTargets.length === 1 ? text('projects.branches.deleteUntrackedExtra') : text('projects.branches.deleteUntrackedExtras'),
+    };
+  }
+
+  const totalCount = safeTargets.length + untrackedTargets.length;
+  const details: Text[] = [
+    text('projects.branches.deleteExtrasDetails'),
+    rawText(formatList(safeTargets)),
+    ...(untrackedTargets.length > 0 ? [untrackedDetailsHeader, rawText(formatList(untrackedTargets))] : []),
+    ...keptReasons,
+  ];
+  return {
+    message:
+      totalCount === 1
+        ? text('projects.branches.deleteExtrasConfirmOne')
+        : text('projects.branches.deleteExtrasConfirmMany', { count: totalCount }),
+    details,
+    confirmLabel: text('projects.branches.deleteExtras'),
+  };
+}
+
+function isInsideDirectory(targetPath: string, directoryPath: string): boolean {
+  const relative = path.relative(directoryPath, targetPath);
+  return relative !== '' && !relative.startsWith('..') && !path.isAbsolute(relative);
 }
 
 function canonicalPath(filePath: string, system?: Pick<SystemGateway, 'realPath'>): string {
