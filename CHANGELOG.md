@@ -4,6 +4,8 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-16
+
 ### Added
 
 - Projects now track every extra branch and worktree created by the agent, via `.devaim/branches.json` (documented in the agent instructions) and OpenCode `session.moved` events (marking where the agent works while keeping the project's main folder). **Git tree** shows all tracked branches (stacked or side by side, local or pushed, across any configured repository) with pull request/review states, flags gone worktrees with a **Remove from list** action, **Changes** adds a **Branch** picker, and **Delete**/**Move** offer to clean up safe extra worktrees and branches.
@@ -98,6 +100,7 @@ First release.
 - Help pages with walkthroughs and screenshots, in the app and in `docs/help`.
 - A macOS DMG for Apple silicon. It is not signed or notarized yet.
 
+[0.4.0]: ../../releases/tag/v0.4.0
 [0.3.0]: ../../releases/tag/v0.3.0
 [0.2.0]: ../../releases/tag/v0.2.0
 [0.1.0]: ../../releases/tag/v0.1.0
