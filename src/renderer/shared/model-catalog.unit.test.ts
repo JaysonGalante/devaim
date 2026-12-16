@@ -1,19 +1,14 @@
-import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
-import type { ModelList } from '#shared/contract';
+import { describe, expect, it } from 'vitest';
+import type { DevaimApi, ModelList } from '#shared/contract';
 
 const pendingListings: Array<PromiseWithResolvers<ModelList>> = [];
-Object.assign(globalThis, {
-  window: {
-    devaim: {
-      listModels: () => {
-        const listing = Promise.withResolvers<ModelList>();
-        pendingListings.push(listing);
-        return listing.promise;
-      },
-    },
+window.devaim = {
+  listModels: () => {
+    const listing = Promise.withResolvers<ModelList>();
+    pendingListings.push(listing);
+    return listing.promise;
   },
-});
+} as unknown as DevaimApi;
 const { fetchModels, onModelsChanged } = await import('./model-catalog.ts');
 
 describe('fetchModels', () => {
@@ -30,7 +25,7 @@ describe('fetchModels', () => {
     olderListing?.resolve(buildModelList(['anthropic/claude-opus-5-5', 'openai/gpt-5']));
     await olderRefresh;
 
-    assert.deepEqual(receivedLists, [newerList]);
+    expect(receivedLists).toEqual([newerList]);
   });
 
   it('passes on the providers turned off when OpenCode lists no model, and asks again next time', async () => {
@@ -49,7 +44,7 @@ describe('fetchModels', () => {
 
     fetchModels();
 
-    assert.deepEqual({ receivedLists, newListingCount: pendingListings.length }, { receivedLists: [unlistedList], newListingCount: 1 });
+    expect({ receivedLists, newListingCount: pendingListings.length }).toEqual({ receivedLists: [unlistedList], newListingCount: 1 });
   });
 });
 

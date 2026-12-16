@@ -58,8 +58,9 @@ npm install          # also makes the node-pty helper executable and installs th
 npm run dev          # opens the app with hot reload of the window, preload reload and main restart
 npm start            # builds the production bundle, then opens the app
 npm run build        # builds the main process, preload and window into out/
-npm run typecheck    # strict TypeScript, no emit
-npm test             # unit and integration tests
+npm run typecheck    # strict TypeScript + Vue templates (vue-tsc --noEmit)
+npm run lint         # ESLint for Vue, strict TypeScript, and renderer DDD boundaries
+npm test             # Node unit/integration tests and Vitest renderer tests
 npm run test:e2e     # end-to-end tests in Electron, on demo data, with hidden windows
 DEVAIM_E2E_HEADED=1 npm run test:e2e   # the same, with the windows shown
 npm run format       # Prettier
@@ -93,7 +94,22 @@ src/
     interface/         maps each IPC call to its use case
     composition-root.ts
   preload/             exposes the contract to the window, generated from its method lists
-  renderer/            the window, in plain TypeScript and DOM, one folder per feature
+  renderer/            the window, moving incrementally to Vue 3 (Composition API) with DDD (#133)
+    main.ts            composition root: creates the Vue app, installs Router, Vue Query and Pinia,
+                       and wires each context port to its adapter
+    app/               App.vue, the shell layout, hash-history routes, and the global error handler
+    <context>/         bounded contexts matching src/main (projects, agents, git, reviews, scheduling,
+                       settings, skills, memories, notifications, issues, terminals…)
+      index.ts         public API of the context: the only entry point other contexts import
+      domain/          pure TypeScript rules and value objects (no Vue, Pinia, Vue Query or I/O)
+      application/     ports.ts, queries.ts (Vue Query keys & invalidation), Pinia setup stores,
+                       and one use-*.ts composable per use case
+      infrastructure/  thin adapters calling window.devaim and subscribing to main-process events
+      ui/              *View.vue route/panel containers and presentational *.vue components
+    shared/
+      ui/              accessible design-system primitives (Base*) built on design tokens
+      widgets/         third-party DOM wrappers (xterm, Milkdown) mounted/disposed via lifecycle hooks
+      i18n/            Vue i18n wrapper turning text keys into rendered words
 ```
 
 - **One contract.** `src/shared/contract/devaim-api.ts` lists every call. The main process, the preload and the window all type-check against it, so a call cannot drift.
@@ -103,8 +119,41 @@ src/
 - **Imports by alias.** An import that leaves its context uses an alias from `package.json`: `#shared/*` (the code both processes share), `#main/*`, `#renderer/*`, `#docs/*`, `#test-support/*` and `#e2e-support/*`. An import inside a context stays relative.
   - A context is a folder directly under `src/main`, `src/renderer` or `scripts`. `src/shared`, `src/preload`, `test/support` and `test/e2e/support` are one context each. The files at the root of `src/main` and `src/renderer` import downward with `./`.
   - Outside `src/shared`, the IPC contract is imported from its one entry point, `#shared/contract`. `#shared/contract/<file>` does not resolve.
-  - From another context, import its `domain/` and `application/`. Only the composition root wires the `infrastructure/` folders of the contexts and `integrations/`. `#main/shared` is open to every context.
-  - `src/architecture.unit.test.ts` checks these rules.
+  - From another context in `src/main`, import its `domain/` and `application/`. Only the composition root wires the `infrastructure/` folders of the contexts and `integrations/`. `#main/shared` is open to every context.
+  - In `src/renderer`, migrated contexts import other contexts only through `<context>/index.ts`, dependencies point inward (`ui` → `application` → `domain`, with `infrastructure` implementing `application/ports.ts`), and only `src/renderer/main.ts` imports `infrastructure/`.
+  - `eslint.config.js` (`eslint-plugin-boundaries`, `eslint-plugin-vue`, `typescript-eslint`) and `src/architecture.unit.test.ts` enforce these rules.
+
+### Window architecture (Vue 3 + DDD)
+
+The window is moving screen by screen to **Vue 3 (`<script setup lang="ts">`)** with compile-time templates and the runtime-only Vue build so the strict `script-src 'self'` Content Security Policy stays without `unsafe-eval`.
+
+#### Where state lives
+
+| State                              | Tool                                          | Examples                                                           |
+| ---------------------------------- | --------------------------------------------- | ------------------------------------------------------------------ |
+| Data owned by the main process     | TanStack Vue Query (`application/queries.ts`) | Projects, folders, settings, repositories, reviews, models         |
+| Window state shared across screens | Pinia setup store (`defineStore('id', ...)`)  | Selected project/tab id, collapsed folders, open notification tray |
+| State local to one component       | `ref` / `reactive` or `defineModel`           | Dialog form fields, hover, open menu                               |
+| Navigation state                   | Vue Router (`createWebHashHistory()`)         | Active project, settings section, help page                        |
+
+Pinia stores never duplicate server state: they hold IDs and UI state, expose `readonly` state plus getters and actions, and read main-process data through Vue Query.
+
+#### Conventions
+
+- **Single-file components**: `<script setup lang="ts">`, then `<template>`, then `<style scoped>` (`vue/block-order`), with typed `defineOptions` / `defineProps` / `defineEmits` / `defineSlots` first (`vue/define-macros-order`).
+- **Naming**: multi-word `PascalCase` component names, `Base*` for `shared/ui`, `*View.vue` for route/panel containers, `use*` for single-use-case composables.
+- **Component split**: presentational `*.vue` components receive props and emit events — they never import Pinia, Vue Query, `application/`, or ports. `*View.vue` containers wire composables to presentational components. Split components that exceed ~200 lines or do two jobs.
+- **Side effects and errors**: only `infrastructure/` touches `window.devaim` and maps main-process events to query invalidations or store actions; every subscription and timer cleans up in `onScopeDispose`; errors flow through `UserFacingError` into the global `app.config.errorHandler` and Vue Query error states without silent catches.
+- **No hand-built DOM**: no `document.createElement`, `innerHTML`, or `v-html` outside `src/renderer/shared/widgets/` (where third-party widgets like xterm and Milkdown live and sanitize Markdown with DOMPurify).
+- **Styles and accessibility**: use design-token CSS variables inside `<style scoped>` (no global selectors outside `shared/ui`); every interactive element needs a semantic role and accessible name, verified with Testing Library queries by role and `axe-core`.
+
+#### How to add a screen
+
+1. **Domain (`src/renderer/<context>/domain/`)**: put pure view rules (sorting, filtering, validation, formatting, state transitions) in plain TypeScript with colocated `*.unit.test.ts` tests.
+2. **Application (`src/renderer/<context>/application/`)**: define the gateway interface in `ports.ts` (with a typed `InjectionKey`), declare Vue Query keys/functions/invalidations in `queries.ts`, add a Pinia setup store if cross-screen UI state is needed, and write one `use-*.ts` composable per use case returning `readonly` refs and commands, tested against a fake port.
+3. **Infrastructure (`src/renderer/<context>/infrastructure/`)**: write a thin adapter implementing the port over `window.devaim` and wire it in `src/renderer/main.ts` with `provide()`.
+4. **UI (`src/renderer/<context>/ui/`)**: build presentational `*.vue` components on `shared/ui` primitives, wire them in a `*View.vue` container, and export the screen's public surface from `<context>/index.ts`.
+5. **Routing and tests**: register the route in `src/renderer/app/router.ts`, write Vitest + `@testing-library/vue` tests querying by role and accessible name plus `axe-core` checks, and run `npm run typecheck`, `npm run lint`, `npm test`, and `npm run test:e2e`.
 
 ### Wordings
 
@@ -120,11 +169,12 @@ To add a wording:
 
 ### Tests
 
-| Kind        | Where                                         | Runs                                                              |
-| ----------- | --------------------------------------------- | ----------------------------------------------------------------- |
-| Unit        | `*.unit.test.ts`, next to the file they test  | Domain rules, with entity generators from `test/support`          |
-| Integration | `*.integration.test.ts`, next to the use case | Use cases with real git, files and HTTP clients, on fake services |
-| End to end  | `test/e2e/*.e2e.test.ts`                      | The real app through Playwright, in development or packaged mode  |
+| Kind        | Where                                         | Runs                                                                        |
+| ----------- | --------------------------------------------- | --------------------------------------------------------------------------- |
+| Unit (main) | `*.unit.test.ts` outside `src/renderer/`      | `node --test`: domain & architecture rules, using `test/support` generators |
+| Unit (UI)   | `src/renderer/**/*.unit.test.ts`              | Vitest (`happy-dom`), `@testing-library/vue`, `@pinia/testing`, `axe-core`  |
+| Integration | `*.integration.test.ts`, next to the use case | Use cases with real git, files and HTTP clients, on fake services           |
+| End to end  | `test/e2e/*.e2e.test.ts`                      | The real app through Playwright, in development or packaged mode            |
 
 Tests follow Arrange, Act, Assert, with a blank line between the sections. Cases that differ only by their data use `itParam`. Test data comes from the `generate…` functions in `test/support/generators/`.
 

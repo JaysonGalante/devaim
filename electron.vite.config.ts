@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import vue from '@vitejs/plugin-vue';
 import { defineConfig } from 'electron-vite';
 import type { Plugin } from 'vite';
 
@@ -47,7 +48,7 @@ export default defineConfig(({ command }) => {
       build: {
         sourcemap: isDev,
       },
-      plugins: [markdownTextPlugin(), serveHelpImagesInDevPlugin()],
+      plugins: [vue(), markdownTextPlugin(), serveHelpImagesInDevPlugin()],
     },
   };
 });

@@ -25,6 +25,14 @@ const TEXT_RENDERERS: Record<string, string> = {
   'src/main/projects/domain/project-brief.ts': 'writes the agent brief in English, for the model',
 };
 
+const RENDERER_DOMAIN_FORBIDDEN_PACKAGES = ['vue', 'vue-router', 'pinia', '@tanstack/vue-query'];
+const RENDERER_PRESENTATIONAL_FORBIDDEN_PACKAGES = ['pinia', '@tanstack/vue-query'];
+const WINDOW_DEVAIM_ACCESS = /\b(?:window|globalThis)(?:\??\.devaim\b|(?:\?\.)?\[\s*['"]devaim['"]\s*\])/;
+const LEGACY_WINDOW_DEVAIM_FILES = new Set(['src/renderer/shared/api.ts']);
+const VUE_SCRIPT_BLOCK = /<script\b[^>]*>([\s\S]*?)<\/script>/g;
+const VUE_STYLE_BLOCK = /<style\b[^>]*>[\s\S]*?<\/style>/g;
+const V_HTML_DIRECTIVE = /\bv-html\b/;
+
 describe('imports', () => {
   it('keep relative paths inside their context', () => {
     const imports = listImports();
@@ -84,6 +92,92 @@ describe('imports', () => {
   });
 });
 
+describe('renderer DDD boundaries', () => {
+  it('keep renderer domain files pure with no Vue, Pinia, Vue Query, Router or outer-layer imports', () => {
+    const imports = listImports();
+
+    const violations = imports.filter(({ file, specifier }) => {
+      if (isTest(file) || !isRendererLayer(file, 'domain')) return false;
+      if (matchesPackage(specifier, RENDERER_DOMAIN_FORBIDDEN_PACKAGES)) return true;
+      const resolved = resolveImport(file, specifier);
+      return (
+        /^src\/renderer\/[a-z-]+\/(?:application|infrastructure|ui)\//.test(resolved) ||
+        resolved.startsWith('src/renderer/app/') ||
+        resolved.startsWith('src/renderer/shared/ui/') ||
+        resolved.startsWith('src/renderer/shared/widgets/')
+      );
+    });
+
+    assert.deepEqual(violations, []);
+  });
+
+  it('never import renderer infrastructure outside src/renderer/main.ts and its own infrastructure folder', () => {
+    const imports = listImports();
+
+    const violations = imports.filter(({ file, specifier }) => {
+      if (!file.startsWith('src/renderer/') || isTest(file) || file === 'src/renderer/main.ts') return false;
+      const resolved = resolveImport(file, specifier);
+      const targetMatch = /^src\/renderer\/([a-z-]+)\/infrastructure\//.exec(resolved);
+      if (!targetMatch) return false;
+      return !file.startsWith(`src/renderer/${targetMatch[1]}/infrastructure/`);
+    });
+
+    assert.deepEqual(violations, []);
+  });
+
+  it('keep cross-context imports between migrated renderer contexts behind each context index.ts', () => {
+    const imports = listImports();
+
+    const violations = imports.filter(({ file, specifier }) => {
+      if (isTest(file)) return false;
+      const sourceContext = findMigratedRendererContext(file);
+      if (!sourceContext) return false;
+      const resolved = resolveImport(file, specifier);
+      const targetMatch = /^src\/renderer\/([a-z-]+)\/(.+)$/.exec(resolved);
+      if (!targetMatch) return false;
+      const [, targetContext = '', targetRest = ''] = targetMatch;
+      if (targetContext === sourceContext || targetContext === 'shared' || targetContext === 'app') return false;
+      return targetRest !== 'index.ts';
+    });
+
+    assert.deepEqual(violations, []);
+  });
+
+  it('keep presentational Vue components free of application composables, Pinia and Vue Query', () => {
+    const imports = listImports();
+
+    const violations = imports.filter(({ file, specifier }) => {
+      if (isTest(file) || !isPresentationalVueComponent(file)) return false;
+      if (matchesPackage(specifier, RENDERER_PRESENTATIONAL_FORBIDDEN_PACKAGES)) return true;
+      const resolved = resolveImport(file, specifier);
+      return /^src\/renderer\/[a-z-]+\/application\//.test(resolved);
+    });
+
+    assert.deepEqual(violations, []);
+  });
+
+  it('restrict window.devaim access in the renderer to context infrastructure adapters', () => {
+    const rendererFiles = listSourceFiles('src/renderer').filter((file) => !isTest(file));
+
+    const violations = rendererFiles.filter(
+      (file) =>
+        !isRendererLayer(file, 'infrastructure') && !LEGACY_WINDOW_DEVAIM_FILES.has(file) && WINDOW_DEVAIM_ACCESS.test(readFile(file)),
+    );
+
+    assert.deepEqual(violations, []);
+  });
+
+  it('forbid v-html in Vue components outside shared/widgets', () => {
+    const vueFiles = listSourceFiles('src/renderer').filter(
+      (file) => file.endsWith('.vue') && !file.startsWith('src/renderer/shared/widgets/'),
+    );
+
+    const violations = vueFiles.filter((file) => V_HTML_DIRECTIVE.test(readFile(file)));
+
+    assert.deepEqual(violations, []);
+  });
+});
+
 describe('wordings', () => {
   it('are read from the locale files by the i18n brick only', () => {
     const imports = listImports();
@@ -114,19 +208,30 @@ describe('wordings', () => {
   it('are never translated by a t() call in the app, tests apart', () => {
     const appFiles = listAppFiles();
 
-    const translatingFiles = appFiles.filter((file) => TRANSLATION_CALL.test(readFile(file)));
+    const translatingFiles = appFiles.filter((file) => TRANSLATION_CALL.test(readCodeContent(file)));
 
     assert.deepEqual(translatingFiles, []);
   });
 });
 
 function listImports(): Array<{ file: string; specifier: string }> {
-  return SOURCE_FOLDERS.flatMap((folder) => listTypeScriptFiles(folder)).flatMap((file) =>
-    [...fs.readFileSync(path.join(REPO_DIRECTORY, file), 'utf8').matchAll(IMPORT_SPECIFIER)].map(([, specifier = '']) => ({
+  return SOURCE_FOLDERS.flatMap((folder) => listSourceFiles(folder)).flatMap((file) =>
+    [...readScriptContent(file).matchAll(IMPORT_SPECIFIER)].map(([, specifier = '']) => ({
       file,
       specifier,
     })),
   );
+}
+
+function readScriptContent(file: string): string {
+  const content = readFile(file);
+  if (!file.endsWith('.vue')) return content;
+  return [...content.matchAll(VUE_SCRIPT_BLOCK)].map(([, body = '']) => body).join('\n');
+}
+
+function readCodeContent(file: string): string {
+  const content = readFile(file);
+  return file.endsWith('.vue') ? content.replace(VUE_STYLE_BLOCK, '') : content;
 }
 
 function isLocaleFile(target: string): boolean {
@@ -134,11 +239,15 @@ function isLocaleFile(target: string): boolean {
 }
 
 function isRenderingTexts(file: string): boolean {
-  const content = readFile(file);
-  const importsRenderer = [...content.matchAll(IMPORT_SPECIFIER)].some(([, specifier = '']) =>
+  const scriptContent = readScriptContent(file);
+  const importsRenderer = [...scriptContent.matchAll(IMPORT_SPECIFIER)].some(([, specifier = '']) =>
     TEXT_RENDERER_MODULES.includes(resolveImport(file, specifier)),
   );
-  return importsRenderer || TEXT_RENDERING.test(content);
+  return importsRenderer || TEXT_RENDERING.test(readCodeContent(file));
+}
+
+function matchesPackage(specifier: string, packages: readonly string[]): boolean {
+  return packages.some((pkg) => specifier === pkg || specifier.startsWith(`${pkg}/`));
 }
 
 function resolveImport(file: string, specifier: string): string {
@@ -155,18 +264,31 @@ function listImportAliases(): Array<{ prefix: string; folder: string }> {
 }
 
 function listAppFiles(): string[] {
-  return listTypeScriptFiles('src').filter((file) => !isTest(file) && !file.startsWith(I18N_BRICK));
+  return listSourceFiles('src').filter((file) => !isTest(file) && !file.startsWith(I18N_BRICK));
 }
 
 function readFile(file: string): string {
   return fs.readFileSync(path.join(REPO_DIRECTORY, file), 'utf8');
 }
 
-function listTypeScriptFiles(folder: string): string[] {
+function listSourceFiles(folder: string): string[] {
   return fs
     .readdirSync(path.join(REPO_DIRECTORY, folder), { recursive: true, encoding: 'utf8' })
-    .filter((name) => name.endsWith('.ts') && !name.includes('node_modules'))
+    .filter((name) => (name.endsWith('.ts') || name.endsWith('.vue')) && !name.includes('node_modules'))
     .map((name) => path.posix.join(folder, name.split(path.sep).join('/')));
+}
+
+function isRendererLayer(file: string, layer: 'domain' | 'application' | 'infrastructure' | 'ui'): boolean {
+  return new RegExp(`^src/renderer/(?!shared/|app/)[a-z-]+/${layer}/`).test(file);
+}
+
+function findMigratedRendererContext(file: string): string | null {
+  const match = /^src\/renderer\/(?!shared\/|app\/)([a-z-]+)\/(?:(?:domain|application|infrastructure|ui)\/|index\.ts$)/.exec(file);
+  return match?.[1] ?? null;
+}
+
+function isPresentationalVueComponent(file: string): boolean {
+  return isRendererLayer(file, 'ui') && file.endsWith('.vue') && !file.endsWith('View.vue');
 }
 
 function findContext(file: string): string {

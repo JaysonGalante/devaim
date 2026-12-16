@@ -1,7 +1,5 @@
-import assert from 'node:assert/strict';
-import { describe } from 'node:test';
+import { describe, expect, it } from 'vitest';
 import { computeContrast } from '#e2e-support/contrast.ts';
-import { itParam } from '#test-support/it-param.ts';
 import { type Palette, type PaletteName, parseStylesheetPalettes } from '#test-support/stylesheet-palettes.ts';
 
 type Rgba = [number, number, number, number];
@@ -77,19 +75,17 @@ const CONTRAST_RULES: Array<{ foregrounds: Color[]; backgrounds: Color[]; minimu
 const PALETTES = parseStylesheetPalettes();
 
 describe('the colors of the stylesheet', () => {
-  itParam(
-    '${value.palette}: ${value.foreground.label} on ${value.background.label} reaches ${value.minimum}:1',
+  it.each(
     (Object.entries(PALETTES) as Array<[PaletteName, Palette]>).flatMap(([palette, tokenValues]) =>
       CONTRAST_RULES.filter((rule) => rule.palettes?.includes(palette) ?? true).flatMap(({ foregrounds, backgrounds, minimum }) =>
         foregrounds.flatMap((foreground) => backgrounds.map((background) => ({ palette, tokenValues, foreground, background, minimum }))),
       ),
     ),
-    ({ tokenValues, foreground, background, minimum }) => {
-      const contrast = computeContrast(formatOpaque(foreground.resolve(tokenValues)), formatOpaque(background.resolve(tokenValues)));
+  )('$palette: $foreground.label on $background.label reaches $minimum:1', ({ tokenValues, foreground, background, minimum }) => {
+    const contrast = computeContrast(formatOpaque(foreground.resolve(tokenValues)), formatOpaque(background.resolve(tokenValues)));
 
-      assert.ok(contrast >= minimum, `${contrast.toFixed(2)}:1`);
-    },
-  );
+    expect(contrast, `${contrast.toFixed(2)}:1`).toBeGreaterThanOrEqual(minimum);
+  });
 });
 
 function tokens(...names: string[]): Color[] {
