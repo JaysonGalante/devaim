@@ -6,7 +6,7 @@
 | Fournisseurs de modèles | Connecter Vertex AI avec votre compte Google, utiliser votre offre Claude via Claude Code, vous connecter à ChatGPT, GitHub Copilot ou OpenRouter, ou enregistrer une clé depuis le presse-papiers. Désactiver un fournisseur, ou activer les modèles gratuits d'OpenCode. |
 | Modèles locaux          | Installer et démarrer Ollama, télécharger un modèle, et supprimer ceux que vous n'utilisez plus.                                                                                                                                                                           |
 | Connecteurs             | Voir les serveurs MCP, en ajouter un, vous connecter à un serveur distant, ou ajouter un connecteur de navigateur.                                                                                                                                                         |
-| Mémoires                | Lire, modifier, créer et supprimer vos mémoires Claude Code. Les partager avec les agents.                                                                                                                                                                                 |
+| Mémoires                | Lire, modifier, créer et supprimer vos mémoires devaim. Les partager entre tous les projets et modèles.                                                                                                                                                                    |
 | Historique              | Retrouver et supprimer les sessions d'agent.                                                                                                                                                                                                                               |
 | Skills                  | Choisir les skills de chaque type de projet, depuis le dépôt, GitHub ou un plugin Claude Code.                                                                                                                                                                             |
 | Notifications           | Choisir les notifications que devaim affiche.                                                                                                                                                                                                                              |
@@ -152,7 +152,7 @@ Configurez un ou plusieurs dépôts locaux dans **Paramètres → Dépôts**. Ch
 
 ## Importer depuis Claude Code
 
-devaim analyse votre configuration Claude Code et liste ce qu'il a trouvé : mémoires, instructions globales, serveurs MCP, permissions de commandes, commandes personnalisées, sous-agents, skills de plugins, effort et mode auto. Cochez ce que vous voulez, puis cliquez sur **Importer les éléments cochés**. devaim ajoute ce qui manque à la configuration globale d'OpenCode et à ses propres paramètres. Il n'écrase jamais l'existant, et la configuration reste lisible par OpenCode 1.
+devaim analyse votre configuration Claude Code et liste ce qu'il a trouvé : mémoires, instructions globales, serveurs MCP, permissions de commandes, commandes personnalisées, sous-agents, skills de plugins, effort et mode auto. Cochez ce que vous voulez, puis cliquez sur **Importer les éléments cochés**. devaim copie les mémoires manquantes dans son propre dossier de mémoires (sans modifier les fichiers de Claude Code) et ajoute ce qui manque à la configuration globale d'OpenCode et à ses propres paramètres. Il n'écrase jamais l'existant, et la configuration reste lisible par OpenCode 1.
 
 ## À propos et mises à jour
 
@@ -171,6 +171,6 @@ Les versions sont dans un dépôt privé : la vérification a donc besoin de la
 
 ## Où sont vos données
 
-- Paramètres, projets et dossiers : `~/Library/Application Support/devaim/` sous macOS, `~/.config/devaim/` sous Linux.
+- Paramètres, projets, dossiers et mémoires : `~/Library/Application Support/devaim/` sous macOS, `~/.config/devaim/` sous Linux (les mémoires sont dans le sous-dossier `memories/`).
 - Jetons : chiffrés avec le trousseau du système (le trousseau macOS, ou GNOME Keyring ou KWallet sous Linux).
 - Chaque projet : le dossier `.devaim/` de son worktree.

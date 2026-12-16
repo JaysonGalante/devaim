@@ -22,6 +22,13 @@ export function createMemoriesSection(context: SettingsContext): Panel {
   });
   const list = h('ul', { class: 'memory-list', 'aria-label': text('settings.memories.title') });
   const editor = h('div', { class: 'memory-editor' }, h('p', { class: 'empty-state' }, text('settings.memories.pickMemory')));
+  const shareSwitch = buildSwitch({
+    id: 'share-memories',
+    label: text('settings.memories.share'),
+    hint: text('settings.memories.shareHint'),
+    checked: context.getSettings().shareMemoriesWithAgents,
+    onChange: (checked) => context.saveSettings({ shareMemoriesWithAgents: checked }),
+  });
   const element = h(
     'div',
     { class: 'settings-section' },
@@ -32,19 +39,15 @@ export function createMemoriesSection(context: SettingsContext): Panel {
       buildButton(text('settings.memories.newMemory'), showCreateForm),
     ),
     h('p', { class: 'muted' }, text('settings.memories.intro')),
-    buildSwitch({
-      id: 'share-memories',
-      label: text('settings.memories.share'),
-      hint: text('settings.memories.shareHint'),
-      checked: context.getSettings().shareMemoriesWithAgents,
-      onChange: (checked) => context.saveSettings({ shareMemoriesWithAgents: checked }),
-    }),
+    shareSwitch,
     directoryHint,
     h('div', { class: 'memory-browser' }, h('div', { class: 'memory-sidebar' }, searchInput, list), editor),
   );
   return { element, onShow: loadMemories };
 
   async function loadMemories(): Promise<void> {
+    const shareInput = shareSwitch.querySelector<HTMLInputElement>('input');
+    if (shareInput) shareInput.checked = context.getSettings().shareMemoriesWithAgents;
     try {
       const result = await devaim.listMemories();
       memories = result.memories;

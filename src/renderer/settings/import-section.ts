@@ -75,7 +75,7 @@ export function createImportSection(context: SettingsContext): Panel {
     try {
       const results = await devaim.applyImport(itemIds);
       if (!results) return;
-      context.refreshSettings().catch(() => {});
+      await context.refreshSettings().catch(() => {});
       setChildren(
         resultArea,
         buildCard({ title: text('settings.import.done') }, h('ul', { class: 'check-list' }, results.map(buildResultLine))),

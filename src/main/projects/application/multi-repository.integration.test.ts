@@ -136,7 +136,7 @@ describe('multi-repository projects', () => {
     assert.equal(gitTree.graph, 'graph:main');
 
     const readMcpPaths: Array<{ repoPath: string; worktreePath: string }> = [];
-    const writtenScopes: Array<string | undefined> = [];
+    const writtenLines: string[][] = [];
     const agentDeps = {
       settings: dependencies.settings,
       opencode: { binaryPath: 'opencode', environment: () => ({}), fetchMcpServers: async () => ({}) } as never,
@@ -148,18 +148,19 @@ describe('multi-repository projects', () => {
       },
       localModels: { baseUrl: '', isRunning: async () => false, listModels: async () => [] } as never,
       agentInstructions: {
-        write(_lines: string[], scope?: string) {
-          writtenScopes.push(scope);
+        write(lines: string[]) {
+          writtenLines.push(lines);
           return null;
         },
       },
+      memoryFiles: { indexPath: () => path.join(directory, 'user-data', 'memories', 'MEMORY.md') },
       system: createTestSystem(),
       agentEventPluginUrl: 'file:///plugin.js',
     };
     await fetchProjectConnectors(agentDeps, project);
     await buildProjectConfigContent(agentDeps, project, { hasAgentEvents: true });
     assert.equal(readMcpPaths[0]?.repoPath, path.join(directory, 'devaim'));
-    assert.equal(writtenScopes[0], path.join(directory, 'devaim'));
+    assert.equal(writtenLines.length, 1);
 
     const reviewLaunch = await buildReviewLaunch(
       {

@@ -12,6 +12,8 @@ export interface SettingsStore {
   deleteProviderKey(providerId: string): void;
   saveDisabledProviderIds(providerIds: string[]): void;
   saveRepositories(repositories: Repository[], defaultRepositoryId: string): Settings;
+  hasMigratedClaudeMemories(): boolean;
+  markClaudeMemoriesMigrated(): void;
 }
 
 export interface WindowTheme {

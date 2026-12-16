@@ -85,5 +85,5 @@ export interface LocalModelGateway {
 }
 
 export interface AgentInstructionsFile {
-  write(lines: string[], scope?: string): string | null;
+  write(lines: string[]): string | null;
 }

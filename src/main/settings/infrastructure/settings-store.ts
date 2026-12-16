@@ -126,6 +126,12 @@ export function createSettingsStore({
       });
       return fetch();
     },
+
+    hasMigratedClaudeMemories: () => Boolean(readStored().hasMigratedClaudeMemories),
+
+    markClaudeMemoriesMigrated() {
+      writeJsonFile(filePath(), { ...readStored(), hasMigratedClaudeMemories: true });
+    },
   };
 }
 

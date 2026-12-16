@@ -166,7 +166,7 @@ export function createDependencies({
     agentInstructions: createAgentInstructionsFile(() => userDataPath('agent-instructions.md')),
     confluenceMirror: createConfluenceMirror(devaimFiles),
     createConfluenceGateway: createConfluenceClient,
-    memoryFiles: createMemoryFileStore(),
+    memoryFiles: createMemoryFileStore({ directory: () => userDataPath('memories') }),
     taskProcesses: createTaskProcessRunner({
       binaryPath: opencodeBinaryPath,
       logDirectory: () => userDataPath('task-runs'),

@@ -1,14 +1,14 @@
 import { type ConfigMerge, mergeMissingMcpServers, mergeMissingShellRules } from '#main/agents/domain/global-opencode-config.ts';
 import type { McpConfig } from '#main/agents/domain/opencode-config.ts';
-import { listMemories, type MemoryFileStore } from '#main/memories/application/manage-memories.ts';
+import { type ImportedMemoryFile, type MemoryFileStore, importMemoriesIntoStore } from '#main/memories/application/manage-memories.ts';
 import type { SettingsStore } from '#main/settings/application/ports.ts';
 import type { Confirmation } from '#main/shared/infrastructure/confirmation-dialog.ts';
-import type { SystemGateway } from '#main/shared/infrastructure/system.ts';
 import type { ImportItem, ImportItemId, ImportResult, ImportScan } from '#shared/contract';
 import { text } from '#shared/i18n/text.ts';
 import { IMPORT_ITEMS, appendImportedInstructions, buildPermissionRules, convertClaudeAgent } from '../domain/claude-import.ts';
 
 export interface OrchestratorSnapshot {
+  memories: ImportedMemoryFile[];
   instructions: string | null;
   mcpServers: Record<string, McpConfig>;
   permissions: { allow: string[]; deny: string[] };
@@ -21,7 +21,8 @@ export interface OrchestratorSnapshot {
 
 export interface OrchestratorSource {
   name: string;
-  readSnapshot(repoPath: string): OrchestratorSnapshot;
+  readMemories(repoPaths: string[]): ImportedMemoryFile[];
+  readSnapshot(repoPaths: string[]): OrchestratorSnapshot;
 }
 
 export interface OpencodeConfigTarget {
@@ -38,16 +39,15 @@ export interface OpencodeConfigTarget {
 interface ImportDependencies {
   settings: SettingsStore;
   memoryFiles: MemoryFileStore;
-  system: SystemGateway;
   confirmation: Confirmation;
   importSource: OrchestratorSource;
   opencodeConfig: OpencodeConfigTarget;
 }
 
 export function scanImport(dependencies: ImportDependencies): ImportScan {
-  const snapshot = dependencies.importSource.readSnapshot(dependencies.settings.fetch().repoPath);
+  const snapshot = dependencies.importSource.readSnapshot(listOrderedRepoPaths(dependencies.settings));
   const counts: Record<ImportItemId, number> = {
-    memories: listMemories(dependencies).memories.length,
+    memories: snapshot.memories.length,
     instructions: snapshot.instructions ? 1 : 0,
     'mcp-servers': Object.keys(snapshot.mcpServers).length,
     permissions: Object.keys(buildPermissionRules(snapshot.permissions)).length,
@@ -67,16 +67,19 @@ export async function applyImport(dependencies: ImportDependencies, itemIds: Imp
     confirmLabel: text('settings.import.import'),
   });
   if (!isConfirmed) return null;
-  const snapshot = dependencies.importSource.readSnapshot(dependencies.settings.fetch().repoPath);
+  const snapshot = dependencies.importSource.readSnapshot(listOrderedRepoPaths(dependencies.settings));
   return itemIds.map((id) => ({ id, label: IMPORT_ITEMS[id].label, ...IMPORTERS[id](dependencies, snapshot) }));
 }
 
 type ImportOutcome = Omit<ImportResult, 'id' | 'label'>;
 
 const IMPORTERS: Record<ImportItemId, (dependencies: ImportDependencies, snapshot: OrchestratorSnapshot) => ImportOutcome> = {
-  memories({ settings }) {
-    settings.update({ shareMemoriesWithAgents: true });
-    return { importedCount: 1, skippedCount: 0, note: null };
+  memories({ settings, memoryFiles }, { memories }) {
+    const { importedCount, skippedCount } = importMemoriesIntoStore(memoryFiles, memories);
+    if (memories.length > 0 && !settings.fetch().shareMemoriesWithAgents) {
+      settings.update({ shareMemoriesWithAgents: true });
+    }
+    return { importedCount, skippedCount, note: null };
   },
   instructions({ opencodeConfig, importSource }, { instructions }) {
     if (!instructions) return { importedCount: 0, skippedCount: 0, note: null };
@@ -113,6 +116,11 @@ const IMPORTERS: Record<ImportItemId, (dependencies: ImportDependencies, snapsho
     };
   },
 };
+
+function listOrderedRepoPaths(settings: SettingsStore): string[] {
+  const { repoPath, repositories } = settings.fetch();
+  return [repoPath, ...repositories.map((repository) => repository.path).filter((candidate) => candidate !== repoPath)].filter(Boolean);
+}
 
 function mergeIntoConfig({ opencodeConfig }: ImportDependencies, merge: (config: Record<string, unknown>) => ConfigMerge): ImportOutcome {
   const config = opencodeConfig.readConfig();

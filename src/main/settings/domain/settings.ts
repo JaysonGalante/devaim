@@ -39,6 +39,7 @@ export interface StoredSettings extends Partial<EditableSettings> {
   secrets?: Partial<Record<SecretName, string>>;
   providerKeys?: Record<string, string>;
   disabledProviderIds?: string[];
+  hasMigratedClaudeMemories?: boolean;
 }
 
 export interface SettingsEnvironment {

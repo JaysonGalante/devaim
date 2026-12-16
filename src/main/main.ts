@@ -5,6 +5,7 @@ import { clearStaleVariants } from './agents/application/stale-variants.ts';
 import { createAppSettings, createDependencies } from './composition-root.ts';
 import { buildInvokeHandlers } from './interface/invoke-handlers.ts';
 import { registerIpc } from './interface/register-ipc.ts';
+import { migrateLegacyClaudeMemories } from './memories/application/migrate-claude-memories.ts';
 import { startTaskScheduler, stopTasksOnQuit } from './scheduling/application/scheduled-tasks.ts';
 import { buildTaskView } from './scheduling/domain/scheduled-task.ts';
 import { applyThemeSource, computeWindowBackgroundColor } from './settings/infrastructure/window-theme.ts';
@@ -30,6 +31,7 @@ Promise.all([app.whenReady(), waitForStartRelease()]).then(() => {
   const window = createMainWindow();
   const dependencies = createDependencies({ window, settings, opencodeBinaryPath: resolveOpencodeBinary() });
   migrateLegacyModelIds(dependencies);
+  migrateLegacyClaudeMemories(dependencies);
   clearStaleVariants(dependencies)
     .then(({ settings: clearedSettings, projects, tasks }) => {
       if (clearedSettings) dependencies.notify('settingsUpdated', clearedSettings);

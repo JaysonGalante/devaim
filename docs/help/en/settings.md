@@ -6,7 +6,7 @@
 | Model providers     | Connect Vertex AI with your Google account, use your Claude plan through Claude Code, sign in to ChatGPT, GitHub Copilot or OpenRouter, or save a key from the clipboard. Turn a provider off, or the OpenCode free models on. |
 | Local models        | Install and start Ollama, download a model, and delete the ones you no longer use.                                                                                                                                             |
 | Connectors          | See the MCP servers, add one, log in to a remote one, or add a browser connector.                                                                                                                                              |
-| Memories            | Read, edit, create and delete your Claude Code memories. Share them with the agents.                                                                                                                                           |
+| Memories            | Read, edit, create and delete your devaim memories. Share them across all projects and models.                                                                                                                                 |
 | History             | Find and delete the agent sessions.                                                                                                                                                                                            |
 | Skills              | Choose the core skills of each project type, from the repository, GitHub or a Claude Code plugin.                                                                                                                              |
 | Notifications       | Choose which notifications devaim shows.                                                                                                                                                                                       |
@@ -152,7 +152,7 @@ Configure one or more local repositories in **Settings → Repositories**. Each 
 
 ## Import from Claude Code
 
-devaim scans your Claude Code setup and lists what it found: memories, global instructions, MCP servers, command permissions, custom commands, subagents, plugin skills, effort and auto mode. Select what you want, then click **Import the selected items**. devaim adds what is missing to the global OpenCode config and to its own settings. It never overwrites what exists, and it keeps the config readable by OpenCode 1 too.
+devaim scans your Claude Code setup and lists what it found: memories, global instructions, MCP servers, command permissions, custom commands, subagents, plugin skills, effort and auto mode. Select what you want, then click **Import the selected items**. devaim copies missing memories into its own memory folder (leaving Claude Code's files untouched) and adds what is missing to the global OpenCode config and to its own settings. It never overwrites what exists, and it keeps the config readable by OpenCode 1 too.
 
 ## About and updates
 
@@ -171,6 +171,6 @@ The releases live in a private repository, so the check needs the GitHub CLI, si
 
 ## Where your data lives
 
-- Settings, projects and folders: `~/Library/Application Support/devaim/` on macOS, `~/.config/devaim/` on Linux.
+- Settings, projects, folders and memories: `~/Library/Application Support/devaim/` on macOS, `~/.config/devaim/` on Linux (memories live in the `memories/` subfolder).
 - Tokens: encrypted with the system keychain (the macOS keychain, or GNOME Keyring or KWallet on Linux).
 - Each project: the `.devaim/` folder of its worktree.

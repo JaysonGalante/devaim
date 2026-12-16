@@ -1,6 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { convertClaudeMcpServer, type ClaudeMcpServer } from '#main/agents/domain/connectors.ts';
+import type { ImportedMemoryFile } from '#main/memories/application/manage-memories.ts';
+import { MEMORY_INDEX, buildClaudeMemoryDirectory, findIndexLineForFile, isMemoryFileName } from '#main/memories/domain/memory.ts';
 import { readJsonFile, readTextFile } from '#main/shared/infrastructure/json-file.ts';
 import type { OrchestratorSnapshot, OrchestratorSource } from '../application/import-settings.ts';
 
@@ -22,18 +24,22 @@ export function createClaudeCodeSource({
 
   return {
     name: 'Claude Code',
-    readSnapshot(repoPath): OrchestratorSnapshot {
+    readMemories: (repoPaths) => readClaudeMemories(homedir, repoPaths),
+    readSnapshot(repoPaths): OrchestratorSnapshot {
+      const primaryRepoPath = repoPaths[0] ?? '';
       const settingsFiles = [
         path.join(claudeDir, 'settings.json'),
-        path.join(repoPath, '.claude', 'settings.json'),
-        path.join(repoPath, '.claude', 'settings.local.json'),
+        ...(primaryRepoPath
+          ? [path.join(primaryRepoPath, '.claude', 'settings.json'), path.join(primaryRepoPath, '.claude', 'settings.local.json')]
+          : []),
       ];
       const allSettings = settingsFiles.map((filePath) => readJsonFile<ClaudeSettings>(filePath, {}));
       const userSettings = allSettings[0] ?? {};
       return {
+        memories: readClaudeMemories(homedir, repoPaths),
         instructions: readTextFile(path.join(claudeDir, 'CLAUDE.md')),
         mcpServers: Object.fromEntries(
-          Object.entries(readMcpServers({ repoPath, worktreePath: repoPath })).map(([name, server]) => [
+          Object.entries(readMcpServers({ repoPath: primaryRepoPath, worktreePath: primaryRepoPath })).map(([name, server]) => [
             name,
             convertClaudeMcpServer(server),
           ]),
@@ -50,6 +56,27 @@ export function createClaudeCodeSource({
       };
     },
   };
+}
+
+function readClaudeMemories(homedir: string, repoPaths: string[]): ImportedMemoryFile[] {
+  const seenFiles = new Set<string>();
+  const memories: ImportedMemoryFile[] = [];
+  for (const repoPath of repoPaths) {
+    if (!repoPath) continue;
+    const directory = buildClaudeMemoryDirectory(homedir, repoPath);
+    if (!fs.existsSync(directory)) continue;
+    const indexContent = readTextFile(path.join(directory, MEMORY_INDEX));
+    for (const fileName of fs.readdirSync(directory).sort()) {
+      if (!isMemoryFileName(fileName)) continue;
+      const key = fileName.toLowerCase();
+      if (seenFiles.has(key)) continue;
+      const content = readTextFile(path.join(directory, fileName));
+      if (content === null) continue;
+      seenFiles.add(key);
+      memories.push({ fileName, content, indexLine: findIndexLineForFile(indexContent, fileName) });
+    }
+  }
+  return memories;
 }
 
 function readMarkdownFiles(directory: string): Array<{ name: string; content: string }> {

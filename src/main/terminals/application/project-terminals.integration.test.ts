@@ -329,6 +329,7 @@ function setUpTerminals() {
     claude: { readMcpServers: () => ({}), findExecutable: () => CLAUDE_EXECUTABLE, installerUrl: CLAUDE_INSTALLER_URL },
     localModels: { isRunning: async () => false },
     agentInstructions: { write: () => null },
+    memoryFiles: { indexPath: () => path.join(directory, 'memories', 'MEMORY.md') },
     agentEventPluginUrl: 'file:///plugins/devaim-agent-events',
     terminals: {
       isRunning: () => false,

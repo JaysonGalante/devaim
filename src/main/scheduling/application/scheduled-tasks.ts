@@ -91,7 +91,7 @@ export async function runTask(dependencies: TaskDependencies, taskId: string): P
   }
   const project = task.projectId ? projects.fetch(task.projectId) : null;
   const repoPath = project ? findProjectRepository(settings.fetch(), project).path : settings.fetch().repoPath;
-  const configContent = await buildSharedConfigContent(dependencies, repoPath);
+  const configContent = await buildSharedConfigContent(dependencies);
   const { variant, notice } = await findRunVariant(dependencies, task);
   const cwd = project ? project.worktreePath : repoPath;
   await dependencies.opencode.waitForDatabase();

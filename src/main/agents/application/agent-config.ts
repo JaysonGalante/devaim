@@ -1,4 +1,4 @@
-import { buildMemoryIndexPath } from '#main/memories/domain/memory.ts';
+import type { MemoryFileStore } from '#main/memories/application/manage-memories.ts';
 import type { SettingsStore } from '#main/settings/application/ports.ts';
 import { findProjectRepository } from '#main/settings/domain/repositories.ts';
 import type { SystemGateway } from '#main/shared/infrastructure/system.ts';
@@ -17,6 +17,7 @@ export interface AgentConfigDependencies {
   claude: ClaudeConfigGateway;
   localModels: LocalModelGateway;
   agentInstructions: AgentInstructionsFile;
+  memoryFiles: Pick<MemoryFileStore, 'indexPath'>;
   system: SystemGateway;
   agentEventPluginUrl: string;
 }
@@ -39,7 +40,6 @@ export async function buildProjectConfigContent(
   project: Project,
   { hasAgentEvents }: { hasAgentEvents: boolean },
 ): Promise<string> {
-  const repository = findProjectRepository(dependencies.settings.fetch(), project);
   const [connectors, providerSelection] = await Promise.all([
     fetchProjectConnectors(dependencies, project),
     buildProviderSelection(dependencies),
@@ -49,17 +49,17 @@ export async function buildProjectConfigContent(
       model: project.model,
       variant: project.variant,
       connectors,
-      instructionsPath: writeAgentInstructions(dependencies, repository.path),
+      instructionsPath: writeAgentInstructions(dependencies),
       pluginUrls: hasAgentEvents ? [dependencies.agentEventPluginUrl] : [],
       providerSelection,
     }),
   );
 }
 
-export async function buildSharedConfigContent(dependencies: AgentConfigDependencies, repoPath?: string): Promise<string> {
+export async function buildSharedConfigContent(dependencies: AgentConfigDependencies): Promise<string> {
   return JSON.stringify(
     buildOpencodeConfig({
-      instructionsPath: writeAgentInstructions(dependencies, repoPath),
+      instructionsPath: writeAgentInstructions(dependencies),
       providerSelection: await buildProviderSelection(dependencies),
     }),
   );
@@ -85,15 +85,13 @@ export async function buildProviderSelection({ settings, localModels }: Provider
   };
 }
 
-function writeAgentInstructions({ settings, agentInstructions, system }: AgentConfigDependencies, targetRepoPath?: string): string | null {
-  const { agentLanguage, shareMemoriesWithAgents, repoPath: defaultRepoPath } = settings.fetch();
-  const repoPath = targetRepoPath ?? defaultRepoPath;
-  const memoryIndexPath = buildMemoryIndexPath(system.homedir, repoPath);
+function writeAgentInstructions({ settings, agentInstructions, memoryFiles, system }: AgentConfigDependencies): string | null {
+  const { agentLanguage, shareMemoriesWithAgents } = settings.fetch();
+  const memoryIndexPath = memoryFiles.indexPath();
   return agentInstructions.write(
     buildAgentInstructionLines({
       agentLanguage,
       memoryIndexPath: shareMemoriesWithAgents && system.fileExists(memoryIndexPath) ? memoryIndexPath : null,
     }),
-    repoPath,
   );
 }
