@@ -8,7 +8,7 @@ import { createScriptedConfirmation, createTestCollection, createTestSettings } 
 import { generateOllamaModel } from '#test-support/generators/ollama-model.ts';
 import { generateProject } from '#test-support/generators/project.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
-import { fetchModelCatalog, listModels, listSessionHistory } from './agent-services.ts';
+import { deleteLocalModel, fetchModelCatalog, listModels, listSessionHistory } from './agent-services.ts';
 import type { OpencodeSession } from './ports.ts';
 
 type ServiceDependencies = Parameters<typeof listSessionHistory>[0];
@@ -142,6 +142,95 @@ describe('fetchModelCatalog', () => {
     ]);
 
     assert.deepEqual({ listingCount, isShared: catalogs[0] === catalogs[1] }, { listingCount: 1, isShared: true });
+  });
+
+  it('drops claude-agent variants that the installed Claude Code CLI does not accept', async () => {
+    const dependencies = {
+      settings: createTestSettings(createTemporaryDirectory()),
+      opencode: {
+        listModels: async () => [
+          {
+            id: 'claude-agent/opus',
+            name: 'Opus 5.5',
+            providerId: 'claude-agent',
+            variants: ['low', 'medium', 'high', 'xhigh', 'max'],
+          },
+          { id: 'openai/gpt-5', name: 'GPT-5', providerId: 'openai', variants: ['low', 'high', 'xhigh'] },
+        ],
+      },
+      localModels: { baseUrl: 'http://127.0.0.1:11434', isRunning: async () => false, listModels: async () => [] },
+      claude: { fetchSupportedEfforts: async () => ['low', 'medium', 'high', 'max'] },
+    };
+
+    const models = await fetchModelCatalog(dependencies, { refresh: true });
+
+    assert.deepEqual(
+      models.map(({ id, variants }) => ({ id, variants })),
+      [
+        { id: 'claude-agent/opus', variants: ['low', 'medium', 'high', 'max'] },
+        { id: 'openai/gpt-5', variants: ['low', 'high', 'xhigh'] },
+      ],
+    );
+  });
+});
+
+describe('deleteLocalModel', () => {
+  it('invalidates the model catalog and leaves other providers default model and projects untouched', async () => {
+    const directory = createTemporaryDirectory();
+    const settings = createTestSettings(directory, { defaultModel: 'claude-agent/opus', defaultVariant: 'high' });
+    const projects = createTestCollection<Project>(directory, 'project');
+    projects.insert(generateProject({ id: 'claude-project', model: 'claude-agent/opus', variant: 'high' }));
+    let ollamaModels = [generateOllamaModel({ name: 'qwen3:4b' })];
+    let listCalls = 0;
+    const dependencies = {
+      settings,
+      projects,
+      confirmation: createScriptedConfirmation([true]),
+      opencode: {
+        listModels: async () => {
+          listCalls += 1;
+          return [
+            { id: 'claude-agent/opus', name: 'Opus 5.5', providerId: 'claude-agent', variants: ['low', 'medium', 'high', 'max'] },
+            ...ollamaModels.map((model) => ({ id: `ollama/${model.name}`, name: model.name, providerId: 'ollama', variants: [] })),
+          ];
+        },
+      },
+      localModels: {
+        baseUrl: 'http://127.0.0.1:11434',
+        isRunning: async () => true,
+        listModels: async () => ollamaModels,
+        deleteModel: async (name: string) => {
+          ollamaModels = ollamaModels.filter((model) => model.name !== name);
+        },
+      },
+    } as unknown as ServiceDependencies;
+
+    const before = await fetchModelCatalog(dependencies, { refresh: true });
+    const deleted = await deleteLocalModel(dependencies, 'qwen3:4b');
+    const after = await fetchModelCatalog(dependencies, { refresh: false });
+
+    assert.deepEqual(
+      {
+        deleted,
+        listCalls,
+        beforeIds: before.map((model) => model.id),
+        afterIds: after.map((model) => model.id),
+        defaultModel: settings.fetch().defaultModel,
+        defaultVariant: settings.fetch().defaultVariant,
+        projectModel: projects.fetch('claude-project').model,
+        projectVariant: projects.fetch('claude-project').variant,
+      },
+      {
+        deleted: true,
+        listCalls: 2,
+        beforeIds: ['claude-agent/opus', 'ollama/qwen3:4b'],
+        afterIds: ['claude-agent/opus'],
+        defaultModel: 'claude-agent/opus',
+        defaultVariant: 'high',
+        projectModel: 'claude-agent/opus',
+        projectVariant: 'high',
+      },
+    );
   });
 });
 

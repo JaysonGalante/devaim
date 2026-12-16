@@ -1,6 +1,6 @@
 import os from 'node:os';
 import type { AgentConfigDependencies } from '#main/agents/application/agent-config.ts';
-import { type TerminalLaunch, assertModelIsOn, buildAgentLaunch, buildReviewLaunch } from '#main/agents/application/agent-launch.ts';
+import { type TerminalLaunch, assertModelCanBeUsed, buildAgentLaunch, buildReviewLaunch } from '#main/agents/application/agent-launch.ts';
 import { waitForAgentSessionId } from '#main/agents/application/agent-services.ts';
 import { alignResumedSessionModel } from '#main/agents/application/resumed-session.ts';
 import type { ClaudeCodeGateway } from '#main/agents/application/ports.ts';
@@ -89,10 +89,12 @@ async function buildTerminalLaunch(
       env: opencode.environment(),
     };
   if (!project) throw new Error('This terminal needs a project.');
-  if (target.scope === 'review' || target.kind === 'agent') await assertModelIsOn(dependencies, project.model);
-  if (target.scope === 'review') return buildReviewLaunch(dependencies, project, target.reviewId);
+  if (target.scope === 'review' || target.kind === 'agent') {
+    await assertModelCanBeUsed(dependencies, () => dependencies.projects.fetch(project.id));
+  }
+  if (target.scope === 'review') return buildReviewLaunch(dependencies, dependencies.projects.fetch(project.id), target.reviewId);
   if (target.kind === 'agent') {
-    await alignResumedSessionModel(dependencies, project);
+    await alignResumedSessionModel(dependencies, dependencies.projects.fetch(project.id));
     return buildAgentLaunch(dependencies, dependencies.projects.fetch(project.id));
   }
   if (target.kind === 'setup')

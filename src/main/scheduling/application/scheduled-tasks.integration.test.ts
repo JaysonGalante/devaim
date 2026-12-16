@@ -211,6 +211,24 @@ describe('startTaskScheduler', () => {
     );
   });
 
+  it('records a run on an unavailable model as failed and names the model in its log', async () => {
+    const { dependencies } = setUpScheduler();
+    const taskProcesses = createFakeProgramRunner('echo "OpenCode ran"');
+    const task = generateScheduledTask({ model: 'ollama/qwen3:4b' });
+    dependencies.tasks.insert(task);
+
+    await runTask({ ...dependencies, taskProcesses }, task.id);
+
+    const { status, logPath } = dependencies.tasks.fetch(task.id).lastRun ?? {};
+    assert.deepEqual(
+      { status, log: logPath ? taskProcesses.readLogTail(logPath) : null },
+      {
+        status: 'failed',
+        log: 'devaim did not run this task: ollama/qwen3:4b is not available. Pick another model in the task.\n',
+      },
+    );
+  });
+
   it('leaves a run in progress alone when the task is due again', async () => {
     const task = generateScheduledTask({
       schedule: buildDueSchedule(),

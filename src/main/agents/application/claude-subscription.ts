@@ -9,6 +9,7 @@ import {
   describeConnectProblem,
 } from '../domain/claude-subscription.ts';
 import { listCredentialIds } from '../domain/model-providers.ts';
+import { invalidateModelCatalog } from './agent-services.ts';
 import type { ClaudeCodeGateway, OpencodeGateway } from './ports.ts';
 
 export interface ClaudeConnectionState {
@@ -52,6 +53,7 @@ export async function connectClaudeSubscription(dependencies: ClaudeSubscription
     claudeConnection.running = null;
   });
   await claudeConnection.running;
+  invalidateModelCatalog();
   return fetchClaudeSubscription(dependencies);
 }
 
@@ -63,7 +65,10 @@ export async function disconnectClaudeSubscription(
     details: [text('settings.claudeSubscription.disconnectDetails')],
     confirmLabel: text('settings.claudeSubscription.disconnect'),
   });
-  if (isConfirmed) await removeClaudeAgentConnection(dependencies.opencode);
+  if (isConfirmed) {
+    await removeClaudeAgentConnection(dependencies.opencode);
+    invalidateModelCatalog();
+  }
   return fetchClaudeSubscription(dependencies);
 }
 

@@ -21,6 +21,7 @@ export interface TerminalPanel {
   stop(): Promise<void>;
   dispose(): Promise<void>;
   isRunning(): boolean;
+  hasStartFailed(): boolean;
   onExit(listener: (exitCode: number) => void): void;
 }
 
@@ -61,6 +62,7 @@ export function createTerminalPanel({
   const pendingEvents: PendingEvent[] = [];
   let isOpened = false;
   let isStarting = false;
+  let hasStartFailed = false;
   let currentLaunchId: number | null = null;
   let exitListener: ((exitCode: number) => void) | null = null;
 
@@ -82,6 +84,7 @@ export function createTerminalPanel({
     stop,
     dispose,
     isRunning: () => currentLaunchId !== null,
+    hasStartFailed: () => hasStartFailed,
     onExit: (listener) => {
       exitListener = listener;
     },
@@ -115,12 +118,14 @@ export function createTerminalPanel({
 
   async function start(): Promise<void> {
     statusBar.hidden = true;
+    hasStartFailed = false;
     isStarting = true;
     try {
       const result = await devaim.startTerminal({ projectId, kind, cols: terminal.cols, rows: terminal.rows });
       currentLaunchId = result.launchId;
       if (result.replay) terminal.write(result.replay);
     } catch (error) {
+      hasStartFailed = true;
       showStatus(text('shared.terminal.startFailed', { error: formatError(error) }));
     } finally {
       isStarting = false;
@@ -138,6 +143,7 @@ export function createTerminalPanel({
   }
 
   async function stop(): Promise<void> {
+    hasStartFailed = false;
     if (currentLaunchId === null) return;
     currentLaunchId = null;
     await devaim.stopTerminal(sessionId);

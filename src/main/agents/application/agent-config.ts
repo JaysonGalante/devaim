@@ -9,12 +9,12 @@ import { LOCAL_PROVIDER_ID, buildLocalProviders } from '../domain/local-models.t
 import { type Connector, type ProviderSelection, buildOpencodeConfig } from '../domain/opencode-config.ts';
 import { buildProviderKeyConfig, filterProviderKeys } from '../domain/provider-environment.ts';
 import { buildProviderPolicies } from '../domain/provider-policies.ts';
-import type { AgentInstructionsFile, ClaudeConfigGateway, LocalModelGateway, OpencodeGateway } from './ports.ts';
+import type { AgentInstructionsFile, ClaudeCodeGateway, ClaudeConfigGateway, LocalModelGateway, OpencodeGateway } from './ports.ts';
 
 export interface AgentConfigDependencies {
   settings: SettingsStore;
   opencode: OpencodeGateway;
-  claude: ClaudeConfigGateway;
+  claude: ClaudeConfigGateway & Pick<ClaudeCodeGateway, 'fetchSupportedEfforts'>;
   localModels: LocalModelGateway;
   agentInstructions: AgentInstructionsFile;
   memoryFiles: Pick<MemoryFileStore, 'indexPath'>;
@@ -56,9 +56,14 @@ export async function buildProjectConfigContent(
   );
 }
 
-export async function buildSharedConfigContent(dependencies: AgentConfigDependencies): Promise<string> {
+export async function buildSharedConfigContent(
+  dependencies: AgentConfigDependencies,
+  { model = null, variant = null }: { model?: string | null; variant?: string | null } = {},
+): Promise<string> {
   return JSON.stringify(
     buildOpencodeConfig({
+      model,
+      variant,
       instructionsPath: writeAgentInstructions(dependencies),
       providerSelection: await buildProviderSelection(dependencies),
     }),

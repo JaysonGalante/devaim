@@ -15,7 +15,7 @@ const CLAUDE_SIGNED_OUT = 'Claude Code is not logged in. Run `claude auth login`
 const PLUGINS = [{ id: 'opencode.models.dev', source: { type: 'builtin' }, features: { server: true }, state: { status: 'active' } }];
 const AUTHORIZATION = `Basic ${Buffer.from(`opencode:${process.env.OPENCODE_PASSWORD ?? ''}`).toString('base64')}`;
 const GLOBAL_CONFIG_PATH = path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), 'opencode', 'opencode.json');
-const DENIED_PROVIDER_IDS = listDeniedProviderIds();
+const PROVIDER_POLICIES = listProviderPolicies();
 const startedAt = Date.now();
 let claudeConnectedAt = null;
 let claudeProblem;
@@ -30,7 +30,9 @@ const ROUTES = {
   'GET /api/plugin': () => ({ location: { directory: process.cwd() }, data: hasWaited(PLUGINS_DELAY_MS) ? PLUGINS : [] }),
   'GET /api/model': () => ({
     location: { directory: process.cwd() },
-    data: [...listModels(), ...listClaudeAgentModels(), ...listFreeModels()].filter((model) => !DENIED_PROVIDER_IDS.has(model.providerID)),
+    data: [...listModels(), ...listClaudeAgentModels(), ...listLocalProviderModels(), ...listFreeModels()].filter((model) =>
+      isProviderAllowed(model.providerID),
+    ),
   }),
   [`GET /api/integration/${CLAUDE_AGENT_ID}`]: () => ({ location: { directory: process.cwd() }, data: describeClaudeAgentIntegration() }),
   [`POST /api/integration/${CLAUDE_AGENT_ID}/connect/external`]: () => connectClaudeAgent(),
@@ -69,17 +71,36 @@ function listClaudeAgentModels() {
   return readJson(path.join(FIXTURES_DIRECTORY, 'opencode-claude-agent-models.json'));
 }
 
+function listLocalProviderModels() {
+  const { providers = {} } = JSON.parse(process.env.OPENCODE_CONFIG_CONTENT || '{}');
+  const ollamaModels = providers.ollama?.models ?? {};
+  return Object.entries(ollamaModels).map(([id, info]) => ({
+    id,
+    modelID: id,
+    providerID: 'ollama',
+    name: info?.name ?? id,
+    variants: [],
+    enabled: true,
+  }));
+}
+
 function listFreeModels() {
   const areFreeModelsDisabled = ['1', 'true'].includes(process.env.OPENCODE_DISABLE_FREE_MODELS?.toLowerCase() ?? '');
   if (!process.env.DEVAIM_FAKE_OPENCODE_FREE_MODELS || areFreeModelsDisabled) return [];
   return readJson(path.join(FIXTURES_DIRECTORY, 'opencode-free-models.json'));
 }
 
-function listDeniedProviderIds() {
+function listProviderPolicies() {
   const { policies = [] } = JSON.parse(process.env.OPENCODE_CONFIG_CONTENT || '{}');
-  return new Set(
-    policies.filter((policy) => policy.action === 'provider.use' && policy.effect === 'deny').map((policy) => policy.resource),
-  );
+  return policies.filter((policy) => policy.action === 'provider.use');
+}
+
+function isProviderAllowed(providerId) {
+  let allowed = true;
+  for (const policy of PROVIDER_POLICIES) {
+    if (policy.resource === '*' || policy.resource === providerId) allowed = policy.effect === 'allow';
+  }
+  return allowed;
 }
 
 function describeClaudeAgentIntegration() {

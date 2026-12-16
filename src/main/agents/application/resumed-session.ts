@@ -2,7 +2,7 @@ import type { SettingsStore } from '#main/settings/application/ports.ts';
 import type { Project } from '#shared/contract';
 import { buildResumedSessionModel } from '../domain/session-model.ts';
 import { fetchModelCatalog } from './agent-services.ts';
-import type { LocalModelGateway, OpencodeGateway } from './ports.ts';
+import type { ClaudeCodeGateway, LocalModelGateway, OpencodeGateway } from './ports.ts';
 
 const SESSION_MODEL_TIMEOUT_MS = 10_000;
 
@@ -10,6 +10,7 @@ interface ResumeDependencies {
   settings: Pick<SettingsStore, 'fetch' | 'fetchProviderKeys'>;
   opencode: Pick<OpencodeGateway, 'listModels' | 'updateSessionModel'>;
   localModels: Pick<LocalModelGateway, 'baseUrl' | 'isRunning' | 'listModels'>;
+  claude?: Pick<ClaudeCodeGateway, 'fetchSupportedEfforts'>;
 }
 
 export async function alignResumedSessionModel(dependencies: ResumeDependencies, project: Project): Promise<void> {

@@ -2,7 +2,7 @@ import type { SettingsStore } from '#main/settings/application/ports.ts';
 import type { ModelInfo, Settings } from '#shared/contract';
 import { isVariantOffered } from '../domain/model-catalog.ts';
 import { fetchModelCatalog } from './agent-services.ts';
-import type { LocalModelGateway, OpencodeGateway } from './ports.ts';
+import type { ClaudeCodeGateway, LocalModelGateway, OpencodeGateway } from './ports.ts';
 
 interface VariantOwner {
   id: string;
@@ -21,14 +21,31 @@ export async function clearStaleVariants<Project extends VariantOwner, Task exte
   tasks,
   opencode,
   localModels,
+  claude,
 }: {
   settings: SettingsStore;
   projects: VariantOwners<Project>;
   tasks: VariantOwners<Task>;
   opencode: Pick<OpencodeGateway, 'listModels'>;
   localModels: Pick<LocalModelGateway, 'baseUrl' | 'isRunning' | 'listModels'>;
+  claude?: Pick<ClaudeCodeGateway, 'fetchSupportedEfforts'>;
 }): Promise<{ settings: Settings | null; projects: Project[]; tasks: Task[] }> {
-  const models = await fetchModelCatalog({ settings, opencode, localModels }, { refresh: false });
+  const models = await fetchModelCatalog({ settings, opencode, localModels, claude }, { refresh: false });
+  return clearStaleVariantsFromCatalog({ settings, projects, tasks }, models);
+}
+
+export function clearStaleVariantsFromCatalog<Project extends VariantOwner, Task extends VariantOwner>(
+  {
+    settings,
+    projects,
+    tasks,
+  }: {
+    settings: Pick<SettingsStore, 'fetch' | 'update'>;
+    projects: VariantOwners<Project>;
+    tasks: VariantOwners<Task>;
+  },
+  models: ModelInfo[],
+): { settings: Settings | null; projects: Project[]; tasks: Task[] } {
   const { defaultModel, defaultVariant } = settings.fetch();
   const isDefaultVariantStale = Boolean(defaultModel) && !isVariantOffered(models, defaultModel ?? '', defaultVariant);
   return {

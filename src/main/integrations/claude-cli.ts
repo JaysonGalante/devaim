@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { ClaudeCodeGateway, ClaudeConfigGateway } from '#main/agents/application/ports.ts';
+import { parseClaudeSupportedEfforts } from '#main/agents/domain/claude-efforts.ts';
 import { resolveClaudeExecutable } from '#main/agents/domain/claude-executable.ts';
 import type { ClaudeMcpServer } from '#main/agents/domain/connectors.ts';
 import { readJsonFile } from '#main/shared/infrastructure/json-file.ts';
@@ -9,6 +10,7 @@ import type { PluginSkillFinder } from '#main/skills/application/ports.ts';
 
 export const CLAUDE_INSTALLER_URL = 'https://claude.ai/install.sh';
 const NPM_TIMEOUT_MS = 5000;
+const HELP_TIMEOUT_MS = 5000;
 
 interface ClaudeConfig {
   mcpServers?: Record<string, ClaudeMcpServer>;
@@ -82,6 +84,16 @@ export function createClaudeCli({
         };
       } catch {
         return { isInstalled: true, isLoggedIn: false };
+      }
+    },
+
+    async fetchSupportedEfforts() {
+      const executablePath = findExecutable();
+      if (!executablePath) return null;
+      try {
+        return parseClaudeSupportedEfforts(await runCommand(executablePath, ['--help'], { timeoutMs: HELP_TIMEOUT_MS }));
+      } catch {
+        return null;
       }
     },
 

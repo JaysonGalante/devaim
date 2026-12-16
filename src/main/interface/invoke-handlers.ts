@@ -34,6 +34,7 @@ import {
   startProviderOAuthSignIn,
 } from '#main/agents/application/provider-sign-in.ts';
 import { addRecommendedConnector, listRecommendedConnectors } from '#main/agents/application/recommended-connectors.ts';
+import { clearStaleVariantsFromCatalog } from '#main/agents/application/stale-variants.ts';
 import { buildConnectorSummary } from '#main/agents/domain/connectors.ts';
 import type { Dependencies } from '#main/composition-root.ts';
 import {
@@ -77,6 +78,7 @@ import {
   stopRunningTasksForProject,
   updateTask,
 } from '#main/scheduling/application/scheduled-tasks.ts';
+import { buildTaskView } from '#main/scheduling/domain/scheduled-task.ts';
 import { fetchAccounts, logOutOfClaudeCode } from '#main/settings/application/accounts.ts';
 import { addRepository, removeRepository, setDefaultRepository, updateRepository } from '#main/settings/application/manage-repositories.ts';
 import { updateSettings } from '#main/settings/application/update-settings.ts';
@@ -120,7 +122,16 @@ export function buildInvokeHandlers(dependencies: Dependencies): InvokeHandlers 
     updateRepository: (repositoryId, draft) => updateRepository(dependencies, repositoryId, draft),
     removeRepository: (repositoryId) => removeRepository(dependencies, repositoryId),
     setDefaultRepository: (repositoryId) => setDefaultRepository(dependencies, repositoryId),
-    listModels: (refresh) => listModels(dependencies, { refresh }),
+    listModels: async (refresh) => {
+      const modelList = await listModels(dependencies, { refresh });
+      if (modelList.areModelsListed) {
+        const cleared = clearStaleVariantsFromCatalog(dependencies, modelList.models);
+        if (cleared.settings) notify('settingsUpdated', cleared.settings);
+        for (const project of cleared.projects) notify('projectUpdated', project);
+        for (const task of cleared.tasks) notify('taskUpdated', buildTaskView(task, new Date()));
+      }
+      return modelList;
+    },
 
     fetchIssuePreview: (reference, repositoryId) => fetchIssuePreview(dependencies, reference, repositoryId),
     buildTitlePreview: (title, repositoryId) => buildTitlePreview(dependencies, title, repositoryId),

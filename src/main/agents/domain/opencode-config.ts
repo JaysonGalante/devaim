@@ -1,4 +1,5 @@
 import type { MessageKey } from '#shared/i18n/text.ts';
+import { findModelProviderId } from '#shared/turned-off-models.ts';
 
 export type McpConfig =
   | { type: 'local'; command: string[]; environment?: Record<string, string>; disabled?: boolean }
@@ -41,9 +42,10 @@ export function buildOpencodeConfig({
   providerSelection?: ProviderSelection;
   pluginUrls?: string[];
 }): Record<string, unknown> {
+  const policies = [...buildLockedModelPolicies(model), ...providerSelection.policies];
   return {
     ...(Object.keys(providerSelection.providers).length > 0 && { providers: providerSelection.providers }),
-    ...(providerSelection.policies.length > 0 && { policies: providerSelection.policies }),
+    ...(policies.length > 0 && { policies }),
     ...buildModelConfig(model, variant),
     ...buildMcpConfig(connectors),
     ...buildPermissionConfig(connectors),
@@ -53,7 +55,7 @@ export function buildOpencodeConfig({
 }
 
 export function buildModelReference(model: string, variant: string | null): string {
-  return variant ? `${model}#${variant}` : model;
+  return variant && variant !== 'default' ? `${model}#${variant}` : model;
 }
 
 export function buildShellRule(resource: string, effect: 'allow' | 'deny') {
@@ -66,8 +68,19 @@ export function buildOpencode1McpServer({ disabled, ...server }: McpConfig): Rec
 
 function buildModelConfig(model: string | null, variant: string | null) {
   if (!model) return {};
-  const agentConfig = { model: buildModelReference(model, variant) };
-  return { model, agents: Object.fromEntries(AGENT_NAMES.map((name) => [name, agentConfig])) };
+  const reference = buildModelReference(model, variant);
+  const agentConfig = { model: reference };
+  return { model: reference, agents: Object.fromEntries(AGENT_NAMES.map((name) => [name, agentConfig])) };
+}
+
+function buildLockedModelPolicies(model: string | null): PolicyStatement[] {
+  if (!model) return [];
+  const providerId = findModelProviderId(model);
+  if (!providerId || providerId === model) return [];
+  return [
+    { action: 'provider.use', resource: '*', effect: 'deny' },
+    { action: 'provider.use', resource: providerId, effect: 'allow' },
+  ];
 }
 
 function buildMcpConfig(connectors: Connector[]) {

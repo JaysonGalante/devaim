@@ -4,11 +4,20 @@ import path from 'node:path';
 import { after, describe, it } from 'node:test';
 import { setTimeout } from 'node:timers/promises';
 import type { TerminalLaunch } from '#main/agents/application/agent-launch.ts';
+import { deleteLocalModel } from '#main/agents/application/agent-services.ts';
+import { clearStaleVariants } from '#main/agents/application/stale-variants.ts';
 import { createOpencodeCli } from '#main/integrations/opencode-cli.ts';
-import { type AppNotification, type Project, buildSessionId } from '#shared/contract';
+import { type AppNotification, type Project, type ScheduledTask, buildSessionId } from '#shared/contract';
 import { UserFacingError } from '#shared/errors.ts';
 import { FAKE_BIN_DIRECTORY } from '#test-support/fake-binaries.ts';
-import { createTestCollection, createTestSettings, createTestSkillFinder, createTestSystem } from '#test-support/fakes.ts';
+import {
+  createScriptedConfirmation,
+  createTestCollection,
+  createTestSettings,
+  createTestSkillFinder,
+  createTestSystem,
+} from '#test-support/fakes.ts';
+import { generateOllamaModel } from '#test-support/generators/ollama-model.ts';
 import { generateProject } from '#test-support/generators/project.ts';
 import { itParam } from '#test-support/it-param.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
@@ -144,20 +153,15 @@ describe('startTerminal', () => {
     },
   );
 
-  it('starts the agent on a model of another provider without listing the models while the free models are off', async () => {
+  it('starts the agent on an available model of another provider while the free models are off', async () => {
     const { dependencies, launches } = setUpTerminals();
-    let listingCount = 0;
-    dependencies.opencode.listModels = async () => {
-      listingCount += 1;
-      return [];
-    };
     dependencies.settings.update({ areFreeModelsEnabled: false });
     const project = generateProject({ model: 'anthropic/claude-opus-5-5' });
     dependencies.projects.insert(project);
 
     await startTerminal(dependencies, { projectId: project.id, kind: 'agent', cols: 80, rows: 24 });
 
-    assert.deepEqual({ listingCount, launchCount: launches.length }, { listingCount: 0, launchCount: 1 });
+    assert.equal(launches.length, 1);
   });
 
   it('refuses to start the agent on a free model of OpenCode while the free models are off', async () => {
@@ -170,6 +174,126 @@ describe('startTerminal', () => {
 
     await assert.rejects(act, new UserFacingError('errors.agents.modelOff', { model: 'opencode/big-pickle' }));
     assert.deepEqual(launches, []);
+  });
+
+  itParam(
+    'refuses to start ${value.label} when the saved model is not available, naming the model',
+    [
+      { label: 'the agent', kind: 'agent' },
+      { label: 'a review', kind: 'review:functional-review' },
+    ],
+    async ({ kind }) => {
+      const { dependencies, launches, alignedSessionIds } = setUpTerminals();
+      const project = generateProject({ model: 'ollama/qwen3:4b', variant: null, agentSessionId: 'ses_main' });
+      dependencies.projects.insert(project);
+
+      const act = () => startTerminal(dependencies, { projectId: project.id, kind, cols: 80, rows: 24 });
+
+      await assert.rejects(act, new UserFacingError('errors.agents.modelUnavailable', { model: 'ollama/qwen3:4b' }));
+      assert.deepEqual({ launches, alignedSessionIds }, { launches: [], alignedSessionIds: [] });
+    },
+  );
+
+  it('refuses to start the agent when the saved effort is not offered by the model', async () => {
+    const { dependencies, launches } = setUpTerminals();
+    let listCalls = 0;
+    const listModels = dependencies.opencode.listModels;
+    dependencies.opencode.listModels = async (configContent) => {
+      listCalls += 1;
+      return listModels(configContent);
+    };
+    const project = generateProject({ model: 'claude-agent/opus', variant: 'xhigh' });
+    dependencies.projects.insert(project);
+
+    const act = () => startTerminal(dependencies, { projectId: project.id, kind: 'agent', cols: 80, rows: 24 });
+
+    await assert.rejects(act, new UserFacingError('errors.agents.variantUnavailable', { model: 'claude-agent/opus', variant: 'xhigh' }));
+    assert.deepEqual({ launches, listCalls }, { launches: [], listCalls: 1 });
+  });
+
+  it('starts cleanly when startup clearStaleVariants clears an unoffered effort on the shared catalog fetch', async () => {
+    const { dependencies, launches } = setUpTerminals();
+    const project = generateProject({ model: 'claude-agent/opus', variant: 'xhigh', agentSessionId: null });
+    dependencies.projects.insert(project);
+    const tasks = createTestCollection<ScheduledTask>(createTemporaryDirectory(), 'task');
+    const catalogGate = Promise.withResolvers<void>();
+    const listModels = dependencies.opencode.listModels;
+    dependencies.opencode.listModels = async (configContent) => {
+      await catalogGate.promise;
+      return listModels(configContent);
+    };
+
+    const cleanup = clearStaleVariants({
+      settings: dependencies.settings,
+      projects: dependencies.projects,
+      tasks,
+      opencode: dependencies.opencode,
+      localModels: dependencies.localModels,
+    });
+    const starting = startTerminal(dependencies, { projectId: project.id, kind: 'agent', cols: 80, rows: 24 });
+    catalogGate.resolve();
+    await Promise.all([cleanup, starting]);
+
+    const [launch] = launches;
+    const config = JSON.parse(launch?.env?.OPENCODE_CONFIG_CONTENT ?? '{}') as { model?: string; agents?: { build?: { model?: string } } };
+    assert.deepEqual(
+      { storedVariant: dependencies.projects.fetch(project.id).variant, model: config.model, agentModel: config.agents?.build?.model },
+      { storedVariant: null, model: 'claude-agent/opus', agentModel: 'claude-agent/opus' },
+    );
+  });
+
+  it('starts a new project on claude-agent/opus with provider policy locked after an Ollama model is deleted', async () => {
+    const { dependencies, launches } = setUpTerminals();
+    let ollamaModels = [generateOllamaModel({ name: 'qwen3:4b' })];
+    dependencies.localModels = {
+      baseUrl: 'http://127.0.0.1:11434',
+      isRunning: async () => ollamaModels.length > 0,
+      listModels: async () => ollamaModels,
+      deleteModel: async (name: string) => {
+        ollamaModels = ollamaModels.filter((model) => model.name !== name);
+      },
+    } as unknown as TerminalDependencies['localModels'];
+    dependencies.opencode.listModels = async () => [
+      { id: 'claude-agent/opus', name: 'Opus 5.5', providerId: 'claude-agent', variants: ['low', 'medium', 'high', 'max'] },
+      ...ollamaModels.map((model) => ({ id: `ollama/${model.name}`, name: model.name, providerId: 'ollama', variants: [] })),
+    ];
+    dependencies.settings.update({ defaultModel: 'claude-agent/opus', defaultVariant: 'high', areFreeModelsEnabled: false });
+    dependencies.settings.saveDisabledProviderIds(['ollama', 'google-vertex']);
+
+    const deleted = await deleteLocalModel(
+      { ...dependencies, confirmation: createScriptedConfirmation([true]) } as Parameters<typeof deleteLocalModel>[0],
+      'qwen3:4b',
+    );
+    const project = generateProject({ model: 'claude-agent/opus', variant: 'high', agentSessionId: null });
+    dependencies.projects.insert(project);
+
+    await startTerminal(dependencies, { projectId: project.id, kind: 'agent', cols: 80, rows: 24 });
+
+    const [launch] = launches;
+    const config = JSON.parse(launch?.env?.OPENCODE_CONFIG_CONTENT ?? '{}') as {
+      model?: string;
+      agents?: { build?: { model?: string } };
+      policies?: Array<{ action: string; resource: string; effect: string }>;
+    };
+    assert.deepEqual(
+      {
+        deleted,
+        defaultModel: dependencies.settings.fetch().defaultModel,
+        model: config.model,
+        agentModel: config.agents?.build?.model,
+        providerLock: config.policies?.slice(0, 2),
+      },
+      {
+        deleted: true,
+        defaultModel: 'claude-agent/opus',
+        model: 'claude-agent/opus#high',
+        agentModel: 'claude-agent/opus#high',
+        providerLock: [
+          { action: 'provider.use', resource: '*', effect: 'deny' },
+          { action: 'provider.use', resource: 'claude-agent', effect: 'allow' },
+        ],
+      },
+    );
   });
 
   it('starts mcp-auth with the arguments of OpenCode 2', async () => {
@@ -320,7 +444,16 @@ function setUpTerminals() {
       environment: () => ({ ANTHROPIC_API_KEY: 'sk-ant-demo' }),
       waitForDatabase: async () => {},
       fetchMcpServers: async () => ({}),
-      listModels: async () => [],
+      listModels: async () => [
+        {
+          id: 'google-vertex/claude-opus-5-5@default',
+          name: 'Claude Opus 5.5',
+          providerId: 'google-vertex',
+          variants: ['low', 'high', 'max'],
+        },
+        { id: 'anthropic/claude-opus-5-5', name: 'Claude Opus 5.5', providerId: 'anthropic', variants: ['high', 'max'] },
+        { id: 'claude-agent/opus', name: 'Opus 5.5', providerId: 'claude-agent', variants: ['low', 'medium', 'high', 'max'] },
+      ],
       updateSessionModel: async (sessionId: string) => {
         alignedSessionIds.push(sessionId);
         return null;

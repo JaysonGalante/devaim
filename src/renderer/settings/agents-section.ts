@@ -75,7 +75,13 @@ export function createAgentsSection(context: SettingsContext): Panel {
       ),
     ),
   );
-  return { element };
+  return {
+    element,
+    onShow() {
+      const latest = context.getSettings();
+      modelPicker.setValue({ model: latest.defaultModel, variant: latest.defaultVariant });
+    },
+  };
 
   async function save(event: Event): Promise<void> {
     event.preventDefault();

@@ -60,4 +60,44 @@ describe('clearStaleVariants', () => {
       },
     );
   });
+
+  it('clears xhigh for claude-agent across the default model, projects and tasks when Claude Code does not accept it', async () => {
+    const directory = createTemporaryDirectory();
+    const claudeOpus: ModelInfo = {
+      id: 'claude-agent/opus',
+      name: 'Opus 5.5',
+      providerId: 'claude-agent',
+      variants: ['low', 'medium', 'high', 'xhigh', 'max'],
+    };
+    const dependencies = {
+      settings: createTestSettings(directory, { defaultModel: claudeOpus.id, defaultVariant: 'xhigh' }),
+      projects: createTestCollection<Project>(directory, 'project'),
+      tasks: createTestCollection<ScheduledTask>(directory, 'task'),
+      localModels: { baseUrl: 'http://127.0.0.1:11434', isRunning: async () => false, listModels: async () => [] },
+      opencode: { listModels: async () => [claudeOpus] },
+      claude: { fetchSupportedEfforts: async () => ['low', 'medium', 'high', 'max'] },
+    };
+    dependencies.projects.insert(generateProject({ id: 'claude-xhigh', model: claudeOpus.id, variant: 'xhigh' }));
+    dependencies.projects.insert(generateProject({ id: 'claude-high', model: claudeOpus.id, variant: 'high' }));
+    dependencies.tasks.insert(generateScheduledTask({ id: 'task-xhigh', model: claudeOpus.id, variant: 'xhigh' }));
+
+    const changes = await clearStaleVariants(dependencies);
+
+    assert.deepEqual(
+      {
+        defaultModel: dependencies.settings.fetch().defaultModel,
+        defaultVariant: changes.settings?.defaultVariant,
+        clearedProjects: changes.projects.map(({ id, variant }) => ({ id, variant })),
+        clearedTasks: changes.tasks.map(({ id, variant }) => ({ id, variant })),
+        keptProjectVariant: dependencies.projects.fetch('claude-high').variant,
+      },
+      {
+        defaultModel: claudeOpus.id,
+        defaultVariant: null,
+        clearedProjects: [{ id: 'claude-xhigh', variant: null }],
+        clearedTasks: [{ id: 'task-xhigh', variant: null }],
+        keptProjectVariant: 'high',
+      },
+    );
+  });
 });

@@ -6,6 +6,10 @@ fi
 signed_in_status='{"loggedIn":true,"authMethod":"claude.ai","apiProvider":"firstParty","email":"demo@acme.dev","orgName":"Acme","subscriptionType":"max"}'
 case "$1 $2" in
   "--version "*) echo "2.1.311 (Claude Code)" ;;
+  "--help "*)
+    efforts="${DEVAIM_FAKE_CLAUDE_EFFORTS:-low, medium, high, max}"
+    echo "  --effort <level>  Effort level for the current session ($efforts)"
+    ;;
   "auth status")
     if [ -f "$login_file" ]; then cat "$login_file"; else
       echo '{"loggedIn":false,"authMethod":"none","apiProvider":"firstParty"}'

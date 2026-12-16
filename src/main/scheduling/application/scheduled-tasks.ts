@@ -1,7 +1,8 @@
 import crypto from 'node:crypto';
 import { type AgentConfigDependencies, buildSharedConfigContent } from '#main/agents/application/agent-config.ts';
-import { fetchModelCatalog, findTurnedOffSwitchNow } from '#main/agents/application/agent-services.ts';
-import { isVariantOffered } from '#main/agents/domain/model-catalog.ts';
+import { fetchModelCatalogForCheck, findTurnedOffSwitchNow } from '#main/agents/application/agent-services.ts';
+import { findModelInfo, isVariantOffered } from '#main/agents/domain/model-catalog.ts';
+import type { ModelInfo } from '#shared/contract';
 import { type NotificationDependencies, createNotification, notifyUser } from '#main/notifications/application/notify-user.ts';
 import { buildScheduledRunNotificationDraft } from '#main/notifications/domain/notification.ts';
 import type { ProjectRepository } from '#main/projects/application/ports.ts';
@@ -13,7 +14,6 @@ import type { Notify } from '#main/terminals/application/project-terminals.ts';
 import type { ScheduledTask, TaskFields, TaskStopCause, TaskView } from '#shared/contract';
 import { UserFacingError } from '#shared/errors.ts';
 import { type TranslatableText, text } from '#shared/i18n/text.ts';
-import type { TurnedOffSwitch } from '#shared/turned-off-models.ts';
 import { assertTaskFields, buildRunArgs, buildScheduledTask, buildTaskView, findDueRun, isRescheduled } from '../domain/scheduled-task.ts';
 import { QuitInProgressError } from './quit-in-progress-error.ts';
 
@@ -86,13 +86,31 @@ export async function runTask(dependencies: TaskDependencies, taskId: string): P
   const logPath = taskProcesses.buildLogPath(taskId, startedAt);
   const turnedOffSwitch = task.model ? await findTurnedOffSwitchNow(dependencies, task.model) : null;
   if (task.model && turnedOffSwitch) {
-    recordRunOnTurnedOffModel(dependencies, task.id, { model: task.model, turnedOffSwitch, startedAt, logPath });
+    recordRunFailedBeforeStart(dependencies, task.id, {
+      reason:
+        turnedOffSwitch.kind === 'provider'
+          ? text('scheduling.tasks.modelOff', { model: task.model })
+          : text('scheduling.tasks.freeModelsOff', { model: task.model }),
+      startedAt,
+      logPath,
+    });
+    return;
+  }
+  const availableModels = task.model
+    ? await fetchModelCatalogForCheck(dependencies, (catalog) => Boolean(findModelInfo(catalog, task.model!)))
+    : null;
+  if (task.model && (!availableModels || !findModelInfo(availableModels, task.model))) {
+    recordRunFailedBeforeStart(dependencies, task.id, {
+      reason: text('scheduling.tasks.modelUnavailable', { model: task.model }),
+      startedAt,
+      logPath,
+    });
     return;
   }
   const project = task.projectId ? projects.fetch(task.projectId) : null;
   const repoPath = project ? findProjectRepository(settings.fetch(), project).path : settings.fetch().repoPath;
-  const configContent = await buildSharedConfigContent(dependencies);
-  const { variant, notice } = await findRunVariant(dependencies, task);
+  const { variant, notice } = findRunVariant(availableModels ?? [], task);
+  const configContent = await buildSharedConfigContent(dependencies, { model: task.model, variant });
   const cwd = project ? project.worktreePath : repoPath;
   await dependencies.opencode.waitForDatabase();
 
@@ -148,12 +166,11 @@ export async function stopRunningTasksForProject(
   return runningIds;
 }
 
-async function findRunVariant(
-  dependencies: TaskDependencies,
+function findRunVariant(
+  models: ModelInfo[],
   { model, variant }: ScheduledTask,
-): Promise<{ variant: string | null; notice: TranslatableText | null }> {
+): { variant: string | null; notice: TranslatableText | null } {
   if (!model || !variant) return { variant, notice: null };
-  const models = await fetchModelCatalog(dependencies, { refresh: false }).catch(() => []);
   if (isVariantOffered(models, model, variant)) return { variant, notice: null };
   return {
     variant: null,
@@ -161,15 +178,12 @@ async function findRunVariant(
   };
 }
 
-function recordRunOnTurnedOffModel(
+function recordRunFailedBeforeStart(
   dependencies: TaskDependencies,
   taskId: string,
-  { model, turnedOffSwitch, startedAt, logPath }: { model: string; turnedOffSwitch: TurnedOffSwitch; startedAt: string; logPath: string },
+  { reason, startedAt, logPath }: { reason: TranslatableText; startedAt: string; logPath: string },
 ): void {
-  dependencies.taskProcesses.writeLog(
-    logPath,
-    turnedOffSwitch.kind === 'provider' ? text('scheduling.tasks.modelOff', { model }) : text('scheduling.tasks.freeModelsOff', { model }),
-  );
+  dependencies.taskProcesses.writeLog(logPath, reason);
   const failedTask = dependencies.tasks.update(taskId, {
     lastRun: { status: 'failed', startedAt, finishedAt: new Date().toISOString(), exitCode: null, logPath },
   });

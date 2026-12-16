@@ -8,13 +8,16 @@ import { type TurnedOffSwitch, canBeFreeModel, findTurnedOffSwitch } from '#shar
 import { findProviderLabel } from '../domain/model-providers.ts';
 import { buildMcpServerSummaries } from '../domain/connectors.ts';
 import { assertLocalModelName } from '../domain/local-models.ts';
+import { filterProviderVariants } from '../domain/model-catalog.ts';
 import { type AgentConfigDependencies, buildModelListConfigContent } from './agent-config.ts';
-import type { OpencodeGateway } from './ports.ts';
+import type { ClaudeCodeGateway, OpencodeGateway } from './ports.ts';
 
 const SESSION_POLL_INTERVAL_MS = 3000;
 const MAX_SESSION_POLLS = 60;
 const RECENT_SESSION_COUNT = 20;
 const HISTORY_SESSION_COUNT = 300;
+
+const CLAUDE_AGENT_PROVIDER_ID = 'claude-agent';
 
 interface ServiceDependencies extends AgentConfigDependencies {
   confirmation: Confirmation;
@@ -22,11 +25,15 @@ interface ServiceDependencies extends AgentConfigDependencies {
 }
 
 interface ModelCatalog {
+  opencode: Pick<OpencodeGateway, 'listModels'>;
   key: string;
   models: Promise<ModelInfo[]>;
 }
 
-type ModelCatalogDependencies = Parameters<typeof buildModelListConfigContent>[0] & { opencode: Pick<OpencodeGateway, 'listModels'> };
+type ModelCatalogDependencies = Parameters<typeof buildModelListConfigContent>[0] & {
+  opencode: Pick<OpencodeGateway, 'listModels'>;
+  claude?: Pick<ClaudeCodeGateway, 'fetchSupportedEfforts'> & Partial<AgentConfigDependencies['claude']>;
+};
 
 let cachedCatalog: ModelCatalog | null = null;
 
@@ -54,17 +61,41 @@ export async function findTurnedOffSwitchNow(dependencies: ModelCatalogDependenc
   return findTurnedOffSwitch(modelId, modelList);
 }
 
+export function invalidateModelCatalog(): void {
+  cachedCatalog = null;
+}
+
+export async function fetchModelCatalogForCheck(
+  dependencies: ModelCatalogDependencies,
+  isSatisfied: (models: ModelInfo[]) => boolean,
+): Promise<ModelInfo[] | null> {
+  const wasCached = cachedCatalog?.opencode === dependencies.opencode;
+  const first = await fetchModelCatalog(dependencies, { refresh: false }).catch(() => null);
+  if (!first) return null;
+  if (isSatisfied(first) || !wasCached) return first;
+  return fetchModelCatalog(dependencies, { refresh: true }).catch(() => null);
+}
+
 export async function fetchModelCatalog(dependencies: ModelCatalogDependencies, { refresh }: { refresh: boolean }): Promise<ModelInfo[]> {
   const configContent = await buildModelListConfigContent(dependencies);
   const key = JSON.stringify({ configContent, areFreeModelsEnabled: dependencies.settings.fetch().areFreeModelsEnabled });
-  if (cachedCatalog?.key === key && !refresh) return cachedCatalog.models;
+  if (cachedCatalog?.opencode === dependencies.opencode && cachedCatalog.key === key && !refresh) return cachedCatalog.models;
   const previousCatalog = cachedCatalog;
-  const catalog = { key, models: dependencies.opencode.listModels(configContent) };
+  const catalog = { opencode: dependencies.opencode, key, models: loadModelCatalog(dependencies, configContent) };
   cachedCatalog = catalog;
   catalog.models.catch(() => {
     if (cachedCatalog === catalog) cachedCatalog = previousCatalog;
   });
   return catalog.models;
+}
+
+async function loadModelCatalog(dependencies: ModelCatalogDependencies, configContent: string): Promise<ModelInfo[]> {
+  const models = await dependencies.opencode.listModels(configContent);
+  if (!dependencies.claude?.fetchSupportedEfforts || !models.some((model) => model.providerId === CLAUDE_AGENT_PROVIDER_ID)) {
+    return models;
+  }
+  const supportedEfforts = await dependencies.claude.fetchSupportedEfforts().catch(() => null);
+  return filterProviderVariants(models, CLAUDE_AGENT_PROVIDER_ID, supportedEfforts);
 }
 
 export async function waitForAgentSessionId(
@@ -99,7 +130,9 @@ export async function pullLocalModel(
 ): Promise<PullResult> {
   assertLocalModelName(name);
   if (localModels.listPullingModels().includes(name)) throw new UserFacingError('errors.localModels.alreadyDownloading', { name });
-  return localModels.pull(name, onProgress);
+  const result = await localModels.pull(name, onProgress);
+  if (result === 'downloaded') invalidateModelCatalog();
+  return result;
 }
 
 export async function deleteLocalModel(dependencies: ServiceDependencies, name: string): Promise<boolean> {
@@ -110,6 +143,7 @@ export async function deleteLocalModel(dependencies: ServiceDependencies, name: 
   });
   if (!isConfirmed) return false;
   await dependencies.localModels.deleteModel(name);
+  invalidateModelCatalog();
   return true;
 }
 

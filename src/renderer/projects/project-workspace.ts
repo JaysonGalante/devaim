@@ -113,12 +113,15 @@ export function createProjectWorkspace(
     },
     update(nextProject) {
       const wasReady = project.status === 'ready';
+      const wasWaitingForModel = !agentPanel.isRunning() && (modelPicker.isUnavailable(project) || agentPanel.hasStartFailed());
       project = nextProject;
       modelPicker.setValue({ model: project.model, variant: project.variant });
       changesPanel?.update(project);
       gitTreePanel?.update(project);
       renderStatus();
-      if (!wasReady && project.status === 'ready' && isStarted) startAgent();
+      if (isStarted && project.status === 'ready' && (!wasReady || (wasWaitingForModel && !modelPicker.isUnavailable(project)))) {
+        startAgent();
+      }
     },
     showNotice(message) {
       setChildren(
@@ -326,12 +329,12 @@ export function createProjectWorkspace(
 
   async function changeProject(changes: ProjectChanges, { isAgentSetting }: { isAgentSetting: boolean }): Promise<void> {
     await runSafely(async () => {
-      const isWaitingForModel = !agentPanel.isRunning() && modelPicker.isTurnedOff(project.model);
+      const isWaitingForModel = !agentPanel.isRunning() && (modelPicker.isUnavailable(project) || agentPanel.hasStartFailed());
       const updatedProject = await devaim.updateProject(project.id, changes);
       if (isAgentSetting) {
         project = updatedProject;
         showRestartBanner();
-        if (isWaitingForModel && isStarted && project.status === 'ready' && !modelPicker.isTurnedOff(project.model)) startAgent();
+        if (isWaitingForModel && isStarted && project.status === 'ready' && !modelPicker.isUnavailable(project)) startAgent();
       } else {
         const wasReady = project.status === 'ready';
         project = updatedProject;

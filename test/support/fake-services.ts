@@ -43,6 +43,13 @@ interface FakeTrelloCard {
   attachments?: FakeTrelloAttachment[];
 }
 
+export interface FakeOllamaModel {
+  name: string;
+  size: number;
+  modified_at: string;
+  details?: { parameter_size?: string; quantization_level?: string };
+}
+
 export interface FakeServices {
   baseUrl: string;
   trelloUrl: string;
@@ -54,6 +61,7 @@ export interface FakeServices {
   claudeInstallerUrl: string;
   confluencePages: Map<string, FakeConfluencePage>;
   trelloCards: Map<string, FakeTrelloCard>;
+  ollamaModels: FakeOllamaModel[];
   close(): Promise<void>;
 }
 
@@ -128,6 +136,7 @@ export async function startFakeServices(): Promise<FakeServices> {
     ],
   ]);
   const openRouterChallenges = new Map<string, string>();
+  const ollamaModels: FakeOllamaModel[] = [];
   let baseUrl = '';
   const server = http.createServer(async (request, response) => {
     const url = new URL(request.url ?? '/', 'http://localhost');
@@ -272,7 +281,13 @@ export async function startFakeServices(): Promise<FakeServices> {
 
     if (url.pathname === '/claude/install.sh') return send(200, buildFakeClaudeInstaller(), 'text/plain');
     if (url.pathname === '/ollama/api/version') return send(200, { version: '0.13.0' });
-    if (url.pathname === '/ollama/api/tags') return send(200, { models: [] });
+    if (url.pathname === '/ollama/api/tags') return send(200, { models: ollamaModels });
+    if (url.pathname === '/ollama/api/delete' && request.method === 'DELETE') {
+      const { model } = JSON.parse(body) as { model: string };
+      const index = ollamaModels.findIndex((candidate) => candidate.name === model);
+      if (index !== -1) ollamaModels.splice(index, 1);
+      return send(200, {});
+    }
     if (url.pathname === '/ollama/api/pull' && request.method === 'POST') {
       const { model } = JSON.parse(body) as { model: string };
       if (model.includes('missing')) return send(200, { error: `pull model manifest: file does not exist` });
@@ -285,7 +300,17 @@ export async function startFakeServices(): Promise<FakeServices> {
         response.write(`${JSON.stringify({ status: 'pulling layer', completed: step, total: steps })}\n`);
         await new Promise((resolve) => setTimeout(resolve, isSlow ? OLLAMA_SLOW_PULL_STEP_MS : 1));
       }
-      if (!isClosed) response.end(`${JSON.stringify({ status: 'success' })}\n`);
+      if (!isClosed) {
+        if (!ollamaModels.some((candidate) => candidate.name === model)) {
+          ollamaModels.push({
+            name: model,
+            size: 2_500_000_000,
+            modified_at: '2026-12-15T10:00:00Z',
+            details: { parameter_size: '4B', quantization_level: 'Q4_K_M' },
+          });
+        }
+        response.end(`${JSON.stringify({ status: 'success' })}\n`);
+      }
       return;
     }
 
@@ -311,6 +336,7 @@ export async function startFakeServices(): Promise<FakeServices> {
     claudeInstallerUrl: `${baseUrl}/claude/install.sh`,
     confluencePages,
     trelloCards,
+    ollamaModels,
     close: () =>
       new Promise((resolve) => {
         server.closeAllConnections();

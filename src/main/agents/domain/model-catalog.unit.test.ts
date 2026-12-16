@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { itParam } from '#test-support/it-param.ts';
-import { isVariantOffered, parseModelCatalog } from './model-catalog.ts';
+import { filterProviderVariants, isVariantOffered, parseModelCatalog } from './model-catalog.ts';
 
 describe('parseModelCatalog', () => {
   it('reads each model of OpenCode with its variants, sorted by id', () => {
@@ -57,4 +57,26 @@ describe('isVariantOffered', () => {
       assert.equal(isOffered, expected);
     },
   );
+});
+
+describe('filterProviderVariants', () => {
+  it('keeps only the variants supported by the given provider and leaves other providers alone', () => {
+    const models = [
+      { id: 'claude-agent/opus', name: 'Opus 5.5', providerId: 'claude-agent', variants: ['low', 'medium', 'high', 'xhigh', 'max'] },
+      { id: 'openai/gpt-5', name: 'GPT-5', providerId: 'openai', variants: ['low', 'high', 'xhigh'] },
+    ];
+
+    const filtered = filterProviderVariants(models, 'claude-agent', ['low', 'medium', 'high', 'max']);
+
+    assert.deepEqual(filtered, [
+      { id: 'claude-agent/opus', name: 'Opus 5.5', providerId: 'claude-agent', variants: ['low', 'medium', 'high', 'max'] },
+      { id: 'openai/gpt-5', name: 'GPT-5', providerId: 'openai', variants: ['low', 'high', 'xhigh'] },
+    ]);
+  });
+
+  it('returns the list unchanged when the supported variants are unknown', () => {
+    const models = [{ id: 'claude-agent/opus', name: 'Opus 5.5', providerId: 'claude-agent', variants: ['low', 'xhigh'] }];
+
+    assert.equal(filterProviderVariants(models, 'claude-agent', null), models);
+  });
 });

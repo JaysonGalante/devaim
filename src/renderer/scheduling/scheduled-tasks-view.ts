@@ -152,7 +152,12 @@ export function createScheduledTasksView({ getProjects }: { getProjects(): Proje
   }
 
   function buildTurnedOffWarning(task: TaskView): HTMLParagraphElement | null {
-    const warning = task.model && modelList ? describeTurnedOffModel(task.model, modelList) : null;
+    if (!task.model || !modelList) return null;
+    const warning =
+      describeTurnedOffModel(task.model, modelList) ??
+      (modelList.areModelsListed && !modelList.models.some((candidate) => candidate.id === task.model)
+        ? text('shared.modelPicker.unavailable', { model: task.model })
+        : null);
     return warning ? h('p', { class: 'model-warning' }, warning) : null;
   }
 

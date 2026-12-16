@@ -70,6 +70,7 @@ export interface ClaudeCodeGateway {
   installerUrl: string;
   findExecutable(): string | null;
   fetchAccount(): Promise<AccountsSummary['claudeCode']>;
+  fetchSupportedEfforts?(): Promise<string[] | null>;
   logOut(): Promise<void>;
 }
 
