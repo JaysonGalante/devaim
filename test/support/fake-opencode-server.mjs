@@ -21,7 +21,10 @@ let claudeConnectedAt = null;
 let claudeProblem;
 
 const SESSION_ROUTE = /^(GET|POST) \/api\/session\/([^/]+)(\/(?:model|move))?$/;
+const INTEGRATION_ROUTE = /^(GET|POST|DELETE) \/api\/integration\/([^/]+)(?:\/connect\/(key|oauth)(?:\/([^/]+)(\/complete)?)?)?$/;
 const POLLED_ROUTES = new Set(['GET /api/plugin', 'GET /api/model', `GET /api/integration/${CLAUDE_AGENT_ID}`]);
+const oauthAttempts = new Map();
+let oauthAttemptSequence = 0;
 
 const ROUTES = {
   'GET /api/plugin': () => ({ location: { directory: process.cwd() }, data: hasWaited(PLUGINS_DELAY_MS) ? PLUGINS : [] }),
@@ -44,7 +47,8 @@ const server = http.createServer((request, response) => {
     const route = `${request.method} ${new URL(request.url ?? '/', 'http://127.0.0.1').pathname}`;
     recordRequest(route, body);
     if (route === process.env.DEVAIM_FAKE_OPENCODE_STALLED_ROUTE) return;
-    const answer = route in ROUTES ? ROUTES[route]() : answerSessionRoute(route, body);
+    const sessionAnswer = answerSessionRoute(route, body);
+    const answer = route in ROUTES ? ROUTES[route]() : sessionAnswer !== undefined ? sessionAnswer : answerIntegrationRoute(route, body);
     if (request.headers.authorization !== AUTHORIZATION) response.writeHead(401).end();
     else if (answer === undefined) response.writeHead(404).end();
     else if (answer === null) response.writeHead(204).end();
@@ -159,6 +163,168 @@ function answerSessionRoute(route, body) {
     return null;
   }
   return undefined;
+}
+
+function answerIntegrationRoute(route, body) {
+  const [, method, rawProviderId, connectKind, rawAttemptId, completeSuffix] = route.match(INTEGRATION_ROUTE) ?? [];
+  if (!rawProviderId || !hasWaited(PLUGINS_DELAY_MS)) return undefined;
+  const providerId = decodeURIComponent(rawProviderId);
+  if (method === 'GET' && !connectKind) {
+    return { location: { directory: process.cwd() }, data: describeIntegration(providerId) };
+  }
+  if (method === 'POST' && connectKind === 'key' && !rawAttemptId) {
+    const { key } = JSON.parse(body || '{}');
+    if (!key) return undefined;
+    saveAccountConnection(providerId, { type: 'credential', id: `cred_key_${Date.now()}`, label: 'API key', method: 'key' });
+    return null;
+  }
+  if (method === 'POST' && connectKind === 'oauth' && !rawAttemptId) {
+    const { methodID = 'oauth', answer = {} } = JSON.parse(body || '{}');
+    oauthAttemptSequence += 1;
+    const attemptID = `con_${oauthAttemptSequence}`;
+    const created = Date.now();
+    const attempt = buildOAuthAttempt(providerId, methodID, attemptID, created, answer);
+    oauthAttempts.set(attemptID, { ...attempt, providerId, methodID, status: 'pending', createdAt: created });
+    return { location: { directory: process.cwd() }, data: attempt };
+  }
+  if (connectKind === 'oauth' && rawAttemptId) {
+    const attemptID = decodeURIComponent(rawAttemptId);
+    const attempt = oauthAttempts.get(attemptID);
+    if (!attempt || attempt.providerId !== providerId) return undefined;
+    if (method === 'GET' && !completeSuffix) {
+      maybeCompleteOAuthAttempt(attempt);
+      return {
+        location: { directory: process.cwd() },
+        data: { status: attempt.status, time: attempt.time },
+      };
+    }
+    if (method === 'POST' && completeSuffix === '/complete') {
+      const { code = '' } = JSON.parse(body || '{}');
+      if (!String(code).trim()) return undefined;
+      completeOAuthAttempt(attempt);
+      return null;
+    }
+    if (method === 'DELETE' && !completeSuffix) {
+      oauthAttempts.delete(attemptID);
+      return null;
+    }
+  }
+  return undefined;
+}
+
+function describeIntegration(providerId) {
+  const accountsPath = process.env.DEVAIM_FAKE_OPENCODE_ACCOUNTS;
+  const accounts = accountsPath && fs.existsSync(accountsPath) ? readJson(accountsPath) : [];
+  const connections = accounts.find((account) => account.id === providerId)?.connections ?? [];
+  if (providerId === 'openai') {
+    return {
+      id: 'openai',
+      name: 'OpenAI',
+      methods: [
+        { id: 'chatgpt-token-sharing', type: 'oauth', label: 'Sign in with ChatGPT' },
+        { type: 'key', label: 'API key' },
+      ],
+      connections,
+    };
+  }
+  if (providerId === 'github-copilot') {
+    return {
+      id: 'github-copilot',
+      name: 'GitHub Copilot',
+      methods: [
+        {
+          id: 'device',
+          type: 'oauth',
+          label: 'Login with GitHub Copilot',
+          form: [
+            {
+              type: 'string',
+              key: 'deploymentType',
+              title: 'Select GitHub deployment type',
+              required: true,
+              options: [
+                { label: 'GitHub.com', value: 'github.com', description: 'Public' },
+                { label: 'GitHub Enterprise', value: 'enterprise', description: 'Data residency or self-hosted' },
+              ],
+            },
+            {
+              type: 'string',
+              key: 'enterpriseUrl',
+              title: 'Enter your GitHub Enterprise URL or domain',
+              placeholder: 'company.ghe.com or https://company.ghe.com',
+              required: true,
+              when: [{ key: 'deploymentType', op: 'eq', value: 'enterprise' }],
+            },
+          ],
+        },
+      ],
+      connections,
+    };
+  }
+  return {
+    id: providerId,
+    name: providerId,
+    methods: [
+      { id: 'oauth', type: 'oauth', label: `Sign in with ${providerId}` },
+      { type: 'key', label: 'API key' },
+    ],
+    connections,
+  };
+}
+
+function buildOAuthAttempt(providerId, methodID, attemptID, created, answer) {
+  const time = { created, expires: created + 300_000 };
+  if (providerId === 'github-copilot') {
+    const host =
+      answer.deploymentType === 'enterprise' && answer.enterpriseUrl ? answer.enterpriseUrl.replace(/^https?:\/\//, '') : 'github.com';
+    return {
+      attemptID,
+      url: `https://${host}/login/device`,
+      instructions: 'Enter code: DEMO-1234',
+      mode: 'auto',
+      time,
+    };
+  }
+  return {
+    attemptID,
+    url: `https://auth.example.test/${encodeURIComponent(providerId)}/${encodeURIComponent(methodID)}`,
+    instructions: 'Complete authorization in your browser. This window will close automatically.',
+    mode: 'auto',
+    paste: true,
+    time,
+  };
+}
+
+function maybeCompleteOAuthAttempt(attempt) {
+  if (attempt.status !== 'pending') return;
+  const delaySetting = process.env.DEVAIM_FAKE_OAUTH_COMPLETE_DELAY_MS;
+  if (delaySetting === 'never') return;
+  const delayMs = delaySetting !== undefined ? Number(delaySetting) : 250;
+  if (Date.now() - attempt.createdAt >= delayMs) completeOAuthAttempt(attempt);
+}
+
+function completeOAuthAttempt(attempt) {
+  if (attempt.status === 'complete') return;
+  attempt.status = 'complete';
+  saveAccountConnection(attempt.providerId, {
+    type: 'credential',
+    id: `cred_oauth_${Date.now()}`,
+    label: attempt.providerId,
+    method: attempt.methodID,
+  });
+}
+
+function saveAccountConnection(providerId, connection) {
+  const accountsPath = process.env.DEVAIM_FAKE_OPENCODE_ACCOUNTS;
+  if (!accountsPath) return;
+  const accounts = fs.existsSync(accountsPath) ? readJson(accountsPath) : [];
+  const others = accounts.filter((account) => account.id !== providerId);
+  const existing = accounts.find((account) => account.id === providerId);
+  const nextConnections = [...(existing?.connections ?? []), connection];
+  fs.writeFileSync(
+    accountsPath,
+    JSON.stringify([...others, { id: providerId, name: existing?.name ?? providerId, connections: nextConnections }]),
+  );
 }
 
 function normalizeConfig({ mcp, ...config }) {

@@ -53,7 +53,11 @@ Promise.all([app.whenReady(), waitForStartRelease()]).then(() => {
     if (haveProcessesEnded) return;
     event.preventDefault();
     dependencies.devaimWatcher.unwatchAll();
-    Promise.allSettled([dependencies.terminals.close(), stopTasksOnQuit(dependencies, taskScheduler)]).then(() => {
+    Promise.allSettled([
+      dependencies.terminals.close(),
+      dependencies.providerSignInSessions.closeAll(),
+      stopTasksOnQuit(dependencies, taskScheduler),
+    ]).then(() => {
       haveProcessesEnded = true;
       app.quit();
     });

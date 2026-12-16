@@ -59,3 +59,9 @@ export function buildApiKey(clipboardText: string): string {
   if (!API_KEY.test(key)) throw new UserFacingError('errors.providers.noKeyInClipboard');
   return key;
 }
+
+export function buildEnteredApiKey(rawKey: string): string {
+  const key = rawKey.trim();
+  if (!API_KEY.test(key)) throw new UserFacingError('errors.providers.invalidKey');
+  return key;
+}

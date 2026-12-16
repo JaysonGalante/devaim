@@ -3,6 +3,7 @@ import path from 'node:path';
 import { type TestContext, describe, it } from 'node:test';
 import { FAKE_BIN_DIRECTORY } from '#test-support/fake-binaries.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
+import { createOpencodeCli } from './opencode-cli.ts';
 import { createOpencodeDatabaseGate } from './opencode-database-gate.ts';
 import { fetchSettledModelList, withOpencodeServer } from './opencode-server.ts';
 
@@ -41,6 +42,7 @@ describe('fetchSettledModelList', () => {
     const api = {
       get: () => Promise.reject(new Error('OpenCode answered 500 for /api/plugin: the plugins did not load')),
       post: () => Promise.resolve(''),
+      delete: () => Promise.resolve(''),
     };
 
     const listing = fetchSettledModelList(api);
@@ -59,3 +61,47 @@ async function advanceMockedTime(context: TestContext, durationMs: number): Prom
     context.mock.timers.tick(100);
   }
 }
+
+describe('createOpencodeCli integration auth', () => {
+  it('lists methods, connects by API key, and runs an OAuth session to completion', async () => {
+    const dir = createTemporaryDirectory();
+    const accountsPath = path.join(dir, 'accounts.json');
+    const opencode = createOpencodeCli({
+      binaryPath: path.join(FAKE_BIN_DIRECTORY, 'opencode'),
+      homedir: dir,
+      environment: () => ({
+        DEVAIM_FAKE_OPENCODE_ACCOUNTS: accountsPath,
+        DEVAIM_FAKE_OAUTH_COMPLETE_DELAY_MS: '50',
+      }),
+    });
+
+    const openaiMethods = await opencode.fetchIntegrationMethods('openai');
+    assert.deepEqual(
+      openaiMethods.map((method) => [method.id, method.type]),
+      [
+        ['chatgpt-token-sharing', 'oauth'],
+        ['key', 'key'],
+      ],
+    );
+
+    await opencode.connectProviderWithKey('openai', 'sk-demo-key');
+    const afterKey = await opencode.listProviderAccounts();
+    assert.equal(afterKey.find((account) => account.id === 'openai')?.connections[0]?.type, 'credential');
+
+    const oauth = await opencode.startProviderOAuth('github-copilot', 'device', { deploymentType: 'github.com' });
+    try {
+      assert.match(oauth.attempt.instructions, /DEMO-1234/);
+      let status = await oauth.poll();
+      for (let tries = 0; tries < 20 && status.status === 'pending'; tries += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 25));
+        status = await oauth.poll();
+      }
+      assert.equal(status.status, 'complete');
+    } finally {
+      oauth.close();
+    }
+
+    const afterOAuth = await opencode.listProviderAccounts();
+    assert.equal(afterOAuth.find((account) => account.id === 'github-copilot')?.connections[0]?.type, 'credential');
+  });
+});

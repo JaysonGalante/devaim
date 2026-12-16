@@ -7,6 +7,7 @@ import type { Panel } from '#renderer/shared/panel.ts';
 import type { ClaudeSubscriptionSetup, ModelProvider, ModelProviderList, ProviderConnectMethod, VertexStatus } from '#shared/contract';
 import { type Text, text } from '#shared/i18n/text.ts';
 import { buildClaudeSubscriptionCard } from './claude-subscription-card.ts';
+import { openApiKeyModal, openProviderSignInModal } from './provider-sign-in-modal.ts';
 import { buildOffPill, buildProviderSwitch, isProviderOn } from './provider-switch.ts';
 import type { SettingsContext } from './settings-context.ts';
 
@@ -33,7 +34,6 @@ export function createProvidersSection(context: SettingsContext): Panel {
   const grid = h('div', { class: 'provider-grid' });
   const vertexTerminal = createInlineTerminal({ onExit: refresh });
   const claudeSubscriptionTerminal = createInlineTerminal({ onExit: refresh });
-  const providerTerminal = createInlineTerminal({ onExit: refresh });
   const element = h(
     'div',
     { class: 'settings-section' },
@@ -52,7 +52,6 @@ export function createProvidersSection(context: SettingsContext): Panel {
     errorArea,
     warningArea,
     grid,
-    providerTerminal.element,
   );
   showFreeModelsWarning(context.getSettings().areFreeModelsEnabled);
   return { element, onShow: refresh };
@@ -275,11 +274,12 @@ export function createProvidersSection(context: SettingsContext): Panel {
       return [
         buildButton(
           provider.connection ? text('settings.providers.signInAgain') : text('settings.providers.signIn'),
-          () =>
-            providerTerminal.run(
-              'provider-login',
-              provider.hint ? text(provider.hint) : text('settings.providers.pickProvider', { provider: provider.label }),
-            ),
+          async () => {
+            if (await openProviderSignInModal(provider)) {
+              errorArea.hidden = true;
+              refresh();
+            }
+          },
           { disabled: !isOn },
         ),
       ];
@@ -298,10 +298,25 @@ export function createProvidersSection(context: SettingsContext): Panel {
     }
     if (provider.connectMethod === 'api-key') {
       return [
+        buildButton(
+          text('settings.providers.enterKey'),
+          async () => {
+            const providerList = await openApiKeyModal(provider);
+            if (!providerList) return;
+            errorArea.hidden = true;
+            loadProviders(async () => providerList);
+            fetchModels({ refresh: true }).catch(() => {});
+          },
+          { disabled: !isOn },
+        ),
         provider.keyPageUrl
-          ? buildButton(text('settings.providers.getKey'), () => devaim.openExternal(provider.keyPageUrl ?? ''), { disabled: !isOn })
+          ? buildButton(text('settings.providers.getKey'), () => devaim.openExternal(provider.keyPageUrl ?? ''), {
+              variant: 'quiet',
+              disabled: !isOn,
+            })
           : null,
         buildButton(text('settings.providers.pasteKey'), () => runProviderAction(() => devaim.saveProviderKeyFromClipboard(provider.id)), {
+          variant: 'quiet',
           disabled: !isOn,
         }),
       ];

@@ -1807,6 +1807,27 @@ input[type='checkbox'] {
   white-space: nowrap;
 }
 
+.provider-signin-step,
+.provider-signin-fields,
+.provider-signin-methods {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.provider-device-code {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-code);
+  font-size: 16px;
+  letter-spacing: 0.08em;
+}
+
 .pill-button {
   border: 0;
   font-family: var(--font-mono);

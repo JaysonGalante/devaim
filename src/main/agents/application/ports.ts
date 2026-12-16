@@ -1,4 +1,13 @@
-import type { AccountsSummary, ModelInfo, OllamaModel, PullProgress, PullResult } from '#shared/contract';
+import type {
+  AccountsSummary,
+  ModelInfo,
+  OllamaModel,
+  ProviderOAuthAttempt,
+  ProviderOAuthStatus,
+  ProviderSignInMethod,
+  PullProgress,
+  PullResult,
+} from '#shared/contract';
 import type { ClaudeMcpServer } from '../domain/connectors.ts';
 import type { SessionModel } from '../domain/session-model.ts';
 import type { ProviderAccount } from '../domain/model-providers.ts';
@@ -23,8 +32,19 @@ export interface OpencodeGateway {
   updateSessionModel(sessionId: string, buildModel: (current: SessionModel | null) => SessionModel | null): Promise<SessionModel | null>;
   moveSession(sessionId: string, directory: string): Promise<void>;
   listProviderAccounts(): Promise<ProviderAccount[]>;
+  fetchIntegrationMethods(providerId: string): Promise<ProviderSignInMethod[]>;
+  connectProviderWithKey(providerId: string, key: string, answers?: Record<string, string>): Promise<void>;
+  startProviderOAuth(providerId: string, methodId: string, answers?: Record<string, string>): Promise<ProviderOAuthSession>;
   connectExternalLogin(providerId: string, methodId: string): Promise<ExternalLoginResult>;
   logOut(providerId: string, credentialIds: string[]): Promise<void>;
+}
+
+export interface ProviderOAuthSession {
+  attempt: ProviderOAuthAttempt;
+  poll(): Promise<ProviderOAuthStatus>;
+  complete(code: string): Promise<void>;
+  cancel(): Promise<void>;
+  close(): void;
 }
 
 export type ExternalLoginResult = { isConnected: true } | { isConnected: false; problem: string | null };

@@ -4,7 +4,7 @@ import type { ModelProviderList, Settings, VertexStatus } from '#shared/contract
 import { type TranslatableText, text } from '#shared/i18n/text.ts';
 import { LOCAL_PROVIDER_ID } from '../domain/local-models.ts';
 import { type ProviderAccount, buildModelProviders, isFeaturedProvider, listCredentialIds } from '../domain/model-providers.ts';
-import { assertApiKeyProvider, buildApiKey, buildProviderEnvironment } from '../domain/provider-environment.ts';
+import { assertApiKeyProvider, buildApiKey, buildEnteredApiKey, buildProviderEnvironment } from '../domain/provider-environment.ts';
 import type { ClaudeCodeGateway, ClipboardReader, GoogleCloudGateway, OpencodeGateway, OpenRouterSignIn } from './ports.ts';
 
 const OPENROUTER_PROVIDER_ID = 'openrouter';
@@ -24,7 +24,11 @@ export async function listModelProviders({
   settings,
   opencode,
   googleCloud,
-}: Pick<ProviderDependencies, 'settings' | 'opencode' | 'googleCloud'>): Promise<ModelProviderList> {
+}: {
+  settings: SettingsStore;
+  opencode: Pick<OpencodeGateway, 'listProviderAccounts'>;
+  googleCloud: GoogleCloudGateway;
+}): Promise<ModelProviderList> {
   const { accounts, warning } = await fetchProviderAccounts(opencode);
   const providers = buildModelProviders({
     accounts,
@@ -58,6 +62,12 @@ export function fetchProviderEnvironment({ settings, claude }: Pick<ProviderDepe
 export async function saveProviderKeyFromClipboard(dependencies: ProviderDependencies, providerId: string): Promise<ModelProviderList> {
   assertApiKeyProvider(providerId);
   dependencies.settings.saveProviderKey(providerId, buildApiKey(await dependencies.clipboard.readText()));
+  return listModelProviders(dependencies);
+}
+
+export async function saveProviderKey(dependencies: ProviderDependencies, providerId: string, rawKey: string): Promise<ModelProviderList> {
+  assertApiKeyProvider(providerId);
+  dependencies.settings.saveProviderKey(providerId, buildEnteredApiKey(rawKey));
   return listModelProviders(dependencies);
 }
 

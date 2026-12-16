@@ -53,6 +53,47 @@ export interface ModelProviderList {
   warning: TranslatableText | null;
 }
 
+export interface ProviderSignInFormOption {
+  label: string;
+  value: string;
+  description?: string;
+}
+
+export interface ProviderSignInFormCondition {
+  key: string;
+  op: 'eq';
+  value: string;
+}
+
+export interface ProviderSignInFormField {
+  type: 'string';
+  key: string;
+  title: string;
+  placeholder?: string;
+  required: boolean;
+  options?: ProviderSignInFormOption[];
+  when?: ProviderSignInFormCondition[];
+}
+
+export interface ProviderSignInMethod {
+  id: string;
+  type: 'oauth' | 'key';
+  label: string;
+  form: ProviderSignInFormField[];
+}
+
+export interface ProviderOAuthAttempt {
+  attemptId: string;
+  providerId: string;
+  url: string;
+  instructions: string;
+  mode: 'auto' | 'code';
+  paste: boolean;
+  expiresAt: number;
+}
+
+export type ProviderOAuthStatus = { status: 'pending' | 'complete' | 'expired' } | { status: 'failed'; message: string };
+
 export interface VertexStatus {
   isGcloudInstalled: boolean;
   isSignedIn: boolean;

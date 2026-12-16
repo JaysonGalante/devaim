@@ -3,7 +3,7 @@ import type { AgentConfigDependencies } from '#main/agents/application/agent-con
 import { type TerminalLaunch, assertModelIsOn, buildAgentLaunch, buildReviewLaunch } from '#main/agents/application/agent-launch.ts';
 import { waitForAgentSessionId } from '#main/agents/application/agent-services.ts';
 import { alignResumedSessionModel } from '#main/agents/application/resumed-session.ts';
-import type { ClaudeCodeGateway, OpencodeGateway } from '#main/agents/application/ports.ts';
+import type { ClaudeCodeGateway } from '#main/agents/application/ports.ts';
 import { buildOpencodeArgs } from '#main/agents/domain/opencode-command.ts';
 import { type NotificationDependencies, notifyUser } from '#main/notifications/application/notify-user.ts';
 import { buildSetupFailedNotificationDraft } from '#main/notifications/domain/notification.ts';
@@ -80,7 +80,7 @@ async function buildTerminalLaunch(
   project: Project | null,
 ): Promise<TerminalLaunch> {
   const { settings, opencode, claude, system } = dependencies;
-  if (target.scope === 'global') return { ...buildGlobalCommand(target.kind, { opencode, claude }), cwd: os.homedir() };
+  if (target.scope === 'global') return { ...buildGlobalCommand(target.kind, { claude }), cwd: os.homedir() };
   if (target.scope === 'mcp-auth')
     return {
       command: opencode.binaryPath,
@@ -106,13 +106,9 @@ async function buildTerminalLaunch(
 
 function buildGlobalCommand(
   kind: GlobalTerminalKind,
-  {
-    opencode,
-    claude,
-  }: { opencode: Pick<OpencodeGateway, 'binaryPath' | 'environment'>; claude: Pick<ClaudeCodeGateway, 'findExecutable' | 'installerUrl'> },
+  { claude }: { claude: Pick<ClaudeCodeGateway, 'findExecutable' | 'installerUrl'> },
 ): { command: string; args: string[]; env?: Record<string, string> } {
   const commands: Record<GlobalTerminalKind, { command: string; args: string[]; env?: Record<string, string> }> = {
-    'provider-login': { command: opencode.binaryPath, args: buildOpencodeArgs(['auth', 'login']), env: opencode.environment() },
     'claude-install': buildClaudeInstallCommand(process.platform, claude.installerUrl),
     'claude-login': { command: claude.findExecutable() ?? 'claude', args: ['auth', 'login', '--claudeai'] },
     'gh-login': { command: 'gh', args: ['auth', 'login'] },

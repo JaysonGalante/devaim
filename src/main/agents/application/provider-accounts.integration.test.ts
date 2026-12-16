@@ -19,6 +19,7 @@ import {
   fetchProviderEnvironment,
   listModelProviders,
   logOutOfProvider,
+  saveProviderKey,
   saveProviderKeyFromClipboard,
   setProviderEnabled,
   signInToOpenRouter,
@@ -230,6 +231,20 @@ describe('saveProviderKeyFromClipboard', () => {
 
     await assert.rejects(act, (error: unknown) => error instanceof UserFacingError);
     assert.deepEqual(dependencies.settings.fetchProviderKeys(), {});
+  });
+});
+
+describe('saveProviderKey', () => {
+  it('saves an entered API key directly and rejects invalid keys', async () => {
+    const { dependencies } = await setUpProviders();
+
+    await assert.rejects(
+      () => saveProviderKey(dependencies, 'anthropic', 'too-short'),
+      (error: unknown) => error instanceof UserFacingError && error.text.key === 'errors.providers.invalidKey',
+    );
+
+    const providers = await saveProviderKey(dependencies, 'anthropic', CLIPBOARD_KEY);
+    assert.equal(findConnection(providers, 'anthropic'), 'domain.providers.connection.apiKey');
   });
 });
 

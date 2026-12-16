@@ -10,6 +10,9 @@ import type {
   ModelList,
   ModelProviderList,
   OllamaStatus,
+  ProviderOAuthAttempt,
+  ProviderOAuthStatus,
+  ProviderSignInMethod,
   PullProgress,
   PullResult,
   RecommendedConnectorSummary,
@@ -115,7 +118,14 @@ export interface InvokeApi {
   fetchClaudeSubscription(): Promise<ClaudeSubscriptionSetup>;
   connectClaudeSubscription(): Promise<ClaudeSubscriptionSetup>;
   disconnectClaudeSubscription(): Promise<ClaudeSubscriptionSetup>;
+  saveProviderKey(providerId: string, key: string): Promise<ModelProviderList>;
   saveProviderKeyFromClipboard(providerId: string): Promise<ModelProviderList>;
+  fetchProviderSignInMethods(providerId: string): Promise<ProviderSignInMethod[]>;
+  connectProviderWithApiKey(providerId: string, key: string, answers?: Record<string, string>): Promise<ModelProviderList>;
+  startProviderOAuthSignIn(providerId: string, methodId: string, answers?: Record<string, string>): Promise<ProviderOAuthAttempt>;
+  pollProviderOAuthSignIn(attemptId: string): Promise<ProviderOAuthStatus>;
+  completeProviderOAuthSignIn(attemptId: string, code: string): Promise<ModelProviderList>;
+  cancelProviderOAuthSignIn(attemptId: string): Promise<void>;
   signInToOpenRouter(): Promise<ModelProviderList>;
   fetchOllamaStatus(): Promise<OllamaStatus>;
   pullOllamaModel(name: string): Promise<PullResult>;
@@ -239,7 +249,14 @@ const INVOKE_METHOD_SET: Record<keyof InvokeApi, true> = {
   fetchClaudeSubscription: true,
   connectClaudeSubscription: true,
   disconnectClaudeSubscription: true,
+  saveProviderKey: true,
   saveProviderKeyFromClipboard: true,
+  fetchProviderSignInMethods: true,
+  connectProviderWithApiKey: true,
+  startProviderOAuthSignIn: true,
+  pollProviderOAuthSignIn: true,
+  completeProviderOAuthSignIn: true,
+  cancelProviderOAuthSignIn: true,
   signInToOpenRouter: true,
   fetchOllamaStatus: true,
   pullOllamaModel: true,

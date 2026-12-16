@@ -50,11 +50,11 @@ A Claude API key that you save in devaim only serves the Claude API models. If `
 
 ### The other providers
 
-| Provider                                        | How to connect                                                                                               |
-| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| ChatGPT, GitHub Copilot                         | Click **Sign in**, then pick the provider in the list. Your browser opens to sign in.                        |
-| OpenRouter                                      | Click **Sign in with OpenRouter**. Your browser opens; once you approve, devaim saves the key.               |
-| Claude API, Gemini API, Mistral, Grok, DeepSeek | Click **Get a key** to open the page of the provider, copy the key, then click **Paste key from clipboard**. |
+| Provider                                        | How to connect                                                                                                     |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| ChatGPT, GitHub Copilot                         | Click **Sign in**: devaim opens a dialog to sign in with OAuth in your browser or enter an API key directly.       |
+| OpenRouter                                      | Click **Sign in with OpenRouter**. Your browser opens; once you approve, devaim saves the key.                     |
+| Claude API, Gemini API, Mistral, Grok, DeepSeek | Click **Enter key** to type or paste an API key directly, or click **Get a key** and **Paste key from clipboard**. |
 
 devaim saves the keys in the system keychain and never shows them. **Disconnect** deletes the key.
 

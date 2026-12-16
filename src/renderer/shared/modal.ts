@@ -4,7 +4,12 @@ import { h } from './dom.ts';
 export function openModal<Result>(
   label: Text | string,
   build: (close: (result: Result | null) => void) => HTMLElement,
-  { size = 'wide', describedBy, canClose }: { size?: 'wide' | 'narrow'; describedBy?: string[]; canClose?: () => boolean } = {},
+  {
+    size = 'wide',
+    describedBy,
+    canClose,
+    onClose,
+  }: { size?: 'wide' | 'narrow'; describedBy?: string[]; canClose?: () => boolean; onClose?: () => void } = {},
 ): Promise<Result | null> {
   return new Promise((resolve) => {
     let result: Result | null = null;
@@ -19,6 +24,7 @@ export function openModal<Result>(
       if (canClose && !canClose()) event.preventDefault();
     });
     dialog.addEventListener('close', () => {
+      onClose?.();
       dialog.remove();
       focusRebuiltOpener(opener);
       resolve(result);

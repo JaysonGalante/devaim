@@ -1,12 +1,21 @@
-import type { OpencodeGateway, OpencodeSession } from '#main/agents/application/ports.ts';
+import type { OpencodeGateway, OpencodeSession, ProviderOAuthSession } from '#main/agents/application/ports.ts';
 import { parseModelCatalog } from '#main/agents/domain/model-catalog.ts';
 import type { ProviderAccount } from '#main/agents/domain/model-providers.ts';
 import { buildOpencodeArgs } from '#main/agents/domain/opencode-command.ts';
 import { parseMcpServers } from '#main/agents/domain/opencode-mcp-servers.ts';
+import { type RawIntegrationInfo, parseProviderSignInMethods } from '#main/agents/domain/provider-sign-in.ts';
 import type { SessionModel } from '#main/agents/domain/session-model.ts';
+import type { ProviderOAuthStatus } from '#shared/contract';
 import { type CommandOptions, runCommand } from '#main/shared/infrastructure/run-command.ts';
 import { createOpencodeDatabaseGate } from './opencode-database-gate.ts';
-import { type OpencodeServerApi, connectExternalLogin, fetchSettledModelList, withOpencodeServer } from './opencode-server.ts';
+import {
+  type OpencodeServerApi,
+  connectExternalLogin,
+  fetchSettledModelList,
+  startOpencodeServerSession,
+  waitForPlugins,
+  withOpencodeServer,
+} from './opencode-server.ts';
 
 export function createOpencodeCli({
   binaryPath,
@@ -66,6 +75,78 @@ export function createOpencodeCli({
     async listProviderAccounts() {
       const output = await opencode(buildOpencodeArgs(['auth', 'list', '--format', 'json']), { cwd: homedir });
       return output.trim() ? (JSON.parse(output) as ProviderAccount[]) : [];
+    },
+
+    async fetchIntegrationMethods(providerId) {
+      return withOpencodeServer(serverOptions(homedir), async (api) => {
+        await waitForPlugins(api);
+        const { data } = JSON.parse(await api.get(`/api/integration/${encodeURIComponent(providerId)}`)) as { data: RawIntegrationInfo };
+        return parseProviderSignInMethods(data);
+      });
+    },
+
+    async connectProviderWithKey(providerId, key, answers) {
+      await withOpencodeServer(serverOptions(homedir), async (api) => {
+        await waitForPlugins(api);
+        await api.post(`/api/integration/${encodeURIComponent(providerId)}/connect/key`, {
+          key,
+          ...(answers && Object.keys(answers).length > 0 ? { answer: answers } : {}),
+        });
+      });
+    },
+
+    async startProviderOAuth(providerId, methodId, answers): Promise<ProviderOAuthSession> {
+      const session = await startOpencodeServerSession(serverOptions(homedir));
+      const encodedProvider = encodeURIComponent(providerId);
+      try {
+        await waitForPlugins(session.api);
+        const { data } = JSON.parse(
+          await session.api.post(`/api/integration/${encodedProvider}/connect/oauth`, {
+            methodID: methodId,
+            ...(answers && Object.keys(answers).length > 0 ? { answer: answers } : {}),
+          }),
+        ) as {
+          data: {
+            attemptID: string;
+            url: string;
+            instructions: string;
+            mode: 'auto' | 'code';
+            paste?: boolean;
+            time: { expires: number };
+          };
+        };
+        const attemptPath = `/api/integration/${encodedProvider}/connect/oauth/${encodeURIComponent(data.attemptID)}`;
+        return {
+          attempt: {
+            attemptId: data.attemptID,
+            providerId,
+            url: data.url,
+            instructions: data.instructions,
+            mode: data.mode,
+            paste: Boolean(data.paste),
+            expiresAt: data.time.expires,
+          },
+          async poll() {
+            const { data: statusData } = JSON.parse(await session.api.get(attemptPath)) as {
+              data: { status: 'pending' | 'complete' | 'expired' | 'failed'; message?: string };
+            };
+            if (statusData.status === 'failed') {
+              return { status: 'failed', message: statusData.message ?? 'Authentication failed.' } satisfies ProviderOAuthStatus;
+            }
+            return { status: statusData.status };
+          },
+          async complete(code) {
+            await session.api.post(`${attemptPath}/complete`, { code });
+          },
+          async cancel() {
+            await session.api.delete(attemptPath).catch(() => {});
+          },
+          close: session.close,
+        };
+      } catch (error) {
+        session.close();
+        throw error;
+      }
     },
 
     connectExternalLogin(providerId, methodId) {

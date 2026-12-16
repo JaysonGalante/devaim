@@ -50,11 +50,11 @@ Une clé d'API Claude enregistrée dans devaim ne sert qu'aux modèles de Claude
 
 ### Les autres fournisseurs
 
-| Fournisseur                                     | Comment le connecter                                                                                                                     |
-| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| ChatGPT, GitHub Copilot                         | Cliquez sur **Se connecter**, puis choisissez le fournisseur dans la liste. Votre navigateur s'ouvre pour vous connecter.                |
-| OpenRouter                                      | Cliquez sur **Se connecter avec OpenRouter**. Votre navigateur s'ouvre ; une fois votre accord donné, devaim enregistre la clé.          |
-| Claude API, Gemini API, Mistral, Grok, DeepSeek | Cliquez sur **Obtenir une clé** pour ouvrir la page du fournisseur, copiez la clé, puis cliquez sur **Coller la clé du presse-papiers**. |
+| Fournisseur                                     | Comment le connecter                                                                                                                        |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| ChatGPT, GitHub Copilot                         | Cliquez sur **Se connecter** : devaim ouvre une fenêtre pour vous connecter via OAuth dans votre navigateur ou saisir une clé d'API.        |
+| OpenRouter                                      | Cliquez sur **Se connecter avec OpenRouter**. Votre navigateur s'ouvre ; une fois votre accord donné, devaim enregistre la clé.             |
+| Claude API, Gemini API, Mistral, Grok, DeepSeek | Cliquez sur **Saisir une clé** pour entrer ou coller une clé d'API, ou utilisez **Obtenir une clé** et **Coller la clé du presse-papiers**. |
 
 devaim enregistre les clés dans le trousseau du système et ne les affiche jamais. **Déconnecter** supprime la clé.
 

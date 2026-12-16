@@ -172,31 +172,23 @@ describe('startTerminal', () => {
     assert.deepEqual(launches, []);
   });
 
-  itParam(
-    'starts ${value.kind} with the arguments of OpenCode 2',
-    [
-      { kind: 'provider-login', expectedArgs: ['auth', 'login', '--standalone'] },
-      { kind: 'mcp-auth:datadog', expectedArgs: ['mcp', 'auth', 'datadog', '--standalone'] },
-    ],
-    async ({ kind, expectedArgs }) => {
-      const { dependencies, launches } = setUpTerminals();
+  it('starts mcp-auth with the arguments of OpenCode 2', async () => {
+    const { dependencies, launches } = setUpTerminals();
 
-      await startTerminal(dependencies, { projectId: null, kind, cols: 80, rows: 24 });
+    await startTerminal(dependencies, { projectId: null, kind: 'mcp-auth:datadog', cols: 80, rows: 24 });
 
-      assert.deepEqual(
-        launches.map(({ command, args, env }) => ({ command, args, env })),
-        [{ command: OPENCODE_BINARY, args: expectedArgs, env: { ANTHROPIC_API_KEY: 'sk-ant-demo' } }],
-      );
-    },
-  );
+    assert.deepEqual(
+      launches.map(({ command, args, env }) => ({ command, args, env })),
+      [{ command: OPENCODE_BINARY, args: ['mcp', 'auth', 'datadog', '--standalone'], env: { ANTHROPIC_API_KEY: 'sk-ant-demo' } }],
+    );
+  });
 
-  itParam(
-    'starts ${value.terminal} on a new OpenCode database once the private server that starts with it has set it up',
-    [
-      { terminal: 'the provider sign-in', kind: 'provider-login', startedOutput: 'OpenCode test double: auth login --standalone' },
-      { terminal: 'the MCP server log-in', kind: 'mcp-auth:datadog', startedOutput: 'OpenCode test double: mcp auth datadog --standalone' },
-    ],
-    async ({ kind, startedOutput }) => {
+  it(
+    'starts the MCP server log-in on a new OpenCode database once the private server that starts with it has set it up',
+    { timeout: SETUP_TIMEOUT_MS },
+    async () => {
+      const kind = 'mcp-auth:datadog';
+      const startedOutput = 'OpenCode test double: mcp auth datadog --standalone';
       const { dependencies, readOutput } = setUpTerminalsOnNewDatabase();
       const output = readOutput(buildSessionId(null, kind), startedOutput);
 
@@ -210,15 +202,14 @@ describe('startTerminal', () => {
         { modelCount: 2, hasStarted: true },
       );
     },
-    { timeout: SETUP_TIMEOUT_MS },
   );
 
   it(
-    'starts the provider sign-in once when a second click comes while OpenCode sets up a new database',
+    'starts the MCP server log-in once when a second click comes while OpenCode sets up a new database',
     { timeout: SETUP_TIMEOUT_MS },
     async () => {
       const { dependencies } = setUpTerminalsOnNewDatabase();
-      const request = { projectId: null, kind: 'provider-login', cols: 80, rows: 24 };
+      const request = { projectId: null, kind: 'mcp-auth:datadog', cols: 80, rows: 24 };
 
       const [first, second] = await Promise.all([startTerminal(dependencies, request), startTerminal(dependencies, request)]);
 

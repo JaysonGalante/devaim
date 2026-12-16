@@ -17,6 +17,7 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 ### Fixed
 
 - Trello card and Confluence page images now download with authentication into `.devaim/` so they render in the **Issue** and **Confluence pages** panels and stay accessible to the agent (and **Refresh from source** re-downloads updated Trello images). Confluence tables with `<colgroup>` or multi-paragraph cells now convert cleanly into GFM Markdown tables, and wide tables, code blocks, images, and long links stay contained within their panel without overflowing.
+- In **Settings → Model providers**, clicking **Sign in** on ChatGPT, GitHub Copilot or another OpenCode provider now opens an in-app sign-in dialog targeting that provider directly (supporting OAuth, device-code / enterprise prompts, or API key entry) instead of restarting a generic terminal at the bottom of the page. API-key provider cards also offer an **Enter key** dialog alongside **Get a key** and **Paste key from clipboard**.
 
 ## [0.3.0] - 2026-12-14
 

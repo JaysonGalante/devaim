@@ -262,13 +262,17 @@ async function startApp({
     });
     await app.evaluate(({ shell }) => {
       const openedPaths: string[] = [];
-      Object.assign(globalThis, { openedPaths });
+      const openedUrls: string[] = [];
+      Object.assign(globalThis, { openedPaths, openedUrls });
       shell.openPath = async (filePath: string) => {
         openedPaths.push(filePath);
         return '';
       };
       shell.showItemInFolder = (filePath: string) => {
         openedPaths.push(filePath);
+      };
+      shell.openExternal = async (url: string) => {
+        openedUrls.push(url);
       };
     });
     const page = await app.firstWindow();
@@ -297,6 +301,10 @@ async function closeApp(app: ElectronApplication, timeoutMs = CLOSE_TIMEOUT_MS) 
 
 export function listOpenedPaths(app: ElectronApplication): Promise<string[]> {
   return app.evaluate(() => (globalThis as unknown as { openedPaths: string[] }).openedPaths);
+}
+
+export function listOpenedUrls(app: ElectronApplication): Promise<string[]> {
+  return app.evaluate(() => (globalThis as unknown as { openedUrls: string[] }).openedUrls);
 }
 
 export function readFirstWindowBackground(app: ElectronApplication): Promise<string | undefined> {

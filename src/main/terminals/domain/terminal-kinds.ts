@@ -8,7 +8,6 @@ export type TerminalTarget =
   | { scope: 'global'; kind: GlobalTerminalKind };
 
 export const GLOBAL_TERMINAL_KINDS = [
-  'provider-login',
   'claude-install',
   'claude-login',
   'gh-login',

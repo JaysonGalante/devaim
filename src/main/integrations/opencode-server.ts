@@ -19,6 +19,12 @@ const MAX_ERROR_OUTPUT_CHARS = 2_000;
 export interface OpencodeServerApi {
   get(apiPath: string): Promise<string>;
   post(apiPath: string, body: unknown): Promise<string>;
+  delete(apiPath: string): Promise<string>;
+}
+
+export interface OpencodeServerSession {
+  api: OpencodeServerApi;
+  close(): void;
 }
 
 interface ServerOptions {
@@ -28,16 +34,29 @@ interface ServerOptions {
   databaseGate: OpencodeDatabaseGate;
 }
 
+export async function startOpencodeServerSession(options: ServerOptions): Promise<OpencodeServerSession> {
+  const password = randomBytes(32).toString('base64url');
+  const { server, url } = await options.databaseGate.startServer(() => spawnServer(options, password));
+  let isClosed = false;
+  return {
+    api: buildServerApi(url, password),
+    close() {
+      if (isClosed) return;
+      isClosed = true;
+      stopServer(server);
+    },
+  };
+}
+
 export async function withOpencodeServer<Result>(
   options: ServerOptions,
   use: (api: OpencodeServerApi) => Promise<Result>,
 ): Promise<Result> {
-  const password = randomBytes(32).toString('base64url');
-  const { server, url } = await options.databaseGate.startServer(() => spawnServer(options, password));
+  const session = await startOpencodeServerSession(options);
   try {
-    return await use(buildServerApi(url, password));
+    return await use(session.api);
   } finally {
-    stopServer(server);
+    session.close();
   }
 }
 
@@ -135,10 +154,11 @@ function buildServerApi(url: string, password: string): OpencodeServerApi {
   return {
     get: (apiPath) => request(apiPath),
     post: (apiPath, body) => request(apiPath, { method: 'POST', body: JSON.stringify(body) }),
+    delete: (apiPath) => request(apiPath, { method: 'DELETE' }),
   };
 }
 
-async function waitForPlugins(api: OpencodeServerApi): Promise<void> {
+export async function waitForPlugins(api: OpencodeServerApi): Promise<void> {
   const deadline = Date.now() + PLUGINS_TIMEOUT_MS;
   while (Date.now() < deadline) {
     const { data: plugins } = JSON.parse(await api.get('/api/plugin')) as { data: unknown[] };

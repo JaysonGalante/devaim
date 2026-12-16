@@ -10,6 +10,7 @@ import { createConfluenceClient } from './integrations/confluence-client.ts';
 import { FIGMA_API_URL, createFigmaClient } from './integrations/figma-client.ts';
 import { createClaudeConnectionState } from './agents/application/claude-subscription.ts';
 import { fetchProviderEnvironment } from './agents/application/provider-accounts.ts';
+import { createProviderSignInSessions } from './agents/application/provider-sign-in.ts';
 import { createGoogleCloudCli } from './integrations/google-cloud-cli.ts';
 import { OPENROUTER_URL, createOpenRouterSignIn } from './integrations/openrouter-sign-in.ts';
 import { createGitCli } from './integrations/git-cli.ts';
@@ -29,6 +30,7 @@ import type { SettingsStore } from './settings/application/ports.ts';
 import { createSettingsStore } from './settings/infrastructure/settings-store.ts';
 import { createWindowTheme } from './settings/infrastructure/window-theme.ts';
 import { createConfirmationDialog } from './shared/infrastructure/confirmation-dialog.ts';
+import { openExternalUrl } from './shared/infrastructure/external-url.ts';
 import { createJsonCollection } from './shared/infrastructure/json-collection.ts';
 import { createSystemGateway } from './shared/infrastructure/system.ts';
 import { createPtySessions } from './terminals/infrastructure/pty-sessions.ts';
@@ -181,6 +183,8 @@ export function createDependencies({
     accounts: { claude, github, trello, figma, fetchGoogleCloudAccounts: googleCloud.fetchAccounts },
     variables: process.env,
     claudeConnection: createClaudeConnectionState(),
+    providerSignInSessions: createProviderSignInSessions(),
+    openBrowser: openExternalUrl,
     importSource: createClaudeCodeSource({ homedir: system.homedir, readMcpServers: claude.readMcpServers }),
     opencodeConfig: createOpencodeConfigTarget(resolveOpencodeConfigDirectory(system.homedir, process.env)),
   };

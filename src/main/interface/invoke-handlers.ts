@@ -20,10 +20,19 @@ import {
   fetchVertexStatus,
   listModelProviders,
   logOutOfProvider,
+  saveProviderKey,
   saveProviderKeyFromClipboard,
   setProviderEnabled,
   signInToOpenRouter,
 } from '#main/agents/application/provider-accounts.ts';
+import {
+  cancelProviderOAuthSignIn,
+  completeProviderOAuthSignIn,
+  connectProviderWithApiKey,
+  fetchProviderSignInMethods,
+  pollProviderOAuthSignIn,
+  startProviderOAuthSignIn,
+} from '#main/agents/application/provider-sign-in.ts';
 import { addRecommendedConnector, listRecommendedConnectors } from '#main/agents/application/recommended-connectors.ts';
 import { buildConnectorSummary } from '#main/agents/domain/connectors.ts';
 import type { Dependencies } from '#main/composition-root.ts';
@@ -211,7 +220,14 @@ export function buildInvokeHandlers(dependencies: Dependencies): InvokeHandlers 
     fetchClaudeSubscription: () => fetchClaudeSubscription(dependencies),
     connectClaudeSubscription: () => connectClaudeSubscription(dependencies),
     disconnectClaudeSubscription: () => disconnectClaudeSubscription(dependencies),
+    saveProviderKey: (providerId, key) => saveProviderKey(dependencies, providerId, key),
     saveProviderKeyFromClipboard: (providerId) => saveProviderKeyFromClipboard(dependencies, providerId),
+    fetchProviderSignInMethods: (providerId) => fetchProviderSignInMethods(dependencies, providerId),
+    connectProviderWithApiKey: (providerId, key, answers) => connectProviderWithApiKey(dependencies, { providerId, key, answers }),
+    startProviderOAuthSignIn: (providerId, methodId, answers) => startProviderOAuthSignIn(dependencies, { providerId, methodId, answers }),
+    pollProviderOAuthSignIn: (attemptId) => pollProviderOAuthSignIn(dependencies, attemptId),
+    completeProviderOAuthSignIn: (attemptId, code) => completeProviderOAuthSignIn(dependencies, { attemptId, code }),
+    cancelProviderOAuthSignIn: (attemptId) => cancelProviderOAuthSignIn(dependencies, attemptId),
     signInToOpenRouter: () => signInToOpenRouter(dependencies),
     fetchOllamaStatus: () => fetchLocalModelStatus(dependencies),
     pullOllamaModel: (name) => pullLocalModel(dependencies, name, (progress) => notify('ollamaPullProgress', progress)),
