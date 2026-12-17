@@ -1,24 +1,34 @@
 import { describe, expect, it } from 'vitest';
-import type { Component } from 'vue';
+import { type Component, h as vueH } from 'vue';
 import { UserFacingError } from '#shared/errors.ts';
-import { type Text, text } from '#shared/i18n/text.ts';
+import { type Text, rawText, text } from '#shared/i18n/text.ts';
 import { renderComponent } from '#test-support/render-component.ts';
 import BaseButton from './BaseButton.vue';
+import BaseCard from './BaseCard.vue';
 import BaseErrorMessage from './BaseErrorMessage.vue';
 import BaseIcon from './BaseIcon.vue';
 import BaseIconButton from './BaseIconButton.vue';
 import BaseLinkButton from './BaseLinkButton.vue';
 import BasePill from './BasePill.vue';
+import BaseSectionedLayout from './BaseSectionedLayout.vue';
+import BaseSplitPanes from './BaseSplitPanes.vue';
 import BaseSwitch from './BaseSwitch.vue';
+import BaseTabs from './BaseTabs.vue';
+import BaseToolbar from './BaseToolbar.vue';
+import BaseViewHeader from './BaseViewHeader.vue';
 import type { ButtonSize, ButtonVariant } from './buttons.ts';
 import { ICONS, type IconName } from './icons.ts';
+import type { ViewPart } from './layouts.ts';
 import type { Tone } from './tones.ts';
 
 // The legacy builders read the window language when they load. A screen keeps its look when it moves to Vue only if
 // the Base components draw the markup that the builders draw: this file goes when the builders go (#133, step 5).
 Object.assign(window, { devaim: { appLanguage: 'en' } });
-const { buildButton, buildErrorText, buildPill, buildSwitch, h } = await import('../dom.ts');
+const { buildButton, buildCard, buildErrorText, buildPill, buildSwitch, buildToolbar, buildViewHeader, h } = await import('../dom.ts');
 const { buildIcon } = await import('../icons.ts');
+const { createSplitPanes } = await import('../split-panes.ts');
+const { createTabGroup } = await import('../tab-group.ts');
+const { createSectionedView } = await import('../sectioned-view.ts');
 
 describe('the Base components draw the markup of the legacy builders', () => {
   it.each<{ variant: ButtonVariant; size: ButtonSize; type: 'button' | 'submit'; title?: Text; ariaLabel?: Text; disabled?: boolean }>([
@@ -86,6 +96,126 @@ describe('the Base components draw the markup of the legacy builders', () => {
   });
 });
 
+describe('the layout components draw the markup of the legacy builders', () => {
+  const withoutIds = (name: string, value: string) => (['id', 'aria-controls', 'aria-labelledby'].includes(name) ? 'an id' : value);
+  const TABS: Array<ViewPart<'agent' | 'review'>> = [
+    { id: 'agent', label: text('common.agent') },
+    { id: 'review', label: text('projects.workspace.review') },
+  ];
+
+  it.each<{ shape: string; title?: Text; count?: number; label?: Text }>([
+    { shape: 'titled, with a count and an action', title: text('settings.memories.title'), count: 3 },
+    { shape: 'titled', title: text('settings.memories.title') },
+    { shape: 'untitled, named by its label', label: text('settings.memories.title') },
+  ])('BaseCard: the $shape card of buildCard()', ({ title, count, label }) => {
+    const action = title !== undefined && count !== undefined;
+    const legacy = buildCard(
+      { title, titleId: 'memories', count, label, actions: action ? [buildButton(text('common.save'), () => undefined)] : [] },
+      h('p', {}, 'Remember'),
+    );
+
+    const vue = drawComponent(
+      BaseCard,
+      { title, titleId: 'memories', count, label },
+      {},
+      {
+        default: () => vueH('p', 'Remember'),
+        ...(action ? { actions: () => vueH(BaseButton, { label: text('common.save') }) } : {}),
+      },
+    );
+
+    expect(describeMarkup(vue)).toEqual(describeMarkup(legacy));
+  });
+
+  it('BaseToolbar: the panel toolbar of buildToolbar()', () => {
+    const legacy = buildToolbar(
+      rawText('docs/brief.md'),
+      buildButton(text('common.close'), () => undefined, { variant: 'quiet' }),
+    );
+
+    const vue = drawComponent(
+      BaseToolbar,
+      { title: rawText('docs/brief.md') },
+      {},
+      {
+        default: () => vueH(BaseButton, { label: text('common.close'), variant: 'quiet' }),
+      },
+    );
+
+    expect(describeMarkup(vue)).toEqual(describeMarkup(legacy));
+  });
+
+  it('BaseViewHeader: the view header of buildViewHeader()', () => {
+    const legacy = buildViewHeader({
+      title: text('common.scheduledTasks'),
+      description: text('scheduling.tasks.description'),
+      actions: [buildButton(text('scheduling.tasks.newTask'), () => undefined, { variant: 'primary', size: 'regular' })],
+    });
+
+    const vue = drawComponent(
+      BaseViewHeader,
+      { title: text('common.scheduledTasks'), description: text('scheduling.tasks.description') },
+      {},
+      {
+        actions: () => vueH(BaseButton, { label: text('scheduling.tasks.newTask'), variant: 'primary', size: 'regular' }),
+      },
+    );
+
+    expect(describeMarkup(vue)).toEqual(describeMarkup(legacy));
+  });
+
+  it('BaseSplitPanes: the two panes and the divider of createSplitPanes(), with the range it adds to the divider', () => {
+    const legacy = createSplitPanes(h('p', {}, 'Brief'), h('p', {}, 'Diff'), { storageKey: 'legacy-markup-split' });
+    const withoutRange = (name: string, value: string) => (['aria-valuemin', 'aria-valuemax'].includes(name) ? null : value);
+
+    const vue = drawComponent(BaseSplitPanes, { modelValue: 0.5 }, {}, { start: () => vueH('p', 'Brief'), end: () => vueH('p', 'Diff') });
+
+    expect(describeMarkup(vue, withoutRange)).toEqual(describeMarkup(legacy, withoutRange));
+  });
+
+  it('BaseTabs: the tab strip of createTabGroup()', () => {
+    const legacy = createTabGroup(
+      TABS.map(({ id, label }) => ({ id, label, create: () => ({ element: h('p', {}, id) }) })),
+      { label: text('projects.workspace.terminals'), idPrefix: 'project' },
+    ).element.firstElementChild;
+
+    const vue = drawComponent(
+      BaseTabs,
+      { tabs: TABS, label: text('projects.workspace.terminals'), modelValue: 'agent' },
+      {},
+      {
+        agent: () => vueH('p', 'agent'),
+      },
+    ).firstElementChild;
+
+    expect(describeMarkup(vue ?? document.body, withoutIds)).toEqual(describeMarkup(legacy ?? document.body, withoutIds));
+  });
+
+  it('BaseSectionedLayout: the navigation of createSectionedView()', () => {
+    const legacyView = createSectionedView({
+      header: h('h1', {}, 'Settings'),
+      sections: TABS.map(({ id, label }) => ({ id, label, create: () => ({ element: h('p', {}, id) }) })),
+      storageKey: 'legacy-markup-sections',
+      navLabel: text('settings.view.navLabel'),
+    });
+    legacyView.show('review');
+
+    const vue = drawComponent(
+      BaseSectionedLayout,
+      { sections: TABS, navLabel: text('settings.view.navLabel'), modelValue: 'review' },
+      {},
+      {
+        header: () => vueH('h1', 'Settings'),
+        review: () => vueH('p', 'review'),
+      },
+    );
+
+    expect(describeMarkup(vue.querySelector('nav') ?? document.body)).toEqual(
+      describeMarkup(legacyView.element.querySelector('nav') ?? document.body),
+    );
+  });
+});
+
 describe('the Base components draw the look of the legacy builders, with the accessibility wiring they add', () => {
   it('BaseSwitch: the switch card of buildSwitch(), its hint describing the switch instead of naming it', () => {
     const label = text('settings.providers.freeModels');
@@ -100,8 +230,13 @@ describe('the Base components draw the look of the legacy builders, with the acc
   });
 });
 
-function drawComponent(component: Component, props: Record<string, unknown>, attrs: Record<string, unknown> = {}): Element {
-  const { container } = renderComponent(component, { props, attrs });
+function drawComponent(
+  component: Component,
+  props: Record<string, unknown>,
+  attrs: Record<string, unknown> = {},
+  slots: Record<string, () => unknown> = {},
+): Element {
+  const { container } = renderComponent(component, { props, attrs, slots });
   const element = container.firstElementChild;
   if (!element) throw new Error('The component drew nothing.');
   return element;

@@ -1,0 +1,151 @@
+import { userEvent } from '@testing-library/user-event';
+import { screen, within } from '@testing-library/vue';
+import { describe, expect, it, vi } from 'vitest';
+import { defineComponent, h, nextTick, ref } from 'vue';
+import type { Language } from '#shared/i18n/languages.ts';
+import { text } from '#shared/i18n/text.ts';
+import { listAxeViolations, renderComponent } from '#test-support/render-component.ts';
+import BaseSectionedLayout from './BaseSectionedLayout.vue';
+import type { ViewPart } from './layouts.ts';
+
+type SectionId = 'appearance' | 'memories' | 'about';
+
+const SECTIONS: ViewPart<SectionId>[] = [
+  { id: 'appearance', label: text('settings.appearance.title') },
+  { id: 'memories', label: text('settings.memories.title') },
+  { id: 'about', label: text('settings.about.title') },
+];
+
+describe('BaseSectionedLayout', () => {
+  it('shows its header, a navigation of its sections that marks the one selected, and the content of that section', () => {
+    renderLayout({ initial: 'memories', language: 'fr' });
+
+    const navigation = screen.getByRole('navigation', { name: 'Sections des paramètres' });
+
+    expect({
+      header: screen.getByRole('heading', { level: 1 }).textContent,
+      sections: within(navigation)
+        .getAllByRole('button')
+        .map((button) => [button.textContent, button.getAttribute('aria-current')]),
+      content: visibleSections(),
+    }).toEqual({
+      header: 'Paramètres',
+      sections: [
+        ['Apparence', 'false'],
+        ['Mémoires', 'page'],
+        ['À propos', 'false'],
+      ],
+      content: ['Memories section'],
+    });
+  });
+
+  it('selects the first section when its model holds an unknown id, as a stored section that no longer exists', () => {
+    renderLayout({ initial: 'gone' as SectionId });
+
+    expect({ current: screen.getByRole('button', { current: 'page' }).textContent, content: visibleSections() }).toEqual({
+      current: 'Appearance',
+      content: ['Appearance section'],
+    });
+  });
+
+  it('shows the section the user picks, and no other', async () => {
+    const { selected } = renderLayout({ initial: 'appearance' });
+
+    await userEvent.click(screen.getByRole('button', { name: 'About' }));
+
+    expect({ selected: selected.value, content: visibleSections() }).toEqual({ selected: 'about', content: ['About section'] });
+  });
+
+  it('reports each time a section shows: on mount, when picked, the selected one included, and when the screen selects it', async () => {
+    const { selected, shows } = renderLayout({ initial: 'appearance' });
+
+    await userEvent.click(screen.getByRole('button', { name: 'About' }));
+    await userEvent.click(screen.getByRole('button', { name: 'About' }));
+    selected.value = 'memories';
+    await nextTick();
+
+    expect(shows.mock.calls).toEqual([['appearance'], ['about'], ['about'], ['memories']]);
+  });
+
+  it('keeps a section, with its state, while another one shows', async () => {
+    renderLayout({ initial: 'memories' });
+
+    await userEvent.type(screen.getByRole('textbox', { name: 'Search the memories' }), 'release');
+    await userEvent.click(screen.getByRole('button', { name: 'About' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Memories' }));
+
+    expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Search the memories' }).value).toBe('release');
+  });
+
+  it('makes its content a focusable region named after the section shown, when asked, for the keyboard to scroll it', async () => {
+    renderLayout({ initial: 'about', isContentFocusable: true });
+    const tabIndex = screen.getByRole('region', { name: 'About' }).tabIndex;
+
+    await userEvent.click(screen.getByRole('button', { name: 'Memories' }));
+
+    expect({ tabIndex, name: screen.getByRole('region').getAttribute('aria-label') }).toEqual({ tabIndex: 0, name: 'Memories' });
+  });
+
+  it('scrolls the content back to the top on a new section', async () => {
+    const { selected } = renderLayout({ initial: 'memories', isContentFocusable: true });
+    const content = screen.getByRole('region');
+    content.scrollTop = 300;
+
+    selected.value = 'about';
+    await nextTick();
+    await nextTick();
+
+    expect(content.scrollTop).toBe(0);
+  });
+
+  it('has no accessibility violations', async () => {
+    const { container } = renderComponent(BaseSectionedLayout, {
+      props: { sections: SECTIONS, navLabel: text('settings.view.navLabel'), modelValue: 'about' },
+      slots: { about: () => h('p', 'About section') },
+    });
+
+    expect(await listAxeViolations(container)).toEqual([]);
+  });
+});
+
+function visibleSections(): Array<string | null> {
+  return screen
+    .getAllByText(/section$/)
+    .filter((section) => !section.closest('[hidden]'))
+    .map((section) => section.textContent);
+}
+
+function renderLayout({
+  initial,
+  language = 'en',
+  isContentFocusable = false,
+}: {
+  initial: SectionId;
+  language?: Language;
+  isContentFocusable?: boolean;
+}) {
+  const selected = ref<SectionId>(initial);
+  const shows = vi.fn();
+  const Layout = defineComponent(
+    () => () =>
+      h(
+        BaseSectionedLayout<SectionId>,
+        {
+          sections: SECTIONS,
+          navLabel: text('settings.view.navLabel'),
+          isContentFocusable,
+          modelValue: selected.value,
+          'onUpdate:modelValue': (value: SectionId) => (selected.value = value),
+          onShow: shows,
+        },
+        {
+          header: () => h('h1', language === 'fr' ? 'Paramètres' : 'Settings'),
+          appearance: () => h('p', 'Appearance section'),
+          memories: () => [h('p', 'Memories section'), h('input', { 'aria-label': 'Search the memories' })],
+          about: () => h('p', 'About section'),
+        },
+      ),
+  );
+  renderComponent(Layout, {}, { language });
+  return { selected, shows };
+}

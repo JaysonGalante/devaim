@@ -1,0 +1,238 @@
+// Layouts, drawn by BaseViewHeader, BaseSplitPanes, BaseTabs, BaseToolbar, BaseCard and BaseSectionedLayout, and by
+// the screens not moved to Vue yet. Loaded last among the patterns, before styles.scss.
+// The header of a view: its title and description, and its actions. The window is dragged by it, not by its controls.
+.workspace-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--border);
+  -webkit-app-region: drag;
+}
+
+.workspace-header button,
+.workspace-header select,
+.workspace-header a {
+  -webkit-app-region: no-drag;
+}
+
+.workspace-heading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+  min-width: 0;
+}
+
+.workspace-title {
+  overflow: hidden;
+  font-size: var(--font-size-xl);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workspace-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2-5);
+}
+
+// Two panes side by side, split by a divider that the pointer drags and the arrow keys move. --split-ratio is the
+// share of the first pane.
+.split-panes {
+  display: grid;
+  flex: 1;
+  grid-template-columns: calc(var(--split-ratio, 0.5) * 100% - 3px) 6px minmax(0, 1fr);
+  min-height: 0;
+}
+
+.split-pane {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+}
+
+.split-divider {
+  background: var(--border);
+  cursor: col-resize;
+  background-clip: content-box;
+  padding: 0 var(--space-0-5);
+}
+
+.split-divider:hover,
+.split-divider:focus-visible {
+  background-color: var(--accent);
+}
+
+// Tabs: a strip of tabs over the panel of the one selected.
+.tab-group {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.tab-strip {
+  display: flex;
+  flex: none;
+  gap: var(--space-0-5);
+  padding: 0 var(--space-2);
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-sidebar);
+  overflow-x: auto;
+}
+
+.tab {
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.tab:hover {
+  color: var(--text);
+}
+
+.tab.is-active {
+  border-bottom-color: var(--accent);
+  color: var(--text);
+}
+
+.tab:focus-visible {
+  outline-offset: var(--focus-ring-offset-inset);
+}
+
+.tab-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.tab-panel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+// The toolbar on top of a panel: its title, and its actions.
+.panel-toolbar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 38px;
+  padding: var(--space-1) var(--space-3);
+  border-bottom: 1px solid var(--border);
+}
+
+.panel-toolbar .select-narrow {
+  max-width: 260px;
+}
+
+.panel-toolbar-title {
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-sm);
+}
+
+.toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+// A card: a box of related content, with a title, a count and actions on top.
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2-5);
+  min-width: 0;
+  padding: var(--space-3-5) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-elevated);
+}
+
+.card-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2-5);
+}
+
+.card-header .card-title {
+  flex: 1;
+}
+
+.card-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--font-size-md);
+}
+
+.card-count {
+  color: var(--text-muted);
+  font-weight: var(--font-weight-regular);
+}
+
+// A view split into sections: a navigation on the left, and the content of the section chosen.
+.settings-view {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.settings-body {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 210px minmax(0, 1fr);
+  min-height: 0;
+}
+
+.settings-nav {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  padding: var(--space-3) var(--space-2);
+  border-right: 1px solid var(--border);
+  overflow-y: auto;
+}
+
+.settings-nav-item {
+  padding: var(--space-2) var(--space-2-5);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.settings-nav-item:hover {
+  background: var(--bg-hover);
+}
+
+.settings-nav-item.is-selected {
+  background: var(--accent-soft);
+}
+
+.settings-content {
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.settings-content:focus-visible {
+  outline-offset: var(--focus-ring-offset-inset);
+}
