@@ -23,6 +23,9 @@ const ELECTRON_PATH = createRequire(import.meta.url)('electron') as string;
 const WINDOW_SIZE = { width: 1440, height: 900 };
 const STEP_TIMEOUT_MS = 15_000;
 const CLOSE_TIMEOUT_MS = 5_000;
+// The window of a test run is never shown. Once a modal dialog has closed in it, Chromium draws one frame a second, and
+// Playwright waits for two frames before each click: a click took 2 s instead of 40 ms (#153).
+const CHROMIUM_SWITCHES = ['--disable-frame-rate-limit'];
 const SYSTEM_SHELL = process.platform === 'darwin' ? '/bin/zsh' : '/bin/bash';
 const INHERITED_VARIABLES = [
   'TMPDIR',
@@ -231,7 +234,7 @@ async function startApp({
   const app = await electron.launch({
     executablePath: packagedExecutable ? path.resolve(packagedExecutable) : ELECTRON_PATH,
     cwd: root,
-    args: ['--use-mock-keychain', buildRunMarkerArgument(root), ...(packagedExecutable ? [] : [APP_DIRECTORY])],
+    args: [...CHROMIUM_SWITCHES, '--use-mock-keychain', buildRunMarkerArgument(root), ...(packagedExecutable ? [] : [APP_DIRECTORY])],
     colorScheme: null,
     env: { ...environmentVariables, DEVAIM_HOLD_START: '1' },
   });
