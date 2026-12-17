@@ -4,6 +4,7 @@ import path from 'node:path';
 import { after, describe, it } from 'node:test';
 import { generateProject } from '#test-support/generators/project.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
+import { readAccessibleDescription } from './support/accessibility-tree.ts';
 import { answerNextConfirmation, launchDevaim } from './support/launch-devaim.ts';
 import { createProjectFromAssignedIssue, findSidebarProject, startNewProject } from './support/project-steps.ts';
 import { openSettingsSection } from './support/settings-steps.ts';
@@ -22,7 +23,7 @@ describe('local models', () => {
     await devaim.page.getByLabel('Model to download').fill('demo-slow-model');
     const download = devaim.page.getByRole('button', { name: 'Download', exact: true });
     await download.click();
-    const downloadRow = devaim.page.locator('.download-row', { hasText: 'demo-slow-model' });
+    const downloadRow = devaim.page.getByRole('group', { name: 'Download of demo-slow-model' });
     await downloadRow.getByText(/pulling layer · \d+%/).waitFor();
     await download.click();
     await devaim.page.getByRole('alert').getByText('demo-slow-model is already downloading.').waitFor();
@@ -60,14 +61,14 @@ describe('local models', () => {
     });
 
     await openSettingsSection(devaim, 'Local models');
-    const row = devaim.page.locator('.model-row', { hasText: 'qwen3:4b' });
+    const row = devaim.page.getByRole('list', { name: 'Models on this computer' }).getByRole('listitem').filter({ hasText: 'qwen3:4b' });
     await row.waitFor();
     await answerNextConfirmation(devaim.app, true);
     await row.getByRole('button', { name: 'Delete', exact: true }).click();
     await row.waitFor({ state: 'detached' });
 
     await startNewProject(devaim);
-    const dialog = devaim.page.locator('dialog');
+    const dialog = devaim.page.getByRole('dialog');
     const modelSelect = dialog.getByRole('combobox', { name: 'Model' });
     await modelSelect.locator('optgroup[label="Claude subscription"] option', { hasText: 'Opus 5.5' }).waitFor({ state: 'attached' });
     const effortSelect = dialog.getByRole('combobox', { name: 'Effort' });
@@ -92,7 +93,7 @@ describe('local models', () => {
       typeLabel: 'domain.projectTypes.feature.label',
     });
 
-    const agent = devaim.page.locator('.agent-tab .xterm');
+    const agent = devaim.page.getByRole('tabpanel', { name: 'Agent' });
     await agent.getByText('Model: claude-agent/opus#high', { exact: true }).waitFor();
   });
 
@@ -102,19 +103,21 @@ describe('local models', () => {
     after(() => devaim.close());
 
     await findSidebarProject(devaim, project.issue.title).click();
-    const workspace = devaim.page.locator('.project-workspace:visible');
+    const workspace = devaim.page.getByRole('region', { name: project.issue.title });
+    const warningText = 'ollama/qwen3:4b is not available. Pick another model.';
+    await workspace.getByText(warningText, { exact: true }).waitFor();
+    const modelPicker = workspace.getByRole('combobox', { name: 'Model' });
+    const descriptionBefore = await readAccessibleDescription(modelPicker);
     await workspace
-      .locator('.workspace-header')
-      .getByText('ollama/qwen3:4b is not available. Pick another model.', { exact: true })
-      .waitFor();
-    await workspace
-      .locator('.terminal-status')
+      .getByRole('tabpanel', { name: 'Agent' })
+      .getByRole('status')
       .getByText('Could not start: ollama/qwen3:4b is not available. Pick another model.')
       .waitFor();
 
-    await workspace.locator('.workspace-header').getByRole('combobox', { name: 'Model' }).selectOption('openai/gpt-5');
+    await modelPicker.selectOption('openai/gpt-5');
 
-    await workspace.locator('.agent-tab .xterm').getByText('Looking at the code paths that send the invitations…').waitFor();
-    assert.equal(await workspace.locator('.workspace-header .model-warning').isVisible(), false);
+    await workspace.getByRole('tabpanel', { name: 'Agent' }).getByText('Looking at the code paths that send the invitations…').waitFor();
+    const descriptionAfter = await readAccessibleDescription(modelPicker);
+    assert.deepEqual({ descriptionBefore, descriptionAfter }, { descriptionBefore: warningText, descriptionAfter: undefined });
   });
 });

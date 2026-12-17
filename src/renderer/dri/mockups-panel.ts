@@ -17,7 +17,13 @@ export function createMockupsPanel(project: Project): Panel {
   });
   const counter = h('span', { class: 'muted', 'aria-live': 'polite' });
   const thumbnails = h('nav', { class: 'mockup-thumbnails', 'aria-label': text('dri.mockups.pagesLabel') });
-  const stage = h('div', { class: 'mockup-stage', tabindex: '0', onKeydown: handleKeydown });
+  const stage = h('div', {
+    class: 'mockup-stage',
+    tabindex: '0',
+    role: 'region',
+    'aria-label': text('dri.mockups.title'),
+    onKeydown: handleKeydown,
+  });
   const content = h('div', { class: 'mockups-body' }, thumbnails, stage);
   const element = h(
     'div',

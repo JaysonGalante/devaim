@@ -7,6 +7,7 @@ import {
   buildPill,
   h,
   renderLoaded,
+  setAttributeText,
   setChildren,
   setText,
 } from '#renderer/shared/dom.ts';
@@ -95,6 +96,8 @@ export function createConnectorsSection(): Panel {
         return null;
       },
     });
+    const editTitle = text('settings.connectors.editServerTitle', { name: server.name });
+    setAttributeText(form, 'aria-label', editTitle);
     form.addEventListener('keydown', (event) => {
       if (event.key !== 'Escape') return;
       event.preventDefault();
@@ -103,11 +106,7 @@ export function createConnectorsSection(): Panel {
     return h(
       'article',
       { class: 'card connector-card' },
-      h(
-        'div',
-        { class: 'card-header' },
-        h('h3', { class: 'card-title' }, text('settings.connectors.editServerTitle', { name: server.name })),
-      ),
+      h('div', { class: 'card-header' }, h('h3', { class: 'card-title' }, editTitle)),
       form,
     );
   }

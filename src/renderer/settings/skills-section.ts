@@ -78,7 +78,12 @@ export function createSkillsSection({ projectTypes }: { projectTypes: ProjectTyp
     const typeLabel = text(projectTypes[projectType].label);
     const list = h('div', { class: 'skill-list-area' });
     const addForm = createAddForm(projectType, typeLabel);
-    const element = buildCard({ title: typeLabel }, h('p', { class: 'field-hint' }, text(TYPE_HINTS[projectType])), list, addForm);
+    const element = buildCard(
+      { title: typeLabel, label: typeLabel },
+      h('p', { class: 'field-hint' }, text(TYPE_HINTS[projectType])),
+      list,
+      addForm,
+    );
     return { element, renderSkills };
 
     function renderSkills(skills: CoreSkillView[]): void {

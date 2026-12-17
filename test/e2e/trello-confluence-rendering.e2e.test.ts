@@ -33,24 +33,25 @@ describe('Trello card and Confluence page rendering', () => {
     const dialog = devaim.page.getByRole('dialog');
     await dialog.getByLabel('GitHub issue or Trello card').fill(TRELLO_CARD_URL);
     await dialog.getByRole('button', { name: 'Fetch' }).click();
-    await dialog.locator('.issue-preview-title', { hasText: card.name }).waitFor();
+    await dialog.getByRole('heading', { name: card.name }).waitFor();
     await dialog.getByText('Feature implementation', { exact: true }).click();
     await dialog.getByRole('button', { name: 'Create project' }).click();
     await dialog.waitFor({ state: 'detached' });
 
     await devaim.page.getByRole('tab', { name: 'Issue' }).click();
-    const article = devaim.page.locator('.doc-page article.markdown-body');
+    const article = devaim.page.getByRole('tabpanel', { name: 'Issue' }).getByRole('article');
     const image = article.getByRole('img', { name: 'card-shot.png' });
     await image.waitFor();
     const imageWidth = await image.evaluate(async (img: HTMLImageElement) => (await img.decode(), img.naturalWidth));
     assert.equal(imageWidth, 8);
 
-    const layout = await devaim.page.locator('.doc-page').evaluate((page) => {
-      const tableBox = page.querySelector('.markdown-table-scroll') as HTMLElement | null;
-      const codeBox = page.querySelector('pre') as HTMLElement | null;
+    const layout = await article.evaluate((element) => {
+      const page = element.parentElement as HTMLElement;
+      const tableBox = element.querySelector('table')?.parentElement as HTMLElement | null;
+      const codeBox = element.querySelector('pre') as HTMLElement | null;
       return {
         pageOverflows: page.scrollWidth > page.clientWidth + 1,
-        hasTableBox: tableBox !== null,
+        hasTableBox: tableBox !== null && tableBox !== element,
         tableScrollsInternally: tableBox !== null && tableBox.scrollWidth > tableBox.clientWidth,
         codeScrollsInternally: codeBox !== null && codeBox.scrollWidth > codeBox.clientWidth,
       };
@@ -96,7 +97,7 @@ describe('Trello card and Confluence page rendering', () => {
     const dialog = devaim.page.getByRole('dialog');
     await dialog.getByLabel('GitHub issue or Trello card').fill(TRELLO_CARD_URL);
     await dialog.getByRole('button', { name: 'Fetch' }).click();
-    await dialog.locator('.issue-preview-title', { hasText: 'Learner reminders by manager' }).waitFor();
+    await dialog.getByRole('heading', { name: 'Learner reminders by manager' }).waitFor();
     await dialog.getByText('DRI project', { exact: true }).click();
     await dialog
       .getByLabel(devaim.t('projects.newProject.confluencePage'))
@@ -104,18 +105,19 @@ describe('Trello card and Confluence page rendering', () => {
     await dialog.getByRole('button', { name: 'Create project' }).click();
     await dialog.waitFor({ state: 'detached' });
 
-    const reader = devaim.page.locator('.page-reader-scroll .page-reader');
+    const reader = devaim.page.getByRole('tabpanel', { name: 'Dashboard' }).getByRole('article');
     const image = reader.getByRole('img', { name: 'Reminder diagram' });
     await image.waitFor();
     const imageWidth = await image.evaluate(async (img: HTMLImageElement) => (await img.decode(), img.naturalWidth));
     assert.equal(imageWidth, 8);
 
-    await reader.locator('.markdown-table-scroll table th', { hasText: 'Permission' }).waitFor();
-    const layout = await devaim.page.locator('.page-reader-scroll').evaluate((container) => {
-      const tableBox = container.querySelector('.markdown-table-scroll') as HTMLElement | null;
+    await reader.getByRole('columnheader', { name: 'Permission' }).waitFor();
+    const layout = await reader.evaluate((element) => {
+      const container = element.parentElement as HTMLElement;
+      const tableBox = element.querySelector('table')?.parentElement as HTMLElement | null;
       return {
         containerOverflows: container.scrollWidth > container.clientWidth + 1,
-        tableRendered: container.querySelectorAll('table tbody tr').length === 1,
+        tableRendered: element.querySelectorAll('table tbody tr').length === 1,
         tableScrollsInternally: tableBox !== null && tableBox.scrollWidth > tableBox.clientWidth,
       };
     });

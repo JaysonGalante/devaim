@@ -32,6 +32,16 @@ const LEGACY_WINDOW_DEVAIM_FILES = new Set(['src/renderer/shared/api.ts']);
 const VUE_SCRIPT_BLOCK = /<script\b[^>]*>([\s\S]*?)<\/script>/g;
 const VUE_STYLE_BLOCK = /<style\b[^>]*>[\s\S]*?<\/style>/g;
 const V_HTML_DIRECTIVE = /\bv-html\b/;
+const E2E_SELECTOR_CALL =
+  /(?:\b(?:locator|waitForSelector|querySelector(?:All)?|closest|matches)|\.\$\$?(?:eval)?)(?:<[^>]+>)?\s*\(\s*(['"`])([\s\S]*?)\1/g;
+const E2E_CLASS_ACCESS = /\bclassList\b|\bclassName\b|\bgetElementsByClassName\b|\[\s*class\s*[~|^$*]?=|@class\b/;
+const ALLOWED_THIRD_PARTY_E2E_CLASSES = new Set([
+  // xterm.js and CodeMirror render internal visual elements (rows, viewport, cursor, theme surface) without ARIA roles.
+  '.xterm-screen',
+  '.xterm-scrollable-element',
+  '.xterm-cursor-block',
+  '.cm-editor',
+]);
 
 describe('imports', () => {
   it('keep relative paths inside their context', () => {
@@ -178,6 +188,28 @@ describe('renderer DDD boundaries', () => {
   });
 });
 
+describe('end-to-end locators', () => {
+  it('query the window by role and accessible name rather than devaim CSS classes', () => {
+    const violations = listE2eCssClassSelectors().filter(({ className }) => !ALLOWED_THIRD_PARTY_E2E_CLASSES.has(className));
+
+    assert.deepEqual(violations, []);
+  });
+
+  it('never read the CSS classes of the window', () => {
+    const files = listSourceFiles('test/e2e').filter((file) => E2E_CLASS_ACCESS.test(readFile(file)));
+
+    assert.deepEqual(files, []);
+  });
+
+  it('allow only the third-party widget CSS classes still inspected by E2E tests', () => {
+    const used = new Set(listE2eCssClassSelectors().map(({ className }) => className));
+
+    const unused = [...ALLOWED_THIRD_PARTY_E2E_CLASSES].filter((className) => !used.has(className));
+
+    assert.deepEqual(unused, []);
+  });
+});
+
 describe('wordings', () => {
   it('are read from the locale files by the i18n brick only', () => {
     const imports = listImports();
@@ -213,6 +245,19 @@ describe('wordings', () => {
     assert.deepEqual(translatingFiles, []);
   });
 });
+
+function listE2eCssClassSelectors(): Array<{ file: string; className: string; selector: string }> {
+  return listSourceFiles('test/e2e').flatMap((file) =>
+    [...readFile(file).matchAll(E2E_SELECTOR_CALL)].flatMap(([, , selector = '']) =>
+      listCssClassesInSelector(selector).map((className) => ({ file, className, selector })),
+    ),
+  );
+}
+
+function listCssClassesInSelector(selector: string): string[] {
+  const withoutAttributeValues = selector.replace(/\[[^\]]*\]/g, '');
+  return [...withoutAttributeValues.matchAll(/\.[a-zA-Z_-][a-zA-Z0-9_-]*/g)].map(([className]) => className);
+}
 
 function listImports(): Array<{ file: string; specifier: string }> {
   return SOURCE_FOLDERS.flatMap((folder) => listSourceFiles(folder)).flatMap((file) =>

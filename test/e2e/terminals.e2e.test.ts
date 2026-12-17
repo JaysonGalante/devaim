@@ -21,10 +21,7 @@ describe('terminals', () => {
     await devaim.page.keyboard.type('right');
     await devaim.page.keyboard.press('Enter');
 
-    await agentTerminal
-      .locator('.xterm-rows')
-      .getByText(/^> left\s+right$/)
-      .waitFor();
+    await agentTerminal.getByText(/^> left\s+right$/).waitFor();
     assert.equal(await agentTerminal.evaluate((terminal) => terminal.contains(document.activeElement)), true);
   });
 
@@ -35,11 +32,11 @@ describe('terminals', () => {
 
     await devaim.page.keyboard.type('x');
     await devaim.page.keyboard.press('Control+Tab');
-    await agentTerminal.locator('.xterm-helper-textarea').focus();
+    await agentTerminal.getByRole('textbox', { name: 'Terminal input' }).focus();
     await devaim.page.keyboard.type('y');
     await devaim.page.keyboard.press('Enter');
 
-    const echoedLine = agentTerminal.locator('.xterm-rows > div').filter({ hasText: /^> x/ });
+    const echoedLine = agentTerminal.getByText(/^> x/);
     await echoedLine.waitFor();
     assert.equal(await echoedLine.textContent(), '> xy');
   });
@@ -72,7 +69,12 @@ describe('terminals', () => {
 
     await endFunctionalReview(devaim);
 
-    await devaim.page.locator('.review-row').first().getByText('Finished', { exact: true }).waitFor();
+    await devaim.page
+      .getByRole('region', { name: /^Reviews/ })
+      .getByRole('article')
+      .first()
+      .getByText('Finished', { exact: true })
+      .waitFor();
     assert.deepEqual(await describeFocusedControl(devaim), { name: 'Session', review: 'Functional review', isFocusVisible: true });
   });
 
@@ -105,7 +107,7 @@ describe('terminals', () => {
 
     const ring = await devaim.page.evaluate(() => {
       const tab = document.activeElement as HTMLElement;
-      const strip = tab.closest('.tab-strip') as HTMLElement;
+      const strip = tab.closest('[role="tablist"]') as HTMLElement;
       const style = getComputedStyle(tab);
       const reach = parseFloat(style.outlineOffset) + parseFloat(style.outlineWidth);
       const tabBox = tab.getBoundingClientRect();
@@ -130,7 +132,7 @@ describe('terminals', () => {
     const agentTerminal = await focusAgentTerminal(devaim);
 
     const hintWhileFocused = await describeLeaveHint(devaim);
-    await agentTerminal.locator('.xterm-helper-textarea').blur();
+    await agentTerminal.getByRole('textbox', { name: 'Terminal input' }).blur();
     const hintAfterBlur = await describeLeaveHint(devaim);
 
     assert.deepEqual(
@@ -144,7 +146,9 @@ describe('terminals', () => {
     after(() => devaim.close());
     await focusAgentTerminal(devaim);
 
-    const description = await readAccessibleDescription(devaim.page, '.agent-tab .xterm-helper-textarea');
+    const description = await readAccessibleDescription(
+      devaim.page.getByRole('tabpanel', { name: 'Agent' }).getByRole('textbox', { name: 'Terminal input' }),
+    );
 
     assert.equal(description, LEAVE_HINT);
   });
@@ -177,14 +181,14 @@ describe('terminals', () => {
 
 async function focusAgentTerminal(devaim: DevaimSession): Promise<Locator> {
   const agentTerminal = await startAgent(devaim);
-  await agentTerminal.locator('.xterm-helper-textarea').focus();
+  await agentTerminal.getByRole('textbox', { name: 'Terminal input' }).focus();
   return agentTerminal;
 }
 
 async function startAgent(devaim: DevaimSession): Promise<Locator> {
   await startNewProject(devaim);
   await createProjectFromAssignedIssue(devaim, { issueTitle: FEATURE_ISSUE_TITLE, typeLabel: 'domain.projectTypes.feature.label' });
-  const agentTerminal = devaim.page.locator('.agent-tab .xterm');
+  const agentTerminal = devaim.page.getByRole('tabpanel', { name: 'Agent' }).getByRole('region', { name: 'Terminal output' });
   await agentTerminal.getByText('Looking at the code paths that send the invitations…').waitFor();
   return agentTerminal;
 }
@@ -194,7 +198,7 @@ async function focusShellTerminalAfterFailedSetup(devaim: DevaimSession): Promis
   await createProjectFromAssignedIssue(devaim, { issueTitle: FEATURE_ISSUE_TITLE, typeLabel: 'domain.projectTypes.feature.label' });
   await devaim.page.getByText('The setup failed. Read the Setup tab, then retry.').waitFor();
   await devaim.page.getByRole('tab', { name: 'Shell', exact: true }).click();
-  await devaim.page.locator('.terminal-panel.tab-panel:not([hidden]) .xterm-helper-textarea').focus();
+  await devaim.page.getByRole('tabpanel', { name: 'Shell' }).getByRole('textbox', { name: 'Terminal input' }).focus();
 }
 
 async function startShellWhileQuitting(app: ElectronApplication, projectId: string): Promise<void> {
@@ -215,9 +219,13 @@ async function focusReviewSession(devaim: DevaimSession): Promise<void> {
   await startNewProject(devaim);
   await createProjectFromAssignedIssue(devaim, { issueTitle: FEATURE_ISSUE_TITLE, typeLabel: 'domain.projectTypes.feature.label' });
   await devaim.page.getByRole('tab', { name: 'Review' }).click();
-  await devaim.page.locator('.review-row').first().getByRole('button', { name: 'Run', exact: true }).click();
-  await devaim.page.locator('.review-row').first().getByText('Running', { exact: true }).waitFor();
-  await devaim.page.locator('.review-viewer .xterm-helper-textarea').focus();
+  const firstReview = devaim.page
+    .getByRole('region', { name: /^Reviews/ })
+    .getByRole('article')
+    .first();
+  await firstReview.getByRole('button', { name: 'Run', exact: true }).click();
+  await firstReview.getByText('Running', { exact: true }).waitFor();
+  await devaim.page.getByRole('region', { name: 'Review output' }).getByRole('textbox', { name: 'Terminal input' }).focus();
 }
 
 async function endFunctionalReview(devaim: DevaimSession): Promise<void> {
@@ -225,27 +233,31 @@ async function endFunctionalReview(devaim: DevaimSession): Promise<void> {
   await devaim.page.evaluate((id) => (window as unknown as { devaim: SendApi }).devaim.writeTerminal(id, '\u0004'), sessionId);
 }
 
-function describeFocusedControl({ page }: DevaimSession) {
-  return page.evaluate(() => {
-    const control = document.activeElement;
-    return {
-      name: control?.getAttribute('aria-label') ?? control?.textContent,
-      review: control?.closest('.review-row')?.querySelector('.review-title')?.textContent ?? null,
-      isFocusVisible: control?.matches(':focus-visible'),
-    };
-  });
+async function describeFocusedControl({ page }: DevaimSession) {
+  const focusedReview = page.getByRole('article').filter({ has: page.locator(':focus') });
+  const [control, review] = await Promise.all([
+    page.evaluate(() => {
+      const element = document.activeElement;
+      return { name: element?.getAttribute('aria-label') ?? element?.textContent, isFocusVisible: element?.matches(':focus-visible') };
+    }),
+    focusedReview.count().then((count) => (count === 1 ? focusedReview.getByRole('heading').textContent() : null)),
+  ]);
+  return { name: control.name, review, isFocusVisible: control.isFocusVisible };
 }
 
-function describeLeaveHint({ page }: DevaimSession) {
-  return page
-    .locator('.agent-tab')
-    .getByText(LEAVE_HINT)
-    .evaluate((hint) => {
-      const hintBox = hint.getBoundingClientRect();
-      const rowsBox = hint.closest('.terminal-panel')?.querySelector('.xterm-screen')?.getBoundingClientRect();
-      return {
-        isShown: hint.checkVisibility({ visibilityProperty: true }) && hintBox.height > 1,
-        isBelowTheRows: rowsBox !== undefined && hintBox.top >= rowsBox.bottom,
-      };
-    });
+async function describeLeaveHint({ page }: DevaimSession) {
+  const agentPanel = page.getByRole('tabpanel', { name: 'Agent' });
+  const hint = agentPanel.getByText(LEAVE_HINT);
+  const rows = agentPanel.getByRole('region', { name: 'Terminal output' }).locator('.xterm-screen');
+  const [hintState, rowsBox] = await Promise.all([
+    hint.evaluate((element) => ({
+      isShown: element.checkVisibility({ visibilityProperty: true }) && element.getBoundingClientRect().height > 1,
+      top: element.getBoundingClientRect().top,
+    })),
+    rows.evaluate((element) => element.getBoundingClientRect().bottom),
+  ]);
+  return {
+    isShown: hintState.isShown,
+    isBelowTheRows: hintState.top >= rowsBox,
+  };
 }

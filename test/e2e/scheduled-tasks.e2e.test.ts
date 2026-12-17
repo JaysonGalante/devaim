@@ -23,10 +23,12 @@ describe('scheduled tasks', () => {
     const { hasQuitInTime } = await devaim.restart();
 
     const survivingProcessIds = appProcessIds.filter(isProcessAlive);
+    const lastRun = await readLastRun(devaim);
     assert.deepEqual(
-      { hasQuitInTime, survivingProcessIds, lastRun: await readLastRun(devaim), lastLogLine: await readLastLogLine(devaim) },
-      { hasQuitInTime: true, survivingProcessIds: [], lastRun: 'Stopped', lastLogLine: 'Stopped because devaim quit.' },
+      { hasQuitInTime, survivingProcessIds, lastLogLine: await readLastLogLine(devaim) },
+      { hasQuitInTime: true, survivingProcessIds: [], lastLogLine: 'Stopped because devaim quit.' },
     );
+    assert.match(lastRun, /^Stopped\b/);
   });
 });
 
@@ -46,17 +48,22 @@ function killSurvivors(processIds: number[]): void {
 
 async function readLastRun(devaim: DevaimSession): Promise<string> {
   await openScheduledTasks(devaim);
-  return (await devaim.page.locator('.task-card .task-facts .pill').textContent()) ?? '';
+  const lastRunTerm = devaim.page
+    .getByRole('article')
+    .getByRole('term')
+    .filter({ hasText: /^Last run$/ });
+  // ARIA does not let a definition be named: it belongs to the term right before it in the description list.
+  return (await lastRunTerm.evaluate((term) => term.nextElementSibling?.textContent)) ?? '';
 }
 
 async function readLastLogLine(devaim: DevaimSession): Promise<string | undefined> {
-  await devaim.page.locator('.task-card').getByRole('button', { name: 'Log' }).click();
+  await devaim.page.getByRole('article').getByRole('button', { name: 'Log' }).click();
   const logView = devaim.page.getByLabel('Run log', { exact: true });
   await logView.waitFor();
   return (await logView.textContent())?.trimEnd().split('\n').at(-1);
 }
 
 async function openScheduledTasks({ page }: DevaimSession): Promise<void> {
-  await page.locator('.sidebar').getByRole('button', { name: 'Scheduled tasks', exact: true }).click();
-  await page.locator('.task-card').waitFor();
+  await page.getByRole('complementary').getByRole('button', { name: 'Scheduled tasks', exact: true }).click();
+  await page.getByRole('article').waitFor();
 }

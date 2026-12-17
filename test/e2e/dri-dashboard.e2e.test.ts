@@ -17,7 +17,7 @@ describe('DRI dashboard', () => {
     const devaim = await launchDevaim();
     after(() => devaim.close());
     await openDriDashboard(devaim, { specs: generateSpecs(LONG_LIST_LENGTH) });
-    const summaryTop = await readTop(devaim.page.locator('.card').first());
+    const summaryTop = await readTop(devaim.page.getByRole('heading', { name: 'Feature summary' }));
 
     await findScrollBox(devaim, 'Specs').hover();
     await devaim.page.mouse.wheel(0, 300);
@@ -26,8 +26,8 @@ describe('DRI dashboard', () => {
     const layout = {
       box: await readBoxSize(findScrollBox(devaim, 'Specs')),
       isBoxScrolled: await findScrollBox(devaim, 'Specs').evaluate((box) => box.scrollTop > 0),
-      dashboardScrollTop: await devaim.page.locator('.dashboard').evaluate((dashboard) => dashboard.scrollTop),
-      summaryTop: await readTop(devaim.page.locator('.card').first()),
+      dashboardScrollTop: await devaim.page.getByRole('tabpanel', { name: 'Dashboard' }).evaluate((dashboard) => dashboard.scrollTop),
+      summaryTop: await readTop(devaim.page.getByRole('heading', { name: 'Feature summary' })),
     };
     assert.deepEqual(layout, {
       box: { height: await computeMaximumHeight(devaim), isScrollable: true },
@@ -158,9 +158,7 @@ function generateQuestions(count: number, status: 'open' | 'answered'): object[]
 }
 
 function findScrollBox(devaim: DevaimSession, cardTitle: string) {
-  return devaim.page
-    .locator('.card', { has: devaim.page.getByRole('heading', { name: new RegExp(`^${cardTitle}`) }) })
-    .locator('.card-scroll');
+  return devaim.page.getByRole('region', { name: new RegExp(`^${cardTitle}`) });
 }
 
 function readBoxSize(box: ReturnType<typeof findScrollBox>) {
@@ -184,8 +182,10 @@ async function tabTo(devaim: DevaimSession, target: ReturnType<typeof findScroll
   assert.fail(`Tab did not reach the box in ${MAXIMUM_TAB_PRESSES} presses`);
 }
 
-function waitForWheelScroll(devaim: DevaimSession) {
-  return devaim.page.waitForFunction(() =>
-    [...document.querySelectorAll('.dashboard, .card-scroll')].some((element) => element.scrollTop > 0),
+async function waitForWheelScroll(devaim: DevaimSession) {
+  const dashboard = await devaim.page.getByRole('tabpanel', { name: 'Dashboard' }).elementHandle();
+  await devaim.page.waitForFunction(
+    (panel) => [panel, ...panel.querySelectorAll('[role="region"]')].some((element) => element.scrollTop > 0),
+    dashboard,
   );
 }

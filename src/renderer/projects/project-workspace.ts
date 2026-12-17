@@ -83,9 +83,10 @@ export function createProjectWorkspace(
     idPrefix: `terminals-${project.id}`,
     initialTabId: project.status === 'ready' ? 'agent' : 'setup',
   });
+  const titleId = `workspace-title-${project.id}`;
   const element = h(
     'section',
-    { class: 'project-workspace', hidden: true },
+    { class: 'project-workspace', 'aria-labelledby': titleId, hidden: true },
     buildHeader(),
     restartBanner,
     setupFailedBanner,
@@ -150,7 +151,7 @@ export function createProjectWorkspace(
           'div',
           { class: 'workspace-title-row' },
           h('span', { class: `type-chip type-${project.type}` }, text(projectTypes[project.type].label)),
-          h('h1', { class: 'workspace-title' }, project.issue.title),
+          h('h1', { id: titleId, class: 'workspace-title' }, project.issue.title),
         ),
         h(
           'div',

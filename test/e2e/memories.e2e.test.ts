@@ -52,7 +52,7 @@ describe('devaim-owned memories', () => {
     await devaim.page.getByRole('button', { name: 'Settings', exact: true }).click();
     await devaim.page.getByRole('navigation', { name: 'Settings sections' }).getByRole('button', { name: 'Import' }).click();
 
-    await devaim.page.locator('.connector', { hasText: 'Memories' }).getByText('1', { exact: true }).waitFor();
+    await devaim.page.getByRole('listitem').filter({ hasText: 'Memories' }).getByText('1', { exact: true }).waitFor();
     await answerNextConfirmation(devaim.app, true);
     await devaim.page.getByRole('button', { name: devaim.t('settings.import.importSelected') }).click();
     await devaim.page.getByText(devaim.t('settings.import.result', { imported: 1, skipped: 0 }), { exact: true }).waitFor();
@@ -66,7 +66,10 @@ describe('devaim-owned memories', () => {
     await devaim.page.getByText(devaim.t('settings.import.result', { imported: 0, skipped: 1 }), { exact: true }).waitFor();
 
     await devaim.page.getByRole('navigation', { name: 'Settings sections' }).getByRole('button', { name: 'Memories' }).click();
-    await devaim.page.locator('.memory-item', { hasText: 'feedback_ci' }).waitFor();
+    await devaim.page
+      .getByRole('list', { name: 'Memories' })
+      .getByRole('button', { name: /feedback_ci/ })
+      .waitFor();
     assert.equal(await devaim.page.getByRole('switch', { name: 'Share my memories with the agents' }).isChecked(), true);
   });
 });

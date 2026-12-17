@@ -25,7 +25,7 @@ describe('updates', () => {
     await openSettingsSection(devaim, 'About');
     await devaim.page.getByText(`You use devaim ${RUNNING_VERSION}.`).waitFor();
     await devaim.page.getByText(`devaim ${NEWER_VERSION} is out.`).waitFor();
-    await devaim.page.locator('.update-notes').getByText('The bell counts only the notifications you have not read.').waitFor();
+    await devaim.page.getByText('The bell counts only the notifications you have not read.').waitFor();
 
     await devaim.page.getByRole('button', { name: 'Download and install' }).click();
 
@@ -48,7 +48,7 @@ describe('updates', () => {
 
     await devaim.page.keyboard.press('Enter');
 
-    await devaim.page.locator('.update-release [role="status"]').getByText('Install it, then restart devaim.').waitFor();
+    await devaim.page.getByRole('status').filter({ hasText: 'Install it, then restart devaim.' }).waitFor();
     assert.equal(await readFocusedText(devaim), 'Download and install');
   });
 
@@ -86,7 +86,10 @@ describe('updates', () => {
     await devaim.page
       .getByText('Your GitHub account cannot read JaysonGalante/devaim. Ask for access, or sign in with another account.')
       .waitFor();
-    assert.equal(await devaim.page.locator('.notification-button').getAttribute('aria-label'), 'Notifications');
+    assert.equal(
+      await devaim.page.getByRole('complementary').getByRole('button', { name: 'Notifications', exact: true }).isVisible(),
+      true,
+    );
   });
 
   it('sends no notification at start when the automatic check is off', async () => {
@@ -101,7 +104,10 @@ describe('updates', () => {
     await devaim.page.getByRole('button', { name: 'Check now' }).click();
 
     await devaim.page.getByText(`devaim ${NEWER_VERSION} is out.`).waitFor();
-    assert.equal(await devaim.page.locator('.notification-button').getAttribute('aria-label'), 'Notifications');
+    assert.equal(
+      await devaim.page.getByRole('complementary').getByRole('button', { name: 'Notifications', exact: true }).isVisible(),
+      true,
+    );
     assert.equal(await countShownNotifications(devaim.app), 0);
   });
 });

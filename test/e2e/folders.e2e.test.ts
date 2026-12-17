@@ -41,7 +41,8 @@ describe('project folders', () => {
     await devaim.page.keyboard.press('ArrowDown');
 
     const ring = await devaim.page
-      .locator('.menu-item:focus')
+      .getByRole('menuitem')
+      .and(devaim.page.locator(':focus'))
       .evaluate((item) => ({ style: getComputedStyle(item).outlineStyle, color: getComputedStyle(item).outlineColor }));
     assert.deepEqual(ring, { style: 'solid', color: 'rgb(75, 139, 245)' });
   });
@@ -85,7 +86,7 @@ describe('project folders', () => {
         buttons: ['Delete folder', 'Cancel'],
       },
     ]);
-    assert.equal(await devaim.page.locator('.project-list .tree-item').count(), 0);
+    assert.equal(await devaim.page.getByRole('navigation', { name: 'Projects' }).getByRole('listitem').count(), 0);
     assert.deepEqual(
       projects.map((project) => fs.existsSync(project.worktreePath)),
       [false, false, false],
@@ -110,7 +111,7 @@ describe('project folders', () => {
     await folderItem.getByText('Deleting…').waitFor();
     const busyState = {
       ariaBusy: await folderItem.getAttribute('aria-busy'),
-      isMenuDisabled: await folderItem.locator(':scope > .folder-row .row-menu-button').isDisabled(),
+      isMenuDisabled: await folderItem.getByRole('button', { name: 'Actions for Paths squad', includeHidden: true }).isDisabled(),
       isProjectDisabled: await findSidebarProject(devaim, ISSUE_TITLE).isDisabled(),
     };
     await releaseConfirmation(devaim.app, true);
@@ -124,13 +125,13 @@ describe('project folders', () => {
     await createFolder(devaim, { name: 'Paths squad' });
     await openRowMenu(devaim, 'Paths squad', 'projects.sidebar.newProjectHere');
     await createProjectFromAssignedIssue(devaim, { issueTitle: ISSUE_TITLE, typeLabel: 'domain.projectTypes.bug.label' });
-    await devaim.page.locator('.project-workspace:not([hidden])').waitFor();
+    await devaim.page.getByRole('region', { name: ISSUE_TITLE }).waitFor();
     await answerNextConfirmation(devaim.app, true);
 
     await openRowMenu(devaim, 'Paths squad', 'projects.sidebar.deleteFolder');
 
-    await devaim.page.locator('.project-workspace').waitFor({ state: 'detached' });
-    assert.equal(await devaim.page.locator('.welcome').isVisible(), true);
+    await devaim.page.getByRole('region', { name: ISSUE_TITLE, includeHidden: true }).waitFor({ state: 'detached' });
+    assert.equal(await devaim.page.getByRole('region', { name: 'devaim', exact: true }).isVisible(), true);
   });
 
   it('says which project it could not delete and why, and keeps its folder', async () => {
@@ -159,8 +160,9 @@ describe('project folders', () => {
 
     await openRowMenu(devaim, 'Paths squad', 'projects.sidebar.deleteFolder');
 
-    await devaim.page.getByRole('dialog', { name: '1 project was not deleted' }).waitFor();
-    const description = await readAccessibleDescription(devaim.page, 'dialog');
+    const dialog = devaim.page.getByRole('dialog', { name: '1 project was not deleted' });
+    await dialog.waitFor();
+    const description = await readAccessibleDescription(dialog);
     assert.match(description ?? '', /^devaim deleted everything else\./);
     assert.match(description ?? '', new RegExp(ISSUE_TITLE));
     assert.match(description ?? '', /The agent and the terminals of this project were stopped\.$/);
@@ -175,7 +177,7 @@ describe('project folders', () => {
 
     await dialog.getByRole('button', { name: 'Close' }).click();
 
-    await devaim.page.locator('dialog').waitFor({ state: 'detached' });
+    await devaim.page.getByRole('dialog', { name: '1 project was not deleted', includeHidden: true }).waitFor({ state: 'detached' });
     assert.equal(await findSidebarFolder(devaim, 'Paths squad').evaluate((toggle) => toggle === document.activeElement), true);
   });
 

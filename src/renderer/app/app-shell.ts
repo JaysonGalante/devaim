@@ -38,9 +38,9 @@ export async function startApp(root: HTMLElement): Promise<void> {
   };
   const welcome = h(
     'section',
-    { class: 'welcome' },
+    { class: 'welcome', 'aria-labelledby': 'welcome-title' },
     h('img', { class: 'welcome-logo', src: logoUrl, alt: '' }),
-    h('h1', {}, 'devaim'),
+    h('h1', { id: 'welcome-title' }, 'devaim'),
     h('p', { class: 'welcome-tagline' }, text('app.shell.tagline')),
     h('p', { class: 'muted' }, text('app.shell.intro')),
     buildButton(text('common.newProject'), () => createNewProject(null), { variant: 'primary', size: 'regular' }),

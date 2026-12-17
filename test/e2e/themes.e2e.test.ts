@@ -52,7 +52,11 @@ describe('themes', () => {
     after(() => devaim.close());
     await startNewProject(devaim);
     await createProjectFromAssignedIssue(devaim, { issueTitle: BUG_ISSUE.title, typeLabel: 'domain.projectTypes.bug.label' });
-    const terminal = await devaim.page.locator('.terminal-screen .xterm-scrollable-element').first().elementHandle();
+    const terminal = await devaim.page
+      .getByRole('tabpanel', { name: 'Agent' })
+      .getByRole('region', { name: 'Terminal output' })
+      .locator('.xterm-scrollable-element')
+      .elementHandle();
 
     await chooseTheme(devaim, 'light');
     await findSidebarProject(devaim, BUG_ISSUE.title).click();
@@ -68,8 +72,9 @@ describe('themes', () => {
     const { worktreePath } = devaim.fetchProject(BUG_ISSUE.number);
     fs.writeFileSync(path.join(worktreePath, '.devaim', 'investigation.md'), '# Notes\n\n```js\nconst limit = 500;\n```\n');
     await devaim.page.getByRole('tab', { name: 'Investigation' }).click();
-    const editor = await devaim.page.locator('.milkdown').first().elementHandle();
-    const codeBlock = devaim.page.locator('.milkdown .cm-editor').first();
+    const editorLocator = devaim.page.getByRole('tabpanel', { name: 'Investigation' }).getByRole('textbox').first();
+    const editor = await editorLocator.elementHandle();
+    const codeBlock = editorLocator.locator('.cm-editor').first();
     const darkBackground = await codeBlock.evaluate((element) => getComputedStyle(element).backgroundColor);
 
     await chooseTheme(devaim, 'light');
@@ -107,11 +112,13 @@ async function stopCursorBlink(devaim: DevaimSession) {
 }
 
 async function readCursorColors(devaim: DevaimSession) {
-  const colors = await devaim.page.waitForFunction(() => {
-    const cursor = document.querySelector('.terminal-screen .xterm-cursor-block');
-    if (!cursor) return null;
-    const style = getComputedStyle(cursor);
+  const cursor = devaim.page
+    .getByRole('tabpanel', { name: 'Agent' })
+    .getByRole('region', { name: 'Terminal output' })
+    .locator('.xterm-cursor-block');
+  await cursor.waitFor();
+  return cursor.evaluate((element) => {
+    const style = getComputedStyle(element);
     return { block: style.backgroundColor, character: style.color };
   });
-  return colors.jsonValue();
 }

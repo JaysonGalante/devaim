@@ -13,7 +13,7 @@ describe('reviews', () => {
     await openReviewTab(devaim);
 
     await devaim.page.getByText('Reviews (6)', { exact: true }).waitFor();
-    const scrollbar = await devaim.page.locator('.review-list').evaluate((list: HTMLElement) => ({
+    const scrollbar = await devaim.page.getByRole('region', { name: /^Reviews/ }).evaluate((list: HTMLElement) => ({
       overflows: list.scrollHeight > list.clientHeight,
       width: list.offsetWidth - list.clientWidth,
     }));
@@ -25,9 +25,9 @@ describe('reviews', () => {
     after(() => devaim.close());
     await createFeatureProjectWithSixReviews(devaim);
     await openReviewTab(devaim);
-    const lastReport = devaim.page.locator('.review-row').last().getByRole('button', { name: 'Report', exact: true });
+    const list = devaim.page.getByRole('region', { name: /^Reviews/ });
+    const lastReport = list.getByRole('article').last().getByRole('button', { name: 'Report', exact: true });
     await lastReport.focus();
-    const list = devaim.page.locator('.review-list');
     const scrollBefore = await list.evaluate((element) => element.scrollTop);
 
     await devaim.page.keyboard.press('Enter');
@@ -45,12 +45,18 @@ describe('reviews', () => {
     after(() => devaim.close());
     await createFeatureProjectWithSixReviews(devaim);
     await openReviewTab(devaim);
-    await devaim.page.locator('.review-row').first().getByRole('button', { name: 'Run', exact: true }).focus();
+    const firstReview = devaim.page
+      .getByRole('region', { name: /^Reviews/ })
+      .getByRole('article')
+      .first();
+    await firstReview.getByRole('button', { name: 'Run', exact: true }).focus();
 
     await devaim.page.keyboard.press('Enter');
 
-    await devaim.page.locator('.review-row').first().getByRole('button', { name: 'Run again', exact: true }).waitFor();
-    const isInSession = await devaim.page.evaluate(() => Boolean(document.activeElement?.closest('.review-viewer')));
+    await firstReview.getByRole('button', { name: 'Run again', exact: true }).waitFor();
+    const isInSession = await devaim.page
+      .getByRole('region', { name: 'Review output' })
+      .evaluate((viewer) => viewer.contains(document.activeElement));
     assert.equal(isInSession, true);
   });
 });
@@ -67,5 +73,9 @@ async function createFeatureProjectWithSixReviews(devaim: DevaimSession): Promis
 
 async function openReviewTab(devaim: DevaimSession): Promise<void> {
   await devaim.page.getByRole('tab', { name: 'Review' }).click();
-  await devaim.page.locator('.review-row').nth(5).waitFor();
+  await devaim.page
+    .getByRole('region', { name: /^Reviews/ })
+    .getByRole('article')
+    .nth(5)
+    .waitFor();
 }

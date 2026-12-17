@@ -13,7 +13,7 @@ describe('tab strips', () => {
     after(() => devaim.close());
     await createFeatureProject(devaim);
     await devaim.page.getByRole('tab', { name: 'Git tree', exact: true }).click();
-    await devaim.page.locator('.project-workspace:not([hidden])').getByRole('button', { name: 'Delete', exact: true }).focus();
+    await devaim.page.getByRole('region', { name: FEATURE_ISSUE_TITLE }).getByRole('button', { name: 'Delete', exact: true }).focus();
 
     await devaim.page.keyboard.press('Tab');
     const firstStop = await readFocusedText(devaim);
@@ -54,7 +54,7 @@ describe('tab strips', () => {
     await devaim.page.keyboard.press('ArrowRight');
 
     const state = {
-      selectedTab: await devaim.page.getByRole('tablist', { name: 'Documents' }).locator('[aria-selected="true"]').textContent(),
+      selectedTab: await devaim.page.getByRole('tablist', { name: 'Documents' }).getByRole('tab', { selected: true }).textContent(),
       isDecisionsShown: await devaim.page.getByText('Decisions settled with the agent', { exact: true }).isVisible(),
     };
     assert.deepEqual(state, { selectedTab: 'Decisions', isDecisionsShown: true });
@@ -64,13 +64,16 @@ describe('tab strips', () => {
     const devaim = await launchDevaim();
     after(() => devaim.close());
     await createFeatureProject(devaim);
-    await devaim.page.locator('.agent-tab .xterm').getByText('Looking at the code paths that send the invitations…').waitFor();
+    await devaim.page.getByRole('tabpanel', { name: 'Agent' }).getByText('Looking at the code paths that send the invitations…').waitFor();
     await devaim.page.getByRole('tab', { name: 'Agent', exact: true }).focus();
     await recordFocusPath(devaim);
 
     await devaim.page.keyboard.press('ArrowRight');
 
-    await devaim.page.locator('.terminal-panel.tab-panel:not([hidden]) .xterm').waitFor();
+    await devaim.page
+      .getByRole('tabpanel', { name: 'Shell' })
+      .getByRole('textbox', { name: 'Terminal input' })
+      .waitFor({ state: 'attached' });
     assert.deepEqual(await readFocusPath(devaim), ['Shell']);
   });
 
@@ -85,7 +88,10 @@ describe('tab strips', () => {
 
     await devaim.page.keyboard.press('ArrowRight');
 
-    await devaim.page.locator('.review-viewer .xterm').waitFor();
+    await devaim.page
+      .getByRole('tabpanel', { name: 'Review' })
+      .getByRole('textbox', { name: 'Terminal input' })
+      .waitFor({ state: 'attached' });
     assert.deepEqual(await readFocusPath(devaim), ['Review']);
   });
 
@@ -124,7 +130,7 @@ describe('tab strips', () => {
     await devaim.page.getByRole('tab', { name: 'Shell', exact: true }).click();
 
     const isInShell = await devaim.page
-      .locator('.terminal-panel.tab-panel:not([hidden])')
+      .getByRole('tabpanel', { name: 'Shell' })
       .evaluate((panel) => panel.contains(document.activeElement));
     assert.equal(isInShell, true);
   });
@@ -153,15 +159,23 @@ async function createFeatureProject(devaim: DevaimSession): Promise<void> {
 
 async function runFunctionalReview({ page }: DevaimSession): Promise<void> {
   await page.getByRole('tab', { name: 'Review', exact: true }).click();
-  await page.locator('.review-row').first().getByRole('button', { name: 'Run', exact: true }).click();
-  await page.locator('.review-row').first().getByText('Running', { exact: true }).waitFor();
+  const firstReview = page
+    .getByRole('region', { name: /^Reviews/ })
+    .getByRole('article')
+    .first();
+  await firstReview.getByRole('button', { name: 'Run', exact: true }).click();
+  await firstReview.getByText('Running', { exact: true }).waitFor();
 }
 
 async function exitShell({ page }: DevaimSession) {
   await page.getByRole('tab', { name: 'Shell', exact: true }).click();
-  await page.waitForFunction(() =>
-    Boolean(document.querySelector('.terminal-panel.tab-panel:not([hidden]) .xterm-rows')?.textContent?.trim()),
-  );
+  await page
+    .getByRole('tabpanel', { name: 'Shell' })
+    .getByRole('region', { name: 'Terminal output' })
+    .getByText(/\S/)
+    .filter({ visible: true })
+    .first()
+    .waitFor();
   await page.keyboard.type('exit 0');
   await page.keyboard.press('Enter');
   const exitStatus = page.getByText('The process ended with code 0.', { exact: true });

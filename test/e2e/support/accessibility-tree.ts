@@ -1,13 +1,29 @@
-import type { Page } from 'playwright';
+import type { Locator } from 'playwright';
 
-export async function readAccessibleDescription(page: Page, selector: string): Promise<string | undefined> {
-  const session = await page.context().newCDPSession(page);
+export async function readAccessibleDescription(target: Locator): Promise<string | undefined> {
+  const page = target.page();
+  const handle = await target.elementHandle();
   try {
-    const { root } = await session.send('DOM.getDocument');
-    const { nodeId } = await session.send('DOM.querySelector', { nodeId: root.nodeId, selector });
-    const { nodes } = await session.send('Accessibility.getPartialAXTree', { nodeId, fetchRelatives: false });
-    return nodes[0]?.description?.value;
+    const session = await page.context().newCDPSession(page);
+    try {
+      await handle.evaluate((element) => {
+        (window as unknown as { __devaimAxTarget?: Element }).__devaimAxTarget = element;
+      });
+      const { result } = await session.send('Runtime.evaluate', { expression: 'window.__devaimAxTarget' });
+      if (!result.objectId) return undefined;
+      const { node } = await session.send('DOM.describeNode', { objectId: result.objectId });
+      const { nodes } = await session.send('Accessibility.getPartialAXTree', {
+        backendNodeId: node.backendNodeId,
+        fetchRelatives: false,
+      });
+      return nodes[0]?.description?.value;
+    } finally {
+      await page.evaluate(() => {
+        delete (window as unknown as { __devaimAxTarget?: Element }).__devaimAxTarget;
+      });
+      await session.detach();
+    }
   } finally {
-    await session.detach();
+    await handle.dispose();
   }
 }

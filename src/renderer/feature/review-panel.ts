@@ -22,9 +22,14 @@ export function createReviewPanel(project: Project): Panel {
   let reviews: ReviewSummary[] = [];
   let selectedReviewId: string | null = null;
   let disposeViewer: (() => void | Promise<void>) | undefined;
-  const reviewsTitle = h('span', { class: 'review-list-title' }, text('review.panel.title'));
-  const list = h('div', { class: 'review-list' });
-  const viewer = h('div', { class: 'review-viewer' }, h('p', { class: 'empty-state' }, text('review.panel.intro')));
+  const reviewsTitleId = `reviews-title-${project.id}`;
+  const reviewsTitle = h('span', { id: reviewsTitleId, class: 'review-list-title' }, text('review.panel.title'));
+  const list = h('div', { class: 'review-list', role: 'region', 'aria-labelledby': reviewsTitleId });
+  const viewer = h(
+    'div',
+    { class: 'review-viewer', role: 'region', 'aria-label': text('review.panel.viewerLabel') },
+    h('p', { class: 'empty-state' }, text('review.panel.intro')),
+  );
   const element = h(
     'div',
     { class: 'review-panel' },

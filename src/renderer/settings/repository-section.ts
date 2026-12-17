@@ -219,6 +219,7 @@ export function createRepositorySection(context: SettingsContext): Panel {
       'form',
       {
         class: 'settings-form',
+        'aria-label': title,
         onSubmit: async (event: Event) => {
           event.preventDefault();
           clearMessages();

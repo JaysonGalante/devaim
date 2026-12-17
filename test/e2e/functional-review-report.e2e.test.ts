@@ -36,7 +36,7 @@ describe('functional review report', () => {
 
     await openFunctionalReviewReport(devaim);
 
-    const report = devaim.page.locator('.review-viewer article.markdown-body');
+    const report = findReviewViewer(devaim).getByRole('article');
     await report.getByRole('heading', { name: 'Functional review of #103', level: 1 }).waitFor();
     const screenshotWidth = await report
       .getByRole('img', { name: 'The bulk unlock button' })
@@ -49,7 +49,7 @@ describe('functional review report', () => {
     after(() => devaim.close());
     await createFeatureProjectWithReport(devaim);
     await openFunctionalReviewReport(devaim);
-    await devaim.page.locator('.review-viewer').getByRole('button', { name: 'Publish on the issue' }).focus();
+    await findReviewViewer(devaim).getByRole('button', { name: 'Publish on the issue' }).focus();
 
     await devaim.page.keyboard.press('Tab');
 
@@ -64,15 +64,15 @@ describe('functional review report', () => {
     after(() => devaim.close());
     await createFeatureProjectWithReport(devaim);
     await openFunctionalReviewReport(devaim);
-    const viewer = devaim.page.locator('.review-viewer');
+    const viewer = findReviewViewer(devaim);
     await viewer.getByRole('button', { name: 'Edit', exact: true }).click();
-    await viewer.locator('.milkdown .ProseMirror p', { hasText: 'The button is too small on a phone.' }).click();
+    await viewer.getByRole('textbox').getByText('The button is too small on a phone.').click();
     await devaim.page.keyboard.press('End');
     await devaim.page.keyboard.type(' It needs 44 pixels.');
 
     await viewer.getByRole('button', { name: 'Preview', exact: true }).click();
 
-    await viewer.locator('article.markdown-body').getByText('The button is too small on a phone. It needs 44 pixels.').waitFor();
+    await viewer.getByRole('article').getByText('The button is too small on a phone. It needs 44 pixels.').waitFor();
     assert.equal(readReport(devaim, FEATURE_ISSUE.title), REPORT.replace('on a phone.', 'on a phone. It needs 44 pixels.'));
   });
 
@@ -81,24 +81,26 @@ describe('functional review report', () => {
     after(() => devaim.close());
     await createFeatureProjectWithReport(devaim);
     await openFunctionalReviewReport(devaim);
-    const viewer = devaim.page.locator('.review-viewer');
+    const viewer = findReviewViewer(devaim);
     await viewer.getByRole('button', { name: 'Edit', exact: true }).click();
-    await viewer.locator('.milkdown .ProseMirror p', { hasText: 'The button is too small on a phone.' }).click();
+    const editor = viewer.getByRole('textbox');
+    await editor.getByText('The button is too small on a phone.').click();
     await devaim.page.keyboard.press('End');
 
-    await viewer.locator('.milkdown .ProseMirror').evaluate(
-      (editor, bytes) => {
+    await editor.evaluate(
+      (element, bytes) => {
         const clipboard = new DataTransfer();
         clipboard.items.add(new File([new Uint8Array(bytes)], 'Pasted image.png', { type: 'image/png' }));
-        editor.dispatchEvent(new ClipboardEvent('paste', { clipboardData: clipboard, bubbles: true, cancelable: true }));
+        element.dispatchEvent(new ClipboardEvent('paste', { clipboardData: clipboard, bubbles: true, cancelable: true }));
       },
       [...SCREENSHOT],
     );
-    await viewer.locator('.milkdown img[src$="/functional-review/Pasted-image.png"]').waitFor();
+    await editor.locator('img[src$="/functional-review/Pasted-image.png"]').waitFor();
     await viewer.getByRole('button', { name: 'Preview', exact: true }).click();
 
     const pastedWidth = await viewer
-      .locator('article.markdown-body img[src$="/functional-review/Pasted-image.png"]')
+      .getByRole('article')
+      .locator('img[src$="/functional-review/Pasted-image.png"]')
       .evaluate(async (image: HTMLImageElement) => (await image.decode(), image.naturalWidth));
     assert.equal(pastedWidth, 8);
     assert.match(readReport(devaim, FEATURE_ISSUE.title), /!\[[^\]]*\]\(functional-review\/Pasted-image\.png\)/);
@@ -109,14 +111,14 @@ describe('functional review report', () => {
     after(() => devaim.close());
     await createFeatureProjectWithReport(devaim);
     await openFunctionalReviewReport(devaim);
-    const toolbar = devaim.page.locator('.review-viewer .panel-toolbar').first();
-    await toolbar.getByRole('button', { name: 'Edit', exact: true }).focus();
+    const viewer = findReviewViewer(devaim);
+    await viewer.getByRole('button', { name: 'Edit', exact: true }).focus();
 
     await devaim.page.keyboard.press('Enter');
-    await devaim.page.locator('.review-viewer .milkdown').waitFor();
+    await viewer.getByRole('textbox').waitFor();
     const labelInEditor = await readFocusedText(devaim);
     await devaim.page.keyboard.press('Enter');
-    await devaim.page.locator('.review-viewer .milkdown').waitFor({ state: 'detached' });
+    await viewer.getByRole('textbox').waitFor({ state: 'detached' });
 
     assert.deepEqual([labelInEditor, await readFocusedText(devaim)], ['Preview', 'Edit']);
   });
@@ -126,13 +128,15 @@ describe('functional review report', () => {
     after(() => devaim.close());
     await createFeatureProjectWithReport(devaim);
     await openFunctionalReviewReport(devaim);
-    await devaim.page.locator('.review-viewer').getByRole('button', { name: 'Publish on the issue' }).click();
+    await findReviewViewer(devaim).getByRole('button', { name: 'Publish on the issue' }).click();
     const dialog = devaim.page.getByRole('dialog', { name: 'Publish the report on acme/demo#103?' });
     const dialogTexts = await dialog.locator('p').allTextContents();
 
     await dialog.getByRole('button', { name: 'Cancel' }).click();
 
-    await devaim.page.locator('dialog').waitFor({ state: 'detached' });
+    await devaim.page
+      .getByRole('dialog', { name: 'Publish the report on acme/demo#103?', includeHidden: true })
+      .waitFor({ state: 'detached' });
     assert.deepEqual(dialogTexts, [
       'devaim posts the report as a comment on acme/demo#103.',
       'The screenshot of the report goes to the branch devaim-reviews of acme/demo, so that GitHub shows it.',
@@ -147,7 +151,7 @@ describe('functional review report', () => {
     after(() => devaim.close());
     await createFeatureProjectWithReport(devaim);
     await openFunctionalReviewReport(devaim);
-    const viewer = devaim.page.locator('.review-viewer');
+    const viewer = findReviewViewer(devaim);
     await viewer.getByRole('button', { name: 'Publish on the issue' }).click();
 
     await devaim.page.getByRole('dialog').getByRole('button', { name: 'Publish on the issue' }).click();
@@ -174,7 +178,7 @@ describe('functional review report', () => {
     after(() => devaim.close());
     await createFeatureProjectWithReport(devaim);
     await openFunctionalReviewReport(devaim);
-    const viewer = devaim.page.locator('.review-viewer');
+    const viewer = findReviewViewer(devaim);
     await viewer.getByRole('button', { name: 'Publish on the issue' }).click();
 
     await devaim.page.getByRole('dialog').getByRole('button', { name: 'Publish on the issue' }).click();
@@ -201,7 +205,7 @@ describe('functional review report', () => {
 
     await findSidebarProject(devaim, FEATURE_ISSUE.title).click();
     await openFunctionalReviewReport(devaim);
-    const viewer = devaim.page.locator('.review-viewer');
+    const viewer = findReviewViewer(devaim);
     await viewer.getByRole('button', { name: 'Update the comment' }).waitFor();
     assert.equal(await viewer.getByRole('link', { name: 'Open the comment on GitHub' }).getAttribute('href'), COMMENT_URL);
   });
@@ -215,7 +219,7 @@ describe('functional review report', () => {
     await devaim.app.evaluate(() => {
       process.env.DEVAIM_FAKE_GH_DELETED_COMMENT = '1';
     });
-    const viewer = devaim.page.locator('.review-viewer');
+    const viewer = findReviewViewer(devaim);
     await viewer.getByRole('button', { name: 'Update the comment' }).click();
 
     await devaim.page.getByRole('dialog').getByRole('button', { name: 'Update the comment' }).click();
@@ -233,9 +237,9 @@ describe('functional review report', () => {
     after(() => devaim.close());
     await createFeatureProjectWithReport(devaim);
     await openFunctionalReviewReport(devaim);
-    const viewer = devaim.page.locator('.review-viewer');
+    const viewer = findReviewViewer(devaim);
     await viewer.getByRole('button', { name: 'Edit', exact: true }).click();
-    await viewer.locator('.milkdown .ProseMirror p', { hasText: 'The button is too small on a phone.' }).click();
+    await viewer.getByRole('textbox').getByText('The button is too small on a phone.').click();
     await devaim.page.keyboard.press('End');
     await devaim.page.keyboard.type(' Mine.');
     const agentReport = `${REPORT}\nThe agent adds a line.\n`;
@@ -248,7 +252,7 @@ describe('functional review report', () => {
       .getByRole('alert')
       .filter({ hasText: 'The agent changed this file while you were editing it. Load the agent version or keep yours first.' })
       .waitFor();
-    assert.equal(await devaim.page.locator('dialog').count(), 0);
+    assert.equal(await devaim.page.getByRole('dialog').count(), 0);
     assert.equal(readReport(devaim, FEATURE_ISSUE.title), agentReport);
   });
 
@@ -261,9 +265,9 @@ describe('functional review report', () => {
     });
     await createFeatureProjectWithReport(devaim);
     await openFunctionalReviewReport(devaim);
-    const viewer = devaim.page.locator('.review-viewer');
+    const viewer = findReviewViewer(devaim);
     await viewer.getByRole('button', { name: 'Edit', exact: true }).click();
-    await viewer.locator('.milkdown .ProseMirror p', { hasText: 'The button is too small on a phone.' }).click();
+    await viewer.getByRole('textbox').getByText('The button is too small on a phone.').click();
     await devaim.page.keyboard.press('End');
     await devaim.page.keyboard.type(' Unsaved.');
     const reviewsPath = findReviewsPath(devaim, FEATURE_ISSUE.title);
@@ -276,8 +280,8 @@ describe('functional review report', () => {
       .getByRole('alert')
       .filter({ hasText: /^Not saved: / })
       .waitFor();
-    assert.equal(await devaim.page.locator('dialog').count(), 0);
-    assert.equal(await viewer.locator('.milkdown').count(), 1);
+    assert.equal(await devaim.page.getByRole('dialog').count(), 0);
+    assert.equal(await viewer.getByRole('textbox').count(), 1);
   });
 
   it('offers no Publish for a project made from a Trello card', async () => {
@@ -288,7 +292,7 @@ describe('functional review report', () => {
 
     await openFunctionalReviewReport(devaim);
 
-    const viewer = devaim.page.locator('.review-viewer');
+    const viewer = findReviewViewer(devaim);
     await viewer.getByRole('heading', { name: 'Functional review of #103', level: 1 }).waitFor();
     await viewer.getByRole('button', { name: 'Edit', exact: true }).waitFor();
     assert.equal(await viewer.getByRole('button', { name: /^(Publish on the issue|Update the comment)$/ }).count(), 0);
@@ -306,17 +310,21 @@ async function createFeatureProjectFromTrelloCard(devaim: DevaimSession): Promis
   const dialog = devaim.page.getByRole('dialog');
   await dialog.getByLabel('GitHub issue or Trello card').fill(TRELLO_CARD.url);
   await dialog.getByRole('button', { name: 'Fetch' }).click();
-  await dialog.locator('.issue-preview-title', { hasText: TRELLO_CARD.title }).waitFor();
+  await dialog.getByRole('heading', { name: TRELLO_CARD.title }).waitFor();
   await dialog.getByText('Feature implementation', { exact: true }).click();
   await dialog.getByRole('button', { name: 'Create project' }).click();
   await dialog.waitFor({ state: 'detached' });
 }
 
-async function publishReport({ page }: DevaimSession): Promise<void> {
-  const viewer = page.locator('.review-viewer');
+async function publishReport(devaim: DevaimSession): Promise<void> {
+  const viewer = findReviewViewer(devaim);
   await viewer.getByRole('button', { name: 'Publish on the issue' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Publish on the issue' }).click();
+  await devaim.page.getByRole('dialog').getByRole('button', { name: 'Publish on the issue' }).click();
   await viewer.getByRole('button', { name: 'Update the comment' }).waitFor();
+}
+
+function findReviewViewer({ page }: DevaimSession) {
+  return page.getByRole('region', { name: 'Review output' });
 }
 
 function writeReport(devaim: DevaimSession, projectTitle: string): void {
@@ -345,7 +353,9 @@ function readFocusedText({ page }: DevaimSession): Promise<string | null> {
 async function openFunctionalReviewReport({ page }: DevaimSession): Promise<void> {
   await page.getByRole('tab', { name: 'Review' }).click();
   await page
-    .locator('.review-row', { has: page.getByRole('heading', { name: 'Functional review' }) })
+    .getByRole('region', { name: /^Reviews/ })
+    .getByRole('article')
+    .filter({ has: page.getByRole('heading', { name: 'Functional review' }) })
     .getByRole('button', { name: 'Report', exact: true })
     .click();
 }

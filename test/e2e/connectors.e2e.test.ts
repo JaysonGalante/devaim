@@ -38,7 +38,7 @@ describe('Connectors editing and deletion', () => {
     });
 
     await openSettingsSection(devaim, 'Connectors');
-    const serverList = devaim.page.locator('.connector-table');
+    const serverList = devaim.page.getByRole('region', { name: 'MCP servers' });
     const editSentryButton = serverList.getByRole('button', { name: 'Edit sentry', exact: true });
     await editSentryButton.waitFor();
     await serverList.getByRole('button', { name: 'Delete sentry', exact: true }).waitFor();
@@ -129,8 +129,8 @@ describe('Connectors editing and deletion', () => {
     });
 
     await openSettingsSection(devaim, 'Connectors');
-    const serverList = devaim.page.locator('.connector-table');
-    const playwrightItem = devaim.page.locator('.connector', { hasText: 'Browser (Playwright)' });
+    const serverList = devaim.page.getByRole('region', { name: 'MCP servers' });
+    const playwrightItem = devaim.page.getByRole('listitem').filter({ hasText: 'Browser (Playwright)' });
     await playwrightItem.getByText('Added', { exact: true }).waitFor();
 
     await answerNextConfirmation(devaim.app, false);
@@ -175,10 +175,10 @@ describe('Connectors editing and deletion', () => {
     );
 
     await openSettingsSection(devaim, 'Connectors');
-    const serverList = devaim.page.locator('.connector-table');
-    const globalCard = serverList.locator('article', { has: devaim.page.getByRole('heading', { name: 'global-tool' }) });
-    const repoCard = serverList.locator('article', { has: devaim.page.getByRole('heading', { name: 'repo-tool' }) });
-    const claudeCard = serverList.locator('article', { has: devaim.page.getByRole('heading', { name: 'claude-tool' }) });
+    const serverList = devaim.page.getByRole('region', { name: 'MCP servers' });
+    const globalCard = serverList.getByRole('article').filter({ has: devaim.page.getByRole('heading', { name: 'global-tool' }) });
+    const repoCard = serverList.getByRole('article').filter({ has: devaim.page.getByRole('heading', { name: 'repo-tool' }) });
+    const claudeCard = serverList.getByRole('article').filter({ has: devaim.page.getByRole('heading', { name: 'claude-tool' }) });
     await globalCard.waitFor();
     await repoCard.waitFor();
     await claudeCard.waitFor();
@@ -188,8 +188,8 @@ describe('Connectors editing and deletion', () => {
         globalButtons: await globalCard.getByRole('button').allTextContents(),
         repoButtons: await repoCard.getByRole('button').allTextContents(),
         claudeButtons: await claudeCard.getByRole('button').allTextContents(),
-        repoHint: await repoCard.locator('.field-hint').textContent(),
-        claudeHint: await claudeCard.locator('.field-hint').textContent(),
+        repoHint: await repoCard.getByText(/^Defined in /).textContent(),
+        claudeHint: await claudeCard.getByText(/^From your Claude Code config/).textContent(),
       },
       {
         globalButtons: ['Log in', 'Edit', 'Delete'],
@@ -209,7 +209,7 @@ describe('Connectors editing and deletion', () => {
     const configPath = writeGlobalOpencodeConfig(devaim.rootPath, commented, 'opencode.jsonc');
 
     await openSettingsSection(devaim, 'Connectors');
-    const serverList = devaim.page.locator('.connector-table');
+    const serverList = devaim.page.getByRole('region', { name: 'MCP servers' });
     await serverList.getByRole('button', { name: 'Edit sentry', exact: true }).click();
     await serverList.getByLabel('URL or command').fill('https://sentry.acme.dev/mcp');
     await serverList.getByRole('button', { name: 'Save' }).click();
@@ -220,7 +220,7 @@ describe('Connectors editing and deletion', () => {
         `${configPath} has comments, so devaim did not change it. Replace "sentry" under "mcp" by hand with: "sentry": {"type":"remote","url":"https://sentry.acme.dev/mcp"}`,
       )
       .waitFor();
-    assert.equal(await serverList.locator('form').evaluate((form) => form.contains(document.activeElement)), true);
+    assert.equal(await serverList.getByRole('form').evaluate((form) => form.contains(document.activeElement)), true);
 
     await serverList.getByRole('button', { name: 'Cancel' }).click();
     await answerNextConfirmation(devaim.app, true);

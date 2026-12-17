@@ -42,7 +42,7 @@ export function createTerminalPanel({
 }): TerminalPanel {
   startTerminalFeed();
   const sessionId = buildSessionId(projectId, kind);
-  const screen = h('div', { class: 'terminal-screen' });
+  const screen = h('div', { class: 'terminal-screen', role: 'region', 'aria-label': text('shared.terminal.outputLabel') });
   const statusBar = h('div', { class: 'terminal-status', role: 'status', hidden: true });
   const leaveHint = h('p', { id: `terminal-hint-${sessionId}`, class: 'terminal-hint' }, text('shared.terminal.leaveHint'));
   const element = h('div', { class: 'terminal-panel' }, screen, leaveHint, statusBar);

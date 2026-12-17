@@ -17,7 +17,7 @@ async function openModelProviders(devaim: DevaimSession): Promise<void> {
 }
 
 function findProviderCard(devaim: DevaimSession, name: string) {
-  return devaim.page.locator('.provider-card', { has: devaim.page.getByRole('heading', { name, exact: true }) });
+  return devaim.page.getByRole('article').filter({ has: devaim.page.getByRole('heading', { name, exact: true }) });
 }
 
 describe('model providers', () => {
@@ -38,9 +38,9 @@ describe('model providers', () => {
 
     await devaim.page.getByRole('button', { name: 'Sign in with Google' }).click();
 
-    const terminal = devaim.page.locator('.inline-terminal-block', { hasText: 'Your browser has been opened' });
+    const terminal = devaim.page.getByRole('region', { name: 'Terminal', exact: true }).filter({ hasText: 'Your browser has been opened' });
     await terminal.waitFor();
-    const claudeCard = devaim.page.locator('article.card', { has: devaim.page.getByRole('heading', { name: 'Claude subscription' }) });
+    const claudeCard = devaim.page.getByRole('article').filter({ has: devaim.page.getByRole('heading', { name: 'Claude subscription' }) });
     const [terminalBox, claudeCardBox] = await Promise.all([terminal.boundingBox(), claudeCard.boundingBox()]);
     assert.equal((terminalBox?.y ?? Infinity) < (claudeCardBox?.y ?? 0), true);
   });
@@ -74,7 +74,7 @@ describe('model providers', () => {
     await dialog.waitFor({ state: 'detached' });
 
     await chatGptCard.getByText('Signed in', { exact: true }).waitFor();
-    assert.equal(await devaim.page.locator('.inline-terminal-block:not([hidden])').count(), 0);
+    assert.equal(await devaim.page.getByRole('region', { name: 'Terminal', exact: true }).count(), 0);
     assert.deepEqual(await listOpenedUrls(devaim.app), ['https://auth.example.test/openai/chatgpt-token-sharing']);
   });
 
@@ -112,7 +112,7 @@ describe('model providers', () => {
     await deploymentSelect.selectOption('github.com');
     await dialog.getByRole('button', { name: 'Continue' }).click();
 
-    await dialog.locator('.provider-device-code', { hasText: 'DEMO-1234' }).waitFor();
+    await dialog.getByText('DEMO-1234', { exact: true }).waitFor();
     await dialog.waitFor({ state: 'detached' });
 
     await copilotCard.getByText('Signed in', { exact: true }).waitFor();

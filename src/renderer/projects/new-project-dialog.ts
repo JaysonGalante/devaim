@@ -495,7 +495,7 @@ export async function openNewProjectDialog({
       setChildren(
         previewArea,
         h('div', { class: 'issue-preview-source' }, formatPreviewSource(issue)),
-        h('div', { class: 'issue-preview-title' }, issue.title),
+        h('div', { class: 'issue-preview-title', role: 'heading', 'aria-level': '3' }, issue.title),
         issue.labels.length > 0
           ? h(
               'div',

@@ -10,7 +10,7 @@ export interface SkillFormEntry {
 
 export async function openSettingsSection(devaim: DevaimSession, sectionLabel: string): Promise<void> {
   await devaim.page
-    .locator('.sidebar')
+    .getByRole('complementary')
     .getByRole('button', { name: devaim.t('common.settings'), exact: true })
     .click();
   await devaim.page
@@ -35,10 +35,7 @@ export async function addCoreSkillInSettings(
   const formName = devaim.t('settings.skills.addSkillLabel', { type: typeLabel });
   const form = devaim.page.getByRole('form', { name: formName });
   if (!(await form.isVisible())) {
-    await devaim.page
-      .locator('details.skill-add', { has: devaim.page.locator(`form[aria-label="${formName}"]`) })
-      .locator('summary')
-      .click();
+    await devaim.page.getByRole('region', { name: typeLabel }).getByText(devaim.t('settings.skills.addSkill'), { exact: true }).click();
   }
   await form.getByLabel(devaim.t('common.name'), { exact: true }).fill(name);
   await form.getByLabel(devaim.t('settings.skills.source'), { exact: true }).selectOption(source);

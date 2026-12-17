@@ -1,4 +1,4 @@
-import type { Text } from '#shared/i18n/text.ts';
+import { type Text, text } from '#shared/i18n/text.ts';
 import { h, setChildren, setText } from './dom.ts';
 import { type TerminalPanel, createTerminalPanel } from './terminal-panel.ts';
 
@@ -7,7 +7,12 @@ export function createInlineTerminal({ onExit }: { onExit?: (kind: string, exitC
   let currentKind: string | null = null;
   const hint = h('p', { class: 'field-hint', hidden: true });
   const area = h('div', { class: 'inline-terminal' });
-  const element = h('div', { class: 'inline-terminal-block', hidden: true }, hint, area);
+  const element = h(
+    'div',
+    { class: 'inline-terminal-block', role: 'region', 'aria-label': text('shared.terminal.inlineLabel'), hidden: true },
+    hint,
+    area,
+  );
 
   return {
     element,

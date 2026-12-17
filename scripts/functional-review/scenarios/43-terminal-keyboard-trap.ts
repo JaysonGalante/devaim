@@ -71,7 +71,9 @@ export const scenario: ReviewScenario = {
       expected: 'The input "Terminal input" has the description "Press Ctrl+Tab or Ctrl+Shift+Tab to leave the terminal."',
       isIssueTest: true,
       async run({ devaim }) {
-        const description = await readAccessibleDescription(devaim.page, AGENT_INPUT);
+        const description = await readAccessibleDescription(
+          devaim.page.getByRole('tabpanel', { name: 'Agent' }).getByRole('textbox', { name: 'Terminal input' }),
+        );
         if (description !== LEAVE_HINT) throw new Error(`The description is ${description}.`);
       },
     },

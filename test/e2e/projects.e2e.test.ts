@@ -52,12 +52,13 @@ describe('projects', () => {
       typeLabel: 'domain.projectTypes.dri.label',
     });
     await devaim.page.getByRole('tab', { name: 'Mockups' }).click();
-    await devaim.page.locator('.mockup-thumbnail').last().focus();
+    await devaim.page.getByRole('navigation', { name: 'Mockup pages' }).getByRole('button').last().focus();
 
     await devaim.page.keyboard.press('Tab');
 
     const ring = await devaim.page
-      .locator('.mockup-stage')
+      .getByRole('tabpanel', { name: 'Mockups' })
+      .getByRole('region', { name: 'Mockups' })
       .evaluate((stage) => ({ isFocused: stage === document.activeElement, style: getComputedStyle(stage).outlineStyle }));
     assert.deepEqual(ring, { isFocused: true, style: 'solid' });
   });
@@ -96,9 +97,9 @@ describe('projects', () => {
     await createProjectFromTitle(devaim, { title: 'Spike on the cache layer' });
 
     assert.deepEqual(await readDocumentTabs(devaim), ['Changes', 'Git tree']);
-    const header = devaim.page.locator('.workspace-meta');
-    await header.getByText('No issue', { exact: true }).waitFor();
-    assert.equal(await header.getByRole('button', { name: /No issue/ }).count(), 0);
+    const workspace = devaim.page.getByRole('region', { name: 'Spike on the cache layer' });
+    await workspace.getByText('No issue', { exact: true }).waitFor();
+    assert.equal(await workspace.getByRole('button', { name: /No issue/ }).count(), 0);
     const { worktreePath } = devaim.fetchProjectByTitle('Spike on the cache layer');
     const brief = fs.readFileSync(path.join(worktreePath, '.devaim', 'brief.md'), 'utf8');
     assert.doesNotMatch(brief, /^Issue:/m);
@@ -112,13 +113,13 @@ describe('projects', () => {
     const dialog = devaim.page.getByRole('dialog');
     await dialog.getByLabel('GitHub issue or Trello card').fill('https://github.com/acme/demo/issues/101');
     await dialog.getByRole('button', { name: 'Fetch' }).click();
-    await dialog.locator('.issue-preview-title', { hasText: 'CSV invite ignores the new users limit' }).waitFor();
+    await dialog.getByRole('heading', { name: 'CSV invite ignores the new users limit' }).waitFor();
     await dialog.getByText('Bug investigation', { exact: true }).click();
 
     await dialog.getByLabel('A title only').check();
     await dialog.getByLabel('An issue or a card').check();
 
-    await dialog.locator('.issue-preview-title', { hasText: 'CSV invite ignores the new users limit' }).waitFor();
+    await dialog.getByRole('heading', { name: 'CSV invite ignores the new users limit' }).waitFor();
     assert.equal(await dialog.getByRole('radio', { name: /^Bug investigation/ }).isChecked(), true);
     await dialog.getByRole('button', { name: 'Create project' }).click();
     await dialog.waitFor({ state: 'detached' });
@@ -167,7 +168,7 @@ async function readDocumentTabs({ page }: DevaimSession): Promise<string[]> {
 }
 
 function findSetupOutput({ page }: DevaimSession) {
-  return page.getByRole('tabpanel', { name: 'Setup' }).locator('.xterm-rows').getByText(SETUP_STARTED_OUTPUT);
+  return page.getByRole('tabpanel', { name: 'Setup' }).getByRole('region', { name: 'Terminal output' }).getByText(SETUP_STARTED_OUTPUT);
 }
 
 function listNotificationTitles({ page }: DevaimSession): Promise<string[]> {

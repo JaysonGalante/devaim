@@ -1,5 +1,5 @@
 import { devaim } from '#renderer/shared/api.ts';
-import { buildButton, buildCard, buildMutedText, buildPill, h, setChildren, setText } from '#renderer/shared/dom.ts';
+import { buildButton, buildCard, buildMutedText, buildPill, h, setAttributeText, setChildren, setText } from '#renderer/shared/dom.ts';
 import { formatError } from '#renderer/shared/format.ts';
 import { createInlineTerminal } from '#renderer/shared/inline-terminal.ts';
 import { fetchModels } from '#renderer/shared/model-catalog.ts';
@@ -84,6 +84,14 @@ export function createLocalModelsSection(context: SettingsContext): Panel {
     status = await devaim.fetchOllamaStatus();
     const { isRunning } = status;
     setChildren(statusArea, buildOllamaCard(status));
+    const hasModels = isRunning && status.models.length > 0;
+    if (hasModels) {
+      installed.setAttribute('role', 'list');
+      setAttributeText(installed, 'aria-label', text('settings.localModels.installedModels'));
+    } else {
+      installed.removeAttribute('role');
+      installed.removeAttribute('aria-label');
+    }
     setChildren(
       installed,
       !isRunning
@@ -93,7 +101,7 @@ export function createLocalModelsSection(context: SettingsContext): Panel {
           : status.models.map((model) =>
               h(
                 'div',
-                { class: 'model-row' },
+                { class: 'model-row', role: 'listitem' },
                 h('span', { class: 'mono model-name' }, model.name),
                 h(
                   'span',
@@ -174,7 +182,7 @@ export function createLocalModelsSection(context: SettingsContext): Panel {
     });
     const row = h(
       'div',
-      { class: 'download-row' },
+      { class: 'download-row', role: 'group', 'aria-label': text('settings.localModels.downloadLabel', { name }) },
       h('div', { class: 'download-header' }, h('span', { class: 'mono model-name' }, name), statusText, cancelButton),
       meter,
     );

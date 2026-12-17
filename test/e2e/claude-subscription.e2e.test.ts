@@ -29,7 +29,7 @@ describe('Claude subscription', () => {
     assert.deepEqual(
       {
         plan: await card.getByText('Plan: Max', { exact: true }).isVisible(),
-        doneSteps: await card.locator('.setup-step.is-done').count(),
+        doneSteps: await card.getByRole('listitem').filter({ hasText: '(done)' }).count(),
       },
       { plan: true, doneSteps: 3 },
     );
@@ -46,8 +46,11 @@ describe('Claude subscription', () => {
 
     await card.getByRole('button', { name: 'Connect', exact: true }).click();
 
-    await card.locator('.setup-step.is-done').nth(2).waitFor();
-    await devaim.page.locator('.settings-section > [role="status"]', { hasText: 'Connected' }).waitFor({ state: 'attached' });
+    await card.getByRole('listitem').filter({ hasText: '(done)' }).nth(2).waitFor();
+    await devaim.page
+      .getByRole('status')
+      .filter({ hasText: /^Connected$/ })
+      .waitFor({ state: 'attached' });
     await devaim.page.waitForFunction(() => document.activeElement?.textContent === 'Claude subscription');
   });
 
@@ -71,7 +74,7 @@ describe('Claude subscription', () => {
     const card = findClaudeSubscriptionCard(devaim.page);
     await card.getByRole('button', { name: 'Connecting…', exact: true }).waitFor();
     fs.rmSync(probeHoldPath, { force: true });
-    await card.locator('.setup-step.is-done').nth(2).waitFor();
+    await card.getByRole('listitem').filter({ hasText: '(done)' }).nth(2).waitFor();
   });
 
   it('disconnects the agents from the Claude subscription after a confirmation, and offers to connect them again', async () => {
@@ -144,7 +147,7 @@ describe('Claude subscription', () => {
 
     await startNewProject(devaim);
 
-    const modelSelect = devaim.page.locator('dialog').getByRole('combobox', { name: 'Model' });
+    const modelSelect = devaim.page.getByRole('dialog').getByRole('combobox', { name: 'Model' });
     await modelSelect.locator('optgroup[label="Claude subscription"]').waitFor({ state: 'attached' });
     const groupLabels = await modelSelect.locator('optgroup').evaluateAll((groups) => groups.map((group) => group.getAttribute('label')));
     assert.deepEqual(groupLabels, ['Claude API', 'Claude subscription', 'openai']);
@@ -160,24 +163,24 @@ describe('Claude subscription', () => {
     });
     after(() => devaim.close());
     await startNewProject(devaim);
-    const modelSelect = devaim.page.locator('dialog').getByRole('combobox', { name: 'Model' });
+    const modelSelect = devaim.page.getByRole('dialog').getByRole('combobox', { name: 'Model' });
     await modelSelect.locator('optgroup[label="Claude subscription"] option', { hasText: 'Opus 5.5' }).waitFor({ state: 'attached' });
     await modelSelect.selectOption('claude-agent/opus');
-    await devaim.page.locator('dialog').getByRole('combobox', { name: 'Effort' }).selectOption('high');
+    await devaim.page.getByRole('dialog').getByRole('combobox', { name: 'Effort' }).selectOption('high');
 
     await createProjectFromAssignedIssue(devaim, {
       issueTitle: 'Bulk unlock of path steps',
       typeLabel: 'domain.projectTypes.feature.label',
     });
 
-    const agent = devaim.page.locator('.agent-tab .xterm');
+    const agent = devaim.page.getByRole('tabpanel', { name: 'Agent' });
     await agent.getByText('Model: claude-agent/opus#high', { exact: true }).waitFor();
     await agent.getByText('Claude Code: ~/.local/bin/claude', { exact: true }).waitFor();
   });
 });
 
 function findClaudeSubscriptionCard(page: Page) {
-  return page.locator('article.card', { has: page.getByRole('heading', { name: 'Claude subscription', exact: true }) });
+  return page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Claude subscription', exact: true }) });
 }
 
 function createOpencodeAccounts(accounts: unknown[] = []): string {

@@ -16,12 +16,12 @@ export async function createProjectFromAssignedIssue(
     .getByRole('button', { name: new RegExp(`^${issueTitle}`) })
     .first()
     .click();
-  await dialog.locator('.issue-preview-title', { hasText: issueTitle }).waitFor();
+  await dialog.getByRole('heading', { name: issueTitle }).waitFor();
   await dialog.getByText(t(typeLabel), { exact: true }).click();
   if (confluencePageUrl) await dialog.getByLabel(t('projects.newProject.confluencePage')).fill(confluencePageUrl);
   if (folderName) await dialog.getByLabel(t('common.folder')).selectOption({ label: folderName });
   await dialog.getByRole('button', { name: t('projects.newProject.create') }).click();
-  await dialog.waitFor({ state: 'detached' });
+  await page.getByRole('dialog', { name: t('common.newProject'), includeHidden: true }).waitFor({ state: 'detached' });
 }
 
 export async function createProjectFromTitle({ page, t }: DevaimSession, { title }: { title: string }): Promise<void> {
@@ -29,7 +29,7 @@ export async function createProjectFromTitle({ page, t }: DevaimSession, { title
   await dialog.getByLabel(t('projects.newProject.titleOnly')).check();
   await dialog.getByLabel(t('projects.newProject.projectTitle'), { exact: true }).fill(title);
   await dialog.getByRole('button', { name: t('projects.newProject.create') }).click();
-  await page.locator('dialog').waitFor({ state: 'detached' });
+  await page.getByRole('dialog', { name: t('common.newProject'), includeHidden: true }).waitFor({ state: 'detached' });
 }
 
 export async function startNewProject({ page, t }: DevaimSession): Promise<void> {
@@ -50,11 +50,11 @@ export async function startAgentAndShell(devaim: DevaimSession): Promise<Locator
   const { page } = devaim;
   await startNewProject(devaim);
   await createProjectFromAssignedIssue(devaim, { issueTitle: 'Bulk unlock of path steps', typeLabel: 'domain.projectTypes.feature.label' });
-  await page.locator('.agent-tab .xterm').getByText('Looking at the code paths that send the invitations…').waitFor();
+  await page.getByRole('tabpanel', { name: 'Agent' }).getByText('Looking at the code paths that send the invitations…').waitFor();
   await page.getByRole('tab', { name: 'Shell' }).click();
-  const shellRows = page.getByRole('tabpanel').locator('.xterm-rows');
-  await shellRows.getByText(/\S/).first().waitFor();
-  return shellRows;
+  const shellOutput = page.getByRole('tabpanel', { name: 'Shell' }).getByRole('region', { name: 'Terminal output' });
+  await shellOutput.getByText(/\S/).filter({ visible: true }).first().waitFor();
+  return shellOutput;
 }
 
 export async function createFolder(devaim: DevaimSession, { name, parentName }: { name: string; parentName?: string }): Promise<void> {
@@ -77,9 +77,11 @@ export async function moveToFolder(devaim: DevaimSession, { rowName, folderName 
 }
 
 export async function openRowMenu({ page, t }: DevaimSession, rowName: string, itemLabel: MessageKey): Promise<void> {
-  const row = page.locator('.tree-row', { has: page.getByText(rowName, { exact: true }) }).first();
-  await row.hover();
-  await row.getByRole('button', { name: t('projects.sidebar.actionsLabel', { name: rowName }) }).click();
+  const actionsButton = page
+    .getByRole('navigation', { name: t('projects.sidebar.projects') })
+    .getByRole('button', { name: t('projects.sidebar.actionsLabel', { name: rowName }), exact: true });
+  await actionsButton.hover();
+  await actionsButton.click();
   await page.getByRole('menuitem', { name: t(itemLabel) }).click();
 }
 
@@ -90,7 +92,7 @@ export function findSidebarProject({ page, t }: DevaimSession, title: string) {
 export function findSidebarFolderGroup({ page, t }: DevaimSession, name: string) {
   return page
     .getByRole('navigation', { name: t('projects.sidebar.projects') })
-    .locator('li.tree-item')
+    .getByRole('listitem')
     .filter({ has: page.getByRole('button', { name: new RegExp(`^${name}`) }) });
 }
 

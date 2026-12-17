@@ -43,15 +43,15 @@ describe('OpenCode 2', () => {
       issueTitle: 'Bulk unlock of path steps',
       typeLabel: 'domain.projectTypes.feature.label',
     });
-    await devaim.page.locator('.agent-tab .xterm').getByText('Looking at the code paths that send the invitations…').waitFor();
+    await devaim.page.getByRole('tabpanel', { name: 'Agent' }).getByText('Looking at the code paths that send the invitations…').waitFor();
     const initialSessionId = devaim.fetchProjectByTitle('Bulk unlock of path steps').agentSessionId;
     assert.ok(initialSessionId);
     await devaim.restart();
     await findSidebarProject(devaim, 'Bulk unlock of path steps').click();
-    await devaim.page.locator('.agent-tab .xterm').getByText('Looking at the code paths that send the invitations…').waitFor();
-    const header = devaim.page.locator('.project-workspace:visible .workspace-header');
-    await header.getByRole('combobox', { name: 'Model' }).selectOption('openai/gpt-5');
-    await header.getByRole('combobox', { name: 'Effort' }).selectOption('high');
+    await devaim.page.getByRole('tabpanel', { name: 'Agent' }).getByText('Looking at the code paths that send the invitations…').waitFor();
+    const workspace = devaim.page.getByRole('region', { name: 'Bulk unlock of path steps' });
+    await workspace.getByRole('combobox', { name: 'Model' }).selectOption('openai/gpt-5');
+    await workspace.getByRole('combobox', { name: 'Effort' }).selectOption('high');
 
     await devaim.page.getByRole('button', { name: 'Restart agent' }).click();
 
@@ -86,22 +86,27 @@ describe('OpenCode 2', () => {
     after(() => devaim.close());
 
     await startNewProject(devaim);
-    const dialog = devaim.page.locator('dialog');
+    const dialog = devaim.page.getByRole('dialog');
     await dialog.getByRole('combobox', { name: 'Model' }).locator('option[value="claude-agent/opus"]').waitFor({ state: 'attached' });
     await createProjectFromAssignedIssue(devaim, {
       issueTitle: 'Bulk unlock of path steps',
       typeLabel: 'domain.projectTypes.feature.label',
     });
 
-    const agent = devaim.page.locator('.agent-tab .xterm');
+    const agent = devaim.page.getByRole('tabpanel', { name: 'Agent' });
     await agent.getByText('Model: claude-agent/opus#high', { exact: true }).waitFor();
     await agent.getByText('Looking at the code paths that send the invitations…').waitFor();
     const agentSessionId = devaim.fetchProjectByTitle('Bulk unlock of path steps').agentSessionId;
     assert.ok(agentSessionId);
 
     await devaim.page.getByRole('tab', { name: 'Review', exact: true }).click();
-    await devaim.page.locator('.review-row').first().getByRole('button', { name: 'Run', exact: true }).click();
-    const reviewTerminal = devaim.page.locator('.review-viewer .xterm');
+    await devaim.page
+      .getByRole('region', { name: /^Reviews/ })
+      .getByRole('article')
+      .first()
+      .getByRole('button', { name: 'Run', exact: true })
+      .click();
+    const reviewTerminal = devaim.page.getByRole('region', { name: 'Review output' });
     await reviewTerminal.getByText('Model: claude-agent/opus#high', { exact: true }).waitFor();
     await reviewTerminal.getByText('Looking at the code paths that send the invitations…').waitFor();
 
@@ -146,9 +151,10 @@ describe('OpenCode 2', () => {
 
     await findSidebarProject(devaim, project.issue.title).click();
 
-    const workspace = devaim.page.locator('.project-workspace:visible');
+    const workspace = devaim.page.getByRole('region', { name: project.issue.title });
     await workspace
-      .locator('.terminal-status')
+      .getByRole('tabpanel', { name: 'Agent' })
+      .getByRole('status')
       .getByText('Could not start: claude-agent/opus is not available. Pick another model.')
       .waitFor();
     assert.deepEqual(
@@ -168,7 +174,7 @@ describe('OpenCode 2', () => {
 
     await findSidebarProject(devaim, project.issue.title).click();
 
-    const effortSelect = devaim.page.locator('.project-workspace:visible .workspace-header').getByRole('combobox', { name: 'Effort' });
+    const effortSelect = devaim.page.getByRole('region', { name: project.issue.title }).getByRole('combobox', { name: 'Effort' });
     await devaim.page.waitForFunction((select) => (select as HTMLSelectElement | null)?.value === '', await effortSelect.elementHandle());
     assert.equal(devaim.fetchProjectByTitle(project.issue.title).variant, null);
   });
@@ -183,18 +189,18 @@ describe('OpenCode 2', () => {
 
     await openSettingsSection(devaim, 'Connectors');
 
-    await devaim.page.locator('.connector-table[aria-busy="true"]').waitFor({ state: 'detached', timeout: MCP_SERVER_LIST_TIMEOUT_MS });
-    const serverList = devaim.page.locator('.connector-table');
-    const serverCard = serverList.locator('article', { has: devaim.page.getByRole('heading', { name: 'demo-docs' }) });
+    const serverList = devaim.page.getByRole('region', { name: 'MCP servers' });
+    await serverList.and(devaim.page.locator('[aria-busy="true"]')).waitFor({ state: 'detached', timeout: MCP_SERVER_LIST_TIMEOUT_MS });
+    const serverCard = serverList.getByRole('article').filter({ has: devaim.page.getByRole('heading', { name: 'demo-docs' }) });
     assert.deepEqual(
       {
         errors: await serverList.getByRole('alert').allTextContents(),
-        targets: await serverCard.locator('.connector-target').allTextContents(),
+        hasTarget: await serverCard.getByText('https://docs.example.invalid/mcp', { exact: true }).isVisible(),
         isOff: await serverCard.getByText('Off', { exact: true }).isVisible(),
         hasEdit: await serverCard.getByRole('button', { name: 'Edit demo-docs', exact: true }).isVisible(),
         hasDelete: await serverCard.getByRole('button', { name: 'Delete demo-docs', exact: true }).isVisible(),
       },
-      { errors: [], targets: ['https://docs.example.invalid/mcp'], isOff: true, hasEdit: true, hasDelete: true },
+      { errors: [], hasTarget: true, isOff: true, hasEdit: true, hasDelete: true },
     );
   });
 
@@ -207,7 +213,7 @@ describe('OpenCode 2', () => {
     await devaim.page.getByLabel('URL or command').fill('npx -y @modelcontextprotocol/server-everything');
     await devaim.page.getByRole('button', { name: 'Add the server' }).click();
 
-    const serverCard = devaim.page.locator('article', { has: devaim.page.getByRole('heading', { name: 'everything' }) });
+    const serverCard = devaim.page.getByRole('article').filter({ has: devaim.page.getByRole('heading', { name: 'everything' }) });
     await serverCard.getByText('npx @modelcontextprotocol/server-everything').waitFor();
     await devaim.page.getByRole('status').getByText('Added everything.').waitFor();
     const config = JSON.parse(fs.readFileSync(path.join(devaim.rootPath, 'home', '.config', 'opencode', 'opencode.json'), 'utf8'));
@@ -224,7 +230,7 @@ describe('OpenCode 2', () => {
     await devaim.page.getByLabel('URL or command').fill('npx -y @modelcontextprotocol/server-everything');
     await devaim.page.getByRole('button', { name: 'Add the server' }).click();
 
-    const serverCard = devaim.page.locator('article', { has: devaim.page.getByRole('heading', { name: 'everything' }) });
+    const serverCard = devaim.page.getByRole('article').filter({ has: devaim.page.getByRole('heading', { name: 'everything' }) });
     await serverCard.getByText('npx @modelcontextprotocol/server-everything').waitFor();
     assert.deepEqual(
       {

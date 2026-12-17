@@ -29,7 +29,7 @@ describe('move project', () => {
 
     await openSettingsSection(devaim, 'Repositories');
     await devaim.page.getByRole('button', { name: 'Add repository', exact: true }).click();
-    const form = devaim.page.locator('form.settings-form');
+    const form = devaim.page.getByRole('form', { name: 'Add repository' });
     await form.getByLabel('Repository', { exact: true }).fill(secondRepoPath);
     await form.getByLabel('Worktree folder', { exact: true }).fill(secondWorktreeDir);
     await form.getByLabel('Base branch', { exact: true }).fill('main');
@@ -46,18 +46,18 @@ describe('move project', () => {
 
     await answerNextConfirmation(devaim.app, true);
     await devaim.page.getByRole('button', { name: 'Move', exact: true }).click();
-    const dialog = devaim.page.locator('dialog');
+    const dialog = devaim.page.getByRole('dialog');
     const moveButton = dialog.getByRole('button', { name: 'Move project', exact: true });
     await moveButton.waitFor({ state: 'visible' });
-    await devaim.page.waitForFunction(() => {
-      const button = document.querySelector<HTMLButtonElement>('dialog button[type="submit"]');
-      return button !== null && !button.disabled;
-    });
+    await devaim.page.waitForFunction((button) => !(button as HTMLButtonElement).disabled, await moveButton.elementHandle());
     const suggestedBranch = await dialog.getByLabel('Branch', { exact: true }).inputValue();
     assert.match(suggestedBranch, /^main-101-/);
     await moveButton.click();
 
-    await devaim.page.locator('.workspace-meta .mono', { hasText: suggestedBranch }).waitFor();
+    await devaim.page
+      .getByRole('region', { name: 'CSV invite ignores the new users limit' })
+      .getByText(suggestedBranch, { exact: true })
+      .waitFor();
     const moved = devaim.fetchProject(101);
     assert.equal(moved.branch, suggestedBranch);
     assert.equal(moved.worktreePath.startsWith(secondWorktreeDir), true);

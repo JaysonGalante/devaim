@@ -32,10 +32,11 @@ describe('bug dashboard', () => {
     await findDetailsButton(devaim, DETAILED_FIX.title).click();
 
     const dialog = devaim.page.getByRole('dialog', { name: DETAILED_FIX.title });
+    const details = dialog.getByRole('article');
     const content = {
-      pills: await dialog.locator('.pill').allTextContents(),
-      headings: await dialog.locator('.markdown-body h3').allTextContents(),
-      listItems: await dialog.locator('.markdown-body li').allTextContents(),
+      pills: await dialog.getByText(/^Effort \S+$|^\S+ risk$/).allTextContents(),
+      headings: await details.getByRole('heading', { level: 3 }).allTextContents(),
+      listItems: await details.getByRole('listitem').allTextContents(),
     };
     assert.deepEqual(content, {
       pills: ['Effort S', 'Low risk'],
@@ -53,7 +54,7 @@ describe('bug dashboard', () => {
 
     const headings = await devaim.page
       .getByRole('dialog', { name: DETAILED_FIX.title })
-      .locator('h1, h2, h3, h4, h5, h6')
+      .getByRole('heading')
       .evaluateAll((elements) => elements.map((element) => `${element.tagName} ${element.textContent}`));
     assert.deepEqual(headings, [`H2 ${DETAILED_FIX.title}`, 'H2 Plan', 'H3 Files', 'H4 Tests', 'H6 Notes']);
   });
@@ -68,7 +69,7 @@ describe('bug dashboard', () => {
 
     await devaim.page.keyboard.press('Escape');
 
-    await devaim.page.locator('dialog').waitFor({ state: 'detached' });
+    await devaim.page.getByRole('dialog', { name: DETAILED_FIX.title, includeHidden: true }).waitFor({ state: 'detached' });
     const isDetailsFocused = await findDetailsButton(devaim, DETAILED_FIX.title).evaluate((button) => button === document.activeElement);
     assert.equal(isDetailsFocused, true);
   });
@@ -85,7 +86,7 @@ describe('bug dashboard', () => {
 
     await devaim.page.keyboard.press('Escape');
 
-    await devaim.page.locator('dialog').waitFor({ state: 'detached' });
+    await devaim.page.getByRole('dialog', { name: DETAILED_FIX.title, includeHidden: true }).waitFor({ state: 'detached' });
     const isDetailsFocused = await findDetailsButton(devaim, DETAILED_FIX.title).evaluate((button) => button === document.activeElement);
     assert.equal(isDetailsFocused, true);
   });
@@ -118,9 +119,10 @@ describe('bug dashboard', () => {
 
     await dialog.getByRole('button', { name: 'Implement this fix' }).click();
 
-    await devaim.page.locator('dialog').waitFor({ state: 'detached' });
+    await devaim.page.getByRole('dialog', { name: DETAILED_FIX.title, includeHidden: true }).waitFor({ state: 'detached' });
     await devaim.page
-      .locator('.fix', { has: devaim.page.getByRole('heading', { name: DETAILED_FIX.title }) })
+      .getByRole('article')
+      .filter({ has: devaim.page.getByRole('heading', { name: DETAILED_FIX.title }) })
       .getByRole('button', { name: 'Send to the agent again' })
       .waitFor();
   });
@@ -154,7 +156,11 @@ describe('bug dashboard', () => {
     const outcome = {
       chosenFixId: devaim.fetchProject(BUG_ISSUE.number).chosenFixId,
       sendAgainButtons: await devaim.page.getByRole('button', { name: 'Send to the agent again' }).count(),
-      sentMessages: await devaim.page.locator('.xterm-rows').filter({ hasText: 'Implement the fix' }).count(),
+      sentMessages: await devaim.page
+        .getByRole('tabpanel', { name: 'Agent' })
+        .getByRole('region', { name: 'Terminal output' })
+        .getByText('Implement the fix')
+        .count(),
     };
     assert.deepEqual(outcome, { chosenFixId: null, sendAgainButtons: 0, sentMessages: 0 });
   });
@@ -165,7 +171,7 @@ async function openBugDashboardWithFixes(devaim: DevaimSession, fixes: object[] 
   await createProjectFromAssignedIssue(devaim, { issueTitle: BUG_ISSUE.title, typeLabel: 'domain.projectTypes.bug.label' });
   writeInvestigationStatus(devaim, { fixes });
   await devaim.page
-    .locator('.fix')
+    .getByRole('article')
     .nth(fixes.length - 1)
     .waitFor();
 }

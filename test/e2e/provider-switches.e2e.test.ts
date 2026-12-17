@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { after, describe, it } from 'node:test';
 import { generateProject } from '#test-support/generators/project.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
+import { readAccessibleDescription } from './support/accessibility-tree.ts';
 import { type DevaimSession, launchDevaim } from './support/launch-devaim.ts';
 import { findSidebarProject, startNewProject } from './support/project-steps.ts';
 import { openSettingsSection } from './support/settings-steps.ts';
@@ -36,7 +37,7 @@ describe('model provider switches', () => {
     after(() => devaim.close());
     const modelsWhileOff = await listNewProjectModels(devaim);
     await devaim.page.keyboard.press('Escape');
-    await devaim.page.locator('dialog').waitFor({ state: 'detached' });
+    await devaim.page.getByRole('dialog', { name: 'New project', includeHidden: true }).waitFor({ state: 'detached' });
     await openSettingsSection(devaim, 'Model providers');
     const freeModels = devaim.page.getByRole('switch', { name: 'OpenCode free models' });
 
@@ -57,27 +58,32 @@ describe('model provider switches', () => {
     const devaim = await launchDevaim({ settings: { disabledProviderIds: ['anthropic'] }, userDataFiles: { 'projects.json': [project] } });
     after(() => devaim.close());
     await findSidebarProject(devaim, project.issue.title).click();
-    const workspace = devaim.page.locator('.project-workspace:visible');
+    const workspace = devaim.page.getByRole('region', { name: project.issue.title });
+    const warningText = `${OPUS.id} is turned off. Pick another model, or turn Claude API back on in Settings.`;
+    await workspace.getByText(warningText, { exact: true }).waitFor();
+    const modelPicker = workspace.getByRole('combobox', { name: 'Model' });
+    const descriptionBefore = await readAccessibleDescription(modelPicker);
     await workspace
-      .locator('.workspace-header')
-      .getByText(`${OPUS.id} is turned off. Pick another model, or turn Claude API back on in Settings.`, { exact: true })
+      .getByRole('tabpanel', { name: 'Agent' })
+      .getByRole('status')
+      .getByText(`Could not start: ${OPUS.id} is turned off. Pick another model.`)
       .waitFor();
-    await workspace.locator('.terminal-status').getByText(`Could not start: ${OPUS.id} is turned off. Pick another model.`).waitFor();
 
-    await workspace.locator('.workspace-header').getByRole('combobox', { name: 'Model' }).selectOption('openai/gpt-5');
+    await modelPicker.selectOption('openai/gpt-5');
 
-    await workspace.locator('.agent-tab .xterm').getByText('Looking at the code paths that send the invitations…').waitFor();
-    assert.equal(await workspace.locator('.workspace-header .model-warning').isVisible(), false);
+    await workspace.getByRole('tabpanel', { name: 'Agent' }).getByText('Looking at the code paths that send the invitations…').waitFor();
+    const descriptionAfter = await readAccessibleDescription(modelPicker);
+    assert.deepEqual({ descriptionBefore, descriptionAfter }, { descriptionBefore: warningText, descriptionAfter: undefined });
   });
 });
 
 function findProviderCard({ page }: DevaimSession, label: string) {
-  return page.locator('.provider-card', { has: page.getByRole('heading', { name: label, exact: true }) });
+  return page.getByRole('article').filter({ has: page.getByRole('heading', { name: label, exact: true }) });
 }
 
 async function listNewProjectModels(devaim: DevaimSession): Promise<string[]> {
   await startNewProject(devaim);
-  const modelSelect = devaim.page.locator('dialog').getByRole('combobox', { name: 'Model' });
+  const modelSelect = devaim.page.getByRole('dialog').getByRole('combobox', { name: 'Model' });
   await modelSelect.locator('option', { hasText: 'GPT-5' }).waitFor({ state: 'attached' });
   return modelSelect.locator('option').allTextContents();
 }
