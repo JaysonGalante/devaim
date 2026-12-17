@@ -15,6 +15,7 @@ const TEXT_RENDERING = /(?<![\w.$'"`])(?:translate|createTextRenderer|renderEngl
 const TRANSLATION_CALL = /(?<![\w.$'"`])t\(/;
 const TEXT_RENDERERS: Record<string, string> = {
   'src/renderer/shared/render-text.ts': 'holds the renderer of the window language',
+  'src/renderer/shared/i18n/text-renderer.ts': 'holds the renderer of the window language for the Vue components',
   'src/renderer/shared/dom.ts': 'h(), setText(), setAttributeText() and updateText() put the texts in the window',
   'src/renderer/shared/filter-by-query.ts': 'matches the query against the texts as the user reads them',
   'src/renderer/shared/markdown-panels.ts': 'the Markdown editor takes its placeholder as a string',

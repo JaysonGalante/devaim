@@ -37,6 +37,17 @@ const ALL_RENDERER_AND_SHARED_ELEMENTS = [
   'shared-core',
 ];
 
+const RENDERER_ELEMENTS_OUTSIDE_I18N = [
+  'renderer-app',
+  'shared-ui',
+  'shared-widgets',
+  'context',
+  'context-domain',
+  'context-application',
+  'context-infrastructure',
+  'context-ui',
+];
+
 export default tseslint.config(
   {
     ignores: [
@@ -132,6 +143,28 @@ export default tseslint.config(
       'vue/enforce-style-attribute': ['error', { allow: ['scoped'] }],
       'vue/block-lang': ['error', { style: { lang: 'scss' } }],
       'vue/no-v-html': 'error',
+      // Wordings come from the locale files: a template passes a text key to <AppText> or useText(), never words.
+      // Only letters count, so symbols such as ✓, → or … stay allowed. Setting the attributes replaces the defaults.
+      'vue/no-bare-strings-in-template': [
+        'error',
+        {
+          allowlist: ['/[^\\p{L}]/u'],
+          attributes: {
+            '/.+/': [
+              'title',
+              'aria-label',
+              'aria-description',
+              'aria-placeholder',
+              'aria-roledescription',
+              'aria-valuetext',
+              'placeholder',
+              'label',
+              'alt',
+            ],
+            AppText: ['text'],
+          },
+        },
+      ],
     },
   },
 
@@ -177,6 +210,8 @@ export default tseslint.config(
       'boundaries/files': [
         { pattern: 'src/renderer/main.ts', category: 'renderer-root' },
         { pattern: 'src/renderer/*/index.ts', capture: ['context'], category: 'context-api' },
+        { pattern: 'src/renderer/shared/i18n/index.ts', category: 'shared-i18n-api' },
+        { pattern: 'src/shared/i18n/render-text.ts', category: 'text-renderer' },
         { pattern: 'src/renderer/*/ui/**/*View.vue', capture: ['context'], category: 'context-view' },
         { pattern: '**/*.unit.test.ts', category: 'test' },
         { pattern: 'src/renderer/**/*.{ts,vue}', category: 'source' },
@@ -357,6 +392,16 @@ export default tseslint.config(
                 to: { module: { origin: 'external', source: ['pinia', '@tanstack/vue-query'] } },
               },
               message: 'Design-system components in shared/ui must not import Pinia or Vue Query.',
+            },
+            {
+              from: { element: { types: RENDERER_ELEMENTS_OUTSIDE_I18N }, file: { categories: { noneOf: ['test'] } } },
+              disallow: { to: { element: { type: 'shared-i18n' }, file: { categories: { noneOf: ['shared-i18n-api'] } } } },
+              message: 'Import src/renderer/shared/i18n/ through its index.ts.',
+            },
+            {
+              from: { element: { types: RENDERER_ELEMENTS_OUTSIDE_I18N }, file: { categories: { noneOf: ['test'] } } },
+              disallow: { to: { file: { categories: 'text-renderer' } } },
+              message: 'Only src/renderer/shared/i18n/ renders texts in the window: use <AppText> or useText().',
             },
             {
               from: { file: { categories: { noneOf: ['test'] } } },

@@ -4,6 +4,7 @@ import { render } from '@testing-library/vue';
 import axe from 'axe-core';
 import { describe, expect, it, vi } from 'vitest';
 import { createMemoryHistory } from 'vue-router';
+import { createI18n } from '#renderer/shared/i18n/index.ts';
 import App from './App.vue';
 import { createAppRouter } from './router.ts';
 
@@ -15,7 +16,7 @@ describe('App', () => {
 
     const { container } = render(App, {
       global: {
-        plugins: [createTestingPinia({ createSpy: vi.fn }), router, VueQueryPlugin],
+        plugins: [createI18n('en'), createTestingPinia({ createSpy: vi.fn }), router, VueQueryPlugin],
       },
     });
     const results = await axe.run(container);

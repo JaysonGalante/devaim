@@ -95,8 +95,8 @@ src/
     composition-root.ts
   preload/             exposes the contract to the window, generated from its method lists
   renderer/            the window, moving incrementally to Vue 3 (Composition API) with DDD (#133)
-    main.ts            composition root: creates the Vue app, installs Router, Vue Query and Pinia,
-                       and wires each context port to its adapter
+    main.ts            composition root: creates the Vue app, installs Router, Vue Query, Pinia and the texts
+                       in the window language, and wires each context port to its adapter
     app/               App.vue, the shell layout, hash-history routes, and the global error handler
     <context>/         bounded contexts matching src/main (projects, agents, git, reviews, scheduling,
                        settings, skills, memories, notifications, issues, terminals…)
@@ -111,7 +111,8 @@ src/
                        focus ring, targets, motion), themes.scss (the dark and light colors), base.scss
                        (element defaults), and the accessible primitives (Base*) built on them
       widgets/         third-party DOM wrappers (xterm, Milkdown) mounted/disposed via lifecycle hooks
-      i18n/            Vue i18n wrapper turning text keys into rendered words
+      i18n/            useText() and <AppText>: the only Vue code that turns a text key into words,
+                       in the window language
 ```
 
 - **One contract.** `src/shared/contract/devaim-api.ts` lists every call. The main process, the preload and the window all type-check against it, so a call cannot drift.
@@ -146,6 +147,7 @@ Pinia stores never duplicate server state: they hold IDs and UI state, expose `r
 - **Naming**: multi-word `PascalCase` component names, `Base*` for `shared/ui`, `*View.vue` for route/panel containers, `use*` for single-use-case composables.
 - **Component split**: presentational `*.vue` components receive props and emit events — they never import Pinia, Vue Query, `application/`, or ports. `*View.vue` containers wire composables to presentational components. Split components that exceed ~200 lines or do two jobs.
 - **Side effects and errors**: only `infrastructure/` touches `window.devaim` and maps main-process events to query invalidations or store actions; every subscription and timer cleans up in `onScopeDispose`; errors flow through `UserFacingError` into the global `app.config.errorHandler` and Vue Query error states without silent catches.
+- **Wordings**: a template passes text keys, never words. `<AppText :text="text('the.key')" />` shows a text; it renders no element, so attributes go on its parent. For an attribute such as `aria-label`, call `const render = useText()` in the script and bind `:aria-label="render(text('the.key'))"` (not `renderText`: the architecture test reads that name as text rendering outside the brick). Data, such as a brand name, is `rawText('GitHub')`. `vue/no-bare-strings-in-template` refuses letters in the content of a template, in its text attributes (`title`, `aria-label`, `placeholder`, `label`, `alt`…) and in the `text` of `<AppText>`. Symbols such as ✓ or → stay allowed.
 - **No hand-built DOM**: no `document.createElement`, `innerHTML`, or `v-html` outside `src/renderer/shared/widgets/` (where third-party widgets like xterm and Milkdown live and sanitize Markdown with DOMPurify).
 - **Styles and accessibility**: use design-token CSS variables inside `<style scoped>` (no global selectors outside `shared/ui`); every interactive element needs a semantic role and accessible name, verified with Testing Library queries by role and `axe-core`.
 
@@ -165,9 +167,9 @@ To add a wording:
 2. Add the key to both `en.json` and `fr.json`, in sorted order. A unit test checks that both files have the same keys, sorted.
 3. Keep the same `{placeholders}` in both texts. The test checks them too.
 4. In French, put a no-break space (U+00A0, written `\u00a0`) before `?`, `!`, `:` and `%`, and inside `« »`. The test checks it.
-5. Pass `text('the.key', params)` to the building blocks of the window (`h()`, `buildButton()`, `setText()`…), return it from the main process and the domain, or throw `UserFacingError('the.key', params)`. Never turn it into a string: the building blocks render it in the user's language. A param can be a text too, such as a translated label in a sentence.
+5. Pass `text('the.key', params)` to the building blocks of the window (`h()`, `buildButton()`, `setText()`…, and `<AppText>` or `useText()` in a Vue component), return it from the main process and the domain, or throw `UserFacingError('the.key', params)`. Never turn it into a string: the building blocks render it in the user's language. A param can be a text too, such as a translated label in a sentence.
 6. Text that comes from data, such as an issue title, a model name, a path or a brand name, is a plain string or `rawText(value)`, so it is never looked up as a key. `joinTexts(items, separator)` joins texts and data into one text.
-7. Only the brick renders a text, through the building blocks listed in `src/architecture.unit.test.ts`: `render-text.ts`, `dom.ts`, `filter-by-query.ts` and the Markdown editor in the window, the desktop notifier, the confirmation dialog and the run logs in the main process. The prompts for the model are in English, through `renderEnglish()`. The test fails on a `t()` call, on a locale file read outside the brick, and on any other file that renders a text.
+7. Only the brick renders a text, through the building blocks listed in `src/architecture.unit.test.ts`: `render-text.ts`, `dom.ts`, `filter-by-query.ts`, the Markdown editor and `shared/i18n/` (for the Vue components) in the window, the desktop notifier, the confirmation dialog and the run logs in the main process. The prompts for the model are in English, through `renderEnglish()`. The test fails on a `t()` call, on a locale file read outside the brick, and on any other file that renders a text.
 
 ### Tests
 
