@@ -104,14 +104,14 @@ In **Settings → Connectors**, **Add an MCP server** adds a local command or a 
 
 devaim gives the agents a few core skills. Each one is used **for the brief**, which asks the agent to follow it, or **as a review**, a review of the **Review** tab of feature projects.
 
-| Project type           | Built-in skills for the brief                   | Built-in review skills                                                                          |
-| ---------------------- | ----------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| Bug investigation      | `investigation-fundamentals`, `investigate-bug` | None                                                                                            |
-| DRI project            | `dri-fundamentals`                              | None                                                                                            |
-| Feature implementation | `feature-fundamentals`                          | `functional-review`, `accessibility-check`, `ui-regression-hunt`, and `fresh-review` (a plugin) |
-| Free project           | None                                            | None                                                                                            |
+| Project type           | Built-in skills for the brief                   | Built-in review skills                                                              |
+| ---------------------- | ----------------------------------------------- | ----------------------------------------------------------------------------------- |
+| Bug investigation      | `investigation-fundamentals`, `investigate-bug` | None                                                                                |
+| DRI project            | `dri-fundamentals`                              | None                                                                                |
+| Feature implementation | `feature-fundamentals`                          | `functional-review`, `accessibility-check`, `ui-regression-hunt` and `fresh-review` |
+| Free project           | None                                            | None                                                                                |
 
-The three **fundamentals** are devaim's own skills: methods learned on past investigations, features and DRI work. They live in the `skills/` folder of the devaim repository. devaim ships a copy of them, then keeps them up to date like any GitHub skill. If your `gh` account cannot read the repository, devaim keeps using its copy.
+devaim's own skills are the three **fundamentals**, methods learned on past investigations, features and DRI work, and `fresh-review`, a review of the pull request by agents that never saw the work: a junior and a senior engineer, plus a product designer, an architect and a PM when the change needs them. They live in the `skills/` folder of the devaim repository. devaim ships a copy of them, then keeps them up to date like any GitHub skill. If your `gh` account cannot read the repository, devaim keeps using its copy.
 
 A built-in skill cannot be removed: turn it off with its switch, and back on at any time. A turned-off skill stays in the list and leaves the briefs and the **Review** tab. The skills you add have **Remove** instead.
 
@@ -119,7 +119,7 @@ A skill comes from one of three places:
 
 - **The project's repository**: a folder of the project's worktree, `.claude/skills/<name>` by default.
 - **A GitHub repository**: a folder of any repository your `gh` account can read. devaim downloads it, and checks it at start and every 6 hours: when the folder changes, devaim downloads it again. **Sync now** checks at once.
-- **A Claude Code plugin**: a skill of a plugin installed in Claude Code, such as `fresh-review` from `review-tools`.
+- **A Claude Code plugin**: a skill of a plugin installed in Claude Code.
 
 ### Walkthrough: add a skill from GitHub
 

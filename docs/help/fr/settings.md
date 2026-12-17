@@ -104,14 +104,14 @@ Dans **Paramètres → Connecteurs**, **Ajouter un serveur MCP** ajoute une comm
 
 devaim donne aux agents quelques skills principaux. Chacun sert **pour le brief**, qui demande à l'agent de le suivre, ou **comme revue**, une revue de l'onglet **Revue** des projets de fonctionnalité.
 
-| Type de projet                  | Skills intégrés pour le brief                   | Skills de revue intégrés                                                                        |
-| ------------------------------- | ----------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| Investigation de bug            | `investigation-fundamentals`, `investigate-bug` | Aucun                                                                                           |
-| Projet DRI                      | `dri-fundamentals`                              | Aucun                                                                                           |
-| Développement de fonctionnalité | `feature-fundamentals`                          | `functional-review`, `accessibility-check`, `ui-regression-hunt`, et `fresh-review` (un plugin) |
-| Projet libre                    | Aucun                                           | Aucun                                                                                           |
+| Type de projet                  | Skills intégrés pour le brief                   | Skills de revue intégrés                                                           |
+| ------------------------------- | ----------------------------------------------- | ---------------------------------------------------------------------------------- |
+| Investigation de bug            | `investigation-fundamentals`, `investigate-bug` | Aucun                                                                              |
+| Projet DRI                      | `dri-fundamentals`                              | Aucun                                                                              |
+| Développement de fonctionnalité | `feature-fundamentals`                          | `functional-review`, `accessibility-check`, `ui-regression-hunt` et `fresh-review` |
+| Projet libre                    | Aucun                                           | Aucun                                                                              |
 
-Les trois **fundamentals** sont les skills de devaim : des méthodes tirées d'investigations, de fonctionnalités et de travail de DRI passés. Ils vivent dans le dossier `skills/` du dépôt devaim. devaim en livre une copie, puis les tient à jour comme tout skill GitHub. Si votre compte `gh` ne peut pas lire le dépôt, devaim garde sa copie.
+Les skills de devaim sont les trois **fundamentals**, des méthodes tirées d'investigations, de fonctionnalités et de travail de DRI passés, et `fresh-review`, une revue de la pull request par des agents qui n'ont jamais vu le travail : un ingénieur junior et un ingénieur senior, plus un product designer, un architecte et un PM quand le changement en a besoin. Ils vivent dans le dossier `skills/` du dépôt devaim. devaim en livre une copie, puis les tient à jour comme tout skill GitHub. Si votre compte `gh` ne peut pas lire le dépôt, devaim garde sa copie.
 
 Un skill intégré ne peut pas être retiré : désactivez-le avec son interrupteur, et réactivez-le quand vous voulez. Un skill désactivé reste dans la liste et sort des briefs et de l'onglet **Revue**. Les skills que vous ajoutez ont **Retirer** à la place.
 
@@ -119,7 +119,7 @@ Un skill vient de l'un de ces trois endroits :
 
 - **Le dépôt du projet** : un dossier du worktree du projet, `.claude/skills/<nom>` par défaut.
 - **Un dépôt GitHub** : un dossier de n'importe quel dépôt que votre compte `gh` peut lire. devaim le télécharge, et le vérifie au démarrage puis toutes les 6 heures : quand le dossier change, devaim le télécharge à nouveau. **Synchroniser** vérifie tout de suite.
-- **Un plugin Claude Code** : un skill d'un plugin installé dans Claude Code, comme `fresh-review` d'`review-tools`.
+- **Un plugin Claude Code** : un skill d'un plugin installé dans Claude Code.
 
 ### Pas à pas : ajouter un skill depuis GitHub
 

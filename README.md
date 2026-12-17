@@ -199,11 +199,11 @@ Once the Automerge workflow merges it, it starts **Publish release**. That workf
 
 `skills/mirrored/` keeps a copy of the built-in skills that live in other repositories, so this repository holds every skill devaim uses. `skills/mirrored/mirrored-skills.json` gives the origin of each one (repository, branch, folder) and the commit last copied.
 
-- devaim does not read these copies and does not ship them. It reads the platform skills from the project's repository, where their scripts and companion files are, and `fresh-review` from its Claude Code plugin.
+- devaim does not read these copies and does not ship them. It reads the platform skills from the project's repository, where their scripts and companion files are.
 - Every day, the **Mirror skills** workflow runs `npm run skills:mirror` and opens a pull request with the `automerge` label when a skill changed in its origin. It reads the origins with the `SKILLS_READ_TOKEN` secret, or `SKILLS_SYNC_TOKEN` when there is none, and pushes and opens the pull request with `SKILLS_SYNC_TOKEN`, so that CI runs on it.
 - The copies keep the bytes of their origin, so Prettier skips them.
 
-Some copies come from private company repositories, and they stay in the git history and in the diffs of the mirror pull requests. To go public, publish a new repository from a history without them (`git filter-repo --path skills/mirrored --invert-paths`), after removing `skills/mirrored/`, `scripts/mirror-skills/`, the `skills:mirror` script, the `skills/mirrored` lines of `.prettierignore` and `package.json`, and `.github/workflows/mirror-skills.yml`.
+Some copies come from private company repositories, and they stay in the git history and in the diffs of the mirror pull requests. So does `skills/fresh-review`, which devaim ships but which was adapted from one of them. To go public, publish a new repository from a history without them (`git filter-repo --path skills/mirrored --path skills/fresh-review --invert-paths`), after removing `skills/mirrored/`, `skills/fresh-review/` (or replacing it with a public rewrite), `scripts/mirror-skills/`, the `skills:mirror` script, the `skills/mirrored` lines of `.prettierignore` and `package.json`, and `.github/workflows/mirror-skills.yml`.
 
 ## Security
 

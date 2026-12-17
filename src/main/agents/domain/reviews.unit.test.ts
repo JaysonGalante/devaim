@@ -5,6 +5,18 @@ import { itParam } from '#test-support/it-param.ts';
 import { buildReview, buildReviewPrompt } from './reviews.ts';
 
 describe('buildReviewPrompt', () => {
+  it('points a review at the instructions devaim found, not at another copy of its skill', () => {
+    const review = buildReview('fresh-review');
+    const project = generateProject();
+
+    const prompt = buildReviewPrompt(review, { project, baseBranch: 'dev', skillPath: '/skills/fresh-review/SKILL.md' });
+
+    assert.match(
+      prompt,
+      /Follow the fresh-review instructions in \/skills\/fresh-review\/SKILL\.md, not another copy of the fresh-review skill\./,
+    );
+  });
+
   it('asks a review to write its report in its own file', () => {
     const review = buildReview('fresh-review');
     const project = generateProject();

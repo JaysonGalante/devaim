@@ -254,9 +254,7 @@ describe('startTerminal', () => {
   });
 
   it('creates a dedicated session with the project model for a review without changing the main agent session id', async () => {
-    const { dependencies, launches, createdSessions } = setUpTerminals({
-      pluginSkillPaths: { 'fresh-review': '/skills/fresh-review/SKILL.md' },
-    });
+    const { dependencies, launches, createdSessions } = setUpTerminals({ bundledSkillNames: ['fresh-review'] });
     const project = generateProject({ model: 'claude-agent/opus', variant: 'high', agentSessionId: 'ses_main' });
     dependencies.projects.insert(project);
 
@@ -633,7 +631,7 @@ function describeSetupOutcome(dependencies: TerminalDependencies, projectId: str
   };
 }
 
-function setUpTerminals({ pluginSkillPaths }: { pluginSkillPaths?: Record<string, string> } = {}) {
+function setUpTerminals({ bundledSkillNames }: { bundledSkillNames?: string[] } = {}) {
   const directory = createTemporaryDirectory();
   const launches: TerminalLaunch[] = [];
   const alignedSessionIds: string[] = [];
@@ -643,7 +641,7 @@ function setUpTerminals({ pluginSkillPaths }: { pluginSkillPaths?: Record<string
   const events: string[] = [];
   const runningSessions = new Set<string>();
   const dependencies = {
-    ...createTestSkillFinder(directory, { pluginSkillPaths }),
+    ...createTestSkillFinder(directory, { bundledSkillNames }),
     settings: createTestSettings(directory, { repoPath: directory }),
     projects: createTestCollection<Project>(directory, 'project'),
     notifications: createTestCollection<AppNotification>(directory, 'notification'),

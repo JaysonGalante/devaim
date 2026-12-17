@@ -31,7 +31,7 @@ export function buildReviewPrompt(
 ): string {
   return [
     `Review the work on branch ${project.branch}, compared with origin/${baseBranch}.`,
-    `Use the ${review.id} skill: its instructions are in ${skillPath}.`,
+    `Follow the ${review.id} instructions in ${skillPath}, not another copy of the ${review.id} skill.`,
     renderEnglish(text(review.focus)),
     'Do not post anything on GitHub or Trello: I publish the report myself from devaim.',
     `Write your report in .devaim/reviews/${review.id}.md:`,

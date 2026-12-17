@@ -27,7 +27,7 @@ export const scenario: ReviewScenario = {
     {
       name: 'Each mirror names its origin and the commit copied',
       steps: 'Read `skills/mirrored/mirrored-skills.json` and the mirrored folders.',
-      expected: 'The five skills each have their repository, branch, folder and commit, and a folder with their `SKILL.md`.',
+      expected: 'The four skills each have their repository, branch, folder and commit, and a folder with their `SKILL.md`.',
       isIssueTest: true,
       async run() {
         const manifest = JSON.parse(fs.readFileSync(path.join(MIRROR_DIRECTORY, 'mirrored-skills.json'), 'utf8')) as Array<
@@ -37,7 +37,7 @@ export const scenario: ReviewScenario = {
           ({ name, repo, ref, folder, commit }) =>
             !repo || !ref || !folder || !commit || !fs.existsSync(path.join(MIRROR_DIRECTORY, String(name), 'SKILL.md')),
         );
-        if (manifest.length !== 5 || incomplete.length > 0) {
+        if (manifest.length !== 4 || incomplete.length > 0) {
           throw new Error(`The manifest has ${manifest.length} skills, ${incomplete.length} incomplete.`);
         }
       },

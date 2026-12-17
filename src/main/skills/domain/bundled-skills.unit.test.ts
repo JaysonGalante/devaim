@@ -12,15 +12,23 @@ const DEVAIM_SKILLS = BUILT_IN_SKILLS.filter(({ source }) => source.kind === 'gi
 
 describe('the skills of devaim', () => {
   itParam(
-    'ships ${value.name} with its name and description, and no internal name',
+    'ships ${value.name} with its name and description, and no internal name in any of its files',
     DEVAIM_SKILLS.map(({ name }) => ({ name })),
     ({ name }) => {
-      const content = fs.readFileSync(path.join(SKILLS_DIRECTORY, name, 'SKILL.md'), 'utf8');
+      const skillDirectory = path.join(SKILLS_DIRECTORY, name);
+      const content = fs.readFileSync(path.join(skillDirectory, 'SKILL.md'), 'utf8');
 
-      const internalName = content.match(INTERNAL_NAME)?.[0] ?? null;
+      const internalNames = fs
+        .readdirSync(skillDirectory, { recursive: true, withFileTypes: true })
+        .filter((entry) => entry.isFile())
+        .flatMap((entry) => {
+          const filePath = path.join(entry.parentPath, entry.name);
+          const internalName = fs.readFileSync(filePath, 'utf8').match(INTERNAL_NAME)?.[0];
+          return internalName ? [`${path.relative(skillDirectory, filePath)}: ${internalName}`] : [];
+        });
 
       assert.match(content, new RegExp(`^---\\nname: ${name}\\ndescription: .+\\n---\\n`));
-      assert.equal(internalName, null);
+      assert.deepEqual(internalNames, []);
     },
   );
 });

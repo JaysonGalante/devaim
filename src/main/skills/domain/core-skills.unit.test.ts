@@ -8,7 +8,7 @@ const GITHUB_SOURCE = { kind: 'github', repo: 'acme/skills', ref: 'main', path: 
 const GITHUB_DRAFT: CoreSkillDraft = { projectType: 'bug', name: 'bug-triage', source: GITHUB_SOURCE, usage: 'brief' };
 
 describe('BUILT_IN_SKILLS', () => {
-  it('holds the fundamentals of devaim and the skills used before they could be configured', () => {
+  it('holds the skills of devaim and the skills used before they could be configured', () => {
     const skills = BUILT_IN_SKILLS.map(({ projectType, name, source, usage }) => `${projectType} ${name} ${source.kind} ${usage}`);
 
     assert.deepEqual(skills, [
@@ -18,21 +18,21 @@ describe('BUILT_IN_SKILLS', () => {
       'feature feature-fundamentals github brief',
       'feature functional-review repository review',
       'feature accessibility-check repository review',
-      'feature fresh-review plugin review',
+      'feature fresh-review github review',
       'feature ui-regression-hunt repository review',
     ]);
   });
 
-  it('syncs the fundamentals from the skills folder of the devaim repository, on its default branch', () => {
-    const fundamentals = BUILT_IN_SKILLS.filter(({ name }) => name.endsWith('-fundamentals'));
+  it('syncs the skills of devaim from the skills folder of the devaim repository, on its default branch', () => {
+    const devaimSkills = BUILT_IN_SKILLS.filter(({ source }) => source.kind === 'github');
 
     assert.deepEqual(
-      fundamentals.map(({ source }) => source),
-      ['investigation', 'dri', 'feature'].map((prefix) => ({
+      devaimSkills.map(({ source }) => source),
+      ['investigation-fundamentals', 'dri-fundamentals', 'feature-fundamentals', 'fresh-review'].map((name) => ({
         kind: 'github',
         repo: 'JaysonGalante/devaim',
         ref: '',
-        path: `skills/${prefix}-fundamentals`,
+        path: `skills/${name}`,
       })),
     );
   });

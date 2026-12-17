@@ -34,7 +34,7 @@ function setUpCoreSkills({ repositorySkills = [] as string[], githubFolders = cr
   return {
     skillsDirectory: path.join(directory, 'skills'),
     dependencies: {
-      ...createTestSkillFinder(directory, { pluginSkillPaths: { 'fresh-review': '/plugins/review-tools/skills/fresh-review/SKILL.md' } }),
+      ...createTestSkillFinder(directory, { bundledSkillNames: ['fresh-review'] }),
       settings: createTestSettings(directory, { repoPath }),
       skillSyncs: createTestCollection<SkillSync>(directory, 'skill-sync'),
       githubFolders,
@@ -54,7 +54,7 @@ function useFakeSkillCommit(commit: string): void {
 }
 
 describe('listCoreSkills', () => {
-  it('lists the built-in skills, found in the main clone, the synced folders or the Claude Code plugins', () => {
+  it('lists the built-in skills, found in the main clone, the synced folders or the copies shipped with devaim', () => {
     const { dependencies } = setUpCoreSkills({ repositorySkills: ['investigate-bug', 'functional-review'] });
 
     const skills = listCoreSkills(dependencies);
@@ -146,6 +146,20 @@ describe('syncCoreSkills', () => {
     assert.deepEqual(
       skills.filter(({ name }) => name.endsWith('-fundamentals')).map(({ name, isFound }) => `${name} ${isFound}`),
       ['investigation-fundamentals true', 'dri-fundamentals true', 'feature-fundamentals true'],
+    );
+  });
+
+  it('downloads fresh-review of devaim from its repository, with the file next to its SKILL.md', async () => {
+    const { dependencies, skillsDirectory } = setUpCoreSkills();
+
+    const skills = await syncCoreSkills(dependencies);
+
+    assert.deepEqual(
+      {
+        isFound: skills.find(({ name }) => name === 'fresh-review')?.isFound,
+        hasScore: fs.existsSync(path.join(skillsDirectory, 'feature-fresh-review', 'accessibility-score.md')),
+      },
+      { isFound: true, hasScore: true },
     );
   });
 

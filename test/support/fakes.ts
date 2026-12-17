@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import { after } from 'node:test';
 import { createTaskProcessRunner } from '#main/scheduling/infrastructure/task-process-runner.ts';
@@ -49,8 +50,14 @@ export function createTestSkillFinder(
   {
     pluginSkillPaths = {},
     bundledAppPath = path.join(directory, 'bundled-app'),
-  }: { pluginSkillPaths?: Record<string, string>; bundledAppPath?: string } = {},
+    bundledSkillNames = [],
+  }: { pluginSkillPaths?: Record<string, string>; bundledAppPath?: string; bundledSkillNames?: string[] } = {},
 ) {
+  for (const skillName of bundledSkillNames) {
+    const skillDirectory = path.join(bundledAppPath, 'skills', skillName);
+    fs.mkdirSync(skillDirectory, { recursive: true });
+    fs.writeFileSync(path.join(skillDirectory, 'SKILL.md'), `# ${skillName}`);
+  }
   return {
     coreSkills: createCoreSkillStore({ filePath: () => path.join(directory, 'core-skills.json') }),
     syncedSkillFolders: createSyncedSkillFolders({ directory: () => path.join(directory, 'skills') }),

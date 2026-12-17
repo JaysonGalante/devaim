@@ -165,7 +165,7 @@ describe('multi-repository projects', () => {
     const reviewLaunch = await buildReviewLaunch(
       {
         ...agentDeps,
-        ...createTestSkillFinder(directory, { pluginSkillPaths: { 'fresh-review': '/skills/fresh-review/SKILL.md' } }),
+        ...createTestSkillFinder(directory, { bundledSkillNames: ['fresh-review'] }),
       },
       project,
       'fresh-review',

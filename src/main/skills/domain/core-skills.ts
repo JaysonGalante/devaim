@@ -25,7 +25,7 @@ export const BUILT_IN_SKILLS: CoreSkill[] = [
     { kind: 'repository', path: buildRepositorySkillPath('accessibility-check') },
     'review',
   ),
-  buildBuiltInSkill('feature', 'fresh-review', { kind: 'plugin' }, 'review'),
+  buildBuiltInSkill('feature', 'fresh-review', buildDevaimSkillSource('fresh-review'), 'review'),
   buildBuiltInSkill(
     'feature',
     'ui-regression-hunt',
