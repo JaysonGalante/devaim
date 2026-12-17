@@ -1,0 +1,112 @@
+// Dialogs and menus, drawn by BaseDialog and BaseMenu, and by the screens not moved to Vue yet. Loaded last among the
+// patterns, before styles.scss.
+// A dialog opens in the top layer of the browser, over a backdrop. Its footer of buttons stays in view at the bottom
+// while its content scrolls.
+.dialog {
+  width: min(560px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-xl);
+  background: var(--bg-elevated);
+  color: var(--text);
+}
+
+.dialog-wide {
+  width: min(720px, calc(100vw - 32px));
+}
+
+.dialog-narrow {
+  width: min(440px, calc(100vw - 32px));
+}
+
+.dialog::backdrop {
+  background: var(--backdrop);
+}
+
+.dialog-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3-5);
+  padding: var(--space-5);
+}
+
+.dialog-title {
+  font-size: var(--font-size-xl);
+}
+
+.dialog-footer {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin: 0 calc(-1 * var(--space-5)) calc(-1 * var(--space-5));
+  padding: var(--space-2-5) var(--space-5) var(--space-5);
+  border-top: 1px solid var(--border);
+  background: var(--bg-elevated);
+}
+
+// A menu of actions, floating over the window below the button that opens it, or above when it does not fit.
+.menu {
+  position: fixed;
+  z-index: var(--z-index-popover);
+  display: flex;
+  flex-direction: column;
+  min-width: 190px;
+  padding: var(--space-1);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--bg-elevated);
+  box-shadow: var(--elevation-overlay);
+}
+
+.menu-item {
+  padding: var(--space-2) var(--space-2-5);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.menu-item:hover {
+  background: var(--bg-hover);
+}
+
+.menu-item:focus-visible {
+  outline-offset: var(--focus-ring-offset-inset);
+}
+
+.menu-item.is-danger {
+  color: var(--danger);
+}
+
+// The button that opens the menu of a row: an icon without a frame, hidden while it is disabled. The screen decides
+// whether it shows only while its row is hovered or focused.
+.row-menu-button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--target-size-min);
+  height: var(--target-size-min);
+  margin-right: var(--space-1);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.row-menu-button:hover {
+  background: var(--bg-elevated);
+  color: var(--text);
+}
+
+.row-menu-button:disabled {
+  visibility: hidden;
+}

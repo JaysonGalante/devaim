@@ -1,5 +1,7 @@
 import type { Text } from '#shared/i18n/text.ts';
 import { h } from './dom.ts';
+import { buildIcon } from './icons.ts';
+import { placePopover } from './ui/popover.ts';
 
 export interface MenuItem {
   label: Text | string;
@@ -7,9 +9,25 @@ export interface MenuItem {
   isDanger?: boolean;
 }
 
-const VIEWPORT_MARGIN = 8;
-const ANCHOR_GAP = 4;
 const anchorsClosedByPointer = new WeakSet<HTMLElement>();
+
+export function buildMenuButton(label: Text | string, isDisabled: boolean, items: MenuItem[]): HTMLButtonElement {
+  const button = h(
+    'button',
+    {
+      class: 'row-menu-button',
+      type: 'button',
+      title: label,
+      'aria-label': label,
+      'aria-haspopup': 'menu',
+      'aria-expanded': 'false',
+      disabled: isDisabled,
+      onClick: () => openMenu(button, items),
+    },
+    buildIcon('more'),
+  );
+  return button;
+}
 
 export function openMenu(anchor: HTMLElement, items: MenuItem[]): void {
   if (anchorsClosedByPointer.delete(anchor)) return;
@@ -64,13 +82,4 @@ export function openMenu(anchor: HTMLElement, items: MenuItem[]): void {
     const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
     buttons[(index + step + buttons.length) % buttons.length]?.focus();
   }
-}
-
-export function placePopover(menu: HTMLElement, anchor: HTMLElement): void {
-  const anchorBox = anchor.getBoundingClientRect();
-  const fitsBelow = anchorBox.bottom + ANCHOR_GAP + menu.offsetHeight + VIEWPORT_MARGIN <= window.innerHeight;
-  const top = fitsBelow ? anchorBox.bottom + ANCHOR_GAP : anchorBox.top - ANCHOR_GAP - menu.offsetHeight;
-  const left = Math.min(anchorBox.left, window.innerWidth - menu.offsetWidth - VIEWPORT_MARGIN);
-  menu.style.top = `${Math.max(VIEWPORT_MARGIN, top)}px`;
-  menu.style.left = `${Math.max(VIEWPORT_MARGIN, left)}px`;
 }

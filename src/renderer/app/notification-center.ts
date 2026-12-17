@@ -2,7 +2,7 @@ import { devaim } from '#renderer/shared/api.ts';
 import { buildButton, buildMutedText, h, setAttributeText, setChildren, setText } from '#renderer/shared/dom.ts';
 import { formatRelativeTime } from '#renderer/shared/format.ts';
 import { buildIcon } from '#renderer/shared/icons.ts';
-import { placePopover } from '#renderer/shared/menu.ts';
+import { placePopover } from '#renderer/shared/ui/popover.ts';
 import { type AppNotification, NOTIFICATION_LIMIT, type NotificationKind } from '#shared/contract';
 import { text } from '#shared/i18n/text.ts';
 

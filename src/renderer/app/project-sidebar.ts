@@ -2,7 +2,7 @@ import { buildPill, h, setAttributeText, setChildren } from '#renderer/shared/do
 import { formatIssueReference } from '#renderer/shared/format.ts';
 import { type IconName, buildIcon } from '#renderer/shared/icons.ts';
 import { readStoredValue, storeValue } from '#renderer/shared/local-preferences.ts';
-import { type MenuItem, openMenu } from '#renderer/shared/menu.ts';
+import { buildMenuButton } from '#renderer/shared/menu.ts';
 import type { Project, ProjectFolder, ProjectTypeLabels } from '#shared/contract';
 import { type FolderNode, type FolderTree, buildFolderTree, collectDescendantIds, listFolderPathIds } from '#shared/folder-tree.ts';
 import { type Text, text } from '#shared/i18n/text.ts';
@@ -315,24 +315,6 @@ function buildFolderFocusKey(folderId: string): string {
 
 function buildIconButton(icon: IconName, label: Text | string, onClick: () => void): HTMLButtonElement {
   return h('button', { class: 'icon-button', type: 'button', title: label, 'aria-label': label, onClick }, buildIcon(icon));
-}
-
-function buildMenuButton(label: Text | string, isDisabled: boolean, items: MenuItem[]): HTMLButtonElement {
-  const button = h(
-    'button',
-    {
-      class: 'row-menu-button',
-      type: 'button',
-      title: label,
-      'aria-label': label,
-      'aria-haspopup': 'menu',
-      'aria-expanded': 'false',
-      disabled: isDisabled,
-      onClick: () => openMenu(button, items),
-    },
-    buildIcon('more'),
-  );
-  return button;
 }
 
 function containsProject(node: FolderTree, projectId: string | null): boolean {

@@ -1,14 +1,18 @@
+import { userEvent } from '@testing-library/user-event';
+import { screen } from '@testing-library/vue';
 import { describe, expect, it } from 'vitest';
-import { type Component, h as vueH } from 'vue';
+import { type Component, nextTick, h as vueH } from 'vue';
 import { UserFacingError } from '#shared/errors.ts';
 import { type Text, rawText, text } from '#shared/i18n/text.ts';
 import { renderComponent } from '#test-support/render-component.ts';
 import BaseButton from './BaseButton.vue';
 import BaseCard from './BaseCard.vue';
+import BaseDialog from './BaseDialog.vue';
 import BaseErrorMessage from './BaseErrorMessage.vue';
 import BaseIcon from './BaseIcon.vue';
 import BaseIconButton from './BaseIconButton.vue';
 import BaseLinkButton from './BaseLinkButton.vue';
+import BaseMenu from './BaseMenu.vue';
 import BasePill from './BasePill.vue';
 import BaseSectionedLayout from './BaseSectionedLayout.vue';
 import BaseSplitPanes from './BaseSplitPanes.vue';
@@ -19,6 +23,7 @@ import BaseViewHeader from './BaseViewHeader.vue';
 import type { ButtonSize, ButtonVariant } from './buttons.ts';
 import { ICONS, type IconName } from './icons.ts';
 import type { ViewPart } from './layouts.ts';
+import type { MenuItem } from './overlays.ts';
 import type { Tone } from './tones.ts';
 
 // The legacy builders read the window language when they load. A screen keeps its look when it moves to Vue only if
@@ -29,6 +34,8 @@ const { buildIcon } = await import('../icons.ts');
 const { createSplitPanes } = await import('../split-panes.ts');
 const { createTabGroup } = await import('../tab-group.ts');
 const { createSectionedView } = await import('../sectioned-view.ts');
+const { openModal } = await import('../modal.ts');
+const { buildMenuButton, openMenu } = await import('../menu.ts');
 
 describe('the Base components draw the markup of the legacy builders', () => {
   it.each<{ variant: ButtonVariant; size: ButtonSize; type: 'button' | 'submit'; title?: Text; ariaLabel?: Text; disabled?: boolean }>([
@@ -228,6 +235,77 @@ describe('the Base components draw the look of the legacy builders, with the acc
 
     expect(describeMarkup(vue, withoutWiring)).toEqual(describeMarkup(legacy, withoutWiring));
   });
+
+  const MENU_LABEL = text('projects.sidebar.actionsLabel', { name: 'Releases' });
+  const MENU_ITEMS: Array<MenuItem<'rename' | 'delete'>> = [
+    { id: 'rename', label: text('projects.sidebar.rename') },
+    { id: 'delete', label: text('projects.sidebar.deleteFolder'), isDanger: true },
+  ];
+  const LEGACY_MENU_ITEMS = MENU_ITEMS.map(({ label, isDanger }) => ({ label, isDanger, onSelect: () => undefined }));
+  const withoutIds = (name: string, value: string) => (['id', 'aria-controls', 'aria-labelledby'].includes(name) ? null : value);
+
+  it.each([false, true])('BaseMenu: the row menu button of buildMenuButton(), with an id; disabled: %s', (disabled) => {
+    const legacy = buildMenuButton(MENU_LABEL, disabled, LEGACY_MENU_ITEMS);
+
+    const vue = drawComponent(BaseMenu, { label: MENU_LABEL, items: MENU_ITEMS }, disabled ? { disabled } : {});
+
+    expect(describeMarkup(vue, withoutIds)).toEqual(describeMarkup(legacy, withoutIds));
+  });
+
+  it('BaseMenu: the menu of openMenu(), named by its button', async () => {
+    const anchor = document.body.appendChild(buildMenuButton(MENU_LABEL, false, LEGACY_MENU_ITEMS));
+    openMenu(anchor, LEGACY_MENU_ITEMS);
+    const legacy = screen.getByRole('menu');
+    const legacyMarkup = describeMarkup(legacy, withoutIds);
+    legacy.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    anchor.remove();
+
+    await userEvent.click(drawComponent(BaseMenu, { label: MENU_LABEL, items: MENU_ITEMS }));
+
+    const vue = screen.getByRole('menu', { name: 'Actions for Releases' });
+    expect(describeMarkup(vue, withoutIds)).toEqual(legacyMarkup);
+  });
+
+  it.each([
+    { isForm: true, tag: 'form' as const },
+    { isForm: false, tag: 'div' as const },
+  ])(
+    'BaseDialog: the dialog of openModal(), its content in a $tag, named by its title instead of a copy of it',
+    async ({ isForm, tag }) => {
+      const title = text('projects.moveProject.title');
+      void openModal<true>(
+        title,
+        () =>
+          h(
+            tag,
+            { class: 'dialog-form' },
+            h('h2', { class: 'dialog-title' }, title),
+            h('p', { id: 'move-summary' }, 'The project moves to another repository.'),
+            h(
+              'div',
+              { class: 'dialog-footer' },
+              buildButton(text('common.cancel'), () => undefined, { variant: 'quiet', size: 'regular' }),
+            ),
+          ),
+        { size: 'narrow', describedBy: ['move-summary'] },
+      );
+      const withoutNaming = (name: string, value: string) => (['id', 'aria-label', 'aria-labelledby'].includes(name) ? null : value);
+      const legacy = screen.getByRole<HTMLDialogElement>('dialog', { name: 'Move project' });
+      const legacyMarkup = describeMarkup(legacy, withoutNaming);
+      legacy.close();
+
+      renderComponent(BaseDialog, {
+        props: { title, open: true, size: 'narrow', describedBy: ['move-summary'], isForm },
+        slots: {
+          default: () => vueH('p', { id: 'move-summary' }, 'The project moves to another repository.'),
+          footer: () => vueH(BaseButton, { label: text('common.cancel'), variant: 'quiet', size: 'regular' }),
+        },
+      });
+      await nextTick();
+
+      expect(describeMarkup(screen.getByRole('dialog', { name: 'Move project' }), withoutNaming)).toEqual(legacyMarkup);
+    },
+  );
 });
 
 function drawComponent(

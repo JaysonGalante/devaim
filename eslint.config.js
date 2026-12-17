@@ -115,6 +115,15 @@ const SHARED_UI_PATTERN_CLASSES = [
   'settings-nav',
   'settings-nav-item',
   'settings-content',
+  'dialog',
+  'dialog-wide',
+  'dialog-narrow',
+  'dialog-form',
+  'dialog-title',
+  'dialog-footer',
+  'menu',
+  'menu-item',
+  'row-menu-button',
 ];
 
 export default tseslint.config(
@@ -275,6 +284,7 @@ export default tseslint.config(
             'Use a control of shared/ui in a BaseField or a BaseInlineField: BaseTextInput, BaseTextarea, BaseSelect, BaseCheckbox, BaseRadioGroup or BaseSwitch, or add the control to shared/ui.',
         },
         { element: ['fieldset', 'legend'], message: 'Use BaseFieldset or BaseRadioGroup from shared/ui.' },
+        { element: ['dialog'], message: 'Use BaseDialog from shared/ui.' },
       ],
       'vue/no-restricted-static-attribute': [
         'error',
@@ -282,6 +292,16 @@ export default tseslint.config(
         { key: 'role', value: 'alert', message: 'Use BaseErrorMessage or BaseBanner from shared/ui.' },
         { key: 'role', value: 'switch', message: 'Use BaseSwitch from shared/ui.' },
         ...['tablist', 'tab', 'tabpanel'].map((role) => ({ key: 'role', value: role, message: 'Use BaseTabs from shared/ui.' })),
+        ...['dialog', 'alertdialog'].map((role) => ({
+          key: 'role',
+          value: role,
+          message: 'Use BaseDialog from shared/ui, or add the dialog to shared/ui, such as a panel that is not modal.',
+        })),
+        ...['menu', 'menubar', 'menuitem', 'menuitemcheckbox', 'menuitemradio'].map((role) => ({
+          key: 'role',
+          value: role,
+          message: 'Use BaseMenu from shared/ui, or add the menu to shared/ui.',
+        })),
         ...['checkbox', 'radio', 'radiogroup', 'textbox'].map((role) => ({
           key: 'role',
           value: role,
