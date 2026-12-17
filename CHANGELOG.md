@@ -4,6 +4,8 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-17
+
 ### Changed
 
 - The built-in review `fresh-review` of feature projects is now one of devaim's own skills, like the fundamentals: devaim ships it in the app and keeps it up to date from the `skills/` folder of its repository, so it no longer needs Claude Code and its `review-tools` plugin, and it shows **Found** in **Settings → Skills**. It works with any model: its reviewers run as subagents of the agent, and it reads the repository's `AGENTS.md` as well as its `CLAUDE.md`. Turning it off still works as before.
@@ -115,6 +117,7 @@ First release.
 - Help pages with walkthroughs and screenshots, in the app and in `docs/help`.
 - A macOS DMG for Apple silicon. It is not signed or notarized yet.
 
+[0.6.0]: ../../releases/tag/v0.6.0
 [0.5.0]: ../../releases/tag/v0.5.0
 [0.4.0]: ../../releases/tag/v0.4.0
 [0.3.0]: ../../releases/tag/v0.3.0
