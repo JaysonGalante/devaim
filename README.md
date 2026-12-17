@@ -107,9 +107,10 @@ src/
       infrastructure/  thin adapters calling window.devaim and subscribing to main-process events
       ui/              *View.vue route/panel containers and presentational *.vue components
     shared/
-      ui/              the design system, in SCSS: tokens.scss (type, space, radii, elevation, layers,
-                       focus ring, targets, motion), themes.scss (the dark and light colors), base.scss
-                       (element defaults), and the accessible primitives (Base*) built on them
+      ui/              the design system: tokens.scss (type, space, radii, elevation, layers, focus ring,
+                       targets, motion), themes.scss (the dark and light colors), base.scss (element
+                       defaults), patterns.scss (the styles of the recurring patterns, one _*.scss partial
+                       each), and the accessible Base* components drawn with them, exported from index.ts
       widgets/         third-party DOM wrappers (xterm, Milkdown) mounted/disposed via lifecycle hooks
       i18n/            useText() and <AppText>: the only Vue code that turns a text key into words,
                        in the window language
@@ -150,6 +151,28 @@ Pinia stores never duplicate server state: they hold IDs and UI state, expose `r
 - **Wordings**: a template passes text keys, never words. `<AppText :text="text('the.key')" />` shows a text; it renders no element, so attributes go on its parent. For an attribute such as `aria-label`, call `const render = useText()` in the script and bind `:aria-label="render(text('the.key'))"` (not `renderText`: the architecture test reads that name as text rendering outside the brick). Data, such as a brand name, is `rawText('GitHub')`. `vue/no-bare-strings-in-template` refuses letters in the content of a template, in its text attributes (`title`, `aria-label`, `placeholder`, `label`, `alt`…) and in the `text` of `<AppText>`. Symbols such as ✓ or → stay allowed.
 - **No hand-built DOM**: no `document.createElement`, `innerHTML`, or `v-html` outside `src/renderer/shared/widgets/` (where third-party widgets like xterm and Milkdown live and sanitize Markdown with DOMPurify).
 - **Styles and accessibility**: use design-token CSS variables inside `<style scoped>` (no global selectors outside `shared/ui`); every interactive element needs a semantic role and accessible name, verified with Testing Library queries by role and `axe-core`.
+
+#### Design system (`shared/ui`)
+
+A screen builds its recurring patterns from the `Base*` components of `src/renderer/shared/ui/index.ts`. Each takes its texts as keys, and is tested by role, with axe-core, and against the markup of the legacy builder it replaces.
+
+| Need                                                                     | Component                                                                                                                                                             |
+| ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A button, with a variant (`primary`, `quiet`, `danger-quiet`) and a size | `BaseButton`: `isBusy` keeps it focused but unavailable while its action runs. `ariaLabel` gives a longer name in a list; it holds the label, words in the same order |
+| An icon alone in a button                                                | `BaseIconButton`: its label is its name and its tooltip                                                                                                               |
+| An action that reads as a link                                           | `BaseLinkButton`: a link with `href`, a button without                                                                                                                |
+| An icon next to a text                                                   | `BaseIcon`, with its shapes in `icons.ts`                                                                                                                             |
+| A short state or kind                                                    | `BasePill`, with a `tone`                                                                                                                                             |
+| A message across a panel, and its actions                                | `BaseBanner`: `info` and `warning` are a status, `danger` an alert                                                                                                    |
+| A status line, shown or for screen readers only                          | `BaseStatusMessage`                                                                                                                                                   |
+| An error in the user's words: a text or a thrown error                   | `BaseErrorMessage`                                                                                                                                                    |
+| A list or a panel with nothing yet                                       | `BaseEmptyState`                                                                                                                                                      |
+| Content loaded from the main process                                     | `BaseAsyncContent`, with the `isPending` and `error` of its query                                                                                                     |
+
+- The components draw the classes of `patterns.scss`, which the screens not moved to Vue yet share, so a screen keeps its look when it moves. A new pattern adds its partial to `patterns.scss`, written with the tokens.
+- A screen that needs a variant a component lacks adds it to the component, with its tests, rather than rebuilding the pattern.
+- The live regions stay in the page while they have nothing to say, so a screen reader announces the next message: `BaseBanner` keeps an empty region that takes no room, `BaseStatusMessage` stays empty, and `BaseErrorMessage` stays hidden. Keep them mounted, and pass `null`.
+- Lint refuses, in every Vue file outside `shared/ui` (`shared/widgets` included), what these components already do: `<svg>`, `role="status"` or `"alert"` (a role written with `:role` too), and the classes of the patterns (`button` and its variants, `icon-button`, `link-button`, `icon`, `pill`, the banners, `empty-state`, `form-error`). Every `<button>` states its `type`. An import of `shared/ui` goes through its `index.ts`.
 
 #### How to add a screen
 

@@ -1,0 +1,5 @@
+// The styles of the recurring patterns of the window, written with the tokens. The Base components and the screens
+// not moved to Vue yet share them, so a screen keeps its look when it moves. Loaded after base.scss, before styles.scss.
+@use 'actions';
+@use 'pills';
+@use 'messages';

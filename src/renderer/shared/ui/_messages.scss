@@ -1,0 +1,59 @@
+// Text and messages, drawn by BaseBanner, BaseStatusMessage, BaseErrorMessage, BaseEmptyState and BaseAsyncContent,
+// and by the screens not moved to Vue yet.
+.muted {
+  color: var(--text-muted);
+}
+
+// A banner spans its panel. .banner tells (a status), .banner-danger warns of a failure (an alert),
+// and .banner-inline is the warning box that sits in the flow.
+// BaseBanner keeps its live region in the page while it shows no banner, so a screen reader announces the next
+// message. Empty, the region leaves the flow: it takes no room and adds no gap, and stays in the accessibility tree.
+.banner-region:empty {
+  position: absolute;
+}
+
+.banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2-5);
+  padding: var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--border);
+  background: var(--accent-soft);
+}
+
+.banner-danger {
+  background: color-mix(in srgb, var(--danger) 14%, transparent);
+}
+
+.empty-state {
+  padding: var(--space-6);
+  color: var(--text-muted);
+  text-align: center;
+}
+
+// A field hint turns into an error when what it describes fails, as the download status of Settings → About does.
+// Drop .field-hint.form-error once the field hints move here too (#147, form fields).
+.form-error,
+.field-hint.form-error {
+  color: var(--danger);
+}
+
+// A card turns into the warning box too, as the free models switch of Settings → Model providers does.
+// Drop .card.banner-inline once the cards move here too (#147, cards), as long as they come first.
+.banner-inline,
+.card.banner-inline {
+  border: 1px solid color-mix(in srgb, var(--warning) 40%, transparent);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--warning) 10%, transparent);
+}
+
+// Read by screen readers only: a live announcement, or the end of a name that the screen shows in another way.
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

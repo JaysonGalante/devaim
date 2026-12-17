@@ -2,9 +2,11 @@ import { type Text, isText, text } from '#shared/i18n/text.ts';
 import { formatError } from './format.ts';
 import { trackLatestCall } from './latest-call.ts';
 import { renderText } from './render-text.ts';
+import type { Tone } from './ui/tones.ts';
+
+export type { Tone } from './ui/tones.ts';
 
 export type Child = Node | Text | string | number | null | undefined | false | Child[];
-export type Tone = 'success' | 'warning' | 'danger' | 'accent' | 'neutral';
 
 type Props = Record<string, unknown>;
 

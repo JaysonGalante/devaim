@@ -37,15 +37,44 @@ const ALL_RENDERER_AND_SHARED_ELEMENTS = [
   'shared-core',
 ];
 
-const RENDERER_ELEMENTS_OUTSIDE_I18N = [
+const RENDERER_ELEMENTS = [
   'renderer-app',
   'shared-ui',
   'shared-widgets',
+  'shared-i18n',
   'context',
   'context-domain',
   'context-application',
   'context-infrastructure',
   'context-ui',
+];
+
+// Code outside a shared module of the window imports it through its index.ts only.
+function importThroughIndex(element, category, folder) {
+  return {
+    from: { element: { types: RENDERER_ELEMENTS.filter((type) => type !== element) }, file: { categories: { noneOf: ['test'] } } },
+    disallow: { to: { element: { type: element }, file: { categories: { noneOf: [category] } } } },
+    message: `Import src/renderer/shared/${folder}/ through its index.ts.`,
+  };
+}
+
+// The classes of the patterns that shared/ui draws: a screen uses the Base components instead. The tone-* classes stay
+// open: a screen tints its own markers with --tone.
+const SHARED_UI_PATTERN_CLASSES = [
+  'button',
+  'button-primary',
+  'button-quiet',
+  'button-danger-quiet',
+  'button-small',
+  'icon-button',
+  'link-button',
+  'icon',
+  'pill',
+  'banner',
+  'banner-danger',
+  'banner-inline',
+  'empty-state',
+  'form-error',
 ];
 
 export default tseslint.config(
@@ -137,6 +166,8 @@ export default tseslint.config(
         },
       ],
       'vue/define-props-declaration': ['error', 'type-based'],
+      // A type-based optional prop is undefined when absent, and typescript-eslint refuses a default of undefined.
+      'vue/require-default-prop': 'off',
       'vue/define-emits-declaration': ['error', 'type-based'],
       'vue/component-name-in-template-casing': ['error', 'PascalCase'],
       'vue/multi-word-component-names': 'error',
@@ -182,6 +213,39 @@ export default tseslint.config(
     },
   },
 
+  // Every Vue file outside shared/ui, shared/widgets included, draws the patterns with the Base components: it does not
+  // rebuild them with their classes, an <svg> icon, or a status or alert role. Its own buttons state their type.
+  {
+    files: ['src/renderer/**/*.vue'],
+    rules: {
+      'vue/html-button-has-type': 'error',
+    },
+  },
+
+  {
+    files: ['src/renderer/**/*.vue'],
+    ignores: ['src/renderer/shared/ui/**'],
+    rules: {
+      'vue/no-restricted-html-elements': [
+        'error',
+        { element: ['svg'], message: 'Use BaseIcon from shared/ui, with the icon added to shared/ui/icons.ts.' },
+      ],
+      'vue/no-restricted-static-attribute': [
+        'error',
+        { key: 'role', value: 'status', message: 'Use BaseStatusMessage or BaseBanner from shared/ui.' },
+        { key: 'role', value: 'alert', message: 'Use BaseErrorMessage or BaseBanner from shared/ui.' },
+      ],
+      'vue/no-restricted-v-bind': [
+        'error',
+        {
+          argument: 'role',
+          message: 'Write the role as it is. A status or an alert comes from shared/ui: BaseStatusMessage, BaseErrorMessage or BaseBanner.',
+        },
+      ],
+      'vue/no-restricted-class': ['error', ...SHARED_UI_PATTERN_CLASSES],
+    },
+  },
+
   {
     files: ['src/renderer/**/*.{ts,vue}'],
     plugins: {
@@ -211,6 +275,7 @@ export default tseslint.config(
         { pattern: 'src/renderer/main.ts', category: 'renderer-root' },
         { pattern: 'src/renderer/*/index.ts', capture: ['context'], category: 'context-api' },
         { pattern: 'src/renderer/shared/i18n/index.ts', category: 'shared-i18n-api' },
+        { pattern: 'src/renderer/shared/ui/index.ts', category: 'shared-ui-api' },
         { pattern: 'src/shared/i18n/render-text.ts', category: 'text-renderer' },
         { pattern: 'src/renderer/*/ui/**/*View.vue', capture: ['context'], category: 'context-view' },
         { pattern: '**/*.unit.test.ts', category: 'test' },
@@ -393,13 +458,13 @@ export default tseslint.config(
               },
               message: 'Design-system components in shared/ui must not import Pinia or Vue Query.',
             },
+            importThroughIndex('shared-i18n', 'shared-i18n-api', 'i18n'),
+            importThroughIndex('shared-ui', 'shared-ui-api', 'ui'),
             {
-              from: { element: { types: RENDERER_ELEMENTS_OUTSIDE_I18N }, file: { categories: { noneOf: ['test'] } } },
-              disallow: { to: { element: { type: 'shared-i18n' }, file: { categories: { noneOf: ['shared-i18n-api'] } } } },
-              message: 'Import src/renderer/shared/i18n/ through its index.ts.',
-            },
-            {
-              from: { element: { types: RENDERER_ELEMENTS_OUTSIDE_I18N }, file: { categories: { noneOf: ['test'] } } },
+              from: {
+                element: { types: RENDERER_ELEMENTS.filter((type) => type !== 'shared-i18n') },
+                file: { categories: { noneOf: ['test'] } },
+              },
               disallow: { to: { file: { categories: 'text-renderer' } } },
               message: 'Only src/renderer/shared/i18n/ renders texts in the window: use <AppText> or useText().',
             },

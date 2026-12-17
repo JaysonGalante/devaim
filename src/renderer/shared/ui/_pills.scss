@@ -1,0 +1,43 @@
+// Pills, drawn by BasePill and by the screens not moved to Vue yet: a short state or kind, tinted by its tone.
+.pill {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--space-px) var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--bg-hover);
+  color: var(--text-muted);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  white-space: nowrap;
+}
+
+// A tone sets --tone by meaning. Any element can read it; the screens tint their chips and markers with it.
+.tone-success {
+  --tone: var(--success);
+}
+
+.tone-warning {
+  --tone: var(--warning);
+}
+
+.tone-danger {
+  --tone: var(--danger);
+}
+
+.tone-accent {
+  --tone: var(--accent-hover);
+}
+
+.pill:is(.tone-success, .tone-warning, .tone-danger, .tone-accent, .tone-neutral) {
+  background: color-mix(in srgb, var(--tone) 18%, transparent);
+  color: color-mix(in srgb, var(--tone) 60%, var(--text-strong));
+}
+
+.tone-neutral {
+  --tone: var(--text-muted);
+}
+
+.pill.tone-neutral {
+  background: var(--bg-hover);
+  color: var(--text-muted);
+}
