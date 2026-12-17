@@ -9,6 +9,7 @@ import BaseIcon from './BaseIcon.vue';
 import BaseIconButton from './BaseIconButton.vue';
 import BaseLinkButton from './BaseLinkButton.vue';
 import BasePill from './BasePill.vue';
+import BaseSwitch from './BaseSwitch.vue';
 import type { ButtonSize, ButtonVariant } from './buttons.ts';
 import { ICONS, type IconName } from './icons.ts';
 import type { Tone } from './tones.ts';
@@ -16,7 +17,7 @@ import type { Tone } from './tones.ts';
 // The legacy builders read the window language when they load. A screen keeps its look when it moves to Vue only if
 // the Base components draw the markup that the builders draw: this file goes when the builders go (#133, step 5).
 Object.assign(window, { devaim: { appLanguage: 'en' } });
-const { buildButton, buildErrorText, buildPill, h } = await import('../dom.ts');
+const { buildButton, buildErrorText, buildPill, buildSwitch, h } = await import('../dom.ts');
 const { buildIcon } = await import('../icons.ts');
 
 describe('the Base components draw the markup of the legacy builders', () => {
@@ -85,6 +86,20 @@ describe('the Base components draw the markup of the legacy builders', () => {
   });
 });
 
+describe('the Base components draw the look of the legacy builders, with the accessibility wiring they add', () => {
+  it('BaseSwitch: the switch card of buildSwitch(), its hint describing the switch instead of naming it', () => {
+    const label = text('settings.providers.freeModels');
+    const hint = text('settings.providers.freeModelsHint');
+    const legacy = buildSwitch({ id: 'free-models', label, hint, checked: true, onChange: () => undefined });
+    const withoutWiring = (name: string, value: string) =>
+      ['id', 'aria-hidden', 'aria-describedby'].includes(name) ? null : name === 'for' ? 'the switch' : value;
+
+    const vue = drawComponent(BaseSwitch, { label, hint, modelValue: true });
+
+    expect(describeMarkup(vue, withoutWiring)).toEqual(describeMarkup(legacy, withoutWiring));
+  });
+});
+
 function drawComponent(component: Component, props: Record<string, unknown>, attrs: Record<string, unknown> = {}): Element {
   const { container } = renderComponent(component, { props, attrs });
   const element = container.firstElementChild;
@@ -94,12 +109,17 @@ function drawComponent(component: Component, props: Record<string, unknown>, att
 
 type Markup = string | { tag: string; attributes: Record<string, string>; children: Markup[] };
 
-function describeMarkup(node: Node): Markup | null {
+// normalize rewrites an attribute value, or drops the attribute when it returns null.
+function describeMarkup(node: Node, normalize: (name: string, value: string) => string | null = (_, value) => value): Markup | null {
   if (node.nodeType === Node.TEXT_NODE) return node.textContent === '' ? null : node.textContent;
   if (!(node instanceof Element)) return null;
+  const attributes = [...node.attributes].flatMap(({ name, value }): Array<[string, string]> => {
+    const normalized = normalize(name.toLowerCase(), value);
+    return normalized === null ? [] : [[name.toLowerCase(), normalized]];
+  });
   return {
     tag: node.tagName.toLowerCase(),
-    attributes: Object.fromEntries([...node.attributes].map(({ name, value }): [string, string] => [name.toLowerCase(), value]).sort()),
-    children: [...node.childNodes].map(describeMarkup).filter((child): child is Markup => child !== null),
+    attributes: Object.fromEntries(attributes.sort()),
+    children: [...node.childNodes].map((child) => describeMarkup(child, normalize)).filter((child): child is Markup => child !== null),
   };
 }

@@ -75,6 +75,22 @@ const SHARED_UI_PATTERN_CLASSES = [
   'banner-inline',
   'empty-state',
   'form-error',
+  'field',
+  'field-label',
+  'field-hint',
+  'field-inline',
+  'field-inline-label',
+  'input',
+  'input-narrow',
+  'select',
+  'select-narrow',
+  'textarea',
+  'radio-row',
+  'radio-option',
+  'checkbox-option',
+  'switch',
+  'switch-row',
+  'form-actions',
 ];
 
 export default tseslint.config(
@@ -229,11 +245,24 @@ export default tseslint.config(
       'vue/no-restricted-html-elements': [
         'error',
         { element: ['svg'], message: 'Use BaseIcon from shared/ui, with the icon added to shared/ui/icons.ts.' },
+        {
+          element: ['input', 'select', 'textarea'],
+          message:
+            'Use a control of shared/ui in a BaseField or a BaseInlineField: BaseTextInput, BaseTextarea, BaseSelect, BaseCheckbox, BaseRadioGroup or BaseSwitch, or add the control to shared/ui.',
+        },
+        { element: ['fieldset', 'legend'], message: 'Use BaseFieldset or BaseRadioGroup from shared/ui.' },
       ],
       'vue/no-restricted-static-attribute': [
         'error',
         { key: 'role', value: 'status', message: 'Use BaseStatusMessage or BaseBanner from shared/ui.' },
         { key: 'role', value: 'alert', message: 'Use BaseErrorMessage or BaseBanner from shared/ui.' },
+        { key: 'role', value: 'switch', message: 'Use BaseSwitch from shared/ui.' },
+        ...['checkbox', 'radio', 'radiogroup', 'textbox'].map((role) => ({
+          key: 'role',
+          value: role,
+          message:
+            'Use the native control of shared/ui: BaseCheckbox, BaseRadioGroup, BaseTextInput or BaseTextarea, or add the control to shared/ui.',
+        })),
       ],
       'vue/no-restricted-v-bind': [
         'error',

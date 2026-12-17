@@ -12,6 +12,11 @@
   position: absolute;
 }
 
+// A polite error of BaseErrorMessage stays in the page while empty, out of the flow, like the banner region.
+.live-region:empty {
+  position: absolute;
+}
+
 .banner {
   display: flex;
   flex-wrap: wrap;
@@ -33,7 +38,7 @@
 }
 
 // A field hint turns into an error when what it describes fails, as the download status of Settings → About does.
-// Drop .field-hint.form-error once the field hints move here too (#147, form fields).
+// _fields.scss comes after this file, so the error names the hint to win over it.
 .form-error,
 .field-hint.form-error {
   color: var(--danger);
@@ -56,4 +61,11 @@
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+// Code, paths and branch names. It comes after the other patterns and before _fields.scss, as it did in styles.scss:
+// .input resets the font, so an .input.mono keeps the font of the window.
+.mono {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-sm);
 }
