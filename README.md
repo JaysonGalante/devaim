@@ -107,7 +107,9 @@ src/
       infrastructure/  thin adapters calling window.devaim and subscribing to main-process events
       ui/              *View.vue route/panel containers and presentational *.vue components
     shared/
-      ui/              accessible design-system primitives (Base*) built on design tokens
+      ui/              the design system, in SCSS: tokens.scss (type, space, radii, elevation, layers,
+                       focus ring, targets, motion), themes.scss (the dark and light colors), base.scss
+                       (element defaults), and the accessible primitives (Base*) built on them
       widgets/         third-party DOM wrappers (xterm, Milkdown) mounted/disposed via lifecycle hooks
       i18n/            Vue i18n wrapper turning text keys into rendered words
 ```

@@ -130,6 +130,7 @@ export default tseslint.config(
       'vue/component-name-in-template-casing': ['error', 'PascalCase'],
       'vue/multi-word-component-names': 'error',
       'vue/enforce-style-attribute': ['error', { allow: ['scoped'] }],
+      'vue/block-lang': ['error', { style: { lang: 'scss' } }],
       'vue/no-v-html': 'error',
     },
   },

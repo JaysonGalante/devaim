@@ -16,6 +16,7 @@ declare module '*.svg' {
 }
 
 declare module '*.css';
+declare module '*.scss';
 
 // Keeps typescript-eslint's projectService aware of .vue imports while vue-tsc resolves real SFC types.
 declare module '*.vue' {

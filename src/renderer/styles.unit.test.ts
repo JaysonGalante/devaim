@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { computeContrast } from '#e2e-support/contrast.ts';
 import { type Palette, type PaletteName, parseStylesheetPalettes } from '#test-support/stylesheet-palettes.ts';
+import {
+  type StylesheetDeclaration,
+  listInlineCustomProperties,
+  listWindowCssFiles,
+  listWindowStylesheetDeclarations,
+} from '#test-support/window-stylesheets.ts';
 
 type Rgba = [number, number, number, number];
 
@@ -67,12 +73,36 @@ const CONTRAST_RULES: Array<{ foregrounds: Color[]; backgrounds: Color[]; minimu
   },
   { foregrounds: tokens('--terminal-black', '--terminal-white'), backgrounds: tokens('--bg'), minimum: TEXT_CONTRAST, palettes: ['light'] },
   { foregrounds: tokens('--accent'), backgrounds: SURFACES, minimum: NON_TEXT_CONTRAST },
+  { foregrounds: tokens('--focus-ring-color'), backgrounds: [...SURFACES, ...SELECTED_ROWS], minimum: NON_TEXT_CONTRAST },
   { foregrounds: tokens('--border-input'), backgrounds: tokens('--bg', '--bg-elevated'), minimum: NON_TEXT_CONTRAST },
   { foregrounds: tokens(...TYPE_COLORS), backgrounds: tokens('--bg', '--bg-sidebar', '--bg-elevated'), minimum: NON_TEXT_CONTRAST },
   { foregrounds: tokens('--switch-knob'), backgrounds: tokens('--switch-track', '--accent'), minimum: NON_TEXT_CONTRAST },
 ];
 
+const THEMES_FILE = 'src/renderer/shared/ui/themes.scss';
+const TOKEN_FILES = new Set([THEMES_FILE, 'src/renderer/shared/ui/tokens.scss']);
+// The screen styles still written with raw sizes, and how many raw values: each area moved onto the tokens lowers its count (#110).
+const LEGACY_RAW_SIZE_COUNTS = new Map([['src/renderer/styles.scss', 381]]);
+const RAW_COLOR = /#[\da-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(/i;
+const RAW_LENGTH = /(?<![\w.#-])-?(?:\d+\.?\d*|\.\d+)(?:[a-z]+|%)(?![\w-])/gi;
+const RAW_NUMBER = /(?<![\w.#-])-?(?:\d+\.?\d*|\.\d+)(?:[a-z]+|%)?/gi;
+const RAW_DURATION = /(?<![\w.#-])(?:\d+\.?\d*|\.\d+)m?s(?![\w-])/gi;
+const RAW_FONT_FAMILY = /(?<![\w-])(?!(?:inherit|initial|unset|revert)\b)[a-z][\w-]*/gi;
+const SCALED_PROPERTIES = [
+  {
+    property:
+      /^(?:font-size|letter-spacing|(?:padding|margin)(?:-[a-z-]+)?|(?:row-|column-)?gap|border(?:-[a-z]+)*-radius|box-shadow|outline(?:-width|-offset)?)$/,
+    rawValue: RAW_LENGTH,
+  },
+  { property: /^(?:font|font-weight|line-height|z-index)$/, rawValue: RAW_NUMBER },
+  { property: /^font-family$/, rawValue: RAW_FONT_FAMILY },
+  { property: /^(?:transition|animation)(?:-duration|-delay)?$/, rawValue: RAW_DURATION },
+];
+const TARGET_SIZE_TOKEN = /^--(?:target-size|control-height|icon-button-size)/;
+const MINIMUM_TARGET_SIZE = 24;
+
 const PALETTES = parseStylesheetPalettes();
+const DECLARATIONS = listWindowStylesheetDeclarations();
 
 describe('the colors of the stylesheet', () => {
   it.each(
@@ -88,6 +118,77 @@ describe('the colors of the stylesheet', () => {
   });
 });
 
+describe('the stylesheets of the window', () => {
+  it('are written in SCSS', () => {
+    expect(listWindowCssFiles()).toEqual([]);
+  });
+
+  it('write raw colors in the theme palettes only', () => {
+    const rawColors = DECLARATIONS.filter(({ file, value }) => file !== THEMES_FILE && RAW_COLOR.test(neutralizeTokensAndStrings(value)));
+
+    expect(rawColors.map(describeDeclaration)).toEqual([]);
+  });
+
+  it('take their type, space, radii, shadows, layers, focus rings and durations from the tokens', () => {
+    const rawSizes = DECLARATIONS.filter(({ file }) => !TOKEN_FILES.has(file) && !LEGACY_RAW_SIZE_COUNTS.has(file)).filter(
+      (declaration) => findRawSizes(declaration).length > 0,
+    );
+
+    expect(rawSizes.map(describeDeclaration)).toEqual([]);
+  });
+
+  it('keep the raw sizes of the screens not moved onto the tokens yet at their known count, never more', () => {
+    const counts = [...LEGACY_RAW_SIZE_COUNTS.keys()].map((file) => [
+      file,
+      DECLARATIONS.filter((declaration) => declaration.file === file).flatMap(findRawSizes).length,
+    ]);
+
+    expect(Object.fromEntries(counts)).toEqual(Object.fromEntries(LEGACY_RAW_SIZE_COUNTS));
+  });
+
+  it('use only the custom properties that a stylesheet or the window code sets', () => {
+    const known = new Set([...DECLARATIONS.map(({ property }) => property), ...listInlineCustomProperties()]);
+
+    const unknown = DECLARATIONS.flatMap((declaration) =>
+      [...declaration.value.matchAll(/var\(\s*(--[\w-]+)/g)]
+        .map(([, name = '']) => name)
+        .filter((name) => !known.has(name))
+        .map((name) => `${describeDeclaration(declaration)} (${name})`),
+    );
+
+    expect(unknown).toEqual([]);
+  });
+});
+
+describe('the tokens', () => {
+  it('keep every target and control size at 24 × 24 px or more, as WCAG 2.2 asks', () => {
+    const sizes = DECLARATIONS.filter(({ file, property }) => TOKEN_FILES.has(file) && TARGET_SIZE_TOKEN.test(property));
+
+    const tooSmall = sizes.filter(({ value }) => !value.endsWith('px') || parseFloat(value) < MINIMUM_TARGET_SIZE);
+
+    expect({ hasSizes: sizes.length > 0, tooSmall: tooSmall.map(describeDeclaration) }).toEqual({ hasSizes: true, tooSmall: [] });
+  });
+});
+
+function findRawSizes({ property, value }: StylesheetDeclaration): string[] {
+  const rawValues = property.startsWith('--')
+    ? [RAW_LENGTH]
+    : SCALED_PROPERTIES.filter((candidate) => candidate.property.test(property)).map(({ rawValue }) => rawValue);
+  const neutralized = neutralizeTokensAndStrings(value);
+  return rawValues.flatMap((rawValue) => [...neutralized.matchAll(rawValue)].map(([raw]) => raw)).filter((raw) => parseFloat(raw) !== 0);
+}
+
+function neutralizeTokensAndStrings(value: string): string {
+  return value
+    .replace(/'[^']*'|"[^"]*"|url\([^)]*\)/g, ' quoted ')
+    .replace(/var\(\s*--[\w-]+\s*\)/g, '')
+    .replace(/var\(\s*--[\w-]+\s*,/g, '(');
+}
+
+function describeDeclaration({ file, line, property, value }: StylesheetDeclaration): string {
+  return `${file}:${line} ${property}: ${value}`;
+}
+
 function tokens(...names: string[]): Color[] {
   return names.map(token);
 }
@@ -98,7 +199,8 @@ function token(name: string): Color {
     resolve(palette) {
       const value = palette[name];
       if (value === undefined) throw new Error(`The stylesheet has no ${name} token.`);
-      return parseColor(value);
+      const alias = /^var\((--[\w-]+)\)$/.exec(value)?.[1];
+      return alias ? token(alias).resolve(palette) : parseColor(value);
     },
   };
 }

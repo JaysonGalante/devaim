@@ -1,0 +1,129 @@
+// The colors of the window, for each theme: the only place where raw colors are written.
+// Dark is the default palette; the light palette overrides it when the system or Settings asks for light.
+// Every pairing that carries text or a control is checked against WCAG 2.2 AA in styles.unit.test.ts.
+@use 'sass:map';
+
+$dark: (
+  'bg': #1e1f22,
+  'bg-sidebar': #18191b,
+  'bg-elevated': #26282c,
+  'bg-hover': #2e3035,
+  'bg-input': #1a1b1e,
+  'bg-sunken': #191a1d,
+  'bg-code': #1a1b1e,
+  'bg-code-inline': #26282c,
+  'bg-checker': #1b1c1f,
+  'bg-checker-alt': #202125,
+  'border': #35373c,
+  'border-strong': #4a4d54,
+  'border-input': #74787f,
+  'text': #dfe1e5,
+  'text-muted': #9da1a9,
+  'text-strong': #fff,
+  'accent': #4b8bf5,
+  'accent-hover': #6da2f8,
+  'accent-soft': rgba(75, 139, 245, 0.16),
+  'accent-strong': #0d63f2,
+  'accent-strong-hover': #0b57d5,
+  'on-accent': #fff,
+  'success': #5fb865,
+  'warning': #e0b040,
+  'danger': #ef7169,
+  'type-bug': #ec6a62,
+  'type-dri': #b58cf5,
+  'type-feature': #3fb9a7,
+  'type-free': #e39b5a,
+  'switch-track': #4a4d54,
+  'switch-knob': #fff,
+  'backdrop': rgba(0, 0, 0, 0.55),
+  'shadow-color': rgba(0, 0, 0, 0.4),
+  'terminal-selection': #2f4f7f,
+  'terminal-black': #2b2d30,
+  'terminal-red': #f0726b,
+  'terminal-green': #6cc37a,
+  'terminal-yellow': #e6c15a,
+  'terminal-blue': #5c9df5,
+  'terminal-magenta': #c08cf5,
+  'terminal-cyan': #4fc8c0,
+  'terminal-white': #dfe1e5,
+  'terminal-bright-black': #6f737a,
+  'terminal-bright-red': #ff8c85,
+  'terminal-bright-green': #86d993,
+  'terminal-bright-yellow': #f2d47a,
+  'terminal-bright-blue': #7db3ff,
+  'terminal-bright-magenta': #d3a8ff,
+  'terminal-bright-cyan': #73ddd5,
+  'terminal-bright-white': #fff,
+  'focus-ring-color': var(--accent),
+);
+
+$light: (
+  'bg': #f7f8fa,
+  'bg-sidebar': #eef0f3,
+  'bg-elevated': #fff,
+  'bg-hover': #e6e9ed,
+  'bg-input': #fff,
+  'bg-sunken': #e9ecef,
+  'bg-code': #e9ecef,
+  'bg-code-inline': #e9ecef,
+  'bg-checker': #e9ecef,
+  'bg-checker-alt': #f3f5f7,
+  'border': #d6dadf,
+  'border-strong': #c1c7cf,
+  'border-input': #7d838c,
+  'text': #1f2328,
+  'text-muted': #555c66,
+  'text-strong': #000,
+  'accent': #0d63f2,
+  'accent-hover': #0a55d0,
+  'accent-soft': rgba(13, 99, 242, 0.12),
+  'success': #176f30,
+  'warning': #8a5a00,
+  'danger': #c0222b,
+  'type-bug': #c0222b,
+  'type-dri': #8250df,
+  'type-feature': #0f7b6c,
+  'type-free': #b35900,
+  'switch-track': #7d838c,
+  'backdrop': rgba(15, 18, 22, 0.4),
+  'shadow-color': rgba(0, 0, 0, 0.16),
+  'terminal-selection': #b9d3fb,
+  'terminal-black': #24292f,
+  'terminal-red': #c0222b,
+  'terminal-green': #116329,
+  'terminal-yellow': #7a4d00,
+  'terminal-blue': #0550ae,
+  'terminal-magenta': #8250df,
+  'terminal-cyan': #0f6b74,
+  'terminal-white': #656d76,
+  'terminal-bright-black': #57606a,
+  'terminal-bright-red': #a40e26,
+  'terminal-bright-green': #1a7f37,
+  'terminal-bright-yellow': #633c01,
+  'terminal-bright-blue': #0969da,
+  'terminal-bright-magenta': #6639ba,
+  'terminal-bright-cyan': #135d66,
+  'terminal-bright-white': #8c959f,
+);
+
+@each $name in map.keys($light) {
+  @if not map.has-key($dark, $name) {
+    @error 'The light palette sets --#{$name}, which the dark palette does not have.';
+  }
+}
+
+:root {
+  color-scheme: light dark;
+
+  @each $name, $value in $dark {
+    --#{$name}: #{$value};
+  }
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    @each $name, $value in $light {
+      --#{$name}: #{$value};
+    }
+  }
+}

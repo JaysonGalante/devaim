@@ -1,0 +1,127 @@
+// The scales of the window: type, space, radii, shadows, layers, focus rings, target sizes and durations.
+// Each map is written out as CSS custom properties, --<scale>-<step>, which the stylesheets use with var().
+// The colors are in themes.scss. styles.unit.test.ts refuses raw values for these anywhere else, apart from the
+// screen styles of styles.scss that have not moved onto the tokens yet.
+// A token built from other tokens is resolved on :root: to change it in one place, override it, not its parts.
+@use 'sass:map';
+@use 'sass:meta';
+
+$scales: (
+  // Type. 13px is the body text; xs and sm are for pills, hints and metadata, lg and up for titles.
+  'font': (
+      'ui': (
+        -apple-system,
+        BlinkMacSystemFont,
+        'Segoe UI',
+        sans-serif,
+      ),
+      'mono': (
+        'SF Mono',
+        Menlo,
+        Monaco,
+        monospace,
+      ),
+    ),
+  'font-size': (
+    'xs': 11px,
+    'sm': 12px,
+    'md': 13px,
+    'lg': 14px,
+    'xl': 16px,
+    '2xl': 18px,
+    '3xl': 22px,
+    '4xl': 30px,
+  ),
+  'font-weight': (
+    'regular': 400,
+    'medium': 500,
+    'semibold': 600,
+    'bold': 700,
+  ),
+  'line-height': (
+    'none': 1,
+    'normal': 1.45,
+    'relaxed': 1.6,
+  ),
+  'letter-spacing': (
+    'caps': 0.06em,
+  ),
+  // Space for padding, margin and gap: steps of 4px, with half steps for the dense rows of the window.
+  'space': (
+      'px': 1px,
+      '0-5': 2px,
+      '1': 4px,
+      '1-5': 6px,
+      '2': 8px,
+      '2-5': 10px,
+      '3': 12px,
+      '3-5': 14px,
+      '4': 16px,
+      '5': 20px,
+      '6': 24px,
+      '8': 32px,
+      '10': 40px,
+      '12': 48px,
+      '16': 64px,
+    ),
+  // Radii. md is for controls and fields, lg for cards, menus and panels, xl for dialogs, full for pills and dots.
+  'radius': (
+      'sm': 4px,
+      'md': 6px,
+      'lg': 8px,
+      'xl': 10px,
+      'full': 999px,
+    ),
+  // Elevation. raised lifts an image off its stage; overlay is for menus and panels that float over the window.
+  'elevation': (
+      'raised': 0 4px 24px var(--shadow-color),
+      'overlay': 0 8px 24px var(--shadow-color),
+    ),
+  // Layers. Dialogs open in the top layer of the browser and need none.
+  'z-index': (
+      'popover': 1000,
+    ),
+  // Focus ring, drawn in --focus-ring-color. Inset rings stay inside the controls that touch the edge of a scrolling area.
+  'focus-ring': (
+      'width': 2px,
+      'offset': 2px,
+      'offset-inset': calc(-1 * var(--focus-ring-width)),
+    ),
+  // Targets. WCAG 2.2 (2.5.8) asks for 24 × 24 px at least; every control size stays at or above it.
+  'target-size': (
+      'min': 24px,
+    ),
+  'control-height': (
+    'sm': 26px,
+    'md': 30px,
+    'lg': 32px,
+  ),
+  'icon-button': (
+    'size': 28px,
+  ),
+  // Motion. fast is for small state changes (switches, chevrons), normal for larger moves (panels, popovers).
+  'duration': (
+      'fast': 120ms,
+      'normal': 200ms,
+    ),
+  'easing': (
+    'standard': ease,
+  )
+);
+
+:root {
+  @each $scale, $steps in $scales {
+    @each $step, $value in $steps {
+      --#{$scale}-#{$step}: #{meta.inspect($value)};
+    }
+  }
+}
+
+// Durations drop to 0 when the system asks for reduced motion.
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    @each $step, $value in map.get($scales, 'duration') {
+      --duration-#{$step}: 0s;
+    }
+  }
+}
