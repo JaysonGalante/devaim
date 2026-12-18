@@ -9,10 +9,11 @@ import './shared/widgets/widgets.scss';
 import './styles.scss';
 import { startApp } from './app/app-shell.ts';
 import { createRendererApp } from './main.ts';
-import { connectWindowData } from './shared/window-data.ts';
+import { connectIslands, connectWindowData } from './shared/window-data.ts';
 
-const { app, data } = createRendererApp();
+const { app, data, islands } = createRendererApp();
 connectWindowData(data);
+connectIslands(islands.mount);
 document.documentElement.lang = data.desktop.appLanguage;
 document.documentElement.dataset.platform = data.desktop.platform;
 

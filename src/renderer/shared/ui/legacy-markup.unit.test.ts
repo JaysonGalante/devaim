@@ -6,6 +6,7 @@ import { createGateways, createQueryClient } from '#renderer/main.ts';
 import { UserFacingError } from '#shared/errors.ts';
 import { type Text, rawText, text } from '#shared/i18n/text.ts';
 import { createFakeDevaim } from '#test-support/fake-devaim.ts';
+import { describeMarkup } from '#test-support/markup.ts';
 import { renderComponent } from '#test-support/render-component.ts';
 import BaseButton from './BaseButton.vue';
 import BaseCard from './BaseCard.vue';
@@ -18,6 +19,7 @@ import BaseMenu from './BaseMenu.vue';
 import BasePill from './BasePill.vue';
 import BaseSectionedLayout from './BaseSectionedLayout.vue';
 import BaseSplitPanes from './BaseSplitPanes.vue';
+import BaseStatusMessage from './BaseStatusMessage.vue';
 import BaseSwitch from './BaseSwitch.vue';
 import BaseTabs from './BaseTabs.vue';
 import BaseToolbar from './BaseToolbar.vue';
@@ -102,6 +104,17 @@ describe('the Base components draw the markup of the legacy builders', () => {
     const legacy = buildErrorText(error);
 
     const vue = drawComponent(BaseErrorMessage, { error });
+
+    expect(describeMarkup(vue)).toEqual(describeMarkup(legacy));
+  });
+
+  it.each<{ label: string; message: Text | null }>([
+    { label: 'empty', message: null },
+    { label: 'saying', message: text('settings.form.saved') },
+  ])('BaseStatusMessage: the small status line of the Settings forms, $label', ({ message }) => {
+    const legacy = h('p', { class: 'field-hint', role: 'status' }, message);
+
+    const vue = drawComponent(BaseStatusMessage, { message, isSmall: true });
 
     expect(describeMarkup(vue)).toEqual(describeMarkup(legacy));
   });
@@ -322,21 +335,4 @@ function drawComponent(
   const element = container.firstElementChild;
   if (!element) throw new Error('The component drew nothing.');
   return element;
-}
-
-type Markup = string | { tag: string; attributes: Record<string, string>; children: Markup[] };
-
-// normalize rewrites an attribute value, or drops the attribute when it returns null.
-function describeMarkup(node: Node, normalize: (name: string, value: string) => string | null = (_, value) => value): Markup | null {
-  if (node.nodeType === Node.TEXT_NODE) return node.textContent === '' ? null : node.textContent;
-  if (!(node instanceof Element)) return null;
-  const attributes = [...node.attributes].flatMap(({ name, value }): Array<[string, string]> => {
-    const normalized = normalize(name.toLowerCase(), value);
-    return normalized === null ? [] : [[name.toLowerCase(), normalized]];
-  });
-  return {
-    tag: node.tagName.toLowerCase(),
-    attributes: Object.fromEntries(attributes.sort()),
-    children: [...node.childNodes].map((child) => describeMarkup(child, normalize)).filter((child): child is Markup => child !== null),
-  };
 }

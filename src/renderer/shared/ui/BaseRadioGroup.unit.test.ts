@@ -1,13 +1,14 @@
 import { userEvent } from '@testing-library/user-event';
 import { screen, within } from '@testing-library/vue';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, expectTypeOf, it, vi } from 'vitest';
 import { defineComponent, h } from 'vue';
+import type { Theme } from '#shared/contract';
 import { text } from '#shared/i18n/text.ts';
 import { listAxeViolations, renderComponent } from '#test-support/render-component.ts';
 import BaseRadioGroup from './BaseRadioGroup.vue';
 import type { SelectOption } from './fields.ts';
 
-const THEMES: SelectOption[] = [
+const THEMES: SelectOption<Theme>[] = [
   { value: 'system', label: text('settings.appearance.system') },
   { value: 'dark', label: text('settings.appearance.dark') },
   { value: 'light', label: text('settings.appearance.light') },
@@ -59,6 +60,13 @@ describe('BaseRadioGroup', () => {
 
     // happy-dom does not pass the disabled state of a fieldset on to its controls, as browsers do.
     expect(screen.getByRole('group', { name: 'Theme' }).matches(':disabled')).toBe(true);
+  });
+
+  it('takes the type of the values of its options for its model, such as a theme', () => {
+    type ThemeGroupProps = Parameters<typeof BaseRadioGroup<Theme>>[0];
+
+    expectTypeOf<ThemeGroupProps['modelValue']>().toEqualTypeOf<Theme>();
+    expectTypeOf<NonNullable<ThemeGroupProps['onUpdate:modelValue']>>().parameter(0).toEqualTypeOf<Theme>();
   });
 
   it('has no accessibility violations', async () => {

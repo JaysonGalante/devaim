@@ -12,6 +12,7 @@ import { generateScheduledTask } from '#test-support/generators/scheduled-task.t
 import { generateSettings } from '#test-support/generators/settings.ts';
 import { AGENT_GATEWAY, modelsQuery, projectConnectorsQuery, reviewsQuery, sessionHistoryQuery } from './agents/index.ts';
 import type { AppErrorRecord } from './app/error-handler.ts';
+import { ISLANDS } from './app/islands.ts';
 import { CONFLUENCE_GATEWAY, confluencePageQuery, confluenceTreeQuery } from './confluence/index.ts';
 import { DESIGN_GATEWAY, figmaLinksQuery, figmaMockupsQuery } from './design/index.ts';
 import { DESKTOP_GATEWAY } from './desktop/index.ts';
@@ -132,6 +133,20 @@ describe('mountRendererApp', () => {
       expect(provided.desktop).toBe(data.desktop);
     } finally {
       unmount();
+    }
+  });
+
+  it('provides the islands it returns for the old window to mount, apart from those of another app', () => {
+    const first = mountWithFakeDevaim();
+    const second = mountWithFakeDevaim();
+    try {
+      expect({
+        isProvided: first.app.runWithContext(() => inject(ISLANDS)) === first.islands,
+        isShared: first.islands === second.islands,
+      }).toEqual({ isProvided: true, isShared: false });
+    } finally {
+      first.unmount();
+      second.unmount();
     }
   });
 

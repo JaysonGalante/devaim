@@ -4,10 +4,22 @@ import path from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
+import { parse as parseVueFile } from 'vue/compiler-sfc';
 
 const REPO_DIRECTORY = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SOURCE_FOLDERS = ['src', 'test', 'scripts'];
-const MODULE_REFERENCES = new Map<string, Array<{ specifier: string; statement: string }>>();
+// A statement of a file that reaches another module. loads tells whether it loads the module when the code runs: an
+// import type, an export type and a type that names a module load nothing. isComputed tells that the code computes the
+// module, as import(`./${name}.ts`) does, so that no test can tell which one it is.
+interface ModuleReference {
+  readonly specifier: string;
+  readonly statement: string;
+  readonly loads: boolean;
+  readonly isComputed: boolean;
+}
+
+const MODULE_REFERENCES = new Map<string, ModuleReference[]>();
+const VUE_APP_REFERENCES = new Map<string, string[]>();
 const I18N_BRICK = 'src/shared/i18n/';
 const LOCALE_FOLDER = 'src/shared/i18n/locales/';
 const TEXT_RENDERER_MODULES = ['src/shared/i18n/render-text.ts', 'src/renderer/shared/render-text.ts'];
@@ -49,7 +61,33 @@ const DIRECT_GATEWAY_CALLS = [
   ...['notifications.onNotificationAdded', 'notifications.onNotificationOpened', 'skills.onCoreSkillsSynced'],
   ...['updates.downloadUpdate', 'updates.onUpdateChecked', 'desktop.openExternal', 'desktop.appLanguage', 'desktop.platform'],
 ];
-const VUE_SCRIPT_BLOCK = /<script\b[^>]*>([\s\S]*?)<\/script>/g;
+// Vue and its packages, and what of them makes an app or mounts a component outside one.
+const VUE_PACKAGES = ['vue', '@vue'];
+const VUE_APP_NAMES = [
+  ...['createApp', 'createSSRApp', 'createRenderer', 'createHydrationRenderer', 'hydrate', 'render'],
+  ...['defineCustomElement', 'defineSSRCustomElement'],
+];
+// The packages of the tests, which the app never loads.
+const TEST_PACKAGES = [
+  '@testing-library',
+  '@vue/test-utils',
+  '@pinia/testing',
+  'vitest',
+  'happy-dom',
+  'axe-core',
+  'playwright',
+  '@playwright',
+];
+// The public API of a context, the only file of it the old window imports.
+const CONTEXT_API = /^src\/renderer\/(?!shared\/|app\/)[a-z-]+\/index\.ts$/;
+// The public API of shared/ui, shared/widgets and shared/i18n: Vue components the old window does not mount as islands.
+const SHARED_COMPONENT_APIS = [
+  'src/renderer/shared/ui/index.ts',
+  'src/renderer/shared/widgets/index.ts',
+  'src/renderer/shared/i18n/index.ts',
+];
+// What the app takes from outside src/: the help as Markdown, and the images.
+const NON_CODE_FILE = /\.(?:md|png|svg|jpe?g|gif|webp)$/;
 const VUE_STYLE_BLOCK = /<style\b[^>]*>[\s\S]*?<\/style>/g;
 const V_HTML_DIRECTIVE = /\bv-html\b/;
 const E2E_SELECTOR_CALL =
@@ -105,10 +143,36 @@ describe('imports', () => {
     const imports = listImports();
 
     const testHelperImports = imports.filter(
-      ({ file, specifier }) => file.startsWith('src/') && !isTest(file) && /^#(test|e2e)-support\//.test(specifier),
+      ({ file, specifier }) =>
+        file.startsWith('src/') && !isTest(file) && (/^#(test|e2e)-support\//.test(specifier) || matchesPackage(specifier, TEST_PACKAGES)),
     );
 
     assert.deepEqual(testHelperImports, []);
+  });
+
+  it('load code from src/ and the packages only, each named: the app takes the help from docs/ as Markdown', () => {
+    const outsideReferences = listSourceFiles('src')
+      .filter((file) => !isTest(file))
+      .flatMap((file) =>
+        listModuleReferences(file)
+          .filter(({ specifier, isComputed }) => {
+            if (isComputed) return true;
+            if (!/^[.#]/.test(specifier)) return false;
+            const resolved = resolveImport(file, specifier);
+            return !resolved.startsWith('src/') && !NON_CODE_FILE.test(resolved);
+          })
+          .map(({ statement }) => `${file}: ${statement}`),
+      );
+
+    assert.deepEqual(outsideReferences, []);
+  });
+
+  it('keep each script of src/ in TypeScript or Vue, which these tests read', () => {
+    const scriptsUnread = fs
+      .readdirSync(path.join(REPO_DIRECTORY, 'src'), { recursive: true, encoding: 'utf8' })
+      .filter((name) => /\.(?:[cm]?jsx?|[cm]ts|tsx)$/.test(name));
+
+    assert.deepEqual(scriptsUnread, []);
   });
 
   it('export every contract file from the contract entry point', () => {
@@ -194,12 +258,8 @@ describe('renderer DDD boundaries', () => {
     );
 
     const violations = rendererFiles.flatMap(listDevaimNames);
-    const scriptsUnread = fs
-      .readdirSync(path.join(REPO_DIRECTORY, 'src/renderer'), { recursive: true, encoding: 'utf8' })
-      .filter((name) => /\.(?:[cm]?jsx?|[cm]ts|tsx)$/.test(name));
 
     assert.deepEqual(violations, []);
-    assert.deepEqual(scriptsUnread, []);
   });
 
   it('let the old window reach the gateways through the window data only: it takes from main.ts what starts the app and the type of the data', () => {
@@ -215,6 +275,47 @@ describe('renderer DDD boundaries', () => {
       "src/renderer/index.ts: import { createRendererApp } from './main.ts';",
       "src/renderer/shared/window-data.ts: import type { WindowData } from '#renderer/main.ts';",
     ]);
+  });
+
+  it('mount one Vue app, in main.ts: a screen the old window shows is an island of it', () => {
+    const appCreations = listSourceFiles('src/renderer')
+      .filter((file) => !isTest(file) && file !== 'src/renderer/main.ts')
+      .flatMap(listVueAppReferences);
+
+    assert.deepEqual(appCreations, []);
+  });
+
+  it('let the old window take a screen moved to Vue, or anything else of a context, from the index.ts of the context only, through any file', () => {
+    const isForbidden = (file: string): boolean =>
+      file.endsWith('.vue') ||
+      (findMigratedRendererContext(file) !== null && !CONTEXT_API.test(file)) ||
+      SHARED_COMPONENT_APIS.includes(file) ||
+      (file !== 'src/renderer/main.ts' && listVueAppReferences(file).length > 0);
+    const isEnd = (file: string): boolean => CONTEXT_API.test(file) || file === 'src/renderer/main.ts' || isForbidden(file);
+    const shortestChains = new Map<string, string[]>();
+
+    for (const start of listSourceFiles('src/renderer').filter(isOldWindowFile)) {
+      for (const { file, chain } of listLoadedFiles(start, isEnd)) {
+        const known = shortestChains.get(file);
+        if (isForbidden(file) && (!known || chain.length < known.length)) shortestChains.set(file, chain);
+      }
+    }
+
+    assert.deepEqual(
+      [...shortestChains.values()].map((chain) => chain.join(' → ')),
+      [],
+    );
+  });
+
+  it('keep the window and Vue out of the shared code and the preload, so that nothing passes them on to the window', () => {
+    const windowImports = listImports().filter(
+      ({ file, specifier }) =>
+        (file.startsWith('src/shared/') || file.startsWith('src/preload/')) &&
+        !isTest(file) &&
+        (resolveImport(file, specifier).startsWith('src/renderer/') || matchesPackage(specifier, VUE_PACKAGES)),
+    );
+
+    assert.deepEqual(windowImports, []);
   });
 
   it('let the old window call a gateway itself only for what keeps nothing in the cache', () => {
@@ -381,6 +482,56 @@ function listDevaimNames(file: string): string[] {
   return names;
 }
 
+// The files of the repository that a file loads when it runs, each with the shortest chain of imports that reaches it:
+// its imports, and theirs in turn, whatever folder they are in, up to the files where isEnd stops the walk. A reference
+// that loads nothing, such as an import type, is not followed.
+function listLoadedFiles(start: string, isEnd: (file: string) => boolean): Array<{ file: string; chain: string[] }> {
+  const seen = new Set([start]);
+  const loaded: Array<{ file: string; chain: string[] }> = [];
+  const queue = [{ file: start, chain: [start] }];
+  for (let next = queue.shift(); next; next = queue.shift()) {
+    for (const { specifier, loads } of listModuleReferences(next.file)) {
+      const file = resolveImport(next.file, specifier);
+      if (!loads || seen.has(file) || !/\.(?:ts|vue)$/.test(file) || !fs.existsSync(path.join(REPO_DIRECTORY, file))) continue;
+      seen.add(file);
+      const chain = [...next.chain, file];
+      loaded.push({ file, chain });
+      if (!isEnd(file)) queue.push({ file, chain });
+    }
+  }
+  return loaded;
+}
+
+// What a file takes from Vue to make an app or mount a component outside one, read from its syntax tree, so a name
+// written with an escape counts: a name of VUE_APP_NAMES imported or passed on, under any local name, the whole package
+// under a namespace or with export *, or import() of it. A type does not count.
+function listVueAppReferences(file: string): string[] {
+  const cached = VUE_APP_REFERENCES.get(file);
+  if (cached) return cached;
+  const source = parseScript(file);
+  const references: string[] = [];
+  const isVue = (specifier: ts.Node | undefined): boolean =>
+    specifier !== undefined && ts.isStringLiteralLike(specifier) && matchesPackage(specifier.text, VUE_PACKAGES);
+  const takesAppName = (elements: ts.NodeArray<ts.ImportSpecifier | ts.ExportSpecifier>): boolean =>
+    elements.some((element) => !element.isTypeOnly && VUE_APP_NAMES.includes((element.propertyName ?? element.name).text));
+  const visit = (node: ts.Node): void => {
+    let isReference = false;
+    if (ts.isImportDeclaration(node) && isVue(node.moduleSpecifier) && node.importClause?.phaseModifier !== ts.SyntaxKind.TypeKeyword) {
+      const bindings = node.importClause?.namedBindings;
+      isReference = bindings !== undefined && (ts.isNamespaceImport(bindings) || takesAppName(bindings.elements));
+    } else if (ts.isExportDeclaration(node) && isVue(node.moduleSpecifier) && !node.isTypeOnly) {
+      isReference = !node.exportClause || ts.isNamespaceExport(node.exportClause) || takesAppName(node.exportClause.elements);
+    } else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
+      isReference = isVue(node.arguments[0]);
+    }
+    if (isReference) references.push(`${file}: ${node.getText()}`);
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  VUE_APP_REFERENCES.set(file, references);
+  return references;
+}
+
 // The text of an element the old window builds: h('h1', {}, 'devaim'), a tag first.
 function isTextOfElement(node: ts.Node): boolean {
   const call = node.parent;
@@ -395,12 +546,13 @@ function isTextOfElement(node: ts.Node): boolean {
 }
 
 // Each statement of a file that reaches another module, with the module it names: an import, an export from it, an
-// import() and an import type. An import() of a module the code computes keeps the text of its argument.
-function listModuleReferences(file: string): Array<{ specifier: string; statement: string }> {
+// import(), an import type, and the script a Vue file takes from another file. An import() of a module the code
+// computes keeps the text of its argument.
+function listModuleReferences(file: string): ModuleReference[] {
   const cached = MODULE_REFERENCES.get(file);
   if (cached) return cached;
   const source = parseScript(file);
-  const references: Array<{ specifier: string; statement: string }> = [];
+  const references = listVueScriptSources(file);
   const visit = (node: ts.Node): void => {
     const specifier =
       (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier
@@ -411,8 +563,18 @@ function listModuleReferences(file: string): Array<{ specifier: string; statemen
             ? node.argument.literal
             : undefined;
     if (specifier) {
-      const name = ts.isStringLiteralLike(specifier) ? specifier.text : specifier.getText();
-      references.push({ specifier: name, statement: node.getText() });
+      const isNamed = ts.isStringLiteralLike(specifier);
+      const loads = ts.isImportDeclaration(node)
+        ? node.importClause?.phaseModifier !== ts.SyntaxKind.TypeKeyword
+        : ts.isExportDeclaration(node)
+          ? !node.isTypeOnly
+          : !ts.isImportTypeNode(node);
+      references.push({
+        specifier: isNamed ? specifier.text : specifier.getText(),
+        statement: node.getText(),
+        loads,
+        isComputed: !isNamed,
+      });
     }
     ts.forEachChild(node, visit);
   };
@@ -425,10 +587,29 @@ function parseScript(file: string): ts.SourceFile {
   return ts.createSourceFile(file, readScriptContent(file), ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
 }
 
+// The script of a file; for a Vue file, its script blocks as the Vue compiler reads them, so an attribute holding a >,
+// such as a generic, does not cut a block short.
 function readScriptContent(file: string): string {
-  const content = readFile(file);
-  if (!file.endsWith('.vue')) return content;
-  return [...content.matchAll(VUE_SCRIPT_BLOCK)].map(([, body = '']) => body).join('\n');
+  if (!file.endsWith('.vue')) return readFile(file);
+  const { script, scriptSetup } = readVueFile(file);
+  return [script?.content ?? '', scriptSetup?.content ?? ''].join('\n');
+}
+
+// The script blocks of a Vue file that take their script from another file, <script src="./setup.ts">, which the file
+// loads as it would import it.
+function listVueScriptSources(file: string): ModuleReference[] {
+  if (!file.endsWith('.vue')) return [];
+  const { script, scriptSetup } = readVueFile(file);
+  return [script?.src, scriptSetup?.src].flatMap((specifier) =>
+    specifier === undefined ? [] : [{ specifier, statement: `<script src="${specifier}">`, loads: true, isComputed: false }],
+  );
+}
+
+// A Vue file as its compiler reads it. A file the compiler cannot read fails the tests, rather than hiding a script.
+function readVueFile(file: string) {
+  const { descriptor, errors } = parseVueFile(readFile(file), { filename: file });
+  if (errors.length > 0) throw new Error(`${file} is not a Vue file the compiler reads: ${errors.map(String).join('; ')}`);
+  return descriptor;
 }
 
 function readCodeContent(file: string): string {

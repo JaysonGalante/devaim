@@ -4,7 +4,7 @@ import path from 'node:path';
 import { after, describe, it } from 'node:test';
 import { type DevaimSession, launchDevaim, readFirstWindowBackground } from './support/launch-devaim.ts';
 import { createProjectFromAssignedIssue, findSidebarProject, startNewProject } from './support/project-steps.ts';
-import { chooseTheme } from './support/settings-steps.ts';
+import { chooseTheme, openSettingsSection } from './support/settings-steps.ts';
 
 type Scheme = 'dark' | 'light';
 
@@ -15,6 +15,19 @@ const BUG_ISSUE = { number: 101, title: 'CSV invite ignores the new users limit'
 const ONE_DARK_BACKGROUND = 'rgb(40, 44, 52)';
 
 describe('themes', () => {
+  it('shows the saved theme chosen in Settings → Appearance, and the one the user chose when the section opens again', async () => {
+    const devaim = await launchDevaim({ settings: { theme: 'dark' } });
+    after(() => devaim.close());
+
+    await openSettingsSection(devaim, devaim.t('settings.appearance.title'));
+    const savedChoice = await readThemeChoice(devaim);
+    await chooseTheme(devaim, 'light');
+    await openSettingsSection(devaim, devaim.t('common.notifications'));
+    await openSettingsSection(devaim, devaim.t('settings.appearance.title'));
+
+    assert.deepEqual({ savedChoice, laterChoice: await readThemeChoice(devaim) }, { savedChoice: 'dark', laterChoice: 'light' });
+  });
+
   it('switches to the light theme from Settings → Appearance', async () => {
     const devaim = await launchDevaim({ settings: { theme: 'dark' } });
     after(() => devaim.close());
@@ -99,6 +112,15 @@ describe('themes', () => {
     assert.deepEqual(await readCursorColors(devaim), { block: TEXT_COLORS.light, character: BACKGROUNDS.light });
   });
 });
+
+// The theme whose radio is checked under Theme, found by the name of each radio.
+async function readThemeChoice(devaim: DevaimSession): Promise<Scheme | 'system' | null> {
+  const group = devaim.page.getByRole('group', { name: devaim.t('settings.appearance.theme'), exact: true });
+  for (const theme of ['system', 'dark', 'light'] as const) {
+    if (await group.getByRole('radio', { name: devaim.t(`settings.appearance.${theme}`), exact: true }).isChecked()) return theme;
+  }
+  return null;
+}
 
 function readAppliedTheme(devaim: DevaimSession) {
   return devaim.page.evaluate(() => ({

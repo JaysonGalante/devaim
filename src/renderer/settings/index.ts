@@ -14,3 +14,4 @@ export {
   updateSettings,
   writeSettings,
 } from './application/queries.ts';
+export { default as AppearanceView } from './ui/AppearanceView.vue';

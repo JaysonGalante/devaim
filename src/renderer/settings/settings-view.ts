@@ -1,6 +1,7 @@
 import { setProviderEnabled } from '#renderer/agents/index.ts';
-import { refreshSettings, updateSettings } from '#renderer/settings/index.ts';
+import { AppearanceView, refreshSettings, updateSettings } from '#renderer/settings/index.ts';
 import { buildViewHeader } from '#renderer/shared/dom.ts';
+import { createIslandPanel } from '#renderer/shared/island-panel.ts';
 import { type View, createSectionedView } from '#renderer/shared/sectioned-view.ts';
 import { windowData } from '#renderer/shared/window-data.ts';
 import type { ProjectTypeLabels, Settings } from '#shared/contract';
@@ -8,7 +9,6 @@ import { text } from '#shared/i18n/text.ts';
 import { createAboutSection } from './about-section.ts';
 import { createAccountsSection } from './accounts-section.ts';
 import { createAgentsSection } from './agents-section.ts';
-import { createAppearanceSection } from './appearance-section.ts';
 import { createConnectorsSection } from './connectors-section.ts';
 import { createHistorySection } from './history-section.ts';
 import { createImportSection } from './import-section.ts';
@@ -57,7 +57,7 @@ export function createSettingsView({
       { id: 'skills', label: text('settings.skills.title'), create: () => createSkillsSection({ projectTypes }) },
       { id: 'notifications', label: text('common.notifications'), create: () => createNotificationsSection(context) },
       { id: 'agents', label: text('settings.agents.title'), create: () => createAgentsSection(context) },
-      { id: 'appearance', label: text('settings.appearance.title'), create: () => createAppearanceSection(context) },
+      { id: 'appearance', label: text('settings.appearance.title'), create: () => createIslandPanel(AppearanceView, {}) },
       { id: 'repository', label: text('settings.repositories.title'), create: () => createRepositorySection(context) },
       { id: 'import', label: text('settings.import.title'), create: () => createImportSection(context) },
       { id: 'about', label: text('settings.about.title'), create: () => createAboutSection(context) },

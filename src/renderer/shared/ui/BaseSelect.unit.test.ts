@@ -6,7 +6,7 @@ import { listAxeViolations, renderComponent } from '#test-support/render-compone
 import BaseSelect from './BaseSelect.vue';
 import type { SelectOption } from './fields.ts';
 
-const THEMES: SelectOption[] = [
+const THEMES: SelectOption<string>[] = [
   { value: 'system', label: text('settings.appearance.system') },
   { value: 'dark', label: text('settings.appearance.dark') },
   { value: 'light', label: text('settings.appearance.light') },

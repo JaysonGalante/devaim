@@ -8,6 +8,7 @@ import { AGENT_GATEWAY, type AgentGateway } from './agents/index.ts';
 import { createAgentGateway } from './agents/infrastructure/agent-gateway.ts';
 import App from './app/App.vue';
 import { type AppErrorListener, createErrorHandler } from './app/error-handler.ts';
+import { ISLANDS, type Islands, createIslands } from './app/islands.ts';
 import { createAppRouter } from './app/router.ts';
 import { connectConfluence } from './confluence/application/queries.ts';
 import { CONFLUENCE_GATEWAY, type ConfluenceGateway } from './confluence/index.ts';
@@ -86,6 +87,8 @@ export interface RendererAppInstance {
   readonly pinia: Pinia;
   readonly router: Router;
   readonly data: WindowData;
+  // The screens moved to Vue that the old window mounts, until the shell moves (#133, Step 4).
+  readonly islands: Islands;
 }
 
 // Without an API, each adapter takes the one the preload gives the window.
@@ -134,6 +137,7 @@ export function createRendererApp(options: RendererAppOptions = {}): RendererApp
   const pinia = createPinia();
   const router = createAppRouter(options.history);
   const data: WindowData = { queryClient: options.queryClient ?? createQueryClient(), ...(options.gateways ?? createGateways()) };
+  const islands = createIslands();
   const disconnects = [
     connectSettings(data),
     connectProjects(data),
@@ -170,11 +174,12 @@ export function createRendererApp(options: RendererAppOptions = {}): RendererApp
   app.provide(MIGRATION_GATEWAY, data.migration);
   app.provide(UPDATE_GATEWAY, data.updates);
   app.provide(DESKTOP_GATEWAY, data.desktop);
+  app.provide(ISLANDS, islands);
   app.onUnmount(() => {
     for (const disconnect of disconnects) disconnect();
   });
 
-  return { app, pinia, router, data };
+  return { app, pinia, router, data, islands };
 }
 
 export function mountRendererApp(target: Element, options: RendererAppOptions = {}): RendererAppInstance {

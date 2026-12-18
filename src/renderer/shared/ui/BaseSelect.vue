@@ -9,7 +9,7 @@ defineOptions({ inheritAttrs: false });
 // id of another text that describes it, such as the warning of a model picker. Other attributes reach the select, but
 // cannot replace its id or its description, which tie it to its field.
 const { options, label, describedBy, isNarrow } = defineProps<{
-  options: readonly SelectOption[];
+  options: readonly SelectOption<string>[];
   label?: Text | string;
   describedBy?: string;
   isNarrow?: boolean;

@@ -25,14 +25,19 @@ describe('BaseStatusMessage', () => {
     });
   });
 
-  it.each<{ isVisuallyHidden: boolean; classes: string }>([
-    { isVisuallyHidden: false, classes: 'muted' },
-    { isVisuallyHidden: true, classes: 'visually-hidden' },
-  ])('is muted, or kept for screen readers only when visually hidden is $isVisuallyHidden', ({ isVisuallyHidden, classes }) => {
-    renderComponent(BaseStatusMessage, { props: { message: text('settings.memories.deleted'), isVisuallyHidden } });
+  it.each<{ isSmall: boolean; isVisuallyHidden: boolean; classes: string }>([
+    { isSmall: false, isVisuallyHidden: false, classes: 'muted' },
+    { isSmall: true, isVisuallyHidden: false, classes: 'field-hint' },
+    { isSmall: false, isVisuallyHidden: true, classes: 'visually-hidden' },
+    { isSmall: true, isVisuallyHidden: true, classes: 'visually-hidden' },
+  ])(
+    'is muted, small as a field hint when small is $isSmall, or kept for screen readers only when visually hidden is $isVisuallyHidden',
+    ({ isSmall, isVisuallyHidden, classes }) => {
+      renderComponent(BaseStatusMessage, { props: { message: text('settings.memories.deleted'), isSmall, isVisuallyHidden } });
 
-    expect(screen.getByRole('status').className).toBe(classes);
-  });
+      expect(screen.getByRole('status').className).toBe(classes);
+    },
+  );
 
   it('has no accessibility violations', async () => {
     const { container } = renderComponent(BaseStatusMessage, { props: { message: text('settings.memories.deleted') } });
