@@ -1,0 +1,17 @@
+// The Milkdown editor, in the colors and fonts of the window. Drawn by MarkdownEditor, and by the screens not moved to
+// Vue yet. The side padding leaves room for the block handle, whose + button the page still cuts off (#162).
+.doc-editor-root .milkdown {
+  --crepe-color-background: var(--bg);
+  --crepe-color-surface: var(--bg-elevated);
+  --crepe-font-default: var(--font-ui);
+  --crepe-font-code: var(--font-mono);
+}
+
+.doc-editor-root .milkdown .ProseMirror {
+  padding: var(--space-8) var(--space-12) var(--space-16);
+}
+
+.doc-editor-root .milkdown .ProseMirror img {
+  max-width: 100%;
+  height: auto;
+}

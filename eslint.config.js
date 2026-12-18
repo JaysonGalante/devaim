@@ -126,6 +126,21 @@ const SHARED_UI_PATTERN_CLASSES = [
   'row-menu-button',
 ];
 
+// The classes that the widgets of shared/widgets draw: a screen uses TerminalView, MarkdownView or MarkdownEditor.
+const SHARED_WIDGET_CLASSES = [
+  'terminal-panel',
+  'terminal-screen',
+  'terminal-hint',
+  'terminal-status',
+  'markdown-body',
+  'markdown-table-scroll',
+  'doc-editor-root',
+];
+
+// The third-party code that only shared/widgets wraps: the terminal, the Markdown editor, and the Markdown renderer
+// with its sanitiser.
+const THIRD_PARTY_WIDGET_PACKAGES = ['@xterm/*', '@milkdown/*', '@codemirror/*', 'marked', 'dompurify'];
+
 export default tseslint.config(
   {
     ignores: [
@@ -320,6 +335,16 @@ export default tseslint.config(
     },
   },
 
+  // Outside shared/widgets too, a Vue file does not redraw a widget with its classes. The list holds the classes of
+  // shared/ui as well: this block replaces the option of the one above for these files.
+  {
+    files: ['src/renderer/**/*.vue'],
+    ignores: ['src/renderer/shared/ui/**', 'src/renderer/shared/widgets/**'],
+    rules: {
+      'vue/no-restricted-class': ['error', ...SHARED_UI_PATTERN_CLASSES, ...SHARED_WIDGET_CLASSES],
+    },
+  },
+
   {
     files: ['src/renderer/**/*.{ts,vue}'],
     plugins: {
@@ -350,6 +375,7 @@ export default tseslint.config(
         { pattern: 'src/renderer/*/index.ts', capture: ['context'], category: 'context-api' },
         { pattern: 'src/renderer/shared/i18n/index.ts', category: 'shared-i18n-api' },
         { pattern: 'src/renderer/shared/ui/index.ts', category: 'shared-ui-api' },
+        { pattern: 'src/renderer/shared/widgets/index.ts', category: 'shared-widgets-api' },
         { pattern: 'src/shared/i18n/render-text.ts', category: 'text-renderer' },
         { pattern: 'src/renderer/*/ui/**/*View.vue', capture: ['context'], category: 'context-view' },
         { pattern: '**/*.unit.test.ts', category: 'test' },
@@ -534,6 +560,16 @@ export default tseslint.config(
             },
             importThroughIndex('shared-i18n', 'shared-i18n-api', 'i18n'),
             importThroughIndex('shared-ui', 'shared-ui-api', 'ui'),
+            importThroughIndex('shared-widgets', 'shared-widgets-api', 'widgets'),
+            {
+              from: {
+                element: { types: RENDERER_ELEMENTS.filter((type) => type !== 'shared-widgets') },
+                file: { categories: { noneOf: ['test'] } },
+              },
+              disallow: { to: { module: { origin: 'external', source: THIRD_PARTY_WIDGET_PACKAGES } } },
+              message:
+                'Only src/renderer/shared/widgets/ wraps xterm, Milkdown, CodeMirror, marked and DOMPurify: use TerminalView, MarkdownView or MarkdownEditor.',
+            },
             {
               from: {
                 element: { types: RENDERER_ELEMENTS.filter((type) => type !== 'shared-i18n') },

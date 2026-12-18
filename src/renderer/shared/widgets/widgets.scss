@@ -1,0 +1,7 @@
+// The styles of the widgets of the window, written with the tokens. The widgets of shared/widgets and the screens not
+// moved to Vue yet share them, so a screen keeps its look when it moves. Loaded after the patterns of shared/ui, before
+// styles.scss, which still holds the page around the Markdown (.doc-panel, .doc-scroll, .doc-page) and the inline
+// terminal of the settings.
+@use 'terminal';
+@use 'markdown-editor';
+@use 'markdown';

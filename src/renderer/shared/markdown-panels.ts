@@ -1,10 +1,9 @@
-import { Crepe } from '@milkdown/crepe';
+import type { Crepe } from '@milkdown/crepe';
 import type { ListenerManager } from '@milkdown/kit/plugin/listener';
 import { replaceAll } from '@milkdown/kit/utils';
 import { UserFacingError } from '#shared/errors.ts';
 import { type Text, text } from '#shared/i18n/text.ts';
 import { devaim } from './api.ts';
-import { buildCodeBlockTheme, followCodeBlockTheme } from './code-block-theme.ts';
 import { onDevaimFileChanged, watchDevaimFile } from './devaim-file-feed.ts';
 import { type Child, buildButton, buildMutedText, buildToolbar, h, setChildren, setText } from './dom.ts';
 import { formatError } from './format.ts';
@@ -12,6 +11,8 @@ import { resolveArticleLocalImages } from './local-images.ts';
 import { renderMarkdown, routeLinksToBrowser } from './markdown.ts';
 import type { Panel } from './panel.ts';
 import { renderText } from './render-text.ts';
+import { followCodeBlockTheme } from './widgets/code-block-theme.ts';
+import { createCrepe } from './widgets/crepe.ts';
 
 export interface MarkdownEditor extends Panel {
   saveChanges(): Promise<void>;
@@ -94,16 +95,7 @@ export function createMarkdownEditor({
   async function mount(): Promise<void> {
     savedMarkdown = (await devaim.readDevaimFile(projectId, fileName)) ?? '';
     editorMarkdown = savedMarkdown;
-    crepe = new Crepe({
-      root: editorRoot,
-      defaultValue: savedMarkdown,
-      features: { [Crepe.Feature.TopBar]: true, [Crepe.Feature.Latex]: false },
-      featureConfigs: {
-        [Crepe.Feature.Placeholder]: { text: renderText(placeholder) },
-        [Crepe.Feature.CodeMirror]: { theme: buildCodeBlockTheme() },
-        [Crepe.Feature.ImageBlock]: { proxyDomURL: resolveImageUrl, onUpload: uploadImage },
-      },
-    });
+    crepe = createCrepe({ root: editorRoot, markdown: savedMarkdown, placeholder, render: renderText, resolveImageUrl, uploadImage });
     crepe.on((listener) => {
       editorListener = listener;
       listener.markdownUpdated((_context, markdown) => {

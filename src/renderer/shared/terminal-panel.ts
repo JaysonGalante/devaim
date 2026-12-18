@@ -1,15 +1,10 @@
-import { FitAddon } from '@xterm/addon-fit';
-import { Terminal } from '@xterm/xterm';
 import { buildSessionId } from '#shared/contract';
 import { type Text, text } from '#shared/i18n/text.ts';
 import { devaim } from './api.ts';
 import { buildButton, h, setChildren } from './dom.ts';
-import { findControlOutside } from './focus-order.ts';
 import { formatError } from './format.ts';
 import type { ShowOptions } from './panel.ts';
-import { buildTerminalTheme, followTerminalTheme } from './terminal-theme.ts';
-
-const MINIMUM_TEXT_CONTRAST = 4.5;
+import { createTerminalScreen } from './widgets/terminal-screen.ts';
 
 type PendingEvent = { launchId: number; data: string } | { launchId: number; exitCode: number };
 
@@ -46,34 +41,20 @@ export function createTerminalPanel({
   const statusBar = h('div', { class: 'terminal-status', role: 'status', hidden: true });
   const leaveHint = h('p', { id: `terminal-hint-${sessionId}`, class: 'terminal-hint' }, text('shared.terminal.leaveHint'));
   const element = h('div', { class: 'terminal-panel' }, screen, leaveHint, statusBar);
-  const terminal = new Terminal({
-    fontFamily: '"SF Mono", Menlo, Monaco, monospace',
-    fontSize: 12,
-    lineHeight: 1.15,
-    cursorBlink: true,
-    scrollback: 10000,
-    macOptionIsMeta: true,
-    minimumContrastRatio: MINIMUM_TEXT_CONTRAST,
-    theme: buildTerminalTheme(),
-  });
-  const stopFollowingTheme = followTerminalTheme(terminal);
-  const fitAddon = new FitAddon();
-  terminal.loadAddon(fitAddon);
+  const terminalScreen = createTerminalScreen({ screen, hintId: leaveHint.id, findPreviousControl });
+  const { terminal } = terminalScreen;
   const pendingEvents: PendingEvent[] = [];
-  let isOpened = false;
   let isStarting = false;
   let hasStartFailed = false;
   let currentLaunchId: number | null = null;
   let exitListener: ((exitCode: number) => void) | null = null;
 
-  terminal.attachCustomKeyEventHandler(leaveOnControlTab);
   terminal.onData((data) => {
     if (currentLaunchId !== null) devaim.writeTerminal(sessionId, data);
   });
   terminal.onResize(({ cols, rows }) => {
     if (currentLaunchId !== null) devaim.resizeTerminal(sessionId, cols, rows);
   });
-  new ResizeObserver(fit).observe(screen);
   panelsBySessionId.set(sessionId, { receiveData, receiveExit });
 
   return {
@@ -91,29 +72,9 @@ export function createTerminalPanel({
   };
 
   function onShow({ isFocusKept = false }: ShowOptions = {}): void {
-    if (!isOpened) {
-      terminal.open(screen);
-      terminal.textarea?.setAttribute('aria-describedby', leaveHint.id);
-      isOpened = true;
-    }
-    fit();
+    terminalScreen.open();
+    terminalScreen.fit();
     if (!isFocusKept) terminal.focus();
-  }
-
-  function fit(): void {
-    if (isOpened && screen.clientWidth > 0 && screen.clientHeight > 0) fitAddon.fit();
-  }
-
-  function leaveOnControlTab(event: KeyboardEvent): boolean {
-    if (event.key !== 'Tab' || !event.ctrlKey || event.altKey || event.metaKey) return true;
-    if (event.type === 'keydown') {
-      event.preventDefault();
-      const control = event.shiftKey
-        ? (findPreviousControl?.() ?? findControlOutside(screen, 'previous'))
-        : findControlOutside(screen, 'next');
-      control?.focus({ focusVisible: true });
-    }
-    return false;
   }
 
   async function start(): Promise<void> {
@@ -151,8 +112,7 @@ export function createTerminalPanel({
 
   async function dispose(): Promise<void> {
     await stop();
-    stopFollowingTheme();
-    terminal.dispose();
+    terminalScreen.dispose();
     panelsBySessionId.delete(sessionId);
   }
 

@@ -4,7 +4,9 @@ import { setCodeMirrorTheme } from '@milkdown/crepe/feature/code-mirror';
 import { isDarkScheme, onColorSchemeChanged } from './color-scheme.ts';
 
 export function followCodeBlockTheme(crepe: Crepe): () => void {
-  return onColorSchemeChanged(() => crepe.editor.action(setCodeMirrorTheme(buildCodeBlockTheme())));
+  return onColorSchemeChanged(() => {
+    crepe.editor.action(setCodeMirrorTheme(buildCodeBlockTheme()));
+  });
 }
 
 export function buildCodeBlockTheme() {

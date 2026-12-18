@@ -7,5 +7,7 @@ export function isDarkScheme(): boolean {
 export function onColorSchemeChanged(listener: () => void): () => void {
   const schemeQuery = window.matchMedia(DARK_SCHEME_QUERY);
   schemeQuery.addEventListener('change', listener);
-  return () => schemeQuery.removeEventListener('change', listener);
+  return () => {
+    schemeQuery.removeEventListener('change', listener);
+  };
 }
