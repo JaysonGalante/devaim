@@ -31,6 +31,11 @@ export function writeSettings(queryClient: QueryClient, settings: Settings): Set
   return settings;
 }
 
+// For a change of another context that failed after the main process may have changed the settings.
+export function markSettingsStale(queryClient: QueryClient): Promise<void> {
+  return queryClient.invalidateQueries({ queryKey: SETTINGS_KEY });
+}
+
 // The old window reads at the moments it always has: each call reaches the main process, even while an earlier read
 // of the same data is still running, and writes what it reads.
 export async function refreshSettings({ queryClient, settings }: SettingsData): Promise<Settings> {

@@ -34,14 +34,6 @@ const LEGACY_DEVAIM_USE = /(?<![\w.])devaim\s*\.\s*([a-zA-Z]\w*)/g;
 // What the old window still reads from window.devaim through src/renderer/shared/api.ts. Each part of Step 3 of the Vue
 // migration (#166) moves the calls and events of its contexts onto their ports, and removes them here.
 const LEGACY_DEVAIM_USES = [
-  // Part 2: agents.
-  ...['listModels', 'listConnectors', 'listReviews', 'listModelProviders', 'logOutOfProvider', 'setProviderEnabled'],
-  ...['fetchVertexStatus', 'fetchClaudeSubscription', 'connectClaudeSubscription', 'disconnectClaudeSubscription'],
-  ...['saveProviderKey', 'saveProviderKeyFromClipboard', 'fetchProviderSignInMethods', 'connectProviderWithApiKey'],
-  ...['startProviderOAuthSignIn', 'pollProviderOAuthSignIn', 'completeProviderOAuthSignIn', 'cancelProviderOAuthSignIn'],
-  ...['signInToOpenRouter', 'fetchOllamaStatus', 'pullOllamaModel', 'cancelOllamaPull', 'deleteOllamaModel', 'onOllamaPullProgress'],
-  ...['listMcpServers', 'addMcpServer', 'updateMcpServer', 'deleteMcpServer', 'listRecommendedConnectors', 'addRecommendedConnector'],
-  ...['listSessionHistory', 'deleteSession'],
   // Part 3: the project panels.
   ...['fetchFunctionalReviewPublication', 'publishFunctionalReview', 'createFunctionalReviewImage', 'listChanges', 'fetchDiff'],
   ...['fetchGitTree', 'syncConfluence', 'readConfluenceTree', 'readConfluencePage', 'pushConfluencePage', 'discardConfluenceChanges'],

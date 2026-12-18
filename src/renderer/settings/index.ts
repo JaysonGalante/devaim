@@ -4,6 +4,7 @@ export {
   accountsQuery,
   addRepository,
   logOutOfClaudeCode,
+  markSettingsStale,
   readAccounts,
   refreshSettings,
   removeRepository,

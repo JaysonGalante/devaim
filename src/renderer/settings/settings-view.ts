@@ -1,5 +1,5 @@
+import { setProviderEnabled } from '#renderer/agents/index.ts';
 import { refreshSettings, updateSettings } from '#renderer/settings/index.ts';
-import { devaim } from '#renderer/shared/api.ts';
 import { buildViewHeader } from '#renderer/shared/dom.ts';
 import { type View, createSectionedView } from '#renderer/shared/sectioned-view.ts';
 import { windowData } from '#renderer/shared/window-data.ts';
@@ -34,7 +34,7 @@ export function createSettingsView({
     saveSettings: (changes) => updateSettings(windowData(), changes),
     refreshSettings: () => refreshSettings(windowData()),
     async setProviderEnabled(providerId, isEnabled) {
-      const settings = await devaim.setProviderEnabled(providerId, isEnabled);
+      const settings = await setProviderEnabled(windowData(), providerId, isEnabled);
       onSettingsChange(settings);
       return settings;
     },

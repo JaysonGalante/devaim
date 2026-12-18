@@ -4,6 +4,9 @@ import { type App as VueApp, createApp } from 'vue';
 import type { Router, RouterHistory } from 'vue-router';
 import type { DevaimApi } from '#shared/contract';
 import type { Language } from '#shared/i18n/languages.ts';
+import { connectAgents } from './agents/application/queries.ts';
+import { AGENT_GATEWAY, type AgentGateway } from './agents/index.ts';
+import { createAgentGateway } from './agents/infrastructure/agent-gateway.ts';
 import App from './app/App.vue';
 import { type AppErrorListener, createErrorHandler } from './app/error-handler.ts';
 import { createAppRouter } from './app/router.ts';
@@ -21,6 +24,7 @@ export interface Gateways {
   readonly settings: SettingsGateway;
   readonly projects: ProjectGateway;
   readonly issues: IssueGateway;
+  readonly agents: AgentGateway;
 }
 
 // The data of the main process in one cache, and the gateways that reach it: the Vue app and the old window share them.
@@ -47,6 +51,7 @@ export function createGateways(devaim?: DevaimApi): Gateways {
     settings: createSettingsGateway(devaim),
     projects: createProjectGateway(devaim),
     issues: createIssueGateway(devaim),
+    agents: createAgentGateway(devaim),
   };
 }
 
@@ -74,7 +79,7 @@ export function createRendererApp(options: RendererAppOptions): RendererAppInsta
   const pinia = createPinia();
   const router = createAppRouter(options.history);
   const data: WindowData = { queryClient: options.queryClient ?? createQueryClient(), ...(options.gateways ?? createGateways()) };
-  const disconnects = [connectSettings(data), connectProjects(data)];
+  const disconnects = [connectSettings(data), connectProjects(data), connectAgents(data)];
 
   app.config.errorHandler = createErrorHandler(options.onError);
   app.use(createI18n(options.language));
@@ -84,6 +89,7 @@ export function createRendererApp(options: RendererAppOptions): RendererAppInsta
   app.provide(SETTINGS_GATEWAY, data.settings);
   app.provide(PROJECT_GATEWAY, data.projects);
   app.provide(ISSUE_GATEWAY, data.issues);
+  app.provide(AGENT_GATEWAY, data.agents);
   app.onUnmount(() => {
     for (const disconnect of disconnects) disconnect();
   });

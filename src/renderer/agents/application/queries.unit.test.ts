@@ -1,0 +1,744 @@
+import { QueryClient, type QueryKey, useQuery } from '@tanstack/vue-query';
+import { describe, expect, it, vi } from 'vitest';
+import { effectScope } from 'vue';
+import { assignedIssuesQuery } from '#renderer/issues/index.ts';
+import { foldersQuery, projectsQuery } from '#renderer/projects/index.ts';
+import { connectSettings } from '#renderer/settings/application/queries.ts';
+import { accountsQuery, markSettingsStale, settingsQuery, writeSettings } from '#renderer/settings/index.ts';
+import { INVOKE_METHODS, type InvokeApi, type Project, type Settings } from '#shared/contract';
+import { rawText } from '#shared/i18n/text.ts';
+import { type FakeDevaim, createFakeDevaim } from '#test-support/fake-devaim.ts';
+import { generateProject } from '#test-support/generators/project.ts';
+import { generateAccounts, generateRepository, generateSettings } from '#test-support/generators/settings.ts';
+import {
+  type AgentData,
+  addMcpServer,
+  addRecommendedConnector,
+  claudeSubscriptionQuery,
+  completeProviderOAuthSignIn,
+  connectAgents,
+  connectClaudeSubscription,
+  connectProviderWithApiKey,
+  deleteMcpServer,
+  deleteOllamaModel,
+  deleteSession,
+  disconnectClaudeSubscription,
+  logOutOfProvider,
+  mcpServersQuery,
+  modelProvidersQuery,
+  modelsQuery,
+  ollamaStatusQuery,
+  pollProviderOAuthSignIn,
+  projectConnectorsQuery,
+  providerSignInMethodsQuery,
+  pullOllamaModel,
+  readClaudeSubscription,
+  readMcpServers,
+  readModelProviders,
+  readModels,
+  readOllamaStatus,
+  readProjectConnectors,
+  readProviderSignInMethods,
+  readRecommendedConnectors,
+  readReviews,
+  readSessionHistory,
+  readVertexStatus,
+  recommendedConnectorsQuery,
+  refreshModels,
+  reviewsQuery,
+  saveProviderKey,
+  saveProviderKeyFromClipboard,
+  sessionHistoryQuery,
+  setProviderEnabled,
+  signInToOpenRouter,
+  updateMcpServer,
+  vertexStatusQuery,
+} from './queries.ts';
+
+type Gateway = AgentData['agents'];
+
+const draft = { name: 'github', target: 'https://api.githubcopilot.com/mcp/' };
+const problem = { field: 'name' as const, message: rawText('This name is taken') };
+const sessionTitle = rawText('Fix the login');
+
+function setUpAgents(calls: Partial<InvokeApi> = {}) {
+  const devaim = createFakeDevaim(calls);
+  const queryClient = new QueryClient();
+  const data: AgentData = { queryClient, agents: devaim };
+  return { devaim, queryClient, data };
+}
+
+// Fills every key of the agents, and keys of the other contexts, so a test sees which ones a change writes and which it
+// marks stale. The settings, the accounts and the projects hold what `sources` gives, or a marker.
+function seedEveryKey(
+  queryClient: QueryClient,
+  agents: Gateway,
+  sources: { settings?: Settings; accounts?: unknown; projects?: Project[] } = {},
+) {
+  const keys: Record<string, QueryKey> = {
+    models: modelsQuery(agents).queryKey,
+    providers: modelProvidersQuery(agents).queryKey,
+    vertexStatus: vertexStatusQuery(agents).queryKey,
+    claudeSubscription: claudeSubscriptionQuery(agents).queryKey,
+    signInMethods: providerSignInMethodsQuery(agents, 'openai').queryKey,
+    ollamaStatus: ollamaStatusQuery(agents).queryKey,
+    mcpServers: mcpServersQuery(agents).queryKey,
+    recommendedConnectors: recommendedConnectorsQuery(agents).queryKey,
+    projectOneConnectors: projectConnectorsQuery(agents, 'project-1').queryKey,
+    projectTwoConnectors: projectConnectorsQuery(agents, 'project-2').queryKey,
+    reviews: reviewsQuery(agents, 'project-1').queryKey,
+    sessions: sessionHistoryQuery(agents).queryKey,
+    settings: settingsQuery(createFakeDevaim()).queryKey,
+    accounts: accountsQuery(createFakeDevaim()).queryKey,
+    projects: projectsQuery(createFakeDevaim()).queryKey,
+    folders: foldersQuery(createFakeDevaim()).queryKey,
+    assignedIssues: assignedIssuesQuery(createFakeDevaim()).queryKey,
+  };
+  const seeded: Record<string, unknown> = Object.fromEntries(
+    Object.keys(keys).map((name) => [name, (sources as Record<string, unknown>)[name] ?? { seeded: name }]),
+  );
+  for (const [name, key] of Object.entries(keys)) queryClient.setQueryData(key, seeded[name]);
+  return {
+    listStale: () =>
+      Object.entries(keys)
+        .filter(([, key]) => queryClient.getQueryState(key)?.isInvalidated)
+        .map(([name]) => name)
+        .sort(),
+    listWritten: () =>
+      Object.entries(keys)
+        .map(([name, key]) => [name, queryClient.getQueryData(key)])
+        .filter(([name, cached]) => !isEqual(cached, seeded[name as string])),
+  };
+}
+
+// A copy of the settings where each field but those listed holds another value.
+function changeEveryField(settings: Settings, kept: readonly string[]): Settings {
+  const changeValue = (value: unknown): unknown => {
+    if (typeof value === 'boolean') return !value;
+    if (typeof value === 'string') return `${value}-changed`;
+    if (Array.isArray(value)) return [...(value as unknown[]), 'changed'];
+    if (value === null) return 'changed';
+    return { ...(value as object), changed: true };
+  };
+  return Object.fromEntries(
+    Object.entries(settings).map(([field, value]) => [field, kept.includes(field) ? value : changeValue(value)]),
+  ) as unknown as Settings;
+}
+
+function isEqual(left: unknown, right: unknown): boolean {
+  return JSON.stringify(left) === JSON.stringify(right);
+}
+
+function listCalledMethods(devaim: FakeDevaim): string[] {
+  return INVOKE_METHODS.filter((method) => devaim[method].mock.calls.length > 0);
+}
+
+describe('the queries of the agents', () => {
+  it.each([
+    { query: 'modelsQuery', method: 'listModels', options: (agents: Gateway) => modelsQuery(agents), args: [false] },
+    { query: 'modelProvidersQuery', method: 'listModelProviders', options: (agents: Gateway) => modelProvidersQuery(agents), args: [] },
+    { query: 'vertexStatusQuery', method: 'fetchVertexStatus', options: (agents: Gateway) => vertexStatusQuery(agents), args: [] },
+    {
+      query: 'claudeSubscriptionQuery',
+      method: 'fetchClaudeSubscription',
+      options: (agents: Gateway) => claudeSubscriptionQuery(agents),
+      args: [],
+    },
+    {
+      query: 'providerSignInMethodsQuery',
+      method: 'fetchProviderSignInMethods',
+      options: (agents: Gateway) => providerSignInMethodsQuery(agents, 'openai'),
+      args: ['openai'],
+    },
+    { query: 'ollamaStatusQuery', method: 'fetchOllamaStatus', options: (agents: Gateway) => ollamaStatusQuery(agents), args: [] },
+    { query: 'mcpServersQuery', method: 'listMcpServers', options: (agents: Gateway) => mcpServersQuery(agents), args: [] },
+    {
+      query: 'recommendedConnectorsQuery',
+      method: 'listRecommendedConnectors',
+      options: (agents: Gateway) => recommendedConnectorsQuery(agents),
+      args: [],
+    },
+    {
+      query: 'projectConnectorsQuery',
+      method: 'listConnectors',
+      options: (agents: Gateway) => projectConnectorsQuery(agents, 'project-1'),
+      args: ['project-1'],
+    },
+    { query: 'reviewsQuery', method: 'listReviews', options: (agents: Gateway) => reviewsQuery(agents, 'project-1'), args: ['project-1'] },
+    { query: 'sessionHistoryQuery', method: 'listSessionHistory', options: (agents: Gateway) => sessionHistoryQuery(agents), args: [] },
+  ] as const)('$query reads through $method, with its arguments, each time it is asked for', async ({ method, options, args }) => {
+    const answer = vi.fn().mockResolvedValueOnce({ answer: 'first' }).mockResolvedValueOnce({ answer: 'second' });
+    const { devaim, queryClient } = setUpAgents({ [method]: answer });
+
+    const read = [await queryClient.query(options(devaim) as never), await queryClient.query(options(devaim) as never)];
+
+    expect(read).toEqual([{ answer: 'first' }, { answer: 'second' }]);
+    expect(answer).toHaveBeenLastCalledWith(...args);
+  });
+
+  it.each([
+    {
+      query: 'projectConnectorsQuery',
+      method: 'listConnectors',
+      key: (agents: Gateway, id: string) => projectConnectorsQuery(agents, id).queryKey,
+      read: (data: AgentData, id: string) => readProjectConnectors(data, id),
+    },
+    {
+      query: 'reviewsQuery',
+      method: 'listReviews',
+      key: (agents: Gateway, id: string) => reviewsQuery(agents, id).queryKey,
+      read: (data: AgentData, id: string) => readReviews(data, id),
+    },
+    {
+      query: 'providerSignInMethodsQuery',
+      method: 'fetchProviderSignInMethods',
+      key: (agents: Gateway, id: string) => providerSignInMethodsQuery(agents, id).queryKey,
+      read: (data: AgentData, id: string) => readProviderSignInMethods(data, id),
+    },
+  ] as const)('$query keeps what it reads for each id apart', async ({ method, key, read }) => {
+    const { devaim, queryClient, data } = setUpAgents({ [method]: (id: string) => Promise.resolve({ answer: id }) });
+
+    await read(data, 'one');
+    await read(data, 'two');
+
+    expect(queryClient.getQueryData(key(devaim, 'one'))).toEqual({ answer: 'one' });
+    expect(queryClient.getQueryData(key(devaim, 'two'))).toEqual({ answer: 'two' });
+  });
+});
+
+describe('the reads of the old window', () => {
+  it.each([
+    { read: 'readModels', method: 'listModels', run: readModels, key: (agents: Gateway) => modelsQuery(agents).queryKey, args: [false] },
+    {
+      read: 'refreshModels',
+      method: 'listModels',
+      run: refreshModels,
+      key: (agents: Gateway) => modelsQuery(agents).queryKey,
+      args: [true],
+    },
+    {
+      read: 'readModelProviders',
+      method: 'listModelProviders',
+      run: readModelProviders,
+      key: (agents: Gateway) => modelProvidersQuery(agents).queryKey,
+      args: [],
+    },
+    {
+      read: 'readVertexStatus',
+      method: 'fetchVertexStatus',
+      run: readVertexStatus,
+      key: (agents: Gateway) => vertexStatusQuery(agents).queryKey,
+      args: [],
+    },
+    {
+      read: 'readClaudeSubscription',
+      method: 'fetchClaudeSubscription',
+      run: readClaudeSubscription,
+      key: (agents: Gateway) => claudeSubscriptionQuery(agents).queryKey,
+      args: [],
+    },
+    {
+      read: 'readProviderSignInMethods',
+      method: 'fetchProviderSignInMethods',
+      run: (data: AgentData) => readProviderSignInMethods(data, 'openai'),
+      key: (agents: Gateway) => providerSignInMethodsQuery(agents, 'openai').queryKey,
+      args: ['openai'],
+    },
+    {
+      read: 'readOllamaStatus',
+      method: 'fetchOllamaStatus',
+      run: readOllamaStatus,
+      key: (agents: Gateway) => ollamaStatusQuery(agents).queryKey,
+      args: [],
+    },
+    {
+      read: 'readMcpServers',
+      method: 'listMcpServers',
+      run: readMcpServers,
+      key: (agents: Gateway) => mcpServersQuery(agents).queryKey,
+      args: [],
+    },
+    {
+      read: 'readRecommendedConnectors',
+      method: 'listRecommendedConnectors',
+      run: readRecommendedConnectors,
+      key: (agents: Gateway) => recommendedConnectorsQuery(agents).queryKey,
+      args: [],
+    },
+    {
+      read: 'readProjectConnectors',
+      method: 'listConnectors',
+      run: (data: AgentData) => readProjectConnectors(data, 'project-1'),
+      key: (agents: Gateway) => projectConnectorsQuery(agents, 'project-1').queryKey,
+      args: ['project-1'],
+    },
+    {
+      read: 'readReviews',
+      method: 'listReviews',
+      run: (data: AgentData) => readReviews(data, 'project-1'),
+      key: (agents: Gateway) => reviewsQuery(agents, 'project-1').queryKey,
+      args: ['project-1'],
+    },
+    {
+      read: 'readSessionHistory',
+      method: 'listSessionHistory',
+      run: readSessionHistory,
+      key: (agents: Gateway) => sessionHistoryQuery(agents).queryKey,
+      args: [],
+    },
+  ] as const)(
+    '$read reaches $method for each call, even while an earlier one is still running, and writes what it reads',
+    async ({ method, run, key, args }) => {
+      const answer = vi.fn().mockResolvedValueOnce({ answer: 'first' }).mockResolvedValueOnce({ answer: 'second' });
+      const { devaim, queryClient, data } = setUpAgents({ [method]: answer });
+
+      const read = await Promise.all([run(data), run(data)]);
+
+      expect(read).toEqual([{ answer: 'first' }, { answer: 'second' }]);
+      expect(answer).toHaveBeenCalledTimes(2);
+      expect(answer).toHaveBeenLastCalledWith(...args);
+      expect(queryClient.getQueryData(key(devaim) as QueryKey)).toEqual({ answer: 'second' });
+    },
+  );
+});
+
+const PROVIDER_CHANGE = { written: 'providers', stale: ['models'] };
+const CLAUDE_SUBSCRIPTION_CHANGE = { written: 'claudeSubscription', stale: ['models', 'providers'] };
+const CONNECTOR_KEYS = ['mcpServers', 'projectOneConnectors', 'projectTwoConnectors', 'recommendedConnectors'];
+
+const changesWithData = [
+  {
+    change: 'setProviderEnabled',
+    method: 'setProviderEnabled',
+    run: (data: AgentData) => setProviderEnabled(data, 'openai', false),
+    args: ['openai', false],
+    written: 'settings',
+    stale: ['models'],
+  },
+  {
+    change: 'logOutOfProvider',
+    method: 'logOutOfProvider',
+    run: (data: AgentData) => logOutOfProvider(data, 'openai'),
+    args: ['openai'],
+    ...PROVIDER_CHANGE,
+  },
+  {
+    change: 'saveProviderKey',
+    method: 'saveProviderKey',
+    run: (data: AgentData) => saveProviderKey(data, 'openai', 'sk-1'),
+    args: ['openai', 'sk-1'],
+    ...PROVIDER_CHANGE,
+  },
+  {
+    change: 'saveProviderKeyFromClipboard',
+    method: 'saveProviderKeyFromClipboard',
+    run: (data: AgentData) => saveProviderKeyFromClipboard(data, 'openai'),
+    args: ['openai'],
+    ...PROVIDER_CHANGE,
+  },
+  {
+    change: 'connectProviderWithApiKey',
+    method: 'connectProviderWithApiKey',
+    run: (data: AgentData) => connectProviderWithApiKey(data, 'openai', 'sk-1', { region: 'eu' }),
+    args: ['openai', 'sk-1', { region: 'eu' }],
+    ...PROVIDER_CHANGE,
+  },
+  {
+    change: 'completeProviderOAuthSignIn',
+    method: 'completeProviderOAuthSignIn',
+    run: (data: AgentData) => completeProviderOAuthSignIn(data, 'attempt-1', 'code-1'),
+    args: ['attempt-1', 'code-1'],
+    ...PROVIDER_CHANGE,
+  },
+  { change: 'signInToOpenRouter', method: 'signInToOpenRouter', run: signInToOpenRouter, args: [], ...PROVIDER_CHANGE },
+  {
+    change: 'connectClaudeSubscription',
+    method: 'connectClaudeSubscription',
+    run: connectClaudeSubscription,
+    args: [],
+    ...CLAUDE_SUBSCRIPTION_CHANGE,
+  },
+  {
+    change: 'disconnectClaudeSubscription',
+    method: 'disconnectClaudeSubscription',
+    run: disconnectClaudeSubscription,
+    args: [],
+    ...CLAUDE_SUBSCRIPTION_CHANGE,
+  },
+  {
+    change: 'addRecommendedConnector',
+    method: 'addRecommendedConnector',
+    run: (data: AgentData) => addRecommendedConnector(data, 'github'),
+    args: ['github'],
+    written: 'recommendedConnectors',
+    stale: ['mcpServers', 'projectOneConnectors', 'projectTwoConnectors'],
+  },
+] as const;
+
+const pollSignIn = (data: AgentData) => pollProviderOAuthSignIn(data, 'attempt-1');
+const pullModel = (data: AgentData) => pullOllamaModel(data, 'qwen3-coder:30b');
+const deleteModel = (data: AgentData) => deleteOllamaModel(data, 'qwen3-coder:30b');
+const addServer = (data: AgentData) => addMcpServer(data, draft);
+const updateServer = (data: AgentData) => updateMcpServer(data, 'gitlab', draft);
+const deleteServer = (data: AgentData) => deleteMcpServer(data, 'github');
+const deleteFirstSession = (data: AgentData) => deleteSession(data, 'session-1', sessionTitle);
+
+const changesWithoutData = [
+  ...(['pending', 'expired'] as const).map((status) => ({
+    change: 'pollProviderOAuthSignIn' as const,
+    method: 'pollProviderOAuthSignIn' as const,
+    run: pollSignIn,
+    args: ['attempt-1'],
+    answer: { status },
+    stale: [],
+  })),
+  {
+    change: 'pollProviderOAuthSignIn',
+    method: 'pollProviderOAuthSignIn',
+    run: pollSignIn,
+    args: ['attempt-1'],
+    answer: { status: 'failed', message: 'Denied' },
+    stale: [],
+  },
+  {
+    change: 'pollProviderOAuthSignIn',
+    method: 'pollProviderOAuthSignIn',
+    run: pollSignIn,
+    args: ['attempt-1'],
+    answer: { status: 'complete' },
+    stale: ['models', 'providers'],
+  },
+  {
+    change: 'pullOllamaModel',
+    method: 'pullOllamaModel',
+    run: pullModel,
+    args: ['qwen3-coder:30b'],
+    answer: 'downloaded',
+    stale: ['models', 'ollamaStatus'],
+  },
+  {
+    change: 'pullOllamaModel',
+    method: 'pullOllamaModel',
+    run: pullModel,
+    args: ['qwen3-coder:30b'],
+    answer: 'cancelled',
+    stale: ['ollamaStatus'],
+  },
+  {
+    change: 'deleteOllamaModel',
+    method: 'deleteOllamaModel',
+    run: deleteModel,
+    args: ['qwen3-coder:30b'],
+    answer: true,
+    stale: ['models', 'ollamaStatus'],
+  },
+  { change: 'deleteOllamaModel', method: 'deleteOllamaModel', run: deleteModel, args: ['qwen3-coder:30b'], answer: false, stale: [] },
+  { change: 'addMcpServer', method: 'addMcpServer', run: addServer, args: [draft], answer: null, stale: CONNECTOR_KEYS },
+  { change: 'addMcpServer', method: 'addMcpServer', run: addServer, args: [draft], answer: problem, stale: [] },
+  { change: 'updateMcpServer', method: 'updateMcpServer', run: updateServer, args: ['gitlab', draft], answer: null, stale: CONNECTOR_KEYS },
+  { change: 'updateMcpServer', method: 'updateMcpServer', run: updateServer, args: ['gitlab', draft], answer: problem, stale: [] },
+  { change: 'deleteMcpServer', method: 'deleteMcpServer', run: deleteServer, args: ['github'], answer: true, stale: CONNECTOR_KEYS },
+  { change: 'deleteMcpServer', method: 'deleteMcpServer', run: deleteServer, args: ['github'], answer: false, stale: [] },
+  {
+    change: 'deleteSession',
+    method: 'deleteSession',
+    run: deleteFirstSession,
+    args: ['session-1', sessionTitle],
+    answer: true,
+    stale: ['sessions'],
+  },
+  {
+    change: 'deleteSession',
+    method: 'deleteSession',
+    run: deleteFirstSession,
+    args: ['session-1', sessionTitle],
+    answer: false,
+    stale: [],
+  },
+] as const;
+
+// What a change that fails marks stale: all it would have written or marked, whatever the main process answered.
+const failingChanges = [
+  ...changesWithData.map(({ change, method, run, written, stale }) => ({ change, method, run, stale: [written, ...stale] })),
+  ...changesWithoutData
+    .filter((row, index, rows) => rows.findIndex(({ change }) => change === row.change) === index)
+    .map(({ change, method, run }) => ({
+      change,
+      method,
+      run,
+      stale: [...new Set(changesWithoutData.filter((row) => row.change === change).flatMap(({ stale }) => stale))],
+    })),
+];
+
+// A read that answers after a timer: only a change that waits for the screen to read again sees its answer.
+function answerLater(answer: unknown) {
+  return () =>
+    new Promise((resolve) => {
+      setTimeout(() => {
+        resolve(answer);
+      }, 20);
+    });
+}
+
+// A screen of each data that a change marks stale, and the call that reads it.
+interface Screen {
+  isShown(): boolean;
+  read(): unknown;
+}
+
+function showScreen(query: { isSuccess: { value: boolean }; data: { value: unknown } }): Screen {
+  return { isShown: () => query.isSuccess.value, read: () => query.data.value };
+}
+
+const SCREENS = {
+  models: { method: 'listModels', show: (agents, queryClient) => showScreen(useQuery(modelsQuery(agents), queryClient)) },
+  // useQuery(modelProvidersQuery()) is too complex for TypeScript (TS2590): the options are written out.
+  providers: {
+    method: 'listModelProviders',
+    show: (agents, queryClient) =>
+      showScreen(useQuery({ queryKey: modelProvidersQuery(agents).queryKey, queryFn: () => agents.listModelProviders() }, queryClient)),
+  },
+  ollamaStatus: {
+    method: 'fetchOllamaStatus',
+    show: (agents, queryClient) => showScreen(useQuery(ollamaStatusQuery(agents), queryClient)),
+  },
+  mcpServers: { method: 'listMcpServers', show: (agents, queryClient) => showScreen(useQuery(mcpServersQuery(agents), queryClient)) },
+  sessions: { method: 'listSessionHistory', show: (agents, queryClient) => showScreen(useQuery(sessionHistoryQuery(agents), queryClient)) },
+} satisfies Record<string, { method: keyof InvokeApi; show(agents: Gateway, queryClient: QueryClient): Screen }>;
+
+describe('the changes of the agents', () => {
+  it.each(changesWithData)(
+    '$change writes what $method returns, and marks stale the other data it changes, with no other call',
+    async ({ method, run, args, written, stale }) => {
+      const { devaim, queryClient, data } = setUpAgents({ [method]: () => Promise.resolve({ answer: method }) });
+      const keys = seedEveryKey(queryClient, devaim);
+
+      const returned = await run(data);
+
+      expect(returned).toEqual({ answer: method });
+      expect(devaim[method]).toHaveBeenCalledWith(...args);
+      expect(keys.listWritten()).toEqual([[written, { answer: method }]]);
+      expect(keys.listStale()).toEqual([...stale].sort());
+      expect(listCalledMethods(devaim)).toEqual([method]);
+    },
+  );
+
+  it.each(changesWithoutData)(
+    '$change, answered $answer, marks stale only the data it changed, with no other call',
+    async ({ method, run, args, answer, stale }) => {
+      const { devaim, queryClient, data } = setUpAgents({ [method]: () => Promise.resolve(answer) });
+      const keys = seedEveryKey(queryClient, devaim);
+
+      const returned = await run(data);
+
+      expect(returned).toEqual(answer);
+      expect(devaim[method]).toHaveBeenCalledWith(...args);
+      expect(keys.listWritten()).toEqual([]);
+      expect(keys.listStale()).toEqual([...stale].sort());
+      expect(listCalledMethods(devaim)).toEqual([method]);
+    },
+  );
+
+  it.each(failingChanges)(
+    '$change marks stale all it would have written or marked when $method fails, and fails the same way',
+    async ({ method, run, stale }) => {
+      const { devaim, queryClient, data } = setUpAgents({ [method]: () => Promise.reject(new Error('OpenCode stopped')) });
+      const keys = seedEveryKey(queryClient, devaim);
+
+      await expect(run(data)).rejects.toThrow('OpenCode stopped');
+
+      expect(keys.listWritten()).toEqual([]);
+      expect(keys.listStale()).toEqual([...stale].sort());
+    },
+  );
+
+  it.each(
+    [...changesWithData.map((row) => ({ ...row, answer: { answer: row.method } })), ...changesWithoutData].filter(
+      ({ stale }) => stale.length > 0,
+    ),
+  )('$change has a screen showing what it marks stale read it again before it ends', async ({ method, run, answer, stale }) => {
+    const shown = Object.entries(SCREENS).find(([name]) => (stale as readonly string[]).includes(name))?.[1] ?? SCREENS.models;
+    const read = vi
+      .fn()
+      .mockResolvedValueOnce({ read: 'first' })
+      .mockImplementationOnce(answerLater({ read: 'second' }));
+    const { devaim, queryClient, data } = setUpAgents({ [method]: () => Promise.resolve(answer), [shown.method]: read });
+    const screen = effectScope();
+    const result = screen.run(() => shown.show(devaim, queryClient));
+    try {
+      await vi.waitUntil(() => result?.isShown());
+
+      await run(data);
+
+      expect(read).toHaveBeenCalledTimes(2);
+      expect(result?.read()).toEqual({ read: 'second' });
+    } finally {
+      screen.stop();
+    }
+  });
+});
+
+describe('the changes of the agents that fail', () => {
+  it.each(failingChanges)(
+    '$change has a screen showing what it marks stale read it again before it fails',
+    async ({ method, run, stale }) => {
+      const shown = Object.entries(SCREENS).find(([name]) => (stale as readonly string[]).includes(name))?.[1] ?? SCREENS.models;
+      const read = vi
+        .fn()
+        .mockResolvedValueOnce({ read: 'first' })
+        .mockImplementationOnce(answerLater({ read: 'second' }));
+      const { devaim, queryClient, data } = setUpAgents({
+        [method]: () => Promise.reject(new Error('OpenCode stopped')),
+        [shown.method]: read,
+      });
+      const screen = effectScope();
+      const result = screen.run(() => shown.show(devaim, queryClient));
+      try {
+        await vi.waitUntil(() => result?.isShown());
+
+        await expect(run(data)).rejects.toThrow('OpenCode stopped');
+
+        expect(read).toHaveBeenCalledTimes(2);
+        expect(result?.read()).toEqual({ read: 'second' });
+      } finally {
+        screen.stop();
+      }
+    },
+  );
+});
+
+describe('the agents data that the settings, the accounts and the projects decide', () => {
+  const repository = generateRepository();
+  const settings = generateSettings();
+  const accounts = generateAccounts();
+  const projects = [generateProject({ id: 'project-1' }), generateProject({ id: 'project-2' })];
+
+  function setUpWatcher(before: Project[] = projects) {
+    const { devaim, queryClient } = setUpAgents();
+    const keys = seedEveryKey(queryClient, devaim, { settings, accounts, projects: before });
+    const disconnect = connectAgents({ queryClient, settings: devaim, projects: devaim });
+    return { devaim, queryClient, keys, disconnect };
+  }
+
+  it.each([
+    { field: 'areFreeModelsEnabled', value: true, stale: ['models'] },
+    { field: 'disabledProviderIds', value: ['openai'], stale: ['models'] },
+    { field: 'vertexProjectId', value: 'acme-ai', stale: ['providers', 'vertexStatus'] },
+    { field: 'vertexLocation', value: 'europe-west1', stale: ['vertexStatus'] },
+    {
+      field: 'repoPath',
+      value: '/repositories/other',
+      stale: ['mcpServers', 'projectOneConnectors', 'projectTwoConnectors', 'recommendedConnectors', 'sessions'],
+    },
+    { field: 'defaultRepositoryId', value: repository.id, stale: ['projectOneConnectors', 'projectTwoConnectors'] },
+    { field: 'repositories', value: [...settings.repositories, repository], stale: ['projectOneConnectors', 'projectTwoConnectors'] },
+  ] as const)('marks stale what the main process reads from $field when it changes, with no call', ({ field, value, stale }) => {
+    const { devaim, queryClient, keys, disconnect } = setUpWatcher();
+
+    writeSettings(queryClient, { ...settings, [field]: value });
+    disconnect();
+
+    expect(keys.listStale()).toEqual(stale);
+    expect(listCalledMethods(devaim)).toEqual([]);
+  });
+
+  it('marks nothing when every other field of the settings changes', () => {
+    const { queryClient, keys, disconnect } = setUpWatcher();
+    const read = [
+      'areFreeModelsEnabled',
+      'disabledProviderIds',
+      'vertexProjectId',
+      'vertexLocation',
+      'repoPath',
+      'repositories',
+      'defaultRepositoryId',
+    ];
+
+    writeSettings(queryClient, changeEveryField(settings, read));
+    disconnect();
+
+    expect(keys.listStale()).toEqual([]);
+  });
+
+  it('keeps comparing with the last settings once they are marked stale', async () => {
+    const { queryClient, keys, disconnect } = setUpWatcher();
+
+    await markSettingsStale(queryClient);
+    writeSettings(queryClient, { ...settings, areFreeModelsEnabled: !settings.areFreeModelsEnabled });
+    disconnect();
+
+    expect(keys.listStale()).toEqual(['models']);
+  });
+
+  it.each([
+    {
+      change: 'Claude Code signed out',
+      accounts: { ...accounts, claudeCode: { isInstalled: true, isLoggedIn: false } },
+      stale: ['claudeSubscription'],
+    },
+    { change: 'GitHub signed out', accounts: { ...accounts, github: { isInstalled: true, isLoggedIn: false } }, stale: [] },
+    {
+      change: 'Google Cloud CLI installed',
+      accounts: { ...accounts, googleCloud: { isInstalled: true, accounts: [] } },
+      stale: ['vertexStatus'],
+    },
+  ])('marks stale what the main process reads from the same tool as the accounts: $change', ({ accounts: changed, stale }) => {
+    const { queryClient, keys, disconnect } = setUpWatcher();
+
+    queryClient.setQueryData(accountsQuery(createFakeDevaim()).queryKey, changed);
+    disconnect();
+
+    expect(keys.listStale()).toEqual(stale);
+  });
+
+  const [first, second] = projects as [Project, Project];
+  it.each([
+    { change: 'connectors turned off', after: [{ ...first, disabledConnectors: ['github'] }, second], stale: ['projectOneConnectors'] },
+    {
+      change: 'worktree moved',
+      after: [{ ...first, worktreePath: '/worktrees/moved' }, second],
+      stale: ['projectOneConnectors', 'reviews', 'sessions'],
+    },
+    { change: 'repository changed', after: [first, { ...second, repositoryId: repository.id }], stale: ['projectTwoConnectors'] },
+    { change: 'issue renamed', after: [{ ...first, issue: { ...first.issue, title: 'Another title' } }, second], stale: ['sessions'] },
+    { change: 'status changed', after: [{ ...first, status: 'setup-failed' as const }, second], stale: [] },
+    { change: 'project added', before: [first], after: [second, first], stale: ['sessions'] },
+    { change: 'project deleted', after: [second], stale: ['sessions'] },
+  ])(
+    'marks stale the connectors and the reviews of the project that changed, and the history it names: $change',
+    ({ before, after, stale }) => {
+      const { queryClient, keys, disconnect } = setUpWatcher(before);
+
+      queryClient.setQueryData(projectsQuery(createFakeDevaim()).queryKey, after);
+      disconnect();
+
+      expect(keys.listStale()).toEqual(stale);
+    },
+  );
+
+  it('marks stale what settingsUpdated changes, as for a change of the window', () => {
+    const { devaim, queryClient, keys, disconnect } = setUpWatcher();
+    const stopSettings = connectSettings({ queryClient, settings: devaim });
+
+    devaim.emit('settingsUpdated', { ...settings, areFreeModelsEnabled: true });
+    stopSettings();
+    disconnect();
+
+    expect(keys.listStale()).toEqual(['models']);
+  });
+
+  it('marks nothing when the settings are first written, nor once it is disconnected', () => {
+    const { devaim, queryClient } = setUpAgents();
+    const keys = seedEveryKey(queryClient, devaim, { accounts, projects });
+    queryClient.removeQueries({ queryKey: settingsQuery(devaim).queryKey });
+    const disconnect = connectAgents({ queryClient, settings: devaim, projects: devaim });
+
+    writeSettings(queryClient, settings);
+    disconnect();
+    writeSettings(queryClient, { ...settings, areFreeModelsEnabled: true });
+    queryClient.setQueryData(accountsQuery(devaim).queryKey, { ...accounts, claudeCode: { isInstalled: false, isLoggedIn: false } });
+    queryClient.setQueryData(projectsQuery(devaim).queryKey, [{ ...first, disabledConnectors: ['github'] }]);
+
+    expect(keys.listStale()).toEqual([]);
+  });
+});

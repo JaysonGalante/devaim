@@ -1,4 +1,11 @@
-import { devaim } from '#renderer/shared/api.ts';
+import {
+  addMcpServer,
+  addRecommendedConnector,
+  deleteMcpServer,
+  readMcpServers,
+  readRecommendedConnectors,
+  updateMcpServer,
+} from '#renderer/agents/index.ts';
 import {
   buildButton,
   buildCard,
@@ -15,6 +22,7 @@ import { formatError } from '#renderer/shared/format.ts';
 import { createInlineTerminal } from '#renderer/shared/inline-terminal.ts';
 import { trackLatestCall } from '#renderer/shared/latest-call.ts';
 import type { Panel } from '#renderer/shared/panel.ts';
+import { windowData } from '#renderer/shared/window-data.ts';
 import type { McpServerDraft, McpServerDraftProblem, McpServerSummary, RecommendedConnectorSummary } from '#shared/contract';
 import { type Text, text } from '#shared/i18n/text.ts';
 
@@ -60,7 +68,7 @@ export function createConnectorsSection(): Panel {
       submitVariant: 'default',
       statusText,
       onSubmit: async (draft, resetInputs) => {
-        const problem = await devaim.addMcpServer(draft);
+        const problem = await addMcpServer(windowData(), draft);
         if (problem) return problem;
         resetInputs();
         editingServerName = null;
@@ -86,7 +94,7 @@ export function createConnectorsSection(): Panel {
       submitVariant: 'primary',
       onCancel: cancel,
       onSubmit: async (draft) => {
-        const problem = await devaim.updateMcpServer(server.name, draft);
+        const problem = await updateMcpServer(windowData(), server.name, draft);
         if (problem) return problem;
         const savedName = draft.name.trim();
         editingServerName = null;
@@ -213,7 +221,9 @@ export function createConnectorsSection(): Panel {
     }
   }
 
-  function loadRecommended(load: () => Promise<RecommendedConnectorSummary[]> = () => devaim.listRecommendedConnectors()): Promise<void> {
+  function loadRecommended(
+    load: () => Promise<RecommendedConnectorSummary[]> = () => readRecommendedConnectors(windowData()),
+  ): Promise<void> {
     return renderLoaded(recommended, load, (connectors) =>
       buildCard(
         { title: text('settings.connectors.recommendedTitle') },
@@ -235,7 +245,7 @@ export function createConnectorsSection(): Panel {
                 ? buildPill(text('settings.connectors.added'), 'success')
                 : buildButton(text('settings.connectors.add'), () => {
                     void (async () => {
-                      await loadRecommended(() => devaim.addRecommendedConnector(connector.id));
+                      await loadRecommended(() => addRecommendedConnector(windowData(), connector.id));
                       await loadServers({ reloadRecommended: false });
                     })();
                   }),
@@ -255,7 +265,7 @@ export function createConnectorsSection(): Panel {
     list.setAttribute('aria-busy', 'true');
     if (reloadRecommended) void loadRecommended();
     try {
-      const loaded = await devaim.listMcpServers();
+      const loaded = await readMcpServers(windowData());
       if (!isLatestLoad()) return;
       servers = loaded;
       if (editingServerName && !servers.some((server) => server.name === editingServerName && server.isEditable)) {
@@ -359,7 +369,7 @@ export function createConnectorsSection(): Panel {
     const deletedIndex = servers.findIndex((candidate) => candidate.name === server.name);
     renderServers();
     try {
-      const deleted = await devaim.deleteMcpServer(server.name);
+      const deleted = await deleteMcpServer(windowData(), server.name);
       isBusy = false;
       if (!deleted) {
         renderServers();

@@ -1,9 +1,20 @@
+import {
+  connectClaudeSubscription,
+  disconnectClaudeSubscription,
+  logOutOfProvider,
+  readClaudeSubscription,
+  readModelProviders,
+  readVertexStatus,
+  saveProviderKeyFromClipboard,
+  signInToOpenRouter,
+} from '#renderer/agents/index.ts';
 import { devaim } from '#renderer/shared/api.ts';
 import { type Child, buildButton, buildCard, buildPill, buildSwitch, h, renderLoaded, setText } from '#renderer/shared/dom.ts';
 import { formatError } from '#renderer/shared/format.ts';
 import { createInlineTerminal } from '#renderer/shared/inline-terminal.ts';
 import { fetchModels } from '#renderer/shared/model-catalog.ts';
 import type { Panel } from '#renderer/shared/panel.ts';
+import { windowData } from '#renderer/shared/window-data.ts';
 import type { ClaudeSubscriptionSetup, ModelProvider, ModelProviderList, ProviderConnectMethod, VertexStatus } from '#shared/contract';
 import { type Text, text } from '#shared/i18n/text.ts';
 import { buildClaudeSubscriptionCard } from './claude-subscription-card.ts';
@@ -57,9 +68,9 @@ export function createProvidersSection(context: SettingsContext): Panel {
   return { element, onShow: refresh };
 
   function refresh(): void {
-    renderLoaded(vertexArea, () => devaim.fetchVertexStatus(), buildVertexCard);
-    loadClaudeSubscription(() => devaim.fetchClaudeSubscription());
-    loadProviders(() => devaim.listModelProviders());
+    renderLoaded(vertexArea, () => readVertexStatus(windowData()), buildVertexCard);
+    loadClaudeSubscription(() => readClaudeSubscription(windowData()));
+    loadProviders(() => readModelProviders(windowData()));
     fetchModels({ refresh: true }).catch(() => {});
   }
 
@@ -103,14 +114,14 @@ export function createProvidersSection(context: SettingsContext): Panel {
         connect: async () => {
           setText(claudeSubscriptionStatus, text('settings.providers.connectingClaude'));
           try {
-            showChangedClaudeSubscription(await devaim.connectClaudeSubscription(), text('common.connected'));
+            showChangedClaudeSubscription(await connectClaudeSubscription(windowData()), text('common.connected'));
           } catch (error) {
             claudeSubscriptionStatus.textContent = '';
             throw error;
           }
         },
         disconnect: async () => {
-          const setup = await devaim.disconnectClaudeSubscription();
+          const setup = await disconnectClaudeSubscription(windowData());
           if (!setup.canDisconnect) showChangedClaudeSubscription(setup, text('settings.providers.disconnected'));
         },
         openAccounts: () => context.openSection('accounts'),
@@ -122,7 +133,7 @@ export function createProvidersSection(context: SettingsContext): Panel {
   function showChangedClaudeSubscription(setup: ClaudeSubscriptionSetup, announcement: Text | string): void {
     setText(claudeSubscriptionStatus, announcement);
     loadClaudeSubscription(async () => setup).then(() => claudeSubscriptionArea.querySelector<HTMLElement>('.card-title')?.focus());
-    loadProviders(() => devaim.listModelProviders());
+    loadProviders(() => readModelProviders(windowData()));
     fetchModels({ refresh: true }).catch(() => {});
   }
 
@@ -260,7 +271,7 @@ export function createProvidersSection(context: SettingsContext): Panel {
         { class: 'card-actions' },
         buildConnectActions(provider, { isOn }),
         provider.canLogOut
-          ? buildButton(text('settings.providers.disconnect'), () => runProviderAction(() => devaim.logOutOfProvider(provider.id)), {
+          ? buildButton(text('settings.providers.disconnect'), () => runProviderAction(() => logOutOfProvider(windowData(), provider.id)), {
               variant: 'quiet',
             })
           : null,
@@ -290,7 +301,7 @@ export function createProvidersSection(context: SettingsContext): Panel {
         () => {
           button.disabled = true;
           setText(button, text('settings.providers.waitingForBrowser'));
-          runProviderAction(() => devaim.signInToOpenRouter());
+          runProviderAction(() => signInToOpenRouter(windowData()));
         },
         { disabled: !isOn },
       );
@@ -315,10 +326,14 @@ export function createProvidersSection(context: SettingsContext): Panel {
               disabled: !isOn,
             })
           : null,
-        buildButton(text('settings.providers.pasteKey'), () => runProviderAction(() => devaim.saveProviderKeyFromClipboard(provider.id)), {
-          variant: 'quiet',
-          disabled: !isOn,
-        }),
+        buildButton(
+          text('settings.providers.pasteKey'),
+          () => runProviderAction(() => saveProviderKeyFromClipboard(windowData(), provider.id)),
+          {
+            variant: 'quiet',
+            disabled: !isOn,
+          },
+        ),
       ];
     }
     return [];
@@ -333,7 +348,7 @@ export function createProvidersSection(context: SettingsContext): Panel {
     } catch (error) {
       setText(errorArea, formatError(error));
       errorArea.hidden = false;
-      loadProviders(() => devaim.listModelProviders());
+      loadProviders(() => readModelProviders(windowData()));
     }
   }
 }

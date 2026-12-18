@@ -1,7 +1,15 @@
+import {
+  completeProviderOAuthSignIn,
+  connectProviderWithApiKey,
+  pollProviderOAuthSignIn,
+  readProviderSignInMethods,
+  saveProviderKey,
+} from '#renderer/agents/index.ts';
 import { devaim } from '#renderer/shared/api.ts';
 import { buildButton, h, setChildren, setText } from '#renderer/shared/dom.ts';
 import { formatError } from '#renderer/shared/format.ts';
 import { openModal } from '#renderer/shared/modal.ts';
+import { windowData } from '#renderer/shared/window-data.ts';
 import type {
   ModelProvider,
   ModelProviderList,
@@ -29,7 +37,10 @@ export function openProviderSignInModal(provider: ModelProvider): Promise<boolea
     clearTimeout(pollTimer);
     const attemptId = activeAttemptId;
     activeAttemptId = null;
-    if (attemptId) devaim.cancelProviderOAuthSignIn(attemptId).catch(() => {});
+    if (attemptId)
+      windowData()
+        .agents.cancelProviderOAuthSignIn(attemptId)
+        .catch(() => {});
   };
 
   return openModal<boolean>(
@@ -58,7 +69,7 @@ export function openProviderSignInModal(provider: ModelProvider): Promise<boolea
           buildFooter(buildButton(text('common.cancel'), () => close(null), { variant: 'quiet', size: 'regular' })),
         );
         try {
-          methods = await devaim.fetchProviderSignInMethods(provider.id);
+          methods = await readProviderSignInMethods(windowData(), provider.id);
         } catch (error) {
           if (isClosed || generation !== stepGeneration) return;
           showError(formatError(error));
@@ -177,7 +188,7 @@ export function openProviderSignInModal(provider: ModelProvider): Promise<boolea
               submitButton.disabled = true;
               try {
                 if (method.type === 'key') {
-                  await devaim.connectProviderWithApiKey(provider.id, keyInput?.value ?? '', answers);
+                  await connectProviderWithApiKey(windowData(), provider.id, keyInput?.value ?? '', answers);
                   if (isClosed || generation !== stepGeneration) return;
                   close(true);
                   return;
@@ -220,7 +231,7 @@ export function openProviderSignInModal(provider: ModelProvider): Promise<boolea
         );
         let attempt: ProviderOAuthAttempt;
         try {
-          attempt = await devaim.startProviderOAuthSignIn(provider.id, method.id, answers);
+          attempt = await windowData().agents.startProviderOAuthSignIn(provider.id, method.id, answers);
         } catch (error) {
           if (isClosed || generation !== stepGeneration) return;
           showError(formatError(error));
@@ -228,7 +239,9 @@ export function openProviderSignInModal(provider: ModelProvider): Promise<boolea
           return;
         }
         if (isClosed || generation !== stepGeneration) {
-          devaim.cancelProviderOAuthSignIn(attempt.attemptId).catch(() => {});
+          windowData()
+            .agents.cancelProviderOAuthSignIn(attempt.attemptId)
+            .catch(() => {});
           return;
         }
         activeAttemptId = attempt.attemptId;
@@ -301,7 +314,7 @@ export function openProviderSignInModal(provider: ModelProvider): Promise<boolea
               isCompletingManually = true;
               clearTimeout(pollTimer);
               try {
-                await devaim.completeProviderOAuthSignIn(attemptId, input.value);
+                await completeProviderOAuthSignIn(windowData(), attemptId, input.value);
                 activeAttemptId = null;
                 close(true);
               } catch (error) {
@@ -327,7 +340,7 @@ export function openProviderSignInModal(provider: ModelProvider): Promise<boolea
         pollTimer = setTimeout(async () => {
           if (isClosed || isCompletingManually || activeAttemptId !== attemptId) return;
           try {
-            const status = await devaim.pollProviderOAuthSignIn(attemptId);
+            const status = await pollProviderOAuthSignIn(windowData(), attemptId);
             if (isClosed || isCompletingManually || activeAttemptId !== attemptId) return;
             if (status.status === 'pending') {
               schedulePoll(method, answers, attemptId);
@@ -408,7 +421,7 @@ export function openApiKeyModal(provider: ModelProvider): Promise<ModelProviderL
             saveButton.disabled = true;
             errorArea.hidden = true;
             try {
-              close(await devaim.saveProviderKey(provider.id, input.value));
+              close(await saveProviderKey(windowData(), provider.id, input.value));
             } catch (error) {
               setText(errorArea, formatError(error));
               errorArea.hidden = false;

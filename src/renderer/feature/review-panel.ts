@@ -1,4 +1,4 @@
-import { devaim } from '#renderer/shared/api.ts';
+import { readReviews } from '#renderer/agents/index.ts';
 import {
   buildButton,
   buildErrorText,
@@ -12,6 +12,7 @@ import {
 import { createMarkdownFilePanel } from '#renderer/shared/markdown-panels.ts';
 import type { Panel } from '#renderer/shared/panel.ts';
 import { type TerminalPanel, createTerminalPanel } from '#renderer/shared/terminal-panel.ts';
+import { windowData } from '#renderer/shared/window-data.ts';
 import type { Project, ReviewSummary } from '#shared/contract';
 import { text } from '#shared/i18n/text.ts';
 import { FUNCTIONAL_REVIEW_ID } from '#shared/review-report.ts';
@@ -47,8 +48,7 @@ export function createReviewPanel(project: Project): Panel {
   };
 
   function loadReviews(): void {
-    devaim
-      .listReviews(project.id)
+    readReviews(windowData(), project.id)
       .then((loadedReviews) => {
         reviews = loadedReviews;
         renderList();

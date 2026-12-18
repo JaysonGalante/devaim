@@ -5,6 +5,7 @@ import {
   parseInvestigationStatus,
   watchAgentStatus,
 } from '#renderer/shared/agent-status.ts';
+import { readProjectConnectors } from '#renderer/agents/index.ts';
 import { updateProject } from '#renderer/projects/index.ts';
 import { devaim } from '#renderer/shared/api.ts';
 import {
@@ -149,7 +150,7 @@ export function createBugDashboard(
     const isLatestLoad = trackLatestCall(connectorsArea);
     renderConnectors();
     try {
-      const loaded = await devaim.listConnectors(project.id);
+      const loaded = await readProjectConnectors(data, project.id);
       if (!isLatestLoad()) return;
       connectors = loaded;
       renderConnectors();

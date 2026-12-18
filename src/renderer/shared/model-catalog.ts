@@ -1,5 +1,6 @@
+import { readModels, refreshModels } from '#renderer/agents/index.ts';
 import type { ModelList } from '#shared/contract';
-import { devaim } from './api.ts';
+import { windowData } from './window-data.ts';
 
 type ModelsListener = (modelList: ModelList) => void;
 
@@ -16,7 +17,7 @@ let latestRequest: Promise<ModelList> | null = null;
 
 export function fetchModels({ refresh = false }: { refresh?: boolean } = {}): Promise<ModelList> {
   if (modelsPromise && !refresh) return modelsPromise;
-  const request: Promise<ModelList> = devaim.listModels(refresh).then(
+  const request: Promise<ModelList> = (refresh ? refreshModels(windowData()) : readModels(windowData())).then(
     (modelList) => {
       if (!modelList.areModelsListed) forgetModels(request);
       return modelList;

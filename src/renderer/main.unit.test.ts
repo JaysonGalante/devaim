@@ -8,11 +8,12 @@ import { text } from '#shared/i18n/text.ts';
 import { createFakeDevaim } from '#test-support/fake-devaim.ts';
 import { generateProject } from '#test-support/generators/project.ts';
 import { generateSettings } from '#test-support/generators/settings.ts';
+import { AGENT_GATEWAY, modelsQuery } from './agents/index.ts';
 import type { AppErrorRecord } from './app/error-handler.ts';
 import { ISSUE_GATEWAY } from './issues/index.ts';
 import { createGateways, mountRendererApp } from './main.ts';
 import { PROJECT_GATEWAY, devaimFileQuery, projectsQuery, readDevaimFile } from './projects/index.ts';
-import { SETTINGS_GATEWAY, settingsQuery } from './settings/index.ts';
+import { SETTINGS_GATEWAY, settingsQuery, writeSettings } from './settings/index.ts';
 import { useText } from './shared/i18n/index.ts';
 
 function mountWithFakeDevaim(devaim = createFakeDevaim()) {
@@ -82,11 +83,13 @@ describe('mountRendererApp', () => {
         settings: inject(SETTINGS_GATEWAY),
         projects: inject(PROJECT_GATEWAY),
         issues: inject(ISSUE_GATEWAY),
+        agents: inject(AGENT_GATEWAY),
       }));
 
       expect(provided.settings).toBe(data.settings);
       expect(provided.projects).toBe(data.projects);
       expect(provided.issues).toBe(data.issues);
+      expect(provided.agents).toBe(data.agents);
     } finally {
       unmount();
     }
@@ -107,6 +110,28 @@ describe('mountRendererApp', () => {
     expect(data.queryClient.getQueryData(settingsQuery(data.settings).queryKey)).toEqual(settings);
     expect(data.queryClient.getQueryData(devaimFileQuery(data.projects, 'project-1', 'issue.md').queryKey)).toBe('# The issue');
     expect(EVENT_NAMES.map((event) => devaim.countListeners(event))).toEqual(EVENT_NAMES.map(() => 0));
+  });
+
+  it('marks stale the agents data that a change of the settings changes, until the app is unmounted', () => {
+    const { data, unmount } = mountWithFakeDevaim();
+    const settings = writeSettings(data.queryClient, generateSettings());
+    const modelsKey = modelsQuery(data.agents).queryKey;
+    const isModelsStale = () => data.queryClient.getQueryState(modelsKey)?.isInvalidated;
+    data.queryClient.setQueryData(modelsKey, {
+      models: [],
+      areModelsListed: true,
+      disabledProviderIds: [],
+      providerLabels: {},
+      areFreeModelsEnabled: false,
+    });
+
+    writeSettings(data.queryClient, { ...settings, areFreeModelsEnabled: true });
+    const whileMounted = isModelsStale();
+    data.queryClient.setQueryData(modelsKey, (models) => models);
+    unmount();
+    writeSettings(data.queryClient, settings);
+
+    expect([whileMounted, isModelsStale()]).toEqual([true, false]);
   });
 
   it('has written an event to the cache before any listener the old window adds later runs', () => {

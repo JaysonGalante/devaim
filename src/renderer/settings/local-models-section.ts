@@ -1,9 +1,10 @@
-import { devaim } from '#renderer/shared/api.ts';
+import { deleteOllamaModel, pullOllamaModel, readOllamaStatus } from '#renderer/agents/index.ts';
 import { buildButton, buildCard, buildMutedText, buildPill, h, setAttributeText, setChildren, setText } from '#renderer/shared/dom.ts';
 import { formatError } from '#renderer/shared/format.ts';
 import { createInlineTerminal } from '#renderer/shared/inline-terminal.ts';
 import { fetchModels } from '#renderer/shared/model-catalog.ts';
 import type { Panel } from '#renderer/shared/panel.ts';
+import { windowData } from '#renderer/shared/window-data.ts';
 import type { OllamaStatus, PullProgress } from '#shared/contract';
 import { type Text, joinTexts, text } from '#shared/i18n/text.ts';
 import { buildOffPill, buildProviderSwitch, isProviderOn } from './provider-switch.ts';
@@ -77,11 +78,11 @@ export function createLocalModelsSection(context: SettingsContext): Panel {
     buildCard({ title: text('settings.localModels.installedModels') }, installed),
     terminal.element,
   );
-  devaim.onOllamaPullProgress((progress) => downloadRows.get(progress.name)?.update(progress));
+  windowData().agents.onOllamaPullProgress((progress) => downloadRows.get(progress.name)?.update(progress));
   return { element, onShow: loadStatus };
 
   async function loadStatus(): Promise<void> {
-    status = await devaim.fetchOllamaStatus();
+    status = await readOllamaStatus(windowData());
     const { isRunning } = status;
     setChildren(statusArea, buildOllamaCard(status));
     const hasModels = isRunning && status.models.length > 0;
@@ -176,7 +177,7 @@ export function createLocalModelsSection(context: SettingsContext): Panel {
       },
       meterFill,
     );
-    const cancelButton = buildButton(text('common.cancel'), () => devaim.cancelOllamaPull(name), {
+    const cancelButton = buildButton(text('common.cancel'), () => windowData().agents.cancelOllamaPull(name), {
       variant: 'quiet',
       ariaLabel: text('settings.localModels.cancelDownload', { name }),
     });
@@ -240,7 +241,7 @@ export function createLocalModelsSection(context: SettingsContext): Panel {
     const downloadRow = addDownloadRow(name);
     setText(downloadStatus, text('settings.localModels.downloading', { name }));
     try {
-      const result = await devaim.pullOllamaModel(name);
+      const result = await pullOllamaModel(windowData(), name);
       if (result === 'cancelled') {
         downloadRow.remove();
         setText(downloadStatus, text('settings.localModels.downloadCancelled', { name }));
@@ -264,7 +265,7 @@ export function createLocalModelsSection(context: SettingsContext): Panel {
 
   async function deleteModel(name: string): Promise<void> {
     try {
-      if (await devaim.deleteOllamaModel(name)) {
+      if (await deleteOllamaModel(windowData(), name)) {
         loadStatus();
         fetchModels({ refresh: true }).catch(() => {});
       }

@@ -1,8 +1,9 @@
-import { devaim } from '#renderer/shared/api.ts';
+import { deleteSession, readSessionHistory } from '#renderer/agents/index.ts';
 import { buildButton, buildErrorText, buildMutedText, h, setChildren } from '#renderer/shared/dom.ts';
 import { filterByQuery } from '#renderer/shared/filter-by-query.ts';
 import { formatRelativeTime } from '#renderer/shared/format.ts';
 import type { Panel } from '#renderer/shared/panel.ts';
+import { windowData } from '#renderer/shared/window-data.ts';
 import type { SessionSummary } from '#shared/contract';
 import { type Text, joinTexts, rawText, text } from '#shared/i18n/text.ts';
 
@@ -33,7 +34,7 @@ export function createHistorySection(): Panel {
 
   async function loadSessions(): Promise<void> {
     try {
-      sessions = await devaim.listSessionHistory();
+      sessions = await readSessionHistory(windowData());
       renderSessions();
     } catch (error) {
       setChildren(list, buildErrorText(error));
@@ -67,7 +68,7 @@ export function createHistorySection(): Panel {
                 text('common.delete'),
                 async () => {
                   try {
-                    if (await devaim.deleteSession(session.id, describeTitle(session))) await loadSessions();
+                    if (await deleteSession(windowData(), session.id, describeTitle(session))) await loadSessions();
                   } catch (error) {
                     setChildren(list, buildErrorText(error));
                   }
