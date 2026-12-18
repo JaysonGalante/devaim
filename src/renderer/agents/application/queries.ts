@@ -45,6 +45,7 @@ const MCP_SERVERS_KEY = ['agents', 'mcp-servers'] as const;
 const RECOMMENDED_CONNECTORS_KEY = ['agents', 'recommended-connectors'] as const;
 const PROJECT_CONNECTORS_KEY = ['agents', 'project-connectors'] as const;
 const SESSIONS_KEY = ['agents', 'sessions'] as const;
+const REVIEWS_KEY = ['agents', 'reviews'] as const;
 // Adding, changing or removing an MCP server changes the servers, which recommended connectors are added, and the
 // connectors of every project.
 const CONNECTOR_KEYS = [MCP_SERVERS_KEY, RECOMMENDED_CONNECTORS_KEY, PROJECT_CONNECTORS_KEY];
@@ -65,7 +66,7 @@ function buildProjectConnectorsKey(projectId: string) {
 }
 
 function buildReviewsKey(projectId: string) {
-  return ['agents', 'reviews', projectId] as const;
+  return [...REVIEWS_KEY, projectId] as const;
 }
 
 // Each is read again each time it is asked for: the main process reads it from OpenCode, Claude Code, Ollama or the
@@ -180,6 +181,17 @@ export async function markSessionHistoryStale(queryClient: QueryClient): Promise
 // model is missing from them.
 export async function markModelsStale(queryClient: QueryClient): Promise<void> {
   await markStale(queryClient, [MODELS_KEY]);
+}
+
+// The MCP servers, the recommended connectors added, and the connectors of every project, which a change of another
+// context can change, such as importing the MCP servers of Claude Code.
+export async function markConnectorsStale(queryClient: QueryClient): Promise<void> {
+  await markStale(queryClient, CONNECTOR_KEYS);
+}
+
+// The reviews of every project, which come from the core skills: a change of the skills context can change them.
+export async function markReviewsStale(queryClient: QueryClient): Promise<void> {
+  await markStale(queryClient, [REVIEWS_KEY]);
 }
 
 // Marks stale the agents data that a change of the settings, of the accounts or of a project changes, whether a change
@@ -370,7 +382,7 @@ function findSettingsDependents(previous: Settings, next: Settings): QueryKey[] 
 }
 
 // The connectors of a project come from its worktree, its repository and the connectors it turned off; its reviews
-// from the skills of its worktree (and the core skills, part 4 of #166). The history names each session after the
+// from the skills of its worktree (the core skills mark them with markReviewsStale()). The history names each session after the
 // project whose worktree holds it, by the title of its issue.
 function findProjectsDependents(previous: Project[], next: Project[]): QueryKey[] {
   const projectKeys = next.flatMap((project) => {

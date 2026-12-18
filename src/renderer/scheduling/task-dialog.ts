@@ -1,9 +1,10 @@
-import { devaim } from '#renderer/shared/api.ts';
+import { createTask, updateTask } from '#renderer/scheduling/index.ts';
 import { buildButton, h, setText } from '#renderer/shared/dom.ts';
 import { formatError } from '#renderer/shared/format.ts';
 import { openModal } from '#renderer/shared/modal.ts';
 import { loadModelsInto } from '#renderer/shared/model-catalog.ts';
 import { createModelPicker } from '#renderer/shared/model-picker.ts';
+import { windowData } from '#renderer/shared/window-data.ts';
 import type { Project, Schedule, TaskFields, TaskView } from '#shared/contract';
 import { UserFacingError } from '#shared/errors.ts';
 import { text } from '#shared/i18n/text.ts';
@@ -177,7 +178,7 @@ export function openTaskDialog({ task, projects }: { task: TaskView | null; proj
           isAutoApproved: autoApproveInput.checked,
           isEnabled: task?.isEnabled ?? true,
         };
-        close(task ? await devaim.updateTask(task.id, fields) : await devaim.createTask(fields));
+        close(task ? await updateTask(windowData(), task.id, fields) : await createTask(windowData(), fields));
       } catch (error) {
         setText(errorArea, formatError(error));
         errorArea.hidden = false;

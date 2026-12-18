@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import vue from '@vitejs/plugin-vue';
 import { defineConfig } from 'electron-vite';
 import type { Plugin } from 'vite';
+import { markdownTextPlugin } from './scripts/markdown-text-plugin.ts';
 
 const ROOT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const HELP_IMAGES_DIR = path.join(ROOT_DIR, 'docs', 'help', 'images');
@@ -52,18 +53,6 @@ export default defineConfig(({ command }) => {
     },
   };
 });
-
-function markdownTextPlugin(): Plugin {
-  return {
-    name: 'devaim-markdown-text',
-    transform(code, id) {
-      if (/[?&](?:raw|url|inline)\b/.test(id)) return null;
-      const filePath = id.split('?')[0] ?? '';
-      if (!filePath.endsWith('.md')) return null;
-      return { code: `export default ${JSON.stringify(code)};`, map: { mappings: '' } };
-    },
-  };
-}
 
 function serveHelpImagesInDevPlugin(): Plugin {
   return {

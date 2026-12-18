@@ -1,5 +1,4 @@
 import { readFigmaLinks, readFigmaMockups } from '#renderer/design/index.ts';
-import { devaim } from '#renderer/shared/api.ts';
 import { buildButton, buildErrorText, buildMutedText, buildToolbar, h, setChildren, setText } from '#renderer/shared/dom.ts';
 import type { Panel } from '#renderer/shared/panel.ts';
 import { windowData } from '#renderer/shared/window-data.ts';
@@ -143,7 +142,7 @@ export function createMockupsPanel(project: Project): Panel {
           },
           { variant: 'quiet' },
         ),
-        buildButton(text('dri.mockups.openInFigma'), () => devaim.openExternal(frame.url), { variant: 'quiet' }),
+        buildButton(text('dri.mockups.openInFigma'), () => windowData().desktop.openExternal(frame.url), { variant: 'quiet' }),
       ),
       h(
         'div',

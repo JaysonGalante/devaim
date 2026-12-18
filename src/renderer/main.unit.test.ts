@@ -6,25 +6,34 @@ import { EVENT_NAMES, INVOKE_METHODS, SEND_METHODS, buildEventSubscriberName } f
 import { UserFacingError } from '#shared/errors.ts';
 import { text } from '#shared/i18n/text.ts';
 import { createFakeDevaim } from '#test-support/fake-devaim.ts';
+import { generateNotification } from '#test-support/generators/notification.ts';
 import { generateProject } from '#test-support/generators/project.ts';
+import { generateScheduledTask } from '#test-support/generators/scheduled-task.ts';
 import { generateSettings } from '#test-support/generators/settings.ts';
 import { AGENT_GATEWAY, modelsQuery, projectConnectorsQuery, reviewsQuery, sessionHistoryQuery } from './agents/index.ts';
 import type { AppErrorRecord } from './app/error-handler.ts';
 import { CONFLUENCE_GATEWAY, confluencePageQuery, confluenceTreeQuery } from './confluence/index.ts';
 import { DESIGN_GATEWAY, figmaLinksQuery, figmaMockupsQuery } from './design/index.ts';
+import { DESKTOP_GATEWAY } from './desktop/index.ts';
 import { GIT_GATEWAY, changesQuery, diffQuery, gitTreeQuery } from './git/index.ts';
 import { ISSUE_GATEWAY } from './issues/index.ts';
 import { createGateways, mountRendererApp } from './main.ts';
+import { MEMORY_GATEWAY } from './memories/index.ts';
+import { MIGRATION_GATEWAY, importScanQuery } from './migration/index.ts';
+import { NOTIFICATION_GATEWAY, notificationsQuery } from './notifications/index.ts';
 import { PROJECT_GATEWAY, devaimFileQuery, projectsQuery, readDevaimFile } from './projects/index.ts';
 import { REVIEW_GATEWAY, publicationQuery } from './reviews/index.ts';
+import { SCHEDULING_GATEWAY, tasksQuery } from './scheduling/index.ts';
 import { SETTINGS_GATEWAY, settingsQuery, writeSettings } from './settings/index.ts';
 import { useText } from './shared/i18n/index.ts';
+import { SKILL_GATEWAY, coreSkillsQuery } from './skills/index.ts';
 import { TERMINAL_GATEWAY } from './terminals/index.ts';
+import { UPDATE_GATEWAY, updateStateQuery } from './updates/index.ts';
 
 function mountWithFakeDevaim(devaim = createFakeDevaim()) {
   const target = document.createElement('div');
   document.body.appendChild(target);
-  const instance = mountRendererApp(target, { language: 'en', history: createMemoryHistory(), gateways: createGateways(devaim) });
+  const instance = mountRendererApp(target, { history: createMemoryHistory(), gateways: createGateways(devaim) });
   return {
     ...instance,
     unmount: () => {
@@ -49,16 +58,17 @@ afterEach(() => {
 });
 
 describe('mountRendererApp', () => {
-  it('installs Pinia, Vue Router, Vue Query, the global error handler and the texts in the window language', async () => {
+  it('installs Pinia, Vue Router, Vue Query, the global error handler and the texts in the language of the app', async () => {
     const reported: AppErrorRecord[] = [];
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const target = document.createElement('div');
     document.body.appendChild(target);
+    const devaim = createFakeDevaim();
+    devaim.appLanguage = 'fr';
 
     const { app, pinia, router, data } = mountRendererApp(target, {
-      language: 'fr',
       history: createMemoryHistory(),
-      gateways: createGateways(createFakeDevaim()),
+      gateways: createGateways(devaim),
       onError: (record) => {
         reported.push(record);
       },
@@ -95,6 +105,13 @@ describe('mountRendererApp', () => {
         confluence: inject(CONFLUENCE_GATEWAY),
         design: inject(DESIGN_GATEWAY),
         terminals: inject(TERMINAL_GATEWAY),
+        scheduling: inject(SCHEDULING_GATEWAY),
+        notifications: inject(NOTIFICATION_GATEWAY),
+        skills: inject(SKILL_GATEWAY),
+        memories: inject(MEMORY_GATEWAY),
+        migration: inject(MIGRATION_GATEWAY),
+        updates: inject(UPDATE_GATEWAY),
+        desktop: inject(DESKTOP_GATEWAY),
       }));
 
       expect(provided.settings).toBe(data.settings);
@@ -106,6 +123,13 @@ describe('mountRendererApp', () => {
       expect(provided.confluence).toBe(data.confluence);
       expect(provided.design).toBe(data.design);
       expect(provided.terminals).toBe(data.terminals);
+      expect(provided.scheduling).toBe(data.scheduling);
+      expect(provided.notifications).toBe(data.notifications);
+      expect(provided.skills).toBe(data.skills);
+      expect(provided.memories).toBe(data.memories);
+      expect(provided.migration).toBe(data.migration);
+      expect(provided.updates).toBe(data.updates);
+      expect(provided.desktop).toBe(data.desktop);
     } finally {
       unmount();
     }
@@ -115,16 +139,34 @@ describe('mountRendererApp', () => {
     const devaim = createFakeDevaim();
     const { data, unmount } = mountWithFakeDevaim(devaim);
     const settings = generateSettings({ theme: 'dark' });
-    const connectedEvents = ['settingsUpdated', 'projectUpdated', 'devaimFileChanged'] as const;
+    const task = { ...generateScheduledTask(), nextRunAt: null };
+    const notification = generateNotification();
+    const updateState = { currentVersion: '0.6.0', check: null };
+    const connectedEvents = [
+      'settingsUpdated',
+      'projectUpdated',
+      'devaimFileChanged',
+      'taskUpdated',
+      'notificationAdded',
+      'updateChecked',
+    ] as const;
     const listenersWhileMounted = connectedEvents.map((event) => devaim.countListeners(event));
+    data.queryClient.setQueryData(tasksQuery(data.scheduling).queryKey, []);
+    data.queryClient.setQueryData(notificationsQuery(data.notifications).queryKey, []);
 
     devaim.emit('settingsUpdated', settings);
     devaim.emit('devaimFileChanged', { projectId: 'project-1', fileName: 'issue.md', content: '# The issue' });
+    devaim.emit('taskUpdated', task);
+    devaim.emit('notificationAdded', notification);
+    devaim.emit('updateChecked', updateState);
     unmount();
 
-    expect(listenersWhileMounted).toEqual([1, 1, 1]);
+    expect(listenersWhileMounted).toEqual([1, 1, 1, 1, 1, 1]);
     expect(data.queryClient.getQueryData(settingsQuery(data.settings).queryKey)).toEqual(settings);
     expect(data.queryClient.getQueryData(devaimFileQuery(data.projects, 'project-1', 'issue.md').queryKey)).toBe('# The issue');
+    expect(data.queryClient.getQueryData(tasksQuery(data.scheduling).queryKey)).toEqual([task]);
+    expect(data.queryClient.getQueryData(notificationsQuery(data.notifications).queryKey)).toEqual([notification]);
+    expect(data.queryClient.getQueryData(updateStateQuery(data.updates).queryKey)).toEqual(updateState);
     expect(EVENT_NAMES.map((event) => devaim.countListeners(event))).toEqual(EVENT_NAMES.map(() => 0));
   });
 
@@ -219,6 +261,22 @@ describe('mountRendererApp', () => {
     expect([whileMounted, isLinksStale()]).toEqual([true, false]);
   });
 
+  it('marks stale the reviews of every project when the main process synced the skills, until the app is unmounted', () => {
+    const devaim = createFakeDevaim();
+    const { data, unmount } = mountWithFakeDevaim(devaim);
+    const reviewsKey = reviewsQuery(data.agents, 'project-1').queryKey;
+    const isReviewsStale = () => data.queryClient.getQueryState(reviewsKey)?.isInvalidated;
+    data.queryClient.setQueryData(reviewsKey, []);
+
+    devaim.emit('coreSkillsSynced', { checkedAt: '2026-12-18T10:00:00.000Z' });
+    const whileMounted = isReviewsStale();
+    data.queryClient.setQueryData(reviewsKey, []);
+    unmount();
+    devaim.emit('coreSkillsSynced', { checkedAt: '2026-12-18T11:00:00.000Z' });
+
+    expect([whileMounted, isReviewsStale()]).toEqual([true, false]);
+  });
+
   it('has written an event to the cache before any listener the old window adds later runs', () => {
     const devaim = createFakeDevaim();
     const { data, unmount } = mountWithFakeDevaim(devaim);
@@ -261,13 +319,32 @@ describe('createGateways', () => {
   it('passes each call of each port to the same method of window.devaim, with all its arguments, and returns its answer', async () => {
     const gateways = createGateways(createEchoingDevaim());
     const calls = Object.values(gateways).flatMap((gateway) =>
-      Object.entries(gateway as Record<string, (...args: unknown[]) => unknown>).filter(([method]) => !/^on[A-Z]/.test(method)),
+      Object.entries(gateway as Record<string, unknown>).filter(
+        (entry): entry is [string, (...args: unknown[]) => unknown] => typeof entry[1] === 'function' && !/^on[A-Z]/.test(entry[0]),
+      ),
     );
 
     const answers = await Promise.all(calls.map(([, call]) => call('first', 2, { third: true })));
 
     expect(answers).toEqual(calls.map(([method]) => ({ method, args: ['first', 2, { third: true }] })));
     expect(calls.length).toBeGreaterThan(0);
+  });
+
+  it('gives the language of the app and the platform that the preload sets, and no other value', () => {
+    const devaim = createFakeDevaim();
+    devaim.appLanguage = 'fr';
+    devaim.platform = 'darwin';
+
+    const values = Object.entries(createGateways(devaim)).flatMap(([port, gateway]) =>
+      Object.entries(gateway as Record<string, unknown>)
+        .filter(([, value]) => typeof value !== 'function')
+        .map(([name, value]) => [`${port}.${name}`, value]),
+    );
+
+    expect(values).toEqual([
+      ['desktop.appLanguage', 'fr'],
+      ['desktop.platform', 'darwin'],
+    ]);
   });
 
   it('passes the listener of each event of each port to window.devaim, and stops it', () => {
@@ -323,6 +400,8 @@ describe('the watchers of every context, together', () => {
       confluencePage: confluencePageQuery(data.confluence, 'project-1', '101').queryKey,
       figmaLinks: figmaLinksQuery(data.design, 'project-1').queryKey,
       figmaMockups: figmaMockupsQuery(data.design, link).queryKey,
+      coreSkills: coreSkillsQuery(data.skills).queryKey,
+      importScan: importScanQuery(data.migration).queryKey,
     };
     for (const [name, key] of Object.entries(keys)) data.queryClient.setQueryData(key, { seeded: name } as never);
     const listStale = () =>
@@ -373,5 +452,14 @@ describe('the watchers of every context, together', () => {
     unmount();
 
     expect(listStale()).toEqual(['connectors', 'tree']);
+  });
+
+  it('marks stale only what the main process reads from the repository path, across every context', () => {
+    const { devaim, listStale, unmount } = mountWithEveryKey();
+
+    devaim.emit('settingsUpdated', { ...settings, repoPath: '/repositories/other' });
+    unmount();
+
+    expect(listStale()).toEqual(['connectors', 'coreSkills', 'importScan', 'sessions']);
   });
 });

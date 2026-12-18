@@ -5,7 +5,6 @@ import {
   readProviderSignInMethods,
   saveProviderKey,
 } from '#renderer/agents/index.ts';
-import { devaim } from '#renderer/shared/api.ts';
 import { buildButton, h, setChildren, setText } from '#renderer/shared/dom.ts';
 import { formatError } from '#renderer/shared/format.ts';
 import { openModal } from '#renderer/shared/modal.ts';
@@ -270,7 +269,9 @@ export function openProviderSignInModal(provider: ModelProvider): Promise<boolea
           ? buildButton(
               text('settings.providers.openSignInPage'),
               () => {
-                devaim.openExternal(attempt.url).catch((error) => showError(formatError(error)));
+                windowData()
+                  .desktop.openExternal(attempt.url)
+                  .catch((error) => showError(formatError(error)));
               },
               { size: 'regular' },
             )
@@ -436,7 +437,7 @@ export function openApiKeyModal(provider: ModelProvider): Promise<ModelProviderL
           'div',
           { class: 'dialog-footer' },
           provider.keyPageUrl
-            ? buildButton(text('settings.providers.getKey'), () => devaim.openExternal(provider.keyPageUrl ?? ''), {
+            ? buildButton(text('settings.providers.getKey'), () => windowData().desktop.openExternal(provider.keyPageUrl ?? ''), {
                 variant: 'quiet',
                 size: 'regular',
               })

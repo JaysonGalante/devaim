@@ -1,8 +1,9 @@
-import { devaim } from '#renderer/shared/api.ts';
+import { deleteNotifications, markNotificationsRead, readNotifications } from '#renderer/notifications/index.ts';
 import { buildButton, buildMutedText, h, setAttributeText, setChildren, setText } from '#renderer/shared/dom.ts';
 import { formatRelativeTime } from '#renderer/shared/format.ts';
 import { buildIcon } from '#renderer/shared/icons.ts';
 import { placePopover } from '#renderer/shared/ui/popover.ts';
+import { windowData } from '#renderer/shared/window-data.ts';
 import { type AppNotification, NOTIFICATION_LIMIT, type NotificationKind } from '#shared/contract';
 import { text } from '#shared/i18n/text.ts';
 
@@ -21,6 +22,7 @@ export function createNotificationCenter({
   canOpen(notification: AppNotification): boolean;
   onOpen(notification: AppNotification): void;
 }) {
+  const data = windowData();
   let notifications: AppNotification[] = [];
   const badge = h('span', { class: 'notification-badge', 'aria-hidden': 'true', hidden: true });
   const button = h(
@@ -44,16 +46,16 @@ export function createNotificationCenter({
     list,
   );
   const element = h('span', { class: 'notification-center', onFocusout: closeOnFocusLeave }, button, panel, announcer);
-  devaim.listNotifications().then((loadedNotifications) => {
+  readNotifications(data).then((loadedNotifications) => {
     notifications = loadedNotifications;
     render();
   });
-  devaim.onNotificationAdded((notification) => {
+  data.notifications.onNotificationAdded((notification) => {
     notifications = [notification, ...notifications].slice(0, NOTIFICATION_LIMIT);
     setText(announcer, notification.title);
     render();
   });
-  devaim.onNotificationOpened(onOpen);
+  data.notifications.onNotificationOpened(onOpen);
   render();
   return { element };
 
@@ -124,8 +126,7 @@ export function createNotificationCenter({
     button.setAttribute('aria-expanded', 'false');
     document.removeEventListener('pointerdown', closeOnOutsidePointer, true);
     if (notifications.some((notification) => !notification.isRead)) {
-      devaim
-        .markNotificationsRead()
+      markNotificationsRead(data)
         .then((readNotifications) => {
           notifications = readNotifications;
           render();
@@ -149,7 +150,7 @@ export function createNotificationCenter({
   }
 
   async function clearAll(): Promise<void> {
-    await devaim.deleteNotifications();
+    await deleteNotifications(data);
     notifications = [];
     render();
     button.focus();

@@ -1,5 +1,5 @@
-import { devaim } from './api.ts';
 import { interceptLinkClick, renderMarkdownFragment } from './widgets/markdown-render.ts';
+import { windowData } from './window-data.ts';
 
 export function renderMarkdown(
   element: HTMLElement,
@@ -12,6 +12,6 @@ export function renderMarkdown(
 export function routeLinksToBrowser(element: HTMLElement): void {
   element.addEventListener('click', (event) => {
     const url = interceptLinkClick(event);
-    if (url) devaim.openExternal(url);
+    if (url) windowData().desktop.openExternal(url);
   });
 }

@@ -8,7 +8,6 @@ import {
   saveProviderKeyFromClipboard,
   signInToOpenRouter,
 } from '#renderer/agents/index.ts';
-import { devaim } from '#renderer/shared/api.ts';
 import { type Child, buildButton, buildCard, buildPill, buildSwitch, h, renderLoaded, setText } from '#renderer/shared/dom.ts';
 import { formatError } from '#renderer/shared/format.ts';
 import { createInlineTerminal } from '#renderer/shared/inline-terminal.ts';
@@ -321,7 +320,7 @@ export function createProvidersSection(context: SettingsContext): Panel {
           { disabled: !isOn },
         ),
         provider.keyPageUrl
-          ? buildButton(text('settings.providers.getKey'), () => devaim.openExternal(provider.keyPageUrl ?? ''), {
+          ? buildButton(text('settings.providers.getKey'), () => windowData().desktop.openExternal(provider.keyPageUrl ?? ''), {
               variant: 'quiet',
               disabled: !isOn,
             })

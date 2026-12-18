@@ -1,7 +1,8 @@
-import { devaim } from '#renderer/shared/api.ts';
 import { buildButton, buildCard, buildMutedText, buildPill, h, setChildren, setText } from '#renderer/shared/dom.ts';
 import { formatError, formatRelativeTime } from '#renderer/shared/format.ts';
 import type { Panel } from '#renderer/shared/panel.ts';
+import { windowData } from '#renderer/shared/window-data.ts';
+import { addCoreSkill, readCoreSkills, removeCoreSkill, setCoreSkillEnabled, syncCoreSkills } from '#renderer/skills/index.ts';
 import type { CoreSkillView, ProjectType, ProjectTypeLabels, SkillSource, SkillSync, SkillUsage } from '#shared/contract';
 import { decodeErrorMessage } from '#shared/errors.ts';
 import { type MessageKey, type Text, text } from '#shared/i18n/text.ts';
@@ -27,6 +28,7 @@ interface TypeCard {
 }
 
 export function createSkillsSection({ projectTypes }: { projectTypes: ProjectTypeLabels }): Panel {
+  const data = windowData();
   const status = h('p', { class: 'field-hint', role: 'status' });
   const syncButton = buildButton(text('settings.skills.syncNow'), syncNow);
   const cards = new Map((Object.keys(projectTypes) as ProjectType[]).map((projectType) => [projectType, createTypeCard(projectType)]));
@@ -43,14 +45,14 @@ export function createSkillsSection({ projectTypes }: { projectTypes: ProjectTyp
       [...cards.values()].map((card) => card.element),
     ),
   );
-  devaim.onCoreSkillsSynced(() => {
+  data.skills.onCoreSkillsSynced(() => {
     if (element.isConnected) void refresh();
   });
   return { element, onShow: refresh };
 
   async function refresh(): Promise<void> {
     try {
-      renderAllSkills(await devaim.listCoreSkills());
+      renderAllSkills(await readCoreSkills(data));
     } catch (error) {
       setText(status, formatError(error));
     }
@@ -64,7 +66,7 @@ export function createSkillsSection({ projectTypes }: { projectTypes: ProjectTyp
     syncButton.disabled = true;
     setText(status, text('settings.skills.checking'));
     try {
-      const skills = await devaim.syncCoreSkills();
+      const skills = await syncCoreSkills(data);
       renderAllSkills(skills);
       setText(status, describeSyncResult(skills));
     } catch (error) {
@@ -135,7 +137,7 @@ export function createSkillsSection({ projectTypes }: { projectTypes: ProjectTyp
           toggle.disabled = true;
           row?.setAttribute('aria-busy', 'true');
           try {
-            renderAllSkills(await devaim.setCoreSkillEnabled(skill.id, toggle.checked));
+            renderAllSkills(await setCoreSkillEnabled(data, skill.id, toggle.checked));
             list.querySelector<HTMLInputElement>(`[aria-label="${toggle.getAttribute('aria-label')}"]`)?.focus();
           } catch (error) {
             toggle.checked = !toggle.checked;
@@ -156,7 +158,7 @@ export function createSkillsSection({ projectTypes }: { projectTypes: ProjectTyp
 
     async function removeSkill(skill: CoreSkillView, index: number): Promise<void> {
       try {
-        renderAllSkills(await devaim.removeCoreSkill(skill.id));
+        renderAllSkills(await removeCoreSkill(data, skill.id));
         const rowControls = list.querySelectorAll<HTMLElement>('.skill-row .button-danger-quiet, .skill-row .switch');
         (rowControls[Math.min(index, rowControls.length - 1)] ?? addForm.querySelector('summary'))?.focus();
       } catch (error) {
@@ -244,7 +246,7 @@ export function createSkillsSection({ projectTypes }: { projectTypes: ProjectTyp
       error.hidden = true;
       addButton.disabled = true;
       try {
-        const skills = await devaim.addCoreSkill({
+        const skills = await addCoreSkill(data, {
           projectType,
           name: nameInput.value.trim(),
           source: buildSource(sourceSelect.value as SkillSource['kind']),

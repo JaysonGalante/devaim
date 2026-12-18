@@ -1,8 +1,9 @@
-import { devaim } from '#renderer/shared/api.ts';
 import { buildButton, buildCard, buildSwitch, h, updateText } from '#renderer/shared/dom.ts';
 import { formatError, formatFileSize, formatRelativeTime } from '#renderer/shared/format.ts';
 import { renderMarkdown, routeLinksToBrowser } from '#renderer/shared/markdown.ts';
 import type { Panel } from '#renderer/shared/panel.ts';
+import { windowData } from '#renderer/shared/window-data.ts';
+import { checkForUpdate, readUpdateState } from '#renderer/updates/index.ts';
 import type { ReleaseAsset, UpdateCheck, UpdateNextStep, UpdateState } from '#shared/contract';
 import { decodeErrorMessage } from '#shared/errors.ts';
 import { type Text, text } from '#shared/i18n/text.ts';
@@ -19,6 +20,7 @@ type Download =
 type StartedDownload = Exclude<Download, { status: 'idle' }>;
 
 export function createAboutSection(context: SettingsContext): Panel {
+  const data = windowData();
   let state: UpdateState | null = null;
   let isChecking = false;
   let checkError: unknown = null;
@@ -53,7 +55,7 @@ export function createAboutSection(context: SettingsContext): Panel {
     }),
     buildCard({ title: text('settings.about.updates'), actions: [checkButton] }, summary, checkedAt, releaseArea),
   );
-  devaim.onUpdateChecked((nextState) => {
+  data.updates.onUpdateChecked((nextState) => {
     state = nextState;
     checkError = null;
     render();
@@ -62,7 +64,7 @@ export function createAboutSection(context: SettingsContext): Panel {
 
   async function refresh(): Promise<void> {
     try {
-      state = await devaim.fetchUpdateState();
+      state = await readUpdateState(data);
       render();
     } catch (error) {
       updateText(summary, formatError(error));
@@ -104,7 +106,7 @@ export function createAboutSection(context: SettingsContext): Panel {
     checkError = null;
     render();
     try {
-      state = await devaim.checkForUpdate();
+      state = await checkForUpdate(data);
     } catch (error) {
       checkError = error;
     } finally {
@@ -119,7 +121,7 @@ export function createAboutSection(context: SettingsContext): Panel {
     download = { status: 'downloading', version, size: state.check.installer.size };
     render();
     try {
-      download = { status: 'done', version, nextStep: await devaim.downloadUpdate() };
+      download = { status: 'done', version, nextStep: await data.updates.downloadUpdate() };
     } catch (error) {
       download = { status: 'failed', version, error };
     }
@@ -127,7 +129,7 @@ export function createAboutSection(context: SettingsContext): Panel {
   }
 
   function openRelease(): void {
-    if (state?.check?.status === 'available') void devaim.openExternal(state.check.release.url);
+    if (state?.check?.status === 'available') void data.desktop.openExternal(state.check.release.url);
   }
 }
 

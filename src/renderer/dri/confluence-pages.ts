@@ -6,7 +6,6 @@ import {
   syncConfluence,
 } from '#renderer/confluence/index.ts';
 import { updateProject } from '#renderer/projects/index.ts';
-import { devaim } from '#renderer/shared/api.ts';
 import { type Tone, buildButton, buildCard, buildMutedText, buildPill, h, setChildren, setText } from '#renderer/shared/dom.ts';
 import { formatError, formatRelativeTime } from '#renderer/shared/format.ts';
 import { resolveArticleLocalImages, resolveLocalImageUrl } from '#renderer/shared/local-images.ts';
@@ -187,7 +186,7 @@ export function createConfluencePages(initialProject: Project): Panel {
             variant: 'danger-quiet',
           })
         : null,
-      buildButton(text('dri.confluencePages.openInConfluence'), () => devaim.openExternal(node.url), { variant: 'quiet' }),
+      buildButton(text('dri.confluencePages.openInConfluence'), () => data.desktop.openExternal(node.url), { variant: 'quiet' }),
       node.localState === 'conflict' ? h('p', { class: 'form-error' }, text('dri.confluencePages.conflictHint')) : null,
     );
   }

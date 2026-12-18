@@ -1,8 +1,9 @@
-import { devaim } from '#renderer/shared/api.ts';
+import { createMemory, deleteMemory as deleteMemoryFile, readMemories, readMemory, writeMemory } from '#renderer/memories/index.ts';
 import { buildButton, buildErrorText, buildPill, buildSwitch, h, setChildren, setText } from '#renderer/shared/dom.ts';
 import { filterByQuery } from '#renderer/shared/filter-by-query.ts';
 import { formatError, formatRelativeTime } from '#renderer/shared/format.ts';
 import type { Panel } from '#renderer/shared/panel.ts';
+import { windowData } from '#renderer/shared/window-data.ts';
 import type { MemorySummary, MemoryType } from '#shared/contract';
 import { text } from '#shared/i18n/text.ts';
 import type { SettingsContext } from './settings-context.ts';
@@ -10,6 +11,7 @@ import type { SettingsContext } from './settings-context.ts';
 const MEMORY_TYPES: MemoryType[] = ['user', 'feedback', 'project', 'reference'];
 
 export function createMemoriesSection(context: SettingsContext): Panel {
+  const data = windowData();
   let memories: MemorySummary[] = [];
   let selectedFileName: string | null = null;
   const directoryHint = h('p', { class: 'field-hint mono' });
@@ -49,7 +51,7 @@ export function createMemoriesSection(context: SettingsContext): Panel {
     const shareInput = shareSwitch.querySelector<HTMLInputElement>('input');
     if (shareInput) shareInput.checked = context.getSettings().shareMemoriesWithAgents;
     try {
-      const result = await devaim.listMemories();
+      const result = await readMemories(data);
       memories = result.memories;
       directoryHint.textContent = result.directory;
       renderList();
@@ -91,7 +93,7 @@ export function createMemoriesSection(context: SettingsContext): Panel {
       'aria-label': text('settings.memories.contentLabel', { file: memory.fileName }),
       spellcheck: 'false',
     });
-    textarea.value = await devaim.readMemory(memory.fileName);
+    textarea.value = await readMemory(data, memory.fileName);
     const status = h(
       'p',
       { class: 'field-hint', role: 'status' },
@@ -108,7 +110,7 @@ export function createMemoriesSection(context: SettingsContext): Panel {
           text('common.save'),
           async () => {
             try {
-              await devaim.writeMemory(memory.fileName, textarea.value);
+              await writeMemory(data, memory.fileName, textarea.value);
               setText(status, text('settings.memories.saved'));
               loadMemories();
             } catch (error) {
@@ -124,7 +126,7 @@ export function createMemoriesSection(context: SettingsContext): Panel {
   }
 
   async function deleteMemory(fileName: string): Promise<void> {
-    if (!(await devaim.deleteMemory(fileName))) return;
+    if (!(await deleteMemoryFile(data, fileName))) return;
     selectedFileName = null;
     setChildren(editor, h('p', { class: 'empty-state' }, text('settings.memories.deleted')));
     loadMemories();
@@ -168,7 +170,7 @@ export function createMemoriesSection(context: SettingsContext): Panel {
           onSubmit: async (event: Event) => {
             event.preventDefault();
             try {
-              const fileName = await devaim.createMemory({
+              const fileName = await createMemory(data, {
                 name: nameInput.value.trim(),
                 type: typeSelect.value as MemoryType,
                 description: descriptionInput.value,

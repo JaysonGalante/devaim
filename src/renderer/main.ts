@@ -3,7 +3,6 @@ import { type Pinia, createPinia } from 'pinia';
 import { type App as VueApp, createApp } from 'vue';
 import type { Router, RouterHistory } from 'vue-router';
 import type { DevaimApi } from '#shared/contract';
-import type { Language } from '#shared/i18n/languages.ts';
 import { connectAgents } from './agents/application/queries.ts';
 import { AGENT_GATEWAY, type AgentGateway } from './agents/index.ts';
 import { createAgentGateway } from './agents/infrastructure/agent-gateway.ts';
@@ -16,23 +15,42 @@ import { createConfluenceGateway } from './confluence/infrastructure/confluence-
 import { connectDesign } from './design/application/queries.ts';
 import { DESIGN_GATEWAY, type DesignGateway } from './design/index.ts';
 import { createDesignGateway } from './design/infrastructure/design-gateway.ts';
+import { DESKTOP_GATEWAY, type DesktopGateway } from './desktop/index.ts';
+import { createDesktopGateway } from './desktop/infrastructure/desktop-gateway.ts';
 import { connectGit } from './git/application/queries.ts';
 import { GIT_GATEWAY, type GitGateway } from './git/index.ts';
 import { createGitGateway } from './git/infrastructure/git-gateway.ts';
 import { ISSUE_GATEWAY, type IssueGateway } from './issues/index.ts';
 import { createIssueGateway } from './issues/infrastructure/issue-gateway.ts';
+import { MEMORY_GATEWAY, type MemoryGateway } from './memories/index.ts';
+import { createMemoryGateway } from './memories/infrastructure/memory-gateway.ts';
+import { connectMigration } from './migration/application/queries.ts';
+import { MIGRATION_GATEWAY, type MigrationGateway } from './migration/index.ts';
+import { createMigrationGateway } from './migration/infrastructure/migration-gateway.ts';
+import { connectNotifications } from './notifications/application/queries.ts';
+import { NOTIFICATION_GATEWAY, type NotificationGateway } from './notifications/index.ts';
+import { createNotificationGateway } from './notifications/infrastructure/notification-gateway.ts';
 import { connectProjects } from './projects/application/queries.ts';
 import { PROJECT_GATEWAY, type ProjectGateway } from './projects/index.ts';
 import { createProjectGateway } from './projects/infrastructure/project-gateway.ts';
 import { connectReviews } from './reviews/application/queries.ts';
 import { REVIEW_GATEWAY, type ReviewGateway } from './reviews/index.ts';
 import { createReviewGateway } from './reviews/infrastructure/review-gateway.ts';
+import { connectScheduling } from './scheduling/application/queries.ts';
+import { SCHEDULING_GATEWAY, type SchedulingGateway } from './scheduling/index.ts';
+import { createSchedulingGateway } from './scheduling/infrastructure/scheduling-gateway.ts';
 import { connectSettings } from './settings/application/queries.ts';
 import { SETTINGS_GATEWAY, type SettingsGateway } from './settings/index.ts';
 import { createSettingsGateway } from './settings/infrastructure/settings-gateway.ts';
 import { createI18n } from './shared/i18n/index.ts';
+import { connectSkills } from './skills/application/queries.ts';
+import { SKILL_GATEWAY, type SkillGateway } from './skills/index.ts';
+import { createSkillGateway } from './skills/infrastructure/skill-gateway.ts';
 import { TERMINAL_GATEWAY, type TerminalGateway } from './terminals/index.ts';
 import { createTerminalGateway } from './terminals/infrastructure/terminal-gateway.ts';
+import { connectUpdates } from './updates/application/queries.ts';
+import { UPDATE_GATEWAY, type UpdateGateway } from './updates/index.ts';
+import { createUpdateGateway } from './updates/infrastructure/update-gateway.ts';
 
 export interface Gateways {
   readonly settings: SettingsGateway;
@@ -44,13 +62,19 @@ export interface Gateways {
   readonly confluence: ConfluenceGateway;
   readonly design: DesignGateway;
   readonly terminals: TerminalGateway;
+  readonly scheduling: SchedulingGateway;
+  readonly notifications: NotificationGateway;
+  readonly skills: SkillGateway;
+  readonly memories: MemoryGateway;
+  readonly migration: MigrationGateway;
+  readonly updates: UpdateGateway;
+  readonly desktop: DesktopGateway;
 }
 
 // The data of the main process in one cache, and the gateways that reach it: the Vue app and the old window share them.
 export type WindowData = Gateways & { readonly queryClient: QueryClient };
 
 export interface RendererAppOptions {
-  readonly language: Language;
   readonly history?: RouterHistory;
   readonly queryClient?: QueryClient;
   readonly gateways?: Gateways;
@@ -76,6 +100,13 @@ export function createGateways(devaim?: DevaimApi): Gateways {
     confluence: createConfluenceGateway(devaim),
     design: createDesignGateway(devaim),
     terminals: createTerminalGateway(devaim),
+    scheduling: createSchedulingGateway(devaim),
+    notifications: createNotificationGateway(devaim),
+    skills: createSkillGateway(devaim),
+    memories: createMemoryGateway(devaim),
+    migration: createMigrationGateway(devaim),
+    updates: createUpdateGateway(devaim),
+    desktop: createDesktopGateway(devaim),
   };
 }
 
@@ -98,7 +129,7 @@ export function createQueryClient(): QueryClient {
   });
 }
 
-export function createRendererApp(options: RendererAppOptions): RendererAppInstance {
+export function createRendererApp(options: RendererAppOptions = {}): RendererAppInstance {
   const app = createApp(App);
   const pinia = createPinia();
   const router = createAppRouter(options.history);
@@ -111,10 +142,15 @@ export function createRendererApp(options: RendererAppOptions): RendererAppInsta
     connectGit(data),
     connectConfluence(data),
     connectDesign(data),
+    connectScheduling(data),
+    connectNotifications(data),
+    connectSkills(data),
+    connectMigration(data),
+    connectUpdates(data),
   ];
 
   app.config.errorHandler = createErrorHandler(options.onError);
-  app.use(createI18n(options.language));
+  app.use(createI18n(data.desktop.appLanguage));
   app.use(pinia);
   app.use(router);
   app.use(VueQueryPlugin, { queryClient: data.queryClient });
@@ -127,6 +163,13 @@ export function createRendererApp(options: RendererAppOptions): RendererAppInsta
   app.provide(CONFLUENCE_GATEWAY, data.confluence);
   app.provide(DESIGN_GATEWAY, data.design);
   app.provide(TERMINAL_GATEWAY, data.terminals);
+  app.provide(SCHEDULING_GATEWAY, data.scheduling);
+  app.provide(NOTIFICATION_GATEWAY, data.notifications);
+  app.provide(SKILL_GATEWAY, data.skills);
+  app.provide(MEMORY_GATEWAY, data.memories);
+  app.provide(MIGRATION_GATEWAY, data.migration);
+  app.provide(UPDATE_GATEWAY, data.updates);
+  app.provide(DESKTOP_GATEWAY, data.desktop);
   app.onUnmount(() => {
     for (const disconnect of disconnects) disconnect();
   });
@@ -134,7 +177,7 @@ export function createRendererApp(options: RendererAppOptions): RendererAppInsta
   return { app, pinia, router, data };
 }
 
-export function mountRendererApp(target: Element, options: RendererAppOptions): RendererAppInstance {
+export function mountRendererApp(target: Element, options: RendererAppOptions = {}): RendererAppInstance {
   const instance = createRendererApp(options);
   instance.app.mount(target);
   return instance;

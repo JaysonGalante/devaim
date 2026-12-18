@@ -1,11 +1,13 @@
-import { devaim } from '#renderer/shared/api.ts';
+import { applyImport as importItems, readImportScan } from '#renderer/migration/index.ts';
 import { buildButton, buildCard, buildErrorText, buildMutedText, buildPill, h, renderLoaded, setChildren } from '#renderer/shared/dom.ts';
 import type { Panel } from '#renderer/shared/panel.ts';
+import { windowData } from '#renderer/shared/window-data.ts';
 import type { ImportItemId, ImportResult, ImportScan } from '#shared/contract';
 import { text } from '#shared/i18n/text.ts';
 import type { SettingsContext } from './settings-context.ts';
 
 export function createImportSection(context: SettingsContext): Panel {
+  const data = windowData();
   const scanArea = h('div', { class: 'settings-cards' });
   const resultArea = h('div', { 'aria-live': 'polite' });
   const element = h(
@@ -25,7 +27,7 @@ export function createImportSection(context: SettingsContext): Panel {
 
   function scan(): void {
     setChildren(resultArea);
-    renderLoaded(scanArea, () => devaim.scanImport(), renderScan, text('settings.import.loading'));
+    renderLoaded(scanArea, () => readImportScan(data), renderScan, text('settings.import.loading'));
   }
 
   function renderScan({ source, items }: ImportScan): HTMLElement {
@@ -73,7 +75,7 @@ export function createImportSection(context: SettingsContext): Panel {
 
   async function applyImport(itemIds: ImportItemId[]): Promise<void> {
     try {
-      const results = await devaim.applyImport(itemIds);
+      const results = await importItems(data, itemIds);
       if (!results) return;
       await context.refreshSettings().catch(() => {});
       setChildren(

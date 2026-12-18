@@ -4,7 +4,6 @@ import { createMockupsPanel } from '#renderer/dri/mockups-panel.ts';
 import { type GitTreePanel, createGitTreePanel } from '#renderer/feature/git-tree-panel.ts';
 import { createReviewPanel } from '#renderer/feature/review-panel.ts';
 import { updateProject } from '#renderer/projects/index.ts';
-import { devaim } from '#renderer/shared/api.ts';
 import { buildButton, h, setChildren } from '#renderer/shared/dom.ts';
 import { formatError, formatIssueReference } from '#renderer/shared/format.ts';
 import { createMarkdownEditor, createMarkdownFilePanel } from '#renderer/shared/markdown-panels.ts';
@@ -162,7 +161,7 @@ export function createProjectWorkspace(
           hasIssue
             ? h(
                 'button',
-                { class: 'link-button', type: 'button', onClick: () => devaim.openExternal(project.issue.url) },
+                { class: 'link-button', type: 'button', onClick: () => data.desktop.openExternal(project.issue.url) },
                 formatIssueReference(project.issue),
                 ' ↗',
               )

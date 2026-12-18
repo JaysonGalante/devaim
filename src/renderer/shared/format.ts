@@ -9,13 +9,14 @@ const RELATIVE_TIME_UNITS: Array<[Intl.RelativeTimeFormatUnit, number]> = [
   ['hour', 3600],
   ['minute', 60],
 ];
-const relativeTimeFormat = new Intl.RelativeTimeFormat(getLanguage(), { numeric: 'auto' });
 const CLOCK_SKEW_SECONDS = 1;
 const FILE_SIZE_UNITS: Array<[string, number]> = [
   ['gigabyte', 1e9],
   ['megabyte', 1e6],
   ['kilobyte', 1e3],
 ];
+// Built on first use: the language comes with the window data, which index.ts connects after this module loads.
+let relativeTimeFormat: Intl.RelativeTimeFormat | null = null;
 
 export function formatError(error: unknown): TranslatableText {
   return describeError(error);
@@ -23,6 +24,7 @@ export function formatError(error: unknown): TranslatableText {
 
 export function formatRelativeTime(isoDate: string): Text {
   const seconds = (new Date(isoDate).getTime() - Date.now()) / 1000;
+  relativeTimeFormat ??= new Intl.RelativeTimeFormat(getLanguage(), { numeric: 'auto' });
   for (const [unit, unitSeconds] of RELATIVE_TIME_UNITS) {
     if (Math.abs(seconds) >= unitSeconds) return rawText(relativeTimeFormat.format(Math.round(seconds / unitSeconds), unit));
   }

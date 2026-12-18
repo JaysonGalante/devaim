@@ -24,7 +24,9 @@ import {
   deleteSession,
   disconnectClaudeSubscription,
   logOutOfProvider,
+  markConnectorsStale,
   markModelsStale,
+  markReviewsStale,
   markSessionHistoryStale,
   mcpServersQuery,
   modelProvidersQuery,
@@ -89,6 +91,7 @@ function seedEveryKey(
     projectOneConnectors: projectConnectorsQuery(agents, 'project-1').queryKey,
     projectTwoConnectors: projectConnectorsQuery(agents, 'project-2').queryKey,
     reviews: reviewsQuery(agents, 'project-1').queryKey,
+    projectTwoReviews: reviewsQuery(agents, 'project-2').queryKey,
     sessions: sessionHistoryQuery(agents).queryKey,
     settings: settingsQuery(createFakeDevaim()).queryKey,
     accounts: accountsQuery(createFakeDevaim()).queryKey,
@@ -599,6 +602,12 @@ describe('the agents data that a change of another context changes', () => {
   it.each([
     { data: 'the history', mark: markSessionHistoryStale, stale: ['sessions'] },
     { data: 'the models', mark: markModelsStale, stale: ['models'] },
+    { data: 'the reviews of every project', mark: markReviewsStale, stale: ['projectTwoReviews', 'reviews'] },
+    {
+      data: 'the connectors',
+      mark: markConnectorsStale,
+      stale: ['mcpServers', 'projectOneConnectors', 'projectTwoConnectors', 'recommendedConnectors'],
+    },
   ])('marks $data stale alone, with no call', async ({ mark, stale }) => {
     const { devaim, queryClient } = setUpAgents();
     const keys = seedEveryKey(queryClient, devaim);

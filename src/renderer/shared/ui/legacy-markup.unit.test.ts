@@ -2,8 +2,10 @@ import { userEvent } from '@testing-library/user-event';
 import { screen } from '@testing-library/vue';
 import { describe, expect, it } from 'vitest';
 import { type Component, nextTick, h as vueH } from 'vue';
+import { createGateways, createQueryClient } from '#renderer/main.ts';
 import { UserFacingError } from '#shared/errors.ts';
 import { type Text, rawText, text } from '#shared/i18n/text.ts';
+import { createFakeDevaim } from '#test-support/fake-devaim.ts';
 import { renderComponent } from '#test-support/render-component.ts';
 import BaseButton from './BaseButton.vue';
 import BaseCard from './BaseCard.vue';
@@ -25,17 +27,19 @@ import { ICONS, type IconName } from './icons.ts';
 import type { ViewPart } from './layouts.ts';
 import type { MenuItem } from './overlays.ts';
 import type { Tone } from './tones.ts';
+import { buildButton, buildCard, buildErrorText, buildPill, buildSwitch, buildToolbar, buildViewHeader, h } from '../dom.ts';
+import { buildIcon } from '../icons.ts';
+import { buildMenuButton, openMenu } from '../menu.ts';
+import { openModal } from '../modal.ts';
+import { createSectionedView } from '../sectioned-view.ts';
+import { createSplitPanes } from '../split-panes.ts';
+import { createTabGroup } from '../tab-group.ts';
+import { connectWindowData } from '../window-data.ts';
 
-// The legacy builders read the window language when they load. A screen keeps its look when it moves to Vue only if
-// the Base components draw the markup that the builders draw: this file goes when the builders go (#133, step 5).
-Object.assign(window, { devaim: { appLanguage: 'en' } });
-const { buildButton, buildCard, buildErrorText, buildPill, buildSwitch, buildToolbar, buildViewHeader, h } = await import('../dom.ts');
-const { buildIcon } = await import('../icons.ts');
-const { createSplitPanes } = await import('../split-panes.ts');
-const { createTabGroup } = await import('../tab-group.ts');
-const { createSectionedView } = await import('../sectioned-view.ts');
-const { openModal } = await import('../modal.ts');
-const { buildMenuButton, openMenu } = await import('../menu.ts');
+// The legacy builders render their texts in the language of the app, which they read from the window data. A screen
+// keeps its look when it moves to Vue only if the Base components draw the markup that the builders draw: this file
+// goes when the builders go (#133, step 5).
+connectWindowData({ queryClient: createQueryClient(), ...createGateways(createFakeDevaim()) });
 
 describe('the Base components draw the markup of the legacy builders', () => {
   it.each<{ variant: ButtonVariant; size: ButtonSize; type: 'button' | 'submit'; title?: Text; ariaLabel?: Text; disabled?: boolean }>([

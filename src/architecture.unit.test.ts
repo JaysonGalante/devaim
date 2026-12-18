@@ -3,10 +3,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import ts from 'typescript';
 
 const REPO_DIRECTORY = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SOURCE_FOLDERS = ['src', 'test', 'scripts'];
-const IMPORT_SPECIFIER = /(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g;
+const MODULE_REFERENCES = new Map<string, Array<{ specifier: string; statement: string }>>();
 const I18N_BRICK = 'src/shared/i18n/';
 const LOCALE_FOLDER = 'src/shared/i18n/locales/';
 const TEXT_RENDERER_MODULES = ['src/shared/i18n/render-text.ts', 'src/renderer/shared/render-text.ts'];
@@ -28,19 +29,6 @@ const TEXT_RENDERERS: Record<string, string> = {
 
 const RENDERER_DOMAIN_FORBIDDEN_PACKAGES = ['vue', 'vue-router', 'pinia', '@tanstack/vue-query'];
 const RENDERER_PRESENTATIONAL_FORBIDDEN_PACKAGES = ['pinia', '@tanstack/vue-query'];
-const WINDOW_DEVAIM_ACCESS = /\b(?:window|globalThis)(?:\??\.devaim\b|(?:\?\.)?\[\s*['"]devaim['"]\s*\])/;
-const LEGACY_WINDOW_DEVAIM_FILES = new Set(['src/renderer/shared/api.ts']);
-const LEGACY_DEVAIM_USE = /(?<![\w.])devaim\s*\.\s*([a-zA-Z]\w*)/g;
-// What the old window still reads from window.devaim through src/renderer/shared/api.ts. Each part of Step 3 of the Vue
-// migration (#166) moves the calls and events of its contexts onto their ports, and removes them here.
-const LEGACY_DEVAIM_USES = [
-  // Part 4: the rest, then shared/api.ts goes.
-  ...['listTasks', 'createTask', 'updateTask', 'deleteTask', 'runTask', 'readTaskLog', 'onTaskUpdated', 'listNotifications'],
-  ...['markNotificationsRead', 'deleteNotifications', 'onNotificationAdded', 'onNotificationOpened', 'listCoreSkills', 'addCoreSkill'],
-  ...['removeCoreSkill', 'setCoreSkillEnabled', 'syncCoreSkills', 'onCoreSkillsSynced', 'listMemories', 'readMemory', 'writeMemory'],
-  ...['createMemory', 'deleteMemory', 'scanImport', 'applyImport', 'fetchUpdateState', 'checkForUpdate', 'downloadUpdate'],
-  ...['onUpdateChecked', 'openExternal', 'appLanguage', 'platform'],
-];
 // What the old window takes from the window data, windowData() or the data it gave, and what it calls on it, or the
 // query it builds with it, whose key it reads when `).queryKey` follows (QUERY_KEY_READ).
 const WINDOW_DATA_ACCESS =
@@ -57,7 +45,9 @@ const DIRECT_GATEWAY_CALLS = [
   ...['projects.onProjectUpdated', 'projects.onDevaimFileChanged', 'projects.refreshIssue', 'projects.revealProject'],
   ...['agents.startProviderOAuthSignIn', 'agents.cancelProviderOAuthSignIn', 'agents.cancelOllamaPull', 'agents.onOllamaPullProgress'],
   ...['reviews.createFunctionalReviewImage', 'terminals.stopTerminal', 'terminals.writeTerminal', 'terminals.resizeTerminal'],
-  ...['terminals.sendToAgent', 'terminals.onTerminalData', 'terminals.onTerminalExit'],
+  ...['terminals.sendToAgent', 'terminals.onTerminalData', 'terminals.onTerminalExit', 'scheduling.onTaskUpdated'],
+  ...['notifications.onNotificationAdded', 'notifications.onNotificationOpened', 'skills.onCoreSkillsSynced'],
+  ...['updates.downloadUpdate', 'updates.onUpdateChecked', 'desktop.openExternal', 'desktop.appLanguage', 'desktop.platform'],
 ];
 const VUE_SCRIPT_BLOCK = /<script\b[^>]*>([\s\S]*?)<\/script>/g;
 const VUE_STYLE_BLOCK = /<style\b[^>]*>[\s\S]*?<\/style>/g;
@@ -198,23 +188,33 @@ describe('renderer DDD boundaries', () => {
     assert.deepEqual(violations, []);
   });
 
-  it('restrict window.devaim access in the renderer to context infrastructure adapters', () => {
-    const rendererFiles = listSourceFiles('src/renderer').filter((file) => !isTest(file));
-
-    const violations = rendererFiles.filter(
-      (file) =>
-        !isRendererLayer(file, 'infrastructure') && !LEGACY_WINDOW_DEVAIM_FILES.has(file) && WINDOW_DEVAIM_ACCESS.test(readFile(file)),
+  it('read the preload in the adapters of the contexts only: no other code of the window names devaim', () => {
+    const rendererFiles = listSourceFiles('src/renderer').filter(
+      (file) => !isTest(file) && !isRendererLayer(file, 'infrastructure') && file !== 'src/renderer/main.ts',
     );
 
+    const violations = rendererFiles.flatMap(listDevaimNames);
+    const scriptsUnread = fs
+      .readdirSync(path.join(REPO_DIRECTORY, 'src/renderer'), { recursive: true, encoding: 'utf8' })
+      .filter((name) => /\.(?:[cm]?jsx?|[cm]ts|tsx)$/.test(name));
+
     assert.deepEqual(violations, []);
+    assert.deepEqual(scriptsUnread, []);
   });
 
-  it('let the old window read through shared/api.ts only what no port carries yet, and nothing a port already carries', () => {
-    const legacyFiles = listSourceFiles('src/renderer').filter((file) => !isTest(file) && !LEGACY_WINDOW_DEVAIM_FILES.has(file));
+  it('let the old window reach the gateways through the window data only: it takes from main.ts what starts the app and the type of the data', () => {
+    const references = listSourceFiles('src/renderer')
+      .filter(isOldWindowFile)
+      .flatMap((file) =>
+        listModuleReferences(file)
+          .filter(({ specifier }) => resolveImport(file, specifier) === 'src/renderer/main.ts')
+          .map(({ statement }) => `${file}: ${statement}`),
+      );
 
-    const uses = new Set(legacyFiles.flatMap((file) => [...readFile(file).matchAll(LEGACY_DEVAIM_USE)].map(([, use]) => use)));
-
-    assert.deepEqual([...uses].sort(), [...LEGACY_DEVAIM_USES].sort());
+    assert.deepEqual(references.sort(), [
+      "src/renderer/index.ts: import { createRendererApp } from './main.ts';",
+      "src/renderer/shared/window-data.ts: import type { WindowData } from '#renderer/main.ts';",
+    ]);
   });
 
   it('let the old window call a gateway itself only for what keeps nothing in the cache', () => {
@@ -354,11 +354,75 @@ function listCssClassesInSelector(selector: string): string[] {
 
 function listImports(): Array<{ file: string; specifier: string }> {
   return SOURCE_FOLDERS.flatMap((folder) => listSourceFiles(folder)).flatMap((file) =>
-    [...readScriptContent(file).matchAll(IMPORT_SPECIFIER)].map(([, specifier = '']) => ({
-      file,
-      specifier,
-    })),
+    listModuleReferences(file).map(({ specifier }) => ({ file, specifier })),
   );
+}
+
+// Where a file names devaim, the API the preload gives the window, under any form: window.devaim, self.devaim,
+// { devaim } = window, a variable or a parameter named devaim, or the key 'devaim' (Reflect.get(window, 'devaim')). The
+// word as the text of an element that the h() of shared/dom.ts builds, h('h1', {}, 'devaim'), is the name of the app.
+function listDevaimNames(file: string): string[] {
+  const source = parseScript(file);
+  const importsElementBuilder = listModuleReferences(file).some(
+    ({ specifier, statement }) =>
+      resolveImport(file, specifier) === 'src/renderer/shared/dom.ts' && /^import\s*\{[^}]*(?<![\w$]\s*as\s*)\bh\b[^}]*\}/.test(statement),
+  );
+  const names: string[] = [];
+  const visit = (node: ts.Node): void => {
+    const isName = ts.isIdentifier(node) && node.text === 'devaim';
+    const isKey =
+      (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) &&
+      node.text === 'devaim' &&
+      !(importsElementBuilder && isTextOfElement(node));
+    if (isName || isKey) names.push(`${file}:${source.getLineAndCharacterOfPosition(node.getStart()).line + 1} ${node.parent.getText()}`);
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return names;
+}
+
+// The text of an element the old window builds: h('h1', {}, 'devaim'), a tag first.
+function isTextOfElement(node: ts.Node): boolean {
+  const call = node.parent;
+  return (
+    ts.isCallExpression(call) &&
+    ts.isIdentifier(call.expression) &&
+    call.expression.text === 'h' &&
+    call.arguments[0] !== node &&
+    call.arguments[0] !== undefined &&
+    ts.isStringLiteral(call.arguments[0])
+  );
+}
+
+// Each statement of a file that reaches another module, with the module it names: an import, an export from it, an
+// import() and an import type. An import() of a module the code computes keeps the text of its argument.
+function listModuleReferences(file: string): Array<{ specifier: string; statement: string }> {
+  const cached = MODULE_REFERENCES.get(file);
+  if (cached) return cached;
+  const source = parseScript(file);
+  const references: Array<{ specifier: string; statement: string }> = [];
+  const visit = (node: ts.Node): void => {
+    const specifier =
+      (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier
+        ? node.moduleSpecifier
+        : ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword
+          ? node.arguments[0]
+          : ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)
+            ? node.argument.literal
+            : undefined;
+    if (specifier) {
+      const name = ts.isStringLiteralLike(specifier) ? specifier.text : specifier.getText();
+      references.push({ specifier: name, statement: node.getText() });
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  MODULE_REFERENCES.set(file, references);
+  return references;
+}
+
+function parseScript(file: string): ts.SourceFile {
+  return ts.createSourceFile(file, readScriptContent(file), ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
 }
 
 function readScriptContent(file: string): string {
@@ -377,8 +441,7 @@ function isLocaleFile(target: string): boolean {
 }
 
 function isRenderingTexts(file: string): boolean {
-  const scriptContent = readScriptContent(file);
-  const importsRenderer = [...scriptContent.matchAll(IMPORT_SPECIFIER)].some(([, specifier = '']) =>
+  const importsRenderer = listModuleReferences(file).some(({ specifier }) =>
     TEXT_RENDERER_MODULES.includes(resolveImport(file, specifier)),
   );
   return importsRenderer || TEXT_RENDERING.test(readCodeContent(file));

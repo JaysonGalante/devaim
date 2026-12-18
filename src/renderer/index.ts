@@ -9,14 +9,12 @@ import './shared/widgets/widgets.scss';
 import './styles.scss';
 import { startApp } from './app/app-shell.ts';
 import { createRendererApp } from './main.ts';
-import { devaim } from './shared/api.ts';
-import { getLanguage } from './shared/i18n.ts';
 import { connectWindowData } from './shared/window-data.ts';
 
-document.documentElement.dataset.platform = devaim.platform;
-
-const { app, data } = createRendererApp({ language: getLanguage() });
+const { app, data } = createRendererApp();
 connectWindowData(data);
+document.documentElement.lang = data.desktop.appLanguage;
+document.documentElement.dataset.platform = data.desktop.platform;
 
 const root = document.getElementById('app');
 if (root) startApp(root);

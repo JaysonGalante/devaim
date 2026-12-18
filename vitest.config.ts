@@ -1,8 +1,9 @@
 import vue from '@vitejs/plugin-vue';
 import { defineConfig } from 'vitest/config';
+import { markdownTextPlugin } from './scripts/markdown-text-plugin.ts';
 
 export default defineConfig({
-  plugins: [vue()],
+  plugins: [vue(), markdownTextPlugin()],
   test: {
     environment: 'happy-dom',
     include: ['src/renderer/**/*.unit.test.ts'],

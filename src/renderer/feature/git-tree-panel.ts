@@ -1,6 +1,5 @@
 import { readGitTree } from '#renderer/git/index.ts';
 import { removeTrackedBranch } from '#renderer/projects/index.ts';
-import { devaim } from '#renderer/shared/api.ts';
 import { type Tone, buildButton, buildCard, buildMutedText, buildPill, buildToolbar, h, renderLoaded } from '#renderer/shared/dom.ts';
 import type { Panel } from '#renderer/shared/panel.ts';
 import { windowData } from '#renderer/shared/window-data.ts';
@@ -135,7 +134,7 @@ export function createGitTreePanel(initialProject: Project): GitTreePanel {
         pullRequest
           ? h(
               'button',
-              { class: 'link-button', type: 'button', onClick: () => devaim.openExternal(pullRequest.url) },
+              { class: 'link-button', type: 'button', onClick: () => data.desktop.openExternal(pullRequest.url) },
               `#${pullRequest.number} ${pullRequest.title}`,
             )
           : h('span', { class: 'muted' }, text('feature.gitTree.noPullRequestYet')),

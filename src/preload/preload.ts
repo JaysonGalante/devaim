@@ -1,5 +1,20 @@
 import { contextBridge, ipcRenderer } from 'electron';
-import { APP_LANGUAGE_CHANNEL, EVENT_NAMES, INVOKE_METHODS, SEND_METHODS, buildEventSubscriberName } from '#shared/contract';
+import {
+  APP_LANGUAGE_CHANNEL,
+  type DevaimApi,
+  EVENT_NAMES,
+  INVOKE_METHODS,
+  SEND_METHODS,
+  buildEventSubscriberName,
+} from '#shared/contract';
+
+// What the preload gives the window. In the window, only the adapter of each context reads it: the window reaches the
+// main process through their ports.
+declare global {
+  interface Window {
+    devaim: DevaimApi;
+  }
+}
 
 const api: Record<string, unknown> = {
   appLanguage: ipcRenderer.sendSync(APP_LANGUAGE_CHANNEL),

@@ -1,9 +1,10 @@
-import { devaim } from '#renderer/shared/api.ts';
+import { deleteTask as deleteScheduledTask, readTaskLog, readTasks, runTask, updateTask } from '#renderer/scheduling/index.ts';
 import { type Tone, buildButton, buildCard, buildPill, buildViewHeader, h, setChildren, setText } from '#renderer/shared/dom.ts';
 import { formatDateTime, formatError, formatRelativeTime } from '#renderer/shared/format.ts';
 import { fetchModels, onModelsChanged } from '#renderer/shared/model-catalog.ts';
 import type { View } from '#renderer/shared/sectioned-view.ts';
 import { describeTurnedOffModel } from '#renderer/shared/turned-off-model.ts';
+import { windowData } from '#renderer/shared/window-data.ts';
 import type { ModelList, Project, TaskRunStatus, TaskView } from '#shared/contract';
 import { type Text, text } from '#shared/i18n/text.ts';
 import { describeSchedule } from './schedule-format.ts';
@@ -21,6 +22,7 @@ const RELATIVE_TIME_REFRESH_MS = 60 * 1000;
 const ANSI_ESCAPE = /\u001b\[[0-9;?]*[A-Za-z]/g;
 
 export function createScheduledTasksView({ getProjects }: { getProjects(): Project[] }): View {
+  const data = windowData();
   let tasks: TaskView[] = [];
   let modelList: ModelList | null = null;
   let logTaskId: string | null = null;
@@ -44,7 +46,7 @@ export function createScheduledTasksView({ getProjects }: { getProjects(): Proje
     }),
     h('div', { class: 'panel-scroll tasks-body' }, errorArea, list, logCard),
   );
-  devaim.onTaskUpdated(upsertTask);
+  data.scheduling.onTaskUpdated(upsertTask);
   onModelsChanged(loadModelList);
   setInterval(() => {
     if (!element.hidden) render();
@@ -54,7 +56,7 @@ export function createScheduledTasksView({ getProjects }: { getProjects(): Proje
     element,
     show() {
       element.hidden = false;
-      devaim.listTasks().then((loadedTasks) => {
+      readTasks(data).then((loadedTasks) => {
         tasks = loadedTasks;
         render();
       });
@@ -141,7 +143,7 @@ export function createScheduledTasksView({ getProjects }: { getProjects(): Proje
         }),
         buildButton(
           task.isEnabled ? text('scheduling.tasks.pause') : text('scheduling.tasks.resume'),
-          () => perform(async () => upsertTask(await devaim.updateTask(task.id, { isEnabled: !task.isEnabled }))),
+          () => perform(async () => upsertTask(await updateTask(data, task.id, { isEnabled: !task.isEnabled }))),
           { variant: 'quiet' },
         ),
         buildButton(text('common.edit'), () => editTask(task), { variant: 'quiet' }),
@@ -165,7 +167,7 @@ export function createScheduledTasksView({ getProjects }: { getProjects(): Proje
     startingTaskIds.add(task.id);
     render();
     await perform(async () => {
-      await devaim.runTask(task.id);
+      await runTask(data, task.id);
       logTaskId = task.id;
     });
     startingTaskIds.delete(task.id);
@@ -178,7 +180,7 @@ export function createScheduledTasksView({ getProjects }: { getProjects(): Proje
   }
 
   async function deleteTask(task: TaskView): Promise<void> {
-    if (!(await devaim.deleteTask(task.id))) return;
+    if (!(await deleteScheduledTask(data, task.id))) return;
     tasks = tasks.filter((candidate) => candidate.id !== task.id);
     if (logTaskId === task.id) logCard.hidden = true;
     render();
@@ -186,7 +188,7 @@ export function createScheduledTasksView({ getProjects }: { getProjects(): Proje
 
   async function showLog(task: TaskView): Promise<void> {
     logTaskId = task.id;
-    const log = await devaim.readTaskLog(task.id);
+    const log = await readTaskLog(data, task.id);
     setText(logTitle, text('scheduling.tasks.lastRunTitle', { name: task.name }));
     setText(logView, log === null ? text('scheduling.tasks.noLog') : log.replace(ANSI_ESCAPE, ''));
     logCard.hidden = false;
