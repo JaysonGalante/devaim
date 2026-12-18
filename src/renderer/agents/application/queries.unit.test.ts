@@ -9,7 +9,7 @@ import { INVOKE_METHODS, type InvokeApi, type Project, type Settings } from '#sh
 import { rawText } from '#shared/i18n/text.ts';
 import { type FakeDevaim, createFakeDevaim } from '#test-support/fake-devaim.ts';
 import { generateProject } from '#test-support/generators/project.ts';
-import { generateAccounts, generateRepository, generateSettings } from '#test-support/generators/settings.ts';
+import { changeSettingsExcept, generateAccounts, generateRepository, generateSettings } from '#test-support/generators/settings.ts';
 import {
   type AgentData,
   addMcpServer,
@@ -24,6 +24,8 @@ import {
   deleteSession,
   disconnectClaudeSubscription,
   logOutOfProvider,
+  markModelsStale,
+  markSessionHistoryStale,
   mcpServersQuery,
   modelProvidersQuery,
   modelsQuery,
@@ -109,20 +111,6 @@ function seedEveryKey(
         .map(([name, key]) => [name, queryClient.getQueryData(key)])
         .filter(([name, cached]) => !isEqual(cached, seeded[name as string])),
   };
-}
-
-// A copy of the settings where each field but those listed holds another value.
-function changeEveryField(settings: Settings, kept: readonly string[]): Settings {
-  const changeValue = (value: unknown): unknown => {
-    if (typeof value === 'boolean') return !value;
-    if (typeof value === 'string') return `${value}-changed`;
-    if (Array.isArray(value)) return [...(value as unknown[]), 'changed'];
-    if (value === null) return 'changed';
-    return { ...(value as object), changed: true };
-  };
-  return Object.fromEntries(
-    Object.entries(settings).map(([field, value]) => [field, kept.includes(field) ? value : changeValue(value)]),
-  ) as unknown as Settings;
 }
 
 function isEqual(left: unknown, right: unknown): boolean {
@@ -607,6 +595,21 @@ describe('the changes of the agents that fail', () => {
   );
 });
 
+describe('the agents data that a change of another context changes', () => {
+  it.each([
+    { data: 'the history', mark: markSessionHistoryStale, stale: ['sessions'] },
+    { data: 'the models', mark: markModelsStale, stale: ['models'] },
+  ])('marks $data stale alone, with no call', async ({ mark, stale }) => {
+    const { devaim, queryClient } = setUpAgents();
+    const keys = seedEveryKey(queryClient, devaim);
+
+    await mark(queryClient);
+
+    expect(keys.listStale()).toEqual(stale);
+    expect(listCalledMethods(devaim)).toEqual([]);
+  });
+});
+
 describe('the agents data that the settings, the accounts and the projects decide', () => {
   const repository = generateRepository();
   const settings = generateSettings();
@@ -644,7 +647,7 @@ describe('the agents data that the settings, the accounts and the projects decid
 
   it('marks nothing when every other field of the settings changes', () => {
     const { queryClient, keys, disconnect } = setUpWatcher();
-    const read = [
+    const read: Array<keyof Settings> = [
       'areFreeModelsEnabled',
       'disabledProviderIds',
       'vertexProjectId',
@@ -654,7 +657,7 @@ describe('the agents data that the settings, the accounts and the projects decid
       'defaultRepositoryId',
     ];
 
-    writeSettings(queryClient, changeEveryField(settings, read));
+    writeSettings(queryClient, changeSettingsExcept(settings, read));
     disconnect();
 
     expect(keys.listStale()).toEqual([]);

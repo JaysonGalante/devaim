@@ -54,3 +54,18 @@ export function generateAccounts(overrides: Partial<AccountsSummary> = {}): Acco
     ...overrides,
   };
 }
+
+// A copy of the settings where each field but those kept holds another value: a test of what reads some fields changes
+// all the others at once.
+export function changeSettingsExcept(settings: Settings, kept: ReadonlyArray<keyof Settings>): Settings {
+  const changeValue = (value: unknown): unknown => {
+    if (typeof value === 'boolean') return !value;
+    if (typeof value === 'string') return `${value}-changed`;
+    if (Array.isArray(value)) return [...(value as unknown[]), 'changed'];
+    if (value === null) return 'changed';
+    return { ...(value as object), changed: true };
+  };
+  return Object.fromEntries(
+    Object.entries(settings).map(([field, value]) => [field, kept.includes(field as keyof Settings) ? value : changeValue(value)]),
+  ) as unknown as Settings;
+}

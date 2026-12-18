@@ -1,5 +1,5 @@
 import { readDevaimFile } from '#renderer/projects/index.ts';
-import { devaim } from '#renderer/shared/api.ts';
+import { publishFunctionalReview, readPublication } from '#renderer/reviews/index.ts';
 import { watchDevaimFile } from '#renderer/shared/devaim-file-feed.ts';
 import { buildButton, buildMutedText, buildToolbar, h, setChildren, setText } from '#renderer/shared/dom.ts';
 import { formatError, formatRelativeTime } from '#renderer/shared/format.ts';
@@ -70,7 +70,8 @@ export function createFunctionalReviewReport(project: Project, { title }: { titl
   async function saveImage(file: File): Promise<string> {
     errorBanner.hidden = true;
     try {
-      return await devaim.createFunctionalReviewImage(project.id, { name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) });
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      return await windowData().reviews.createFunctionalReviewImage(project.id, { name: file.name, bytes });
     } catch (error) {
       showError(error);
       throw error;
@@ -89,7 +90,7 @@ export function createFunctionalReviewReport(project: Project, { title }: { titl
 
   async function loadPublishedComment(): Promise<void> {
     try {
-      publishedComment = (await devaim.fetchFunctionalReviewPublication(project.id))?.comment ?? null;
+      publishedComment = (await readPublication(windowData(), project.id))?.comment ?? null;
       renderPublication();
     } catch (error) {
       showError(error);
@@ -102,10 +103,10 @@ export function createFunctionalReviewReport(project: Project, { title }: { titl
     try {
       await editor?.saveChanges();
       await showPreview();
-      const publication = await devaim.fetchFunctionalReviewPublication(project.id);
+      const publication = await readPublication(windowData(), project.id);
       if (!publication || !(await openPublishReviewDialog(publication))) return;
       setPublishing(true);
-      publishedComment = await devaim.publishFunctionalReview(project.id);
+      publishedComment = await publishFunctionalReview(windowData(), project.id);
     } catch (error) {
       showError(error);
       await loadPublishedComment();

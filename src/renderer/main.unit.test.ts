@@ -2,19 +2,24 @@ import { onlineManager } from '@tanstack/vue-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { inject } from 'vue';
 import { createMemoryHistory } from 'vue-router';
-import { EVENT_NAMES, INVOKE_METHODS, buildEventSubscriberName } from '#shared/contract';
+import { EVENT_NAMES, INVOKE_METHODS, SEND_METHODS, buildEventSubscriberName } from '#shared/contract';
 import { UserFacingError } from '#shared/errors.ts';
 import { text } from '#shared/i18n/text.ts';
 import { createFakeDevaim } from '#test-support/fake-devaim.ts';
 import { generateProject } from '#test-support/generators/project.ts';
 import { generateSettings } from '#test-support/generators/settings.ts';
-import { AGENT_GATEWAY, modelsQuery } from './agents/index.ts';
+import { AGENT_GATEWAY, modelsQuery, projectConnectorsQuery, reviewsQuery, sessionHistoryQuery } from './agents/index.ts';
 import type { AppErrorRecord } from './app/error-handler.ts';
+import { CONFLUENCE_GATEWAY, confluencePageQuery, confluenceTreeQuery } from './confluence/index.ts';
+import { DESIGN_GATEWAY, figmaLinksQuery, figmaMockupsQuery } from './design/index.ts';
+import { GIT_GATEWAY, changesQuery, diffQuery, gitTreeQuery } from './git/index.ts';
 import { ISSUE_GATEWAY } from './issues/index.ts';
 import { createGateways, mountRendererApp } from './main.ts';
 import { PROJECT_GATEWAY, devaimFileQuery, projectsQuery, readDevaimFile } from './projects/index.ts';
+import { REVIEW_GATEWAY, publicationQuery } from './reviews/index.ts';
 import { SETTINGS_GATEWAY, settingsQuery, writeSettings } from './settings/index.ts';
 import { useText } from './shared/i18n/index.ts';
+import { TERMINAL_GATEWAY } from './terminals/index.ts';
 
 function mountWithFakeDevaim(devaim = createFakeDevaim()) {
   const target = document.createElement('div');
@@ -30,12 +35,13 @@ function mountWithFakeDevaim(devaim = createFakeDevaim()) {
 }
 
 // Each call answers with its name and the arguments it got, so a test sees which method of window.devaim ran, and how.
+// A call the main process does not answer, such as writing to a terminal, answers too, for the test only.
 function createEchoingDevaim() {
   const echo =
     (method: string) =>
     (...args: unknown[]) =>
       Promise.resolve({ method, args });
-  return createFakeDevaim(Object.fromEntries(INVOKE_METHODS.map((method) => [method, echo(method)])));
+  return createFakeDevaim(Object.fromEntries([...INVOKE_METHODS, ...SEND_METHODS].map((method) => [method, echo(method)])));
 }
 
 afterEach(() => {
@@ -84,12 +90,22 @@ describe('mountRendererApp', () => {
         projects: inject(PROJECT_GATEWAY),
         issues: inject(ISSUE_GATEWAY),
         agents: inject(AGENT_GATEWAY),
+        reviews: inject(REVIEW_GATEWAY),
+        git: inject(GIT_GATEWAY),
+        confluence: inject(CONFLUENCE_GATEWAY),
+        design: inject(DESIGN_GATEWAY),
+        terminals: inject(TERMINAL_GATEWAY),
       }));
 
       expect(provided.settings).toBe(data.settings);
       expect(provided.projects).toBe(data.projects);
       expect(provided.issues).toBe(data.issues);
       expect(provided.agents).toBe(data.agents);
+      expect(provided.reviews).toBe(data.reviews);
+      expect(provided.git).toBe(data.git);
+      expect(provided.confluence).toBe(data.confluence);
+      expect(provided.design).toBe(data.design);
+      expect(provided.terminals).toBe(data.terminals);
     } finally {
       unmount();
     }
@@ -132,6 +148,75 @@ describe('mountRendererApp', () => {
     writeSettings(data.queryClient, settings);
 
     expect([whileMounted, isModelsStale()]).toEqual([true, false]);
+  });
+
+  it('marks stale the publication of a project when its report changes, until the app is unmounted', () => {
+    const devaim = createFakeDevaim();
+    const { data, unmount } = mountWithFakeDevaim(devaim);
+    const reportKey = devaimFileQuery(data.projects, 'project-1', 'reviews/functional-review.md').queryKey;
+    const publicationKey = publicationQuery(data.reviews, 'project-1').queryKey;
+    const isPublicationStale = () => data.queryClient.getQueryState(publicationKey)?.isInvalidated;
+    data.queryClient.setQueryData(publicationKey, null);
+
+    devaim.emit('devaimFileChanged', { projectId: 'project-1', fileName: 'reviews/functional-review.md', content: '# Report' });
+    const whileMounted = isPublicationStale();
+    data.queryClient.setQueryData(publicationKey, null);
+    unmount();
+    data.queryClient.setQueryData(reportKey, '# Rewritten');
+
+    expect([whileMounted, isPublicationStale()]).toEqual([true, false]);
+  });
+
+  it('marks stale the git tree of a project when its branches change, until the app is unmounted', () => {
+    const devaim = createFakeDevaim();
+    const { data, unmount } = mountWithFakeDevaim(devaim);
+    const project = generateProject({ id: 'project-1' });
+    const treeKey = gitTreeQuery(data.git, 'project-1').queryKey;
+    const isTreeStale = () => data.queryClient.getQueryState(treeKey)?.isInvalidated;
+    data.queryClient.setQueryData(projectsQuery(data.projects).queryKey, [project]);
+    data.queryClient.setQueryData(treeKey, { repo: 'acme/shop' } as never);
+
+    devaim.emit('projectUpdated', { ...project, branch: 'dev-1-renamed' });
+    const whileMounted = isTreeStale();
+    data.queryClient.setQueryData(treeKey, { repo: 'acme/shop' } as never);
+    unmount();
+    data.queryClient.setQueryData(projectsQuery(data.projects).queryKey, [project]);
+
+    expect([whileMounted, isTreeStale()]).toEqual([true, false]);
+  });
+
+  it('marks stale the copy of the Confluence pages of a project when the agent edits a page, until the app is unmounted', () => {
+    const devaim = createFakeDevaim();
+    const { data, unmount } = mountWithFakeDevaim(devaim);
+    const pageKey = devaimFileQuery(data.projects, 'project-1', 'confluence/pages/101.md').queryKey;
+    const treeKey = confluenceTreeQuery(data.confluence, 'project-1').queryKey;
+    const isTreeStale = () => data.queryClient.getQueryState(treeKey)?.isInvalidated;
+    data.queryClient.setQueryData(treeKey, null);
+
+    devaim.emit('devaimFileChanged', { projectId: 'project-1', fileName: 'confluence/pages/101.md', content: '# Edited' });
+    const whileMounted = isTreeStale();
+    data.queryClient.setQueryData(treeKey, null);
+    unmount();
+    data.queryClient.setQueryData(pageKey, '# Edited again');
+
+    expect([whileMounted, isTreeStale()]).toEqual([true, false]);
+  });
+
+  it('marks stale the Figma links of a project when the agent writes its decisions, until the app is unmounted', () => {
+    const devaim = createFakeDevaim();
+    const { data, unmount } = mountWithFakeDevaim(devaim);
+    const decisionsKey = devaimFileQuery(data.projects, 'project-1', 'decisions.md').queryKey;
+    const linksKey = figmaLinksQuery(data.design, 'project-1').queryKey;
+    const isLinksStale = () => data.queryClient.getQueryState(linksKey)?.isInvalidated;
+    data.queryClient.setQueryData(linksKey, []);
+
+    devaim.emit('devaimFileChanged', { projectId: 'project-1', fileName: 'decisions.md', content: 'https://www.figma.com/design/AbC123' });
+    const whileMounted = isLinksStale();
+    data.queryClient.setQueryData(linksKey, []);
+    unmount();
+    data.queryClient.setQueryData(decisionsKey, '# Rewritten');
+
+    expect([whileMounted, isLinksStale()]).toEqual([true, false]);
   });
 
   it('has written an event to the cache before any listener the old window adds later runs', () => {
@@ -206,5 +291,87 @@ describe('createGateways', () => {
       }
     }
     expect(subscriptions.length).toBeGreaterThan(0);
+  });
+});
+
+describe('the watchers of every context, together', () => {
+  const project = generateProject({ id: 'project-1', worktreePath: '/worktrees/shop' });
+  const settings = generateSettings();
+  const changedFile = { path: 'src/cart.ts', status: 'M', isUntracked: false };
+  const link = { fileKey: 'AbC123', nodeId: null, url: 'https://www.figma.com/design/AbC123/Shop' };
+
+  // Seeds what the watchers read, then the data of every context, so that only what an event marks is stale.
+  function mountWithEveryKey() {
+    const devaim = createFakeDevaim();
+    const { data, unmount } = mountWithFakeDevaim(devaim);
+    const file = (fileName: string) => devaimFileQuery(data.projects, 'project-1', fileName).queryKey;
+    writeSettings(data.queryClient, settings);
+    data.queryClient.setQueryData(projectsQuery(data.projects).queryKey, [project]);
+    for (const fileName of ['issue.md', 'reviews/functional-review.md', 'confluence/pages/101.md']) {
+      data.queryClient.setQueryData(file(fileName), '# Before');
+    }
+    const keys = {
+      models: modelsQuery(data.agents).queryKey,
+      sessions: sessionHistoryQuery(data.agents).queryKey,
+      connectors: projectConnectorsQuery(data.agents, 'project-1').queryKey,
+      reviews: reviewsQuery(data.agents, 'project-1').queryKey,
+      publication: publicationQuery(data.reviews, 'project-1').queryKey,
+      changes: changesQuery(data.git, 'project-1').queryKey,
+      diff: diffQuery(data.git, 'project-1', changedFile).queryKey,
+      tree: gitTreeQuery(data.git, 'project-1').queryKey,
+      confluenceTree: confluenceTreeQuery(data.confluence, 'project-1').queryKey,
+      confluencePage: confluencePageQuery(data.confluence, 'project-1', '101').queryKey,
+      figmaLinks: figmaLinksQuery(data.design, 'project-1').queryKey,
+      figmaMockups: figmaMockupsQuery(data.design, link).queryKey,
+    };
+    for (const [name, key] of Object.entries(keys)) data.queryClient.setQueryData(key, { seeded: name } as never);
+    const listStale = () =>
+      Object.entries(keys)
+        .filter(([, key]) => data.queryClient.getQueryState(key)?.isInvalidated)
+        .map(([name]) => name)
+        .sort();
+    return { devaim, listStale, unmount };
+  }
+
+  it.each([
+    { change: 'the agent writes issue.md', file: 'issue.md', stale: ['figmaLinks'] },
+    { change: 'the agent writes the report', file: 'reviews/functional-review.md', stale: ['publication'] },
+    { change: 'the agent edits a copied page', file: 'confluence/pages/101.md', stale: ['confluencePage', 'confluenceTree', 'figmaLinks'] },
+  ])('marks stale only what the main process reads from a file, across every context: $change', ({ file, stale }) => {
+    const { devaim, listStale, unmount } = mountWithEveryKey();
+
+    devaim.emit('devaimFileChanged', { projectId: 'project-1', fileName: file, content: '# After' });
+    unmount();
+
+    expect(listStale()).toEqual(stale);
+  });
+
+  it('marks stale only what the main process reads from the worktree of a project, across every context', () => {
+    const { devaim, listStale, unmount } = mountWithEveryKey();
+
+    devaim.emit('projectUpdated', { ...project, worktreePath: '/worktrees/moved' });
+    unmount();
+
+    expect(listStale()).toEqual([
+      'changes',
+      'confluencePage',
+      'confluenceTree',
+      'connectors',
+      'diff',
+      'figmaLinks',
+      'publication',
+      'reviews',
+      'sessions',
+      'tree',
+    ]);
+  });
+
+  it('marks stale only what the main process reads from the repositories, across every context', () => {
+    const { devaim, listStale, unmount } = mountWithEveryKey();
+
+    devaim.emit('settingsUpdated', { ...settings, defaultRepositoryId: 'repository-other' });
+    unmount();
+
+    expect(listStale()).toEqual(['connectors', 'tree']);
   });
 });

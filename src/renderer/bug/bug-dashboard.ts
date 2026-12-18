@@ -7,7 +7,6 @@ import {
 } from '#renderer/shared/agent-status.ts';
 import { readProjectConnectors } from '#renderer/agents/index.ts';
 import { updateProject } from '#renderer/projects/index.ts';
-import { devaim } from '#renderer/shared/api.ts';
 import {
   type Tone,
   buildButton,
@@ -138,7 +137,7 @@ export function createBugDashboard(
   async function implementFix(fix: InvestigationFix): Promise<void> {
     fixError = null;
     try {
-      await devaim.sendToAgent(project.id, buildFixMessage(fix));
+      await data.terminals.sendToAgent(project.id, buildFixMessage(fix));
       project = await updateProject(data, project.id, { chosenFixId: fix.id });
     } catch (error) {
       fixError = formatError(error);

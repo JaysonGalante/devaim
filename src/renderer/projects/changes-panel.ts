@@ -1,8 +1,9 @@
-import { devaim } from '#renderer/shared/api.ts';
+import { readChanges, readDiff } from '#renderer/git/index.ts';
 import { buildButton, buildErrorText, buildToolbar, h, setChildren, setText } from '#renderer/shared/dom.ts';
 import { formatError } from '#renderer/shared/format.ts';
 import { trackLatestCall } from '#renderer/shared/latest-call.ts';
 import type { Panel } from '#renderer/shared/panel.ts';
+import { windowData } from '#renderer/shared/window-data.ts';
 import type { ChangedFile, Project } from '#shared/contract';
 import { type Text, text } from '#shared/i18n/text.ts';
 
@@ -98,7 +99,7 @@ export function createChangesPanel(initialProject: Project): ChangesPanel {
     const isLatest = trackLatestCall(fileList);
     const requestedWorktree = selectedWorktreePath;
     try {
-      const nextFiles = await devaim.listChanges(project.id, requestedWorktree);
+      const nextFiles = await readChanges(windowData(), project.id, requestedWorktree);
       if (!isLatest() || selectedWorktreePath !== requestedWorktree) return;
       files = nextFiles;
     } catch (error) {
@@ -159,7 +160,7 @@ export function createChangesPanel(initialProject: Project): ChangesPanel {
     const isLatest = trackLatestCall(diffView);
     const requestedWorktree = selectedWorktreePath;
     try {
-      const lines = (await devaim.fetchDiff(project.id, file, requestedWorktree)).split('\n');
+      const lines = (await readDiff(windowData(), project.id, file, requestedWorktree)).split('\n');
       if (!isLatest() || selectedWorktreePath !== requestedWorktree) return;
       setChildren(
         diffView,

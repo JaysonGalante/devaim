@@ -14,6 +14,8 @@ export {
   deleteSession,
   disconnectClaudeSubscription,
   logOutOfProvider,
+  markModelsStale,
+  markSessionHistoryStale,
   mcpServersQuery,
   modelProvidersQuery,
   modelsQuery,

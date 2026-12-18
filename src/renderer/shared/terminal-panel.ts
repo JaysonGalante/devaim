@@ -1,10 +1,11 @@
+import { startTerminal } from '#renderer/terminals/index.ts';
 import { buildSessionId } from '#shared/contract';
 import { type Text, text } from '#shared/i18n/text.ts';
-import { devaim } from './api.ts';
 import { buildButton, h, setChildren } from './dom.ts';
 import { formatError } from './format.ts';
 import type { ShowOptions } from './panel.ts';
 import { createTerminalScreen } from './widgets/terminal-screen.ts';
+import { windowData } from './window-data.ts';
 
 type PendingEvent = { launchId: number; data: string } | { launchId: number; exitCode: number };
 
@@ -50,10 +51,10 @@ export function createTerminalPanel({
   let exitListener: ((exitCode: number) => void) | null = null;
 
   terminal.onData((data) => {
-    if (currentLaunchId !== null) devaim.writeTerminal(sessionId, data);
+    if (currentLaunchId !== null) windowData().terminals.writeTerminal(sessionId, data);
   });
   terminal.onResize(({ cols, rows }) => {
-    if (currentLaunchId !== null) devaim.resizeTerminal(sessionId, cols, rows);
+    if (currentLaunchId !== null) windowData().terminals.resizeTerminal(sessionId, cols, rows);
   });
   panelsBySessionId.set(sessionId, { receiveData, receiveExit });
 
@@ -82,7 +83,7 @@ export function createTerminalPanel({
     hasStartFailed = false;
     isStarting = true;
     try {
-      const result = await devaim.startTerminal({ projectId, kind, cols: terminal.cols, rows: terminal.rows });
+      const result = await startTerminal(windowData(), { projectId, kind, cols: terminal.cols, rows: terminal.rows });
       currentLaunchId = result.launchId;
       if (result.replay) terminal.write(result.replay);
     } catch (error) {
@@ -107,7 +108,7 @@ export function createTerminalPanel({
     hasStartFailed = false;
     if (currentLaunchId === null) return;
     currentLaunchId = null;
-    await devaim.stopTerminal(sessionId);
+    await windowData().terminals.stopTerminal(sessionId);
   }
 
   async function dispose(): Promise<void> {
@@ -144,7 +145,9 @@ export function createTerminalPanel({
 
 function startTerminalFeed(): void {
   if (isFeedStarted) return;
+  windowData().terminals.onTerminalData(({ sessionId, launchId, data }) => panelsBySessionId.get(sessionId)?.receiveData(launchId, data));
+  windowData().terminals.onTerminalExit(({ sessionId, launchId, exitCode }) =>
+    panelsBySessionId.get(sessionId)?.receiveExit(launchId, exitCode),
+  );
   isFeedStarted = true;
-  devaim.onTerminalData(({ sessionId, launchId, data }) => panelsBySessionId.get(sessionId)?.receiveData(launchId, data));
-  devaim.onTerminalExit(({ sessionId, launchId, exitCode }) => panelsBySessionId.get(sessionId)?.receiveExit(launchId, exitCode));
 }

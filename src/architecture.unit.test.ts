@@ -34,17 +34,30 @@ const LEGACY_DEVAIM_USE = /(?<![\w.])devaim\s*\.\s*([a-zA-Z]\w*)/g;
 // What the old window still reads from window.devaim through src/renderer/shared/api.ts. Each part of Step 3 of the Vue
 // migration (#166) moves the calls and events of its contexts onto their ports, and removes them here.
 const LEGACY_DEVAIM_USES = [
-  // Part 3: the project panels.
-  ...['fetchFunctionalReviewPublication', 'publishFunctionalReview', 'createFunctionalReviewImage', 'listChanges', 'fetchDiff'],
-  ...['fetchGitTree', 'syncConfluence', 'readConfluenceTree', 'readConfluencePage', 'pushConfluencePage', 'discardConfluenceChanges'],
-  ...['listFigmaLinks', 'fetchFigmaMockups', 'startTerminal', 'stopTerminal', 'sendToAgent', 'writeTerminal', 'resizeTerminal'],
-  ...['onTerminalData', 'onTerminalExit'],
   // Part 4: the rest, then shared/api.ts goes.
   ...['listTasks', 'createTask', 'updateTask', 'deleteTask', 'runTask', 'readTaskLog', 'onTaskUpdated', 'listNotifications'],
   ...['markNotificationsRead', 'deleteNotifications', 'onNotificationAdded', 'onNotificationOpened', 'listCoreSkills', 'addCoreSkill'],
   ...['removeCoreSkill', 'setCoreSkillEnabled', 'syncCoreSkills', 'onCoreSkillsSynced', 'listMemories', 'readMemory', 'writeMemory'],
   ...['createMemory', 'deleteMemory', 'scanImport', 'applyImport', 'fetchUpdateState', 'checkForUpdate', 'downloadUpdate'],
   ...['onUpdateChecked', 'openExternal', 'appLanguage', 'platform'],
+];
+// What the old window takes from the window data, windowData() or the data it gave, and what it calls on it, or the
+// query it builds with it, whose key it reads when `).queryKey` follows (QUERY_KEY_READ).
+const WINDOW_DATA_ACCESS =
+  /(?:\b(\w+Query)\(\s*)?(?:\bwindowData\(\)|(?<![\w.$/'"`-])data)\s*(?:\?\.|\.)\s*([\w$]+)(?:\s*(?:\?\.|\.)\s*([\w$]+))?/g;
+const QUERY_KEY_READ = /^[^()]*\)\s*\.\s*queryKey\b/;
+// The window data under another name, a part of it under its own name, or a part read with brackets.
+const WINDOW_DATA_ALIAS =
+  /\b(?:const|let|var)\s+(\{[^}]*\}|[\w$]+)\s*=\s*(?:windowData\(\)|data)(?![\w$(.?\s])|(?:\bwindowData\(\)|(?<![\w.$/'"`-])data)\s*(?:\?\.)?\s*\[/g;
+// What the old window calls on the cache itself.
+const CACHE_CALL = /\bqueryClient\s*(?:\?\.|\.)\s*([\w$]+)/g;
+// What the old window calls on a gateway itself, which keeps nothing in the cache: a call that returns nothing to keep,
+// or an event. Every other read or change goes through the queries of its context, which keep the cache.
+const DIRECT_GATEWAY_CALLS = [
+  ...['projects.onProjectUpdated', 'projects.onDevaimFileChanged', 'projects.refreshIssue', 'projects.revealProject'],
+  ...['agents.startProviderOAuthSignIn', 'agents.cancelProviderOAuthSignIn', 'agents.cancelOllamaPull', 'agents.onOllamaPullProgress'],
+  ...['reviews.createFunctionalReviewImage', 'terminals.stopTerminal', 'terminals.writeTerminal', 'terminals.resizeTerminal'],
+  ...['terminals.sendToAgent', 'terminals.onTerminalData', 'terminals.onTerminalExit'],
 ];
 const VUE_SCRIPT_BLOCK = /<script\b[^>]*>([\s\S]*?)<\/script>/g;
 const VUE_STYLE_BLOCK = /<style\b[^>]*>[\s\S]*?<\/style>/g;
@@ -204,6 +217,59 @@ describe('renderer DDD boundaries', () => {
     assert.deepEqual([...uses].sort(), [...LEGACY_DEVAIM_USES].sort());
   });
 
+  it('let the old window call a gateway itself only for what keeps nothing in the cache', () => {
+    const calls = new Set(
+      listSourceFiles('src/renderer')
+        .filter(isOldWindowFile)
+        .flatMap((file) => [...readFile(file).matchAll(WINDOW_DATA_ACCESS)])
+        .filter((access) => !isQueryKeyRead(access) && !(access[2] === 'queryClient' && access[3] === 'getQueryData'))
+        .map(([, , gateway, method]) => (method ? `${gateway}.${method}` : `${gateway}, passed on`)),
+    );
+
+    assert.deepEqual([...calls].sort(), [...DIRECT_GATEWAY_CALLS].sort());
+  });
+
+  it('let the old window name the window data only data, and take nothing else from it but the cache', () => {
+    const violations = listSourceFiles('src/renderer')
+      .filter(isOldWindowFile)
+      .flatMap((file) => [...readFile(file).matchAll(WINDOW_DATA_ALIAS)].map(([alias]) => ({ file, alias: alias.replace(/\s+/g, ' ') })))
+      .filter(({ alias }) => !/^const data = windowData\(\)$|^const \{ queryClient \} = (?:data|windowData\(\))$/.test(alias));
+
+    assert.deepEqual(violations, []);
+  });
+
+  it('let the old window only read the cache itself, and change it through the queries of each context', () => {
+    const calls = new Set(
+      listSourceFiles('src/renderer')
+        .filter(isOldWindowFile)
+        .flatMap((file) => [...readFile(file).matchAll(CACHE_CALL)].map(([, method]) => method)),
+    );
+
+    assert.deepEqual([...calls].sort(), ['getQueryData']);
+  });
+
+  it('keep the types of the window data and of the gateways out of the old window, so that none of its functions takes them', () => {
+    const contextTypes = listSourceFiles('src/renderer')
+      .filter((file) => /^src\/renderer\/(?!shared\/|app\/)[a-z-]+\/index\.ts$/.test(file))
+      .flatMap((file) => [...readFile(file).matchAll(/\btype\s+([A-Z]\w*(?:Data|Gateway|Sources))\b/g)].map(([, name]) => name));
+    const windowDataTypes = new RegExp(`\\b(?:WindowData|Gateways|${contextTypes.join('|')})\\b|\\btypeof\\s+windowData\\b`);
+
+    const violations = listSourceFiles('src/renderer').filter(
+      (file) => isOldWindowFile(file) && file !== 'src/renderer/shared/window-data.ts' && windowDataTypes.test(readFile(file)),
+    );
+
+    assert.ok(contextTypes.includes('ConfluenceGateway') && contextTypes.includes('AgentData'), contextTypes.join());
+    assert.deepEqual(violations, []);
+  });
+
+  it('keep the cache helpers out of the old window, which ESLint does not check', () => {
+    const violations = listImports().filter(
+      ({ file, specifier }) => isOldWindowFile(file) && resolveImport(file, specifier).startsWith('src/renderer/shared/cache/'),
+    );
+
+    assert.deepEqual(violations, []);
+  });
+
   it('forbid v-html in Vue components outside shared/widgets', () => {
     const vueFiles = listSourceFiles('src/renderer').filter(
       (file) => file.endsWith('.vue') && !file.startsWith('src/renderer/shared/widgets/'),
@@ -357,6 +423,25 @@ function isRendererLayer(file: string, layer: 'domain' | 'application' | 'infras
 function findMigratedRendererContext(file: string): string | null {
   const match = /^src\/renderer\/(?!shared\/|app\/)([a-z-]+)\/(?:(?:domain|application|infrastructure|ui)\/|index\.ts$)/.exec(file);
   return match?.[1] ?? null;
+}
+
+// A gateway passed to a function ending in Query, whose key is read: `projectsQuery(data.projects).queryKey`.
+function isQueryKeyRead(access: RegExpExecArray | RegExpMatchArray): boolean {
+  const [text, query, , method] = access;
+  return Boolean(query && !method && QUERY_KEY_READ.test(access.input?.slice((access.index ?? 0) + text.length) ?? ''));
+}
+
+// A file of the window not moved to Vue yet, or that may be: every .ts file of the window outside the layers and the
+// index.ts of the contexts, main.ts, and shared/ui, widgets, i18n and cache.
+function isOldWindowFile(file: string): boolean {
+  return (
+    file.startsWith('src/renderer/') &&
+    file.endsWith('.ts') &&
+    !isTest(file) &&
+    file !== 'src/renderer/main.ts' &&
+    findMigratedRendererContext(file) === null &&
+    !/^src\/renderer\/shared\/(?:ui|widgets|i18n|cache)\//.test(file)
+  );
 }
 
 function isPresentationalVueComponent(file: string): boolean {

@@ -1,6 +1,8 @@
+import { readFigmaLinks, readFigmaMockups } from '#renderer/design/index.ts';
 import { devaim } from '#renderer/shared/api.ts';
 import { buildButton, buildErrorText, buildMutedText, buildToolbar, h, setChildren, setText } from '#renderer/shared/dom.ts';
 import type { Panel } from '#renderer/shared/panel.ts';
+import { windowData } from '#renderer/shared/window-data.ts';
 import type { FigmaFrame, FigmaLink, FigmaMockups, Project } from '#shared/contract';
 import { text } from '#shared/i18n/text.ts';
 
@@ -46,7 +48,7 @@ export function createMockupsPanel(project: Project): Panel {
 
   async function loadLinks(): Promise<void> {
     isLoaded = true;
-    links = await devaim.listFigmaLinks(project.id);
+    links = await readFigmaLinks(windowData(), project.id);
     linkSelect.hidden = links.length < 2;
     setChildren(
       linkSelect,
@@ -69,7 +71,7 @@ export function createMockupsPanel(project: Project): Panel {
     setChildren(stage, buildMutedText(text('dri.mockups.loading')));
     setChildren(thumbnails);
     try {
-      const mockups = await devaim.fetchFigmaMockups(link);
+      const mockups = await readFigmaMockups(windowData(), link);
       frames = mockups.frames;
       currentIndex = 0;
       renderThumbnails(mockups);

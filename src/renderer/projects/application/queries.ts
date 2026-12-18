@@ -1,4 +1,4 @@
-import { type QueryClient, queryOptions } from '@tanstack/vue-query';
+import { type QueryClient, type QueryKey, queryOptions } from '@tanstack/vue-query';
 import { writeSettings } from '#renderer/settings/index.ts';
 import type {
   AppState,
@@ -28,8 +28,10 @@ const KEPT_KEYS = [PROJECTS_KEY, FOLDERS_KEY, PROJECT_TYPES_KEY];
 // bring it back. State of the window, not data of the main process, so it stays out of the cache.
 const deletedProjectIds = new WeakMap<QueryClient, Set<string>>();
 
+const DEVAIM_FILE_KEY = ['projects', 'devaim-file'] as const;
+
 function buildDevaimFileKey(projectId: string, fileName: string) {
-  return ['projects', 'devaim-file', projectId, fileName] as const;
+  return [...DEVAIM_FILE_KEY, projectId, fileName] as const;
 }
 
 // The projects, the folders and the project types are seeded when the window starts, then kept by projectUpdated
@@ -49,6 +51,30 @@ export function projectTypesQuery(projects: ProjectGateway) {
 // A file of the .devaim folder of a project: read again each time it is asked for, and written by devaimFileChanged.
 export function devaimFileQuery(projects: ProjectGateway, projectId: string, fileName: string) {
   return queryOptions({ queryKey: buildDevaimFileKey(projectId, fileName), queryFn: () => projects.readDevaimFile(projectId, fileName) });
+}
+
+// The project and the file of a key of devaimFileQuery(), or null for any other key: the data of other contexts that
+// the main process reads from a file of the .devaim folder watches it.
+export function findDevaimFile(queryKey: QueryKey): { projectId: string; fileName: string } | null {
+  const [context, kind, projectId, fileName] = queryKey;
+  const isDevaimFile = queryKey.length === 4 && context === DEVAIM_FILE_KEY[0] && kind === DEVAIM_FILE_KEY[1];
+  return isDevaimFile && typeof projectId === 'string' && typeof fileName === 'string' ? { projectId, fileName } : null;
+}
+
+// Marks stale the files of the .devaim folder of a project that a change of another context rewrites, such as the
+// Confluence pages a sync copies.
+export async function markDevaimFilesStale(
+  queryClient: QueryClient,
+  projectId: string,
+  isChanged: (fileName: string) => boolean,
+): Promise<void> {
+  await queryClient.invalidateQueries({
+    queryKey: [...DEVAIM_FILE_KEY, projectId],
+    predicate: ({ queryKey }) => {
+      const file = findDevaimFile(queryKey);
+      return file !== null && isChanged(file.fileName);
+    },
+  });
 }
 
 // Writes the projects and the files that the events of the main process carry, until the returned function is called.

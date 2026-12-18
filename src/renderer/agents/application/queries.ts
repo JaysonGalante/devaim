@@ -1,6 +1,7 @@
-import { type DataTag, type QueryClient, type QueryKey, hashKey, queryOptions } from '@tanstack/vue-query';
+import { type QueryClient, type QueryKey, queryOptions } from '@tanstack/vue-query';
 import { type ProjectGateway, projectsQuery } from '#renderer/projects/index.ts';
 import { type SettingsGateway, accountsQuery, markSettingsStale, settingsQuery, writeSettings } from '#renderer/settings/index.ts';
+import { isSame, markStale, runChange, watchData, write } from '#renderer/shared/cache/index.ts';
 import type {
   ClaudeSubscriptionSetup,
   ConnectorSummary,
@@ -168,6 +169,17 @@ export async function readReviews({ queryClient, agents }: AgentData, projectId:
 
 export async function readSessionHistory({ queryClient, agents }: AgentData): Promise<SessionSummary[]> {
   return write(queryClient, sessionHistoryQuery(agents).queryKey, await agents.listSessionHistory());
+}
+
+// The history lists the OpenCode sessions, which a change of another context can create, such as starting an agent.
+export async function markSessionHistoryStale(queryClient: QueryClient): Promise<void> {
+  await markStale(queryClient, [SESSIONS_KEY]);
+}
+
+// The models the main process keeps, which a change of another context can list again, such as starting an agent whose
+// model is missing from them.
+export async function markModelsStale(queryClient: QueryClient): Promise<void> {
+  await markStale(queryClient, [MODELS_KEY]);
 }
 
 // Marks stale the agents data that a change of the settings, of the accounts or of a project changes, whether a change
@@ -351,15 +363,6 @@ async function changeClaudeSubscription(
   return setup;
 }
 
-async function runChange<Result>(call: () => Promise<Result>, markOnFailure: () => Promise<unknown>): Promise<Result> {
-  try {
-    return await call();
-  } catch (error) {
-    await markOnFailure();
-    throw error;
-  }
-}
-
 function findSettingsDependents(previous: Settings, next: Settings): QueryKey[] {
   return SETTINGS_DEPENDENTS.filter(({ fields }) => fields.some((field) => !isSame(previous[field], next[field]))).flatMap(
     ({ keys }) => keys,
@@ -385,35 +388,4 @@ function listSessionNames(projects: Project[]): string[][] {
   return projects
     .map(({ worktreePath, issue }) => [worktreePath, issue.title])
     .sort((left, right) => left.join().localeCompare(right.join()));
-}
-
-// Calls findStaleKeys each time new data is written to the key, with what it held before, from the moment it holds
-// data. A key removed, or collected while unused, is then compared with what it last held. It marks without waiting:
-// a change of another context resolves before a screen reads the agents data again.
-function watchData<Data>(
-  queryClient: QueryClient,
-  queryKey: DataTag<QueryKey, Data, unknown>,
-  findStaleKeys: (previous: Data, next: Data) => readonly QueryKey[],
-): () => void {
-  const queryHash = hashKey(queryKey);
-  let last = queryClient.getQueryData(queryKey);
-  return queryClient.getQueryCache().subscribe((event) => {
-    if (event.type !== 'updated' || event.action.type !== 'success' || event.query.queryHash !== queryHash) return;
-    const previous = last;
-    last = event.action.data as Data;
-    if (previous !== undefined) void markStale(queryClient, findStaleKeys(previous, last));
-  });
-}
-
-function isSame(left: unknown, right: unknown): boolean {
-  return hashKey([left]) === hashKey([right]);
-}
-
-function write<Data>(queryClient: QueryClient, queryKey: DataTag<QueryKey, Data, unknown>, data: Data): Data {
-  queryClient.setQueryData(queryKey, data);
-  return data;
-}
-
-async function markStale(queryClient: QueryClient, keys: readonly QueryKey[]): Promise<void> {
-  await Promise.all(keys.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
 }

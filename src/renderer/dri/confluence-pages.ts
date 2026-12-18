@@ -1,3 +1,10 @@
+import {
+  discardConfluenceChanges,
+  pushConfluencePage,
+  readConfluencePage,
+  readConfluenceTree,
+  syncConfluence,
+} from '#renderer/confluence/index.ts';
 import { updateProject } from '#renderer/projects/index.ts';
 import { devaim } from '#renderer/shared/api.ts';
 import { type Tone, buildButton, buildCard, buildMutedText, buildPill, h, setChildren, setText } from '#renderer/shared/dom.ts';
@@ -90,20 +97,20 @@ export function createConfluencePages(initialProject: Project): Panel {
   }
 
   async function loadTree(): Promise<void> {
-    tree = await devaim.readConfluenceTree(project.id);
+    tree = await readConfluenceTree(data, project.id);
     renderTree();
     if (!tree || Date.now() - new Date(tree.syncedAt).getTime() > STALE_AFTER_MS) sync();
   }
 
   async function refreshTree(): Promise<void> {
-    tree = await devaim.readConfluenceTree(project.id);
+    tree = await readConfluenceTree(data, project.id);
     renderTree();
   }
 
   async function sync(): Promise<void> {
     setText(syncState, text('dri.confluencePages.syncing'));
     try {
-      tree = await devaim.syncConfluence(project.id);
+      tree = await syncConfluence(data, project.id);
       renderTree();
       if (selectedPageId && !editor) showPage(selectedPageId);
     } catch (error) {
@@ -150,7 +157,7 @@ export function createConfluencePages(initialProject: Project): Panel {
     if (tree) setChildren(treeView, h('ul', { class: 'page-tree-list' }, buildPageItem(tree.root)));
     renderPageActions();
     setChildren(pageArea, reader);
-    const content = await devaim.readConfluencePage(project.id, pageId);
+    const content = await readConfluencePage(data, project.id, pageId);
     if (content === null) {
       setChildren(reader, buildMutedText(text('dri.confluencePages.pageNotCopied')));
       return;
@@ -208,7 +215,7 @@ export function createConfluencePages(initialProject: Project): Panel {
 
   async function pushPage(pageId: string): Promise<void> {
     await closeEditor();
-    const pushedTree = await devaim.pushConfluencePage(project.id, pageId);
+    const pushedTree = await pushConfluencePage(data, project.id, pageId);
     if (!pushedTree) return;
     tree = pushedTree;
     renderTree();
@@ -217,7 +224,7 @@ export function createConfluencePages(initialProject: Project): Panel {
 
   async function discardChanges(pageId: string): Promise<void> {
     await closeEditor();
-    if (!(await devaim.discardConfluenceChanges(project.id, pageId))) return;
+    if (!(await discardConfluenceChanges(data, project.id, pageId))) return;
     await sync();
     showPage(pageId);
   }

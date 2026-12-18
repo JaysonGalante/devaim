@@ -28,6 +28,7 @@ const ALL_RENDERER_AND_SHARED_ELEMENTS = [
   'shared-ui',
   'shared-widgets',
   'shared-i18n',
+  'shared-cache',
   'context',
   'context-domain',
   'context-application',
@@ -42,6 +43,7 @@ const RENDERER_ELEMENTS = [
   'shared-ui',
   'shared-widgets',
   'shared-i18n',
+  'shared-cache',
   'context',
   'context-domain',
   'context-application',
@@ -362,6 +364,7 @@ export default tseslint.config(
         { type: 'shared-ui', pattern: 'src/renderer/shared/ui', partialMatch: false },
         { type: 'shared-widgets', pattern: 'src/renderer/shared/widgets', partialMatch: false },
         { type: 'shared-i18n', pattern: 'src/renderer/shared/i18n', partialMatch: false },
+        { type: 'shared-cache', pattern: 'src/renderer/shared/cache', partialMatch: false },
         { type: 'context-domain', pattern: 'src/renderer/*/domain', capture: ['context'], partialMatch: false },
         { type: 'context-application', pattern: 'src/renderer/*/application', capture: ['context'], partialMatch: false },
         { type: 'context-infrastructure', pattern: 'src/renderer/*/infrastructure', capture: ['context'], partialMatch: false },
@@ -374,6 +377,7 @@ export default tseslint.config(
         { pattern: 'src/renderer/main.ts', category: 'renderer-root' },
         { pattern: 'src/renderer/*/index.ts', capture: ['context'], category: 'context-api' },
         { pattern: 'src/renderer/shared/i18n/index.ts', category: 'shared-i18n-api' },
+        { pattern: 'src/renderer/shared/cache/index.ts', category: 'shared-cache-api' },
         { pattern: 'src/renderer/shared/ui/index.ts', category: 'shared-ui-api' },
         { pattern: 'src/renderer/shared/widgets/index.ts', category: 'shared-widgets-api' },
         { pattern: 'src/shared/i18n/render-text.ts', category: 'text-renderer' },
@@ -456,6 +460,12 @@ export default tseslint.config(
               },
             },
             {
+              from: { element: { type: 'shared-cache' } },
+              allow: {
+                to: { element: { types: ['shared-cache', 'shared-core'] } },
+              },
+            },
+            {
               from: { file: { categories: 'context-api' } },
               allow: {
                 to: [
@@ -489,7 +499,7 @@ export default tseslint.config(
                     },
                   },
                   { file: { categories: 'context-api' } },
-                  { element: { types: ['shared-i18n', 'shared-contract', 'shared-core'] } },
+                  { element: { types: ['shared-i18n', 'shared-cache', 'shared-contract', 'shared-core'] } },
                 ],
               },
             },
@@ -559,6 +569,7 @@ export default tseslint.config(
               message: 'Design-system components in shared/ui must not import Pinia or Vue Query.',
             },
             importThroughIndex('shared-i18n', 'shared-i18n-api', 'i18n'),
+            importThroughIndex('shared-cache', 'shared-cache-api', 'cache'),
             importThroughIndex('shared-ui', 'shared-ui-api', 'ui'),
             importThroughIndex('shared-widgets', 'shared-widgets-api', 'widgets'),
             {

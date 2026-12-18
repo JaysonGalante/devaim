@@ -1,0 +1,263 @@
+import { QueryClient, type QueryKey, queryOptions, useQuery } from '@tanstack/vue-query';
+import { describe, expect, it, vi } from 'vitest';
+import { effectScope } from 'vue';
+import { isSame, markStale, runChange, watchData, watchEachData, write } from './index.ts';
+
+const NUMBER_KEY = queryOptions({ queryKey: ['test', 'number'] as const, queryFn: () => 0 }).queryKey;
+const PROJECT_ONE_KEY = ['test', 'project', 'project-1'] as const;
+const PROJECT_TWO_KEY = ['test', 'project', 'project-2'] as const;
+const OTHER_KEY = ['other', 'number'] as const;
+const KEYS: Record<string, QueryKey> = {
+  number: NUMBER_KEY,
+  projectOne: PROJECT_ONE_KEY,
+  projectOneFile: [...PROJECT_ONE_KEY, 'file'],
+  projectTwo: PROJECT_TWO_KEY,
+  other: OTHER_KEY,
+};
+
+function setUpCache() {
+  const queryClient = new QueryClient();
+  for (const [name, key] of Object.entries(KEYS)) queryClient.setQueryData(key, { seeded: name });
+  const listStale = () =>
+    Object.entries(KEYS)
+      .filter(([, key]) => queryClient.getQueryState(key)?.isInvalidated)
+      .map(([name]) => name)
+      .sort();
+  return { queryClient, listStale };
+}
+
+// A read that answers after a timer: only a mark that waits for the screen to read again sees its answer.
+function answerLater(answer: unknown) {
+  return () =>
+    new Promise((resolve) => {
+      setTimeout(() => {
+        resolve(answer);
+      }, 20);
+    });
+}
+
+function showScreen(queryClient: QueryClient, queryKey: QueryKey, read: () => Promise<unknown>) {
+  const scope = effectScope();
+  const query = scope.run(() => useQuery({ queryKey, queryFn: read }, queryClient));
+  return {
+    isShown: () => query?.isSuccess.value ?? false,
+    read: () => query?.data.value,
+    stop: () => {
+      scope.stop();
+    },
+  };
+}
+
+describe('write', () => {
+  it('writes the data to its key and returns it', () => {
+    const { queryClient, listStale } = setUpCache();
+
+    const written = write(queryClient, NUMBER_KEY, 2);
+
+    expect(written).toBe(2);
+    expect(queryClient.getQueryData(NUMBER_KEY)).toBe(2);
+    expect(listStale()).toEqual([]);
+  });
+});
+
+describe('markStale', () => {
+  it('marks stale each key and the keys it starts, and no other', async () => {
+    const { queryClient, listStale } = setUpCache();
+
+    await markStale(queryClient, [NUMBER_KEY, PROJECT_ONE_KEY]);
+
+    expect(listStale()).toEqual(['number', 'projectOne', 'projectOneFile']);
+  });
+
+  it('resolves once a screen showing a key it marks has read it again', async () => {
+    const queryClient = new QueryClient();
+    const read = vi
+      .fn()
+      .mockResolvedValueOnce({ read: 'first' })
+      .mockImplementationOnce(answerLater({ read: 'second' }));
+    const screen = showScreen(queryClient, NUMBER_KEY, read);
+    try {
+      await vi.waitUntil(() => screen.isShown());
+
+      await markStale(queryClient, [NUMBER_KEY]);
+
+      expect(read).toHaveBeenCalledTimes(2);
+      expect(screen.read()).toEqual({ read: 'second' });
+    } finally {
+      screen.stop();
+    }
+  });
+});
+
+describe('runChange', () => {
+  it('returns what the call answers and marks nothing when it succeeds', async () => {
+    const markOnFailure = vi.fn(() => Promise.resolve());
+
+    const answer = await runChange(() => Promise.resolve('changed'), markOnFailure);
+
+    expect(answer).toBe('changed');
+    expect(markOnFailure).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { failure: 'rejects', call: () => Promise.reject(new Error('OpenCode stopped')) },
+    {
+      failure: 'throws before it returns a promise',
+      call: (): Promise<never> => {
+        throw new Error('OpenCode stopped');
+      },
+    },
+  ])('marks, then fails the same way, when the call $failure', async ({ call }) => {
+    const events: string[] = [];
+    const markOnFailure = vi.fn(async () => {
+      await Promise.resolve();
+      events.push('marked');
+    });
+
+    await expect(
+      runChange(call, markOnFailure).catch((error: unknown) => {
+        events.push('failed');
+        throw error;
+      }),
+    ).rejects.toThrow('OpenCode stopped');
+
+    expect(events).toEqual(['marked', 'failed']);
+  });
+});
+
+describe('watchData', () => {
+  it('passes what the key held and what it holds now each time new data is written, until it is stopped', () => {
+    const { queryClient, listStale } = setUpCache();
+    write(queryClient, NUMBER_KEY, 1);
+    const findStaleKeys = vi.fn((previous: number, next: number) => (next > previous ? [PROJECT_ONE_KEY] : [PROJECT_TWO_KEY]));
+    const stop = watchData(queryClient, NUMBER_KEY, findStaleKeys);
+
+    write(queryClient, NUMBER_KEY, 2);
+    write(queryClient, NUMBER_KEY, 0);
+    stop();
+    write(queryClient, NUMBER_KEY, 3);
+
+    expect(findStaleKeys.mock.calls).toEqual([
+      [1, 2],
+      [2, 0],
+    ]);
+    expect(listStale()).toEqual(['projectOne', 'projectOneFile', 'projectTwo']);
+  });
+
+  it('marks nothing on the first data of the key, nor when the key is marked stale', async () => {
+    const queryClient = new QueryClient();
+    const findStaleKeys = vi.fn(() => [OTHER_KEY]);
+    const stop = watchData(queryClient, NUMBER_KEY, findStaleKeys);
+
+    write(queryClient, NUMBER_KEY, 1);
+    await markStale(queryClient, [NUMBER_KEY]);
+    stop();
+
+    expect(findStaleKeys).not.toHaveBeenCalled();
+  });
+
+  it('compares with what the key last held once it is removed', () => {
+    const queryClient = new QueryClient();
+    write(queryClient, NUMBER_KEY, 1);
+    const findStaleKeys = vi.fn(() => []);
+    const stop = watchData(queryClient, NUMBER_KEY, findStaleKeys);
+
+    queryClient.removeQueries({ queryKey: NUMBER_KEY });
+    write(queryClient, NUMBER_KEY, 2);
+    stop();
+
+    expect(findStaleKeys.mock.calls).toEqual([[1, 2]]);
+  });
+
+  it('ignores the other keys', () => {
+    const { queryClient } = setUpCache();
+    const findStaleKeys = vi.fn(() => []);
+    const stop = watchData(queryClient, NUMBER_KEY, findStaleKeys);
+
+    queryClient.setQueryData(OTHER_KEY, 'changed');
+    queryClient.setQueryData(['test', 'number', 'more'], 'changed');
+    stop();
+
+    expect(findStaleKeys).not.toHaveBeenCalled();
+  });
+});
+
+describe('watchEachData', () => {
+  // The keys of a family: ['test', 'project', <project id>, <file name>].
+  const findFile = (queryKey: QueryKey) => {
+    const [scope, kind, projectId, fileName] = queryKey;
+    return scope === 'test' && kind === 'project' && typeof projectId === 'string' && typeof fileName === 'string'
+      ? { projectId, fileName }
+      : null;
+  };
+  const fileKey = (projectId: string, fileName: string) => ['test', 'project', projectId, fileName] as const;
+
+  it('passes the key it found, what the key held and what it holds now, each time other data is written, until it is stopped', () => {
+    const { queryClient, listStale } = setUpCache();
+    queryClient.setQueryData(fileKey('project-1', 'issue.md'), '# Before');
+    const findStaleKeys = vi.fn((found: { projectId: string }) => [['test', 'project', found.projectId] as const]);
+    const stop = watchEachData(queryClient, findFile, findStaleKeys);
+
+    queryClient.setQueryData(fileKey('project-1', 'issue.md'), '# After');
+    queryClient.setQueryData(fileKey('project-1', 'issue.md'), '# After');
+    stop();
+    queryClient.setQueryData(fileKey('project-2', 'issue.md'), '# Too late');
+
+    expect(findStaleKeys.mock.calls).toEqual([[{ projectId: 'project-1', fileName: 'issue.md' }, '# Before', '# After']]);
+    expect(listStale()).toEqual(['projectOne', 'projectOneFile']);
+  });
+
+  it('marks on the first data of a key, as an event may bring it, with nothing before', () => {
+    const { queryClient, listStale } = setUpCache();
+    const findStaleKeys = vi.fn(() => [OTHER_KEY]);
+    const stop = watchEachData(queryClient, findFile, findStaleKeys);
+
+    queryClient.setQueryData(fileKey('project-2', 'decisions.md'), null);
+    stop();
+
+    expect(findStaleKeys.mock.calls).toEqual([[{ projectId: 'project-2', fileName: 'decisions.md' }, undefined, null]]);
+    expect(listStale()).toEqual(['other']);
+  });
+
+  it('compares each key with what it last held, apart from the others, removed or marked stale', async () => {
+    const queryClient = new QueryClient();
+    const findStaleKeys = vi.fn<(found: unknown) => QueryKey[]>(() => []);
+    const stop = watchEachData(queryClient, findFile, findStaleKeys);
+
+    queryClient.setQueryData(fileKey('project-1', 'issue.md'), 'one');
+    queryClient.setQueryData(fileKey('project-2', 'issue.md'), 'two');
+    await markStale(queryClient, [fileKey('project-1', 'issue.md')]);
+    queryClient.removeQueries({ queryKey: fileKey('project-2', 'issue.md') });
+    queryClient.setQueryData(fileKey('project-1', 'issue.md'), 'one');
+    queryClient.setQueryData(fileKey('project-2', 'issue.md'), 'two');
+    stop();
+
+    expect(findStaleKeys.mock.calls.map(([found]) => found)).toEqual([
+      { projectId: 'project-1', fileName: 'issue.md' },
+      { projectId: 'project-2', fileName: 'issue.md' },
+    ]);
+  });
+
+  it('ignores the keys it does not find', () => {
+    const { queryClient } = setUpCache();
+    const findStaleKeys = vi.fn(() => []);
+    const stop = watchEachData(queryClient, findFile, findStaleKeys);
+
+    queryClient.setQueryData(NUMBER_KEY, 4);
+    queryClient.setQueryData(PROJECT_ONE_KEY, 'changed');
+    stop();
+
+    expect(findStaleKeys).not.toHaveBeenCalled();
+  });
+});
+
+describe('isSame', () => {
+  it.each([
+    { left: { a: 1, b: [1, 2] }, right: { b: [1, 2], a: 1 }, isSameData: true },
+    { left: [1, 2], right: [2, 1], isSameData: false },
+    { left: { a: 1 }, right: { a: '1' }, isSameData: false },
+    { left: 'text', right: 'text', isSameData: true },
+  ])('tells whether $left and $right hold the same data', ({ left, right, isSameData }) => {
+    expect(isSame(left, right)).toBe(isSameData);
+  });
+});

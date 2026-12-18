@@ -1,3 +1,4 @@
+import { readGitTree } from '#renderer/git/index.ts';
 import { removeTrackedBranch } from '#renderer/projects/index.ts';
 import { devaim } from '#renderer/shared/api.ts';
 import { type Tone, buildButton, buildCard, buildMutedText, buildPill, buildToolbar, h, renderLoaded } from '#renderer/shared/dom.ts';
@@ -42,7 +43,7 @@ export function createGitTreePanel(initialProject: Project): GitTreePanel {
 
   function refresh(): void {
     isLoaded = true;
-    renderLoaded(content, () => devaim.fetchGitTree(project.id), renderTree, text('feature.gitTree.loading'));
+    renderLoaded(content, () => readGitTree(data, project.id), renderTree, text('feature.gitTree.loading'));
   }
 
   function renderTree(tree: GitTree): HTMLElement[] {

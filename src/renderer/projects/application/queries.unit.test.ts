@@ -15,8 +15,10 @@ import {
   deleteFolder,
   deleteProject,
   devaimFileQuery,
+  findDevaimFile,
   foldersQuery,
   loadApp,
+  markDevaimFilesStale,
   moveProject,
   projectTypesQuery,
   projectsQuery,
@@ -320,6 +322,39 @@ describe('the files of the .devaim folder', () => {
 
     expect(devaim.writeDevaimFile).toHaveBeenCalledWith('project-1', 'investigation.md', '# Notes');
     expect(queryClient.getQueryData(devaimFileQuery(devaim, 'project-1', 'investigation.md').queryKey)).toBe('# Notes');
+  });
+
+  it('tells the project and the file of a key of a file, and of no other key', () => {
+    const devaim = createFakeDevaim();
+
+    const found = [
+      devaimFileQuery(devaim, 'project-1', 'reviews/functional-review.md').queryKey,
+      projectsQuery(devaim).queryKey,
+      ['projects', 'devaim-file', 'project-1'],
+      ['projects', 'devaim-file', 'project-1', 'issue.md', 'more'],
+      ['projects', 'list', 'project-1', 'issue.md'],
+      ['agents', 'devaim-file', 'project-1', 'issue.md'],
+    ].map(findDevaimFile);
+
+    expect(found).toEqual([{ projectId: 'project-1', fileName: 'reviews/functional-review.md' }, null, null, null, null, null]);
+  });
+
+  it('marks stale the files of a project that a change of another context rewrites, and no other', async () => {
+    const { devaim, queryClient } = await setUpProjects();
+    const files = [
+      ['project-1', 'confluence/pages/101.md'],
+      ['project-1', 'confluence/pages/102.md'],
+      ['project-1', 'issue.md'],
+      ['project-2', 'confluence/pages/101.md'],
+    ] as const;
+    for (const [projectId, fileName] of files) queryClient.setQueryData(devaimFileQuery(devaim, projectId, fileName).queryKey, '# Page');
+
+    await markDevaimFilesStale(queryClient, 'project-1', (fileName) => fileName.startsWith('confluence/pages/'));
+
+    expect(
+      files.map(([projectId, fileName]) => queryClient.getQueryState(devaimFileQuery(devaim, projectId, fileName).queryKey)?.isInvalidated),
+    ).toEqual([true, true, false, false]);
+    expect(queryClient.getQueryState(projectsQuery(devaim).queryKey)?.isInvalidated).toBe(false);
   });
 
   it('keeps the content when saving fails', async () => {
