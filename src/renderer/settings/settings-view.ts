@@ -1,6 +1,8 @@
+import { refreshSettings, updateSettings } from '#renderer/settings/index.ts';
 import { devaim } from '#renderer/shared/api.ts';
 import { buildViewHeader } from '#renderer/shared/dom.ts';
 import { type View, createSectionedView } from '#renderer/shared/sectioned-view.ts';
+import { windowData } from '#renderer/shared/window-data.ts';
 import type { ProjectTypeLabels, Settings } from '#shared/contract';
 import { text } from '#shared/i18n/text.ts';
 import { createAboutSection } from './about-section.ts';
@@ -29,15 +31,8 @@ export function createSettingsView({
 }): View {
   const context: SettingsContext = {
     getSettings,
-    applySettings: onSettingsChange,
-    async saveSettings(changes) {
-      const settings = await devaim.updateSettings(changes);
-      onSettingsChange(settings);
-      return settings;
-    },
-    refreshSettings() {
-      return context.saveSettings({});
-    },
+    saveSettings: (changes) => updateSettings(windowData(), changes),
+    refreshSettings: () => refreshSettings(windowData()),
     async setProviderEnabled(providerId, isEnabled) {
       const settings = await devaim.setProviderEnabled(providerId, isEnabled);
       onSettingsChange(settings);

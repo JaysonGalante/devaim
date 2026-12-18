@@ -1,6 +1,8 @@
+import { removeTrackedBranch } from '#renderer/projects/index.ts';
 import { devaim } from '#renderer/shared/api.ts';
 import { type Tone, buildButton, buildCard, buildMutedText, buildPill, buildToolbar, h, renderLoaded } from '#renderer/shared/dom.ts';
 import type { Panel } from '#renderer/shared/panel.ts';
+import { windowData } from '#renderer/shared/window-data.ts';
 import type { GitTree, GitTreeGroup, Project, StackNode } from '#shared/contract';
 import { type Text, text } from '#shared/i18n/text.ts';
 
@@ -16,6 +18,7 @@ export interface GitTreePanel extends Panel {
 }
 
 export function createGitTreePanel(initialProject: Project): GitTreePanel {
+  const data = windowData();
   let project = initialProject;
   let isLoaded = false;
   const content = h('div', { class: 'panel-scroll' });
@@ -113,7 +116,7 @@ export function createGitTreePanel(initialProject: Project): GitTreePanel {
           if (!removeButton || removeButton.disabled) return;
           removeButton.disabled = true;
           try {
-            await devaim.removeTrackedBranch(project.id, node.worktreePath!);
+            await removeTrackedBranch(data, project.id, node.worktreePath!);
           } catch {
             removeButton.disabled = false;
           }

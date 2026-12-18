@@ -3,6 +3,7 @@ import { createDriDashboard } from '#renderer/dri/dri-dashboard.ts';
 import { createMockupsPanel } from '#renderer/dri/mockups-panel.ts';
 import { type GitTreePanel, createGitTreePanel } from '#renderer/feature/git-tree-panel.ts';
 import { createReviewPanel } from '#renderer/feature/review-panel.ts';
+import { updateProject } from '#renderer/projects/index.ts';
 import { devaim } from '#renderer/shared/api.ts';
 import { buildButton, h, setChildren } from '#renderer/shared/dom.ts';
 import { formatError, formatIssueReference } from '#renderer/shared/format.ts';
@@ -12,6 +13,7 @@ import { createModelPicker } from '#renderer/shared/model-picker.ts';
 import { createSplitPanes } from '#renderer/shared/split-panes.ts';
 import { type Tab, createTabGroup } from '#renderer/shared/tab-group.ts';
 import { createTerminalPanel } from '#renderer/shared/terminal-panel.ts';
+import { windowData } from '#renderer/shared/window-data.ts';
 import type { Project, ProjectChanges, ProjectTypeLabels } from '#shared/contract';
 import { type Text, text } from '#shared/i18n/text.ts';
 import { type ChangesPanel, createChangesPanel } from './changes-panel.ts';
@@ -33,6 +35,7 @@ export function createProjectWorkspace(
     onDelete,
   }: { projectTypes: ProjectTypeLabels; onMove(projectId: string): void; onDelete(projectId: string): Promise<void> },
 ): ProjectWorkspace {
+  const data = windowData();
   let project = initialProject;
   const hasIssue = project.issue.source !== 'none';
   let isStarted = false;
@@ -167,7 +170,7 @@ export function createProjectWorkspace(
           h('span', { class: 'mono' }, project.branch),
           h(
             'button',
-            { class: 'link-button', type: 'button', onClick: () => devaim.revealProject(project.id) },
+            { class: 'link-button', type: 'button', onClick: () => data.projects.revealProject(project.id) },
             text('projects.workspace.openFolder'),
           ),
         ),
@@ -204,7 +207,7 @@ export function createProjectWorkspace(
           emptyText: text('projects.workspace.noIssue'),
           imageRootPath: `${project.worktreePath}/.devaim`,
           actions: [
-            buildButton(text('projects.workspace.refreshIssue'), () => runSafely(() => devaim.refreshIssue(project.id)), {
+            buildButton(text('projects.workspace.refreshIssue'), () => runSafely(() => data.projects.refreshIssue(project.id)), {
               variant: 'quiet',
             }),
           ],
@@ -333,7 +336,7 @@ export function createProjectWorkspace(
   async function changeProject(changes: ProjectChanges, { isAgentSetting }: { isAgentSetting: boolean }): Promise<void> {
     await runSafely(async () => {
       const isWaitingForModel = !agentPanel.isRunning() && (modelPicker.isUnavailable(project) || agentPanel.hasStartFailed());
-      const updatedProject = await devaim.updateProject(project.id, changes);
+      const updatedProject = await updateProject(data, project.id, changes);
       if (isAgentSetting) {
         project = updatedProject;
         showRestartBanner();

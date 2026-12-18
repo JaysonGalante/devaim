@@ -1,3 +1,4 @@
+import { readDevaimFile } from '#renderer/projects/index.ts';
 import { devaim } from '#renderer/shared/api.ts';
 import { watchDevaimFile } from '#renderer/shared/devaim-file-feed.ts';
 import { buildButton, buildMutedText, buildToolbar, h, setChildren, setText } from '#renderer/shared/dom.ts';
@@ -5,6 +6,7 @@ import { formatError, formatRelativeTime } from '#renderer/shared/format.ts';
 import { type MarkdownEditor, createMarkdownEditor } from '#renderer/shared/markdown-panels.ts';
 import { renderMarkdown, routeLinksToBrowser } from '#renderer/shared/markdown.ts';
 import type { Panel } from '#renderer/shared/panel.ts';
+import { windowData } from '#renderer/shared/window-data.ts';
 import type { Project, PublishedComment } from '#shared/contract';
 import { type Text, text } from '#shared/i18n/text.ts';
 import { FUNCTIONAL_REVIEW_ID } from '#shared/review-report.ts';
@@ -82,7 +84,7 @@ export function createFunctionalReviewReport(project: Project, { title }: { titl
     setText(modeButton, text('common.edit'));
     setChildren(content, preview);
     await closingEditor.dispose?.();
-    renderReport(await devaim.readDevaimFile(project.id, REPORT_FILE));
+    renderReport(await readDevaimFile(windowData(), project.id, REPORT_FILE));
   }
 
   async function loadPublishedComment(): Promise<void> {

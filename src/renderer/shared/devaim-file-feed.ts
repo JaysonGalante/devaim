@@ -1,11 +1,12 @@
-import { devaim } from './api.ts';
+import { readDevaimFile } from '#renderer/projects/index.ts';
+import { windowData } from './window-data.ts';
 
 type FileListener = (content: string | null) => void;
 
 const listenersByKey = new Map<string, Set<FileListener>>();
 
 export function startDevaimFileFeed(): void {
-  devaim.onDevaimFileChanged(({ projectId, fileName, content }) => {
+  windowData().projects.onDevaimFileChanged(({ projectId, fileName, content }) => {
     for (const listener of listenersByKey.get(buildKey(projectId, fileName)) ?? []) listener(content);
   });
 }
@@ -19,7 +20,7 @@ export function onDevaimFileChanged(projectId: string, fileName: string, listene
 }
 
 export function watchDevaimFile(projectId: string, fileName: string, listener: FileListener): () => void {
-  devaim.readDevaimFile(projectId, fileName).then(listener);
+  readDevaimFile(windowData(), projectId, fileName).then(listener);
   return onDevaimFileChanged(projectId, fileName, listener);
 }
 

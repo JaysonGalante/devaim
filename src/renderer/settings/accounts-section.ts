@@ -1,8 +1,9 @@
-import { devaim } from '#renderer/shared/api.ts';
+import { logOutOfClaudeCode, readAccounts } from '#renderer/settings/index.ts';
 import { type Child, buildButton, buildCard, buildPill, h, renderLoaded } from '#renderer/shared/dom.ts';
 import { capitalize } from '#renderer/shared/format.ts';
 import { createInlineTerminal } from '#renderer/shared/inline-terminal.ts';
 import type { Panel } from '#renderer/shared/panel.ts';
+import { windowData } from '#renderer/shared/window-data.ts';
 import type { AccountsSummary } from '#shared/contract';
 import { type Text, type TranslatableText, joinTexts, text } from '#shared/i18n/text.ts';
 import type { SettingsContext } from './settings-context.ts';
@@ -21,7 +22,7 @@ export function createAccountsSection(context: SettingsContext): Panel {
   );
   return { element, onShow: () => loadAccounts() };
 
-  function loadAccounts(load: () => Promise<AccountsSummary> = () => devaim.fetchAccounts()): void {
+  function loadAccounts(load: () => Promise<AccountsSummary> = () => readAccounts(windowData())): void {
     renderLoaded(cards, load, buildAccountCards, text('settings.accounts.loading'));
   }
 
@@ -40,7 +41,9 @@ export function createAccountsSection(context: SettingsContext): Panel {
         actions: claudeCode.isInstalled
           ? [
               claudeCode.isLoggedIn
-                ? buildButton(text('settings.accounts.logOut'), () => loadAccounts(() => devaim.logOutOfClaudeCode()), { variant: 'quiet' })
+                ? buildButton(text('settings.accounts.logOut'), () => loadAccounts(() => logOutOfClaudeCode(windowData())), {
+                    variant: 'quiet',
+                  })
                 : buildButton(text('settings.accounts.logIn'), () =>
                     terminal.run('claude-login', text('settings.accounts.claudeSignInSteps')),
                   ),

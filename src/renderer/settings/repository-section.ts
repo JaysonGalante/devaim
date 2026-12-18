@@ -1,7 +1,8 @@
-import { devaim } from '#renderer/shared/api.ts';
+import { addRepository, removeRepository, setDefaultRepository, updateRepository } from '#renderer/settings/index.ts';
 import { buildButton, buildPill, h, setChildren, setText } from '#renderer/shared/dom.ts';
 import { formatError } from '#renderer/shared/format.ts';
 import type { Panel } from '#renderer/shared/panel.ts';
+import { windowData } from '#renderer/shared/window-data.ts';
 import type { Repository, RepositoryDraft } from '#shared/contract';
 import { type Text, text } from '#shared/i18n/text.ts';
 import type { SettingsContext } from './settings-context.ts';
@@ -121,8 +122,7 @@ export function createRepositorySection(context: SettingsContext): Panel {
         addButton.focus();
       },
       onSubmit: async (draft) => {
-        const updated = await devaim.addRepository(draft);
-        context.applySettings(updated);
+        await addRepository(windowData(), draft);
         isAdding = false;
         showStatus(text('settings.repositories.added'));
         render();
@@ -149,8 +149,7 @@ export function createRepositorySection(context: SettingsContext): Panel {
         focusEditButton(repository.id);
       },
       onSubmit: async (draft) => {
-        const updated = await devaim.updateRepository(repository.id, draft);
-        context.applySettings(updated);
+        await updateRepository(windowData(), repository.id, draft);
         editingId = null;
         showStatus(text('settings.repositories.saved'));
         render();
@@ -253,8 +252,7 @@ export function createRepositorySection(context: SettingsContext): Panel {
     clearMessages();
     render();
     try {
-      const updated = await devaim.setDefaultRepository(repositoryId);
-      context.applySettings(updated);
+      await setDefaultRepository(windowData(), repositoryId);
       showStatus(text('settings.repositories.defaultChanged'));
     } catch (error) {
       showError(error);
@@ -271,8 +269,7 @@ export function createRepositorySection(context: SettingsContext): Panel {
     clearMessages();
     render();
     try {
-      const updated = await devaim.removeRepository(repositoryId);
-      context.applySettings(updated);
+      await removeRepository(windowData(), repositoryId);
       showStatus(text('settings.repositories.removed'));
       isBusy = false;
       render();

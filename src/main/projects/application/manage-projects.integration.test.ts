@@ -23,6 +23,7 @@ import {
 } from '#test-support/fakes.ts';
 import { generateIssue, generateTitleOnlyIssue } from '#test-support/generators/issue.ts';
 import { generateProjectDraft } from '#test-support/generators/project-draft.ts';
+import { generateProject } from '#test-support/generators/project.ts';
 import { generateScheduledTask } from '#test-support/generators/scheduled-task.ts';
 import { itParam } from '#test-support/it-param.ts';
 import { createDemoRepository, createTemporaryDirectory, runGit } from '#test-support/temporary.ts';
@@ -33,6 +34,7 @@ import {
   createProject,
   deleteProject,
   fetchIssuePreview,
+  listProjects,
   refreshIssueContext,
   updateProject,
 } from './manage-projects.ts';
@@ -76,6 +78,21 @@ async function setUpProjects(confirmationAnswers: boolean[] = []) {
     },
   };
 }
+
+describe('listProjects', () => {
+  it('lists the saved projects as they are, without filling in their repository as loadApp does', () => {
+    const projects = createTestCollection<Project>(createTemporaryDirectory(), 'project');
+    const withoutRepository = generateProject();
+    const withRepository = generateProject({ repositoryId: 'repository-1' });
+    projects.insert(withRepository);
+    projects.insert(withoutRepository);
+
+    const listed = listProjects({ projects });
+
+    assert.deepEqual(listed, [withoutRepository, withRepository]);
+    assert.equal(projects.fetch(withoutRepository.id).repositoryId, undefined);
+  });
+});
 
 describe('fetchIssuePreview', () => {
   itParam(

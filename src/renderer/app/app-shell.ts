@@ -8,14 +8,16 @@ import {
 import { openMoveProjectDialog } from '#renderer/projects/move-project-dialog.ts';
 import { openNewProjectDialog } from '#renderer/projects/new-project-dialog.ts';
 import { type ProjectWorkspace, createProjectWorkspace } from '#renderer/projects/project-workspace.ts';
+import * as projectData from '#renderer/projects/index.ts';
 import { createScheduledTasksView } from '#renderer/scheduling/scheduled-tasks-view.ts';
+import { settingsQuery, writeSettings } from '#renderer/settings/index.ts';
 import { createSettingsView } from '#renderer/settings/settings-view.ts';
-import { devaim } from '#renderer/shared/api.ts';
 import { startDevaimFileFeed } from '#renderer/shared/devaim-file-feed.ts';
 import { buildButton, h } from '#renderer/shared/dom.ts';
 import { readStoredValue, storeValue } from '#renderer/shared/local-preferences.ts';
 import { fetchModels } from '#renderer/shared/model-catalog.ts';
-import type { AppState, Project, ProjectFolder } from '#shared/contract';
+import { windowData } from '#renderer/shared/window-data.ts';
+import type { Project, ProjectFolder, Settings } from '#shared/contract';
 import { collectDescendantIds } from '#shared/folder-tree.ts';
 import { joinTexts, text } from '#shared/i18n/text.ts';
 import { createHelpView } from './help-view.ts';
@@ -25,14 +27,19 @@ import { type Selection, type SidebarItem, VIEW_SELECTIONS, createProjectSidebar
 const SELECTION_KEY = 'selection';
 
 export async function startApp(root: HTMLElement): Promise<void> {
-  const appState: AppState = await devaim.loadApp();
+  const data = windowData();
+  const { queryClient } = data;
+  const { projectTypes } = await projectData.loadApp(data);
+  const getProjects = (): Project[] => queryClient.getQueryData(projectData.projectsQuery(data.projects).queryKey) ?? [];
+  const getFolders = (): ProjectFolder[] => queryClient.getQueryData(projectData.foldersQuery(data.projects).queryKey) ?? [];
+  const getSettings = (): Settings => queryClient.getQueryData(settingsQuery(data.settings).queryKey)!;
   const workspaces = new Map<string, ProjectWorkspace>();
   const views = {
-    tasks: createScheduledTasksView({ getProjects: () => appState.projects }),
+    tasks: createScheduledTasksView({ getProjects }),
     settings: createSettingsView({
-      projectTypes: appState.projectTypes,
-      getSettings: () => appState.settings,
-      onSettingsChange: (settings) => (appState.settings = settings),
+      projectTypes,
+      getSettings,
+      onSettingsChange: (settings) => writeSettings(queryClient, settings),
     }),
     help: createHelpView(),
   };
@@ -52,33 +59,31 @@ export async function startApp(root: HTMLElement): Promise<void> {
     Object.values(views).map((view) => view.element),
   );
   const notificationCenter = createNotificationCenter({
-    canOpen: ({ target }) => target.kind !== 'project' || appState.projects.some((project) => project.id === target.projectId),
+    canOpen: ({ target }) => target.kind !== 'project' || getProjects().some((project) => project.id === target.projectId),
     onOpen: ({ target }) => {
       if (target.kind === 'scheduled-tasks') select('tasks');
       else if (target.kind === 'settings') select('settings', target.sectionId);
-      else if (appState.projects.some((project) => project.id === target.projectId)) select(target.projectId);
+      else if (getProjects().some((project) => project.id === target.projectId)) select(target.projectId);
     },
   });
   const sidebar = createProjectSidebar({
-    projectTypes: appState.projectTypes,
+    projectTypes,
     headerActions: [notificationCenter.element],
     actions: { select, createProject: createNewProject, createFolder, renameFolder, deleteFolder, moveItem, chooseDestination },
   });
   let selection: Selection = null;
   const deletingFolderIds = new Set<string>();
-  const deletedProjectIds = new Set<string>();
 
   root.append(sidebar.element, workspaceHost);
   startDevaimFileFeed();
   fetchModels().catch(() => {});
-  devaim.onProjectUpdated(handleProjectUpdated);
-  devaim.onSettingsUpdated((settings) => (appState.settings = settings));
+  data.projects.onProjectUpdated(handleProjectUpdated);
   select(findInitialSelection());
 
   function findInitialSelection(): Selection {
     const stored = readStoredValue(SELECTION_KEY);
-    if (stored && (VIEW_SELECTIONS.includes(stored) || appState.projects.some((project) => project.id === stored))) return stored;
-    return appState.projects[0]?.id ?? null;
+    if (stored && (VIEW_SELECTIONS.includes(stored) || getProjects().some((project) => project.id === stored))) return stored;
+    return getProjects()[0]?.id ?? null;
   }
 
   function select(nextSelection: Selection, sectionId?: string): void {
@@ -95,16 +100,16 @@ export async function startApp(root: HTMLElement): Promise<void> {
   }
 
   function renderSidebar(): void {
-    sidebar.render({ projects: appState.projects, folders: appState.folders, selection, deletingFolderIds: [...deletingFolderIds] });
+    sidebar.render({ projects: getProjects(), folders: getFolders(), selection, deletingFolderIds: [...deletingFolderIds] });
   }
 
   function findOrCreateWorkspace(projectId: string): ProjectWorkspace | null {
     const existingWorkspace = workspaces.get(projectId);
     if (existingWorkspace) return existingWorkspace;
-    const project = appState.projects.find((candidate) => candidate.id === projectId);
+    const project = getProjects().find((candidate) => candidate.id === projectId);
     if (!project) return null;
     const workspace = createProjectWorkspace(project, {
-      projectTypes: appState.projectTypes,
+      projectTypes,
       onMove: moveProject,
       onDelete: deleteProject,
     });
@@ -113,30 +118,21 @@ export async function startApp(root: HTMLElement): Promise<void> {
     return workspace;
   }
 
+  // The cache already holds the project: connectProjects wrote it before this listener runs.
   function handleProjectUpdated(project: Project): void {
-    replaceProject(project);
+    updateWorkspace(project);
     renderSidebar();
   }
 
-  function replaceProject(project: Project): void {
-    if (deletedProjectIds.has(project.id)) return;
-    if (appState.projects.some((candidate) => candidate.id === project.id)) {
-      appState.projects = appState.projects.map((candidate) => (candidate.id === project.id ? project : candidate));
-    } else {
-      appState.projects = [project, ...appState.projects];
-    }
-    workspaces.get(project.id)?.update(project);
-  }
-
-  function replaceFolder(folder: ProjectFolder): void {
-    appState.folders = appState.folders.map((candidate) => (candidate.id === folder.id ? folder : candidate));
+  function updateWorkspace(project: Project): void {
+    if (!projectData.wasProjectDeleted(queryClient, project.id)) workspaces.get(project.id)?.update(project);
   }
 
   async function createNewProject(folderId: string | null): Promise<void> {
     const project = await openNewProjectDialog({
-      projectTypes: appState.projectTypes,
-      settings: appState.settings,
-      folders: appState.folders,
+      projectTypes,
+      settings: getSettings(),
+      folders: getFolders(),
       folderId,
       onOpenRepositories: () => {
         select('settings', 'repository');
@@ -144,29 +140,25 @@ export async function startApp(root: HTMLElement): Promise<void> {
       },
     });
     if (!project) return;
-    if (!appState.projects.some((candidate) => candidate.id === project.id)) appState.projects = [project, ...appState.projects];
     sidebar.revealFolder(project.folderId);
     select(project.id);
   }
 
   async function moveProject(projectId: string): Promise<void> {
-    const project = appState.projects.find((candidate) => candidate.id === projectId);
+    const project = getProjects().find((candidate) => candidate.id === projectId);
     if (!project) return;
-    const result = await openMoveProjectDialog({ project, settings: appState.settings });
+    const result = await openMoveProjectDialog({ project, settings: getSettings() });
     if (!result) return;
     await closeWorkspace(projectId);
-    appState.projects = appState.projects.map((candidate) => (candidate.id === projectId ? result.project : candidate));
     select(projectId);
     const notices = [result.cleanup.reason, ...(result.keptExtraReasons ?? [])].filter((notice) => notice !== null && notice !== undefined);
     if (notices.length > 0) workspaces.get(projectId)?.showNotice(joinTexts(notices, ' '));
   }
 
   async function deleteProject(projectId: string): Promise<void> {
-    if (!(await devaim.deleteProject(projectId))) return;
-    deletedProjectIds.add(projectId);
+    if (!(await projectData.deleteProject(data, projectId))) return;
     await closeWorkspace(projectId);
-    appState.projects = appState.projects.filter((project) => project.id !== projectId);
-    select(appState.projects[0]?.id ?? null);
+    select(getProjects()[0]?.id ?? null);
   }
 
   async function closeWorkspace(projectId: string): Promise<void> {
@@ -178,10 +170,9 @@ export async function startApp(root: HTMLElement): Promise<void> {
     const folder = await openFolderNameDialog({
       title: parentId ? text('projects.folders.newSubfolder') : text('projects.folders.newFolder'),
       confirmLabel: text('projects.folders.createFolder'),
-      save: (name) => devaim.createFolder({ name, parentId }),
+      save: (name) => projectData.createFolder(data, { name, parentId }),
     });
     if (!folder) return;
-    appState.folders = [...appState.folders, folder];
     sidebar.revealFolder(parentId);
     renderSidebar();
   }
@@ -191,33 +182,24 @@ export async function startApp(root: HTMLElement): Promise<void> {
       title: text('projects.folders.renameFolder'),
       confirmLabel: text('projects.folders.rename'),
       initialName: folder.name,
-      save: (name) => devaim.updateFolder(folder.id, { name }),
+      save: (name) => projectData.updateFolder(data, folder.id, { name }),
     });
     if (!renamedFolder) return;
-    replaceFolder(renamedFolder);
     renderSidebar();
   }
 
   async function deleteFolder(folder: ProjectFolder): Promise<void> {
     markFolderDeleting(folder.id, true);
-    const result = await devaim.deleteFolder(folder.id).then(
-      (deletion) => ({ deletion }),
-      (error: unknown) => ({ error }),
-    );
+    const result = await projectData.deleteFolder(data, folder.id).catch((error: unknown) => ({ error }));
     markFolderDeleting(folder.id, false);
     if ('error' in result) {
       await openFolderDeletionErrorDialog(result.error);
       return;
     }
-    const { deletion } = result;
+    const { deletion, removedProjectIds } = result;
     if (!deletion) return;
-    const remainingIds = new Set(deletion.projects.map((project) => project.id));
-    const deletedIds = appState.projects.map((project) => project.id).filter((projectId) => !remainingIds.has(projectId));
-    for (const deletedId of deletedIds) deletedProjectIds.add(deletedId);
-    await Promise.all(deletedIds.map(closeWorkspace));
-    appState.projects = deletion.projects;
-    appState.folders = deletion.folders;
-    if (selection && deletedIds.includes(selection)) select(appState.projects[0]?.id ?? null);
+    await Promise.all(removedProjectIds.map(closeWorkspace));
+    if (selection && removedProjectIds.includes(selection)) select(getProjects()[0]?.id ?? null);
     else renderSidebar();
     if (deletion.failures.length === 0) return;
     sidebar.focusFolder(folder.id);
@@ -231,8 +213,8 @@ export async function startApp(root: HTMLElement): Promise<void> {
   }
 
   async function moveItem(item: SidebarItem, folderId: string | null): Promise<void> {
-    if (item.kind === 'project') replaceProject(await devaim.updateProject(item.id, { folderId }));
-    else replaceFolder(await devaim.updateFolder(item.id, { parentId: folderId }));
+    if (item.kind === 'project') updateWorkspace(await projectData.updateProject(data, item.id, { folderId }));
+    else await projectData.updateFolder(data, item.id, { parentId: folderId });
     sidebar.revealFolder(folderId);
     renderSidebar();
   }
@@ -241,11 +223,11 @@ export async function startApp(root: HTMLElement): Promise<void> {
     const isFolder = item.kind === 'folder';
     await openMoveDialog({
       title: isFolder ? text('projects.folders.moveFolder') : text('projects.folders.moveProject'),
-      folders: appState.folders,
+      folders: getFolders(),
       currentFolderId: isFolder
-        ? (appState.folders.find((folder) => folder.id === item.id)?.parentId ?? null)
-        : (appState.projects.find((project) => project.id === item.id)?.folderId ?? null),
-      excludedIds: isFolder ? [item.id, ...collectDescendantIds(appState.folders, item.id)] : [],
+        ? (getFolders().find((folder) => folder.id === item.id)?.parentId ?? null)
+        : (getProjects().find((project) => project.id === item.id)?.folderId ?? null),
+      excludedIds: isFolder ? [item.id, ...collectDescendantIds(getFolders(), item.id)] : [],
       move: (folderId) => moveItem(item, folderId),
     });
   }

@@ -5,6 +5,7 @@ import {
   parseInvestigationStatus,
   watchAgentStatus,
 } from '#renderer/shared/agent-status.ts';
+import { updateProject } from '#renderer/projects/index.ts';
 import { devaim } from '#renderer/shared/api.ts';
 import {
   type Tone,
@@ -20,6 +21,7 @@ import {
 import { formatError, formatRelativeTime } from '#renderer/shared/format.ts';
 import { trackLatestCall } from '#renderer/shared/latest-call.ts';
 import type { Panel } from '#renderer/shared/panel.ts';
+import { windowData } from '#renderer/shared/window-data.ts';
 import type { ConnectorSummary, Project } from '#shared/contract';
 import { type Text, text } from '#shared/i18n/text.ts';
 import { openFixDetailsDialog } from './fix-details-dialog.ts';
@@ -40,6 +42,7 @@ export function createBugDashboard(
   initialProject: Project,
   { onAgentSettingsChange }: { onAgentSettingsChange(): void },
 ): BugDashboardPanel {
+  const data = windowData();
   let project = initialProject;
   let status: InvestigationStatus | null = null;
   let connectors: ConnectorSummary[] | null = null;
@@ -135,7 +138,7 @@ export function createBugDashboard(
     fixError = null;
     try {
       await devaim.sendToAgent(project.id, buildFixMessage(fix));
-      project = await devaim.updateProject(project.id, { chosenFixId: fix.id });
+      project = await updateProject(data, project.id, { chosenFixId: fix.id });
     } catch (error) {
       fixError = formatError(error);
     }
@@ -197,7 +200,7 @@ export function createBugDashboard(
     const disabledIds = new Set(project.disabledConnectors);
     if (isEnabled) disabledIds.delete(connectorId);
     else disabledIds.add(connectorId);
-    project = await devaim.updateProject(project.id, { disabledConnectors: [...disabledIds] });
+    project = await updateProject(data, project.id, { disabledConnectors: [...disabledIds] });
     connectors = (connectors ?? []).map((connector) => (connector.id === connectorId ? { ...connector, enabled: isEnabled } : connector));
     onAgentSettingsChange();
   }

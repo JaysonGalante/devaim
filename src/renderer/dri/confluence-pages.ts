@@ -1,3 +1,4 @@
+import { updateProject } from '#renderer/projects/index.ts';
 import { devaim } from '#renderer/shared/api.ts';
 import { type Tone, buildButton, buildCard, buildMutedText, buildPill, h, setChildren, setText } from '#renderer/shared/dom.ts';
 import { formatError, formatRelativeTime } from '#renderer/shared/format.ts';
@@ -5,6 +6,7 @@ import { resolveArticleLocalImages, resolveLocalImageUrl } from '#renderer/share
 import { createMarkdownEditor } from '#renderer/shared/markdown-panels.ts';
 import { renderMarkdown, routeLinksToBrowser } from '#renderer/shared/markdown.ts';
 import type { Panel } from '#renderer/shared/panel.ts';
+import { windowData } from '#renderer/shared/window-data.ts';
 import type { ConfluenceTree, PageNode, Project } from '#shared/contract';
 import { type Text, text } from '#shared/i18n/text.ts';
 import { findPageNode } from '#shared/page-tree.ts';
@@ -16,6 +18,7 @@ const LOCAL_STATE_PILLS: Record<string, { label: Text; tone: Tone }> = {
 };
 
 export function createConfluencePages(initialProject: Project): Panel {
+  const data = windowData();
   let project = initialProject;
   let tree: ConfluenceTree | null = null;
   let selectedPageId: string | null = null;
@@ -66,7 +69,7 @@ export function createConfluencePages(initialProject: Project): Panel {
         onSubmit: async (event: Event) => {
           event.preventDefault();
           try {
-            project = await devaim.updateProject(project.id, { confluencePageUrl: input.value });
+            project = await updateProject(data, project.id, { confluencePageUrl: input.value });
             render();
             sync();
           } catch (linkError) {

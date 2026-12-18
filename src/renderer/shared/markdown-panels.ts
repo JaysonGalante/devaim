@@ -1,9 +1,9 @@
 import type { Crepe } from '@milkdown/crepe';
 import type { ListenerManager } from '@milkdown/kit/plugin/listener';
 import { replaceAll } from '@milkdown/kit/utils';
+import { readDevaimFile, writeDevaimFile } from '#renderer/projects/index.ts';
 import { UserFacingError } from '#shared/errors.ts';
 import { type Text, text } from '#shared/i18n/text.ts';
-import { devaim } from './api.ts';
 import { onDevaimFileChanged, watchDevaimFile } from './devaim-file-feed.ts';
 import { type Child, buildButton, buildMutedText, buildToolbar, h, setChildren, setText } from './dom.ts';
 import { formatError } from './format.ts';
@@ -11,6 +11,7 @@ import { resolveArticleLocalImages } from './local-images.ts';
 import { renderMarkdown, routeLinksToBrowser } from './markdown.ts';
 import type { Panel } from './panel.ts';
 import { renderText } from './render-text.ts';
+import { windowData } from './window-data.ts';
 import { followCodeBlockTheme } from './widgets/code-block-theme.ts';
 import { createCrepe } from './widgets/crepe.ts';
 
@@ -93,7 +94,7 @@ export function createMarkdownEditor({
   return { element, dispose, saveChanges };
 
   async function mount(): Promise<void> {
-    savedMarkdown = (await devaim.readDevaimFile(projectId, fileName)) ?? '';
+    savedMarkdown = (await readDevaimFile(windowData(), projectId, fileName)) ?? '';
     editorMarkdown = savedMarkdown;
     crepe = createCrepe({ root: editorRoot, markdown: savedMarkdown, placeholder, render: renderText, resolveImageUrl, uploadImage });
     crepe.on((listener) => {
@@ -139,7 +140,7 @@ export function createMarkdownEditor({
   async function writeMarkdown(): Promise<void> {
     const markdown = editorMarkdown;
     try {
-      await devaim.writeDevaimFile(projectId, fileName, markdown);
+      await writeDevaimFile(windowData(), projectId, fileName, markdown);
     } catch (error) {
       const failure = new UserFacingError('shared.markdown.saveFailed', { error: formatError(error) });
       setSaveState(failure.text);

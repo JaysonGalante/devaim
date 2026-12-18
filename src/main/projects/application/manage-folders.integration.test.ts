@@ -12,7 +12,7 @@ import { generateProject } from '#test-support/generators/project.ts';
 import { generateScheduledTask } from '#test-support/generators/scheduled-task.ts';
 import { itParam } from '#test-support/it-param.ts';
 import { createDemoRepository, createTemporaryDirectory, runGit } from '#test-support/temporary.ts';
-import { createFolder, deleteFolder, updateFolder } from './manage-folders.ts';
+import { createFolder, deleteFolder, listFolders, updateFolder } from './manage-folders.ts';
 
 type FolderDeletionSetup = ReturnType<typeof setUpFolderDeletion>;
 
@@ -101,6 +101,18 @@ function listLostChangeLines(setup: FolderDeletionSetup): string[] {
   const lostChanges = setup.dependencies.confirmation.requests[0]?.details?.at(-1);
   return lostChanges ? createTextRenderer('en')(lostChanges).split('\n') : [];
 }
+
+describe('listFolders', () => {
+  it('lists the saved folders, the subfolders with them', () => {
+    const dependencies = setUpFolders();
+    const parent = createFolder(dependencies, { name: 'Paths', parentId: null });
+    const child = createFolder(dependencies, { name: 'Reminders', parentId: parent.id });
+
+    const listed = listFolders(dependencies);
+
+    assert.deepEqual(listed, [child, parent]);
+  });
+});
 
 describe('createFolder', () => {
   it('creates a folder inside another one', () => {

@@ -55,6 +55,10 @@ export interface AppState {
 
 export interface InvokeApi {
   loadApp(): Promise<AppState>;
+  fetchSettings(): Promise<Settings>;
+  listProjects(): Promise<Project[]>;
+  listFolders(): Promise<ProjectFolder[]>;
+  fetchProjectTypes(): Promise<ProjectTypeLabels>;
   updateSettings(changes: SettingsChanges): Promise<Settings>;
   addRepository(draft: RepositoryDraft): Promise<Settings>;
   updateRepository(repositoryId: string, draft: RepositoryDraft): Promise<Settings>;
@@ -196,6 +200,10 @@ export type SendHandlers = { [Method in keyof SendApi]: (...args: Parameters<Sen
 
 const INVOKE_METHOD_SET: Record<keyof InvokeApi, true> = {
   loadApp: true,
+  fetchSettings: true,
+  listProjects: true,
+  listFolders: true,
+  fetchProjectTypes: true,
   updateSettings: true,
   addRepository: true,
   updateRepository: true,
@@ -314,4 +322,14 @@ export const APP_LANGUAGE_CHANNEL = 'appLanguage';
 
 export function buildEventSubscriberName(event: keyof DevaimEvents): keyof EventApi {
   return `on${event.charAt(0).toUpperCase()}${event.slice(1)}` as keyof EventApi;
+}
+
+export type DevaimMethod = keyof InvokeApi | keyof SendApi | keyof EventApi;
+
+// The adapter of a port in the window: it passes each call and event of the port to the same method of window.devaim,
+// with all its arguments, and offers no other method.
+export function pickDevaimMethods<Method extends DevaimMethod>(api: DevaimApi, methods: readonly Method[]): Pick<DevaimApi, Method> {
+  return Object.fromEntries(
+    methods.map((method) => [method, (...args: unknown[]) => (api[method] as (...args: unknown[]) => unknown)(...args)]),
+  ) as Pick<DevaimApi, Method>;
 }

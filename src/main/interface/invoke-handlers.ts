@@ -49,12 +49,13 @@ import { fetchAssignedIssues } from '#main/issues/application/fetch-issue.ts';
 import { createMemory, deleteMemory, listMemories, readMemory, writeMemory } from '#main/memories/application/manage-memories.ts';
 import { applyImport, scanImport } from '#main/migration/application/import-settings.ts';
 import { deleteNotifications, listNotifications, markNotificationsRead } from '#main/notifications/application/manage-notifications.ts';
-import { createFolder, deleteFolder, updateFolder } from '#main/projects/application/manage-folders.ts';
+import { createFolder, deleteFolder, listFolders, updateFolder } from '#main/projects/application/manage-folders.ts';
 import {
   buildTitlePreview,
   createProject,
   deleteProject,
   fetchIssuePreview,
+  listProjects,
   refreshIssueContext,
   suggestBranches,
   updateProject,
@@ -81,6 +82,7 @@ import {
 import { buildTaskView } from '#main/scheduling/domain/scheduled-task.ts';
 import { fetchAccounts, logOutOfClaudeCode } from '#main/settings/application/accounts.ts';
 import { addRepository, removeRepository, setDefaultRepository, updateRepository } from '#main/settings/application/manage-repositories.ts';
+import { fetchSettings } from '#main/settings/application/fetch-settings.ts';
 import { updateSettings } from '#main/settings/application/update-settings.ts';
 import { openExternalUrl } from '#main/shared/infrastructure/external-url.ts';
 import {
@@ -117,6 +119,10 @@ export function buildInvokeHandlers(dependencies: Dependencies): InvokeHandlers 
       });
       return { settings: currentSettings, projects: allProjects, folders: folders.fetchAll(), projectTypes: PROJECT_TYPES };
     },
+    fetchSettings: () => fetchSettings(dependencies),
+    listProjects: () => listProjects(dependencies),
+    listFolders: () => listFolders(dependencies),
+    fetchProjectTypes: () => PROJECT_TYPES,
     updateSettings: (changes) => updateSettings(dependencies, changes),
     addRepository: (draft) => addRepository(dependencies, draft),
     updateRepository: (repositoryId, draft) => updateRepository(dependencies, repositoryId, draft),

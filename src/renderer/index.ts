@@ -8,14 +8,18 @@ import './shared/ui/patterns.scss';
 import './shared/widgets/widgets.scss';
 import './styles.scss';
 import { startApp } from './app/app-shell.ts';
-import { mountRendererApp } from './main.ts';
+import { createRendererApp } from './main.ts';
 import { devaim } from './shared/api.ts';
 import { getLanguage } from './shared/i18n.ts';
+import { connectWindowData } from './shared/window-data.ts';
 
 document.documentElement.dataset.platform = devaim.platform;
+
+const { app, data } = createRendererApp({ language: getLanguage() });
+connectWindowData(data);
 
 const root = document.getElementById('app');
 if (root) startApp(root);
 
 const vueRoot = document.getElementById('vue-app');
-if (vueRoot) mountRendererApp(vueRoot, { language: getLanguage() });
+if (vueRoot) app.mount(vueRoot);

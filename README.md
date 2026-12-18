@@ -102,9 +102,9 @@ src/
                        settings, skills, memories, notifications, issues, terminals…)
       index.ts         public API of the context: the only entry point other contexts import
       domain/          pure TypeScript rules and value objects (no Vue, Pinia, Vue Query or I/O)
-      application/     ports.ts, queries.ts (Vue Query keys & invalidation), Pinia setup stores,
+      application/     ports.ts, queries.ts (the queries, the changes and the events of the context), Pinia setup stores,
                        and one use-*.ts composable per use case
-      infrastructure/  thin adapters calling window.devaim and subscribing to main-process events
+      infrastructure/  the adapter of the port: the calls and the events of window.devaim the context uses
       ui/              *View.vue route/panel containers and presentational *.vue components
     shared/
       ui/              the design system: tokens.scss (type, space, radii, elevation, layers, focus ring,
@@ -147,7 +147,7 @@ Pinia stores never duplicate server state: they hold IDs and UI state, expose `r
 - **Single-file components**: `<script setup lang="ts">`, then `<template>`, then `<style scoped>` (`vue/block-order`), with typed `defineOptions` / `defineProps` / `defineEmits` / `defineSlots` first (`vue/define-macros-order`).
 - **Naming**: multi-word `PascalCase` component names, `Base*` for `shared/ui`, `*View.vue` for route/panel containers, `use*` for single-use-case composables.
 - **Component split**: presentational `*.vue` components receive props and emit events — they never import Pinia, Vue Query, `application/`, or ports. `*View.vue` containers wire composables to presentational components. Split components that exceed ~200 lines or do two jobs.
-- **Side effects and errors**: only `infrastructure/` touches `window.devaim` and maps main-process events to query invalidations or store actions; every subscription and timer cleans up in `onScopeDispose`; errors flow through `UserFacingError` into the global `app.config.errorHandler` and Vue Query error states without silent catches.
+- **Side effects and errors**: only `infrastructure/` touches `window.devaim`; `connect<Context>()` in `application/queries.ts` writes the events of the main process to the cache through the port, until the app unmounts; every other subscription and timer cleans up in `onScopeDispose`; errors flow through `UserFacingError` into the global `app.config.errorHandler` and Vue Query error states without silent catches.
 - **Wordings**: a template passes text keys, never words. `<AppText :text="text('the.key')" />` shows a text; it renders no element, so attributes go on its parent. For an attribute such as `aria-label`, call `const render = useText()` in the script and bind `:aria-label="render(text('the.key'))"` (not `renderText`: the architecture test reads that name as text rendering outside the brick). Data, such as a brand name, is `rawText('GitHub')`. `vue/no-bare-strings-in-template` refuses letters in the content of a template, in its text attributes (`title`, `aria-label`, `placeholder`, `label`, `alt`…) and in the `text` of `<AppText>`. Symbols such as ✓ or → stay allowed.
 - **No hand-built DOM**: no `document.createElement`, `innerHTML`, or `v-html` outside `src/renderer/shared/widgets/` (where third-party widgets like xterm and Milkdown live and sanitize Markdown with DOMPurify).
 - **Styles and accessibility**: use design-token CSS variables inside `<style scoped>` (no global selectors outside `shared/ui`); every interactive element needs a semantic role and accessible name, verified with Testing Library queries by role and `axe-core`.
@@ -203,11 +203,29 @@ A screen shows a terminal or Markdown with the components of `src/renderer/share
 - Lint refuses, in the code it checks outside `shared/widgets` (not the legacy files), an import of xterm, Milkdown, CodeMirror, marked or DOMPurify, and, in a Vue file, the classes of the widgets. An import of `shared/widgets` goes through its `index.ts`.
 - happy-dom cannot run DOMPurify faithfully: its walk stops at the first node it removes. `test/e2e/markdown.e2e.test.ts` checks the sanitising in Chromium.
 
+#### Data from the main process (`ports.ts`, adapters, `queries.ts`)
+
+Each context reaches the main process through one port, and keeps what it reads in the one Vue Query cache of the window, which the screens not moved to Vue yet read too.
+
+| Piece       | Where                                   | What it holds                                                                                                                                                                                                                                      |
+| ----------- | --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Port        | `<context>/application/ports.ts`        | The calls and events of the contract the context uses, under their names in the contract: `<CONTEXT>_METHODS`, the gateway `Pick<DevaimApi, …>` and its `InjectionKey`                                                                             |
+| Adapter     | `<context>/infrastructure/*-gateway.ts` | `pickDevaimMethods(window.devaim, <CONTEXT>_METHODS)`: each call and event goes to the same method of `window.devaim`, with all its arguments. With `src/renderer/shared/api.ts` until the end of #166, the only code that touches `window.devaim` |
+| Queries     | `<context>/application/queries.ts`      | The `queryOptions` of each read, a function for each change that writes to the cache what the call returns, and `connect<Context>()`, which writes the data of each event to its key                                                               |
+| Composition | `src/renderer/main.ts`                  | Creates the gateways and the `QueryClient`, provides each gateway, connects the events until the app unmounts, and returns them as `data`, `{ queryClient, ...gateways }`: the old window reads it through `windowData()`                          |
+
+- What the main process keeps and announces (the settings, the projects, the folders and the project types) is seeded by `loadApp` when the window starts. It never goes stale and is never collected: only its events and the results of its changes update it.
+- Any other read is made again each time it is asked for. The old window reads with the `read…()` functions, such as `readAccounts()` or `refreshSettings()`: each call reaches the main process at the moment it always has, even while an earlier read of the same data is running, and writes what it reads. Nothing is read again on focus or on reconnect, a failed read is not tried again, and no read waits for the computer to be online: the main process answers without the network.
+- An event that carries the whole data writes it to its key. A change writes what it returns. A stream, such as the output of a terminal or the progress of a download, stays a subscription of the port, not data.
+- A query or a change takes the gateway, or `{ queryClient, <gateway> }`, first, as the use cases of the main process take their dependencies.
+- `test/support/fake-devaim.ts` builds a fake `window.devaim` from the contract: `queries.ts` is tested with it and a real `QueryClient`, and `main.unit.test.ts` checks that every gateway passes every call and event on.
+- `LEGACY_DEVAIM_USES` in `src/architecture.unit.test.ts` lists what the old window still reads through `src/renderer/shared/api.ts`. Each part of #166 moves its contexts onto their ports and removes them from the list.
+
 #### How to add a screen
 
 1. **Domain (`src/renderer/<context>/domain/`)**: put pure view rules (sorting, filtering, validation, formatting, state transitions) in plain TypeScript with colocated `*.unit.test.ts` tests.
-2. **Application (`src/renderer/<context>/application/`)**: define the gateway interface in `ports.ts` (with a typed `InjectionKey`), declare Vue Query keys/functions/invalidations in `queries.ts`, add a Pinia setup store if cross-screen UI state is needed, and write one `use-*.ts` composable per use case returning `readonly` refs and commands, tested against a fake port.
-3. **Infrastructure (`src/renderer/<context>/infrastructure/`)**: write a thin adapter implementing the port over `window.devaim` and wire it in `src/renderer/main.ts` with `provide()`.
+2. **Application (`src/renderer/<context>/application/`)**: define the gateway in `ports.ts` as the calls and events of the contract the context needs (with a typed `InjectionKey`), declare the queries, the changes and the events of the context in `queries.ts` (see above), add a Pinia setup store if cross-screen UI state is needed, and write one `use-*.ts` composable per use case returning `readonly` refs and commands, tested against a fake port.
+3. **Infrastructure (`src/renderer/<context>/infrastructure/`)**: write the adapter of the port with `pickDevaimMethods`, and wire it in `src/renderer/main.ts`: add it to `createGateways()`, `provide()` it, and connect its events.
 4. **UI (`src/renderer/<context>/ui/`)**: build presentational `*.vue` components on `shared/ui` primitives, wire them in a `*View.vue` container, and export the screen's public surface from `<context>/index.ts`.
 5. **Routing and tests**: register the route in `src/renderer/app/router.ts`, write Vitest + `@testing-library/vue` tests querying by role and accessible name plus `axe-core` checks, and run `npm run typecheck`, `npm run lint`, `npm test`, and `npm run test:e2e`.
 

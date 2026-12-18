@@ -29,6 +29,10 @@ interface ProjectInside {
   isUntracked: boolean;
 }
 
+export function listFolders({ folders }: Pick<FolderDependencies, 'folders'>): ProjectFolder[] {
+  return folders.fetchAll();
+}
+
 export function createFolder(dependencies: Pick<FolderDependencies, 'folders'>, draft: FolderDraft): ProjectFolder {
   assertFolderExists(dependencies, draft.parentId);
   const folder = buildFolder(draft, { id: crypto.randomUUID(), createdAt: new Date().toISOString() });

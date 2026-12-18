@@ -1,12 +1,15 @@
-import { devaim } from '#renderer/shared/api.ts';
+import { readBranchSuggestions } from '#renderer/issues/index.ts';
+import { moveProject } from '#renderer/projects/index.ts';
 import { buildButton, h, setText } from '#renderer/shared/dom.ts';
 import { formatError } from '#renderer/shared/format.ts';
 import { trackLatestCall } from '#renderer/shared/latest-call.ts';
 import { openModal } from '#renderer/shared/modal.ts';
+import { windowData } from '#renderer/shared/window-data.ts';
 import type { Issue, MoveProjectResult, Project, Repository, Settings } from '#shared/contract';
 import { text } from '#shared/i18n/text.ts';
 
 export function openMoveProjectDialog({ project, settings }: { project: Project; settings: Settings }): Promise<MoveProjectResult | null> {
+  const data = windowData();
   let isMoving = false;
   return openModal<MoveProjectResult>(
     text('projects.moveProject.title'),
@@ -96,7 +99,7 @@ export function openMoveProjectDialog({ project, settings }: { project: Project;
         const isLatest = trackLatestCall(repositorySelect);
         const issue: Issue = { ...project.issue, labels: [], body: '', comments: [] };
         try {
-          const suggestions = await devaim.suggestBranches(issue, repositoryId);
+          const suggestions = await readBranchSuggestions(data, issue, repositoryId);
           if (isLatest() && selectedRepositoryId === repositoryId && !isBranchEdited) {
             errorArea.hidden = true;
             branchInput.value = suggestions[project.type];
@@ -147,7 +150,7 @@ export function openMoveProjectDialog({ project, settings }: { project: Project;
         setText(submitButton, text('projects.moveProject.moving'));
         errorArea.hidden = true;
         try {
-          const result = await devaim.moveProject(project.id, { repositoryId: selectedRepositoryId, branch });
+          const result = await moveProject(data, project.id, { repositoryId: selectedRepositoryId, branch });
           isMoving = false;
           close(result);
         } catch (error) {

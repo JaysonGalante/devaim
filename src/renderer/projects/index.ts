@@ -1,0 +1,20 @@
+export { PROJECT_GATEWAY, type ProjectGateway } from './application/ports.ts';
+export {
+  type ProjectData,
+  createFolder,
+  createProject,
+  deleteFolder,
+  deleteProject,
+  devaimFileQuery,
+  foldersQuery,
+  loadApp,
+  moveProject,
+  projectTypesQuery,
+  projectsQuery,
+  readDevaimFile,
+  removeTrackedBranch,
+  updateFolder,
+  updateProject,
+  wasProjectDeleted,
+  writeDevaimFile,
+} from './application/queries.ts';

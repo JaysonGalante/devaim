@@ -1,10 +1,12 @@
-import { devaim } from '#renderer/shared/api.ts';
+import { readAssignedIssues, readBranchSuggestions, readIssuePreview, readTitlePreview } from '#renderer/issues/index.ts';
+import { createProject } from '#renderer/projects/index.ts';
 import { buildButton, buildMutedText, buildPill, h, setChildren, setText } from '#renderer/shared/dom.ts';
 import { formatError } from '#renderer/shared/format.ts';
 import { trackLatestCall } from '#renderer/shared/latest-call.ts';
 import { openModal } from '#renderer/shared/modal.ts';
 import { loadModelsInto } from '#renderer/shared/model-catalog.ts';
 import { createModelPicker } from '#renderer/shared/model-picker.ts';
+import { windowData } from '#renderer/shared/window-data.ts';
 import type {
   AssignedSource,
   Issue,
@@ -37,6 +39,7 @@ export async function openNewProjectDialog({
   folderId: string | null;
   onOpenRepositories?: () => void;
 }): Promise<Project | null> {
+  const data = windowData();
   let shouldOpenRepositories = false;
   const project = await openModal<Project>(text('common.newProject'), (close) => {
     let preview: IssuePreview | null = null;
@@ -259,7 +262,7 @@ export async function openNewProjectDialog({
 
     async function loadAssignedIssues(): Promise<void> {
       try {
-        const { github, trello } = await devaim.fetchAssignedIssues();
+        const { github, trello } = await readAssignedIssues(data);
         setChildren(
           assignedArea,
           buildAssignedGroup(text('projects.newProject.githubIssues'), github),
@@ -365,7 +368,7 @@ export async function openNewProjectDialog({
       const isLatest = trackLatestCall(titleInput);
       const requestedRepositoryId = selectedRepositoryId;
       try {
-        const titlePreview = await devaim.buildTitlePreview(title, requestedRepositoryId);
+        const titlePreview = await readTitlePreview(data, title, requestedRepositoryId);
         if (
           isLatest() &&
           startingPoint === 'title' &&
@@ -390,7 +393,7 @@ export async function openNewProjectDialog({
       setText(fetchButton, text('projects.newProject.fetching'));
       errorArea.hidden = true;
       try {
-        const issuePreview = await devaim.fetchIssuePreview(reference, requestedRepositoryId);
+        const issuePreview = await readIssuePreview(data, reference, requestedRepositoryId);
         if (isLatest() && startingPoint === 'issue' && referenceInput.value.trim() === reference) showPreview(issuePreview);
       } catch (error) {
         if (isLatest() && startingPoint === 'issue') {
@@ -435,7 +438,7 @@ export async function openNewProjectDialog({
       const isLatest = trackLatestCall(repositorySelect);
       const currentIssue = preview.issue;
       try {
-        const branchSuggestions = await devaim.suggestBranches(currentIssue, repositoryId);
+        const branchSuggestions = await readBranchSuggestions(data, currentIssue, repositoryId);
         if (isLatest() && preview?.issue === currentIssue && selectedRepositoryId === repositoryId) {
           preview = { ...preview, branchSuggestions };
           if (selectedType && !isBranchEdited) branchInput.value = branchSuggestions[selectedType];
@@ -538,7 +541,7 @@ export async function openNewProjectDialog({
       errorArea.hidden = true;
       try {
         close(
-          await devaim.createProject({
+          await createProject(data, {
             issue: preview.issue,
             type: selectedType,
             repositoryId: selectedRepositoryId,

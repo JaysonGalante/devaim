@@ -30,6 +30,30 @@ const RENDERER_DOMAIN_FORBIDDEN_PACKAGES = ['vue', 'vue-router', 'pinia', '@tans
 const RENDERER_PRESENTATIONAL_FORBIDDEN_PACKAGES = ['pinia', '@tanstack/vue-query'];
 const WINDOW_DEVAIM_ACCESS = /\b(?:window|globalThis)(?:\??\.devaim\b|(?:\?\.)?\[\s*['"]devaim['"]\s*\])/;
 const LEGACY_WINDOW_DEVAIM_FILES = new Set(['src/renderer/shared/api.ts']);
+const LEGACY_DEVAIM_USE = /(?<![\w.])devaim\s*\.\s*([a-zA-Z]\w*)/g;
+// What the old window still reads from window.devaim through src/renderer/shared/api.ts. Each part of Step 3 of the Vue
+// migration (#166) moves the calls and events of its contexts onto their ports, and removes them here.
+const LEGACY_DEVAIM_USES = [
+  // Part 2: agents.
+  ...['listModels', 'listConnectors', 'listReviews', 'listModelProviders', 'logOutOfProvider', 'setProviderEnabled'],
+  ...['fetchVertexStatus', 'fetchClaudeSubscription', 'connectClaudeSubscription', 'disconnectClaudeSubscription'],
+  ...['saveProviderKey', 'saveProviderKeyFromClipboard', 'fetchProviderSignInMethods', 'connectProviderWithApiKey'],
+  ...['startProviderOAuthSignIn', 'pollProviderOAuthSignIn', 'completeProviderOAuthSignIn', 'cancelProviderOAuthSignIn'],
+  ...['signInToOpenRouter', 'fetchOllamaStatus', 'pullOllamaModel', 'cancelOllamaPull', 'deleteOllamaModel', 'onOllamaPullProgress'],
+  ...['listMcpServers', 'addMcpServer', 'updateMcpServer', 'deleteMcpServer', 'listRecommendedConnectors', 'addRecommendedConnector'],
+  ...['listSessionHistory', 'deleteSession'],
+  // Part 3: the project panels.
+  ...['fetchFunctionalReviewPublication', 'publishFunctionalReview', 'createFunctionalReviewImage', 'listChanges', 'fetchDiff'],
+  ...['fetchGitTree', 'syncConfluence', 'readConfluenceTree', 'readConfluencePage', 'pushConfluencePage', 'discardConfluenceChanges'],
+  ...['listFigmaLinks', 'fetchFigmaMockups', 'startTerminal', 'stopTerminal', 'sendToAgent', 'writeTerminal', 'resizeTerminal'],
+  ...['onTerminalData', 'onTerminalExit'],
+  // Part 4: the rest, then shared/api.ts goes.
+  ...['listTasks', 'createTask', 'updateTask', 'deleteTask', 'runTask', 'readTaskLog', 'onTaskUpdated', 'listNotifications'],
+  ...['markNotificationsRead', 'deleteNotifications', 'onNotificationAdded', 'onNotificationOpened', 'listCoreSkills', 'addCoreSkill'],
+  ...['removeCoreSkill', 'setCoreSkillEnabled', 'syncCoreSkills', 'onCoreSkillsSynced', 'listMemories', 'readMemory', 'writeMemory'],
+  ...['createMemory', 'deleteMemory', 'scanImport', 'applyImport', 'fetchUpdateState', 'checkForUpdate', 'downloadUpdate'],
+  ...['onUpdateChecked', 'openExternal', 'appLanguage', 'platform'],
+];
 const VUE_SCRIPT_BLOCK = /<script\b[^>]*>([\s\S]*?)<\/script>/g;
 const VUE_STYLE_BLOCK = /<style\b[^>]*>[\s\S]*?<\/style>/g;
 const V_HTML_DIRECTIVE = /\bv-html\b/;
@@ -93,7 +117,9 @@ describe('imports', () => {
   });
 
   it('export every contract file from the contract entry point', () => {
-    const contractFiles = fs.readdirSync(path.join(REPO_DIRECTORY, 'src/shared/contract')).filter((name) => name !== 'index.ts');
+    const contractFiles = fs
+      .readdirSync(path.join(REPO_DIRECTORY, 'src/shared/contract'))
+      .filter((name) => name !== 'index.ts' && !isTest(name));
 
     const exportedFiles = [
       ...fs.readFileSync(path.join(REPO_DIRECTORY, 'src/shared/contract/index.ts'), 'utf8').matchAll(/from '\.\/([^']+)'/g),
@@ -176,6 +202,14 @@ describe('renderer DDD boundaries', () => {
     );
 
     assert.deepEqual(violations, []);
+  });
+
+  it('let the old window read through shared/api.ts only what no port carries yet, and nothing a port already carries', () => {
+    const legacyFiles = listSourceFiles('src/renderer').filter((file) => !isTest(file) && !LEGACY_WINDOW_DEVAIM_FILES.has(file));
+
+    const uses = new Set(legacyFiles.flatMap((file) => [...readFile(file).matchAll(LEGACY_DEVAIM_USE)].map(([, use]) => use)));
+
+    assert.deepEqual([...uses].sort(), [...LEGACY_DEVAIM_USES].sort());
   });
 
   it('forbid v-html in Vue components outside shared/widgets', () => {

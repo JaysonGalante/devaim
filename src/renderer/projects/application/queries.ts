@@ -1,0 +1,180 @@
+import { type QueryClient, queryOptions } from '@tanstack/vue-query';
+import { writeSettings } from '#renderer/settings/index.ts';
+import type {
+  AppState,
+  FolderChanges,
+  FolderDeletion,
+  FolderDraft,
+  MoveProjectDraft,
+  MoveProjectResult,
+  Project,
+  ProjectChanges,
+  ProjectDraft,
+  ProjectFolder,
+} from '#shared/contract';
+import { addProject, listRemovedProjectIds, removeProject, replaceFolder, replaceProject, upsertProject } from '../domain/project-list.ts';
+import type { ProjectGateway } from './ports.ts';
+
+export interface ProjectData {
+  queryClient: QueryClient;
+  projects: ProjectGateway;
+}
+
+const PROJECTS_KEY = ['projects', 'list'] as const;
+const FOLDERS_KEY = ['projects', 'folders'] as const;
+const PROJECT_TYPES_KEY = ['projects', 'types'] as const;
+const KEPT_KEYS = [PROJECTS_KEY, FOLDERS_KEY, PROJECT_TYPES_KEY];
+// The projects this window deleted, for each cache: an event the main process sent before it deleted one must not
+// bring it back. State of the window, not data of the main process, so it stays out of the cache.
+const deletedProjectIds = new WeakMap<QueryClient, Set<string>>();
+
+function buildDevaimFileKey(projectId: string, fileName: string) {
+  return ['projects', 'devaim-file', projectId, fileName] as const;
+}
+
+// The projects, the folders and the project types are seeded when the window starts, then kept by projectUpdated
+// and by the result of each change: never read again.
+export function projectsQuery(projects: ProjectGateway) {
+  return queryOptions({ queryKey: PROJECTS_KEY, queryFn: () => projects.listProjects() });
+}
+
+export function foldersQuery(projects: ProjectGateway) {
+  return queryOptions({ queryKey: FOLDERS_KEY, queryFn: () => projects.listFolders() });
+}
+
+export function projectTypesQuery(projects: ProjectGateway) {
+  return queryOptions({ queryKey: PROJECT_TYPES_KEY, queryFn: () => projects.fetchProjectTypes() });
+}
+
+// A file of the .devaim folder of a project: read again each time it is asked for, and written by devaimFileChanged.
+export function devaimFileQuery(projects: ProjectGateway, projectId: string, fileName: string) {
+  return queryOptions({ queryKey: buildDevaimFileKey(projectId, fileName), queryFn: () => projects.readDevaimFile(projectId, fileName) });
+}
+
+// Writes the projects and the files that the events of the main process carry, until the returned function is called.
+export function connectProjects({ queryClient, projects }: ProjectData): () => void {
+  for (const key of KEPT_KEYS) queryClient.setQueryDefaults(key, { staleTime: Infinity, gcTime: Infinity });
+  const stops = [
+    projects.onProjectUpdated((project) => {
+      if (!wasProjectDeleted(queryClient, project.id)) changeProjects(queryClient, (list) => upsertProject(list, project));
+    }),
+    projects.onDevaimFileChanged(({ projectId, fileName, content }) => {
+      queryClient.setQueryData<string | null>(buildDevaimFileKey(projectId, fileName), content);
+    }),
+  ];
+  return () => {
+    for (const stop of stops) stop();
+  };
+}
+
+export async function loadApp({ queryClient, projects }: ProjectData): Promise<AppState> {
+  const state = await projects.loadApp();
+  writeSettings(queryClient, state.settings);
+  queryClient.setQueryData<Project[]>(PROJECTS_KEY, state.projects);
+  queryClient.setQueryData<ProjectFolder[]>(FOLDERS_KEY, state.folders);
+  queryClient.setQueryData(PROJECT_TYPES_KEY, state.projectTypes);
+  return state;
+}
+
+export function wasProjectDeleted(queryClient: QueryClient, projectId: string): boolean {
+  return deletedProjectIds.get(queryClient)?.has(projectId) ?? false;
+}
+
+export async function createProject({ queryClient, projects }: ProjectData, draft: ProjectDraft): Promise<Project> {
+  const project = await projects.createProject(draft);
+  changeProjects(queryClient, (list) => addProject(list, project));
+  return project;
+}
+
+export async function moveProject(
+  { queryClient, projects }: ProjectData,
+  projectId: string,
+  draft: MoveProjectDraft,
+): Promise<MoveProjectResult> {
+  const result = await projects.moveProject(projectId, draft);
+  changeProjects(queryClient, (list) => replaceProject(list, result.project));
+  return result;
+}
+
+export async function updateProject({ queryClient, projects }: ProjectData, projectId: string, changes: ProjectChanges): Promise<Project> {
+  const project = await projects.updateProject(projectId, changes);
+  changeProjects(queryClient, (list) => replaceProject(list, project));
+  return project;
+}
+
+export async function removeTrackedBranch(
+  { queryClient, projects }: ProjectData,
+  projectId: string,
+  worktreePath: string,
+): Promise<Project> {
+  const project = await projects.removeTrackedBranch(projectId, worktreePath);
+  changeProjects(queryClient, (list) => replaceProject(list, project));
+  return project;
+}
+
+export async function deleteProject({ queryClient, projects }: ProjectData, projectId: string): Promise<boolean> {
+  const isDeleted = await projects.deleteProject(projectId);
+  if (isDeleted) {
+    markProjectsDeleted(queryClient, [projectId]);
+    changeProjects(queryClient, (list) => removeProject(list, projectId));
+  }
+  return isDeleted;
+}
+
+export async function createFolder({ queryClient, projects }: ProjectData, draft: FolderDraft): Promise<ProjectFolder> {
+  const folder = await projects.createFolder(draft);
+  queryClient.setQueryData<ProjectFolder[]>(FOLDERS_KEY, (folders) => folders && [...folders, folder]);
+  return folder;
+}
+
+export async function updateFolder(
+  { queryClient, projects }: ProjectData,
+  folderId: string,
+  changes: FolderChanges,
+): Promise<ProjectFolder> {
+  const folder = await projects.updateFolder(folderId, changes);
+  queryClient.setQueryData<ProjectFolder[]>(FOLDERS_KEY, (folders) => folders && replaceFolder(folders, folder));
+  return folder;
+}
+
+// Also returns the ids of the projects the folder took with it.
+export async function deleteFolder(
+  { queryClient, projects }: ProjectData,
+  folderId: string,
+): Promise<{ deletion: FolderDeletion | null; removedProjectIds: string[] }> {
+  const deletion = await projects.deleteFolder(folderId);
+  if (!deletion) return { deletion, removedProjectIds: [] };
+  const removedProjectIds = listRemovedProjectIds(queryClient.getQueryData<Project[]>(PROJECTS_KEY) ?? [], deletion.projects);
+  markProjectsDeleted(queryClient, removedProjectIds);
+  queryClient.setQueryData<Project[]>(PROJECTS_KEY, deletion.projects);
+  queryClient.setQueryData<ProjectFolder[]>(FOLDERS_KEY, deletion.folders);
+  return { deletion, removedProjectIds };
+}
+
+// The old window reads at the moments it always has: each call reaches the main process, even while an earlier read
+// of the same file is still running, and writes what it reads.
+export async function readDevaimFile({ queryClient, projects }: ProjectData, projectId: string, fileName: string): Promise<string | null> {
+  const content = await projects.readDevaimFile(projectId, fileName);
+  queryClient.setQueryData<string | null>(buildDevaimFileKey(projectId, fileName), content);
+  return content;
+}
+
+export async function writeDevaimFile(
+  { queryClient, projects }: ProjectData,
+  projectId: string,
+  fileName: string,
+  content: string,
+): Promise<void> {
+  await projects.writeDevaimFile(projectId, fileName, content);
+  queryClient.setQueryData<string | null>(buildDevaimFileKey(projectId, fileName), content);
+}
+
+function changeProjects(queryClient: QueryClient, change: (projects: Project[]) => Project[]): void {
+  queryClient.setQueryData<Project[]>(PROJECTS_KEY, (projects) => projects && change(projects));
+}
+
+function markProjectsDeleted(queryClient: QueryClient, projectIds: string[]): void {
+  const deletedIds = deletedProjectIds.get(queryClient) ?? new Set<string>();
+  for (const projectId of projectIds) deletedIds.add(projectId);
+  deletedProjectIds.set(queryClient, deletedIds);
+}

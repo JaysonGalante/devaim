@@ -55,6 +55,10 @@ interface ProjectDependencies extends SkillFinderDependencies {
   taskProcesses: ProjectTaskProcesses;
 }
 
+export function listProjects({ projects }: Pick<ProjectDependencies, 'projects'>): Project[] {
+  return projects.fetchAll();
+}
+
 export async function fetchIssuePreview(
   dependencies: ProjectDependencies,
   reference: string,
