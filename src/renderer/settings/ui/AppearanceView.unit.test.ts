@@ -3,6 +3,7 @@ import { screen } from '@testing-library/vue';
 import { describe, expect, it, vi } from 'vitest';
 import type { Settings, Theme } from '#shared/contract';
 import { UserFacingError } from '#shared/errors.ts';
+import { answerWhenTold } from '#test-support/answers.ts';
 import { createFakeDevaim } from '#test-support/fake-devaim.ts';
 import { generateSettings } from '#test-support/generators/settings.ts';
 import { listAxeViolations } from '#test-support/render-component.ts';
@@ -30,16 +31,12 @@ describe('AppearanceView', () => {
   });
 
   it('draws nothing until the settings are read, then the theme they hold', async () => {
-    let answer: (settings: Settings) => void = () => undefined;
-    const fetchSettings = () =>
-      new Promise<Settings>((resolve) => {
-        answer = resolve;
-      });
+    const { call: fetchSettings, answers } = answerWhenTold<[], Settings>();
     const app = createScreenApp({ devaim: createFakeDevaim({ fetchSettings }) });
     const { host } = await app.mountScreen(AppearanceView, {});
     const textBefore = host.textContent;
 
-    answer(DARK);
+    answers[0]?.resolve(DARK);
 
     await vi.waitFor(() => {
       expect(readCheckedThemes()).toEqual(['Dark']);

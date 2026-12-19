@@ -8,6 +8,7 @@ import { createTemporaryDirectory } from '#test-support/temporary.ts';
 import { launchDevaim } from './support/launch-devaim.ts';
 import { createProjectFromAssignedIssue, findSidebarProject, startNewProject } from './support/project-steps.ts';
 import { openSettingsSection } from './support/settings-steps.ts';
+import { waitUntil } from './support/wait-until.ts';
 
 const DATABASE_SET_UP_WAIT_MS = READY_TIMEOUT_MS;
 const MARGIN_MS = 10_000;
@@ -276,11 +277,6 @@ function readSessions(sessionsPath: string): RecordedSession[] {
 
 function readSessionModel(sessionsPath: string, sessionId: string) {
   return readSessions(sessionsPath).find((session) => session.id === sessionId)?.model;
-}
-
-async function waitUntil(isDone: () => boolean, timeoutMs = 10_000): Promise<void> {
-  const deadline = Date.now() + timeoutMs;
-  while (!isDone() && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 100));
 }
 
 function countModelSwitches(recordPath: string, sessionId: string): number {

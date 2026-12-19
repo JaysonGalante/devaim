@@ -15,3 +15,4 @@ export {
   writeSettings,
 } from './application/queries.ts';
 export { default as AppearanceView } from './ui/AppearanceView.vue';
+export { default as NotificationsView } from './ui/NotificationsView.vue';

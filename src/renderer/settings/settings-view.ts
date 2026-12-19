@@ -1,5 +1,5 @@
 import { setProviderEnabled } from '#renderer/agents/index.ts';
-import { AppearanceView, refreshSettings, updateSettings } from '#renderer/settings/index.ts';
+import { AppearanceView, NotificationsView, refreshSettings, updateSettings } from '#renderer/settings/index.ts';
 import { buildViewHeader } from '#renderer/shared/dom.ts';
 import { createIslandPanel } from '#renderer/shared/island-panel.ts';
 import { type View, createSectionedView } from '#renderer/shared/sectioned-view.ts';
@@ -17,7 +17,6 @@ import { createMemoriesSection } from './memories-section.ts';
 import { createProvidersSection } from './providers-section.ts';
 import { createRepositorySection } from './repository-section.ts';
 import type { SettingsContext } from './settings-context.ts';
-import { createNotificationsSection } from './notifications-section.ts';
 import { createSkillsSection } from './skills-section.ts';
 
 export function createSettingsView({
@@ -55,7 +54,7 @@ export function createSettingsView({
       { id: 'memories', label: text('settings.memories.title'), create: () => createMemoriesSection(context) },
       { id: 'history', label: text('settings.history.title'), create: createHistorySection },
       { id: 'skills', label: text('settings.skills.title'), create: () => createSkillsSection({ projectTypes }) },
-      { id: 'notifications', label: text('common.notifications'), create: () => createNotificationsSection(context) },
+      { id: 'notifications', label: text('common.notifications'), create: () => createIslandPanel(NotificationsView, {}) },
       { id: 'agents', label: text('settings.agents.title'), create: () => createAgentsSection(context) },
       { id: 'appearance', label: text('settings.appearance.title'), create: () => createIslandPanel(AppearanceView, {}) },
       { id: 'repository', label: text('settings.repositories.title'), create: () => createRepositorySection(context) },
