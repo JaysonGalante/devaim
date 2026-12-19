@@ -3,32 +3,21 @@ import { describeError } from '#shared/errors.ts';
 import { getLocale } from '#shared/i18n/languages.ts';
 import { type Text, type TranslatableText, rawText, text } from '#shared/i18n/text.ts';
 import { getLanguage } from './i18n.ts';
+import { formatRelativeTime as formatRelativeTimeIn } from './i18n/relative-time.ts';
 
-const RELATIVE_TIME_UNITS: Array<[Intl.RelativeTimeFormatUnit, number]> = [
-  ['day', 86400],
-  ['hour', 3600],
-  ['minute', 60],
-];
-const CLOCK_SKEW_SECONDS = 1;
 const FILE_SIZE_UNITS: Array<[string, number]> = [
   ['gigabyte', 1e9],
   ['megabyte', 1e6],
   ['kilobyte', 1e3],
 ];
-// Built on first use: the language comes with the window data, which index.ts connects after this module loads.
-let relativeTimeFormat: Intl.RelativeTimeFormat | null = null;
 
 export function formatError(error: unknown): TranslatableText {
   return describeError(error);
 }
 
+// The language comes with the window data, which index.ts connects after this module loads: read it on each call.
 export function formatRelativeTime(isoDate: string): Text {
-  const seconds = (new Date(isoDate).getTime() - Date.now()) / 1000;
-  relativeTimeFormat ??= new Intl.RelativeTimeFormat(getLanguage(), { numeric: 'auto' });
-  for (const [unit, unitSeconds] of RELATIVE_TIME_UNITS) {
-    if (Math.abs(seconds) >= unitSeconds) return rawText(relativeTimeFormat.format(Math.round(seconds / unitSeconds), unit));
-  }
-  return seconds >= CLOCK_SKEW_SECONDS ? text('shared.format.lessThanMinute') : text('shared.format.justNow');
+  return formatRelativeTimeIn(isoDate, getLanguage());
 }
 
 export function formatDateTime(isoDate: string): string {

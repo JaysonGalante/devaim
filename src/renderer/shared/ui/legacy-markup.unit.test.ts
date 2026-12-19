@@ -17,6 +17,7 @@ import BaseIconButton from './BaseIconButton.vue';
 import BaseLinkButton from './BaseLinkButton.vue';
 import BaseMenu from './BaseMenu.vue';
 import BasePill from './BasePill.vue';
+import BaseSectionHeader from './BaseSectionHeader.vue';
 import BaseSectionedLayout from './BaseSectionedLayout.vue';
 import BaseSplitPanes from './BaseSplitPanes.vue';
 import BaseStatusMessage from './BaseStatusMessage.vue';
@@ -147,6 +148,32 @@ describe('the layout components draw the markup of the legacy builders', () => {
         ...(action ? { actions: () => vueH(BaseButton, { label: text('common.save') }) } : {}),
       },
     );
+
+    expect(describeMarkup(vue)).toEqual(describeMarkup(legacy));
+  });
+
+  it('BaseSectionHeader: the header of the old sections, with its actions, such as Settings → History', () => {
+    const legacy = h(
+      'div',
+      { class: 'card-header' },
+      h('h2', { class: 'settings-section-title' }, text('settings.history.title')),
+      buildButton(text('common.refresh'), () => undefined, { variant: 'quiet' }),
+    );
+
+    const vue = drawComponent(
+      BaseSectionHeader,
+      { title: text('settings.history.title') },
+      {},
+      { default: () => vueH(BaseButton, { label: text('common.refresh'), variant: 'quiet' }) },
+    );
+
+    expect(describeMarkup(vue)).toEqual(describeMarkup(legacy));
+  });
+
+  it('BaseSectionHeader: the header of the old sections, with no action, such as Settings → Connectors', () => {
+    const legacy = h('div', { class: 'card-header' }, h('h2', { class: 'settings-section-title' }, text('common.connectors')));
+
+    const vue = drawComponent(BaseSectionHeader, { title: text('common.connectors') });
 
     expect(describeMarkup(vue)).toEqual(describeMarkup(legacy));
   });

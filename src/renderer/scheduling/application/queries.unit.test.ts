@@ -3,7 +3,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { effectScope } from 'vue';
 import { modelsQuery, reviewsQuery, sessionHistoryQuery } from '#renderer/agents/index.ts';
 import { projectsQuery } from '#renderer/projects/index.ts';
-import { INVOKE_METHODS, type InvokeApi, type TaskView } from '#shared/contract';
+import { INVOKE_METHODS, type InvokeApi, type SessionSummary, type TaskView } from '#shared/contract';
+import { answerWhenTold } from '#test-support/answers.ts';
 import { type FakeDevaim, createFakeDevaim } from '#test-support/fake-devaim.ts';
 import { generateScheduledTask } from '#test-support/generators/scheduled-task.ts';
 import { recordMarksOutside } from '#test-support/marks.ts';
@@ -178,6 +179,8 @@ const SCREENS = {
   models: { method: 'listModels', options: (devaim: FakeDevaim) => modelsQuery(devaim) },
   sessions: { method: 'listSessionHistory', options: (devaim: FakeDevaim) => sessionHistoryQuery(devaim) },
 } as const;
+// Only the History reads the history, each time it is shown: a change marks it stale without reading it.
+const isReadAgain = (name: keyof typeof SCREENS) => name !== 'sessions';
 
 describe('the changes of the scheduled tasks', () => {
   it.each(CHANGES)(
@@ -226,10 +229,19 @@ describe('the changes of the scheduled tasks', () => {
   // end with every screen read again, has to wait for the mark of that key.
   it.each([
     ...CHANGES.filter(({ stale }) => stale.length > 0).flatMap(({ change, run, answer, stale }) =>
-      stale.map((late) => ({ change, run, call: () => Promise.resolve(answer), ends: 'ends', shown: stale, late })),
+      stale
+        .filter(isReadAgain)
+        .map((late) => ({ change, run, call: () => Promise.resolve(answer), ends: 'ends', shown: stale.filter(isReadAgain), late })),
     ),
     ...FAILING_CHANGES.flatMap(({ change, run, stale }) =>
-      stale.map((late) => ({ change, run, call: () => Promise.reject(new Error('Task refused')), ends: 'fails', shown: stale, late })),
+      stale.filter(isReadAgain).map((late) => ({
+        change,
+        run,
+        call: () => Promise.reject(new Error('Task refused')),
+        ends: 'fails',
+        shown: stale.filter(isReadAgain),
+        late,
+      })),
     ),
   ])(
     '$change has the screens showing what it marks stale read it again before it $ends, $late answering late',
@@ -258,6 +270,28 @@ describe('the changes of the scheduled tasks', () => {
       }
     },
   );
+});
+
+describe('the history of the sessions, which a run marks stale', () => {
+  it.each([
+    { ends: 'ends', call: () => Promise.resolve(undefined) },
+    { ends: 'fails', call: () => Promise.reject(new Error('Task refused')) },
+  ])('runTask leaves a screen showing the history stale, unread, when it $ends', async ({ call }) => {
+    const { call: listSessionHistory, answers } = answerWhenTold<[], SessionSummary[]>();
+    const { devaim, queryClient, data } = setUpScheduling({ runTask: call, listSessionHistory });
+    const screen = effectScope();
+    const shown = screen.run(() => useQuery(sessionHistoryQuery(devaim), queryClient));
+    try {
+      answers[0]?.resolve([]);
+      await vi.waitUntil(() => shown?.isSuccess.value);
+
+      await run(data).catch(() => null);
+
+      expect({ reads: listSessionHistory.mock.calls.length, isStale: shown?.isStale.value }).toEqual({ reads: 1, isStale: true });
+    } finally {
+      screen.stop();
+    }
+  });
 });
 
 describe('the scheduled tasks that taskUpdated brings', () => {
@@ -333,6 +367,32 @@ describe('the scheduled tasks that taskUpdated brings', () => {
     expect(queryClient.getQueryData(tasksQuery(devaim).queryKey)).toBeUndefined();
     expect(keys.listStale()).toEqual(stale);
     expect(keys.listMarksOutside()).toEqual([]);
+  });
+
+  // Only the History reads the history, each time it is shown: a run that starts or ends while it stays mounted,
+  // hidden, reads nothing.
+  it.each([
+    { change: 'a run that starts', task: running },
+    { change: 'a run that ends', before: running, task: ended },
+  ])('leaves a screen showing the history stale, unread: $change', async ({ before, task }) => {
+    const { call: listSessionHistory, answers } = answerWhenTold<[], SessionSummary[]>();
+    const { devaim, queryClient } = setUpScheduling({ listSessionHistory });
+    queryClient.setQueryData(tasksQuery(devaim).queryKey, [before ?? taskOne, taskTwo]);
+    const disconnect = connectScheduling({ queryClient, scheduling: devaim });
+    const screen = effectScope();
+    const shown = screen.run(() => useQuery(sessionHistoryQuery(devaim), queryClient));
+    try {
+      answers[0]?.resolve([]);
+      await vi.waitUntil(() => shown?.isSuccess.value);
+
+      devaim.emit('taskUpdated', task);
+      await vi.waitUntil(() => shown?.isStale.value);
+
+      expect(listSessionHistory).toHaveBeenCalledTimes(1);
+    } finally {
+      disconnect();
+      screen.stop();
+    }
   });
 
   it('writes and marks nothing once it is disconnected', () => {

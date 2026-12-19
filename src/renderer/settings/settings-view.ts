@@ -1,4 +1,4 @@
-import { setProviderEnabled } from '#renderer/agents/index.ts';
+import { SessionHistoryView, readSessionHistoryAgain, setProviderEnabled } from '#renderer/agents/index.ts';
 import { AppearanceView, NotificationsView, refreshSettings, updateSettings } from '#renderer/settings/index.ts';
 import { buildViewHeader } from '#renderer/shared/dom.ts';
 import { createIslandPanel } from '#renderer/shared/island-panel.ts';
@@ -10,7 +10,6 @@ import { createAboutSection } from './about-section.ts';
 import { createAccountsSection } from './accounts-section.ts';
 import { createAgentsSection } from './agents-section.ts';
 import { createConnectorsSection } from './connectors-section.ts';
-import { createHistorySection } from './history-section.ts';
 import { createImportSection } from './import-section.ts';
 import { createLocalModelsSection } from './local-models-section.ts';
 import { createMemoriesSection } from './memories-section.ts';
@@ -52,7 +51,11 @@ export function createSettingsView({
       { id: 'local-models', label: text('settings.localModels.title'), create: () => createLocalModelsSection(context) },
       { id: 'connectors', label: text('common.connectors'), create: createConnectorsSection },
       { id: 'memories', label: text('settings.memories.title'), create: () => createMemoriesSection(context) },
-      { id: 'history', label: text('settings.history.title'), create: createHistorySection },
+      {
+        id: 'history',
+        label: text('settings.history.title'),
+        create: () => createIslandPanel(SessionHistoryView, {}, { onShow: readSessionsWhenShown }),
+      },
       { id: 'skills', label: text('settings.skills.title'), create: () => createSkillsSection({ projectTypes }) },
       { id: 'notifications', label: text('common.notifications'), create: () => createIslandPanel(NotificationsView, {}) },
       { id: 'agents', label: text('settings.agents.title'), create: () => createAgentsSection(context) },
@@ -63,4 +66,11 @@ export function createSettingsView({
     ],
   });
   return view;
+}
+
+// The History reads the sessions again each time it is shown, as the old section did. On the first show, the island
+// draws on the next tick: this marks a key no screen reads yet, and the History reads it once as it mounts.
+function readSessionsWhenShown(): void {
+  const { queryClient } = windowData();
+  void readSessionHistoryAgain(queryClient);
 }

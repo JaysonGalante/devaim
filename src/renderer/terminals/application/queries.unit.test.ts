@@ -3,7 +3,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { effectScope } from 'vue';
 import { modelsQuery, reviewsQuery, sessionHistoryQuery } from '#renderer/agents/index.ts';
 import { projectsQuery } from '#renderer/projects/index.ts';
-import { INVOKE_METHODS, type InvokeApi, type TerminalStartRequest } from '#shared/contract';
+import { INVOKE_METHODS, type InvokeApi, type SessionSummary, type TerminalStartRequest } from '#shared/contract';
+import { answerWhenTold } from '#test-support/answers.ts';
 import { type FakeDevaim, createFakeDevaim } from '#test-support/fake-devaim.ts';
 import { type TerminalData, startTerminal } from './queries.ts';
 
@@ -76,30 +77,45 @@ describe('starting a terminal', () => {
   );
 
   it.each([
-    { start: 'succeeds', shown: 'history', call: () => Promise.resolve(started) },
-    { start: 'fails', shown: 'history', call: () => Promise.reject(new Error('No model can be used')) },
-    { start: 'succeeds', shown: 'models', call: () => Promise.resolve(started) },
-    { start: 'fails', shown: 'models', call: () => Promise.reject(new Error('No model can be used')) },
-  ])('has a screen showing the $shown read it again before starting an agent $start', async ({ shown: name, call }) => {
-    const read = vi
+    { start: 'succeeds', call: () => Promise.resolve(started) },
+    { start: 'fails', call: () => Promise.reject(new Error('No model can be used')) },
+  ])('has a screen showing the models read them again before starting an agent $start', async ({ call }) => {
+    const listModels = vi
       .fn()
       .mockResolvedValueOnce({ read: 'first' })
       .mockImplementationOnce(answerLater({ read: 'second' }));
-    const { devaim, queryClient, data } = setUpTerminals({
-      startTerminal: call,
-      ...(name === 'history' ? { listSessionHistory: read } : { listModels: read }),
-    });
+    const { devaim, queryClient, data } = setUpTerminals({ startTerminal: call, listModels });
     const screen = effectScope();
-    const shown = screen.run(() =>
-      name === 'history' ? useQuery(sessionHistoryQuery(devaim), queryClient) : useQuery(modelsQuery(devaim), queryClient),
-    );
+    const shown = screen.run(() => useQuery(modelsQuery(devaim), queryClient));
     try {
       await vi.waitUntil(() => shown?.isSuccess.value);
 
       await startTerminal(data, request('agent')).catch(() => null);
 
-      expect(read).toHaveBeenCalledTimes(2);
+      expect(listModels).toHaveBeenCalledTimes(2);
       expect(shown?.data.value).toEqual({ read: 'second' });
+    } finally {
+      screen.stop();
+    }
+  });
+
+  // Only the History reads the history, each time it is shown: starting an agent waits for no `opencode session list`,
+  // even while the History stays mounted, hidden, after it was shown.
+  it.each([
+    { start: 'succeeds', call: () => Promise.resolve(started) },
+    { start: 'fails', call: () => Promise.reject(new Error('No model can be used')) },
+  ])('leaves a screen showing the history stale, unread, when starting an agent $start', async ({ call }) => {
+    const { call: listSessionHistory, answers } = answerWhenTold<[], SessionSummary[]>();
+    const { devaim, queryClient, data } = setUpTerminals({ startTerminal: call, listSessionHistory });
+    const screen = effectScope();
+    const shown = screen.run(() => useQuery(sessionHistoryQuery(devaim), queryClient));
+    try {
+      answers[0]?.resolve([]);
+      await vi.waitUntil(() => shown?.isSuccess.value);
+
+      await startTerminal(data, request('agent')).catch(() => null);
+
+      expect({ reads: listSessionHistory.mock.calls.length, isStale: shown?.isStale.value }).toEqual({ reads: 1, isStale: true });
     } finally {
       screen.stop();
     }

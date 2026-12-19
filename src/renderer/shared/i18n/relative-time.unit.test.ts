@@ -1,0 +1,39 @@
+import { describe, expect, it } from 'vitest';
+import type { Language } from '#shared/i18n/languages.ts';
+import { createTextRenderer } from '#shared/i18n/render-text.ts';
+import { formatRelativeTime } from './relative-time.ts';
+
+const NOW = Date.parse('2026-12-19T12:00:00.000Z');
+const SECOND_MS = 1000;
+const MINUTE_MS = 60 * SECOND_MS;
+const HOUR_MS = 60 * MINUTE_MS;
+const DAY_MS = 24 * HOUR_MS;
+
+describe('formatRelativeTime', () => {
+  it.each([
+    { offsetMs: -2 * HOUR_MS, english: '2 hours ago', french: 'il y a 2 heures' },
+    { offsetMs: -3 * DAY_MS, english: '3 days ago', french: 'il y a 3 jours' },
+    { offsetMs: -DAY_MS, english: 'yesterday', french: 'hier' },
+    { offsetMs: 5 * MINUTE_MS, english: 'in 5 minutes', french: 'dans 5 minutes' },
+    { offsetMs: -100 * MINUTE_MS, english: '2 hours ago', french: 'il y a 2 heures' },
+    { offsetMs: -30 * SECOND_MS, english: 'just now', french: "à l'instant" },
+    { offsetMs: 500, english: 'just now', french: "à l'instant" },
+    { offsetMs: 30 * SECOND_MS, english: 'in less than a minute', french: "dans moins d'une minute" },
+  ])('says $english, or $french, for a date $offsetMs ms from now', ({ offsetMs, english, french }) => {
+    const isoDate = new Date(NOW + offsetMs).toISOString();
+
+    const texts = { english: drawIn('en', isoDate), french: drawIn('fr', isoDate) };
+
+    expect(texts).toEqual({ english, french });
+  });
+
+  it('counts from the time of the clock when no time is given', () => {
+    const isoDate = new Date(Date.now() - 2 * HOUR_MS).toISOString();
+
+    expect(createTextRenderer('en')(formatRelativeTime(isoDate, 'en'))).toBe('2 hours ago');
+  });
+});
+
+function drawIn(language: Language, isoDate: string): string {
+  return createTextRenderer(language)(formatRelativeTime(isoDate, language, NOW));
+}

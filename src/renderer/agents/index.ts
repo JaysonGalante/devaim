@@ -11,7 +11,6 @@ export {
   connectProviderWithApiKey,
   deleteMcpServer,
   deleteOllamaModel,
-  deleteSession,
   disconnectClaudeSubscription,
   logOutOfProvider,
   markConnectorsStale,
@@ -35,7 +34,7 @@ export {
   readProviderSignInMethods,
   readRecommendedConnectors,
   readReviews,
-  readSessionHistory,
+  readSessionHistoryAgain,
   readVertexStatus,
   recommendedConnectorsQuery,
   refreshModels,
@@ -48,3 +47,4 @@ export {
   updateMcpServer,
   vertexStatusQuery,
 } from './application/queries.ts';
+export { default as SessionHistoryView } from './ui/SessionHistoryView.vue';

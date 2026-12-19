@@ -9,6 +9,7 @@ import { INVOKE_METHODS, type InvokeApi, type Project, type Settings } from '#sh
 import { rawText } from '#shared/i18n/text.ts';
 import { type FakeDevaim, createFakeDevaim } from '#test-support/fake-devaim.ts';
 import { generateProject } from '#test-support/generators/project.ts';
+import { generateSessionSummary } from '#test-support/generators/session-summary.ts';
 import { changeSettingsExcept, generateAccounts, generateRepository, generateSettings } from '#test-support/generators/settings.ts';
 import {
   type AgentData,
@@ -45,7 +46,7 @@ import {
   readProviderSignInMethods,
   readRecommendedConnectors,
   readReviews,
-  readSessionHistory,
+  readSessionHistoryAgain,
   readVertexStatus,
   recommendedConnectorsQuery,
   refreshModels,
@@ -269,13 +270,6 @@ describe('the reads of the old window', () => {
       run: (data: AgentData) => readReviews(data, 'project-1'),
       key: (agents: Gateway) => reviewsQuery(agents, 'project-1').queryKey,
       args: ['project-1'],
-    },
-    {
-      read: 'readSessionHistory',
-      method: 'listSessionHistory',
-      run: readSessionHistory,
-      key: (agents: Gateway) => sessionHistoryQuery(agents).queryKey,
-      args: [],
     },
   ] as const)(
     '$read reaches $method for each call, even while an earlier one is still running, and writes what it reads',
@@ -616,6 +610,41 @@ describe('the agents data that a change of another context changes', () => {
 
     expect(keys.listStale()).toEqual(stale);
     expect(listCalledMethods(devaim)).toEqual([]);
+  });
+});
+
+describe('the history of the sessions, which only the History reads', () => {
+  it.each([
+    {
+      label: 'marks it stale without reading it, for a screen showing it, as a change of another context does',
+      mark: markSessionHistoryStale,
+      reads: 1,
+    },
+    {
+      label: 'reads it again for a screen showing it, as the settings view does each time it shows the History',
+      mark: readSessionHistoryAgain,
+      reads: 2,
+    },
+  ])('$label', async ({ mark, reads }) => {
+    const listSessionHistory = vi.fn().mockResolvedValueOnce([]).mockResolvedValue([generateSessionSummary()]);
+    const { devaim, queryClient } = setUpAgents({ listSessionHistory });
+    const screen = effectScope();
+    const shown = screen.run(() => useQuery(sessionHistoryQuery(devaim), queryClient));
+    try {
+      await vi.waitUntil(() => shown?.isSuccess.value);
+
+      await mark(queryClient);
+
+      expect({
+        reads: listSessionHistory.mock.calls.length,
+        isStale: queryClient.getQueryState(sessionHistoryQuery(devaim).queryKey)?.isInvalidated,
+      }).toEqual({
+        reads,
+        isStale: reads === 1,
+      });
+    } finally {
+      screen.stop();
+    }
   });
 });
 

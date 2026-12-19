@@ -17,7 +17,6 @@ import type {
   PullResult,
   RecommendedConnectorSummary,
   ReviewSummary,
-  SessionSummary,
   Settings,
   VertexStatus,
 } from '#shared/contract';
@@ -168,12 +167,18 @@ export async function readReviews({ queryClient, agents }: AgentData, projectId:
   return write(queryClient, reviewsQuery(agents, projectId).queryKey, await agents.listReviews(projectId));
 }
 
-export async function readSessionHistory({ queryClient, agents }: AgentData): Promise<SessionSummary[]> {
-  return write(queryClient, sessionHistoryQuery(agents).queryKey, await agents.listSessionHistory());
+// The history lists the OpenCode sessions, which a change of another context can create, such as starting an agent.
+// The History reads them each time it is shown, on Refresh and after a deletion. This marks them stale without reading
+// them, so the change waits for no `opencode session list`, even while the History stays mounted, hidden. Only the
+// watchers of connectAgents() read them again, without waiting, when the repository or the projects that name the
+// sessions change, until the settings frame moves to Vue.
+export async function markSessionHistoryStale(queryClient: QueryClient): Promise<void> {
+  await queryClient.invalidateQueries({ queryKey: SESSIONS_KEY, refetchType: 'none' });
 }
 
-// The history lists the OpenCode sessions, which a change of another context can create, such as starting an agent.
-export async function markSessionHistoryStale(queryClient: QueryClient): Promise<void> {
+// The History reads the sessions again each time it is shown, and shows the answer or the error: nothing tells devaim
+// when OpenCode changes one, such as the title it gives after the first message or a session made outside devaim.
+export async function readSessionHistoryAgain(queryClient: QueryClient): Promise<void> {
   await markStale(queryClient, [SESSIONS_KEY]);
 }
 

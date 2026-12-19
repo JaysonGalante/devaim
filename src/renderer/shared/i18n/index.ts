@@ -1,3 +1,5 @@
 export { default as AppText } from './AppText.vue';
+export { formatRelativeTime } from './relative-time.ts';
 export { createI18n, type TextRenderer } from './text-renderer.ts';
+export { useLanguage } from './use-language.ts';
 export { useText } from './use-text.ts';

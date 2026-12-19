@@ -50,4 +50,27 @@ describe('createIslandPanel', () => {
       target.remove();
     }
   });
+
+  it('runs what the old window asks each time it shows the panel, and nothing when it asks nothing', () => {
+    const target = document.createElement('div');
+    document.body.append(target);
+    const { app, islands } = mountRendererApp(target, { history: createMemoryHistory(), gateways: createGateways(createFakeDevaim()) });
+    connectIslands(islands.mount);
+    const onShow = vi.fn();
+    try {
+      const readAgainPanel = createIslandPanel(Label, { label: 'History' }, { onShow });
+      const plainPanel = createIslandPanel(Label, { label: 'Appearance' });
+
+      readAgainPanel.onShow?.();
+      readAgainPanel.onShow?.();
+
+      expect({ shows: onShow.mock.calls.length, hasPlainPanelOnShow: 'onShow' in plainPanel }).toEqual({
+        shows: 2,
+        hasPlainPanelOnShow: false,
+      });
+    } finally {
+      app.unmount();
+      target.remove();
+    }
+  });
 });

@@ -16,6 +16,7 @@ export { default as BaseLinkButton } from './BaseLinkButton.vue';
 export { default as BaseMenu } from './BaseMenu.vue';
 export { default as BasePill } from './BasePill.vue';
 export { default as BaseRadioGroup } from './BaseRadioGroup.vue';
+export { default as BaseSectionHeader } from './BaseSectionHeader.vue';
 export { default as BaseSectionedLayout } from './BaseSectionedLayout.vue';
 export { default as BaseSelect } from './BaseSelect.vue';
 export { default as BaseSplitPanes } from './BaseSplitPanes.vue';

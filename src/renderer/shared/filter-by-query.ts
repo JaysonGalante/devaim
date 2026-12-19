@@ -1,7 +1,7 @@
+import { filterByQuery as filterByDescription } from '#shared/filter-by-query.ts';
 import type { Text } from '#shared/i18n/text.ts';
 import { renderText } from './render-text.ts';
 
 export function filterByQuery<Item>(items: Item[], query: string, describe: (item: Item) => Text | string): Item[] {
-  const normalizedQuery = query.trim().toLowerCase();
-  return normalizedQuery ? items.filter((item) => renderText(describe(item)).toLowerCase().includes(normalizedQuery)) : items;
+  return filterByDescription(items, query, (item) => renderText(describe(item)));
 }
