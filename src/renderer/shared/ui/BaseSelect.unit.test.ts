@@ -39,6 +39,55 @@ describe('BaseSelect', () => {
     expect(onUpdate).toHaveBeenLastCalledWith('light');
   });
 
+  it('lists its groups after its options, each under its name in the window language, and shows an option of a group', () => {
+    renderComponent(
+      BaseSelect,
+      {
+        props: {
+          modelValue: 'claude-agent/opus',
+          options: [{ value: '', label: text('shared.modelPicker.openCodeDefault') }],
+          groups: [
+            { label: 'openai', options: [{ value: 'openai/gpt-5', label: 'GPT-5' }] },
+            { label: text('domain.providers.claudeAgent.label'), options: [{ value: 'claude-agent/opus', label: rawText('Opus 5.5') }] },
+          ],
+          label: text('shared.modelPicker.model'),
+        },
+      },
+      { language: 'fr' },
+    );
+
+    const select = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Modèle' });
+
+    expect({
+      children: [...select.children].map((child) =>
+        child instanceof HTMLOptGroupElement
+          ? { group: child.label, options: [...child.children].map((option) => option.textContent) }
+          : child.textContent,
+      ),
+      value: select.value,
+    }).toEqual({
+      children: ['Par défaut (OpenCode)', { group: 'openai', options: ['GPT-5'] }, { group: 'Abonnement Claude', options: ['Opus 5.5'] }],
+      value: 'claude-agent/opus',
+    });
+  });
+
+  it('reports the option of a group the user picks', async () => {
+    const onUpdate = vi.fn();
+    renderComponent(BaseSelect, {
+      props: {
+        modelValue: '',
+        options: [{ value: '', label: text('shared.modelPicker.openCodeDefault') }],
+        groups: [{ label: 'openai', options: [{ value: 'openai/gpt-5', label: 'GPT-5' }] }],
+        label: text('shared.modelPicker.model'),
+        'onUpdate:modelValue': onUpdate,
+      },
+    });
+
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Model' }), 'GPT-5');
+
+    expect(onUpdate).toHaveBeenLastCalledWith('openai/gpt-5');
+  });
+
   it('shows data as it is', () => {
     renderComponent(BaseSelect, {
       props: {

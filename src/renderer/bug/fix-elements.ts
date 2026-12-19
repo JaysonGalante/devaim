@@ -1,6 +1,6 @@
 import type { InvestigationFix } from '#renderer/shared/agent-status.ts';
 import { type Tone, buildButton, buildPill } from '#renderer/shared/dom.ts';
-import { capitalize } from '#renderer/shared/format.ts';
+import { capitalize } from '#shared/capitalize.ts';
 import { type MessageKey, type Text, text } from '#shared/i18n/text.ts';
 
 const RISK_TONES: Record<string, Tone> = { low: 'success', medium: 'warning', high: 'danger' };

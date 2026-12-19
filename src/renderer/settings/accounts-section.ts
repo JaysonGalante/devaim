@@ -1,9 +1,9 @@
 import { logOutOfClaudeCode, readAccounts } from '#renderer/settings/index.ts';
 import { type Child, buildButton, buildCard, buildPill, h, renderLoaded } from '#renderer/shared/dom.ts';
-import { capitalize } from '#renderer/shared/format.ts';
 import { createInlineTerminal } from '#renderer/shared/inline-terminal.ts';
 import type { Panel } from '#renderer/shared/panel.ts';
 import { windowData } from '#renderer/shared/window-data.ts';
+import { capitalize } from '#shared/capitalize.ts';
 import type { AccountsSummary } from '#shared/contract';
 import { type Text, type TranslatableText, joinTexts, text } from '#shared/i18n/text.ts';
 import type { SettingsContext } from './settings-context.ts';

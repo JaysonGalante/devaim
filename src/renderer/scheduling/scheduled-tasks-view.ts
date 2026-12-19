@@ -1,9 +1,9 @@
+import { describeTurnedOffModel } from '#renderer/agents/index.ts';
 import { deleteTask as deleteScheduledTask, readTaskLog, readTasks, runTask, updateTask } from '#renderer/scheduling/index.ts';
 import { type Tone, buildButton, buildCard, buildPill, buildViewHeader, h, setChildren, setText } from '#renderer/shared/dom.ts';
 import { formatDateTime, formatError, formatRelativeTime } from '#renderer/shared/format.ts';
 import { fetchModels, onModelsChanged } from '#renderer/shared/model-catalog.ts';
 import type { View } from '#renderer/shared/sectioned-view.ts';
-import { describeTurnedOffModel } from '#renderer/shared/turned-off-model.ts';
 import { windowData } from '#renderer/shared/window-data.ts';
 import type { ModelList, Project, TaskRunStatus, TaskView } from '#shared/contract';
 import { type Text, text } from '#shared/i18n/text.ts';

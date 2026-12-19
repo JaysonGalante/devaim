@@ -1,5 +1,6 @@
 import { type Child, buildButton, buildPill, h, setText } from '#renderer/shared/dom.ts';
-import { capitalize, formatError } from '#renderer/shared/format.ts';
+import { formatError } from '#renderer/shared/format.ts';
+import { capitalize } from '#shared/capitalize.ts';
 import type { ClaudeSubscriptionSetup, ClaudeSubscriptionStep } from '#shared/contract';
 import { type Text, text } from '#shared/i18n/text.ts';
 import { buildOffPill } from './provider-switch.ts';

@@ -1,4 +1,4 @@
-import { SessionHistoryView, readSessionHistoryAgain, setProviderEnabled } from '#renderer/agents/index.ts';
+import { LanguageAndAgentsView, SessionHistoryView, readSessionHistoryAgain, setProviderEnabled } from '#renderer/agents/index.ts';
 import { ImportView, readImportScanAgain } from '#renderer/migration/index.ts';
 import { AppearanceView, NotificationsView, updateSettings } from '#renderer/settings/index.ts';
 import { buildViewHeader } from '#renderer/shared/dom.ts';
@@ -9,7 +9,6 @@ import type { ProjectTypeLabels, Settings } from '#shared/contract';
 import { text } from '#shared/i18n/text.ts';
 import { createAboutSection } from './about-section.ts';
 import { createAccountsSection } from './accounts-section.ts';
-import { createAgentsSection } from './agents-section.ts';
 import { createConnectorsSection } from './connectors-section.ts';
 import { createLocalModelsSection } from './local-models-section.ts';
 import { createMemoriesSection } from './memories-section.ts';
@@ -57,7 +56,7 @@ export function createSettingsView({
       },
       { id: 'skills', label: text('settings.skills.title'), create: () => createSkillsSection({ projectTypes }) },
       { id: 'notifications', label: text('common.notifications'), create: () => createIslandPanel(NotificationsView, {}) },
-      { id: 'agents', label: text('settings.agents.title'), create: () => createAgentsSection(context) },
+      { id: 'agents', label: text('settings.agents.title'), create: () => createIslandPanel(LanguageAndAgentsView, {}) },
       { id: 'appearance', label: text('settings.appearance.title'), create: () => createIslandPanel(AppearanceView, {}) },
       { id: 'repository', label: text('settings.repositories.title'), create: () => createRepositorySection(context) },
       {

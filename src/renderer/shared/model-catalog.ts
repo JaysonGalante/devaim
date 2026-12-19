@@ -1,16 +1,9 @@
-import { readModels, refreshModels } from '#renderer/agents/index.ts';
+import { NO_MODELS, readModels, refreshModels } from '#renderer/agents/index.ts';
 import type { ModelList } from '#shared/contract';
 import { windowData } from './window-data.ts';
 
 type ModelsListener = (modelList: ModelList) => void;
 
-const EMPTY_MODEL_LIST: ModelList = {
-  models: [],
-  areModelsListed: false,
-  disabledProviderIds: [],
-  providerLabels: {},
-  areFreeModelsEnabled: false,
-};
 const listeners = new Set<ModelsListener>();
 let modelsPromise: Promise<ModelList> | null = null;
 let latestRequest: Promise<ModelList> | null = null;
@@ -50,6 +43,6 @@ function forgetModels(request: Promise<ModelList>): void {
 export function loadModelsInto(target: { setModelList(modelList: ModelList): void }): void {
   fetchModels()
     .then((modelList) => target.setModelList(modelList))
-    .catch(() => target.setModelList(EMPTY_MODEL_LIST));
+    .catch(() => target.setModelList(NO_MODELS));
   onModelsChanged((modelList) => target.setModelList(modelList));
 }

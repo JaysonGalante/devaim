@@ -47,4 +47,17 @@ export {
   updateMcpServer,
   vertexStatusQuery,
 } from './application/queries.ts';
+export {
+  type ModelChoice,
+  type ModelChoiceGroup,
+  type ModelChoices,
+  type ModelSelection,
+  NO_MODELS,
+  chooseModel,
+  describeModelChoices,
+  describeTurnedOffModel,
+  isSelectionUnavailable,
+  normalizeVariant,
+} from './domain/model-choices.ts';
+export { default as LanguageAndAgentsView } from './ui/LanguageAndAgentsView.vue';
 export { default as SessionHistoryView } from './ui/SessionHistoryView.vue';

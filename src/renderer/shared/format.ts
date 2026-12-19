@@ -39,7 +39,3 @@ export function formatIssueReference(issue: IssueSummary): Text {
   if (issue.source === 'none') return text('shared.format.noIssue');
   return issue.source === 'github' ? rawText(`#${issue.number}`) : text('shared.format.trelloCard');
 }
-
-export function capitalize(value: string): string {
-  return value.charAt(0).toUpperCase() + value.slice(1);
-}

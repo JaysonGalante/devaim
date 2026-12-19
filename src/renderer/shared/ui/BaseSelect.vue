@@ -1,15 +1,23 @@
 <script setup lang="ts">
 import type { Text } from '#shared/i18n/text.ts';
-import { AppText } from '../i18n/index.ts';
-import type { SelectOption } from './fields.ts';
+import { AppText, useText } from '../i18n/index.ts';
+import type { SelectOption, SelectOptionGroup } from './fields.ts';
 import { useFieldControl } from './field-control.ts';
 
 defineOptions({ inheritAttrs: false });
 // A choice among options, named by its field, or by its label alone, as a select in a toolbar. describedBy adds the
-// id of another text that describes it, such as the warning of a model picker. Other attributes reach the select, but
-// cannot replace its id or its description, which tie it to its field.
-const { options, label, describedBy, isNarrow } = defineProps<{
+// id of another text that describes it, such as the warning of a model picker. Groups follow the options, each under
+// its name, such as the models of each provider. Other attributes reach the select, but cannot replace its id or its
+// description, which tie it to its field.
+const {
+  options,
+  groups = [],
+  label,
+  describedBy,
+  isNarrow,
+} = defineProps<{
   options: readonly SelectOption<string>[];
+  groups?: readonly SelectOptionGroup<string>[];
   label?: Text | string;
   describedBy?: string;
   isNarrow?: boolean;
@@ -22,6 +30,8 @@ const control = useFieldControl(
   () => describedBy,
 );
 const { ariaLabel, describedBy: description, ariaInvalid } = control;
+// The name of a group is an attribute: it takes the text in the window language.
+const render = useText();
 </script>
 
 <template>
@@ -35,5 +45,8 @@ const { ariaLabel, describedBy: description, ariaInvalid } = control;
     :aria-invalid="ariaInvalid"
   >
     <option v-for="option in options" :key="option.value" :value="option.value"><AppText :text="option.label" /></option>
+    <optgroup v-for="(group, index) in groups" :key="index" :label="render(group.label)">
+      <option v-for="option in group.options" :key="option.value" :value="option.value"><AppText :text="option.label" /></option>
+    </optgroup>
   </select>
 </template>

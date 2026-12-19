@@ -29,7 +29,7 @@ export { default as BaseTextInput } from './BaseTextInput.vue';
 export { default as BaseToolbar } from './BaseToolbar.vue';
 export { default as BaseViewHeader } from './BaseViewHeader.vue';
 export type { ButtonSize, ButtonVariant } from './buttons.ts';
-export type { CheckboxOption, SelectOption } from './fields.ts';
+export type { CheckboxOption, SelectOption, SelectOptionGroup } from './fields.ts';
 export type { IconName } from './icons.ts';
 export type { ViewPart } from './layouts.ts';
 export type { DialogSize, MenuItem } from './overlays.ts';
