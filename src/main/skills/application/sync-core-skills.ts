@@ -24,10 +24,18 @@ export function startCoreSkillSync(
 }
 
 export async function syncGithubSkills(dependencies: SkillSyncDependencies): Promise<void> {
-  const githubSkills = dependencies.coreSkills
-    .fetchAll()
-    .filter((skill): skill is GithubSkill => skill.source.kind === 'github' && skill.isEnabled);
+  const skills = dependencies.coreSkills.fetchAll();
+  forgetSyncsOfOtherSources(dependencies, skills);
+  const githubSkills = skills.filter((skill): skill is GithubSkill => skill.source.kind === 'github' && skill.isEnabled);
   for (const skill of githubSkills) await syncGithubSkill(dependencies, skill);
+}
+
+// devaim's own skills were synced from GitHub before they came with the app. Their records go, so Settings → Skills
+// shows no commit for them. Their files stay: the briefs of older projects still name them.
+function forgetSyncsOfOtherSources({ skillSyncs }: SkillSyncDependencies, skills: CoreSkill[]): void {
+  for (const skill of skills) {
+    if (skill.source.kind !== 'github' && skillSyncs.has(skill.id)) skillSyncs.remove(skill.id);
+  }
 }
 
 export async function syncGithubSkill(dependencies: SkillSyncDependencies, skill: GithubSkill): Promise<void> {

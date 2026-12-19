@@ -111,11 +111,17 @@ devaim donne aux agents quelques skills principaux. Chacun sert **pour le brief*
 | Développement de fonctionnalité | `feature-fundamentals`                          | `functional-review`, `accessibility-check`, `ui-regression-hunt` et `fresh-review` |
 | Projet libre                    | Aucun                                           | Aucun                                                                              |
 
-Les skills de devaim sont les trois **fundamentals**, des méthodes tirées d'investigations, de fonctionnalités et de travail de DRI passés, et `fresh-review`, une revue de la pull request par des agents qui n'ont jamais vu le travail : un ingénieur junior et un ingénieur senior, plus un product designer, un architecte et un PM quand le changement en a besoin. Ils vivent dans le dossier `skills/` du dépôt devaim. devaim en livre une copie, puis les tient à jour comme tout skill GitHub. Si votre compte `gh` ne peut pas lire le dépôt, devaim garde sa copie.
+devaim livre une copie de chaque skill intégré, et ces copies changent quand devaim se met à jour :
+
+- Les trois **fundamentals** sont des méthodes tirées d'investigations, de fonctionnalités et de travail de DRI passés.
+- `fresh-review` fait relire la pull request par des agents qui n'ont jamais vu le travail : un ingénieur junior et un ingénieur senior, plus un product designer, un architecte et un PM quand le changement en a besoin.
+- `investigate-bug`, `functional-review`, `accessibility-check` et `ui-regression-hunt` sont des méthodes pour n'importe quel dépôt et n'importe quel modèle : quand un outil manque, comme un navigateur, ils disent ce qu'ils n'ont pas pu vérifier. Quand le dépôt du projet a sa propre copie dans `.claude/skills/<nom>`, devaim utilise celle-ci à la place.
+
+**Paramètres → Skills** affiche **Livré avec devaim** pour les fundamentals et `fresh-review`.
 
 Un skill intégré ne peut pas être retiré : désactivez-le avec son interrupteur, et réactivez-le quand vous voulez. Un skill désactivé reste dans la liste et sort des briefs et de l'onglet **Revue**. Les skills que vous ajoutez ont **Retirer** à la place.
 
-Un skill vient de l'un de ces trois endroits :
+Un skill que vous ajoutez vient de l'un de ces trois endroits :
 
 - **Le dépôt du projet** : un dossier du worktree du projet, `.claude/skills/<nom>` par défaut.
 - **Un dépôt GitHub** : un dossier de n'importe quel dépôt que votre compte `gh` peut lire. devaim le télécharge, et le vérifie au démarrage puis toutes les 6 heures : quand le dossier change, devaim le télécharge à nouveau. **Synchroniser** vérifie tout de suite.

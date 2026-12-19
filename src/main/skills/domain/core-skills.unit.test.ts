@@ -12,27 +12,25 @@ describe('BUILT_IN_SKILLS', () => {
     const skills = BUILT_IN_SKILLS.map(({ projectType, name, source, usage }) => `${projectType} ${name} ${source.kind} ${usage}`);
 
     assert.deepEqual(skills, [
-      'bug investigation-fundamentals github brief',
+      'bug investigation-fundamentals app brief',
       'bug investigate-bug repository brief',
-      'dri dri-fundamentals github brief',
-      'feature feature-fundamentals github brief',
+      'dri dri-fundamentals app brief',
+      'feature feature-fundamentals app brief',
       'feature functional-review repository review',
       'feature accessibility-check repository review',
-      'feature fresh-review github review',
+      'feature fresh-review app review',
       'feature ui-regression-hunt repository review',
     ]);
   });
 
-  it('syncs the skills of devaim from the skills folder of the devaim repository, on its default branch', () => {
-    const devaimSkills = BUILT_IN_SKILLS.filter(({ source }) => source.kind === 'github');
+  it('reads the repository skills from .claude/skills in the worktree, so a project can bring its own copy', () => {
+    const repositorySkills = BUILT_IN_SKILLS.filter(({ source }) => source.kind === 'repository');
 
     assert.deepEqual(
-      devaimSkills.map(({ source }) => source),
-      ['investigation-fundamentals', 'dri-fundamentals', 'feature-fundamentals', 'fresh-review'].map((name) => ({
-        kind: 'github',
-        repo: 'JaysonGalante/devaim',
-        ref: '',
-        path: `skills/${name}`,
+      repositorySkills.map(({ name, source }) => ({ name, source })),
+      ['investigate-bug', 'functional-review', 'accessibility-check', 'ui-regression-hunt'].map((name) => ({
+        name,
+        source: { kind: 'repository', path: `.claude/skills/${name}` },
       })),
     );
   });
@@ -91,6 +89,11 @@ describe('buildCoreSkill', () => {
       {
         label: 'an unknown project type',
         draft: { ...GITHUB_DRAFT, projectType: 'epic' as CoreSkillDraft['projectType'] },
+        expected: /The skill draft is not valid/,
+      },
+      {
+        label: 'the source of the skills that come with devaim',
+        draft: { ...GITHUB_DRAFT, source: { kind: 'app' } },
         expected: /The skill draft is not valid/,
       },
     ] as Array<{ label: string; draft: CoreSkillDraft; expected: RegExp }>,

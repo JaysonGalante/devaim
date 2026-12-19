@@ -61,7 +61,7 @@ export function createTestSkillFinder(
   return {
     coreSkills: createCoreSkillStore({ filePath: () => path.join(directory, 'core-skills.json') }),
     syncedSkillFolders: createSyncedSkillFolders({ directory: () => path.join(directory, 'skills') }),
-    bundledSkills: createBundledSkills({ appPath: () => bundledAppPath }),
+    bundledSkills: createBundledSkills({ appPath: () => bundledAppPath, copyDirectory: () => path.join(directory, 'shipped-skills') }),
     pluginSkills: { findPluginSkillPath: (skillName: string) => pluginSkillPaths[skillName] ?? null },
   };
 }

@@ -27,18 +27,40 @@ const TRIAGE_SKILL: CoreSkillDraft = {
 const FIRST_COMMIT = '0a1b2c3d4e5f60718293a4b5c6d7e8f901234567';
 const SECOND_COMMIT = 'fedcba9876543210fedcba9876543210fedcba98';
 
-function setUpCoreSkills({ repositorySkills = [] as string[], githubFolders = createGithubCli() as GithubFolderSource } = {}) {
+const DEVAIM_SKILL_NAMES = ['investigation-fundamentals', 'dri-fundamentals', 'feature-fundamentals', 'fresh-review'];
+const DEVAIM_SKILL_IDS = ['bug-investigation-fundamentals', 'dri-dri-fundamentals', 'feature-feature-fundamentals', 'feature-fresh-review'];
+
+function setUpCoreSkills({
+  repositorySkills = [] as string[],
+  githubFolders = createGithubCli() as GithubFolderSource,
+  bundledSkillNames = ['fresh-review'],
+} = {}) {
   const directory = createTemporaryDirectory();
   const repoPath = path.join(directory, 'platform');
   for (const skillName of repositorySkills) writeFile(path.join(repoPath, '.claude', 'skills', skillName, 'SKILL.md'), `# ${skillName}`);
   return {
     skillsDirectory: path.join(directory, 'skills'),
     dependencies: {
-      ...createTestSkillFinder(directory, { bundledSkillNames: ['fresh-review'] }),
+      ...createTestSkillFinder(directory, { bundledSkillNames }),
       settings: createTestSettings(directory, { repoPath }),
       skillSyncs: createTestCollection<SkillSync>(directory, 'skill-sync'),
       githubFolders,
       system: createSystemGateway(),
+    },
+  };
+}
+
+function createRecordingGithubFolders(): GithubFolderSource & { calls: string[] } {
+  const calls: string[] = [];
+  return {
+    calls,
+    fetchFolderCommit: ({ repo, folder }) => {
+      calls.push(`commit ${repo} ${folder}`);
+      return Promise.reject(new Error('GitHub is not reachable in this test.'));
+    },
+    downloadFolder: ({ repo, folder }) => {
+      calls.push(`download ${repo} ${folder}`);
+      return Promise.reject(new Error('GitHub is not reachable in this test.'));
     },
   };
 }
@@ -54,7 +76,7 @@ function useFakeSkillCommit(commit: string): void {
 }
 
 describe('listCoreSkills', () => {
-  it('lists the built-in skills, found in the main clone, the synced folders or the copies shipped with devaim', () => {
+  it('lists the built-in skills, found in the main clone or in the copies shipped with devaim', () => {
     const { dependencies } = setUpCoreSkills({ repositorySkills: ['investigate-bug', 'functional-review'] });
 
     const skills = listCoreSkills(dependencies);
@@ -138,28 +160,37 @@ describe('addCoreSkill', () => {
 });
 
 describe('syncCoreSkills', () => {
-  it('downloads the fundamentals of devaim from its repository', async () => {
-    const { dependencies } = setUpCoreSkills();
-
-    const skills = await syncCoreSkills(dependencies);
-
-    assert.deepEqual(
-      skills.filter(({ name }) => name.endsWith('-fundamentals')).map(({ name, isFound }) => `${name} ${isFound}`),
-      ['investigation-fundamentals true', 'dri-fundamentals true', 'feature-fundamentals true'],
-    );
-  });
-
-  it('downloads fresh-review of devaim from its repository, with the file next to its SKILL.md', async () => {
-    const { dependencies, skillsDirectory } = setUpCoreSkills();
+  it('finds the skills of devaim in the copy shipped with the app, without asking GitHub', async () => {
+    const githubFolders = createRecordingGithubFolders();
+    const { dependencies } = setUpCoreSkills({ githubFolders, bundledSkillNames: DEVAIM_SKILL_NAMES });
 
     const skills = await syncCoreSkills(dependencies);
 
     assert.deepEqual(
       {
-        isFound: skills.find(({ name }) => name === 'fresh-review')?.isFound,
-        hasScore: fs.existsSync(path.join(skillsDirectory, 'feature-fresh-review', 'accessibility-score.md')),
+        skills: skills.filter(({ source }) => source.kind === 'app').map(({ id, isFound, sync }) => ({ id, isFound, sync })),
+        githubCalls: githubFolders.calls,
       },
-      { isFound: true, hasScore: true },
+      { skills: DEVAIM_SKILL_IDS.map((id) => ({ id, isFound: true, sync: null })), githubCalls: [] },
+    );
+  });
+
+  it('forgets the sync records of the skills of devaim, and keeps their files for the briefs of older projects', async () => {
+    const { dependencies, skillsDirectory } = setUpCoreSkills({ bundledSkillNames: DEVAIM_SKILL_NAMES });
+    const syncedFile = path.join(skillsDirectory, 'bug-investigation-fundamentals', 'SKILL.md');
+    writeFile(syncedFile, '# investigation-fundamentals');
+    dependencies.skillSyncs.insert({
+      id: 'bug-investigation-fundamentals',
+      commit: FIRST_COMMIT,
+      checkedAt: '2026-12-18T10:00:00.000Z',
+      errorMessage: null,
+    });
+
+    await syncCoreSkills(dependencies);
+
+    assert.deepEqual(
+      { hasRecord: dependencies.skillSyncs.has('bug-investigation-fundamentals'), hasFile: fs.existsSync(syncedFile) },
+      { hasRecord: false, hasFile: true },
     );
   });
 
@@ -281,14 +312,18 @@ describe('setCoreSkillEnabled', () => {
     );
   });
 
-  it('downloads a built-in GitHub skill when it is turned back on', async () => {
-    const { dependencies } = setUpCoreSkills();
+  it('turns a skill of devaim back on from the copy shipped with the app, without asking GitHub', async () => {
+    const githubFolders = createRecordingGithubFolders();
+    const { dependencies } = setUpCoreSkills({ githubFolders, bundledSkillNames: DEVAIM_SKILL_NAMES });
     await setCoreSkillEnabled(dependencies, 'dri-dri-fundamentals', false);
 
     const skills = await setCoreSkillEnabled(dependencies, 'dri-dri-fundamentals', true);
 
     const fundamentals = skills.find(({ id }) => id === 'dri-dri-fundamentals');
-    assert.deepEqual({ isEnabled: fundamentals?.isEnabled, isFound: fundamentals?.isFound }, { isEnabled: true, isFound: true });
+    assert.deepEqual(
+      { isEnabled: fundamentals?.isEnabled, isFound: fundamentals?.isFound, githubCalls: githubFolders.calls },
+      { isEnabled: true, isFound: true, githubCalls: [] },
+    );
   });
 
   it('refuses a skill the user added, which can be removed instead', async () => {

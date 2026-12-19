@@ -1,9 +1,11 @@
 import type { ProjectType } from './projects.ts';
 
+// 'app' is the source of devaim's own skills, read from the copy shipped with the app. The user cannot add one.
 export type SkillSource =
   | { kind: 'repository'; path: string }
   | { kind: 'github'; repo: string; ref: string; path: string }
-  | { kind: 'plugin' };
+  | { kind: 'plugin' }
+  | { kind: 'app' };
 
 export type SkillUsage = 'brief' | 'review';
 

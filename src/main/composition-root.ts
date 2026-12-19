@@ -136,7 +136,7 @@ export function createDependencies({
     }),
     syncedSkillFolders: createSyncedSkillFolders({ directory: () => userDataPath('skills') }),
     githubFolders: github,
-    bundledSkills: createBundledSkills({ appPath: () => app.getAppPath() }),
+    bundledSkills: createBundledSkills({ appPath: () => app.getAppPath(), copyDirectory: () => userDataPath('shipped-skills') }),
     pluginSkills: claude,
     releases: github,
     updateChecks: createUpdateCheckStore({ filePath: () => userDataPath('update-check.json') }),

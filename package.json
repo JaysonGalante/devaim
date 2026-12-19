@@ -26,7 +26,6 @@
     "wiki:build": "node scripts/build-wiki.ts",
     "review:functional": "node scripts/functional-review/run.ts",
     "prepare": "node scripts/install-git-hooks.mjs",
-    "skills:mirror": "node scripts/mirror-skills/run.ts",
     "dist:linux": "npm run build && electron-builder --linux AppImage deb --x64"
   },
   "dependencies": {
@@ -103,7 +102,6 @@
       "!out/**/*.map",
       "docs/help/images/**/*",
       "skills/**/*",
-      "!skills/mirrored/**",
       "package.json",
       "!node_modules/@opencode/cli/bin/**",
       "!node_modules/@opencode/cli-linux-x64-baseline/**",

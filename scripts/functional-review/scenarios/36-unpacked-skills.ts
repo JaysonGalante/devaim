@@ -3,14 +3,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { DevaimSession } from '#e2e-support/launch-devaim.ts';
 import { openSettingsSection } from '#e2e-support/settings-steps.ts';
-import { buildUnpackedAppPath } from '#main/shared/infrastructure/unpacked-app-path.ts';
+import { BUILT_IN_SKILLS } from '#main/skills/domain/core-skills.ts';
 import { createBundledSkills } from '#main/skills/infrastructure/bundled-skills.ts';
 import type { ReviewScenario } from '../review-kit.ts';
 
 const ROOT_DIRECTORY = path.join(import.meta.dirname, '..', '..', '..');
 const PACKAGED_APP_PATH = path.join(ROOT_DIRECTORY, 'release', 'mac-arm64', 'devaim.app', 'Contents', 'Resources', 'app.asar');
 const PACKAGING_LOG = path.join(ROOT_DIRECTORY, 'review-output', '36-unpacked-skills', 'packaging.log');
-const FUNDAMENTALS = ['investigation-fundamentals', 'feature-fundamentals', 'dri-fundamentals'];
+const SHIPPED_SKILLS = [...new Set(BUILT_IN_SKILLS.map(({ name }) => name))];
 
 export const scenario: ReviewScenario = {
   issue: 36,
@@ -25,15 +25,18 @@ export const scenario: ReviewScenario = {
   cases: [
     {
       name: 'The fallback gives the agent a path it can read',
-      steps: 'Package the app, then ask devaim for the copy shipped with the app of each fundamentals skill, and read its `SKILL.md`.',
+      steps: 'Package the app, then ask devaim for the copy shipped with the app of each built-in skill, and read its `SKILL.md`.',
       expected: 'devaim finds each copy under `app.asar.unpacked`, and each file reads.',
       isIssueTest: true,
       async run() {
         const log = fs.openSync(PACKAGING_LOG, 'w');
         execFileSync('npx', ['electron-builder', '--mac', 'dir', '--arm64'], { cwd: ROOT_DIRECTORY, stdio: ['ignore', log, log] });
         fs.closeSync(log);
-        const bundledSkills = createBundledSkills({ appPath: () => PACKAGED_APP_PATH });
-        for (const name of FUNDAMENTALS) {
+        const bundledSkills = createBundledSkills({
+          appPath: () => PACKAGED_APP_PATH,
+          copyDirectory: () => path.join(path.dirname(PACKAGING_LOG), 'shipped-skills'),
+        });
+        for (const name of SHIPPED_SKILLS) {
           const skillPath = bundledSkills.findBundledSkillPath(name);
           if (!skillPath) throw new Error(`devaim finds no readable copy of ${name} in the packaged app.`);
           if (!skillPath.includes('app.asar.unpacked')) throw new Error(`${skillPath} is inside the archive.`);
@@ -55,16 +58,6 @@ export const scenario: ReviewScenario = {
           throw error;
         }
         throw new Error('The file inside app.asar could be read.');
-      },
-    },
-    {
-      name: 'The mirrored skills stay out of the app',
-      steps: 'Look for `skills/mirrored` in the unpacked folder.',
-      expected: 'It is not there.',
-      async run() {
-        if (fs.existsSync(path.join(buildUnpackedAppPath(PACKAGED_APP_PATH), 'skills', 'mirrored'))) {
-          throw new Error('The app ships skills/mirrored.');
-        }
       },
     },
   ],

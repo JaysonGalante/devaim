@@ -115,9 +115,9 @@ export function createSkillsSection({ projectTypes }: { projectTypes: ProjectTyp
             skill.isBuiltIn ? buildPill(text('settings.skills.builtIn'), 'neutral') : null,
           ),
           projectType === 'feature' ? h('span', { class: 'field-hint' }, text(USAGE_HINTS[skill.usage])) : null,
-          h('span', { class: 'field-hint' }, describeSource(skill.source)),
+          h('span', { class: 'field-hint' }, describeSource(skill)),
           skill.isEnabled && !skill.isFound ? buildNotFoundHint(skill.source) : null,
-          skill.isEnabled && skill.sync ? buildSyncLines(skill, skill.sync) : null,
+          skill.isEnabled && skill.sync ? buildSyncLines(skill.sync) : null,
         ),
         skill.isEnabled ? buildFoundPill(skill) : null,
         h('span', { class: 'skill-action' }, skill.isBuiltIn ? buildEnabledSwitch(skill) : buildRemoveButton(skill, index)),
@@ -276,13 +276,16 @@ function buildFoundPill(skill: CoreSkillView): HTMLSpanElement {
   return skill.isFound ? buildPill(text('settings.skills.found'), 'success') : buildPill(text('settings.skills.notFound'), 'warning');
 }
 
-function describeSource(source: SkillSource): Text {
+function describeSource({ source, isBuiltIn }: CoreSkillView): Text {
+  if (source.kind === 'app') return text('settings.skills.appSource');
   if (source.kind === 'github') {
     return source.ref
       ? text('settings.skills.githubSource', { repo: source.repo, ref: source.ref, folder: source.path })
       : text('settings.skills.githubSourceDefaultBranch', { repo: source.repo, folder: source.path });
   }
-  if (source.kind === 'repository') return text('settings.skills.repositorySource', { folder: source.path });
+  if (source.kind === 'repository') {
+    return text(isBuiltIn ? 'settings.skills.repositorySourceOrDevaim' : 'settings.skills.repositorySource', { folder: source.path });
+  }
   return text('settings.skills.pluginSource');
 }
 
@@ -292,7 +295,7 @@ function buildNotFoundHint(source: SkillSource): HTMLElement | null {
   return null;
 }
 
-function buildSyncLines(skill: CoreSkillView, sync: SkillSync): HTMLElement[] {
+function buildSyncLines(sync: SkillSync): HTMLElement[] {
   const time = formatRelativeTime(sync.checkedAt);
   const checkLine = h(
     'span',
@@ -304,9 +307,7 @@ function buildSyncLines(skill: CoreSkillView, sync: SkillSync): HTMLElement[] {
   if (!sync.errorMessage) return [checkLine];
   const message = decodeErrorMessage(sync.errorMessage);
   const errorLine = h('span', { class: 'form-error' }, text('settings.skills.lastCheckFailed', { message }));
-  const fallbackLine =
-    skill.isBuiltIn && skill.isFound && !sync.commit ? h('span', { class: 'field-hint' }, text('settings.skills.bundledCopy')) : null;
-  return fallbackLine ? [checkLine, errorLine, fallbackLine] : [checkLine, errorLine];
+  return [checkLine, errorLine];
 }
 
 function describeSyncResult(skills: CoreSkillView[]): Text {

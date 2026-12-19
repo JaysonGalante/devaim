@@ -111,11 +111,17 @@ devaim gives the agents a few core skills. Each one is used **for the brief**, w
 | Feature implementation | `feature-fundamentals`                          | `functional-review`, `accessibility-check`, `ui-regression-hunt` and `fresh-review` |
 | Free project           | None                                            | None                                                                                |
 
-devaim's own skills are the three **fundamentals**, methods learned on past investigations, features and DRI work, and `fresh-review`, a review of the pull request by agents that never saw the work: a junior and a senior engineer, plus a product designer, an architect and a PM when the change needs them. They live in the `skills/` folder of the devaim repository. devaim ships a copy of them, then keeps them up to date like any GitHub skill. If your `gh` account cannot read the repository, devaim keeps using its copy.
+devaim ships a copy of each built-in skill, and the copies change when devaim updates:
+
+- The three **fundamentals** are methods learned on past investigations, features and DRI work.
+- `fresh-review` reviews the pull request with agents that never saw the work: a junior and a senior engineer, plus a product designer, an architect and a PM when the change needs them.
+- `investigate-bug`, `functional-review`, `accessibility-check` and `ui-regression-hunt` are methods for any repository and any model: when a tool such as a browser is missing, they say what they could not check. When the project's repository has its own copy in `.claude/skills/<name>`, devaim uses that one instead.
+
+**Settings → Skills** shows **Comes with devaim** for the fundamentals and `fresh-review`.
 
 A built-in skill cannot be removed: turn it off with its switch, and back on at any time. A turned-off skill stays in the list and leaves the briefs and the **Review** tab. The skills you add have **Remove** instead.
 
-A skill comes from one of three places:
+A skill you add comes from one of three places:
 
 - **The project's repository**: a folder of the project's worktree, `.claude/skills/<name>` by default.
 - **A GitHub repository**: a folder of any repository your `gh` account can read. devaim downloads it, and checks it at start and every 6 hours: when the folder changes, devaim downloads it again. **Sync now** checks at once.

@@ -9,6 +9,7 @@ import { migrateLegacyClaudeMemories } from './memories/application/migrate-clau
 import { startTaskScheduler, stopTasksOnQuit } from './scheduling/application/scheduled-tasks.ts';
 import { buildTaskView } from './scheduling/domain/scheduled-task.ts';
 import { applyThemeSource, computeWindowBackgroundColor } from './settings/infrastructure/window-theme.ts';
+import type { BundledSkills } from './skills/application/ports.ts';
 import { startCoreSkillSync } from './skills/application/sync-core-skills.ts';
 import { buildPreloadPath, buildRendererEntry } from './shared/infrastructure/app-entry-paths.ts';
 import { isWebUrl } from './shared/infrastructure/external-url.ts';
@@ -31,6 +32,7 @@ Promise.all([app.whenReady(), waitForStartRelease()]).then(() => {
   applyThemeSource(settings.fetchTheme());
   const window = createMainWindow();
   const dependencies = createDependencies({ window, settings, opencodeBinaryPath: resolveOpencodeBinary() });
+  copyShippedSkills(dependencies.bundledSkills);
   migrateLegacyModelIds(dependencies);
   migrateLegacyClaudeMemories(dependencies);
   clearStaleVariants(dependencies)
@@ -115,4 +117,13 @@ function createMainWindow(): BrowserWindow {
 function resolveOpencodeBinary(): string {
   if (process.env.DEVAIM_OPENCODE_BIN) return process.env.DEVAIM_OPENCODE_BIN;
   return buildOpencodeBinaryPath({ appDirectory: buildUnpackedAppPath(app.getAppPath()), platform: process.platform, arch: process.arch });
+}
+
+// Briefs name the copy, whose path survives a restart. Without it, devaim keeps naming the skills inside the app.
+function copyShippedSkills(bundledSkills: BundledSkills): void {
+  try {
+    bundledSkills.copyShippedSkills();
+  } catch (error) {
+    console.warn(`Could not copy the skills shipped with devaim: ${(error as Error).message}`);
+  }
 }

@@ -72,6 +72,79 @@ describe('findProjectSkills', () => {
     },
   );
 
+  itParam(
+    'finds ${value.label}',
+    [
+      {
+        label: "the project's own copy of a built-in repository skill, before the copy shipped with devaim",
+        writtenFile: 'worktree/.claude/skills/functional-review/SKILL.md',
+        bundledSkillNames: ['functional-review'],
+        expectedPath: 'worktree/.claude/skills/functional-review/SKILL.md',
+      },
+      {
+        label: 'the copy shipped with devaim of a built-in repository skill that the worktree does not hold',
+        writtenFile: null,
+        bundledSkillNames: ['functional-review'],
+        expectedPath: 'bundled-app/skills/functional-review/SKILL.md',
+      },
+      {
+        label: 'no path for a built-in repository skill that neither the worktree nor devaim holds',
+        writtenFile: null,
+        bundledSkillNames: [],
+        expectedPath: null,
+      },
+    ],
+    ({ writtenFile, bundledSkillNames, expectedPath }) => {
+      const directory = createTemporaryDirectory();
+      if (writtenFile) {
+        fs.mkdirSync(path.dirname(path.join(directory, writtenFile)), { recursive: true });
+        fs.writeFileSync(path.join(directory, writtenFile), '# Skill');
+      }
+      const skillFinder = createTestSkillFinder(directory, { bundledSkillNames });
+      const project = generateProject({ type: 'feature', worktreePath: path.join(directory, 'worktree') });
+
+      const skills = findProjectSkills({ ...skillFinder, system: createSystemGateway() }, project, 'review');
+
+      assert.equal(
+        skills.find(({ skill }) => skill.name === 'functional-review')?.skillPath,
+        expectedPath && path.join(directory, expectedPath),
+      );
+    },
+  );
+
+  it('never gives an added skill the copy that devaim ships of a built-in skill with the same name', () => {
+    const directory = createTemporaryDirectory();
+    const skillFinder = createTestSkillFinder(directory, { bundledSkillNames: ['spec-review'] });
+    skillFinder.coreSkills.saveAddedSkills('feature', [
+      buildAddedReview('spec-review', { kind: 'repository', path: '.claude/skills/spec-review' }),
+    ]);
+    skillFinder.coreSkills.saveDisabledSkillIds('feature', BUILT_IN_REVIEW_IDS);
+    const project = generateProject({ type: 'feature', worktreePath: path.join(directory, 'worktree') });
+
+    const skills = findProjectSkills({ ...skillFinder, system: createSystemGateway() }, project, 'review');
+
+    assert.deepEqual(
+      skills.map(({ skill: { name }, skillPath }) => [name, skillPath]),
+      [['spec-review', null]],
+    );
+  });
+
+  it('reads a skill of devaim from the copy shipped with the app, never from a copy that an older devaim synced', () => {
+    const directory = createTemporaryDirectory();
+    const skillFinder = createTestSkillFinder(directory, { bundledSkillNames: ['investigation-fundamentals'] });
+    const syncedCopy = path.join(directory, 'skills', 'bug-investigation-fundamentals', 'SKILL.md');
+    fs.mkdirSync(path.dirname(syncedCopy), { recursive: true });
+    fs.writeFileSync(syncedCopy, '# investigation-fundamentals, synced by an older devaim');
+    const project = generateProject({ type: 'bug', worktreePath: path.join(directory, 'worktree') });
+
+    const skills = findProjectSkills({ ...skillFinder, system: createSystemGateway() }, project, 'brief');
+
+    assert.equal(
+      skills.find(({ skill }) => skill.name === 'investigation-fundamentals')?.skillPath,
+      path.join(directory, 'bundled-app', 'skills', 'investigation-fundamentals', 'SKILL.md'),
+    );
+  });
+
   it('keeps to the turned-on skills of the type and use of the project', () => {
     const directory = createTemporaryDirectory();
     const skillFinder = createTestSkillFinder(directory);

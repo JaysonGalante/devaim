@@ -84,9 +84,16 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run dist:linux -- --publish never
-      - name: Install the .deb and run the end-to-end tests against it on a virtual display
+      - name: Install the .deb
+        run: sudo apt-get install -y ./release/devaim_*_amd64.deb
+      - name: Check that the .deb ships every file of the built-in skills outside the archive, where an agent can read it
         run: |
-          sudo apt-get install -y ./release/devaim_*_amd64.deb
+          for file in $(cd skills && find . -type f); do
+            test -f "/opt/devaim/resources/app.asar.unpacked/skills/$file" ||
+              { echo "The .deb does not ship skills/${file#./} in app.asar.unpacked." >&2; exit 1; }
+          done
+      - name: Run the end-to-end tests against the .deb on a virtual display
+        run: |
           xvfb-run -a env DEVAIM_E2E_EXECUTABLE=/opt/devaim/devaim \
             node --test --test-concurrency=1 --test-timeout=120000 'test/e2e/**/*.e2e.test.ts'
       - name: Check that the .deb bundles only the x64 build of OpenCode 2

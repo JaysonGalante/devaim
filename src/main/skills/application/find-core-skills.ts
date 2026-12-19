@@ -32,17 +32,24 @@ export function locateSkills(dependencies: SkillFinderDependencies, skills: Core
   return skills.map((skill) => ({ skill, skillPath: findSkillPath(dependencies, skill, repositoryPath) }));
 }
 
-function findSkillPath(
+// A built-in skill that its source does not hold, such as a repository without .claude/skills/<name>, falls back to the
+// copy shipped with devaim. The source's own copy wins when it exists.
+function findSkillPath(dependencies: SkillFinderDependencies, skill: CoreSkill, repositoryPath: string): string | null {
+  const sourceSkillPath = findSourceSkillPath(dependencies, skill, repositoryPath);
+  if (sourceSkillPath) return sourceSkillPath;
+  return skill.isBuiltIn ? dependencies.bundledSkills.findBundledSkillPath(skill.name) : null;
+}
+
+function findSourceSkillPath(
   { syncedSkillFolders, bundledSkills, pluginSkills, system }: SkillFinderDependencies,
   skill: CoreSkill,
   repositoryPath: string,
 ): string | null {
+  if (skill.source.kind === 'app') return bundledSkills.findBundledSkillPath(skill.name);
   if (skill.source.kind === 'plugin') return pluginSkills.findPluginSkillPath(skill.name);
-  if (skill.source.kind === 'repository') {
-    const skillPath = path.join(repositoryPath, skill.source.path, SKILL_FILE_NAME);
-    return system.fileExists(skillPath) ? skillPath : null;
-  }
-  const syncedSkillPath = syncedSkillFolders.buildSkillFilePath(skill.id);
-  if (system.fileExists(syncedSkillPath)) return syncedSkillPath;
-  return skill.isBuiltIn ? bundledSkills.findBundledSkillPath(skill.name) : null;
+  const skillPath =
+    skill.source.kind === 'repository'
+      ? path.join(repositoryPath, skill.source.path, SKILL_FILE_NAME)
+      : syncedSkillFolders.buildSkillFilePath(skill.id);
+  return system.fileExists(skillPath) ? skillPath : null;
 }

@@ -20,7 +20,7 @@
 
 **Les maquettes ne se chargent pas.** Vérifiez votre jeton Figma dans **Paramètres → Comptes**, et que votre compte Figma peut ouvrir le fichier.
 
-**Une revue n'est pas disponible.** Son skill est introuvable. **Paramètres → Skills** montre où devaim le cherche : les skills du dépôt viennent avec le dépôt, les skills de devaim (les fundamentals et la revue à froid) viennent avec l'application quand GitHub est injoignable, et un skill GitHub affiche sa dernière vérification.
+**Une revue n'est pas disponible.** Son skill est introuvable. **Paramètres → Skills** montre où devaim le cherche : un skill intégré est livré avec devaim, un skill du dépôt vient avec le dépôt, et un skill GitHub affiche sa dernière vérification. Si un skill intégré affiche **Introuvable**, réinstallez devaim.
 
 **L'agent ne peut pas ouvrir de navigateur.** Ajoutez un connecteur de navigateur dans **Paramètres → Connecteurs**, puis redémarrez l'agent. Le premier démarrage télécharge le connecteur : cela prend une minute.
 

@@ -9,9 +9,9 @@ import type { ReviewScenario } from '../review-kit.ts';
 const BUG_ISSUE = { number: 101, title: 'CSV invite ignores the new users limit' };
 const FEATURE_ISSUE = { number: 103, title: 'Bulk unlock of path steps' };
 const FUNDAMENTALS = [
-  { typeLabel: 'Bug investigation', name: 'investigation-fundamentals', skillId: 'bug-investigation-fundamentals' },
-  { typeLabel: 'DRI project', name: 'dri-fundamentals', skillId: 'dri-dri-fundamentals' },
-  { typeLabel: 'Feature implementation', name: 'feature-fundamentals', skillId: 'feature-feature-fundamentals' },
+  { typeLabel: 'Bug investigation', name: 'investigation-fundamentals' },
+  { typeLabel: 'DRI project', name: 'dri-fundamentals' },
+  { typeLabel: 'Feature implementation', name: 'feature-fundamentals' },
 ];
 
 export const scenario: ReviewScenario = {
@@ -19,24 +19,24 @@ export const scenario: ReviewScenario = {
   title: 'Built-in skills can be turned off, not removed, and devaim ships its fundamentals',
   setup: [
     'devaim starts on demo data. The demo repository holds the four repository skills.',
-    'GitHub is the `gh` test double. It serves the `skills/` folder of `JaysonGalante/devaim` from this commit of the repository, so the fundamentals are the real files.',
+    'devaim runs from this commit of the repository, so the copies it ships of its own skills are the files of `skills/`.',
   ],
   notes: [],
   launch: {},
   accessibility: { label: 'Settings → Skills', open: openSkills, selector: '.settings-section' },
   cases: [
     {
-      name: 'The fundamentals are built in and synced from the devaim repository',
+      name: 'The fundamentals are built in and come with devaim',
       steps: 'Open **Settings → Skills**.',
       expected:
-        'Each type starts with its fundamentals skill, marked **Built-in**, **Found**, and synced from `JaysonGalante/devaim`. Every built-in skill has a switch, turned on, and no **Remove**.',
+        'Each type starts with its fundamentals skill, marked **Built-in**, **Found**, and **Comes with devaim**. Every built-in skill has a switch, turned on, and no **Remove**.',
       isIssueTest: true,
       async run({ devaim, capture }) {
         await openSkills(devaim);
         for (const { typeLabel, name } of FUNDAMENTALS) {
           const row = findSkillRow(devaim.page, typeLabel, name);
           await row.getByText('Found', { exact: true }).waitFor();
-          await row.getByText(`GitHub: JaysonGalante/devaim, default branch, skills/${name}`).waitFor();
+          await row.getByText('Comes with devaim', { exact: true }).waitFor();
         }
         const builtInRows = await readBuiltInRows(devaim.page);
         const wrongRows = builtInRows.filter((row) => row !== 'built-in: switch on, no Remove');
@@ -46,17 +46,17 @@ export const scenario: ReviewScenario = {
     },
     {
       name: 'The fundamentals hold methods, with no internal name',
-      steps: 'Read the synced `SKILL.md` of each fundamentals skill.',
+      steps: 'Read the `SKILL.md` of each fundamentals skill in the copy that devaim makes of its skills, in its user data folder.',
       expected:
         'Each one is the file of the repository, with its name and description, and names no customer, person, ticket or internal system.',
       isIssueTest: true,
       async run({ devaim }) {
-        for (const { name, skillId } of FUNDAMENTALS) {
-          const syncedSkill = fs.readFileSync(path.join(devaim.rootPath, 'user-data', 'skills', skillId, 'SKILL.md'), 'utf8');
+        for (const { name } of FUNDAMENTALS) {
+          const shippedSkill = fs.readFileSync(path.join(devaim.rootPath, 'user-data', 'shipped-skills', name, 'SKILL.md'), 'utf8');
           const repositorySkill = fs.readFileSync(path.join(process.cwd(), 'skills', name, 'SKILL.md'), 'utf8');
-          if (syncedSkill !== repositorySkill) throw new Error(`The synced ${name} differs from the repository.`);
-          if (!syncedSkill.startsWith(`---\nname: ${name}\ndescription: `)) throw new Error(`${name} has no name and description.`);
-          const internalName = syncedSkill.match(/360|snowflake|datadog|mongo|#\d+/i);
+          if (shippedSkill !== repositorySkill) throw new Error(`The shipped ${name} differs from the repository.`);
+          if (!shippedSkill.startsWith(`---\nname: ${name}\ndescription: `)) throw new Error(`${name} has no name and description.`);
+          const internalName = shippedSkill.match(/360|snowflake|datadog|mongo|#\d+/i);
           if (internalName) throw new Error(`${name} names ${internalName[0]}.`);
         }
       },
@@ -79,7 +79,7 @@ export const scenario: ReviewScenario = {
         await startNewProject(devaim);
         await createProjectFromAssignedIssue(devaim, { issueTitle: BUG_ISSUE.title, typeLabel: 'domain.projectTypes.bug.label' });
         const brief = readBrief(devaim, BUG_ISSUE.number);
-        if (!/- `investigation-fundamentals`: `.*\/skills\/bug-investigation-fundamentals\/SKILL\.md`/.test(brief)) {
+        if (!/- `investigation-fundamentals`: `.*\/skills\/investigation-fundamentals\/SKILL\.md`/.test(brief)) {
           throw new Error('The brief does not list investigation-fundamentals.');
         }
         if (brief.includes('investigate-bug')) throw new Error('The brief still lists investigate-bug.');

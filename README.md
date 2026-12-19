@@ -77,8 +77,8 @@ The end-to-end tests and the screenshots run the app against a demo repository, 
 devaim is an Electron app in TypeScript, organized by domain.
 
 ```text
-skills/                devaim's own built-in skills, shipped in the app and synced from GitHub;
-                       released apps read these folders: add folders, never rename or move them
+skills/                the built-in skills, shipped in the app; older releases still sync
+                       some of these folders from GitHub: add folders, never rename or move them
 src/
   shared/              code used by the main process and the window
     contract/          the typed IPC contract: one interface per call, event and payload
@@ -307,15 +307,17 @@ Once the Automerge workflow merges it, it starts **Publish release**. That workf
 - Run **Release** by hand from the Actions tab to release now, or with **dry_run** to see the next version and its notes.
 - **Publish release** run by hand keeps **dry_run** on by default: it builds the installers of `main` and keeps them on the run. With **dry_run** off, it publishes the version of `main`, and rebuilds a version already tagged from its tag.
 
-## Mirrored skills
+## Skills of devaim
 
-`skills/mirrored/` keeps a copy of the built-in skills that live in other repositories, so this repository holds every skill devaim uses. `skills/mirrored/mirrored-skills.json` gives the origin of each one (repository, branch, folder) and the commit last copied.
+`skills/` holds the eight built-in skills, one folder each, and the app ships them in `app.asar.unpacked/skills/`, where an agent can read them.
 
-- devaim does not read these copies and does not ship them. It reads the platform skills from the project's repository, where their scripts and companion files are.
-- Every day, the **Mirror skills** workflow runs `npm run skills:mirror` and opens a pull request with the `automerge` label when a skill changed in its origin. It reads the origins with the `SKILLS_READ_TOKEN` secret, or `SKILLS_SYNC_TOKEN` when there is none, and pushes and opens the pull request with `SKILLS_SYNC_TOKEN`, so that CI runs on it.
-- The copies keep the bytes of their origin, so Prettier skips them.
+- The three fundamentals and `fresh-review` come with devaim: it reads them from the copy it ships, and they change when the app updates. devaim no longer syncs them from GitHub.
+- At each start, devaim copies every shipped skill to `shipped-skills/` in its user data folder, and briefs and reviews name that copy: the path inside the app changes at each launch of the AppImage, or of a macOS app run from where it was downloaded.
+- `investigate-bug`, `functional-review`, `accessibility-check` and `ui-regression-hunt` come from the project's repository, `.claude/skills/<name>`, when it holds them. Otherwise devaim uses the copy it ships, a generic version written for any repository.
+- When a skill improves in another repository, a backlog issue says what to bring into the copy of devaim.
+- `src/main/skills/domain/bundled-skills.unit.test.ts` checks every skill of `skills/`: the [Agent Skills](https://agentskills.io/specification) format that OpenCode, Claude Code and other agents read, no internal name, no text that only one agent understands (an MCP tool name, a slash command), every file named in `SKILL.md`, and a word budget. A shipped skill names what it needs, such as "the browser tool that you have", says what to do without it, and leaves where to write its report to the brief or the review prompt of devaim.
 
-Some copies come from private company repositories, and they stay in the git history and in the diffs of the mirror pull requests. So does `skills/fresh-review`, which devaim ships but which was adapted from one of them. To go public, publish a new repository from a history without them (`git filter-repo --path skills/mirrored --path skills/fresh-review --invert-paths`), after removing `skills/mirrored/`, `skills/fresh-review/` (or replacing it with a public rewrite), `scripts/mirror-skills/`, the `skills:mirror` script, the `skills/mirrored` lines of `.prettierignore` and `package.json`, and `.github/workflows/mirror-skills.yml`.
+The history of this repository holds copies of skills from private company repositories: `skills/mirrored/`, removed since, and `skills/fresh-review`, which was adapted from one of them. To go public, publish a new repository from a history without them (`git filter-repo --path skills/mirrored --path skills/fresh-review --invert-paths`), after replacing `skills/fresh-review/` with a public rewrite.
 
 ## Security
 

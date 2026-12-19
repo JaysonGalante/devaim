@@ -22,6 +22,8 @@ export interface GithubFolderSource {
 }
 
 export interface BundledSkills {
+  // Copies the skills shipped with the app to a folder whose path does not change from one launch to the next.
+  copyShippedSkills(): void;
   findBundledSkillPath(skillName: string): string | null;
 }
 

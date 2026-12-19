@@ -1,5 +1,4 @@
 import { isProjectType } from '#main/projects/domain/project-types.ts';
-import { DEVAIM_REPOSITORY } from '#main/shared/domain/devaim-repository.ts';
 import type { CoreSkill, CoreSkillDraft, ProjectType, SkillSource, SkillUsage } from '#shared/contract';
 import { UserFacingError } from '#shared/errors.ts';
 
@@ -10,14 +9,16 @@ export const SKILL_NAME_PATTERN = '[a-z0-9]+(?:-[a-z0-9]+)*';
 const SKILL_NAME = new RegExp(`^${SKILL_NAME_PATTERN}$`);
 const GITHUB_REPO = /^[\w.-]+\/[\w.-]+$/;
 const GIT_REF = /^[\w./-]*$/;
+// The sources a user can give an added skill. devaim's own skills are the only ones with the source 'app'.
 const SOURCE_KINDS: Array<SkillSource['kind']> = ['repository', 'github', 'plugin'];
+const DEVAIM_SKILL_SOURCE: SkillSource = { kind: 'app' };
 const USAGES: SkillUsage[] = ['brief', 'review'];
 
 export const BUILT_IN_SKILLS: CoreSkill[] = [
-  buildBuiltInSkill('bug', 'investigation-fundamentals', buildDevaimSkillSource('investigation-fundamentals'), 'brief'),
+  buildBuiltInSkill('bug', 'investigation-fundamentals', DEVAIM_SKILL_SOURCE, 'brief'),
   buildBuiltInSkill('bug', 'investigate-bug', { kind: 'repository', path: buildRepositorySkillPath('investigate-bug') }, 'brief'),
-  buildBuiltInSkill('dri', 'dri-fundamentals', buildDevaimSkillSource('dri-fundamentals'), 'brief'),
-  buildBuiltInSkill('feature', 'feature-fundamentals', buildDevaimSkillSource('feature-fundamentals'), 'brief'),
+  buildBuiltInSkill('dri', 'dri-fundamentals', DEVAIM_SKILL_SOURCE, 'brief'),
+  buildBuiltInSkill('feature', 'feature-fundamentals', DEVAIM_SKILL_SOURCE, 'brief'),
   buildBuiltInSkill('feature', 'functional-review', { kind: 'repository', path: buildRepositorySkillPath('functional-review') }, 'review'),
   buildBuiltInSkill(
     'feature',
@@ -25,7 +26,7 @@ export const BUILT_IN_SKILLS: CoreSkill[] = [
     { kind: 'repository', path: buildRepositorySkillPath('accessibility-check') },
     'review',
   ),
-  buildBuiltInSkill('feature', 'fresh-review', buildDevaimSkillSource('fresh-review'), 'review'),
+  buildBuiltInSkill('feature', 'fresh-review', DEVAIM_SKILL_SOURCE, 'review'),
   buildBuiltInSkill(
     'feature',
     'ui-regression-hunt',
@@ -73,10 +74,6 @@ function buildBuiltInSkill(projectType: ProjectType, name: string, source: Skill
   return { id: buildCoreSkillId({ projectType, name }), projectType, name, source, usage, isBuiltIn: true, isEnabled: true };
 }
 
-function buildDevaimSkillSource(name: string): SkillSource {
-  return { kind: 'github', repo: DEVAIM_REPOSITORY, ref: '', path: `skills/${name}` };
-}
-
 function buildCoreSkillId({ projectType, name }: Pick<CoreSkillDraft, 'projectType' | 'name'>): string {
   return `${projectType}-${name}`;
 }
@@ -95,7 +92,7 @@ function trimFolder(folder: string): string {
 }
 
 function assertSkillSource(source: SkillSource): void {
-  if (source.kind === 'plugin') return;
+  if (source.kind === 'plugin' || source.kind === 'app') return;
   if (!isRelativeFolder(source.path)) {
     throw new UserFacingError('errors.skills.invalidFolder');
   }

@@ -17,6 +17,30 @@ describe('buildReviewPrompt', () => {
     );
   });
 
+  itParam(
+    'tells a review where the issue is ${value.label}',
+    [
+      {
+        label: 'when the project has one',
+        issue: { source: 'github', key: 'acme/demo#7', number: 7, title: 'Rename a list', url: 'https://github.com/acme/demo/issues/7' },
+        isTold: true,
+      },
+      {
+        label: 'only when the project has one, not for a project made from a title',
+        issue: { source: 'none', key: '', number: null, title: 'Tidy the lists', url: '' },
+        isTold: false,
+      },
+    ] as const,
+    ({ issue, isTold }) => {
+      const review = buildReview('functional-review');
+      const project = generateProject({ issue });
+
+      const prompt = buildReviewPrompt(review, { project, baseBranch: 'dev', skillPath: '/skills/functional-review/SKILL.md' });
+
+      assert.equal(prompt.includes('The issue is in .devaim/issue.md.'), isTold);
+    },
+  );
+
   it('asks a review to write its report in its own file', () => {
     const review = buildReview('fresh-review');
     const project = generateProject();

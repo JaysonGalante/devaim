@@ -14,9 +14,11 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 - devaim reads every comment of a Trello card, not only the latest 100.
 - **Refresh from source** renames the project when its issue or card was renamed: the sidebar, the workspace heading, the notifications and the brief of the agent take the new title. The branch and the folder keep their names.
 - In **Settings → History**, when a session cannot be deleted, the sessions stay listed and the reason shows above them; the error used to replace the list until you refreshed it.
+- devaim's own skills (the three fundamentals and `fresh-review`) come with the app and change when it updates. devaim no longer syncs them from GitHub, and **Settings → Skills** shows them as **Comes with devaim**. Skills you add from GitHub keep syncing.
 
 ### Fixed
 
+- `investigate-bug`, `functional-review`, `accessibility-check` and `ui-regression-hunt` no longer show **Not found** in a repository that has no copy of its own: devaim now ships a generic version of each, written for any repository and any model. A copy in the project's `.claude/skills` still wins.
 - The facts at the top of the **Issue** tab show one per line, instead of running together into one line.
 - In **Settings → Notifications**, when a switch cannot be saved, it now turns back and the section says why; it used to stay where you put it, with no message. Turning a second switch before the first is saved no longer loses the first.
 - In **Settings → Import**, the Import button stays off until you check an item; when Claude Code held nothing devaim could import, it used to ask to import 0 items and show an empty "Import done" card.
