@@ -1,6 +1,18 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { parseGithubRemoteRepo } from './github-cli.ts';
+import { parseGithubRemoteRepo, parseKnownJsonFields } from './github-cli.ts';
+
+describe('parseKnownJsonFields', () => {
+  it('reads the fields that gh lists when it refuses an unknown one', () => {
+    const message = 'Unknown JSON field: "issueType"\nAvailable fields:\n  assignees\n  author\n  body\n  url';
+
+    assert.deepEqual(parseKnownJsonFields(message), new Set(['assignees', 'author', 'body', 'url']));
+  });
+
+  it('reads nothing from another gh error', () => {
+    assert.equal(parseKnownJsonFields('GraphQL: Could not resolve to an issue or pull request with the number of 999.'), null);
+  });
+});
 
 describe('parseGithubRemoteRepo', () => {
   it('parses HTTPS, SSH, SSH-with-port, trailing-slash, and uppercase GitHub remotes', () => {

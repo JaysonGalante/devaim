@@ -1,4 +1,4 @@
-import type { Issue } from '#shared/contract';
+import type { Issue, IssueFacts, IssueRelations, RelatedIssue, RelatedIssueList } from '#shared/contract';
 
 const ISSUE_MEDIA_DIR = 'issue-media';
 const IMAGE_EXTENSION = /\.(?:png|jpe?g|gif|webp|svg|avif|bmp)$/i;
@@ -15,14 +15,29 @@ const MIME_EXTENSIONS: Record<string, string> = {
   'image/bmp': '.bmp',
 };
 
-export interface IssueImageDownload {
+const GITHUB_ASSET_PATH = /^\/(?:user-attachments|[\w.-]+\/[\w.-]+)\/assets\//;
+const GITHUB_CONTENT_HOST = /\.githubusercontent\.com$/;
+
+// An image to download: mimeType is what the source declares, empty when only the download tells.
+export interface IssueImage {
   url: string;
+  name: string;
+  mimeType: string;
+}
+
+export interface IssueMediaFile {
   fileName: string;
   relativePath: string;
 }
 
 export function buildIssueMarkdown(issue: Issue): string {
-  const lines = [`# ${issue.title}`, '', ...buildFactLines(issue), issue.body.trim() || '_No description._'];
+  const lines = [
+    `# ${issue.title}`,
+    '',
+    ...buildFactLines(issue),
+    issue.body.trim() || '_No description._',
+    ...buildRelationLines(issue.relations),
+  ];
   const unembeddedAttachments = (issue.attachments ?? []).filter((attachment) => !isAlreadyReferenced(issue, attachment.url));
   if (unembeddedAttachments.length > 0) {
     lines.push('', '## Attachments');
@@ -38,31 +53,52 @@ export function buildIssueMarkdown(issue: Issue): string {
   return `${lines.join('\n')}\n`;
 }
 
-export function collectTrelloImageDownloads(issue: Issue): IssueImageDownload[] {
-  if (issue.source !== 'trello') return [];
-  const downloads: IssueImageDownload[] = [];
+// The images of the issue that its source hosts, which the agent cannot open without the source's credentials: the
+// image attachments and the inline images of a Trello card, the inline images that GitHub hosts. Images on other
+// hosts stay links.
+export function collectIssueImages(issue: Issue): IssueImage[] {
+  const images: IssueImage[] = [];
   const seenUrls = new Set<string>();
-  const usedNames = new Set<string>();
-
-  const register = (url: string, preferredName: string, mimeType = '') => {
+  const register = (url: string, name: string, mimeType = '') => {
     if (!/^https?:\/\//i.test(url) || seenUrls.has(url)) return;
     seenUrls.add(url);
-    const fileName = allocateUniqueFileName(preferredName, url, mimeType, usedNames);
-    downloads.push({ url, fileName, relativePath: `${ISSUE_MEDIA_DIR}/${encodeMarkdownPathSegment(fileName)}` });
+    images.push({ url, name, mimeType });
   };
 
-  for (const attachment of issue.attachments ?? []) {
-    if (attachment.isImage) register(attachment.url, attachment.name, attachment.mimeType);
-  }
-  const attachmentUrls = new Set((issue.attachments ?? []).map((attachment) => attachment.url));
-  for (const markdown of [issue.body, ...issue.comments.map((comment) => comment.body)]) {
-    for (const url of extractInlineImageUrls(markdown)) {
-      if (attachmentUrls.has(url) || isTrelloAttachmentUrl(url)) {
-        register(url, extractUrlFileName(url));
-      }
+  if (issue.source === 'trello') {
+    for (const attachment of issue.attachments ?? []) {
+      if (attachment.isImage) register(attachment.url, attachment.name, attachment.mimeType);
     }
   }
-  return downloads;
+  const attachmentUrls = new Set((issue.attachments ?? []).map((attachment) => attachment.url));
+  const isHostedBySource = (url: string) =>
+    issue.source === 'trello' ? attachmentUrls.has(url) || isTrelloAttachmentUrl(url) : issue.source === 'github' && isGithubImageUrl(url);
+  for (const markdown of [issue.body, ...issue.comments.map((comment) => comment.body)]) {
+    for (const url of extractInlineImageUrls(markdown)) {
+      if (isHostedBySource(url)) register(url, extractUrlFileName(url));
+    }
+  }
+  return images;
+}
+
+// Names each image of an issue once its download said its type, as a GitHub image URL has no extension, and the
+// Issue tab shows a local image only when its file name ends with one.
+export function createIssueMediaNamer(): (image: IssueImage) => IssueMediaFile {
+  const usedNames = new Set<string>();
+  return ({ url, name, mimeType }) => {
+    const fileName = allocateUniqueFileName(name, url, mimeType, usedNames);
+    return { fileName, relativePath: `${ISSUE_MEDIA_DIR}/${encodeMarkdownPathSegment(fileName)}` };
+  };
+}
+
+function isGithubImageUrl(rawUrl: string): boolean {
+  try {
+    const { protocol, host, hostname, pathname } = new URL(rawUrl);
+    if (protocol !== 'https:') return false;
+    return (host === 'github.com' && GITHUB_ASSET_PATH.test(pathname)) || GITHUB_CONTENT_HOST.test(hostname);
+  } catch {
+    return false;
+  }
 }
 
 export function localizeIssueMedia(issue: Issue, localPathsByUrl: ReadonlyMap<string, string>): Issue {
@@ -90,11 +126,73 @@ export function localizeIssueMedia(issue: Issue, localPathsByUrl: ReadonlyMap<st
   };
 }
 
-function buildFactLines(issue: Issue): string[] {
-  const facts = [];
-  if (issue.source !== 'none') facts.push(`Source: ${issue.url}`);
-  if (issue.labels.length > 0) facts.push(`Labels: ${issue.labels.join(', ')}`);
-  return facts.length > 0 ? [...facts, ''] : [];
+// One fact per list item: the Issue tab joins lines that follow each other into one paragraph. A description that
+// starts with a "- " list would go on with the list of facts: an empty comment, which the Issue tab hides, ends it.
+function buildFactLines({ source, url, labels, body, facts = {} }: Issue): string[] {
+  const values: Array<[label: string, value: string | undefined]> = [
+    ['Source', source === 'none' ? undefined : url],
+    ['Type', facts.type],
+    ['State', formatState(facts)],
+    ['List', facts.list],
+    ['Author', facts.author],
+    ['Assignees', formatList(facts.assignees)],
+    ['Members', formatList(facts.members)],
+    ['Milestone', facts.milestone],
+    ['Due', facts.due && (facts.due.isDone ? `${facts.due.at} (done)` : facts.due.at)],
+    ['Labels', formatList(labels)],
+    ['Created', facts.createdAt],
+    ['Updated', facts.updatedAt],
+  ];
+  const items = values.flatMap(([label, value]) => (value ? [`- ${label}: ${value}`] : []));
+  const lines = items.length > 0 && /^-(?:\s|$)/.test(body.trim()) ? [...items, '', '<!-- -->'] : items;
+  return lines.length > 0 ? [...lines, ''] : [];
+}
+
+function buildRelationLines(relations: IssueRelations | undefined): string[] {
+  if (!relations) return [];
+  const { needsNewerGh, readError, parent, subIssues, blockedBy, blocking, pullRequests } = relations;
+  const closedCount = subIssues.issues.filter((issue) => issue.state === 'closed').length;
+  const sections = [
+    ...(needsNewerGh
+      ? ['', '_devaim needs gh 2.94 or later to read the type, the parent, the sub-issues and the blocked-by and blocking issues._']
+      : []),
+    ...(readError ? ['', `_gh could not read the facts and the relations of the issue. It answered:_ \`${readError}\``] : []),
+    ...(parent ? ['', `- Parent: ${formatRelatedIssue(parent)}`] : []),
+    ...buildRelatedIssueSection('Sub-issues', subIssues, `${closedCount} of ${subIssues.totalCount} closed`),
+    ...buildRelatedIssueSection('Blocked by', blockedBy),
+    ...buildRelatedIssueSection('Blocking', blocking),
+    ...(pullRequests.length > 0
+      ? ['', '### Linked pull requests', '', ...pullRequests.map(({ reference, url }) => `- [${escapeLinkText(reference)}](${url})`)]
+      : []),
+  ];
+  return sections.length > 0 ? ['', '## Relations', ...sections] : [];
+}
+
+// A list that the source cut says how many it shows, so that the agent does not take it for the whole list.
+function buildRelatedIssueSection(title: string, { issues, totalCount }: RelatedIssueList, count?: string): string[] {
+  if (totalCount === 0) return [];
+  const isCut = issues.length < totalCount;
+  const detail = isCut ? `showing ${issues.length} of ${totalCount}` : count;
+  return ['', detail ? `### ${title} (${detail})` : `### ${title}`, '', ...issues.map((issue) => `- ${formatRelatedIssue(issue)}`)];
+}
+
+// The title links to the issue, so that each takes one line in the Issue tab, and the agent still reads the URL.
+function formatRelatedIssue({ number, title, state, url }: RelatedIssue): string {
+  return `[#${number} ${escapeLinkText(title)}](${url}) (${state})`;
+}
+
+function escapeLinkText(value: string): string {
+  return value.replace(/[\\[\]]/g, '\\$&');
+}
+
+function formatState({ state, closedReason }: IssueFacts): string | undefined {
+  if (!state) return undefined;
+  const name = state === 'closed' ? 'Closed' : 'Open';
+  return closedReason ? `${name} (${closedReason})` : name;
+}
+
+function formatList(values: string[] | undefined): string | undefined {
+  return values && values.length > 0 ? values.join(', ') : undefined;
 }
 
 function isAlreadyReferenced(issue: Issue, url: string): boolean {

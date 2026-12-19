@@ -48,7 +48,7 @@ describe('repositories', () => {
     const dialog = devaim.page.getByRole('dialog');
     await dialog.getByLabel('GitHub issue or Trello card', { exact: true }).fill('https://github.com/acme/devaim/issues/101');
     await dialog.getByRole('button', { name: 'Fetch', exact: true }).click();
-    await dialog.getByText('CSV invite ignores the new users limit', { exact: true }).waitFor();
+    await dialog.getByRole('heading', { name: 'CSV invite ignores the new users limit' }).waitFor();
     await dialog.getByRole('radio', { name: /Feature implementation/ }).check();
     const suggestedBranch = await dialog.getByLabel('Branch', { exact: true }).inputValue();
     assert.match(suggestedBranch, /^main-101-/);

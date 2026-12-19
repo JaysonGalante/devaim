@@ -4,6 +4,20 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Added
+
+- The **Issue** tab and `.devaim/issue.md`, which the agent reads first, now hold the whole issue. A GitHub issue lists its type, its state (with why it was closed), its author, its assignees, its milestone and its dates, then a **Relations** section with the parent issue, the sub-issues (with how many are closed), the issues that block it and the ones it blocks, and the linked pull requests. Reading the type, the parent, the sub-issues and the issues that block it or that it blocks needs GitHub CLI 2.94 or later: with an older `gh`, the section says so. When `gh` cannot read the facts and the relations for another reason, such as a token without access to pull requests, devaim still reads the issue as before, and the section gives the answer of `gh`. A Trello card lists its list, its members and its due date.
+- The images that GitHub hosts in an issue and its comments (`github.com/user-attachments/assets/…`) are downloaded into `.devaim/issue-media/`, as Trello's already were, so the agent and the **Issue** tab see the mockups and screenshots of a private repository. devaim sends the token of the GitHub CLI to `github.com` only; images on other sites stay links.
+
+### Changed
+
+- devaim reads every comment of a Trello card, not only the latest 100.
+- **Refresh from source** renames the project when its issue or card was renamed: the sidebar, the workspace heading, the notifications and the brief of the agent take the new title. The branch and the folder keep their names.
+
+### Fixed
+
+- The facts at the top of the **Issue** tab show one per line, instead of running together into one line.
+
 ## [0.6.0] - 2026-12-17
 
 ### Changed

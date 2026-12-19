@@ -37,6 +37,17 @@ Les dossiers regroupent vos projets dans la barre latérale, par exemple par squ
 - Chaque projet du dossier est supprimé comme avec **Supprimer** : son agent, ses terminaux et ses tâches planifiées en cours s'arrêtent, le dossier de son worktree est supprimé, et sa branche reste dans le dépôt.
 - Si devaim ne peut pas supprimer un projet, il supprime le reste et indique quel projet a échoué, et pourquoi. Les dossiers qui contiennent encore ce projet restent : supprimez à nouveau le dossier une fois la cause corrigée.
 
+## Le ticket
+
+L'onglet **Ticket** affiche `.devaim/issue.md`, que l'agent lit en premier :
+
+- Les informations du ticket, une par ligne. Pour un ticket GitHub : son type, son état, son auteur, les personnes assignées, son jalon, ses étiquettes et ses dates. Pour une carte Trello : sa liste, ses membres, son échéance et ses étiquettes.
+- La description, puis les commentaires. devaim lit tous les commentaires d'une carte Trello.
+- Les images hébergées par GitHub ou Trello, téléchargées dans `.devaim/issue-media/` pour que l'agent puisse les ouvrir, même celles d'un dépôt privé. Les images d'autres sites restent des liens.
+- Pour un ticket GitHub, une section **Relations** : le ticket parent, les sous-tickets, les tickets qui le bloquent et ceux qu'il bloque, et les pull requests liées. Lire le type, le parent, les sous-tickets et les tickets qui le bloquent ou qu'il bloque demande la CLI GitHub 2.94 ou une version plus récente : avec un `gh` plus ancien, la section le dit. Quand `gh` ne peut pas lire les informations et les relations pour une autre raison, par exemple un jeton sans accès aux pull requests, devaim lit quand même le ticket, et la section donne la réponse de `gh`.
+
+**Rafraîchir depuis la source** recharge le ticket. Si le ticket a été renommé, le projet prend le nouveau titre, dans la barre latérale et dans son brief. Sa branche et son dossier gardent leur nom.
+
 ## L'agent
 
 - L'onglet **Agent** lance OpenCode dans le worktree. Tapez-y comme dans n'importe quel terminal.

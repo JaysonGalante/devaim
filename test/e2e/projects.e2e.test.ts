@@ -126,6 +126,37 @@ describe('projects', () => {
     assert.equal(devaim.fetchProject(101).type, 'bug');
   });
 
+  it('renames the project when Refresh from source finds its card renamed, and keeps its branch', async () => {
+    const devaim = await launchDevaim();
+    after(() => devaim.close());
+    const { page, t } = devaim;
+    await startNewProject(devaim);
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel(t('projects.newProject.issue')).fill('https://trello.com/c/Rem1');
+    await dialog.getByRole('button', { name: t('projects.newProject.fetch') }).click();
+    await dialog.getByRole('heading', { name: 'Learner reminders by manager' }).waitFor();
+    await dialog.getByText(t('domain.projectTypes.feature.label'), { exact: true }).click();
+    await dialog.getByRole('button', { name: t('projects.newProject.create') }).click();
+    await dialog.waitFor({ state: 'detached' });
+    const card = devaim.services.trelloCards.get('Rem1');
+    assert.ok(card);
+    card.name = 'Learner reminders sent by their manager';
+
+    await page.getByRole('button', { name: t('projects.workspace.refreshIssue') }).click();
+
+    await page.getByRole('region', { name: 'Learner reminders sent by their manager' }).waitFor();
+    await findSidebarProject(devaim, 'Learner reminders sent by their manager').waitFor();
+    const project = devaim.fetchProjectByTitle('Learner reminders sent by their manager');
+    assert.deepEqual(
+      {
+        oldTitleInSidebar: await findSidebarProject(devaim, 'Learner reminders by manager').count(),
+        branch: project.branch,
+        briefTitle: /^Title: (.*)$/m.exec(fs.readFileSync(path.join(project.worktreePath, '.devaim', 'brief.md'), 'utf8'))?.[1],
+      },
+      { oldTitleInSidebar: 0, branch: 'dev-learner-reminders-manager', briefTitle: 'Learner reminders sent by their manager' },
+    );
+  });
+
   it('disables Create project while the branch is the base branch', async () => {
     const devaim = await launchDevaim();
     after(() => devaim.close());

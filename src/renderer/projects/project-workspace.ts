@@ -4,7 +4,7 @@ import { createMockupsPanel } from '#renderer/dri/mockups-panel.ts';
 import { type GitTreePanel, createGitTreePanel } from '#renderer/feature/git-tree-panel.ts';
 import { createReviewPanel } from '#renderer/feature/review-panel.ts';
 import { updateProject } from '#renderer/projects/index.ts';
-import { buildButton, h, setChildren } from '#renderer/shared/dom.ts';
+import { buildButton, h, setChildren, setText } from '#renderer/shared/dom.ts';
 import { formatError, formatIssueReference } from '#renderer/shared/format.ts';
 import { createMarkdownEditor, createMarkdownFilePanel } from '#renderer/shared/markdown-panels.ts';
 import { loadModelsInto } from '#renderer/shared/model-catalog.ts';
@@ -86,6 +86,7 @@ export function createProjectWorkspace(
     initialTabId: project.status === 'ready' ? 'agent' : 'setup',
   });
   const titleId = `workspace-title-${project.id}`;
+  const titleElement = h('h1', { id: titleId, class: 'workspace-title' }, project.issue.title);
   const element = h(
     'section',
     { class: 'project-workspace', 'aria-labelledby': titleId, hidden: true },
@@ -119,6 +120,7 @@ export function createProjectWorkspace(
       const wasReady = project.status === 'ready';
       const wasWaitingForModel = !agentPanel.isRunning() && (modelPicker.isUnavailable(project) || agentPanel.hasStartFailed());
       project = nextProject;
+      setText(titleElement, project.issue.title);
       modelPicker.setValue({ model: project.model, variant: project.variant });
       bugDashboardPanel?.update(project);
       changesPanel?.update(project);
@@ -153,7 +155,7 @@ export function createProjectWorkspace(
           'div',
           { class: 'workspace-title-row' },
           h('span', { class: `type-chip type-${project.type}` }, text(projectTypes[project.type].label)),
-          h('h1', { id: titleId, class: 'workspace-title' }, project.issue.title),
+          titleElement,
         ),
         h(
           'div',

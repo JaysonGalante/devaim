@@ -38,10 +38,19 @@ interface FakeTrelloCard {
   desc: string;
   url: string;
   labels: Array<{ name: string }>;
+  due?: string | null;
+  dueComplete?: boolean;
+  list?: { name: string };
+  members?: Array<{ fullName: string }>;
   checklists: Array<{ name: string; checkItems: Array<{ name: string; state: 'complete' | 'incomplete' }> }>;
-  actions: Array<{ memberCreator?: { fullName: string }; date: string; data: { text: string } }>;
+  // The comments, the latest first, as Trello gives them.
+  actions: Array<{ id: string; memberCreator?: { fullName: string }; date: string; data: { text: string } }>;
   attachments?: FakeTrelloAttachment[];
+  // Answers the actions route with the latest comments, whatever `before` asks, as a broken Trello would.
+  ignoresBefore?: boolean;
 }
+
+const TRELLO_DEFAULT_ACTIONS_LIMIT = 50;
 
 export interface FakeOllamaModel {
   name: string;
@@ -119,6 +128,10 @@ export async function startFakeServices(): Promise<FakeServices> {
         desc: 'Managers send a reminder to late learners.',
         url: 'https://trello.com/c/Rem1/1-learner-reminders',
         labels: [{ name: 'DRI' }, { name: '' }],
+        due: '2026-12-20T17:00:00.000Z',
+        dueComplete: false,
+        list: { name: 'In progress' },
+        members: [{ fullName: 'Al' }, { fullName: 'Bea' }],
         checklists: [
           {
             name: 'Specs',
@@ -129,8 +142,8 @@ export async function startFakeServices(): Promise<FakeServices> {
           },
         ],
         actions: [
-          { memberCreator: { fullName: 'Bea' }, date: '2026-12-11', data: { text: 'Second comment' } },
-          { memberCreator: { fullName: 'Al' }, date: '2026-12-10', data: { text: 'First comment' } },
+          { id: 'comment-2', memberCreator: { fullName: 'Bea' }, date: '2026-12-11', data: { text: 'Second comment' } },
+          { id: 'comment-1', memberCreator: { fullName: 'Al' }, date: '2026-12-10', data: { text: 'First comment' } },
         ],
       },
     ],
@@ -173,6 +186,16 @@ export async function startFakeServices(): Promise<FakeServices> {
         response.writeHead(200, { 'Content-Type': attachment.mimeType });
         return response.end(attachment.content);
       }
+      const cardActions = /^\/cards\/([^/]+)\/actions$/.exec(route);
+      if (cardActions) {
+        const card = trelloCards.get(decodeURIComponent(cardActions[1] ?? '')) ?? trelloCards.get('Rem1');
+        if (!card) return send(404, 'card not found', 'text/plain');
+        if (url.searchParams.get('filter') !== 'commentCard') return send(400, 'only comments are faked', 'text/plain');
+        const before = card.ignoresBefore ? null : url.searchParams.get('before');
+        const start = before ? card.actions.findIndex((action) => action.id === before) + 1 : 0;
+        const limit = Number(url.searchParams.get('limit') ?? TRELLO_DEFAULT_ACTIONS_LIMIT);
+        return send(200, start === 0 && before ? [] : card.actions.slice(start, start + limit));
+      }
       if (route.startsWith('/cards/')) {
         const cardId = decodeURIComponent(route.slice('/cards/'.length).split('/')[0] ?? '');
         const card = trelloCards.get(cardId) ?? trelloCards.get('Rem1');
@@ -183,13 +206,15 @@ export async function startFakeServices(): Promise<FakeServices> {
           mimeType: attachment.mimeType,
           url: `${baseUrl}/trello/1/cards/${encodeURIComponent(cardId)}/attachments/${encodeURIComponent(attachment.id)}/download/${encodeURIComponent(attachment.name)}`,
         }));
+        // Like Trello: only the fields asked for, the list and the members when asked, the latest comments first.
+        const fields = (url.searchParams.get('fields') ?? '').split(',');
+        const cardFields: Record<string, unknown> = { ...card, due: card.due ?? null, dueComplete: card.dueComplete ?? false };
         return send(200, {
-          name: card.name,
-          desc: card.desc,
-          url: card.url,
-          labels: card.labels,
+          ...Object.fromEntries(fields.filter((field) => field in cardFields).map((field) => [field, cardFields[field]])),
+          ...(url.searchParams.get('list') === 'true' && { list: card.list ?? null }),
+          ...(url.searchParams.get('members') === 'true' && { members: card.members ?? [] }),
           checklists: card.checklists,
-          actions: card.actions,
+          actions: card.actions.slice(0, Number(url.searchParams.get('actions_limit') ?? TRELLO_DEFAULT_ACTIONS_LIMIT)),
           attachments,
         });
       }

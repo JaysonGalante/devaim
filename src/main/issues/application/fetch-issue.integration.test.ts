@@ -4,8 +4,10 @@ import { createGithubCli } from '#main/integrations/github-cli.ts';
 import { createTrelloClient } from '#main/integrations/trello-client.ts';
 import { UserFacingError } from '#shared/errors.ts';
 import { useFakeBinaries } from '#test-support/fake-binaries.ts';
+import { useFakeGhVariables } from '#test-support/fake-release.ts';
 import { SAMPLE_PNG, VALID_TOKEN, startFakeServices } from '#test-support/fake-services.ts';
-import { createTestSettings } from '#test-support/fakes.ts';
+import { createTestSettings, refuseNetwork } from '#test-support/fakes.ts';
+import { itParam } from '#test-support/it-param.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
 import { fetchAssignedIssues, fetchIssue } from './fetch-issue.ts';
 
@@ -18,7 +20,7 @@ async function setUpIssueSources() {
   return {
     services,
     settings,
-    github: createGithubCli(),
+    github: createGithubCli({ fetchUrl: refuseNetwork }),
     trello: createTrelloClient(
       () => ({ apiKey: settings.fetch().trelloApiKey, token: settings.fetchSecret('trelloToken') }),
       services.trelloUrl,
@@ -38,6 +40,175 @@ describe('fetchIssue', () => {
     assert.deepEqual(issue.comments, [{ author: 'alex', createdAt: '2026-12-10T09:00:00Z', body: 'Seen on two customer platforms.' }]);
   });
 
+  it('reads the facts of a GitHub issue', async () => {
+    const dependencies = await setUpIssueSources();
+
+    const issue = await fetchIssue(dependencies, 'https://github.com/acme/demo/issues/101');
+
+    assert.deepEqual(issue.facts, {
+      type: 'Bug',
+      state: 'open',
+      author: 'sam',
+      assignees: ['alex', 'kim'],
+      milestone: 'December release',
+      createdAt: '2026-12-09T15:30:00Z',
+      updatedAt: '2026-12-10T09:00:00Z',
+    });
+  });
+
+  it('reads why a GitHub issue was closed, and leaves out the facts it does not have', async () => {
+    const dependencies = await setUpIssueSources();
+
+    const issue = await fetchIssue(dependencies, 'https://github.com/acme/demo/issues/104');
+
+    assert.deepEqual(issue.facts, {
+      state: 'closed',
+      closedReason: 'not planned',
+      author: 'kim',
+      createdAt: '2026-12-01T08:00:00Z',
+      updatedAt: '2026-12-02T10:15:00Z',
+    });
+  });
+
+  it('reads the parent, the sub-issues, the blocking issues and the linked pull requests of a GitHub issue', async () => {
+    const dependencies = await setUpIssueSources();
+
+    const issue = await fetchIssue(dependencies, 'https://github.com/acme/demo/issues/101');
+
+    assert.deepEqual(issue.relations, {
+      needsNewerGh: false,
+      readError: null,
+      parent: { number: 90, title: 'Invite users from a CSV file', state: 'open', url: 'https://github.com/acme/demo/issues/90' },
+      subIssues: {
+        issues: [
+          {
+            number: 105,
+            title: 'Count the users of the CSV before the invite',
+            state: 'closed',
+            url: 'https://github.com/acme/demo/issues/105',
+          },
+          { number: 106, title: 'Show the limit in the invite dialog', state: 'open', url: 'https://github.com/acme/demo/issues/106' },
+        ],
+        totalCount: 2,
+      },
+      blockedBy: {
+        issues: [
+          { number: 88, title: 'Read the user limit of the platform', state: 'open', url: 'https://github.com/acme/demo/issues/88' },
+        ],
+        totalCount: 1,
+      },
+      blocking: { issues: [], totalCount: 0 },
+      pullRequests: [{ reference: 'acme/demo#120', url: 'https://github.com/acme/demo/pull/120' }],
+    });
+  });
+
+  it('reads no relation of a GitHub issue that has none', async () => {
+    const dependencies = await setUpIssueSources();
+
+    const issue = await fetchIssue(dependencies, 'https://github.com/acme/demo/issues/104');
+
+    assert.deepEqual(issue.relations, {
+      needsNewerGh: false,
+      readError: null,
+      parent: null,
+      subIssues: { issues: [], totalCount: 0 },
+      blockedBy: { issues: [], totalCount: 0 },
+      blocking: { issues: [], totalCount: 0 },
+      pullRequests: [],
+    });
+  });
+
+  it('asks an older gh again for the fields it knows, and reads the issue without the others', async () => {
+    useFakeGhVariables({
+      DEVAIM_FAKE_GH_KNOWN_ISSUE_FIELDS: 'assignees,author,body,comments,createdAt,labels,milestone,number,state,title,updatedAt,url',
+    });
+    const dependencies = await setUpIssueSources();
+
+    const issue = await fetchIssue(dependencies, 'https://github.com/acme/demo/issues/104');
+
+    assert.equal(issue.title, 'Export the learners of a path as CSV');
+    assert.deepEqual(issue.facts, { state: 'closed', author: 'kim', createdAt: '2026-12-01T08:00:00Z', updatedAt: '2026-12-02T10:15:00Z' });
+    assert.deepEqual(issue.relations, {
+      needsNewerGh: true,
+      readError: null,
+      parent: null,
+      subIssues: { issues: [], totalCount: 0 },
+      blockedBy: { issues: [], totalCount: 0 },
+      blocking: { issues: [], totalCount: 0 },
+      pullRequests: [],
+    });
+  });
+
+  it('reads the linked pull requests with a gh that knows them but not the other relations', async () => {
+    useFakeGhVariables({
+      DEVAIM_FAKE_GH_KNOWN_ISSUE_FIELDS:
+        'assignees,author,body,closedByPullRequestsReferences,comments,createdAt,labels,milestone,number,state,stateReason,title,updatedAt,url',
+    });
+    const dependencies = await setUpIssueSources();
+
+    const issue = await fetchIssue(dependencies, 'https://github.com/acme/demo/issues/101');
+
+    assert.equal(issue.facts?.type, undefined);
+    assert.deepEqual(issue.relations, {
+      needsNewerGh: true,
+      readError: null,
+      parent: null,
+      subIssues: { issues: [], totalCount: 0 },
+      blockedBy: { issues: [], totalCount: 0 },
+      blocking: { issues: [], totalCount: 0 },
+      pullRequests: [{ reference: 'acme/demo#120', url: 'https://github.com/acme/demo/pull/120' }],
+    });
+  });
+
+  it('reads the issue as before, and says what gh answered, when gh fails on a field it knows', async () => {
+    useFakeGhVariables({ DEVAIM_FAKE_GH_REFUSED_ISSUE_FIELD: 'closedByPullRequestsReferences' });
+    const dependencies = await setUpIssueSources();
+
+    const issue = await fetchIssue(dependencies, 'https://github.com/acme/demo/issues/101');
+
+    assert.equal(issue.title, 'CSV invite ignores the new users limit');
+    assert.deepEqual(issue.labels, ['bug', 's:paths']);
+    assert.equal(issue.comments.length, 1);
+    assert.deepEqual(issue.facts, {});
+    assert.deepEqual(issue.relations, {
+      needsNewerGh: false,
+      readError: 'GraphQL: Resource not accessible by personal access token (repository.issue.closedByPullRequestsReferences)',
+      parent: null,
+      subIssues: { issues: [], totalCount: 0 },
+      blockedBy: { issues: [], totalCount: 0 },
+      blocking: { issues: [], totalCount: 0 },
+      pullRequests: [],
+    });
+  });
+
+  it('shows the gh error of an issue it cannot read', async () => {
+    const dependencies = await setUpIssueSources();
+
+    const act = () => fetchIssue(dependencies, 'https://github.com/acme/demo/issues/999');
+
+    await assert.rejects(act, /issue-999\.json/);
+  });
+
+  it('shows the error of the last gh call when it cannot read the issue even as before', async () => {
+    useFakeGhVariables({ DEVAIM_FAKE_GH_REFUSED_ISSUE_FIELD: 'closedByPullRequestsReferences' });
+    const dependencies = await setUpIssueSources();
+
+    const act = () => fetchIssue(dependencies, 'https://github.com/acme/demo/issues/999');
+
+    await assert.rejects(
+      act,
+      (error: unknown) => error instanceof Error && /issue-999\.json/.test(error.message) && !/Resource not accessible/.test(error.message),
+    );
+  });
+
+  it('gives no reason for an issue that is open again', async () => {
+    const dependencies = await setUpIssueSources();
+
+    const issue = await fetchIssue(dependencies, 'https://github.com/acme/demo/issues/102');
+
+    assert.deepEqual(issue.facts, { state: 'open' });
+  });
+
   it('reads a Trello card with its checklists, its named labels and its comments from the oldest', async () => {
     const dependencies = await setUpIssueSources();
 
@@ -49,6 +220,76 @@ describe('fetchIssue', () => {
     assert.deepEqual(
       issue.comments.map((comment) => comment.body),
       ['First comment', 'Second comment'],
+    );
+  });
+
+  it('reads the list, the members and the due date of a Trello card', async () => {
+    const dependencies = await setUpIssueSources();
+
+    const issue = await fetchIssue(dependencies, 'https://trello.com/c/Rem1/1-learner-reminders');
+
+    assert.deepEqual(issue.facts, { list: 'In progress', members: ['Al', 'Bea'], due: { at: '2026-12-20T17:00:00.000Z', isDone: false } });
+  });
+
+  it('reads a due date marked done, and leaves out the facts a Trello card does not have', async () => {
+    const dependencies = await setUpIssueSources();
+    dependencies.services.trelloCards.set('Bare1', {
+      name: 'Bare card',
+      desc: '',
+      url: 'https://trello.com/c/Bare1/2-bare-card',
+      labels: [],
+      due: '2026-12-01T09:00:00.000Z',
+      dueComplete: true,
+      list: { name: 'Done' },
+      checklists: [],
+      actions: [],
+    });
+
+    const issue = await fetchIssue(dependencies, 'https://trello.com/c/Bare1');
+
+    assert.deepEqual(issue.facts, { list: 'Done', due: { at: '2026-12-01T09:00:00.000Z', isDone: true } });
+  });
+
+  itParam(
+    'reads every one of the ${value.count} comments of a Trello card, from the oldest',
+    [{ count: 999 }, { count: 1000 }, { count: 1001 }, { count: 2345 }],
+    async ({ count }) => {
+      const dependencies = await setUpIssueSources();
+      const card = dependencies.services.trelloCards.get('Rem1');
+      assert.ok(card);
+      card.actions = Array.from({ length: count }, (_, index) => ({
+        id: `comment-${count - index}`,
+        memberCreator: { fullName: 'Al' },
+        date: '2026-12-10',
+        data: { text: `Comment ${count - index}` },
+      }));
+
+      const issue = await fetchIssue(dependencies, 'https://trello.com/c/Rem1');
+
+      assert.deepEqual(
+        issue.comments.map((comment) => comment.body),
+        Array.from({ length: count }, (_, index) => `Comment ${index + 1}`),
+      );
+    },
+  );
+
+  it('stops reading the comments of a Trello card when a page brings no new one', async () => {
+    const dependencies = await setUpIssueSources();
+    const card = dependencies.services.trelloCards.get('Rem1');
+    assert.ok(card);
+    card.ignoresBefore = true;
+    card.actions = Array.from({ length: 1500 }, (_, index) => ({
+      id: `comment-${1500 - index}`,
+      memberCreator: { fullName: 'Al' },
+      date: '2026-12-10',
+      data: { text: `Comment ${1500 - index}` },
+    }));
+
+    const issue = await fetchIssue(dependencies, 'https://trello.com/c/Rem1');
+
+    assert.deepEqual(
+      issue.comments.map((comment) => comment.body),
+      Array.from({ length: 1000 }, (_, index) => `Comment ${index + 501}`),
     );
   });
 

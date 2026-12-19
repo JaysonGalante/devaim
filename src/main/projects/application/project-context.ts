@@ -1,5 +1,11 @@
-import type { TrelloCardGateway } from '#main/issues/application/ports.ts';
-import { buildIssueMarkdown, collectTrelloImageDownloads, localizeIssueMedia } from '#main/issues/domain/issue-markdown.ts';
+import type { DownloadedImage, GithubIssueGateway, TrelloCardGateway } from '#main/issues/application/ports.ts';
+import {
+  type IssueImage,
+  buildIssueMarkdown,
+  collectIssueImages,
+  createIssueMediaNamer,
+  localizeIssueMedia,
+} from '#main/issues/domain/issue-markdown.ts';
 import type { SystemGateway } from '#main/shared/infrastructure/system.ts';
 import { type SkillFinderDependencies, findProjectSkills } from '#main/skills/application/find-core-skills.ts';
 import type { Issue, Project } from '#shared/contract';
@@ -12,7 +18,10 @@ interface ContextDependencies extends SkillFinderDependencies {
   devaimFiles: DevaimFileStore;
   system: SystemGateway;
   trello?: Pick<TrelloCardGateway, 'downloadAttachment'>;
+  github?: Pick<GithubIssueGateway, 'downloadImage'>;
 }
+
+type MediaDependencies = Pick<ContextDependencies, 'devaimFiles' | 'trello' | 'github'>;
 
 export async function writeProjectContext(dependencies: ContextDependencies, project: Project, issue: Issue): Promise<void> {
   await writeIssueContext(dependencies, project, issue);
@@ -22,14 +31,10 @@ export async function writeProjectContext(dependencies: ContextDependencies, pro
   }
 }
 
-export async function writeIssueContext(
-  { devaimFiles, trello }: Pick<ContextDependencies, 'devaimFiles' | 'trello'>,
-  project: Project,
-  issue: Issue,
-): Promise<void> {
-  devaimFiles.deleteDirectory(project, ISSUE_MEDIA_DIR);
-  const localizedIssue = await downloadIssueMedia({ devaimFiles, trello }, project, issue);
-  devaimFiles.write(project, 'issue.md', buildIssueMarkdown(localizedIssue));
+export async function writeIssueContext(dependencies: MediaDependencies, project: Project, issue: Issue): Promise<void> {
+  dependencies.devaimFiles.deleteDirectory(project, ISSUE_MEDIA_DIR);
+  const localizedIssue = await downloadIssueMedia(dependencies, project, issue);
+  dependencies.devaimFiles.write(project, 'issue.md', buildIssueMarkdown(localizedIssue));
 }
 
 export function writeProjectBrief(dependencies: ContextDependencies, project: Project): void {
@@ -37,23 +42,33 @@ export function writeProjectBrief(dependencies: ContextDependencies, project: Pr
   dependencies.devaimFiles.write(project, 'brief.md', buildProjectBrief(project, { skills }));
 }
 
-async function downloadIssueMedia(
-  { devaimFiles, trello }: Pick<ContextDependencies, 'devaimFiles' | 'trello'>,
-  project: Project,
-  issue: Issue,
-): Promise<Issue> {
-  if (!trello?.downloadAttachment) return issue;
-  const downloads = collectTrelloImageDownloads(issue);
-  if (downloads.length === 0) return issue;
+async function downloadIssueMedia({ devaimFiles, trello, github }: MediaDependencies, project: Project, issue: Issue): Promise<Issue> {
+  const download = findImageDownloader(issue, { trello, github });
+  if (!download) return issue;
+  const images = collectIssueImages(issue);
+  if (images.length === 0) return issue;
+  const nameImage = createIssueMediaNamer();
   const localPathsByUrl = new Map<string, string>();
-  for (const item of downloads) {
+  for (const image of images) {
     try {
-      const content = await trello.downloadAttachment(item.url);
-      devaimFiles.writeBinary(project, `${ISSUE_MEDIA_DIR}/${item.fileName}`, content);
-      localPathsByUrl.set(item.url, item.relativePath);
+      const { content, mimeType } = await download(image);
+      const { fileName, relativePath } = nameImage({ ...image, mimeType: mimeType || image.mimeType });
+      devaimFiles.writeBinary(project, `${ISSUE_MEDIA_DIR}/${fileName}`, content);
+      localPathsByUrl.set(image.url, relativePath);
     } catch {
-      // Keep writing issue.md even when an attachment fails to download.
+      // Keep writing issue.md even when an image fails to download: it keeps its remote link.
     }
   }
   return localizeIssueMedia(issue, localPathsByUrl);
+}
+
+function findImageDownloader(
+  issue: Issue,
+  { trello, github }: Pick<MediaDependencies, 'trello' | 'github'>,
+): ((image: IssueImage) => Promise<DownloadedImage>) | null {
+  const downloadAttachment = trello?.downloadAttachment?.bind(trello);
+  const downloadImage = github?.downloadImage?.bind(github);
+  if (issue.source === 'trello' && downloadAttachment) return async ({ url }) => ({ content: await downloadAttachment(url), mimeType: '' });
+  if (issue.source === 'github' && downloadImage) return ({ url }) => downloadImage(url);
+  return null;
 }

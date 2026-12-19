@@ -107,3 +107,6 @@ export function createRecordingWatcher() {
     },
   };
 }
+
+// Tests reach no network: an image a test forgot to fake fails to download instead of reaching github.com.
+export const refuseNetwork: typeof fetch = (input) => Promise.reject(new Error(`Tests reach no network: ${String(input)}`));

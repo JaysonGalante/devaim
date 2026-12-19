@@ -37,6 +37,17 @@ Folders group your projects in the sidebar, for example by squad, by epic or by 
 - Each project inside is deleted as with **Delete**: its agent, its terminals and its running scheduled tasks stop, its worktree folder is deleted, and its branch stays in the repository.
 - If devaim cannot delete a project, it deletes the rest and says which project failed, and why. The folders that still hold that project stay: delete the folder again once the cause is fixed.
 
+## The issue
+
+The **Issue** tab shows `.devaim/issue.md`, which the agent reads first:
+
+- The facts of the issue, one per line. For a GitHub issue: its type, its state, its author, its assignees, its milestone, its labels and its dates. For a Trello card: its list, its members, its due date and its labels.
+- The description, then the comments. devaim reads every comment of a Trello card.
+- The images that GitHub or Trello hosts, downloaded into `.devaim/issue-media/` so that the agent can open them, even those of a private repository. Images on other sites stay links.
+- For a GitHub issue, a **Relations** section: the parent issue, the sub-issues, the issues that block it and the ones it blocks, and the linked pull requests. Reading the type, the parent, the sub-issues and the issues that block it or that it blocks needs GitHub CLI 2.94 or later: with an older `gh`, the section says so. When `gh` cannot read the facts and the relations for another reason, such as a token without access to pull requests, devaim still reads the issue, and the section gives the answer of `gh`.
+
+**Refresh from source** loads the issue again. When the issue was renamed, the project takes the new title, in the sidebar and in its brief. Its branch and its folder keep their names.
+
 ## The agent
 
 - The **Agent** tab runs OpenCode in the worktree. Type in it as in any terminal.

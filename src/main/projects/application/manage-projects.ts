@@ -16,7 +16,7 @@ import type { Confirmation } from '#main/shared/infrastructure/confirmation-dial
 import type { SystemGateway } from '#main/shared/infrastructure/system.ts';
 import type { SkillFinderDependencies } from '#main/skills/application/find-core-skills.ts';
 import { stopProjectTerminals } from '#main/terminals/application/project-terminals.ts';
-import type { Issue, IssuePreview, Project, ProjectChanges, ProjectDraft, ProjectType } from '#shared/contract';
+import type { DevaimEvents, Issue, IssuePreview, Project, ProjectChanges, ProjectDraft, ProjectType } from '#shared/contract';
 import { UserFacingError } from '#shared/errors.ts';
 import { rawText, text } from '#shared/i18n/text.ts';
 import { buildBranchName, buildWorktreeName } from '../domain/branch-name.ts';
@@ -53,6 +53,10 @@ interface ProjectDependencies extends SkillFinderDependencies {
   terminals: ProjectTerminals;
   tasks: ProjectTasks;
   taskProcesses: ProjectTaskProcesses;
+}
+
+interface RefreshDependencies extends ProjectDependencies {
+  notify<Event extends keyof DevaimEvents>(event: Event, payload: DevaimEvents[Event]): void;
 }
 
 export function listProjects({ projects }: Pick<ProjectDependencies, 'projects'>): Project[] {
@@ -164,10 +168,20 @@ export function updateProject(
   return project;
 }
 
-export async function refreshIssueContext(dependencies: ProjectDependencies, projectId: string): Promise<void> {
+// An issue renamed at its source renames the project and its brief. Its branch, its folder and its investigation keep
+// their names, and an agent already running keeps the brief it read.
+export async function refreshIssueContext(dependencies: RefreshDependencies, projectId: string): Promise<void> {
   const project = dependencies.projects.fetch(projectId);
   if (project.issue.source === 'none') return;
-  await writeIssueContext(dependencies, project, await fetchIssue(dependencies, project.issue.url, project.repositoryId));
+  const issue = await fetchIssue(dependencies, project.issue.url, project.repositoryId);
+  await writeIssueContext(dependencies, project, issue);
+  // The project may have been deleted or changed while devaim read the issue: rename it as it is saved now.
+  if (!dependencies.projects.has(projectId)) return;
+  const savedProject = dependencies.projects.fetch(projectId);
+  if (issue.title === savedProject.issue.title) return;
+  const renamedProject = dependencies.projects.update(projectId, { issue: { ...savedProject.issue, title: issue.title } });
+  writeProjectBrief(dependencies, renamedProject);
+  dependencies.notify('projectUpdated', renamedProject);
 }
 
 export async function deleteProject(dependencies: ProjectDependencies, projectId: string): Promise<boolean> {

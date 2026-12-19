@@ -17,8 +17,29 @@ record_call() {
   ' "$DEVAIM_FAKE_GH_RECORD" "$@"
 }
 case "$1 $2" in
-  "issue view") cat "$fixtures/issue-$3.json" ;;
+  "issue view")
+    # Like gh, prints only the --json fields; DEVAIM_FAKE_GH_KNOWN_ISSUE_FIELDS makes it an older gh that knows only those,
+    # and DEVAIM_FAKE_GH_REFUSED_ISSUE_FIELD a token that cannot read that field.
+    node -e '
+      const fs = require("node:fs");
+      const [fixturePath, ...args] = process.argv.slice(1);
+      const requested = args[args.indexOf("--json") + 1].split(",");
+      const known = process.env.DEVAIM_FAKE_GH_KNOWN_ISSUE_FIELDS?.split(",");
+      const unknown = known && requested.find((field) => !known.includes(field));
+      if (unknown) {
+        console.error(`Unknown JSON field: "${unknown}"\nAvailable fields:\n  ${known.join("\n  ")}`);
+        process.exit(1);
+      }
+      const refused = process.env.DEVAIM_FAKE_GH_REFUSED_ISSUE_FIELD;
+      if (refused && requested.includes(refused)) {
+        console.error(`GraphQL: Resource not accessible by personal access token (repository.issue.${refused})`);
+        process.exit(1);
+      }
+      const issue = JSON.parse(fs.readFileSync(fixturePath, "utf8"));
+      console.log(JSON.stringify(Object.fromEntries(requested.filter((field) => field in issue).map((field) => [field, issue[field]]))));
+    ' "$fixtures/issue-$3.json" "$@" ;;
   "search issues") cat "$fixtures/assigned.json" ;;
+  "auth token") echo "gho_fake_token_of_$4" ;;
   "pr list") cat "$fixtures/pull-requests.json" ;;
   "api user") echo "demo-user" ;;
   "api repos/acme/skills/commits?"* | "api repos/acme/linked-skills/commits?"*)

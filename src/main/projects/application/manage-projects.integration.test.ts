@@ -20,6 +20,7 @@ import {
   createTestCollection,
   createTestSettings,
   createTestSkillFinder,
+  refuseNetwork,
 } from '#test-support/fakes.ts';
 import { generateIssue, generateTitleOnlyIssue } from '#test-support/generators/issue.ts';
 import { generateProjectDraft } from '#test-support/generators/project-draft.ts';
@@ -54,10 +55,13 @@ async function setUpProjects(confirmationAnswers: boolean[] = []) {
     secrets: { trelloToken: VALID_TOKEN },
   });
   const git = createGitCli();
+  const notified: Array<[event: string, payload: unknown]> = [];
   return {
     repoPath,
     services,
+    notified,
     dependencies: {
+      notify: (event: string, payload: unknown) => notified.push([event, payload]),
       settings,
       projects: createTestCollection<Project>(root, 'project'),
       folders: createTestCollection<ProjectFolder>(root, 'folder'),
@@ -65,7 +69,7 @@ async function setUpProjects(confirmationAnswers: boolean[] = []) {
       devaimWatcher: createRecordingWatcher(),
       worktrees: git,
       system: createSystemGateway(),
-      github: createGithubCli(),
+      github: createGithubCli({ fetchUrl: refuseNetwork }),
       trello: createTrelloClient(
         () => ({ apiKey: settings.fetch().trelloApiKey, token: settings.fetchSecret('trelloToken') }),
         services.trelloUrl,
@@ -258,6 +262,74 @@ describe('updateProject', () => {
   );
 });
 
+describe('the images of a GitHub issue', () => {
+  const ATTACHMENT_URL = 'https://github.com/user-attachments/assets/b27c3e45-6cd8-43e3-b115-bb19ecb810a5';
+  const MISSING_URL = 'https://github.com/user-attachments/assets/0a0b0c0d-missing';
+  const EXPORT_MENU_URL = 'https://github.com/user-attachments/assets/5d1c0e2f-3a4b-4c5d-8e9f-0a1b2c3d4e5f';
+
+  // GitHub, as the adapter answers it: a JPEG for each image, and a 404 for the missing one.
+  function createImageSource() {
+    const downloads: string[] = [];
+    const github = {
+      ...createGithubCli({ fetchUrl: refuseNetwork }),
+      downloadImage: (url: string) => {
+        downloads.push(url);
+        if (url === MISSING_URL) return Promise.reject(new Error(`GitHub answered 404 for ${url}.`));
+        return Promise.resolve({ content: SAMPLE_PNG, mimeType: 'image/jpeg' });
+      },
+    };
+    return { github, downloads };
+  }
+
+  it('downloads the images that GitHub hosts into .devaim/issue-media, named after their type, and keeps the others as links', async () => {
+    const { dependencies } = await setUpProjects();
+    const { github, downloads } = createImageSource();
+    const issue = generateIssue({
+      body: `![Dialog](${ATTACHMENT_URL})\n\n![Gone](${MISSING_URL})\n\n![Elsewhere](https://i.imgur.com/shot.png)`,
+      comments: [{ author: 'alex', createdAt: '2026-12-10T09:00:00Z', body: `Same here: ![Dialog](${ATTACHMENT_URL})` }],
+    });
+
+    const project = await createProject({ ...dependencies, github }, generateProjectDraft({ issue }));
+
+    const markdown = fs.readFileSync(path.join(project.worktreePath, '.devaim', 'issue.md'), 'utf8');
+    assert.deepEqual(markdown.match(/!\[[^\]]*\]\([^)]*\)/g), [
+      '![Dialog](issue-media/b27c3e45-6cd8-43e3-b115-bb19ecb810a5.jpg)',
+      `![Gone](${MISSING_URL})`,
+      '![Elsewhere](https://i.imgur.com/shot.png)',
+      '![Dialog](issue-media/b27c3e45-6cd8-43e3-b115-bb19ecb810a5.jpg)',
+    ]);
+    assert.deepEqual(fs.readdirSync(path.join(project.worktreePath, '.devaim', 'issue-media')), [
+      'b27c3e45-6cd8-43e3-b115-bb19ecb810a5.jpg',
+    ]);
+    assert.deepEqual(
+      fs.readFileSync(path.join(project.worktreePath, '.devaim', 'issue-media', 'b27c3e45-6cd8-43e3-b115-bb19ecb810a5.jpg')),
+      SAMPLE_PNG,
+    );
+    assert.deepEqual(downloads, [ATTACHMENT_URL, MISSING_URL]);
+  });
+
+  it('downloads them again when it refreshes the issue', async () => {
+    const { dependencies } = await setUpProjects();
+    const { github, downloads } = createImageSource();
+    const preview = await fetchIssuePreview(dependencies, 'https://github.com/acme/demo/issues/104');
+    const project = await createProject(
+      { ...dependencies, github },
+      generateProjectDraft({ issue: preview.issue, branch: 'dev-104-export' }),
+    );
+    const mediaPath = path.join(project.worktreePath, '.devaim', 'issue-media');
+    fs.writeFileSync(path.join(mediaPath, 'stale.png'), SAMPLE_PNG);
+
+    await refreshIssueContext({ ...dependencies, github }, project.id);
+
+    assert.deepEqual(downloads, [EXPORT_MENU_URL, EXPORT_MENU_URL]);
+    assert.deepEqual(fs.readdirSync(mediaPath), ['5d1c0e2f-3a4b-4c5d-8e9f-0a1b2c3d4e5f.jpg']);
+    assert.match(
+      fs.readFileSync(path.join(project.worktreePath, '.devaim', 'issue.md'), 'utf8'),
+      /<img width="640" alt="Export menu" src="issue-media\/5d1c0e2f-3a4b-4c5d-8e9f-0a1b2c3d4e5f\.jpg" \/>/,
+    );
+  });
+});
+
 describe('refreshIssueContext', () => {
   it('keeps the issue file of a project that has no issue', async () => {
     const { dependencies } = await setUpProjects();
@@ -296,6 +368,70 @@ describe('refreshIssueContext', () => {
     assert.match(afterMarkdown, /!\[after\.png\]\(issue-media\/after\.png\)/);
     assert.equal(fs.existsSync(path.join(project.worktreePath, '.devaim', 'issue-media', 'before.png')), false);
     assert.deepEqual(fs.readFileSync(path.join(project.worktreePath, '.devaim', 'issue-media', 'after.png')), updatedBytes);
+  });
+
+  it('renames the project and its brief when the issue was renamed at its source, and tells the window', async () => {
+    const { dependencies, services, notified } = await setUpProjects();
+    const preview = await fetchIssuePreview(dependencies, 'https://trello.com/c/Rem1');
+    const project = await createProject(
+      dependencies,
+      generateProjectDraft({ issue: preview.issue, type: 'bug', branch: 'dev-fix-reminders' }),
+    );
+    const card = services.trelloCards.get('Rem1');
+    assert.ok(card);
+    card.name = 'Learner reminders sent by their manager';
+
+    await refreshIssueContext(dependencies, project.id);
+
+    const renamedProject = { ...project, issue: { ...project.issue, title: 'Learner reminders sent by their manager' } };
+    const readDevaimFile = (fileName: string) => fs.readFileSync(path.join(project.worktreePath, '.devaim', fileName), 'utf8');
+    assert.deepEqual(dependencies.projects.fetch(project.id), renamedProject);
+    assert.deepEqual(notified, [['projectUpdated', renamedProject]]);
+    assert.match(readDevaimFile('brief.md'), /^Title: Learner reminders sent by their manager$/m);
+    assert.match(readDevaimFile('issue.md'), /^# Learner reminders sent by their manager$/m);
+    assert.match(readDevaimFile('investigation.md'), /^# Investigation: Learner reminders by manager$/m);
+  });
+
+  it('leaves the project and its brief alone when the title did not change', async () => {
+    const { dependencies, notified } = await setUpProjects();
+    const preview = await fetchIssuePreview(dependencies, 'https://trello.com/c/Rem1');
+    const project = await createProject(
+      dependencies,
+      generateProjectDraft({ issue: preview.issue, type: 'dri', branch: 'dev-learner-reminders' }),
+    );
+    const briefPath = path.join(project.worktreePath, '.devaim', 'brief.md');
+    fs.writeFileSync(briefPath, '# Brief edited by hand\n');
+
+    await refreshIssueContext(dependencies, project.id);
+
+    assert.deepEqual(dependencies.projects.fetch(project.id), project);
+    assert.deepEqual(notified, []);
+    assert.equal(fs.readFileSync(briefPath, 'utf8'), '# Brief edited by hand\n');
+  });
+
+  it('renames nothing when the project was deleted while devaim read the renamed issue', async () => {
+    const { dependencies, services, notified } = await setUpProjects();
+    const preview = await fetchIssuePreview(dependencies, 'https://trello.com/c/Rem1');
+    const project = await createProject(
+      dependencies,
+      generateProjectDraft({ issue: preview.issue, type: 'dri', branch: 'dev-learner-reminders' }),
+    );
+    const card = services.trelloCards.get('Rem1');
+    assert.ok(card);
+    card.name = 'Learner reminders sent by their manager';
+    const trello = {
+      ...dependencies.trello,
+      fetchCard: async (cardId: string) => {
+        const issue = await dependencies.trello.fetchCard(cardId);
+        dependencies.projects.remove(project.id);
+        return issue;
+      },
+    };
+
+    await refreshIssueContext({ ...dependencies, trello }, project.id);
+
+    assert.equal(dependencies.projects.has(project.id), false);
+    assert.deepEqual(notified, []);
   });
 });
 
