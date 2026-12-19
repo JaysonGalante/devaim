@@ -13,10 +13,14 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 
 - devaim reads every comment of a Trello card, not only the latest 100.
 - **Refresh from source** renames the project when its issue or card was renamed: the sidebar, the workspace heading, the notifications and the brief of the agent take the new title. The branch and the folder keep their names.
+- In **Settings → History**, when a session cannot be deleted, the sessions stay listed and the reason shows above them; the error used to replace the list until you refreshed it.
 
 ### Fixed
 
 - The facts at the top of the **Issue** tab show one per line, instead of running together into one line.
+- In **Settings → Notifications**, when a switch cannot be saved, it now turns back and the section says why; it used to stay where you put it, with no message. Turning a second switch before the first is saved no longer loses the first.
+- In **Settings → Import**, the Import button stays off until you check an item; when Claude Code held nothing devaim could import, it used to ask to import 0 items and show an empty "Import done" card.
+- In **Settings → Language and agents**, an import from Claude Code made after you opened the section now shows its effort and auto mode there, and saving the section no longer undoes them.
 
 ## [0.6.0] - 2026-12-17
 
