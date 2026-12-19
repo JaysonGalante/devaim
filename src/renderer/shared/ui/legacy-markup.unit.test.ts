@@ -13,6 +13,7 @@ import BaseCard from './BaseCard.vue';
 import BaseCheckboxList from './BaseCheckboxList.vue';
 import BaseDialog from './BaseDialog.vue';
 import BaseErrorMessage from './BaseErrorMessage.vue';
+import BaseHint from './BaseHint.vue';
 import BaseIcon from './BaseIcon.vue';
 import BaseIconButton from './BaseIconButton.vue';
 import BaseLinkButton from './BaseLinkButton.vue';
@@ -117,6 +118,26 @@ describe('the Base components draw the markup of the legacy builders', () => {
     const legacy = h('p', { class: 'field-hint', role: 'status' }, message);
 
     const vue = drawComponent(BaseStatusMessage, { message, isSmall: true });
+
+    expect(describeMarkup(vue)).toEqual(describeMarkup(legacy));
+  });
+
+  it('BaseStatusMessage: the small status line turned into an error, as the download status of Settings → About', () => {
+    const message = text('errors.updates.incompleteDownload', { name: 'devaim.deb' });
+    const legacy = h('p', { class: 'field-hint form-error', role: 'status' }, message);
+
+    const vue = drawComponent(BaseStatusMessage, { message, isSmall: true, isError: true });
+
+    expect(describeMarkup(vue)).toEqual(describeMarkup(legacy));
+  });
+
+  it.each<{ label: string; hint: Text | null }>([
+    { label: 'empty', hint: null },
+    { label: 'saying', hint: text('settings.about.checked', { time: 'just now' }) },
+  ])('BaseHint: the hint line of the old screens, $label', ({ hint }) => {
+    const legacy = h('p', { class: 'field-hint' }, hint);
+
+    const vue = drawComponent(BaseHint, { message: hint });
 
     expect(describeMarkup(vue)).toEqual(describeMarkup(legacy));
   });

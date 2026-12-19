@@ -14,5 +14,6 @@ export {
   updateSettings,
   writeSettings,
 } from './application/queries.ts';
+export { useSetting } from './application/use-setting.ts';
 export { default as AppearanceView } from './ui/AppearanceView.vue';
 export { default as NotificationsView } from './ui/NotificationsView.vue';

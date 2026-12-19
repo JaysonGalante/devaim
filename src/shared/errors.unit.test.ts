@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { itParam } from '#test-support/it-param.ts';
-import { UserFacingError, decodeErrorMessage, describeError, encodeErrorMessage } from './errors.ts';
+import { UnreachableCaseError, UserFacingError, decodeErrorMessage, describeError, encodeErrorMessage } from './errors.ts';
 import type { TranslatableText } from './i18n/text.ts';
 
 describe('decodeErrorMessage', () => {
@@ -44,6 +44,33 @@ describe('describeError', () => {
       assert.deepEqual(description, expected);
     },
   );
+});
+
+describe('UnreachableCaseError', () => {
+  type Status = 'running' | 'done';
+
+  function describeStatus(status: Status): string {
+    switch (status) {
+      case 'running':
+        return 'Running';
+      case 'done':
+        return 'Done';
+      default:
+        throw new UnreachableCaseError(status);
+    }
+  }
+
+  it('says which value reached the default case of a switch that handles every value', () => {
+    assert.throws(() => describeStatus('paused' as Status), { name: 'UnreachableCaseError', message: 'No case handles "paused".' });
+  });
+
+  it('is refused by TypeScript while a value has no case', () => {
+    const status = 'running' as Status;
+    // @ts-expect-error 'done' has no case, so it reaches the error.
+    const error = status === 'running' ? null : new UnreachableCaseError(status);
+
+    assert.equal(error?.message, undefined);
+  });
 });
 
 describe('UserFacingError', () => {

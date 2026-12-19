@@ -5,9 +5,9 @@ import { buildViewHeader } from '#renderer/shared/dom.ts';
 import { createIslandPanel } from '#renderer/shared/island-panel.ts';
 import { type View, createSectionedView } from '#renderer/shared/sectioned-view.ts';
 import { windowData } from '#renderer/shared/window-data.ts';
+import { AboutView, readUpdateStateAgain } from '#renderer/updates/index.ts';
 import type { ProjectTypeLabels, Settings } from '#shared/contract';
 import { text } from '#shared/i18n/text.ts';
-import { createAboutSection } from './about-section.ts';
 import { createAccountsSection } from './accounts-section.ts';
 import { createConnectorsSection } from './connectors-section.ts';
 import { createLocalModelsSection } from './local-models-section.ts';
@@ -64,7 +64,11 @@ export function createSettingsView({
         label: text('settings.import.title'),
         create: () => createIslandPanel(ImportView, {}, { onShow: scanClaudeCodeWhenShown }),
       },
-      { id: 'about', label: text('settings.about.title'), create: () => createAboutSection(context) },
+      {
+        id: 'about',
+        label: text('settings.about.title'),
+        create: () => createIslandPanel(AboutView, {}, { onShow: readUpdatesWhenShown }),
+      },
     ],
   });
   return view;
@@ -81,4 +85,11 @@ function readSessionsWhenShown(): void {
 function scanClaudeCodeWhenShown(): void {
   const { queryClient } = windowData();
   void readImportScanAgain(queryClient);
+}
+
+// About reads the state of the updates again each time it is shown, so that "Checked 2 hours ago" counts from the show.
+// On the first show, the island reads it as it mounts, as History does.
+function readUpdatesWhenShown(): void {
+  const { queryClient } = windowData();
+  void readUpdateStateAgain(queryClient);
 }

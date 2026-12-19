@@ -77,6 +77,7 @@ const SHARED_UI_PATTERN_CLASSES = [
   'banner-inline',
   'empty-state',
   'form-error',
+  'status-strong',
   'field',
   'field-label',
   'field-hint',

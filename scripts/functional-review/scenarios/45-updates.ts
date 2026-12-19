@@ -233,11 +233,11 @@ async function openAboutWithNewRelease(devaim: DevaimSession): Promise<void> {
 
 async function checkNow(devaim: DevaimSession, expectedSummary: string): Promise<void> {
   await devaim.page.getByRole('button', { name: 'Check now' }).click();
-  await devaim.page.locator('.update-summary').getByText(expectedSummary, { exact: true }).waitFor();
+  await devaim.page.locator('.status-strong').getByText(expectedSummary, { exact: true }).waitFor();
 }
 
 async function expectHintNotError(devaim: DevaimSession): Promise<void> {
-  if (await devaim.page.locator('.update-summary.form-error').isVisible()) throw new Error('The hint shows as an error.');
+  if (await devaim.page.locator('.status-strong.form-error').isVisible()) throw new Error('The hint shows as an error.');
 }
 
 async function setMainEnvironment(devaim: DevaimSession, variables: Record<string, string | null>): Promise<void> {

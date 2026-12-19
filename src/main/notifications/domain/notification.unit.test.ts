@@ -43,6 +43,20 @@ describe('buildScheduledRunNotificationDraft', () => {
     assert.equal(draft, null);
   });
 
+  it('does not notify a task that never ran', () => {
+    const task = generateScheduledTask({ lastRun: null });
+
+    const draft = buildScheduledRunNotificationDraft(task);
+
+    assert.equal(draft, null);
+  });
+
+  it('fails on a run status that no case handles, naming it', () => {
+    const task = generateScheduledTask({ lastRun: { status: 'paused' as TaskRunStatus } });
+
+    assert.throws(() => buildScheduledRunNotificationDraft(task), { name: 'UnreachableCaseError', message: 'No case handles "paused".' });
+  });
+
   it('targets the scheduled tasks, not a project', () => {
     const task = generateScheduledTask({ lastRun: { status: 'succeeded' } });
 

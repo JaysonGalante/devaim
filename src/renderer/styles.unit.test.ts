@@ -82,7 +82,7 @@ const CONTRAST_RULES: Array<{ foregrounds: Color[]; backgrounds: Color[]; minimu
 const THEMES_FILE = 'src/renderer/shared/ui/themes.scss';
 const TOKEN_FILES = new Set([THEMES_FILE, 'src/renderer/shared/ui/tokens.scss']);
 // The screen styles still written with raw sizes, and how many raw values: each area moved onto the tokens lowers its count (#110).
-const LEGACY_RAW_SIZE_COUNTS = new Map([['src/renderer/styles.scss', 263]]);
+const LEGACY_RAW_SIZE_COUNTS = new Map([['src/renderer/styles.scss', 262]]);
 const RAW_COLOR = /#[\da-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(/i;
 const RAW_LENGTH = /(?<![\w.#-])-?(?:\d+\.?\d*|\.\d+)(?:[a-z]+|%)(?![\w-])/gi;
 const RAW_NUMBER = /(?<![\w.#-])-?(?:\d+\.?\d*|\.\d+)(?:[a-z]+|%)?/gi;

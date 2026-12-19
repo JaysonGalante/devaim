@@ -3,19 +3,15 @@ import { describeError } from '#shared/errors.ts';
 import { getLocale } from '#shared/i18n/languages.ts';
 import { type Text, type TranslatableText, rawText, text } from '#shared/i18n/text.ts';
 import { getLanguage } from './i18n.ts';
+import { formatFileSize as formatFileSizeIn } from './i18n/file-size.ts';
 import { formatRelativeTime as formatRelativeTimeIn } from './i18n/relative-time.ts';
-
-const FILE_SIZE_UNITS: Array<[string, number]> = [
-  ['gigabyte', 1e9],
-  ['megabyte', 1e6],
-  ['kilobyte', 1e3],
-];
 
 export function formatError(error: unknown): TranslatableText {
   return describeError(error);
 }
 
-// The language comes with the window data, which index.ts connects after this module loads: read it on each call.
+// The language comes with the window data, which index.ts connects after this module loads: read it on each call, here
+// and in formatFileSize().
 export function formatRelativeTime(isoDate: string): Text {
   return formatRelativeTimeIn(isoDate, getLanguage());
 }
@@ -31,8 +27,7 @@ export function formatDateTime(isoDate: string): string {
 }
 
 export function formatFileSize(bytes: number): string {
-  const [unit, unitBytes] = FILE_SIZE_UNITS.find(([, size]) => bytes >= size) ?? ['byte', 1];
-  return new Intl.NumberFormat(getLanguage(), { style: 'unit', unit, maximumSignificantDigits: 3 }).format(bytes / unitBytes);
+  return formatFileSizeIn(bytes, getLanguage());
 }
 
 export function formatIssueReference(issue: IssueSummary): Text {

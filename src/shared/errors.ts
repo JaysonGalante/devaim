@@ -13,6 +13,16 @@ export class UserFacingError extends Error {
   }
 }
 
+// The error of the default case that ends a switch over every value of a union. TypeScript refuses it while a value
+// has no case, as that value then reaches the default and is not never; at run time, it says which value got through,
+// such as a status that another version of devaim wrote.
+export class UnreachableCaseError extends Error {
+  constructor(value: never) {
+    super(`No case handles ${JSON.stringify(value)}.`);
+    this.name = 'UnreachableCaseError';
+  }
+}
+
 export function describeError(error: unknown): TranslatableText {
   return decodeErrorMessage(encodeErrorMessage(error));
 }

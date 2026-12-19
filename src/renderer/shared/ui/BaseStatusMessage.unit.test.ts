@@ -25,19 +25,59 @@ describe('BaseStatusMessage', () => {
     });
   });
 
-  it.each<{ isSmall: boolean; isVisuallyHidden: boolean; classes: string }>([
-    { isSmall: false, isVisuallyHidden: false, classes: 'muted' },
-    { isSmall: true, isVisuallyHidden: false, classes: 'field-hint' },
-    { isSmall: false, isVisuallyHidden: true, classes: 'visually-hidden' },
-    { isSmall: true, isVisuallyHidden: true, classes: 'visually-hidden' },
+  it.each<{ isSmall: boolean; isStrong: boolean; isVisuallyHidden: boolean; classes: string }>([
+    { isSmall: false, isStrong: false, isVisuallyHidden: false, classes: 'muted' },
+    { isSmall: true, isStrong: false, isVisuallyHidden: false, classes: 'field-hint' },
+    { isSmall: false, isStrong: true, isVisuallyHidden: false, classes: 'status-strong' },
+    { isSmall: false, isStrong: false, isVisuallyHidden: true, classes: 'visually-hidden' },
+    { isSmall: true, isStrong: false, isVisuallyHidden: true, classes: 'visually-hidden' },
+    { isSmall: false, isStrong: true, isVisuallyHidden: true, classes: 'visually-hidden' },
+    { isSmall: true, isStrong: true, isVisuallyHidden: false, classes: 'field-hint' },
   ])(
-    'is muted, small as a field hint when small is $isSmall, or kept for screen readers only when visually hidden is $isVisuallyHidden',
-    ({ isSmall, isVisuallyHidden, classes }) => {
-      renderComponent(BaseStatusMessage, { props: { message: text('settings.memories.deleted'), isSmall, isVisuallyHidden } });
+    'is muted, small as a field hint when small is $isSmall, strong when strong is $isStrong, or kept for screen readers only when visually hidden is $isVisuallyHidden',
+    ({ isSmall, isStrong, isVisuallyHidden, classes }) => {
+      renderComponent(BaseStatusMessage, { props: { message: text('settings.memories.deleted'), isSmall, isStrong, isVisuallyHidden } });
 
       expect(screen.getByRole('status').className).toBe(classes);
     },
   );
+
+  it.each<{ isSmall: boolean; isStrong: boolean; isVisuallyHidden: boolean; classes: string }>([
+    { isSmall: false, isStrong: false, isVisuallyHidden: false, classes: 'muted form-error' },
+    { isSmall: true, isStrong: false, isVisuallyHidden: false, classes: 'field-hint form-error' },
+    { isSmall: false, isStrong: true, isVisuallyHidden: false, classes: 'status-strong form-error' },
+    { isSmall: false, isStrong: false, isVisuallyHidden: true, classes: 'visually-hidden form-error' },
+  ])(
+    'takes the color of errors for an error, and stays a status, when small is $isSmall, strong is $isStrong and visually hidden is $isVisuallyHidden',
+    ({ isSmall, isStrong, isVisuallyHidden, classes }) => {
+      renderComponent(BaseStatusMessage, {
+        props: {
+          message: text('errors.updates.incompleteDownload', { name: 'devaim.deb' }),
+          isSmall,
+          isStrong,
+          isVisuallyHidden,
+          isError: true,
+        },
+      });
+
+      expect({ classes: screen.getByRole('status').className, alerts: screen.queryAllByRole('alert').length }).toEqual({
+        classes,
+        alerts: 0,
+      });
+    },
+  );
+
+  it('leaves the color of errors when the error is over, keeping its element', async () => {
+    const view = renderComponent(BaseStatusMessage, { props: { message: text('settings.about.checking'), isStrong: true, isError: true } });
+    const status = screen.getByRole('status');
+
+    await view.rerender({ message: text('settings.about.upToDate'), isStrong: true, isError: false });
+
+    expect({ classes: status.className, isSameStatus: screen.getByRole('status') === status }).toEqual({
+      classes: 'status-strong',
+      isSameStatus: true,
+    });
+  });
 
   it('has no accessibility violations', async () => {
     const { container } = renderComponent(BaseStatusMessage, { props: { message: text('settings.memories.deleted') } });

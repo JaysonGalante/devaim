@@ -59,7 +59,7 @@ const DIRECT_GATEWAY_CALLS = [
   ...['reviews.createFunctionalReviewImage', 'terminals.stopTerminal', 'terminals.writeTerminal', 'terminals.resizeTerminal'],
   ...['terminals.sendToAgent', 'terminals.onTerminalData', 'terminals.onTerminalExit', 'scheduling.onTaskUpdated'],
   ...['notifications.onNotificationAdded', 'notifications.onNotificationOpened', 'skills.onCoreSkillsSynced'],
-  ...['updates.downloadUpdate', 'updates.onUpdateChecked', 'desktop.openExternal', 'desktop.appLanguage', 'desktop.platform'],
+  ...['desktop.openExternal', 'desktop.appLanguage', 'desktop.platform'],
 ];
 // Vue and its packages, and what of them makes an app or mounts a component outside one.
 const VUE_PACKAGES = ['vue', '@vue'];

@@ -6,7 +6,7 @@ import { INVOKE_METHODS, type InvokeApi, type UpdateState } from '#shared/contra
 import { type FakeDevaim, createFakeDevaim } from '#test-support/fake-devaim.ts';
 import { generateRelease } from '#test-support/generators/release.ts';
 import { recordMarksOutside } from '#test-support/marks.ts';
-import { type UpdateData, checkForUpdate, connectUpdates, readUpdateState, updateStateQuery } from './queries.ts';
+import { type UpdateData, checkForUpdate, connectUpdates, readUpdateStateAgain, updateStateQuery } from './queries.ts';
 
 const neverChecked: UpdateState = { currentVersion: '0.6.0', check: null };
 const release = generateRelease({ version: '0.7.0' });
@@ -51,17 +51,6 @@ describe('the state of the updates', () => {
     expect(read).toEqual([neverChecked, available]);
     expect(answer.mock.calls).toEqual([[], []]);
   });
-
-  it('is read by the old window for each call, even while an earlier one is still running, and written', async () => {
-    const answer = vi.fn().mockResolvedValueOnce(neverChecked).mockResolvedValueOnce(available);
-    const { devaim, queryClient, data } = setUpUpdates({ fetchUpdateState: answer });
-
-    const read = await Promise.all([readUpdateState(data), readUpdateState(data)]);
-
-    expect(read).toEqual([neverChecked, available]);
-    expect(answer).toHaveBeenCalledTimes(2);
-    expect(queryClient.getQueryData(updateStateQuery(devaim).queryKey)).toEqual(available);
-  });
 });
 
 describe('checking for an update', () => {
@@ -97,6 +86,30 @@ describe('checking for an update', () => {
 
       expect(read).toHaveBeenCalledTimes(2);
       expect(shown?.data.value).toEqual(available);
+    } finally {
+      screen.stop();
+    }
+  });
+});
+
+describe('reading the state again when Settings → About shows', () => {
+  it('marks the state stale, and resolves once a screen showing it read it again, with no other call', async () => {
+    const read = vi.fn().mockResolvedValueOnce(neverChecked).mockImplementationOnce(answerLater(available));
+    const { devaim, queryClient } = setUpUpdates({ fetchUpdateState: read });
+    const screen = effectScope();
+    const shown = screen.run(() => useQuery(updateStateQuery(devaim), queryClient));
+    try {
+      await vi.waitUntil(() => shown?.isSuccess.value);
+      const listMarksOutside = recordMarksOutside(queryClient);
+
+      await readUpdateStateAgain(queryClient);
+
+      expect({ reads: read.mock.calls.length, data: shown?.data.value, marksOutside: listMarksOutside() }).toEqual({
+        reads: 2,
+        data: available,
+        marksOutside: [],
+      });
+      expect(listCalledMethods(devaim)).toEqual(['fetchUpdateState']);
     } finally {
       screen.stop();
     }

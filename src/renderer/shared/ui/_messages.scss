@@ -4,6 +4,11 @@
   color: var(--text-muted);
 }
 
+// The outcome a card is about, such as the result of an update check.
+.status-strong {
+  font-weight: var(--font-weight-semibold);
+}
+
 // A banner spans its panel. .banner tells (a status), .banner-danger warns of a failure (an alert),
 // and .banner-inline is the warning box that sits in the flow.
 // BaseBanner keeps its live region in the page while it shows no banner, so a screen reader announces the next

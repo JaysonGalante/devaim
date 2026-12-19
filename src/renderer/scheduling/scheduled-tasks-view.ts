@@ -6,6 +6,7 @@ import { fetchModels, onModelsChanged } from '#renderer/shared/model-catalog.ts'
 import type { View } from '#renderer/shared/sectioned-view.ts';
 import { windowData } from '#renderer/shared/window-data.ts';
 import type { ModelList, Project, TaskRunStatus, TaskView } from '#shared/contract';
+import { UnreachableCaseError } from '#shared/errors.ts';
 import { type Text, text } from '#shared/i18n/text.ts';
 import { describeSchedule } from './schedule-format.ts';
 import { openTaskDialog } from './task-dialog.ts';
@@ -219,5 +220,7 @@ function describeRunStatus(status: TaskRunStatus): Text {
       return text('scheduling.tasks.interrupted');
     case 'stopped':
       return text('scheduling.tasks.stopped');
+    default:
+      throw new UnreachableCaseError(status);
   }
 }

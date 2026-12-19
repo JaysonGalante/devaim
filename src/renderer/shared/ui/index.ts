@@ -10,6 +10,7 @@ export { default as BaseErrorMessage } from './BaseErrorMessage.vue';
 export { default as BaseField } from './BaseField.vue';
 export { default as BaseFieldset } from './BaseFieldset.vue';
 export { default as BaseFormActions } from './BaseFormActions.vue';
+export { default as BaseHint } from './BaseHint.vue';
 export { default as BaseIcon } from './BaseIcon.vue';
 export { default as BaseIconButton } from './BaseIconButton.vue';
 export { default as BaseInlineField } from './BaseInlineField.vue';

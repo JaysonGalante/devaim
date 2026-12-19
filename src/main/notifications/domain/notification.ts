@@ -1,5 +1,6 @@
 import type { AgentEvent } from '#main/agents/domain/agent-event.ts';
 import type { AppNotification, Project, ScheduledTask } from '#shared/contract';
+import { UnreachableCaseError } from '#shared/errors.ts';
 import { text } from '#shared/i18n/text.ts';
 
 export type NotificationDraft = Omit<AppNotification, 'id' | 'createdAt' | 'isRead'>;
@@ -11,7 +12,8 @@ export function buildNotification(draft: NotificationDraft, { id, createdAt }: {
 export function buildScheduledRunNotificationDraft(task: ScheduledTask): NotificationDraft | null {
   const target = { kind: 'scheduled-tasks', taskId: task.id } as const;
   const name = task.name;
-  switch (task.lastRun?.status) {
+  const status = task.lastRun?.status;
+  switch (status) {
     case 'succeeded':
       return {
         target,
@@ -41,7 +43,7 @@ export function buildScheduledRunNotificationDraft(task: ScheduledTask): Notific
         body: text('notifications.taskFailed.body', { name }),
       };
     case 'stopped':
-      return task.lastRun.stopCause === 'quit'
+      return task.lastRun?.stopCause === 'quit'
         ? {
             target,
             kind: 'scheduled-task',
@@ -49,8 +51,11 @@ export function buildScheduledRunNotificationDraft(task: ScheduledTask): Notific
             body: text('notifications.taskStopped.body', { name }),
           }
         : null;
-    default:
+    case 'running':
+    case undefined:
       return null;
+    default:
+      throw new UnreachableCaseError(status);
   }
 }
 
