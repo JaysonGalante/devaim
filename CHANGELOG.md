@@ -24,6 +24,9 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 - In **Settings → Import**, the Import button stays off until you check an item; when Claude Code held nothing devaim could import, it used to ask to import 0 items and show an empty "Import done" card.
 - In **Settings → Language and agents**, an import from Claude Code made after you opened the section now shows its effort and auto mode there, and saving the section no longer undoes them.
 - In **Settings → About**, when **Check for updates automatically** cannot be saved, the switch now turns back and the section says why; it used to stay where you put it, with no message.
+- In **Settings → Accounts**, saving a Figma, Trello or Confluence token or setting now updates its card at once; it used to change only the next time the section showed.
+- In **Settings → Accounts**, an empty token field no longer says its token is saved after you save another field of its form.
+- When **Settings → Accounts** and **Settings → Model providers** both run the Claude sign-in, both terminals now show it to the end; the first one used to stop updating.
 
 ## [0.6.0] - 2026-12-17
 
