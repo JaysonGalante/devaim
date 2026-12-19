@@ -23,6 +23,7 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 - In **Settings → Notifications**, when a switch cannot be saved, it now turns back and the section says why; it used to stay where you put it, with no message. Turning a second switch before the first is saved no longer loses the first.
 - In **Settings → Import**, the Import button stays off until you check an item; when Claude Code held nothing devaim could import, it used to ask to import 0 items and show an empty "Import done" card.
 - In **Settings → Language and agents**, an import from Claude Code made after you opened the section now shows its effort and auto mode there, and saving the section no longer undoes them.
+- In **Settings → About**, when **Check for updates automatically** cannot be saved, the switch now turns back and the section says why; it used to stay where you put it, with no message.
 
 ## [0.6.0] - 2026-12-17
 
