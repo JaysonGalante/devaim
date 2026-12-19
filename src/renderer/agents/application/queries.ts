@@ -2,6 +2,7 @@ import { type QueryClient, type QueryKey, queryOptions } from '@tanstack/vue-que
 import { type ProjectGateway, projectsQuery } from '#renderer/projects/index.ts';
 import { type SettingsGateway, accountsQuery, markSettingsStale, settingsQuery, writeSettings } from '#renderer/settings/index.ts';
 import { isSame, markStale, runChange, watchData, write } from '#renderer/shared/cache/index.ts';
+import type { TerminalGateway } from '#renderer/terminals/index.ts';
 import type {
   ClaudeSubscriptionSetup,
   ConnectorSummary,
@@ -18,6 +19,8 @@ import type {
   RecommendedConnectorSummary,
   ReviewSummary,
   Settings,
+  TerminalStartRequest,
+  TerminalStartResult,
   VertexStatus,
 } from '#shared/contract';
 import type { Text } from '#shared/i18n/text.ts';
@@ -26,6 +29,12 @@ import type { AgentGateway } from './ports.ts';
 export interface AgentData {
   queryClient: QueryClient;
   agents: AgentGateway;
+}
+
+// What starting a terminal needs: the terminal of an agent changes agents data.
+export interface AgentTerminalData {
+  queryClient: QueryClient;
+  terminals: TerminalGateway;
 }
 
 // What connectAgents() watches: the agents data depends on the settings, the accounts and the projects.
@@ -405,4 +414,24 @@ function listSessionNames(projects: Project[]): string[][] {
   return projects
     .map(({ worktreePath, issue }) => [worktreePath, issue.title])
     .sort((left, right) => left.join().localeCompare(right.join()));
+}
+
+// Starts a terminal of the window, of any kind. Starting the terminal of the agent of a project creates an OpenCode
+// session when the project has none yet, and the terminal of a review creates one each time, which the history lists.
+// Before either, the main process lists the models again when the model of the project is missing from those it keeps.
+// The window cannot tell whether it did either, so it always marks the history and the models stale, and also when the
+// start fails, as the main process may fail after.
+export async function startTerminal(
+  { queryClient, terminals }: AgentTerminalData,
+  request: TerminalStartRequest,
+): Promise<TerminalStartResult> {
+  if (!isAgentTerminal(request.kind)) return terminals.startTerminal(request);
+  const markAgentData = () => Promise.all([markSessionHistoryStale(queryClient), markModelsStale(queryClient)]);
+  const result = await runChange(() => terminals.startTerminal(request), markAgentData);
+  await markAgentData();
+  return result;
+}
+
+function isAgentTerminal(kind: string): boolean {
+  return kind === 'agent' || kind.startsWith('review:');
 }

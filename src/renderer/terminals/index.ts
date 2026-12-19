@@ -1,2 +1,3 @@
 export { TERMINAL_GATEWAY, type TerminalGateway } from './application/ports.ts';
-export { type TerminalData, startTerminal } from './application/queries.ts';
+export type { InlineTerminalHandle } from './ui/handles.ts';
+export { default as InlineTerminalView } from './ui/InlineTerminalView.vue';

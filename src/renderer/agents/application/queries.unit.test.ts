@@ -5,14 +5,23 @@ import { assignedIssuesQuery } from '#renderer/issues/index.ts';
 import { foldersQuery, projectsQuery } from '#renderer/projects/index.ts';
 import { connectSettings } from '#renderer/settings/application/queries.ts';
 import { accountsQuery, markSettingsStale, settingsQuery, writeSettings } from '#renderer/settings/index.ts';
-import { INVOKE_METHODS, type InvokeApi, type Project, type Settings } from '#shared/contract';
+import {
+  INVOKE_METHODS,
+  type InvokeApi,
+  type Project,
+  type SessionSummary,
+  type Settings,
+  type TerminalStartRequest,
+} from '#shared/contract';
 import { rawText } from '#shared/i18n/text.ts';
+import { answerWhenTold } from '#test-support/answers.ts';
 import { type FakeDevaim, createFakeDevaim } from '#test-support/fake-devaim.ts';
 import { generateProject } from '#test-support/generators/project.ts';
 import { generateSessionSummary } from '#test-support/generators/session-summary.ts';
 import { changeSettingsExcept, generateAccounts, generateRepository, generateSettings } from '#test-support/generators/settings.ts';
 import {
   type AgentData,
+  type AgentTerminalData,
   addMcpServer,
   addRecommendedConnector,
   claudeSubscriptionQuery,
@@ -56,6 +65,7 @@ import {
   sessionHistoryQuery,
   setProviderEnabled,
   signInToOpenRouter,
+  startTerminal,
   updateMcpServer,
   vertexStatusQuery,
 } from './queries.ts';
@@ -781,5 +791,105 @@ describe('the agents data that the settings, the accounts and the projects decid
     queryClient.setQueryData(projectsQuery(devaim).queryKey, [{ ...first, disabledConnectors: ['github'] }]);
 
     expect(keys.listStale()).toEqual([]);
+  });
+});
+
+const startedTerminal = { sessionId: 'project-1:agent', launchId: 3, replay: '$ ' };
+
+function setUpTerminals(calls: Partial<InvokeApi> = {}) {
+  const devaim = createFakeDevaim(calls);
+  const queryClient = new QueryClient();
+  const data: AgentTerminalData = { queryClient, terminals: devaim };
+  const keys: Record<string, QueryKey> = {
+    sessions: sessionHistoryQuery(devaim).queryKey,
+    models: modelsQuery(devaim).queryKey,
+    reviews: reviewsQuery(devaim, 'project-1').queryKey,
+    projects: projectsQuery(devaim).queryKey,
+  };
+  for (const [name, key] of Object.entries(keys)) queryClient.setQueryData(key, { seeded: name });
+  const listStale = () =>
+    Object.entries(keys)
+      .filter(([, key]) => queryClient.getQueryState(key)?.isInvalidated)
+      .map(([name]) => name)
+      .sort();
+  return { devaim, queryClient, data, listStale };
+}
+
+function requestTerminal(kind: string): TerminalStartRequest {
+  return { projectId: kind.includes('install') ? null : 'project-1', kind, cols: 80, rows: 24 };
+}
+
+const AGENT_KINDS = ['agent', 'review:functional-review'];
+const OTHER_KINDS = ['shell', 'setup', 'claude-install', 'mcp-auth:github'];
+
+describe('starting a terminal', () => {
+  it.each([...AGENT_KINDS.map((kind) => ({ kind, stale: ['models', 'sessions'] })), ...OTHER_KINDS.map((kind) => ({ kind, stale: [] }))])(
+    'returns what startTerminal answers, and marks the history and the models stale when it starts an agent, with no other call: $kind',
+    async ({ kind, stale }) => {
+      const { devaim, data, listStale } = setUpTerminals({ startTerminal: () => Promise.resolve(startedTerminal) });
+
+      const result = await startTerminal(data, requestTerminal(kind));
+
+      expect(result).toEqual(startedTerminal);
+      expect(devaim.startTerminal).toHaveBeenCalledWith(requestTerminal(kind));
+      expect(listStale()).toEqual(stale);
+      expect(listCalledMethods(devaim)).toEqual(['startTerminal']);
+    },
+  );
+
+  it.each([...AGENT_KINDS.map((kind) => ({ kind, stale: ['models', 'sessions'] })), ...OTHER_KINDS.map((kind) => ({ kind, stale: [] }))])(
+    'marks the history and the models stale when starting an agent fails, and fails the same way: $kind',
+    async ({ kind, stale }) => {
+      const { data, listStale } = setUpTerminals({ startTerminal: () => Promise.reject(new Error('No model can be used')) });
+
+      await expect(startTerminal(data, requestTerminal(kind))).rejects.toThrow('No model can be used');
+
+      expect(listStale()).toEqual(stale);
+    },
+  );
+
+  it.each([
+    { start: 'succeeds', call: () => Promise.resolve(startedTerminal) },
+    { start: 'fails', call: () => Promise.reject(new Error('No model can be used')) },
+  ])('has a screen showing the models read them again before starting an agent $start', async ({ call }) => {
+    const listModels = vi
+      .fn()
+      .mockResolvedValueOnce({ read: 'first' })
+      .mockImplementationOnce(answerLater({ read: 'second' }));
+    const { devaim, queryClient, data } = setUpTerminals({ startTerminal: call, listModels });
+    const screen = effectScope();
+    const shown = screen.run(() => useQuery(modelsQuery(devaim), queryClient));
+    try {
+      await vi.waitUntil(() => shown?.isSuccess.value);
+
+      await startTerminal(data, requestTerminal('agent')).catch(() => null);
+
+      expect(listModels).toHaveBeenCalledTimes(2);
+      expect(shown?.data.value).toEqual({ read: 'second' });
+    } finally {
+      screen.stop();
+    }
+  });
+
+  // Only the History reads the history, each time it is shown: starting an agent waits for no `opencode session list`,
+  // even while the History stays mounted, hidden, after it was shown.
+  it.each([
+    { start: 'succeeds', call: () => Promise.resolve(startedTerminal) },
+    { start: 'fails', call: () => Promise.reject(new Error('No model can be used')) },
+  ])('leaves a screen showing the history stale, unread, when starting an agent $start', async ({ call }) => {
+    const { call: listSessionHistory, answers } = answerWhenTold<[], SessionSummary[]>();
+    const { devaim, queryClient, data } = setUpTerminals({ startTerminal: call, listSessionHistory });
+    const screen = effectScope();
+    const shown = screen.run(() => useQuery(sessionHistoryQuery(devaim), queryClient));
+    try {
+      answers[0]?.resolve([]);
+      await vi.waitUntil(() => shown?.isSuccess.value);
+
+      await startTerminal(data, requestTerminal('agent')).catch(() => null);
+
+      expect({ reads: listSessionHistory.mock.calls.length, isStale: shown?.isStale.value }).toEqual({ reads: 1, isStale: true });
+    } finally {
+      screen.stop();
+    }
   });
 });

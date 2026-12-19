@@ -1,6 +1,6 @@
 import { LanguageAndAgentsView, SessionHistoryView, readSessionHistoryAgain, setProviderEnabled } from '#renderer/agents/index.ts';
 import { ImportView, readImportScanAgain } from '#renderer/migration/index.ts';
-import { AppearanceView, NotificationsView, updateSettings } from '#renderer/settings/index.ts';
+import { AccountsView, AppearanceView, NotificationsView, readAccountsAgain, updateSettings } from '#renderer/settings/index.ts';
 import { buildViewHeader } from '#renderer/shared/dom.ts';
 import { createIslandPanel } from '#renderer/shared/island-panel.ts';
 import { type View, createSectionedView } from '#renderer/shared/sectioned-view.ts';
@@ -8,7 +8,6 @@ import { windowData } from '#renderer/shared/window-data.ts';
 import { AboutView, readUpdateStateAgain } from '#renderer/updates/index.ts';
 import type { ProjectTypeLabels, Settings } from '#shared/contract';
 import { text } from '#shared/i18n/text.ts';
-import { createAccountsSection } from './accounts-section.ts';
 import { createConnectorsSection } from './connectors-section.ts';
 import { createLocalModelsSection } from './local-models-section.ts';
 import { createMemoriesSection } from './memories-section.ts';
@@ -44,7 +43,11 @@ export function createSettingsView({
     navLabel: text('settings.view.navLabel'),
     storageKey: 'settingsSection',
     sections: [
-      { id: 'accounts', label: text('settings.accounts.title'), create: () => createAccountsSection(context) },
+      {
+        id: 'accounts',
+        label: text('settings.accounts.title'),
+        create: () => createIslandPanel(AccountsView, {}, { onShow: readAccountsWhenShown }),
+      },
       { id: 'providers', label: text('settings.providers.title'), create: () => createProvidersSection(context) },
       { id: 'local-models', label: text('settings.localModels.title'), create: () => createLocalModelsSection(context) },
       { id: 'connectors', label: text('common.connectors'), create: createConnectorsSection },
@@ -72,6 +75,13 @@ export function createSettingsView({
     ],
   });
   return view;
+}
+
+// Accounts reads the accounts again each time it is shown, as the old section did: the tools and the services they are
+// for change outside devaim. On the first show, the island reads them as it mounts, as History does.
+function readAccountsWhenShown(): void {
+  const { queryClient } = windowData();
+  void readAccountsAgain(queryClient);
 }
 
 // The History reads the sessions again each time it is shown, as the old section did. On the first show, the island

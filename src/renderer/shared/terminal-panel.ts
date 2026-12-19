@@ -1,4 +1,4 @@
-import { startTerminal } from '#renderer/terminals/index.ts';
+import { startTerminal } from '#renderer/agents/index.ts';
 import { buildSessionId } from '#shared/contract';
 import { type Text, text } from '#shared/i18n/text.ts';
 import { buildButton, h, setChildren } from './dom.ts';

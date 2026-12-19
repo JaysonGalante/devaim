@@ -1,5 +1,7 @@
 import { type QueryClient, queryOptions } from '@tanstack/vue-query';
+import { markStale } from '#renderer/shared/cache/index.ts';
 import type { AccountsSummary, RepositoryDraft, Settings, SettingsChanges } from '#shared/contract';
+import type { AccountSettingName } from '../domain/accounts.ts';
 import type { SettingsGateway } from './ports.ts';
 
 export interface SettingsData {
@@ -9,13 +11,19 @@ export interface SettingsData {
 
 const SETTINGS_KEY = ['settings', 'current'] as const;
 const ACCOUNTS_KEY = ['settings', 'accounts'] as const;
+// The settings the main process reads to describe the accounts, besides the tokens: each of AccountSettingName.
+const ACCOUNT_SETTINGS = Object.keys({
+  trelloApiKey: true,
+  confluenceSiteUrl: true,
+  confluenceEmail: true,
+} satisfies Record<AccountSettingName, true>) as AccountSettingName[];
 
 // Seeded when the window starts, then kept by settingsUpdated and by the result of each change: never read again.
 export function settingsQuery(settings: SettingsGateway) {
   return queryOptions({ queryKey: SETTINGS_KEY, queryFn: () => settings.fetchSettings() });
 }
 
-// Read again each time it is asked for.
+// Read again each time it is asked for, and each time Settings → Accounts shows.
 export function accountsQuery(settings: SettingsGateway) {
   return queryOptions({ queryKey: ACCOUNTS_KEY, queryFn: () => settings.fetchAccounts() });
 }
@@ -43,14 +51,24 @@ export async function refreshSettings({ queryClient, settings }: SettingsData): 
   return writeSettings(queryClient, await settings.fetchSettings());
 }
 
-export async function readAccounts({ queryClient, settings }: SettingsData): Promise<AccountsSummary> {
-  const accounts = await settings.fetchAccounts();
-  queryClient.setQueryData<AccountsSummary>(ACCOUNTS_KEY, accounts);
-  return accounts;
+// Settings → Accounts reads the accounts again each time it is shown, and once a sign-in ends: the tools and the
+// services it asks change outside devaim.
+export async function readAccountsAgain(queryClient: QueryClient): Promise<void> {
+  await markStale(queryClient, [ACCOUNTS_KEY]);
 }
 
+// A save that changes what the accounts show, a token or a setting of Trello or Confluence, marks them stale, so that a
+// screen showing them reads them again before the save resolves. The main process saves all the changes or none.
 export async function updateSettings({ queryClient, settings }: SettingsData, changes: SettingsChanges): Promise<Settings> {
-  return writeSettings(queryClient, await settings.updateSettings(changes));
+  const previous = queryClient.getQueryData<Settings>(SETTINGS_KEY);
+  const updated = writeSettings(queryClient, await settings.updateSettings(changes));
+  if (changesAccounts(previous, updated, changes)) await markStale(queryClient, [ACCOUNTS_KEY]);
+  return updated;
+}
+
+// A token sent is saved, as the main process saves only the tokens that are not empty, and it may replace another.
+function changesAccounts(previous: Settings | undefined, updated: Settings, { secrets = {} }: SettingsChanges): boolean {
+  return Object.values(secrets).some(Boolean) || ACCOUNT_SETTINGS.some((field) => previous?.[field] !== updated[field]);
 }
 
 export async function addRepository({ queryClient, settings }: SettingsData, draft: RepositoryDraft): Promise<Settings> {

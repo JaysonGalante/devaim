@@ -112,6 +112,19 @@ describe('imports', () => {
     assert.deepEqual(climbingImports, []);
   });
 
+  // So that a screen of any context can show a terminal: a context that imports terminals would make a cycle with each
+  // context that terminals imported.
+  it('leave the terminals context of the window free of the other contexts', () => {
+    const imports = listImports();
+
+    const contextImports = imports.filter(
+      ({ file, specifier }) =>
+        file.startsWith('src/renderer/terminals/') && !isTest(file) && /^#renderer\/(?!shared\/|terminals\/)/.test(specifier),
+    );
+
+    assert.deepEqual(contextImports, []);
+  });
+
   it('never reach the main process from the window, the preload or the shared code', () => {
     const imports = listImports();
 

@@ -19,6 +19,14 @@ export async function openSettingsSection(devaim: DevaimSession, sectionLabel: s
     .click();
 }
 
+// Through the Settings navigation only, while Settings shows: openSettingsSection() shows the last section again first.
+export async function showSettingsSection(devaim: DevaimSession, sectionLabel: string): Promise<void> {
+  await devaim.page
+    .getByRole('navigation', { name: devaim.t('settings.view.navLabel') })
+    .getByRole('button', { name: sectionLabel })
+    .click();
+}
+
 export async function chooseTheme(devaim: DevaimSession, theme: 'dark' | 'light'): Promise<void> {
   await openSettingsSection(devaim, devaim.t('settings.appearance.title'));
   await devaim.page

@@ -5,7 +5,7 @@ export {
   addRepository,
   logOutOfClaudeCode,
   markSettingsStale,
-  readAccounts,
+  readAccountsAgain,
   refreshSettings,
   removeRepository,
   setDefaultRepository,
@@ -15,5 +15,13 @@ export {
   writeSettings,
 } from './application/queries.ts';
 export { useSetting } from './application/use-setting.ts';
+export {
+  type SaveOutcome,
+  type SentComparisons,
+  type SettingsForm,
+  type SettingsFormRules,
+  useSettingsForm,
+} from './application/use-settings-form.ts';
+export { default as AccountsView } from './ui/AccountsView.vue';
 export { default as AppearanceView } from './ui/AppearanceView.vue';
 export { default as NotificationsView } from './ui/NotificationsView.vue';

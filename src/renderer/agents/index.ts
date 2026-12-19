@@ -44,6 +44,7 @@ export {
   sessionHistoryQuery,
   setProviderEnabled,
   signInToOpenRouter,
+  startTerminal,
   updateMcpServer,
   vertexStatusQuery,
 } from './application/queries.ts';
