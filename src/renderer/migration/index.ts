@@ -1,2 +1,3 @@
 export { MIGRATION_GATEWAY, type MigrationGateway } from './application/ports.ts';
-export { type MigrationData, type MigrationSources, applyImport, importScanQuery, readImportScan } from './application/queries.ts';
+export { type MigrationSources, importScanQuery, readImportScanAgain } from './application/queries.ts';
+export { default as ImportView } from './ui/ImportView.vue';

@@ -9,17 +9,19 @@ import { type ImportItemId, type ImportResult, type ImportScan, INVOKE_METHODS, 
 import { type FakeDevaim, createFakeDevaim } from '#test-support/fake-devaim.ts';
 import { changeSettingsExcept, generateRepository, generateSettings } from '#test-support/generators/settings.ts';
 import { recordMarksOutside } from '#test-support/marks.ts';
-import { type MigrationData, applyImport, connectMigration, importScanQuery, readImportScan } from './queries.ts';
+import { type MigrationData, applyImport, connectMigration, importScanQuery, readImportScanAgain } from './queries.ts';
 
 const scan: ImportScan = { source: 'Claude Code', items: [] };
 const results: ImportResult[] = [
   { id: 'memories', label: 'domain.importItems.memories.label', importedCount: 2, skippedCount: 0, note: null },
 ];
+// The settings as the main process holds them once an import changed them.
+const imported = generateSettings({ shareMemoriesWithAgents: true, defaultVariant: 'high' });
 
 function setUpMigration(calls: Partial<InvokeApi> = {}) {
-  const devaim = createFakeDevaim(calls);
+  const devaim = createFakeDevaim({ fetchSettings: () => Promise.resolve(imported), ...calls });
   const queryClient = new QueryClient();
-  const data: MigrationData = { queryClient, migration: devaim };
+  const data: MigrationData = { queryClient, migration: devaim, settings: devaim };
   return { devaim, queryClient, data };
 }
 
@@ -79,18 +81,36 @@ describe('what Claude Code holds that devaim can import', () => {
     expect(answer.mock.calls).toEqual([[], []]);
   });
 
-  it('is read by the old window for each call, even while an earlier one is still running, and written', async () => {
-    const answer = vi
+  it('is scanned again by the screen showing it when the settings view shows the section, and waits for that scan', async () => {
+    const scanImport = vi
       .fn()
       .mockResolvedValueOnce(scan)
-      .mockResolvedValueOnce({ ...scan, source: 'second' });
-    const { devaim, queryClient, data } = setUpMigration({ scanImport: answer });
+      .mockImplementationOnce(answerLater({ ...scan, source: 'second' }));
+    const { devaim, queryClient } = setUpMigration({ scanImport });
+    const screen = effectScope();
+    const query = screen.run(() => useQuery(importScanQuery(devaim), queryClient));
+    try {
+      await vi.waitUntil(() => query?.isSuccess.value);
 
-    const read = await Promise.all([readImportScan(data), readImportScan(data)]);
+      await readImportScanAgain(queryClient);
 
-    expect(read.map(({ source }) => source)).toEqual(['Claude Code', 'second']);
-    expect(answer).toHaveBeenCalledTimes(2);
-    expect(queryClient.getQueryData(importScanQuery(devaim).queryKey)?.source).toBe('second');
+      expect({ scans: scanImport.mock.calls.length, source: query?.data.value?.source }).toEqual({ scans: 2, source: 'second' });
+    } finally {
+      screen.stop();
+    }
+  });
+
+  it('is scanned by nobody when no screen shows it: the screen scans it as it mounts', async () => {
+    const { devaim, queryClient } = setUpMigration({ scanImport: () => Promise.resolve(scan) });
+    const keys = seedEveryKey(queryClient, devaim);
+
+    await readImportScanAgain(queryClient);
+
+    expect({ stale: keys.listStale(), calls: listCalledMethods(devaim), outside: keys.listMarksOutside() }).toEqual({
+      stale: ['scan'],
+      calls: [],
+      outside: [],
+    });
   });
 });
 
@@ -106,27 +126,88 @@ const EVERY_ITEM: ImportItemId[] = [
 ];
 
 describe('importing from Claude Code', () => {
+  const READ_SETTINGS = [['settings', imported]];
+
   it.each([
-    { items: ['memories'], stale: ['memories', 'memory', 'settings'] },
-    { items: ['mcp-servers'], stale: ['mcpServers', 'projectConnectors', 'recommendedConnectors'] },
-    { items: ['agent-defaults'], stale: ['settings'] },
-    { items: ['instructions', 'permissions', 'commands', 'agents', 'plugin-skills'], stale: [] },
+    { items: ['memories'], stale: ['memories', 'memory'], written: READ_SETTINGS },
+    { items: ['mcp-servers'], stale: ['mcpServers', 'projectConnectors', 'recommendedConnectors'], written: [] },
+    { items: ['agent-defaults'], stale: [], written: READ_SETTINGS },
+    { items: ['instructions', 'permissions', 'commands', 'agents', 'plugin-skills'], stale: [], written: [] },
     {
       items: EVERY_ITEM,
-      stale: ['mcpServers', 'memories', 'memory', 'projectConnectors', 'recommendedConnectors', 'settings'],
+      stale: ['mcpServers', 'memories', 'memory', 'projectConnectors', 'recommendedConnectors'],
+      written: READ_SETTINGS,
     },
-  ] as const)('marks stale what importing $items changes, with no other call', async ({ items, stale }) => {
+  ] as const)('marks stale what importing $items changes, and reads again the settings it changes', async ({ items, stale, written }) => {
     const { devaim, queryClient, data } = setUpMigration({ applyImport: () => Promise.resolve(results) });
     const keys = seedEveryKey(queryClient, devaim);
 
     const returned = await applyImport(data, [...items]);
 
-    expect(returned).toEqual(results);
-    expect(devaim.applyImport).toHaveBeenCalledWith(items);
-    expect(keys.listWritten()).toEqual([]);
-    expect(keys.listStale()).toEqual(stale);
-    expect(keys.listMarksOutside()).toEqual([]);
-    expect(listCalledMethods(devaim)).toEqual(['applyImport']);
+    expect({
+      returned,
+      imported: devaim.applyImport.mock.calls,
+      written: keys.listWritten(),
+      stale: keys.listStale(),
+      outside: keys.listMarksOutside(),
+      settingsReads: devaim.fetchSettings.mock.calls.length,
+    }).toEqual({ returned: results, imported: [[items]], written, stale, outside: [], settingsReads: written.length });
+    expect(listCalledMethods(devaim)).toEqual(written.length > 0 ? ['fetchSettings', 'applyImport'] : ['applyImport']);
+  });
+
+  // The old sections of Settings read the settings from the cache: a mark would leave them as they were there.
+  it('gives the settings it changed to the cache, read once it imported, even when no screen shows them', async () => {
+    let held = generateSettings({ shareMemoriesWithAgents: false });
+    const { queryClient, data } = setUpMigration({
+      applyImport: () => {
+        held = imported;
+        return Promise.resolve(results);
+      },
+      fetchSettings: () => Promise.resolve(held),
+    });
+    writeSettings(queryClient, held);
+
+    await applyImport(data, ['memories']);
+
+    expect(queryClient.getQueryData(settingsQuery(data.settings).queryKey)).toEqual(imported);
+  });
+
+  it('ends with what it imported when the settings cannot be read again, and marks them stale instead', async () => {
+    const { devaim, queryClient, data } = setUpMigration({
+      applyImport: () => Promise.resolve(results),
+      fetchSettings: () => Promise.reject(new Error('Settings unreadable')),
+    });
+    const keys = seedEveryKey(queryClient, devaim);
+
+    const returned = await applyImport(data, ['memories', 'agent-defaults']);
+
+    expect({
+      returned,
+      written: keys.listWritten(),
+      stale: keys.listStale(),
+      outside: keys.listMarksOutside(),
+      settingsReads: devaim.fetchSettings.mock.calls.length,
+    }).toEqual({ returned: results, written: [], stale: ['memories', 'memory', 'settings'], outside: [], settingsReads: 1 });
+  });
+
+  it('has a screen showing the settings read them again before it ends, when they cannot be read after it', async () => {
+    const fetchSettings = vi
+      .fn()
+      .mockResolvedValueOnce('first')
+      .mockRejectedValueOnce(new Error('Settings unreadable'))
+      .mockImplementationOnce(answerLater('second'));
+    const { devaim, queryClient, data } = setUpMigration({ applyImport: () => Promise.resolve(results), fetchSettings });
+    const screen = effectScope();
+    const query = screen.run(() => useQuery(settingsQuery(devaim) as never, queryClient));
+    try {
+      await vi.waitUntil(() => query?.isSuccess.value);
+
+      await applyImport(data, ['agent-defaults']);
+
+      expect({ reads: fetchSettings.mock.calls.length, shown: query?.data.value }).toEqual({ reads: 3, shown: 'second' });
+    } finally {
+      screen.stop();
+    }
   });
 
   it('leaves the cache as it was when the user does not confirm', async () => {
@@ -138,6 +219,7 @@ describe('importing from Claude Code', () => {
     expect(returned).toBeNull();
     expect(keys.listStale()).toEqual([]);
     expect(keys.listMarksOutside()).toEqual([]);
+    expect(listCalledMethods(devaim)).toEqual(['applyImport']);
   });
 
   it('marks stale all that the items would have changed when it fails, and fails the same way', async () => {
@@ -149,6 +231,7 @@ describe('importing from Claude Code', () => {
     expect(keys.listWritten()).toEqual([]);
     expect(keys.listStale()).toEqual(['memories', 'memory', 'settings']);
     expect(keys.listMarksOutside()).toEqual([]);
+    expect(listCalledMethods(devaim)).toEqual(['applyImport']);
   });
 
   // A screen shows each key the import marks stale; one of them answers its second read late, so that the import, to

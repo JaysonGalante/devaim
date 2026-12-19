@@ -1,7 +1,7 @@
 import { userEvent } from '@testing-library/user-event';
 import { screen } from '@testing-library/vue';
 import { describe, expect, it } from 'vitest';
-import { type Component, nextTick, h as vueH } from 'vue';
+import { type Component, defineComponent, nextTick, h as vueH } from 'vue';
 import { createGateways, createQueryClient } from '#renderer/main.ts';
 import { UserFacingError } from '#shared/errors.ts';
 import { type Text, rawText, text } from '#shared/i18n/text.ts';
@@ -10,6 +10,7 @@ import { describeMarkup } from '#test-support/markup.ts';
 import { renderComponent } from '#test-support/render-component.ts';
 import BaseButton from './BaseButton.vue';
 import BaseCard from './BaseCard.vue';
+import BaseCheckboxList from './BaseCheckboxList.vue';
 import BaseDialog from './BaseDialog.vue';
 import BaseErrorMessage from './BaseErrorMessage.vue';
 import BaseIcon from './BaseIcon.vue';
@@ -276,6 +277,68 @@ describe('the Base components draw the look of the legacy builders, with the acc
       ['id', 'aria-hidden', 'aria-describedby'].includes(name) ? null : name === 'for' ? 'the switch' : value;
 
     const vue = drawComponent(BaseSwitch, { label, hint, modelValue: true });
+
+    expect(describeMarkup(vue, withoutWiring)).toEqual(describeMarkup(legacy, withoutWiring));
+  });
+
+  it('BaseCheckboxList: the checkbox rows of the old Import section, each hint describing its checkbox instead of naming it', () => {
+    const items = [
+      {
+        value: 'memories',
+        label: text('domain.importItems.memories.label'),
+        hint: text('domain.importItems.memories.description'),
+        count: 0,
+      },
+      {
+        value: 'commands',
+        label: text('domain.importItems.commands.label'),
+        hint: text('domain.importItems.commands.description'),
+        count: 2,
+      },
+    ] as const;
+    const drawCount = (count: number) =>
+      count === 0 ? buildPill(text('settings.import.nothingFound'), 'neutral') : buildPill(String(count), 'accent');
+    // The rows as settings/import-section.ts drew them, before Import moved to Vue.
+    const legacy = h(
+      'ul',
+      { class: 'connector-list' },
+      items.map(({ value, label, hint, count }) =>
+        h(
+          'li',
+          { class: 'connector' },
+          h('input', { id: `import-${value}`, type: 'checkbox', checked: count > 0, disabled: count === 0, onChange: () => undefined }),
+          h(
+            'label',
+            { class: 'connector-text', for: `import-${value}` },
+            h('span', { class: 'connector-name' }, label),
+            h('span', { class: 'muted' }, hint),
+          ),
+          drawCount(count),
+        ),
+      ),
+    );
+    const withoutWiring = (name: string, value: string) =>
+      ['id', 'aria-hidden', 'aria-describedby'].includes(name) ? null : name === 'for' ? 'the checkbox' : value;
+    const options = items.map(({ value, label, hint, count }) => ({ value, label, hint, disabled: count === 0 }));
+    const counts = new Map<string, number>(items.map(({ value, count }) => [value, count]));
+    const ImportRows = defineComponent(
+      () => () =>
+        vueH(
+          BaseCheckboxList,
+          { options, modelValue: ['commands'] },
+          {
+            after: ({ option }: { option: { value: string } }) => {
+              const count = counts.get(option.value) ?? 0;
+              return vueH(
+                BasePill,
+                count === 0 ? { label: text('settings.import.nothingFound'), tone: 'neutral' } : { label: String(count), tone: 'accent' },
+              );
+            },
+          },
+        ),
+    );
+
+    const vue = drawComponent(ImportRows, {});
 
     expect(describeMarkup(vue, withoutWiring)).toEqual(describeMarkup(legacy, withoutWiring));
   });

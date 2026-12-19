@@ -1,5 +1,6 @@
 import { SessionHistoryView, readSessionHistoryAgain, setProviderEnabled } from '#renderer/agents/index.ts';
-import { AppearanceView, NotificationsView, refreshSettings, updateSettings } from '#renderer/settings/index.ts';
+import { ImportView, readImportScanAgain } from '#renderer/migration/index.ts';
+import { AppearanceView, NotificationsView, updateSettings } from '#renderer/settings/index.ts';
 import { buildViewHeader } from '#renderer/shared/dom.ts';
 import { createIslandPanel } from '#renderer/shared/island-panel.ts';
 import { type View, createSectionedView } from '#renderer/shared/sectioned-view.ts';
@@ -10,7 +11,6 @@ import { createAboutSection } from './about-section.ts';
 import { createAccountsSection } from './accounts-section.ts';
 import { createAgentsSection } from './agents-section.ts';
 import { createConnectorsSection } from './connectors-section.ts';
-import { createImportSection } from './import-section.ts';
 import { createLocalModelsSection } from './local-models-section.ts';
 import { createMemoriesSection } from './memories-section.ts';
 import { createProvidersSection } from './providers-section.ts';
@@ -30,7 +30,6 @@ export function createSettingsView({
   const context: SettingsContext = {
     getSettings,
     saveSettings: (changes) => updateSettings(windowData(), changes),
-    refreshSettings: () => refreshSettings(windowData()),
     async setProviderEnabled(providerId, isEnabled) {
       const settings = await setProviderEnabled(windowData(), providerId, isEnabled);
       onSettingsChange(settings);
@@ -61,7 +60,11 @@ export function createSettingsView({
       { id: 'agents', label: text('settings.agents.title'), create: () => createAgentsSection(context) },
       { id: 'appearance', label: text('settings.appearance.title'), create: () => createIslandPanel(AppearanceView, {}) },
       { id: 'repository', label: text('settings.repositories.title'), create: () => createRepositorySection(context) },
-      { id: 'import', label: text('settings.import.title'), create: () => createImportSection(context) },
+      {
+        id: 'import',
+        label: text('settings.import.title'),
+        create: () => createIslandPanel(ImportView, {}, { onShow: scanClaudeCodeWhenShown }),
+      },
       { id: 'about', label: text('settings.about.title'), create: () => createAboutSection(context) },
     ],
   });
@@ -73,4 +76,10 @@ export function createSettingsView({
 function readSessionsWhenShown(): void {
   const { queryClient } = windowData();
   void readSessionHistoryAgain(queryClient);
+}
+
+// The Import scans Claude Code again each time it is shown, as the old section did, the first show as History does.
+function scanClaudeCodeWhenShown(): void {
+  const { queryClient } = windowData();
+  void readImportScanAgain(queryClient);
 }

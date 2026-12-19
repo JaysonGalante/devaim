@@ -36,8 +36,9 @@ export function markSettingsStale(queryClient: QueryClient): Promise<void> {
   return queryClient.invalidateQueries({ queryKey: SETTINGS_KEY });
 }
 
-// The old window reads at the moments it always has: each call reaches the main process, even while an earlier read
-// of the same data is still running, and writes what it reads.
+// Reads the settings and writes them: each call reaches the main process, even while an earlier read is still
+// running, so the answer holds what the main process changed before the call. An import that changes the settings
+// reads them so for the old sections of Settings, which read them from the cache without watching them.
 export async function refreshSettings({ queryClient, settings }: SettingsData): Promise<Settings> {
   return writeSettings(queryClient, await settings.fetchSettings());
 }
