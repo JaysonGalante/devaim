@@ -1,11 +1,11 @@
 import { QueryClient } from '@tanstack/vue-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { settingsQuery } from '#renderer/settings/index.ts';
-import type { AppState, InvokeApi, ProjectTypeLabels } from '#shared/contract';
+import type { AppState, InvokeApi } from '#shared/contract';
 import { createFakeDevaim } from '#test-support/fake-devaim.ts';
 import { generateProjectDraft } from '#test-support/generators/project-draft.ts';
 import { generateProjectFolder } from '#test-support/generators/project-folder.ts';
-import { generateProject } from '#test-support/generators/project.ts';
+import { generateProject, generateProjectTypeLabels } from '#test-support/generators/project.ts';
 import { generateSettings } from '#test-support/generators/settings.ts';
 import {
   type ProjectData,
@@ -30,12 +30,7 @@ import {
   writeDevaimFile,
 } from './queries.ts';
 
-const PROJECT_TYPES: ProjectTypeLabels = {
-  bug: { label: 'domain.projectTypes.bug.label', description: 'domain.projectTypes.bug.description' },
-  dri: { label: 'domain.projectTypes.dri.label', description: 'domain.projectTypes.dri.description' },
-  feature: { label: 'domain.projectTypes.feature.label', description: 'domain.projectTypes.feature.description' },
-  free: { label: 'domain.projectTypes.free.label', description: 'domain.projectTypes.free.description' },
-};
+const PROJECT_TYPES = generateProjectTypeLabels();
 
 function generateAppState(overrides: Partial<AppState> = {}): AppState {
   return {

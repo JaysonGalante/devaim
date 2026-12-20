@@ -8,7 +8,7 @@ import { createTemporaryDirectory } from '#test-support/temporary.ts';
 import { launchDevaim } from './support/launch-devaim.ts';
 import { startNewProject } from './support/project-steps.ts';
 import { openSettingsSection, showSettingsSection } from './support/settings-steps.ts';
-import { waitUntil } from './support/wait-until.ts';
+import { waitForFocus } from './support/wait-until.ts';
 
 describe('repositories', () => {
   it('manages a list of repositories in Settings and refuses removing the default or one in use', async () => {
@@ -319,13 +319,6 @@ describe('repositories', () => {
     await devaim.page.getByRole('heading', { name: 'Repositories', level: 2 }).waitFor();
   });
 });
-
-// Whether the element has the focus, once it gets it or after 10 s: the section moves the focus as a change ends.
-async function waitForFocus(element: Locator): Promise<boolean> {
-  const isFocused = () => element.evaluate((candidate) => candidate === document.activeElement);
-  await waitUntil(isFocused);
-  return isFocused();
-}
 
 async function readFormValues(form: Locator) {
   return {

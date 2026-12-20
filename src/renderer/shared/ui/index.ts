@@ -8,6 +8,7 @@ export { default as BaseCheckboxList } from './BaseCheckboxList.vue';
 export { default as BaseDialog } from './BaseDialog.vue';
 export { default as BaseEmptyState } from './BaseEmptyState.vue';
 export { default as BaseErrorMessage } from './BaseErrorMessage.vue';
+export { default as BaseErrorText } from './BaseErrorText.vue';
 export { default as BaseField } from './BaseField.vue';
 export { default as BaseFieldset } from './BaseFieldset.vue';
 export { default as BaseFormActions } from './BaseFormActions.vue';

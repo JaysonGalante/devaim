@@ -37,7 +37,6 @@ export async function startApp(root: HTMLElement): Promise<void> {
   const views = {
     tasks: createScheduledTasksView({ getProjects }),
     settings: createSettingsView({
-      projectTypes,
       getSettings,
       onSettingsChange: (settings) => writeSettings(queryClient, settings),
     }),

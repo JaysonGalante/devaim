@@ -12,7 +12,7 @@ import {
   addCoreSkill,
   connectSkills,
   coreSkillsQuery,
-  readCoreSkills,
+  readCoreSkillsAgain,
   removeCoreSkill,
   setCoreSkillEnabled,
   syncCoreSkills,
@@ -88,15 +88,25 @@ describe('the core skills', () => {
     expect(list.mock.calls).toEqual([[], []]);
   });
 
-  it('is read by the old window for each call, even while an earlier one is still running, and written', async () => {
-    const list = vi.fn().mockResolvedValueOnce([]).mockResolvedValueOnce(answer);
-    const { devaim, queryClient, data } = setUpSkills({ listCoreSkills: list });
+  it('marks only the core skills stale each time Settings → Skills shows, and has a screen showing them read them again first', async () => {
+    const list = vi.fn().mockResolvedValueOnce([]).mockImplementationOnce(answerLater(answer));
+    const { devaim, queryClient } = setUpSkills({ listCoreSkills: list });
+    const keys = seedEveryKey(queryClient, devaim);
+    const screen = effectScope();
+    const shown = screen.run(() => useQuery(coreSkillsQuery(devaim), queryClient));
+    try {
+      await vi.waitUntil(() => shown?.isFetching.value === false);
 
-    const read = await Promise.all([readCoreSkills(data), readCoreSkills(data)]);
+      await readCoreSkillsAgain(queryClient);
 
-    expect(read).toEqual([[], answer]);
-    expect(list).toHaveBeenCalledTimes(2);
-    expect(queryClient.getQueryData(coreSkillsQuery(devaim).queryKey)).toEqual(answer);
+      expect(shown?.data.value).toEqual(answer);
+      expect(keys.listStale()).toEqual([]);
+      expect(keys.listMarksOutside()).toEqual([]);
+      expect(listCalledMethods(devaim)).toEqual(['listCoreSkills']);
+      expect(list).toHaveBeenCalledTimes(2);
+    } finally {
+      screen.stop();
+    }
   });
 });
 

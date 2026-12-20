@@ -25,10 +25,10 @@ export function coreSkillsQuery(skills: SkillGateway) {
   return queryOptions({ queryKey: CORE_SKILLS_KEY, queryFn: () => skills.listCoreSkills() });
 }
 
-// The old window reads at the moments it always has: each call reaches the main process, even while an earlier read
-// of the same data is still running, and writes what it reads.
-export async function readCoreSkills({ queryClient, skills }: SkillData): Promise<CoreSkillView[]> {
-  return write(queryClient, coreSkillsQuery(skills).queryKey, await skills.listCoreSkills());
+// Settings → Skills reads the core skills again each time it is shown, as the skills of a repository and of a plugin
+// change outside devaim. On the first show, the screen reads them as it mounts.
+export async function readCoreSkillsAgain(queryClient: QueryClient): Promise<void> {
+  await markStale(queryClient, [CORE_SKILLS_KEY]);
 }
 
 // Marks stale the core skills when the repository of the settings changes, and the core skills and the reviews of every

@@ -16,6 +16,7 @@ import BaseCard from './BaseCard.vue';
 import BaseCheckboxList from './BaseCheckboxList.vue';
 import BaseDialog from './BaseDialog.vue';
 import BaseErrorMessage from './BaseErrorMessage.vue';
+import BaseErrorText from './BaseErrorText.vue';
 import BaseHint from './BaseHint.vue';
 import BaseIcon from './BaseIcon.vue';
 import BaseIconButton from './BaseIconButton.vue';
@@ -151,6 +152,15 @@ describe('the Base components draw the markup of the legacy builders', () => {
     const legacy = h('p', { class: 'field-hint' }, hint);
 
     const vue = drawComponent(BaseHint, { message: hint });
+
+    expect(describeMarkup(vue)).toEqual(describeMarkup(legacy));
+  });
+
+  it('BaseErrorText: the error line of the old screens that no one announces, such as the conflict of a Confluence page', () => {
+    const message = text('dri.confluencePages.conflictHint');
+    const legacy = h('p', { class: 'form-error' }, message);
+
+    const vue = drawComponent(BaseErrorText, { message });
 
     expect(describeMarkup(vue)).toEqual(describeMarkup(legacy));
   });

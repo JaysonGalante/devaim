@@ -21,20 +21,18 @@ import { createIslandPanel } from '#renderer/shared/island-panel.ts';
 import { fetchModels } from '#renderer/shared/model-catalog.ts';
 import { type View, createSectionedView } from '#renderer/shared/sectioned-view.ts';
 import { windowData } from '#renderer/shared/window-data.ts';
+import { SkillsView, readCoreSkillsAgain } from '#renderer/skills/index.ts';
 import { AboutView, readUpdateStateAgain } from '#renderer/updates/index.ts';
-import type { ProjectTypeLabels, Settings } from '#shared/contract';
+import type { Settings } from '#shared/contract';
 import { text } from '#shared/i18n/text.ts';
 import { createConnectorsSection } from './connectors-section.ts';
 import { createProvidersSection } from './providers-section.ts';
 import type { SettingsContext } from './settings-context.ts';
-import { createSkillsSection } from './skills-section.ts';
 
 export function createSettingsView({
-  projectTypes,
   getSettings,
   onSettingsChange,
 }: {
-  projectTypes: ProjectTypeLabels;
   getSettings(): Settings;
   onSettingsChange(settings: Settings): void;
 }): View {
@@ -78,7 +76,11 @@ export function createSettingsView({
         label: text('settings.history.title'),
         create: () => createIslandPanel(SessionHistoryView, {}, { onShow: readSessionsWhenShown }),
       },
-      { id: 'skills', label: text('settings.skills.title'), create: () => createSkillsSection({ projectTypes }) },
+      {
+        id: 'skills',
+        label: text('settings.skills.title'),
+        create: () => createIslandPanel(SkillsView, {}, { onShow: readSkillsWhenShown }),
+      },
       { id: 'notifications', label: text('common.notifications'), create: () => createIslandPanel(NotificationsView, {}) },
       { id: 'agents', label: text('settings.agents.title'), create: () => createIslandPanel(LanguageAndAgentsView, {}) },
       { id: 'appearance', label: text('settings.appearance.title'), create: () => createIslandPanel(AppearanceView, {}) },
@@ -132,6 +134,13 @@ function readMemoriesWhenShown(): void {
 function readSessionsWhenShown(): void {
   const { queryClient } = windowData();
   void readSessionHistoryAgain(queryClient);
+}
+
+// Skills reads the core skills again each time it is shown, as the old section did: the skills of a repository and of
+// a plugin change outside devaim. On the first show, the island reads them as it mounts, as History does.
+function readSkillsWhenShown(): void {
+  const { queryClient } = windowData();
+  void readCoreSkillsAgain(queryClient);
 }
 
 // The Import scans Claude Code again each time it is shown, as the old section did, the first show as History does.
