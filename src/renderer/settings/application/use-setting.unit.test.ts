@@ -194,6 +194,33 @@ describe('useSetting', () => {
     });
   });
 
+  it('runs onSaved once each change is saved, and not when a change fails', async () => {
+    const { call, answers } = answerWhenTold<[SettingsChanges], Settings>();
+    const app = createScreenApp({ devaim: createFakeDevaim({ updateSettings: call }) });
+    writeSettings(app.data.queryClient, DARK);
+    const onSaved = vi.fn();
+    const { change } = await app.mountComposable(() => useSetting('areFreeModelsEnabled', { onSaved }));
+    change(true);
+    change(false);
+    change(true);
+    await vi.waitFor(() => {
+      expect(answers).toHaveLength(3);
+    });
+
+    answers[0]?.resolve({ ...DARK, areFreeModelsEnabled: true });
+    answers[1]?.reject(new Error('Disk full'));
+    await vi.waitFor(() => {
+      expect(app.data.queryClient.getMutationCache().getAll()[1]?.state.status).toBe('error');
+    });
+    const afterTwo = onSaved.mock.calls.length;
+    answers[2]?.resolve({ ...DARK, areFreeModelsEnabled: true });
+
+    await vi.waitFor(() => {
+      expect(onSaved).toHaveBeenCalledTimes(2);
+    });
+    expect(afterTwo).toBe(1);
+  });
+
   it('follows the settings the main process sends', async () => {
     const app = createScreenApp();
     writeSettings(app.data.queryClient, DARK);

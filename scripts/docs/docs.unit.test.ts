@@ -102,7 +102,7 @@ const KNOWN_LONG_SENTENCES = new Map([
   ['docs/window/design-system.md', { count: 8, extraWords: 174 }],
   ['docs/window/islands.md', { count: 21, extraWords: 431 }],
   ['docs/window/widgets.md', { count: 8, extraWords: 66 }],
-  ['docs/workflows/add-a-screen.md', { count: 13, extraWords: 257 }],
+  ['docs/workflows/add-a-screen.md', { count: 12, extraWords: 251 }],
   ['docs/workflows/add-a-wording.md', { count: 4, extraWords: 36 }],
   ['docs/workflows/git-flow-and-releases.md', { count: 3, extraWords: 31 }],
 ]);

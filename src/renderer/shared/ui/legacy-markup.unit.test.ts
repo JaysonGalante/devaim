@@ -3,11 +3,9 @@ import { screen } from '@testing-library/vue';
 import { describe, expect, it } from 'vitest';
 import { type Component, defineComponent, nextTick, h as vueH } from 'vue';
 import { createGateways, createQueryClient } from '#renderer/main.ts';
-import { buildProviderSwitch } from '#renderer/settings/provider-switch.ts';
 import { UserFacingError } from '#shared/errors.ts';
 import { type Text, rawText, text } from '#shared/i18n/text.ts';
 import { createFakeDevaim } from '#test-support/fake-devaim.ts';
-import { generateSettings } from '#test-support/generators/settings.ts';
 import { describeMarkup } from '#test-support/markup.ts';
 import { renderComponent } from '#test-support/render-component.ts';
 import BaseArticleCard from './BaseArticleCard.vue';
@@ -33,6 +31,7 @@ import BaseSwitch from './BaseSwitch.vue';
 import BaseTabs from './BaseTabs.vue';
 import BaseToolbar from './BaseToolbar.vue';
 import BaseViewHeader from './BaseViewHeader.vue';
+import BaseWarningText from './BaseWarningText.vue';
 import type { ButtonSize, ButtonVariant } from './buttons.ts';
 import { ICONS, type IconName } from './icons.ts';
 import type { ViewPart } from './layouts.ts';
@@ -156,6 +155,34 @@ describe('the Base components draw the markup of the legacy builders', () => {
     expect(describeMarkup(vue)).toEqual(describeMarkup(legacy));
   });
 
+  it('BaseHint: the hint line that ends with a link button, as on the Claude plan card of the old Settings → Model providers', () => {
+    const legacy = h(
+      'p',
+      { class: 'field-hint' },
+      text('settings.claudeSubscription.tokenHint'),
+      ' ',
+      h('button', { class: 'link-button', type: 'button' }, text('settings.claudeSubscription.logOutInAccounts')),
+    );
+
+    const vue = drawComponent(
+      BaseHint,
+      { message: text('settings.claudeSubscription.tokenHint') },
+      {},
+      { default: () => vueH(BaseLinkButton, { label: text('settings.claudeSubscription.logOutInAccounts') }) },
+    );
+
+    expect(describeMarkup(vue)).toEqual(describeMarkup(legacy));
+  });
+
+  it('BaseWarningText: the warning of the Claude plan card of the old Settings → Model providers, which no one announces', () => {
+    const message = text('settings.claudeSubscription.apiKeyOverride', { variable: 'ANTHROPIC_API_KEY' });
+    const legacy = h('p', { class: 'banner banner-inline' }, message);
+
+    const vue = drawComponent(BaseWarningText, { message });
+
+    expect(describeMarkup(vue)).toEqual(describeMarkup(legacy));
+  });
+
   it('BaseErrorText: the error line of the old screens that no one announces, such as the conflict of a Confluence page', () => {
     const message = text('dri.confluencePages.conflictHint');
     const legacy = h('p', { class: 'form-error' }, message);
@@ -250,6 +277,66 @@ describe('the layout components draw the markup of the legacy builders', () => {
       { title: text('settings.repositories.add') },
       {},
       { default: () => vueH('form', { class: 'settings-form' }) },
+    );
+
+    expect(describeMarkup(vue)).toEqual(describeMarkup(legacy));
+  });
+
+  it('BaseArticleCard: the card of a provider in the old Settings → Model providers, with its company and its switch after its title', () => {
+    const useChatGpt = text('settings.providers.useProvider', { provider: 'ChatGPT' });
+    const legacy = h(
+      'article',
+      { class: 'card provider-card' },
+      h(
+        'div',
+        { class: 'card-header' },
+        h('h3', { class: 'card-title' }, 'ChatGPT'),
+        h('span', { class: 'muted provider-company' }, 'OpenAI'),
+        h('input', { class: 'switch', type: 'checkbox', role: 'switch', checked: true, 'aria-label': useChatGpt }),
+      ),
+      h('div', { class: 'label-row' }, buildPill(text('domain.providers.connection.signedIn'), 'success')),
+    );
+
+    const vue = drawComponent(
+      BaseArticleCard,
+      { title: 'ChatGPT' },
+      { class: 'provider-card' },
+      {
+        actions: () => [
+          vueH('span', { class: 'muted provider-company' }, 'OpenAI'),
+          vueH(BaseSwitch, { label: useChatGpt, isAlone: true, modelValue: true }),
+        ],
+        default: () =>
+          vueH('div', { class: 'label-row' }, vueH(BasePill, { label: text('domain.providers.connection.signedIn'), tone: 'success' })),
+      },
+    );
+
+    expect(describeMarkup(vue)).toEqual(describeMarkup(legacy));
+  });
+
+  it('BaseArticleCard: the Claude plan card of the old Settings → Model providers, whose title can take the focus', () => {
+    const legacy = h(
+      'article',
+      { class: 'card' },
+      h(
+        'div',
+        { class: 'card-header' },
+        h('h3', { class: 'card-title', tabindex: '-1' }, text('domain.providers.claudeAgent.label')),
+        h('span', { class: 'muted' }, 'Anthropic'),
+        buildPill(text('common.connected'), 'success'),
+      ),
+    );
+
+    const vue = drawComponent(
+      BaseArticleCard,
+      { title: text('domain.providers.claudeAgent.label'), isTitleFocusable: true },
+      {},
+      {
+        actions: () => [
+          vueH('span', { class: 'muted' }, 'Anthropic'),
+          vueH(BasePill, { label: text('common.connected'), tone: 'success' }),
+        ],
+      },
     );
 
     expect(describeMarkup(vue)).toEqual(describeMarkup(legacy));
@@ -392,24 +479,23 @@ describe('the Base components draw the look of the legacy builders, with the acc
   });
 
   it.each([
-    { label: 'on', disabledProviderIds: [] },
-    { label: 'off', disabledProviderIds: ['ollama'] },
+    { label: 'on', isOn: true },
+    { label: 'off', isOn: false },
   ])(
-    'BaseSwitch: the provider switch $label of buildProviderSwitch(), alone, which the focus no longer finds by a key',
-    ({ disabledProviderIds }) => {
+    'BaseSwitch: the provider switch $label of the old Settings → Model providers, alone, which the focus no longer finds by a key',
+    ({ isOn }) => {
       const label = text('settings.providers.useProvider', { provider: 'Ollama' });
-      const legacy = buildProviderSwitch(
-        {
-          getSettings: () => generateSettings({ disabledProviderIds }),
-          saveSettings: () => Promise.reject(new Error('Not saved')),
-          setProviderEnabled: () => Promise.reject(new Error('Not saved')),
-          openSection: () => undefined,
-        },
-        { providerId: 'ollama', label: 'Ollama', errorArea: h('p'), onToggled: () => undefined },
-      );
+      const legacy = h('input', {
+        class: 'switch',
+        type: 'checkbox',
+        role: 'switch',
+        checked: isOn,
+        'aria-label': label,
+        'data-focus-key': 'provider-switch-ollama',
+      });
       const withoutFocusKey = (name: string, value: string) => (name === 'data-focus-key' ? null : value);
 
-      const vue = drawComponent(BaseSwitch, { label, isAlone: true, modelValue: disabledProviderIds.length === 0 });
+      const vue = drawComponent(BaseSwitch, { label, isAlone: true, modelValue: isOn });
 
       expect({ markup: describeMarkup(vue, withoutFocusKey), checked: (vue as HTMLInputElement).checked }).toEqual({
         markup: describeMarkup(legacy, withoutFocusKey),

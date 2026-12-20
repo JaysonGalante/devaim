@@ -12,10 +12,12 @@ import {
   type SessionSummary,
   type Settings,
   type TerminalStartRequest,
+  type VertexStatus,
 } from '#shared/contract';
 import { rawText } from '#shared/i18n/text.ts';
 import { answerWhenTold } from '#test-support/answers.ts';
 import { type FakeDevaim, createFakeDevaim } from '#test-support/fake-devaim.ts';
+import { generateClaudeSubscription } from '#test-support/generators/model-providers.ts';
 import { generateProject } from '#test-support/generators/project.ts';
 import { generateSessionSummary } from '#test-support/generators/session-summary.ts';
 import { changeSettingsExcept, generateAccounts, generateRepository, generateSettings } from '#test-support/generators/settings.ts';
@@ -46,9 +48,8 @@ import {
   projectConnectorsQuery,
   providerSignInMethodsQuery,
   pullOllamaModel,
-  readClaudeSubscription,
   readMcpServers,
-  readModelProviders,
+  readModelProvidersAgain,
   readModels,
   readOllamaStatusAgain,
   readProjectConnectors,
@@ -56,7 +57,6 @@ import {
   readRecommendedConnectors,
   readReviews,
   readSessionHistoryAgain,
-  readVertexStatus,
   recommendedConnectorsQuery,
   refreshModels,
   reviewsQuery,
@@ -217,27 +217,6 @@ describe('the reads of the old window', () => {
       run: refreshModels,
       key: (agents: Gateway) => modelsQuery(agents).queryKey,
       args: [true],
-    },
-    {
-      read: 'readModelProviders',
-      method: 'listModelProviders',
-      run: readModelProviders,
-      key: (agents: Gateway) => modelProvidersQuery(agents).queryKey,
-      args: [],
-    },
-    {
-      read: 'readVertexStatus',
-      method: 'fetchVertexStatus',
-      run: readVertexStatus,
-      key: (agents: Gateway) => vertexStatusQuery(agents).queryKey,
-      args: [],
-    },
-    {
-      read: 'readClaudeSubscription',
-      method: 'fetchClaudeSubscription',
-      run: readClaudeSubscription,
-      key: (agents: Gateway) => claudeSubscriptionQuery(agents).queryKey,
-      args: [],
     },
     {
       read: 'readProviderSignInMethods',
@@ -651,6 +630,128 @@ describe('the status of Ollama, which Settings → Local models reads again each
   });
 });
 
+describe('Vertex AI, the Claude plan and the providers, which Settings → Model providers reads again each time it is shown', () => {
+  it('marks them stale alone, with no call, while no screen shows them', async () => {
+    const { devaim, queryClient } = setUpAgents();
+    const keys = seedEveryKey(queryClient, devaim);
+
+    await readModelProvidersAgain(queryClient);
+
+    expect(keys.listStale()).toEqual(['claudeSubscription', 'providers', 'vertexStatus']);
+    expect(listCalledMethods(devaim)).toEqual([]);
+  });
+
+  it('reads them again for a screen showing them, and waits for each read', async () => {
+    const vertex = { isGcloudInstalled: true, isSignedIn: false, projectId: '', location: 'us-east5' };
+    const fetchVertexStatus = vi
+      .fn()
+      .mockResolvedValueOnce(vertex)
+      .mockResolvedValue({ ...vertex, isSignedIn: true });
+    const listModelProviders = vi
+      .fn()
+      .mockResolvedValueOnce({ providers: [], warning: null })
+      .mockResolvedValue({ providers: [], warning: rawText('OpenCode did not answer') });
+    const fetchClaudeSubscription = vi
+      .fn()
+      .mockResolvedValueOnce(generateClaudeSubscription())
+      .mockResolvedValue(generateClaudeSubscription({ state: 'connected' }));
+    const { devaim, queryClient } = setUpAgents({ fetchVertexStatus, listModelProviders, fetchClaudeSubscription });
+    const screen = effectScope();
+    const shown = screen.run(() => ({
+      vertex: useQuery(vertexStatusQuery(devaim), queryClient),
+      providers: useQuery({ queryKey: modelProvidersQuery(devaim).queryKey, queryFn: () => devaim.listModelProviders() }, queryClient),
+      claude: useQuery(
+        { queryKey: claudeSubscriptionQuery(devaim).queryKey, queryFn: () => devaim.fetchClaudeSubscription() },
+        queryClient,
+      ),
+    }));
+    try {
+      await vi.waitUntil(() => shown?.vertex.isSuccess.value && shown.providers.isSuccess.value && shown.claude.isSuccess.value);
+
+      await readModelProvidersAgain(queryClient);
+
+      expect({
+        reads: [fetchVertexStatus, listModelProviders, fetchClaudeSubscription].map((read) => read.mock.calls.length),
+        isSignedIn: shown?.vertex.data.value?.isSignedIn,
+        warning: shown?.providers.data.value?.warning,
+        state: shown?.claude.data.value?.state,
+      }).toEqual({ reads: [2, 2, 2], isSignedIn: true, warning: rawText('OpenCode did not answer'), state: 'connected' });
+    } finally {
+      screen.stop();
+    }
+  });
+});
+
+describe('a read of the providers or of the Claude plan that started before a change and ends after it', () => {
+  it.each([
+    {
+      data: 'the providers a sign-out answers',
+      key: (devaim: FakeDevaim) => modelProvidersQuery(devaim).queryKey,
+      read: 'listModelProviders',
+      before: { providers: [], warning: rawText('Signed in') },
+      answer: { providers: [], warning: rawText('Signed out') },
+      change: (data: AgentData) => logOutOfProvider(data, 'openai'),
+      calls: { logOutOfProvider: () => Promise.resolve({ providers: [], warning: rawText('Signed out') }) },
+    },
+    {
+      data: 'the Claude plan a connection answers',
+      key: (devaim: FakeDevaim) => claudeSubscriptionQuery(devaim).queryKey,
+      read: 'fetchClaudeSubscription',
+      before: generateClaudeSubscription({ isConnecting: true }),
+      answer: generateClaudeSubscription({ state: 'connected', canDisconnect: true }),
+      change: (data: AgentData) => connectClaudeSubscription(data),
+      calls: { connectClaudeSubscription: () => Promise.resolve(generateClaudeSubscription({ state: 'connected', canDisconnect: true })) },
+    },
+  ] as const)('keeps $data, as the read is cancelled', async ({ key, read, before, answer, change, calls }) => {
+    const reads = answerWhenTold<[], unknown>();
+    const { devaim, queryClient } = setUpAgents({ [read]: reads.call, ...calls } as Partial<InvokeApi>);
+    const queryKey = key(devaim);
+    const screen = effectScope();
+    const shown = screen.run(() => useQuery({ queryKey, queryFn: () => reads.call() }, queryClient));
+    try {
+      await vi.waitUntil(() => reads.answers.length === 1);
+      reads.answers[0]?.resolve(before);
+      await vi.waitUntil(() => shown?.isSuccess.value);
+      void queryClient.invalidateQueries({ queryKey });
+      await vi.waitUntil(() => reads.answers.length === 2);
+
+      await change({ queryClient, agents: devaim });
+      reads.answers[1]?.resolve(before);
+      await vi.waitUntil(() => !shown?.isFetching.value);
+
+      expect({ cached: queryClient.getQueryData(queryKey), shown: shown?.data.value }).toEqual({ cached: answer, shown: answer });
+    } finally {
+      screen.stop();
+    }
+  });
+
+  it('cancels the read of the data it answers only, and lets the read of other data end, such as Vertex AI', async () => {
+    const vertexReads = answerWhenTold<[], VertexStatus>();
+    const { devaim, queryClient } = setUpAgents({
+      fetchVertexStatus: vertexReads.call,
+      logOutOfProvider: () => Promise.resolve({ providers: [], warning: null }),
+    });
+    const before = { isGcloudInstalled: true, isSignedIn: false, projectId: '', location: 'us-east5' };
+    const screen = effectScope();
+    const shown = screen.run(() => useQuery(vertexStatusQuery(devaim), queryClient));
+    try {
+      await vi.waitUntil(() => vertexReads.answers.length === 1);
+      vertexReads.answers[0]?.resolve(before);
+      await vi.waitUntil(() => shown?.isSuccess.value);
+      void queryClient.invalidateQueries({ queryKey: vertexStatusQuery(devaim).queryKey });
+      await vi.waitUntil(() => vertexReads.answers.length === 2);
+
+      await logOutOfProvider({ queryClient, agents: devaim }, 'openai');
+      vertexReads.answers[1]?.resolve({ ...before, isSignedIn: true });
+      await vi.waitUntil(() => !shown?.isFetching.value);
+
+      expect(shown?.data.value?.isSignedIn).toBe(true);
+    } finally {
+      screen.stop();
+    }
+  });
+});
+
 describe('the history of the sessions, which only the History reads', () => {
   it.each([
     {
@@ -719,6 +820,28 @@ describe('the agents data that the settings, the accounts and the projects decid
 
     expect(keys.listStale()).toEqual(stale);
     expect(listCalledMethods(devaim)).toEqual([]);
+  });
+
+  it('reads the status of Vertex AI once for a screen showing it, when its project and its region change together', async () => {
+    const { devaim, queryClient, disconnect } = setUpWatcher();
+    const fetchVertexStatus = vi
+      .fn()
+      .mockResolvedValue({ isGcloudInstalled: true, isSignedIn: true, projectId: 'acme-ai', location: 'europe-west1' });
+    devaim.fetchVertexStatus.mockImplementation(fetchVertexStatus);
+    queryClient.removeQueries({ queryKey: vertexStatusQuery(devaim).queryKey });
+    const screen = effectScope();
+    const shown = screen.run(() => useQuery(vertexStatusQuery(devaim), queryClient));
+    try {
+      await vi.waitUntil(() => shown?.isSuccess.value);
+
+      writeSettings(queryClient, { ...settings, vertexProjectId: 'acme-ai', vertexLocation: 'europe-west1' });
+      await vi.waitUntil(() => !shown?.isFetching.value);
+
+      expect(fetchVertexStatus).toHaveBeenCalledTimes(2);
+    } finally {
+      screen.stop();
+      disconnect();
+    }
   });
 
   it('marks nothing when every other field of the settings changes', () => {

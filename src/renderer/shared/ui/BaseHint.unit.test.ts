@@ -1,8 +1,10 @@
 import { screen } from '@testing-library/vue';
 import { describe, expect, it } from 'vitest';
+import { h } from 'vue';
 import { text } from '#shared/i18n/text.ts';
 import { listAxeViolations, renderComponent } from '#test-support/render-component.ts';
 import BaseHint from './BaseHint.vue';
+import BaseLinkButton from './BaseLinkButton.vue';
 
 describe('BaseHint', () => {
   it('says its message in the window language, in a small line', () => {
@@ -20,6 +22,26 @@ describe('BaseHint', () => {
       tag: 'P',
       classes: 'field-hint',
       text: 'Vérifié hier',
+    });
+  });
+
+  it('ends its line with its slot, after a space, such as a link button to another section', () => {
+    const { container } = renderComponent(
+      BaseHint,
+      {
+        props: { message: text('settings.claudeSubscription.tokenHint') },
+        slots: { default: () => h(BaseLinkButton, { label: text('settings.claudeSubscription.logOutInAccounts') }) },
+      },
+      { language: 'fr' },
+    );
+
+    const line = container.firstElementChild;
+    expect({
+      text: line?.textContent,
+      isButtonInLine: screen.getByRole('button').parentElement === line,
+    }).toEqual({
+      text: "devaim n'enregistre aucun jeton Claude\u00a0: la connexion reste dans Claude Code. Se déconnecter de Claude Code dans Comptes",
+      isButtonInLine: true,
     });
   });
 

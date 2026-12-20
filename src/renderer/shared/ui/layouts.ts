@@ -7,6 +7,11 @@ export interface ViewPart<Id extends string> {
   readonly label: Text | string;
 }
 
+// The template ref of a header or a card whose title can take the focus.
+export interface TitleHandle {
+  focusTitle(): void;
+}
+
 // How a tab or a section shows: isFocusKept when the keyboard selected its tab, which keeps the focus.
 export interface ShowOptions {
   readonly isFocusKept: boolean;

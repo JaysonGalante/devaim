@@ -1,11 +1,13 @@
 import { screen, within } from '@testing-library/vue';
+import { userEvent } from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { h } from 'vue';
+import { defineComponent, h, useTemplateRef } from 'vue';
 import { rawText, text } from '#shared/i18n/text.ts';
 import { listAxeViolations, renderComponent } from '#test-support/render-component.ts';
 import BaseButton from './BaseButton.vue';
 import BasePill from './BasePill.vue';
 import BaseSubsectionHeader from './BaseSubsectionHeader.vue';
+import type { TitleHandle } from './layouts.ts';
 
 const ACTIONS = {
   default: () => [h(BaseButton, { label: text('common.refresh'), variant: 'quiet' }), h(BaseButton, { label: text('common.save') })],
@@ -53,6 +55,31 @@ describe('BaseSubsectionHeader', () => {
 
     expect(container.firstElementChild?.className).toBe('card-header mono');
   });
+
+  it.each([
+    { isTitleFocusable: true, tabIndex: '-1', isFocused: true },
+    { isTitleFocusable: false, tabIndex: null, isFocused: false },
+  ])(
+    'gives the focus to its title through its template ref only when the title can take it: $isTitleFocusable',
+    async ({ isTitleFocusable, tabIndex, isFocused }) => {
+      const Screen = defineComponent(() => {
+        const header = useTemplateRef<TitleHandle>('header');
+        return () => [
+          h(BaseSubsectionHeader, { ref: 'header', title: text('domain.providers.claudeAgent.label'), isTitleFocusable }),
+          h('button', { type: 'button', onClick: () => header.value?.focusTitle() }, 'Focus'),
+        ];
+      });
+      renderComponent(Screen);
+      const heading = screen.getByRole('heading', { level: 3, name: 'Claude subscription' });
+
+      await userEvent.click(screen.getByRole('button', { name: 'Focus' }));
+
+      expect({ tabIndex: heading.getAttribute('tabindex'), isFocused: document.activeElement === heading }).toEqual({
+        tabIndex,
+        isFocused,
+      });
+    },
+  );
 
   it('has no accessibility violations', async () => {
     const { container } = renderComponent(BaseSubsectionHeader, {

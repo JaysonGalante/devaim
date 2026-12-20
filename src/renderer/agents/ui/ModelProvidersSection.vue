@@ -1,0 +1,177 @@
+<script setup lang="ts">
+import { computed, useTemplateRef } from 'vue';
+import { AppText } from '#renderer/shared/i18n/index.ts';
+import {
+  BaseAsyncContent,
+  BaseBanner,
+  BaseErrorMessage,
+  BaseStatusMessage,
+  BaseSwitch,
+  type TitleHandle,
+} from '#renderer/shared/ui/index.ts';
+import type { ClaudeSubscriptionSetup, ModelProviderList, VertexStatus } from '#shared/contract';
+import { type Text, text } from '#shared/i18n/text.ts';
+import {
+  type AreaErrors,
+  type AreaFailures,
+  CLAUDE_AGENT_PROVIDER_ID,
+  type ProviderAction,
+  VERTEX_PROVIDER_ID,
+  describeProviderSwitch,
+  listOtherProviders,
+} from '../domain/model-providers.ts';
+import ClaudeSubscriptionCard from './ClaudeSubscriptionCard.vue';
+import type { ModelProvidersSectionHandle } from './handles.ts';
+import ProviderCard from './ProviderCard.vue';
+import VertexCard from './VertexCard.vue';
+
+// Settings → Model providers: the switch of the free models of OpenCode, the cards of Vertex AI and of the Claude plan,
+// each with the terminal of the programs it runs, from its slot, then the other providers. Each card shows "Loading…"
+// until its first read answers, and why its last read failed in its place. Why a change failed shows under the card of
+// Vertex AI, under the card of the Claude plan, or above the other providers.
+const {
+  vertex,
+  vertexReadError,
+  claude,
+  claudeReadError,
+  providers,
+  providersReadError,
+  turnedOff,
+  switching,
+  freeModelsError,
+  freeModelsFailures,
+  errors,
+  failures,
+  isSavingVertex,
+  isConnecting,
+  claudeError,
+  claudeFailures,
+  claudeStatus,
+  claudeStatusCount,
+  isSigningInToOpenRouter,
+} = defineProps<{
+  vertex: VertexStatus | undefined;
+  vertexReadError: Error | null;
+  claude: ClaudeSubscriptionSetup | undefined;
+  claudeReadError: Error | null;
+  providers: ModelProviderList | undefined;
+  providersReadError: Error | null;
+  // The providers the settings turn off, and the value asked for each provider whose switch is saved.
+  turnedOff: readonly string[];
+  switching: ReadonlyMap<string, boolean>;
+  freeModelsError: Error | null;
+  freeModelsFailures: number;
+  errors: AreaErrors;
+  failures: AreaFailures;
+  isSavingVertex: boolean;
+  isConnecting: boolean;
+  claudeError: unknown;
+  claudeFailures: number;
+  claudeStatus: Text | null;
+  claudeStatusCount: number;
+  isSigningInToOpenRouter: boolean;
+}>();
+const emit = defineEmits<{
+  setEnabled: [providerId: string, isOn: boolean];
+  installGcloud: [];
+  signInToGoogle: [];
+  saveVertex: [];
+  installClaude: [];
+  signInToClaude: [];
+  connect: [];
+  disconnect: [];
+  openAccounts: [];
+  act: [action: ProviderAction, providerId: string];
+}>();
+defineSlots<{ vertexTerminal?(): unknown; claudeTerminal?(): unknown }>();
+const freeModels = defineModel<boolean>('freeModels', { required: true });
+const vertexProjectId = defineModel<string>('vertexProjectId', { required: true });
+const vertexLocation = defineModel<string>('vertexLocation', { required: true });
+
+const others = computed(() => (providers === undefined ? [] : listOtherProviders(providers)));
+const claudeCard = useTemplateRef<TitleHandle>('claudeCard');
+
+function switchOf(providerId: string) {
+  return describeProviderSwitch(providerId, turnedOff, switching);
+}
+
+defineExpose({
+  focusClaudeTitle: () => {
+    claudeCard.value?.focusTitle();
+  },
+} satisfies ModelProvidersSectionHandle);
+</script>
+
+<template>
+  <div class="settings-section">
+    <h2 class="settings-section-title"><AppText :text="text('settings.providers.title')" /></h2>
+    <p class="muted"><AppText :text="text('settings.providers.description')" /></p>
+    <BaseSwitch
+      v-model="freeModels"
+      :label="text('settings.providers.freeModels')"
+      :hint="text('settings.providers.freeModelsHint')"
+      :is-warning="freeModels"
+    />
+    <BaseErrorMessage :key="freeModelsFailures" :error="freeModelsError" />
+    <BaseAsyncContent :is-loading="vertex === undefined && vertexReadError === null" :error="vertexReadError">
+      <VertexCard
+        v-if="vertex !== undefined"
+        v-model:project-id="vertexProjectId"
+        v-model:location="vertexLocation"
+        :switch="switchOf(VERTEX_PROVIDER_ID).shownIsOn"
+        :status="vertex"
+        :is-on="switchOf(VERTEX_PROVIDER_ID).isOn"
+        :is-switch-saving="switchOf(VERTEX_PROVIDER_ID).isSaving"
+        :is-saving="isSavingVertex"
+        @update:switch="(isOn) => emit('setEnabled', VERTEX_PROVIDER_ID, isOn)"
+        @install="emit('installGcloud')"
+        @sign-in="emit('signInToGoogle')"
+        @save="emit('saveVertex')"
+      />
+    </BaseAsyncContent>
+    <BaseErrorMessage :key="failures.vertex" :error="errors.vertex" />
+    <slot name="vertexTerminal" />
+    <BaseAsyncContent :is-loading="claude === undefined && claudeReadError === null" :error="claudeReadError">
+      <ClaudeSubscriptionCard
+        v-if="claude !== undefined"
+        ref="claudeCard"
+        :switch="switchOf(CLAUDE_AGENT_PROVIDER_ID).shownIsOn"
+        :setup="claude"
+        :is-on="switchOf(CLAUDE_AGENT_PROVIDER_ID).isOn"
+        :is-switch-saving="switchOf(CLAUDE_AGENT_PROVIDER_ID).isSaving"
+        :is-connecting="isConnecting"
+        :error="claudeError"
+        :failures="claudeFailures"
+        @update:switch="(isOn) => emit('setEnabled', CLAUDE_AGENT_PROVIDER_ID, isOn)"
+        @install="emit('installClaude')"
+        @sign-in="emit('signInToClaude')"
+        @connect="emit('connect')"
+        @disconnect="emit('disconnect')"
+        @open-accounts="emit('openAccounts')"
+      />
+    </BaseAsyncContent>
+    <BaseErrorMessage :key="failures.claude" :error="errors.claude" />
+    <BaseStatusMessage :message="claudeStatus" :announcement="claudeStatusCount" is-visually-hidden />
+    <slot name="claudeTerminal" />
+    <h3 class="settings-subtitle"><AppText :text="text('settings.providers.otherProviders')" /></h3>
+    <BaseErrorMessage :key="failures.others" :error="errors.others" />
+    <BaseBanner :message="providers?.warning ?? null" tone="warning" />
+    <BaseAsyncContent
+      class="provider-grid"
+      :is-loading="providers === undefined && providersReadError === null"
+      :error="providersReadError"
+    >
+      <ProviderCard
+        v-for="provider in others"
+        :key="provider.id"
+        :switch="switchOf(provider.id).shownIsOn"
+        :provider="provider"
+        :is-on="switchOf(provider.id).isOn"
+        :is-switch-saving="switchOf(provider.id).isSaving"
+        :is-signing-in-to-open-router="isSigningInToOpenRouter"
+        @update:switch="(isOn) => emit('setEnabled', provider.id, isOn)"
+        @act="(action) => emit('act', action, provider.id)"
+      />
+    </BaseAsyncContent>
+  </div>
+</template>

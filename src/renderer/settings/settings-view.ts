@@ -1,21 +1,15 @@
 import {
   LanguageAndAgentsView,
   LocalModelsView,
+  ModelProvidersView,
   SessionHistoryView,
+  readModelProvidersAgain,
   readOllamaStatusAgain,
   readSessionHistoryAgain,
-  setProviderEnabled,
 } from '#renderer/agents/index.ts';
 import { MemoriesView, readMemoriesAgain } from '#renderer/memories/index.ts';
 import { ImportView, readImportScanAgain } from '#renderer/migration/index.ts';
-import {
-  AccountsView,
-  AppearanceView,
-  NotificationsView,
-  RepositoriesView,
-  readAccountsAgain,
-  updateSettings,
-} from '#renderer/settings/index.ts';
+import { AccountsView, AppearanceView, NotificationsView, RepositoriesView, readAccountsAgain } from '#renderer/settings/index.ts';
 import { buildViewHeader } from '#renderer/shared/dom.ts';
 import { createIslandPanel } from '#renderer/shared/island-panel.ts';
 import { fetchModels } from '#renderer/shared/model-catalog.ts';
@@ -23,32 +17,12 @@ import { type View, createSectionedView } from '#renderer/shared/sectioned-view.
 import { windowData } from '#renderer/shared/window-data.ts';
 import { SkillsView, readCoreSkillsAgain } from '#renderer/skills/index.ts';
 import { AboutView, readUpdateStateAgain } from '#renderer/updates/index.ts';
-import type { Settings } from '#shared/contract';
+import type { ModelProvider } from '#shared/contract';
 import { text } from '#shared/i18n/text.ts';
 import { createConnectorsSection } from './connectors-section.ts';
-import { createProvidersSection } from './providers-section.ts';
-import type { SettingsContext } from './settings-context.ts';
+import { openApiKeyModal, openProviderSignInModal } from './provider-sign-in-modal.ts';
 
-export function createSettingsView({
-  getSettings,
-  onSettingsChange,
-}: {
-  getSettings(): Settings;
-  onSettingsChange(settings: Settings): void;
-}): View {
-  const context: SettingsContext = {
-    getSettings,
-    saveSettings: (changes) => updateSettings(windowData(), changes),
-    async setProviderEnabled(providerId, isEnabled) {
-      const settings = await setProviderEnabled(windowData(), providerId, isEnabled);
-      onSettingsChange(settings);
-      return settings;
-    },
-    openSection(sectionId) {
-      view.show(sectionId);
-      view.element.querySelector<HTMLElement>('.settings-nav-item.is-selected')?.focus();
-    },
-  };
+export function createSettingsView(): View {
   const view = createSectionedView({
     header: buildViewHeader({ title: text('common.settings') }),
     navLabel: text('settings.view.navLabel'),
@@ -59,7 +33,16 @@ export function createSettingsView({
         label: text('settings.accounts.title'),
         create: () => createIslandPanel(AccountsView, {}, { onShow: readAccountsWhenShown }),
       },
-      { id: 'providers', label: text('settings.providers.title'), create: () => createProvidersSection(context) },
+      {
+        id: 'providers',
+        label: text('settings.providers.title'),
+        create: () =>
+          createIslandPanel(
+            ModelProvidersView,
+            { onModelsChange: listModelsAgain, onOpenAccounts: openAccounts, openSignInDialog, openKeyDialog },
+            { onShow: readModelProvidersWhenShown },
+          ),
+      },
       {
         id: 'local-models',
         label: text('settings.localModels.title'),
@@ -98,6 +81,32 @@ export function createSettingsView({
     ],
   });
   return view;
+
+  // The link of the Claude plan card shows Settings → Accounts, with the focus on its name in the navigation.
+  function openAccounts(): void {
+    view.show('accounts');
+    view.element.querySelector<HTMLElement>('.settings-nav-item.is-selected')?.focus();
+  }
+}
+
+// Settings → Model providers reads Vertex AI, the Claude plan and the providers again each time it is shown, as the old
+// section did: the Google sign-in, Claude Code and the sign-ins of OpenCode change outside devaim. It also has the
+// screens of the old window list the models again, as the old section did. On the first show, the island reads them as
+// it mounts, as History does.
+function readModelProvidersWhenShown(): void {
+  const { queryClient } = windowData();
+  void readModelProvidersAgain(queryClient);
+  listModelsAgain();
+}
+
+// The dialogs of Settings → Model providers, which sign in to a provider or take its key, are still those of the old
+// window: each answers whether the provider was connected, and writes the providers it changed.
+async function openSignInDialog(provider: ModelProvider): Promise<boolean> {
+  return (await openProviderSignInModal(provider)) === true;
+}
+
+async function openKeyDialog(provider: ModelProvider): Promise<boolean> {
+  return (await openApiKeyModal(provider)) !== null;
 }
 
 // Accounts reads the accounts again each time it is shown, as the old section did: the tools and the services they are

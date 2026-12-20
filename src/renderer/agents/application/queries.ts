@@ -1,4 +1,4 @@
-import { type QueryClient, type QueryKey, queryOptions } from '@tanstack/vue-query';
+import { type DataTag, type QueryClient, type QueryKey, hashKey, queryOptions } from '@tanstack/vue-query';
 import { type ProjectGateway, projectsQuery } from '#renderer/projects/index.ts';
 import { type SettingsGateway, accountsQuery, markSettingsStale, settingsQuery, writeSettings } from '#renderer/settings/index.ts';
 import { isSame, markStale, runChange, watchData, write } from '#renderer/shared/cache/index.ts';
@@ -20,7 +20,6 @@ import type {
   Settings,
   TerminalStartRequest,
   TerminalStartResult,
-  VertexStatus,
 } from '#shared/contract';
 import type { Text } from '#shared/i18n/text.ts';
 import type { AgentGateway } from './ports.ts';
@@ -139,18 +138,6 @@ export async function refreshModels({ queryClient, agents }: AgentData): Promise
   return write(queryClient, modelsQuery(agents).queryKey, await agents.listModels(true));
 }
 
-export async function readModelProviders({ queryClient, agents }: AgentData): Promise<ModelProviderList> {
-  return write(queryClient, modelProvidersQuery(agents).queryKey, await agents.listModelProviders());
-}
-
-export async function readVertexStatus({ queryClient, agents }: AgentData): Promise<VertexStatus> {
-  return write(queryClient, vertexStatusQuery(agents).queryKey, await agents.fetchVertexStatus());
-}
-
-export async function readClaudeSubscription({ queryClient, agents }: AgentData): Promise<ClaudeSubscriptionSetup> {
-  return write(queryClient, claudeSubscriptionQuery(agents).queryKey, await agents.fetchClaudeSubscription());
-}
-
 export async function readProviderSignInMethods({ queryClient, agents }: AgentData, providerId: string): Promise<ProviderSignInMethod[]> {
   return write(queryClient, providerSignInMethodsQuery(agents, providerId).queryKey, await agents.fetchProviderSignInMethods(providerId));
 }
@@ -190,6 +177,12 @@ export async function readSessionHistoryAgain(queryClient: QueryClient): Promise
 // stops and gets models outside devaim. Only that screen and its downloads and deletions change it.
 export async function readOllamaStatusAgain(queryClient: QueryClient): Promise<void> {
   await markStale(queryClient, [OLLAMA_STATUS_KEY]);
+}
+
+// Settings → Model providers reads Vertex AI, the Claude plan and the providers again each time it is shown, and shows
+// the answers: the Google sign-in, Claude Code and the sign-ins of OpenCode change outside devaim.
+export async function readModelProvidersAgain(queryClient: QueryClient): Promise<void> {
+  await markStale(queryClient, [VERTEX_STATUS_KEY, CLAUDE_SUBSCRIPTION_KEY, PROVIDERS_KEY]);
 }
 
 // The models the main process keeps, which a change of another context can list again, such as starting an agent whose
@@ -369,11 +362,8 @@ export async function deleteSession({ queryClient, agents }: AgentData, sessionI
 // A provider signed in or out changes the models the main process lists. Logging out answers the same list when the
 // user does not confirm: the window cannot tell, so it always marks the models stale.
 async function changeProviders({ queryClient, agents }: AgentData, call: () => Promise<ModelProviderList>): Promise<ModelProviderList> {
-  const providers = write(
-    queryClient,
-    modelProvidersQuery(agents).queryKey,
-    await runChange(call, () => markStale(queryClient, PROVIDER_KEYS)),
-  );
+  const answer = await runChange(call, () => markStale(queryClient, PROVIDER_KEYS));
+  const providers = await writeOverReads(queryClient, modelProvidersQuery(agents).queryKey, answer);
   await markStale(queryClient, [MODELS_KEY]);
   return providers;
 }
@@ -385,15 +375,27 @@ async function changeClaudeSubscription(
   call: () => Promise<ClaudeSubscriptionSetup>,
 ): Promise<ClaudeSubscriptionSetup> {
   const answer = await runChange(call, () => markStale(queryClient, CLAUDE_SUBSCRIPTION_KEYS));
-  const setup = write(queryClient, claudeSubscriptionQuery(agents).queryKey, answer);
+  const setup = await writeOverReads(queryClient, claudeSubscriptionQuery(agents).queryKey, answer);
   await markStale(queryClient, [PROVIDERS_KEY, MODELS_KEY]);
   return setup;
 }
 
+// Writes the answer of a change, once the read of the same data that runs, if any, is cancelled: that read started
+// before the answer, and would write older data over it, such as a provider still signed in, or the Claude plan still
+// connecting, which Settings → Model providers would connect again. The answer wins, as the last call of the old
+// section did. The cancel reverts the read at once; awaiting it lets the cancelled read settle before the write.
+async function writeOverReads<Data>(queryClient: QueryClient, queryKey: DataTag<QueryKey, Data, unknown>, answer: Data): Promise<Data> {
+  await queryClient.cancelQueries({ queryKey, exact: true });
+  return write(queryClient, queryKey, answer);
+}
+
+// A key that several changed fields depend on comes once, such as the status of Vertex AI for its project and its
+// region: a screen showing it reads it once. Keys are compared by their hash, as the cache does.
 function findSettingsDependents(previous: Settings, next: Settings): QueryKey[] {
-  return SETTINGS_DEPENDENTS.filter(({ fields }) => fields.some((field) => !isSame(previous[field], next[field]))).flatMap(
-    ({ keys }) => keys,
+  const keys = SETTINGS_DEPENDENTS.filter(({ fields }) => fields.some((field) => !isSame(previous[field], next[field]))).flatMap(
+    ({ keys: dependents }) => dependents,
   );
+  return [...new Map(keys.map((key) => [hashKey(key), key])).values()];
 }
 
 // The connectors of a project come from its worktree, its repository and the connectors it turned off; its reviews

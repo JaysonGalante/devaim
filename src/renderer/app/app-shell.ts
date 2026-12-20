@@ -10,7 +10,7 @@ import { openNewProjectDialog } from '#renderer/projects/new-project-dialog.ts';
 import { type ProjectWorkspace, createProjectWorkspace } from '#renderer/projects/project-workspace.ts';
 import * as projectData from '#renderer/projects/index.ts';
 import { createScheduledTasksView } from '#renderer/scheduling/scheduled-tasks-view.ts';
-import { settingsQuery, writeSettings } from '#renderer/settings/index.ts';
+import { settingsQuery } from '#renderer/settings/index.ts';
 import { createSettingsView } from '#renderer/settings/settings-view.ts';
 import { startDevaimFileFeed } from '#renderer/shared/devaim-file-feed.ts';
 import { buildButton, h } from '#renderer/shared/dom.ts';
@@ -36,10 +36,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
   const workspaces = new Map<string, ProjectWorkspace>();
   const views = {
     tasks: createScheduledTasksView({ getProjects }),
-    settings: createSettingsView({
-      getSettings,
-      onSettingsChange: (settings) => writeSettings(queryClient, settings),
-    }),
+    settings: createSettingsView(),
     help: createHelpView(),
   };
   const welcome = h(

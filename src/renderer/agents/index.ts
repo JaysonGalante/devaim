@@ -7,12 +7,9 @@ export {
   claudeSubscriptionQuery,
   connectAgents,
   completeProviderOAuthSignIn,
-  connectClaudeSubscription,
   connectProviderWithApiKey,
   deleteMcpServer,
   deleteOllamaModel,
-  disconnectClaudeSubscription,
-  logOutOfProvider,
   markConnectorsStale,
   markModelsStale,
   markReviewsStale,
@@ -25,9 +22,8 @@ export {
   projectConnectorsQuery,
   providerSignInMethodsQuery,
   pullOllamaModel,
-  readClaudeSubscription,
   readMcpServers,
-  readModelProviders,
+  readModelProvidersAgain,
   readModels,
   readOllamaStatusAgain,
   readProjectConnectors,
@@ -35,15 +31,11 @@ export {
   readRecommendedConnectors,
   readReviews,
   readSessionHistoryAgain,
-  readVertexStatus,
   recommendedConnectorsQuery,
   refreshModels,
   reviewsQuery,
   saveProviderKey,
-  saveProviderKeyFromClipboard,
   sessionHistoryQuery,
-  setProviderEnabled,
-  signInToOpenRouter,
   startTerminal,
   updateMcpServer,
   vertexStatusQuery,
@@ -62,4 +54,5 @@ export {
 } from './domain/model-choices.ts';
 export { default as LanguageAndAgentsView } from './ui/LanguageAndAgentsView.vue';
 export { default as LocalModelsView } from './ui/LocalModelsView.vue';
+export { default as ModelProvidersView } from './ui/ModelProvidersView.vue';
 export { default as SessionHistoryView } from './ui/SessionHistoryView.vue';

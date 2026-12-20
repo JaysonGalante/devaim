@@ -7,6 +7,7 @@ import { createTemporaryDirectory } from '#test-support/temporary.ts';
 import { answerNextConfirmation, launchDevaim, listShownConfirmations } from './support/launch-devaim.ts';
 import { createProjectFromAssignedIssue, startNewProject } from './support/project-steps.ts';
 import { openSettingsSection } from './support/settings-steps.ts';
+import { waitForFocus } from './support/wait-until.ts';
 
 const CLAUDE_AGENT_SIGN_IN = {
   id: 'claude-agent',
@@ -52,6 +53,30 @@ describe('Claude subscription', () => {
       .filter({ hasText: /^Connected$/ })
       .waitFor({ state: 'attached' });
     await devaim.page.waitForFunction(() => document.activeElement?.textContent === 'Claude subscription');
+  });
+
+  it('keeps the focus on Connect while the agents connect, and says it is unavailable, as the user approved', async () => {
+    const probeHoldPath = createProbeHoldFile();
+    const devaim = await launchDevaim({
+      claudeCode: 'signed-in',
+      environment: {
+        DEVAIM_FAKE_OPENCODE_ACCOUNTS: createOpencodeAccounts(),
+        DEVAIM_FAKE_CLAUDE_PROBE_DELAY_MS: '0',
+        DEVAIM_FAKE_CLAUDE_PROBE_HOLD: probeHoldPath,
+      },
+    });
+    after(() => devaim.close());
+    await openSettingsSection(devaim, 'Model providers');
+    const card = findClaudeSubscriptionCard(devaim.page);
+
+    await card.getByRole('button', { name: 'Connect', exact: true }).click();
+
+    const connecting = card.getByRole('button', { name: 'Connecting…', exact: true });
+    await connecting.waitFor();
+    const whileConnecting = { isFocused: await waitForFocus(connecting), unavailable: await connecting.getAttribute('aria-disabled') };
+    fs.rmSync(probeHoldPath, { force: true });
+    await card.getByRole('listitem').filter({ hasText: '(done)' }).nth(2).waitFor();
+    assert.deepEqual(whileConnecting, { isFocused: true, unavailable: 'true' });
   });
 
   it('still shows the connection after the user leaves Model providers and comes back, then its outcome', async () => {
