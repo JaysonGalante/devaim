@@ -32,6 +32,11 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 - In **Settings → Accounts**, saving a Figma, Trello or Confluence token or setting now updates its card at once. It used to change only the next time the section showed.
 - In **Settings → Accounts**, an empty token field no longer says its token is saved after you save another field of its form.
 - When **Settings → Accounts** and **Settings → Model providers** both run the Claude sign-in, both terminals now show it to the end. The first one used to stop updating.
+- In **Settings → Memories**, **Share my memories with the agents** now shows on after an import from Claude Code turned it on. This holds even when the import failed on a later item. It used to show off.
+- In **Settings → Memories**, when **Share my memories with the agents** cannot be saved, the switch now turns back and the section says why. It used to stay where you put it, with no message.
+- In **Settings → Memories**, a memory that cannot be opened or deleted now says why. The editor used to stay as it was, with no message.
+- In **Settings → Memories**, the search finds a memory with no name by the file name that the list shows.
+- In **Settings → Repositories**, **Set as default** and **Remove** no longer empty the form you are filling in.
 
 ## [0.6.0] - 2026-12-17
 
