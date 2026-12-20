@@ -240,6 +240,8 @@ Each context reaches the main process through one port, and keeps what it reads 
 
 Until the shell moves to Vue, at the end of Step 4, a screen moved to Vue shows inside the old window as an **island**: the Vue app draws it with `<Teleport>` into an element the old window gives it. The old window and the Vue screens live side by side, and the old one shrinks one screen per PR, as in the [Strangler Fig](https://martinfowler.com/bliki/StranglerFigApplication.html) pattern: new code grows inside the legacy one through seams, and the code that lets them live together goes once the legacy one is gone.
 
+![The old window hosts the shell and most screens; the Vue app draws the screens already moved as islands inside it; both read through the same ports; the preload and the main process are unchanged](docs/architecture/strangler-fig.svg)
+
 The name comes from the [islands architecture](https://jasonformat.com/islands-architecture/), where a page rendered on the server holds regions that the browser turns into small independent apps. Here, there is no server rendering and nothing to hydrate, and the islands are not independent: they are part of the one Vue app, so each gets the gateways, the cache, Pinia, the router, the texts and the error handler that any screen of the app gets.
 
 | Piece          | Where                                                                       | What it does                                                                                                                                                                                                                                                         |
