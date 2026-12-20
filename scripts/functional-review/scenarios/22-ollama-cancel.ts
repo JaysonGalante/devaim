@@ -28,8 +28,8 @@ export const scenario: ReviewScenario = {
         await row.waitFor({ state: 'detached' });
         await devaim.page.getByRole('status').getByText('The download of demo-slow-model is cancelled.').waitFor();
         if (await devaim.page.locator('.form-error:not([hidden])').count()) throw new Error('An error shows after the cancel.');
-        const focusedId = await devaim.page.evaluate(() => document.activeElement?.id);
-        if (focusedId !== 'ollama-model') throw new Error(`The focus went to ${focusedId}.`);
+        const field = devaim.page.getByLabel('Model to download', { exact: true });
+        if (!(await field.evaluate((input) => input === document.activeElement))) throw new Error('The focus left the field.');
       },
     },
     {

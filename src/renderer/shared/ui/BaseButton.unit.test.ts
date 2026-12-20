@@ -1,10 +1,11 @@
 import { screen } from '@testing-library/vue';
 import { userEvent } from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { defineComponent, h } from 'vue';
+import { defineComponent, h, useTemplateRef } from 'vue';
 import { text } from '#shared/i18n/text.ts';
 import { listAxeViolations, renderComponent } from '#test-support/render-component.ts';
 import BaseButton from './BaseButton.vue';
+import type { ButtonHandle } from './buttons.ts';
 
 describe('BaseButton', () => {
   it('is a button named by its label, in the window language', () => {
@@ -111,6 +112,21 @@ describe('BaseButton', () => {
     renderComponent(BaseButton, { props: { label: text('common.save'), variant, size } });
 
     expect(screen.getByRole('button', { name: 'Save' }).className).toBe(classes);
+  });
+
+  it('takes the focus when a screen gives it through its template ref', async () => {
+    const Screen = defineComponent(() => {
+      const cancel = useTemplateRef<ButtonHandle>('cancel');
+      return () => [
+        h(BaseButton, { ref: 'cancel', label: text('common.cancel') }),
+        h('button', { type: 'button', onClick: () => cancel.value?.focus() }, 'Focus'),
+      ];
+    });
+    renderComponent(Screen);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Focus' }));
+
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Cancel' }));
   });
 
   it('has no accessibility violations, busy or not', async () => {

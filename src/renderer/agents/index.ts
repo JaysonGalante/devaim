@@ -29,7 +29,7 @@ export {
   readMcpServers,
   readModelProviders,
   readModels,
-  readOllamaStatus,
+  readOllamaStatusAgain,
   readProjectConnectors,
   readProviderSignInMethods,
   readRecommendedConnectors,
@@ -61,4 +61,5 @@ export {
   normalizeVariant,
 } from './domain/model-choices.ts';
 export { default as LanguageAndAgentsView } from './ui/LanguageAndAgentsView.vue';
+export { default as LocalModelsView } from './ui/LocalModelsView.vue';
 export { default as SessionHistoryView } from './ui/SessionHistoryView.vue';

@@ -310,7 +310,8 @@ export async function startFakeServices(): Promise<FakeServices> {
     if (url.pathname === '/ollama/api/delete' && request.method === 'DELETE') {
       const { model } = JSON.parse(body) as { model: string };
       const index = ollamaModels.findIndex((candidate) => candidate.name === model);
-      if (index !== -1) ollamaModels.splice(index, 1);
+      if (index === -1) return send(404, { error: `model '${model}' not found` });
+      ollamaModels.splice(index, 1);
       return send(200, {});
     }
     if (url.pathname === '/ollama/api/pull' && request.method === 'POST') {

@@ -50,7 +50,7 @@ import {
   readMcpServers,
   readModelProviders,
   readModels,
-  readOllamaStatus,
+  readOllamaStatusAgain,
   readProjectConnectors,
   readProviderSignInMethods,
   readRecommendedConnectors,
@@ -245,13 +245,6 @@ describe('the reads of the old window', () => {
       run: (data: AgentData) => readProviderSignInMethods(data, 'openai'),
       key: (agents: Gateway) => providerSignInMethodsQuery(agents, 'openai').queryKey,
       args: ['openai'],
-    },
-    {
-      read: 'readOllamaStatus',
-      method: 'fetchOllamaStatus',
-      run: readOllamaStatus,
-      key: (agents: Gateway) => ollamaStatusQuery(agents).queryKey,
-      args: [],
     },
     {
       read: 'readMcpServers',
@@ -620,6 +613,41 @@ describe('the agents data that a change of another context changes', () => {
 
     expect(keys.listStale()).toEqual(stale);
     expect(listCalledMethods(devaim)).toEqual([]);
+  });
+});
+
+describe('the status of Ollama, which Settings → Local models reads again each time it is shown', () => {
+  it('marks it stale alone, with no call, while no screen shows it', async () => {
+    const { devaim, queryClient } = setUpAgents();
+    const keys = seedEveryKey(queryClient, devaim);
+
+    await readOllamaStatusAgain(queryClient);
+
+    expect(keys.listStale()).toEqual(['ollamaStatus']);
+    expect(listCalledMethods(devaim)).toEqual([]);
+  });
+
+  it('reads it again for a screen showing it, and waits for the read', async () => {
+    const stopped = { isInstalled: true, isRunning: false, models: [], pullingModels: [] };
+    const fetchOllamaStatus = vi
+      .fn()
+      .mockResolvedValueOnce(stopped)
+      .mockResolvedValue({ ...stopped, isRunning: true });
+    const { devaim, queryClient } = setUpAgents({ fetchOllamaStatus });
+    const screen = effectScope();
+    const shown = screen.run(() => useQuery(ollamaStatusQuery(devaim), queryClient));
+    try {
+      await vi.waitUntil(() => shown?.isSuccess.value);
+
+      await readOllamaStatusAgain(queryClient);
+
+      expect({ reads: fetchOllamaStatus.mock.calls.length, isRunning: shown?.data.value?.isRunning }).toEqual({
+        reads: 2,
+        isRunning: true,
+      });
+    } finally {
+      screen.stop();
+    }
   });
 });
 

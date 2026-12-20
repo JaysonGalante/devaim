@@ -1,11 +1,14 @@
 import { userEvent } from '@testing-library/user-event';
 import { screen } from '@testing-library/vue';
 import { describe, expect, it, vi } from 'vitest';
+import { defineComponent, h, useTemplateRef } from 'vue';
 import { text } from '#shared/i18n/text.ts';
 import { listAxeViolations, renderComponent } from '#test-support/render-component.ts';
 import BaseSwitch from './BaseSwitch.vue';
+import type { SwitchHandle } from './fields.ts';
 
 const FREE_MODELS = { label: text('settings.providers.freeModels'), hint: text('settings.providers.freeModelsHint') };
+const USE_OLLAMA = { label: text('settings.providers.useProvider', { provider: 'Ollama' }), isAlone: true };
 
 describe('BaseSwitch', () => {
   it('is a switch named by its label alone and described by its hint, in the window language', () => {
@@ -62,5 +65,63 @@ describe('BaseSwitch', () => {
     const { container } = renderComponent(BaseSwitch, { props: { ...FREE_MODELS, modelValue: true } });
 
     expect(await listAxeViolations(container)).toEqual([]);
+  });
+
+  describe('alone', () => {
+    it('is the switch alone, named by its label, which does not show, in the window language', () => {
+      const { container } = renderComponent(BaseSwitch, { props: { ...USE_OLLAMA, modelValue: true } }, { language: 'fr' });
+
+      const ollama = screen.getByRole<HTMLInputElement>('switch', { name: 'Utiliser le fournisseur Ollama' });
+
+      expect({ checked: ollama.checked, drawn: container.innerHTML }).toEqual({
+        checked: true,
+        drawn: '<input class="switch" type="checkbox" role="switch" aria-label="Utiliser le fournisseur Ollama">',
+      });
+    });
+
+    it.each([
+      { from: false, to: true },
+      { from: true, to: false },
+    ])('turns from $from to $to when the user presses it', async ({ from, to }) => {
+      const onUpdate = vi.fn();
+      renderComponent(BaseSwitch, { props: { ...USE_OLLAMA, modelValue: from, 'onUpdate:modelValue': onUpdate } });
+
+      await userEvent.click(screen.getByRole('switch', { name: 'Use Ollama' }));
+
+      expect(onUpdate).toHaveBeenLastCalledWith(to);
+    });
+
+    it('cannot be pressed when disabled', async () => {
+      const onUpdate = vi.fn();
+      renderComponent(BaseSwitch, { props: { ...USE_OLLAMA, modelValue: false, disabled: true, 'onUpdate:modelValue': onUpdate } });
+
+      await userEvent.click(screen.getByRole('switch', { name: 'Use Ollama' }));
+
+      expect(onUpdate).not.toHaveBeenCalled();
+    });
+
+    it('has no accessibility violations', async () => {
+      const { container } = renderComponent(BaseSwitch, { props: { ...USE_OLLAMA, modelValue: false } });
+
+      expect(await listAxeViolations(container)).toEqual([]);
+    });
+  });
+
+  it.each([
+    { variant: 'in its card', props: FREE_MODELS, name: 'OpenCode free models' },
+    { variant: 'alone', props: USE_OLLAMA, name: 'Use Ollama' },
+  ])('takes the focus when a screen gives it through its template ref, $variant', async ({ props, name }) => {
+    const Screen = defineComponent(() => {
+      const toggle = useTemplateRef<SwitchHandle>('toggle');
+      return () => [
+        h(BaseSwitch, { ref: 'toggle', ...props, modelValue: false }),
+        h('button', { type: 'button', onClick: () => toggle.value?.focus() }, 'Focus'),
+      ];
+    });
+    renderComponent(Screen);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Focus' }));
+
+    expect(document.activeElement).toBe(screen.getByRole('switch', { name }));
   });
 });

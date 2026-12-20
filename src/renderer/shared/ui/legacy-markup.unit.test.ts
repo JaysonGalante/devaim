@@ -3,9 +3,11 @@ import { screen } from '@testing-library/vue';
 import { describe, expect, it } from 'vitest';
 import { type Component, defineComponent, nextTick, h as vueH } from 'vue';
 import { createGateways, createQueryClient } from '#renderer/main.ts';
+import { buildProviderSwitch } from '#renderer/settings/provider-switch.ts';
 import { UserFacingError } from '#shared/errors.ts';
 import { type Text, rawText, text } from '#shared/i18n/text.ts';
 import { createFakeDevaim } from '#test-support/fake-devaim.ts';
+import { generateSettings } from '#test-support/generators/settings.ts';
 import { describeMarkup } from '#test-support/markup.ts';
 import { renderComponent } from '#test-support/render-component.ts';
 import BaseButton from './BaseButton.vue';
@@ -19,6 +21,7 @@ import BaseIconButton from './BaseIconButton.vue';
 import BaseLinkButton from './BaseLinkButton.vue';
 import BaseMenu from './BaseMenu.vue';
 import BasePill from './BasePill.vue';
+import BasePillButton from './BasePillButton.vue';
 import BaseSectionHeader from './BaseSectionHeader.vue';
 import BaseSectionedLayout from './BaseSectionedLayout.vue';
 import BaseSplitPanes from './BaseSplitPanes.vue';
@@ -72,6 +75,14 @@ describe('the Base components draw the markup of the legacy builders', () => {
       expect(describeMarkup(vue)).toEqual(describeMarkup(legacy));
     },
   );
+
+  it('BasePillButton: the suggested models of the old Settings → Local models', () => {
+    const legacy = h('button', { class: 'pill pill-button', type: 'button' }, 'qwen3-coder:30b');
+
+    const vue = drawComponent(BasePillButton, { label: 'qwen3-coder:30b' });
+
+    expect(describeMarkup(vue)).toEqual(describeMarkup(legacy));
+  });
 
   it.each(Object.keys(ICONS) as IconName[])('BaseIcon: the %s icon of buildIcon()', (name) => {
     const legacy = buildIcon(name);
@@ -310,6 +321,33 @@ describe('the Base components draw the look of the legacy builders, with the acc
 
     expect(describeMarkup(vue, withoutWiring)).toEqual(describeMarkup(legacy, withoutWiring));
   });
+
+  it.each([
+    { label: 'on', disabledProviderIds: [] },
+    { label: 'off', disabledProviderIds: ['ollama'] },
+  ])(
+    'BaseSwitch: the provider switch $label of buildProviderSwitch(), alone, which the focus no longer finds by a key',
+    ({ disabledProviderIds }) => {
+      const label = text('settings.providers.useProvider', { provider: 'Ollama' });
+      const legacy = buildProviderSwitch(
+        {
+          getSettings: () => generateSettings({ disabledProviderIds }),
+          saveSettings: () => Promise.reject(new Error('Not saved')),
+          setProviderEnabled: () => Promise.reject(new Error('Not saved')),
+          openSection: () => undefined,
+        },
+        { providerId: 'ollama', label: 'Ollama', errorArea: h('p'), onToggled: () => undefined },
+      );
+      const withoutFocusKey = (name: string, value: string) => (name === 'data-focus-key' ? null : value);
+
+      const vue = drawComponent(BaseSwitch, { label, isAlone: true, modelValue: disabledProviderIds.length === 0 });
+
+      expect({ markup: describeMarkup(vue, withoutFocusKey), checked: (vue as HTMLInputElement).checked }).toEqual({
+        markup: describeMarkup(legacy, withoutFocusKey),
+        checked: legacy.checked,
+      });
+    },
+  );
 
   it('BaseCheckboxList: the checkbox rows of the old Import section, each hint describing its checkbox instead of naming it', () => {
     const items = [

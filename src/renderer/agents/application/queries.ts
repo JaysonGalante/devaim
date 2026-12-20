@@ -11,7 +11,6 @@ import type {
   McpServerSummary,
   ModelList,
   ModelProviderList,
-  OllamaStatus,
   Project,
   ProviderOAuthStatus,
   ProviderSignInMethod,
@@ -156,10 +155,6 @@ export async function readProviderSignInMethods({ queryClient, agents }: AgentDa
   return write(queryClient, providerSignInMethodsQuery(agents, providerId).queryKey, await agents.fetchProviderSignInMethods(providerId));
 }
 
-export async function readOllamaStatus({ queryClient, agents }: AgentData): Promise<OllamaStatus> {
-  return write(queryClient, ollamaStatusQuery(agents).queryKey, await agents.fetchOllamaStatus());
-}
-
 export async function readMcpServers({ queryClient, agents }: AgentData): Promise<McpServerSummary[]> {
   return write(queryClient, mcpServersQuery(agents).queryKey, await agents.listMcpServers());
 }
@@ -189,6 +184,12 @@ export async function markSessionHistoryStale(queryClient: QueryClient): Promise
 // when OpenCode changes one, such as the title it gives after the first message or a session made outside devaim.
 export async function readSessionHistoryAgain(queryClient: QueryClient): Promise<void> {
   await markStale(queryClient, [SESSIONS_KEY]);
+}
+
+// Settings → Local models reads the status of Ollama again each time it is shown, and shows the answer: Ollama starts,
+// stops and gets models outside devaim. Only that screen and its downloads and deletions change it.
+export async function readOllamaStatusAgain(queryClient: QueryClient): Promise<void> {
+  await markStale(queryClient, [OLLAMA_STATUS_KEY]);
 }
 
 // The models the main process keeps, which a change of another context can list again, such as starting an agent whose

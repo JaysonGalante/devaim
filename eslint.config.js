@@ -72,6 +72,7 @@ const SHARED_UI_PATTERN_CLASSES = [
   'link-button',
   'icon',
   'pill',
+  'pill-button',
   'banner',
   'banner-danger',
   'banner-inline',

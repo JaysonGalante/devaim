@@ -1,16 +1,23 @@
-import { LanguageAndAgentsView, SessionHistoryView, readSessionHistoryAgain, setProviderEnabled } from '#renderer/agents/index.ts';
+import {
+  LanguageAndAgentsView,
+  LocalModelsView,
+  SessionHistoryView,
+  readOllamaStatusAgain,
+  readSessionHistoryAgain,
+  setProviderEnabled,
+} from '#renderer/agents/index.ts';
 import { MemoriesView, readMemoriesAgain } from '#renderer/memories/index.ts';
 import { ImportView, readImportScanAgain } from '#renderer/migration/index.ts';
 import { AccountsView, AppearanceView, NotificationsView, readAccountsAgain, updateSettings } from '#renderer/settings/index.ts';
 import { buildViewHeader } from '#renderer/shared/dom.ts';
 import { createIslandPanel } from '#renderer/shared/island-panel.ts';
+import { fetchModels } from '#renderer/shared/model-catalog.ts';
 import { type View, createSectionedView } from '#renderer/shared/sectioned-view.ts';
 import { windowData } from '#renderer/shared/window-data.ts';
 import { AboutView, readUpdateStateAgain } from '#renderer/updates/index.ts';
 import type { ProjectTypeLabels, Settings } from '#shared/contract';
 import { text } from '#shared/i18n/text.ts';
 import { createConnectorsSection } from './connectors-section.ts';
-import { createLocalModelsSection } from './local-models-section.ts';
 import { createProvidersSection } from './providers-section.ts';
 import { createRepositorySection } from './repository-section.ts';
 import type { SettingsContext } from './settings-context.ts';
@@ -49,7 +56,11 @@ export function createSettingsView({
         create: () => createIslandPanel(AccountsView, {}, { onShow: readAccountsWhenShown }),
       },
       { id: 'providers', label: text('settings.providers.title'), create: () => createProvidersSection(context) },
-      { id: 'local-models', label: text('settings.localModels.title'), create: () => createLocalModelsSection(context) },
+      {
+        id: 'local-models',
+        label: text('settings.localModels.title'),
+        create: () => createIslandPanel(LocalModelsView, { onModelsChange: listModelsAgain }, { onShow: readOllamaWhenShown }),
+      },
       { id: 'connectors', label: text('common.connectors'), create: createConnectorsSection },
       {
         id: 'memories',
@@ -86,6 +97,21 @@ export function createSettingsView({
 function readAccountsWhenShown(): void {
   const { queryClient } = windowData();
   void readAccountsAgain(queryClient);
+}
+
+// Local models reads the status of Ollama again each time it is shown, as the old section did: Ollama starts, stops and
+// gets models outside devaim. On the first show, the island reads it as it mounts, as History does.
+function readOllamaWhenShown(): void {
+  const { queryClient } = windowData();
+  void readOllamaStatusAgain(queryClient);
+}
+
+// The screens of the old window that list the models apart from the cache, the model pickers of the new-project dialog,
+// the workspace and the task dialog, and the scheduled tasks, which warn when the model of a task is turned off or
+// missing: a download done, a deletion or the switch of Ollama in Local models has them list the models again, as the
+// old section did, until they move to Vue.
+function listModelsAgain(): void {
+  fetchModels({ refresh: true }).catch(() => {});
 }
 
 // Memories reads the memories again each time it is shown, as the old section did: the agents write them outside

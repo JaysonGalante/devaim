@@ -19,6 +19,12 @@ export interface TextInputHandle {
   focus(): void;
 }
 
+// What a screen asks of BaseSwitch through its template ref: to give the focus to the switch, such as when a save
+// that disabled it ends.
+export interface SwitchHandle {
+  focus(): void;
+}
+
 // An option of BaseCheckboxList: the value it checks, what the user reads, the hint that describes it, and whether the
 // user can check it.
 export interface CheckboxOption<Value extends string> {

@@ -1,8 +1,11 @@
 <script setup lang="ts">
+import { useTemplateRef } from 'vue';
 import type { Text } from '#shared/i18n/text.ts';
 import { AppText, useText } from '../i18n/index.ts';
-import type { ButtonSize, ButtonVariant } from './buttons.ts';
+import type { ButtonHandle, ButtonSize, ButtonVariant } from './buttons.ts';
 
+// A button, in a variant and a size. focus() of its template ref gives it the focus, such as the Cancel of a download
+// that the user asks to start again.
 const {
   label,
   variant = 'default',
@@ -26,15 +29,23 @@ const {
 const emit = defineEmits<{ click: [event: MouseEvent] }>();
 
 const render = useText();
+const button = useTemplateRef<HTMLButtonElement>('button');
 
 function onClick(event: MouseEvent): void {
   if (isBusy) event.preventDefault();
   else emit('click', event);
 }
+
+defineExpose({
+  focus: () => {
+    button.value?.focus();
+  },
+} satisfies ButtonHandle);
 </script>
 
 <template>
   <button
+    ref="button"
     :class="['button', variant !== 'default' && `button-${variant}`, size === 'small' && 'button-small']"
     :type="type"
     :aria-disabled="isBusy || undefined"

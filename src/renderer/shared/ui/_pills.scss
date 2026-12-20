@@ -1,4 +1,5 @@
-// Pills, drawn by BasePill and by the screens not moved to Vue yet: a short state or kind, tinted by its tone.
+// Pills, drawn by BasePill, BasePillButton and the screens not moved to Vue yet: a short state or kind, tinted by its
+// tone, or a short choice.
 .pill {
   display: inline-flex;
   align-items: center;
@@ -9,6 +10,17 @@
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-medium);
   white-space: nowrap;
+}
+
+// A pill that is a button, drawn by BasePillButton, such as a model suggested under a field, in the font of code.
+.pill-button {
+  border: 0;
+  font-family: var(--font-mono);
+  cursor: pointer;
+}
+
+.pill-button:hover {
+  color: var(--text);
 }
 
 // A tone sets --tone by meaning. Any element can read it; the screens tint their chips and markers with it.
