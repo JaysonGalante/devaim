@@ -6,27 +6,32 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 
 ### Added
 
-- The **Issue** tab and `.devaim/issue.md`, which the agent reads first, now hold the whole issue. A GitHub issue lists its type, its state (with why it was closed), its author, its assignees, its milestone and its dates, then a **Relations** section with the parent issue, the sub-issues (with how many are closed), the issues that block it and the ones it blocks, and the linked pull requests. Reading the type, the parent, the sub-issues and the issues that block it or that it blocks needs GitHub CLI 2.94 or later: with an older `gh`, the section says so. When `gh` cannot read the facts and the relations for another reason, such as a token without access to pull requests, devaim still reads the issue as before, and the section gives the answer of `gh`. A Trello card lists its list, its members and its due date.
-- The images that GitHub hosts in an issue and its comments (`github.com/user-attachments/assets/…`) are downloaded into `.devaim/issue-media/`, as Trello's already were, so the agent and the **Issue** tab see the mockups and screenshots of a private repository. devaim sends the token of the GitHub CLI to `github.com` only; images on other sites stay links.
+- The **Issue** tab and `.devaim/issue.md`, which the agent reads first, now hold the whole issue:
+  - A GitHub issue lists its type, its state (with why it was closed), its author, its assignees, its milestone and its dates.
+  - Then a **Relations** section lists the parent issue and the sub-issues (with how many are closed). It then lists the issues that block this one, the ones this one blocks, and the linked pull requests.
+  - Reading the type, the parent, the sub-issues and the issues that block it or that it blocks needs GitHub CLI 2.94 or later. With an older `gh`, the section says so.
+  - When `gh` cannot read the facts and the relations for another reason, devaim still reads the issue as before. One such reason is a token without access to pull requests. The section then gives the answer of `gh`.
+  - A Trello card lists its list, its members and its due date.
+- devaim now downloads the images that GitHub hosts in an issue and its comments (`github.com/user-attachments/assets/…`) into `.devaim/issue-media/`, as it already did for Trello. So the agent and the **Issue** tab see the mockups and screenshots of a private repository. devaim sends the token of the GitHub CLI to `github.com` only; images on other sites stay links.
 
 ### Changed
 
 - devaim reads every comment of a Trello card, not only the latest 100.
-- **Refresh from source** renames the project when its issue or card was renamed: the sidebar, the workspace heading, the notifications and the brief of the agent take the new title. The branch and the folder keep their names.
-- In **Settings → History**, when a session cannot be deleted, the sessions stay listed and the reason shows above them; the error used to replace the list until you refreshed it.
+- **Refresh from source** renames the project when its issue or card was renamed. The sidebar, the workspace heading, the notifications and the agent's brief take the new title. The branch and the folder keep their names.
+- In **Settings → History**, when a session cannot be deleted, the sessions stay listed and the reason shows above them. The error used to replace the list until you refreshed it.
 - devaim's own skills (the three fundamentals and `fresh-review`) come with the app and change when it updates. devaim no longer syncs them from GitHub, and **Settings → Skills** shows them as **Comes with devaim**. Skills you add from GitHub keep syncing.
 
 ### Fixed
 
-- `investigate-bug`, `functional-review`, `accessibility-check` and `ui-regression-hunt` no longer show **Not found** in a repository that has no copy of its own: devaim now ships a generic version of each, written for any repository and any model. A copy in the project's `.claude/skills` still wins.
+- `investigate-bug`, `functional-review`, `accessibility-check` and `ui-regression-hunt` no longer show **Not found** in a repository that has no copy of its own. devaim now ships a generic version of each, written for any repository and any model. A copy in the project's `.claude/skills` still wins.
 - The facts at the top of the **Issue** tab show one per line, instead of running together into one line.
-- In **Settings → Notifications**, when a switch cannot be saved, it now turns back and the section says why; it used to stay where you put it, with no message. Turning a second switch before the first is saved no longer loses the first.
-- In **Settings → Import**, the Import button stays off until you check an item; when Claude Code held nothing devaim could import, it used to ask to import 0 items and show an empty "Import done" card.
-- In **Settings → Language and agents**, an import from Claude Code made after you opened the section now shows its effort and auto mode there, and saving the section no longer undoes them.
-- In **Settings → About**, when **Check for updates automatically** cannot be saved, the switch now turns back and the section says why; it used to stay where you put it, with no message.
-- In **Settings → Accounts**, saving a Figma, Trello or Confluence token or setting now updates its card at once; it used to change only the next time the section showed.
+- In **Settings → Notifications**, when a switch cannot be saved, it now turns back and the section says why. It used to stay where you put it, with no message. Turning a second switch before the first is saved no longer loses the first.
+- In **Settings → Import**, the Import button stays off until you check an item. When Claude Code held nothing devaim could import, it used to ask to import 0 items, then show an empty "Import done" card.
+- When you import from Claude Code after opening **Settings → Language and agents**, the section now shows the imported effort and auto mode. Saving the section no longer undoes them.
+- In **Settings → About**, when **Check for updates automatically** cannot be saved, the switch now turns back and the section says why. It used to stay where you put it, with no message.
+- In **Settings → Accounts**, saving a Figma, Trello or Confluence token or setting now updates its card at once. It used to change only the next time the section showed.
 - In **Settings → Accounts**, an empty token field no longer says its token is saved after you save another field of its form.
-- When **Settings → Accounts** and **Settings → Model providers** both run the Claude sign-in, both terminals now show it to the end; the first one used to stop updating.
+- When **Settings → Accounts** and **Settings → Model providers** both run the Claude sign-in, both terminals now show it to the end. The first one used to stop updating.
 
 ## [0.6.0] - 2026-12-17
 

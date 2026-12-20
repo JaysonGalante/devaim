@@ -23,6 +23,17 @@ const SOURCE_OF_TRUTH = /^\*\*Source of truth:\*\*/;
 const CODE_SPAN = /`([^`]+)`/g;
 // A span of code that names a file or a folder: it holds a slash or ends with an extension, as `package.json`.
 const PATH_LIKE = /\/|\.[a-z]+$/;
+// The start of a block that is its own text: a heading, a list item or a table row.
+const LIST_ITEM = /^\s*(?:[-*+]|\d+[.)])\s+/;
+const TABLE_ROW = /^\s*\|/;
+const TABLE_DELIMITER = /^[\s|:-]+$/;
+const QUOTE_MARK = /^\s*>\s?/;
+// A sentence ends at '.', '!' or '?', after a closing quote, bracket or bold mark if any, and before a space. ':' and ';'
+// do not end it, and neither does a dot inside a name, such as v0.6.0.
+const SENTENCE_END = /(?<=[.!?][*_'"’”)\]»]*)\s+/u;
+const IMAGE = /!\[(?:[^[\]]|\[[^\]]*\])*\]\([^)]*\)/g;
+const LINK = /\[((?:[^[\]]|\[[^\]]*\])*)\](?:\([^)]*\)|\[[^\]]*\])/g;
+const WORD = /[\p{L}\p{N}]/u;
 
 // The lines of the file, with code blocks and comments blanked: a heading or a link there is not shown.
 function listProseLines(markdown: string): string[] {
@@ -118,6 +129,62 @@ export function findSourceOfTruth(markdown: string): { lineNumber: number; paths
   if (index === -1) return undefined;
   const paths = [...(lines[index] ?? '').matchAll(CODE_SPAN)].map(([, span = '']) => span).filter((span) => PATH_LIKE.test(span));
   return { lineNumber: index + 1, paths };
+}
+
+// The texts of the file that a reader reads as prose, outside code, comments and link definitions, with the number of
+// the line where each starts: each heading, list item and table cell alone, and each paragraph, its lines joined.
+function listTexts(markdown: string): { line: number; text: string }[] {
+  const texts: { line: number; text: string }[] = [];
+  let paragraph: { line: number; lines: string[] } | undefined;
+  const endParagraph = () => {
+    if (paragraph !== undefined) texts.push({ line: paragraph.line, text: paragraph.lines.join(' ') });
+    paragraph = undefined;
+  };
+  for (const [index, proseLine] of listProseLines(markdown).entries()) {
+    const line = proseLine.replace(QUOTE_MARK, '');
+    const lineNumber = index + 1;
+    if (line.trim() === '' || REFERENCE_DEFINITION.test(line)) {
+      endParagraph();
+    } else if (TABLE_ROW.test(line)) {
+      endParagraph();
+      if (!TABLE_DELIMITER.test(line)) {
+        texts.push(
+          ...line
+            .replace(INLINE_CODE, 'code')
+            .split('|')
+            .map((cell) => ({ line: lineNumber, text: cell })),
+        );
+      }
+    } else if (HEADING.test(line)) {
+      endParagraph();
+      texts.push({ line: lineNumber, text: HEADING.exec(line)?.[1] ?? '' });
+    } else if (LIST_ITEM.test(line)) {
+      endParagraph();
+      paragraph = { line: lineNumber, lines: [line.replace(LIST_ITEM, '')] };
+    } else if (paragraph === undefined) {
+      paragraph = { line: lineNumber, lines: [line.trim()] };
+    } else {
+      paragraph.lines.push(line.trim());
+    }
+  }
+  endParagraph();
+  return texts;
+}
+
+// Each sentence of the file, with the line where its text starts, as the words a reader reads: a span of code counts
+// as one word, a link as its text, and an image or an HTML tag as nothing.
+export function listSentences(markdown: string): { line: number; text: string; wordCount: number }[] {
+  return listTexts(markdown).flatMap(({ line, text }) =>
+    text
+      .replace(INLINE_CODE, 'code')
+      .replace(IMAGE, '')
+      .replace(LINK, '$1')
+      .replace(/<[^>]+>/g, ' ')
+      .split(SENTENCE_END)
+      .map((sentence) => sentence.trim())
+      .filter((sentence) => sentence !== '')
+      .map((sentence) => ({ line, text: sentence, wordCount: sentence.split(/\s+/).filter((word) => WORD.test(word)).length })),
+  );
 }
 
 // The number, from 1, of the first line outside code and comments that the test accepts, such as "## Rules".

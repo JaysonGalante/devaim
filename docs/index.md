@@ -10,6 +10,7 @@
 - A pull request that changes a rule, a convention or a workflow changes the doc that states it. The README stays an overview.
 - A doc holds one concern. What exists goes in [What exists](#what-exists) and [The window](#the-window), how to change it in [Workflows](#workflows).
 - A doc opens with its scope, its source of truth and its rules, in its first 30 lines. `scripts/docs/docs.unit.test.ts` checks it, with every link and anchor of the docs, and the word budget of `AGENTS.md`.
+- Write in simple English, for readers whose first language is not English ([How to write](#how-to-write)). The same test counts the long sentences.
 
 ## Reading order
 
@@ -51,3 +52,27 @@
 - [Add a screen](workflows/add-a-screen.md): the steps, layer by layer.
 - [Add a wording](workflows/add-a-wording.md): a key in English and French, and the checks of the locales.
 - [Git flow and releases](workflows/git-flow-and-releases.md): pull requests, the guards of `main`, and the releases every two days.
+
+## How to write
+
+Many readers of devaim do not speak English as their first language. Coding agents read the same texts. So the README, `AGENTS.md`, the docs, the help, the CHANGELOG, the issues and the pull requests follow these rules:
+
+- One idea per sentence, about 20 words, and 25 at most. The test fails when a file gets more long sentences, or longer ones.
+- Active voice, present tense, and common words. No idioms.
+- A list for 3 items or more, numbered when the order matters. A table to compare.
+- Short headings that say what the part is about.
+- Code names exactly as in the code, in backticks.
+- A diagram when a flow, a structure or an architecture is hard to say in words:
+  - In the README, the docs, the issues and the pull requests: Mermaid. GitHub draws it, and agents read it as text.
+  - In the help: an SVG image in `docs/help/images/en/` and `fr/`, readable in the light and the dark theme. The Help view of the app does not draw Mermaid.
+- Really shorten a long sentence. Do not hide prose in a code span, or cut it into pieces that do not stand alone.
+- French too: split a long translation into two sentences, rather than drop a fact.
+- A rewrite changes no rule, path or name.
+- Old CHANGELOG entries stay as they were released.
+
+How the test counts:
+
+- A sentence ends at `.`, `!` or `?`, also before a closing quote, bracket or bold mark. A `:` or a `;` does not end it.
+- Each heading, list item and table cell counts alone. Code blocks, comments and link definitions do not count.
+- A span of code counts as one word, and a link as its text.
+- `KNOWN_LONG_SENTENCES` holds, for each file, how many long sentences it had before this rule, and their words over 25. Neither may grow: when you shorten a sentence, lower them.
