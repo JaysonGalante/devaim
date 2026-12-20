@@ -12,8 +12,8 @@ import {
   markMemoriesStale,
   memoriesQuery,
   memoryQuery,
-  readMemories,
-  readMemory,
+  readMemoriesAgain,
+  readMemoryToEdit,
   writeMemory,
 } from './queries.ts';
 
@@ -82,14 +82,12 @@ const READS = [
     read: 'memoriesQuery',
     method: 'listMemories',
     options: (memories: Gateway) => memoriesQuery(memories),
-    run: (data: MemoryData) => readMemories(data),
     args: [],
   },
   {
     read: 'memoryQuery',
     method: 'readMemory',
     options: (memories: Gateway) => memoryQuery(memories, 'testing.md'),
-    run: (data: MemoryData) => readMemory(data, 'testing.md'),
     args: ['testing.md'],
   },
 ] as const;
@@ -105,29 +103,82 @@ describe('the memories', () => {
     expect(answer.mock.calls).toEqual([args, args]);
   });
 
-  it.each(READS)(
-    'is read by the old window for each call, even while an earlier one is still running, and written: $read',
-    async ({ method, options, run, args }) => {
-      const answer = vi.fn().mockResolvedValueOnce({ answer: 'first' }).mockResolvedValueOnce({ answer: 'second' });
-      const { devaim, queryClient, data } = setUpMemories({ [method]: answer });
-
-      const read = await Promise.all([run(data), run(data)]);
-
-      expect(read).toEqual([{ answer: 'first' }, { answer: 'second' }]);
-      expect(answer.mock.calls).toEqual([args, args]);
-      expect(queryClient.getQueryData(options(devaim).queryKey as QueryKey)).toEqual({ answer: 'second' });
-    },
-  );
-
   it('keeps apart the content of each memory', async () => {
     const { devaim, queryClient, data } = setUpMemories({ readMemory: (fileName) => Promise.resolve(`# ${fileName}`) });
 
-    await Promise.all([readMemory(data, 'testing.md'), readMemory(data, 'release.md')]);
+    await Promise.all([readMemoryToEdit(data, 'testing.md'), readMemoryToEdit(data, 'release.md')]);
 
     expect([
       queryClient.getQueryData(memoryQuery(devaim, 'testing.md').queryKey),
       queryClient.getQueryData(memoryQuery(devaim, 'release.md').queryKey),
     ]).toEqual(['# testing.md', '# release.md']);
+  });
+
+  it('reads the content of a memory to edit each time it is opened, even when it is cached, and writes it', async () => {
+    const answer = vi.fn().mockResolvedValueOnce('# First').mockResolvedValueOnce('# Second');
+    const { devaim, queryClient, data } = setUpMemories({ readMemory: answer });
+
+    const read = [await readMemoryToEdit(data, 'testing.md'), await readMemoryToEdit(data, 'testing.md')];
+
+    expect(read).toEqual(['# First', '# Second']);
+    expect(answer.mock.calls).toEqual([['testing.md'], ['testing.md']]);
+    expect(queryClient.getQueryData(memoryQuery(devaim, 'testing.md').queryKey)).toBe('# Second');
+  });
+
+  it('gives the answer of a read of the same memory still running to a memory opened again', async () => {
+    const answer = vi.fn().mockImplementationOnce(answerLater('# First')).mockResolvedValueOnce('# Second');
+    const { data } = setUpMemories({ readMemory: answer });
+
+    const read = await Promise.all([readMemoryToEdit(data, 'testing.md'), readMemoryToEdit(data, 'testing.md')]);
+
+    expect(read).toEqual(['# First', '# First']);
+    expect(answer.mock.calls).toEqual([['testing.md']]);
+  });
+
+  it('marks only the list stale each time Settings → Memories shows, and has a screen showing it read it again first', async () => {
+    const readList = vi
+      .fn()
+      .mockResolvedValueOnce(list)
+      .mockImplementationOnce(answerLater({ ...list, memories: [] }));
+    const { devaim, queryClient } = setUpMemories({ listMemories: readList });
+    const keys = seedEveryKey(queryClient, devaim);
+    const screen = effectScope();
+    const shown = screen.run(() => useQuery(memoriesQuery(devaim), queryClient));
+    try {
+      await vi.waitUntil(() => shown?.isFetching.value === false);
+
+      await readMemoriesAgain(queryClient);
+
+      expect(shown?.data.value?.memories).toEqual([]);
+      expect(keys.listStale()).toEqual([]);
+      expect(keys.listMarksOutside()).toEqual([]);
+      expect(listCalledMethods(devaim)).toEqual(['listMemories']);
+      expect(readList).toHaveBeenCalledTimes(2);
+    } finally {
+      screen.stop();
+    }
+  });
+
+  it('marks the list stale for a change of another context without reading it, even while a screen shows it', async () => {
+    const readList = vi.fn().mockResolvedValue(list);
+    const { devaim, queryClient } = setUpMemories({ listMemories: readList });
+    const screen = effectScope();
+    const shown = screen.run(() => useQuery(memoriesQuery(devaim), queryClient));
+    try {
+      await vi.waitUntil(() => shown?.isSuccess.value);
+
+      await markMemoriesStale(queryClient);
+
+      expect({
+        reads: readList.mock.calls.length,
+        isStale: queryClient.getQueryState(memoriesQuery(devaim).queryKey)?.isInvalidated,
+      }).toEqual({
+        reads: 1,
+        isStale: true,
+      });
+    } finally {
+      screen.stop();
+    }
   });
 
   it('marks stale every memory and the list for a change of another context, with no call', async () => {

@@ -235,9 +235,9 @@ describe('importing from Claude Code', () => {
   });
 
   // A screen shows each key the import marks stale; one of them answers its second read late, so that the import, to
-  // end with every screen read again, has to wait for the mark of that key.
+  // end with every screen read again, has to wait for the mark of that key. The memories are not among them: Settings →
+  // Memories reads them each time it is shown, so the import marks them without reading them (below).
   const SCREENS = {
-    memories: { method: 'listMemories', options: (devaim: FakeDevaim) => memoriesQuery(devaim) },
     settings: { method: 'fetchSettings', options: (devaim: FakeDevaim) => settingsQuery(devaim) },
     mcpServers: { method: 'listMcpServers', options: (devaim: FakeDevaim) => mcpServersQuery(devaim) },
     recommendedConnectors: { method: 'listRecommendedConnectors', options: (devaim: FakeDevaim) => recommendedConnectorsQuery(devaim) },
@@ -268,6 +268,35 @@ describe('importing from Claude Code', () => {
 
       expect(Object.values(reads).map((read) => read.mock.calls.length)).toEqual(SHOWN.map(() => 2));
       expect(queries?.map((query) => query.data.value)).toEqual(SHOWN.map(() => 'second'));
+    } finally {
+      screen.stop();
+    }
+  });
+
+  it.each([
+    { ends: 'ends', call: () => Promise.resolve(results) },
+    { ends: 'fails', call: () => Promise.reject(new Error('Config unreadable')) },
+  ])('marks the memories stale without reading them, even while a screen shows them, when it $ends', async ({ call }) => {
+    const listMemories = vi.fn().mockResolvedValue({ directory: '/memories', memories: [] });
+    const { devaim, queryClient, data } = setUpMigration({
+      listMemories,
+      applyImport: call,
+      fetchSettings: () => Promise.resolve(generateSettings()),
+    });
+    const screen = effectScope();
+    const shown = screen.run(() => useQuery(memoriesQuery(devaim), queryClient));
+    try {
+      await vi.waitUntil(() => shown?.isSuccess.value);
+
+      await applyImport(data, ['memories']).catch(() => null);
+
+      expect({
+        reads: listMemories.mock.calls.length,
+        isStale: queryClient.getQueryState(memoriesQuery(devaim).queryKey)?.isInvalidated,
+      }).toEqual({
+        reads: 1,
+        isStale: true,
+      });
     } finally {
       screen.stop();
     }

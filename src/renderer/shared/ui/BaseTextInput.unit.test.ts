@@ -1,11 +1,12 @@
 import { userEvent } from '@testing-library/user-event';
 import { screen } from '@testing-library/vue';
 import { describe, expect, it, vi } from 'vitest';
-import { defineComponent, h } from 'vue';
+import { defineComponent, h, useTemplateRef } from 'vue';
 import { text } from '#shared/i18n/text.ts';
 import { listAxeViolations, renderComponent } from '#test-support/render-component.ts';
 import BaseField from './BaseField.vue';
 import BaseTextInput from './BaseTextInput.vue';
+import type { TextInputHandle } from './fields.ts';
 
 describe('BaseTextInput', () => {
   it('reports what the user types', async () => {
@@ -94,6 +95,23 @@ describe('BaseTextInput', () => {
       'false',
       true,
     ]);
+  });
+
+  it('takes the focus when a screen gives it through its template ref, such as the first field of a form as it shows', async () => {
+    const Form = defineComponent(() => {
+      const name = useTemplateRef<TextInputHandle>('name');
+      return () =>
+        h('form', [
+          h(BaseTextInput, { modelValue: '', label: text('settings.history.search') }),
+          h(BaseTextInput, { ref: 'name', modelValue: '', label: text('projects.newProject.branch') }),
+          h('button', { type: 'button', onClick: () => name.value?.focus() }, 'Focus'),
+        ]);
+    });
+    renderComponent(Form);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Focus' }));
+
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Branch' }));
   });
 
   it('has no accessibility violations', async () => {

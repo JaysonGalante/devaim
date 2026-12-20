@@ -79,6 +79,23 @@ describe('BaseStatusMessage', () => {
     });
   });
 
+  it('writes the same message again in its element at each new announcement, so a screen reader says it again', async () => {
+    const view = renderComponent(BaseStatusMessage, { props: { message: text('settings.memories.saved'), announcement: 1 } });
+    const status = screen.getByRole('status');
+    const first = status.firstChild;
+
+    await view.rerender({ message: text('settings.memories.saved'), announcement: 1 });
+    const kept = status.firstChild;
+    await view.rerender({ message: text('settings.memories.saved'), announcement: 2 });
+
+    expect({
+      isKeptWithoutAnnouncement: kept === first,
+      isWrittenAgain: status.firstChild !== kept,
+      text: status.textContent,
+      isSameStatus: screen.getByRole('status') === status,
+    }).toEqual({ isKeptWithoutAnnouncement: true, isWrittenAgain: true, text: 'Saved.', isSameStatus: true });
+  });
+
   it('has no accessibility violations', async () => {
     const { container } = renderComponent(BaseStatusMessage, { props: { message: text('settings.memories.deleted') } });
 

@@ -13,6 +13,12 @@ export interface SelectOptionGroup<Value extends string> {
   readonly options: readonly SelectOption<Value>[];
 }
 
+// What a screen asks of BaseTextInput through its template ref, as useTemplateRef<TextInputHandle>('name'): to give
+// the focus to the field, such as the first field of a form as it shows.
+export interface TextInputHandle {
+  focus(): void;
+}
+
 // An option of BaseCheckboxList: the value it checks, what the user reads, the hint that describes it, and whether the
 // user can check it.
 export interface CheckboxOption<Value extends string> {

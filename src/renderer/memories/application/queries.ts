@@ -1,6 +1,6 @@
 import { type QueryClient, queryOptions } from '@tanstack/vue-query';
-import { markStale, runChange, write } from '#renderer/shared/cache/index.ts';
-import type { MemoryList, NewMemory } from '#shared/contract';
+import { markStale, runChange } from '#renderer/shared/cache/index.ts';
+import type { NewMemory } from '#shared/contract';
 import type { MemoryGateway } from './ports.ts';
 
 export interface MemoryData {
@@ -27,20 +27,22 @@ export function memoryQuery(memories: MemoryGateway, fileName: string) {
   return queryOptions({ queryKey: buildMemoryKey(fileName), queryFn: () => memories.readMemory(fileName) });
 }
 
-// The old window reads at the moments it always has: each call reaches the main process, even while an earlier read
-// of the same data is still running, and writes what it reads.
-
-export async function readMemories({ queryClient, memories }: MemoryData): Promise<MemoryList> {
-  return write(queryClient, memoriesQuery(memories).queryKey, await memories.listMemories());
+// Settings → Memories reads the memories again each time it is shown: the agents write them outside devaim.
+export async function readMemoriesAgain(queryClient: QueryClient): Promise<void> {
+  await markStale(queryClient, [LIST_KEY]);
 }
 
-export async function readMemory({ queryClient, memories }: MemoryData, fileName: string): Promise<string> {
-  return write(queryClient, memoryQuery(memories, fileName).queryKey, await memories.readMemory(fileName));
+// The content of a memory as the user opens it to edit it, read again each time: an agent may have changed it. A read
+// of the same memory that is still running gives its answer.
+export async function readMemoryToEdit({ queryClient, memories }: MemoryData, fileName: string): Promise<string> {
+  return queryClient.query({ ...memoryQuery(memories, fileName), staleTime: 0 });
 }
 
-// The memories and the content of each, which a change of another context can add, such as an import.
+// The memories and the content of each, which a change of another context can add, such as an import. Settings →
+// Memories reads them each time it is shown, and opens a memory reading it: this marks them stale without reading them,
+// so the change waits for no read, even while Settings → Memories stays mounted, hidden.
 export async function markMemoriesStale(queryClient: QueryClient): Promise<void> {
-  await markStale(queryClient, [MEMORIES_KEY]);
+  await queryClient.invalidateQueries({ queryKey: MEMORIES_KEY, refetchType: 'none' });
 }
 
 // No change returns the memories: each marks stale the memory it writes, creates or deletes, and the list, which shows
@@ -58,7 +60,7 @@ export async function writeMemory({ queryClient, memories }: MemoryData, fileNam
 export async function createMemory({ queryClient, memories }: MemoryData, memory: NewMemory): Promise<string> {
   const fileName = await runChange(
     () => memories.createMemory(memory),
-    () => markMemoriesStale(queryClient),
+    () => markStale(queryClient, [MEMORIES_KEY]),
   );
   await markStale(queryClient, [LIST_KEY, buildMemoryKey(fileName)]);
   return fileName;

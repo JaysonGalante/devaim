@@ -23,6 +23,7 @@ import BaseSectionHeader from './BaseSectionHeader.vue';
 import BaseSectionedLayout from './BaseSectionedLayout.vue';
 import BaseSplitPanes from './BaseSplitPanes.vue';
 import BaseStatusMessage from './BaseStatusMessage.vue';
+import BaseSubsectionHeader from './BaseSubsectionHeader.vue';
 import BaseSwitch from './BaseSwitch.vue';
 import BaseTabs from './BaseTabs.vue';
 import BaseToolbar from './BaseToolbar.vue';
@@ -196,6 +197,14 @@ describe('the layout components draw the markup of the legacy builders', () => {
     const legacy = h('div', { class: 'card-header' }, h('h2', { class: 'settings-section-title' }, text('common.connectors')));
 
     const vue = drawComponent(BaseSectionHeader, { title: text('common.connectors') });
+
+    expect(describeMarkup(vue)).toEqual(describeMarkup(legacy));
+  });
+
+  it('BaseSubsectionHeader: the header of a part of the old sections, such as the form of Settings → Connectors', () => {
+    const legacy = h('div', { class: 'card-header' }, h('h3', { class: 'card-title' }, text('settings.memories.newMemory')));
+
+    const vue = drawComponent(BaseSubsectionHeader, { title: text('settings.memories.newMemory') });
 
     expect(describeMarkup(vue)).toEqual(describeMarkup(legacy));
   });

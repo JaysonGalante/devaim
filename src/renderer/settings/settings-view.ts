@@ -1,4 +1,5 @@
 import { LanguageAndAgentsView, SessionHistoryView, readSessionHistoryAgain, setProviderEnabled } from '#renderer/agents/index.ts';
+import { MemoriesView, readMemoriesAgain } from '#renderer/memories/index.ts';
 import { ImportView, readImportScanAgain } from '#renderer/migration/index.ts';
 import { AccountsView, AppearanceView, NotificationsView, readAccountsAgain, updateSettings } from '#renderer/settings/index.ts';
 import { buildViewHeader } from '#renderer/shared/dom.ts';
@@ -10,7 +11,6 @@ import type { ProjectTypeLabels, Settings } from '#shared/contract';
 import { text } from '#shared/i18n/text.ts';
 import { createConnectorsSection } from './connectors-section.ts';
 import { createLocalModelsSection } from './local-models-section.ts';
-import { createMemoriesSection } from './memories-section.ts';
 import { createProvidersSection } from './providers-section.ts';
 import { createRepositorySection } from './repository-section.ts';
 import type { SettingsContext } from './settings-context.ts';
@@ -51,7 +51,11 @@ export function createSettingsView({
       { id: 'providers', label: text('settings.providers.title'), create: () => createProvidersSection(context) },
       { id: 'local-models', label: text('settings.localModels.title'), create: () => createLocalModelsSection(context) },
       { id: 'connectors', label: text('common.connectors'), create: createConnectorsSection },
-      { id: 'memories', label: text('settings.memories.title'), create: () => createMemoriesSection(context) },
+      {
+        id: 'memories',
+        label: text('settings.memories.title'),
+        create: () => createIslandPanel(MemoriesView, {}, { onShow: readMemoriesWhenShown }),
+      },
       {
         id: 'history',
         label: text('settings.history.title'),
@@ -82,6 +86,13 @@ export function createSettingsView({
 function readAccountsWhenShown(): void {
   const { queryClient } = windowData();
   void readAccountsAgain(queryClient);
+}
+
+// Memories reads the memories again each time it is shown, as the old section did: the agents write them outside
+// devaim. On the first show, the island reads them as it mounts, as History does.
+function readMemoriesWhenShown(): void {
+  const { queryClient } = windowData();
+  void readMemoriesAgain(queryClient);
 }
 
 // The History reads the sessions again each time it is shown, as the old section did. On the first show, the island
