@@ -1,5 +1,5 @@
 import { type QueryClient, queryOptions } from '@tanstack/vue-query';
-import { markStale } from '#renderer/shared/cache/index.ts';
+import { markStale, runChange } from '#renderer/shared/cache/index.ts';
 import type { AccountsSummary, RepositoryDraft, Settings, SettingsChanges } from '#shared/contract';
 import type { AccountSettingName } from '../domain/accounts.ts';
 import type { SettingsGateway } from './ports.ts';
@@ -71,24 +71,30 @@ function changesAccounts(previous: Settings | undefined, updated: Settings, { se
   return Object.values(secrets).some(Boolean) || ACCOUNT_SETTINGS.some((field) => previous?.[field] !== updated[field]);
 }
 
-export async function addRepository({ queryClient, settings }: SettingsData, draft: RepositoryDraft): Promise<Settings> {
-  return writeSettings(queryClient, await settings.addRepository(draft));
+// The changes of the repositories write the settings they return. One that fails reads the settings again before it
+// rethrows, the rule of the Vue screens after a failed change: Settings → Repositories then shows what the settings
+// file holds, such as a repository removed outside devaim.
+export function addRepository({ queryClient, settings }: SettingsData, draft: RepositoryDraft): Promise<Settings> {
+  return changeRepositories(queryClient, () => settings.addRepository(draft));
 }
 
-export async function updateRepository(
-  { queryClient, settings }: SettingsData,
-  repositoryId: string,
-  draft: RepositoryDraft,
-): Promise<Settings> {
-  return writeSettings(queryClient, await settings.updateRepository(repositoryId, draft));
+export function updateRepository({ queryClient, settings }: SettingsData, repositoryId: string, draft: RepositoryDraft): Promise<Settings> {
+  return changeRepositories(queryClient, () => settings.updateRepository(repositoryId, draft));
 }
 
-export async function removeRepository({ queryClient, settings }: SettingsData, repositoryId: string): Promise<Settings> {
-  return writeSettings(queryClient, await settings.removeRepository(repositoryId));
+export function removeRepository({ queryClient, settings }: SettingsData, repositoryId: string): Promise<Settings> {
+  return changeRepositories(queryClient, () => settings.removeRepository(repositoryId));
 }
 
-export async function setDefaultRepository({ queryClient, settings }: SettingsData, repositoryId: string): Promise<Settings> {
-  return writeSettings(queryClient, await settings.setDefaultRepository(repositoryId));
+export function setDefaultRepository({ queryClient, settings }: SettingsData, repositoryId: string): Promise<Settings> {
+  return changeRepositories(queryClient, () => settings.setDefaultRepository(repositoryId));
+}
+
+function changeRepositories(queryClient: QueryClient, change: () => Promise<Settings>): Promise<Settings> {
+  return runChange(
+    async () => writeSettings(queryClient, await change()),
+    () => markSettingsStale(queryClient),
+  );
 }
 
 export async function logOutOfClaudeCode({ queryClient, settings }: SettingsData): Promise<AccountsSummary> {

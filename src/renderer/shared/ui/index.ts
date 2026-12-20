@@ -1,3 +1,4 @@
+export { default as BaseArticleCard } from './BaseArticleCard.vue';
 export { default as BaseAsyncContent } from './BaseAsyncContent.vue';
 export { default as BaseBanner } from './BaseBanner.vue';
 export { default as BaseButton } from './BaseButton.vue';

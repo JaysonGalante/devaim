@@ -8,7 +8,14 @@ import {
 } from '#renderer/agents/index.ts';
 import { MemoriesView, readMemoriesAgain } from '#renderer/memories/index.ts';
 import { ImportView, readImportScanAgain } from '#renderer/migration/index.ts';
-import { AccountsView, AppearanceView, NotificationsView, readAccountsAgain, updateSettings } from '#renderer/settings/index.ts';
+import {
+  AccountsView,
+  AppearanceView,
+  NotificationsView,
+  RepositoriesView,
+  readAccountsAgain,
+  updateSettings,
+} from '#renderer/settings/index.ts';
 import { buildViewHeader } from '#renderer/shared/dom.ts';
 import { createIslandPanel } from '#renderer/shared/island-panel.ts';
 import { fetchModels } from '#renderer/shared/model-catalog.ts';
@@ -19,7 +26,6 @@ import type { ProjectTypeLabels, Settings } from '#shared/contract';
 import { text } from '#shared/i18n/text.ts';
 import { createConnectorsSection } from './connectors-section.ts';
 import { createProvidersSection } from './providers-section.ts';
-import { createRepositorySection } from './repository-section.ts';
 import type { SettingsContext } from './settings-context.ts';
 import { createSkillsSection } from './skills-section.ts';
 
@@ -76,7 +82,7 @@ export function createSettingsView({
       { id: 'notifications', label: text('common.notifications'), create: () => createIslandPanel(NotificationsView, {}) },
       { id: 'agents', label: text('settings.agents.title'), create: () => createIslandPanel(LanguageAndAgentsView, {}) },
       { id: 'appearance', label: text('settings.appearance.title'), create: () => createIslandPanel(AppearanceView, {}) },
-      { id: 'repository', label: text('settings.repositories.title'), create: () => createRepositorySection(context) },
+      { id: 'repository', label: text('settings.repositories.title'), create: () => createIslandPanel(RepositoriesView, {}) },
       {
         id: 'import',
         label: text('settings.import.title'),

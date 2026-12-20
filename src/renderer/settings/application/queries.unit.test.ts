@@ -126,6 +126,77 @@ describe('the settings in the cache', () => {
     expect(readCachedSettings()).toEqual(changed);
   });
 
+  it.each([
+    { change: 'addRepository', method: 'addRepository', run: (data: SettingsData) => addRepository(data, draft) },
+    { change: 'updateRepository', method: 'updateRepository', run: (data: SettingsData) => updateRepository(data, repository.id, draft) },
+    { change: 'removeRepository', method: 'removeRepository', run: (data: SettingsData) => removeRepository(data, repository.id) },
+    {
+      change: 'setDefaultRepository',
+      method: 'setDefaultRepository',
+      run: (data: SettingsData) => setDefaultRepository(data, repository.id),
+    },
+  ] as const)(
+    'reads the settings again for a screen showing them when $change fails, before it fails the same way',
+    async ({ method, run }) => {
+      const failure = new Error('The repository is still used by 1 project.');
+      const reread = generateSettings({ repositories: [repository], defaultRepositoryId: repository.id });
+      // The read answers after a timer: a change that did not wait for it would fail before the settings are read.
+      const { devaim, queryClient, data, readCachedSettings } = setUpSettings({
+        [method]: () => Promise.reject(failure),
+        fetchSettings: () =>
+          new Promise<Settings>((resolve) => {
+            setTimeout(() => {
+              resolve(reread);
+            }, 5);
+          }),
+      });
+      writeSettings(queryClient, generateSettings());
+      const screen = effectScope();
+      screen.run(() => useQuery(settingsQuery(devaim), queryClient));
+      onTestFinished(() => {
+        screen.stop();
+      });
+
+      const outcome = await run(data).catch((error: unknown) => error);
+
+      expect({ outcome, reads: devaim.fetchSettings.mock.calls.length, cached: readCachedSettings() }).toEqual({
+        outcome: failure,
+        reads: 1,
+        cached: reread,
+      });
+    },
+  );
+
+  it('marks the settings stale when a change of the repositories fails, and nothing else, not even the accounts', async () => {
+    const { devaim, queryClient, data } = setUpSettings({ addRepository: () => Promise.reject(new Error('disk full')) });
+    writeSettings(queryClient, generateSettings());
+    queryClient.setQueryData(accountsQuery(devaim).queryKey, generateAccounts());
+    const marks = vi.spyOn(queryClient, 'invalidateQueries');
+
+    await expect(addRepository(data, draft)).rejects.toThrow('disk full');
+
+    expect({
+      marked: marks.mock.calls.map(([filters]) => (filters as { queryKey?: unknown } | undefined)?.queryKey),
+      stale: queryClient
+        .getQueryCache()
+        .findAll()
+        .filter((query) => query.state.isInvalidated)
+        .map((query) => query.queryKey),
+    }).toEqual({ marked: [['settings', 'current']], stale: [['settings', 'current']] });
+  });
+
+  it('reads nothing when a change of the repositories fails while no screen shows the settings', async () => {
+    const { devaim, queryClient, data, readCachedSettings } = setUpSettings({
+      removeRepository: () => Promise.reject(new Error('The default repository cannot be removed.')),
+      fetchSettings: () => Promise.resolve(generateSettings({ baseBranch: 'develop' })),
+    });
+    const settings = writeSettings(queryClient, generateSettings());
+
+    await expect(removeRepository(data, repository.id)).rejects.toThrow('The default repository cannot be removed.');
+
+    expect({ reads: devaim.fetchSettings.mock.calls.length, cached: readCachedSettings() }).toEqual({ reads: 0, cached: settings });
+  });
+
   it('keeps the settings when a change fails', async () => {
     const { queryClient, data, readCachedSettings } = setUpSettings({ updateSettings: () => Promise.reject(new Error('disk full')) });
     const settings = writeSettings(queryClient, generateSettings());

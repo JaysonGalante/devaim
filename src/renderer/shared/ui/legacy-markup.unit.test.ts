@@ -10,6 +10,7 @@ import { createFakeDevaim } from '#test-support/fake-devaim.ts';
 import { generateSettings } from '#test-support/generators/settings.ts';
 import { describeMarkup } from '#test-support/markup.ts';
 import { renderComponent } from '#test-support/render-component.ts';
+import BaseArticleCard from './BaseArticleCard.vue';
 import BaseButton from './BaseButton.vue';
 import BaseCard from './BaseCard.vue';
 import BaseCheckboxList from './BaseCheckboxList.vue';
@@ -181,6 +182,64 @@ describe('the layout components draw the markup of the legacy builders', () => {
         default: () => vueH('p', 'Remember'),
         ...(action ? { actions: () => vueH(BaseButton, { label: text('common.save') }) } : {}),
       },
+    );
+
+    expect(describeMarkup(vue)).toEqual(describeMarkup(legacy));
+  });
+
+  it('BaseArticleCard: the card of a repository in the old Settings → Repositories, named by its title, with its buttons grouped', () => {
+    const legacy = h(
+      'article',
+      { class: 'card', 'aria-labelledby': 'repo-card-title-default' },
+      h(
+        'div',
+        { class: 'card-header' },
+        h(
+          'h3',
+          { id: 'repo-card-title-default', class: 'card-title' },
+          'devaim',
+          buildPill(text('settings.repositories.default'), 'accent'),
+        ),
+        h(
+          'div',
+          { class: 'toolbar-actions' },
+          buildButton(text('settings.repositories.edit'), () => undefined),
+          buildButton(text('settings.repositories.remove'), () => undefined, { variant: 'danger-quiet' }),
+        ),
+      ),
+      h('p', {}, '/git/devaim'),
+    );
+
+    const vue = drawComponent(
+      BaseArticleCard,
+      { isNamedByTitle: true },
+      {},
+      {
+        title: () => ['devaim', vueH(BasePill, { label: text('settings.repositories.default'), tone: 'accent' })],
+        buttons: () => [
+          vueH(BaseButton, { label: text('settings.repositories.edit') }),
+          vueH(BaseButton, { label: text('settings.repositories.remove'), variant: 'danger-quiet' }),
+        ],
+        default: () => vueH('p', '/git/devaim'),
+      },
+    );
+
+    expect(describeMarkup(vue, withoutIds)).toEqual(describeMarkup(legacy, withoutIds));
+  });
+
+  it('BaseArticleCard: the card of the form that adds a repository in the old Settings → Repositories, with no name', () => {
+    const legacy = h(
+      'article',
+      { class: 'card' },
+      h('div', { class: 'card-header' }, h('h3', { class: 'card-title' }, text('settings.repositories.add'))),
+      h('form', { class: 'settings-form' }),
+    );
+
+    const vue = drawComponent(
+      BaseArticleCard,
+      { title: text('settings.repositories.add') },
+      {},
+      { default: () => vueH('form', { class: 'settings-form' }) },
     );
 
     expect(describeMarkup(vue)).toEqual(describeMarkup(legacy));
