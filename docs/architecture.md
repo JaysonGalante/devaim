@@ -1,0 +1,108 @@
+# Architecture
+
+**Scope:** what exists: the folders of devaim, the contract between the processes, the contexts and how they import each other. How to change things is in the [workflows](index.md#workflows).
+
+**Source of truth:** `src/`, `package.json` (`imports`), `eslint.config.js`, `src/architecture.unit.test.ts`. When they disagree with this page, they win.
+
+## Rules
+
+- Never call between the processes outside the contract: add the call to `src/shared/contract/devaim-api.ts` ([One contract](#one-contract)).
+- Never leave a context with a relative import: use its alias. Inside a context, stay relative ([Imports by alias](#imports-by-alias)).
+- Never import `#shared/contract/<file>`, which does not resolve: import `#shared/contract`.
+- Never import the `infrastructure/` of another context: only the composition roots, `src/main/composition-root.ts` and `src/renderer/main.ts`, wire them.
+- In the window, import a migrated context only through its `index.ts`, and point dependencies inward: `ui` → `application` → `domain`.
+- Never write words in code: a text is a key of the locales ([Wordings](#wordings-in-json-locales-behind-one-i18n-brick)).
+- Add folders to `skills/`; never rename or move one: older releases still sync some of them from GitHub ([Skills of devaim](skills.md)).
+
+## Example
+
+```ts
+// Good: the contract, from its one entry point
+import { type DevaimApi, pickDevaimMethods } from '#shared/contract';
+
+// Bad: a file of the contract, which package.json maps to nothing
+import { type DevaimApi } from '#shared/contract/devaim-api.ts';
+```
+
+## Folders
+
+devaim is an Electron app in TypeScript, organized by domain.
+
+```text
+skills/                the built-in skills, shipped in the app; older releases still sync
+                       some of these folders from GitHub: add folders, never rename or move them
+src/
+  shared/              code used by the main process and the window
+    contract/          the typed IPC contract: one interface per call, event and payload
+    i18n/              the translate function and the English and French JSON locales, keyed by area
+  main/                the Electron main process
+    <context>/         agents, confluence, design, git, issues, memories, migration,
+                       notifications, projects, reviews, scheduling, settings, skills,
+                       terminals, updates, and shared (the adapters every context uses)
+      domain/          pure rules, no I/O
+      application/     use cases and the ports they need
+      infrastructure/  the adapters of the ports: files, keychain, pty
+    integrations/      clients of the outside tools: gh, git, opencode, Trello, Confluence, Figma, Ollama
+    interface/         maps each IPC call to its use case
+    composition-root.ts
+  preload/             exposes the contract to the window, generated from its method lists
+  renderer/            the window, moving incrementally to Vue 3 (Composition API) with DDD (#133)
+    main.ts            composition root: creates the Vue app, installs Router, Vue Query, Pinia and the texts
+                       in the language of the app, and wires each context port to its adapter
+    app/               App.vue, the shell layout, hash-history routes, and the global error handler
+    <context>/         bounded contexts matching src/main (settings, projects, issues, agents, reviews, git,
+                       confluence, design, terminals, scheduling, notifications, skills, memories, migration,
+                       updates), and desktop: the browser, the language of the app and the platform
+      index.ts         public API of the context: the only entry point other contexts import
+      domain/          pure TypeScript rules and value objects (no Vue, Pinia, Vue Query or I/O)
+      application/     ports.ts, queries.ts (the queries, the changes and the events of the context), Pinia setup stores,
+                       and one use-*.ts composable per use case
+      infrastructure/  the adapter of the port: the calls and the events of window.devaim the context uses
+      ui/              *View.vue route/panel containers and presentational *.vue components
+    shared/
+      ui/              the design system: tokens.scss (type, space, radii, elevation, layers, focus ring,
+                       targets, motion), themes.scss (the dark and light colors), base.scss (element
+                       defaults), patterns.scss (the styles of the recurring patterns, one _*.scss partial
+                       each), and the accessible Base* components drawn with them, exported from index.ts
+      widgets/         third-party DOM wrappers (xterm, Milkdown) mounted/disposed via lifecycle hooks
+      i18n/            useText() and <AppText>: the only Vue code that turns a text key into words,
+                       in the window language; useLanguage(), formatRelativeTime() for dates and
+                       formatFileSize() for sizes
+```
+
+## One contract
+
+`src/shared/contract/devaim-api.ts` lists every call. The main process, the preload and the window all type-check against it, so a call cannot drift.
+
+## Wordings in JSON locales, behind one i18n brick
+
+Every wording sits in `src/shared/i18n/locales/en.json` and `fr.json` under a dotted key such as `settings.localModels.download`. The keys are typed from `en.json`, so a missing or misspelled key fails `tsc`, and English fills in a missing translation. The code passes keys, never text: only the brick, `src/shared/i18n/`, and a few building blocks turn them into text.
+
+## Errors the user can read
+
+A `UserFacingError` carries a translation key and its parameters across IPC, and the window shows it in the user's language.
+
+## Small files, one job each
+
+Each use case takes only the ports it needs, so tests pass fakes or real adapters on temporary folders.
+
+## Imports by alias
+
+An import that leaves its context uses an alias from `package.json`: `#shared/*` (the code both processes share), `#main/*`, `#renderer/*`, `#docs/*`, `#test-support/*` and `#e2e-support/*`. An import inside a context stays relative.
+
+- A context is a folder directly under `src/main`, `src/renderer` or `scripts`. `src/shared`, `src/preload`, `test/support` and `test/e2e/support` are one context each. The files at the root of `src/main` and `src/renderer` import downward with `./`.
+- Outside `src/shared`, the IPC contract is imported from its one entry point, `#shared/contract`. `#shared/contract/<file>` does not resolve.
+- From another context in `src/main`, import its `domain/` and `application/`. Only the composition root wires the `infrastructure/` folders of the contexts and `integrations/`. `#main/shared` is open to every context.
+- In `src/renderer`, migrated contexts import other contexts only through `<context>/index.ts`, dependencies point inward (`ui` → `application` → `domain`, with `infrastructure` implementing `application/ports.ts`), and only `src/renderer/main.ts` imports `infrastructure/`.
+- `eslint.config.js` (`eslint-plugin-boundaries`, `eslint-plugin-vue`, `typescript-eslint`) and `src/architecture.unit.test.ts` enforce these rules.
+
+## The window (Vue 3 + DDD)
+
+The window is moving screen by screen to **Vue 3 (`<script setup lang="ts">`)** with compile-time templates and the runtime-only Vue build so the strict `script-src 'self'` Content Security Policy stays without `unsafe-eval`.
+
+- [Coding guidelines](coding-guidelines.md): where state lives, and the conventions of the Vue code.
+- [Data from the main process](window/data-from-main-process.md): the ports, the adapters, the queries and the rules of the cache.
+- [Design system](window/design-system.md): the `Base*` components of `shared/ui`.
+- [Widgets](window/widgets.md): the terminal and the Markdown of `shared/widgets`.
+- [Islands](window/islands.md): how a Vue screen shows inside the old window until the shell moves.
+- [Add a screen](workflows/add-a-screen.md): the steps, layer by layer.

@@ -1,0 +1,49 @@
+# Widgets (`shared/widgets`)
+
+**Scope:** the components that show a terminal or Markdown: the only Vue code that touches xterm, Milkdown, marked and DOMPurify.
+
+**Source of truth:** `src/renderer/shared/widgets/index.ts`, `src/renderer/shared/widgets/widgets.scss`, `src/renderer/terminals/index.ts`, `eslint.config.js`. When they disagree with this page, they win.
+
+## Rules
+
+- In the code of the window moved to Vue, never import xterm, Milkdown, CodeMirror, marked or DOMPurify outside `src/renderer/shared/widgets/`: lint refuses it ([What lint refuses](#what-lint-refuses)). The old panels share the setup of `shared/widgets` until their screens move.
+- Import `shared/widgets` through its `index.ts`.
+- Show a program of the window, such as a sign-in, with `InlineTerminalView` from `terminals/index.ts` ([Terminals of a screen](#terminals-of-a-screen)).
+- Never mount a component as an app of its own inside a widget, such as in a node view of Milkdown: teleport it ([One Vue app](islands.md#one-vue-app)).
+- Check the sanitising of Markdown in Chromium, not in happy-dom ([Tests](#tests)).
+
+## Example
+
+```ts
+// Good: the widget, through the index of shared/widgets (updates/ui/AboutSection.vue)
+import { MarkdownView } from '#renderer/shared/widgets/index.ts';
+
+// Bad: the renderer itself, which lint refuses outside shared/widgets
+import { marked } from 'marked';
+```
+
+## Components
+
+A screen shows a terminal or Markdown with the components of `src/renderer/shared/widgets/index.ts`, the only Vue code that touches xterm, Milkdown, marked and DOMPurify; the legacy panels share their setup until their screens move. Each creates its widget when it mounts and disposes of it when it unmounts. A screen calls what a widget exposes through a template ref typed with its handle, such as `useTemplateRef<TerminalViewHandle>('terminal')`.
+
+| Need                                                                 | Component                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The terminal of a program that runs in a session of the main process | `TerminalView`: `write()` and `reset()` show what the program prints, and `focus()` gives it the focus; `input` reports what the user types, and `resize` its columns and rows, which `readSize()` gives before a session starts. It draws itself once it has a size, so it waits in a hidden tab. Ctrl+Tab and Ctrl+Shift+Tab leave it. While `status` holds a message, a bar shows it with a Restart button that reports `restart`, and a screen reader hears it from a live region. When the bar hides while it holds the focus, the terminal takes it |
+| Markdown to read                                                     | `MarkdownView`: sanitised by DOMPurify, its tables in a box that scrolls sideways. `headingOffset` moves its headings under those of the screen, and `resolveImageUrl` gives the address of each image, read when the Markdown is drawn. It never follows a link: `openLink` reports a web link, for the screen to open in the browser                                                                                                                                                                                                                    |
+| Markdown to edit                                                     | `MarkdownEditor`, bound with `v-model` to the Markdown, its text box named by `label`. It reports the changes of the user, never Milkdown's rewrite of the Markdown it is given, and shows a new model from outside. `flush()` reports a change at once, as before a save; it flushes before it goes. `ready` reports it drawn                                                                                                                                                                                                                            |
+
+## Terminals of a screen
+
+- A screen that runs a program of the window, such as a sign-in, shows it under its content with `InlineTerminalView` from `terminals/index.ts`, hidden until the screen calls `run(kind, steps)` through its `InlineTerminalHandle`. It starts the session of the main process once its terminal is drawn, at its size, and gives the terminal the focus. It shows the output of its own launch only, stops the program of another kind before it runs one, in a terminal of its own, and reports each end of a program with `exit`, such as for the screen to read again what a sign-in changed (`terminals/application/use-terminal-session.ts`). The terminals context imports no other context, so that a screen of any context can show a terminal; starting the terminal of an agent or of a review, which marks agents data stale, is `startTerminal()` of `agents/index.ts`.
+
+## Styles
+
+- The widgets draw the classes of `widgets.scss`, which the screens not moved to Vue yet share, so a screen keeps its look when it moves.
+
+## What lint refuses
+
+- Lint refuses, in the code it checks outside `shared/widgets` (not the legacy files), an import of xterm, Milkdown, CodeMirror, marked or DOMPurify, and, in a Vue file, the classes of the widgets. An import of `shared/widgets` goes through its `index.ts`.
+
+## Tests
+
+- happy-dom cannot run DOMPurify faithfully: its walk stops at the first node it removes. `test/e2e/markdown.e2e.test.ts` checks the sanitising in Chromium.

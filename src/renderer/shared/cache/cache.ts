@@ -1,7 +1,7 @@
 import { type DataTag, type QueryClient, type QueryKey, hashKey } from '@tanstack/vue-query';
 
-// What the queries of each context share to keep the cache of the window: the rules are in the README, "Data from the
-// main process".
+// What the queries of each context share to keep the cache of the window: the rules are in
+// docs/window/data-from-main-process.md.
 
 export function write<Data>(queryClient: QueryClient, queryKey: DataTag<QueryKey, Data, unknown>, data: Data): Data {
   queryClient.setQueryData(queryKey, data);
