@@ -13,7 +13,7 @@ const report = await runBoardCommand(process.argv.slice(2), {
       token,
       repository: GITHUB_REPOSITORY ?? 'JaysonGalante/devaim',
       owner: BOARD_OWNER ?? 'JaysonGalante',
-      projectNumber: Number(BOARD_NUMBER ?? '1'),
+      projectNumber: Number(BOARD_NUMBER ?? '2'),
     }),
 });
 

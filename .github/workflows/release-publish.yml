@@ -155,7 +155,7 @@ jobs:
     env:
       BOARD_TOKEN: ${{ secrets.BOARD_TOKEN }}
       BOARD_OWNER: JaysonGalante
-      BOARD_NUMBER: 1
+      BOARD_NUMBER: 2
       VERSION: ${{ needs.resolve.outputs.version }}
     steps:
       - uses: actions/checkout@v4

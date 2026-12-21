@@ -22,7 +22,7 @@ function generateIssueNode(number: number, { withBoard }: { withBoard: boolean }
           projectItems: {
             nodes: [
               { project: { number: 7 }, fieldValueByName: { name: 'Other board' } },
-              { project: { number: 1 }, fieldValueByName: { name: 'On hold' } },
+              { project: { number: 2 }, fieldValueByName: { name: 'On hold' } },
             ],
           },
         }
@@ -69,7 +69,7 @@ function createFakeGithub({
 }
 
 describe('readIssues', () => {
-  it('reads each issue, its status on board 1 and the images of its body', async () => {
+  it('reads each issue, its status on board 2 and the images of its body', async () => {
     const github = createFakeGithub();
 
     const result = await readIssues([155, 180], { token: 'token', withBoard: true, fetch: github.fetch });
