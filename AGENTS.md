@@ -14,7 +14,7 @@ Node 26. `npm install` also installs the git hook that refuses a push to `main`.
 | `npm test`          | The unit and the integration tests, with the architecture test                                                                                  |
 | `npm run test:e2e`  | The app in Electron, on a demo repository and fakes, in about 5 minutes. Pull requests do not run it; **Publish release** runs it on the `.deb` |
 
-Before each commit, run `npm run typecheck`, `npm run lint`, `npm run format` and `npm test`: CI runs them on each pull request, Prettier as `npm run format:check`, with the build.
+Each commit must pass `npm run typecheck`, `npm run lint`, `npm run format:check` and `npm test` on its own. CI runs them on each pull request, with the build. The tier of the pull request says when to run them.
 
 In a session of OpenCode, run the tests without its `OPENCODE_*` variables: an integration test of the providers fails with `OPENCODE_DISABLE_FREE_MODELS`. `env $(env | grep -o '^OPENCODE[A-Z_]*' | sed 's/^/-u /') npm test` drops them.
 
@@ -31,3 +31,4 @@ Lint, in `eslint.config.js`, and the architecture test, `src/architecture.unit.t
 - A switch over every value of a union ends with `default: throw new UnreachableCaseError(value);` ([Coding guidelines](docs/coding-guidelines.md#a-switch-over-every-value-of-a-union)).
 - A test follows Arrange, Act, Assert, with its data from `test/support/generators/` ([Tests](docs/testing.md)).
 - A pull request that changes a rule, a convention or a workflow changes the doc that states it ([The docs](docs/index.md#rules)).
+- Before a push, run the checks of the pull request's tier ([Check a pull request](docs/workflows/check-a-pull-request.md)).

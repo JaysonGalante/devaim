@@ -31,6 +31,7 @@
 | Add a call between the main process and the window        | [One contract](architecture.md#one-contract), [Imports by alias](architecture.md#imports-by-alias) and [Data from the main process](window/data-from-main-process.md#pieces)              |
 | Change a skill that devaim ships                          | [Skills of devaim](skills.md)                                                                                                                                                             |
 | Push, open a pull request, or release                     | [Git flow and releases](workflows/git-flow-and-releases.md)                                                                                                                               |
+| Check a pull request before the push, or review one       | [Check a pull request](workflows/check-a-pull-request.md)                                                                                                                                 |
 | Write a test                                              | [Tests](testing.md)                                                                                                                                                                       |
 | Change the docs site, or the markers of a help screenshot | [The docs site](../site/README.md)                                                                                                                                                        |
 
@@ -53,6 +54,7 @@
 - [Add a screen](workflows/add-a-screen.md): the steps, layer by layer.
 - [Add a wording](workflows/add-a-wording.md): a key in English and French, and the checks of the locales.
 - [Git flow and releases](workflows/git-flow-and-releases.md): pull requests, the guards of `main`, and the releases every two days.
+- [Check a pull request](workflows/check-a-pull-request.md): the checks of each tier before the push, the end-to-end tests, the planted mistakes and the review.
 
 ## How to write
 
