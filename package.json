@@ -47,6 +47,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@opencode/client": "2.5.1",
     "@pinia/testing": "^2.0.2",
     "@testing-library/user-event": "^14.6.15",
     "@testing-library/vue": "^8.1.0",

@@ -13,6 +13,7 @@ const CLAUDE_PROBE_DELAY_MS = Number(process.env.DEVAIM_FAKE_CLAUDE_PROBE_DELAY_
 const CLAUDE_MISSING = 'Claude Code is not installed. Install it, then run `claude auth login`.';
 const CLAUDE_SIGNED_OUT = 'Claude Code is not logged in. Run `claude auth login` in a terminal.';
 const PLUGINS = [{ id: 'opencode.models.dev', source: { type: 'builtin' }, features: { server: true }, state: { status: 'active' } }];
+const FAILURE = { _tag: 'UnknownError', message: 'The fake OpenCode failed on purpose.' };
 const AUTHORIZATION = `Basic ${Buffer.from(`opencode:${process.env.OPENCODE_PASSWORD ?? ''}`).toString('base64')}`;
 const GLOBAL_CONFIG_DIRECTORY =
   process.env.OPENCODE_CONFIG_DIR || path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), 'opencode');
@@ -46,6 +47,14 @@ const server = http.createServer((request, response) => {
     const route = `${request.method} ${new URL(request.url ?? '/', 'http://127.0.0.1').pathname}`;
     recordRequest(route, body);
     if (route === process.env.DEVAIM_FAKE_OPENCODE_STALLED_ROUTE) return;
+    if (route === process.env.DEVAIM_FAKE_OPENCODE_STALLED_BODY_ROUTE) {
+      response.writeHead(200, { 'content-type': 'application/json' }).write('[');
+      return;
+    }
+    if (route === process.env.DEVAIM_FAKE_OPENCODE_FAILING_ROUTE) {
+      response.writeHead(500, { 'content-type': 'application/json' }).end(JSON.stringify(FAILURE));
+      return;
+    }
     const sessionAnswer = answerSessionRoute(route, body);
     const answer = route in ROUTES ? ROUTES[route]() : sessionAnswer !== undefined ? sessionAnswer : answerIntegrationRoute(route, body);
     if (request.headers.authorization !== AUTHORIZATION) response.writeHead(401).end();

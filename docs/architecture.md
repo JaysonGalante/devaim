@@ -13,6 +13,7 @@
 - In the window, import a migrated context only through its `index.ts`, and point dependencies inward: `ui` → `application` → `domain`.
 - Never write words in code: a text is a key of the locales ([Wordings](#wordings-in-json-locales-behind-one-i18n-brick)).
 - Add folders to `skills/`; never rename or move one: older releases still sync some of them from GitHub ([Skills of devaim](skills.md)).
+- Keep `@opencode/client` in `devDependencies`. electron-vite bundles the part that the main process uses, 86 KB. In `dependencies`, the app would also ship its packages: 46 MB, mostly `effect`.
 
 ## Example
 

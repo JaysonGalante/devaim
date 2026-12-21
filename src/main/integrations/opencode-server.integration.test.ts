@@ -16,7 +16,7 @@ describe('withOpencodeServer', () => {
       databaseGate: createOpencodeDatabaseGate(),
     };
 
-    const act = () => withOpencodeServer(server, (api) => api.get('/api/config'));
+    const act = () => withOpencodeServer(server, (api) => api.config.get());
 
     await assert.rejects(act, { message: 'OpenCode did not answer /api/config within 10 seconds.' });
   });
@@ -28,11 +28,39 @@ describe('withOpencodeServer', () => {
       env: { XDG_CONFIG_HOME: createTemporaryDirectory(), DEVAIM_FAKE_OPENCODE_DATA: createTemporaryDirectory() },
       databaseGate: createOpencodeDatabaseGate(),
     };
-    const readConfig = () => withOpencodeServer(server, (api) => api.get('/api/config'));
+    const readConfig = () => withOpencodeServer(server, (api) => api.config.get());
 
     const configs = await Promise.all([readConfig(), readConfig()]);
 
-    assert.deepEqual(configs, ['[]', '[]']);
+    assert.deepEqual(configs, [[], []]);
+  });
+
+  it('stops waiting for the rest of an answer that OpenCode started', { timeout: 20_000 }, async () => {
+    const server = {
+      binaryPath: path.join(FAKE_BIN_DIRECTORY, 'opencode'),
+      cwd: createTemporaryDirectory(),
+      env: { DEVAIM_FAKE_OPENCODE_STALLED_BODY_ROUTE: 'GET /api/config' },
+      databaseGate: createOpencodeDatabaseGate(),
+    };
+
+    const act = () => withOpencodeServer(server, (api) => api.config.get());
+
+    await assert.rejects(act, { message: 'OpenCode did not answer /api/config within 10 seconds.' });
+  });
+
+  it('fails with the status and the body that OpenCode answered, which the client of OpenCode does not tell', async () => {
+    const server = {
+      binaryPath: path.join(FAKE_BIN_DIRECTORY, 'opencode'),
+      cwd: createTemporaryDirectory(),
+      env: { DEVAIM_FAKE_OPENCODE_FAILING_ROUTE: 'GET /api/config' },
+      databaseGate: createOpencodeDatabaseGate(),
+    };
+
+    const act = () => withOpencodeServer(server, (api) => api.config.get());
+
+    await assert.rejects(act, {
+      message: 'OpenCode answered 500 for /api/config: {"_tag":"UnknownError","message":"The fake OpenCode failed on purpose."}',
+    });
   });
 });
 
@@ -40,9 +68,8 @@ describe('fetchSettledModelList', () => {
   it('gives the last error of OpenCode when the model list does not come in time', async (context) => {
     context.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
     const api = {
-      get: () => Promise.reject(new Error('OpenCode answered 500 for /api/plugin: the plugins did not load')),
-      post: () => Promise.resolve(''),
-      delete: () => Promise.resolve(''),
+      plugin: { list: () => Promise.reject(new Error('OpenCode answered 500 for /api/plugin: the plugins did not load')) },
+      model: { list: () => Promise.reject(new Error('the plugins load the models')) },
     };
 
     const listing = fetchSettledModelList(api);

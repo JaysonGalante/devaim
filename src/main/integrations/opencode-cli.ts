@@ -3,13 +3,11 @@ import { parseModelCatalog } from '#main/agents/domain/model-catalog.ts';
 import type { ProviderAccount } from '#main/agents/domain/model-providers.ts';
 import { buildOpencodeArgs } from '#main/agents/domain/opencode-command.ts';
 import { parseMcpServerEntries, parseMcpServers } from '#main/agents/domain/opencode-mcp-servers.ts';
-import { type RawIntegrationInfo, parseProviderSignInMethods } from '#main/agents/domain/provider-sign-in.ts';
-import type { SessionModel } from '#main/agents/domain/session-model.ts';
+import { parseProviderSignInMethods } from '#main/agents/domain/provider-sign-in.ts';
 import type { ProviderOAuthStatus } from '#shared/contract';
 import { type CommandOptions, runCommand } from '#main/shared/infrastructure/run-command.ts';
 import { createOpencodeDatabaseGate } from './opencode-database-gate.ts';
 import {
-  type OpencodeServerApi,
   connectExternalLogin,
   fetchSettledModelList,
   startOpencodeServerSession,
@@ -45,13 +43,11 @@ export function createOpencodeCli({
     },
 
     async fetchMcpServers(directory) {
-      const configOutput = await withOpencodeServer(serverOptions(directory), (api) => api.get('/api/config'));
-      return parseMcpServers(configOutput);
+      return parseMcpServers(await withOpencodeServer(serverOptions(directory), (api) => api.config.get()));
     },
 
     async fetchMcpServerEntries(directory) {
-      const configOutput = await withOpencodeServer(serverOptions(directory), (api) => api.get('/api/config'));
-      return parseMcpServerEntries(configOutput);
+      return parseMcpServerEntries(await withOpencodeServer(serverOptions(directory), (api) => api.config.get()));
     },
 
     async listSessions(directory, count) {
@@ -61,9 +57,9 @@ export function createOpencodeCli({
 
     async createSession(directory, model) {
       return withOpencodeServer(serverOptions(directory), async (api) => {
-        const { data } = JSON.parse(await api.post('/api/session', {})) as { data: { id: string } };
-        if (model) await api.post(`/api/session/${encodeURIComponent(data.id)}/model`, { model });
-        return data.id;
+        const session = await api.session.create();
+        if (model) await api.session.switchModel({ sessionID: session.id, model });
+        return session.id;
       });
     },
 
@@ -73,16 +69,14 @@ export function createOpencodeCli({
 
     async updateSessionModel(sessionId, buildModel) {
       return withOpencodeServer(serverOptions(homedir), async (api) => {
-        const model = buildModel(await readSessionModel(api, sessionId));
-        if (model) await api.post(`/api/session/${encodeURIComponent(sessionId)}/model`, { model });
+        const model = buildModel((await api.session.get({ sessionID: sessionId })).model ?? null);
+        if (model) await api.session.switchModel({ sessionID: sessionId, model });
         return model;
       });
     },
 
     async moveSession(sessionId, directory) {
-      await withOpencodeServer(serverOptions(homedir), async (api) => {
-        await api.post(`/api/session/${encodeURIComponent(sessionId)}/move`, { directory });
-      });
+      await withOpencodeServer(serverOptions(homedir), (api) => api.session.move({ sessionID: sessionId, directory }));
     },
 
     async listProviderAccounts() {
@@ -93,7 +87,7 @@ export function createOpencodeCli({
     async fetchIntegrationMethods(providerId) {
       return withOpencodeServer(serverOptions(homedir), async (api) => {
         await waitForPlugins(api);
-        const { data } = JSON.parse(await api.get(`/api/integration/${encodeURIComponent(providerId)}`)) as { data: RawIntegrationInfo };
+        const { data } = await api.integration.get({ integrationID: providerId });
         return parseProviderSignInMethods(data);
       });
     },
@@ -101,7 +95,8 @@ export function createOpencodeCli({
     async connectProviderWithKey(providerId, key, answers) {
       await withOpencodeServer(serverOptions(homedir), async (api) => {
         await waitForPlugins(api);
-        await api.post(`/api/integration/${encodeURIComponent(providerId)}/connect/key`, {
+        await api.integration.connect.key({
+          integrationID: providerId,
           key,
           ...(answers && Object.keys(answers).length > 0 ? { answer: answers } : {}),
         });
@@ -110,25 +105,14 @@ export function createOpencodeCli({
 
     async startProviderOAuth(providerId, methodId, answers): Promise<ProviderOAuthSession> {
       const session = await startOpencodeServerSession(serverOptions(homedir));
-      const encodedProvider = encodeURIComponent(providerId);
       try {
         await waitForPlugins(session.api);
-        const { data } = JSON.parse(
-          await session.api.post(`/api/integration/${encodedProvider}/connect/oauth`, {
-            methodID: methodId,
-            ...(answers && Object.keys(answers).length > 0 ? { answer: answers } : {}),
-          }),
-        ) as {
-          data: {
-            attemptID: string;
-            url: string;
-            instructions: string;
-            mode: 'auto' | 'code';
-            paste?: boolean;
-            time: { expires: number };
-          };
-        };
-        const attemptPath = `/api/integration/${encodedProvider}/connect/oauth/${encodeURIComponent(data.attemptID)}`;
+        const { data } = await session.api.integration.oauth.connect({
+          integrationID: providerId,
+          methodID: methodId,
+          ...(answers && Object.keys(answers).length > 0 ? { answer: answers } : {}),
+        });
+        const attempt = { integrationID: providerId, attemptID: data.attemptID };
         return {
           attempt: {
             attemptId: data.attemptID,
@@ -140,19 +124,17 @@ export function createOpencodeCli({
             expiresAt: data.time.expires,
           },
           async poll() {
-            const { data: statusData } = JSON.parse(await session.api.get(attemptPath)) as {
-              data: { status: 'pending' | 'complete' | 'expired' | 'failed'; message?: string };
-            };
+            const { data: statusData } = await session.api.integration.oauth.status(attempt);
             if (statusData.status === 'failed') {
               return { status: 'failed', message: statusData.message ?? 'Authentication failed.' } satisfies ProviderOAuthStatus;
             }
             return { status: statusData.status };
           },
           async complete(code) {
-            await session.api.post(`${attemptPath}/complete`, { code });
+            await session.api.integration.oauth.complete({ ...attempt, code });
           },
           async cancel() {
-            await session.api.delete(attemptPath).catch(() => {});
+            await session.api.integration.oauth.cancel(attempt).catch(() => {});
           },
           close: session.close,
         };
@@ -171,9 +153,4 @@ export function createOpencodeCli({
         await opencode(buildOpencodeArgs(['auth', 'logout', providerId, credentialId]), { cwd: homedir });
     },
   };
-}
-
-async function readSessionModel(api: OpencodeServerApi, sessionId: string): Promise<SessionModel | null> {
-  const { data } = JSON.parse(await api.get(`/api/session/${encodeURIComponent(sessionId)}`)) as { data: { model?: SessionModel } };
-  return data.model ?? null;
 }

@@ -10,9 +10,8 @@ interface OpencodeModel {
   enabled?: boolean;
 }
 
-export function parseModelCatalog(output: string): ModelInfo[] {
-  const { data } = JSON.parse(output) as { data: OpencodeModel[] };
-  return data
+export function parseModelCatalog(models: readonly OpencodeModel[]): ModelInfo[] {
+  return models
     .filter((model) => model.enabled !== false)
     .map((model) => ({
       id: `${model.providerID}/${model.id}`,

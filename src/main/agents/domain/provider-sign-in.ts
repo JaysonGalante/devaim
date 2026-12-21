@@ -13,7 +13,7 @@ export interface RawIntegrationFormField {
   placeholder?: string;
   required?: boolean;
   options?: Array<{ label?: string; value?: string; description?: string }>;
-  when?: Array<{ key?: string; op?: string; value?: string }>;
+  when?: Array<{ key?: string; op?: string; value?: string | number | boolean }>;
 }
 
 export interface RawIntegrationMethod {
@@ -85,10 +85,10 @@ function parseFormFields(fields: RawIntegrationFormField[] | undefined): Provide
         ...(option.description ? { description: option.description } : {}),
       }));
     const when: ProviderSignInFormCondition[] | undefined = field.when
-      ?.filter((rule): rule is { key: string; op: 'eq'; value: string } =>
+      ?.filter((rule): rule is { key: string; op: 'eq'; value: string | number | boolean } =>
         Boolean(rule.key && rule.op === 'eq' && rule.value !== undefined),
       )
-      .map((rule) => ({ key: rule.key, op: 'eq', value: rule.value }));
+      .map((rule) => ({ key: rule.key, op: 'eq', value: String(rule.value) }));
     parsed.push({
       type: 'string',
       key: field.key,

@@ -4,7 +4,7 @@ import { parseMcpServerEntries, parseMcpServers } from './opencode-mcp-servers.t
 
 describe('parseMcpServers', () => {
   it('merges the servers of every config source, a later source replacing a whole server', () => {
-    const output = JSON.stringify([
+    const entries: Parameters<typeof parseMcpServerEntries>[0] = [
       {
         type: 'document',
         path: '/Users/demo/.config/opencode/opencode.json',
@@ -23,9 +23,9 @@ describe('parseMcpServers', () => {
         path: '/repo/opencode.json',
         info: { mcp: { servers: { sentry: { type: 'remote', url: 'https://sentry.acme.dev/mcp' } } } },
       },
-    ]);
+    ];
 
-    const servers = parseMcpServers(output);
+    const servers = parseMcpServers(entries);
 
     assert.deepEqual(servers, {
       sentry: { type: 'remote', url: 'https://sentry.acme.dev/mcp' },
@@ -34,7 +34,7 @@ describe('parseMcpServers', () => {
   });
 
   it('tracks the config file path that defined each effective server', () => {
-    const output = JSON.stringify([
+    const entries: Parameters<typeof parseMcpServerEntries>[0] = [
       {
         type: 'document',
         path: '/Users/demo/.config/opencode/opencode.json',
@@ -52,11 +52,11 @@ describe('parseMcpServers', () => {
         path: '/repo/opencode.json',
         info: { mcp: { servers: { sentry: { type: 'remote', url: 'https://sentry.acme.dev/mcp' } } } },
       },
-    ]);
+    ];
 
-    const entries = parseMcpServerEntries(output);
+    const servers = parseMcpServerEntries(entries);
 
-    assert.deepEqual(entries, {
+    assert.deepEqual(servers, {
       sentry: { config: { type: 'remote', url: 'https://sentry.acme.dev/mcp' }, sourcePath: '/repo/opencode.json' },
       playwright: {
         config: { type: 'local', command: ['npx', '@playwright/mcp'] },

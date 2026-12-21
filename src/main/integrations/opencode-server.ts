@@ -1,6 +1,16 @@
 import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import readline from 'node:readline';
+import {
+  ClientError,
+  type ConfigApi,
+  type IntegrationApi,
+  type ModelApi,
+  type ModelInfo as OpencodeModelInfo,
+  OpenCode,
+  type PluginApi,
+  type SessionApi,
+} from '@opencode/client';
 import type { ExternalLoginResult } from '#main/agents/application/ports.ts';
 import type { OpencodeDatabaseGate } from './opencode-database-gate.ts';
 
@@ -15,11 +25,23 @@ const PROVIDER_MODELS_TIMEOUT_MS = 120_000;
 const PROVIDER_MODELS_POLL_MS = 500;
 const STOP_GRACE_MS = 3_000;
 const MAX_ERROR_OUTPUT_CHARS = 2_000;
+const NULL_BODY_STATUSES = new Set([204, 205]);
 
-export interface OpencodeServerApi {
-  get(apiPath: string): Promise<string>;
-  post(apiPath: string, body: unknown): Promise<string>;
-  delete(apiPath: string): Promise<string>;
+// What the model list needs of the API: the plugins, which load the models, then the models.
+export interface ModelListApi {
+  plugin: Pick<PluginApi, 'list'>;
+  model: Pick<ModelApi, 'list'>;
+}
+
+// The calls of the client that devaim makes. Each answers JSON at once, as fetchWithinTime expects: a call that
+// streams its answer, such as the events, needs another fetch before it joins this list.
+export interface OpencodeServerApi extends ModelListApi {
+  config: Pick<ConfigApi, 'get'>;
+  session: Pick<SessionApi, 'create' | 'get' | 'switchModel' | 'move'>;
+  integration: Pick<IntegrationApi, 'get'> & {
+    connect: Pick<IntegrationApi['connect'], 'key' | 'external'>;
+    oauth: Pick<IntegrationApi['oauth'], 'connect' | 'status' | 'complete' | 'cancel'>;
+  };
 }
 
 export interface OpencodeServerSession {
@@ -60,25 +82,25 @@ export async function withOpencodeServer<Result>(
   }
 }
 
-export async function fetchSettledModelList(api: OpencodeServerApi): Promise<string> {
+export async function fetchSettledModelList(api: ModelListApi): Promise<OpencodeModelInfo[]> {
   const deadline = Date.now() + MODEL_LIST_TIMEOUT_MS;
-  let settling: { body: string; modelIds: string; since: number } | null = null;
+  let settling: { models: OpencodeModelInfo[]; modelIds: string; since: number } | null = null;
   let lastError: Error | null = null;
   while (Date.now() < deadline) {
-    let reading: { body: string; modelIds: string } | null = null;
+    let reading: { models: OpencodeModelInfo[]; modelIds: string } | null = null;
     try {
       reading = await readModelList(api);
     } catch (error) {
       lastError = error as Error;
     }
     if (reading && settling && reading.modelIds === settling.modelIds) {
-      if (Date.now() - settling.since >= MODEL_LIST_SETTLE_MS) return reading.body;
+      if (Date.now() - settling.since >= MODEL_LIST_SETTLE_MS) return reading.models;
     } else if (reading) {
       settling = { ...reading, since: Date.now() };
     }
     await wait(MODEL_LIST_POLL_MS);
   }
-  if (settling) return settling.body;
+  if (settling) return settling.models;
   throw new Error(`OpenCode did not list its models in time.${lastError ? ` Last error: ${lastError.message}` : ''}`);
 }
 
@@ -87,7 +109,7 @@ export async function connectExternalLogin(
   { providerId, methodId }: { providerId: string; methodId: string },
 ): Promise<ExternalLoginResult> {
   await waitForPlugins(api);
-  await api.post(`/api/integration/${encodeURIComponent(providerId)}/connect/external`, { methodID: methodId });
+  await api.integration.connect.external({ integrationID: providerId, methodID: methodId });
   return waitForProviderModels(api, providerId);
 }
 
@@ -136,32 +158,55 @@ function readServerUrl(server: ChildProcessWithoutNullStreams): Promise<string> 
 }
 
 function buildServerApi(url: string, password: string): OpencodeServerApi {
-  const request = async (apiPath: string, init: RequestInit = {}) => {
-    try {
-      const response = await fetch(new URL(apiPath, url), {
-        ...init,
-        headers: { authorization: `Basic ${Buffer.from(`opencode:${password}`).toString('base64')}`, 'content-type': 'application/json' },
-        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-      });
-      const body = await response.text();
-      if (!response.ok) throw new Error(`OpenCode answered ${response.status} for ${apiPath}: ${body}`);
-      return body;
-    } catch (error) {
-      if ((error as Error).name !== 'TimeoutError') throw error;
-      throw new Error(`OpenCode did not answer ${apiPath} within ${REQUEST_TIMEOUT_MS / 1000} seconds.`);
-    }
-  };
-  return {
-    get: (apiPath) => request(apiPath),
-    post: (apiPath, body) => request(apiPath, { method: 'POST', body: JSON.stringify(body) }),
-    delete: (apiPath) => request(apiPath, { method: 'DELETE' }),
-  };
+  const client = OpenCode.make({
+    baseUrl: url,
+    headers: { authorization: `Basic ${Buffer.from(`opencode:${password}`).toString('base64')}` },
+    fetch: fetchWithinTime,
+  });
+  return rejectWithOwnErrors(client);
 }
 
-export async function waitForPlugins(api: OpencodeServerApi): Promise<void> {
+// Every call devaim makes answers JSON at once, so the time limit covers the whole answer, read here. An answer other
+// than a success fails with its status and its body, as OpenCode sent them.
+async function fetchWithinTime(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  const url = new URL(input instanceof Request ? input.url : input);
+  const apiPath = `${url.pathname}${url.search}`;
+  try {
+    const timeLimit = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
+    const response = await fetch(input, { ...init, signal: init?.signal ? AbortSignal.any([init.signal, timeLimit]) : timeLimit });
+    const body = await response.text();
+    if (!response.ok) throw new Error(`OpenCode answered ${response.status} for ${apiPath}: ${body}`);
+    return new Response(NULL_BODY_STATUSES.has(response.status) ? null : body, response);
+  } catch (error) {
+    if ((error as Error).name !== 'TimeoutError') throw error;
+    throw new Error(`OpenCode did not answer ${apiPath} within ${REQUEST_TIMEOUT_MS / 1000} seconds.`);
+  }
+}
+
+// The client wraps what fetchWithinTime throws in a transport error: each call fails with it as fetchWithinTime threw it.
+function rejectWithOwnErrors<Api extends object>(api: Api): Api {
+  return new Proxy(api, {
+    get(target, key) {
+      const member: unknown = Reflect.get(target, key);
+      if (typeof member === 'function') {
+        return (...args: unknown[]) => {
+          const result: unknown = Reflect.apply(member, target, args);
+          return result instanceof Promise ? result.catch((error: unknown) => Promise.reject(unwrapTransportError(error))) : result;
+        };
+      }
+      return typeof member === 'object' && member !== null ? rejectWithOwnErrors(member) : member;
+    },
+  });
+}
+
+function unwrapTransportError(error: unknown): unknown {
+  return error instanceof ClientError && error.reason === 'Transport' && error.cause instanceof Error ? error.cause : error;
+}
+
+export async function waitForPlugins(api: Pick<ModelListApi, 'plugin'>): Promise<void> {
   const deadline = Date.now() + PLUGINS_TIMEOUT_MS;
   while (Date.now() < deadline) {
-    const { data: plugins } = JSON.parse(await api.get('/api/plugin')) as { data: unknown[] };
+    const { data: plugins } = await api.plugin.list();
     if (plugins.length > 0) return;
     await wait(PLUGINS_POLL_MS);
   }
@@ -180,24 +225,21 @@ async function waitForProviderModels(api: OpencodeServerApi, providerId: string)
 }
 
 async function hasProviderModels(api: OpencodeServerApi, providerId: string): Promise<boolean> {
-  const { data: models } = JSON.parse(await api.get('/api/model')) as { data: Array<{ providerID: string; enabled?: boolean }> };
+  const { data: models } = await api.model.list();
   return models.some((model) => model.providerID === providerId && model.enabled !== false);
 }
 
 async function readConnectionProblem(api: OpencodeServerApi, providerId: string): Promise<string | null> {
-  const { data } = JSON.parse(await api.get(`/api/integration/${encodeURIComponent(providerId)}`)) as {
-    data: { connections: Array<{ status?: { message: string } }> };
-  };
+  const { data } = await api.integration.get({ integrationID: providerId });
   return data.connections.find((connection) => connection.status)?.status?.message ?? null;
 }
 
-async function readModelList(api: OpencodeServerApi): Promise<{ body: string; modelIds: string } | null> {
-  const { data: plugins } = JSON.parse(await api.get('/api/plugin')) as { data: unknown[] };
+async function readModelList(api: ModelListApi): Promise<{ models: OpencodeModelInfo[]; modelIds: string } | null> {
+  const { data: plugins } = await api.plugin.list();
   if (plugins.length === 0) return null;
-  const body = await api.get('/api/model');
-  const { data: models } = JSON.parse(body) as { data: Array<{ providerID: string; id: string }> };
+  const { data: models } = await api.model.list();
   return {
-    body,
+    models,
     modelIds: models
       .map((model) => `${model.providerID}/${model.id}`)
       .sort()

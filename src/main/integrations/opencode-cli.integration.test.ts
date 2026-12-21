@@ -58,20 +58,26 @@ describe('createOpencodeCli', () => {
     await assert.rejects(act, /ENOENT/);
   });
 
-  it('reads the MCP servers of the OpenCode config on a private server', async () => {
+  it('reads the MCP servers of the OpenCode config, those of the project included, on a private server in the project', async () => {
     const { opencode, configHome, readCalls } = setUpOpencode();
     const sentry = { type: 'remote', url: 'https://mcp.sentry.dev/mcp' };
+    const linear = { type: 'remote', url: 'https://mcp.linear.app/mcp' };
+    const project = createTemporaryDirectory();
     fs.mkdirSync(path.join(configHome, 'opencode'));
     fs.writeFileSync(path.join(configHome, 'opencode', 'opencode.json'), JSON.stringify({ mcp: { servers: { sentry } } }));
+    fs.writeFileSync(path.join(project, 'opencode.json'), JSON.stringify({ mcp: { servers: { linear } } }));
 
-    const servers = await opencode.fetchMcpServers(createTemporaryDirectory());
-    const entries = await opencode.fetchMcpServerEntries(createTemporaryDirectory());
+    const servers = await opencode.fetchMcpServers(project);
+    const entries = await opencode.fetchMcpServerEntries(project);
 
     assert.deepEqual(
       { servers, entries, calls: readCalls() },
       {
-        servers: { sentry },
-        entries: { sentry: { config: sentry, sourcePath: path.join(configHome, 'opencode', 'opencode.json') } },
+        servers: { sentry, linear },
+        entries: {
+          sentry: { config: sentry, sourcePath: path.join(configHome, 'opencode', 'opencode.json') },
+          linear: { config: linear, sourcePath: path.join(fs.realpathSync(project), 'opencode.json') },
+        },
         calls: [
           ['serve', '--stdio', '--port', '0'],
           ['GET', '/api/config'],
@@ -140,6 +146,35 @@ describe('createOpencodeCli', () => {
           ['POST', '/api/session', '{}'],
         ],
       },
+    );
+  });
+
+  it('sends the answers of a sign-in form, the code and the cancel of a sign-in, and the folder a session moves to', async () => {
+    const { opencode, readCalls } = setUpOpencode();
+    const sessionId = await opencode.createSession(createTemporaryDirectory(), null);
+    const folder = createTemporaryDirectory();
+    const enterprise = { deploymentType: 'enterprise', enterpriseUrl: 'acme.ghe.com' };
+
+    await opencode.connectProviderWithKey('acme', 'sk-acme', { region: 'eu' });
+    const oauth = await opencode.startProviderOAuth('github-copilot', 'device', enterprise);
+    try {
+      await oauth.complete('CODE-42');
+      await oauth.cancel();
+    } finally {
+      oauth.close();
+    }
+    await opencode.moveSession(sessionId, folder);
+
+    assert.deepEqual(
+      readCalls().filter(([method]) => method === 'POST' || method === 'DELETE'),
+      [
+        ['POST', '/api/session', '{}'],
+        ['POST', '/api/integration/acme/connect/key', JSON.stringify({ key: 'sk-acme', answer: { region: 'eu' } })],
+        ['POST', '/api/integration/github-copilot/connect/oauth', JSON.stringify({ methodID: 'device', answer: enterprise })],
+        ['POST', '/api/integration/github-copilot/connect/oauth/con_1/complete', JSON.stringify({ code: 'CODE-42' })],
+        ['DELETE', '/api/integration/github-copilot/connect/oauth/con_1'],
+        ['POST', `/api/session/${sessionId}/move`, JSON.stringify({ directory: folder })],
+      ],
     );
   });
 

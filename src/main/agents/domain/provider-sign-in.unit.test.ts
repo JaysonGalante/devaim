@@ -64,6 +64,33 @@ describe('parseProviderSignInMethods', () => {
       ['deploymentType', 'enterpriseUrl'],
     );
   });
+
+  it('compares a visibility rule on a number or a boolean with the answer as text', () => {
+    const methods = parseProviderSignInMethods({
+      methods: [
+        {
+          id: 'device',
+          type: 'oauth',
+          form: [
+            { type: 'boolean', key: 'useProxy', title: 'Use a proxy' },
+            { type: 'string', key: 'proxy', title: 'Proxy', when: [{ key: 'useProxy', op: 'eq', value: true }] },
+            { type: 'string', key: 'port', title: 'Port' },
+            { type: 'string', key: 'serverName', title: 'Server name', when: [{ key: 'port', op: 'eq', value: 443 }] },
+          ],
+        },
+      ],
+    });
+
+    const form = methods[0]?.form ?? [];
+    assert.deepEqual(
+      {
+        withoutAnswers: listVisibleFormFields(form, {}).map((field) => field.key),
+        onPort443: listVisibleFormFields(form, { port: '443' }).map((field) => field.key),
+        onPort80: listVisibleFormFields(form, { port: '80' }).map((field) => field.key),
+      },
+      { withoutAnswers: ['port'], onPort443: ['port', 'serverName'], onPort80: ['port'] },
+    );
+  });
 });
 
 describe('validateFormAnswers', () => {
