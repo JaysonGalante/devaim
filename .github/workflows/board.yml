@@ -1,0 +1,45 @@
+name: Board
+
+on:
+  issues:
+    types: [closed, reopened]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Move to this published version the issues it ships, such as 0.7.0
+        type: string
+        default: ''
+      issue:
+        description: Or, with no version, set the release of this issue from its state, such as 221
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  update:
+    name: Keep the Release field of the board up to date
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    # The board is only a view of the work: a failure warns in the summary, and never turns the run red.
+    continue-on-error: true
+    env:
+      BOARD_TOKEN: ${{ secrets.BOARD_TOKEN }}
+      BOARD_OWNER: JaysonGalante
+      BOARD_NUMBER: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - name: Update the release of the issue, or of the issues a version ships
+        env:
+          ISSUE: ${{ github.event.issue.number || inputs.issue }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          if [ -n "$VERSION" ]; then
+            node scripts/release/update-board.ts release "$VERSION"
+          else
+            node scripts/release/update-board.ts issue "$ISSUE"
+          fi

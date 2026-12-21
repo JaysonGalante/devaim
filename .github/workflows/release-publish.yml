@@ -142,3 +142,25 @@ jobs:
           else
             gh release create "v$VERSION" installers/* --target "$COMMIT" --title "devaim $VERSION" --notes-file "$RUNNER_TEMP/notes.md"
           fi
+
+  board:
+    name: Move the issues the release ships on the board
+    needs: [resolve, publish]
+    if: ${{ !inputs.dry_run }}
+    runs-on: ubuntu-24.04
+    # Without a timeout, a stuck job would hold the release-publish group, and the next Publish release would wait.
+    timeout-minutes: 5
+    # The release is out when this job runs: a failure warns in the summary, and never turns the release red.
+    continue-on-error: true
+    env:
+      BOARD_TOKEN: ${{ secrets.BOARD_TOKEN }}
+      BOARD_OWNER: JaysonGalante
+      BOARD_NUMBER: 1
+      VERSION: ${{ needs.resolve.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - name: Move the issues "Not released yet" to the version
+        run: node scripts/release/update-board.ts release "$VERSION"
