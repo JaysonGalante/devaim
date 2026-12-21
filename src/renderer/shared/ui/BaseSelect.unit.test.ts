@@ -1,10 +1,11 @@
 import { userEvent } from '@testing-library/user-event';
 import { screen } from '@testing-library/vue';
 import { describe, expect, it, vi } from 'vitest';
+import { defineComponent, h, useTemplateRef } from 'vue';
 import { rawText, text } from '#shared/i18n/text.ts';
 import { listAxeViolations, renderComponent } from '#test-support/render-component.ts';
 import BaseSelect from './BaseSelect.vue';
-import type { SelectOption } from './fields.ts';
+import type { SelectHandle, SelectOption } from './fields.ts';
 
 const THEMES: SelectOption<string>[] = [
   { value: 'system', label: text('settings.appearance.system') },
@@ -110,6 +111,23 @@ describe('BaseSelect', () => {
     renderComponent(BaseSelect, { props: { modelValue: 'dark', options: THEMES, label: text('settings.appearance.theme'), isNarrow } });
 
     expect(screen.getByRole('combobox', { name: 'Theme' }).className).toBe(classes);
+  });
+
+  it('takes the focus when a screen gives it through its template ref, such as the first field of a form as it shows', async () => {
+    const Form = defineComponent(() => {
+      const theme = useTemplateRef<SelectHandle>('theme');
+      return () =>
+        h('form', [
+          h(BaseSelect, { modelValue: 'dark', options: THEMES, label: text('settings.appearance.title') }),
+          h(BaseSelect, { ref: 'theme', modelValue: 'dark', options: THEMES, label: text('settings.appearance.theme') }),
+          h('button', { type: 'button', onClick: () => theme.value?.focus() }, 'Focus'),
+        ]);
+    });
+    renderComponent(Form);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Focus' }));
+
+    expect(document.activeElement).toBe(screen.getByRole('combobox', { name: 'Theme' }));
   });
 
   it('has no accessibility violations', async () => {

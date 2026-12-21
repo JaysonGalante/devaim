@@ -10,19 +10,17 @@ import { useModelProviders } from '../application/use-model-providers.ts';
 import type { ProviderAction } from '../domain/model-providers.ts';
 import type { ModelProvidersSectionHandle } from './handles.ts';
 import ModelProvidersSection from './ModelProvidersSection.vue';
+import ProviderKeyView from './ProviderKeyView.vue';
+import ProviderSignInView from './ProviderSignInView.vue';
 
 // Settings → Model providers, live from the settings, Vertex AI, the Claude plan and the providers, which the settings
 // view reads again each time it shows the section. The terminals run the installs and the sign-ins of the Google Cloud
-// CLI and of Claude Code; each end of a program reads everything again, as the old section did. The dialogs that sign
-// in to a provider or take its key are still those of the old window, which open them through openSignInDialog and
-// openKeyDialog and answer whether the provider was connected; they write the providers they change. modelsChange
-// reports each change of the models, such as a provider turned off, and openAccounts the link to Settings → Accounts.
-// The focus stays where it is through the reads, as the user approved, and goes to the title of the Claude plan once
-// the agents are connected or disconnected, as the old section did.
-const { openSignInDialog, openKeyDialog } = defineProps<{
-  openSignInDialog: (provider: ModelProvider) => Promise<boolean>;
-  openKeyDialog: (provider: ModelProvider) => Promise<boolean>;
-}>();
+// CLI and of Claude Code; each end of a program reads everything again, as the old section did. Sign in and Enter key
+// open the dialogs that sign in to a provider or take its key, which write the providers they change: a sign-in reads
+// everything again, as the old section did, and a key tells the models changed. modelsChange reports each change of
+// the models, such as a provider turned off, and openAccounts the link to Settings → Accounts. The focus stays where it
+// is through the reads, as the user approved, and goes to the title of the Claude plan once the agents are connected or
+// disconnected, as the old section did.
 const emit = defineEmits<{ modelsChange: []; openAccounts: [] }>();
 
 const tellModelsChange = () => {
@@ -76,6 +74,9 @@ const vertexTerminal = useTemplateRef<InlineTerminalHandle>('vertexTerminal');
 const claudeTerminal = useTemplateRef<InlineTerminalHandle>('claudeTerminal');
 // Each failure of the free models, so that a screen reader says it again, even in the same words.
 const freeModelsFailures = shallowRef(0);
+// The provider whose dialog is open, to sign in or to take its key.
+const signingInTo = shallowRef<ModelProvider | null>(null);
+const takingKeyOf = shallowRef<ModelProvider | null>(null);
 
 watch(freeModelsError, (error) => {
   if (error) freeModelsFailures.value += 1;
@@ -102,21 +103,27 @@ function signInToClaude(): void {
   void claudeTerminal.value?.run('claude-login', text('settings.providers.claudeSignInSteps'));
 }
 
+function endSignIn(): void {
+  signingInTo.value = null;
+  forgetOthersError();
+  readEverythingAgain();
+}
+
+function endKey(): void {
+  takingKeyOf.value = null;
+  forgetOthersError();
+  tellModelsChange();
+}
+
 async function act(action: ProviderAction, providerId: string): Promise<void> {
   const provider = providers.value?.providers.find((candidate) => candidate.id === providerId);
   if (!provider) return;
   switch (action) {
     case 'sign-in':
-      if (await openSignInDialog(provider)) {
-        forgetOthersError();
-        readEverythingAgain();
-      }
+      signingInTo.value = provider;
       return;
     case 'enter-key':
-      if (await openKeyDialog(provider)) {
-        forgetOthersError();
-        tellModelsChange();
-      }
+      takingKeyOf.value = provider;
       return;
     case 'openrouter-sign-in':
       await signInToOpenRouter();
@@ -181,4 +188,6 @@ async function act(action: ProviderAction, providerId: string): Promise<void> {
       <InlineTerminalView ref="claudeTerminal" @exit="readEverythingAgain" />
     </template>
   </ModelProvidersSection>
+  <ProviderSignInView v-if="signingInTo" :key="signingInTo.id" :provider="signingInTo" @connected="endSignIn" @close="signingInTo = null" />
+  <ProviderKeyView v-if="takingKeyOf" :key="takingKeyOf.id" :provider="takingKeyOf" @saved="endKey" @close="takingKeyOf = null" />
 </template>

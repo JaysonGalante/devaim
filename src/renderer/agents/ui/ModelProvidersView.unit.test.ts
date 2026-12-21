@@ -567,8 +567,6 @@ interface Drawn {
   readonly section: () => HTMLElement;
   readonly onModelsChange: ReturnType<typeof vi.fn>;
   readonly onOpenAccounts: ReturnType<typeof vi.fn>;
-  readonly openSignInDialog: ReturnType<typeof vi.fn<(provider: ModelProvider) => Promise<boolean>>>;
-  readonly openKeyDialog: ReturnType<typeof vi.fn<(provider: ModelProvider) => Promise<boolean>>>;
 }
 
 async function drawProviders(
@@ -590,16 +588,14 @@ async function drawProviders(
   writeSettings(app.data.queryClient, settings);
   const onModelsChange = vi.fn();
   const onOpenAccounts = vi.fn();
-  const openSignInDialog = vi.fn<(provider: ModelProvider) => Promise<boolean>>().mockResolvedValue(false);
-  const openKeyDialog = vi.fn<(provider: ModelProvider) => Promise<boolean>>().mockResolvedValue(false);
-  const { host } = await app.mountScreen(ModelProvidersView, { onModelsChange, onOpenAccounts, openSignInDialog, openKeyDialog });
+  const { host } = await app.mountScreen(ModelProvidersView, { onModelsChange, onOpenAccounts });
   const section = () => host.firstElementChild as HTMLElement;
   if (isRead) {
     await vi.waitFor(() => {
       expect(section().querySelectorAll('[aria-busy]')).toHaveLength(0);
     });
   }
-  return { app, devaim, section, onModelsChange, onOpenAccounts, openSignInDialog, openKeyDialog };
+  return { app, devaim, section, onModelsChange, onOpenAccounts };
 }
 
 function findCard(name: string): HTMLElement {
@@ -949,10 +945,12 @@ describe('ModelProvidersView: the other providers', () => {
     expect(devaim.openExternal.mock.calls).toEqual([['https://console.anthropic.com/settings/keys']]);
   });
 
-  it('opens the sign-in dialog of the old window; once signed in, forgets why the last change failed and reads everything again', async () => {
+  it('opens the sign-in dialog of a provider, which gives the focus back on Cancel; once signed in, forgets why the last change failed and reads everything again', async () => {
     const failure = new UserFacingError('errors.providers.noKeyInClipboard');
-    const { devaim, openSignInDialog, onModelsChange } = await drawProviders({
+    const { devaim, onModelsChange } = await drawProviders({
       saveProviderKeyFromClipboard: () => Promise.reject(failure),
+      fetchProviderSignInMethods: () => Promise.resolve([{ id: 'key', type: 'key', label: 'API key', form: [] }]),
+      connectProviderWithApiKey: () => Promise.resolve(LIST),
     });
     await userEvent.click(findProviderButton('Claude API', 'Paste key from clipboard'));
     await screen.findByRole('alert');
@@ -961,9 +959,19 @@ describe('ModelProvidersView: the other providers', () => {
     );
 
     await userEvent.click(findProviderButton('GitHub Copilot', 'Sign in'));
-    const afterCancel = { alerts: screen.queryAllByRole('alert').length, models: onModelsChange.mock.calls.length };
-    openSignInDialog.mockResolvedValue(true);
+    await userEvent.click(
+      within(await screen.findByRole('dialog', { name: 'Sign in to GitHub Copilot' })).getByRole('button', { name: 'Cancel' }),
+    );
+    const afterCancel = {
+      dialogs: screen.queryAllByRole('dialog').length,
+      focused: document.activeElement === findProviderButton('GitHub Copilot', 'Sign in'),
+      alerts: screen.queryAllByRole('alert').length,
+      models: onModelsChange.mock.calls.length,
+    };
     await userEvent.click(findProviderButton('GitHub Copilot', 'Sign in'));
+    const dialog = await screen.findByRole('dialog', { name: 'Sign in to GitHub Copilot' });
+    await userEvent.type(await within(dialog).findByLabelText('API key'), 'sk-copilot-1');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save key' }));
 
     await vi.waitFor(() => {
       expect(
@@ -971,34 +979,61 @@ describe('ModelProvidersView: the other providers', () => {
       ).toEqual(readsBefore.map((count) => count + 1));
     });
     expect({
-      dialogs: openSignInDialog.mock.calls.map(([provider]) => provider.id),
       afterCancel,
+      connected: devaim.connectProviderWithApiKey.mock.calls,
+      dialogs: screen.queryAllByRole('dialog').length,
       alerts: screen.queryAllByRole('alert').length,
       models: onModelsChange.mock.calls.length,
-    }).toEqual({ dialogs: ['github-copilot', 'github-copilot'], afterCancel: { alerts: 1, models: 0 }, alerts: 0, models: 1 });
+    }).toEqual({
+      afterCancel: { dialogs: 0, focused: true, alerts: 1, models: 0 },
+      connected: [['github-copilot', 'sk-copilot-1', {}]],
+      dialogs: 0,
+      alerts: 0,
+      models: 1,
+    });
   });
 
-  it('opens the key dialog of the old window; once given a key, forgets why the last change failed and tells the models changed', async () => {
+  it('opens the key dialog of a provider; once the key is saved, forgets why the last change failed and tells the models changed', async () => {
     const failure = new UserFacingError('errors.providers.noKeyInClipboard');
-    const { devaim, openKeyDialog, onModelsChange } = await drawProviders({ saveProviderKeyFromClipboard: () => Promise.reject(failure) });
+    const { devaim, onModelsChange } = await drawProviders({
+      saveProviderKeyFromClipboard: () => Promise.reject(failure),
+      saveProviderKey: () => Promise.resolve(LIST),
+    });
     await userEvent.click(findProviderButton('Claude API', 'Paste key from clipboard'));
     await screen.findByRole('alert');
     const reads = devaim.listModelProviders.mock.calls.length;
 
     await userEvent.click(findProviderButton('Claude API', 'Enter key'));
-    const afterCancel = { alerts: screen.queryAllByRole('alert').length, models: onModelsChange.mock.calls.length };
-    openKeyDialog.mockResolvedValue(true);
+    await userEvent.click(
+      within(await screen.findByRole('dialog', { name: 'API key for Claude API' })).getByRole('button', { name: 'Cancel' }),
+    );
+    const afterCancel = {
+      dialogs: screen.queryAllByRole('dialog').length,
+      focused: document.activeElement === findProviderButton('Claude API', 'Enter key'),
+      alerts: screen.queryAllByRole('alert').length,
+      models: onModelsChange.mock.calls.length,
+    };
     await userEvent.click(findProviderButton('Claude API', 'Enter key'));
+    const dialog = await screen.findByRole('dialog', { name: 'API key for Claude API' });
+    await userEvent.type(within(dialog).getByLabelText('API key'), 'sk-ant-1');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save key' }));
 
     await vi.waitFor(() => {
       expect(onModelsChange).toHaveBeenCalledOnce();
     });
     expect({
-      dialogs: openKeyDialog.mock.calls.map(([provider]) => provider.id),
       afterCancel,
+      saved: devaim.saveProviderKey.mock.calls,
+      dialogs: screen.queryAllByRole('dialog').length,
       alerts: screen.queryAllByRole('alert').length,
       reads: devaim.listModelProviders.mock.calls.length - reads,
-    }).toEqual({ dialogs: ['anthropic', 'anthropic'], afterCancel: { alerts: 1, models: 0 }, alerts: 0, reads: 0 });
+    }).toEqual({
+      afterCancel: { dialogs: 0, focused: true, alerts: 1, models: 0 },
+      saved: [['anthropic', 'sk-ant-1']],
+      dialogs: 0,
+      alerts: 0,
+      reads: 0,
+    });
   });
 });
 

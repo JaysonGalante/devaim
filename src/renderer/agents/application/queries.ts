@@ -13,7 +13,6 @@ import type {
   ModelProviderList,
   Project,
   ProviderOAuthStatus,
-  ProviderSignInMethod,
   PullResult,
   RecommendedConnectorSummary,
   ReviewSummary,
@@ -96,13 +95,6 @@ export function claudeSubscriptionQuery(agents: AgentGateway) {
   return queryOptions({ queryKey: CLAUDE_SUBSCRIPTION_KEY, queryFn: () => agents.fetchClaudeSubscription() });
 }
 
-export function providerSignInMethodsQuery(agents: AgentGateway, providerId: string) {
-  return queryOptions({
-    queryKey: ['agents', 'sign-in-methods', providerId] as const,
-    queryFn: () => agents.fetchProviderSignInMethods(providerId),
-  });
-}
-
 export function ollamaStatusQuery(agents: AgentGateway) {
   return queryOptions({ queryKey: OLLAMA_STATUS_KEY, queryFn: () => agents.fetchOllamaStatus() });
 }
@@ -136,10 +128,6 @@ export async function readModels({ queryClient, agents }: AgentData): Promise<Mo
 
 export async function refreshModels({ queryClient, agents }: AgentData): Promise<ModelList> {
   return write(queryClient, modelsQuery(agents).queryKey, await agents.listModels(true));
-}
-
-export async function readProviderSignInMethods({ queryClient, agents }: AgentData, providerId: string): Promise<ProviderSignInMethod[]> {
-  return write(queryClient, providerSignInMethodsQuery(agents, providerId).queryKey, await agents.fetchProviderSignInMethods(providerId));
 }
 
 export async function readMcpServers({ queryClient, agents }: AgentData): Promise<McpServerSummary[]> {

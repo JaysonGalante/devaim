@@ -8,6 +8,7 @@
 
 - Keep `domain/` pure: no I/O, and no Vue, Pinia, Vue Query, Router or outer layer, which the architecture test refuses.
 - Write one `use-*.ts` composable per use case. A presentational component takes props and emits events; its `*View.vue` wires the composable.
+- Split a dialog the same way: a `*Dialog.vue` on `BaseDialog`, and its `*View.vue`. Its screen draws the view only while the dialog is open. Closing the dialog ends what its composable runs, such as a sign-in that waits for the browser.
 - Put a screen in the context of its data. A screen that shows the data of several contexts goes in the context that already reads the others: contexts import each other one way only.
 - Save a setting that changes at once with `useSetting(key)`, and a form of settings saved with a button with `useSettingsForm(rules)`.
 - Before the pull request, run `npm run typecheck`, `npm run lint`, `npm test` and `npm run test:e2e`.

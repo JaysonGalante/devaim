@@ -17,10 +17,8 @@ import { type View, createSectionedView } from '#renderer/shared/sectioned-view.
 import { windowData } from '#renderer/shared/window-data.ts';
 import { SkillsView, readCoreSkillsAgain } from '#renderer/skills/index.ts';
 import { AboutView, readUpdateStateAgain } from '#renderer/updates/index.ts';
-import type { ModelProvider } from '#shared/contract';
 import { text } from '#shared/i18n/text.ts';
 import { createConnectorsSection } from './connectors-section.ts';
-import { openApiKeyModal, openProviderSignInModal } from './provider-sign-in-modal.ts';
 
 export function createSettingsView(): View {
   const view = createSectionedView({
@@ -39,7 +37,7 @@ export function createSettingsView(): View {
         create: () =>
           createIslandPanel(
             ModelProvidersView,
-            { onModelsChange: listModelsAgain, onOpenAccounts: openAccounts, openSignInDialog, openKeyDialog },
+            { onModelsChange: listModelsAgain, onOpenAccounts: openAccounts },
             { onShow: readModelProvidersWhenShown },
           ),
       },
@@ -97,16 +95,6 @@ function readModelProvidersWhenShown(): void {
   const { queryClient } = windowData();
   void readModelProvidersAgain(queryClient);
   listModelsAgain();
-}
-
-// The dialogs of Settings → Model providers, which sign in to a provider or take its key, are still those of the old
-// window: each answers whether the provider was connected, and writes the providers it changed.
-async function openSignInDialog(provider: ModelProvider): Promise<boolean> {
-  return (await openProviderSignInModal(provider)) === true;
-}
-
-async function openKeyDialog(provider: ModelProvider): Promise<boolean> {
-  return (await openApiKeyModal(provider)) !== null;
 }
 
 // Accounts reads the accounts again each time it is shown, as the old section did: the tools and the services they are

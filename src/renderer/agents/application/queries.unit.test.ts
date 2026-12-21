@@ -46,14 +46,12 @@ import {
   ollamaStatusQuery,
   pollProviderOAuthSignIn,
   projectConnectorsQuery,
-  providerSignInMethodsQuery,
   pullOllamaModel,
   readMcpServers,
   readModelProvidersAgain,
   readModels,
   readOllamaStatusAgain,
   readProjectConnectors,
-  readProviderSignInMethods,
   readRecommendedConnectors,
   readReviews,
   readSessionHistoryAgain,
@@ -95,7 +93,6 @@ function seedEveryKey(
     providers: modelProvidersQuery(agents).queryKey,
     vertexStatus: vertexStatusQuery(agents).queryKey,
     claudeSubscription: claudeSubscriptionQuery(agents).queryKey,
-    signInMethods: providerSignInMethodsQuery(agents, 'openai').queryKey,
     ollamaStatus: ollamaStatusQuery(agents).queryKey,
     mcpServers: mcpServersQuery(agents).queryKey,
     recommendedConnectors: recommendedConnectorsQuery(agents).queryKey,
@@ -146,12 +143,6 @@ describe('the queries of the agents', () => {
       options: (agents: Gateway) => claudeSubscriptionQuery(agents),
       args: [],
     },
-    {
-      query: 'providerSignInMethodsQuery',
-      method: 'fetchProviderSignInMethods',
-      options: (agents: Gateway) => providerSignInMethodsQuery(agents, 'openai'),
-      args: ['openai'],
-    },
     { query: 'ollamaStatusQuery', method: 'fetchOllamaStatus', options: (agents: Gateway) => ollamaStatusQuery(agents), args: [] },
     { query: 'mcpServersQuery', method: 'listMcpServers', options: (agents: Gateway) => mcpServersQuery(agents), args: [] },
     {
@@ -191,12 +182,6 @@ describe('the queries of the agents', () => {
       key: (agents: Gateway, id: string) => reviewsQuery(agents, id).queryKey,
       read: (data: AgentData, id: string) => readReviews(data, id),
     },
-    {
-      query: 'providerSignInMethodsQuery',
-      method: 'fetchProviderSignInMethods',
-      key: (agents: Gateway, id: string) => providerSignInMethodsQuery(agents, id).queryKey,
-      read: (data: AgentData, id: string) => readProviderSignInMethods(data, id),
-    },
   ] as const)('$query keeps what it reads for each id apart', async ({ method, key, read }) => {
     const { devaim, queryClient, data } = setUpAgents({ [method]: (id: string) => Promise.resolve({ answer: id }) });
 
@@ -217,13 +202,6 @@ describe('the reads of the old window', () => {
       run: refreshModels,
       key: (agents: Gateway) => modelsQuery(agents).queryKey,
       args: [true],
-    },
-    {
-      read: 'readProviderSignInMethods',
-      method: 'fetchProviderSignInMethods',
-      run: (data: AgentData) => readProviderSignInMethods(data, 'openai'),
-      key: (agents: Gateway) => providerSignInMethodsQuery(agents, 'openai').queryKey,
-      args: ['openai'],
     },
     {
       read: 'readMcpServers',

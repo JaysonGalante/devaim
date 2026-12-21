@@ -55,7 +55,6 @@ const CACHE_CALL = /\bqueryClient\s*(?:\?\.|\.)\s*([\w$]+)/g;
 // or an event. Every other read or change goes through the queries of its context, which keep the cache.
 const DIRECT_GATEWAY_CALLS = [
   ...['projects.onProjectUpdated', 'projects.onDevaimFileChanged', 'projects.refreshIssue', 'projects.revealProject'],
-  ...['agents.startProviderOAuthSignIn', 'agents.cancelProviderOAuthSignIn'],
   ...['reviews.createFunctionalReviewImage', 'terminals.stopTerminal', 'terminals.writeTerminal', 'terminals.resizeTerminal'],
   ...['terminals.sendToAgent', 'terminals.onTerminalData', 'terminals.onTerminalExit', 'scheduling.onTaskUpdated'],
   ...['notifications.onNotificationAdded', 'notifications.onNotificationOpened'],

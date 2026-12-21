@@ -21,6 +21,32 @@ export async function countMainProcessCalls(app: ElectronApplication, method: ke
     app.evaluate((_, name) => (globalThis as unknown as { mainProcessCalls: Map<string, number> }).mainProcessCalls.get(name) ?? 0, method);
 }
 
+// Gives the next calls of the window to a method of the main process the answers given, in turn, then lets the calls
+// through, such as a read that fails once, then works. An answer is a value, or the message of an error, which the
+// window shows as it is.
+export async function answerMainProcessCalls(
+  app: ElectronApplication,
+  method: keyof InvokeApi,
+  answers: ReadonlyArray<{ value: unknown } | { error: string }>,
+): Promise<void> {
+  await app.evaluate(
+    ({ ipcMain }, { name, queued }) => {
+      type InvokeHandler = (...parameters: unknown[]) => unknown;
+      const handlers = (ipcMain as unknown as { _invokeHandlers: Map<string, InvokeHandler> })._invokeHandlers;
+      const call = handlers.get(name);
+      if (!call) throw new Error(`No ${name} handler in the main process.`);
+      const left = [...queued];
+      handlers.set(name, async (...parameters) => {
+        const answer = left.shift();
+        if (!answer) return call(...parameters);
+        if ('error' in answer) throw new Error(answer.error);
+        return answer.value;
+      });
+    },
+    { name: method, queued: answers },
+  );
+}
+
 // Holds the calls of the window to a method of the main process from now on, until the returned function lets them
 // through, such as to see what a screen shows while it reads.
 export async function holdMainProcessCalls(app: ElectronApplication, method: keyof InvokeApi): Promise<() => Promise<void>> {

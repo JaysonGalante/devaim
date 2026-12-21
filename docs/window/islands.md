@@ -67,7 +67,6 @@ The name comes from the [islands architecture](https://jasonformat.com/islands-a
 
 - A Vue screen tells the old window what it changed only where an old screen does not follow the cache, through an event the old window listens to with the props of the island: Settings → Local models emits `modelsChange` once a download is done, a model deleted or the Ollama switch saved, and the settings view has the screens of the old window that list the models apart from the cache (the model pickers of the new-project dialog, the workspace and the task dialog, and the scheduled tasks, which warn when the model of a task is turned off or missing) list them again with `fetchModels({ refresh: true })`, as the old section did. The event goes when those screens move to Vue.
 - Settings → Model providers emits `modelsChange` the same way, and `openAccounts` for its link to Settings → Accounts. The settings view shows Accounts then.
-- Its dialogs, which sign in to a provider or take its key, are still those of the old window. The settings view passes them as two props, `openSignInDialog` and `openKeyDialog`. Each answers whether the provider was connected. The dialogs write the providers they change, so the cards follow. The props go when the dialogs move to Vue.
 
 ## Screens of the shell
 

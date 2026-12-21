@@ -19,6 +19,12 @@ export interface TextInputHandle {
   focus(): void;
 }
 
+// What a screen asks of BaseSelect through its template ref: to give the focus to the select, such as the first field
+// of a form as it shows.
+export interface SelectHandle {
+  focus(): void;
+}
+
 // What a screen asks of BaseSwitch through its template ref: to give the focus to the switch, such as when a save
 // that disabled it ends.
 export interface SwitchHandle {
