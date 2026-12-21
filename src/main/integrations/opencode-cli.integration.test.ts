@@ -127,12 +127,12 @@ describe('createOpencodeCli', () => {
 
     const savedSessions = JSON.parse(fs.readFileSync(sessionsPath, 'utf8')) as Array<{
       id: string;
-      directory: string;
+      location: { directory: string };
       model?: unknown;
     }>;
     assert.deepEqual(
       {
-        sessions: savedSessions.map(({ id, directory: dir, model }) => ({ id, directory: dir, model: model ?? null })),
+        sessions: savedSessions.map(({ id, location, model }) => ({ id, directory: location.directory, model: model ?? null })),
         posts: readCalls().filter(([method]) => method === 'POST'),
       },
       {
@@ -180,7 +180,13 @@ describe('createOpencodeCli', () => {
 
   it('waits past early free models until the chosen provider settles when listing models', async () => {
     const { opencode } = setUpOpencode({
-      accounts: [{ id: 'claude-agent', name: 'Claude Agent', connections: [{ type: 'credential', id: 'cred_1', label: 'Claude Agent' }] }],
+      accounts: [
+        {
+          id: 'claude-agent',
+          name: 'Claude Agent',
+          connections: [{ type: 'credential', id: 'cred_1', label: 'Claude Agent', method: 'external' }],
+        },
+      ],
       extraEnv: { DEVAIM_FAKE_OPENCODE_FREE_MODELS: '1', OPENCODE_DISABLE_FREE_MODELS: '1' },
     });
 

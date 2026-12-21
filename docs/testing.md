@@ -11,6 +11,7 @@
 - Find what the window shows by its role and its accessible name, never by a CSS class of devaim: the architecture test refuses those classes in the end-to-end tests.
 - Check each Vue component with `axe-core`.
 - Run the end-to-end tests on the demo repository and the fakes: they never read your accounts or send data anywhere.
+- Keep the fake OpenCode true to the bundled one. `opencode-api-spec.integration.test.ts` checks each call of `OpencodeServerApi` against the API spec that the bundled OpenCode serves. A new call needs its own case there, or the typecheck fails. When a bump of `@opencode/cli` fails the test, change the fake.
 
 ## Kinds of tests
 

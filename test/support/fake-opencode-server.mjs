@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
@@ -6,7 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const FIXTURES_DIRECTORY = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures');
-const PLUGINS_DELAY_MS = 300;
+const PLUGINS_DELAY_MS = Number(process.env.DEVAIM_FAKE_OPENCODE_PLUGINS_DELAY_MS ?? 300);
 const LATE_MODELS_DELAY_MS = 700;
 const CLAUDE_AGENT_ID = 'claude-agent';
 const CLAUDE_PROBE_DELAY_MS = Number(process.env.DEVAIM_FAKE_CLAUDE_PROBE_DELAY_MS ?? 1500);
@@ -14,6 +15,8 @@ const CLAUDE_MISSING = 'Claude Code is not installed. Install it, then run `clau
 const CLAUDE_SIGNED_OUT = 'Claude Code is not logged in. Run `claude auth login` in a terminal.';
 const PLUGINS = [{ id: 'opencode.models.dev', source: { type: 'builtin' }, features: { server: true }, state: { status: 'active' } }];
 const FAILURE = { _tag: 'UnknownError', message: 'The fake OpenCode failed on purpose.' };
+const SERVER_FAILURE = { _tag: 'UnknownError', message: 'Server failed to handle the request. Check server logs for details.' };
+const JSON_HEADERS = { 'content-type': 'application/json' };
 const AUTHORIZATION = `Basic ${Buffer.from(`opencode:${process.env.OPENCODE_PASSWORD ?? ''}`).toString('base64')}`;
 const GLOBAL_CONFIG_DIRECTORY =
   process.env.OPENCODE_CONFIG_DIR || path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), 'opencode');
@@ -35,7 +38,10 @@ const ROUTES = {
     data: listVisibleModels(),
   }),
   'POST /api/session': () => createSession(),
-  [`GET /api/integration/${CLAUDE_AGENT_ID}`]: () => ({ location: { directory: process.cwd() }, data: describeClaudeAgentIntegration() }),
+  [`GET /api/integration/${CLAUDE_AGENT_ID}`]: () =>
+    hasWaited(PLUGINS_DELAY_MS)
+      ? { location: { directory: process.cwd() }, data: describeClaudeAgentIntegration() }
+      : integrationNotFound(CLAUDE_AGENT_ID),
   [`POST /api/integration/${CLAUDE_AGENT_ID}/connect/external`]: () => connectClaudeAgent(),
   'GET /api/config': () => listConfigDocuments(),
 };
@@ -48,11 +54,11 @@ const server = http.createServer((request, response) => {
     recordRequest(route, body);
     if (route === process.env.DEVAIM_FAKE_OPENCODE_STALLED_ROUTE) return;
     if (route === process.env.DEVAIM_FAKE_OPENCODE_STALLED_BODY_ROUTE) {
-      response.writeHead(200, { 'content-type': 'application/json' }).write('[');
+      response.writeHead(200, JSON_HEADERS).write('[');
       return;
     }
     if (route === process.env.DEVAIM_FAKE_OPENCODE_FAILING_ROUTE) {
-      response.writeHead(500, { 'content-type': 'application/json' }).end(JSON.stringify(FAILURE));
+      response.writeHead(500, JSON_HEADERS).end(JSON.stringify(FAILURE));
       return;
     }
     const sessionAnswer = answerSessionRoute(route, body);
@@ -60,13 +66,16 @@ const server = http.createServer((request, response) => {
     if (request.headers.authorization !== AUTHORIZATION) response.writeHead(401).end();
     else if (answer === undefined) response.writeHead(404).end();
     else if (answer === null) response.writeHead(204).end();
-    else response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(answer));
+    else if (answer instanceof ErrorAnswer) response.writeHead(answer.status, JSON_HEADERS).end(JSON.stringify(answer.body));
+    else response.writeHead(200, JSON_HEADERS).end(JSON.stringify(answer));
   });
 });
 server.listen(0, '127.0.0.1', () => process.stdout.write(`${JSON.stringify({ url: `http://127.0.0.1:${server.address().port}` })}\n`));
 process.stdin.on('end', () => process.exit(0)).resume();
 
 function listVisibleModels() {
+  // OpenCode 2.5.1 lists no model until its plugins load them
+  if (!hasWaited(PLUGINS_DELAY_MS)) return [];
   if (process.env.DEVAIM_FAKE_OPENCODE_FREE_MODELS && !hasWaited(LATE_MODELS_DELAY_MS)) {
     return readJson(path.join(FIXTURES_DIRECTORY, 'opencode-free-models.json'));
   }
@@ -89,13 +98,19 @@ function listClaudeAgentModels() {
 function listLocalProviderModels() {
   const { providers = {} } = JSON.parse(process.env.OPENCODE_CONFIG_CONTENT || '{}');
   const ollamaModels = providers.ollama?.models ?? {};
+  // OpenCode 2.5.1 gives a model of the config these defaults
   return Object.entries(ollamaModels).map(([id, info]) => ({
     id,
     modelID: id,
     providerID: 'ollama',
     name: info?.name ?? id,
+    capabilities: { tools: true, input: ['text', 'image'], output: ['text'] },
     variants: [],
+    time: { released: 0 },
+    cost: [],
+    status: 'active',
     enabled: true,
+    limit: { context: 200_000, output: 32_000 },
   }));
 }
 
@@ -119,7 +134,6 @@ function isProviderAllowed(providerId) {
 }
 
 function describeClaudeAgentIntegration() {
-  if (!hasWaited(PLUGINS_DELAY_MS)) return undefined;
   const problem = claudeConnectedAt !== null && hasProbedClaudeCode() ? probeClaudeCode() : null;
   return {
     id: CLAUDE_AGENT_ID,
@@ -132,7 +146,7 @@ function describeClaudeAgentIntegration() {
 }
 
 function connectClaudeAgent() {
-  if (!hasWaited(PLUGINS_DELAY_MS)) return undefined;
+  if (!hasWaited(PLUGINS_DELAY_MS)) return integrationNotFound(CLAUDE_AGENT_ID);
   const accountsPath = process.env.DEVAIM_FAKE_OPENCODE_ACCOUNTS;
   const accounts = accountsPath && fs.existsSync(accountsPath) ? readJson(accountsPath) : [];
   const connection = { type: 'credential', id: `cred_claude_${Date.now()}`, label: 'Claude Agent', method: 'external' };
@@ -190,44 +204,48 @@ function createSession() {
   const sessions = fs.existsSync(sessionsPath) ? readJson(sessionsPath) : [];
   const now = Date.now();
   const id = `ses_fake_${now}_${sessions.length + 1}`;
-  const session = { id, title: '', directory: process.cwd(), created: now, updated: now };
+  const session = {
+    id,
+    projectID: createHash('sha1').update(process.cwd()).digest('hex'),
+    cost: 0,
+    tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
+    time: { created: now, updated: now },
+    location: { directory: process.cwd() },
+  };
   fs.mkdirSync(path.dirname(sessionsPath), { recursive: true });
   fs.writeFileSync(sessionsPath, JSON.stringify([...sessions, session]));
   return { data: session };
 }
 
 function answerSessionRoute(route, body) {
-  const [, method, sessionId, subPath] = route.match(SESSION_ROUTE) ?? [];
+  const [, method, rawSessionId, subPath] = route.match(SESSION_ROUTE) ?? [];
+  const isRead = method === 'GET' && !subPath;
+  const isChange = method === 'POST' && Boolean(subPath);
+  if (!rawSessionId || !(isRead || isChange)) return undefined;
+  const sessionId = decodeURIComponent(rawSessionId);
   const sessionsPath = findSessionsPath();
-  if (!sessionId || !fs.existsSync(sessionsPath)) return undefined;
-  const sessions = readJson(sessionsPath);
-  const session = sessions.find((candidate) => candidate.id === decodeURIComponent(sessionId));
-  if (!session) return undefined;
-  if (method === 'GET' && !subPath) return { data: session };
-  if (method !== 'POST') return undefined;
+  const sessions = fs.existsSync(sessionsPath) ? readJson(sessionsPath) : [];
+  const session = sessions.find((candidate) => candidate.id === sessionId);
+  if (!session) return sessionNotFound(sessionId);
+  if (isRead) return { data: session };
   if (subPath === '/model') {
-    session.model = JSON.parse(body).model;
-    fs.writeFileSync(sessionsPath, JSON.stringify(sessions));
-    return null;
-  }
-  if (subPath === '/move') {
-    session.directory = JSON.parse(body).directory;
-    fs.writeFileSync(sessionsPath, JSON.stringify(sessions));
-    return null;
-  }
-  return undefined;
+    // OpenCode 2.5.1 keeps the variant it gets, even an unknown one, and saves "default" when it gets none
+    const { model } = JSON.parse(body);
+    session.model = { ...model, variant: model.variant ?? 'default' };
+  } else session.location = { directory: JSON.parse(body).directory };
+  fs.writeFileSync(sessionsPath, JSON.stringify(sessions));
+  return null;
 }
 
 function answerIntegrationRoute(route, body) {
   const [, method, rawProviderId, connectKind, rawAttemptId, completeSuffix] = route.match(INTEGRATION_ROUTE) ?? [];
-  if (!rawProviderId || !hasWaited(PLUGINS_DELAY_MS)) return undefined;
+  if (!rawProviderId) return undefined;
   const providerId = decodeURIComponent(rawProviderId);
+  if (!hasWaited(PLUGINS_DELAY_MS)) return answerUnknownIntegration(providerId, method, connectKind, rawAttemptId);
   if (method === 'GET' && !connectKind) {
     return { location: { directory: process.cwd() }, data: describeIntegration(providerId) };
   }
   if (method === 'POST' && connectKind === 'key' && !rawAttemptId) {
-    const { key } = JSON.parse(body || '{}');
-    if (!key) return undefined;
     saveAccountConnection(providerId, { type: 'credential', id: `cred_key_${Date.now()}`, label: 'API key', method: 'key' });
     return null;
   }
@@ -242,8 +260,13 @@ function answerIntegrationRoute(route, body) {
   }
   if (connectKind === 'oauth' && rawAttemptId) {
     const attemptID = decodeURIComponent(rawAttemptId);
-    const attempt = oauthAttempts.get(attemptID);
-    if (!attempt || attempt.providerId !== providerId) return undefined;
+    const stored = oauthAttempts.get(attemptID);
+    const attempt = stored?.providerId === providerId ? stored : undefined;
+    if (method === 'DELETE' && !completeSuffix) {
+      if (attempt) oauthAttempts.delete(attemptID);
+      return null;
+    }
+    if (!attempt) return attemptNotFound(providerId, attemptID);
     if (method === 'GET' && !completeSuffix) {
       maybeCompleteOAuthAttempt(attempt);
       return {
@@ -252,17 +275,18 @@ function answerIntegrationRoute(route, body) {
       };
     }
     if (method === 'POST' && completeSuffix === '/complete') {
-      const { code = '' } = JSON.parse(body || '{}');
-      if (!String(code).trim()) return undefined;
       completeOAuthAttempt(attempt);
-      return null;
-    }
-    if (method === 'DELETE' && !completeSuffix) {
-      oauthAttempts.delete(attemptID);
       return null;
     }
   }
   return undefined;
+}
+
+// What OpenCode 2.5.1 answers for a provider it does not know
+function answerUnknownIntegration(providerId, method, connectKind, rawAttemptId) {
+  if (method === 'POST' && connectKind === 'oauth' && !rawAttemptId) return new ErrorAnswer(500, SERVER_FAILURE);
+  if (method === 'DELETE') return null;
+  return integrationNotFound(providerId);
 }
 
 function describeIntegration(providerId) {
@@ -363,7 +387,7 @@ function completeOAuthAttempt(attempt) {
     type: 'credential',
     id: `cred_oauth_${Date.now()}`,
     label: attempt.providerId,
-    method: attempt.methodID,
+    method: 'oauth',
   });
 }
 
@@ -411,6 +435,27 @@ function normalizeConfig({ mcp, ...config }) {
     enabled === undefined ? server : { ...server, disabled: !enabled },
   ]);
   return { ...config, mcp: { servers: { ...Object.fromEntries(opencode1Servers), ...servers } } };
+}
+
+// An error that OpenCode answers with its status and a JSON body, as its API spec declares
+class ErrorAnswer {
+  constructor(status, body) {
+    this.status = status;
+    this.body = body;
+  }
+}
+
+function integrationNotFound(integrationID) {
+  return new ErrorAnswer(404, { _tag: 'IntegrationNotFoundError', integrationID, message: `Integration not found: ${integrationID}` });
+}
+
+function attemptNotFound(integrationID, attemptID) {
+  const message = `OAuth attempt not found: ${attemptID}`;
+  return new ErrorAnswer(404, { _tag: 'IntegrationAttemptNotFoundError', integrationID, attemptID, message });
+}
+
+function sessionNotFound(sessionID) {
+  return new ErrorAnswer(404, { _tag: 'SessionNotFoundError', sessionID, message: `Session not found: ${sessionID}` });
 }
 
 function hasWaited(delayMs) {

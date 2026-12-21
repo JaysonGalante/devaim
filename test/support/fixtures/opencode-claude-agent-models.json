@@ -4,23 +4,91 @@
     "modelID": "opus",
     "providerID": "claude-agent",
     "name": "Opus 5.5",
-    "variants": [{ "id": "low" }, { "id": "medium" }, { "id": "high" }, { "id": "xhigh" }, { "id": "max" }],
-    "enabled": true
+    "capabilities": {
+      "tools": true,
+      "input": ["text", "image"],
+      "output": ["text"]
+    },
+    "variants": [
+      {
+        "id": "low"
+      },
+      {
+        "id": "medium"
+      },
+      {
+        "id": "high"
+      },
+      {
+        "id": "xhigh"
+      },
+      {
+        "id": "max"
+      }
+    ],
+    "time": {
+      "released": 0
+    },
+    "cost": [],
+    "status": "active",
+    "enabled": true,
+    "limit": {
+      "context": 200000,
+      "output": 32000
+    }
   },
   {
     "id": "sonnet",
     "modelID": "sonnet",
     "providerID": "claude-agent",
     "name": "Sonnet 5.5",
-    "variants": [{ "id": "low" }, { "id": "medium" }, { "id": "high" }],
-    "enabled": true
+    "capabilities": {
+      "tools": true,
+      "input": ["text", "image"],
+      "output": ["text"]
+    },
+    "variants": [
+      {
+        "id": "low"
+      },
+      {
+        "id": "medium"
+      },
+      {
+        "id": "high"
+      }
+    ],
+    "time": {
+      "released": 0
+    },
+    "cost": [],
+    "status": "active",
+    "enabled": true,
+    "limit": {
+      "context": 200000,
+      "output": 32000
+    }
   },
   {
     "id": "haiku",
     "modelID": "haiku",
     "providerID": "claude-agent",
     "name": "Haiku 5.5",
+    "capabilities": {
+      "tools": true,
+      "input": ["text", "image"],
+      "output": ["text"]
+    },
     "variants": [],
-    "enabled": true
+    "time": {
+      "released": 0
+    },
+    "cost": [],
+    "status": "active",
+    "enabled": true,
+    "limit": {
+      "context": 200000,
+      "output": 32000
+    }
   }
 ]

@@ -4,15 +4,81 @@
     "modelID": "claude-opus-5-5",
     "providerID": "anthropic",
     "name": "Claude Opus 5.5",
-    "variants": [{ "id": "high" }, { "id": "max" }],
-    "enabled": true
+    "capabilities": {
+      "tools": true,
+      "input": ["text", "image", "pdf"],
+      "output": ["text"],
+      "temperature": true
+    },
+    "variants": [
+      {
+        "id": "high"
+      },
+      {
+        "id": "max"
+      }
+    ],
+    "time": {
+      "released": 1797206400000
+    },
+    "cost": [
+      {
+        "input": 5,
+        "output": 25,
+        "cache": {
+          "read": 0.5,
+          "write": 6.25
+        }
+      }
+    ],
+    "status": "active",
+    "enabled": true,
+    "limit": {
+      "context": 200000,
+      "output": 64000
+    }
   },
   {
     "id": "gpt-5",
     "modelID": "gpt-5",
     "providerID": "openai",
     "name": "GPT-5",
-    "variants": [{ "id": "low" }, { "id": "medium" }, { "id": "high" }],
-    "enabled": true
+    "capabilities": {
+      "tools": true,
+      "input": ["text", "image"],
+      "output": ["text"],
+      "temperature": false
+    },
+    "variants": [
+      {
+        "id": "low"
+      },
+      {
+        "id": "medium"
+      },
+      {
+        "id": "high"
+      }
+    ],
+    "time": {
+      "released": 1754524800000
+    },
+    "cost": [
+      {
+        "input": 1.25,
+        "output": 10,
+        "cache": {
+          "read": 0.125,
+          "write": 0
+        }
+      }
+    ],
+    "status": "active",
+    "enabled": true,
+    "limit": {
+      "context": 400000,
+      "input": 272000,
+      "output": 128000
+    }
   }
 ]
