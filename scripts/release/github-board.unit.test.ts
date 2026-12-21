@@ -48,7 +48,10 @@ function createFakeGithub(answers: Array<[string, unknown]>, { status = 200 }: {
     const asked = answer.data ? { ...answer, data: keepAskedFields(answer.data, query) } : answer;
     return Promise.resolve(new Response(JSON.stringify(asked), { status }));
   };
-  return { requests, board: createGithubBoard({ token: 'secret', repository: REPOSITORY, owner: 'JaysonGalante', projectNumber: 1, fetch }) };
+  return {
+    requests,
+    board: createGithubBoard({ token: 'secret', repository: REPOSITORY, owner: 'JaysonGalante', projectNumber: 1, fetch }),
+  };
 }
 
 function projectAnswer(project: unknown = PROJECT) {
