@@ -21,17 +21,18 @@
 
 ## Which doc for which task
 
-| Task                                                  | Read                                                                                                                                                                                      |
-| ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Move a screen to Vue, or add one                      | [Add a screen](workflows/add-a-screen.md), then [Data from the main process](window/data-from-main-process.md), [Design system](window/design-system.md) and [Islands](window/islands.md) |
-| Read or change data of the main process in the window | [Data from the main process](window/data-from-main-process.md)                                                                                                                            |
-| Draw a button, a field, a dialog or a menu            | [Design system](window/design-system.md)                                                                                                                                                  |
-| Show a terminal or Markdown                           | [Widgets](window/widgets.md)                                                                                                                                                              |
-| Add or change a text of the app                       | [Add a wording](workflows/add-a-wording.md)                                                                                                                                               |
-| Add a call between the main process and the window    | [One contract](architecture.md#one-contract), [Imports by alias](architecture.md#imports-by-alias) and [Data from the main process](window/data-from-main-process.md#pieces)              |
-| Change a skill that devaim ships                      | [Skills of devaim](skills.md)                                                                                                                                                             |
-| Push, open a pull request, or release                 | [Git flow and releases](workflows/git-flow-and-releases.md)                                                                                                                               |
-| Write a test                                          | [Tests](testing.md)                                                                                                                                                                       |
+| Task                                                      | Read                                                                                                                                                                                      |
+| --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Move a screen to Vue, or add one                          | [Add a screen](workflows/add-a-screen.md), then [Data from the main process](window/data-from-main-process.md), [Design system](window/design-system.md) and [Islands](window/islands.md) |
+| Read or change data of the main process in the window     | [Data from the main process](window/data-from-main-process.md)                                                                                                                            |
+| Draw a button, a field, a dialog or a menu                | [Design system](window/design-system.md)                                                                                                                                                  |
+| Show a terminal or Markdown                               | [Widgets](window/widgets.md)                                                                                                                                                              |
+| Add or change a text of the app                           | [Add a wording](workflows/add-a-wording.md)                                                                                                                                               |
+| Add a call between the main process and the window        | [One contract](architecture.md#one-contract), [Imports by alias](architecture.md#imports-by-alias) and [Data from the main process](window/data-from-main-process.md#pieces)              |
+| Change a skill that devaim ships                          | [Skills of devaim](skills.md)                                                                                                                                                             |
+| Push, open a pull request, or release                     | [Git flow and releases](workflows/git-flow-and-releases.md)                                                                                                                               |
+| Write a test                                              | [Tests](testing.md)                                                                                                                                                                       |
+| Change the docs site, or the markers of a help screenshot | [The docs site](../site/README.md)                                                                                                                                                        |
 
 ## What exists
 

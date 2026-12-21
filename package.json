@@ -23,7 +23,8 @@
     "build:icon": "electron scripts/build-icon.mjs",
     "dist": "npm run build && electron-builder --mac dmg --arm64",
     "test:e2e:packaged": "npm run dist && DEVAIM_E2E_EXECUTABLE=release/mac-arm64/devaim.app/Contents/MacOS/devaim node --test --test-concurrency=1 --test-timeout=120000 'test/e2e/**/*.e2e.test.ts'",
-    "wiki:build": "node scripts/build-wiki.ts",
+    "docs:dev": "npm --prefix site run dev",
+    "docs:build": "npm --prefix site run build",
     "review:functional": "node scripts/functional-review/run.ts",
     "prepare": "node scripts/install-git-hooks.mjs",
     "dist:linux": "npm run build && electron-builder --linux AppImage deb --x64"

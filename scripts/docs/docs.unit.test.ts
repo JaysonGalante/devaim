@@ -25,8 +25,8 @@ const AGENTS_WORD_BUDGET = 500;
 const OPENING_LINES = 30;
 const WEB_ADDRESS = /^[a-z][a-z\d+.-]*:/i;
 // A relative link that climbs out of the repository goes to one of its pages on GitHub, such as its latest release.
-const GITHUB_PAGE = /^\.\.\/\.\.\/(?:releases|issues|pulls|actions|wiki)(?:\/|$)/;
-// A page of the help, which the app and the wiki show apart from the rest of the repository.
+const GITHUB_PAGE = /^\.\.\/\.\.\/(?:releases|issues|pulls|actions)(?:\/|$)/;
+// A page of the help, which the app shows apart from the rest of the repository.
 const HELP_PAGE = /^docs\/help\/[^/]+\/[^/]+\.md$/i;
 const HELP_FOLDER = 'docs/help/';
 
@@ -118,8 +118,7 @@ function describeBrokenTarget(file: string, target: string): string | undefined 
   const resolved = targetPath === '' ? path.join(ROOT, file) : path.resolve(ROOT, path.dirname(file), targetPath);
   const rootPath = toRootPath(resolved);
   if (rootPath.startsWith('../')) return GITHUB_PAGE.test(rootPath) ? undefined : `${target}: outside the repository`;
-  if (HELP_PAGE.test(file) && !rootPath.startsWith(HELP_FOLDER))
-    return `${target}: outside the help, which the app and the wiki show alone`;
+  if (HELP_PAGE.test(file) && !rootPath.startsWith(HELP_FOLDER)) return `${target}: outside the help, which the app shows alone`;
   if (!isInRepository(rootPath)) return `${target}: no such file or folder in the repository`;
   if (anchor === undefined || !resolved.endsWith('.md')) return undefined;
   return listAnchors(fs.readFileSync(resolved, 'utf8')).includes(anchor) ? undefined : `${target}: no such anchor`;

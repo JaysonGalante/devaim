@@ -1,0 +1,88 @@
+name: Pages
+
+# Builds the docs site (site/) and publishes it on GitHub Pages, at https://jaysongalante.github.io/devaim/.
+# It publishes on each push to main that changes the site, once a day, and by hand.
+# A pull request builds the site without publishing it, so a dead link fails before the merge.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'docs/**'
+      - 'site/**'
+      - 'ROADMAP.md'
+      - 'build/icon.*'
+      - 'src/shared/i18n/locales/**'
+      - 'scripts/docs/markdown.ts'
+      - 'test/support/it-param.ts'
+      - '.github/workflows/pages.yml'
+  pull_request:
+    paths:
+      - 'docs/**'
+      - 'site/**'
+      - 'ROADMAP.md'
+      - 'build/icon.*'
+      - 'src/shared/i18n/locales/**'
+      - 'scripts/docs/markdown.ts'
+      - 'test/support/it-param.ts'
+      - '.github/workflows/pages.yml'
+  schedule:
+    # Every day at 06:30 UTC, so Coming soon shows the issues as they are now.
+    - cron: '30 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: read
+
+concurrency:
+  group: pages-${{ github.event_name == 'pull_request' && github.ref || 'publish' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: site
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+      - run: npm ci
+      # Coming soon reads the issues of ROADMAP.md, and their status on the board with BOARD_TOKEN.
+      # A pull request publishes nothing: it gets no BOARD_TOKEN, and builds the page without the board.
+      # Any failure to read GitHub fails the build, and the site online stays as it was.
+      - name: Build the content
+        run: npm run content
+        env:
+          BOARD_TOKEN: ${{ github.event_name != 'pull_request' && secrets.BOARD_TOKEN || '' }}
+          GITHUB_TOKEN: ${{ github.token }}
+          SITE_WITHOUT_BOARD: ${{ github.event_name == 'pull_request' && '1' || '' }}
+      - run: npm run typecheck
+      - run: npm test
+      - run: npx vitepress build
+      - if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: site/.vitepress/dist
+
+  publish:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

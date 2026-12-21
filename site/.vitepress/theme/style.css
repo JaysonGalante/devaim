@@ -1,0 +1,447 @@
+/* devaim's colors on VitePress. The green is the brand of the logo, which #180 adds to the app as --brand.
+   It is #137a4f on light backgrounds (5.3:1 on white), and #4ac994 on dark ones (7.9:1 on the app's #1e1f22).
+   Text in the light theme takes a darker green, #0e6a43: it stays over 4.5:1 on the grey of inline code in tables.
+   The dark theme takes the surfaces of the app, from src/renderer/shared/ui/themes.scss. */
+:root {
+  --vp-c-brand-1: #0e6a43;
+  --vp-c-brand-2: #0b5737;
+  --vp-c-brand-3: #137a4f;
+  --vp-c-brand-soft: rgba(19, 122, 79, 0.12);
+  --vp-button-brand-text: #fff;
+  --vp-button-brand-hover-text: #fff;
+  --vp-button-brand-active-text: #fff;
+  --vp-home-hero-name-color: #137a4f;
+  --devaim-marker: #4ac994;
+  --devaim-marker-ink: #18191d;
+}
+
+.dark {
+  --vp-c-bg: #1e1f22;
+  --vp-c-bg-alt: #18191b;
+  --vp-c-bg-elv: #26282c;
+  --vp-c-bg-soft: #26282c;
+  --vp-c-divider: #35373c;
+  --vp-c-border: #4a4d54;
+  --vp-c-gutter: #18191b;
+  --vp-c-text-1: #dfe1e5;
+  --vp-c-text-2: #9da1a9;
+  --vp-c-brand-1: #4ac994;
+  --vp-c-brand-2: #6dd6aa;
+  --vp-c-brand-3: #4ac994;
+  --vp-c-brand-soft: rgba(74, 201, 148, 0.16);
+  --vp-button-brand-text: #18191d;
+  --vp-button-brand-hover-text: #18191d;
+  --vp-button-brand-active-text: #18191d;
+  --vp-home-hero-name-color: #4ac994;
+}
+
+:focus-visible {
+  outline: 2px solid var(--vp-c-brand-1);
+  outline-offset: 2px;
+}
+
+/* From 768 px, the nav bar replaces the menu button. Just above, the French nav needs narrower links to fit. */
+@media (min-width: 768px) and (max-width: 840px) {
+  .VPNavBarMenuLink {
+    padding: 0 8px !important;
+  }
+}
+
+/* The language of a code block: VitePress draws it at 2.9:1. */
+.vp-doc [class*='language-'] > span.lang {
+  color: var(--vp-c-text-2);
+}
+
+/* The home. The dots of the kinds of project take the colors of the app, from themes.scss. */
+.project-type--bug {
+  fill: #c0222b;
+}
+.project-type--dri {
+  fill: #8250df;
+}
+.project-type--feature {
+  fill: #0f7b6c;
+}
+.project-type--free {
+  fill: #b35900;
+}
+.dark .project-type--bug {
+  fill: #ec6a62;
+}
+.dark .project-type--dri {
+  fill: #b58cf5;
+}
+.dark .project-type--feature {
+  fill: #3fb9a7;
+}
+.dark .project-type--free {
+  fill: #e39b5a;
+}
+
+.VPHero .image-src {
+  max-width: 200px;
+  max-height: 200px;
+}
+
+.home-showcase {
+  margin: 48px auto 0;
+  max-width: 1152px;
+  padding: 0 24px;
+}
+
+.home-showcase h2 {
+  border-top: 0;
+}
+
+/* An image of the docs: zoom, markers and notes */
+.doc-image {
+  display: block;
+  margin: 16px 0;
+  container-type: inline-size;
+}
+
+.doc-image__frame {
+  display: block;
+  position: relative;
+}
+
+.doc-image__zoom {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 8px;
+  overflow: hidden;
+  cursor: zoom-in;
+  background: none;
+}
+
+.doc-image__zoom img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.doc-image__marker {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  z-index: 1;
+}
+
+/* The marker whose note is open comes above the others: no number covers its note (WCAG 1.4.13). */
+.doc-image__marker--open {
+  z-index: 2;
+}
+
+.doc-image__number {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  background: var(--devaim-marker);
+  color: var(--devaim-marker-ink);
+  font: 700 12px / 1 var(--vp-font-family-base);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+  cursor: help;
+}
+
+.doc-image__number:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 7px #18191d;
+}
+
+/* The padding of the tip joins the note to its number, so the pointer can move onto the note (WCAG 1.4.13). */
+.doc-image__tip {
+  position: absolute;
+  top: 50%;
+  left: 100%;
+  transform: translateY(-50%);
+  padding-left: 8px;
+  width: max-content;
+  max-width: 45cqw;
+}
+
+.doc-image__tip--left {
+  left: auto;
+  right: 100%;
+  padding-left: 0;
+  padding-right: 8px;
+}
+
+.doc-image__bubble {
+  display: block;
+  padding: 8px 12px;
+  border: 1px solid var(--vp-c-border);
+  border-radius: 8px;
+  background: var(--vp-c-bg-elv);
+  color: var(--vp-c-text-1);
+  font-size: 14px;
+  line-height: 1.45;
+  box-shadow: var(--vp-shadow-3);
+}
+
+/* Under 600 px, the markers would cover each other (WCAG 2.5.8): the list under the image holds the notes. */
+@container (max-width: 600px) {
+  .doc-image__marker {
+    display: none;
+  }
+}
+
+.doc-image__notes {
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.doc-image__note {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  line-height: 1.5;
+}
+
+.doc-image__note-number {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--devaim-marker);
+  color: var(--devaim-marker-ink);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.doc-image__dialog {
+  max-width: min(96vw, 2000px);
+  max-height: 96vh;
+  padding: 0;
+  border: 1px solid var(--vp-c-border);
+  border-radius: 10px;
+  background: var(--vp-c-bg);
+  overflow: auto;
+}
+
+.doc-image__dialog::backdrop {
+  background: rgba(0, 0, 0, 0.7);
+}
+
+.doc-image__dialog img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+.doc-image__close {
+  position: sticky;
+  top: 0;
+  display: flex;
+  justify-content: flex-end;
+  padding: 8px;
+  background: var(--vp-c-bg);
+}
+
+.doc-image__close button {
+  padding: 4px 12px;
+  border: 1px solid var(--vp-c-border);
+  border-radius: 6px;
+  color: var(--vp-c-text-1);
+}
+
+.doc-image__close kbd {
+  margin-left: 6px;
+  font-size: 12px;
+  color: var(--vp-c-text-2);
+}
+
+/* A folder tree of the docs, with its links */
+.devaim-tree a {
+  color: var(--vp-c-brand-1);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* A Mermaid diagram */
+.mermaid-diagram {
+  margin: 16px 0;
+}
+
+.mermaid-diagram__drawing {
+  overflow-x: auto;
+}
+
+.mermaid-diagram__drawing svg {
+  height: auto;
+}
+
+.mermaid-diagram__drawing a {
+  cursor: pointer;
+}
+
+.mermaid-diagram__failure {
+  color: var(--vp-c-danger-1);
+}
+
+/* Coming soon */
+.coming-soon__read-at,
+.coming-soon__count {
+  color: var(--vp-c-text-2);
+  font-size: 14px;
+}
+
+.coming-soon__filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 32px;
+  align-items: center;
+  margin: 24px 0 8px;
+  padding: 16px;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 10px;
+  background: var(--vp-c-bg-soft);
+}
+
+.coming-soon__phases {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.coming-soon__phases legend {
+  float: left;
+  margin-right: 12px;
+  font-weight: 600;
+}
+
+.coming-soon__filters label {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  min-height: 24px;
+}
+
+.coming-soon__label-filter {
+  font-weight: 600;
+}
+
+.coming-soon__label-filter select {
+  margin-left: 6px;
+  padding: 4px 28px 4px 10px;
+  border: 1px solid var(--vp-c-border);
+  border-radius: 6px;
+  background: var(--vp-c-bg);
+  color: var(--vp-c-text-1);
+  font-weight: 400;
+  appearance: auto;
+}
+
+.vp-doc .coming-soon__cards {
+  display: grid;
+  gap: 16px;
+  padding: 0;
+  list-style: none;
+}
+
+.vp-doc .coming-soon__card {
+  margin: 0;
+  padding: 16px 20px;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 10px;
+  background: var(--vp-c-bg-soft);
+}
+
+.coming-soon__card h3 {
+  margin: 0 0 8px;
+}
+
+.vp-doc .coming-soon__issues {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.vp-doc .coming-soon__issues li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: baseline;
+  margin: 4px 0;
+}
+
+.coming-soon__number {
+  font-weight: 600;
+}
+
+.coming-soon__title {
+  flex: 1 1 280px;
+}
+
+.coming-soon__tags {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.coming-soon__status,
+.coming-soon__label {
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  line-height: 22px;
+  white-space: nowrap;
+}
+
+.coming-soon__label {
+  border: 1px solid var(--vp-c-divider);
+  color: var(--vp-c-text-2);
+}
+
+.coming-soon__status--neutral {
+  background: var(--vp-c-default-soft);
+  color: var(--vp-c-text-1);
+}
+
+.coming-soon__status--tip {
+  background: var(--vp-c-tip-soft);
+  color: var(--vp-c-tip-1);
+}
+
+.coming-soon__status--info {
+  background: var(--vp-c-indigo-soft);
+  color: var(--vp-c-indigo-1);
+}
+
+.coming-soon__status--warning {
+  background: var(--vp-c-warning-soft);
+  color: var(--vp-c-warning-1);
+}
+
+.vp-doc .coming-soon__idea {
+  margin: 8px 0 0;
+  color: var(--vp-c-text-2);
+  font-size: 14px;
+}
+
+.coming-soon__images {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.coming-soon__images .doc-image {
+  margin: 0;
+}
+
+.coming-soon__images .doc-image__zoom img {
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  object-position: top left;
+}

@@ -18,6 +18,8 @@ devaim finishes its foundation first. Then it makes the loop from ticket to pull
 
 ```mermaid
 flowchart LR
+    accTitle: The three phases of the roadmap
+    accDescr: Now, the foundation, comes first. Next, the smarter loop, starts once #133 and #136 are done. Later, more agents, starts once #154 and #180 ship.
     now["<b>Now: Foundation</b><br/>Make it fast and correct"]
     gate1{"#133 and #136<br/>done"}
     next["<b>Next: Smarter loop</b><br/>Close the loop from ticket to PR"]

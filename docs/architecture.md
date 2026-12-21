@@ -25,6 +25,39 @@ import { type DevaimApi, pickDevaimMethods } from '#shared/contract';
 import { type DevaimApi } from '#shared/contract/devaim-api.ts';
 ```
 
+## How the parts talk
+
+The window runs sandboxed, without Node. It calls the main process only through the preload, as `window.devaim`. The contract types each call on both sides. On the [docs site](https://jaysongalante.github.io/devaim/technical/architecture), each box links to its folder.
+
+```mermaid
+flowchart TB
+    accTitle: How the parts of devaim talk
+    accDescr: The window calls window.devaim, which the preload sends over IPC to the main process. There, interface/ runs the use case of a context, which reaches the outside tools through its ports and the integrations. The contract types the window, the preload and the main process.
+    window["Window<br/>src/renderer"]
+    preload["Preload<br/>src/preload"]
+    subgraph main["Main process: src/main"]
+        interface["interface/<br/>one handler per call"]
+        contexts["Contexts<br/>domain, application, infrastructure"]
+        integrations["integrations/<br/>clients of the outside tools"]
+    end
+    contract["Contract<br/>src/shared/contract"]
+    tools["Outside tools and services"]
+    window -- "window.devaim" --> preload
+    preload -- "IPC" --> interface
+    interface --> contexts
+    contexts -- "ports" --> integrations
+    integrations --> tools
+    contract -. "types" .-> window
+    contract -. "types" .-> preload
+    contract -. "types" .-> interface
+    click window "https://github.com/JaysonGalante/devaim/tree/main/src/renderer" "src/renderer on GitHub"
+    click preload "https://github.com/JaysonGalante/devaim/tree/main/src/preload" "src/preload on GitHub"
+    click interface "https://github.com/JaysonGalante/devaim/tree/main/src/main/interface" "src/main/interface on GitHub"
+    click contexts "https://github.com/JaysonGalante/devaim/tree/main/src/main" "src/main on GitHub"
+    click integrations "https://github.com/JaysonGalante/devaim/tree/main/src/main/integrations" "src/main/integrations on GitHub"
+    click contract "https://github.com/JaysonGalante/devaim/tree/main/src/shared/contract" "src/shared/contract on GitHub"
+```
+
 ## Folders
 
 devaim is an Electron app in TypeScript, organized by domain.
@@ -43,7 +76,8 @@ src/
       domain/          pure rules, no I/O
       application/     use cases and the ports they need
       infrastructure/  the adapters of the ports: files, keychain, pty
-    integrations/      clients of the outside tools: gh, git, opencode, Trello, Confluence, Figma, Ollama
+    integrations/      clients of the outside tools: gh, git, opencode, Claude Code, Google Cloud, OpenRouter,
+                       Trello, Confluence, Figma, Ollama
     interface/         maps each IPC call to its use case
     composition-root.ts
   preload/             exposes the contract to the window, generated from its method lists

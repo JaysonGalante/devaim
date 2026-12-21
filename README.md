@@ -67,13 +67,16 @@ npm run format       # Prettier
 npm run docs:images  # recaptures the help screenshots, in English and French
 npm run dist         # builds the DMG in release/
 npm run dist:linux   # builds the AppImage and the .deb in release/ (on Linux)
-npm run wiki:build -- <wiki clone>  # writes the help pages as wiki pages
+npm ci --prefix site # installs the tools of the docs site, once
+npm run docs:dev     # serves the docs site on your machine, from docs/ and ROADMAP.md
+npm run docs:build   # builds the docs site into site/.vitepress/dist
 ```
 
 The end-to-end tests and the screenshots run the app against a demo repository, fake `gh` and `opencode` executables and a local fake of Trello, Confluence and Figma. They use a temporary home folder, so they never read your accounts or send data anywhere.
 
 ## Documentation
 
+- [The docs site](https://jaysongalante.github.io/devaim/): the user guide in English and French, the docs below, and the features coming soon. It is built from these files.
 - [docs/](docs/index.md): the architecture, the coding guidelines, the tests, the docs of the window, and the steps to add a screen, add a wording or release. Start from its map.
 - [AGENTS.md](AGENTS.md): what a coding agent reads first. OpenCode and Claude Code load it in every session.
 - [ROADMAP.md](ROADMAP.md): what devaim builds next, in three phases.

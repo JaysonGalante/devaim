@@ -1,0 +1,536 @@
+// Checks the built site in Chromium: the markers, the zoom, the languages, the links, the search and Coming soon.
+// It also runs axe-core (WCAG 2.2 A and AA) on the main pages, in the light and dark themes.
+// CI does not run it (user decision, #237). Run it by hand whenever you change the theme, a component or the build of the content.
+// Usage, in site/: npm run build, then npm run check:browser [-- --only <areas>].
+import { type ChildProcess, spawn } from 'node:child_process';
+import path from 'node:path';
+import { type Page, chromium } from 'playwright';
+import { ANNOTATIONS, toNoteText } from '../annotations.ts';
+import { SITE_ROOT } from './paths.ts';
+import { SITE_BASE } from './repository.ts';
+
+const PORT = 4599;
+const BASE = `http://localhost:${String(PORT)}${SITE_BASE}`;
+const AXE = path.join(SITE_ROOT, 'node_modules', 'axe-core', 'axe.min.js');
+const AXE_PAGES = [
+  '',
+  'fr/',
+  'guide/getting-started',
+  'fr/guide/bug-investigation',
+  'technical/architecture',
+  'technical/window/islands',
+  'roadmap',
+  'coming-soon',
+];
+
+interface AxeResult {
+  violations: { id: string; help: string; nodes: { target: string[] }[] }[];
+}
+
+const results: { name: string; ok: boolean; detail: string }[] = [];
+const check = (name: string, ok: boolean, detail = '') => results.push({ name, ok, detail });
+
+async function startPreview(): Promise<ChildProcess> {
+  // Another preview on the port would serve another build, and the checks would pass on it.
+  const isTaken = await fetch(BASE).then(
+    () => true,
+    () => false,
+  );
+  if (isTaken) throw new Error(`Something already answers on ${BASE}: another check of the site runs. Wait for it.`);
+  const preview = spawn(
+    process.execPath,
+    [path.join(SITE_ROOT, 'node_modules', 'vitepress', 'bin', 'vitepress.js'), 'preview', '--port', String(PORT)],
+    {
+      cwd: SITE_ROOT,
+      stdio: 'ignore',
+    },
+  );
+  for (let attempt = 0; attempt < 60; attempt += 1) {
+    const isUp = await fetch(BASE).then(
+      (response) => response.ok,
+      () => false,
+    );
+    if (isUp) return preview;
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  preview.kill();
+  throw new Error(`The preview did not answer on ${BASE}: run npm run build first.`);
+}
+
+async function checkMarkersAndZoom(page: Page): Promise<void> {
+  await page.goto(`${BASE}guide/getting-started`, { waitUntil: 'networkidle' });
+  const marker = page.locator('.doc-image__number').first();
+  await marker.focus();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  check('Tab reaches a marker', await marker.evaluate((element) => element === document.activeElement));
+  const tip = page.locator('.doc-image__marker').first().locator('.doc-image__tip');
+  check('its note shows on focus', await tip.isVisible());
+  await page.keyboard.press('Escape');
+  check('Esc hides the note', !(await tip.isVisible()));
+  await marker.blur();
+  await page.locator('.doc-image__marker').nth(1).hover();
+  check('a note shows on hover', await page.locator('.doc-image__marker').nth(1).locator('.doc-image__tip').isVisible());
+  const describedBy = (await marker.getAttribute('aria-describedby')) ?? '';
+  check('a marker is described by its note in the list', (await page.locator(`[id="${describedBy}"]`).count()) === 1, describedBy);
+  const screenshot = page.locator('.doc-image__zoom img').first();
+  await screenshot.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(500);
+  check(
+    'the screenshots of the help load',
+    await screenshot.evaluate((element: HTMLImageElement) => element.complete && element.naturalWidth > 0),
+  );
+  await checkNotes(page);
+  const zoom = page.locator('.doc-image__zoom').first();
+  await zoom.click();
+  check('the zoom has a name', ((await page.locator('dialog.doc-image__dialog[open]').getAttribute('aria-label')) ?? '') !== '');
+  check('a click on an image opens the zoom', (await page.locator('dialog.doc-image__dialog[open]').count()) === 1);
+  await page.keyboard.press('Escape');
+  check('Esc closes the zoom', (await page.locator('dialog.doc-image__dialog[open]').count()) === 0);
+  check('the focus goes back to the image', await zoom.evaluate((element) => element === document.activeElement));
+}
+
+// WCAG 1.4.13: a note stays while the pointer moves onto it, and Esc closes it from anywhere.
+// A hover elsewhere does not take away the note of the focused marker. A click or a tap opens a note.
+// No number covers an open note: each point of the note is the note itself (WCAG 1.4.13, hoverable).
+async function checkNotesUncovered(page: Page): Promise<void> {
+  const covered: string[] = [];
+  for (const path of ['guide/getting-started', 'guide/dri-project', 'guide/feature-implementation']) {
+    await page.goto(BASE + path, { waitUntil: 'networkidle' });
+    const numbers = page.locator('.doc-image__number');
+    for (let index = 0; index < (await numbers.count()); index += 1) {
+      await numbers.nth(index).scrollIntoViewIfNeeded();
+      // A pointer left over a marker would show that marker's note instead.
+      await page.mouse.move(0, 0);
+      await numbers.nth(index).focus();
+      const hits = await page.locator('.doc-image__bubble:visible').evaluate((bubble) => {
+        // Only a point inside the window can be tested.
+        bubble.scrollIntoView({ block: 'nearest' });
+        const box = bubble.getBoundingClientRect();
+        let count = 0;
+        for (let x = box.left + 2; x < box.right - 2; x += 4) {
+          for (let y = box.top + 2; y < box.bottom - 2; y += 4) {
+            if (!bubble.contains(document.elementFromPoint(x, y))) count += 1;
+          }
+        }
+        return count;
+      });
+      if (hits > 0) covered.push(`${path} ${String(index + 1)}`);
+    }
+  }
+  check('no number covers an open note', covered.length === 0, covered.join(', '));
+}
+
+async function checkNotes(page: Page): Promise<void> {
+  const markers = page
+    .locator('.doc-image', { has: page.locator('.doc-image__marker') })
+    .first()
+    .locator('.doc-image__marker');
+  const tipOf = (index: number) => markers.nth(index).locator('.doc-image__tip');
+  await page.locator('h1').first().click();
+  await markers.nth(0).locator('button').hover();
+  const bubble = await tipOf(0).locator('.doc-image__bubble').boundingBox();
+  const start = await markers.nth(0).locator('button').boundingBox();
+  if (bubble && start) {
+    // 2 px at a time, so the pointer crosses any gap between the number and its note.
+    const distance = Math.hypot(
+      bubble.x + bubble.width / 2 - (start.x + start.width / 2),
+      bubble.y + bubble.height / 2 - (start.y + start.height / 2),
+    );
+    await page.mouse.move(bubble.x + bubble.width / 2, bubble.y + bubble.height / 2, { steps: Math.ceil(distance / 2) });
+  }
+  check('a note stays while the pointer moves onto it', await tipOf(0).isVisible());
+  await page.keyboard.press('Escape');
+  check('Esc closes a note opened by hover, with the focus elsewhere', !(await tipOf(0).isVisible()));
+  await page.mouse.move(0, 0);
+  await markers.nth(0).locator('button').focus();
+  await markers.nth(2).locator('button').hover();
+  await page.mouse.move(0, 0);
+  check('the note of the focused marker comes back after a hover elsewhere', await tipOf(0).isVisible());
+  await page.locator('h1').first().click();
+  await markers.nth(1).locator('button').click();
+  await page.mouse.move(0, 0);
+  check('a click opens a note, which stays when the pointer leaves', await tipOf(1).isVisible());
+  await markers.nth(1).locator('button').click();
+  await page.mouse.move(0, 0);
+  check('a second click keeps the note open', await tipOf(1).isVisible());
+  await page.keyboard.press('Tab');
+  await page.mouse.move(0, 0);
+  check('Tab after a click shows the note of the focused marker', (await tipOf(2).isVisible()) && !(await tipOf(1).isVisible()));
+  await markers.nth(3).locator('button').hover();
+  await page.keyboard.press('Escape');
+  await page.mouse.move(0, 0);
+  check('after Esc, a pointer that leaves brings no note back', (await page.locator('.doc-image__tip:visible').count()) === 0);
+  check('a note is hidden from screen readers, which read the list', (await tipOf(0).getAttribute('aria-hidden')) === 'true');
+  await page.locator('h1').first().click();
+  await page.keyboard.press('Tab');
+  for (
+    let step = 0;
+    step < 60 &&
+    !(await markers
+      .nth(0)
+      .locator('button')
+      .evaluate((element) => element === document.activeElement));
+    step += 1
+  ) {
+    await page.keyboard.press('Tab');
+  }
+  const ring = await markers
+    .nth(0)
+    .locator('button')
+    .evaluate((element) => getComputedStyle(element).outlineStyle);
+  check('a marker shows a focus ring', ring !== 'none', ring);
+}
+
+async function checkPages(page: Page): Promise<void> {
+  await page.goto(BASE, { waitUntil: 'networkidle' });
+  check('the home shows the markers of its screenshot', (await page.locator('.doc-image__number').count()) === 8);
+  const logo = page.locator('.VPNavBarTitle img').first();
+  check('the logo loads', await logo.evaluate((element: HTMLImageElement) => element.complete && element.naturalWidth > 0));
+  await page.goto(`${BASE}guide/`, { waitUntil: 'networkidle' });
+  check('the guide index lists the pages of the guide', (await page.locator('.vp-doc li a').count()) === 10);
+  await page.goto(`${BASE}fr/guide/getting-started`, { waitUntil: 'networkidle' });
+  const frenchNote = (await page.locator('.doc-image__note').first().textContent()) ?? '';
+  check(
+    'a French page lists the French notes',
+    frenchNote.includes(toNoteText(ANNOTATIONS['new-project']?.[0]?.note.fr ?? '-')),
+    frenchNote,
+  );
+  await page.goto(`${BASE}fr/guide/feature-implementation`, { waitUntil: 'networkidle' });
+  const place = await page
+    .locator('.doc-image', { has: page.locator('img[src*="/review.png"]') })
+    .locator('.doc-image__marker')
+    .nth(2)
+    .getAttribute('style');
+  check('a French screenshot takes the French place of a marker', (place ?? '').replace(/\s/g, '').includes('top:23.8%'), place ?? '');
+  const frenchMarker = page
+    .locator('.doc-image', { has: page.locator('img[src*="/review.png"]') })
+    .locator('.doc-image__marker')
+    .first();
+  await frenchMarker.locator('button').focus();
+  const frenchBubble = (await frenchMarker.locator('.doc-image__bubble').textContent()) ?? '';
+  check('a French note shows in French', frenchBubble === toNoteText(ANNOTATIONS['review']?.[0]?.note.fr ?? '-'), frenchBubble);
+  const boldName = (await frenchMarker.locator('.doc-image__bubble strong').first().textContent()) ?? '';
+  check('a note shows the name of a button in bold', boldName === 'Paramètres', boldName);
+  const listName =
+    (await page
+      .locator('.doc-image', { has: page.locator('img[src*="/review.png"]') })
+      .locator('.doc-image__note strong')
+      .first()
+      .textContent()) ?? '';
+  check('the list under the image shows the names in bold too', listName === 'Paramètres', listName);
+  await page.setViewportSize({ width: 800, height: 900 });
+  await page.goto(`${BASE}guide/getting-started`, { waitUntil: 'networkidle' });
+  const outside: string[] = [];
+  const numbers = page.locator('.doc-image__number');
+  for (let index = 0; index < (await numbers.count()); index += 1) {
+    await numbers.nth(index).focus();
+    const box = await page.locator('.doc-image__bubble:visible').boundingBox();
+    if (!box || box.x < 0 || box.x + box.width > 800) outside.push(String(index + 1));
+  }
+  check('every note stays inside a window of 800 px', outside.length === 0, `markers ${outside.join(', ')}`);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${BASE}guide/getting-started`, { waitUntil: 'networkidle' });
+  check(
+    'a narrow screen hides the markers and keeps the list',
+    !(await page.locator('.doc-image__marker').first().isVisible()) && (await page.locator('.doc-image__note').first().isVisible()),
+  );
+  const width = await page.evaluate(() => document.documentElement.scrollWidth);
+  check('a narrow page does not scroll sideways', width <= 390, `${String(width)} px`);
+  await page.setViewportSize({ width: 320, height: 800 });
+  const smallest: string[] = [];
+  for (const path of ['coming-soon', 'guide/getting-started', 'technical/architecture', 'fr/']) {
+    await page.goto(BASE + path, { waitUntil: 'networkidle' });
+    const pageWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+    if (pageWidth > 320) smallest.push(`${path}: ${String(pageWidth)} px`);
+  }
+  check('no page scrolls sideways at 320 px (WCAG 1.4.10)', smallest.length === 0, smallest.join(', '));
+  await page.setViewportSize({ width: 1440, height: 900 });
+}
+
+// WCAG 2.5.8: markers are 24 px apart at least. Under 600 px of image, only the list shows.
+async function checkMarkerSpacing(page: Page): Promise<void> {
+  const problems: string[] = [];
+  for (const width of [1440, 1280, 1152, 1024, 960, 900, 800, 720, 640, 600, 560, 480]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(`${BASE}guide/feature-implementation`, { waitUntil: 'networkidle' });
+    const images = await page.locator('.doc-image', { has: page.locator('.doc-image__marker') }).evaluateAll((elements) =>
+      elements.map((element) => {
+        const imageWidth = element.getBoundingClientRect().width;
+        const markers = [...element.querySelectorAll('.doc-image__marker')].filter((marker) => getComputedStyle(marker).display !== 'none');
+        const centres = markers.map((marker) => {
+          const box = marker.getBoundingClientRect();
+          return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+        });
+        let closest = Infinity;
+        for (const [index, first] of centres.entries()) {
+          for (const second of centres.slice(index + 1)) closest = Math.min(closest, Math.hypot(first.x - second.x, first.y - second.y));
+        }
+        return { imageWidth, shown: markers.length, closest };
+      }),
+    );
+    for (const { imageWidth, shown, closest } of images) {
+      if (imageWidth < 600 && shown > 0) problems.push(`${String(width)} px: markers on an image of ${imageWidth.toFixed(0)} px`);
+      if (shown > 1 && closest < 24) problems.push(`${String(width)} px: markers ${closest.toFixed(1)} px apart`);
+    }
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  check('markers stay 24 px apart, and hide under 600 px of image', problems.length === 0, problems.slice(0, 3).join('; '));
+}
+
+// The nav bar fits from 768 px, where it replaces the menu button, in both languages.
+async function checkNavWidth(page: Page): Promise<void> {
+  const wide: string[] = [];
+  for (const path of ['guide/projects', 'fr/guide/projects']) {
+    for (let width = 768; width <= 960; width += 16) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto(BASE + path, { waitUntil: 'networkidle' });
+      const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+      if (scrollWidth > width) wide.push(`${path} at ${String(width)} px: ${String(scrollWidth)} px`);
+    }
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  check('no page scrolls sideways from 768 to 960 px', wide.length === 0, wide.slice(0, 3).join('; '));
+}
+
+// The dots of the kinds of project take the colors of the app in each theme.
+async function checkHomeColors(page: Page): Promise<void> {
+  const fills: string[] = [];
+  for (const theme of ['light', 'dark']) {
+    await page.goto(BASE, { waitUntil: 'networkidle' });
+    await page.evaluate((value) => {
+      localStorage.setItem('vitepress-theme-appearance', value);
+    }, theme);
+    await page.reload({ waitUntil: 'networkidle' });
+    fills.push(
+      await page
+        .locator('.project-type--bug')
+        .first()
+        .evaluate((dot) => getComputedStyle(dot).fill),
+    );
+  }
+  await page.evaluate(() => {
+    localStorage.removeItem('vitepress-theme-appearance');
+  });
+  check('the dots of the home follow the theme', fills[0] === 'rgb(192, 34, 43)' && fills[1] === 'rgb(236, 106, 98)', fills.join(' / '));
+}
+
+async function checkDiagram(page: Page): Promise<void> {
+  const measureText = async (path: string) => {
+    await page.goto(BASE + path, { waitUntil: 'networkidle' });
+    await page.waitForTimeout(800);
+    return page
+      .locator('.mermaid-diagram svg')
+      .first()
+      .evaluate((svg: SVGSVGElement) => {
+        const scale = svg.getBoundingClientRect().width / svg.viewBox.baseVal.width;
+        const label = svg.querySelector('.nodeLabel') ?? svg.querySelector('text');
+        return label ? Number.parseFloat(getComputedStyle(label).fontSize) * scale : 0;
+      });
+  };
+  // The roadmap's diagram is wider than the page: it must scroll, not shrink.
+  const roadmapText = await measureText('roadmap');
+  check('the text of a wide diagram stays readable: 12 px or more', roadmapText >= 12, `${roadmapText.toFixed(1)} px`);
+  const area = page.locator('.mermaid-diagram__drawing').first();
+  const areaName = (await area.getAttribute('aria-label')) ?? '';
+  check(
+    'a wide diagram scrolls in a named area that the keyboard reaches',
+    (await area.getAttribute('tabindex')) === '0' && (await area.getAttribute('role')) === 'region' && areaName !== '',
+    areaName,
+  );
+  const textHeight = await measureText('technical/architecture');
+  const drawing = page.locator('.mermaid-diagram svg').first();
+  check('the text of a diagram is readable: 12 px or more', textHeight >= 12, `${textHeight.toFixed(1)} px`);
+  check(
+    'a diagram that fits adds no tab stop',
+    (await page.locator('.mermaid-diagram__drawing').first().getAttribute('tabindex')) === null,
+  );
+  const linkName = (await drawing.locator('a').first().getAttribute('aria-label')) ?? '';
+  check('a box link is named by its lines', linkName.includes(', '), linkName);
+  const before = await drawing.getAttribute('id');
+  await page.locator('.VPNavBarAppearance .VPSwitchAppearance').click();
+  await page.waitForTimeout(1500);
+  const after = await page.locator('.mermaid-diagram svg').first().getAttribute('id');
+  check('a theme switch draws the diagram again', before !== after, `${before ?? ''} → ${after ?? ''}`);
+  await page.locator('.VPNavBarAppearance .VPSwitchAppearance').click();
+}
+
+async function checkLanguages(page: Page): Promise<void> {
+  const switchTo = async (label: string) => {
+    await page.locator('.VPNavBarTranslations button').hover();
+    await page.locator('.VPNavBarTranslations a', { hasText: label }).click();
+    await page.waitForLoadState('networkidle');
+    await page.waitForTimeout(400);
+  };
+  await page.goto(`${BASE}guide/projects`, { waitUntil: 'networkidle' });
+  await switchTo('Français');
+  check('the language switch keeps the page of the guide', page.url().endsWith(`${SITE_BASE}fr/guide/projects`), page.url());
+  await switchTo('English');
+  check('and back', page.url().endsWith(`${SITE_BASE}guide/projects`), page.url());
+  await page.goto(`${BASE}technical/architecture`, { waitUntil: 'networkidle' });
+  await switchTo('Français');
+  check('an English-only page switches to the French home', page.url().endsWith(`${SITE_BASE}fr/`), page.url());
+}
+
+async function checkLinks(page: Page): Promise<void> {
+  await page.goto(`${BASE}technical/`, { waitUntil: 'networkidle' });
+  const hrefs = await page.locator('.vp-doc a').evaluateAll((links) => links.map((link) => link.getAttribute('href') ?? ''));
+  check('a link to a doc opens its page on the site', hrefs.includes(`${SITE_BASE}technical/architecture`));
+  check('a link to AGENTS.md opens it on GitHub', hrefs.includes('https://github.com/JaysonGalante/devaim/blob/main/AGENTS.md'));
+  check('the help index opens the guide index', hrefs.includes(`${SITE_BASE}guide/`));
+  await page.goto(`${BASE}technical/architecture`, { waitUntil: 'networkidle' });
+  await page.waitForTimeout(800);
+  const treeLinks = await page.locator('.devaim-tree a').count();
+  check('the folder tree links its folders', treeLinks > 10, `${String(treeLinks)} links`);
+  const boxLinks = await page
+    .locator('.mermaid-diagram svg a')
+    .evaluateAll((links) => links.map((link) => link.getAttribute('href') ?? link.getAttribute('xlink:href') ?? ''));
+  check(
+    'each box of the diagram links to its folder',
+    boxLinks.length === 6 && boxLinks.every((href) => href.startsWith('https://github.com/JaysonGalante/devaim/tree/main/src')),
+    `${String(boxLinks.length)} links`,
+  );
+  const edit = await page.locator('.VPDocFooter .edit-link a').getAttribute('href');
+  check(
+    'Edit this page opens the file of the repository',
+    edit === 'https://github.com/JaysonGalante/devaim/edit/main/docs/architecture.md',
+    edit ?? '',
+  );
+}
+
+async function checkSearch(page: Page): Promise<void> {
+  const search = async (path: string, words: string) => {
+    await page.goto(BASE + path, { waitUntil: 'networkidle' });
+    await page.keyboard.press('Control+k');
+    await page.locator('.VPLocalSearchBox input').fill(words);
+    await page.waitForTimeout(800);
+    return page.locator('.VPLocalSearchBox .result').evaluateAll((items) => items.map((item) => item.getAttribute('href') ?? ''));
+  };
+  await page.goto(`${BASE}fr/guide/troubleshooting`, { waitUntil: 'networkidle' });
+  check('a French heading keeps its accents in its anchor, as on GitHub', (await page.locator('h1[id="dépannage"]').count()) === 1);
+  const french = await search('fr/', 'Dépannage');
+  check(
+    'the search finds French pages',
+    french.some((href) => href.includes('/fr/guide/troubleshooting')),
+  );
+  const technical = await search('', 'composition root');
+  check(
+    'the search finds the technical docs',
+    technical.some((href) => href.includes('/technical/')),
+  );
+}
+
+async function checkComingSoon(page: Page): Promise<void> {
+  await page.goto(`${BASE}coming-soon`, { waitUntil: 'networkidle' });
+  const count = async () => Number(((await page.locator('.coming-soon__count').textContent()) ?? '').split(' ')[0]);
+  const all = await count();
+  await page.getByLabel('Later', { exact: true }).check();
+  const later = await count();
+  const headings = await page.locator('.coming-soon__phase h2').allTextContents();
+  check(
+    'the phase filter keeps Later only',
+    later > 0 && later < all && headings.every((text) => text.startsWith('Later')),
+    `${String(all)} → ${String(later)}`,
+  );
+  await page.getByLabel('All', { exact: true }).check();
+  await page.getByLabel('Only with mockups').check();
+  const withMockups = await count();
+  const cardsWithoutImages = await page.locator('.coming-soon__card:not(:has(.coming-soon__images))').count();
+  check(
+    '"Only with mockups" keeps the features with images',
+    withMockups > 0 && withMockups < all && cardsWithoutImages === 0,
+    `${String(withMockups)}`,
+  );
+  await page.getByLabel('Only with mockups').uncheck();
+  const options = await page.locator('.coming-soon__label-filter option').allTextContents();
+  check('the label filter lists no priority', options.length > 2 && !options.some((option) => /^P\d$/.test(option)), options.join(', '));
+  await page.locator('.coming-soon__label-filter select').selectOption('accessibility');
+  const accessibility = await count();
+  check('the label filter keeps one label', accessibility >= 1 && accessibility < all, `${String(accessibility)}`);
+  const statuses = await page.locator('.coming-soon__status').allTextContents();
+  check('each issue shows its board state', statuses.length > 0 && !statuses.includes('Open'), [...new Set(statuses)].join(', '));
+  await page.locator('.coming-soon__label-filter select').selectOption('all');
+  check('the count is a status message', (await page.locator('.coming-soon__count').getAttribute('role')) === 'status');
+  const iconsRow = page.locator('.coming-soon__card', { hasText: '#102' });
+  check('a feature lists all its issues', (await iconsRow.locator('.coming-soon__number').count()) === 3);
+  const image = page.locator('.coming-soon__images img').first();
+  await image.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(1500);
+  check('the images of an issue load', await image.evaluate((element: HTMLImageElement) => element.complete && element.naturalWidth > 0));
+}
+
+async function checkAccessibility(theme: 'light' | 'dark'): Promise<void> {
+  const browser = await chromium.launch();
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: theme });
+  await context.addInitScript((value) => {
+    localStorage.setItem('vitepress-theme-appearance', value);
+  }, theme);
+  const page = await context.newPage();
+  const violations = new Set<string>();
+  const run = async (state: string, path: string) => {
+    await page.addScriptTag({ path: AXE });
+    const result = (await page.evaluate(() =>
+      (window as unknown as { axe: { run(context: Document, options: object): Promise<unknown> } }).axe.run(document, {
+        runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'],
+      }),
+    )) as AxeResult;
+    for (const { id, nodes } of result.violations)
+      for (const node of nodes) violations.add(`${id} on ${path || '/'} (${state}): ${node.target.join(' ')}`);
+  };
+  for (const path of AXE_PAGES) {
+    await page.goto(BASE + path, { waitUntil: 'networkidle' });
+    await page.waitForTimeout(500);
+    await run('page', path);
+    if ((await page.locator('.doc-image__number').count()) > 0) {
+      await page.locator('.doc-image__number').first().focus();
+      await run('a note', path);
+      await page.keyboard.press('Escape');
+    }
+    if ((await page.locator('.doc-image__zoom').count()) > 0) {
+      await page.locator('.doc-image__zoom').first().click();
+      await page.waitForTimeout(300);
+      await run('the zoom', path);
+      await page.keyboard.press('Escape');
+    }
+  }
+  check(`axe-core finds no violation in the ${theme} theme`, violations.size === 0, [...violations].slice(0, 5).join('; '));
+  await browser.close();
+}
+
+// The checks by area. --only notes,diagrams runs only those areas: a planted mistake needs only the checks of its area.
+const AREAS: Record<string, ((page: Page) => Promise<void>)[]> = {
+  notes: [checkMarkersAndZoom, checkNotesUncovered, checkMarkerSpacing],
+  nav: [checkNavWidth, checkLanguages],
+  links: [checkLinks, checkSearch],
+  'coming-soon': [checkComingSoon],
+  pages: [checkPages, checkHomeColors],
+  diagrams: [checkDiagram],
+};
+const onlyIndex = process.argv.indexOf('--only');
+const chosen = onlyIndex === -1 ? [...Object.keys(AREAS), 'accessibility'] : (process.argv[onlyIndex + 1] ?? '').split(',');
+const unknown = chosen.filter((area) => area !== 'accessibility' && !(area in AREAS));
+if (unknown.length > 0)
+  throw new Error(`Unknown areas: ${unknown.join(', ')}. The areas: ${Object.keys(AREAS).join(', ')}, accessibility.`);
+
+const preview = await startPreview();
+try {
+  const browser = await chromium.launch();
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  for (const group of chosen.flatMap((area) => AREAS[area] ?? [])) {
+    // A group that throws fails, and the others still run.
+    await group(page).catch((error: unknown) => {
+      check(`${group.name} ran to its end`, false, error instanceof Error ? error.message.split('\n')[0] : String(error));
+    });
+  }
+  await browser.close();
+  if (chosen.includes('accessibility')) {
+    await checkAccessibility('light');
+    await checkAccessibility('dark');
+  }
+} finally {
+  preview.kill();
+}
+for (const { name, ok, detail } of results) console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail && !ok ? ` (${detail})` : ''}`);
+const failures = results.filter(({ ok }) => !ok).length;
+console.log(`${String(results.length - failures)} of ${String(results.length)} pass`);
+process.exitCode = failures === 0 ? 0 : 1;

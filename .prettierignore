@@ -2,3 +2,7 @@ out
 /release
 node_modules
 package-lock.json
+site/.content
+site/.generated
+site/.vitepress/cache
+site/.vitepress/dist

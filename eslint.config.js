@@ -162,6 +162,7 @@ export default tseslint.config(
       'src/types.d.ts',
       'src/architecture.unit.test.ts',
       'scripts/**',
+      'site/**',
       'test/**',
       ...LEGACY_RENDERER_FILES,
       '!src/renderer/*/index.ts',
