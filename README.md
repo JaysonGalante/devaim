@@ -76,6 +76,7 @@ The end-to-end tests and the screenshots run the app against a demo repository, 
 
 - [docs/](docs/index.md): the architecture, the coding guidelines, the tests, the docs of the window, and the steps to add a screen, add a wording or release. Start from its map.
 - [AGENTS.md](AGENTS.md): what a coding agent reads first. OpenCode and Claude Code load it in every session.
+- [ROADMAP.md](ROADMAP.md): what devaim builds next, in three phases.
 
 ## Security
 
