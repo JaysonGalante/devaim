@@ -47,20 +47,21 @@ This phase finishes the work in progress and makes the app fast and correct. Eve
 
 This phase makes each project close the loop by itself: plan, code, review, fix, and report back to the ticket.
 
-| Issue                                                    | What                                                                    | Idea from OpenChamber |
-| -------------------------------------------------------- | ----------------------------------------------------------------------- | --------------------- |
-| [#154](https://github.com/JaysonGalante/devaim/issues/154) | Review the changes and send comments to the agent from the Changes tab  | Yes                   |
-| [#227](https://github.com/JaysonGalante/devaim/issues/227) | Send failing CI checks and PR review comments to the agent in one click | Yes                   |
-| [#228](https://github.com/JaysonGalante/devaim/issues/228) | A guided tour of a large diff, next to the four reviews                 | Changes walkthrough   |
-| [#156](https://github.com/JaysonGalante/devaim/issues/156) | Approve the spec before a feature project writes code                   |                       |
-| [#229](https://github.com/JaysonGalante/devaim/issues/229) | Keep a bug investigation going until its confidence reaches a threshold | Session goals         |
-| [#128](https://github.com/JaysonGalante/devaim/issues/128) | Publish the investigation as a comment on the issue                     |                       |
-| [#230](https://github.com/JaysonGalante/devaim/issues/230) | Show the tokens and the cost of each project and each provider          | Usage tracking        |
-| [#85](https://github.com/JaysonGalante/devaim/issues/85)   | Choose a default model per project type                                 |                       |
-| [#213](https://github.com/JaysonGalante/devaim/issues/213) | Suggest a project type from the issue type or the labels                |                       |
-| [#119](https://github.com/JaysonGalante/devaim/issues/119) | Let an agent create a project for an issue                              |                       |
-| [#80](https://github.com/JaysonGalante/devaim/issues/80)   | Keep devaim running when its window is closed                           | Background service    |
-| [#126](https://github.com/JaysonGalante/devaim/issues/126) | Log out of connectors, and log in without a terminal                    |                       |
+| Issue                                                    | What                                                                           | Idea from OpenChamber           |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------ | ------------------------------- |
+| [#154](https://github.com/JaysonGalante/devaim/issues/154) | Review the changes and send comments to the agent from the Changes tab         | Yes                             |
+| [#227](https://github.com/JaysonGalante/devaim/issues/227) | Send failing CI checks and PR review comments to the agent in one click        | Yes                             |
+| [#228](https://github.com/JaysonGalante/devaim/issues/228) | A guided tour of a large diff, next to the four reviews                        | Changes walkthrough             |
+| [#156](https://github.com/JaysonGalante/devaim/issues/156) | Approve the spec before a feature project writes code                          |                                 |
+| [#229](https://github.com/JaysonGalante/devaim/issues/229) | Keep a bug investigation going until its confidence reaches a threshold        | Session goals                   |
+| [#128](https://github.com/JaysonGalante/devaim/issues/128) | Publish the investigation as a comment on the issue                            |                                 |
+| [#230](https://github.com/JaysonGalante/devaim/issues/230) | Show the tokens and the cost of each project and each provider                 | Usage tracking                  |
+| [#85](https://github.com/JaysonGalante/devaim/issues/85)   | Choose a default model per project type                                        |                                 |
+| [#213](https://github.com/JaysonGalante/devaim/issues/213) | Suggest a project type from the issue type or the labels                       |                                 |
+| [#119](https://github.com/JaysonGalante/devaim/issues/119) | Let an agent create a project for an issue                                     |                                 |
+| [#80](https://github.com/JaysonGalante/devaim/issues/80)   | Keep devaim running when its window is closed                                  | Background service              |
+| [#126](https://github.com/JaysonGalante/devaim/issues/126) | Log out of connectors, and log in without a terminal                           |                                 |
+| [#234](https://github.com/JaysonGalante/devaim/issues/234) | Quick prompts: ask the agent a question from a sidebar page, without a project | Agent chat, kept as a side door |
 
 ## Later: More agents
 
