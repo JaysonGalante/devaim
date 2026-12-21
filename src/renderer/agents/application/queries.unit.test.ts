@@ -17,6 +17,7 @@ import {
 import { rawText } from '#shared/i18n/text.ts';
 import { answerWhenTold } from '#test-support/answers.ts';
 import { type FakeDevaim, createFakeDevaim } from '#test-support/fake-devaim.ts';
+import { generateMcpServer, generateRecommendedConnectors } from '#test-support/generators/connectors.ts';
 import { generateClaudeSubscription } from '#test-support/generators/model-providers.ts';
 import { generateProject } from '#test-support/generators/project.ts';
 import { generateSessionSummary } from '#test-support/generators/session-summary.ts';
@@ -47,12 +48,11 @@ import {
   pollProviderOAuthSignIn,
   projectConnectorsQuery,
   pullOllamaModel,
-  readMcpServers,
+  readConnectorsAgain,
   readModelProvidersAgain,
   readModels,
   readOllamaStatusAgain,
   readProjectConnectors,
-  readRecommendedConnectors,
   readReviews,
   readSessionHistoryAgain,
   recommendedConnectorsQuery,
@@ -202,20 +202,6 @@ describe('the reads of the old window', () => {
       run: refreshModels,
       key: (agents: Gateway) => modelsQuery(agents).queryKey,
       args: [true],
-    },
-    {
-      read: 'readMcpServers',
-      method: 'listMcpServers',
-      run: readMcpServers,
-      key: (agents: Gateway) => mcpServersQuery(agents).queryKey,
-      args: [],
-    },
-    {
-      read: 'readRecommendedConnectors',
-      method: 'listRecommendedConnectors',
-      run: readRecommendedConnectors,
-      key: (agents: Gateway) => recommendedConnectorsQuery(agents).queryKey,
-      args: [],
     },
     {
       read: 'readProjectConnectors',
@@ -660,7 +646,7 @@ describe('Vertex AI, the Claude plan and the providers, which Settings → Model
   });
 });
 
-describe('a read of the providers or of the Claude plan that started before a change and ends after it', () => {
+describe('a read of the providers, of the Claude plan or of the recommended connectors that started before a change and ends after it', () => {
   it.each([
     {
       data: 'the providers a sign-out answers',
@@ -679,6 +665,18 @@ describe('a read of the providers or of the Claude plan that started before a ch
       answer: generateClaudeSubscription({ state: 'connected', canDisconnect: true }),
       change: (data: AgentData) => connectClaudeSubscription(data),
       calls: { connectClaudeSubscription: () => Promise.resolve(generateClaudeSubscription({ state: 'connected', canDisconnect: true })) },
+    },
+    {
+      data: 'the recommended connectors an add answers',
+      key: (devaim: FakeDevaim) => recommendedConnectorsQuery(devaim).queryKey,
+      read: 'listRecommendedConnectors',
+      before: generateRecommendedConnectors(),
+      answer: generateRecommendedConnectors({ isChromeAdded: true }),
+      change: (data: AgentData) => addRecommendedConnector(data, 'chrome-devtools'),
+      calls: {
+        addRecommendedConnector: () => Promise.resolve(generateRecommendedConnectors({ isChromeAdded: true })),
+        listMcpServers: () => Promise.resolve([]),
+      },
     },
   ] as const)('keeps $data, as the read is cancelled', async ({ key, read, before, answer, change, calls }) => {
     const reads = answerWhenTold<[], unknown>();
@@ -758,6 +756,81 @@ describe('the history of the sessions, which only the History reads', () => {
       }).toEqual({
         reads,
         isStale: reads === 1,
+      });
+    } finally {
+      screen.stop();
+    }
+  });
+});
+
+describe('the MCP servers and the recommended connectors, which Settings → Connectors reads again each time it is shown', () => {
+  it('marks them stale alone, with no call, while no screen shows them', async () => {
+    const { devaim, queryClient } = setUpAgents();
+    const keys = seedEveryKey(queryClient, devaim);
+
+    await readConnectorsAgain(queryClient);
+
+    expect(keys.listStale()).toEqual(['mcpServers', 'recommendedConnectors']);
+    expect(listCalledMethods(devaim)).toEqual([]);
+  });
+
+  it.each([
+    {
+      label: 'marks them stale without reading them, for a screen showing them, as a change of another context does',
+      mark: markConnectorsStale,
+      reads: 1,
+    },
+    {
+      label: 'reads them again for a screen showing them, and waits for the reads, as the settings view does each time it shows Connectors',
+      mark: readConnectorsAgain,
+      reads: 2,
+    },
+  ])('$label', async ({ mark, reads }) => {
+    const listMcpServers = vi.fn().mockResolvedValueOnce([]).mockResolvedValue([generateMcpServer()]);
+    const listRecommendedConnectors = vi
+      .fn()
+      .mockResolvedValueOnce(generateRecommendedConnectors())
+      .mockResolvedValue(generateRecommendedConnectors({ isChromeAdded: true }));
+    const { devaim, queryClient } = setUpAgents({ listMcpServers, listRecommendedConnectors });
+    const screen = effectScope();
+    const shown = screen.run(() => [
+      useQuery(mcpServersQuery(devaim), queryClient),
+      useQuery(recommendedConnectorsQuery(devaim), queryClient),
+    ]);
+    try {
+      await vi.waitUntil(() => shown?.every((query) => query.isSuccess.value));
+
+      await mark(queryClient);
+
+      expect({
+        reads: [listMcpServers.mock.calls.length, listRecommendedConnectors.mock.calls.length],
+        isStale: [mcpServersQuery(devaim).queryKey, recommendedConnectorsQuery(devaim).queryKey].map(
+          (queryKey) => queryClient.getQueryState(queryKey)?.isInvalidated,
+        ),
+      }).toEqual({ reads: [reads, reads], isStale: [reads === 1, reads === 1] });
+    } finally {
+      screen.stop();
+    }
+  });
+});
+
+describe('the connectors of a project, which a change of another context marks stale', () => {
+  it('reads them again for a screen showing them, and waits for the read', async () => {
+    const listConnectors = vi
+      .fn()
+      .mockResolvedValueOnce([])
+      .mockImplementation(answerLater([{ id: 'cli:gh' }]));
+    const { devaim, queryClient } = setUpAgents({ listConnectors });
+    const screen = effectScope();
+    const shown = screen.run(() => useQuery(projectConnectorsQuery(devaim, 'project-1'), queryClient));
+    try {
+      await vi.waitUntil(() => shown?.isSuccess.value);
+
+      await markConnectorsStale(queryClient);
+
+      expect({ reads: listConnectors.mock.calls.length, connectors: shown?.data.value }).toEqual({
+        reads: 2,
+        connectors: [{ id: 'cli:gh' }],
       });
     } finally {
       screen.stop();

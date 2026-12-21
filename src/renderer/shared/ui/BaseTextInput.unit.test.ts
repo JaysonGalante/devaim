@@ -73,6 +73,46 @@ describe('BaseTextInput', () => {
     ).toBeDefined();
   });
 
+  it('is invalid while told, whatever attribute it gets, described by its hint then by the error its form shows', async () => {
+    const Form = defineComponent({
+      props: { isInvalid: Boolean },
+      setup: (props) => () => [
+        h(
+          BaseField,
+          { label: text('settings.connectors.target'), hint: text('settings.connectors.targetHint') },
+          {
+            default: () =>
+              h(BaseTextInput, {
+                modelValue: 'mcp.sentry.dev/mcp',
+                isInvalid: props.isInvalid,
+                describedBy: props.isInvalid ? 'form-error' : undefined,
+                'aria-invalid': 'false',
+              }),
+          },
+        ),
+        h('p', { id: 'form-error' }, 'mcp.sentry.dev/mcp looks like a web address.'),
+      ],
+    });
+    const hint =
+      'The https:// URL of a remote server, or the command that starts a local server, such as npx -y @playwright/mcp. Put quotes around an argument that has spaces.';
+    const view = renderComponent(Form, { props: { isInvalid: true } });
+    const invalid = screen.getByRole('textbox', {
+      name: 'URL or command',
+      description: `${hint} mcp.sentry.dev/mcp looks like a web address.`,
+    });
+    const isInvalid = invalid.getAttribute('aria-invalid');
+    const isFieldErrorHidden = screen.getByRole('alert', { hidden: true }).hidden;
+
+    await view.rerender({ isInvalid: false });
+
+    const valid = screen.getByRole('textbox', { name: 'URL or command', description: hint });
+    expect({ isInvalid, isFieldErrorHidden, isValid: !valid.hasAttribute('aria-invalid') }).toEqual({
+      isInvalid: 'true',
+      isFieldErrorHidden: true,
+      isValid: true,
+    });
+  });
+
   it.each([
     { isNarrow: false, classes: 'input' },
     { isNarrow: true, classes: 'input input-narrow' },

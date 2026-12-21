@@ -113,8 +113,8 @@ function describeBlock(block: HTMLElement): Markup | null {
   return describeMarkup(copy);
 }
 
-// The markup the old inline terminal (shared/inline-terminal.ts) draws: before a program runs, with no steps, and while
-// one runs, under its steps or none (null).
+// The markup the old inline terminal (shared/inline-terminal.ts, deleted with Settings → Connectors) drew: before a
+// program runs, with no steps, and while one runs, under its steps or none (null).
 function describeOldBlock(steps?: string | null): Markup | null {
   const block = document.createElement('div');
   block.innerHTML =

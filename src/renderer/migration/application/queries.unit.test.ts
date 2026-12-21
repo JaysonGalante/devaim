@@ -235,12 +235,11 @@ describe('importing from Claude Code', () => {
   });
 
   // A screen shows each key the import marks stale; one of them answers its second read late, so that the import, to
-  // end with every screen read again, has to wait for the mark of that key. The memories are not among them: Settings →
-  // Memories reads them each time it is shown, so the import marks them without reading them (below).
+  // end with every screen read again, has to wait for the mark of that key. The memories, the MCP servers and the
+  // recommended connectors are not among them: Settings → Memories and Settings → Connectors read them each time they
+  // are shown, so the import marks them without reading them (below).
   const SCREENS = {
     settings: { method: 'fetchSettings', options: (devaim: FakeDevaim) => settingsQuery(devaim) },
-    mcpServers: { method: 'listMcpServers', options: (devaim: FakeDevaim) => mcpServersQuery(devaim) },
-    recommendedConnectors: { method: 'listRecommendedConnectors', options: (devaim: FakeDevaim) => recommendedConnectorsQuery(devaim) },
     projectConnectors: { method: 'listConnectors', options: (devaim: FakeDevaim) => projectConnectorsQuery(devaim, 'project-1') },
   } as const;
   const SHOWN = Object.keys(SCREENS) as Array<keyof typeof SCREENS>;
@@ -276,31 +275,44 @@ describe('importing from Claude Code', () => {
   it.each([
     { ends: 'ends', call: () => Promise.resolve(results) },
     { ends: 'fails', call: () => Promise.reject(new Error('Config unreadable')) },
-  ])('marks the memories stale without reading them, even while a screen shows them, when it $ends', async ({ call }) => {
-    const listMemories = vi.fn().mockResolvedValue({ directory: '/memories', memories: [] });
-    const { devaim, queryClient, data } = setUpMigration({
-      listMemories,
-      applyImport: call,
-      fetchSettings: () => Promise.resolve(generateSettings()),
-    });
-    const screen = effectScope();
-    const shown = screen.run(() => useQuery(memoriesQuery(devaim), queryClient));
-    try {
-      await vi.waitUntil(() => shown?.isSuccess.value);
-
-      await applyImport(data, ['memories']).catch(() => null);
-
-      expect({
-        reads: listMemories.mock.calls.length,
-        isStale: queryClient.getQueryState(memoriesQuery(devaim).queryKey)?.isInvalidated,
-      }).toEqual({
-        reads: 1,
-        isStale: true,
+  ])(
+    'marks the memories, the MCP servers and the recommended connectors stale without reading them, even while a screen shows them, when it $ends',
+    async ({ call }) => {
+      const listMemories = vi.fn().mockResolvedValue({ directory: '/memories', memories: [] });
+      const listMcpServers = vi.fn().mockResolvedValue([]);
+      const listRecommendedConnectors = vi.fn().mockResolvedValue([]);
+      const { devaim, queryClient, data } = setUpMigration({
+        listMemories,
+        listMcpServers,
+        listRecommendedConnectors,
+        applyImport: call,
+        fetchSettings: () => Promise.resolve(generateSettings()),
+        listConnectors: () => Promise.resolve([]),
       });
-    } finally {
-      screen.stop();
-    }
-  });
+      const screen = effectScope();
+      const keys = [memoriesQuery(devaim).queryKey, mcpServersQuery(devaim).queryKey, recommendedConnectorsQuery(devaim).queryKey];
+      const shown = screen.run(() => [
+        useQuery(memoriesQuery(devaim), queryClient),
+        useQuery(mcpServersQuery(devaim), queryClient),
+        useQuery(recommendedConnectorsQuery(devaim) as never, queryClient),
+      ]);
+      try {
+        await vi.waitUntil(() => shown?.every((query) => query.isSuccess.value));
+
+        await applyImport(data, ['memories', 'mcp-servers']).catch(() => null);
+
+        expect({
+          reads: [listMemories, listMcpServers, listRecommendedConnectors].map((read) => read.mock.calls.length),
+          isStale: keys.map((queryKey) => queryClient.getQueryState(queryKey)?.isInvalidated),
+        }).toEqual({
+          reads: [1, 1, 1],
+          isStale: [true, true, true],
+        });
+      } finally {
+        screen.stop();
+      }
+    },
+  );
 });
 
 describe('the scan that the settings decide', () => {

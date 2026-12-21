@@ -47,6 +47,22 @@ describe('BaseAsyncContent', () => {
     });
   });
 
+  it.each([
+    { name: 'the content', error: null, shown: 'Loaded content' },
+    { name: 'the error', error: new Error('Disk full'), shown: 'Disk full' },
+  ])('keeps $name while busy, such as while it reads again, and marks the area busy', async ({ error, shown }) => {
+    const view = renderComponent(BaseAsyncContent, { props: { isLoading: false, isBusy: true, error }, slots: content });
+    const area = view.container.firstElementChild;
+    const before = { text: area?.textContent, isBusy: area?.getAttribute('aria-busy') };
+
+    await view.rerender({ isLoading: false, isBusy: false, error });
+
+    expect([before, { text: area?.textContent, isBusy: area?.hasAttribute('aria-busy') }]).toEqual([
+      { text: shown, isBusy: 'true' },
+      { text: shown, isBusy: false },
+    ]);
+  });
+
   it('has no accessibility violations, loading or failed', async () => {
     const loading = renderComponent(BaseAsyncContent, { props: { isLoading: true }, slots: content });
     const failed = renderComponent(BaseAsyncContent, { props: { isLoading: false, error: new Error('Disk full') }, slots: content });

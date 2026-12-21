@@ -1,8 +1,10 @@
 import {
+  ConnectorsView,
   LanguageAndAgentsView,
   LocalModelsView,
   ModelProvidersView,
   SessionHistoryView,
+  readConnectorsAgain,
   readModelProvidersAgain,
   readOllamaStatusAgain,
   readSessionHistoryAgain,
@@ -18,7 +20,6 @@ import { windowData } from '#renderer/shared/window-data.ts';
 import { SkillsView, readCoreSkillsAgain } from '#renderer/skills/index.ts';
 import { AboutView, readUpdateStateAgain } from '#renderer/updates/index.ts';
 import { text } from '#shared/i18n/text.ts';
-import { createConnectorsSection } from './connectors-section.ts';
 
 export function createSettingsView(): View {
   const view = createSectionedView({
@@ -46,7 +47,11 @@ export function createSettingsView(): View {
         label: text('settings.localModels.title'),
         create: () => createIslandPanel(LocalModelsView, { onModelsChange: listModelsAgain }, { onShow: readOllamaWhenShown }),
       },
-      { id: 'connectors', label: text('common.connectors'), create: createConnectorsSection },
+      {
+        id: 'connectors',
+        label: text('common.connectors'),
+        create: () => createIslandPanel(ConnectorsView, {}, { onShow: readConnectorsWhenShown }),
+      },
       {
         id: 'memories',
         label: text('settings.memories.title'),
@@ -117,6 +122,14 @@ function readOllamaWhenShown(): void {
 // old section did, until they move to Vue.
 function listModelsAgain(): void {
   fetchModels({ refresh: true }).catch(() => {});
+}
+
+// Connectors reads the MCP servers and the recommended connectors again each time it is shown, as the old section did:
+// the configs of OpenCode and of Claude Code change outside devaim. On the first show, the island reads them as it
+// mounts, as History does.
+function readConnectorsWhenShown(): void {
+  const { queryClient } = windowData();
+  void readConnectorsAgain(queryClient);
 }
 
 // Memories reads the memories again each time it is shown, as the old section did: the agents write them outside

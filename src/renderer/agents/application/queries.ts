@@ -8,7 +8,6 @@ import type {
   ConnectorSummary,
   McpServerDraft,
   McpServerDraftProblem,
-  McpServerSummary,
   ModelList,
   ModelProviderList,
   Project,
@@ -130,14 +129,6 @@ export async function refreshModels({ queryClient, agents }: AgentData): Promise
   return write(queryClient, modelsQuery(agents).queryKey, await agents.listModels(true));
 }
 
-export async function readMcpServers({ queryClient, agents }: AgentData): Promise<McpServerSummary[]> {
-  return write(queryClient, mcpServersQuery(agents).queryKey, await agents.listMcpServers());
-}
-
-export async function readRecommendedConnectors({ queryClient, agents }: AgentData): Promise<RecommendedConnectorSummary[]> {
-  return write(queryClient, recommendedConnectorsQuery(agents).queryKey, await agents.listRecommendedConnectors());
-}
-
 export async function readProjectConnectors({ queryClient, agents }: AgentData, projectId: string): Promise<ConnectorSummary[]> {
   return write(queryClient, projectConnectorsQuery(agents, projectId).queryKey, await agents.listConnectors(projectId));
 }
@@ -180,9 +171,20 @@ export async function markModelsStale(queryClient: QueryClient): Promise<void> {
 }
 
 // The MCP servers, the recommended connectors added, and the connectors of every project, which a change of another
-// context can change, such as importing the MCP servers of Claude Code.
+// context can change, such as importing the MCP servers of Claude Code. Settings → Connectors reads the servers and the
+// recommended connectors again each time it shows: marking them reads nothing, so the change waits for no read of the
+// section, mounted while hidden. A screen showing the connectors of a project reads them again.
 export async function markConnectorsStale(queryClient: QueryClient): Promise<void> {
-  await markStale(queryClient, CONNECTOR_KEYS);
+  await Promise.all([
+    ...[MCP_SERVERS_KEY, RECOMMENDED_CONNECTORS_KEY].map((queryKey) => queryClient.invalidateQueries({ queryKey, refetchType: 'none' })),
+    markStale(queryClient, [PROJECT_CONNECTORS_KEY]),
+  ]);
+}
+
+// Settings → Connectors reads the MCP servers and the recommended connectors again each time it is shown, and once a
+// sign-in to a server ends: the configs of OpenCode and of Claude Code change outside devaim.
+export async function readConnectorsAgain(queryClient: QueryClient): Promise<void> {
+  await markStale(queryClient, [MCP_SERVERS_KEY, RECOMMENDED_CONNECTORS_KEY]);
 }
 
 // The reviews of every project, which come from the core skills: a change of the skills context can change them.
@@ -332,7 +334,7 @@ export async function addRecommendedConnector(
     () => agents.addRecommendedConnector(connectorId),
     () => markStale(queryClient, CONNECTOR_KEYS),
   );
-  const connectors = write(queryClient, recommendedConnectorsQuery(agents).queryKey, answer);
+  const connectors = await writeOverReads(queryClient, recommendedConnectorsQuery(agents).queryKey, answer);
   await markStale(queryClient, [MCP_SERVERS_KEY, PROJECT_CONNECTORS_KEY]);
   return connectors;
 }

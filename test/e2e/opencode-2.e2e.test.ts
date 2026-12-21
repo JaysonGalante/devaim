@@ -253,15 +253,26 @@ describe('OpenCode 2', () => {
 
     await devaim.page.getByRole('button', { name: 'Add the server' }).click();
 
-    await devaim.page.getByRole('alert').getByText('mcp.sentry.dev/mcp looks like a web address.', { exact: false }).waitFor();
+    const problem = devaim.page.getByRole('alert').getByText('mcp.sentry.dev/mcp looks like a web address.', { exact: false });
+    await problem.waitFor();
     assert.deepEqual(
       {
-        name: await nameInput.getAttribute('aria-invalid'),
+        isNameInvalid: (await nameInput.getAttribute('aria-invalid')) === 'true',
         target: await targetInput.getAttribute('aria-invalid'),
-        targetDescription: await targetInput.getAttribute('aria-describedby'),
+        targetDescription: await targetInput.evaluate((input) =>
+          (input.getAttribute('aria-describedby') ?? '').split(' ').map((id) => document.getElementById(id)?.textContent),
+        ),
         isTargetFocused: await targetInput.evaluate((input) => input === document.activeElement),
       },
-      { name: 'false', target: 'true', targetDescription: 'mcp-server-target-hint mcp-server-error', isTargetFocused: true },
+      {
+        isNameInvalid: false,
+        target: 'true',
+        targetDescription: [
+          'The https:// URL of a remote server, or the command that starts a local server, such as npx -y @playwright/mcp. Put quotes around an argument that has spaces.',
+          await problem.textContent(),
+        ],
+        isTargetFocused: true,
+      },
     );
   });
 });

@@ -22,11 +22,13 @@ export interface FieldControl {
 }
 
 // A control takes its name from the field it sits in. Alone, as a search field in a toolbar, it takes its own label.
-// describedBy adds the id of a text that also describes it, such as the warning of a model picker.
+// describedBy adds the id of a text that also describes it, such as the warning of a model picker. isInvalid marks it
+// invalid even while its field shows no error, such as when the error of its form shows under the fields.
 export function useFieldControl(
   control: string,
   label: () => Text | string | undefined,
   describedBy: () => string | undefined = () => undefined,
+  isInvalid: () => boolean = () => false,
 ): FieldControl {
   const field = inject(FIELD_CONTEXT, null);
   const ownId = useId();
@@ -40,6 +42,6 @@ export function useFieldControl(
       return field || ownLabel === undefined ? undefined : render(ownLabel);
     }),
     describedBy: computed(() => [field?.describedBy.value, describedBy()].filter(Boolean).join(' ') || undefined),
-    ariaInvalid: computed(() => (field?.isInvalid.value ? 'true' : undefined)),
+    ariaInvalid: computed(() => (field?.isInvalid.value || isInvalid() ? 'true' : undefined)),
   };
 }

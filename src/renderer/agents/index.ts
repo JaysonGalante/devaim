@@ -2,11 +2,8 @@ export { AGENT_GATEWAY, type AgentGateway } from './application/ports.ts';
 export {
   type AgentData,
   type AgentSources,
-  addMcpServer,
-  addRecommendedConnector,
   claudeSubscriptionQuery,
   connectAgents,
-  deleteMcpServer,
   deleteOllamaModel,
   markConnectorsStale,
   markModelsStale,
@@ -18,12 +15,11 @@ export {
   ollamaStatusQuery,
   projectConnectorsQuery,
   pullOllamaModel,
-  readMcpServers,
+  readConnectorsAgain,
   readModelProvidersAgain,
   readModels,
   readOllamaStatusAgain,
   readProjectConnectors,
-  readRecommendedConnectors,
   readReviews,
   readSessionHistoryAgain,
   recommendedConnectorsQuery,
@@ -31,7 +27,6 @@ export {
   reviewsQuery,
   sessionHistoryQuery,
   startTerminal,
-  updateMcpServer,
   vertexStatusQuery,
 } from './application/queries.ts';
 export {
@@ -46,6 +41,7 @@ export {
   isSelectionUnavailable,
   normalizeVariant,
 } from './domain/model-choices.ts';
+export { default as ConnectorsView } from './ui/ConnectorsView.vue';
 export { default as LanguageAndAgentsView } from './ui/LanguageAndAgentsView.vue';
 export { default as LocalModelsView } from './ui/LocalModelsView.vue';
 export { default as ModelProvidersView } from './ui/ModelProvidersView.vue';

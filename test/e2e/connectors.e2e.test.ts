@@ -2,9 +2,12 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { after, describe, it } from 'node:test';
+import type { Locator } from 'playwright';
 import { generateProject } from '#test-support/generators/project.ts';
-import { answerNextConfirmation, launchDevaim, listShownConfirmations } from './support/launch-devaim.ts';
-import { openSettingsSection } from './support/settings-steps.ts';
+import { answerNextConfirmation, type DevaimSession, launchDevaim, listShownConfirmations } from './support/launch-devaim.ts';
+import { answerMainProcessCalls, countMainProcessCalls, holdMainProcessCalls } from './support/main-process-calls.ts';
+import { openSettingsSection, showSettingsSection } from './support/settings-steps.ts';
+import { waitForFocus, waitUntil } from './support/wait-until.ts';
 
 function writeGlobalOpencodeConfig(rootPath: string, content: unknown, fileName = 'opencode.json'): string {
   const configDirectory = path.join(rootPath, 'home', '.config', 'opencode');
@@ -231,5 +234,342 @@ describe('Connectors editing and deletion', () => {
       .getByText(`${configPath} has comments, so devaim did not change it. Remove "sentry" under "mcp" by hand.`)
       .waitFor();
     assert.equal(fs.readFileSync(configPath, 'utf8'), commented);
+  });
+});
+
+function findServerList(devaim: DevaimSession): Locator {
+  return devaim.page.getByRole('region', { name: 'MCP servers' });
+}
+
+function findServerCard(devaim: DevaimSession, name: string): Locator {
+  return findServerList(devaim)
+    .getByRole('article')
+    .filter({ has: devaim.page.getByRole('heading', { name, exact: true }) });
+}
+
+function findRecommended(devaim: DevaimSession, name: string): Locator {
+  return devaim.page.getByRole('listitem').filter({ hasText: name });
+}
+
+describe('Settings → Connectors', () => {
+  it('adds a recommended connector, which then shows as added, with its server in the list', async () => {
+    const devaim = await launchDevaim();
+    after(() => devaim.close());
+    await openSettingsSection(devaim, 'Connectors');
+    const playwright = findRecommended(devaim, 'Browser (Playwright)');
+
+    await playwright.getByRole('button', { name: 'Add', exact: true }).click();
+
+    await playwright.getByText('Added', { exact: true }).waitFor();
+    await findServerCard(devaim, 'playwright').getByText('npx @playwright/mcp@0.0.87', { exact: true }).waitFor();
+    assert.deepEqual(
+      {
+        chrome: await findRecommended(devaim, 'Chrome (DevTools)').getByRole('button').allTextContents(),
+        playwright: await playwright.getByRole('button').count(),
+      },
+      { chrome: ['Add'], playwright: 0 },
+    );
+  });
+
+  it('says why a recommended connector could not be added', async () => {
+    const devaim = await launchDevaim();
+    after(() => devaim.close());
+    await openSettingsSection(devaim, 'Connectors');
+    await answerMainProcessCalls(devaim.app, 'addRecommendedConnector', [{ error: 'The OpenCode config is read-only.' }]);
+
+    await findRecommended(devaim, 'Browser (Playwright)').getByRole('button', { name: 'Add', exact: true }).click();
+
+    await devaim.page.getByRole('alert').getByText('The OpenCode config is read-only.', { exact: true }).waitFor();
+  });
+
+  it('logs in to a remote server in a terminal, then reads the servers and the recommended connectors again', async () => {
+    const devaim = await launchDevaim();
+    after(() => devaim.close());
+    writeGlobalOpencodeConfig(devaim.rootPath, { mcp: { sentry: { type: 'remote', url: 'https://mcp.sentry.dev/mcp' } } });
+    await openSettingsSection(devaim, 'Connectors');
+    const logIn = findServerCard(devaim, 'sentry').getByRole('button', { name: 'Log in', exact: true });
+    await logIn.waitFor();
+    const countServerReads = await countMainProcessCalls(devaim.app, 'listMcpServers');
+    const countRecommendedReads = await countMainProcessCalls(devaim.app, 'listRecommendedConnectors');
+
+    await logIn.click();
+
+    const terminal = devaim.page.getByRole('region', { name: 'Terminal', exact: true });
+    await terminal.getByText('Log in to sentry.', { exact: true }).waitFor();
+    await terminal.getByRole('status').filter({ hasText: 'The process ended with code 0.' }).waitFor({ state: 'attached' });
+    await waitUntil(async () => (await countServerReads()) === 1 && (await countRecommendedReads()) === 1);
+    assert.equal(await terminal.getByRole('textbox').evaluate((input) => input === document.activeElement), true);
+  });
+
+  it('says why a server could not be added and keeps the focus on Add the server, then adds it and empties the form', async () => {
+    const devaim = await launchDevaim();
+    after(() => devaim.close());
+    await openSettingsSection(devaim, 'Connectors');
+    const name = devaim.page.getByLabel('Name', { exact: true });
+    const target = devaim.page.getByLabel('URL or command');
+    const addServer = devaim.page.getByRole('button', { name: 'Add the server' });
+    await answerMainProcessCalls(devaim.app, 'addMcpServer', [{ error: 'The disk is full.' }]);
+    await name.fill('docs');
+    await target.fill('https://docs.example/mcp');
+
+    await addServer.click();
+
+    const failure = devaim.page.getByRole('alert').filter({ hasText: 'The disk is full.' });
+    await failure.waitFor();
+    assert.deepEqual(
+      { name: await name.inputValue(), target: await target.inputValue(), isAddFocused: await waitForFocus(addServer) },
+      { name: 'docs', target: 'https://docs.example/mcp', isAddFocused: true },
+    );
+
+    await addServer.click();
+
+    await devaim.page.getByRole('status').getByText('Added docs.', { exact: true }).waitFor();
+    await findServerCard(devaim, 'docs').waitFor();
+    assert.deepEqual(
+      { name: await name.inputValue(), target: await target.inputValue(), failures: await failure.count() },
+      { name: '', target: '', failures: 0 },
+    );
+  });
+
+  it('shows why the servers or the recommended connectors could not be read in their place, then both once they are read on the next show', async () => {
+    const devaim = await launchDevaim();
+    after(() => devaim.close());
+    writeGlobalOpencodeConfig(devaim.rootPath, { mcp: { sentry: { type: 'remote', url: 'https://mcp.sentry.dev/mcp' } } });
+    await answerMainProcessCalls(devaim.app, 'listMcpServers', [{ error: 'OpenCode did not answer.' }]);
+    await answerMainProcessCalls(devaim.app, 'listRecommendedConnectors', [{ error: 'The recommended connectors are unknown.' }]);
+
+    await openSettingsSection(devaim, 'Connectors');
+
+    const serverList = findServerList(devaim);
+    await serverList.getByRole('alert').getByText('OpenCode did not answer.', { exact: true }).waitFor();
+    await devaim.page.getByRole('alert').getByText('The recommended connectors are unknown.', { exact: true }).waitFor();
+    assert.deepEqual(
+      { cards: await serverList.getByRole('article').count(), recommended: await findRecommended(devaim, 'Browser (Playwright)').count() },
+      { cards: 0, recommended: 0 },
+    );
+
+    await showSettingsSection(devaim, 'Appearance');
+    await showSettingsSection(devaim, 'Connectors');
+
+    await findServerCard(devaim, 'sentry').waitFor();
+    await findRecommended(devaim, 'Browser (Playwright)').waitFor();
+    assert.equal(
+      await devaim.page
+        .getByRole('alert')
+        .filter({ hasText: /did not answer|are unknown/ })
+        .count(),
+      0,
+    );
+  });
+
+  it('turns the buttons of the other servers off while an Edit form is open, and closes it on Escape, the focus back on Edit', async () => {
+    const devaim = await launchDevaim();
+    after(() => devaim.close());
+    writeGlobalOpencodeConfig(devaim.rootPath, {
+      mcp: { sentry: { type: 'remote', url: 'https://mcp.sentry.dev/mcp' }, last: { type: 'local', command: ['npx', '-y', 'last-mcp'] } },
+    });
+    await openSettingsSection(devaim, 'Connectors');
+    const editSentry = findServerList(devaim).getByRole('button', { name: 'Edit sentry', exact: true });
+    const lastButtons = findServerCard(devaim, 'last').getByRole('button');
+
+    await editSentry.click();
+
+    const editForm = findServerList(devaim).getByRole('form', { name: 'Edit sentry' });
+    await editForm.waitFor();
+    assert.deepEqual(
+      await lastButtons.evaluateAll((buttons) => buttons.map((button) => [button.textContent, (button as HTMLButtonElement).disabled])),
+      [
+        ['Edit', true],
+        ['Delete', true],
+      ],
+    );
+
+    await editForm.getByLabel('URL or command').press('Escape');
+
+    await editForm.waitFor({ state: 'detached' });
+    assert.equal(await waitForFocus(editSentry), true);
+    assert.deepEqual(
+      await lastButtons.evaluateAll((buttons) => buttons.map((button) => [button.textContent, (button as HTMLButtonElement).disabled])),
+      [
+        ['Edit', false],
+        ['Delete', false],
+      ],
+    );
+  });
+
+  it('gives the focus to the first button of the server that takes the place of the one deleted', async () => {
+    const devaim = await launchDevaim();
+    after(() => devaim.close());
+    writeGlobalOpencodeConfig(devaim.rootPath, {
+      mcp: {
+        first: { type: 'remote', url: 'https://first.example/mcp' },
+        sentry: { type: 'remote', url: 'https://mcp.sentry.dev/mcp' },
+        last: { type: 'local', command: ['npx', '-y', 'last-mcp'] },
+      },
+    });
+    await openSettingsSection(devaim, 'Connectors');
+    await answerNextConfirmation(devaim.app, true);
+
+    await findServerList(devaim).getByRole('button', { name: 'Delete sentry', exact: true }).click();
+
+    await findServerCard(devaim, 'sentry').waitFor({ state: 'detached' });
+    assert.equal(await waitForFocus(findServerList(devaim).getByRole('button', { name: 'Edit last', exact: true })), true);
+  });
+});
+
+describe('Settings → Connectors, with the changes the user approved', () => {
+  it('keeps the servers and the recommended connectors while it reads them again on a show, marked busy', async () => {
+    const devaim = await launchDevaim();
+    after(() => devaim.close());
+    writeGlobalOpencodeConfig(devaim.rootPath, { mcp: { sentry: { type: 'remote', url: 'https://mcp.sentry.dev/mcp' } } });
+    await openSettingsSection(devaim, 'Connectors');
+    await findServerCard(devaim, 'sentry').waitFor();
+    const releaseServers = await holdMainProcessCalls(devaim.app, 'listMcpServers');
+    const releaseRecommended = await holdMainProcessCalls(devaim.app, 'listRecommendedConnectors');
+
+    await showSettingsSection(devaim, 'Appearance');
+    await showSettingsSection(devaim, 'Connectors');
+
+    const serverList = findServerList(devaim);
+    await serverList.and(devaim.page.locator('[aria-busy="true"]')).waitFor();
+    const whileReading = {
+      hasCard: await findServerCard(devaim, 'sentry').isVisible(),
+      hasRecommended: await findRecommended(devaim, 'Browser (Playwright)').isVisible(),
+      loading: await devaim.page.getByText('Loading the MCP servers…').count(),
+    };
+    await releaseServers();
+    await releaseRecommended();
+    await serverList.and(devaim.page.locator('[aria-busy="true"]')).waitFor({ state: 'detached' });
+
+    assert.deepEqual(whileReading, { hasCard: true, hasRecommended: true, loading: 0 });
+  });
+
+  it('keeps the focus on Add the server and on Save while they send, marked unavailable', async () => {
+    const devaim = await launchDevaim();
+    after(() => devaim.close());
+    writeGlobalOpencodeConfig(devaim.rootPath, { mcp: { sentry: { type: 'remote', url: 'https://mcp.sentry.dev/mcp' } } });
+    await openSettingsSection(devaim, 'Connectors');
+    await findServerCard(devaim, 'sentry').waitFor();
+    const releaseAdd = await holdMainProcessCalls(devaim.app, 'addMcpServer');
+    await devaim.page.getByLabel('Name', { exact: true }).fill('docs');
+    await devaim.page.getByLabel('URL or command').fill('https://docs.example/mcp');
+    const addServer = devaim.page.getByRole('button', { name: 'Add the server' });
+
+    await addServer.click();
+
+    const adding = { isFocused: await waitForFocus(addServer), isUnavailable: await addServer.getAttribute('aria-disabled') };
+    await releaseAdd();
+    await devaim.page.getByRole('status').getByText('Added docs.', { exact: true }).waitFor();
+    const releaseSave = await holdMainProcessCalls(devaim.app, 'updateMcpServer');
+    await findServerList(devaim).getByRole('button', { name: 'Edit sentry', exact: true }).click();
+    const save = findServerList(devaim).getByRole('button', { name: 'Save', exact: true });
+    await save.click();
+    const saving = { isFocused: await waitForFocus(save), isUnavailable: await save.getAttribute('aria-disabled') };
+    await releaseSave();
+    await findServerList(devaim).getByRole('form').waitFor({ state: 'detached' });
+
+    assert.deepEqual(
+      { adding, saving },
+      { adding: { isFocused: true, isUnavailable: 'true' }, saving: { isFocused: true, isUnavailable: 'true' } },
+    );
+  });
+
+  it('keeps the recommended connectors while one is added, its Add focused, and says above them why an add failed', async () => {
+    const devaim = await launchDevaim();
+    after(() => devaim.close());
+    await openSettingsSection(devaim, 'Connectors');
+    const playwright = findRecommended(devaim, 'Browser (Playwright)');
+    const chrome = findRecommended(devaim, 'Chrome (DevTools)');
+    const addPlaywright = playwright.getByRole('button', { name: 'Add', exact: true });
+    await addPlaywright.waitFor();
+    const releaseAdd = await holdMainProcessCalls(devaim.app, 'addRecommendedConnector');
+
+    await addPlaywright.click();
+
+    const adding = {
+      isFocused: await waitForFocus(addPlaywright),
+      isUnavailable: await addPlaywright.getAttribute('aria-disabled'),
+      isChromeWaiting: await chrome.getByRole('button', { name: 'Add', exact: true }).isDisabled(),
+    };
+    await releaseAdd();
+    await playwright.getByText('Added', { exact: true }).waitFor();
+    await answerMainProcessCalls(devaim.app, 'addRecommendedConnector', [{ error: 'The OpenCode config is read-only.' }]);
+    await chrome.getByRole('button', { name: 'Add', exact: true }).click();
+    await devaim.page.getByRole('alert').getByText('The OpenCode config is read-only.', { exact: true }).waitFor();
+
+    assert.deepEqual(
+      { adding, isChromeShown: await chrome.getByRole('button', { name: 'Add', exact: true }).isVisible() },
+      { adding: { isFocused: true, isUnavailable: 'true', isChromeWaiting: true }, isChromeShown: true },
+    );
+  });
+
+  it('keeps what the last deletion did, then an open Edit form and what it holds, when Connectors shows again', async () => {
+    const devaim = await launchDevaim();
+    after(() => devaim.close());
+    writeGlobalOpencodeConfig(devaim.rootPath, {
+      mcp: { sentry: { type: 'remote', url: 'https://mcp.sentry.dev/mcp' }, last: { type: 'local', command: ['npx', '-y', 'last-mcp'] } },
+    });
+    await openSettingsSection(devaim, 'Connectors');
+    const isRead = () => findServerList(devaim).and(devaim.page.locator('[aria-busy="true"]')).waitFor({ state: 'detached' });
+    await answerNextConfirmation(devaim.app, true);
+    await findServerList(devaim).getByRole('button', { name: 'Delete last', exact: true }).click();
+    const deleted = devaim.page
+      .getByRole('status')
+      .getByText('Deleted last. Running agents keep their current connectors. The change applies the next time an agent or review starts.');
+    await deleted.waitFor();
+
+    await showSettingsSection(devaim, 'Appearance');
+    await showSettingsSection(devaim, 'Connectors');
+    await isRead();
+    const isDeletedSaid = await deleted.isVisible();
+    await findServerList(devaim).getByRole('button', { name: 'Edit sentry', exact: true }).click();
+    const editForm = findServerList(devaim).getByRole('form', { name: 'Edit sentry' });
+    await editForm.getByLabel('URL or command').fill('https://sentry.acme.dev/mcp');
+    await showSettingsSection(devaim, 'Appearance');
+    await showSettingsSection(devaim, 'Connectors');
+    await isRead();
+
+    assert.deepEqual(
+      { isDeletedSaid, target: await editForm.getByLabel('URL or command').inputValue() },
+      { isDeletedSaid: true, target: 'https://sentry.acme.dev/mcp' },
+    );
+  });
+
+  it('says above the servers why a save failed once its form is closed', async () => {
+    const devaim = await launchDevaim();
+    after(() => devaim.close());
+    writeGlobalOpencodeConfig(devaim.rootPath, { mcp: { sentry: { type: 'remote', url: 'https://mcp.sentry.dev/mcp' } } });
+    await openSettingsSection(devaim, 'Connectors');
+    await answerMainProcessCalls(devaim.app, 'updateMcpServer', [{ error: 'The disk is full.' }]);
+    const releaseSave = await holdMainProcessCalls(devaim.app, 'updateMcpServer');
+    await findServerList(devaim).getByRole('button', { name: 'Edit sentry', exact: true }).click();
+    const editForm = findServerList(devaim).getByRole('form', { name: 'Edit sentry' });
+    await editForm.getByLabel('URL or command').fill('https://sentry.acme.dev/mcp');
+    await editForm.getByRole('button', { name: 'Save', exact: true }).click();
+
+    await editForm.getByLabel('URL or command').press('Escape');
+    await editForm.waitFor({ state: 'detached' });
+    await releaseSave();
+
+    await devaim.page.getByRole('alert').getByText('The disk is full.', { exact: true }).waitFor();
+  });
+
+  it('closes the Edit form when the read after a failed save fails too, and says why the save failed above the servers', async () => {
+    const devaim = await launchDevaim();
+    after(() => devaim.close());
+    writeGlobalOpencodeConfig(devaim.rootPath, { mcp: { sentry: { type: 'remote', url: 'https://mcp.sentry.dev/mcp' } } });
+    await openSettingsSection(devaim, 'Connectors');
+    await findServerList(devaim).getByRole('button', { name: 'Edit sentry', exact: true }).click();
+    await answerMainProcessCalls(devaim.app, 'updateMcpServer', [{ error: 'The disk is full.' }]);
+    await answerMainProcessCalls(devaim.app, 'listMcpServers', [{ error: 'OpenCode did not answer.' }]);
+
+    await findServerList(devaim).getByRole('button', { name: 'Save', exact: true }).click();
+
+    await findServerList(devaim).getByRole('alert').getByText('OpenCode did not answer.', { exact: true }).waitFor();
+    await devaim.page.getByRole('alert').getByText('The disk is full.', { exact: true }).waitFor();
+    await showSettingsSection(devaim, 'Appearance');
+    await showSettingsSection(devaim, 'Connectors');
+    await findServerCard(devaim, 'sentry').waitFor();
+    assert.equal(await findServerList(devaim).getByRole('form').count(), 0);
   });
 });
