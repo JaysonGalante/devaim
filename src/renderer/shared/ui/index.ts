@@ -4,6 +4,7 @@ export { default as BaseBanner } from './BaseBanner.vue';
 export { default as BaseButton } from './BaseButton.vue';
 export { default as BaseCard } from './BaseCard.vue';
 export { default as BaseCheckbox } from './BaseCheckbox.vue';
+export { default as BaseCheckboxGroup } from './BaseCheckboxGroup.vue';
 export { default as BaseCheckboxList } from './BaseCheckboxList.vue';
 export { default as BaseDialog } from './BaseDialog.vue';
 export { default as BaseEmptyState } from './BaseEmptyState.vue';

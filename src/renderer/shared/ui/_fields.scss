@@ -57,7 +57,8 @@
   color: var(--text-muted);
 }
 
-.radio-row {
+.radio-row,
+.checkbox-row {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-3);

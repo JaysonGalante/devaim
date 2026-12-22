@@ -88,6 +88,7 @@ const SHARED_UI_PATTERN_CLASSES = [
   'textarea',
   'radio-row',
   'radio-option',
+  'checkbox-row',
   'checkbox-option',
   'switch',
   'switch-row',
