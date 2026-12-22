@@ -84,7 +84,8 @@ src/
   renderer/            the window, moving incrementally to Vue 3 (Composition API) with DDD (#133)
     main.ts            composition root: creates the Vue app, installs Router, Vue Query, Pinia and the texts
                        in the language of the app, and wires each context port to its adapter
-    app/               App.vue, the shell layout, hash-history routes, and the global error handler
+    app/               App.vue, the shell layout, hash-history routes, the global error handler, and SettingsView,
+                       which puts the screens of several contexts together: no context imports app/
     <context>/         bounded contexts matching src/main (settings, projects, issues, agents, reviews, git,
                        confluence, design, terminals, scheduling, notifications, skills, memories, migration,
                        updates), and desktop: the browser, the language of the app and the platform

@@ -159,6 +159,11 @@
   min-height: 0;
 }
 
+// The element that holds a view moved to Vue: the view lays itself out in the host, as the old views do.
+.island-view {
+  display: contents;
+}
+
 .welcome {
   display: flex;
   flex: 1;

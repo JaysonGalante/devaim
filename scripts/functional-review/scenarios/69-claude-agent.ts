@@ -85,7 +85,7 @@ export const scenario: ReviewScenario = {
         await card.getByRole('button', { name: 'Install', exact: true }).click();
         await devaim.page.locator('.inline-terminal').getByText('Claude Code successfully installed!').waitFor();
         await expectStepButtons(card, ['Sign in']);
-        await capture('2-claude-code-installed', devaim.page.locator('.settings-section'));
+        await capture('2-claude-code-installed', devaim.page.locator('.settings-section:visible'));
       },
     },
     {

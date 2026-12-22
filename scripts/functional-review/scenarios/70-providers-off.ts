@@ -75,15 +75,15 @@ export const scenario: ReviewScenario = {
       isIssueTest: true,
       async run({ devaim, capture }) {
         await openModelProviders(devaim);
-        const switches = devaim.page.locator('.settings-section').getByRole('switch');
+        const switches = devaim.page.locator('.settings-section:visible').getByRole('switch');
         const names = await switches.evaluateAll((elements) => elements.map((element) => element.getAttribute('aria-label') ?? ''));
         for (const name of ['Use Vertex AI', 'Use Claude subscription', 'Use ChatGPT', 'Use Claude API', 'Use DeepSeek'])
           if (!names.includes(name)) throw new Error(`No ${name} switch among ${names.join(', ')}.`);
-        await expectAllChecked(devaim.page.locator('.settings-section').getByRole('switch', { name: /^Use / }));
+        await expectAllChecked(devaim.page.locator('.settings-section:visible').getByRole('switch', { name: /^Use / }));
         const freeModels = devaim.page.getByRole('switch', { name: /^OpenCode free models/ });
         if (await freeModels.isChecked()) throw new Error('The free models are on.');
         await devaim.page.getByText('They send your prompts to third parties', { exact: false }).waitFor();
-        await capture('1-switches', devaim.page.locator('.settings-section'));
+        await capture('1-switches', devaim.page.locator('.settings-section:visible'));
         await openSettingsSection(devaim, 'Local models');
         await expectAllChecked(devaim.page.getByRole('switch', { name: 'Use Ollama' }));
       },
@@ -130,8 +130,8 @@ export const scenario: ReviewScenario = {
         await devaim.page.keyboard.press('Escape');
         await devaim.page.locator('dialog').waitFor({ state: 'detached' });
         await openSettingsSection(devaim, 'Language and agents');
-        await devaim.page.locator('.settings-section').getByText(TURNED_OFF_MESSAGE, { exact: true }).waitFor();
-        await capture('3-default-model', devaim.page.locator('.settings-section .field').filter({ hasText: 'Default model' }));
+        await devaim.page.locator('.settings-section:visible').getByText(TURNED_OFF_MESSAGE, { exact: true }).waitFor();
+        await capture('3-default-model', devaim.page.locator('.settings-section:visible .field').filter({ hasText: 'Default model' }));
       },
     },
     {
@@ -218,8 +218,8 @@ export const scenario: ReviewScenario = {
         const freeModels = devaim.page.getByRole('switch', { name: /^OpenCode free models/ });
         await freeModels.click();
         await devaim.page.waitForFunction((element) => (element as HTMLInputElement).checked, await freeModels.elementHandle());
-        await devaim.page.locator('.settings-section .switch-row.banner-inline').waitFor();
-        await capture('7-free-models-on', devaim.page.locator('.settings-section .switch-row').first());
+        await devaim.page.locator('.settings-section:visible .switch-row.banner-inline').waitFor();
+        await capture('7-free-models-on', devaim.page.locator('.settings-section:visible .switch-row').first());
         await openScheduledTasks(devaim);
         await freeModelTask.getByText(FREE_MODEL_MESSAGE, { exact: true }).waitFor({ state: 'detached' });
         const onLog = await runTaskAndOpenLog(devaim, WEEKLY_CLEANUP.name);

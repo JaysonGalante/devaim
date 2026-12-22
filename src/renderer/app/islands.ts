@@ -19,6 +19,12 @@ export type IslandProps<Screen extends Component> = {
   [Key in keyof ScreenProps<Screen> as Key extends keyof VNodeProps ? never : Key]: ScreenProps<Screen>[Key];
 };
 
+// How the shell shows a view: a new object each time, so that the view tells a show from the one before it.
+export interface ViewShow {
+  // Whether the focus goes to the name of the section shown in the navigation, such as after a link from elsewhere.
+  readonly isNavigationFocused: boolean;
+}
+
 export interface IslandHandle<Screen extends Component> {
   // Gives the screen new props.
   update(props: IslandProps<Screen>): void;

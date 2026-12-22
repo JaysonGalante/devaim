@@ -356,8 +356,8 @@ async function isShown(devaim: DevaimSession, shownText: string): Promise<boolea
   return (await devaim.page.getByText(shownText, { exact: true }).filter({ visible: true }).count()) > 0;
 }
 
-// How many times the window shows each of these texts, for those it shows. The sections of Settings that are not shown
-// are out of the page.
+// How many times the window shows each of these texts, for those it shows. The sections of Settings shown
+// before are in the page too, hidden.
 async function countShownTexts(devaim: DevaimSession, texts: string[]): Promise<Record<string, number>> {
   const counts = await Promise.all(
     texts.map(

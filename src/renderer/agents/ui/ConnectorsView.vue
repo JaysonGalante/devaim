@@ -14,7 +14,7 @@ import type { ConnectorsSectionHandle } from './handles.ts';
 // saves, to Delete once a deletion is kept or fails, and to the first button of the server in the place of the one
 // deleted. A failed save whose form a read closed gives it to the list, as the user chose. The form that adds a server
 // empties once it added one. Log in signs in to a server in the terminal under the servers; once the sign-in ends, the
-// servers are read again. The island stays mounted while another section shows, so an open form, what it holds and the
+// servers are read again. The section stays mounted while another one shows, so an open form, what it holds and the
 // last outcome stay, as the user approved.
 const {
   servers,

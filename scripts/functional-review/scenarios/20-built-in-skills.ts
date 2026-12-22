@@ -41,7 +41,7 @@ export const scenario: ReviewScenario = {
         const builtInRows = await readBuiltInRows(devaim.page);
         const wrongRows = builtInRows.filter((row) => row !== 'built-in: switch on, no Remove');
         if (wrongRows.length > 0 || builtInRows.length !== 8) throw new Error(`The built-in rows are ${builtInRows.join('; ')}.`);
-        await capture('1-built-in-skills', devaim.page.locator('.settings-section'));
+        await capture('1-built-in-skills', devaim.page.locator('.settings-section:visible'));
       },
     },
     {
@@ -75,7 +75,7 @@ export const scenario: ReviewScenario = {
           return element !== null && !element.checked && !element.disabled;
         });
         if (!(await toggle.isVisible())) throw new Error('The turned-off skill left the list.');
-        await capture('2-skill-turned-off', devaim.page.locator('.settings-section .card').first());
+        await capture('2-skill-turned-off', devaim.page.locator('.settings-section:visible .card').first());
         await startNewProject(devaim);
         await createProjectFromAssignedIssue(devaim, { issueTitle: BUG_ISSUE.title, typeLabel: 'domain.projectTypes.bug.label' });
         const brief = readBrief(devaim, BUG_ISSUE.number);

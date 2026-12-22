@@ -63,7 +63,7 @@ export const scenario: ReviewScenario = {
         await devaim.page.getByRole('button', { name: 'Settings', exact: true }).click();
         await devaim.page.getByRole('navigation', { name: 'Settings sections' }).getByRole('button', { name: 'Model providers' }).click();
         await devaim.page.locator('.provider-card').first().waitFor();
-        const firstTitle = await devaim.page.locator('.settings-section .card .card-title').first().innerText();
+        const firstTitle = await devaim.page.locator('.settings-section:visible .card .card-title').first().innerText();
         if (firstTitle !== 'Vertex AI') throw new Error(`The first provider is ${firstTitle}.`);
       },
     },

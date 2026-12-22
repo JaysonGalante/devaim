@@ -51,9 +51,9 @@ export function connectMigration({ queryClient, settings }: MigrationSources): (
 // Importing answers what it imported of each item, or null when the user does not confirm, which leaves the cache as it
 // was. The import leaves Claude Code, and so the scan, as they were. Once it ends, it marks stale the data of the window
 // that each item changes, and reads again the settings it changes, as the old section did after each import: the old
-// sections of Settings read them from the cache, where a mark reads nothing while no screen watches them. When it fails,
-// as the main process may fail after importing some items, it marks all of it stale, the settings included, which the
-// old section did not read either (#183).
+// window, such as the new-project dialog, reads them from the cache, where a mark reads nothing while no screen watches
+// them. When it fails, as the main process may fail after importing some items, it marks all of it stale, the settings
+// included, which the old section did not read either (#183).
 export async function applyImport(
   { queryClient, migration, settings }: MigrationData,
   itemIds: ImportItemId[],

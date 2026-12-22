@@ -50,7 +50,8 @@ describe('model providers', () => {
 
     await devaim.page.getByRole('button', { name: 'Sign in with Google' }).click();
 
-    await devaim.page.getByText('Connected', { exact: true }).waitFor();
+    // Accounts, shown before and hidden now, has cards that are connected too.
+    await devaim.page.getByText('Connected', { exact: true }).filter({ visible: true }).waitFor();
   });
 
   it('opens the terminal of the Google sign-in under the Vertex AI card, above the Claude subscription', async () => {

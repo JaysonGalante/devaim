@@ -47,7 +47,7 @@ export const scenario: ReviewScenario = {
       isIssueTest: true,
       async run({ devaim, capture }) {
         await devaim.page.getByRole('button', { name: new RegExp(`^Unread: devaim ${NEWER_VERSION} is out`) }).click();
-        const section = devaim.page.locator('.settings-section');
+        const section = devaim.page.locator('.settings-section:visible');
         await section.getByRole('heading', { name: 'About', level: 2 }).waitFor();
         await section.getByText(`You use devaim ${RUNNING_VERSION}.`).waitFor();
         await section.getByText(`devaim ${NEWER_VERSION} is out.`).waitFor();
@@ -74,7 +74,7 @@ export const scenario: ReviewScenario = {
         await devaim.page.getByText('Downloading 206 MB…').waitFor();
         if ((await downloadButton.getAttribute('aria-disabled')) !== 'true')
           throw new Error('Download and install is enabled during the download.');
-        await capture('3-downloading', devaim.page.locator('.settings-section .card').last());
+        await capture('3-downloading', devaim.page.locator('.settings-section:visible .card').last());
         await devaim.page.getByText('Install it, then restart devaim.').waitFor();
         if (!(await downloadButton.evaluate((button) => button === document.activeElement))) throw new Error('The focus left the button.');
         const installerPath = path.join(downloadDirectory, NEWER_VERSION, INSTALLER_NAME);
@@ -83,7 +83,7 @@ export const scenario: ReviewScenario = {
         if (fs.statSync(installerPath).size !== FAKE_INSTALLER_SIZE) throw new Error('The installer does not have the size of the asset.');
         const versionFolders = fs.readdirSync(downloadDirectory);
         if (versionFolders.join('|') !== NEWER_VERSION) throw new Error(`The download folder holds ${versionFolders.join(', ')}.`);
-        await capture('4-install-it', devaim.page.locator('.settings-section .card').last());
+        await capture('4-install-it', devaim.page.locator('.settings-section:visible .card').last());
       },
     },
     {
@@ -99,7 +99,7 @@ export const scenario: ReviewScenario = {
         await error.getByText(`The download of ${INSTALLER_NAME} is incomplete. Try again.`).waitFor();
         const openedPaths = await listOpenedPaths(devaim.app);
         if (openedPaths.length !== 1) throw new Error(`devaim opened ${openedPaths.length} files.`);
-        await capture('5-wrong-size', devaim.page.locator('.settings-section .card').last());
+        await capture('5-wrong-size', devaim.page.locator('.settings-section:visible .card').last());
         await setMainEnvironment(devaim, { DEVAIM_FAKE_RELEASE_ASSET_SIZE: null });
       },
     },
@@ -139,7 +139,7 @@ export const scenario: ReviewScenario = {
         await checkNow(devaim, GH_SIGN_IN_HINT);
         await expectHintNotError(devaim);
         if (countStoredNotifications(devaim) !== countBefore) throw new Error('A notification was added.');
-        await capture('7-gh-signed-out', devaim.page.locator('.settings-section .card').last());
+        await capture('7-gh-signed-out', devaim.page.locator('.settings-section:visible .card').last());
         await setMainEnvironment(devaim, { DEVAIM_FAKE_GH_SIGNED_OUT: null });
       },
     },
@@ -170,7 +170,7 @@ export const scenario: ReviewScenario = {
           await checkNow(devaim, NO_ACCESS_HINT);
           await expectHintNotError(devaim);
           if (countStoredNotifications(devaim) !== countBefore) throw new Error('A notification was added.');
-          await capture('8-no-access', devaim.page.locator('.settings-section .card').last());
+          await capture('8-no-access', devaim.page.locator('.settings-section:visible .card').last());
         } finally {
           await setMainEnvironment(devaim, { DEVAIM_FAKE_GH_NO_ACCESS: null });
         }
@@ -202,7 +202,7 @@ export const scenario: ReviewScenario = {
           if (await secondDevaim.page.getByRole('switch', { name: 'Check for updates automatically' }).isChecked()) {
             throw new Error('The switch is on.');
           }
-          await capture('9-automatic-check-off', secondDevaim.page.locator('.settings-section'));
+          await capture('9-automatic-check-off', secondDevaim.page.locator('.settings-section:visible'));
         } finally {
           await secondDevaim.close();
         }
@@ -217,9 +217,9 @@ export const scenario: ReviewScenario = {
         const releaseSwitch = devaim.page.getByRole('switch', { name: 'New release' });
         if (!(await releaseSwitch.isChecked())) throw new Error('New release is off.');
         await devaim.page.getByText('When the automatic check finds a new version of devaim.').waitFor();
-        const labels = await devaim.page.locator('.settings-section .connector-name').allInnerTexts();
+        const labels = await devaim.page.locator('.settings-section:visible .connector-name').allInnerTexts();
         if (labels.at(-1) !== 'New release' || labels.at(-2) !== 'Errors') throw new Error(`The switches are ${labels.join(', ')}.`);
-        await capture('10-notification-switch', devaim.page.locator('.settings-section'));
+        await capture('10-notification-switch', devaim.page.locator('.settings-section:visible'));
       },
     },
   ],
