@@ -8,6 +8,23 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 
 - The default repository is now `~/git/app`, with the base branch `main` and no setup command. It used to be another folder, with the base branch `dev` and a setup script. A repository with no saved path, base branch or setup command now gets these new values, so check **Settings → Repositories** after the update. Repositories saved with their own values do not change.
 
+### Fixed
+
+- The list of notifications stays open when a new one arrives. It closed, and marked the new one as read before you saw it.
+- A click on the title of the list of notifications no longer closes it.
+- Escape closes the list of notifications when it is empty.
+- When devaim cannot read or clear the notifications, the list says why.
+- In **Scheduled tasks**, the keyboard focus stays on the button you use. It was lost after **Pause**, **Run now** or **Save**, and every minute.
+- A double click on **Create task** creates one task, not two. The dialog stays open until the task is saved.
+- When devaim cannot read or change a scheduled task, or read its log, the screen says why. The message scrolls into view in a long list.
+- A weekly task can be created again after you type part of a date under **Once**.
+- The log of a scheduled task stays closed once you close it, and scrolls into view when you click **Log**.
+- An open log follows the run of its task. It kept the previous run until the new one ended.
+- A scheduled run that fails before it starts opens its log, with the reason.
+- A scheduled task needs a name and a prompt, not only spaces, and a date in the future.
+- Editing a task whose project was deleted no longer moves it to the repository.
+- A task that has run once becomes active again when you give it a new date.
+
 ## [0.7.0] - 2026-12-22
 
 ### Added
