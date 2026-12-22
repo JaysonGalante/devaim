@@ -109,7 +109,7 @@ export const scenario: ReviewScenario = {
       async run({ devaim, capture }) {
         await startNewProject(devaim);
         await createProjectFromAssignedIssue(devaim, {
-          issueTitle: 'CSV invite ignores the new users limit',
+          issueTitle: 'CSV import ignores the row limit',
           typeLabel: 'domain.projectTypes.bug.label',
         });
         const terminal = devaim.page.locator('.xterm-rows').filter({ hasText: 'Vertex project' });

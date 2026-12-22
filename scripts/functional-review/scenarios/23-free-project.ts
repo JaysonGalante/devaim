@@ -6,8 +6,8 @@ import { addCoreSkillInSettings, openSettingsSection } from '#e2e-support/settin
 import { runGit } from '#test-support/temporary.ts';
 import type { ReviewScenario } from '../review-kit.ts';
 
-const FEATURE_ISSUE = { number: 103, title: 'Bulk unlock of path steps' };
-const SPIKE = { title: 'Spike on the cache of the path stats', branch: 'dev-spike-cache-path-stats' };
+const FEATURE_ISSUE = { number: 103, title: 'Bulk archive of board cards' };
+const SPIKE = { title: 'Spike on the cache of the board stats', branch: 'dev-spike-cache-board-stats' };
 const OTHER_TYPE_LABELS = ['Bug investigation', 'DRI project', 'Feature implementation'];
 
 export const scenario: ReviewScenario = {
@@ -26,14 +26,14 @@ export const scenario: ReviewScenario = {
       steps:
         'Open **New project**, click the issue #103 under **Assigned to you**, choose **Free project**, then click **Create project**.',
       expected:
-        'devaim creates a worktree on `dev-103-bulk-unlock-path-steps`. The sidebar reads **Free project · #103**. The tabs are **Issue**, **Changes** and **Git tree**, with **Agent** and **Shell** on the right.',
+        'devaim creates a worktree on `dev-103-bulk-archive-board-cards`. The sidebar reads **Free project · #103**. The tabs are **Issue**, **Changes** and **Git tree**, with **Agent** and **Shell** on the right.',
       isIssueTest: true,
       async run({ devaim, capture }) {
         await startNewProject(devaim);
         await createProjectFromAssignedIssue(devaim, { issueTitle: FEATURE_ISSUE.title, typeLabel: 'domain.projectTypes.free.label' });
         await findSidebarProject(devaim, FEATURE_ISSUE.title).getByText('Free project · #103').waitFor();
-        if (!runGit(devaim.repoPath, 'worktree', 'list').includes('dev-103-bulk-unlock-path-steps')) {
-          throw new Error('No worktree on dev-103-bulk-unlock-path-steps.');
+        if (!runGit(devaim.repoPath, 'worktree', 'list').includes('dev-103-bulk-archive-board-cards')) {
+          throw new Error('No worktree on dev-103-bulk-archive-board-cards.');
         }
         await expectTabs(devaim, 'Documents', 'Issue, Changes, Git tree');
         await expectTabs(devaim, 'Terminals', 'Agent, Shell');
@@ -44,7 +44,7 @@ export const scenario: ReviewScenario = {
       name: 'A free project starts from a title only',
       steps: `Open **New project**, choose **A title only**, then type \`${SPIKE.title}\`.`,
       expected:
-        'The issue fields hide and a **Title** field shows. **Free project** is chosen. The other kinds are disabled, with the hint **The other kinds need an issue or a card.** No preview card repeats the title: the field says **No issue: the agent starts from the title.** The branch is `dev-spike-cache-path-stats`.',
+        'The issue fields hide and a **Title** field shows. **Free project** is chosen. The other kinds are disabled, with the hint **The other kinds need an issue or a card.** No preview card repeats the title: the field says **No issue: the agent starts from the title.** The branch is `dev-spike-cache-board-stats`.',
       isIssueTest: true,
       async run({ devaim, capture }) {
         await openTitleOnlyDialog(devaim);

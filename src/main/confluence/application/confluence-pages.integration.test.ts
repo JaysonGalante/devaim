@@ -40,7 +40,7 @@ async function setUpConfluence(confirmationAnswers: boolean[] = []) {
   };
 }
 
-const EDITED_RIGHTS_PAGE = '# Rights\n\nManagers and their deputies.\n';
+const EDITED_RIGHTS_PAGE = '# Rights\n\nTeam leads and their deputies.\n';
 
 function findLocalState(tree: ConfluenceTree | null, pageId: string) {
   return tree ? findPageNode(tree.root, pageId)?.localState : undefined;
@@ -52,7 +52,7 @@ describe('syncConfluence', () => {
 
     const tree = await syncConfluence(dependencies, project.id);
 
-    assert.equal(tree?.root.title, 'Spec: learner reminders');
+    assert.equal(tree?.root.title, 'Spec: weekly reminders');
     assert.deepEqual(
       tree?.root.children.map((child) => [child.title, child.localState]),
       [
@@ -60,7 +60,7 @@ describe('syncConfluence', () => {
         ['Rate limit', 'synced'],
       ],
     );
-    assert.match(confluenceMirror.readPage(project, '100') ?? '', /## Goal\n\nManagers remind late learners\./);
+    assert.match(confluenceMirror.readPage(project, '100') ?? '', /## Goal\n\nTeam leads remind late members\./);
   });
 
   it('keeps the local edits across a new sync', async () => {
@@ -77,13 +77,13 @@ describe('syncConfluence', () => {
   it('downloads Confluence page image attachments with auth into the mirror and links them in Markdown', async () => {
     const { dependencies, project, services, confluenceMirror } = await setUpConfluence();
     services.confluencePages.set('100', {
-      title: 'Spec: learner reminders',
+      title: 'Spec: weekly reminders',
       version: 3,
       storage:
         '<h2>Goal</h2>' +
         '<p><ac:image ac:alt="Architecture"><ri:attachment ri:filename="flow diagram.png" /></ac:image></p>' +
         '<table><colgroup><col style="width: 120px" /><col style="width: 240px" /></colgroup>' +
-        '<tbody><tr><th><p>Role</p></th><th><p>Action</p></th></tr><tr><td><p>Manager</p></td><td><p>Send</p><p>Follow up</p></td></tr></tbody></table>',
+        '<tbody><tr><th><p>Role</p></th><th><p>Action</p></th></tr><tr><td><p>Team lead</p></td><td><p>Send</p><p>Follow up</p></td></tr></tbody></table>',
       children: ['101', '102'],
       attachments: [{ id: 'att-1', title: 'flow diagram.png', mediaType: 'image/png', content: SAMPLE_PNG }],
     });
@@ -92,7 +92,7 @@ describe('syncConfluence', () => {
 
     const pageMarkdown = confluenceMirror.readPage(project, '100') ?? '';
     assert.match(pageMarkdown, /!\[Architecture\]\(\.\.\/media\/100\/flow%20diagram\.png\)/);
-    assert.match(pageMarkdown, /\| Role \| Action \|\n\| --- \| --- \|\n\| Manager \| Send<br>Follow up \|/);
+    assert.match(pageMarkdown, /\| Role \| Action \|\n\| --- \| --- \|\n\| Team lead \| Send<br>Follow up \|/);
     const mediaPath = path.join(project.worktreePath, '.devaim', 'confluence', 'media', '100', 'flow diagram.png');
     assert.deepEqual(fs.readFileSync(mediaPath), SAMPLE_PNG);
   });
@@ -107,7 +107,7 @@ describe('pushConfluencePage', () => {
     const tree = await pushConfluencePage(dependencies, project.id, '101');
 
     assert.equal(services.confluencePages.get('101')?.version, 3);
-    assert.match(services.confluencePages.get('101')?.storage ?? '', /Managers and their deputies\./);
+    assert.match(services.confluencePages.get('101')?.storage ?? '', /Team leads and their deputies\./);
     assert.equal(findLocalState(tree, '101'), 'synced');
   });
 

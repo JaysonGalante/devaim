@@ -26,7 +26,7 @@ export function resolveRepositories(
       id: entry.id,
       path: entry.path,
       worktreeDir: entry.worktreeDir || `${entry.path}-worktrees`,
-      baseBranch: entry.baseBranch || 'dev',
+      baseBranch: entry.baseBranch || 'main',
       setupCommand: entry.setupCommand ?? '',
     }));
     const defaultRepositoryId = repositories.some((repo) => repo.id === stored.defaultRepositoryId)
@@ -34,15 +34,15 @@ export function resolveRepositories(
       : repositories[0]!.id;
     return { repositories, defaultRepositoryId };
   }
-  const repoPath = stored.repoPath ?? path.join(homedir, 'git', 'platform');
+  const repoPath = stored.repoPath ?? path.join(homedir, 'git', 'app');
   return {
     repositories: [
       {
         id: DEFAULT_REPOSITORY_ID,
         path: repoPath,
         worktreeDir: stored.worktreeDir ?? `${repoPath}-worktrees`,
-        baseBranch: stored.baseBranch ?? 'dev',
-        setupCommand: stored.setupCommand ?? './utils/devenv/scripts/setup-worktree.sh',
+        baseBranch: stored.baseBranch ?? 'main',
+        setupCommand: stored.setupCommand ?? '',
       },
     ],
     defaultRepositoryId: DEFAULT_REPOSITORY_ID,

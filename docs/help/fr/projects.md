@@ -23,7 +23,7 @@ Les dossiers regroupent vos projets dans la barre latérale, par exemple par squ
 
 ### Pas à pas : organiser vos projets
 
-1. Cliquez sur le bouton **dossier** à côté de **Projets** et nommez le dossier, par exemple `Squad Paths`.
+1. Cliquez sur le bouton **dossier** à côté de **Projets** et nommez le dossier, par exemple `Squad Tableaux`.
 2. Survolez le dossier et cliquez sur **⋯**. Choisissez **Nouveau sous-dossier** pour ajouter un dossier à l'intérieur, par exemple `Bugs`.
 3. Pour déplacer un projet, faites-le glisser sur un dossier. Vous pouvez aussi cliquer sur son **⋯**, choisir **Déplacer vers…**, puis sélectionner le dossier.
 4. Pour créer un projet directement dans un dossier, cliquez sur le **⋯** du dossier, puis sur **Nouveau projet ici**. La fenêtre **Nouveau projet** a aussi un champ **Dossier**.

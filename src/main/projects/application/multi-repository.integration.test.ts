@@ -57,8 +57,8 @@ describe('multi-repository projects', () => {
     const secondClone = addRepository(
       { settings: dependencies.settings },
       {
-        path: path.join(directory, 'platform-release'),
-        worktreeDir: path.join(directory, 'platform-release-worktrees'),
+        path: path.join(directory, 'app-release'),
+        worktreeDir: path.join(directory, 'app-release-worktrees'),
         baseBranch: 'release',
         setupCommand: '',
       },
@@ -66,10 +66,10 @@ describe('multi-repository projects', () => {
     const releaseRepoId = secondClone.repositories.at(-1)!.id;
     const origFetchRepoName = dependencies.github.fetchRepoName;
     dependencies.github.fetchRepoName = async (repoPath: string) =>
-      repoPath === path.join(directory, 'platform-release') ? 'acme/platform' : origFetchRepoName(repoPath);
+      repoPath === path.join(directory, 'app-release') ? 'acme/app' : origFetchRepoName(repoPath);
 
     const shortPreview = await fetchIssuePreview(dependencies, '#95', releaseRepoId);
-    const urlPreview = await fetchIssuePreview(dependencies, 'https://github.com/acme/platform/issues/95', releaseRepoId);
+    const urlPreview = await fetchIssuePreview(dependencies, 'https://github.com/acme/app/issues/95', releaseRepoId);
 
     assert.notEqual(releaseRepoId, defaultRepoId);
     assert.equal(shortPreview.matchedRepositoryId, null);
@@ -180,11 +180,11 @@ describe('multi-repository projects', () => {
 });
 
 function setUpTwoRepositories(directory: string) {
-  const platformPath = path.join(directory, 'platform');
+  const appPath = path.join(directory, 'app');
   const devaimPath = path.join(directory, 'devaim');
   const settings = createTestSettings(directory, {
-    repoPath: platformPath,
-    worktreeDir: path.join(directory, 'platform-worktrees'),
+    repoPath: appPath,
+    worktreeDir: path.join(directory, 'app-worktrees'),
     baseBranch: 'dev',
     setupCommand: './setup.sh',
   });
@@ -233,7 +233,7 @@ function setUpTwoRepositories(directory: string) {
     },
     github: {
       async fetchRepoName(repoPath: string) {
-        if (repoPath === platformPath) return 'acme/platform';
+        if (repoPath === appPath) return 'acme/app';
         if (repoPath === devaimPath) return 'acme/devaim';
         return null;
       },

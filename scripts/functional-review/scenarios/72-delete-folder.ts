@@ -24,9 +24,9 @@ import type { MessageKey } from '#shared/i18n/text.ts';
 import { runGit } from '#test-support/temporary.ts';
 import type { ReviewScenario } from '../review-kit.ts';
 
-const BUG_ISSUE = { number: 101, title: 'CSV invite ignores the new users limit' };
-const REMINDERS_ISSUE = { number: 102, title: 'Learner reminders by manager' };
-const FEATURE_ISSUE = { number: 103, title: 'Bulk unlock of path steps' };
+const BUG_ISSUE = { number: 101, title: 'CSV import ignores the row limit' };
+const REMINDERS_ISSUE = { number: 102, title: 'Weekly reminders by team lead' };
+const FEATURE_ISSUE = { number: 103, title: 'Bulk archive of board cards' };
 const SPIKE_TITLE = 'Spike on the cache layer';
 const POLL_MS = 200;
 const POLL_ATTEMPTS = 50;
@@ -52,23 +52,23 @@ export const scenario: ReviewScenario = {
   cases: [
     {
       name: 'The confirmation names the folder, counts what it deletes and says that the branches stay',
-      steps: `Create the folder \`Paths squad\` with bug investigations from #101 and #102, and its subfolder \`Bugs\` with the free project \`${SPIKE_TITLE}\`. Click **⋯** of \`Paths squad\`, then **Delete folder**, and cancel.`,
+      steps: `Create the folder \`Boards squad\` with bug investigations from #101 and #102, and its subfolder \`Bugs\` with the free project \`${SPIKE_TITLE}\`. Click **⋯** of \`Boards squad\`, then **Delete folder**, and cancel.`,
       expected:
-        'The dialog asks **Delete the folder "Paths squad" and everything inside?** It reads **This deletes 3 projects: their worktree folders are deleted, and their branches stay in the repository.** and **It also deletes 1 subfolder.** Its buttons are **Delete folder** and **Cancel**: moving the projects up one level is not offered.',
+        'The dialog asks **Delete the folder "Boards squad" and everything inside?** It reads **This deletes 3 projects: their worktree folders are deleted, and their branches stay in the repository.** and **It also deletes 1 subfolder.** Its buttons are **Delete folder** and **Cancel**: moving the projects up one level is not offered.',
       isIssueTest: true,
       async run({ devaim, capture }) {
-        await buildPathsSquad(devaim);
+        await buildBoardsSquad(devaim);
         pathsSquad.projects = [
           devaim.fetchProject(BUG_ISSUE.number),
           devaim.fetchProject(REMINDERS_ISSUE.number),
           devaim.fetchProjectByTitle(SPIKE_TITLE),
         ];
-        await openFolderMenu(devaim, 'Paths squad');
+        await openFolderMenu(devaim, 'Boards squad');
         await capture('1-folder-menu');
         await answerNextConfirmation(devaim.app, false);
         await devaim.page.getByRole('menuitem', { name: 'Delete folder' }).click();
         await expectConfirmation(devaim, {
-          message: 'Delete the folder "Paths squad" and everything inside?',
+          message: 'Delete the folder "Boards squad" and everything inside?',
           detail:
             'This deletes 3 projects: their worktree folders are deleted, and their branches stay in the repository.\n\nIt also deletes 1 subfolder.',
         });
@@ -96,9 +96,9 @@ export const scenario: ReviewScenario = {
         const spikeWorktree = devaim.fetchProjectByTitle(SPIKE_TITLE).worktreePath;
         for (const fileName of ['notes.md', 'cache.md']) fs.writeFileSync(path.join(spikeWorktree, fileName), 'draft\n');
         await answerNextConfirmation(devaim.app, false);
-        await openRowMenu(devaim, 'Paths squad', 'projects.sidebar.deleteFolder');
+        await openRowMenu(devaim, 'Boards squad', 'projects.sidebar.deleteFolder');
         await expectConfirmation(devaim, {
-          message: 'Delete the folder "Paths squad" and everything inside?',
+          message: 'Delete the folder "Boards squad" and everything inside?',
           detail: [
             'This deletes 3 projects: their worktree folders are deleted, and their branches stay in the repository.',
             'It also deletes 1 subfolder.',
@@ -111,17 +111,17 @@ export const scenario: ReviewScenario = {
     },
     {
       name: 'Delete folder deletes the folder and everything inside, each project as Delete project does',
-      steps: 'Open the Shell tab of the open project, then **Delete folder** on `Paths squad` and confirm.',
+      steps: 'Open the Shell tab of the open project, then **Delete folder** on `Boards squad` and confirm.',
       expected:
-        'Until the deletion ends, `Paths squad` reads **Deleting…** and its menu and the projects inside are disabled. Then the folder, its subfolder and the three projects leave the sidebar, and the open project closes. Their three worktree folders are deleted, the uncommitted ones included. `git branch --list` in the repository still lists their three branches.',
+        'Until the deletion ends, `Boards squad` reads **Deleting…** and its menu and the projects inside are disabled. Then the folder, its subfolder and the three projects leave the sidebar, and the open project closes. Their three worktree folders are deleted, the uncommitted ones included. `git branch --list` in the repository still lists their three branches.',
       isIssueTest: true,
       async run({ devaim, capture }) {
         const { projects } = pathsSquad;
         await devaim.page.getByRole('tab', { name: 'Shell', exact: true }).click();
         await waitForProcessCount(devaim, projects, (count) => count >= projects.length + 1);
         await holdNextConfirmation(devaim.app);
-        await openRowMenu(devaim, 'Paths squad', 'projects.sidebar.deleteFolder');
-        const folderItem = findSidebarFolderGroup(devaim, 'Paths squad');
+        await openRowMenu(devaim, 'Boards squad', 'projects.sidebar.deleteFolder');
+        const folderItem = findSidebarFolderGroup(devaim, 'Boards squad');
         await folderItem.getByText('Deleting…').waitFor();
         await capture('4-folder-being-deleted', devaim.page.locator('.sidebar'));
         const enabledProject = await findFirstEnabled(projects.map((project) => findSidebarProject(devaim, project.issue.title)));
@@ -129,7 +129,7 @@ export const scenario: ReviewScenario = {
         if (!(await folderItem.locator(':scope > .folder-row .row-menu-button').isDisabled()))
           throw new Error('The folder menu is enabled.');
         await releaseConfirmation(devaim.app, true);
-        await findSidebarFolder(devaim, 'Paths squad').waitFor({ state: 'detached' });
+        await findSidebarFolder(devaim, 'Boards squad').waitFor({ state: 'detached' });
         await devaim.page.locator('.project-workspace').waitFor({ state: 'detached' });
         if ((await devaim.page.locator('.project-list .tree-item').count()) > 0) throw new Error('The sidebar still lists items.');
         const leftWorktree = projects.find((project) => fs.existsSync(project.worktreePath));
@@ -244,11 +244,11 @@ export const scenario: ReviewScenario = {
   ],
 };
 
-async function buildPathsSquad(devaim: DevaimSession): Promise<void> {
-  await createFolder(devaim, { name: 'Paths squad' });
-  await createFolder(devaim, { name: 'Bugs', parentName: 'Paths squad' });
-  await addProjectToFolder(devaim, 'Paths squad', BUG_ISSUE.title, 'domain.projectTypes.bug.label');
-  await addProjectToFolder(devaim, 'Paths squad', REMINDERS_ISSUE.title, 'domain.projectTypes.bug.label');
+async function buildBoardsSquad(devaim: DevaimSession): Promise<void> {
+  await createFolder(devaim, { name: 'Boards squad' });
+  await createFolder(devaim, { name: 'Bugs', parentName: 'Boards squad' });
+  await addProjectToFolder(devaim, 'Boards squad', BUG_ISSUE.title, 'domain.projectTypes.bug.label');
+  await addProjectToFolder(devaim, 'Boards squad', REMINDERS_ISSUE.title, 'domain.projectTypes.bug.label');
   await openRowMenu(devaim, 'Bugs', 'projects.sidebar.newProjectHere');
   await createProjectFromTitle(devaim, { title: SPIKE_TITLE });
   await findSidebarProject(devaim, SPIKE_TITLE).waitFor();

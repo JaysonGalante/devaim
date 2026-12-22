@@ -7,7 +7,7 @@ import { type DevaimSession, launchDevaim } from './support/launch-devaim.ts';
 import { isProcessAlive, listProcessTree } from './support/process-tree.ts';
 import { createProjectFromAssignedIssue, startAgentAndHangupProofShell, startNewProject } from './support/project-steps.ts';
 
-const FEATURE_ISSUE_TITLE = 'Bulk unlock of path steps';
+const FEATURE_ISSUE_TITLE = 'Bulk archive of board cards';
 const LEAVE_HINT = 'Press Ctrl+Tab or Ctrl+Shift+Tab to leave the terminal.';
 
 describe('terminals', () => {

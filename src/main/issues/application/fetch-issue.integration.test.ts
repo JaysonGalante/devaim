@@ -35,8 +35,8 @@ describe('fetchIssue', () => {
     const issue = await fetchIssue(dependencies, 'https://github.com/acme/demo/issues/101');
 
     assert.equal(issue.key, 'acme/demo#101');
-    assert.equal(issue.title, 'CSV invite ignores the new users limit');
-    assert.deepEqual(issue.labels, ['bug', 's:paths']);
+    assert.equal(issue.title, 'CSV import ignores the row limit');
+    assert.deepEqual(issue.labels, ['bug', 's:import']);
     assert.deepEqual(issue.comments, [{ author: 'alex', createdAt: '2026-12-10T09:00:00Z', body: 'Seen on two customer platforms.' }]);
   });
 
@@ -126,7 +126,7 @@ describe('fetchIssue', () => {
 
     const issue = await fetchIssue(dependencies, 'https://github.com/acme/demo/issues/104');
 
-    assert.equal(issue.title, 'Export the learners of a path as CSV');
+    assert.equal(issue.title, 'Export the members of a board as CSV');
     assert.deepEqual(issue.facts, { state: 'closed', author: 'kim', createdAt: '2026-12-01T08:00:00Z', updatedAt: '2026-12-02T10:15:00Z' });
     assert.deepEqual(issue.relations, {
       needsNewerGh: true,
@@ -166,8 +166,8 @@ describe('fetchIssue', () => {
 
     const issue = await fetchIssue(dependencies, 'https://github.com/acme/demo/issues/101');
 
-    assert.equal(issue.title, 'CSV invite ignores the new users limit');
-    assert.deepEqual(issue.labels, ['bug', 's:paths']);
+    assert.equal(issue.title, 'CSV import ignores the row limit');
+    assert.deepEqual(issue.labels, ['bug', 's:import']);
     assert.equal(issue.comments.length, 1);
     assert.deepEqual(issue.facts, {});
     assert.deepEqual(issue.relations, {
@@ -212,7 +212,7 @@ describe('fetchIssue', () => {
   it('reads a Trello card with its checklists, its named labels and its comments from the oldest', async () => {
     const dependencies = await setUpIssueSources();
 
-    const issue = await fetchIssue(dependencies, 'https://trello.com/c/Rem1/1-learner-reminders');
+    const issue = await fetchIssue(dependencies, 'https://trello.com/c/Rem1/1-weekly-reminders');
 
     assert.equal(issue.key, 'trello:Rem1');
     assert.deepEqual(issue.labels, ['DRI']);
@@ -226,7 +226,7 @@ describe('fetchIssue', () => {
   it('reads the list, the members and the due date of a Trello card', async () => {
     const dependencies = await setUpIssueSources();
 
-    const issue = await fetchIssue(dependencies, 'https://trello.com/c/Rem1/1-learner-reminders');
+    const issue = await fetchIssue(dependencies, 'https://trello.com/c/Rem1/1-weekly-reminders');
 
     assert.deepEqual(issue.facts, { list: 'In progress', members: ['Al', 'Bea'], due: { at: '2026-12-20T17:00:00.000Z', isDone: false } });
   });
@@ -300,7 +300,7 @@ describe('fetchIssue', () => {
       card.attachments = [{ id: 'att-1', name: 'mockup.png', mimeType: 'image/png', content: SAMPLE_PNG }];
     }
 
-    const issue = await fetchIssue(dependencies, 'https://trello.com/c/Rem1/1-learner-reminders');
+    const issue = await fetchIssue(dependencies, 'https://trello.com/c/Rem1/1-weekly-reminders');
 
     assert.equal(issue.attachments?.length, 1);
     assert.equal(issue.attachments?.[0]?.name, 'mockup.png');
@@ -332,11 +332,11 @@ describe('fetchAssignedIssues', () => {
     assert.deepEqual(assignedIssues.trello.items, [
       {
         reference: 'https://trello.com/c/Rem1',
-        title: 'Learner reminders by manager',
-        context: 'Paths squad',
+        title: 'Weekly reminders by team lead',
+        context: 'Boards squad',
         updatedAt: '2026-12-12T10:00:00.000Z',
       },
-      { reference: 'https://trello.com/c/Old1', title: 'Older card', context: 'Paths squad', updatedAt: '2026-12-01T10:00:00.000Z' },
+      { reference: 'https://trello.com/c/Old1', title: 'Older card', context: 'Boards squad', updatedAt: '2026-12-01T10:00:00.000Z' },
     ]);
   });
 

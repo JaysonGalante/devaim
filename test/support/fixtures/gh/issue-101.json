@@ -1,9 +1,9 @@
 {
   "number": 101,
-  "title": "CSV invite ignores the new users limit",
+  "title": "CSV import ignores the row limit",
   "body": "Inviting 600 users from a CSV passes the 500 limit.\n\nMockups: https://www.figma.com/design/FigKey1/Reminders",
   "url": "https://github.com/acme/demo/issues/101",
-  "labels": [{ "name": "bug" }, { "name": "s:paths" }],
+  "labels": [{ "name": "bug" }, { "name": "s:import" }],
   "comments": [{ "author": { "login": "alex" }, "createdAt": "2026-12-10T09:00:00Z", "body": "Seen on two customer platforms." }],
   "issueType": { "id": "IT_kwDOBug", "name": "Bug", "description": "An unexpected problem or behavior", "color": "RED" },
   "state": "OPEN",

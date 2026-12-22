@@ -9,7 +9,7 @@ import { addRepository, removeRepository, setDefaultRepository, updateRepository
 describe('manage repositories', () => {
   it('adds, edits, switches default, and removes repositories', () => {
     const directory = createTemporaryDirectory();
-    const settings = createTestSettings(directory, { repoPath: '/git/platform', worktreeDir: '/git/platform-wt', baseBranch: 'dev' });
+    const settings = createTestSettings(directory, { repoPath: '/git/app', worktreeDir: '/git/app-wt', baseBranch: 'dev' });
     const projects = createTestCollection<ReturnType<typeof generateProject>>(directory, 'project');
 
     const afterAdd = addRepository(
@@ -40,7 +40,7 @@ describe('manage repositories', () => {
 
   it('refuses to remove the default repository or a repository still used by a project', () => {
     const directory = createTemporaryDirectory();
-    const settings = createTestSettings(directory, { repoPath: '/git/platform', worktreeDir: '/git/platform-wt', baseBranch: 'dev' });
+    const settings = createTestSettings(directory, { repoPath: '/git/app', worktreeDir: '/git/app-wt', baseBranch: 'dev' });
     const projects = createTestCollection<ReturnType<typeof generateProject>>(directory, 'project');
     const afterAdd = addRepository(
       { settings },
@@ -66,7 +66,7 @@ describe('manage repositories', () => {
 
   it('pins legacy projects to the original repository when switching default and refuses removing it', () => {
     const directory = createTemporaryDirectory();
-    const settings = createTestSettings(directory, { repoPath: '/git/platform', worktreeDir: '/git/platform-wt', baseBranch: 'dev' });
+    const settings = createTestSettings(directory, { repoPath: '/git/app', worktreeDir: '/git/app-wt', baseBranch: 'dev' });
     const projects = createTestCollection<ReturnType<typeof generateProject>>(directory, 'project');
     const legacyProject = generateProject({ id: 'legacy-1' });
     delete (legacyProject as { repositoryId?: string }).repositoryId;
@@ -90,10 +90,10 @@ describe('manage repositories', () => {
 
   it('refuses duplicate repository paths', () => {
     const directory = createTemporaryDirectory();
-    const settings = createTestSettings(directory, { repoPath: '/git/platform', worktreeDir: '/git/platform-wt', baseBranch: 'dev' });
+    const settings = createTestSettings(directory, { repoPath: '/git/app', worktreeDir: '/git/app-wt', baseBranch: 'dev' });
 
     assert.throws(
-      () => addRepository({ settings }, { path: '/git/platform/', worktreeDir: '/git/other-wt', baseBranch: 'dev', setupCommand: '' }),
+      () => addRepository({ settings }, { path: '/git/app/', worktreeDir: '/git/other-wt', baseBranch: 'dev', setupCommand: '' }),
       (error: unknown) => error instanceof UserFacingError && error.text.key === 'errors.repositories.duplicatePath',
     );
   });

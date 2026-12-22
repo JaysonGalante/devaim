@@ -9,12 +9,12 @@ describe('parseIssueReference', () => {
     'reads "${value.input}"',
     [
       {
-        input: 'https://github.com/acme/platform/issues/92900#issuecomment-1',
+        input: 'https://github.com/acme/app/issues/4242#issuecomment-1',
         defaultRepo: null,
-        expected: { source: 'github', repo: 'acme/platform', number: 92900 },
+        expected: { source: 'github', repo: 'acme/app', number: 4242 },
       },
-      { input: ' #92900 ', defaultRepo: 'acme/platform', expected: { source: 'github', repo: 'acme/platform', number: 92900 } },
-      { input: 'acme/other#12', defaultRepo: 'acme/platform', expected: { source: 'github', repo: 'acme/other', number: 12 } },
+      { input: ' #4242 ', defaultRepo: 'acme/app', expected: { source: 'github', repo: 'acme/app', number: 4242 } },
+      { input: 'acme/other#12', defaultRepo: 'acme/app', expected: { source: 'github', repo: 'acme/other', number: 12 } },
       { input: 'https://trello.com/c/AbC123xy/1122-some-card', defaultRepo: null, expected: { source: 'trello', cardId: 'AbC123xy' } },
     ],
     ({ input, defaultRepo, expected }) => {

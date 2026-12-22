@@ -4,6 +4,10 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Changed
+
+- The default repository is now `~/git/app`, with the base branch `main` and no setup command. It used to be another folder, with the base branch `dev` and a setup script. A repository with no saved path, base branch or setup command now gets these new values, so check **Settings → Repositories** after the update. Repositories saved with their own values do not change.
+
 ## [0.7.0] - 2026-12-22
 
 ### Added

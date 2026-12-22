@@ -26,9 +26,9 @@ const CLAUDE_AGENT_SIGN_IN = {
   connections: [{ type: 'credential', id: 'cred_claude', label: 'Claude Agent', method: 'external' }],
 };
 const ISSUES = {
-  bug: { number: 101, title: 'CSV invite ignores the new users limit' },
-  dri: { number: 102, title: 'Learner reminders by manager' },
-  feature: { number: 103, title: 'Bulk unlock of path steps' },
+  bug: { number: 101, title: 'CSV import ignores the row limit' },
+  dri: { number: 102, title: 'Weekly reminders by team lead' },
+  feature: { number: 103, title: 'Bulk archive of board cards' },
 };
 
 for (const { code } of LANGUAGES) await captureLanguage(code);
@@ -161,13 +161,13 @@ async function captureLanguage(language: Language): Promise<void> {
     await createProjectFromAssignedIssue(devaim, { issueTitle: ISSUES.feature.title, typeLabel: 'domain.projectTypes.feature.label' });
     writeDevaimFile(devaim, ISSUES.feature.number, 'decisions.md', demo.decisionsMarkdown);
     await page.getByRole('tab', { name: t('projects.workspace.gitTree') }).click();
-    await page.getByText('Bulk unlock: admin screen').waitFor();
+    await page.getByText('Bulk archive: admin screen').waitFor();
     await capture('git-tree');
     writeDevaimFile(
       devaim,
       ISSUES.feature.number,
-      'reviews/functional-review/bulk-unlock.png',
-      await captureMockup(page, buildBulkUnlockMockup(demo.bulkUnlockMockup)),
+      'reviews/functional-review/bulk-archive.png',
+      await captureMockup(page, buildBulkArchiveMockup(demo.bulkArchiveMockup)),
     );
     writeDevaimFile(devaim, ISSUES.feature.number, 'reviews/functional-review.md', demo.functionalReviewMarkdown);
     await page.getByRole('tab', { name: t('projects.workspace.review') }).click();
@@ -292,7 +292,7 @@ async function captureMockup(page: Page, html: string): Promise<Buffer> {
   return image;
 }
 
-function buildBulkUnlockMockup({ title, steps, button }: { title: string; steps: string[]; button: string }): string {
+function buildBulkArchiveMockup({ title, steps, button }: { title: string; steps: string[]; button: string }): string {
   const rows = steps.map(
     (step) =>
       `<label style="display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid #e5e7eb"><input type="checkbox" checked>${step}</label>`,

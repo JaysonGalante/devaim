@@ -12,7 +12,7 @@ import { createProjectFromAssignedIssue, startNewProject } from './support/proje
 import { openSettingsSection } from './support/settings-steps.ts';
 import { waitForFocus, waitUntil } from './support/wait-until.ts';
 
-const BUG_ISSUE = { number: 101, title: 'CSV invite ignores the new users limit' };
+const BUG_ISSUE = { number: 101, title: 'CSV import ignores the row limit' };
 const TWO_DAYS_AGO = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString();
 // Two unread notifications, the second of a project deleted since, and one already read.
 const TASK_DONE = generateNotification({

@@ -11,22 +11,22 @@ const NEEDS_NEWER_GH =
 describe('buildIssueMarkdown', () => {
   it('writes the issue with its comments in Markdown', () => {
     const issue = generateIssue({
-      title: 'CSV invite ignores the new users limit',
+      title: 'CSV import ignores the row limit',
       comments: [{ author: 'alex', createdAt: '2026-12-10', body: 'Seen twice.' }],
     });
 
     const markdown = buildIssueMarkdown(issue);
 
-    assert.match(markdown, /^# CSV invite ignores the new users limit/);
+    assert.match(markdown, /^# CSV import ignores the row limit/);
     assert.match(markdown, /## Comments\n\n\*\*alex\*\*, 2026-12-10:\n\nSeen twice\./);
   });
 
   it('writes the source and the labels of a GitHub issue as a list, one fact per item', () => {
     const issue = generateIssue({
       number: 101,
-      title: 'CSV invite ignores the new users limit',
+      title: 'CSV import ignores the row limit',
       url: 'https://github.com/acme/demo/issues/101',
-      labels: ['bug', 's:paths'],
+      labels: ['bug', 's:import'],
       body: 'Inviting 600 users passes the 500 limit.',
     });
 
@@ -34,7 +34,7 @@ describe('buildIssueMarkdown', () => {
 
     assert.equal(
       markdown,
-      '# CSV invite ignores the new users limit\n\n- Source: https://github.com/acme/demo/issues/101\n- Labels: bug, s:paths\n\nInviting 600 users passes the 500 limit.\n',
+      '# CSV import ignores the row limit\n\n- Source: https://github.com/acme/demo/issues/101\n- Labels: bug, s:import\n\nInviting 600 users passes the 500 limit.\n',
     );
   });
 
@@ -65,7 +65,7 @@ describe('buildIssueMarkdown', () => {
   it('writes every fact of the issue, in a fixed order, before its body', () => {
     const issue = generateIssue({
       url: 'https://github.com/acme/demo/issues/101',
-      labels: ['bug', 's:paths'],
+      labels: ['bug', 's:import'],
       body: 'Inviting 600 users passes the 500 limit.',
       facts: {
         updatedAt: '2026-12-10T09:00:00Z',
@@ -89,7 +89,7 @@ describe('buildIssueMarkdown', () => {
         '- Author: sam',
         '- Assignees: alex, kim',
         '- Milestone: December release',
-        '- Labels: bug, s:paths',
+        '- Labels: bug, s:import',
         '- Created: 2026-12-09T15:30:00Z',
         '- Updated: 2026-12-10T09:00:00Z',
       ].join('\n'),
@@ -101,7 +101,7 @@ describe('buildIssueMarkdown', () => {
       source: 'trello',
       key: 'trello:Rem1',
       number: null,
-      url: 'https://trello.com/c/Rem1/1-learner-reminders',
+      url: 'https://trello.com/c/Rem1/1-weekly-reminders',
       labels: ['DRI'],
       facts: { due: { at: '2026-12-20T17:00:00.000Z', isDone: false }, members: ['Al', 'Bea'], list: 'In progress' },
     });
@@ -111,7 +111,7 @@ describe('buildIssueMarkdown', () => {
     assert.equal(
       markdown.split('\n\n')[1],
       [
-        '- Source: https://trello.com/c/Rem1/1-learner-reminders',
+        '- Source: https://trello.com/c/Rem1/1-weekly-reminders',
         '- List: In progress',
         '- Members: Al, Bea',
         '- Due: 2026-12-20T17:00:00.000Z',
@@ -161,7 +161,7 @@ describe('buildIssueMarkdown', () => {
 
   it('writes the relations of the issue after its body, before its comments', () => {
     const issue = generateIssue({
-      title: 'CSV invite ignores the new users limit',
+      title: 'CSV import ignores the row limit',
       url: 'https://github.com/acme/demo/issues/101',
       body: 'Inviting 600 users passes the 500 limit.',
       comments: [{ author: 'alex', createdAt: '2026-12-10', body: 'Seen twice.' }],
@@ -192,7 +192,7 @@ describe('buildIssueMarkdown', () => {
     assert.equal(
       markdown,
       [
-        '# CSV invite ignores the new users limit',
+        '# CSV import ignores the row limit',
         '',
         '- Source: https://github.com/acme/demo/issues/101',
         '',

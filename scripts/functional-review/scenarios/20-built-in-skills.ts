@@ -6,8 +6,8 @@ import { createProjectFromAssignedIssue, startNewProject } from '#e2e-support/pr
 import { addCoreSkillInSettings, openSettingsSection } from '#e2e-support/settings-steps.ts';
 import type { ReviewScenario } from '../review-kit.ts';
 
-const BUG_ISSUE = { number: 101, title: 'CSV invite ignores the new users limit' };
-const FEATURE_ISSUE = { number: 103, title: 'Bulk unlock of path steps' };
+const BUG_ISSUE = { number: 101, title: 'CSV import ignores the row limit' };
+const FEATURE_ISSUE = { number: 103, title: 'Bulk archive of board cards' };
 const FUNDAMENTALS = [
   { typeLabel: 'Bug investigation', name: 'investigation-fundamentals' },
   { typeLabel: 'DRI project', name: 'dri-fundamentals' },

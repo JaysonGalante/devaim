@@ -9,8 +9,8 @@ describe('buildEditableSettings', () => {
 
     const settings = buildEditableSettings({}, environment);
 
-    assert.equal(settings.repoPath, '/Users/jane/git/platform');
-    assert.equal(settings.worktreeDir, '/Users/jane/git/platform-worktrees');
+    assert.equal(settings.repoPath, '/Users/jane/git/app');
+    assert.equal(settings.worktreeDir, '/Users/jane/git/app-worktrees');
     assert.equal(settings.trelloApiKey, 'key');
     assert.equal(settings.appLanguage, 'fr');
   });

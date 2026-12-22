@@ -5,7 +5,7 @@ import { after, describe, it } from 'node:test';
 import { type DevaimSession, launchDevaim, listOpenedUrls } from './support/launch-devaim.ts';
 import { createProjectFromAssignedIssue, startNewProject } from './support/project-steps.ts';
 
-const BUG_ISSUE = { number: 101, title: 'CSV invite ignores the new users limit' };
+const BUG_ISSUE = { number: 101, title: 'CSV import ignores the row limit' };
 
 // The Issue tab of a project shows .devaim/issue.md with the Markdown renderer of shared/widgets, which MarkdownView
 // uses too. Its sanitising is checked here, in Chromium: happy-dom cannot run DOMPurify faithfully.

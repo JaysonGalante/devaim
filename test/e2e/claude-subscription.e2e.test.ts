@@ -194,7 +194,7 @@ describe('Claude subscription', () => {
     await devaim.page.getByRole('dialog').getByRole('combobox', { name: 'Effort' }).selectOption('high');
 
     await createProjectFromAssignedIssue(devaim, {
-      issueTitle: 'Bulk unlock of path steps',
+      issueTitle: 'Bulk archive of board cards',
       typeLabel: 'domain.projectTypes.feature.label',
     });
 

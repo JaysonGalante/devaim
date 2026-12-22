@@ -3,17 +3,17 @@ import { describe } from 'node:test';
 import { itParam } from '#test-support/it-param.ts';
 import { buildBranchName, buildWorktreeName } from './branch-name.ts';
 
-const LONG_TITLE = '[Paths] The new users limit is ignored when inviting from CSV';
+const LONG_TITLE = '[Import] The row limit is ignored when importing users from CSV';
 
 describe('buildBranchName', () => {
   itParam(
     'names the ${value.projectType} branch of "${value.issue.title}" ${value.expected}',
     [
-      { projectType: 'feature', issue: { number: 92900, title: LONG_TITLE }, expected: 'dev-92900-new-users-limit-ignored-inviting' },
-      { projectType: 'bug', issue: { number: 92900, title: LONG_TITLE }, expected: 'dev-92900-fix-new-users-limit-ignored-inviting' },
+      { projectType: 'feature', issue: { number: 4242, title: LONG_TITLE }, expected: 'dev-4242-row-limit-ignored-importing-users' },
+      { projectType: 'bug', issue: { number: 4242, title: LONG_TITLE }, expected: 'dev-4242-fix-row-limit-ignored-importing-users' },
       { projectType: 'bug', issue: { number: 1, title: 'Fix the crash' }, expected: 'dev-1-fix-crash' },
       { projectType: 'dri', issue: { number: null, title: 'Améliorer le résumé' }, expected: 'dev-ameliorer-le-resume' },
-      { projectType: 'free', issue: { number: 92900, title: LONG_TITLE }, expected: 'dev-92900-new-users-limit-ignored-inviting' },
+      { projectType: 'free', issue: { number: 4242, title: LONG_TITLE }, expected: 'dev-4242-row-limit-ignored-importing-users' },
     ] as const,
     ({ projectType, issue, expected }) => {
       const branch = buildBranchName({ baseBranch: 'dev', issue, projectType });
@@ -27,7 +27,7 @@ describe('buildWorktreeName', () => {
   itParam(
     'names the worktree of ${value.branch} ${value.expected}',
     [
-      { branch: 'dev-92900-new-users-limit', expected: '92900-new-users-limit' },
+      { branch: 'dev-4242-row-limit', expected: '4242-row-limit' },
       { branch: 'feature/new-thing', expected: 'feature-new-thing' },
     ],
     ({ branch, expected }) => {

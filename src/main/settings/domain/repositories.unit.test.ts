@@ -10,9 +10,32 @@ import {
 } from './repositories.ts';
 
 describe('resolveRepositories', () => {
+  it('defaults a new install to ~/git/app, the base branch main and no setup command', () => {
+    const resolved = resolveRepositories({}, '/Users/demo');
+
+    assert.deepEqual(resolved.repositories, [
+      {
+        id: DEFAULT_REPOSITORY_ID,
+        path: '/Users/demo/git/app',
+        worktreeDir: '/Users/demo/git/app-worktrees',
+        baseBranch: 'main',
+        setupCommand: '',
+      },
+    ]);
+  });
+
+  it('reads a saved repository with no base branch as main', () => {
+    const resolved = resolveRepositories(
+      { repositories: [{ id: 'r1', path: '/git/app', worktreeDir: '', baseBranch: '', setupCommand: '' }] },
+      '/Users/demo',
+    );
+
+    assert.equal(resolved.repositories[0]?.baseBranch, 'main');
+  });
+
   it('turns the legacy single repository settings into the first and default entry', () => {
     const resolved = resolveRepositories(
-      { repoPath: '/git/platform', worktreeDir: '/git/platform-wt', baseBranch: 'dev', setupCommand: './setup.sh' },
+      { repoPath: '/git/app', worktreeDir: '/git/app-wt', baseBranch: 'dev', setupCommand: './setup.sh' },
       '/Users/demo',
     );
 
@@ -21,8 +44,8 @@ describe('resolveRepositories', () => {
       repositories: [
         {
           id: DEFAULT_REPOSITORY_ID,
-          path: '/git/platform',
-          worktreeDir: '/git/platform-wt',
+          path: '/git/app',
+          worktreeDir: '/git/app-wt',
           baseBranch: 'dev',
           setupCommand: './setup.sh',
         },
@@ -35,7 +58,7 @@ describe('resolveRepositories', () => {
       {
         defaultRepositoryId: 'missing',
         repositories: [
-          { id: 'r1', path: '/git/platform', worktreeDir: '/git/platform-wt', baseBranch: 'dev', setupCommand: '' },
+          { id: 'r1', path: '/git/app', worktreeDir: '/git/app-wt', baseBranch: 'dev', setupCommand: '' },
           { id: 'r2', path: '/git/devaim', worktreeDir: '/git/devaim-wt', baseBranch: 'main', setupCommand: '' },
         ],
       },
@@ -51,7 +74,7 @@ describe('findRepository and resolveProjectRepositoryId', () => {
   const settings = {
     defaultRepositoryId: 'r1',
     repositories: [
-      { id: 'r1', path: '/git/platform', worktreeDir: '/git/platform-wt', baseBranch: 'dev', setupCommand: '' },
+      { id: 'r1', path: '/git/app', worktreeDir: '/git/app-wt', baseBranch: 'dev', setupCommand: '' },
       { id: 'r2', path: '/git/devaim', worktreeDir: '/git/devaim-wt', baseBranch: 'main', setupCommand: '' },
     ],
   };
@@ -65,7 +88,7 @@ describe('findRepository and resolveProjectRepositoryId', () => {
     const switchedSettings = {
       defaultRepositoryId: 'r2',
       repositories: [
-        { id: DEFAULT_REPOSITORY_ID, path: '/git/platform', worktreeDir: '/git/platform-wt', baseBranch: 'dev', setupCommand: '' },
+        { id: DEFAULT_REPOSITORY_ID, path: '/git/app', worktreeDir: '/git/app-wt', baseBranch: 'dev', setupCommand: '' },
         { id: 'r2', path: '/git/devaim', worktreeDir: '/git/devaim-wt', baseBranch: 'main', setupCommand: '' },
       ],
     };

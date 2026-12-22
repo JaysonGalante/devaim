@@ -23,7 +23,7 @@ Folders group your projects in the sidebar, for example by squad, by epic or by 
 
 ### Walkthrough: organize your projects
 
-1. Click the **folder** button next to **Projects** and name the folder, for example `Paths squad`.
+1. Click the **folder** button next to **Projects** and name the folder, for example `Boards squad`.
 2. Point at the folder and click **⋯**. Choose **New subfolder** to add a folder inside it, for example `Bugs`.
 3. To move a project, drag it onto a folder. You can also click its **⋯**, choose **Move to…**, then pick the folder.
 4. To start a project directly in a folder, click the **⋯** of the folder, then **New project here**. The **New project** dialog also has a **Folder** field.

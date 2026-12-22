@@ -1,7 +1,7 @@
 {
   "number": 103,
-  "title": "Bulk unlock of path steps",
-  "body": "Admins unlock several steps at once.",
+  "title": "Bulk archive of board cards",
+  "body": "Admins archive several cards at once.",
   "url": "https://github.com/acme/demo/issues/103",
   "labels": [{ "name": "feature" }],
   "comments": []

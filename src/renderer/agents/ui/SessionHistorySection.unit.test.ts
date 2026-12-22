@@ -14,7 +14,7 @@ const RELEASE = generateSessionSummary({
   title: 'Scheduled: Monday release',
   directory: '/Users/demo/worktrees/acme-101',
   updatedAt: new Date(NOW - 2 * HOUR_MS).toISOString(),
-  projectTitle: 'CSV invite ignores the new users limit',
+  projectTitle: 'CSV import ignores the row limit',
 });
 const UNTITLED = generateSessionSummary({
   id: 'ses_untitled',
@@ -37,7 +37,7 @@ function drawOldSection(listContent: string): string {
   ].join('');
 }
 const OLD_ROWS = [
-  { title: 'Scheduled: Monday release', place: 'Project: CSV invite ignores the new users limit', time: '2 hours ago' },
+  { title: 'Scheduled: Monday release', place: 'Project: CSV import ignores the row limit', time: '2 hours ago' },
   { title: 'Untitled session', place: '/Users/demo/code/billing', time: '3 days ago' },
 ]
   .map(
@@ -91,7 +91,7 @@ describe('SessionHistorySection', () => {
       refresh: 1,
       search: 'Rechercher une session',
       rows: [
-        ['Scheduled: Monday release', 'Projet\u00a0: CSV invite ignores the new users limit', 'il y a 2 heures'],
+        ['Scheduled: Monday release', 'Projet\u00a0: CSV import ignores the row limit', 'il y a 2 heures'],
         ['Session sans titre', '/Users/demo/code/billing', 'il y a 3 jours'],
       ],
       deleteButtons: 2,
@@ -121,7 +121,7 @@ describe('SessionHistorySection', () => {
 
   it.each([
     { label: 'title', query: 'monday', shown: ['Scheduled: Monday release'] },
-    { label: 'project', query: 'CSV INVITE', shown: ['Scheduled: Monday release'] },
+    { label: 'project', query: 'CSV IMPORT', shown: ['Scheduled: Monday release'] },
     { label: 'folder, around spaces', query: '  billing ', shown: ['Untitled session'] },
     { label: 'title as the user reads it', query: 'untitled', shown: ['Untitled session'] },
   ])('finds the sessions by their $label, whatever the case', async ({ query, shown }) => {

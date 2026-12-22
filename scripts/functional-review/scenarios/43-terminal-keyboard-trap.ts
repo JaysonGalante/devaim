@@ -6,7 +6,7 @@ import { createProjectFromAssignedIssue, findSidebarProject, startNewProject } f
 import { openSettingsSection } from '#e2e-support/settings-steps.ts';
 import type { ReviewScenario } from '../review-kit.ts';
 
-const FEATURE_ISSUE_TITLE = 'Bulk unlock of path steps';
+const FEATURE_ISSUE_TITLE = 'Bulk archive of board cards';
 const AGENT_INPUT = '.agent-tab .xterm-helper-textarea';
 const LEAVE_HINT = 'Press Ctrl+Tab or Ctrl+Shift+Tab to leave the terminal.';
 

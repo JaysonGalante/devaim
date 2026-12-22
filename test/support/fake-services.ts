@@ -94,9 +94,9 @@ export async function startFakeServices(): Promise<FakeServices> {
     [
       '100',
       {
-        title: 'Spec: learner reminders',
+        title: 'Spec: weekly reminders',
         version: 3,
-        storage: '<h2>Goal</h2><p>Managers remind late learners.</p>',
+        storage: '<h2>Goal</h2><p>Team leads remind late members.</p>',
         children: ['101', '102'],
       },
     ],
@@ -106,7 +106,7 @@ export async function startFakeServices(): Promise<FakeServices> {
         title: 'Rights',
         version: 2,
         storage:
-          '<p>Managers only.</p><ac:structured-macro ac:name="info"><ac:rich-text-body><p>Ask Legal.</p></ac:rich-text-body></ac:structured-macro>',
+          '<p>Team leads only.</p><ac:structured-macro ac:name="info"><ac:rich-text-body><p>Ask Legal.</p></ac:rich-text-body></ac:structured-macro>',
         children: [],
       },
     ],
@@ -124,9 +124,9 @@ export async function startFakeServices(): Promise<FakeServices> {
     [
       'Rem1',
       {
-        name: 'Learner reminders by manager',
-        desc: 'Managers send a reminder to late learners.',
-        url: 'https://trello.com/c/Rem1/1-learner-reminders',
+        name: 'Weekly reminders by team lead',
+        desc: 'Team leads send a reminder to late members.',
+        url: 'https://trello.com/c/Rem1/1-weekly-reminders',
         labels: [{ name: 'DRI' }, { name: '' }],
         due: '2026-12-20T17:00:00.000Z',
         dueComplete: false,
@@ -165,12 +165,12 @@ export async function startFakeServices(): Promise<FakeServices> {
       if (!hasValidAuth) return send(401, 'invalid token', 'text/plain');
       const route = url.pathname.slice('/trello/1'.length);
       if (route === '/members/me') return send(200, { fullName: 'Demo User', username: 'demo' });
-      if (route === '/members/me/boards') return send(200, [{ id: 'board-1', name: 'Paths squad' }]);
+      if (route === '/members/me/boards') return send(200, [{ id: 'board-1', name: 'Boards squad' }]);
       if (route === '/members/me/cards') {
         return send(200, [
           { name: 'Older card', shortUrl: 'https://trello.com/c/Old1', idBoard: 'board-1', dateLastActivity: '2026-12-01T10:00:00.000Z' },
           {
-            name: 'Learner reminders by manager',
+            name: 'Weekly reminders by team lead',
             shortUrl: 'https://trello.com/c/Rem1',
             idBoard: 'board-1',
             dateLastActivity: '2026-12-12T10:00:00.000Z',

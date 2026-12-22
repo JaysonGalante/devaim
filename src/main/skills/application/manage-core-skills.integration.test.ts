@@ -36,7 +36,7 @@ function setUpCoreSkills({
   bundledSkillNames = ['fresh-review'],
 } = {}) {
   const directory = createTemporaryDirectory();
-  const repoPath = path.join(directory, 'platform');
+  const repoPath = path.join(directory, 'app');
   for (const skillName of repositorySkills) writeFile(path.join(repoPath, '.claude', 'skills', skillName, 'SKILL.md'), `# ${skillName}`);
   return {
     skillsDirectory: path.join(directory, 'skills'),

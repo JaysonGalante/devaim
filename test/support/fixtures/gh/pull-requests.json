@@ -1,8 +1,8 @@
 [
   {
     "number": 201,
-    "title": "Bulk unlock: domain and API",
-    "headRefName": "dev-103-bulk-unlock-path-steps",
+    "title": "Bulk archive: domain and API",
+    "headRefName": "dev-103-bulk-archive-board-cards",
     "baseRefName": "dev",
     "url": "https://github.com/acme/demo/pull/201",
     "isDraft": false,
@@ -10,9 +10,9 @@
   },
   {
     "number": 202,
-    "title": "Bulk unlock: admin screen",
-    "headRefName": "dev-103-bulk-unlock-screen",
-    "baseRefName": "dev-103-bulk-unlock-path-steps",
+    "title": "Bulk archive: admin screen",
+    "headRefName": "dev-103-bulk-archive-screen",
+    "baseRefName": "dev-103-bulk-archive-board-cards",
     "url": "https://github.com/acme/demo/pull/202",
     "isDraft": true,
     "reviewDecision": "REVIEW_REQUIRED"

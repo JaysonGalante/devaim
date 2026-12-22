@@ -49,7 +49,10 @@ export async function startAgentAndHangupProofShell(devaim: DevaimSession): Prom
 export async function startAgentAndShell(devaim: DevaimSession): Promise<Locator> {
   const { page } = devaim;
   await startNewProject(devaim);
-  await createProjectFromAssignedIssue(devaim, { issueTitle: 'Bulk unlock of path steps', typeLabel: 'domain.projectTypes.feature.label' });
+  await createProjectFromAssignedIssue(devaim, {
+    issueTitle: 'Bulk archive of board cards',
+    typeLabel: 'domain.projectTypes.feature.label',
+  });
   await page.getByRole('tabpanel', { name: 'Agent' }).getByText('Looking at the code paths that send the invitations…').waitFor();
   await page.getByRole('tab', { name: 'Shell' }).click();
   const shellOutput = page.getByRole('tabpanel', { name: 'Shell' }).getByRole('region', { name: 'Terminal output' });

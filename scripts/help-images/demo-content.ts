@@ -6,7 +6,7 @@ interface DemoContent {
   driStatus: object;
   decisionsMarkdown: string;
   functionalReviewMarkdown: string;
-  bulkUnlockMockup: { title: string; steps: string[]; button: string };
+  bulkArchiveMockup: { title: string; steps: string[]; button: string };
   scheduledTaskName: string;
   scheduledTaskPrompt: string;
   folders: { squad: string; bugs: string; specs: string };
@@ -81,7 +81,7 @@ export const DEMO_CONTENT: Record<Language, DemoContent> = {
       updatedAt: UPDATED_AT,
     },
     investigationMarkdown: [
-      '# CSV invite ignores the new users limit',
+      '# CSV import ignores the row limit',
       '',
       '## Summary',
       '',
@@ -89,7 +89,7 @@ export const DEMO_CONTENT: Record<Language, DemoContent> = {
       '',
       '## Steps to reproduce',
       '',
-      '1. Set the new users limit to 500.',
+      '1. Set the row limit to 500.',
       '2. Import a CSV with 600 rows.',
       '3. All 600 users get an invitation.',
       '',
@@ -105,19 +105,19 @@ export const DEMO_CONTENT: Record<Language, DemoContent> = {
     ].join('\n'),
     driStatus: {
       summary:
-        'Managers send a reminder to the late learners of their team, from the team list. A reminder is an email and an in-app notification.',
+        'Team leads send a reminder to the late members of their team, from the team list. A reminder is an email and an in-app notification.',
       specs: [
         { title: 'Who can send a reminder', status: 'filled', source: 'Rights' },
-        { title: 'Reminder email', status: 'partial', source: 'Spec: learner reminders' },
+        { title: 'Reminder email', status: 'partial', source: 'Spec: weekly reminders' },
         { title: 'Rate limit', status: 'missing', source: 'Rate limit' },
       ],
       questions: [
-        { question: 'How many reminders can a manager send per learner and per week?', owner: 'Product', status: 'open', answer: '' },
+        { question: 'How many reminders can a team lead send per member and per week?', owner: 'Product', status: 'open', answer: '' },
         {
-          question: 'Do deputies have the same right as managers?',
+          question: 'Do deputies have the same right as team leads?',
           owner: 'Legal',
           status: 'answered',
-          answer: 'Yes, deputies act as managers.',
+          answer: 'Yes, deputies act as team leads.',
         },
       ],
       updatedAt: UPDATED_AT,
@@ -125,33 +125,33 @@ export const DEMO_CONTENT: Record<Language, DemoContent> = {
     decisionsMarkdown: [
       '# Decisions',
       '',
-      '## Who can unlock steps in bulk?',
+      '## Who can archive cards in bulk?',
       '',
-      'Admins and path authors. Managers keep the step-by-step unlock.',
+      'Admins and board owners. Team leads keep the card-by-card archive.',
       '',
-      '## What happens to steps already completed?',
+      '## What happens to cards already done?',
       '',
-      'They stay completed. The bulk unlock only changes locked steps.',
+      'They stay done. The bulk archive only changes open cards.',
       '',
     ].join('\n'),
     functionalReviewMarkdown: [
       '# Functional review of #103',
       '',
-      '✅ Admins unlock several steps at once. The three cases of the issue pass.',
+      '✅ Admins archive several cards at once. The three cases of the issue pass.',
       '',
-      '![The bulk unlock of three steps](functional-review/bulk-unlock.png)',
+      '![The bulk archive of three cards](functional-review/bulk-archive.png)',
       '',
       '## Findings',
       '',
       '1. **Minor**: on a phone 360 pixels wide, the label of the button is cut.',
-      '2. **Minor**: the confirmation does not say how many steps were unlocked.',
+      '2. **Minor**: the confirmation does not say how many cards were archived.',
       '',
     ].join('\n'),
-    bulkUnlockMockup: { title: 'Path steps', steps: ['Welcome video', 'Safety quiz', 'Final assessment'], button: 'Unlock 3 steps' },
+    bulkArchiveMockup: { title: 'Board cards', steps: ['Welcome page', 'Pricing table', 'Release notes'], button: 'Archive 3 cards' },
     scheduledTaskName: 'Monday release',
     scheduledTaskPrompt: 'List the feature flags to turn on for this week release, then wait for my go.',
-    folders: { squad: 'Paths squad', bugs: 'Bugs', specs: 'Specs' },
-    freeProjectTitle: 'Spike on the cache of the path stats',
+    folders: { squad: 'Boards squad', bugs: 'Bugs', specs: 'Specs' },
+    freeProjectTitle: 'Spike on the cache of the board stats',
   },
   fr: {
     investigationStatus: {
@@ -217,7 +217,7 @@ export const DEMO_CONTENT: Record<Language, DemoContent> = {
       updatedAt: UPDATED_AT,
     },
     investigationMarkdown: [
-      "# L'invitation par CSV ignore la limite de nouveaux utilisateurs",
+      "# L'import CSV ignore la limite de lignes",
       '',
       '## Résumé',
       '',
@@ -241,24 +241,24 @@ export const DEMO_CONTENT: Record<Language, DemoContent> = {
     ].join('\n'),
     driStatus: {
       summary:
-        "Les managers envoient une relance aux apprenants en retard de leur équipe, depuis la liste de l'équipe. Une relance est un e-mail et une notification dans l'application.",
+        "Les chefs d'équipe envoient une relance aux membres en retard de leur équipe, depuis la liste de l'équipe. Une relance est un e-mail et une notification dans l'application.",
       specs: [
         { title: 'Qui peut envoyer une relance', status: 'filled', source: 'Droits' },
-        { title: 'E-mail de relance', status: 'partial', source: 'Spec : relances des apprenants' },
+        { title: 'E-mail de relance', status: 'partial', source: 'Spec : relances hebdomadaires' },
         { title: "Limite d'envoi", status: 'missing', source: "Limite d'envoi" },
       ],
       questions: [
         {
-          question: 'Combien de relances un manager peut-il envoyer par apprenant et par semaine ?',
+          question: "Combien de relances un chef d'équipe peut-il envoyer par membre et par semaine ?",
           owner: 'Produit',
           status: 'open',
           answer: '',
         },
         {
-          question: 'Les suppléants ont-ils le même droit que les managers ?',
+          question: "Les suppléants ont-ils le même droit que les chefs d'équipe ?",
           owner: 'Juridique',
           status: 'answered',
-          answer: 'Oui, les suppléants agissent comme les managers.',
+          answer: "Oui, les suppléants agissent comme les chefs d'équipe.",
         },
       ],
       updatedAt: UPDATED_AT,
@@ -266,36 +266,36 @@ export const DEMO_CONTENT: Record<Language, DemoContent> = {
     decisionsMarkdown: [
       '# Décisions',
       '',
-      '## Qui peut débloquer des étapes en masse ?',
+      '## Qui peut archiver des cartes en masse ?',
       '',
-      'Les admins et les auteurs du chemin. Les managers gardent le déblocage étape par étape.',
+      "Les admins et les propriétaires du tableau. Les chefs d'équipe gardent l'archivage carte par carte.",
       '',
-      '## Que deviennent les étapes déjà terminées ?',
+      '## Que deviennent les cartes déjà terminées ?',
       '',
-      'Elles restent terminées. Le déblocage en masse ne change que les étapes verrouillées.',
+      "Elles restent terminées. L'archivage en masse ne change que les cartes ouvertes.",
       '',
     ].join('\n'),
     functionalReviewMarkdown: [
       '# Revue fonctionnelle du #103',
       '',
-      "✅ Les admins débloquent plusieurs étapes d'un coup. Les trois cas du ticket passent.",
+      "✅ Les admins archivent plusieurs cartes d'un coup. Les trois cas du ticket passent.",
       '',
-      '![Le déblocage de trois étapes](functional-review/bulk-unlock.png)',
+      "![L'archivage de trois cartes](functional-review/bulk-archive.png)",
       '',
       '## Constats',
       '',
       '1. **Mineur**\u00a0: sur un téléphone de 360 pixels de large, le libellé du bouton est coupé.',
-      "2. **Mineur**\u00a0: la confirmation ne dit pas combien d'étapes ont été débloquées.",
+      '2. **Mineur**\u00a0: la confirmation ne dit pas combien de cartes ont été archivées.',
       '',
     ].join('\n'),
-    bulkUnlockMockup: {
-      title: 'Étapes du parcours',
-      steps: ['Vidéo de bienvenue', 'Quiz sécurité', 'Évaluation finale'],
-      button: 'Débloquer 3 étapes',
+    bulkArchiveMockup: {
+      title: 'Cartes du tableau',
+      steps: ["Page d'accueil", 'Grille tarifaire', 'Notes de version'],
+      button: 'Archiver 3 cartes',
     },
     scheduledTaskName: 'Release du lundi',
     scheduledTaskPrompt: 'Liste les feature flags à activer pour la release de la semaine, puis attends mon feu vert.',
-    folders: { squad: 'Squad Paths', bugs: 'Bugs', specs: 'Specs' },
-    freeProjectTitle: 'Explorer le cache des statistiques de parcours',
+    folders: { squad: 'Squad Tableaux', bugs: 'Bugs', specs: 'Specs' },
+    freeProjectTitle: 'Explorer le cache des statistiques des tableaux',
   },
 };
