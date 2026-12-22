@@ -34,7 +34,7 @@ interface GraphqlAnswer {
   message?: string;
 }
 
-const BOARD_NUMBER = 2;
+const BOARD_NUMBER = 3;
 const ISSUE_FIELDS = 'number title url state stateReason body labels(first: 20) { nodes { name } }';
 const BOARD_FIELDS =
   'projectItems(first: 10) { nodes { project { number } fieldValueByName(name: "Status") { ... on ProjectV2ItemFieldSingleSelectValue { name } } } }';
