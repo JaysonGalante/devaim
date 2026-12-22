@@ -3,18 +3,18 @@ import { describe, expect, it, vi } from 'vitest';
 import { effectScope } from 'vue';
 import { modelsQuery, reviewsQuery, sessionHistoryQuery } from '#renderer/agents/index.ts';
 import { projectsQuery } from '#renderer/projects/index.ts';
-import { INVOKE_METHODS, type InvokeApi, type SessionSummary, type TaskView } from '#shared/contract';
+import { INVOKE_METHODS, type InvokeApi, type ModelList, type SessionSummary } from '#shared/contract';
 import { answerWhenTold } from '#test-support/answers.ts';
 import { type FakeDevaim, createFakeDevaim } from '#test-support/fake-devaim.ts';
-import { generateScheduledTask } from '#test-support/generators/scheduled-task.ts';
+import { generateModelList } from '#test-support/generators/model-list.ts';
+import { generateTaskView } from '#test-support/generators/scheduled-task.ts';
 import { recordMarksOutside } from '#test-support/marks.ts';
 import {
   type SchedulingData,
   connectScheduling,
   createTask,
   deleteTask,
-  readTaskLog,
-  readTasks,
+  readTasksAgain,
   runTask,
   taskLogQuery,
   tasksQuery,
@@ -22,10 +22,6 @@ import {
 } from './queries.ts';
 
 type Gateway = SchedulingData['scheduling'];
-
-function generateTaskView(overrides: Partial<TaskView> = {}): TaskView {
-  return { ...generateScheduledTask(), nextRunAt: '2026-12-21T12:00:00.000Z', ...overrides };
-}
 
 const taskOne = generateTaskView({ id: 'task-1' });
 const taskTwo = generateTaskView({ id: 'task-2' });
@@ -88,14 +84,12 @@ const READS = [
     read: 'tasksQuery',
     method: 'listTasks',
     options: (scheduling: Gateway) => tasksQuery(scheduling),
-    run: (data: SchedulingData) => readTasks(data),
     args: [],
   },
   {
     read: 'taskLogQuery',
     method: 'readTaskLog',
     options: (scheduling: Gateway) => taskLogQuery(scheduling, 'task-1'),
-    run: (data: SchedulingData) => readTaskLog(data, 'task-1'),
     args: ['task-1'],
   },
 ] as const;
@@ -111,34 +105,24 @@ describe('the scheduled tasks', () => {
     expect(answer.mock.calls).toEqual([args, args]);
   });
 
-  it.each(READS)(
-    'is read by the old window for each call, even while an earlier one is still running, and written: $read',
-    async ({ method, options, run, args }) => {
-      const answer = vi.fn().mockResolvedValueOnce({ answer: 'first' }).mockResolvedValueOnce({ answer: 'second' });
-      const { devaim, queryClient, data } = setUpScheduling({ [method]: answer });
+  it('keeps apart the log of each task', async () => {
+    const { devaim, queryClient } = setUpScheduling({ readTaskLog: (taskId) => Promise.resolve(`log of ${taskId}`) });
 
-      const read = await Promise.all([run(data), run(data)]);
-
-      expect(read).toEqual([{ answer: 'first' }, { answer: 'second' }]);
-      expect(answer.mock.calls).toEqual([args, args]);
-      expect(queryClient.getQueryData(options(devaim).queryKey as QueryKey)).toEqual({ answer: 'second' });
-    },
-  );
-
-  it('keeps apart the log of each task, read by a screen or by the old window', async () => {
-    const { devaim, queryClient, data } = setUpScheduling({ readTaskLog: (taskId) => Promise.resolve(`log of ${taskId}`) });
-
-    const queried = await Promise.all([
-      queryClient.query(taskLogQuery(devaim, 'task-1')),
-      queryClient.query(taskLogQuery(devaim, 'task-2')),
-    ]);
-    await Promise.all([readTaskLog(data, 'task-3'), readTaskLog(data, 'task-4')]);
+    await Promise.all([queryClient.query(taskLogQuery(devaim, 'task-1')), queryClient.query(taskLogQuery(devaim, 'task-2'))]);
 
     expect([
-      ...queried,
-      queryClient.getQueryData(taskLogQuery(devaim, 'task-3').queryKey),
-      queryClient.getQueryData(taskLogQuery(devaim, 'task-4').queryKey),
-    ]).toEqual(['log of task-1', 'log of task-2', 'log of task-3', 'log of task-4']);
+      queryClient.getQueryData(taskLogQuery(devaim, 'task-1').queryKey),
+      queryClient.getQueryData(taskLogQuery(devaim, 'task-2').queryKey),
+    ]).toEqual(['log of task-1', 'log of task-2']);
+  });
+
+  it('are read again, and nothing else, each time their screen shows', async () => {
+    const { devaim, queryClient } = setUpScheduling();
+    const keys = seedEveryKey(queryClient, devaim);
+
+    await readTasksAgain(queryClient);
+
+    expect({ stale: keys.listStale(), marksOutside: keys.listMarksOutside() }).toEqual({ stale: ['tasks'], marksOutside: [] });
   });
 });
 
@@ -159,7 +143,17 @@ const CHANGES = [
     written: [['tasks', [updatedOne, taskTwo]]],
     stale: [],
   },
-  { change: 'deleteTask', run: remove, args: ['task-1'], answer: true, written: [['logOne', undefined]], stale: ['tasks'] },
+  {
+    change: 'deleteTask',
+    run: remove,
+    args: ['task-1'],
+    answer: true,
+    written: [
+      ['tasks', [taskTwo]],
+      ['logOne', undefined],
+    ],
+    stale: ['tasks'],
+  },
   { change: 'deleteTask', run: remove, args: ['task-1'], answer: false, written: [], stale: [] },
   { change: 'runTask', run, args: ['task-1'], answer: undefined, written: [], stale: ['logOne', 'models', 'sessions'] },
 ] as const;
@@ -179,8 +173,9 @@ const SCREENS = {
   models: { method: 'listModels', options: (devaim: FakeDevaim) => modelsQuery(devaim) },
   sessions: { method: 'listSessionHistory', options: (devaim: FakeDevaim) => sessionHistoryQuery(devaim) },
 } as const;
-// Only the History reads the history, each time it is shown: a change marks it stale without reading it.
-const isReadAgain = (name: keyof typeof SCREENS) => name !== 'sessions';
+// Only the History reads the history, each time it is shown: a change marks it stale without reading it. A change does
+// not wait for the models.
+const isReadAgain = (name: keyof typeof SCREENS) => name !== 'sessions' && name !== 'models';
 
 describe('the changes of the scheduled tasks', () => {
   it.each(CHANGES)(
@@ -251,8 +246,8 @@ describe('the changes of the scheduled tasks', () => {
           SCREENS[name].method,
           vi
             .fn()
-            .mockResolvedValueOnce('first')
-            .mockImplementationOnce(name === late ? answerLater('second') : () => Promise.resolve('second')),
+            .mockResolvedValueOnce(['first'])
+            .mockImplementationOnce(name === late ? answerLater(['second']) : () => Promise.resolve(['second'])),
         ]),
       );
       const { devaim, queryClient, data } = setUpScheduling({ ...reads, [change]: call });
@@ -264,7 +259,7 @@ describe('the changes of the scheduled tasks', () => {
         await run(data).catch(() => null);
 
         expect(Object.values(reads).map((read) => read.mock.calls.length)).toEqual(shown.map(() => 2));
-        expect(screens?.map((query) => query.data.value)).toEqual(shown.map(() => 'second'));
+        expect(screens?.map((query) => query.data.value)).toEqual(shown.map(() => ['second']));
       } finally {
         screen.stop();
       }
@@ -272,7 +267,27 @@ describe('the changes of the scheduled tasks', () => {
   );
 });
 
-describe('the history of the sessions, which a run marks stale', () => {
+describe('the models and the history of the sessions, which a run marks stale', () => {
+  it.each([
+    { ends: 'ends', call: () => Promise.resolve(undefined) },
+    { ends: 'fails', call: () => Promise.reject(new Error('Task refused')) },
+  ])('runTask has a screen showing the models read them again, without waiting for them, when it $ends', async ({ call }) => {
+    const { call: listModels, answers } = answerWhenTold<[boolean], ModelList>();
+    const { devaim, queryClient, data } = setUpScheduling({ runTask: call, listModels });
+    const screen = effectScope();
+    const shown = screen.run(() => useQuery(modelsQuery(devaim), queryClient));
+    try {
+      answers[0]?.resolve(generateModelList());
+      await vi.waitUntil(() => shown?.isSuccess.value);
+
+      await run(data).catch(() => null);
+
+      expect({ reads: listModels.mock.calls.length, isReading: shown?.isFetching.value }).toEqual({ reads: 2, isReading: true });
+    } finally {
+      screen.stop();
+    }
+  });
+
   it.each([
     { ends: 'ends', call: () => Promise.resolve(undefined) },
     { ends: 'fails', call: () => Promise.reject(new Error('Task refused')) },

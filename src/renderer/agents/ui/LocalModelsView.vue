@@ -12,7 +12,7 @@ import LocalModelsSection from './LocalModelsSection.vue';
 // shows the section, the downloads, and the switch of Ollama, which the settings hold. The terminal runs the install of
 // Ollama and Ollama itself; each end of a program, and a moment after Ollama starts, reads the status again.
 // modelsChange reports a download done, a deletion and a change of the switch: the screens of the old window that list
-// the models apart from the cache (the model pickers, the scheduled tasks) list them again.
+// the models apart from the cache (the model pickers of the new-project dialog and the workspace) list them again.
 const emit = defineEmits<{ modelsChange: [] }>();
 
 // How long Ollama takes to answer once started, before the status is read again.

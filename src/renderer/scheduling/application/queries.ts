@@ -1,6 +1,6 @@
 import { type QueryClient, queryOptions } from '@tanstack/vue-query';
 import { markModelsStale, markSessionHistoryStale } from '#renderer/agents/index.ts';
-import { isSame, markStale, runChange, write } from '#renderer/shared/cache/index.ts';
+import { isSame, markStale, runChange } from '#renderer/shared/cache/index.ts';
 import type { TaskFields, TaskView } from '#shared/contract';
 import type { SchedulingGateway } from './ports.ts';
 
@@ -16,7 +16,7 @@ function buildLogKey(taskId: string) {
   return [...LOG_KEY, taskId] as const;
 }
 
-// Each is read again each time it is asked for.
+// Each is read again each time a screen asks for it.
 
 // The main process tells the next run of each task from the moment it lists them.
 export function tasksQuery(scheduling: SchedulingGateway) {
@@ -28,15 +28,10 @@ export function taskLogQuery(scheduling: SchedulingGateway, taskId: string) {
   return queryOptions({ queryKey: buildLogKey(taskId), queryFn: () => scheduling.readTaskLog(taskId) });
 }
 
-// The old window reads at the moments it always has: each call reaches the main process, even while an earlier read
-// of the same data is still running, and writes what it reads.
-
-export async function readTasks({ queryClient, scheduling }: SchedulingData): Promise<TaskView[]> {
-  return write(queryClient, tasksQuery(scheduling).queryKey, await scheduling.listTasks());
-}
-
-export async function readTaskLog({ queryClient, scheduling }: SchedulingData, taskId: string): Promise<string | null> {
-  return write(queryClient, taskLogQuery(scheduling, taskId).queryKey, await scheduling.readTaskLog(taskId));
+// The scheduled tasks are read again each time their screen shows: the main process tells the next run of each as it
+// lists them, and announces only the tasks that run.
+export async function readTasksAgain(queryClient: QueryClient): Promise<void> {
+  await markStale(queryClient, [TASKS_KEY]);
 }
 
 // Writes each task that taskUpdated carries, until the returned function is called. The main process sends it for each
@@ -59,12 +54,12 @@ export function connectScheduling({ queryClient, scheduling }: SchedulingData): 
     if (lastRun.status === 'missed') return;
     const hasEnded = before?.lastRun?.status === 'running';
     if (!before || hasEnded || lastRun.status === 'running') void markSessionHistoryStale(queryClient);
-    if (!hasEnded) void markModelsStale(queryClient);
+    if (!hasEnded) markModelsStale(queryClient);
   });
 }
 
-// Creating or changing a task writes the task the main process returns into the tasks. Deleting one marks the tasks
-// stale and forgets its log, which the main process can no longer read: a screen showing it keeps the last log it read,
+// Creating or changing a task writes the task the main process returns into the tasks. Deleting one takes it out of the
+// tasks, marks them stale, and forgets its log, which the main process can no longer read: a screen showing it keeps the last log it read,
 // and hides it once the task leaves the tasks. A deletion the user does not confirm answers false and leaves the cache
 // as it was. Running one marks stale what a run changes. A change that fails marks stale all it would have written or
 // marked.
@@ -95,6 +90,7 @@ export async function deleteTask({ queryClient, scheduling }: SchedulingData, ta
     () => markStale(queryClient, [TASKS_KEY, buildLogKey(taskId)]),
   );
   if (!isDeleted) return isDeleted;
+  queryClient.setQueryData<TaskView[]>(TASKS_KEY, (tasks) => tasks?.filter(({ id }) => id !== taskId));
   queryClient.removeQueries({ queryKey: buildLogKey(taskId), exact: true });
   await markStale(queryClient, [TASKS_KEY]);
   return isDeleted;
@@ -123,5 +119,6 @@ function writeTask(queryClient: QueryClient, task: TaskView): TaskView {
 }
 
 async function markRunStale(queryClient: QueryClient, taskId: string): Promise<void> {
-  await Promise.all([markStale(queryClient, [buildLogKey(taskId)]), markSessionHistoryStale(queryClient), markModelsStale(queryClient)]);
+  markModelsStale(queryClient);
+  await Promise.all([markStale(queryClient, [buildLogKey(taskId)]), markSessionHistoryStale(queryClient)]);
 }

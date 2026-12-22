@@ -1,4 +1,4 @@
-import type { ScheduledTask } from '#shared/contract';
+import type { ScheduledTask, TaskView } from '#shared/contract';
 import { generateNumber } from './sequence.ts';
 
 export function generateScheduledTask(overrides: Partial<ScheduledTask> = {}): ScheduledTask {
@@ -18,4 +18,9 @@ export function generateScheduledTask(overrides: Partial<ScheduledTask> = {}): S
     lastRun: null,
     ...overrides,
   };
+}
+
+// A task as the main process gives it to the window, with its next run.
+export function generateTaskView(overrides: Partial<TaskView> = {}): TaskView {
+  return { ...generateScheduledTask(), nextRunAt: '2026-12-21T12:00:00.000Z', ...overrides };
 }

@@ -84,6 +84,22 @@ describe('createIslandView', () => {
     }).toEqual({ isHidden: false, text, kept });
   });
 
+  it('shows a view that is not split into sections, and stores nothing for it', async () => {
+    const { islands } = createScreenApp();
+    connectIslands(islands.mount);
+    const view = createIslandView(DemoView, { props: (state) => ({ ...state, title: 'Demo' }) });
+    onTestFinished(() => {
+      view.element.remove();
+    });
+
+    view.show();
+    await nextTick();
+    view.show('history');
+    await nextTick();
+
+    expect({ texts: draws.map(({ section }) => section), stored: localStorage.length }).toEqual({ texts: [null, 'history'], stored: 0 });
+  });
+
   it('gives the view the section the user picked in it, and stores it for the next time devaim opens', async () => {
     const { view } = createView();
     view.show('history');

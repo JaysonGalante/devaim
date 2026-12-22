@@ -15,6 +15,11 @@
   font-weight: var(--font-weight-semibold);
 }
 
+// The gap of a field does not apply under a legend.
+.field-label.is-spaced {
+  margin-bottom: var(--space-1-5);
+}
+
 .field-hint {
   color: var(--text-muted);
   font-size: var(--font-size-sm);
@@ -57,7 +62,8 @@
   color: var(--text-muted);
 }
 
-.radio-row {
+.radio-row,
+.checkbox-row {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-3);

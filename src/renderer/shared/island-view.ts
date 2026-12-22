@@ -20,15 +20,15 @@ export interface IslandViewState {
   readonly 'onUpdate:section': (sectionId: string) => void;
 }
 
-// A view of the shell moved to Vue (#133, Step 4), split into sections: the Vue app draws it into the element of the
-// view, from the first time it shows. It then stays mounted while hidden, with its state. The shell keeps the section
-// shown under storageKey, for the next time the view or devaim opens.
+// A view of the shell moved to Vue (#133, Step 4): the Vue app draws it into the element of the view, from the first
+// time it shows. It then stays mounted while hidden, with its state. For a view split into sections, the shell keeps the
+// section shown under storageKey, for the next time the view or devaim opens.
 export function createIslandView<Screen extends Component>(
   component: Screen,
-  { storageKey, props }: { storageKey: string; props: (state: IslandViewState) => IslandProps<Screen> },
+  { storageKey, props }: { storageKey?: string; props: (state: IslandViewState) => IslandProps<Screen> },
 ): View {
   const element = h('div', { class: 'island-view', hidden: true });
-  let section = readStoredValue(storageKey);
+  let section = storageKey === undefined ? null : readStoredValue(storageKey);
   let lastShow: ViewShow = { isNavigationFocused: false };
   let island: IslandHandle<Screen> | null = null;
 
@@ -47,7 +47,7 @@ export function createIslandView<Screen extends Component>(
 
   function choose(sectionId: string): void {
     section = sectionId;
-    storeValue(storageKey, sectionId);
+    if (storageKey !== undefined) storeValue(storageKey, sectionId);
     draw();
   }
 
