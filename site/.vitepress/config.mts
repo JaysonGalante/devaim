@@ -29,6 +29,10 @@ function buildTechnicalSidebar(): DefaultTheme.SidebarItem[] {
   return [
     ...[...groups].map(([text, items]) => ({ text, items })),
     {
+      text: 'Design system',
+      items: [{ text: 'Explorer', link: '/design-system' }],
+    },
+    {
       text: 'Plans',
       items: [
         { text: 'Roadmap', link: '/roadmap' },

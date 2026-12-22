@@ -112,18 +112,22 @@ $light: (
   }
 }
 
-:root {
-  color-scheme: light dark;
-
-  @each $name, $value in $dark {
+// The custom properties of a palette. The design-system explorer also writes them, where its theme switch, not the
+// system, chooses the palette (shared/ui/stories/stories.scss).
+@mixin palette($colors) {
+  @each $name, $value in $colors {
     --#{$name}: #{$value};
   }
 }
 
+:root {
+  color-scheme: light dark;
+
+  @include palette($dark);
+}
+
 @media (prefers-color-scheme: light) {
   :root {
-    @each $name, $value in $light {
-      --#{$name}: #{$value};
-    }
+    @include palette($light);
   }
 }

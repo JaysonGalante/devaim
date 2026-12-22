@@ -25,6 +25,8 @@
     "test:e2e:packaged": "npm run dist && DEVAIM_E2E_EXECUTABLE=release/mac-arm64/devaim.app/Contents/MacOS/devaim node --test --test-concurrency=1 --test-timeout=120000 'test/e2e/**/*.e2e.test.ts'",
     "docs:dev": "npm --prefix site run dev",
     "docs:build": "npm --prefix site run build",
+    "explorer:dev": "histoire dev",
+    "explorer:build": "histoire build",
     "review:functional": "node scripts/functional-review/run.ts",
     "prepare": "node scripts/install-git-hooks.mjs",
     "dist:linux": "npm run build && electron-builder --linux AppImage deb --x64"
@@ -48,6 +50,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@histoire/plugin-vue": "^1.0.0-beta.7",
     "@opencode/client": "2.5.1",
     "@pinia/testing": "^2.0.2",
     "@testing-library/user-event": "^14.6.15",
@@ -67,6 +70,7 @@
     "eslint-plugin-vue": "^10.13.0",
     "globals": "^17.15.0",
     "happy-dom": "^21.0.4",
+    "histoire": "^1.0.0-beta.7",
     "playwright": "^1.66.0",
     "postcss": "^8.5.35",
     "prettier": "3.6.2",
@@ -78,7 +82,15 @@
     "vue-tsc": "^3.4.2"
   },
   "overrides": {
-    "katex": "0.19.1"
+    "katex": "0.19.1",
+    "histoire": {
+      "cross-spawn": "7.1.2",
+      "tar": "8.1.12",
+      "zod": "4.6.7",
+      "esbuild": "0.28.1",
+      "@modelcontextprotocol/server": "2.6.0",
+      "@hono/node-server": "2.1.13"
+    }
   },
   "type": "module",
   "imports": {

@@ -70,6 +70,8 @@ npm run dist:linux   # builds the AppImage and the .deb in release/ (on Linux)
 npm ci --prefix site # installs the tools of the docs site, once
 npm run docs:dev     # serves the docs site on your machine, from docs/ and ROADMAP.md
 npm run docs:build   # builds the docs site into site/.vitepress/dist
+npm run explorer:dev   # serves the design-system explorer, the stories of shared/ui
+npm run explorer:build # builds it into site/.vitepress/dist/explorer, after docs:build
 ```
 
 The end-to-end tests and the screenshots run the app against a demo repository, fake `gh` and `opencode` executables and a local fake of Trello, Confluence and Figma. They use a temporary home folder, so they never read your accounts or send data anywhere.

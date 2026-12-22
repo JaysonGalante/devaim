@@ -1,17 +1,20 @@
-// Checks the built site in Chromium: the markers, the zoom, the languages, the links, the search and Coming soon.
+// Checks the built site in Chromium: the markers, the zoom, the languages, the links, the search, Coming soon and the
+// design-system explorer.
 // It also runs axe-core (WCAG 2.2 A and AA) on the main pages, in the light and dark themes.
 // CI does not run it (user decision, #237). Run it by hand whenever you change the theme, a component or the build of the content.
 // Usage, in site/: npm run build, then npm run check:browser [-- --only <areas>].
 import { type ChildProcess, spawn } from 'node:child_process';
+import fs from 'node:fs';
 import path from 'node:path';
 import { type Page, chromium } from 'playwright';
 import { ANNOTATIONS, toNoteText } from '../annotations.ts';
-import { SITE_ROOT } from './paths.ts';
+import { REPOSITORY_ROOT, SITE_ROOT } from './paths.ts';
 import { SITE_BASE } from './repository.ts';
 
 const PORT = 4599;
 const BASE = `http://localhost:${String(PORT)}${SITE_BASE}`;
 const AXE = path.join(SITE_ROOT, 'node_modules', 'axe-core', 'axe.min.js');
+const UI_DIRECTORY = path.join(REPOSITORY_ROOT, 'src', 'renderer', 'shared', 'ui');
 const AXE_PAGES = [
   '',
   'fr/',
@@ -21,6 +24,7 @@ const AXE_PAGES = [
   'technical/window/islands',
   'roadmap',
   'coming-soon',
+  'design-system',
 ];
 
 interface AxeResult {
@@ -497,6 +501,78 @@ async function checkAccessibility(theme: 'light' | 'dark'): Promise<void> {
   await browser.close();
 }
 
+// The design-system explorer: the page embeds the Histoire build, which lists every story of shared/ui and draws each
+// one with the styles and the texts of the window. It needs npm run explorer:build, at the root, after the build.
+async function checkExplorer(page: Page): Promise<void> {
+  // Every story file of shared/ui is in the explorer, and every variant draws with no error on the page.
+  const storyFiles = fs.readdirSync(UI_DIRECTORY).filter((name) => name.endsWith('.story.vue'));
+  const listing = (await (await fetch(`${BASE}explorer/histoire.json`)).json()) as {
+    stories: { id: string; title: string; variants: { id: string; title: string }[] }[];
+  };
+  check(
+    'the explorer has a story for each story file of shared/ui',
+    listing.stories.length === storyFiles.length,
+    `${String(listing.stories.length)} stories for ${String(storyFiles.length)} files`,
+  );
+  const failures: string[] = [];
+  for (const story of listing.stories) {
+    for (const variant of story.variants) {
+      const errors: string[] = [];
+      const onError = (error: Error) => errors.push(error.message.split('\n')[0] ?? '');
+      page.on('pageerror', onError);
+      await page.goto(`${BASE}explorer/__sandbox.html?storyId=${story.id}&variantId=${variant.id}`, { waitUntil: 'networkidle' });
+      page.off('pageerror', onError);
+      if (errors.length > 0) failures.push(`${story.title} / ${variant.title}: ${errors[0] ?? ''}`);
+    }
+  }
+  check('every variant of the explorer draws with no error', failures.length === 0, failures.slice(0, 3).join('; '));
+
+  // The variants of BaseButton: the second button is the primary one, whose label is the text key common.save.
+  const story = 'src-renderer-shared-ui-basebutton-story-vue';
+  await page.goto(`${BASE}explorer/__sandbox.html?storyId=${story}&variantId=${story}-1`, { waitUntil: 'networkidle' });
+  const primary = page.getByRole('button', { name: 'Save' }).nth(1);
+  await primary.waitFor({ timeout: 15000 });
+  // The color of the accent token, as the browser computes it, against the background of the primary button.
+  const { background, accent } = await primary.evaluate((button) => {
+    const probe = document.body.appendChild(document.createElement('span'));
+    probe.style.color = 'var(--accent-strong)';
+    const color = getComputedStyle(probe).color;
+    probe.remove();
+    return { background: getComputedStyle(button).backgroundColor, accent: color };
+  });
+  check('a story draws a component with the texts and the tokens of the window', background === accent, `${background} for ${accent}`);
+
+  // BaseCheckboxList draws .connector-list, which styles.scss still holds: the explorer loads it, and the story takes
+  // the whole width of the preview, not the first column of the shell of the window.
+  const list = 'src-renderer-shared-ui-basecheckboxlist-story-vue';
+  await page.goto(`${BASE}explorer/__sandbox.html?storyId=${list}&variantId=${list}-0`, { waitUntil: 'networkidle' });
+  const connectors = page.locator('.connector-list');
+  await connectors.waitFor({ timeout: 15000 });
+  const { listStyle, width } = await connectors.evaluate((element) => ({
+    listStyle: getComputedStyle(element).listStyleType,
+    width: element.getBoundingClientRect().width,
+  }));
+  check(
+    'a story takes the screen styles of the window, over the whole preview',
+    listStyle === 'none' && width > 600,
+    `list-style ${listStyle}, ${String(Math.round(width))} px`,
+  );
+
+  // The theme switch of the explorer, clicked as a reader would: the preview takes the other palette of the window.
+  await page.goto(`${BASE}explorer/#/story/${story}?variantId=${story}-0`, { waitUntil: 'networkidle' });
+  const preview = page.frameLocator('iframe[src*="__sandbox.html"]').first();
+  const readBackground = () =>
+    preview
+      .locator('.story-canvas')
+      .first()
+      .evaluate((canvas) => getComputedStyle(canvas).backgroundColor);
+  const before = await readBackground();
+  await page.getByRole('button', { name: 'Toggle dark mode' }).click();
+  await page.waitForTimeout(500);
+  const after = await readBackground();
+  check('the theme switch of the explorer changes the palette of the story', before !== after, `${before} → ${after}`);
+}
+
 // The checks by area. --only notes,diagrams runs only those areas: a planted mistake needs only the checks of its area.
 const AREAS: Record<string, ((page: Page) => Promise<void>)[]> = {
   notes: [checkMarkersAndZoom, checkNotesUncovered, checkMarkerSpacing],
@@ -505,6 +581,7 @@ const AREAS: Record<string, ((page: Page) => Promise<void>)[]> = {
   'coming-soon': [checkComingSoon],
   pages: [checkPages, checkHomeColors],
   diagrams: [checkDiagram],
+  explorer: [checkExplorer],
 };
 const onlyIndex = process.argv.indexOf('--only');
 const chosen = onlyIndex === -1 ? [...Object.keys(AREAS), 'accessibility'] : (process.argv[onlyIndex + 1] ?? '').split(',');

@@ -2,7 +2,7 @@
 
 **Scope:** the `Base*` components that every Vue screen builds its recurring patterns from, and what lint refuses outside them.
 
-**Source of truth:** `src/renderer/shared/ui/index.ts`, `src/renderer/shared/ui/patterns.scss`, `src/renderer/shared/ui/tokens.scss`, `eslint.config.js`. When they disagree with this page, they win.
+**Source of truth:** `src/renderer/shared/ui/index.ts`, `src/renderer/shared/ui/patterns.scss`, `src/renderer/shared/ui/tokens.scss`, `eslint.config.js`, `histoire.config.ts`. When they disagree with this page, they win.
 
 ## Rules
 
@@ -11,6 +11,7 @@
 - Import `shared/ui` through its `index.ts`.
 - Add a variant that a component lacks to the component, with its tests, rather than rebuilding the pattern ([Variants](#variants)).
 - Keep the live regions mounted while they have nothing to say, and pass `null` ([Live regions](#live-regions)).
+- Give each component a story, `Base<Name>.story.vue`, next to it: the explorer of the docs site shows it ([The explorer](#the-explorer)).
 
 ## Example
 
@@ -76,6 +77,19 @@ A screen builds its recurring patterns from the `Base*` components of `src/rende
 ## Live regions
 
 - The live regions stay in the page while they have nothing to say, so a screen reader announces the next message: `BaseBanner` keeps an empty region that takes no room, `BaseStatusMessage` stays empty, and `BaseErrorMessage` stays hidden. Keep them mounted, and pass `null`. To say an error again in the same words, such as a second import that fails, give `BaseErrorMessage` a `key` that changes at each failure: it is drawn afresh, and a screen reader says it again. A status line is not drawn afresh, which would make it a new live region: to say it again in the same words, such as a second "Saved.", give `BaseStatusMessage` an `announcement` that changes at each outcome, and it writes its message again.
+
+## The explorer
+
+The docs site shows every component in an explorer, built with [Histoire](https://histoire.dev): [Design system explorer](https://jaysongalante.github.io/devaim/design-system). There, pick a component, see its variants, and change its props in the panel on the right.
+
+- Each component has a story next to it, such as `BaseButton.story.vue`. Its test fails when a component has no story, or a story has no component.
+- A story is a Vue file with a `<Story>`, titled `<group>/<component>`, such as `Actions/BaseButton`. The groups are Actions, Messages, Forms, Layout and Overlays.
+- Its `<Variant>` blocks show the cases. A variant puts the props it lets you change in its `#controls` slot, with the `Hst*` controls of Histoire. That variant is usually **Playground**.
+- Pass the props a text key, such as `text('common.save')`, or plain words. A story is in English, and lint allows words in it.
+- Wrap a list or an object that is not a prop in `markRaw()`, so the panel does not show it.
+- `stories/setup.ts` loads the styles of the window and the i18n plugin. `stories/stories.scss` lets the theme switch of the explorer choose the palette of `themes.scss`.
+
+Run it on your machine with `npm run explorer:dev`. `npm run explorer:build` builds it into `site/.vitepress/dist/explorer`, after the build of the site. The **Pages** workflow builds it on each change of `shared/ui`, and publishes it with the site.
 
 ## What lint refuses
 

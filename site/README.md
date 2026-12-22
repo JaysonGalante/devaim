@@ -1,10 +1,11 @@
 # The docs site
 
-The site of devaim on GitHub Pages: https://jaysongalante.github.io/devaim/. It has 3 parts:
+The site of devaim on GitHub Pages: https://jaysongalante.github.io/devaim/. It has 4 parts:
 
 - the user guide, in English and French, from `docs/help/`;
 - the technical docs, from `docs/`;
-- Coming soon, from the Next and Later phases of `ROADMAP.md` and their issues on GitHub.
+- Coming soon, from the Next and Later phases of `ROADMAP.md` and their issues on GitHub;
+- the design-system explorer, from the stories of `src/renderer/shared/ui` ([The explorer](../docs/window/design-system.md#the-explorer)).
 
 The site writes no text of its own pages. Change a page in its file of the repository, and the site follows.
 
@@ -21,8 +22,8 @@ npm run docs:build     # builds it into site/.vitepress/dist
 In `site/`:
 
 - `npm test` runs the unit tests, and `npm run typecheck` checks the types.
-- `npm run check:browser` checks the built site in Chromium: the markers, the zoom, the languages, the links, the search and Coming soon. It also runs axe-core in both themes. It needs Chromium for Playwright, once: `npx playwright install chromium` in `site/`.
-- `npm run check:browser -- --only notes,diagrams` runs only some areas: notes, nav, links, coming-soon, pages, diagrams, accessibility.
+- `npm run check:browser` checks the built site in Chromium: the markers, the zoom, the languages, the links, the search, Coming soon and the explorer. Build the explorer first, with `npm run explorer:build` at the root. It also runs axe-core in both themes. It needs Chromium for Playwright, once: `npx playwright install chromium` in `site/`.
+- `npm run check:browser -- --only notes,diagrams` runs only some areas: notes, nav, links, coming-soon, pages, diagrams, explorer, accessibility.
 - CI does not run the browser checks. Run them after `npm run build`, whenever you change the theme, a component or the build of the content.
 
 Coming soon reads GitHub. The build takes the token of `BOARD_TOKEN`, `GH_TOKEN` or `GITHUB_TOKEN`, or else the one of `gh auth login`.

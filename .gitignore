@@ -4,3 +4,5 @@ out
 review-output
 .DS_Store
 *.log
+# The cache of the dev server of the design-system explorer (npm run explorer:dev)
+.histoire
