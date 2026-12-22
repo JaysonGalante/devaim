@@ -7,7 +7,7 @@ export const scenario: ReviewScenario = {
   setup: ['devaim starts on demo data, in its usual window size, so the **Getting started** page is longer than the window.'],
   notes: [],
   launch: {},
-  accessibility: { label: 'Help → Getting started', open: openGettingStarted, selector: '.settings-view:not([hidden])' },
+  accessibility: { label: 'Help → Getting started', open: openGettingStarted, selector: '.island-view:not([hidden]) .settings-view' },
   cases: [
     {
       name: 'The keyboard reaches the help page as a named region',
@@ -21,7 +21,7 @@ export const scenario: ReviewScenario = {
         await devaim.page.keyboard.press('Enter');
         await expectFocusOn(devaim, 'the Getting started entry', () => document.activeElement?.textContent === 'Getting started');
         const entriesAfter = await devaim.page.evaluate(() => {
-          const buttons = [...document.querySelectorAll('.settings-view:not([hidden]) .settings-nav-item')];
+          const buttons = [...document.querySelectorAll('.island-view:not([hidden]) .settings-nav-item')];
           return buttons.length - 1 - buttons.findIndex((button) => button === document.activeElement);
         });
         for (let press = 0; press <= entriesAfter; press += 1) await devaim.page.keyboard.press('Tab');
@@ -45,7 +45,7 @@ export const scenario: ReviewScenario = {
         for (let press = 0; press < 5; press += 1) await devaim.page.keyboard.press('ArrowDown');
         await devaim.page.keyboard.press('PageDown');
         await devaim.page.waitForFunction(
-          () => (document.querySelector('.settings-view:not([hidden]) .settings-content')?.scrollTop ?? 0) > 0,
+          () => (document.querySelector('.island-view:not([hidden]) .settings-content')?.scrollTop ?? 0) > 0,
         );
         await expectFocusOn(devaim, 'the page region', () => document.activeElement?.getAttribute('role') === 'region');
       },
@@ -60,7 +60,7 @@ export const scenario: ReviewScenario = {
         await devaim.page.getByRole('region', { name: 'Notifications', exact: true }).waitFor();
         await expectFocusOn(devaim, 'the Notifications entry', () => document.activeElement?.textContent === 'Notifications');
         const scrollTop = await devaim.page.evaluate(
-          () => document.querySelector('.settings-view:not([hidden]) .settings-content')?.scrollTop,
+          () => document.querySelector('.island-view:not([hidden]) .settings-content')?.scrollTop,
         );
         if (scrollTop !== 0) throw new Error(`The page opens scrolled by ${scrollTop} pixels.`);
       },

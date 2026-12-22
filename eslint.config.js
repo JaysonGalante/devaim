@@ -11,7 +11,6 @@ const LEGACY_RENDERER_FILES = [
   'src/renderer/index.ts',
   'src/renderer/styles.unit.test.ts',
   'src/renderer/app/app-shell.ts',
-  'src/renderer/app/help-view.ts',
   'src/renderer/app/notification-center.ts',
   'src/renderer/app/project-sidebar.ts',
   'src/renderer/bug/*.ts',

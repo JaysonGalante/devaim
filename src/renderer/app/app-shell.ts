@@ -1,4 +1,5 @@
 import logoUrl from '#renderer/assets/logo.svg';
+import { HelpView } from '#renderer/help/index.ts';
 import {
   openFolderDeletionErrorDialog,
   openFolderNameDialog,
@@ -20,7 +21,6 @@ import { windowData } from '#renderer/shared/window-data.ts';
 import type { Project, ProjectFolder, Settings } from '#shared/contract';
 import { collectDescendantIds } from '#shared/folder-tree.ts';
 import { joinTexts, text } from '#shared/i18n/text.ts';
-import { createHelpView } from './help-view.ts';
 import { SettingsView } from './index.ts';
 import type { ViewShow } from './islands.ts';
 import { createNotificationCenter } from './notification-center.ts';
@@ -42,7 +42,10 @@ export async function startApp(root: HTMLElement): Promise<void> {
       storageKey: 'settingsSection',
       props: (state) => ({ ...state, onModelsChange: listModelsAgain }),
     }),
-    help: createHelpView(),
+    help: createIslandView(HelpView, {
+      storageKey: 'helpPage',
+      props: ({ section, 'onUpdate:section': onUpdateSection }) => ({ section, 'onUpdate:section': onUpdateSection }),
+    }),
   };
   const welcome = h(
     'section',
