@@ -2,7 +2,7 @@
 
 **Scope:** how a screen moved to Vue shows inside the old window, until the shell moves to Vue at the end of Step 4 of #133. This page goes with the islands.
 
-**Source of truth:** `src/renderer/app/islands.ts`, `src/renderer/shared/window-data.ts`, `src/renderer/shared/island-panel.ts`, `src/renderer/main.ts`, `src/architecture.unit.test.ts`. When they disagree with this page, they win.
+**Source of truth:** `src/renderer/app/islands.ts`, `src/renderer/shared/window-data.ts`, `src/renderer/shared/island-panel.ts`, `src/renderer/shared/island-view.ts`, `src/renderer/app/SettingsView.vue`, `src/renderer/main.ts`, `src/architecture.unit.test.ts`. When they disagree with this page, they win.
 
 ## Rules
 
@@ -62,8 +62,8 @@ The name comes from the [islands architecture](https://jasonformat.com/islands-a
 ## Hidden islands and fresh data
 
 - A sectioned view keeps each section once created, and never disposes of it. This holds for `BaseSectionedLayout`, which Settings uses, and for the old `createSectionedView()`, which Help uses.
-- A hidden screen stays mounted, and so do its queries. A change that marks their data stale reads it again, even while the screen is hidden. The data that a screen reads again on each show is the exception (below).
-- A Vue screen follows the cache: it shows at once the data the main process sends while it is on screen, where the old screen read it again only when shown.
+- A hidden screen stays mounted, and so do its queries. A change that marks their data stale reads it again, even while the screen is hidden. The connectors, the history, the memories and the scan of Import are the exceptions (below).
+- A Vue screen follows the cache: it shows at once the data the main process sends while it is on screen, where the old screen read it again only when shown. The same four are the exceptions: marked for the next show, they wait for it, even on screen. For example, History names a session after a deleted project until it next shows, or until Refresh.
 - What the user left on a hidden island stays. An open form, what it holds and the last outcome are there again when the section shows. Settings → Accounts, Settings → Repositories and Settings → Connectors work this way. Their old sections closed or emptied them on each show.
 
 Some data changes without telling devaim. Its section reads it again on each show, as the old section did:
@@ -92,8 +92,12 @@ A panel of the old window does the same with `createIslandPanel(View, props, { o
 - While a section reads again, it keeps what it shows, and its fields keep what the user typed. The cards of Model providers and Connectors stay, and so does the focus.
 - When a read of Connectors fails, the open form closes, and the error takes the place of the servers. Connectors also reads again once a sign-in to a server ends.
 - A memory is read each time it opens, into the text the user edits, which nothing outside replaces (`readMemoryToEdit()`).
-- A change of another context marks such data stale without reading it. So the change waits for no read, and the section reads the data when next shown. `markSessionHistoryStale()` works this way, and so do `markMemoriesStale()` and `markConnectorsStale()`, which an import calls.
-- Two watchers still read it, without waiting. `connectAgents()` reads the history when the repository changes, or the projects that name the sessions. `connectMigration()` scans Claude Code when the repositories change.
+- A change of another context marks the data of four sections stale without reading it, with `markForNextShow()`. So the change waits for no read, and the section reads the data when next shown:
+  - Starting an agent marks the history (`markSessionHistoryStale()`). An import marks the memories and the connectors (`markMemoriesStale()`, `markConnectorsStale()`).
+  - When the repository changes, `connectAgents()` marks the connectors and the history. It also marks the history when the projects that name the sessions change.
+  - When the repositories change, `connectMigration()` marks the scan of Claude Code.
+- So none of these changes starts an OpenCode process or a scan for a hidden section.
+- The other watchers have a hidden section read again at once. For example, Skills reads the core skills again when the repository changes.
 
 ## What a Vue screen tells the old window
 

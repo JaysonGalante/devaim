@@ -2,7 +2,7 @@ import { type QueryClient, queryOptions } from '@tanstack/vue-query';
 import { markConnectorsStale } from '#renderer/agents/index.ts';
 import { markMemoriesStale } from '#renderer/memories/index.ts';
 import { type SettingsGateway, markSettingsStale, refreshSettings, settingsQuery } from '#renderer/settings/index.ts';
-import { isSame, markStale, runChange, watchData } from '#renderer/shared/cache/index.ts';
+import { isSame, markForNextShow, markStale, runChange, watchData } from '#renderer/shared/cache/index.ts';
 import type { ImportItemId, ImportResult, Settings } from '#shared/contract';
 import type { MigrationGateway } from './ports.ts';
 
@@ -41,10 +41,14 @@ export async function readImportScanAgain(queryClient: QueryClient): Promise<voi
   await markStale(queryClient, [SCAN_KEY]);
 }
 
-// Marks the scan stale when the repositories of the settings change, until the returned function is called.
+// Marks the scan stale when the repositories of the settings change, until the returned function is called. The Import
+// scans Claude Code when it next shows: mounted while hidden, it scans nothing on this mark.
 export function connectMigration({ queryClient, settings }: MigrationSources): () => void {
-  return watchData(queryClient, settingsQuery(settings).queryKey, (previous, next) =>
-    isSame(listRepositoryPaths(previous), listRepositoryPaths(next)) ? [] : [SCAN_KEY],
+  return watchData(
+    queryClient,
+    settingsQuery(settings).queryKey,
+    (previous, next) => (isSame(listRepositoryPaths(previous), listRepositoryPaths(next)) ? [] : [SCAN_KEY]),
+    markForNextShow,
   );
 }
 

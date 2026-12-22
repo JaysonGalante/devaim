@@ -1,5 +1,5 @@
 import { type QueryClient, queryOptions } from '@tanstack/vue-query';
-import { markStale, runChange } from '#renderer/shared/cache/index.ts';
+import { markForNextShow, markStale, runChange } from '#renderer/shared/cache/index.ts';
 import type { NewMemory } from '#shared/contract';
 import type { MemoryGateway } from './ports.ts';
 
@@ -42,7 +42,7 @@ export async function readMemoryToEdit({ queryClient, memories }: MemoryData, fi
 // Memories reads them each time it is shown, and opens a memory reading it: this marks them stale without reading them,
 // so the change waits for no read, even while Settings → Memories stays mounted, hidden.
 export async function markMemoriesStale(queryClient: QueryClient): Promise<void> {
-  await queryClient.invalidateQueries({ queryKey: MEMORIES_KEY, refetchType: 'none' });
+  await markForNextShow(queryClient, [MEMORIES_KEY]);
 }
 
 // No change returns the memories: each marks stale the memory it writes, creates or deletes, and the list, which shows

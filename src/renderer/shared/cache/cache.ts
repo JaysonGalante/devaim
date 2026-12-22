@@ -13,6 +13,12 @@ export async function markStale(queryClient: QueryClient, keys: readonly QueryKe
   await Promise.all(keys.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
 }
 
+// Marks stale data that its screen reads again each time it shows, such as the history of Settings, without reading it:
+// the change that marks it waits for no read, and the screen, mounted while hidden, reads it when it next shows.
+export async function markForNextShow(queryClient: QueryClient, keys: readonly QueryKey[]): Promise<void> {
+  await Promise.all(keys.map((queryKey) => queryClient.invalidateQueries({ queryKey, refetchType: 'none' })));
+}
+
 // A change that fails marks stale all it would have written or marked, as the main process can fail after changing part
 // of it, then fails the same way.
 export async function runChange<Result>(call: () => Promise<Result>, markOnFailure: () => Promise<unknown>): Promise<Result> {
@@ -26,11 +32,13 @@ export async function runChange<Result>(call: () => Promise<Result>, markOnFailu
 
 // Calls findStaleKeys each time new data is written to the key, with what it held before, from the moment it holds
 // data. A key removed, or collected while unused, is then compared with what it last held. It marks without waiting:
-// a change of another context resolves before a screen reads the data it marks again.
+// a change of another context resolves before a screen reads the data it marks again. mark is markForNextShow for data
+// that its screen reads on each show.
 export function watchData<Data>(
   queryClient: QueryClient,
   queryKey: DataTag<QueryKey, Data, unknown>,
   findStaleKeys: (previous: Data, next: Data) => readonly QueryKey[],
+  mark: (queryClient: QueryClient, keys: readonly QueryKey[]) => Promise<void> = markStale,
 ): () => void {
   const queryHash = hashKey(queryKey);
   let last = queryClient.getQueryData(queryKey);
@@ -38,7 +46,7 @@ export function watchData<Data>(
     if (event.type !== 'updated' || event.action.type !== 'success' || event.query.queryHash !== queryHash) return;
     const previous = last;
     last = event.action.data as Data;
-    if (previous !== undefined) void markStale(queryClient, findStaleKeys(previous, last));
+    if (previous !== undefined) void mark(queryClient, findStaleKeys(previous, last));
   });
 }
 

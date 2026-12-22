@@ -1,7 +1,7 @@
 import { QueryClient, type QueryKey, queryOptions, useQuery } from '@tanstack/vue-query';
 import { describe, expect, it, vi } from 'vitest';
-import { effectScope } from 'vue';
-import { isSame, markStale, runChange, watchData, watchEachData, write } from './index.ts';
+import { effectScope, nextTick } from 'vue';
+import { isSame, markForNextShow, markStale, runChange, watchData, watchEachData, write } from './index.ts';
 
 const NUMBER_KEY = queryOptions({ queryKey: ['test', 'number'] as const, queryFn: () => 0 }).queryKey;
 const PROJECT_ONE_KEY = ['test', 'project', 'project-1'] as const;
@@ -89,6 +89,32 @@ describe('markStale', () => {
   });
 });
 
+describe('markForNextShow', () => {
+  it('marks stale each key and the keys it starts, and no other', async () => {
+    const { queryClient, listStale } = setUpCache();
+
+    await markForNextShow(queryClient, [NUMBER_KEY, PROJECT_ONE_KEY]);
+
+    expect(listStale()).toEqual(['number', 'projectOne', 'projectOneFile']);
+  });
+
+  it('has no screen read the key again, even one that shows it', async () => {
+    const queryClient = new QueryClient();
+    const read = vi.fn().mockResolvedValue({ read: 'first' });
+    const screen = showScreen(queryClient, NUMBER_KEY, read);
+    try {
+      await vi.waitUntil(() => screen.isShown());
+
+      await markForNextShow(queryClient, [NUMBER_KEY]);
+      await nextTick();
+
+      expect({ reads: read.mock.calls.length, isFetching: queryClient.isFetching() }).toEqual({ reads: 1, isFetching: 0 });
+    } finally {
+      screen.stop();
+    }
+  });
+});
+
 describe('runChange', () => {
   it('returns what the call answers and marks nothing when it succeeds', async () => {
     const markOnFailure = vi.fn(() => Promise.resolve());
@@ -154,6 +180,33 @@ describe('watchData', () => {
     stop();
 
     expect(findStaleKeys).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { label: 'has a screen showing the data it marks read it again', mark: undefined, reads: 2 },
+    { label: 'leaves the data for the next show when told to mark it so', mark: markForNextShow, reads: 1 },
+  ])('$label', async ({ mark, reads }) => {
+    const queryClient = new QueryClient();
+    write(queryClient, NUMBER_KEY, 1);
+    const read = vi.fn().mockResolvedValue({ read: 'first' });
+    const screen = showScreen(queryClient, OTHER_KEY, read);
+    const stop = watchData(queryClient, NUMBER_KEY, () => [OTHER_KEY], mark);
+    try {
+      await vi.waitUntil(() => screen.isShown());
+
+      write(queryClient, NUMBER_KEY, 2);
+      // Vue Query starts the read of a mark on the next tick.
+      await nextTick();
+      await vi.waitUntil(() => queryClient.isFetching() === 0);
+
+      expect({ reads: read.mock.calls.length, isStale: queryClient.getQueryState(OTHER_KEY)?.isInvalidated }).toEqual({
+        reads,
+        isStale: reads === 1,
+      });
+    } finally {
+      stop();
+      screen.stop();
+    }
   });
 
   it('compares with what the key last held once it is removed', () => {

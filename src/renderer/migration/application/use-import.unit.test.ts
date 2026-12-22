@@ -5,7 +5,7 @@ import type { ImportItemId, ImportResult, ImportScan, Settings } from '#shared/c
 import { answerWhenTold } from '#test-support/answers.ts';
 import { createFakeDevaim } from '#test-support/fake-devaim.ts';
 import { generateImportResult, generateImportScan } from '#test-support/generators/import-scan.ts';
-import { generateAccounts, generateRepository, generateSettings } from '#test-support/generators/settings.ts';
+import { generateAccounts, generateSettings } from '#test-support/generators/settings.ts';
 import { type ScreenApp, createScreenApp } from '#test-support/screen-app.ts';
 import { readImportScanAgain } from './queries.ts';
 import { type Import, useImport } from './use-import.ts';
@@ -281,10 +281,6 @@ describe('useImport', () => {
       },
     },
     { label: 'the settings view shows the section', scanAgain: (_, app) => readImportScanAgain(app.data.queryClient) },
-    {
-      label: 'the repositories Claude Code is read in change',
-      scanAgain: (_, app) => writeSettings(app.data.queryClient, generateSettings({ repositories: [generateRepository()] })),
-    },
   ])('forgets what the last import did or why it failed as a scan starts, when $label', async ({ scanAgain }) => {
     const { call: scanImport, answers } = answerWhenTold<[], ImportScan>();
     const applyImport = importEach(RESULTS, new Error('EACCES: permission denied'));

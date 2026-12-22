@@ -1,6 +1,6 @@
 import { QueryClient, type QueryKey, useQuery } from '@tanstack/vue-query';
 import { describe, expect, it, vi } from 'vitest';
-import { effectScope } from 'vue';
+import { effectScope, nextTick } from 'vue';
 import { mcpServersQuery, modelsQuery, projectConnectorsQuery, recommendedConnectorsQuery } from '#renderer/agents/index.ts';
 import { memoriesQuery, memoryQuery } from '#renderer/memories/index.ts';
 import { settingsQuery, writeSettings } from '#renderer/settings/index.ts';
@@ -353,6 +353,32 @@ describe('the scan that the settings decide', () => {
     expect(keys.listStale()).toEqual(stale);
     expect(keys.listMarksOutside()).toEqual([]);
     expect(listCalledMethods(devaim)).toEqual([]);
+  });
+
+  it('is not scanned again when they change while the Import is mounted, hidden or not, until it next shows', async () => {
+    const scanImport = vi.fn(() => Promise.resolve(scan));
+    const { devaim, queryClient } = setUpMigration({ scanImport });
+    writeSettings(queryClient, settings);
+    const disconnect = connectMigration({ queryClient, settings: devaim });
+    const screen = effectScope();
+    const shown = screen.run(() => useQuery(importScanQuery(devaim), queryClient));
+    try {
+      await vi.waitUntil(() => shown?.isSuccess.value);
+
+      writeSettings(queryClient, { ...settings, repoPath: '/repositories/other' });
+      // Vue Query starts the read of a mark on the next tick.
+      await nextTick();
+      const scansOnChange = { scans: scanImport.mock.calls.length, isFetching: queryClient.isFetching() };
+      await readImportScanAgain(queryClient);
+
+      expect({ scansOnChange, scansOnShow: scanImport.mock.calls.length }).toEqual({
+        scansOnChange: { scans: 1, isFetching: 0 },
+        scansOnShow: 2,
+      });
+    } finally {
+      screen.stop();
+      disconnect();
+    }
   });
 
   it('marks nothing once it is disconnected', () => {
