@@ -27,7 +27,7 @@ jobs:
     env:
       BOARD_TOKEN: ${{ secrets.BOARD_TOKEN }}
       BOARD_OWNER: JaysonGalante
-      BOARD_NUMBER: 2
+      BOARD_NUMBER: 3
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
