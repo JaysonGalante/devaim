@@ -79,7 +79,7 @@ describe('buildProjectBrief', () => {
           source: 'github',
           key: 'acme/demo#101',
           number: 101,
-          title: 'CSV invite ignores the new users limit',
+          title: 'CSV import ignores the row limit',
           url: 'https://github.com/acme/demo/issues/101',
         },
       });

@@ -22,15 +22,15 @@ const GITHUB_ISSUE: IssueSummary = {
   source: 'github',
   key: 'acme/demo#103',
   number: 103,
-  title: 'Bulk unlock of path steps',
+  title: 'Bulk archive of board cards',
   url: 'https://github.com/acme/demo/issues/103',
 };
 const TRELLO_CARD: IssueSummary = {
   source: 'trello',
   key: 'Rem1',
   number: null,
-  title: 'Learner reminders by manager',
-  url: 'https://trello.com/c/Rem1/1-learner-reminders',
+  title: 'Weekly reminders by team lead',
+  url: 'https://trello.com/c/Rem1/1-weekly-reminders',
 };
 const SCREENSHOT = Buffer.from('the bytes of the screenshot');
 const REMOTE_SCREENSHOT_PATH = `reviews/103/${crypto.createHash('sha256').update(SCREENSHOT).digest('hex').slice(0, 12)}-new-button.png`;

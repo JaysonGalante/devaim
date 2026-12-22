@@ -45,11 +45,11 @@ describe('convertMarkdownToStorage', () => {
 
 describe('parseMirrorPage', () => {
   it('reads back the header written by buildMirrorPage', () => {
-    const page = buildMirrorPage({ title: 'Rights', url: 'https://acme/wiki/x', markdown: 'Managers only.' });
+    const page = buildMirrorPage({ title: 'Rights', url: 'https://acme/wiki/x', markdown: 'Team leads only.' });
 
     const parsedPage = parseMirrorPage(page);
 
-    assert.deepEqual(parsedPage, { title: 'Rights', markdown: 'Managers only.\n' });
+    assert.deepEqual(parsedPage, { title: 'Rights', markdown: 'Team leads only.\n' });
   });
 
   it('reads a page without header as a body', () => {

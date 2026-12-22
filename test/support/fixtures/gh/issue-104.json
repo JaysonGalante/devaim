@@ -1,7 +1,7 @@
 {
   "number": 104,
-  "title": "Export the learners of a path as CSV",
-  "body": "Not planned: the new reports export the learners.\n\n<img width=\"640\" alt=\"Export menu\" src=\"https://github.com/user-attachments/assets/5d1c0e2f-3a4b-4c5d-8e9f-0a1b2c3d4e5f\" />",
+  "title": "Export the members of a board as CSV",
+  "body": "Not planned: the new reports export the members.\n\n<img width=\"640\" alt=\"Export menu\" src=\"https://github.com/user-attachments/assets/5d1c0e2f-3a4b-4c5d-8e9f-0a1b2c3d4e5f\" />",
   "url": "https://github.com/acme/demo/issues/104",
   "labels": [],
   "comments": [],

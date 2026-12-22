@@ -38,7 +38,7 @@ describe('move project', () => {
 
     await startNewProject(devaim);
     await createProjectFromAssignedIssue(devaim, {
-      issueTitle: 'CSV invite ignores the new users limit',
+      issueTitle: 'CSV import ignores the row limit',
       typeLabel: 'domain.projectTypes.bug.label',
     });
     const oldProject = devaim.fetchProject(101);
@@ -55,7 +55,7 @@ describe('move project', () => {
     await moveButton.click();
 
     await devaim.page
-      .getByRole('region', { name: 'CSV invite ignores the new users limit' })
+      .getByRole('region', { name: 'CSV import ignores the row limit' })
       .getByText(suggestedBranch, { exact: true })
       .waitFor();
     const moved = devaim.fetchProject(101);

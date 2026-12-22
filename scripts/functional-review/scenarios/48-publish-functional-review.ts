@@ -4,9 +4,9 @@ import type { DevaimSession } from '#e2e-support/launch-devaim.ts';
 import { createProjectFromAssignedIssue, createProjectFromTitle, findSidebarProject, startNewProject } from '#e2e-support/project-steps.ts';
 import type { ReviewScenario } from '../review-kit.ts';
 
-const FEATURE_ISSUE = { number: 103, title: 'Bulk unlock of path steps' };
-const TRELLO_CARD = { url: 'https://trello.com/c/Rem1', title: 'Learner reminders by manager' };
-const SPIKE_TITLE = 'Spike on the cache of the path stats';
+const FEATURE_ISSUE = { number: 103, title: 'Bulk archive of board cards' };
+const TRELLO_CARD = { url: 'https://trello.com/c/Rem1', title: 'Weekly reminders by team lead' };
+const SPIKE_TITLE = 'Spike on the cache of the board stats';
 const SCREENSHOT_PATH = 'functional-review/issue-tab.png';
 const COMMENT_URL = 'https://github.com/acme/demo/issues/103#issuecomment-1000001';
 const NEVER_POST = 'Do not post anything on GitHub or Trello: I publish the report myself from devaim.';
@@ -17,7 +17,7 @@ const ADDED_SENTENCE = ' It needs 44 pixels.';
 const REPORT = [
   '# Functional review of #103',
   '',
-  '✅ Admins unlock several steps at once. The three cases of the issue pass.',
+  '✅ Admins archive several cards at once. The three cases of the issue pass.',
   '',
   `![The Issue tab of the project](${SCREENSHOT_PATH})`,
   '',
@@ -53,7 +53,7 @@ export const scenario: ReviewScenario = {
       async run({ devaim, capture }) {
         await startNewProject(devaim);
         await createProjectFromAssignedIssue(devaim, { issueTitle: FEATURE_ISSUE.title, typeLabel: 'domain.projectTypes.feature.label' });
-        const issuePanel = devaim.page.locator('.doc-panel', { hasText: 'Admins unlock several steps at once.' });
+        const issuePanel = devaim.page.locator('.doc-panel', { hasText: 'Admins archive several cards at once.' });
         const screenshot = await issuePanel.screenshot();
         writeReport(devaim, FEATURE_ISSUE.title, screenshot);
         await openFunctionalReviewReport(devaim);

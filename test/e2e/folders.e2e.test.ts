@@ -25,17 +25,17 @@ import {
   startNewProject,
 } from './support/project-steps.ts';
 
-const ISSUE_TITLE = 'CSV invite ignores the new users limit';
-const OTHER_ISSUE_TITLE = 'Learner reminders by manager';
+const ISSUE_TITLE = 'CSV import ignores the row limit';
+const OTHER_ISSUE_TITLE = 'Weekly reminders by team lead';
 const SPIKE_TITLE = 'Spike on the cache layer';
 
 describe('project folders', () => {
   it('rings the menu item that the keyboard reaches', async () => {
     const devaim = await launchDevaim({ settings: { theme: 'dark' } });
     after(() => devaim.close());
-    await createFolder(devaim, { name: 'Paths squad' });
-    await findSidebarFolder(devaim, 'Paths squad').hover();
-    await devaim.page.getByRole('button', { name: 'Actions for Paths squad' }).focus();
+    await createFolder(devaim, { name: 'Boards squad' });
+    await findSidebarFolder(devaim, 'Boards squad').hover();
+    await devaim.page.getByRole('button', { name: 'Actions for Boards squad' }).focus();
     await devaim.page.keyboard.press('Enter');
 
     await devaim.page.keyboard.press('ArrowDown');
@@ -50,37 +50,37 @@ describe('project folders', () => {
   it('creates a project inside a nested folder and hides it when the folder is collapsed', async () => {
     const devaim = await launchDevaim();
     after(() => devaim.close());
-    await createFolder(devaim, { name: 'Paths squad' });
-    await createFolder(devaim, { name: 'Bugs', parentName: 'Paths squad' });
+    await createFolder(devaim, { name: 'Boards squad' });
+    await createFolder(devaim, { name: 'Bugs', parentName: 'Boards squad' });
     await openRowMenu(devaim, 'Bugs', 'projects.sidebar.newProjectHere');
     await createProjectFromAssignedIssue(devaim, { issueTitle: ISSUE_TITLE, typeLabel: 'domain.projectTypes.bug.label' });
 
-    await findSidebarFolder(devaim, 'Paths squad').click();
+    await findSidebarFolder(devaim, 'Boards squad').click();
 
     assert.equal(await findSidebarProject(devaim, ISSUE_TITLE).isVisible(), false);
-    assert.equal(await findSidebarFolder(devaim, 'Paths squad').getAttribute('aria-expanded'), 'false');
+    assert.equal(await findSidebarFolder(devaim, 'Boards squad').getAttribute('aria-expanded'), 'false');
   });
 
   it('deletes a folder with its projects and subfolder after one confirmation, and keeps the branches', async () => {
     const devaim = await launchDevaim();
     after(() => devaim.close());
-    await createFolder(devaim, { name: 'Paths squad' });
-    await createFolder(devaim, { name: 'Bugs', parentName: 'Paths squad' });
-    await openRowMenu(devaim, 'Paths squad', 'projects.sidebar.newProjectHere');
+    await createFolder(devaim, { name: 'Boards squad' });
+    await createFolder(devaim, { name: 'Bugs', parentName: 'Boards squad' });
+    await openRowMenu(devaim, 'Boards squad', 'projects.sidebar.newProjectHere');
     await createProjectFromAssignedIssue(devaim, { issueTitle: ISSUE_TITLE, typeLabel: 'domain.projectTypes.bug.label' });
-    await openRowMenu(devaim, 'Paths squad', 'projects.sidebar.newProjectHere');
+    await openRowMenu(devaim, 'Boards squad', 'projects.sidebar.newProjectHere');
     await createProjectFromAssignedIssue(devaim, { issueTitle: OTHER_ISSUE_TITLE, typeLabel: 'domain.projectTypes.bug.label' });
     await openRowMenu(devaim, 'Bugs', 'projects.sidebar.newProjectHere');
     await createProjectFromTitle(devaim, { title: SPIKE_TITLE });
     const projects = [ISSUE_TITLE, OTHER_ISSUE_TITLE, SPIKE_TITLE].map((title) => devaim.fetchProjectByTitle(title));
     await answerNextConfirmation(devaim.app, true);
 
-    await openRowMenu(devaim, 'Paths squad', 'projects.sidebar.deleteFolder');
+    await openRowMenu(devaim, 'Boards squad', 'projects.sidebar.deleteFolder');
 
-    await findSidebarFolder(devaim, 'Paths squad').waitFor({ state: 'detached' });
+    await findSidebarFolder(devaim, 'Boards squad').waitFor({ state: 'detached' });
     assert.deepEqual(await listShownConfirmations(devaim.app), [
       {
-        message: 'Delete the folder "Paths squad" and everything inside?',
+        message: 'Delete the folder "Boards squad" and everything inside?',
         detail:
           'This deletes 3 projects: their worktree folders are deleted, and their branches stay in the repository.\n\nIt also deletes 1 subfolder.',
         buttons: ['Delete folder', 'Cancel'],
@@ -100,35 +100,35 @@ describe('project folders', () => {
   it('marks the folder as being deleted and disables what is inside until the deletion ends', async () => {
     const devaim = await launchDevaim();
     after(() => devaim.close());
-    await createFolder(devaim, { name: 'Paths squad' });
-    await openRowMenu(devaim, 'Paths squad', 'projects.sidebar.newProjectHere');
+    await createFolder(devaim, { name: 'Boards squad' });
+    await openRowMenu(devaim, 'Boards squad', 'projects.sidebar.newProjectHere');
     await createProjectFromAssignedIssue(devaim, { issueTitle: ISSUE_TITLE, typeLabel: 'domain.projectTypes.bug.label' });
     await holdNextConfirmation(devaim.app);
 
-    await openRowMenu(devaim, 'Paths squad', 'projects.sidebar.deleteFolder');
+    await openRowMenu(devaim, 'Boards squad', 'projects.sidebar.deleteFolder');
 
-    const folderItem = findSidebarFolderGroup(devaim, 'Paths squad');
+    const folderItem = findSidebarFolderGroup(devaim, 'Boards squad');
     await folderItem.getByText('Deleting…').waitFor();
     const busyState = {
       ariaBusy: await folderItem.getAttribute('aria-busy'),
-      isMenuDisabled: await folderItem.getByRole('button', { name: 'Actions for Paths squad', includeHidden: true }).isDisabled(),
+      isMenuDisabled: await folderItem.getByRole('button', { name: 'Actions for Boards squad', includeHidden: true }).isDisabled(),
       isProjectDisabled: await findSidebarProject(devaim, ISSUE_TITLE).isDisabled(),
     };
     await releaseConfirmation(devaim.app, true);
-    await findSidebarFolder(devaim, 'Paths squad').waitFor({ state: 'detached' });
+    await findSidebarFolder(devaim, 'Boards squad').waitFor({ state: 'detached' });
     assert.deepEqual(busyState, { ariaBusy: 'true', isMenuDisabled: true, isProjectDisabled: true });
   });
 
   it('closes the open project when its folder is deleted', async () => {
     const devaim = await launchDevaim();
     after(() => devaim.close());
-    await createFolder(devaim, { name: 'Paths squad' });
-    await openRowMenu(devaim, 'Paths squad', 'projects.sidebar.newProjectHere');
+    await createFolder(devaim, { name: 'Boards squad' });
+    await openRowMenu(devaim, 'Boards squad', 'projects.sidebar.newProjectHere');
     await createProjectFromAssignedIssue(devaim, { issueTitle: ISSUE_TITLE, typeLabel: 'domain.projectTypes.bug.label' });
     await devaim.page.getByRole('region', { name: ISSUE_TITLE }).waitFor();
     await answerNextConfirmation(devaim.app, true);
 
-    await openRowMenu(devaim, 'Paths squad', 'projects.sidebar.deleteFolder');
+    await openRowMenu(devaim, 'Boards squad', 'projects.sidebar.deleteFolder');
 
     await devaim.page.getByRole('region', { name: ISSUE_TITLE, includeHidden: true }).waitFor({ state: 'detached' });
     assert.equal(await devaim.page.getByRole('region', { name: 'devaim', exact: true }).isVisible(), true);
@@ -137,9 +137,9 @@ describe('project folders', () => {
   it('says which project it could not delete and why, and keeps its folder', async () => {
     const devaim = await launchDevaim();
     after(() => devaim.close());
-    const { worktreePath } = await addLockedProjectToFolder(devaim, 'Paths squad');
+    const { worktreePath } = await addLockedProjectToFolder(devaim, 'Boards squad');
 
-    await openRowMenu(devaim, 'Paths squad', 'projects.sidebar.deleteFolder');
+    await openRowMenu(devaim, 'Boards squad', 'projects.sidebar.deleteFolder');
 
     const dialog = devaim.page.getByRole('dialog', { name: '1 project was not deleted' });
     await dialog
@@ -150,15 +150,15 @@ describe('project folders', () => {
     await dialog.getByText(/cannot remove a locked working tree, lock reason: on a USB drive/).waitFor();
     assert.equal(await dialog.getByText(ISSUE_TITLE, { exact: true }).isVisible(), true);
     assert.equal(await dialog.getByText('The agent and the terminals of this project were stopped.').isVisible(), true);
-    assert.equal(await findSidebarFolder(devaim, 'Paths squad').isVisible(), true);
+    assert.equal(await findSidebarFolder(devaim, 'Boards squad').isVisible(), true);
   });
 
   it('reads the explanation and the list of projects not deleted to screen readers', async () => {
     const devaim = await launchDevaim();
     after(() => devaim.close());
-    await addLockedProjectToFolder(devaim, 'Paths squad');
+    await addLockedProjectToFolder(devaim, 'Boards squad');
 
-    await openRowMenu(devaim, 'Paths squad', 'projects.sidebar.deleteFolder');
+    await openRowMenu(devaim, 'Boards squad', 'projects.sidebar.deleteFolder');
 
     const dialog = devaim.page.getByRole('dialog', { name: '1 project was not deleted' });
     await dialog.waitFor();
@@ -171,24 +171,24 @@ describe('project folders', () => {
   it('puts the focus back on the kept folder when the dialog of projects not deleted closes', async () => {
     const devaim = await launchDevaim();
     after(() => devaim.close());
-    await addLockedProjectToFolder(devaim, 'Paths squad');
-    await openRowMenu(devaim, 'Paths squad', 'projects.sidebar.deleteFolder');
+    await addLockedProjectToFolder(devaim, 'Boards squad');
+    await openRowMenu(devaim, 'Boards squad', 'projects.sidebar.deleteFolder');
     const dialog = devaim.page.getByRole('dialog', { name: '1 project was not deleted' });
 
     await dialog.getByRole('button', { name: 'Close' }).click();
 
     await devaim.page.getByRole('dialog', { name: '1 project was not deleted', includeHidden: true }).waitFor({ state: 'detached' });
-    assert.equal(await findSidebarFolder(devaim, 'Paths squad').evaluate((toggle) => toggle === document.activeElement), true);
+    assert.equal(await findSidebarFolder(devaim, 'Boards squad').evaluate((toggle) => toggle === document.activeElement), true);
   });
 
   it('says why a folder cannot be deleted', async () => {
     const devaim = await launchDevaim();
     after(() => devaim.close());
-    await createFolder(devaim, { name: 'Paths squad' });
-    const folderId = findSavedFolderId(devaim, 'Paths squad');
+    await createFolder(devaim, { name: 'Boards squad' });
+    const folderId = findSavedFolderId(devaim, 'Boards squad');
     fs.writeFileSync(path.join(devaim.rootPath, 'user-data', 'folders.json'), '[]');
 
-    await openRowMenu(devaim, 'Paths squad', 'projects.sidebar.deleteFolder');
+    await openRowMenu(devaim, 'Boards squad', 'projects.sidebar.deleteFolder');
 
     const dialog = devaim.page.getByRole('dialog', { name: 'The folder was not deleted' });
     await dialog.getByText(`No folder with id ${folderId}.`).waitFor();

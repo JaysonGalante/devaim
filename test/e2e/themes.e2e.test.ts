@@ -11,7 +11,7 @@ type Scheme = 'dark' | 'light';
 const BACKGROUNDS = { dark: 'rgb(30, 31, 34)', light: 'rgb(247, 248, 250)' };
 const WINDOW_BACKGROUNDS = { dark: '#1E1F22', light: '#F7F8FA' };
 const TEXT_COLORS = { dark: 'rgb(223, 225, 229)', light: 'rgb(31, 35, 40)' };
-const BUG_ISSUE = { number: 101, title: 'CSV invite ignores the new users limit' };
+const BUG_ISSUE = { number: 101, title: 'CSV import ignores the row limit' };
 const ONE_DARK_BACKGROUND = 'rgb(40, 44, 52)';
 
 describe('themes', () => {

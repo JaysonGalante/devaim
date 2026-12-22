@@ -7,9 +7,9 @@ import { assertFolderMove, buildFolderName, listFolderIdsDeepestFirst } from './
 
 describe('buildFolderName', () => {
   it('trims the name', () => {
-    const name = buildFolderName('  Paths squad  ');
+    const name = buildFolderName('  Boards squad  ');
 
-    assert.equal(name, 'Paths squad');
+    assert.equal(name, 'Boards squad');
   });
 
   itParam(

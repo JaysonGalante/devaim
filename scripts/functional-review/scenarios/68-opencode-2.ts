@@ -14,7 +14,7 @@ const FAKE_DIRECTORY = createUnmanagedTemporaryDirectory('devaim-review-68-');
 const ACCOUNTS_PATH = path.join(FAKE_DIRECTORY, 'opencode-accounts.json');
 const CALLS_PATH = path.join(FAKE_DIRECTORY, 'opencode-calls.jsonl');
 const SESSIONS_PATH = path.join(FAKE_DIRECTORY, 'opencode-sessions.json');
-const FEATURE_ISSUE_TITLE = 'Bulk unlock of path steps';
+const FEATURE_ISSUE_TITLE = 'Bulk archive of board cards';
 const OPENCODE_1_SESSION_ID = 'ses_d8c07888cffed3oqGPFTIf5B46';
 const MODEL_REFERENCE = 'anthropic/claude-opus-5-5#high';
 const OPENCODE_1_SESSION_MODEL = { providerID: 'google-vertex-anthropic', id: 'claude-opus-5-5@default', variant: 'high' };
@@ -41,7 +41,7 @@ const MONDAY_RELEASE = {
 const WEEKLY_CLEANUP = { ...MONDAY_RELEASE, id: 'weekly-cleanup', name: 'Weekly cleanup', model: 'openai/gpt-5', variant: 'max' };
 
 fs.writeFileSync(ACCOUNTS_PATH, JSON.stringify([CHATGPT_SIGN_IN]));
-fs.writeFileSync(SESSIONS_PATH, JSON.stringify([{ id: OPENCODE_1_SESSION_ID, title: 'Bulk unlock', model: OPENCODE_1_SESSION_MODEL }]));
+fs.writeFileSync(SESSIONS_PATH, JSON.stringify([{ id: OPENCODE_1_SESSION_ID, title: 'Bulk archive', model: OPENCODE_1_SESSION_MODEL }]));
 
 export const scenario: ReviewScenario = {
   issue: 68,

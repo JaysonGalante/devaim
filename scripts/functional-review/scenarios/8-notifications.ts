@@ -6,7 +6,7 @@ import { createProjectFromAssignedIssue, startNewProject } from '#e2e-support/pr
 import type { Project } from '#shared/contract';
 import type { ReviewScenario } from '../review-kit.ts';
 
-const BUG_ISSUE = { number: 101, title: 'CSV invite ignores the new users limit' };
+const BUG_ISSUE = { number: 101, title: 'CSV import ignores the row limit' };
 const MAIN_SESSION_ID = 'ses_main';
 const SCHEDULER_CHECK_TIMEOUT_MS = 45 * 1000;
 

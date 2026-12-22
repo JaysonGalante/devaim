@@ -27,7 +27,7 @@ export const scenario: ReviewScenario = {
         }
         await startNewProject(devaim);
         await createProjectFromAssignedIssue(devaim, {
-          issueTitle: 'Bulk unlock of path steps',
+          issueTitle: 'Bulk archive of board cards',
           typeLabel: 'domain.projectTypes.feature.label',
         });
         await openReviewTab(devaim);

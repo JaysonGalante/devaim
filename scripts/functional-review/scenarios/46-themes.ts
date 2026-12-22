@@ -10,8 +10,8 @@ import { type ReviewScenario, runAccessibilityCheck } from '../review-kit.ts';
 type Scheme = 'dark' | 'light';
 
 const CAPTURE_SCRIPT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'help-images', 'capture.ts');
-const FEATURE_ISSUE_TITLE = 'Bulk unlock of path steps';
-const BUG_ISSUE_TITLE = 'CSV invite ignores the new users limit';
+const FEATURE_ISSUE_TITLE = 'Bulk archive of board cards';
+const BUG_ISSUE_TITLE = 'CSV import ignores the row limit';
 const BACKGROUNDS: Record<Scheme, string> = { dark: 'rgb(30, 31, 34)', light: 'rgb(247, 248, 250)' };
 const WINDOW_BACKGROUNDS: Record<Scheme, string> = { dark: '#1E1F22', light: '#F7F8FA' };
 const WCAG_AA_NON_TEXT_CONTRAST = 3;

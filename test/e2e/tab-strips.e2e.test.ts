@@ -4,8 +4,8 @@ import { itParam } from '#test-support/it-param.ts';
 import { type DevaimSession, launchDevaim } from './support/launch-devaim.ts';
 import { createProjectFromAssignedIssue, startNewProject } from './support/project-steps.ts';
 
-const FEATURE_ISSUE_TITLE = 'Bulk unlock of path steps';
-const DRI_ISSUE_TITLE = 'Learner reminders by manager';
+const FEATURE_ISSUE_TITLE = 'Bulk archive of board cards';
+const DRI_ISSUE_TITLE = 'Weekly reminders by team lead';
 
 describe('tab strips', () => {
   it('stops once on a tab strip, on its selected tab', async () => {

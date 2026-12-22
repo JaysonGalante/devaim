@@ -6,7 +6,7 @@ import { itParam } from '#test-support/it-param.ts';
 import { type DevaimSession, launchDevaim } from './support/launch-devaim.ts';
 import { createProjectFromAssignedIssue, startNewProject } from './support/project-steps.ts';
 
-const DRI_ISSUE = { number: 102, title: 'Learner reminders by manager' };
+const DRI_ISSUE = { number: 102, title: 'Weekly reminders by team lead' };
 const LONG_LIST_LENGTH = 30;
 const MAXIMUM_TAB_PRESSES = 30;
 const SCROLL_TIMEOUT_MS = 5000;
@@ -110,9 +110,9 @@ describe('DRI dashboard', () => {
     await tabTo(devaim, findScrollBox(devaim, 'Specs'));
     await findScrollBox(devaim, 'Specs').evaluate((box, top) => box.scrollTo({ top }), KEPT_SCROLL_TOP);
 
-    writeDriStatus(devaim, { summary: 'Remind the learners and their manager.', specs: generateSpecs(LONG_LIST_LENGTH + 1) });
+    writeDriStatus(devaim, { summary: 'Remind the members and their team lead.', specs: generateSpecs(LONG_LIST_LENGTH + 1) });
 
-    await devaim.page.getByText('Remind the learners and their manager.').waitFor();
+    await devaim.page.getByText('Remind the members and their team lead.').waitFor();
     const box = await findScrollBox(devaim, 'Specs').evaluate((element) => ({
       isFocused: element === document.activeElement,
       scrollTop: element.scrollTop,
@@ -135,8 +135,8 @@ describe('DRI dashboard', () => {
 async function openDriDashboard(devaim: DevaimSession, status: { specs?: object[]; questions?: object[] }): Promise<void> {
   await startNewProject(devaim);
   await createProjectFromAssignedIssue(devaim, { issueTitle: DRI_ISSUE.title, typeLabel: 'domain.projectTypes.dri.label' });
-  writeDriStatus(devaim, { summary: 'Remind the learners through their manager.', ...status });
-  await devaim.page.getByText('Remind the learners through their manager.').waitFor();
+  writeDriStatus(devaim, { summary: 'Remind the members through their team lead.', ...status });
+  await devaim.page.getByText('Remind the members through their team lead.').waitFor();
 }
 
 function writeDriStatus(devaim: DevaimSession, status: object): void {

@@ -6,21 +6,21 @@ import { after, describe, it } from 'node:test';
 import { type DevaimSession, launchDevaim } from './support/launch-devaim.ts';
 import { createProjectFromAssignedIssue, findSidebarProject, startNewProject } from './support/project-steps.ts';
 
-const FEATURE_ISSUE = { number: 103, title: 'Bulk unlock of path steps' };
-const TRELLO_CARD = { url: 'https://trello.com/c/Rem1', title: 'Learner reminders by manager' };
-const SCREENSHOT_PATH = 'functional-review/bulk-unlock.png';
+const FEATURE_ISSUE = { number: 103, title: 'Bulk archive of board cards' };
+const TRELLO_CARD = { url: 'https://trello.com/c/Rem1', title: 'Weekly reminders by team lead' };
+const SCREENSHOT_PATH = 'functional-review/bulk-archive.png';
 const SCREENSHOT = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAGCAIAAABxZ0isAAAAEUlEQVR4nGOwbvqGFTEMpAQAxA9RkQE5O6UAAAAASUVORK5CYII=',
   'base64',
 );
 const COMMENT_URL = 'https://github.com/acme/demo/issues/103#issuecomment-1000001';
-const REMOTE_SCREENSHOT_PATH = `reviews/103/${crypto.createHash('sha256').update(SCREENSHOT).digest('hex').slice(0, 12)}-bulk-unlock.png`;
+const REMOTE_SCREENSHOT_PATH = `reviews/103/${crypto.createHash('sha256').update(SCREENSHOT).digest('hex').slice(0, 12)}-bulk-archive.png`;
 const REPORT = [
   '# Functional review of #103',
   '',
-  'Bulk unlock works for the admins.',
+  'Bulk archive works for the admins.',
   '',
-  `![The bulk unlock button](${SCREENSHOT_PATH})`,
+  `![The bulk archive button](${SCREENSHOT_PATH})`,
   '',
   '## Findings',
   '',
@@ -39,7 +39,7 @@ describe('functional review report', () => {
     const report = findReviewViewer(devaim).getByRole('article');
     await report.getByRole('heading', { name: 'Functional review of #103', level: 1 }).waitFor();
     const screenshotWidth = await report
-      .getByRole('img', { name: 'The bulk unlock button' })
+      .getByRole('img', { name: 'The bulk archive button' })
       .evaluate(async (image: HTMLImageElement) => (await image.decode(), image.naturalWidth));
     assert.equal(screenshotWidth, 8);
   });

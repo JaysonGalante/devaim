@@ -3,7 +3,7 @@ import { createProjectFromAssignedIssue, startNewProject } from '#e2e-support/pr
 import { addCoreSkillInSettings, openSettingsSection } from '#e2e-support/settings-steps.ts';
 import type { ReviewScenario } from '../review-kit.ts';
 
-const FEATURE_ISSUE_TITLE = 'Bulk unlock of path steps';
+const FEATURE_ISSUE_TITLE = 'Bulk archive of board cards';
 
 export const scenario: ReviewScenario = {
   issue: 19,

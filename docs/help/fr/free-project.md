@@ -23,7 +23,7 @@ L'onglet **Arbre Git** affiche votre pile de pull requests, et les commits de ce
 ## Bon à savoir
 
 - Seul un projet libre peut partir d'un titre seulement. Les autres types ont besoin d'un ticket ou d'une carte.
-- devaim nomme la branche d'après le titre, par exemple `dev-explorer-le-cache-des-statistiques`. La branche ne peut pas être la branche de base : si le titre ne donne pas de nom de branche, par exemple sans lettre latine ni chiffre, saisissez un nom de branche.
+- devaim nomme la branche d'après le titre, par exemple `main-explorer-le-cache-des-statistiques` avec la branche de base `main`. La branche ne peut pas être la branche de base : si le titre ne donne pas de nom de branche, par exemple sans lettre latine ni chiffre, saisissez un nom de branche.
 - Le brief n'impose aucune méthode : l'agent vous demande ce que vous voulez avant de modifier quoi que ce soit.
 - Choisissez les skills des projets libres dans **Paramètres → Skills**. Il n'y a pas de skill intégré.
 - L'agent ne publie jamais rien sur GitHub ou Trello de lui-même.

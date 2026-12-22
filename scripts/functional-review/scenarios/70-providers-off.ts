@@ -15,10 +15,10 @@ const OPUS = { id: 'anthropic/claude-opus-5-5', name: 'Claude Opus 5.5' };
 const GPT = { id: 'openai/gpt-5', name: 'GPT-5' };
 const TURNED_OFF_MESSAGE = `${OPUS.id} is turned off. Pick another model, or turn Claude API back on in Settings.`;
 const CLAUDE_API_KEY = 'sk-ant-api03-functional-review-0123456789';
-const FEATURE_ISSUE_TITLE = 'Bulk unlock of path steps';
+const FEATURE_ISSUE_TITLE = 'Bulk archive of board cards';
 const BADGES_PROJECT = generateProject({
-  issue: { source: 'github', key: 'acme/demo#104', number: 104, title: 'Learner badges', url: 'https://github.com/acme/demo/issues/104' },
-  branch: 'dev-104-learner-badges',
+  issue: { source: 'github', key: 'acme/demo#104', number: 104, title: 'Team badges', url: 'https://github.com/acme/demo/issues/104' },
+  branch: 'dev-104-team-badges',
   worktreePath: createUnmanagedTemporaryDirectory('devaim-review-70-'),
   model: OPUS.id,
   variant: 'high',
@@ -47,7 +47,7 @@ export const scenario: ReviewScenario = {
   issue: 70,
   title: 'Turn model providers off without losing their sign-in',
   setup: [
-    'devaim starts on demo data, with **Claude Opus 5.5** at the **High** effort as the default model of new projects, and the project **Learner badges** on Claude Opus 5.5.',
+    'devaim starts on demo data, with **Claude Opus 5.5** at the **High** effort as the default model of new projects, and the project **Team badges** on Claude Opus 5.5.',
     'OpenCode is a test double that answers as OpenCode 2.5.1 for the model list: it leaves out the models of every provider that the config denies with `provider.use`, as the real one does.',
     'The agent, the reviews and the scheduled runs print the model, the providers that the config denies and whether `OPENCODE_DISABLE_FREE_MODELS` hides the free models, instead of working.',
     'The OpenCode double lists one free model, **Big Pickle** (`opencode/big-pickle`), unless `OPENCODE_DISABLE_FREE_MODELS` hides it. The free models switch has never been saved, as for every user before this change.',
@@ -136,7 +136,7 @@ export const scenario: ReviewScenario = {
     },
     {
       name: 'A project on a model turned off says so, and its agent waits for another model',
-      steps: 'Quit and reopen devaim, then open **Learner badges**. Pick **GPT-5** in its header.',
+      steps: 'Quit and reopen devaim, then open **Team badges**. Pick **GPT-5** in its header.',
       expected:
         'The header says "anthropic/claude-opus-5-5 is turned off. Pick another model, or turn Claude API back on in Settings.", and the **Agent** tab says that the agent could not start because the model is turned off. Once GPT-5 is picked, the message goes and the agent starts on `openai/gpt-5`, with `anthropic` denied in its config.',
       isIssueTest: true,

@@ -9,7 +9,7 @@ import { createProjectFromAssignedIssue, startNewProject } from './support/proje
 import { addCoreSkillInSettings, openSettingsSection, showSettingsSection } from './support/settings-steps.ts';
 import { waitForFocus } from './support/wait-until.ts';
 
-const BUG_ISSUE = { number: 101, title: 'CSV invite ignores the new users limit' };
+const BUG_ISSUE = { number: 101, title: 'CSV import ignores the row limit' };
 const repositorySource = (name: string) => `The project's repository: .claude/skills/${name}, or else the copy that comes with devaim`;
 // Run against the packaged app too, this also checks that it ships a copy of every built-in skill.
 const BUILT_IN_SKILL_ROWS = [

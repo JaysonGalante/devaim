@@ -18,13 +18,13 @@ describe('projects', () => {
     await startNewProject(devaim);
 
     await createProjectFromAssignedIssue(devaim, {
-      issueTitle: 'CSV invite ignores the new users limit',
+      issueTitle: 'CSV import ignores the row limit',
       typeLabel: 'domain.projectTypes.bug.label',
     });
 
-    await findSidebarProject(devaim, 'CSV invite ignores the new users limit').waitFor();
+    await findSidebarProject(devaim, 'CSV import ignores the row limit').waitFor();
     await devaim.page.getByRole('tab', { name: 'Dashboard' }).waitFor();
-    assert.match(runGit(devaim.repoPath, 'worktree', 'list'), /dev-101-fix-csv-invite/);
+    assert.match(runGit(devaim.repoPath, 'worktree', 'list'), /dev-101-fix-csv-import/);
   });
 
   it('shows the mockups of a DRI project, frame by frame', async () => {
@@ -32,7 +32,7 @@ describe('projects', () => {
     after(() => devaim.close());
     await startNewProject(devaim);
     await createProjectFromAssignedIssue(devaim, {
-      issueTitle: 'Learner reminders by manager',
+      issueTitle: 'Weekly reminders by team lead',
       typeLabel: 'domain.projectTypes.dri.label',
     });
 
@@ -48,7 +48,7 @@ describe('projects', () => {
     after(() => devaim.close());
     await startNewProject(devaim);
     await createProjectFromAssignedIssue(devaim, {
-      issueTitle: 'Learner reminders by manager',
+      issueTitle: 'Weekly reminders by team lead',
       typeLabel: 'domain.projectTypes.dri.label',
     });
     await devaim.page.getByRole('tab', { name: 'Mockups' }).click();
@@ -68,13 +68,13 @@ describe('projects', () => {
     after(() => devaim.close());
     await startNewProject(devaim);
     await createProjectFromAssignedIssue(devaim, {
-      issueTitle: 'Bulk unlock of path steps',
+      issueTitle: 'Bulk archive of board cards',
       typeLabel: 'domain.projectTypes.feature.label',
     });
 
     await devaim.page.getByRole('tab', { name: 'Git tree' }).click();
 
-    await devaim.page.getByText('Bulk unlock: admin screen').waitFor();
+    await devaim.page.getByText('Bulk archive: admin screen').waitFor();
   });
 
   it('creates a free project from an assigned issue, with the issue, changes and git tree tabs', async () => {
@@ -82,11 +82,14 @@ describe('projects', () => {
     after(() => devaim.close());
     await startNewProject(devaim);
 
-    await createProjectFromAssignedIssue(devaim, { issueTitle: 'Bulk unlock of path steps', typeLabel: 'domain.projectTypes.free.label' });
+    await createProjectFromAssignedIssue(devaim, {
+      issueTitle: 'Bulk archive of board cards',
+      typeLabel: 'domain.projectTypes.free.label',
+    });
 
-    await findSidebarProject(devaim, 'Bulk unlock of path steps').waitFor();
+    await findSidebarProject(devaim, 'Bulk archive of board cards').waitFor();
     assert.deepEqual(await readDocumentTabs(devaim), ['Issue', 'Changes', 'Git tree']);
-    assert.match(runGit(devaim.repoPath, 'worktree', 'list'), /dev-103-bulk-unlock-path-steps/);
+    assert.match(runGit(devaim.repoPath, 'worktree', 'list'), /dev-103-bulk-archive-board-cards/);
   });
 
   it('creates a free project from a title only, with no issue to open', async () => {
@@ -113,13 +116,13 @@ describe('projects', () => {
     const dialog = devaim.page.getByRole('dialog');
     await dialog.getByLabel('GitHub issue or Trello card').fill('https://github.com/acme/demo/issues/101');
     await dialog.getByRole('button', { name: 'Fetch' }).click();
-    await dialog.getByRole('heading', { name: 'CSV invite ignores the new users limit' }).waitFor();
+    await dialog.getByRole('heading', { name: 'CSV import ignores the row limit' }).waitFor();
     await dialog.getByText('Bug investigation', { exact: true }).click();
 
     await dialog.getByLabel('A title only').check();
     await dialog.getByLabel('An issue or a card').check();
 
-    await dialog.getByRole('heading', { name: 'CSV invite ignores the new users limit' }).waitFor();
+    await dialog.getByRole('heading', { name: 'CSV import ignores the row limit' }).waitFor();
     assert.equal(await dialog.getByRole('radio', { name: /^Bug investigation/ }).isChecked(), true);
     await dialog.getByRole('button', { name: 'Create project' }).click();
     await dialog.waitFor({ state: 'detached' });
@@ -134,26 +137,26 @@ describe('projects', () => {
     const dialog = page.getByRole('dialog');
     await dialog.getByLabel(t('projects.newProject.issue')).fill('https://trello.com/c/Rem1');
     await dialog.getByRole('button', { name: t('projects.newProject.fetch') }).click();
-    await dialog.getByRole('heading', { name: 'Learner reminders by manager' }).waitFor();
+    await dialog.getByRole('heading', { name: 'Weekly reminders by team lead' }).waitFor();
     await dialog.getByText(t('domain.projectTypes.feature.label'), { exact: true }).click();
     await dialog.getByRole('button', { name: t('projects.newProject.create') }).click();
     await dialog.waitFor({ state: 'detached' });
     const card = devaim.services.trelloCards.get('Rem1');
     assert.ok(card);
-    card.name = 'Learner reminders sent by their manager';
+    card.name = 'Weekly reminders sent by their team lead';
 
     await page.getByRole('button', { name: t('projects.workspace.refreshIssue') }).click();
 
-    await page.getByRole('region', { name: 'Learner reminders sent by their manager' }).waitFor();
-    await findSidebarProject(devaim, 'Learner reminders sent by their manager').waitFor();
-    const project = devaim.fetchProjectByTitle('Learner reminders sent by their manager');
+    await page.getByRole('region', { name: 'Weekly reminders sent by their team lead' }).waitFor();
+    await findSidebarProject(devaim, 'Weekly reminders sent by their team lead').waitFor();
+    const project = devaim.fetchProjectByTitle('Weekly reminders sent by their team lead');
     assert.deepEqual(
       {
-        oldTitleInSidebar: await findSidebarProject(devaim, 'Learner reminders by manager').count(),
+        oldTitleInSidebar: await findSidebarProject(devaim, 'Weekly reminders by team lead').count(),
         branch: project.branch,
         briefTitle: /^Title: (.*)$/m.exec(fs.readFileSync(path.join(project.worktreePath, '.devaim', 'brief.md'), 'utf8'))?.[1],
       },
-      { oldTitleInSidebar: 0, branch: 'dev-learner-reminders-manager', briefTitle: 'Learner reminders sent by their manager' },
+      { oldTitleInSidebar: 0, branch: 'dev-weekly-reminders-team-lead', briefTitle: 'Weekly reminders sent by their team lead' },
     );
   });
 

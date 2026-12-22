@@ -102,11 +102,11 @@ describe('fetchIssuePreview', () => {
   itParam(
     'suggests a bug branch for ${value.label}',
     [
-      { label: 'a GitHub issue', reference: 'https://github.com/acme/demo/issues/101', expectedBranch: /^dev-101-fix-csv-invite/ },
+      { label: 'a GitHub issue', reference: 'https://github.com/acme/demo/issues/101', expectedBranch: /^dev-101-fix-csv-import/ },
       {
         label: 'a Trello card, without ticket number',
         reference: 'https://trello.com/c/Rem1',
-        expectedBranch: /^dev-fix-learner-reminders/,
+        expectedBranch: /^dev-fix-weekly-reminders/,
       },
     ],
     async ({ reference, expectedBranch }) => {
@@ -179,7 +179,7 @@ describe('createProject', () => {
 
   it('places the project in the chosen folder', async () => {
     const { dependencies } = await setUpProjects();
-    const folder = createFolder(dependencies, { name: 'Paths', parentId: null });
+    const folder = createFolder(dependencies, { name: 'Boards', parentId: null });
 
     const project = await createProject(dependencies, generateProjectDraft({ folderId: folder.id }));
 
@@ -221,10 +221,10 @@ describe('createProject', () => {
 
   it('refuses a branch that a project of another type uses, naming the type with its key', async () => {
     const { dependencies } = await setUpProjects();
-    const issue = generateIssue({ title: 'CSV invite ignores the new users limit' });
-    await createProject(dependencies, generateProjectDraft({ issue, type: 'bug', branch: 'dev-101-csv-invite' }));
+    const issue = generateIssue({ title: 'CSV import ignores the row limit' });
+    await createProject(dependencies, generateProjectDraft({ issue, type: 'bug', branch: 'dev-101-csv-import' }));
 
-    const error = await createProject(dependencies, generateProjectDraft({ issue, type: 'free', branch: 'dev-101-csv-invite' })).catch(
+    const error = await createProject(dependencies, generateProjectDraft({ issue, type: 'free', branch: 'dev-101-csv-import' })).catch(
       (caught: unknown) => caught,
     );
 
@@ -232,9 +232,9 @@ describe('createProject', () => {
     assert.deepEqual(error.text, {
       key: 'errors.projects.branchTaken',
       params: {
-        title: 'CSV invite ignores the new users limit',
+        title: 'CSV import ignores the row limit',
         type: { key: 'domain.projectTypes.bug.label', params: {} },
-        branch: 'dev-101-csv-invite',
+        branch: 'dev-101-csv-import',
       },
     });
     assert.equal(dependencies.projects.fetchAll().length, 1);
@@ -250,7 +250,7 @@ describe('updateProject', () => {
     ],
     async ({ isMovedToFolder }) => {
       const { dependencies } = await setUpProjects();
-      const folder = createFolder(dependencies, { name: 'Paths', parentId: null });
+      const folder = createFolder(dependencies, { name: 'Boards', parentId: null });
       const project = await createProject(dependencies, generateProjectDraft({ folderId: isMovedToFolder ? null : folder.id }));
       const folderId = isMovedToFolder ? folder.id : null;
 
@@ -352,7 +352,7 @@ describe('refreshIssueContext', () => {
     const preview = await fetchIssuePreview(dependencies, 'https://trello.com/c/Rem1');
     const project = await createProject(
       dependencies,
-      generateProjectDraft({ issue: preview.issue, type: 'dri', branch: 'dev-learner-reminders' }),
+      generateProjectDraft({ issue: preview.issue, type: 'dri', branch: 'dev-weekly-reminders' }),
     );
 
     const beforeMarkdown = fs.readFileSync(path.join(project.worktreePath, '.devaim', 'issue.md'), 'utf8');
@@ -379,17 +379,17 @@ describe('refreshIssueContext', () => {
     );
     const card = services.trelloCards.get('Rem1');
     assert.ok(card);
-    card.name = 'Learner reminders sent by their manager';
+    card.name = 'Weekly reminders sent by their team lead';
 
     await refreshIssueContext(dependencies, project.id);
 
-    const renamedProject = { ...project, issue: { ...project.issue, title: 'Learner reminders sent by their manager' } };
+    const renamedProject = { ...project, issue: { ...project.issue, title: 'Weekly reminders sent by their team lead' } };
     const readDevaimFile = (fileName: string) => fs.readFileSync(path.join(project.worktreePath, '.devaim', fileName), 'utf8');
     assert.deepEqual(dependencies.projects.fetch(project.id), renamedProject);
     assert.deepEqual(notified, [['projectUpdated', renamedProject]]);
-    assert.match(readDevaimFile('brief.md'), /^Title: Learner reminders sent by their manager$/m);
-    assert.match(readDevaimFile('issue.md'), /^# Learner reminders sent by their manager$/m);
-    assert.match(readDevaimFile('investigation.md'), /^# Investigation: Learner reminders by manager$/m);
+    assert.match(readDevaimFile('brief.md'), /^Title: Weekly reminders sent by their team lead$/m);
+    assert.match(readDevaimFile('issue.md'), /^# Weekly reminders sent by their team lead$/m);
+    assert.match(readDevaimFile('investigation.md'), /^# Investigation: Weekly reminders by team lead$/m);
   });
 
   it('leaves the project and its brief alone when the title did not change', async () => {
@@ -397,7 +397,7 @@ describe('refreshIssueContext', () => {
     const preview = await fetchIssuePreview(dependencies, 'https://trello.com/c/Rem1');
     const project = await createProject(
       dependencies,
-      generateProjectDraft({ issue: preview.issue, type: 'dri', branch: 'dev-learner-reminders' }),
+      generateProjectDraft({ issue: preview.issue, type: 'dri', branch: 'dev-weekly-reminders' }),
     );
     const briefPath = path.join(project.worktreePath, '.devaim', 'brief.md');
     fs.writeFileSync(briefPath, '# Brief edited by hand\n');
@@ -414,11 +414,11 @@ describe('refreshIssueContext', () => {
     const preview = await fetchIssuePreview(dependencies, 'https://trello.com/c/Rem1');
     const project = await createProject(
       dependencies,
-      generateProjectDraft({ issue: preview.issue, type: 'dri', branch: 'dev-learner-reminders' }),
+      generateProjectDraft({ issue: preview.issue, type: 'dri', branch: 'dev-weekly-reminders' }),
     );
     const card = services.trelloCards.get('Rem1');
     assert.ok(card);
-    card.name = 'Learner reminders sent by their manager';
+    card.name = 'Weekly reminders sent by their team lead';
     const trello = {
       ...dependencies.trello,
       fetchCard: async (cardId: string) => {

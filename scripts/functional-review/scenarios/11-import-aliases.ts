@@ -2,7 +2,7 @@ import type { DevaimSession } from '#e2e-support/launch-devaim.ts';
 import { createProjectFromAssignedIssue, startNewProject } from '#e2e-support/project-steps.ts';
 import type { ReviewScenario } from '../review-kit.ts';
 
-const BUG_ISSUE_TITLE = 'CSV invite ignores the new users limit';
+const BUG_ISSUE_TITLE = 'CSV import ignores the row limit';
 
 export const scenario: ReviewScenario = {
   issue: 11,

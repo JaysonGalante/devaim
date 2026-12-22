@@ -5,7 +5,7 @@ import { generateProject } from '#test-support/generators/project.ts';
 import { itParam } from '#test-support/it-param.ts';
 import { buildFolderTree, collectDescendantIds, listFolderChoices, listFolderPathIds } from './folder-tree.ts';
 
-const paths = generateProjectFolder({ name: 'Paths' });
+const paths = generateProjectFolder({ name: 'Boards' });
 const reminders = generateProjectFolder({ name: 'Reminders', parentId: paths.id });
 const bugs = generateProjectFolder({ name: 'Bugs', parentId: paths.id });
 const archive = generateProjectFolder({ name: 'archive' });
@@ -22,7 +22,7 @@ describe('buildFolderTree', () => {
       tree.folders.map((node) => [node.folder.name, node.folders.map((child) => child.folder.name)]),
       [
         ['archive', []],
-        ['Paths', ['Bugs', 'Reminders']],
+        ['Boards', ['Bugs', 'Reminders']],
       ],
     );
     assert.deepEqual(tree.folders[1]?.folders[1]?.projects, [reminderProject]);
@@ -42,7 +42,7 @@ describe('buildFolderTree', () => {
       tree.folders.map((node) => [node.folder.name, node.projectCount]),
       [
         ['archive', 0],
-        ['Paths', 3],
+        ['Boards', 3],
       ],
     );
   });
@@ -69,7 +69,7 @@ describe('listFolderChoices', () => {
       choices.map(({ folder, depth }) => [folder.name, depth]),
       [
         ['archive', 0],
-        ['Paths', 0],
+        ['Boards', 0],
         ['Bugs', 1],
         ['Reminders', 1],
       ],

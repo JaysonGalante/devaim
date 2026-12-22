@@ -52,9 +52,9 @@ describe('memory paths and filenames', () => {
   });
 
   it('builds the legacy Claude Code project memory folder path', () => {
-    const directory = buildClaudeMemoryDirectory('/Users/jane', '/Users/jane.doe/git/platform');
+    const directory = buildClaudeMemoryDirectory('/Users/jane', '/Users/jane.doe/git/app');
 
-    assert.match(directory, /\.claude\/projects\/-Users-jane-doe-git-platform\/memory$/);
+    assert.match(directory, /\.claude\/projects\/-Users-jane-doe-git-app\/memory$/);
   });
 
   it('accepts kebab-case and underscore memory filenames while excluding MEMORY.md', () => {

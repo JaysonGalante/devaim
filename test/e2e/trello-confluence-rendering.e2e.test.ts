@@ -75,7 +75,7 @@ describe('Trello card and Confluence page rendering', () => {
     const devaim = await launchDevaim();
     after(() => devaim.close());
     devaim.services.confluencePages.set('100', {
-      title: 'Spec: learner reminders',
+      title: 'Spec: weekly reminders',
       version: 3,
       storage: [
         '<h2>Overview</h2>',
@@ -85,7 +85,7 @@ describe('Trello card and Confluence page rendering', () => {
         '  <colgroup><col style="width: 180px" /><col style="width: 180px" /><col style="width: 180px" /><col style="width: 180px" /><col style="width: 180px" /><col style="width: 180px" /></colgroup>',
         '  <tbody>',
         '    <tr><th><p>Role</p></th><th><p>Permission</p></th><th><p>Scope</p></th><th><p>Frequency</p></th><th><p>Channel</p></th><th><p>Notes</p></th></tr>',
-        '    <tr><td><p>Manager</p></td><td><p>Send</p><p>Follow up</p></td><td><p>DirectReportsOnly</p></td><td><p>DailyDigestLimit</p></td><td><p>EmailAndInApp</p></td><td><p>RespectsQuietHours</p></td></tr>',
+        '    <tr><td><p>Team lead</p></td><td><p>Send</p><p>Follow up</p></td><td><p>DirectReportsOnly</p></td><td><p>DailyDigestLimit</p></td><td><p>EmailAndInApp</p></td><td><p>RespectsQuietHours</p></td></tr>',
         '  </tbody>',
         '</table>',
       ].join('\n'),
@@ -97,7 +97,7 @@ describe('Trello card and Confluence page rendering', () => {
     const dialog = devaim.page.getByRole('dialog');
     await dialog.getByLabel('GitHub issue or Trello card').fill(TRELLO_CARD_URL);
     await dialog.getByRole('button', { name: 'Fetch' }).click();
-    await dialog.getByRole('heading', { name: 'Learner reminders by manager' }).waitFor();
+    await dialog.getByRole('heading', { name: 'Weekly reminders by team lead' }).waitFor();
     await dialog.getByText('DRI project', { exact: true }).click();
     await dialog
       .getByLabel(devaim.t('projects.newProject.confluencePage'))

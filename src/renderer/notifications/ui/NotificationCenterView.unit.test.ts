@@ -18,7 +18,7 @@ const TWO_HOURS_AGO = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
 const INVESTIGATION_DONE = generateNotification({
   kind: 'investigation-done',
   title: text('notifications.investigationDone.title'),
-  body: text('notifications.investigationDone.body', { title: 'CSV invite' }),
+  body: text('notifications.investigationDone.body', { title: 'CSV import' }),
   target: { kind: 'project', projectId: PROJECT.id },
   createdAt: TWO_HOURS_AGO,
 });
@@ -113,7 +113,7 @@ describe('NotificationCenterView', () => {
     {
       language: 'en',
       lines: [
-        ['Unread: Investigation done', 'The agent finished the investigation of "CSV invite".', '2 hours ago'],
+        ['Unread: Investigation done', 'The agent finished the investigation of "CSV import".', '2 hours ago'],
         ['Unread: Setup failed', 'The setup of "Old project" failed. Read the Setup tab, then retry.', 'Project deleted', '2 hours ago'],
         ['devaim 9.9.9 is out', 'See what changed and install it in Settings → About.', '2 hours ago'],
       ],
@@ -121,7 +121,7 @@ describe('NotificationCenterView', () => {
     {
       language: 'fr',
       lines: [
-        ['Non lue: Investigation terminée', "L'agent a terminé l'investigation de «\u00a0CSV invite\u00a0».", 'il y a 2 heures'],
+        ['Non lue: Investigation terminée', "L'agent a terminé l'investigation de «\u00a0CSV import\u00a0».", 'il y a 2 heures'],
         [
           "Non lue: Échec de l'installation",
           "L'installation de «\u00a0Old project\u00a0» a échoué. Lisez l'onglet Installation, puis relancez-la.",

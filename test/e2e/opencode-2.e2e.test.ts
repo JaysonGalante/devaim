@@ -41,16 +41,16 @@ describe('OpenCode 2', () => {
     after(() => devaim.close());
     await startNewProject(devaim);
     await createProjectFromAssignedIssue(devaim, {
-      issueTitle: 'Bulk unlock of path steps',
+      issueTitle: 'Bulk archive of board cards',
       typeLabel: 'domain.projectTypes.feature.label',
     });
     await devaim.page.getByRole('tabpanel', { name: 'Agent' }).getByText('Looking at the code paths that send the invitations…').waitFor();
-    const initialSessionId = devaim.fetchProjectByTitle('Bulk unlock of path steps').agentSessionId;
+    const initialSessionId = devaim.fetchProjectByTitle('Bulk archive of board cards').agentSessionId;
     assert.ok(initialSessionId);
     await devaim.restart();
-    await findSidebarProject(devaim, 'Bulk unlock of path steps').click();
+    await findSidebarProject(devaim, 'Bulk archive of board cards').click();
     await devaim.page.getByRole('tabpanel', { name: 'Agent' }).getByText('Looking at the code paths that send the invitations…').waitFor();
-    const workspace = devaim.page.getByRole('region', { name: 'Bulk unlock of path steps' });
+    const workspace = devaim.page.getByRole('region', { name: 'Bulk archive of board cards' });
     await workspace.getByRole('combobox', { name: 'Model' }).selectOption('openai/gpt-5');
     await workspace.getByRole('combobox', { name: 'Effort' }).selectOption('high');
 
@@ -90,14 +90,14 @@ describe('OpenCode 2', () => {
     const dialog = devaim.page.getByRole('dialog');
     await dialog.getByRole('combobox', { name: 'Model' }).locator('option[value="claude-agent/opus"]').waitFor({ state: 'attached' });
     await createProjectFromAssignedIssue(devaim, {
-      issueTitle: 'Bulk unlock of path steps',
+      issueTitle: 'Bulk archive of board cards',
       typeLabel: 'domain.projectTypes.feature.label',
     });
 
     const agent = devaim.page.getByRole('tabpanel', { name: 'Agent' });
     await agent.getByText('Model: claude-agent/opus#high', { exact: true }).waitFor();
     await agent.getByText('Looking at the code paths that send the invitations…').waitFor();
-    const agentSessionId = devaim.fetchProjectByTitle('Bulk unlock of path steps').agentSessionId;
+    const agentSessionId = devaim.fetchProjectByTitle('Bulk archive of board cards').agentSessionId;
     assert.ok(agentSessionId);
 
     await devaim.page.getByRole('tab', { name: 'Review', exact: true }).click();
@@ -115,7 +115,7 @@ describe('OpenCode 2', () => {
     const promptedModels = readPromptedModels(recordPath);
     assert.deepEqual(
       {
-        agentSessionIdAfterReview: devaim.fetchProjectByTitle('Bulk unlock of path steps').agentSessionId,
+        agentSessionIdAfterReview: devaim.fetchProjectByTitle('Bulk archive of board cards').agentSessionId,
         sessionModels: sessions.map((session) => session.model),
         promptedModels,
       },

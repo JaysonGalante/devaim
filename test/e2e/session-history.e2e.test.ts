@@ -10,7 +10,7 @@ import { waitUntil } from './support/wait-until.ts';
 const HOUR_MS = 60 * 60 * 1000;
 const RELEASE_SESSION = { id: 'ses_release', title: 'Scheduled: Monday release', directory: '/Users/demo/code/acme' };
 const UNTITLED_SESSION = { id: 'ses_untitled', title: '', directory: '/Users/demo/code/billing' };
-const NEW_SESSION = { id: 'ses_new', title: 'Fix the CSV invite', directory: '/Users/demo/code/acme' };
+const NEW_SESSION = { id: 'ses_new', title: 'Fix the CSV import', directory: '/Users/demo/code/acme' };
 const LATER_SESSION = { id: 'ses_later', title: 'Review the release notes', directory: '/Users/demo/code/acme' };
 
 interface FakeSession {

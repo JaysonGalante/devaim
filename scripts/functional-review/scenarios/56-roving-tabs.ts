@@ -4,7 +4,7 @@ import type { DevaimSession } from '#e2e-support/launch-devaim.ts';
 import { createProjectFromAssignedIssue, findSidebarProject, startNewProject } from '#e2e-support/project-steps.ts';
 import type { ReviewScenario } from '../review-kit.ts';
 
-const FEATURE_ISSUE_TITLE = 'Bulk unlock of path steps';
+const FEATURE_ISSUE_TITLE = 'Bulk archive of board cards';
 const AGENT_INPUT = '.agent-tab .xterm-helper-textarea';
 const SHOWN_TERMINAL_INPUT = '.terminal-panel.tab-panel:not([hidden]) .xterm-helper-textarea';
 

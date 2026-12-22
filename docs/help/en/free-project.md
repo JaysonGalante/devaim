@@ -23,7 +23,7 @@ The **Git tree** tab shows your pull request stack, and the commits of this bran
 ## Good to know
 
 - Only a free project can start from a title only. The other kinds need an issue or a card.
-- devaim names the branch after the title, for example `dev-spike-cache-path-stats`. The branch cannot be the base branch: if the title gives no branch name, for example with no Latin letter or digit, type a branch name.
+- devaim names the branch after the title, for example `main-spike-cache-board-stats` with the base branch `main`. The branch cannot be the base branch: if the title gives no branch name, for example with no Latin letter or digit, type a branch name.
 - The brief has no fixed method: the agent asks you what you want before it changes anything.
 - Choose the skills of free projects in **Settings → Skills**. There is no built-in skill.
 - The agent never posts on GitHub or Trello by itself.
