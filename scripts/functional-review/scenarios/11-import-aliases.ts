@@ -13,7 +13,7 @@ export const scenario: ReviewScenario = {
   ],
   notes: [],
   launch: {},
-  accessibility: { label: 'Help → Getting started', open: openGettingStarted, selector: '.settings-view:not([hidden])' },
+  accessibility: { label: 'Help → Getting started', open: openGettingStarted, selector: '.island-view:not([hidden]) .settings-view' },
   cases: [
     {
       name: 'The app opens on the projects',

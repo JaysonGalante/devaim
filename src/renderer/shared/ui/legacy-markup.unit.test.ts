@@ -23,7 +23,6 @@ import BaseMenu from './BaseMenu.vue';
 import BasePill from './BasePill.vue';
 import BasePillButton from './BasePillButton.vue';
 import BaseSectionHeader from './BaseSectionHeader.vue';
-import BaseSectionedLayout from './BaseSectionedLayout.vue';
 import BaseSplitPanes from './BaseSplitPanes.vue';
 import BaseStatusMessage from './BaseStatusMessage.vue';
 import BaseSubsectionHeader from './BaseSubsectionHeader.vue';
@@ -41,7 +40,6 @@ import { buildButton, buildCard, buildErrorText, buildPill, buildSwitch, buildTo
 import { buildIcon } from '../icons.ts';
 import { buildMenuButton, openMenu } from '../menu.ts';
 import { openModal } from '../modal.ts';
-import { createSectionedView } from '../sectioned-view.ts';
 import { createSplitPanes } from '../split-panes.ts';
 import { createTabGroup } from '../tab-group.ts';
 import { connectWindowData } from '../window-data.ts';
@@ -438,30 +436,6 @@ describe('the layout components draw the markup of the legacy builders', () => {
     ).firstElementChild;
 
     expect(describeMarkup(vue ?? document.body, withoutIds)).toEqual(describeMarkup(legacy ?? document.body, withoutIds));
-  });
-
-  it('BaseSectionedLayout: the navigation of createSectionedView()', () => {
-    const legacyView = createSectionedView({
-      header: h('h1', {}, 'Settings'),
-      sections: TABS.map(({ id, label }) => ({ id, label, create: () => ({ element: h('p', {}, id) }) })),
-      storageKey: 'legacy-markup-sections',
-      navLabel: text('settings.view.navLabel'),
-    });
-    legacyView.show('review');
-
-    const vue = drawComponent(
-      BaseSectionedLayout,
-      { sections: TABS, navLabel: text('settings.view.navLabel'), modelValue: 'review' },
-      {},
-      {
-        header: () => vueH('h1', 'Settings'),
-        review: () => vueH('p', 'review'),
-      },
-    );
-
-    expect(describeMarkup(vue.querySelector('nav') ?? document.body)).toEqual(
-      describeMarkup(legacyView.element.querySelector('nav') ?? document.body),
-    );
   });
 });
 

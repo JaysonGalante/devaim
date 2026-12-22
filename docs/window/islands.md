@@ -30,7 +30,7 @@ import SettingsView from './SettingsView.vue';
 
 Until the shell moves to Vue, at the end of Step 4, a screen moved to Vue shows inside the old window as an **island**: the Vue app draws it with `<Teleport>` into an element the old window gives it. The old window and the Vue screens live side by side, and the old one shrinks one screen per PR, as in the [Strangler Fig](https://martinfowler.com/bliki/StranglerFigApplication.html) pattern: new code grows inside the legacy one through seams, and the code that lets them live together goes once the legacy one is gone.
 
-![The old window hosts the shell and most screens; the Vue app draws the screens already moved, the whole of Settings, as islands inside it; both read through the same ports; the preload and the main process are unchanged](../architecture/strangler-fig.svg)
+![The old window hosts the shell and most screens; the Vue app draws the screens already moved, Settings and Help, as islands inside it; both read through the same ports; the preload and the main process are unchanged](../architecture/strangler-fig.svg)
 
 The name comes from the [islands architecture](https://jasonformat.com/islands-architecture/), where a page rendered on the server holds regions that the browser turns into small independent apps. Here, there is no server rendering and nothing to hydrate, and the islands are not independent: they are part of the one Vue app, so each gets the gateways, the cache, Pinia, the router, the texts and the error handler that any screen of the app gets.
 
@@ -40,13 +40,13 @@ The name comes from the [islands architecture](https://jasonformat.com/islands-a
 | -------------- | --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | The islands    | `src/renderer/app/islands.ts`                                               | `createIslands()` keeps the islands mounted; `mount(host, component, props)` returns `update(props)` and `unmount()`. The props are those the component declares (`IslandProps<Component>`), but not the key, the ref or the hooks of a vnode                        |
 | Composition    | `src/renderer/main.ts`, `src/renderer/app/App.vue`                          | `createRendererApp()` creates and provides the islands, and returns them. `App.vue` draws each into its host                                                                                                                                                         |
-| The old window | `src/renderer/shared/window-data.ts`, `src/renderer/shared/island-panel.ts` | `index.ts` connects the islands as it connects the window data. The old window mounts a screen with `mountIsland()`, or makes a panel of a sectioned view with `createIslandPanel()`, which mounts the screen into the element of the panel until it is disposed     |
-| A view         | `src/renderer/shared/island-view.ts`                                        | `createIslandView()` makes a view of the old shell, such as Settings, from a Vue view split into sections. It mounts the view the first time it shows. It keeps the section shown, for the next time devaim opens                                                    |
+| The old window | `src/renderer/shared/window-data.ts`, `src/renderer/shared/island-panel.ts` | `index.ts` connects the islands as it connects the window data. The old window mounts a screen with `mountIsland()`, or makes a panel of a tab group with `createIslandPanel()`, which mounts the screen into the element of the panel until it is disposed          |
+| A view         | `src/renderer/shared/island-view.ts`                                        | `createIslandView()` makes a view of the old shell, such as Settings or Help, from a Vue view split into sections. It mounts the view the first time it shows. It keeps the section shown, for the next time devaim opens                                            |
 | Tests          | `test/support/screen-app.ts`                                                | `createScreenApp()` mounts the app on a fake `window.devaim` and a real cache; seed the cache through `app.data`, then `mountScreen()` mounts a screen as an island, as the old window shows it, and `mountComposable()` calls a composable in one, to test it alone |
 
 ## What the old window loads
 
-- The old window takes the screen from the `index.ts` at the root of its context, such as `AppearanceView` from `settings/index.ts`, whatever file it goes through: no file it loads, near or far, is a `.vue` file, another file of a context, such as a barrel of its `ui/` folder, or the `index.ts` of `shared/ui`, `shared/widgets` or `shared/i18n`, whose components are not screens. An `import type` loads nothing, so it counts for none of this.
+- The old window takes the screen from the `index.ts` at the root of its context, such as `HelpView` from `help/index.ts`, whatever file it goes through: no file it loads, near or far, is a `.vue` file, another file of a context, such as a barrel of its `ui/` folder, or the `index.ts` of `shared/ui`, `shared/widgets` or `shared/i18n`, whose components are not screens. An `import type` loads nothing, so it counts for none of this.
 - The old shell takes `SettingsView` from `app/index.ts` the same way. No context imports `app/`: lint and the architecture test refuse it, as `app/` imports the contexts.
 - A file that the screens not moved yet share with the Vue code, such as the setup of a widget in `shared/widgets/`, loads no `.vue` file until those screens move: the old window would load it with them.
 
@@ -61,7 +61,7 @@ The name comes from the [islands architecture](https://jasonformat.com/islands-a
 
 ## Hidden islands and fresh data
 
-- A sectioned view keeps each section once created, and never disposes of it. This holds for `BaseSectionedLayout`, which Settings uses, and for the old `createSectionedView()`, which Help uses.
+- A sectioned view keeps each section once created, and never disposes of it. `BaseSectionedLayout` works this way, which Settings and Help use.
 - A hidden screen stays mounted, and so do its queries. A change that marks their data stale reads it again, even while the screen is hidden. The connectors, the history, the memories and the scan of Import are the exceptions (below).
 - A Vue screen follows the cache: it shows at once the data the main process sends while it is on screen, where the old screen read it again only when shown. The same four are the exceptions: marked for the next show, they wait for it, even on screen. For example, History names a session after a deleted project until it next shows, or until Refresh.
 - What the user left on a hidden island stays. An open form, what it holds and the last outcome are there again when the section shows. Settings → Accounts, Settings → Repositories and Settings → Connectors work this way. Their old sections closed or emptied them on each show.
@@ -113,7 +113,7 @@ A panel of the old window does the same with `createIslandPanel(View, props, { o
 
 - A screen of the shell moved before the shell goes in the context of its data, and the old window takes it from the `index.ts` of that context: the notification center in `notifications/`, the project sidebar in `projects/`, and the help in a `help/` context, which, like `desktop/`, has no counterpart in the main process.
 - The Settings view goes in `app/`, as it shows the screens of six contexts. Five of them import `settings/`, so `settings/` cannot import their screens without a cycle.
-- The shell holds the section that Settings shows, and gives it to `SettingsView` with `v-model:section`. The router holds it once the shell moves.
+- The shell holds the section that Settings shows, and the page that Help shows. It gives each to its view with `v-model:section`. The router holds them once the shell moves.
 - Once the shell moves, `app/` holds only `App.vue`, the layout, the Settings view and the routes.
 
 ## When the shell moves

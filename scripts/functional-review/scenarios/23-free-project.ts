@@ -170,7 +170,7 @@ export const scenario: ReviewScenario = {
           .getByRole('navigation', { name: 'Help pages' })
           .getByRole('button', { name: 'Free project', exact: true })
           .click();
-        const article = devaim.page.getByRole('region', { name: 'Free project' }).locator('article');
+        const article = devaim.page.getByRole('region', { name: 'Free project' }).locator('article:visible');
         await article.getByRole('heading', { name: 'Free project', level: 1 }).waitFor();
         const sections = await article.locator('h2').allInnerTexts();
         if (sections.join('|') !== 'Walkthrough: from a title to the work|Issue|Changes|Git tree|Good to know') {

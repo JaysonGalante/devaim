@@ -39,6 +39,23 @@ describe('BaseSectionedLayout', () => {
     });
   });
 
+  // The styles of the navigation read these classes: the section selected is the only one tinted.
+  it('draws the section selected apart from the others in the navigation', () => {
+    renderLayout({ initial: 'memories' });
+
+    const navigation = screen.getByRole('navigation');
+
+    expect({
+      navigation: navigation.className,
+      sections: within(navigation)
+        .getAllByRole('button')
+        .map((button) => button.className),
+    }).toEqual({
+      navigation: 'settings-nav',
+      sections: ['settings-nav-item', 'settings-nav-item is-selected', 'settings-nav-item'],
+    });
+  });
+
   it('selects the first section when its model holds an unknown id, as a stored section that no longer exists', () => {
     renderLayout({ initial: 'gone' as SectionId });
 
