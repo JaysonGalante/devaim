@@ -28,12 +28,12 @@
 
 ## Where state lives
 
-| State                              | Tool                                          | Examples                                                           |
-| ---------------------------------- | --------------------------------------------- | ------------------------------------------------------------------ |
-| Data owned by the main process     | TanStack Vue Query (`application/queries.ts`) | Projects, folders, settings, repositories, reviews, models         |
-| Window state shared across screens | Pinia setup store (`defineStore('id', ...)`)  | Selected project/tab id, collapsed folders, open notification tray |
-| State local to one component       | `ref` / `reactive` or `defineModel`           | Dialog form fields, hover, open menu                               |
-| Navigation state                   | Vue Router (`createWebHashHistory()`)         | Active project, settings section, help page                        |
+| State                              | Tool                                          | Examples                                                   |
+| ---------------------------------- | --------------------------------------------- | ---------------------------------------------------------- |
+| Data owned by the main process     | TanStack Vue Query (`application/queries.ts`) | Projects, folders, settings, repositories, reviews, models |
+| Window state shared across screens | Pinia setup store (`defineStore('id', ...)`)  | Selected project/tab id, collapsed folders                 |
+| State local to one component       | `ref` / `reactive` or `defineModel`           | Dialog form fields, hover, open menu                       |
+| Navigation state                   | Vue Router (`createWebHashHistory()`)         | Active project, settings section, help page                |
 
 Pinia stores never duplicate server state: they hold IDs and UI state, expose `readonly` state plus getters and actions, and read main-process data through Vue Query.
 

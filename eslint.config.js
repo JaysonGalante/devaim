@@ -11,7 +11,6 @@ const LEGACY_RENDERER_FILES = [
   'src/renderer/index.ts',
   'src/renderer/styles.unit.test.ts',
   'src/renderer/app/app-shell.ts',
-  'src/renderer/app/notification-center.ts',
   'src/renderer/app/project-sidebar.ts',
   'src/renderer/bug/*.ts',
   'src/renderer/dri/*.ts',
@@ -126,6 +125,12 @@ const SHARED_UI_PATTERN_CLASSES = [
   'menu',
   'menu-item',
   'row-menu-button',
+  'popover-root',
+  'popover-button',
+  'popover-count',
+  'popover',
+  'popover-header',
+  'popover-title',
 ];
 
 // The classes that the widgets of shared/widgets draw: a screen uses TerminalView, MarkdownView or MarkdownEditor.
@@ -313,7 +318,7 @@ export default tseslint.config(
         ...['dialog', 'alertdialog'].map((role) => ({
           key: 'role',
           value: role,
-          message: 'Use BaseDialog from shared/ui, or add the dialog to shared/ui, such as a panel that is not modal.',
+          message: 'Use BaseDialog from shared/ui, or BasePopover for a panel that is not modal.',
         })),
         ...['menu', 'menubar', 'menuitem', 'menuitemcheckbox', 'menuitemradio'].map((role) => ({
           key: 'role',

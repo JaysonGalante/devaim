@@ -30,7 +30,7 @@ import SettingsView from './SettingsView.vue';
 
 Until the shell moves to Vue, at the end of Step 4, a screen moved to Vue shows inside the old window as an **island**: the Vue app draws it with `<Teleport>` into an element the old window gives it. The old window and the Vue screens live side by side, and the old one shrinks one screen per PR, as in the [Strangler Fig](https://martinfowler.com/bliki/StranglerFigApplication.html) pattern: new code grows inside the legacy one through seams, and the code that lets them live together goes once the legacy one is gone.
 
-![The old window hosts the shell and most screens; the Vue app draws the screens already moved, Settings and Help, as islands inside it; both read through the same ports; the preload and the main process are unchanged](../architecture/strangler-fig.svg)
+![The old window hosts the shell and most screens; the Vue app draws the screens already moved, Settings, Help and the notifications, as islands inside it; both read through the same ports; the preload and the main process are unchanged](../architecture/strangler-fig.svg)
 
 The name comes from the [islands architecture](https://jasonformat.com/islands-architecture/), where a page rendered on the server holds regions that the browser turns into small independent apps. Here, there is no server rendering and nothing to hydrate, and the islands are not independent: they are part of the one Vue app, so each gets the gateways, the cache, Pinia, the router, the texts and the error handler that any screen of the app gets.
 
@@ -57,7 +57,7 @@ The name comes from the [islands architecture](https://jasonformat.com/islands-a
 ## The host and the next tick
 
 - An island draws on the next tick of Vue: the old window does not reach into it right after mounting it.
-- The host is an element of the old window. For a panel, it is a `div` with no style, as `BaseSectionedLayout` puts each section in a `div`. For a view, it is a `div` that the layout skips (`display: contents`). The screen keeps the markup of the old one inside it, so the styles of the old window still apply.
+- The host is an element of the old window. For a panel, it is a `div` with no style, as `BaseSectionedLayout` puts each section in a `div`. For a view, or the bell of the notifications in the sidebar, it is a `div` that the layout skips (`display: contents`). The screen keeps the markup of the old one inside it, so the styles of the old window still apply.
 
 ## Hidden islands and fresh data
 
@@ -101,12 +101,13 @@ A panel of the old window does the same with `createIslandPanel(View, props, { o
 
 ## What a Vue screen tells the old window
 
-- A Vue screen tells the old window what it changed only where an old screen does not follow the cache. It emits an event, which the old window listens to with the props of the island.
+- A Vue screen tells the old window what it changed only where an old screen does not follow the cache. It also asks the shell for what only the shell does. It emits an event, which the old window listens to with the props of the island.
 - `modelsChange` is such an event. Settings → Local models emits it once a download is done, a model deleted or the Ollama switch saved. Settings → Model providers emits it for each change of the models, and `SettingsView` each time Model providers shows.
 - The shell answers it with `fetchModels({ refresh: true })`, as the old sections did. The screens of the old window that list the models apart from the cache then list them again:
   - the model pickers of the new-project dialog, the workspace and the task dialog
   - the scheduled tasks, which warn when the model of a task is turned off or missing
 - The event goes when those screens move to Vue.
+- `open` is another one. `NotificationCenterView` emits it when the user clicks a notification, in its list or in the notifications of the system. The shell then shows what the notification is about: a project, the scheduled tasks or a section of Settings. The router does it once the shell moves.
 - An event between two Vue screens stays in Vue. Settings → Model providers emits `openAccounts` for its link, and `SettingsView` shows Accounts.
 
 ## Screens of the shell

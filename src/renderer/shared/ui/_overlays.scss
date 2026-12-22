@@ -1,5 +1,5 @@
-// Dialogs and menus, drawn by BaseDialog and BaseMenu, and by the screens not moved to Vue yet. Loaded last among the
-// patterns, before styles.scss.
+// Dialogs, menus and popovers, drawn by BaseDialog, BaseMenu and BasePopover, and by the screens not moved to Vue yet.
+// Loaded last among the patterns, before styles.scss.
 // A dialog opens in the top layer of the browser, over a backdrop. Its footer of buttons stays in view at the bottom
 // while its content scrolls.
 .dialog {
@@ -109,4 +109,57 @@
 
 .row-menu-button:disabled {
   visibility: hidden;
+}
+
+// An icon button and the panel it opens, floating over the window below it, or above when it does not fit. The root
+// adds no box: the button takes its place among its siblings.
+.popover-root {
+  display: contents;
+}
+
+.popover-button {
+  position: relative;
+}
+
+// How many things wait in the panel, on the corner of the button.
+.popover-count {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: var(--space-4);
+  height: var(--space-4);
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-lg);
+  background: var(--danger);
+  color: var(--bg);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--space-4);
+  text-align: center;
+}
+
+.popover {
+  position: fixed;
+  z-index: var(--z-index-popover);
+  display: flex;
+  flex-direction: column;
+  width: min(360px, calc(100vw - 16px));
+  max-height: min(480px, calc(100vh - 80px));
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--bg-elevated);
+  box-shadow: var(--elevation-overlay);
+  -webkit-app-region: no-drag;
+}
+
+.popover-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-2-5) var(--space-3);
+  border-bottom: 1px solid var(--border);
+}
+
+.popover-title {
+  font-size: var(--font-size-md);
 }

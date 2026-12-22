@@ -6,14 +6,7 @@ import { INVOKE_METHODS, type InvokeApi, NOTIFICATION_LIMIT } from '#shared/cont
 import { type FakeDevaim, createFakeDevaim } from '#test-support/fake-devaim.ts';
 import { generateNotification } from '#test-support/generators/notification.ts';
 import { recordMarksOutside } from '#test-support/marks.ts';
-import {
-  type NotificationData,
-  connectNotifications,
-  deleteNotifications,
-  markNotificationsRead,
-  notificationsQuery,
-  readNotifications,
-} from './queries.ts';
+import { type NotificationData, connectNotifications, deleteNotifications, markNotificationsRead, notificationsQuery } from './queries.ts';
 
 const first = generateNotification({ id: 'notification-1' });
 const second = generateNotification({ id: 'notification-2' });
@@ -72,17 +65,6 @@ describe('the notifications', () => {
 
     expect(read).toEqual([[first], [second]]);
     expect(answer.mock.calls).toEqual([[], []]);
-  });
-
-  it('is read by the old window for each call, even while an earlier one is still running, and written', async () => {
-    const answer = vi.fn().mockResolvedValueOnce([first]).mockResolvedValueOnce([second]);
-    const { devaim, queryClient, data } = setUpNotifications({ listNotifications: answer });
-
-    const read = await Promise.all([readNotifications(data), readNotifications(data)]);
-
-    expect(read).toEqual([[first], [second]]);
-    expect(answer).toHaveBeenCalledTimes(2);
-    expect(queryClient.getQueryData(notificationsQuery(devaim).queryKey)).toEqual([second]);
   });
 });
 

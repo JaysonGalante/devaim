@@ -22,7 +22,7 @@ export const scenario: ReviewScenario = {
     'The plugin itself (an error followed by an idle event, the atomic write) is covered by its integration test, not by this review.',
   ],
   launch: { settings: { setupCommand: 'exit 1' } },
-  accessibility: { label: 'the notification list', open: openNotificationList, selector: '.notification-panel' },
+  accessibility: { label: 'the notification list', open: openNotificationList, selector: '.popover' },
   cases: [
     {
       name: 'A failed setup is an error',
@@ -46,7 +46,7 @@ export const scenario: ReviewScenario = {
         await devaim.page.getByRole('button', { name: 'Settings', exact: true }).click();
         writeDevaimFile(devaim, 'investigation-status.json', { status: 'done', confidence: 85 });
         await findBell(devaim.page, 1).click();
-        await capture('1-investigation-done-unread', devaim.page.locator('.notification-panel'));
+        await capture('1-investigation-done-unread', findNotificationList(devaim));
         await devaim.page.getByRole('button', { name: /^Unread: Investigation done/ }).click();
         await devaim.page.getByRole('tab', { name: 'Dashboard' }).waitFor();
         await findBell(devaim.page, 0).waitFor();
@@ -112,7 +112,7 @@ export const scenario: ReviewScenario = {
         writeMissedTask(devaim);
         await devaim.page.getByRole('button', { name: /^Notifications \(unread: 1\)$/ }).waitFor({ timeout: SCHEDULER_CHECK_TIMEOUT_MS });
         await openNotificationList(devaim);
-        await capture('2-notification-list', devaim.page.locator('.notification-panel'));
+        await capture('2-notification-list', findNotificationList(devaim));
         await devaim.page.getByRole('button', { name: /^Unread: Scheduled task missed/ }).click();
         await devaim.page.getByRole('heading', { name: 'Scheduled tasks' }).first().waitFor();
       },
@@ -122,11 +122,11 @@ export const scenario: ReviewScenario = {
       steps: 'Focus the bell, press Enter, then Escape.',
       expected: 'Enter opens the list with the focus on the first notification. Escape closes it and gives the focus back to the bell.',
       async run({ devaim }) {
-        await devaim.page.locator('.notification-button').focus();
+        await findAnyBell(devaim).focus();
         await devaim.page.keyboard.press('Enter');
         await devaim.page.waitForFunction(() => document.activeElement?.classList.contains('notification-item'));
         await devaim.page.keyboard.press('Escape');
-        await devaim.page.waitForFunction(() => document.activeElement?.classList.contains('notification-button'));
+        await devaim.page.waitForFunction(() => document.activeElement?.getAttribute('aria-haspopup') === 'dialog');
       },
     },
     {
@@ -157,20 +157,27 @@ export const scenario: ReviewScenario = {
       expected: 'The list says **No notification yet.** and **Clear** is hidden.',
       async run({ devaim }) {
         await openNotificationList(devaim);
-        await devaim.page.locator('.notification-panel').getByRole('button', { name: 'Clear' }).click();
-        await devaim.page.locator('.notification-button').click();
-        await devaim.page.locator('.notification-panel').getByText('No notification yet.').waitFor();
-        if (await devaim.page.locator('.notification-panel').getByRole('button', { name: 'Clear' }).isVisible())
-          throw new Error('Clear is shown.');
+        await findNotificationList(devaim).getByRole('button', { name: 'Clear' }).click();
+        await findAnyBell(devaim).click();
+        await findNotificationList(devaim).getByText('No notification yet.').waitFor();
+        if (await findNotificationList(devaim).getByRole('button', { name: 'Clear' }).isVisible()) throw new Error('Clear is shown.');
       },
     },
   ],
 };
 
 async function openNotificationList(devaim: DevaimSession): Promise<void> {
-  if (await devaim.page.locator('.notification-panel').isVisible()) return;
-  await devaim.page.locator('.notification-button').click();
-  await devaim.page.locator('.notification-panel').waitFor();
+  if (await findNotificationList(devaim).isVisible()) return;
+  await findAnyBell(devaim).click();
+  await findNotificationList(devaim).waitFor();
+}
+
+function findNotificationList(devaim: DevaimSession) {
+  return devaim.page.getByRole('dialog', { name: 'Notifications' });
+}
+
+function findAnyBell(devaim: DevaimSession) {
+  return devaim.page.getByRole('complementary').getByRole('button', { name: /^Notifications/ });
 }
 
 function findBell(page: Page, unreadCount: number) {

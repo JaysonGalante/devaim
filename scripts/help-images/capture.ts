@@ -130,8 +130,9 @@ async function captureLanguage(language: Language): Promise<void> {
     await page.keyboard.press('Escape');
     await page.getByRole('dialog').waitFor({ state: 'detached' });
     await page.getByRole('button', { name: t('notifications.center.unreadLabel', { count: 1 }) }).click();
-    await page.locator('.notification-panel').waitFor();
-    await capture('notifications', page.locator('.notification-panel'));
+    const notificationList = page.getByRole('dialog', { name: t('common.notifications') });
+    await notificationList.waitFor();
+    await capture('notifications', notificationList);
     await page.keyboard.press('Escape');
     await page.getByRole('tab', { name: t('projects.workspace.investigation') }).click();
     await page.locator('.milkdown').first().waitFor();

@@ -1,8 +1,3 @@
 export { NOTIFICATION_GATEWAY, type NotificationGateway } from './application/ports.ts';
-export {
-  type NotificationData,
-  deleteNotifications,
-  markNotificationsRead,
-  notificationsQuery,
-  readNotifications,
-} from './application/queries.ts';
+export { notificationsQuery } from './application/queries.ts';
+export { default as NotificationCenterView } from './ui/NotificationCenterView.vue';
