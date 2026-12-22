@@ -37,7 +37,7 @@ export const scenario: ReviewScenario = {
           (globalThis as unknown as { shownNotifications: Electron.Notification[] }).shownNotifications.map(({ title }) => title),
         );
         if (desktopTitles.join('|') !== `devaim ${NEWER_VERSION} is out`) throw new Error(`The macOS notifications are ${desktopTitles}.`);
-        await capture('1-new-release-notification', devaim.page.locator('.notification-panel'));
+        await capture('1-new-release-notification', devaim.page.getByRole('dialog', { name: 'Notifications' }));
       },
     },
     {
@@ -196,7 +196,10 @@ export const scenario: ReviewScenario = {
           await openSettingsSection(secondDevaim, 'About');
           await secondDevaim.page.getByText('devaim has not checked for updates yet.').waitFor();
           await secondDevaim.page.waitForTimeout(1000);
-          const bellLabel = await secondDevaim.page.locator('.notification-button').getAttribute('aria-label');
+          const bellLabel = await secondDevaim.page
+            .getByRole('complementary')
+            .getByRole('button', { name: /^Notifications/ })
+            .getAttribute('aria-label');
           if (bellLabel !== 'Notifications') throw new Error(`The bell reads ${bellLabel}.`);
           if ((await countShownNotifications(secondDevaim.app)) !== 0) throw new Error('A macOS notification was shown.');
           if (await secondDevaim.page.getByRole('switch', { name: 'Check for updates automatically' }).isChecked()) {

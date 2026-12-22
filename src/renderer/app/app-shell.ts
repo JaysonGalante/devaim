@@ -1,5 +1,6 @@
 import logoUrl from '#renderer/assets/logo.svg';
 import { HelpView } from '#renderer/help/index.ts';
+import { NotificationCenterView } from '#renderer/notifications/index.ts';
 import {
   openFolderDeletionErrorDialog,
   openFolderNameDialog,
@@ -17,13 +18,12 @@ import { buildButton, h } from '#renderer/shared/dom.ts';
 import { createIslandView } from '#renderer/shared/island-view.ts';
 import { readStoredValue, storeValue } from '#renderer/shared/local-preferences.ts';
 import { fetchModels } from '#renderer/shared/model-catalog.ts';
-import { windowData } from '#renderer/shared/window-data.ts';
-import type { Project, ProjectFolder, Settings } from '#shared/contract';
+import { mountIsland, windowData } from '#renderer/shared/window-data.ts';
+import type { NotificationTarget, Project, ProjectFolder, Settings } from '#shared/contract';
 import { collectDescendantIds } from '#shared/folder-tree.ts';
 import { joinTexts, text } from '#shared/i18n/text.ts';
 import { SettingsView } from './index.ts';
 import type { ViewShow } from './islands.ts';
-import { createNotificationCenter } from './notification-center.ts';
 import { type Selection, type SidebarItem, VIEW_SELECTIONS, createProjectSidebar } from './project-sidebar.ts';
 
 const SELECTION_KEY = 'selection';
@@ -62,17 +62,11 @@ export async function startApp(root: HTMLElement): Promise<void> {
     welcome,
     Object.values(views).map((view) => view.element),
   );
-  const notificationCenter = createNotificationCenter({
-    canOpen: ({ target }) => target.kind !== 'project' || getProjects().some((project) => project.id === target.projectId),
-    onOpen: ({ target }) => {
-      if (target.kind === 'scheduled-tasks') select('tasks');
-      else if (target.kind === 'settings') select('settings', target.sectionId);
-      else if (getProjects().some((project) => project.id === target.projectId)) select(target.projectId);
-    },
-  });
+  const notificationHost = h('div', { class: 'island-view' });
+  mountIsland(notificationHost, NotificationCenterView, { onOpen: openNotificationTarget });
   const sidebar = createProjectSidebar({
     projectTypes,
-    headerActions: [notificationCenter.element],
+    headerActions: [notificationHost],
     actions: { select, createProject: createNewProject, createFolder, renameFolder, deleteFolder, moveItem, chooseDestination },
   });
   let selection: Selection = null;
@@ -101,6 +95,13 @@ export async function startApp(root: HTMLElement): Promise<void> {
     }
     for (const [projectId, workspace] of workspaces) if (projectId !== selection) workspace.hide();
     if (selection && !VIEW_SELECTIONS.includes(selection)) findOrCreateWorkspace(selection)?.show();
+  }
+
+  // The project of a notification of the system may be deleted since: nothing opens then.
+  function openNotificationTarget(target: NotificationTarget): void {
+    if (target.kind === 'scheduled-tasks') select('tasks');
+    else if (target.kind === 'settings') select('settings', target.sectionId);
+    else if (getProjects().some((project) => project.id === target.projectId)) select(target.projectId);
   }
 
   function renderSidebar(): void {

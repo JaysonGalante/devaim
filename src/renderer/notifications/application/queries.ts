@@ -15,15 +15,9 @@ export function notificationsQuery(notifications: NotificationGateway) {
   return queryOptions({ queryKey: NOTIFICATIONS_KEY, queryFn: () => notifications.listNotifications() });
 }
 
-// The old window reads at the moments it always has: each call reaches the main process, even while an earlier read
-// of the same data is still running, and writes what it reads.
-export async function readNotifications({ queryClient, notifications }: NotificationData): Promise<AppNotification[]> {
-  return write(queryClient, notificationsQuery(notifications).queryKey, await notifications.listNotifications());
-}
-
 // Writes each notification that notificationAdded carries first among the notifications, when they were read, and
 // keeps the latest NOTIFICATION_LIMIT, as the main process does, until the returned function is called.
-// notificationOpened, the user opening a notification of the desktop, keeps nothing: the old window subscribes to it.
+// notificationOpened, the user opening a notification of the system, keeps nothing: the bell subscribes to it.
 export function connectNotifications({ queryClient, notifications }: NotificationData): () => void {
   return notifications.onNotificationAdded((notification) => {
     queryClient.setQueryData<AppNotification[]>(NOTIFICATIONS_KEY, (list) => list && [notification, ...list].slice(0, NOTIFICATION_LIMIT));

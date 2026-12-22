@@ -159,7 +159,8 @@
   min-height: 0;
 }
 
-// The element that holds a view moved to Vue: the view lays itself out in the host, as the old views do.
+// The element that holds a view, or the bell of the sidebar, moved to Vue: each lays itself out in the host, as the old
+// ones do.
 .island-view {
   display: contents;
 }
@@ -1580,60 +1581,9 @@
   margin: 0;
 }
 
-.notification-button {
-  position: relative;
-}
-
-.notification-badge {
-  position: absolute;
-  top: -5px;
-  right: -5px;
-  min-width: 16px;
-  height: 16px;
-  padding: 0 4px;
-  border-radius: 8px;
-  background: var(--danger);
-  color: var(--bg);
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 16px;
-  text-align: center;
-}
-
-.notification-badge[hidden] {
-  display: none;
-}
-
-.notification-panel {
-  position: fixed;
-  z-index: 1000;
-  display: flex;
-  flex-direction: column;
-  width: min(360px, calc(100vw - 16px));
-  max-height: min(480px, calc(100vh - 80px));
-  border: 1px solid var(--border-strong);
-  border-radius: 8px;
-  background: var(--bg-elevated);
-  box-shadow: 0 8px 24px var(--shadow-color);
-  -webkit-app-region: no-drag;
-}
-
-.notification-center {
-  display: contents;
-}
-
-.notification-panel-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 10px 12px;
-  border-bottom: 1px solid var(--border);
-}
-
-.notification-panel-title {
-  margin: 0;
-  font-size: 13px;
-  font-weight: 600;
+.notification-error {
+  padding: var(--space-3) var(--space-3) 0;
+  overflow-wrap: anywhere;
 }
 
 .notification-list {

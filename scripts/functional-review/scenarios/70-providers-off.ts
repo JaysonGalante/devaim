@@ -196,7 +196,10 @@ export const scenario: ReviewScenario = {
         if ((await log.getByText('Providers denied', { exact: false }).count()) > 0) throw new Error('OpenCode ran the task.');
         await capture('6-task-message', devaim.page.locator('main.workspace-host'));
         await devaim.page.getByRole('button', { name: /^Notifications/ }).click();
-        await devaim.page.locator('.notification-panel').getByText('Monday release failed. Open its log to see why.').waitFor();
+        await devaim.page
+          .getByRole('dialog', { name: 'Notifications' })
+          .getByText('Monday release failed. Open its log to see why.')
+          .waitFor();
         await devaim.page.keyboard.press('Escape');
       },
     },

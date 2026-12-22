@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { after, describe, it } from 'node:test';
 import type { Locator } from 'playwright';
-import { type AppNotification, NOTIFICATION_KINDS, type NotificationKind } from '#shared/contract';
+import { type AppNotification, NOTIFICATION_KINDS, NOTIFICATION_LIMIT, type NotificationKind } from '#shared/contract';
 import { type MessageKey, text } from '#shared/i18n/text.ts';
 import { generateNotification } from '#test-support/generators/notification.ts';
 import { itParam } from '#test-support/it-param.ts';
@@ -218,6 +218,97 @@ describe('notifications', () => {
       { isBellFocused, items: await findItems(devaim).count(), stored: readStoredReadStates(devaim) },
       { isBellFocused: true, items: 0, stored: [] },
     );
+  });
+
+  it('gives the focus to the list when there is no notification, and Escape closes it', async () => {
+    const devaim = await launchDevaim();
+    after(() => devaim.close());
+
+    await findBell(devaim, 0).press('Enter');
+    const isListFocused = await waitForFocus(findPanel(devaim));
+    await devaim.page.keyboard.press('Escape');
+    await findPanel(devaim).waitFor({ state: 'hidden' });
+
+    assert.deepEqual(
+      { isListFocused, isBellFocused: await waitForFocus(findBell(devaim, 0)) },
+      { isListFocused: true, isBellFocused: true },
+    );
+  });
+
+  it('keeps the list open when a notification arrives, which shows first and unread, and leaves the focus where it is', async () => {
+    const devaim = await launchDevaim({ userDataFiles: { 'notifications.json': EARLIER_NOTIFICATIONS } });
+    after(() => devaim.close());
+    await createBugProject(devaim);
+    await leaveProject(devaim);
+    await findBell(devaim, 2).click();
+    const focusedItem = findItems(devaim).filter({ hasText: 'Monday release ran successfully.' });
+    await waitForFocus(focusedItem);
+
+    markInvestigationDone(devaim);
+    await findBell(devaim, 3).waitFor();
+
+    assert.deepEqual(
+      {
+        titles: (await listItemLines(devaim)).map(([firstLine, secondLine]) =>
+          firstLine === 'Unread:' ? `Unread: ${secondLine}` : firstLine,
+        ),
+        isFocusKept: await isFocused(focusedItem),
+        stored: readStoredReadStates(devaim),
+      },
+      {
+        titles: ['Unread: Investigation done', 'Unread: Scheduled task done', 'Unread: Setup failed', 'devaim 9.9.9 is out'],
+        isFocusKept: true,
+        stored: [false, false, false, true],
+      },
+    );
+  });
+
+  it('keeps the list open when the notification that arrives drops the oldest one, which has the focus', async () => {
+    const notifications = Array.from({ length: NOTIFICATION_LIMIT }, () => generateNotification({ isRead: true }));
+    const devaim = await launchDevaim({ userDataFiles: { 'notifications.json': notifications } });
+    after(() => devaim.close());
+    await createBugProject(devaim);
+    await leaveProject(devaim);
+    await findBell(devaim, 0).click();
+    await findItems(devaim).last().focus();
+
+    markInvestigationDone(devaim);
+    await findBell(devaim, 1).waitFor();
+
+    assert.deepEqual(
+      { isListFocused: await waitForFocus(findPanel(devaim)), items: await findItems(devaim).count() },
+      { isListFocused: true, items: NOTIFICATION_LIMIT },
+    );
+  });
+
+  it('stays open on a click on its title', async () => {
+    const devaim = await launchDevaim({ userDataFiles: { 'notifications.json': EARLIER_NOTIFICATIONS } });
+    after(() => devaim.close());
+    await findBell(devaim, 2).click();
+
+    await findPanel(devaim)
+      .getByRole('heading', { name: devaim.t('common.notifications') })
+      .click();
+    const isListFocused = await waitForFocus(findPanel(devaim));
+
+    assert.deepEqual({ isListFocused, stored: readStoredReadStates(devaim) }, { isListFocused: true, stored: [false, false, true] });
+  });
+
+  it('tells why Clear failed, and keeps the notifications', async () => {
+    const devaim = await launchDevaim({ userDataFiles: { 'notifications.json': EARLIER_NOTIFICATIONS } });
+    after(() => devaim.close());
+    const userDataPath = path.join(devaim.rootPath, 'user-data');
+    await findBell(devaim, 2).click();
+
+    fs.chmodSync(userDataPath, 0o555);
+    try {
+      await findClearButton(devaim).click();
+      await findPanel(devaim).getByRole('alert').filter({ hasText: 'EACCES' }).waitFor();
+    } finally {
+      fs.chmodSync(userDataPath, 0o755);
+    }
+
+    assert.equal(await findItems(devaim).count(), EARLIER_NOTIFICATIONS.length);
   });
 
   it('shows switched off in Settings → Notifications the kinds the settings mute, saves each switch the user turns, and shows it when the section opens again', async () => {
