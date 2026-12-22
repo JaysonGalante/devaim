@@ -4,7 +4,7 @@ export type ButtonVariant = 'default' | 'primary' | 'quiet' | 'danger-quiet';
 export type ButtonSize = 'small' | 'regular';
 
 // What a screen asks of BaseButton through its template ref: to give the focus to the button, such as the Cancel of a
-// download that the user asked to start again.
+// download that the user asked to start again. preventScroll leaves the page where it is when the button is out of view.
 export interface ButtonHandle {
-  focus(): void;
+  focus(options?: { preventScroll?: boolean }): void;
 }

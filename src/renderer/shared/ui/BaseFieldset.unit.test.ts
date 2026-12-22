@@ -31,6 +31,15 @@ describe('BaseFieldset', () => {
     expect(screen.getByRole('group', { name: 'Theme' }).hasAttribute('aria-describedby')).toBe(false);
   });
 
+  it.each([
+    { isSpaced: true, classes: 'field-label is-spaced' },
+    { isSpaced: false, classes: 'field-label' },
+  ])('leaves the gap of a field under its legend only when asked: $isSpaced', ({ isSpaced, classes }) => {
+    renderComponent(BaseFieldset, { props: { legend: text('settings.appearance.theme'), isSpaced }, slots: THEME_CHOICES });
+
+    expect(screen.getByText('Theme').className).toBe(classes);
+  });
+
   it('has no accessibility violations', async () => {
     const { container } = renderComponent(BaseFieldset, {
       props: { legend: text('settings.appearance.theme'), hint: text('settings.appearance.systemHint') },

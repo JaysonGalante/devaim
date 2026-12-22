@@ -1,7 +1,7 @@
 import { screen } from '@testing-library/vue';
 import { userEvent } from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { defineComponent, h, useTemplateRef } from 'vue';
+import { defineComponent, h, ref, useTemplateRef } from 'vue';
 import { text } from '#shared/i18n/text.ts';
 import { listAxeViolations, renderComponent } from '#test-support/render-component.ts';
 import BaseButton from './BaseButton.vue';
@@ -112,6 +112,17 @@ describe('BaseButton', () => {
     renderComponent(BaseButton, { props: { label: text('common.save'), variant, size } });
 
     expect(screen.getByRole('button', { name: 'Save' }).className).toBe(classes);
+  });
+
+  it('passes on whether the page may scroll to it as it takes the focus', () => {
+    const button = ref<ButtonHandle | null>(null);
+    renderComponent(defineComponent(() => () => h(BaseButton, { ref: button, label: text('common.cancel') })));
+    const focus = vi.spyOn(screen.getByRole('button'), 'focus');
+
+    button.value?.focus({ preventScroll: true });
+    button.value?.focus();
+
+    expect(focus.mock.calls).toEqual([[{ preventScroll: true }], [undefined]]);
   });
 
   it('takes the focus when a screen gives it through its template ref', async () => {

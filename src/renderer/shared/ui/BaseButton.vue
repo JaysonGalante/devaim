@@ -37,8 +37,8 @@ function onClick(event: MouseEvent): void {
 }
 
 defineExpose({
-  focus: () => {
-    button.value?.focus();
+  focus: (options) => {
+    button.value?.focus(options);
   },
 } satisfies ButtonHandle);
 </script>
