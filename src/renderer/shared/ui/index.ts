@@ -37,6 +37,6 @@ export { default as BaseWarningText } from './BaseWarningText.vue';
 export type { ButtonHandle, ButtonSize, ButtonVariant } from './buttons.ts';
 export type { CheckboxOption, SelectHandle, SelectOption, SelectOptionGroup, SwitchHandle, TextInputHandle } from './fields.ts';
 export type { IconName } from './icons.ts';
-export type { TitleHandle, ViewPart } from './layouts.ts';
+export type { SectionedLayoutHandle, TitleHandle, ViewPart } from './layouts.ts';
 export type { DialogSize, MenuItem } from './overlays.ts';
 export type { Tone } from './tones.ts';
