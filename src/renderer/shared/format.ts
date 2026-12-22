@@ -1,6 +1,5 @@
 import type { IssueSummary } from '#shared/contract';
 import { describeError } from '#shared/errors.ts';
-import { getLocale } from '#shared/i18n/languages.ts';
 import { type Text, type TranslatableText, rawText, text } from '#shared/i18n/text.ts';
 import { getLanguage } from './i18n.ts';
 import { formatFileSize as formatFileSizeIn } from './i18n/file-size.ts';
@@ -14,16 +13,6 @@ export function formatError(error: unknown): TranslatableText {
 // and in formatFileSize().
 export function formatRelativeTime(isoDate: string): Text {
   return formatRelativeTimeIn(isoDate, getLanguage());
-}
-
-export function formatDateTime(isoDate: string): string {
-  return new Date(isoDate).toLocaleString(getLocale(getLanguage()), {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
 }
 
 export function formatFileSize(bytes: number): string {

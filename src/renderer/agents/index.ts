@@ -29,6 +29,7 @@ export {
   startTerminal,
   vertexStatusQuery,
 } from './application/queries.ts';
+export { useModelList } from './application/use-model-list.ts';
 export {
   type ModelChoice,
   type ModelChoiceGroup,
@@ -37,12 +38,13 @@ export {
   NO_MODELS,
   chooseModel,
   describeModelChoices,
-  describeTurnedOffModel,
+  describeModelWarning,
   isSelectionUnavailable,
   normalizeVariant,
 } from './domain/model-choices.ts';
 export { default as ConnectorsView } from './ui/ConnectorsView.vue';
 export { default as LanguageAndAgentsView } from './ui/LanguageAndAgentsView.vue';
 export { default as LocalModelsView } from './ui/LocalModelsView.vue';
+export { default as ModelPicker } from './ui/ModelPicker.vue';
 export { default as ModelProvidersView } from './ui/ModelProvidersView.vue';
 export { default as SessionHistoryView } from './ui/SessionHistoryView.vue';

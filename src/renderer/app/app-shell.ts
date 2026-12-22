@@ -11,7 +11,7 @@ import { openMoveProjectDialog } from '#renderer/projects/move-project-dialog.ts
 import { openNewProjectDialog } from '#renderer/projects/new-project-dialog.ts';
 import { type ProjectWorkspace, createProjectWorkspace } from '#renderer/projects/project-workspace.ts';
 import * as projectData from '#renderer/projects/index.ts';
-import { createScheduledTasksView } from '#renderer/scheduling/scheduled-tasks-view.ts';
+import { ScheduledTasksView } from '#renderer/scheduling/index.ts';
 import { settingsQuery } from '#renderer/settings/index.ts';
 import { startDevaimFileFeed } from '#renderer/shared/devaim-file-feed.ts';
 import { buildButton, h } from '#renderer/shared/dom.ts';
@@ -37,7 +37,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
   const getSettings = (): Settings => queryClient.getQueryData(settingsQuery(data.settings).queryKey)!;
   const workspaces = new Map<string, ProjectWorkspace>();
   const views = {
-    tasks: createScheduledTasksView({ getProjects }),
+    tasks: createIslandView(ScheduledTasksView, { props: ({ lastShow }) => ({ lastShow }) }),
     settings: createIslandView(SettingsView, {
       storageKey: 'settingsSection',
       props: (state) => ({ ...state, onModelsChange: listModelsAgain }),
@@ -238,8 +238,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
 }
 
 // Settings tells that the models may have changed: the screens of the old window that list them apart from the cache,
-// the model pickers of the new-project dialog, the workspace and the task dialog, and the scheduled tasks, which warn
-// when the model of a task is turned off or missing, list them again, until they move to Vue.
+// the model pickers of the new-project dialog and the workspace, list them again, until they move to Vue.
 function listModelsAgain(): void {
   fetchModels({ refresh: true }).catch(() => {});
 }

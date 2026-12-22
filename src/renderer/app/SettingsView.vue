@@ -26,7 +26,7 @@ import type { ViewShow } from './islands.ts';
 // The shell holds the section shown, null or unknown for the first one, and hides the view while another one shows.
 // lastShow is a new object each time the shell shows it, the section shown before included. modelsChange reports each
 // change of the models, and each show of Model providers: the screens of the old window that list the models apart from
-// the cache (the model pickers, the scheduled tasks) list them again.
+// the cache (the model pickers of the new-project dialog and the workspace) list them again.
 const { section, lastShow } = defineProps<{ section: string | null; lastShow: ViewShow }>();
 const emit = defineEmits<{ 'update:section': [sectionId: SectionId]; modelsChange: [] }>();
 

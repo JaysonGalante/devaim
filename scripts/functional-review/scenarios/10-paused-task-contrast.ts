@@ -37,7 +37,8 @@ export const scenario: ReviewScenario = {
           cards.map((card) => {
             const style = getComputedStyle(card);
             const isPausedPillShown = card.querySelector('.card-title .pill') !== null;
-            return `${card.querySelector('.card-title')?.firstChild?.textContent}: ${style.borderTopStyle}, ${style.backgroundColor}, pill ${isPausedPillShown}`;
+            const name = card.querySelector('.card-title')?.textContent.replace(/Paused$/, '');
+            return `${name}: ${style.borderTopStyle}, ${style.backgroundColor}, pill ${isPausedPillShown}`;
           }),
         );
         const expectedLooks = [

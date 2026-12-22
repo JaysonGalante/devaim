@@ -56,7 +56,7 @@ const CACHE_CALL = /\bqueryClient\s*(?:\?\.|\.)\s*([\w$]+)/g;
 const DIRECT_GATEWAY_CALLS = [
   ...['projects.onProjectUpdated', 'projects.onDevaimFileChanged', 'projects.refreshIssue', 'projects.revealProject'],
   ...['reviews.createFunctionalReviewImage', 'terminals.stopTerminal', 'terminals.writeTerminal', 'terminals.resizeTerminal'],
-  ...['terminals.sendToAgent', 'terminals.onTerminalData', 'terminals.onTerminalExit', 'scheduling.onTaskUpdated'],
+  ...['terminals.sendToAgent', 'terminals.onTerminalData', 'terminals.onTerminalExit'],
   ...['desktop.openExternal', 'desktop.appLanguage', 'desktop.platform'],
 ];
 // Vue and its packages, and what of them makes an app or mounts a component outside one.

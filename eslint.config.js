@@ -16,7 +16,6 @@ const LEGACY_RENDERER_FILES = [
   'src/renderer/dri/*.ts',
   'src/renderer/feature/*.ts',
   'src/renderer/projects/*.ts',
-  'src/renderer/scheduling/*.ts',
   'src/renderer/shared/*.ts',
 ];
 

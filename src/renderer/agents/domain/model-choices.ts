@@ -110,7 +110,9 @@ export function describeTurnedOffModel(modelId: string, modelList: ModelList): T
   });
 }
 
-function describeModelWarning(model: string | null, modelList: ModelList): Text | null {
+// Why a model cannot run: it is turned off, or OpenCode no longer lists it. Null for OpenCode's default model, and
+// until the models are listed.
+export function describeModelWarning(model: string | null, modelList: ModelList): Text | null {
   if (!model) return null;
   const turnedOff = describeTurnedOffModel(model, modelList);
   if (turnedOff) return turnedOff;

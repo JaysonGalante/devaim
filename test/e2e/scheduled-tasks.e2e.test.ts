@@ -9,6 +9,7 @@ import { generateProject } from '#test-support/generators/project.ts';
 import { generateScheduledTask } from '#test-support/generators/scheduled-task.ts';
 import { itParam } from '#test-support/it-param.ts';
 import { type DevaimSession, answerNextConfirmation, launchDevaim, listShownConfirmations } from './support/launch-devaim.ts';
+import { answerMainProcessCalls, holdMainProcessCalls } from './support/main-process-calls.ts';
 import { isProcessAlive, listProcessTree } from './support/process-tree.ts';
 import { openSettingsSection } from './support/settings-steps.ts';
 import { waitForFocus, waitUntil } from './support/wait-until.ts';
@@ -335,6 +336,315 @@ describe('scheduled tasks', () => {
     );
   });
 
+  it('keeps the focus on the button used, through each change of the tasks', async () => {
+    const task = generateScheduledTask({ name: 'Weekly digest', isEnabled: false });
+    const other = generateScheduledTask({ name: 'Other task', isEnabled: false });
+    const devaim = await launchWithTasks([task, other]);
+    await openScheduledTasks(devaim);
+    const press = async (label: string) => {
+      await findButton(devaim, task.name, label).focus();
+      await devaim.page.keyboard.press('Enter');
+    };
+
+    await press('Resume');
+    await findButton(devaim, task.name, 'Pause').waitFor();
+    const afterResume = await isFocused(findButton(devaim, task.name, 'Pause'));
+    await press('Run now');
+    await findCard(devaim, task.name).getByText('Succeeded', { exact: true }).waitFor();
+    const afterRun = await isFocused(findButton(devaim, task.name, 'Run now'));
+    await press('Edit');
+    await devaim.page.getByRole('dialog').getByRole('button', { name: 'Save', exact: true }).click();
+    await devaim.page.getByRole('dialog').waitFor({ state: 'detached' });
+    const afterSave = await isFocused(findButton(devaim, task.name, 'Edit'));
+    await findButton(devaim, other.name, 'Edit').focus();
+    await sendTaskUpdate(devaim, { ...task, name: 'Renamed' });
+    await findCard(devaim, 'Renamed').waitFor();
+
+    assert.deepEqual(
+      { afterResume, afterRun, afterSave, afterOtherUpdate: await isFocused(findButton(devaim, other.name, 'Edit')) },
+      { afterResume: true, afterRun: true, afterSave: true, afterOtherUpdate: true },
+    );
+  });
+
+  it('gives the focus to the next task once one is deleted, then to the last one, then to New task', async () => {
+    const tasks = ['First', 'Second', 'Third'].map((name) => generateScheduledTask({ name, isEnabled: false }));
+    const devaim = await launchWithTasks(tasks);
+    await openScheduledTasks(devaim);
+    const deleteTask = async (name: string) => {
+      await answerNextConfirmation(devaim.app, true);
+      await findButton(devaim, name, 'Delete').click();
+      await findCard(devaim, name).waitFor({ state: 'detached' });
+    };
+
+    await deleteTask('Second');
+    const isThirdFocused = await waitForFocus(findButton(devaim, 'Third', 'Delete'));
+    await deleteTask('Third');
+    const isFirstFocused = await waitForFocus(findButton(devaim, 'First', 'Delete'));
+    await deleteTask('First');
+
+    const isNewTaskFocused = await waitForFocus(devaim.page.getByRole('main').getByRole('button', { name: 'New task', exact: true }));
+    assert.deepEqual(
+      { isThirdFocused, isFirstFocused, isNewTaskFocused },
+      { isThirdFocused: true, isFirstFocused: true, isNewTaskFocused: true },
+    );
+  });
+
+  it('creates one task for a double click, and stays open until it knows that it is created', async () => {
+    const devaim = await launchWithTasks([]);
+    await openScheduledTasks(devaim);
+    const release = await holdMainProcessCalls(devaim.app, 'createTask');
+    const dialog = await openNewTask(devaim);
+    await dialog.getByLabel('Name').fill('Monday release');
+    await dialog.getByLabel('Prompt').fill('List the feature flags.');
+
+    await dialog.getByRole('button', { name: 'Create task' }).dblclick();
+    await devaim.page.keyboard.press('Escape');
+    const isOpenWhileCreating = await dialog.isVisible();
+    await release();
+    await findCard(devaim, 'Monday release').waitFor();
+
+    assert.deepEqual(
+      { isOpenWhileCreating, isOpenOnceCreated: await dialog.isVisible(), stored: readStoredTasks(devaim).map(({ name }) => name) },
+      { isOpenWhileCreating: true, isOpenOnceCreated: false, stored: ['Monday release'] },
+    );
+  });
+
+  it('says why it cannot read the tasks, and reads them again the next time it shows', async () => {
+    const devaim = await launchWithTasks([generateScheduledTask({ name: 'Weekly digest' })]);
+    await answerMainProcessCalls(devaim.app, 'listTasks', [{ error: 'EACCES: scheduled-tasks.json' }]);
+
+    await showScheduledTasks(devaim);
+    const alert = devaim.page.getByRole('main').getByRole('alert').filter({ visible: true });
+    await alert.waitFor();
+    const failed = { alert: await alert.textContent(), isSaidEmpty: await devaim.page.getByText(/^No scheduled task yet\./).isVisible() };
+    await showScheduledTasks(devaim);
+    await findCard(devaim, 'Weekly digest').waitFor();
+
+    assert.deepEqual(
+      { failed, alertsLeft: await alert.count() },
+      { failed: { alert: 'EACCES: scheduled-tasks.json', isSaidEmpty: false }, alertsLeft: 0 },
+    );
+  });
+
+  it('scrolls to why a change failed, and to the log that the user opens, in a list longer than the window', async () => {
+    const tasks = Array.from({ length: 12 }, (_, index) => generateScheduledTask({ name: `Task ${index + 1}`, isEnabled: false }));
+    const devaim = await launchWithTasks(tasks);
+    await openScheduledTasks(devaim);
+    await findButton(devaim, 'Task 1', 'Run now').click();
+    await findLog(devaim).waitFor({ state: 'attached' });
+    const isLogInViewAtRunEnd = await isInView(findLog(devaim));
+
+    await findButton(devaim, 'Task 1', 'Log').click();
+    const isLogInViewOnceAsked = await waitForView(findLog(devaim));
+    await answerMainProcessCalls(devaim.app, 'updateTask', [{ error: 'EACCES: scheduled-tasks.json' }]);
+    await findButton(devaim, 'Task 12', 'Resume').click();
+    const alert = devaim.page.getByRole('main').getByRole('alert').filter({ hasText: 'EACCES: scheduled-tasks.json' });
+    await alert.waitFor();
+
+    assert.deepEqual(
+      { isLogInViewAtRunEnd, isLogInViewOnceAsked, isErrorInView: await waitForView(alert) },
+      { isLogInViewAtRunEnd: false, isLogInViewOnceAsked: true, isErrorInView: true },
+    );
+  });
+
+  it('says why it cannot read a log, in its place', async () => {
+    const devaim = await launchWithTasks([generateScheduledTask({ name: 'Weekly digest', isEnabled: false })]);
+    await openScheduledTasks(devaim);
+    await findButton(devaim, 'Weekly digest', 'Run now').click();
+    await findLog(devaim).waitFor();
+    await answerMainProcessCalls(devaim.app, 'readTaskLog', [{ error: 'EACCES: run.log' }]);
+
+    await findButton(devaim, 'Weekly digest', 'Log').click();
+    const alert = devaim.page.getByRole('main').getByRole('alert').filter({ visible: true });
+    await alert.waitFor();
+
+    assert.deepEqual(
+      { alert: await alert.textContent(), isLogShown: await findLog(devaim).isVisible() },
+      { alert: 'EACCES: run.log', isLogShown: false },
+    );
+  });
+
+  it('keeps a log closed until the user asks for it, or for another run', async () => {
+    const devaim = await launchWithTasks([generateScheduledTask({ name: 'Weekly digest', isEnabled: false })]);
+    await openScheduledTasks(devaim);
+    await findButton(devaim, 'Weekly digest', 'Run now').click();
+    await findLog(devaim).waitFor();
+
+    await devaim.page.getByRole('main').getByRole('button', { name: 'Close', exact: true }).click();
+    const isLogButtonFocused = await waitForFocus(findButton(devaim, 'Weekly digest', 'Log'));
+    await findButton(devaim, 'Weekly digest', 'Resume').click();
+    await findButton(devaim, 'Weekly digest', 'Pause').waitFor();
+    // The old screen read the log again, then opened it: a change after it leaves it the time to.
+    await findButton(devaim, 'Weekly digest', 'Pause').click();
+    await findButton(devaim, 'Weekly digest', 'Resume').waitFor();
+    const isShownAfterChanges = await findLog(devaim).isVisible();
+    await findButton(devaim, 'Weekly digest', 'Run now').click();
+    await findLog(devaim).waitFor();
+
+    assert.deepEqual({ isLogButtonFocused, isShownAfterChanges }, { isLogButtonFocused: true, isShownAfterChanges: false });
+  });
+
+  it('opens the log of a run that fails before it starts, with the reason', async () => {
+    const devaim = await launchWithTasks([
+      generateScheduledTask({ name: 'Weekly digest', model: 'anthropic/claude-old', isEnabled: false }),
+    ]);
+    await openScheduledTasks(devaim);
+
+    await findButton(devaim, 'Weekly digest', 'Run now').click();
+    await findLog(devaim).waitFor();
+
+    assert.equal(
+      (await findLog(devaim).textContent())?.trim(),
+      'devaim did not run this task: anthropic/claude-old is not available. Pick another model in the task.',
+    );
+  });
+
+  it('follows in an open log the run that starts, while it writes', async () => {
+    const task = generateScheduledTask({ name: 'Weekly digest', isEnabled: false });
+    const devaim = await launchWithTasks([task], { environment: { DEVAIM_FAKE_OPENCODE_RUN_HANGS: '1' } });
+    const logPath = path.join(devaim.rootPath, 'user-data', 'earlier-run.log');
+    fs.writeFileSync(logPath, 'The run of yesterday\n');
+    const startedAt = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+    const lastRun = { status: 'succeeded' as const, startedAt, finishedAt: startedAt, exitCode: 0, logPath };
+    fs.writeFileSync(path.join(devaim.rootPath, 'user-data', 'scheduled-tasks.json'), JSON.stringify([{ ...task, lastRun }]));
+    await openScheduledTasks(devaim);
+    await findButton(devaim, task.name, 'Log').click();
+    await findLog(devaim).getByText('The run of yesterday').waitFor();
+
+    await findButton(devaim, task.name, 'Run now').click();
+    await findLog(devaim).getByText(RUN_OUTPUT).waitFor();
+
+    assert.deepEqual(
+      { isRunning: /^Running\b/.test(await readFact(findCard(devaim, task.name), 'Last run')), log: await findLog(devaim).textContent() },
+      { isRunning: true, log: `${RUN_OUTPUT}: --standalone\n` },
+    );
+  });
+
+  it('keeps the text that the user selected in a log while the run writes more', async () => {
+    const task = generateScheduledTask({ name: 'Weekly digest', isEnabled: false });
+    const devaim = await launchWithTasks([task], { environment: { DEVAIM_FAKE_OPENCODE_RUN_HANGS: '1' } });
+    await startRun(devaim, task);
+    await findButton(devaim, task.name, 'Log').click();
+    await findLog(devaim).getByText(RUN_OUTPUT).waitFor();
+    await findLog(devaim).evaluate((log, word) => {
+      const line = [...log.childNodes].find(({ nodeValue }) => nodeValue?.startsWith(word));
+      if (line) window.getSelection()?.setBaseAndExtent(line, 0, line, word.length);
+    }, 'OpenCode');
+    const selectedBefore = await readSelection(devaim);
+
+    const logPath = readStoredTasks(devaim)[0]?.lastRun?.logPath;
+    assert.ok(logPath);
+    fs.appendFileSync(logPath, 'Another line\n');
+    await findLog(devaim).getByText('Another line').waitFor();
+
+    assert.deepEqual(
+      { selectedBefore, selectedAfter: await readSelection(devaim) },
+      { selectedBefore: 'OpenCode', selectedAfter: 'OpenCode' },
+    );
+  });
+
+  itParam(
+    'refuses a task whose ${value.field} holds only spaces, and says so in the dialog',
+    [
+      { field: 'name', name: '   ', prompt: 'List the feature flags.', message: 'Give the task a name.' },
+      { field: 'prompt', name: 'Monday release', prompt: ' \n ', message: 'Write the prompt of the task.' },
+    ],
+    async ({ name, prompt, message }) => {
+      const devaim = await launchWithTasks([]);
+      await openScheduledTasks(devaim);
+      const dialog = await openNewTask(devaim);
+
+      await dialog.getByLabel('Name').fill(name);
+      await dialog.getByLabel('Prompt').fill(prompt);
+      await dialog.getByRole('button', { name: 'Create task' }).click();
+      const alert = dialog.getByRole('alert').filter({ visible: true });
+      await alert.waitFor();
+
+      assert.deepEqual({ alert: await alert.textContent(), stored: readStoredTasks(devaim) }, { alert: message, stored: [] });
+    },
+  );
+
+  it('creates a weekly task even after the user typed part of a date', async () => {
+    const devaim = await launchWithTasks([]);
+    await openScheduledTasks(devaim);
+    const dialog = await openNewTask(devaim);
+    await dialog.getByLabel('Name').fill('Monday release');
+    await dialog.getByLabel('Prompt').fill('List the feature flags.');
+    await dialog.getByLabel('Once').check();
+    await dialog.getByLabel('Date', { exact: true }).focus();
+    await devaim.page.keyboard.type('12');
+
+    await dialog.getByLabel('Every week').check();
+    await dialog.getByRole('button', { name: 'Create task' }).click();
+    await findCard(devaim, 'Monday release').waitFor();
+
+    assert.deepEqual(readStoredTasks(devaim)[0]?.schedule, { kind: 'weekly', days: [1], time: '12:00' });
+  });
+
+  it('refuses a date in the past, but not the date that a task already has', async () => {
+    const task = generateScheduledTask({ name: 'Old digest', schedule: { kind: 'once', at: '2026-01-05T10:00' }, isEnabled: false });
+    const devaim = await launchWithTasks([task]);
+    await openScheduledTasks(devaim);
+    const dialog = await openTask(devaim, task.name);
+
+    await dialog.getByLabel('Name').fill('Renamed');
+    await dialog.getByLabel('Date', { exact: true }).fill('2026-01-06T10:00');
+    await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+    const alert = dialog.getByRole('alert').filter({ visible: true });
+    await alert.waitFor();
+    const refusal = await alert.textContent();
+    await dialog.getByLabel('Date', { exact: true }).fill('2026-01-05T10:00');
+    await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+    await findCard(devaim, 'Renamed').waitFor();
+
+    assert.deepEqual(
+      { refusal, stored: readStoredTasks(devaim).map(pickFields) },
+      { refusal: 'Pick a date and time in the future.', stored: [{ ...pickFields(task), name: 'Renamed' }] },
+    );
+  });
+
+  itParam(
+    'gives a new date to a task whose date has passed: ${value.task} is then ${value.state}',
+    [
+      { task: 'one that devaim paused on its date', lastScheduledFor: '2026-01-05T10:00', state: 'active' },
+      { task: 'one that the user paused before it', lastScheduledFor: '2026-01-02T09:00', state: 'paused' },
+    ],
+    async ({ lastScheduledFor, state }) => {
+      const task = generateScheduledTask({
+        name: 'Old digest',
+        schedule: { kind: 'once', at: '2026-01-05T10:00' },
+        isEnabled: false,
+        lastScheduledFor: new Date(lastScheduledFor).toISOString(),
+      });
+      const devaim = await launchWithTasks([task]);
+      await openScheduledTasks(devaim);
+      const dialog = await openTask(devaim, task.name);
+
+      await dialog.getByLabel('Date', { exact: true }).fill('2099-12-24T10:15');
+      await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+      await dialog.waitFor({ state: 'detached' });
+
+      assert.match(await readFact(findCard(devaim, task.name), 'Next run'), state === 'active' ? /^Thu 24 Dec, 10:15 \(/ : /^None$/);
+    },
+  );
+
+  it('keeps a task in its deleted project when the user changes something else', async () => {
+    const task = generateScheduledTask({ name: 'Weekly digest', projectId: 'deleted-project', isEnabled: false });
+    const devaim = await launchWithTasks([task]);
+    await openScheduledTasks(devaim);
+
+    const dialog = await openTask(devaim, task.name);
+    const { runIn } = await readDialog(dialog);
+    await dialog.getByLabel('Name').fill('Digest');
+    await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+    await findCard(devaim, 'Digest').waitFor();
+
+    assert.deepEqual(
+      { runIn, stored: readStoredTasks(devaim).map(pickFields) },
+      { runIn: 'A deleted project', stored: [{ ...pickFields(task), name: 'Digest' }] },
+    );
+  });
+
   it('says where a task runs when its project was deleted', async () => {
     const task = generateScheduledTask({ name: 'Weekly digest', projectId: 'deleted-project', isEnabled: false });
     const devaim = await launchWithTasks([task]);
@@ -368,8 +678,13 @@ function killSurvivors(processIds: number[]): void {
   for (const processId of processIds.filter(isProcessAlive)) process.kill(processId, 'SIGKILL');
 }
 
-async function openScheduledTasks({ page }: DevaimSession): Promise<void> {
+async function showScheduledTasks({ page }: DevaimSession): Promise<void> {
   await page.getByRole('complementary').getByRole('button', { name: 'Scheduled tasks', exact: true }).click();
+}
+
+async function openScheduledTasks(devaim: DevaimSession): Promise<void> {
+  await showScheduledTasks(devaim);
+  const { page } = devaim;
   await page
     .getByRole('main')
     .getByRole('article')
@@ -443,6 +758,36 @@ async function listNames({ page }: DevaimSession): Promise<string[]> {
 async function readFact(card: Locator, name: 'Next run' | 'Last run'): Promise<string> {
   const term = card.getByRole('term').filter({ hasText: new RegExp(`^${name}$`) });
   return (await term.evaluate((element) => element.nextElementSibling?.textContent)) ?? '';
+}
+
+// Sends the update of a task to the window, as the main process does.
+async function sendTaskUpdate(devaim: DevaimSession, task: ScheduledTask): Promise<void> {
+  await devaim.app.evaluate(
+    ({ BrowserWindow }, payload) => {
+      BrowserWindow.getAllWindows()[0]?.webContents.send('taskUpdated', payload);
+    },
+    { ...task, nextRunAt: null },
+  );
+}
+
+function isFocused(element: Locator): Promise<boolean> {
+  return element.evaluate((node) => node === document.activeElement);
+}
+
+function isInView(element: Locator): Promise<boolean> {
+  return element.evaluate((node) => {
+    const { top, bottom } = node.getBoundingClientRect();
+    return top >= 0 && bottom <= window.innerHeight;
+  });
+}
+
+async function waitForView(element: Locator): Promise<boolean> {
+  await waitUntil(() => isInView(element), 2_000);
+  return isInView(element);
+}
+
+function readSelection({ page }: DevaimSession): Promise<string | undefined> {
+  return page.evaluate(() => window.getSelection()?.toString());
 }
 
 function readStoredTasks({ rootPath }: DevaimSession): ScheduledTask[] {

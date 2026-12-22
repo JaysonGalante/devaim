@@ -66,7 +66,7 @@
     <rect x="204" y="258" width="112" height="34" rx="6" class="old-tile"/><text x="260" y="280" class="tile" text-anchor="middle">Bug</text>
     <rect x="328" y="258" width="112" height="34" rx="6" class="old-tile"/><text x="384" y="280" class="tile" text-anchor="middle">DRI</text>
     <rect x="452" y="258" width="112" height="34" rx="6" class="old-tile"/><text x="508" y="280" class="tile" text-anchor="middle">Feature</text>
-    <rect x="576" y="258" width="114" height="34" rx="6" class="old-tile"/><text x="633" y="280" class="tile" text-anchor="middle">Scheduling</text>
+    <rect x="576" y="258" width="114" height="34" rx="6" class="vue-tile"/><text x="633" y="280" class="vue-text" text-anchor="middle">Scheduling</text>
   </g>
 
   <!-- Settings -->
@@ -183,7 +183,7 @@
     <circle cx="1140" cy="800" r="13" fill="#FFFFFF" stroke="#2E9D6E" stroke-width="4"/>
     <text x="1140" y="836" class="tile" font-weight="600">Step 4 · in progress</text>
     <text x="1140" y="856" class="note">Screens become islands, then the shell</text>
-    <text x="1140" y="876" class="note">Settings, Help and notifications done</text>
+    <text x="1140" y="876" class="note">Settings, Help, notifications and scheduling done</text>
 
     <circle cx="1480" cy="800" r="13" fill="#FFFFFF" stroke="#A39A8C" stroke-width="3"/>
     <text x="1480" y="836" class="tile" font-weight="600">Step 5</text>
