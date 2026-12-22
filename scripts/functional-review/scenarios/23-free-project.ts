@@ -145,11 +145,11 @@ export const scenario: ReviewScenario = {
       async run({ devaim, capture }) {
         await openSettingsSection(devaim, 'Skills');
         await devaim.page.getByRole('list', { name: 'Skills of Bug investigation' }).waitFor();
-        const cardTitles = await devaim.page.locator('.settings-section .card .card-title').allInnerTexts();
+        const cardTitles = await devaim.page.locator('.settings-section:visible .card .card-title').allInnerTexts();
         if (cardTitles.join(', ') !== 'Bug investigation, DRI project, Feature implementation, Free project') {
           throw new Error(`The cards are ${cardTitles.join(', ')}.`);
         }
-        const card = devaim.page.locator('.settings-section .card').filter({ hasText: 'Free project' });
+        const card = devaim.page.locator('.settings-section:visible .card').filter({ hasText: 'Free project' });
         await card.getByText('The brief asks the agent to use the skills turned on.').waitFor();
         await card.getByText('No skill yet.').waitFor();
         await addCoreSkillInSettings(devaim, 'Free project', { name: 'spike-notes', source: 'repository' });

@@ -2,7 +2,7 @@ import { type QueryClient, queryOptions } from '@tanstack/vue-query';
 import { markConnectorsStale } from '#renderer/agents/index.ts';
 import { markMemoriesStale } from '#renderer/memories/index.ts';
 import { type SettingsGateway, markSettingsStale, refreshSettings, settingsQuery } from '#renderer/settings/index.ts';
-import { isSame, markStale, runChange, watchData } from '#renderer/shared/cache/index.ts';
+import { isSame, markForNextShow, markStale, runChange, watchData } from '#renderer/shared/cache/index.ts';
 import type { ImportItemId, ImportResult, Settings } from '#shared/contract';
 import type { MigrationGateway } from './ports.ts';
 
@@ -41,19 +41,23 @@ export async function readImportScanAgain(queryClient: QueryClient): Promise<voi
   await markStale(queryClient, [SCAN_KEY]);
 }
 
-// Marks the scan stale when the repositories of the settings change, until the returned function is called.
+// Marks the scan stale when the repositories of the settings change, until the returned function is called. The Import
+// scans Claude Code when it next shows: mounted while hidden, it scans nothing on this mark.
 export function connectMigration({ queryClient, settings }: MigrationSources): () => void {
-  return watchData(queryClient, settingsQuery(settings).queryKey, (previous, next) =>
-    isSame(listRepositoryPaths(previous), listRepositoryPaths(next)) ? [] : [SCAN_KEY],
+  return watchData(
+    queryClient,
+    settingsQuery(settings).queryKey,
+    (previous, next) => (isSame(listRepositoryPaths(previous), listRepositoryPaths(next)) ? [] : [SCAN_KEY]),
+    markForNextShow,
   );
 }
 
 // Importing answers what it imported of each item, or null when the user does not confirm, which leaves the cache as it
 // was. The import leaves Claude Code, and so the scan, as they were. Once it ends, it marks stale the data of the window
 // that each item changes, and reads again the settings it changes, as the old section did after each import: the old
-// sections of Settings read them from the cache, where a mark reads nothing while no screen watches them. When it fails,
-// as the main process may fail after importing some items, it marks all of it stale, the settings included, which the
-// old section did not read either (#183).
+// window, such as the new-project dialog, reads them from the cache, where a mark reads nothing while no screen watches
+// them. When it fails, as the main process may fail after importing some items, it marks all of it stale, the settings
+// included, which the old section did not read either (#183).
 export async function applyImport(
   { queryClient, migration, settings }: MigrationData,
   itemIds: ImportItemId[],

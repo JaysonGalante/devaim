@@ -1,12 +1,12 @@
 import { userEvent } from '@testing-library/user-event';
 import { screen, within } from '@testing-library/vue';
 import { describe, expect, it, vi } from 'vitest';
-import { defineComponent, h, nextTick, ref } from 'vue';
+import { defineComponent, h, nextTick, ref, useTemplateRef } from 'vue';
 import type { Language } from '#shared/i18n/languages.ts';
 import { text } from '#shared/i18n/text.ts';
 import { listAxeViolations, renderComponent } from '#test-support/render-component.ts';
 import BaseSectionedLayout from './BaseSectionedLayout.vue';
-import type { ViewPart } from './layouts.ts';
+import type { SectionedLayoutHandle, ViewPart } from './layouts.ts';
 
 type SectionId = 'appearance' | 'memories' | 'about';
 
@@ -98,6 +98,20 @@ describe('BaseSectionedLayout', () => {
     expect(content.scrollTop).toBe(0);
   });
 
+  it('gives the focus to the name of a section in the navigation, for its screen, selected or not, and leaves it for an unknown one', async () => {
+    renderLayout({ initial: 'appearance' });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Focus memories' }));
+    const focused = document.activeElement;
+    await userEvent.click(screen.getByRole('button', { name: 'Focus gone' }));
+
+    expect({
+      focused: focused?.textContent,
+      selected: screen.getByRole('button', { current: 'page' }).textContent,
+      focusedByUnknown: document.activeElement?.textContent,
+    }).toEqual({ focused: 'Memories', selected: 'Appearance', focusedByUnknown: 'Focus gone' });
+  });
+
   it('has no accessibility violations', async () => {
     const { container } = renderComponent(BaseSectionedLayout, {
       props: { sections: SECTIONS, navLabel: text('settings.view.navLabel'), modelValue: 'about' },
@@ -126,11 +140,17 @@ function renderLayout({
 }) {
   const selected = ref<SectionId>(initial);
   const shows = vi.fn();
-  const Layout = defineComponent(
-    () => () =>
+  const Layout = defineComponent(() => {
+    const layout = useTemplateRef<SectionedLayoutHandle>('layout');
+    const buildFocusButton = (sectionId: string) =>
+      h('button', { type: 'button', onClick: () => layout.value?.focusSection(sectionId) }, `Focus ${sectionId}`);
+    return () => [
+      buildFocusButton('memories'),
+      buildFocusButton('gone'),
       h(
         BaseSectionedLayout<SectionId>,
         {
+          ref: 'layout',
           sections: SECTIONS,
           navLabel: text('settings.view.navLabel'),
           isContentFocusable,
@@ -145,7 +165,8 @@ function renderLayout({
           about: () => h('p', 'About section'),
         },
       ),
-  );
+    ];
+  });
   renderComponent(Layout, {}, { language });
   return { selected, shows };
 }

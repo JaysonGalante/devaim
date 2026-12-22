@@ -29,10 +29,10 @@ export const scenario: ReviewScenario = {
       async run({ devaim, capture }) {
         await openModelProviders(devaim);
         await devaim.page.locator('.setup-step').nth(2).waitFor();
-        const firstCardTitle = await devaim.page.locator('.settings-section .card .card-title').first().innerText();
+        const firstCardTitle = await devaim.page.locator('.settings-section:visible .card .card-title').first().innerText();
         if (firstCardTitle !== 'Vertex AI') throw new Error(`The first card is ${firstCardTitle}.`);
         await devaim.page.getByText('Recommended', { exact: true }).waitFor();
-        await capture('1-vertex-before-sign-in', devaim.page.locator('.settings-section .card').first());
+        await capture('1-vertex-before-sign-in', devaim.page.locator('.settings-section:visible .card').first());
       },
     },
     {
@@ -54,9 +54,9 @@ export const scenario: ReviewScenario = {
       async run({ devaim, capture }) {
         await devaim.page.getByLabel('Project ID').fill('acme-ai-platform');
         await devaim.page.getByRole('button', { name: 'Save', exact: true }).click();
-        await devaim.page.getByText('Connected', { exact: true }).waitFor();
+        await devaim.page.getByText('Connected', { exact: true }).filter({ visible: true }).waitFor();
         await waitForCount(devaim.page, '.setup-step.is-done', 3);
-        await capture('2-vertex-connected', devaim.page.locator('.settings-section .card').first());
+        await capture('2-vertex-connected', devaim.page.locator('.settings-section:visible .card').first());
       },
     },
     {

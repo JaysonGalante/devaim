@@ -1,7 +1,7 @@
 import { type DataTag, type QueryClient, type QueryKey, hashKey, queryOptions } from '@tanstack/vue-query';
 import { type ProjectGateway, projectsQuery } from '#renderer/projects/index.ts';
 import { type SettingsGateway, accountsQuery, markSettingsStale, settingsQuery, writeSettings } from '#renderer/settings/index.ts';
-import { isSame, markStale, runChange, watchData, write } from '#renderer/shared/cache/index.ts';
+import { isSame, markForNextShow, markStale, runChange, watchData, write } from '#renderer/shared/cache/index.ts';
 import type { TerminalGateway } from '#renderer/terminals/index.ts';
 import type {
   ClaudeSubscriptionSetup,
@@ -56,12 +56,13 @@ const CONNECTOR_KEYS = [MCP_SERVERS_KEY, RECOMMENDED_CONNECTORS_KEY, PROJECT_CON
 const PROVIDER_KEYS = [PROVIDERS_KEY, MODELS_KEY];
 const CLAUDE_SUBSCRIPTION_KEYS = [CLAUDE_SUBSCRIPTION_KEY, PROVIDERS_KEY, MODELS_KEY];
 const OLLAMA_KEYS = [OLLAMA_STATUS_KEY, MODELS_KEY];
-// The agents data the main process reads from each field of the settings.
+// What Settings → Connectors and Settings → History read from the repository, again each time they show.
+const REPOSITORY_KEYS = [MCP_SERVERS_KEY, RECOMMENDED_CONNECTORS_KEY, SESSIONS_KEY];
+// The other agents data the main process reads from each field of the settings.
 const SETTINGS_DEPENDENTS: ReadonlyArray<{ fields: ReadonlyArray<keyof Settings>; keys: readonly QueryKey[] }> = [
   { fields: ['areFreeModelsEnabled', 'disabledProviderIds'], keys: [MODELS_KEY] },
   { fields: ['vertexProjectId'], keys: [PROVIDERS_KEY, VERTEX_STATUS_KEY] },
   { fields: ['vertexLocation'], keys: [VERTEX_STATUS_KEY] },
-  { fields: ['repoPath'], keys: [MCP_SERVERS_KEY, RECOMMENDED_CONNECTORS_KEY, SESSIONS_KEY] },
   { fields: ['repoPath', 'repositories', 'defaultRepositoryId'], keys: [PROJECT_CONNECTORS_KEY] },
 ];
 
@@ -139,11 +140,9 @@ export async function readReviews({ queryClient, agents }: AgentData, projectId:
 
 // The history lists the OpenCode sessions, which a change of another context can create, such as starting an agent.
 // The History reads them each time it is shown, on Refresh and after a deletion. This marks them stale without reading
-// them, so the change waits for no `opencode session list`, even while the History stays mounted, hidden. Only the
-// watchers of connectAgents() read them again, without waiting, when the repository or the projects that name the
-// sessions change, until the settings frame moves to Vue.
+// them, so the change waits for no `opencode session list`, even while the History stays mounted, hidden.
 export async function markSessionHistoryStale(queryClient: QueryClient): Promise<void> {
-  await queryClient.invalidateQueries({ queryKey: SESSIONS_KEY, refetchType: 'none' });
+  await markForNextShow(queryClient, [SESSIONS_KEY]);
 }
 
 // The History reads the sessions again each time it is shown, and shows the answer or the error: nothing tells devaim
@@ -176,7 +175,7 @@ export async function markModelsStale(queryClient: QueryClient): Promise<void> {
 // section, mounted while hidden. A screen showing the connectors of a project reads them again.
 export async function markConnectorsStale(queryClient: QueryClient): Promise<void> {
   await Promise.all([
-    ...[MCP_SERVERS_KEY, RECOMMENDED_CONNECTORS_KEY].map((queryKey) => queryClient.invalidateQueries({ queryKey, refetchType: 'none' })),
+    markForNextShow(queryClient, [MCP_SERVERS_KEY, RECOMMENDED_CONNECTORS_KEY]),
     markStale(queryClient, [PROJECT_CONNECTORS_KEY]),
   ]);
 }
@@ -193,15 +192,29 @@ export async function markReviewsStale(queryClient: QueryClient): Promise<void> 
 }
 
 // Marks stale the agents data that a change of the settings, of the accounts or of a project changes, whether a change
-// of the window, an event of the main process or a read brought it, until the returned function is called.
+// of the window, an event of the main process or a read brought it, until the returned function is called. What Settings
+// reads again on each show is marked for that show: the connectors and the history, which come from the repository. The
+// history also names each session after the project whose worktree holds it, by the title of its issue.
 export function connectAgents({ queryClient, settings, projects }: AgentSources): () => void {
   const stops = [
     watchData(queryClient, settingsQuery(settings).queryKey, findSettingsDependents),
+    watchData(
+      queryClient,
+      settingsQuery(settings).queryKey,
+      (previous, next) => (previous.repoPath === next.repoPath ? [] : REPOSITORY_KEYS),
+      markForNextShow,
+    ),
     watchData(queryClient, accountsQuery(settings).queryKey, (previous, next) => [
       ...(isSame(previous.claudeCode, next.claudeCode) ? [] : [CLAUDE_SUBSCRIPTION_KEY]),
       ...(previous.googleCloud.isInstalled === next.googleCloud.isInstalled ? [] : [VERTEX_STATUS_KEY]),
     ]),
     watchData(queryClient, projectsQuery(projects).queryKey, findProjectsDependents),
+    watchData(
+      queryClient,
+      projectsQuery(projects).queryKey,
+      (previous, next) => (isSame(listSessionNames(previous), listSessionNames(next)) ? [] : [SESSIONS_KEY]),
+      markForNextShow,
+    ),
   ];
   return () => {
     for (const stop of stops) stop();
@@ -389,10 +402,9 @@ function findSettingsDependents(previous: Settings, next: Settings): QueryKey[] 
 }
 
 // The connectors of a project come from its worktree, its repository and the connectors it turned off; its reviews
-// from the skills of its worktree (the core skills mark them with markReviewsStale()). The history names each session after the
-// project whose worktree holds it, by the title of its issue.
+// from the skills of its worktree (the core skills mark them with markReviewsStale()).
 function findProjectsDependents(previous: Project[], next: Project[]): QueryKey[] {
-  const projectKeys = next.flatMap((project) => {
+  return next.flatMap((project) => {
     const before = previous.find((candidate) => candidate.id === project.id);
     if (!before) return [];
     const hasMoved = before.worktreePath !== project.worktreePath;
@@ -400,9 +412,9 @@ function findProjectsDependents(previous: Project[], next: Project[]): QueryKey[
       hasMoved || before.repositoryId !== project.repositoryId || !isSame(before.disabledConnectors, project.disabledConnectors);
     return [...(hasConnectorsChanged ? [buildProjectConnectorsKey(project.id)] : []), ...(hasMoved ? [buildReviewsKey(project.id)] : [])];
   });
-  return isSame(listSessionNames(previous), listSessionNames(next)) ? projectKeys : [...projectKeys, SESSIONS_KEY];
 }
 
+// What the history takes from the projects to name the sessions.
 function listSessionNames(projects: Project[]): string[][] {
   return projects
     .map(({ worktreePath, issue }) => [worktreePath, issue.title])

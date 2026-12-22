@@ -229,7 +229,7 @@ export const scenario: ReviewScenario = {
         for (const text of ['Remote', 'OpenCode', 'On']) await card.getByText(text, { exact: true }).waitFor();
         await card.getByRole('button', { name: 'Log in' }).waitFor();
         assertRecordedCall(['GET', '/api/config']);
-        await capture('6-connectors', devaim.page.locator('.settings-section'));
+        await capture('6-connectors', devaim.page.locator('.settings-section:visible'));
       },
     },
     {
@@ -242,7 +242,7 @@ export const scenario: ReviewScenario = {
         await findServerCard(devaim.page, 'playwright').waitFor();
         const { mcp } = readGlobalConfig(devaim);
         if (!mcp?.playwright || !mcp.servers?.sentry) throw new Error(`The mcp entry holds ${Object.keys(mcp ?? {}).join(', ')}.`);
-        await capture('7-recommended-connector', devaim.page.locator('.settings-section'));
+        await capture('7-recommended-connector', devaim.page.locator('.settings-section:visible'));
       },
     },
     {
@@ -272,7 +272,7 @@ export const scenario: ReviewScenario = {
         const { command } = (readGlobalConfig(devaim).mcp?.everything ?? {}) as { command?: string[] };
         if (JSON.stringify(command) !== JSON.stringify(['npx', '-y', '@modelcontextprotocol/server-everything']))
           throw new Error(`The config holds the command ${JSON.stringify(command)}.`);
-        await capture('8-mcp-form', devaim.page.locator('.settings-section'));
+        await capture('8-mcp-form', devaim.page.locator('.settings-section:visible'));
         await findServerCard(devaim.page, 'sentry').getByRole('button', { name: 'Log in' }).click();
         await devaim.page.getByText('OpenCode test double: mcp auth sentry --standalone').waitFor();
       },
@@ -304,7 +304,7 @@ export const scenario: ReviewScenario = {
         await card.getByRole('button', { name: 'Sign in', exact: true }).click();
         await devaim.page.getByText('OpenCode test double: auth login --standalone').waitFor();
         await devaim.page.getByText('Pick OpenAI, then Sign in with ChatGPT. Your browser opens to sign in.').first().waitFor();
-        await capture('10-provider-sign-in', devaim.page.locator('.settings-section'));
+        await capture('10-provider-sign-in', devaim.page.locator('.settings-section:visible'));
       },
     },
   ],

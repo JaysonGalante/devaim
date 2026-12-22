@@ -19,7 +19,6 @@ const LEGACY_RENDERER_FILES = [
   'src/renderer/feature/*.ts',
   'src/renderer/projects/*.ts',
   'src/renderer/scheduling/*.ts',
-  'src/renderer/settings/*.ts',
   'src/renderer/shared/*.ts',
 ];
 
@@ -378,7 +377,8 @@ export default tseslint.config(
       ],
       'boundaries/files': [
         { pattern: 'src/renderer/main.ts', category: 'renderer-root' },
-        { pattern: 'src/renderer/*/index.ts', capture: ['context'], category: 'context-api' },
+        // app/ puts the contexts together: its index.ts, for the old shell, is no context they may import.
+        { pattern: 'src/renderer/!(app)/index.ts', capture: ['context'], category: 'context-api' },
         { pattern: 'src/renderer/shared/i18n/index.ts', category: 'shared-i18n-api' },
         { pattern: 'src/renderer/shared/cache/index.ts', category: 'shared-cache-api' },
         { pattern: 'src/renderer/shared/ui/index.ts', category: 'shared-ui-api' },

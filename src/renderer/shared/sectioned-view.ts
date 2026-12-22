@@ -1,3 +1,4 @@
+import type { ViewShow } from '#renderer/app/islands.ts';
 import type { Text } from '#shared/i18n/text.ts';
 import { h, setAttributeText, setChildren } from './dom.ts';
 import { readStoredValue, storeValue } from './local-preferences.ts';
@@ -11,7 +12,7 @@ export interface Section {
 
 export interface View {
   element: HTMLElement;
-  show(sectionId?: string): void;
+  show(sectionId?: string, options?: Partial<ViewShow>): void;
   hide(): void;
 }
 

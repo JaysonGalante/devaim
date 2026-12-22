@@ -11,9 +11,9 @@ import { type ProjectWorkspace, createProjectWorkspace } from '#renderer/project
 import * as projectData from '#renderer/projects/index.ts';
 import { createScheduledTasksView } from '#renderer/scheduling/scheduled-tasks-view.ts';
 import { settingsQuery } from '#renderer/settings/index.ts';
-import { createSettingsView } from '#renderer/settings/settings-view.ts';
 import { startDevaimFileFeed } from '#renderer/shared/devaim-file-feed.ts';
 import { buildButton, h } from '#renderer/shared/dom.ts';
+import { createIslandView } from '#renderer/shared/island-view.ts';
 import { readStoredValue, storeValue } from '#renderer/shared/local-preferences.ts';
 import { fetchModels } from '#renderer/shared/model-catalog.ts';
 import { windowData } from '#renderer/shared/window-data.ts';
@@ -21,6 +21,8 @@ import type { Project, ProjectFolder, Settings } from '#shared/contract';
 import { collectDescendantIds } from '#shared/folder-tree.ts';
 import { joinTexts, text } from '#shared/i18n/text.ts';
 import { createHelpView } from './help-view.ts';
+import { SettingsView } from './index.ts';
+import type { ViewShow } from './islands.ts';
 import { createNotificationCenter } from './notification-center.ts';
 import { type Selection, type SidebarItem, VIEW_SELECTIONS, createProjectSidebar } from './project-sidebar.ts';
 
@@ -36,7 +38,10 @@ export async function startApp(root: HTMLElement): Promise<void> {
   const workspaces = new Map<string, ProjectWorkspace>();
   const views = {
     tasks: createScheduledTasksView({ getProjects }),
-    settings: createSettingsView(),
+    settings: createIslandView(SettingsView, {
+      storageKey: 'settingsSection',
+      props: (state) => ({ ...state, onModelsChange: listModelsAgain }),
+    }),
     help: createHelpView(),
   };
   const welcome = h(
@@ -82,13 +87,13 @@ export async function startApp(root: HTMLElement): Promise<void> {
     return getProjects()[0]?.id ?? null;
   }
 
-  function select(nextSelection: Selection, sectionId?: string): void {
+  function select(nextSelection: Selection, sectionId?: string, options?: ViewShow): void {
     selection = nextSelection;
     storeValue(SELECTION_KEY, selection);
     renderSidebar();
     welcome.hidden = selection !== null;
     for (const [name, view] of Object.entries(views)) {
-      if (name === selection) view.show(sectionId);
+      if (name === selection) view.show(sectionId, options);
       else view.hide();
     }
     for (const [projectId, workspace] of workspaces) if (projectId !== selection) workspace.hide();
@@ -131,8 +136,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
       folders: getFolders(),
       folderId,
       onOpenRepositories: () => {
-        select('settings', 'repository');
-        views.settings.element.querySelector<HTMLElement>('.settings-nav-item.is-selected')?.focus();
+        select('settings', 'repository', { isNavigationFocused: true });
       },
     });
     if (!project) return;
@@ -227,4 +231,11 @@ export async function startApp(root: HTMLElement): Promise<void> {
       move: (folderId) => moveItem(item, folderId),
     });
   }
+}
+
+// Settings tells that the models may have changed: the screens of the old window that list them apart from the cache,
+// the model pickers of the new-project dialog, the workspace and the task dialog, and the scheduled tasks, which warn
+// when the model of a task is turned off or missing, list them again, until they move to Vue.
+function listModelsAgain(): void {
+  fetchModels({ refresh: true }).catch(() => {});
 }

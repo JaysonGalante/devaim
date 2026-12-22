@@ -41,7 +41,7 @@ export const scenario: ReviewScenario = {
         ];
         if (rows.join('|') !== expectedRows.join('|')) throw new Error(`The skills are ${rows.join('; ')}.`);
         await findTypeCard(devaim.page, 'DRI project').getByText('No skill yet.').waitFor();
-        await capture('1-default-skills', devaim.page.locator('.settings-section'));
+        await capture('1-default-skills', devaim.page.locator('.settings-section:visible'));
       },
     },
     {
@@ -61,7 +61,7 @@ export const scenario: ReviewScenario = {
         await row.getByText('GitHub: acme/skills, default branch, skills/bug-triage').waitFor();
         await row.getByText('Commit 0a1b2c3, checked just now').waitFor();
         await row.getByText('Found', { exact: true }).waitFor();
-        await capture('2-github-skill-added', devaim.page.locator('.settings-section .card').first());
+        await capture('2-github-skill-added', devaim.page.locator('.settings-section:visible .card').first());
       },
     },
     {
@@ -223,7 +223,7 @@ async function openSkills(devaim: DevaimSession): Promise<void> {
 }
 
 function findTypeCard(page: Page, typeLabel: string) {
-  return page.locator('.settings-section .card').filter({ has: page.getByRole('heading', { name: typeLabel, exact: true }) });
+  return page.locator('.settings-section:visible .card').filter({ has: page.getByRole('heading', { name: typeLabel, exact: true }) });
 }
 
 function findSkillRow(page: Page, typeLabel: string, skillName: string) {

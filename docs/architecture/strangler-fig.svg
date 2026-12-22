@@ -36,7 +36,7 @@
 
   <!-- Title -->
   <text x="40" y="54" class="title">devaim window: a strangler fig migration to Vue 3</text>
-  <text x="40" y="84" class="subtitle">Vue screens grow inside the old window as islands, until the old window can be cut away · issue #133, 20 Dec 2026</text>
+  <text x="40" y="84" class="subtitle">Vue screens grow inside the old window as islands, until the old window can be cut away · issue #133, 22 Dec 2026</text>
 
   <!-- Legend -->
   <g transform="translate(1196, 34)">
@@ -57,7 +57,7 @@
   <text x="80" y="200" class="note">Hand-built DOM: dom.ts and the build…() helpers</text>
 
   <rect x="80" y="214" width="610" height="34" rx="6" class="old-tile"/>
-  <text x="385" y="236" class="tile" text-anchor="middle">App shell: sidebar, project list, tabs</text>
+  <text x="385" y="236" class="tile" text-anchor="middle">App shell: sidebar, project list, tabs, notifications and Help</text>
 
   <g>
     <rect x="80" y="258" width="112" height="34" rx="6" class="old-tile"/><text x="136" y="280" class="tile" text-anchor="middle">Projects</text>
@@ -68,26 +68,24 @@
   </g>
 
   <!-- Settings -->
-  <rect x="80" y="304" width="610" height="230" rx="8" fill="#FBFAF7" stroke="#B9B2A6" stroke-width="1.2"/>
+  <rect x="80" y="304" width="610" height="230" rx="8" class="vue"/>
   <text x="96" y="328" class="h-sm">Settings</text>
+  <text x="96" y="346" class="label">One Vue island, drawn in place of the old view: its frame and its 13 sections</text>
   <g>
-    <rect x="96" y="340" width="186" height="32" rx="6" class="old-tile"/><text x="189" y="361" class="tile" text-anchor="middle">Connectors</text>
-    <rect x="292" y="340" width="186" height="32" rx="6" class="old-tile"/><text x="385" y="361" class="tile" text-anchor="middle">Model providers</text>
-    <rect x="488" y="340" width="186" height="32" rx="6" class="old-tile"/><text x="581" y="361" class="tile" text-anchor="middle">Skills</text>
-    <rect x="96" y="380" width="186" height="32" rx="6" class="old-tile"/><text x="189" y="401" class="tile" text-anchor="middle">Repository</text>
-    <rect x="292" y="380" width="186" height="32" rx="6" class="old-tile"/><text x="385" y="401" class="tile" text-anchor="middle">Local models</text>
-    <rect x="488" y="380" width="186" height="32" rx="6" class="old-tile"/><text x="581" y="401" class="tile" text-anchor="middle">Memories</text>
-  </g>
-  <g>
-    <rect x="96" y="440" width="138" height="34" rx="6" class="vue-tile"/><text x="165" y="462" class="vue-text" text-anchor="middle">Appearance</text>
-    <rect x="242" y="440" width="138" height="34" rx="6" class="vue-tile"/><text x="311" y="462" class="vue-text" text-anchor="middle">Notifications</text>
-    <rect x="388" y="440" width="138" height="34" rx="6" class="vue-tile"/><text x="457" y="462" class="vue-text" text-anchor="middle">History</text>
-    <rect x="534" y="440" width="140" height="34" rx="6" class="vue-tile"/><text x="604" y="462" class="vue-text" text-anchor="middle">Import</text>
-    <rect x="96" y="482" width="186" height="34" rx="6" class="vue-tile"/><text x="189" y="504" class="vue-text" text-anchor="middle">Language and agents</text>
+    <rect x="96" y="356" width="138" height="34" rx="6" class="vue-tile"/><text x="165" y="378" class="vue-text" text-anchor="middle">Accounts</text>
+    <rect x="242" y="356" width="138" height="34" rx="6" class="vue-tile"/><text x="311" y="378" class="vue-text" text-anchor="middle">Model providers</text>
+    <rect x="388" y="356" width="138" height="34" rx="6" class="vue-tile"/><text x="457" y="378" class="vue-text" text-anchor="middle">Local models</text>
+    <rect x="534" y="356" width="138" height="34" rx="6" class="vue-tile"/><text x="603" y="378" class="vue-text" text-anchor="middle">Connectors</text>
+    <rect x="96" y="398" width="138" height="34" rx="6" class="vue-tile"/><text x="165" y="420" class="vue-text" text-anchor="middle">Memories</text>
+    <rect x="242" y="398" width="138" height="34" rx="6" class="vue-tile"/><text x="311" y="420" class="vue-text" text-anchor="middle">History</text>
+    <rect x="388" y="398" width="138" height="34" rx="6" class="vue-tile"/><text x="457" y="420" class="vue-text" text-anchor="middle">Skills</text>
+    <rect x="534" y="398" width="138" height="34" rx="6" class="vue-tile"/><text x="603" y="420" class="vue-text" text-anchor="middle">Notifications</text>
+    <rect x="96" y="440" width="186" height="34" rx="6" class="vue-tile"/><text x="189" y="462" class="vue-text" text-anchor="middle">Language and agents</text>
+    <rect x="292" y="440" width="186" height="34" rx="6" class="vue-tile"/><text x="385" y="462" class="vue-text" text-anchor="middle">Appearance</text>
+    <rect x="488" y="440" width="186" height="34" rx="6" class="vue-tile"/><text x="581" y="462" class="vue-text" text-anchor="middle">Repositories</text>
+    <rect x="96" y="482" width="186" height="34" rx="6" class="vue-tile"/><text x="189" y="504" class="vue-text" text-anchor="middle">Import</text>
     <rect x="292" y="482" width="186" height="34" rx="6" class="vue-tile"/><text x="385" y="504" class="vue-text" text-anchor="middle">About</text>
-    <rect x="488" y="482" width="186" height="34" rx="6" class="vue-tile"/><text x="581" y="504" class="vue-text" text-anchor="middle">Accounts</text>
   </g>
-  <text x="96" y="432" class="label">Vue islands, drawn in place of the old sections</text>
 
   <!-- Vue app -->
   <rect x="750" y="150" width="390" height="400" rx="12" class="vue"/>
@@ -100,7 +98,7 @@
     <text x="786" y="260" class="note">Vue Router · Pinia · TanStack Query</text>
     <rect x="770" y="282" width="350" height="56" rx="8" fill="#FFFFFF" stroke="#2E9D6E"/>
     <text x="786" y="306" class="tile" font-weight="600">shared/ui</text>
-    <text x="786" y="326" class="note">31 tested Base* components on the design tokens</text>
+    <text x="786" y="326" class="note">Tested Base* components on the design tokens</text>
     <rect x="770" y="348" width="350" height="56" rx="8" fill="#FFFFFF" stroke="#2E9D6E"/>
     <text x="786" y="372" class="tile" font-weight="600">shared/widgets</text>
     <text x="786" y="392" class="note">Terminal, Markdown view and Markdown editor</text>
@@ -183,7 +181,7 @@
     <circle cx="1140" cy="800" r="13" fill="#FFFFFF" stroke="#2E9D6E" stroke-width="4"/>
     <text x="1140" y="836" class="tile" font-weight="600">Step 4 · in progress</text>
     <text x="1140" y="856" class="note">Screens become islands, then the shell</text>
-    <text x="1140" y="876" class="note">7 Settings sections done</text>
+    <text x="1140" y="876" class="note">Settings done, then the other screens</text>
 
     <circle cx="1480" cy="800" r="13" fill="#FFFFFF" stroke="#A39A8C" stroke-width="3"/>
     <text x="1480" y="836" class="tile" font-weight="600">Step 5</text>

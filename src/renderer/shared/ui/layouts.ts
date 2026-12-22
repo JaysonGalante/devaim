@@ -12,6 +12,12 @@ export interface TitleHandle {
   focusTitle(): void;
 }
 
+// The template ref of BaseSectionedLayout: gives the focus to the name of a section in the navigation, such as when a
+// link of another section shows it.
+export interface SectionedLayoutHandle {
+  focusSection(sectionId: string): void;
+}
+
 // How a tab or a section shows: isFocusKept when the keyboard selected its tab, which keeps the focus.
 export interface ShowOptions {
   readonly isFocusKept: boolean;

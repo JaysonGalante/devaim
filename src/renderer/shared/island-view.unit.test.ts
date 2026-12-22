@@ -1,0 +1,143 @@
+import { userEvent } from '@testing-library/user-event';
+import { within } from '@testing-library/vue';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { type PropType, defineComponent, h, nextTick, ref } from 'vue';
+import type { ViewShow } from '#renderer/app/islands.ts';
+import { createScreenApp } from '#test-support/screen-app.ts';
+import { createIslandView } from './island-view.ts';
+import { connectIslands } from './window-data.ts';
+
+const STORAGE_KEY = 'demoSection';
+// What the view got on each draw.
+const draws: Array<{ section: string | null; lastShow: ViewShow }> = [];
+
+// A view that shows the section the shell gives, and a count of clicks that it keeps. Its other button picks About.
+const DemoView = defineComponent({
+  props: {
+    title: { type: String, required: true },
+    section: { type: null as unknown as PropType<string | null>, required: true },
+    lastShow: { type: Object as PropType<ViewShow>, required: true },
+  },
+  emits: { 'update:section': (sectionId: string) => typeof sectionId === 'string' },
+  setup(props, { emit }) {
+    const clicks = ref(0);
+    return () => {
+      draws.push({ section: props.section, lastShow: props.lastShow });
+      return h('section', [
+        `${props.title}: ${props.section ?? 'first'}`,
+        h('button', { type: 'button', onClick: () => clicks.value++ }, `Clicked ${String(clicks.value)}`),
+        h('button', { type: 'button', onClick: () => emit('update:section', 'about') }, 'About'),
+      ]);
+    };
+  },
+});
+
+beforeEach(() => {
+  localStorage.clear();
+  draws.length = 0;
+});
+
+afterEach(() => {
+  localStorage.clear();
+});
+
+function createView() {
+  const { islands } = createScreenApp();
+  const mount = vi.fn(islands.mount);
+  connectIslands(mount as typeof islands.mount);
+  const view = createIslandView(DemoView, { storageKey: STORAGE_KEY, props: (state) => ({ ...state, title: 'Demo' }) });
+  document.body.append(view.element);
+  onTestFinished(() => {
+    view.element.remove();
+  });
+  return { view, mount };
+}
+
+describe('createIslandView', () => {
+  it('is hidden, and draws nothing, until the shell shows it', async () => {
+    const { view, mount } = createView();
+
+    await nextTick();
+
+    expect({ isHidden: view.element.hidden, mounts: mount.mock.calls.length, text: view.element.textContent }).toEqual({
+      isHidden: true,
+      mounts: 0,
+      text: '',
+    });
+  });
+
+  it.each([
+    { label: 'no section when none is stored', stored: null, shown: undefined, text: 'Demo: first', kept: null },
+    { label: 'the section stored', stored: 'history', shown: undefined, text: 'Demo: history', kept: 'history' },
+    { label: 'the section the shell asks for, which it stores', stored: 'history', shown: 'skills', text: 'Demo: skills', kept: 'skills' },
+  ])('shows the view in its element, with $label', async ({ stored, shown, text, kept }) => {
+    if (stored !== null) localStorage.setItem(STORAGE_KEY, stored);
+    const { view } = createView();
+
+    view.show(shown);
+    await nextTick();
+
+    expect({
+      isHidden: view.element.hidden,
+      text: view.element.querySelector('section')?.firstChild?.textContent,
+      kept: localStorage.getItem(STORAGE_KEY),
+    }).toEqual({ isHidden: false, text, kept });
+  });
+
+  it('gives the view the section the user picked in it, and stores it for the next time devaim opens', async () => {
+    const { view } = createView();
+    view.show('history');
+    await nextTick();
+
+    await userEvent.click(within(view.element).getByRole('button', { name: 'About' }));
+    view.hide();
+    view.show();
+    await nextTick();
+
+    expect({ text: view.element.querySelector('section')?.firstChild?.textContent, kept: localStorage.getItem(STORAGE_KEY) }).toEqual({
+      text: 'Demo: about',
+      kept: 'about',
+    });
+  });
+
+  it('keeps the view mounted, with its state, while it is hidden', async () => {
+    const { view, mount } = createView();
+    view.show();
+    await nextTick();
+    await userEvent.click(within(view.element).getByRole('button', { name: 'Clicked 0' }));
+
+    view.hide();
+    await nextTick();
+    const isHidden = view.element.hidden;
+    view.show();
+    await nextTick();
+
+    expect({ isHidden, mounts: mount.mock.calls.length, count: within(view.element).getAllByRole('button')[0]?.textContent }).toEqual({
+      isHidden: true,
+      mounts: 1,
+      count: 'Clicked 1',
+    });
+  });
+
+  it('gives a new lastShow each time it shows, with the focus asked for this time only, and the same one when the user picks a section', async () => {
+    const { view } = createView();
+    view.show('history', { isNavigationFocused: true });
+    await nextTick();
+    view.show('history');
+    await nextTick();
+    view.show();
+    await nextTick();
+    await userEvent.click(within(view.element).getByRole('button', { name: 'About' }));
+    await nextTick();
+
+    const shows = draws.map(({ lastShow }) => lastShow);
+
+    expect(draws).toEqual([
+      { section: 'history', lastShow: { isNavigationFocused: true } },
+      { section: 'history', lastShow: { isNavigationFocused: false } },
+      { section: 'history', lastShow: { isNavigationFocused: false } },
+      { section: 'about', lastShow: { isNavigationFocused: false } },
+    ]);
+    expect({ isNewOnShow: shows[1] !== shows[2], isSameOnPick: shows[2] === shows[3] }).toEqual({ isNewOnShow: true, isSameOnPick: true });
+  });
+});

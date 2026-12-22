@@ -138,7 +138,7 @@ export const scenario: ReviewScenario = {
         await devaim.page.getByRole('button', { name: 'Settings', exact: true }).click();
         await devaim.page.getByRole('navigation', { name: 'Settings sections' }).getByRole('button', { name: 'Notifications' }).click();
         await devaim.page.getByRole('switch', { name: 'Errors' }).click();
-        await capture('3-notification-settings', devaim.page.locator('.settings-section'));
+        await capture('3-notification-settings', devaim.page.locator('.settings-section:visible'));
         const countBefore = await countStoredNotifications(devaim);
         writeDevaimFile(devaim, 'agent-event.json', {
           type: 'error',

@@ -22,7 +22,7 @@ export const scenario: ReviewScenario = {
       async run({ devaim, capture }) {
         await openLocalModels(devaim);
         await assertLabelContrast(devaim, 'at rest');
-        await capture('1-download-at-rest', devaim.page.locator('.settings-section .card').filter({ hasText: 'Download a model' }));
+        await capture('1-download-at-rest', devaim.page.locator('.settings-section:visible .card').filter({ hasText: 'Download a model' }));
       },
     },
     {
@@ -36,7 +36,10 @@ export const scenario: ReviewScenario = {
         const hoverBackground = (await readColors(findDownloadButton(devaim))).background;
         if (hoverBackground === restBackground) throw new Error('The blue does not change on hover.');
         await assertLabelContrast(devaim, 'on hover');
-        await capture('2-download-on-hover', devaim.page.locator('.settings-section .card').filter({ hasText: 'Download a model' }));
+        await capture(
+          '2-download-on-hover',
+          devaim.page.locator('.settings-section:visible .card').filter({ hasText: 'Download a model' }),
+        );
       },
     },
     {

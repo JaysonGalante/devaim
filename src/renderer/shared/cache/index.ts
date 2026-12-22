@@ -1,1 +1,1 @@
-export { isSame, markStale, runChange, watchData, watchEachData, write } from './cache.ts';
+export { isSame, markForNextShow, markStale, runChange, watchData, watchEachData, write } from './cache.ts';

@@ -1,6 +1,6 @@
 import { QueryClient, type QueryKey, useQuery } from '@tanstack/vue-query';
 import { describe, expect, it, vi } from 'vitest';
-import { effectScope } from 'vue';
+import { effectScope, nextTick } from 'vue';
 import { assignedIssuesQuery } from '#renderer/issues/index.ts';
 import { foldersQuery, projectsQuery } from '#renderer/projects/index.ts';
 import { connectSettings } from '#renderer/settings/application/queries.ts';
@@ -434,6 +434,10 @@ const SCREENS = {
     show: (agents, queryClient) => showScreen(useQuery(ollamaStatusQuery(agents), queryClient)),
   },
   mcpServers: { method: 'listMcpServers', show: (agents, queryClient) => showScreen(useQuery(mcpServersQuery(agents), queryClient)) },
+  recommendedConnectors: {
+    method: 'listRecommendedConnectors',
+    show: (agents, queryClient) => showScreen(useQuery(recommendedConnectorsQuery(agents), queryClient)),
+  },
   sessions: { method: 'listSessionHistory', show: (agents, queryClient) => showScreen(useQuery(sessionHistoryQuery(agents), queryClient)) },
 } satisfies Record<string, { method: keyof InvokeApi; show(agents: Gateway, queryClient: QueryClient): Screen }>;
 
@@ -969,6 +973,38 @@ describe('the agents data that the settings, the accounts and the projects decid
     },
   );
 
+  const changeRepository = (queryClient: QueryClient) => {
+    writeSettings(queryClient, { ...settings, repoPath: '/repositories/other' });
+  };
+  const addProject = (queryClient: QueryClient) => {
+    queryClient.setQueryData(projectsQuery(createFakeDevaim()).queryKey, [...projects, generateProject()]);
+  };
+  it.each([
+    { data: 'the MCP servers', screen: SCREENS.mcpServers, change: 'the repository changes', run: changeRepository },
+    { data: 'the recommended connectors', screen: SCREENS.recommendedConnectors, change: 'the repository changes', run: changeRepository },
+    { data: 'the history', screen: SCREENS.sessions, change: 'the repository changes', run: changeRepository },
+    { data: 'the history', screen: SCREENS.sessions, change: 'a project is added', run: addProject },
+  ])('has the section of Settings that shows $data, mounted while hidden, read nothing when $change', async ({ screen, run }) => {
+    const { devaim, queryClient } = setUpAgents({ [screen.method]: () => Promise.resolve([]) });
+    writeSettings(queryClient, settings);
+    queryClient.setQueryData(projectsQuery(devaim).queryKey, projects);
+    const disconnect = connectAgents({ queryClient, settings: devaim, projects: devaim });
+    const scope = effectScope();
+    const shown = scope.run(() => screen.show(devaim, queryClient));
+    try {
+      await vi.waitUntil(() => shown?.isShown());
+
+      run(queryClient);
+      // Vue Query starts the read of a mark on the next tick.
+      await nextTick();
+
+      expect({ reads: devaim[screen.method].mock.calls.length, isFetching: queryClient.isFetching() }).toEqual({ reads: 1, isFetching: 0 });
+    } finally {
+      scope.stop();
+      disconnect();
+    }
+  });
+
   it('marks stale what settingsUpdated changes, as for a change of the window', () => {
     const { devaim, queryClient, keys, disconnect } = setUpWatcher();
     const stopSettings = connectSettings({ queryClient, settings: devaim });
@@ -988,9 +1024,11 @@ describe('the agents data that the settings, the accounts and the projects decid
 
     writeSettings(queryClient, settings);
     disconnect();
-    writeSettings(queryClient, { ...settings, areFreeModelsEnabled: true });
+    writeSettings(queryClient, { ...settings, areFreeModelsEnabled: true, repoPath: '/repositories/other' });
     queryClient.setQueryData(accountsQuery(devaim).queryKey, { ...accounts, claudeCode: { isInstalled: false, isLoggedIn: false } });
-    queryClient.setQueryData(projectsQuery(devaim).queryKey, [{ ...first, disabledConnectors: ['github'] }]);
+    queryClient.setQueryData(projectsQuery(devaim).queryKey, [
+      { ...first, disabledConnectors: ['github'], issue: { ...first.issue, title: 'Another title' } },
+    ]);
 
     expect(keys.listStale()).toEqual([]);
   });
