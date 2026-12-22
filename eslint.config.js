@@ -152,6 +152,7 @@ export default tseslint.config(
   {
     ignores: [
       'out/**',
+      '.histoire/**',
       'release/**',
       'node_modules/**',
       '.agents/**',
@@ -282,6 +283,15 @@ export default tseslint.config(
     files: ['src/renderer/shared/ui/**/*.vue'],
     rules: {
       'vue/enforce-style-attribute': 'off',
+    },
+  },
+
+  // The stories of the design-system explorer: notes for developers, in English like the technical docs, whose titles
+  // and sample texts are words. They draw the components of shared/ui, as a screen would.
+  {
+    files: ['src/renderer/shared/ui/**/*.story.vue'],
+    rules: {
+      'vue/no-bare-strings-in-template': 'off',
     },
   },
 

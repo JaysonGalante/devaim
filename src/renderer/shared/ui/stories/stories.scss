@@ -1,0 +1,52 @@
+// The window follows the system theme. In the explorer, its theme switch chooses instead: it puts the dark class on
+// the preview, which then takes the palette of themes.scss for that theme.
+@use 'sass:map';
+@use '../themes.scss' as themes;
+
+:root:not(.dark) {
+  color-scheme: light;
+
+  @include themes.palette(map.merge(themes.$dark, themes.$light));
+}
+
+.dark {
+  color-scheme: dark;
+
+  @include themes.palette(themes.$dark);
+}
+
+// The preview mounts the story in #app, which styles.scss lays out as the shell of the window: a story takes it whole.
+#app {
+  display: block;
+  height: auto;
+  overflow: visible;
+}
+
+// The canvas around each story, in the colors of the window.
+.story-canvas {
+  min-height: 100vh;
+  padding: var(--space-4);
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: var(--font-size-md);
+}
+
+// The layout of the stories that show several components side by side.
+.story-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.story-stack {
+  display: grid;
+  gap: var(--space-3);
+}
+
+// The stories of the layouts that fill their container.
+.story-panes {
+  display: flex;
+  height: calc(100vh - 2 * var(--space-4));
+}

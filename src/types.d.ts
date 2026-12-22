@@ -1,3 +1,6 @@
+// Story, Variant and the Hst* controls that Histoire registers for the *.story.vue files of shared/ui.
+/// <reference types="@histoire/plugin-vue/components" />
+
 declare module 'turndown-plugin-gfm' {
   import type TurndownService from 'turndown';
 

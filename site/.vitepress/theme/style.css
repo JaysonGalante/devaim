@@ -445,3 +445,14 @@
   object-fit: cover;
   object-position: top left;
 }
+
+/* The page of the design-system explorer: no sidebar, and the explorer as wide as the window. */
+.design-system-page {
+  padding: 24px 32px;
+}
+
+.design-system-page h1 {
+  margin-bottom: 16px;
+  font-size: 28px;
+  font-weight: 600;
+}

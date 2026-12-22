@@ -158,6 +158,14 @@ write(
     `\n# ${SITE_TEXTS.en.comingSoon}\n\n<ComingSoon />\n`,
 );
 
+// The design-system explorer: the Histoire build of the stories of shared/ui, which the Pages workflow adds under
+// explorer/. The page holds it full width, under its title.
+write(
+  'design-system.md',
+  frontmatter({ title: 'Design system explorer', editLink: false, layout: 'page' }) +
+    `\n<div class="design-system-page">\n\n# Design system explorer\n\n<DesignSystemExplorer />\n\n</div>\n`,
+);
+
 // Coming soon: the phases of the roadmap, with their issues as GitHub has them now.
 const phases = parseRoadmap(read(ROADMAP), ['Next', 'Later']);
 const numbers = [...new Set(phases.flatMap((phase) => phase.rows.flatMap((row) => row.issues)))];

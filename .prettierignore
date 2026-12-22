@@ -6,3 +6,4 @@ site/.content
 site/.generated
 site/.vitepress/cache
 site/.vitepress/dist
+.histoire
