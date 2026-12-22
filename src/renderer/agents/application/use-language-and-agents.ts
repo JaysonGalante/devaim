@@ -1,14 +1,12 @@
-import { useQuery } from '@tanstack/vue-query';
-import { type Ref, type WritableComputedRef, computed, inject } from 'vue';
+import { type Ref, type WritableComputedRef, computed } from 'vue';
 import { type SentComparisons, useSettingsForm } from '#renderer/settings/index.ts';
 import { useLanguage } from '#renderer/shared/i18n/index.ts';
 import type { ModelList, SettingsChanges } from '#shared/contract';
 import { describeError } from '#shared/errors.ts';
 import type { Language } from '#shared/i18n/languages.ts';
 import { type Text, text } from '#shared/i18n/text.ts';
-import { type ModelSelection, NO_MODELS, describeModelChoices } from '../domain/model-choices.ts';
-import { AGENT_GATEWAY } from './ports.ts';
-import { modelsQuery } from './queries.ts';
+import { type ModelSelection, describeModelChoices } from '../domain/model-choices.ts';
+import { useModelList } from './use-model-list.ts';
 
 // What the form of Settings → Language and agents shows: the language of the app, the language of the agents, the
 // default model with its effort, and whether new projects start in auto mode.
@@ -36,11 +34,8 @@ export interface LanguageAndAgents {
 // changes it, and keeps the user's choice until it is saved. A save sends the five values the form shows; once it
 // succeeds, the fields it saved follow the settings again, and a new language of the app reloads the window.
 export function useLanguageAndAgents(): LanguageAndAgents {
-  const agents = inject(AGENT_GATEWAY);
-  if (!agents) throw new Error('The agents gateway is not provided: createRendererApp() provides it.');
   const windowLanguage = useLanguage();
-  const { data: models } = useQuery(modelsQuery(agents));
-  const modelList = computed(() => models.value ?? NO_MODELS);
+  const modelList = useModelList();
   const { field, lastSave, save } = useSettingsForm<LanguageAndAgentsForm>({
     // The language of the app is the one of the window: a new one reloads it.
     read: (settings) => ({
