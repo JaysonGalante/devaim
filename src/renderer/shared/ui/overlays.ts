@@ -10,3 +10,9 @@ export interface MenuItem<Id extends string> {
   readonly label: Text | string;
   readonly isDanger?: boolean;
 }
+
+// The template ref of BasePopover: closes its panel and gives the focus back to its button, such as once the user chose
+// what the panel offers. It does nothing once the panel is closed: the user may be elsewhere.
+export interface PopoverHandle {
+  close(): void;
+}
