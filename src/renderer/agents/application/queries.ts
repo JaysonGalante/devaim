@@ -164,9 +164,10 @@ export async function readModelProvidersAgain(queryClient: QueryClient): Promise
 }
 
 // The models the main process keeps, which a change of another context can list again, such as starting an agent whose
-// model is missing from them.
-export async function markModelsStale(queryClient: QueryClient): Promise<void> {
-  await markStale(queryClient, [MODELS_KEY]);
+// model is missing from them. A screen showing them reads them again at once, but the change does not wait for it:
+// OpenCode can take seconds to list them, and neither an agent nor a run depends on what that screen shows.
+export function markModelsStale(queryClient: QueryClient): void {
+  void markStale(queryClient, [MODELS_KEY]);
 }
 
 // The MCP servers, the recommended connectors added, and the connectors of every project, which a change of another
@@ -431,7 +432,10 @@ export async function startTerminal(
   request: TerminalStartRequest,
 ): Promise<TerminalStartResult> {
   if (!isAgentTerminal(request.kind)) return terminals.startTerminal(request);
-  const markAgentData = () => Promise.all([markSessionHistoryStale(queryClient), markModelsStale(queryClient)]);
+  const markAgentData = () => {
+    markModelsStale(queryClient);
+    return markSessionHistoryStale(queryClient);
+  };
   const result = await runChange(() => terminals.startTerminal(request), markAgentData);
   await markAgentData();
   return result;

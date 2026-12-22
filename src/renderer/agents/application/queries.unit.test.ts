@@ -8,6 +8,7 @@ import { accountsQuery, markSettingsStale, settingsQuery, writeSettings } from '
 import {
   INVOKE_METHODS,
   type InvokeApi,
+  type ModelList,
   type Project,
   type SessionSummary,
   type Settings,
@@ -18,6 +19,7 @@ import { rawText } from '#shared/i18n/text.ts';
 import { answerWhenTold } from '#test-support/answers.ts';
 import { type FakeDevaim, createFakeDevaim } from '#test-support/fake-devaim.ts';
 import { generateMcpServer, generateRecommendedConnectors } from '#test-support/generators/connectors.ts';
+import { generateModelList } from '#test-support/generators/model-list.ts';
 import { generateClaudeSubscription } from '#test-support/generators/model-providers.ts';
 import { generateProject } from '#test-support/generators/project.ts';
 import { generateSessionSummary } from '#test-support/generators/session-summary.ts';
@@ -545,7 +547,14 @@ describe('the changes of the agents that fail', () => {
 describe('the agents data that a change of another context changes', () => {
   it.each([
     { data: 'the history', mark: markSessionHistoryStale, stale: ['sessions'] },
-    { data: 'the models', mark: markModelsStale, stale: ['models'] },
+    {
+      data: 'the models',
+      mark: (queryClient: QueryClient) => {
+        markModelsStale(queryClient);
+        return Promise.resolve();
+      },
+      stale: ['models'],
+    },
     { data: 'the reviews of every project', mark: markReviewsStale, stale: ['projectTwoReviews', 'reviews'] },
     {
       data: 'the connectors',
@@ -1091,21 +1100,18 @@ describe('starting a terminal', () => {
   it.each([
     { start: 'succeeds', call: () => Promise.resolve(startedTerminal) },
     { start: 'fails', call: () => Promise.reject(new Error('No model can be used')) },
-  ])('has a screen showing the models read them again before starting an agent $start', async ({ call }) => {
-    const listModels = vi
-      .fn()
-      .mockResolvedValueOnce({ read: 'first' })
-      .mockImplementationOnce(answerLater({ read: 'second' }));
+  ])('has a screen showing the models read them again, without waiting for them, when starting an agent $start', async ({ call }) => {
+    const { call: listModels, answers } = answerWhenTold<[boolean], ModelList>();
     const { devaim, queryClient, data } = setUpTerminals({ startTerminal: call, listModels });
     const screen = effectScope();
     const shown = screen.run(() => useQuery(modelsQuery(devaim), queryClient));
     try {
+      answers[0]?.resolve(generateModelList());
       await vi.waitUntil(() => shown?.isSuccess.value);
 
       await startTerminal(data, requestTerminal('agent')).catch(() => null);
 
-      expect(listModels).toHaveBeenCalledTimes(2);
-      expect(shown?.data.value).toEqual({ read: 'second' });
+      expect({ reads: listModels.mock.calls.length, isReading: shown?.isFetching.value }).toEqual({ reads: 2, isReading: true });
     } finally {
       screen.stop();
     }

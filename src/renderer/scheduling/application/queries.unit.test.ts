@@ -3,9 +3,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { effectScope } from 'vue';
 import { modelsQuery, reviewsQuery, sessionHistoryQuery } from '#renderer/agents/index.ts';
 import { projectsQuery } from '#renderer/projects/index.ts';
-import { INVOKE_METHODS, type InvokeApi, type SessionSummary, type TaskView } from '#shared/contract';
+import { INVOKE_METHODS, type InvokeApi, type ModelList, type SessionSummary, type TaskView } from '#shared/contract';
 import { answerWhenTold } from '#test-support/answers.ts';
 import { type FakeDevaim, createFakeDevaim } from '#test-support/fake-devaim.ts';
+import { generateModelList } from '#test-support/generators/model-list.ts';
 import { generateScheduledTask } from '#test-support/generators/scheduled-task.ts';
 import { recordMarksOutside } from '#test-support/marks.ts';
 import {
@@ -179,8 +180,9 @@ const SCREENS = {
   models: { method: 'listModels', options: (devaim: FakeDevaim) => modelsQuery(devaim) },
   sessions: { method: 'listSessionHistory', options: (devaim: FakeDevaim) => sessionHistoryQuery(devaim) },
 } as const;
-// Only the History reads the history, each time it is shown: a change marks it stale without reading it.
-const isReadAgain = (name: keyof typeof SCREENS) => name !== 'sessions';
+// Only the History reads the history, each time it is shown: a change marks it stale without reading it. A change does
+// not wait for the models.
+const isReadAgain = (name: keyof typeof SCREENS) => name !== 'sessions' && name !== 'models';
 
 describe('the changes of the scheduled tasks', () => {
   it.each(CHANGES)(
@@ -272,7 +274,27 @@ describe('the changes of the scheduled tasks', () => {
   );
 });
 
-describe('the history of the sessions, which a run marks stale', () => {
+describe('the models and the history of the sessions, which a run marks stale', () => {
+  it.each([
+    { ends: 'ends', call: () => Promise.resolve(undefined) },
+    { ends: 'fails', call: () => Promise.reject(new Error('Task refused')) },
+  ])('runTask has a screen showing the models read them again, without waiting for them, when it $ends', async ({ call }) => {
+    const { call: listModels, answers } = answerWhenTold<[boolean], ModelList>();
+    const { devaim, queryClient, data } = setUpScheduling({ runTask: call, listModels });
+    const screen = effectScope();
+    const shown = screen.run(() => useQuery(modelsQuery(devaim), queryClient));
+    try {
+      answers[0]?.resolve(generateModelList());
+      await vi.waitUntil(() => shown?.isSuccess.value);
+
+      await run(data).catch(() => null);
+
+      expect({ reads: listModels.mock.calls.length, isReading: shown?.isFetching.value }).toEqual({ reads: 2, isReading: true });
+    } finally {
+      screen.stop();
+    }
+  });
+
   it.each([
     { ends: 'ends', call: () => Promise.resolve(undefined) },
     { ends: 'fails', call: () => Promise.reject(new Error('Task refused')) },

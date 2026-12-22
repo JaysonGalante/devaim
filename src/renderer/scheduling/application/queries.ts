@@ -59,7 +59,7 @@ export function connectScheduling({ queryClient, scheduling }: SchedulingData): 
     if (lastRun.status === 'missed') return;
     const hasEnded = before?.lastRun?.status === 'running';
     if (!before || hasEnded || lastRun.status === 'running') void markSessionHistoryStale(queryClient);
-    if (!hasEnded) void markModelsStale(queryClient);
+    if (!hasEnded) markModelsStale(queryClient);
   });
 }
 
@@ -123,5 +123,6 @@ function writeTask(queryClient: QueryClient, task: TaskView): TaskView {
 }
 
 async function markRunStale(queryClient: QueryClient, taskId: string): Promise<void> {
-  await Promise.all([markStale(queryClient, [buildLogKey(taskId)]), markSessionHistoryStale(queryClient), markModelsStale(queryClient)]);
+  markModelsStale(queryClient);
+  await Promise.all([markStale(queryClient, [buildLogKey(taskId)]), markSessionHistoryStale(queryClient)]);
 }
