@@ -19,6 +19,7 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 - devaim reads every comment of a Trello card, not only the latest 100.
 - **Refresh from source** renames the project when its issue or card was renamed. The sidebar, the workspace heading, the notifications and the agent's brief take the new title. The branch and the folder keep their names.
 - In **Settings → History**, when a session cannot be deleted, the sessions stay listed and the reason shows above them. The error used to replace the list until you refreshed it.
+- **Settings → Accounts**, **Model providers**, **Connectors** and **Repositories** now keep what you typed when you leave the section and come back. **Accounts**, **Model providers** and **Connectors** also keep their cards on screen while they refresh. Across **Settings**, most buttons now keep the keyboard focus while their action runs.
 - devaim's own skills (the three fundamentals and `fresh-review`) come with the app and change when it updates. devaim no longer syncs them from GitHub, and **Settings → Skills** shows them as **Comes with devaim**. Skills you add from GitHub keep syncing.
 
 ### Fixed
@@ -37,6 +38,9 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 - In **Settings → Memories**, a memory that cannot be opened or deleted now says why. The editor used to stay as it was, with no message.
 - In **Settings → Memories**, the search finds a memory with no name by the file name that the list shows.
 - In **Settings → Repositories**, **Set as default** and **Remove** no longer empty the form you are filling in.
+- In **Settings → Model providers**, when the Google Cloud project of Vertex AI cannot be saved, the section now says why. It used to fail with no message.
+- In **Settings → Model providers**, when a step of a sign-in fails, the reason now shows above the buttons of the dialog. It used to show under them, with its top edge hidden.
+- In **Settings → Connectors**, when devaim cannot write a change after you closed the Edit form, the section now says why. The message used to go to the closed form, where you could not see it.
 
 ## [0.6.0] - 2026-12-17
 
