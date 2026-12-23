@@ -5,9 +5,9 @@ import { after, describe, it } from 'node:test';
 import type { Locator } from 'playwright';
 import type { MessageKey } from '#shared/i18n/text.ts';
 import { type DevaimSession, answerNextConfirmation, launchDevaim } from './support/launch-devaim.ts';
-import { answerMainProcessCalls } from './support/main-process-calls.ts';
+import { answerMainProcessCalls, countMainProcessCalls, holdMainProcessCalls } from './support/main-process-calls.ts';
 import { createProjectFromAssignedIssue, findSidebarProject, startNewProject } from './support/project-steps.ts';
-import { waitUntil } from './support/wait-until.ts';
+import { waitForFocus, waitUntil } from './support/wait-until.ts';
 
 const BUG = { number: 101, title: 'CSV import ignores the row limit' };
 const FEATURE = { number: 103, title: 'Bulk archive of board cards' };
@@ -52,6 +52,90 @@ describe('Issue and Decisions', () => {
     assert.deepEqual(
       { isNoneShown, isDecisionLeft: await panel.getByText('Use a flag.').isVisible() },
       { isNoneShown: false, isDecisionLeft: false },
+    );
+  });
+
+  it('keep the selected text, the focus and the scroll while the file changes elsewhere', async () => {
+    const devaim = await launchWithProject(FEATURE);
+    const decisions = Array.from({ length: 60 }, (_, index) => `Decision ${index} on [page ${index}](https://example.com/${index}).`);
+    writeFile(devaim, FEATURE, 'decisions.md', `${decisions.join('\n\n')}\n`);
+    const panel = await openTab(devaim, 'Decisions');
+    const link = panel.getByRole('link', { name: 'page 30', exact: true });
+    await link.focus();
+    await panel.getByText('Decision 31 on').selectText();
+    const place = await readPlace(link);
+
+    writeFile(devaim, FEATURE, 'decisions.md', `${decisions.join('\n\n')}\n\nOne more.\n`);
+    await panel.getByText('One more.').waitFor();
+
+    assert.deepEqual(
+      { selected: await readSelection(devaim), isFocused: await waitForFocus(link), place: await readPlace(link) },
+      { selected: 'Decision 31 on page 31.', isFocused: true, place },
+    );
+  });
+
+  it('refresh the issue once at a time, and say in the tab why it failed until a refresh works', async () => {
+    const devaim = await launchWithProject(FEATURE);
+    const panel = await openTab(devaim, 'Issue');
+    await panel.getByRole('heading', { name: FEATURE.title }).waitFor();
+    await answerMainProcessCalls(devaim.app, 'refreshIssue', [{ error: 'gh: Not Found (HTTP 404)' }]);
+    const countRefreshes = await countMainProcessCalls(devaim.app, 'refreshIssue');
+    const release = await holdMainProcessCalls(devaim.app, 'refreshIssue');
+
+    await findRefresh(panel).click();
+    await panel.getByRole('button', { name: 'Refresh from source', disabled: true }).click({ force: true, timeout: 3000 });
+    await release();
+    await panel.getByRole('alert').waitFor();
+    const onceFailed = { refreshes: await countRefreshes(), reason: await panel.getByRole('alert').textContent() };
+    await findRefresh(panel).click();
+    await panel.getByRole('alert').waitFor({ state: 'hidden' });
+
+    assert.deepEqual(
+      {
+        onceFailed,
+        isReasonLeft: await devaim.page.getByText('gh: Not Found').isVisible(),
+        isIssueShown: await panel.getByRole('heading', { name: FEATURE.title }).isVisible(),
+      },
+      {
+        onceFailed: { refreshes: 1, reason: 'gh: Not Found (HTTP 404)' },
+        isReasonLeft: false,
+        isIssueShown: true,
+      },
+    );
+  });
+
+  it('show the new image of the issue once refreshed, even under the name of the old one', async () => {
+    const devaim = await launchWithProject(FEATURE);
+    const panel = await openTab(devaim, 'Issue');
+    writeFile(devaim, FEATURE, 'issue-media/image.svg', buildSquare(120));
+    writeFile(devaim, FEATURE, 'issue.md', '# Two screens\n\n![Screen](issue-media/image.svg)\n');
+    const image = panel.getByRole('img', { name: 'Screen' });
+    await image.waitFor();
+    const before = await readImageHeight(image);
+    await answerMainProcessCalls(devaim.app, 'refreshIssue', [{ value: undefined }]);
+    writeFile(devaim, FEATURE, 'issue-media/image.svg', buildSquare(60));
+
+    await findRefresh(panel).click();
+    await waitUntil(async () => (await readImageHeight(image)) === 60);
+
+    assert.deepEqual({ before, after: await readImageHeight(image) }, { before: 120, after: 60 });
+  });
+
+  it('say why the file cannot be read, and read it again as the tab shows', async () => {
+    const devaim = await launchWithProject(FEATURE);
+    writeFile(devaim, FEATURE, 'decisions.md', '# Decisions\n');
+    await answerMainProcessCalls(devaim.app, 'readDevaimFile', [{ error: 'EACCES: permission denied' }]);
+
+    const panel = await openTab(devaim, 'Decisions');
+    await panel.getByRole('alert').waitFor({ timeout: 3000 });
+    const reason = await panel.getByRole('alert').textContent();
+    await openTab(devaim, 'Issue');
+    await openTab(devaim, 'Decisions');
+    await panel.getByRole('heading', { name: 'Decisions' }).waitFor();
+
+    assert.deepEqual(
+      { reason, isReasonLeft: await panel.getByRole('alert').isVisible() },
+      { reason: 'EACCES: permission denied', isReasonLeft: false },
     );
   });
 });
@@ -326,6 +410,14 @@ function readImageHeight(image: Locator): Promise<number> {
     await element.decode().catch(() => {});
     return element.naturalHeight;
   });
+}
+
+function readPlace(element: Locator): Promise<number> {
+  return element.evaluate((candidate) => Math.round(candidate.getBoundingClientRect().top));
+}
+
+function readSelection({ page }: DevaimSession): Promise<string> {
+  return page.evaluate(() => String(document.getSelection()));
 }
 
 function wait(milliseconds: number): Promise<void> {

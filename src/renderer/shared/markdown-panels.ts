@@ -5,9 +5,8 @@ import { readDevaimFile, writeDevaimFile } from '#renderer/projects/index.ts';
 import { UserFacingError } from '#shared/errors.ts';
 import { type Text, text } from '#shared/i18n/text.ts';
 import { onDevaimFileChanged, watchDevaimFile } from './devaim-file-feed.ts';
-import { type Child, buildButton, buildMutedText, buildToolbar, h, setChildren, setText } from './dom.ts';
+import { buildButton, buildMutedText, buildToolbar, h, setChildren, setText } from './dom.ts';
 import { formatError } from './format.ts';
-import { resolveArticleLocalImages } from './local-images.ts';
 import { renderMarkdown, routeLinksToBrowser } from './markdown.ts';
 import type { Panel } from './panel.ts';
 import { renderText } from './render-text.ts';
@@ -26,24 +25,18 @@ export function createMarkdownFilePanel({
   fileName,
   title,
   emptyText,
-  actions = [],
-  imageRootPath,
-  imageBaseSubpath,
 }: {
   projectId: string;
   fileName: string;
   title: Text | string;
   emptyText: Text | string;
-  actions?: Child[];
-  imageRootPath?: string;
-  imageBaseSubpath?: string;
 }): Panel {
   const article = h('article', { class: 'markdown-body' });
   routeLinksToBrowser(article);
   const element = h(
     'div',
     { class: 'doc-panel' },
-    buildToolbar(title, actions),
+    buildToolbar(title),
     h('div', { class: 'doc-scroll' }, h('div', { class: 'doc-page' }, article)),
   );
   const dispose = watchDevaimFile(projectId, fileName, (content) => {
@@ -52,7 +45,6 @@ export function createMarkdownFilePanel({
       return;
     }
     renderMarkdown(article, content);
-    if (imageRootPath) resolveArticleLocalImages(article, imageRootPath, { baseSubpath: imageBaseSubpath });
   });
   return { element, dispose };
 }

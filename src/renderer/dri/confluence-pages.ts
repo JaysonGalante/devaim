@@ -8,7 +8,8 @@ import {
 import { updateProject } from '#renderer/projects/index.ts';
 import { type Tone, buildButton, buildCard, buildMutedText, buildPill, h, setChildren, setText } from '#renderer/shared/dom.ts';
 import { formatError, formatRelativeTime } from '#renderer/shared/format.ts';
-import { resolveArticleLocalImages, resolveLocalImageUrl } from '#renderer/shared/local-images.ts';
+import { resolveArticleLocalImages } from '#renderer/shared/local-images.ts';
+import { resolveLocalImageUrl } from '#shared/local-media.ts';
 import { createMarkdownEditor } from '#renderer/shared/markdown-panels.ts';
 import { renderMarkdown, routeLinksToBrowser } from '#renderer/shared/markdown.ts';
 import type { Panel } from '#renderer/shared/panel.ts';

@@ -259,6 +259,13 @@
   overflow: hidden;
 }
 
+// What the page will hold, while there is no document: as a paragraph of the Markdown that takes its place.
+.doc-empty {
+  margin: 0 0 var(--space-3);
+  font-size: var(--font-size-lg);
+  line-height: var(--line-height-relaxed);
+}
+
 .review-viewer .markdown-body img {
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
@@ -523,8 +530,10 @@
   min-height: 0;
 }
 
-// Why the files could not be read again, above them. A reason of git can hold several lines, such as a command to copy.
-.changes-panel > .form-error {
+// Why the files or a document could not be read, above them. A reason of git can hold several lines, such as a command to
+// copy.
+.changes-panel > .form-error,
+.doc-panel > .form-error {
   margin: var(--space-2) var(--space-3);
   white-space: pre-wrap;
 }

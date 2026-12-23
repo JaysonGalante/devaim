@@ -30,7 +30,7 @@ import SettingsView from './SettingsView.vue';
 
 Until the shell moves to Vue, at the end of Step 4, a screen moved to Vue shows inside the old window as an **island**: the Vue app draws it with `<Teleport>` into an element the old window gives it. The old window and the Vue screens live side by side, and the old one shrinks one screen per PR, as in the [Strangler Fig](https://martinfowler.com/bliki/StranglerFigApplication.html) pattern: new code grows inside the legacy one through seams, and the code that lets them live together goes once the legacy one is gone.
 
-![The old window hosts the shell and most screens; the Vue app draws the screens already moved, Settings, Help, the notifications, the scheduled tasks, the Git tree and the changes of a project, as islands inside it; both read through the same ports; the preload and the main process are unchanged](../architecture/strangler-fig.svg)
+![The old window hosts the shell, and the Vue app draws the screens already moved as islands inside it. Both read through the same ports.](../architecture/strangler-fig.svg)
 
 The name comes from the [islands architecture](https://jasonformat.com/islands-architecture/), where a page rendered on the server holds regions that the browser turns into small independent apps. Here, there is no server rendering and nothing to hydrate, and the islands are not independent: they are part of the one Vue app, so each gets the gateways, the cache, Pinia, the router, the texts and the error handler that any screen of the app gets.
 
@@ -64,6 +64,10 @@ The name comes from the [islands architecture](https://jasonformat.com/islands-a
 - The workspace of a project mounts a tab the first time the tab shows, with `createIslandPanel()`. It gives the tab the id of the project, and `isShown` when the tab reads only while the user sees it. The tab follows the rest from the cache, such as the branches of the project.
 - An island lives as long as its workspace. The workspace closes when its project is deleted or moved, and unmounts the islands it keeps with `keepIsland()`. Without that, a tab would go on reading a deleted project.
 - The tabs not moved yet stay in memory, as they always have. The editor of the investigation saves as it closes. It could then replace a version of the agent that waits for the choice of the user.
+
+The issue and the decisions of a project are files of its `.devaim` folder, which the agent writes too:
+
+- They are read each time their tab shows (`useDocument()`). `devaimFileChanged` brings what the agent writes, even while the tab is hidden. **Refresh from source** has the main process write the issue again.
 
 ## Hidden islands and fresh data
 
