@@ -1,5 +1,3 @@
-import { FUNCTIONAL_REVIEW_ID } from '#shared/review-report.ts';
-
 const IMAGE_FILE_NAME = /^(.*?)\.(png|jpe?g|gif|webp)$/i;
 const UNSAFE_CHARACTERS = /[^\w.-]+/g;
 const EDGE_PUNCTUATION = /^[.-]+|[.-]+$/g;
@@ -11,7 +9,8 @@ const RIFF_SIGNATURE = [0x52, 0x49, 0x46, 0x46];
 const WEBP_SIGNATURE = [0x57, 0x45, 0x42, 0x50];
 const WEBP_SIGNATURE_OFFSET = 8;
 
-export function buildReportImageName(fileName: string): string | null {
+// The name under which devaim stores an image that the user adds to a document, or null when it is not an image name.
+export function buildImageName(fileName: string): string | null {
   const match = (fileName.split(/[\\/]/).pop() ?? '').match(IMAGE_FILE_NAME);
   if (!match) return null;
   const [, baseName = '', extension = ''] = match;
@@ -19,9 +18,9 @@ export function buildReportImageName(fileName: string): string | null {
   return `${safeBaseName}.${extension.toLowerCase()}`;
 }
 
-export function buildReportImagePath(imageName: string, copyNumber: number): string {
-  const name = copyNumber === 1 ? imageName : imageName.replace(/(\.[a-z]+)$/, `-${copyNumber}$1`);
-  return `${FUNCTIONAL_REVIEW_ID}/${name}`;
+// The second image of the same name is image-2.png, so that neither replaces the other.
+export function numberImageName(imageName: string, copyNumber: number): string {
+  return copyNumber === 1 ? imageName : imageName.replace(/(\.[a-z]+)$/, `-${copyNumber}$1`);
 }
 
 export function isImageContent(bytes: Uint8Array): boolean {

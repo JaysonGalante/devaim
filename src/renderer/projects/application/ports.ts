@@ -18,6 +18,7 @@ export const PROJECT_METHODS = [
   'revealProject',
   'readDevaimFile',
   'writeDevaimFile',
+  'createInvestigationImage',
   'onProjectUpdated',
   'onDevaimFileChanged',
 ] as const;

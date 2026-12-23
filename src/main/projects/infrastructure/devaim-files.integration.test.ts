@@ -37,6 +37,20 @@ async function setUpWatchedProject(initialFiles: Record<string, string>) {
   };
 }
 
+describe('createDevaimFileStore', () => {
+  it('writes an image over the one of the same name, but never out of the .devaim folder', () => {
+    const project = generateProject({ worktreePath: createTemporaryDirectory() });
+    const store = createDevaimFileStore();
+    for (const content of ['old', 'new']) store.writeBinary(project, 'issue-media/a.png', Buffer.from(content));
+
+    const act = () => store.writeBinary(project, '../a.png', Buffer.from('new'));
+
+    assert.throws(act, /Refusing to write outside \.devaim/);
+    assert.equal(store.read(project, 'issue-media/a.png'), 'new');
+    assert.equal(fs.existsSync(path.join(project.worktreePath, 'a.png')), false);
+  });
+});
+
 describe('createDevaimFileWatcher', () => {
   it('passes the content read when the watch started as the previous content', { timeout: TEST_TIMEOUT_MS }, async () => {
     const { changes, devaimDirectory, waitForChange, stop } = await setUpWatchedProject({

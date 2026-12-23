@@ -12,15 +12,16 @@ export function createDevaimFileStore(): DevaimFileStore {
   return {
     buildPath,
     read: (project, relativePath) => readTextFile(buildPath(project, relativePath)),
+    exists: (project, relativePath) => fs.existsSync(buildPath(project, relativePath)),
     write: (project, relativePath, content) => writeFileAtomically(buildPath(project, relativePath), content),
-    writeBinary(project, relativePath, content) {
+    writeBinary(project, relativePath, content, { isNew = false } = {}) {
       const rootPath = path.resolve(buildPath(project, ''));
       const targetPath = path.resolve(rootPath, relativePath);
       if (targetPath !== rootPath && !targetPath.startsWith(`${rootPath}${path.sep}`)) {
         throw new Error(`Refusing to write outside .devaim: ${relativePath}`);
       }
       fs.mkdirSync(path.dirname(targetPath), { recursive: true });
-      fs.writeFileSync(targetPath, content);
+      fs.writeFileSync(targetPath, content, { flag: isNew ? 'wx' : 'w' });
     },
     delete: (project, relativePath) => fs.rmSync(buildPath(project, relativePath), { force: true }),
     deleteDirectory: (project, relativePath) => fs.rmSync(buildPath(project, relativePath), { recursive: true, force: true }),

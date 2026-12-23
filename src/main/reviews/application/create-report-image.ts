@@ -1,20 +1,14 @@
-import type { ProjectRepository } from '#main/projects/application/ports.ts';
+import { createDocumentImage } from '#main/projects/application/create-document-image.ts';
+import type { DevaimFileStore, ProjectRepository } from '#main/projects/application/ports.ts';
 import type { ReportImageUpload } from '#shared/contract';
-import { UserFacingError } from '#shared/errors.ts';
-import { buildReportImageName, buildReportImagePath, isImageContent } from '../domain/report-image-name.ts';
-import type { ReportImageFiles } from './ports.ts';
+import { FUNCTIONAL_REVIEW_ID } from '#shared/review-report.ts';
 
+// Stores an image that the user adds to the report of the functional review, and returns the link to it from the report.
 export function createReportImage(
-  { projects, reportImages }: { projects: ProjectRepository; reportImages: ReportImageFiles },
+  { projects, devaimFiles }: { projects: ProjectRepository; devaimFiles: Pick<DevaimFileStore, 'exists' | 'writeBinary'> },
   projectId: string,
-  { name, bytes }: ReportImageUpload,
+  image: ReportImageUpload,
 ): string {
-  const project = projects.fetch(projectId);
-  const imageName = buildReportImageName(name);
-  if (!imageName || !isImageContent(bytes)) throw new UserFacingError('errors.review.unsupportedImage');
-  let copyNumber = 1;
-  while (reportImages.exists(project, buildReportImagePath(imageName, copyNumber))) copyNumber += 1;
-  const imagePath = buildReportImagePath(imageName, copyNumber);
-  reportImages.write(project, imagePath, bytes);
-  return imagePath;
+  const imageName = createDocumentImage(devaimFiles, projects.fetch(projectId), `reviews/${FUNCTIONAL_REVIEW_ID}`, image);
+  return `${FUNCTIONAL_REVIEW_ID}/${imageName}`;
 }

@@ -7,7 +7,6 @@ import type { Project } from '#shared/contract';
 import { createTestCollection } from '#test-support/fakes.ts';
 import { generateProject } from '#test-support/generators/project.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
-import { createReportImageFiles } from '../infrastructure/report-image-files.ts';
 import { createReportImage } from './create-report-image.ts';
 
 const PNG_BYTES = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x01, 0x02]);
@@ -19,7 +18,7 @@ function setUpReportImages() {
   const project = generateProject({ worktreePath: path.join(root, 'worktree') });
   projects.insert(project);
   const reviewsPath = path.join(project.worktreePath, '.devaim', 'reviews');
-  return { project, reviewsPath, dependencies: { projects, reportImages: createReportImageFiles(createDevaimFileStore()) } };
+  return { project, reviewsPath, dependencies: { projects, devaimFiles: createDevaimFileStore() } };
 }
 
 describe('createReportImage', () => {
