@@ -8,9 +8,8 @@ import { type ChangedFile, INVOKE_METHODS, type Project, type Settings } from '#
 import { type FakeDevaim, createFakeDevaim } from '#test-support/fake-devaim.ts';
 import { generateProject } from '#test-support/generators/project.ts';
 import { changeSettingsExcept, generateAccounts, generateRepository, generateSettings } from '#test-support/generators/settings.ts';
-import { type GitData, changesQuery, connectGit, diffQuery, gitTreeQuery, readChanges, readDiff } from './queries.ts';
-
-type Gateway = GitData['git'];
+import type { GitGateway } from './ports.ts';
+import { changesQuery, connectGit, diffQuery, gitTreeQuery } from './queries.ts';
 
 const OWN_WORKTREE = '/worktrees/shop';
 const BRANCH_WORKTREE = '/worktrees/shop-api';
@@ -20,9 +19,7 @@ const otherFile: ChangedFile = { path: 'src/cart.ts', status: 'A', isUntracked: 
 
 function setUpGit(calls: Parameters<typeof createFakeDevaim>[0] = {}) {
   const devaim = createFakeDevaim(calls);
-  const queryClient = new QueryClient();
-  const data: GitData = { queryClient, git: devaim };
-  return { devaim, queryClient, data };
+  return { devaim, queryClient: new QueryClient() };
 }
 
 // Fills every key of git, and keys of the other contexts, so a test sees which ones the watcher marks stale. The
@@ -66,42 +63,35 @@ function listCalledMethods(devaim: FakeDevaim): string[] {
   return INVOKE_METHODS.filter((method) => devaim[method].mock.calls.length > 0);
 }
 
-const READS_OF_THE_OLD_WINDOW = [
+const READS = [
   {
     read: 'changesQuery of the worktree of the project',
     method: 'listChanges',
-    options: (git: Gateway) => changesQuery(git, 'project-1'),
-    run: (data: GitData) => readChanges(data, 'project-1'),
+    options: (git: GitGateway) => changesQuery(git, 'project-1'),
     args: ['project-1', undefined],
   },
   {
     read: 'changesQuery of the worktree of a branch',
     method: 'listChanges',
-    options: (git: Gateway) => changesQuery(git, 'project-1', BRANCH_WORKTREE),
-    run: (data: GitData) => readChanges(data, 'project-1', BRANCH_WORKTREE),
+    options: (git: GitGateway) => changesQuery(git, 'project-1', BRANCH_WORKTREE),
     args: ['project-1', BRANCH_WORKTREE],
   },
   {
     read: 'diffQuery of the worktree of the project',
     method: 'fetchDiff',
-    options: (git: Gateway) => diffQuery(git, 'project-1', file),
-    run: (data: GitData) => readDiff(data, 'project-1', file),
+    options: (git: GitGateway) => diffQuery(git, 'project-1', file),
     args: ['project-1', file, undefined],
   },
   {
     read: 'diffQuery of the worktree of a branch',
     method: 'fetchDiff',
-    options: (git: Gateway) => diffQuery(git, 'project-1', file, BRANCH_WORKTREE),
-    run: (data: GitData) => readDiff(data, 'project-1', file, BRANCH_WORKTREE),
+    options: (git: GitGateway) => diffQuery(git, 'project-1', file, BRANCH_WORKTREE),
     args: ['project-1', file, BRANCH_WORKTREE],
   },
-] as const;
-const READS = [
-  ...READS_OF_THE_OLD_WINDOW,
   {
     read: 'gitTreeQuery',
     method: 'fetchGitTree',
-    options: (git: Gateway) => gitTreeQuery(git, 'project-1'),
+    options: (git: GitGateway) => gitTreeQuery(git, 'project-1'),
     args: ['project-1'],
   },
 ] as const;
@@ -117,34 +107,20 @@ describe('the git data of a project', () => {
     expect(answer.mock.calls).toEqual([args, args]);
   });
 
-  it.each(READS_OF_THE_OLD_WINDOW)(
-    'is read by the old window for each call, even while an earlier one is still running, and written: $read',
-    async ({ method, options, run, args }) => {
-      const answer = vi.fn().mockResolvedValueOnce({ answer: 'first' }).mockResolvedValueOnce({ answer: 'second' });
-      const { devaim, queryClient, data } = setUpGit({ [method]: answer });
-
-      const read = await Promise.all([run(data), run(data)]);
-
-      expect(read).toEqual([{ answer: 'first' }, { answer: 'second' }]);
-      expect(answer.mock.calls).toEqual([args, args]);
-      expect(queryClient.getQueryData(options(devaim).queryKey as QueryKey)).toEqual({ answer: 'second' });
-    },
-  );
-
   it('keeps apart what it reads for each project, each worktree and each file', async () => {
-    const { devaim, queryClient, data } = setUpGit({
+    const { devaim, queryClient } = setUpGit({
       listChanges: (projectId, worktreePath) => Promise.resolve([{ ...file, path: `${projectId} ${worktreePath ?? 'own'}` }]),
       fetchDiff: (projectId, changed, worktreePath) => Promise.resolve(`${projectId} ${changed.status} ${worktreePath ?? 'own'}`),
       fetchGitTree: (projectId) => Promise.resolve({ repo: projectId } as never),
     });
 
     await Promise.all([
-      readChanges(data, 'project-1'),
-      readChanges(data, 'project-1', BRANCH_WORKTREE),
-      readChanges(data, 'project-2'),
-      readDiff(data, 'project-1', file),
-      readDiff(data, 'project-1', otherFile),
-      readDiff(data, 'project-1', file, BRANCH_WORKTREE),
+      queryClient.query(changesQuery(devaim, 'project-1')),
+      queryClient.query(changesQuery(devaim, 'project-1', BRANCH_WORKTREE)),
+      queryClient.query(changesQuery(devaim, 'project-2')),
+      queryClient.query(diffQuery(devaim, 'project-1', file)),
+      queryClient.query(diffQuery(devaim, 'project-1', otherFile)),
+      queryClient.query(diffQuery(devaim, 'project-1', file, BRANCH_WORKTREE)),
       queryClient.query(gitTreeQuery(devaim, 'project-1')),
       queryClient.query(gitTreeQuery(devaim, 'project-2')),
     ]);

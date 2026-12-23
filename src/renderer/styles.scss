@@ -523,6 +523,29 @@
   min-height: 0;
 }
 
+// Why the files could not be read again, above them. A reason of git can hold several lines, such as a command to copy.
+.changes-panel > .form-error {
+  margin: var(--space-2) var(--space-3);
+  white-space: pre-wrap;
+}
+
+.file-diff {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+// Why the diff could not be read, in the box and the font of the diff.
+.file-diff > .form-error {
+  margin: 0;
+  padding: var(--space-3) var(--space-3) 0;
+  background: var(--bg-input);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-sm);
+  white-space: pre-wrap;
+}
+
 .file-list {
   overflow-y: auto;
   border-right: 1px solid var(--border);

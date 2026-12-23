@@ -1,14 +1,9 @@
 import { type QueryClient, type QueryKey, queryOptions } from '@tanstack/vue-query';
 import { type ProjectGateway, projectsQuery } from '#renderer/projects/index.ts';
 import { type SettingsGateway, accountsQuery, settingsQuery } from '#renderer/settings/index.ts';
-import { isSame, watchData, write } from '#renderer/shared/cache/index.ts';
+import { isSame, watchData } from '#renderer/shared/cache/index.ts';
 import type { ChangedFile, Project, Settings } from '#shared/contract';
 import type { GitGateway } from './ports.ts';
-
-export interface GitData {
-  queryClient: QueryClient;
-  git: GitGateway;
-}
 
 // What connectGit() watches: the git data of a project depends on the project, the repositories and the GitHub account.
 export interface GitSources {
@@ -54,22 +49,6 @@ export function diffQuery(git: GitGateway, projectId: string, file: ChangedFile,
 // The branches of the project, their pull requests on GitHub and the commits between them.
 export function gitTreeQuery(git: GitGateway, projectId: string) {
   return queryOptions({ queryKey: buildTreeKey(projectId), queryFn: () => git.fetchGitTree(projectId) });
-}
-
-// The old window reads at the moments it always has: each call reaches the main process, even while an earlier read
-// of the same data is still running, and writes what it reads.
-
-export async function readChanges({ queryClient, git }: GitData, projectId: string, worktreePath?: string): Promise<ChangedFile[]> {
-  return write(queryClient, changesQuery(git, projectId, worktreePath).queryKey, await git.listChanges(projectId, worktreePath));
-}
-
-export async function readDiff(
-  { queryClient, git }: GitData,
-  projectId: string,
-  file: ChangedFile,
-  worktreePath?: string,
-): Promise<string> {
-  return write(queryClient, diffQuery(git, projectId, file, worktreePath).queryKey, await git.fetchDiff(projectId, file, worktreePath));
 }
 
 // Marks stale the git data that a change of a project, of the repositories or of the GitHub account changes, whether a
