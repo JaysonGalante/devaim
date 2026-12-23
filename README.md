@@ -91,4 +91,4 @@ The end-to-end tests and the screenshots run the app against a demo repository, 
 
 ## License
 
-Private for now. All rights reserved.
+devaim is under the [MIT license](LICENSE).
