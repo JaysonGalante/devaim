@@ -26,6 +26,7 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 - A scheduled task needs a name and a prompt, not only spaces, and a date in the future.
 - Editing a task whose project was deleted no longer moves it to the repository.
 - A task that has run once becomes active again when you give it a new date.
+- A change made while a list first loads now shows in that list, such as an MCP server added in **Settings → Connectors**. It was missing until the screen showed again.
 
 ## [0.7.0] - 2026-12-22
 
