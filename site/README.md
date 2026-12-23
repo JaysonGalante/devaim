@@ -14,10 +14,12 @@ The site writes no text of its own pages. Change a page in its file of the repos
 From the root of the repository:
 
 ```sh
-npm ci --prefix site   # once: VitePress 1.6, its Vite 5 and Mermaid, apart from the app
+npm ci --prefix site   # once: VitePress 1.6, Vite 6 and Mermaid, apart from the app
 npm run docs:dev       # serves the site on your machine
 npm run docs:build     # builds it into site/.vitepress/dist
 ```
+
+VitePress 1.6 asks for Vite 5, which has no fix for a critical flaw of its dev server ([GHSA-p4f5-76q4-ffq7](https://github.com/advisories/GHSA-p4f5-76q4-ffq7)). So `overrides` in `site/package.json` sets Vite 6.4.6. Remove it once a stable VitePress asks for a fixed Vite.
 
 In `site/`:
 
