@@ -1,6 +1,7 @@
 import { QueryClient, type QueryKey, queryOptions, useQuery } from '@tanstack/vue-query';
 import { describe, expect, it, vi } from 'vitest';
 import { effectScope, nextTick } from 'vue';
+import { answerWhenTold } from '#test-support/answers.ts';
 import { isSame, markForNextShow, markStale, runChange, watchData, watchEachData, write } from './index.ts';
 
 const NUMBER_KEY = queryOptions({ queryKey: ['test', 'number'] as const, queryFn: () => 0 }).queryKey;
@@ -83,6 +84,143 @@ describe('markStale', () => {
 
       expect(read).toHaveBeenCalledTimes(2);
       expect(screen.read()).toEqual({ read: 'second' });
+    } finally {
+      screen.stop();
+    }
+  });
+});
+
+describe('markStale, while a key is read', () => {
+  const settle = () => new Promise((resolve) => setTimeout(resolve));
+
+  it.each([{ end: 'answers' as const }, { end: 'fails' as const }])(
+    'reads the key once more when that read $end, and resolves with this last read',
+    async ({ end }) => {
+      const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      const { call: read, answers } = answerWhenTold<[], unknown>();
+      const screen = showScreen(queryClient, NUMBER_KEY, read);
+      const onMarked = vi.fn();
+      try {
+        const marked = markStale(queryClient, [NUMBER_KEY]).then(onMarked);
+        await settle();
+        const readsBefore = answers.length;
+        if (end === 'answers') answers[0]?.resolve({ read: 'before the change' });
+        else answers[0]?.reject(new Error('before the change'));
+        await settle();
+        const isResolvedBefore = onMarked.mock.calls.length > 0;
+        answers[1]?.resolve({ read: 'after the change' });
+        await marked;
+
+        expect({ readsBefore, isResolvedBefore, reads: answers.length, shown: screen.read() }).toEqual({
+          readsBefore: 1,
+          isResolvedBefore: false,
+          reads: 2,
+          shown: { read: 'after the change' },
+        });
+      } finally {
+        screen.stop();
+      }
+    },
+  );
+
+  it.each([
+    { reading: 'read for the first time', data: undefined },
+    { reading: 'read again', data: 0 },
+  ])('keeps a key that no screen shows marked for the next one, when it is $reading', async ({ data }) => {
+    const queryClient = new QueryClient();
+    if (data !== undefined) queryClient.setQueryData(NUMBER_KEY, data);
+    const { call: read, answers } = answerWhenTold<[], number>();
+    const firstRead = queryClient.query({ queryKey: NUMBER_KEY, queryFn: read });
+
+    const marked = markStale(queryClient, [NUMBER_KEY]);
+    await settle();
+    answers[0]?.resolve(1);
+    await firstRead;
+    await marked;
+
+    expect({ reads: answers.length, isStale: queryClient.getQueryState(NUMBER_KEY)?.isInvalidated }).toEqual({ reads: 1, isStale: true });
+  });
+
+  it('starts one read only when the key holds data, even while it is read again', async () => {
+    const queryClient = new QueryClient();
+    const { call: read, answers } = answerWhenTold<[], unknown>();
+    const screen = showScreen(queryClient, NUMBER_KEY, read);
+    try {
+      answers[0]?.resolve({ read: 'first' });
+      await settle();
+      void queryClient.refetchQueries({ queryKey: NUMBER_KEY });
+      await settle();
+
+      const marked = markStale(queryClient, [NUMBER_KEY]);
+      await settle();
+      for (const answer of answers) answer.resolve({ read: 'last' });
+      await marked;
+
+      expect({ reads: answers.length, shown: screen.read() }).toEqual({ reads: 3, shown: { read: 'last' } });
+    } finally {
+      screen.stop();
+    }
+  });
+
+  it('starts one read after that first read, however many marks wait for it', async () => {
+    const queryClient = new QueryClient();
+    const { call: read, answers } = answerWhenTold<[], unknown>();
+    const screen = showScreen(queryClient, NUMBER_KEY, read);
+    try {
+      const marked = Promise.all([1, 2, 3].map(() => markStale(queryClient, [NUMBER_KEY])));
+      await settle();
+      answers[0]?.resolve({ read: 'before the changes' });
+      await settle();
+      for (const answer of answers) answer.resolve({ read: 'after the changes' });
+      await marked;
+
+      expect({ reads: answers.length, shown: screen.read() }).toEqual({ reads: 2, shown: { read: 'after the changes' } });
+    } finally {
+      screen.stop();
+    }
+  });
+
+  it('reads each of the keys it marks again, without waiting for the slowest first read', async () => {
+    const queryClient = new QueryClient();
+    const names = ['quick', 'slow', 'held'] as const;
+    const reads = names.map(() => answerWhenTold<[], string>());
+    const [quick, slow, held] = reads;
+    queryClient.setQueryData([...PROJECT_ONE_KEY, 'held'], 'before');
+    const screens = names.map((name, index) => showScreen(queryClient, [...PROJECT_ONE_KEY, name], reads[index]?.call ?? vi.fn()));
+    try {
+      held?.answers[0]?.resolve('before');
+      await settle();
+
+      const marked = markStale(queryClient, [PROJECT_ONE_KEY]);
+      await settle();
+      quick?.answers[0]?.resolve('before');
+      await settle();
+      const whileSlow = reads.map(({ answers }) => answers.length);
+      slow?.answers[0]?.resolve('before');
+      await settle();
+      for (const { answers } of reads) answers[1]?.resolve('after');
+      await marked;
+
+      expect({ whileSlow, reads: reads.map(({ answers }) => answers.length), shown: screens.map((screen) => screen.read()) }).toEqual({
+        whileSlow: [2, 1, 2],
+        reads: [2, 2, 2],
+        shown: ['after', 'after', 'after'],
+      });
+    } finally {
+      for (const screen of screens) screen.stop();
+    }
+  });
+
+  it('leaves alone the first read of a key it does not mark', async () => {
+    const queryClient = new QueryClient();
+    const { call: read, answers } = answerWhenTold<[], number>();
+    const screen = showScreen(queryClient, OTHER_KEY, read);
+    try {
+      await markStale(queryClient, [NUMBER_KEY]);
+      answers[0]?.resolve(1);
+      await settle();
+
+      expect({ reads: answers.length, shown: screen.read() }).toEqual({ reads: 1, shown: 1 });
     } finally {
       screen.stop();
     }

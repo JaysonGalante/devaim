@@ -1,5 +1,6 @@
 import { type QueryClient, type QueryKey, queryOptions } from '@tanstack/vue-query';
 import { writeSettings } from '#renderer/settings/index.ts';
+import { markMatchingStale } from '#renderer/shared/cache/index.ts';
 import type {
   AppState,
   FolderChanges,
@@ -68,7 +69,7 @@ export async function markDevaimFilesStale(
   projectId: string,
   isChanged: (fileName: string) => boolean,
 ): Promise<void> {
-  await queryClient.invalidateQueries({
+  await markMatchingStale(queryClient, {
     queryKey: [...DEVAIM_FILE_KEY, projectId],
     predicate: ({ queryKey }) => {
       const file = findDevaimFile(queryKey);
