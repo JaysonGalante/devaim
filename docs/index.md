@@ -58,7 +58,7 @@
 
 ## How to write
 
-Many readers of devaim do not speak English as their first language. Coding agents read the same texts. So the README, `AGENTS.md`, the docs, the help, the CHANGELOG, the issues and the pull requests follow these rules:
+Many readers of devaim do not speak English as their first language. Coding agents read the same texts. So the README, `CONTRIBUTING.md`, `AGENTS.md`, the docs, the help, the CHANGELOG, the issues and the pull requests follow these rules:
 
 - One idea per sentence, about 20 words, and 25 at most. The test fails when a file gets more long sentences, or longer ones.
 - Active voice, present tense, and common words. No idioms.

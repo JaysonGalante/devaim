@@ -66,7 +66,7 @@ function isInRepository(rootPath: string): boolean {
   return withoutSlash === '' || REPOSITORY_FILES.has(withoutSlash) || REPOSITORY_FOLDERS.has(withoutSlash);
 }
 
-const MARKDOWN_FILES = ['README.md', 'AGENTS.md', 'CLAUDE.md', ...listMarkdownFiles('docs')];
+const MARKDOWN_FILES = ['README.md', 'CONTRIBUTING.md', 'AGENTS.md', 'CLAUDE.md', ...listMarkdownFiles('docs')];
 // Many readers of these files do not speak English as their first language (#206).
 const LONG_SENTENCE_LIMIT = 25;
 const WRITTEN_FILES = [...MARKDOWN_FILES, 'CHANGELOG.md'];
@@ -149,13 +149,14 @@ function findLongSentenceProblem(file: string, sentences: Sentence[], known: Lon
 }
 
 describe('the docs', () => {
-  it('read the README, AGENTS.md, CLAUDE.md, the docs and the help', () => {
+  it('read the README, CONTRIBUTING.md, AGENTS.md, CLAUDE.md, the docs and the help', () => {
     assert.deepEqual(
       {
         hasDocs: DOCS.includes('docs/index.md') && DOCS.includes('docs/window/islands.md'),
         hasHelp: MARKDOWN_FILES.includes('docs/help/en/getting-started.md'),
+        hasContributing: MARKDOWN_FILES.includes('CONTRIBUTING.md'),
       },
-      { hasDocs: true, hasHelp: true },
+      { hasDocs: true, hasHelp: true, hasContributing: true },
     );
   });
 
