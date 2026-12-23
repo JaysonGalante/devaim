@@ -183,7 +183,7 @@
     <circle cx="1140" cy="800" r="13" fill="#FFFFFF" stroke="#2E9D6E" stroke-width="4"/>
     <text x="1140" y="836" class="tile" font-weight="600">Step 4 · in progress</text>
     <text x="1140" y="856" class="note">Screens become islands, then the shell</text>
-    <text x="1140" y="876" class="note">Settings, Help, notifications and scheduling done</text>
+    <text x="1140" y="876" class="note">Settings, Help, notifications, scheduling and Git tree done</text>
 
     <circle cx="1480" cy="800" r="13" fill="#FFFFFF" stroke="#A39A8C" stroke-width="3"/>
     <text x="1480" y="836" class="tile" font-weight="600">Step 5</text>

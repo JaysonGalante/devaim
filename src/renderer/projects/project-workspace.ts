@@ -1,14 +1,16 @@
 import { type BugDashboardPanel, createBugDashboard } from '#renderer/bug/bug-dashboard.ts';
 import { createDriDashboard } from '#renderer/dri/dri-dashboard.ts';
 import { createMockupsPanel } from '#renderer/dri/mockups-panel.ts';
-import { type GitTreePanel, createGitTreePanel } from '#renderer/feature/git-tree-panel.ts';
 import { createReviewPanel } from '#renderer/feature/review-panel.ts';
+import { GitTreeView } from '#renderer/git/index.ts';
 import { updateProject } from '#renderer/projects/index.ts';
 import { buildButton, h, setChildren, setText } from '#renderer/shared/dom.ts';
 import { formatError, formatIssueReference } from '#renderer/shared/format.ts';
+import { createIslandPanel } from '#renderer/shared/island-panel.ts';
 import { createMarkdownEditor, createMarkdownFilePanel } from '#renderer/shared/markdown-panels.ts';
 import { loadModelsInto } from '#renderer/shared/model-catalog.ts';
 import { createModelPicker } from '#renderer/shared/model-picker.ts';
+import type { Panel } from '#renderer/shared/panel.ts';
 import { createSplitPanes } from '#renderer/shared/split-panes.ts';
 import { type Tab, createTabGroup } from '#renderer/shared/tab-group.ts';
 import { createTerminalPanel } from '#renderer/shared/terminal-panel.ts';
@@ -44,7 +46,10 @@ export function createProjectWorkspace(
   const shellPanel = createTerminalPanel({ projectId: project.id, kind: 'shell' });
   let bugDashboardPanel: BugDashboardPanel | null = null;
   let changesPanel: ChangesPanel | null = null;
-  let gitTreePanel: GitTreePanel | null = null;
+  // The tabs moved to Vue, which close with the workspace: they would go on reading a project that is gone. The old ones
+  // stay in memory until they move, as they always have. The editor of the investigation saves as it closes, even over a
+  // version of the agent that waits for the choice of the user.
+  const islandPanels: Panel[] = [];
   const agentWaitingNote = h('p', { class: 'empty-state' }, text('projects.workspace.waitingForSetup'));
   const restartBanner = h(
     'div',
@@ -124,7 +129,6 @@ export function createProjectWorkspace(
       modelPicker.setValue({ model: project.model, variant: project.variant });
       bugDashboardPanel?.update(project);
       changesPanel?.update(project);
-      gitTreePanel?.update(project);
       renderStatus();
       if (isStarted && project.status === 'ready' && (!wasReady || (wasWaitingForModel && !modelPicker.isUnavailable(project)))) {
         startAgent();
@@ -139,7 +143,12 @@ export function createProjectWorkspace(
       noticeBanner.hidden = false;
     },
     async dispose() {
-      await Promise.all([agentPanel.dispose(), setupPanel.dispose(), shellPanel.dispose()]);
+      await Promise.all([
+        ...islandPanels.map((panel) => panel.dispose?.()),
+        agentPanel.dispose(),
+        setupPanel.dispose(),
+        shellPanel.dispose(),
+      ]);
       element.remove();
     },
   };
@@ -222,7 +231,7 @@ export function createProjectWorkspace(
     const gitTreeTab: Tab = {
       id: 'git-tree',
       label: text('projects.workspace.gitTree'),
-      create: () => (gitTreePanel = createGitTreePanel(project)),
+      create: () => keepIsland(createIslandPanel(GitTreeView, { projectId: project.id })),
     };
     const tabsByType: Record<Project['type'], Tab[]> = {
       bug: [
@@ -300,6 +309,11 @@ export function createProjectWorkspace(
           ]
         : []),
     ];
+  }
+
+  function keepIsland(panel: Panel): Panel {
+    islandPanels.push(panel);
+    return panel;
   }
 
   function renderStatus(): void {
