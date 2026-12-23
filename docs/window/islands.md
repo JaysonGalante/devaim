@@ -63,11 +63,15 @@ The name comes from the [islands architecture](https://jasonformat.com/islands-a
 
 - The workspace of a project mounts a tab the first time the tab shows, with `createIslandPanel()`. It gives the tab the id of the project, and `isShown` when the tab reads only while the user sees it. The tab follows the rest from the cache, such as the branches of the project.
 - An island lives as long as its workspace. The workspace closes when its project is deleted or moved, and unmounts the islands it keeps with `keepIsland()`. Without that, a tab would go on reading a deleted project.
-- The tabs not moved yet stay in memory, as they always have. The editor of the investigation saves as it closes. It could then replace a version of the agent that waits for the choice of the user.
+- The tabs not moved yet stay in memory, as they always have.
 
-The issue and the decisions of a project are files of its `.devaim` folder, which the agent writes too:
+The documents of a project are files of its `.devaim` folder, which the agent writes too:
 
-- They are read each time their tab shows (`useDocument()`). `devaimFileChanged` brings what the agent writes, even while the tab is hidden. **Refresh from source** has the main process write the issue again.
+- The issue and the decisions are read each time their tab shows (`useDocument()`). `devaimFileChanged` brings what the agent writes, even while the tab is hidden. **Refresh from source** has the main process write the issue again.
+- The investigation is one that the user edits (`useDocumentEditor()`). It is saved 0.6 seconds after the last change, and 5 seconds after a save that failed.
+- A save reads the file first. What the agent has just written is there before the window hears of it.
+- What the agent writes shows at once while the user has nothing to save. Otherwise nothing is saved until the user chooses a version. The question goes once the file is back as it was.
+- A text that is not in the file yet is kept on this computer, by the `UnsavedTextStore`. So it is there again after a move of the project, a restart, or a new language of the app. It is forgotten once the project is deleted.
 
 ## Hidden islands and fresh data
 

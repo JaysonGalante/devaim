@@ -1,6 +1,6 @@
 import { type QueryClient, type QueryKey, queryOptions } from '@tanstack/vue-query';
 import { writeSettings } from '#renderer/settings/index.ts';
-import { markMatchingStale } from '#renderer/shared/cache/index.ts';
+import { markMatchingStale, watchData } from '#renderer/shared/cache/index.ts';
 import type {
   AppState,
   FolderChanges,
@@ -14,7 +14,7 @@ import type {
   ProjectFolder,
 } from '#shared/contract';
 import { addProject, listRemovedProjectIds, removeProject, replaceFolder, replaceProject, upsertProject } from '../domain/project-list.ts';
-import type { ProjectGateway } from './ports.ts';
+import type { ProjectGateway, UnsavedTextStore } from './ports.ts';
 
 export interface ProjectData {
   queryClient: QueryClient;
@@ -92,6 +92,18 @@ export function connectProjects({ queryClient, projects }: ProjectData): () => v
   return () => {
     for (const stop of stops) stop();
   };
+}
+
+// Forgets the texts that this computer keeps for a project once the project leaves the list, even if its tabs never opened.
+// It does so until the returned function is called, and marks no data stale.
+export function forgetTextsOfDeletedProjects(
+  { queryClient, projects }: ProjectData,
+  unsavedTexts: Pick<UnsavedTextStore, 'forgetProject'>,
+): () => void {
+  return watchData(queryClient, projectsQuery(projects).queryKey, (previous, next) => {
+    for (const projectId of listRemovedProjectIds(previous, next)) unsavedTexts.forgetProject(projectId);
+    return [];
+  });
 }
 
 export async function loadApp({ queryClient, projects }: ProjectData): Promise<AppState> {

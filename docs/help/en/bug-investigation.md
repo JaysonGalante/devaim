@@ -27,7 +27,9 @@ The **Investigation** tab is a document editor for `.devaim/investigation.md`. U
 
 ![The investigation report in the document editor](../images/en/investigation-editor.png)
 
-The agent writes in the same file. If it changes the file while you edit it, devaim asks which version to keep.
+The agent writes in the same file. If it changes the file while you edit it, devaim asks which version to keep. Until you choose, your text stays on this computer, even if you quit devaim or move the project.
+
+The images you add go in `.devaim/investigation/`, so that the agent can open them.
 
 ## Good to know
 
