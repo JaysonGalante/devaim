@@ -5,7 +5,7 @@ import { FUNCTIONAL_REVIEW_ID } from '#shared/review-report.ts';
 
 // Stores an image that the user adds to the report of the functional review, and returns the link to it from the report.
 export function createReportImage(
-  { projects, devaimFiles }: { projects: ProjectRepository; devaimFiles: Pick<DevaimFileStore, 'exists' | 'writeBinary'> },
+  { projects, devaimFiles }: { projects: ProjectRepository; devaimFiles: Pick<DevaimFileStore, 'exists' | 'createBinary'> },
   projectId: string,
   image: ReportImageUpload,
 ): string {

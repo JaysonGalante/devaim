@@ -23,7 +23,8 @@ import { createMemoryFileStore } from './memories/infrastructure/memory-file-sto
 import { createClaudeCodeSource } from './migration/infrastructure/claude-code-source.ts';
 import { createOpencodeConfigTarget } from './migration/infrastructure/opencode-config-target.ts';
 import { handleDevaimFileTrackedBranches } from './projects/application/tracked-branches.ts';
-import { createDevaimFileStore, createDevaimFileWatcher } from './projects/infrastructure/devaim-files.ts';
+import { createDevaimFileWatcher } from './projects/infrastructure/devaim-file-watcher.ts';
+import { createDevaimFileStore } from './projects/infrastructure/devaim-files.ts';
 import { createReportImageFiles } from './reviews/infrastructure/report-image-files.ts';
 import { createTaskProcessRunner } from './scheduling/infrastructure/task-process-runner.ts';
 import type { SettingsStore } from './settings/application/ports.ts';
