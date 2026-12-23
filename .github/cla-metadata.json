@@ -1,0 +1,27 @@
+{
+  "fullName": {
+    "title": "Full name",
+    "type": "string",
+    "githubKey": "name",
+    "required": true
+  },
+  "email": {
+    "title": "Email",
+    "type": "string",
+    "githubKey": "email",
+    "required": true
+  },
+  "signingFor": {
+    "title": "I accept this agreement for",
+    "type": {
+      "enum": ["Myself", "Myself and a company or another legal entity that I have the authority to bind"]
+    },
+    "required": true
+  },
+  "company": {
+    "title": "Company or legal entity",
+    "type": "string",
+    "description": "Its full legal name and its country, or a dash when you accept only for yourself",
+    "required": true
+  }
+}

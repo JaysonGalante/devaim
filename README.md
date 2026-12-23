@@ -89,6 +89,10 @@ The end-to-end tests and the screenshots run the app against a demo repository, 
 - The agents never post on GitHub, Trello or Confluence by themselves. A Confluence push and the publishing of a functional review on GitHub always ask for your confirmation.
 - `npm audit --omit=dev` is clean. The remaining advisories are in the build tools (`tar`, `glob`, `minimatch` under electron-builder). They only matter when those tools extract untrusted archives, and they do not ship with the app.
 
+## Contributing
+
+Read [CONTRIBUTING.md](CONTRIBUTING.md) first. Your first pull request asks you to sign the [Contributor License Agreement](CLA.md).
+
 ## License
 
 devaim is under the [MIT license](LICENSE).

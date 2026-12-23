@@ -2,11 +2,12 @@
 
 **Scope:** how a change reaches `main`, and how `main` becomes a release.
 
-**Source of truth:** `.githooks/pre-push`, `scripts/install-git-hooks.mjs`, `.github/workflows/`, `.github/rulesets/main.json`, `scripts/release/prepare.ts`, `scripts/release/board.ts`. When they disagree with this page, they win.
+**Source of truth:** `.githooks/pre-push`, `scripts/install-git-hooks.mjs`, `.github/workflows/`, `.github/rulesets/main.json`, `CLA.md`, `.github/cla-metadata.json`, `scripts/release/prepare.ts`, `scripts/release/board.ts`. When they disagree with this page, they win.
 
 ## Rules
 
 - Never push to `main`: open a pull request, merged with a squash. The `pre-push` hook refuses the push, and the **Main guard** workflow opens an issue for a commit that skips a pull request ([Git flow](#git-flow)).
+- A contributor signs the agreement before the merge of their first pull request ([The contributor agreement](#the-contributor-agreement)).
 - An entry under **Unreleased** in `CHANGELOG.md` makes the next **Release** run, every two days, publish a version of `main` ([Releases](#releases)).
 - Never bump the version in `package.json` by hand, but for a major version: **Release** bumps it.
 - The workflows keep the **Release** field of the board up to date, with the `BOARD_TOKEN` secret ([The Release field of the board](#the-release-field-of-the-board)).
@@ -18,6 +19,22 @@
 - `npm install` copies a `pre-push` hook into the clone that refuses a push to `main`, on every branch and worktree. `--no-verify` skips it.
 - The **Main guard** workflow opens an issue when a commit pushed to `main` is not the squash commit GitHub made for a pull request merged into `main`, or when `main` is force-pushed. Merges done by the Automerge workflow do not start it.
 - On GitHub Pro, block every change to `main` that skips a pull request with the ruleset in `.github/rulesets/main.json`: `gh api repos/JaysonGalante/devaim/rulesets --method POST --input .github/rulesets/main.json`. It asks for a pull request with no approval, so the automerge keeps working.
+
+## The contributor agreement
+
+Everyone but the maintainer signs the [Contributor License Agreement](../../CLA.md) before the merge of their first pull request. [CONTRIBUTING.md](../../CONTRIBUTING.md) explains it to them. The agreement lets the maintainer change the license of devaim later, or transfer devaim.
+
+[CLA Assistant](https://cla-assistant.io) asks for the signature on the pull request, and sets the `license/cla` status.
+
+- **Never merge a pull request while `license/cla` is not green.** GitHub does not block the merge, and the Automerge workflow reads only **CI**.
+- CLA Assistant checks the author of each commit. When the author's email belongs to no GitHub account, it checks the committer instead. After you rebase the commits of someone, check their authors yourself.
+- It does not check the people of a `Co-authored-by` line. Ask those to sign too, before the merge.
+- A work marked "Not a Contribution" or "Submitted on behalf of a third party" is outside the agreement, even when `license/cla` is green. Check its license before the merge.
+- CLA Assistant reads a public Gist, not the repository. The Gist holds a copy of `CLA.md`, and one of `.github/cla-metadata.json` in a file named `metadata`. That file asks for the name, the email and the company.
+- When you change one of the two, raise the version in `CLA.md`, then update the Gist after the merge. Everyone then signs again, on their next pull request. Open the sign page after each update, and check that the form shows.
+- Its allow list holds `JaysonGalante` and `github-actions[bot]`. The bot writes the commits of the release pull requests, and cannot sign.
+- Export the signatures as CSV from time to time, with **All versions** selected. Keep them out of the repository, as they hold personal data. Look for empty names: CLA Assistant does not check them on its server.
+- Never delete the Gist or link another one, and never rename or remove a field of the form. The export would lose signatures or columns.
 
 ## Releases
 
