@@ -185,7 +185,7 @@ devaim analyse votre configuration Claude Code et liste ce qu'il a trouvé : m�
 
 Désactivez **Rechercher les mises à jour automatiquement** pour arrêter les vérifications au démarrage et chaque jour. **Vérifier** marche toujours.
 
-Les versions sont dans un dépôt privé : la vérification a donc besoin de la CLI GitHub, connectée à un compte qui peut le lire. Quand `gh` manque ou n'est pas connecté, ou quand votre compte ne peut pas lire le dépôt, **Paramètres → À propos** le dit, sans notification d'erreur.
+devaim lit ses versions avec la CLI GitHub : la vérification a donc besoin de `gh`, connecté à un compte. Quand `gh` manque ou n'est pas connecté, ou quand votre compte ne peut pas lire le dépôt, **Paramètres → À propos** le dit, sans notification d'erreur.
 
 ## Où sont vos données
 
