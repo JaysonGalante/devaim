@@ -271,6 +271,25 @@ describe('Settings → Connectors', () => {
     );
   });
 
+  it('lists a server added while the servers are read for the first time', async () => {
+    const devaim = await launchDevaim();
+    after(() => devaim.close());
+    // The answer of the first read, from before the server is added.
+    await answerMainProcessCalls(devaim.app, 'listMcpServers', [{ value: [] }]);
+    const releaseFirstRead = await holdMainProcessCalls(devaim.app, 'listMcpServers');
+    await openSettingsSection(devaim, 'Connectors');
+    const countAdds = await countMainProcessCalls(devaim.app, 'addMcpServer');
+
+    await devaim.page.getByLabel('Name', { exact: true }).fill('docs');
+    await devaim.page.getByLabel('URL or command').fill('https://docs.example/mcp');
+    await devaim.page.getByRole('button', { name: 'Add the server' }).click();
+    await waitUntil(async () => (await countAdds()) > 0);
+    await releaseFirstRead();
+    await devaim.page.getByRole('status').getByText('Added docs.').waitFor();
+
+    assert.equal(await devaim.page.getByRole('article').getByRole('heading', { name: 'docs' }).isVisible(), true);
+  });
+
   it('says why a recommended connector could not be added', async () => {
     const devaim = await launchDevaim();
     after(() => devaim.close());

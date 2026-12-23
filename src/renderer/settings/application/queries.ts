@@ -41,7 +41,7 @@ export function writeSettings(queryClient: QueryClient, settings: Settings): Set
 
 // For a change of another context that failed after the main process may have changed the settings.
 export function markSettingsStale(queryClient: QueryClient): Promise<void> {
-  return queryClient.invalidateQueries({ queryKey: SETTINGS_KEY });
+  return markStale(queryClient, [SETTINGS_KEY]);
 }
 
 // Reads the settings and writes them: each call reaches the main process, even while an earlier read is still

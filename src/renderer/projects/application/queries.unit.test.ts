@@ -2,6 +2,7 @@ import { QueryClient } from '@tanstack/vue-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { settingsQuery } from '#renderer/settings/index.ts';
 import type { AppState, InvokeApi } from '#shared/contract';
+import { answerWhenTold } from '#test-support/answers.ts';
 import { createFakeDevaim } from '#test-support/fake-devaim.ts';
 import { generateProjectDraft } from '#test-support/generators/project-draft.ts';
 import { generateProjectFolder } from '#test-support/generators/project-folder.ts';
@@ -350,6 +351,25 @@ describe('the files of the .devaim folder', () => {
       files.map(([projectId, fileName]) => queryClient.getQueryState(devaimFileQuery(devaim, projectId, fileName).queryKey)?.isInvalidated),
     ).toEqual([true, true, false, false]);
     expect(queryClient.getQueryState(projectsQuery(devaim).queryKey)?.isInvalidated).toBe(false);
+  });
+
+  it('keeps a file marked stale when it was read for the first time as another context rewrote it, and no other', async () => {
+    const { call: readDevaimFile, answers } = answerWhenTold<[string, string], string | null>();
+    const { devaim, queryClient } = await setUpProjects({ readDevaimFile });
+    const queries = ['confluence/pages/101.md', 'issue.md'].map((fileName) => devaimFileQuery(devaim, 'project-1', fileName));
+    const firstReads = queries.map((query) => queryClient.query(query));
+
+    const onMarked = vi.fn();
+    const marked = markDevaimFilesStale(queryClient, 'project-1', (fileName) => fileName.startsWith('confluence/pages/')).then(onMarked);
+    await new Promise((resolve) => setTimeout(resolve));
+    const isMarkedBeforeRead = onMarked.mock.calls.length > 0;
+    for (const answer of answers) answer.resolve('# Before the change');
+    await Promise.all([marked, ...firstReads]);
+
+    expect({
+      isMarkedBeforeRead,
+      stale: queries.map(({ queryKey }) => queryClient.getQueryState(queryKey)?.isInvalidated),
+    }).toEqual({ isMarkedBeforeRead: false, stale: [true, false] });
   });
 
   it('keeps the content when saving fails', async () => {

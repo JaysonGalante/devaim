@@ -1,16 +1,37 @@
-import { type DataTag, type QueryClient, type QueryKey, hashKey } from '@tanstack/vue-query';
+import { type DataTag, type Query, type QueryClient, type QueryKey, hashKey } from '@tanstack/vue-query';
 
 // What the queries of each context share to keep the cache of the window: the rules are in
 // docs/window/data-from-main-process.md.
+
+export interface MarkFilters {
+  readonly queryKey: QueryKey;
+  readonly predicate?: (query: Query) => boolean;
+}
 
 export function write<Data>(queryClient: QueryClient, queryKey: DataTag<QueryKey, Data, unknown>, data: Data): Data {
   queryClient.setQueryData(queryKey, data);
   return data;
 }
 
-// Resolves once each screen showing one of the keys, or a key they start, has read it again.
+// Resolves once each screen showing one of the keys, or a key they start, has read it again, and once each read of them
+// that was running has ended.
 export async function markStale(queryClient: QueryClient, keys: readonly QueryKey[]): Promise<void> {
-  await Promise.all(keys.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
+  await Promise.all(keys.map((queryKey) => markMatchingStale(queryClient, { queryKey })));
+}
+
+// The same for the keys that filters match, such as some files of a project. A read still running may have started before
+// the change that marks its key, and its answer, older than the change, would end the mark. TanStack Query cancels such a
+// read, but not the first one of a key, nor one that no screen shows. So a key being read is marked again after that read.
+export async function markMatchingStale(queryClient: QueryClient, filters: MarkFilters): Promise<void> {
+  const runningReads = queryClient.getQueryCache().findAll({ ...filters, fetchStatus: 'fetching' });
+  await Promise.all([queryClient.invalidateQueries(filters), ...runningReads.map((query) => markAfterRead(queryClient, query))]);
+}
+
+// The second mark joins a read that runs by then, such as the one that another mark started: it started after every change
+// that waited for the read before it.
+async function markAfterRead(queryClient: QueryClient, marked: Query): Promise<void> {
+  await marked.promise?.catch(() => undefined);
+  await queryClient.invalidateQueries({ predicate: (query) => query === marked }, { cancelRefetch: false });
 }
 
 // Marks stale data that its screen reads again each time it shows, such as the history of Settings, without reading it:

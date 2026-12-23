@@ -369,6 +369,17 @@ describe('renderer DDD boundaries', () => {
     assert.deepEqual([...calls].sort(), ['getQueryData']);
   });
 
+  it('have the cache read data again through the functions of shared/cache only, which know about a first read still running', () => {
+    const violations = listSourceFiles('src/renderer').filter(
+      (file) =>
+        !isTest(file) &&
+        !file.startsWith('src/renderer/shared/cache/') &&
+        /\b(?:invalidate|refetch|reset)Queries\b|\.invalidate\(/.test(readFile(file)),
+    );
+
+    assert.deepEqual(violations, []);
+  });
+
   it('keep the types of the window data and of the gateways out of the old window, so that none of its functions takes them', () => {
     const contextTypes = listSourceFiles('src/renderer')
       .filter((file) => /^src\/renderer\/(?!shared\/|app\/)[a-z-]+\/index\.ts$/.test(file))
