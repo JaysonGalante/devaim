@@ -185,7 +185,7 @@ devaim scans your Claude Code setup and lists what it found: memories, global in
 
 Turn off **Check for updates automatically** to stop the checks at start and every day. **Check now** still works.
 
-The releases live in a private repository, so the check needs the GitHub CLI, signed in to an account that can read it. When `gh` is missing or signed out, or when your account cannot read the repository, **Settings → About** says so, with no error notification.
+devaim reads its releases with the GitHub CLI, so the check needs `gh`, signed in. When `gh` is missing or signed out, or when your account cannot read the repository, **Settings → About** says so, with no error notification.
 
 ## Where your data lives
 

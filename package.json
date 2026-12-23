@@ -2,6 +2,7 @@
   "name": "devaim",
   "version": "0.8.0",
   "private": true,
+  "license": "MIT",
   "description": "Every ticket, right on target. An Electron workspace that turns GitHub issues and Trello cards into OpenCode projects.",
   "main": "out/main/main.js",
   "scripts": {

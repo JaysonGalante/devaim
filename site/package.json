@@ -1,6 +1,7 @@
 {
   "name": "devaim-site",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "description": "The GitHub Pages site of devaim: the user guide, the technical docs and Coming soon, built from the files of the repository.",
   "scripts": {

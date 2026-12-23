@@ -26,6 +26,6 @@
 
 - `src/main/skills/domain/bundled-skills.unit.test.ts` checks every skill of `skills/`: the [Agent Skills](https://agentskills.io/specification) format that OpenCode, Claude Code and other agents read, no internal name, no text that only one agent understands (an MCP tool name, a slash command), every file named in `SKILL.md`, and a word budget. A shipped skill names what it needs, such as "the browser tool that you have", says what to do without it, and leaves where to write its report to the brief or the review prompt of devaim.
 
-## Copies of private skills in the history
+## License
 
-The history of this repository holds copies of skills from private company repositories: `skills/mirrored/`, removed since, and `skills/fresh-review`, which was adapted from one of them. To go public, publish a new repository from a history without them (`git filter-repo --path skills/mirrored --path skills/fresh-review --invert-paths`), after replacing `skills/fresh-review/` with a public rewrite.
+The skills are under the [MIT license](../LICENSE), like the rest of the repository. `fresh-review` was first adapted from a skill of a private repository.
