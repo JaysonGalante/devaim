@@ -120,6 +120,7 @@ export function createProjectWorkspace(
     },
     hide() {
       element.hidden = true;
+      documentTabs.hideActive();
     },
     update(nextProject) {
       const wasReady = project.status === 'ready';
@@ -231,7 +232,7 @@ export function createProjectWorkspace(
     const gitTreeTab: Tab = {
       id: 'git-tree',
       label: text('projects.workspace.gitTree'),
-      create: () => keepIsland(createIslandPanel(GitTreeView, { projectId: project.id })),
+      create: () => keepIsland(createIslandPanel(GitTreeView, () => ({ projectId: project.id }))),
     };
     const tabsByType: Record<Project['type'], Tab[]> = {
       bug: [

@@ -33,7 +33,7 @@ describe('createIslandPanel', () => {
       },
     });
     try {
-      const panel = createIslandPanel(Disposing, { label: 'Appearance' });
+      const panel = createIslandPanel(Disposing, () => ({ label: 'Appearance' }));
       await nextTick();
       const markupBefore = panel.element.outerHTML;
 
@@ -51,23 +51,25 @@ describe('createIslandPanel', () => {
     }
   });
 
-  it('runs what the old window asks each time it shows the panel, and nothing when it asks nothing', () => {
+  it('tells the screen whether the user sees it, from before it first shows', async () => {
     const target = document.createElement('div');
     document.body.append(target);
     const { app, islands } = mountRendererApp(target, { history: createMemoryHistory(), gateways: createGateways(createFakeDevaim()) });
     connectIslands(islands.mount);
-    const onShow = vi.fn();
     try {
-      const readAgainPanel = createIslandPanel(Label, { label: 'History' }, { onShow });
-      const plainPanel = createIslandPanel(Label, { label: 'Appearance' });
+      const panel = createIslandPanel(Label, ({ isShown }) => ({ label: isShown ? 'shown' : 'hidden' }));
+      const readText = async () => {
+        await nextTick();
+        return panel.element.textContent;
+      };
 
-      readAgainPanel.onShow?.();
-      readAgainPanel.onShow?.();
+      const texts = [await readText()];
+      for (const tell of [panel.onShow, panel.onShow, panel.onHide]) {
+        tell?.();
+        texts.push(await readText());
+      }
 
-      expect({ shows: onShow.mock.calls.length, hasPlainPanelOnShow: 'onShow' in plainPanel }).toEqual({
-        shows: 2,
-        hasPlainPanelOnShow: false,
-      });
+      expect(texts).toEqual(['hidden', 'shown', 'shown', 'hidden']);
     } finally {
       app.unmount();
       target.remove();

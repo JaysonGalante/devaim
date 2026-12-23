@@ -24,7 +24,12 @@ export function createTabGroup(
   );
   activate(activeTabId);
 
-  return { element, activate, showActive: () => panels.get(activeTabId)?.onShow?.() };
+  return {
+    element,
+    activate,
+    showActive: () => panels.get(activeTabId)?.onShow?.(),
+    hideActive: () => panels.get(activeTabId)?.onHide?.(),
+  };
 
   function buildTabButton(tab: Tab): HTMLButtonElement {
     return h(
@@ -42,6 +47,7 @@ export function createTabGroup(
   }
 
   function activate(tabId: string, showOptions: ShowOptions = {}): void {
+    if (tabId !== activeTabId) panels.get(activeTabId)?.onHide?.();
     activeTabId = tabId;
     const panel = ensurePanel(tabId);
     for (const [id, candidate] of panels) candidate.element.hidden = id !== tabId;
