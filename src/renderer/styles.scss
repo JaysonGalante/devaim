@@ -620,6 +620,11 @@
   color: var(--type-feature);
 }
 
+// Why the tree could not be read again, or a branch not removed, above the cards of the tree.
+.git-tree-panel .form-error:has(+ .card) {
+  margin: var(--space-3) var(--space-3) 0;
+}
+
 .stack-base {
   color: var(--text-muted);
 }

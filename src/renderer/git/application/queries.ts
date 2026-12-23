@@ -2,7 +2,7 @@ import { type QueryClient, type QueryKey, queryOptions } from '@tanstack/vue-que
 import { type ProjectGateway, projectsQuery } from '#renderer/projects/index.ts';
 import { type SettingsGateway, accountsQuery, settingsQuery } from '#renderer/settings/index.ts';
 import { isSame, watchData, write } from '#renderer/shared/cache/index.ts';
-import type { ChangedFile, GitTree, Project, Settings } from '#shared/contract';
+import type { ChangedFile, Project, Settings } from '#shared/contract';
 import type { GitGateway } from './ports.ts';
 
 export interface GitData {
@@ -70,10 +70,6 @@ export async function readDiff(
   worktreePath?: string,
 ): Promise<string> {
   return write(queryClient, diffQuery(git, projectId, file, worktreePath).queryKey, await git.fetchDiff(projectId, file, worktreePath));
-}
-
-export async function readGitTree({ queryClient, git }: GitData, projectId: string): Promise<GitTree> {
-  return write(queryClient, gitTreeQuery(git, projectId).queryKey, await git.fetchGitTree(projectId));
 }
 
 // Marks stale the git data that a change of a project, of the repositories or of the GitHub account changes, whether a

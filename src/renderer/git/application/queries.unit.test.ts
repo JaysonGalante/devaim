@@ -8,7 +8,7 @@ import { type ChangedFile, INVOKE_METHODS, type Project, type Settings } from '#
 import { type FakeDevaim, createFakeDevaim } from '#test-support/fake-devaim.ts';
 import { generateProject } from '#test-support/generators/project.ts';
 import { changeSettingsExcept, generateAccounts, generateRepository, generateSettings } from '#test-support/generators/settings.ts';
-import { type GitData, changesQuery, connectGit, diffQuery, gitTreeQuery, readChanges, readDiff, readGitTree } from './queries.ts';
+import { type GitData, changesQuery, connectGit, diffQuery, gitTreeQuery, readChanges, readDiff } from './queries.ts';
 
 type Gateway = GitData['git'];
 
@@ -66,7 +66,7 @@ function listCalledMethods(devaim: FakeDevaim): string[] {
   return INVOKE_METHODS.filter((method) => devaim[method].mock.calls.length > 0);
 }
 
-const READS = [
+const READS_OF_THE_OLD_WINDOW = [
   {
     read: 'changesQuery of the worktree of the project',
     method: 'listChanges',
@@ -95,11 +95,13 @@ const READS = [
     run: (data: GitData) => readDiff(data, 'project-1', file, BRANCH_WORKTREE),
     args: ['project-1', file, BRANCH_WORKTREE],
   },
+] as const;
+const READS = [
+  ...READS_OF_THE_OLD_WINDOW,
   {
     read: 'gitTreeQuery',
     method: 'fetchGitTree',
     options: (git: Gateway) => gitTreeQuery(git, 'project-1'),
-    run: (data: GitData) => readGitTree(data, 'project-1'),
     args: ['project-1'],
   },
 ] as const;
@@ -115,7 +117,7 @@ describe('the git data of a project', () => {
     expect(answer.mock.calls).toEqual([args, args]);
   });
 
-  it.each(READS)(
+  it.each(READS_OF_THE_OLD_WINDOW)(
     'is read by the old window for each call, even while an earlier one is still running, and written: $read',
     async ({ method, options, run, args }) => {
       const answer = vi.fn().mockResolvedValueOnce({ answer: 'first' }).mockResolvedValueOnce({ answer: 'second' });
@@ -143,8 +145,8 @@ describe('the git data of a project', () => {
       readDiff(data, 'project-1', file),
       readDiff(data, 'project-1', otherFile),
       readDiff(data, 'project-1', file, BRANCH_WORKTREE),
-      readGitTree(data, 'project-1'),
-      readGitTree(data, 'project-2'),
+      queryClient.query(gitTreeQuery(devaim, 'project-1')),
+      queryClient.query(gitTreeQuery(devaim, 'project-2')),
     ]);
 
     const cached = (key: QueryKey) => queryClient.getQueryData(key);

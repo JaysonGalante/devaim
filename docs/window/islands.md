@@ -30,7 +30,7 @@ import SettingsView from './SettingsView.vue';
 
 Until the shell moves to Vue, at the end of Step 4, a screen moved to Vue shows inside the old window as an **island**: the Vue app draws it with `<Teleport>` into an element the old window gives it. The old window and the Vue screens live side by side, and the old one shrinks one screen per PR, as in the [Strangler Fig](https://martinfowler.com/bliki/StranglerFigApplication.html) pattern: new code grows inside the legacy one through seams, and the code that lets them live together goes once the legacy one is gone.
 
-![The old window hosts the shell and most screens; the Vue app draws the screens already moved, Settings, Help, the notifications and the scheduled tasks, as islands inside it; both read through the same ports; the preload and the main process are unchanged](../architecture/strangler-fig.svg)
+![The old window hosts the shell and most screens; the Vue app draws the screens already moved, Settings, Help, the notifications, the scheduled tasks and the Git tree, as islands inside it; both read through the same ports; the preload and the main process are unchanged](../architecture/strangler-fig.svg)
 
 The name comes from the [islands architecture](https://jasonformat.com/islands-architecture/), where a page rendered on the server holds regions that the browser turns into small independent apps. Here, there is no server rendering and nothing to hydrate, and the islands are not independent: they are part of the one Vue app, so each gets the gateways, the cache, Pinia, the router, the texts and the error handler that any screen of the app gets.
 
@@ -59,12 +59,19 @@ The name comes from the [islands architecture](https://jasonformat.com/islands-a
 - An island draws on the next tick of Vue: the old window does not reach into it right after mounting it.
 - The host is an element of the old window. For a panel, it is a `div` with no style, as `BaseSectionedLayout` puts each section in a `div`. For a view, or the bell of the notifications in the sidebar, it is a `div` that the layout skips (`display: contents`). The screen keeps the markup of the old one inside it, so the styles of the old window still apply.
 
+## The tabs of a project
+
+- The workspace of a project mounts a tab the first time the tab shows, with `createIslandPanel()`. It gives the tab the id of the project only. The tab follows the rest from the cache, such as the branches of the project.
+- An island lives as long as its workspace. The workspace closes when its project is deleted or moved, and unmounts the islands it keeps with `keepIsland()`. Without that, a tab would go on reading a deleted project.
+- The tabs not moved yet stay in memory, as they always have. The editor of the investigation saves as it closes. It could then replace a version of the agent that waits for the choice of the user.
+
 ## Hidden islands and fresh data
 
 - A sectioned view keeps each section once created, and never disposes of it. `BaseSectionedLayout` works this way, which Settings and Help use.
 - A hidden screen stays mounted, and so do its queries. A change that marks their data stale reads it again, even while the screen is hidden. The connectors, the history, the memories and the scan of Import are the exceptions (below).
 - A Vue screen follows the cache: it shows at once the data the main process sends while it is on screen, where the old screen read it again only when shown. The same four are the exceptions: marked for the next show, they wait for it, even on screen. For example, History names a session after a deleted project until it next shows, or until Refresh.
 - The scheduled tasks are read again on each show too, with `readTasksAgain()`. The main process tells the next run of each task as it lists them. Their view reads them when its `lastShow` changes. Between two shows, `taskUpdated` brings each task that runs.
+- The Git tree of a project is read when its tab first shows, and on **Refresh**. devaim reads it again when the branches of the project, the repositories of Settings or the GitHub account change, even while the tab is hidden.
 - What the user left on a hidden island stays. An open form, what it holds and the last outcome are there again when the section shows. Settings → Accounts, Settings → Repositories and Settings → Connectors work this way. Their old sections closed or emptied them on each show.
 
 Some data changes without telling devaim. Its section reads it again on each show, as the old section did:
