@@ -9,7 +9,7 @@
 - The old window takes a screen from the `index.ts` at the root of its context, or of `app/`, only. It never loads a `.vue` file, near or far ([What the old window loads](#what-the-old-window-loads)).
 - Only `src/renderer/main.ts` creates a Vue app: a screen or a widget teleports a component, and never mounts it as an app ([One Vue app](#one-vue-app)).
 - Never reach into an island right after mounting it: it draws on the next tick of Vue ([The host and the next tick](#the-host-and-the-next-tick)).
-- Read data that changes without telling devaim each time its screen shows ([Hidden islands and fresh data](#hidden-islands-and-fresh-data)). A section of Settings goes in `READS_ON_SHOW` of `SettingsView`, a panel takes `onShow`, and a view watches its `lastShow`.
+- Read data that changes without telling devaim each time its screen shows ([Hidden islands and fresh data](#hidden-islands-and-fresh-data)). A section of Settings goes in `READS_ON_SHOW` of `SettingsView`, a panel takes `isShown`, and a view watches its `lastShow`.
 - Put a screen of the shell moved before the shell in the context of its data, and a view made of the screens of several contexts in `app/` ([Screens of the shell](#screens-of-the-shell)).
 
 ## Example
@@ -30,19 +30,19 @@ import SettingsView from './SettingsView.vue';
 
 Until the shell moves to Vue, at the end of Step 4, a screen moved to Vue shows inside the old window as an **island**: the Vue app draws it with `<Teleport>` into an element the old window gives it. The old window and the Vue screens live side by side, and the old one shrinks one screen per PR, as in the [Strangler Fig](https://martinfowler.com/bliki/StranglerFigApplication.html) pattern: new code grows inside the legacy one through seams, and the code that lets them live together goes once the legacy one is gone.
 
-![The old window hosts the shell and most screens; the Vue app draws the screens already moved, Settings, Help, the notifications, the scheduled tasks and the Git tree, as islands inside it; both read through the same ports; the preload and the main process are unchanged](../architecture/strangler-fig.svg)
+![The old window hosts the shell and most screens; the Vue app draws the screens already moved, Settings, Help, the notifications, the scheduled tasks, the Git tree and the changes of a project, as islands inside it; both read through the same ports; the preload and the main process are unchanged](../architecture/strangler-fig.svg)
 
 The name comes from the [islands architecture](https://jasonformat.com/islands-architecture/), where a page rendered on the server holds regions that the browser turns into small independent apps. Here, there is no server rendering and nothing to hydrate, and the islands are not independent: they are part of the one Vue app, so each gets the gateways, the cache, Pinia, the router, the texts and the error handler that any screen of the app gets.
 
 ## Pieces
 
-| Piece          | Where                                                                       | What it does                                                                                                                                                                                                                                                         |
-| -------------- | --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The islands    | `src/renderer/app/islands.ts`                                               | `createIslands()` keeps the islands mounted; `mount(host, component, props)` returns `update(props)` and `unmount()`. The props are those the component declares (`IslandProps<Component>`), but not the key, the ref or the hooks of a vnode                        |
-| Composition    | `src/renderer/main.ts`, `src/renderer/app/App.vue`                          | `createRendererApp()` creates and provides the islands, and returns them. `App.vue` draws each into its host                                                                                                                                                         |
-| The old window | `src/renderer/shared/window-data.ts`, `src/renderer/shared/island-panel.ts` | `index.ts` connects the islands as it connects the window data. The old window mounts a screen with `mountIsland()`, or makes a panel of a tab group with `createIslandPanel()`, which mounts the screen into the element of the panel until it is disposed          |
-| A view         | `src/renderer/shared/island-view.ts`                                        | `createIslandView()` makes a view of the old shell, such as Settings or the scheduled tasks, from a Vue view. It mounts the view the first time it shows. With a `storageKey`, it keeps the section shown, for the next time devaim opens                            |
-| Tests          | `test/support/screen-app.ts`                                                | `createScreenApp()` mounts the app on a fake `window.devaim` and a real cache; seed the cache through `app.data`, then `mountScreen()` mounts a screen as an island, as the old window shows it, and `mountComposable()` calls a composable in one, to test it alone |
+| Piece          | Where                                                                       | What it does                                                                                                                                                                                                                                                                                                                                        |
+| -------------- | --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The islands    | `src/renderer/app/islands.ts`                                               | `createIslands()` keeps the islands mounted; `mount(host, component, props)` returns `update(props)` and `unmount()`. The props are those the component declares (`IslandProps<Component>`), but not the key, the ref or the hooks of a vnode                                                                                                       |
+| Composition    | `src/renderer/main.ts`, `src/renderer/app/App.vue`                          | `createRendererApp()` creates and provides the islands, and returns them. `App.vue` draws each into its host                                                                                                                                                                                                                                        |
+| The old window | `src/renderer/shared/window-data.ts`, `src/renderer/shared/island-panel.ts` | `index.ts` connects the islands as it connects the window data. The old window mounts a screen with `mountIsland()`, or makes a panel of a tab group with `createIslandPanel()`, which mounts the screen into the element of the panel until it is disposed. Its props come from a function of `isShown`, called each time the panel shows or hides |
+| A view         | `src/renderer/shared/island-view.ts`                                        | `createIslandView()` makes a view of the old shell, such as Settings or the scheduled tasks, from a Vue view. It mounts the view the first time it shows. With a `storageKey`, it keeps the section shown, for the next time devaim opens                                                                                                           |
+| Tests          | `test/support/screen-app.ts`                                                | `createScreenApp()` mounts the app on a fake `window.devaim` and a real cache; seed the cache through `app.data`, then `mountScreen()` mounts a screen as an island, as the old window shows it, and `mountComposable()` calls a composable in one, to test it alone                                                                                |
 
 ## What the old window loads
 
@@ -61,14 +61,14 @@ The name comes from the [islands architecture](https://jasonformat.com/islands-a
 
 ## The tabs of a project
 
-- The workspace of a project mounts a tab the first time the tab shows, with `createIslandPanel()`. It gives the tab the id of the project only. The tab follows the rest from the cache, such as the branches of the project.
+- The workspace of a project mounts a tab the first time the tab shows, with `createIslandPanel()`. It gives the tab the id of the project, and `isShown` when the tab reads only while the user sees it. The tab follows the rest from the cache, such as the branches of the project.
 - An island lives as long as its workspace. The workspace closes when its project is deleted or moved, and unmounts the islands it keeps with `keepIsland()`. Without that, a tab would go on reading a deleted project.
 - The tabs not moved yet stay in memory, as they always have. The editor of the investigation saves as it closes. It could then replace a version of the agent that waits for the choice of the user.
 
 ## Hidden islands and fresh data
 
 - A sectioned view keeps each section once created, and never disposes of it. `BaseSectionedLayout` works this way, which Settings and Help use.
-- A hidden screen stays mounted, and so do its queries. A change that marks their data stale reads it again, even while the screen is hidden. The connectors, the history, the memories and the scan of Import are the exceptions (below).
+- A hidden screen stays mounted, and so do its queries. A change that marks their data stale reads it again, even while the screen is hidden. The connectors, the history, the memories and the scan of Import are the exceptions (below). So are the changes of a project, which are not read while hidden.
 - A Vue screen follows the cache: it shows at once the data the main process sends while it is on screen, where the old screen read it again only when shown. The same four are the exceptions: marked for the next show, they wait for it, even on screen. For example, History names a session after a deleted project until it next shows, or until Refresh.
 - The scheduled tasks are read again on each show too, with `readTasksAgain()`. The main process tells the next run of each task as it lists them. Their view reads them when its `lastShow` changes. Between two shows, `taskUpdated` brings each task that runs.
 - The Git tree of a project is read when its tab first shows, and on **Refresh**. devaim reads it again when the branches of the project, the repositories of Settings or the GitHub account change, even while the tab is hidden.
@@ -95,7 +95,17 @@ How a read on show works:
 3. `SettingsView` calls the function of the section, from its `READS_ON_SHOW`. The function marks the data stale, so the section reads it again, and shows the answer or the error.
 4. The first time, the section is not drawn yet: the mark reads nothing, and the section reads its data once as it mounts.
 
-A panel of the old window does the same with `createIslandPanel(View, props, { onShow })`.
+A panel of the old window tells its screen whether the user sees it: `createIslandPanel(View, ({ isShown }) => ({ projectId, isShown }))`. The tab group and the workspace call `onShow` and `onHide` of the panel. The screen gives `isShown` to the `enabled` of its query, which then reads each time the panel shows.
+
+The changes of a project work this way (`useChanges()`):
+
+- Nothing tells what the agent changes, so the files are read again 5 seconds after each read, while the tab shows. A hidden tab reads nothing.
+- The next read waits for the one that runs, so a slow git still shows its files.
+- The diff is read again after each read of the files that works. It is not read on its own, as its file can be gone by then.
+- The diff stays while the agent stages its file. It goes when the user chooses another file, or when the file leaves the list.
+- The reason of a failed read stays above what was last read. It is drawn anew, so that a screen reader says it, only for a new reason or after **Refresh**.
+
+Other rules of the reads on show:
 
 - While a section reads again, it keeps what it shows, and its fields keep what the user typed. The cards of Model providers and Connectors stay, and so does the focus.
 - When a read of Connectors fails, the open form closes, and the error takes the place of the servers. Connectors also reads again once a sign-in to a server ends.

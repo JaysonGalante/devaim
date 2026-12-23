@@ -344,6 +344,7 @@
   "projects.changes.diffLabel": "Diff",
   "projects.changes.filesLabel": "Fichiers modifiés",
   "projects.changes.modified": "Modifié",
+  "projects.changes.moreLine": "… 1 ligne de plus",
   "projects.changes.moreLines": "… {count} lignes de plus",
   "projects.changes.noChange": "Aucune modification",
   "projects.changes.renamed": "Renommé",

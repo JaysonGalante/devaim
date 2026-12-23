@@ -2,7 +2,7 @@ import { type BugDashboardPanel, createBugDashboard } from '#renderer/bug/bug-da
 import { createDriDashboard } from '#renderer/dri/dri-dashboard.ts';
 import { createMockupsPanel } from '#renderer/dri/mockups-panel.ts';
 import { createReviewPanel } from '#renderer/feature/review-panel.ts';
-import { GitTreeView } from '#renderer/git/index.ts';
+import { ChangesView, GitTreeView } from '#renderer/git/index.ts';
 import { updateProject } from '#renderer/projects/index.ts';
 import { buildButton, h, setChildren, setText } from '#renderer/shared/dom.ts';
 import { formatError, formatIssueReference } from '#renderer/shared/format.ts';
@@ -17,7 +17,6 @@ import { createTerminalPanel } from '#renderer/shared/terminal-panel.ts';
 import { windowData } from '#renderer/shared/window-data.ts';
 import type { Project, ProjectChanges, ProjectTypeLabels } from '#shared/contract';
 import { type Text, text } from '#shared/i18n/text.ts';
-import { type ChangesPanel, createChangesPanel } from './changes-panel.ts';
 
 export interface ProjectWorkspace {
   element: HTMLElement;
@@ -45,7 +44,6 @@ export function createProjectWorkspace(
   const setupPanel = createTerminalPanel({ projectId: project.id, kind: 'setup' });
   const shellPanel = createTerminalPanel({ projectId: project.id, kind: 'shell' });
   let bugDashboardPanel: BugDashboardPanel | null = null;
-  let changesPanel: ChangesPanel | null = null;
   // The tabs moved to Vue, which close with the workspace: they would go on reading a project that is gone. The old ones
   // stay in memory until they move, as they always have. The editor of the investigation saves as it closes, even over a
   // version of the agent that waits for the choice of the user.
@@ -120,6 +118,7 @@ export function createProjectWorkspace(
     },
     hide() {
       element.hidden = true;
+      documentTabs.hideActive();
     },
     update(nextProject) {
       const wasReady = project.status === 'ready';
@@ -128,7 +127,6 @@ export function createProjectWorkspace(
       setText(titleElement, project.issue.title);
       modelPicker.setValue({ model: project.model, variant: project.variant });
       bugDashboardPanel?.update(project);
-      changesPanel?.update(project);
       renderStatus();
       if (isStarted && project.status === 'ready' && (!wasReady || (wasWaitingForModel && !modelPicker.isUnavailable(project)))) {
         startAgent();
@@ -226,12 +224,12 @@ export function createProjectWorkspace(
     const changesTab: Tab = {
       id: 'changes',
       label: text('projects.workspace.changes'),
-      create: () => (changesPanel = createChangesPanel(project)),
+      create: () => keepIsland(createIslandPanel(ChangesView, ({ isShown }) => ({ projectId: project.id, isShown }))),
     };
     const gitTreeTab: Tab = {
       id: 'git-tree',
       label: text('projects.workspace.gitTree'),
-      create: () => keepIsland(createIslandPanel(GitTreeView, { projectId: project.id })),
+      create: () => keepIsland(createIslandPanel(GitTreeView, () => ({ projectId: project.id }))),
     };
     const tabsByType: Record<Project['type'], Tab[]> = {
       bug: [
