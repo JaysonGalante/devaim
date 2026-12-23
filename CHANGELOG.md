@@ -4,6 +4,8 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-23
+
 ### Changed
 
 - The default repository is now `~/git/app`, with the base branch `main` and no setup command. It used to be another folder, with the base branch `dev` and a setup script. A repository with no saved path, base branch or setup command now gets these new values, so check **Settings → Repositories** after the update. Repositories saved with their own values do not change.
@@ -178,6 +180,7 @@ First release.
 - Help pages with walkthroughs and screenshots, in the app and in `docs/help`.
 - A macOS DMG for Apple silicon. It is not signed or notarized yet.
 
+[0.8.0]: ../../releases/tag/v0.8.0
 [0.7.0]: ../../releases/tag/v0.7.0
 [0.6.0]: ../../releases/tag/v0.6.0
 [0.5.0]: ../../releases/tag/v0.5.0
