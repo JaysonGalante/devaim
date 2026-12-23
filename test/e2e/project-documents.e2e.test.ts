@@ -461,6 +461,16 @@ describe('Investigation, whose text is never lost', () => {
 
     assert.equal(await readStatus(devaim), 'Saved');
   });
+
+  it('leaves what the user did not edit as the file has it', async () => {
+    const rest = '---\ntitle: The limit\n---\n\n- one\n- two\n\n|a|b|\n|-|-|\n|1|2|\n';
+    const devaim = await launchWithInvestigation(`${rest}\nLast.\n`);
+
+    await typeAfter(devaim, 'Last.', ' Mine.');
+    await waitForSave(devaim, 'Mine.');
+
+    assert.equal(readInvestigation(devaim), `${rest}\nLast. Mine.\n`);
+  });
 });
 
 describe('Investigation, for the keyboard, screen readers and images', () => {

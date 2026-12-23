@@ -10,8 +10,9 @@ import type { MarkdownEditorHandle } from './handles.ts';
 
 // The Milkdown editor of a Markdown document, bound with v-model to its Markdown; the label names its text box. The
 // label, the placeholder and the image functions are read once, when Milkdown is created.
-// Milkdown writes Markdown its own way: the editor reports the changes of the user only, never its rewrite of the
-// Markdown it is given, so a screen that compares the model with its saved file sees a change once the user makes one.
+// The editor reports the changes of the user only, never a rewrite of the Markdown it is given. So a screen that compares
+// the model with its saved file sees a change once the user makes one. The blocks that the user leaves alone keep their
+// Markdown as it is; Milkdown writes the others its own way.
 // A new model from outside, such as the file that an agent changed, changes only what differs. The cursor, the selection
 // and the scroll stay in the rest. An undo takes back only what the user did, and what load() replaced, such as with a
 // version that the user chose. The editor reports a change a moment after the user makes it. flush() reports it at once,
@@ -49,6 +50,7 @@ onMounted(async () => {
     render,
     resolveImageUrl,
     uploadImage,
+    isSourceKept: true,
   });
   // Not markdownUpdated: it compares with the document as it was before the last change that cannot be undone. So it would
   // not report that the user takes this change back by hand.

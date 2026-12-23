@@ -181,6 +181,17 @@ describe('MarkdownEditor', () => {
     });
   });
 
+  it('leaves the blocks that the user does not edit as they were given', async () => {
+    const rest = '---\ntitle: x\n---\n\n* one\n* two\n\n|a|b|\n|-|-|\n|1|2|\n';
+    const { ready, editor, onUpdate } = renderEditor({ markdown: `Notes\n=====\n\n${rest}` });
+    await ready();
+
+    await paste('Draft ');
+    editor().flush();
+
+    expect(onUpdate.mock.calls).toEqual([[`# DraftNotes\n\n${rest}`]]);
+  });
+
   it('gives the focus to its text box', async () => {
     const { ready, editor } = renderEditor({ markdown: NOTES });
     await ready();

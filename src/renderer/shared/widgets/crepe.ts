@@ -29,7 +29,9 @@ const TOOLBAR_BUTTON_NAMES: Record<string, MessageKey> = {
 // The Milkdown editor of the window, with its toolbar and without LaTeX, its code blocks in the colors of the theme.
 // The label names its text box. The icon buttons of its toolbar are named in the window language: each icon becomes an
 // image with a name, which Crepe keeps when it draws the toolbar again. resolveImageUrl gives the address to load an
-// image from, given its source in the Markdown; uploadImage stores a file that the user adds and returns its source.
+// image from, given its source in the Markdown; uploadImage stores a file that the user adds and returns its source. With
+// isSourceKept, the blocks that nobody edits keep the Markdown they were given: Milkdown else writes them all its own way,
+// and turns a front matter into a heading.
 export function createCrepe({
   root,
   markdown,
@@ -38,6 +40,7 @@ export function createCrepe({
   render,
   resolveImageUrl,
   uploadImage,
+  isSourceKept = false,
 }: {
   root: HTMLElement;
   markdown: string;
@@ -46,10 +49,12 @@ export function createCrepe({
   render: TextRenderer;
   resolveImageUrl?: (source: string) => string;
   uploadImage?: (file: File) => Promise<string>;
+  isSourceKept?: boolean;
 }): Crepe {
   const crepe = new Crepe({
     root,
     defaultValue: markdown,
+    preserveSource: isSourceKept,
     features: { [Crepe.Feature.TopBar]: true, [Crepe.Feature.Latex]: false },
     featureConfigs: {
       [Crepe.Feature.Placeholder]: { text: render(placeholder) },
