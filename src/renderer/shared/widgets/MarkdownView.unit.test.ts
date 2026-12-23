@@ -119,6 +119,65 @@ describe('MarkdownView', () => {
     });
   });
 
+  it('keeps the blocks that stay the same, with their focus, and draws the others anew', async () => {
+    const [before, after] = [
+      '# Notes\n\n[First](https://example.com)\n\nOld.\n\n[Last](https://example.com)',
+      '# Notes\n\n[First](https://example.com)\n\nNew.\n\nMore.\n\n[Last](https://example.com)',
+    ];
+    const view = renderView({ markdown: before });
+    const kept = [screen.getByRole('heading'), screen.getByRole('link', { name: 'First' }), screen.getByRole('link', { name: 'Last' })];
+    screen.getByRole('link', { name: 'Last' }).focus();
+
+    await view.rerender({ markdown: after });
+
+    expect({
+      isKept: kept.map((element) => element.isConnected),
+      focused: document.activeElement?.textContent,
+      text: screen.getByRole('article').textContent.trim().split(/\n+/),
+    }).toEqual({ isKept: [true, true, true], focused: 'Last', text: ['Notes', 'First', 'New.', 'More.', 'Last'] });
+  });
+
+  it.each([
+    { change: 'a block is added at the end', before: 'A\n\nB', after: 'A\n\nB\n\nC' },
+    { change: 'a block is added at the start', before: 'A\n\nB', after: 'C\n\nA\n\nB' },
+    { change: 'a block is said twice', before: 'A', after: 'A\n\nA' },
+    { change: 'a repeated block goes', before: 'A\n\nA\n\nB', after: 'A\n\nB' },
+    { change: 'every block goes', before: 'A\n\nB', after: '' },
+    { change: 'every block is new', before: '', after: 'A\n\nB' },
+  ])('shows the new Markdown as if drawn at once when $change', async ({ before, after }) => {
+    const view = renderView({ markdown: before });
+
+    await view.rerender({ markdown: after });
+
+    const drawn = screen.getByRole('article').innerHTML;
+    view.unmount();
+    renderView({ markdown: after });
+    expect(drawn).toBe(screen.getByRole('article').innerHTML);
+  });
+
+  it('loads the local images again for a new version, in place, and leaves those of the web', async () => {
+    const markdown = '![Local](images/a.png)\n\n![Web](https://example.com/b.png)';
+    const resolveImageUrl = (source: string) => (source.startsWith('images/') ? `file:///work/${source}` : source);
+    const view = renderView({ markdown, resolveImageUrl, imageVersion: 1 });
+    const images = screen.getAllByRole('img');
+    const listAddresses = () => images.map((image) => image.getAttribute('src'));
+    const before = listAddresses();
+
+    await view.rerender({ markdown, resolveImageUrl, imageVersion: 2 });
+
+    expect({
+      before,
+      after: listAddresses(),
+      isInPlace: images.every((image) => image.isConnected),
+      images: screen.getAllByRole('img').length,
+    }).toEqual({
+      before: ['file:///work/images/a.png?version=1', 'https://example.com/b.png'],
+      after: ['file:///work/images/a.png?version=2', 'https://example.com/b.png'],
+      isInPlace: true,
+      images: 2,
+    });
+  });
+
   it('never follows a link: it reports a web link for the browser to open, and ignores the others', () => {
     const { onOpenLink } = renderView({ markdown: '[Issue](https://github.com/acme/app/issues/1) and [notes](notes.md)' });
 
@@ -144,16 +203,22 @@ describe('MarkdownView', () => {
   });
 });
 
-function renderView(props: { markdown: string; headingOffset?: number; resolveImageUrl?: (source: string) => string | null }) {
+function renderView(props: {
+  markdown: string;
+  headingOffset?: number;
+  resolveImageUrl?: (source: string) => string | null;
+  imageVersion?: number;
+}) {
   const onOpenLink = vi.fn();
   const Harness = defineComponent({
-    props: ['markdown', 'headingOffset', 'resolveImageUrl'],
+    props: ['markdown', 'headingOffset', 'resolveImageUrl', 'imageVersion'],
     setup: (harnessProps) => () =>
       h('main', [
         h(MarkdownView, {
           markdown: harnessProps.markdown as string,
           headingOffset: harnessProps.headingOffset as number | undefined,
           resolveImageUrl: harnessProps.resolveImageUrl as ((source: string) => string | null) | undefined,
+          imageVersion: harnessProps.imageVersion as number | undefined,
           onOpenLink,
         }),
       ]),

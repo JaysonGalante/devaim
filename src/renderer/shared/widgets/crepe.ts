@@ -1,6 +1,8 @@
 import { Crepe } from '@milkdown/crepe';
 import type { TopBarFeatureConfig } from '@milkdown/crepe/feature/top-bar';
 import { editorViewOptionsCtx } from '@milkdown/kit/core';
+import { uploadConfig } from '@milkdown/kit/plugin/upload';
+import type { Node as ProseNode, Schema } from '@milkdown/kit/prose/model';
 import { type MessageKey, type Text, text } from '#shared/i18n/text.ts';
 import type { TextRenderer } from '../i18n/index.ts';
 import { buildCodeBlockTheme } from './code-block-theme.ts';
@@ -60,6 +62,13 @@ export function createCrepe({
       },
     },
   });
+  if (uploadImage) {
+    // A pasted image leaves a mark in the text until its uploader ends, which Milkdown never takes away after a failure.
+    // uploadImage tells why an image is refused. The others pasted with it go in the text.
+    crepe.editor.config((ctx) => {
+      ctx.update(uploadConfig.key, (config) => ({ ...config, uploader: (files, schema) => addImages([...files], schema, uploadImage) }));
+    });
+  }
   if (label !== undefined) {
     const name = render(label);
     crepe.editor.config((ctx) => {
@@ -73,6 +82,15 @@ export function createCrepe({
     });
   }
   return crepe;
+}
+
+async function addImages(files: File[], schema: Schema, uploadImage: (file: File) => Promise<string>): Promise<ProseNode[]> {
+  const images = files.filter(({ type }) => type.startsWith('image/'));
+  const uploads = await Promise.allSettled(images.map(uploadImage));
+  return uploads.flatMap((upload) => {
+    const node = upload.status === 'fulfilled' ? schema.nodes['image-block']?.createAndFill({ src: upload.value }) : null;
+    return node ? [node] : [];
+  });
 }
 
 function nameToolbarButtons(builder: TopBarBuilder, render: TextRenderer): void {

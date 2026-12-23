@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import type { Crepe } from '@milkdown/crepe';
-import type { ListenerManager } from '@milkdown/kit/plugin/listener';
-import { replaceAll } from '@milkdown/kit/utils';
+import { editorViewCtx } from '@milkdown/kit/core';
 import { onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue';
 import type { Text } from '#shared/i18n/text.ts';
 import { useText } from '../i18n/index.ts';
@@ -13,9 +12,11 @@ import type { MarkdownEditorHandle } from './handles.ts';
 // label, the placeholder and the image functions are read once, when Milkdown is created.
 // Milkdown writes Markdown its own way: the editor reports the changes of the user only, never its rewrite of the
 // Markdown it is given, so a screen that compares the model with its saved file sees a change once the user makes one.
-// A new model from outside, such as the file that an agent changed, replaces the content. Milkdown reports a change a
-// moment after the user makes it: flush() reports it at once, as a screen does before it saves, and as the editor does
-// before it goes. It reports ready once drawn, as Milkdown draws itself asynchronously.
+// A new model from outside, such as the file that an agent changed, changes only what differs. The cursor, the selection
+// and the scroll stay in the rest. An undo takes back only what the user did, and what load() replaced, such as with a
+// version that the user chose. The editor reports a change a moment after the user makes it. flush() reports it at once,
+// as a screen does before it saves, and as the editor does before it goes. It reports ready once drawn, as Milkdown draws
+// itself asynchronously.
 const { label, placeholder, resolveImageUrl, uploadImage } = defineProps<{
   label: Text | string;
   placeholder: Text | string;
@@ -25,23 +26,35 @@ const { label, placeholder, resolveImageUrl, uploadImage } = defineProps<{
 const emit = defineEmits<{ ready: [] }>();
 const markdown = defineModel<string>({ required: true });
 
+// How long after the last change it is reported: writing the Markdown of a long document at each key would be slow.
+const REPORT_DELAY_MS = 200;
+
 const render = useText();
 const root = useTemplateRef<HTMLDivElement>('root');
 let crepe: Crepe | null = null;
-let listener: ListenerManager | null = null;
 let stopFollowingTheme: (() => void) | null = null;
 let isUnmounted = false;
-// The Markdown of the editor, as Milkdown last wrote it: Milkdown reporting it again is no change of the user.
+let reportTimer: ReturnType<typeof setTimeout> | undefined;
+// The Markdown of the editor, as Milkdown last wrote it: the same Markdown again is no change of the user.
 let editorMarkdown = '';
 
 onMounted(async () => {
   if (!root.value) return;
   const initialMarkdown = markdown.value;
-  const editor = createCrepe({ root: root.value, markdown: initialMarkdown, placeholder, label, render, resolveImageUrl, uploadImage });
-  editor.on((manager) => {
-    listener = manager;
-    manager.markdownUpdated((_context, updated) => {
-      report(updated);
+  const editor = createCrepe({
+    root: root.value,
+    markdown: initialMarkdown,
+    placeholder,
+    label,
+    render,
+    resolveImageUrl,
+    uploadImage,
+  });
+  // Not markdownUpdated: it compares with the document as it was before the last change that cannot be undone. So it would
+  // not report that the user takes this change back by hand.
+  editor.on((listener) => {
+    listener.stateUpdated((_context, state, previousState) => {
+      if (state.doc !== previousState.doc) reportSoon();
     });
   });
   await editor.create();
@@ -52,38 +65,55 @@ onMounted(async () => {
   crepe = editor;
   editorMarkdown = editor.getMarkdown();
   stopFollowingTheme = followCodeBlockTheme(editor);
-  if (markdown.value !== initialMarkdown) replace(markdown.value);
+  if (markdown.value !== initialMarkdown) replace(markdown.value, { isUndoable: false });
   emit('ready');
 });
 
 watch(markdown, (value) => {
-  if (value !== editorMarkdown) replace(value);
+  if (value !== editorMarkdown) replace(value, { isUndoable: false });
 });
 
 onBeforeUnmount(() => {
-  isUnmounted = true;
   flush();
+  isUnmounted = true;
   stopFollowingTheme?.();
   void crepe?.destroy();
+  crepe = null;
 });
 
-function report(updated: string): void {
+function reportSoon(): void {
+  clearTimeout(reportTimer);
+  reportTimer = setTimeout(flush, REPORT_DELAY_MS);
+}
+
+function flush(): void {
+  clearTimeout(reportTimer);
+  if (!crepe) return;
+  const updated = crepe.getMarkdown();
   if (updated === editorMarkdown) return;
   editorMarkdown = updated;
   markdown.value = updated;
 }
 
-function replace(value: string): void {
+function replace(value: string, { isUndoable }: { isUndoable: boolean }): void {
   if (!crepe) return;
-  crepe.editor.action(replaceAll(value));
+  // Milkdown gives each heading an id of its own, which the Markdown does not hold. It would also wait for the end of a
+  // word that the user composes, such as in Japanese. Meanwhile, the screen would take the old text for the new one.
+  crepe.setMarkdown(value, { addToHistory: isUndoable, ignoreAttrs: { heading: ['id'] }, deferWhileComposing: false });
   editorMarkdown = crepe.getMarkdown();
 }
 
-function flush(): void {
-  listener?.flush();
-}
-
-defineExpose({ flush } satisfies MarkdownEditorHandle);
+defineExpose({
+  flush,
+  load: (value) => {
+    replace(value, { isUndoable: true });
+  },
+  focus: () => {
+    crepe?.editor.action((context) => {
+      context.get(editorViewCtx).focus();
+    });
+  },
+} satisfies MarkdownEditorHandle);
 </script>
 
 <template>
