@@ -13,6 +13,7 @@
 - In the window, import a migrated context only through its `index.ts`, and point dependencies inward: `ui` → `application` → `domain`.
 - Never write words in code: a text is a key of the locales ([Wordings](#wordings-in-json-locales-behind-one-i18n-brick)).
 - Add folders to `skills/`; never rename or move one: older releases still sync some of them from GitHub ([Skills of devaim](skills.md)).
+- Make a new call to OpenCode through the helper server. Never start a server for one call ([The helper server of OpenCode](#the-helper-server-of-opencode)).
 - Keep `@opencode/client` in `devDependencies`. electron-vite bundles the part that the main process uses, 86 KB. In `dependencies`, the app would also ship its packages: 46 MB, mostly `effect`.
 
 ## Example
@@ -110,6 +111,25 @@ src/
 ## One contract
 
 `src/shared/contract/devaim-api.ts` lists every call. The main process, the preload and the window all type-check against it, so a call cannot drift.
+
+## The helper server of OpenCode
+
+devaim keeps one OpenCode server for its own calls, the helper server (`src/main/integrations/opencode-helper-server.ts`). It only reads and prepares: it never runs a prompt or a tool. The agent of each project keeps its own OpenCode process, with its own config.
+
+| Moment                                         | What the helper does                                                                          |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| The first call                                 | It starts. The calls made meanwhile wait for the same server                                  |
+| Its environment or its config changes          | devaim replaces it. This covers the keys, the providers turned off and the local models       |
+| A refresh of the model list                    | devaim replaces it, as OpenCode checks the Claude Code login when it starts, not at each call |
+| It gives no answer in time, or ends on its own | The next call starts another one                                                              |
+| 10 minutes without a call                      | It ends, to free about 300 MB. The next call starts it again                                  |
+| devaim quits                                   | It ends before the app                                                                        |
+
+- **Replaced, never reloaded.** The next calls go to a new server, and the old one ends after its last call. OpenCode can reload its config on request, but it then forgets the sign-ins that wait for the browser.
+- **No MCP server.** One policy of its config denies them all (`src/main/agents/domain/helper-config.ts`). Without it, OpenCode starts the MCP servers of each folder that the helper reads.
+- **A log at the debug level.** Each call of `OpencodeGateway` logs its name and its duration, and each start of the helper logs its reason. The steps of a sign-in in the browser are not logged after its start. The log never holds a key or a config.
+
+The model list and the sign-in steps use it. The other calls move to it with [#136](https://github.com/JaysonGalante/devaim/issues/136). Until then, the sessions and the MCP config of a project start a server for each call. The list of sign-ins and the session history run the CLI.
 
 ## Wordings in JSON locales, behind one i18n brick
 
