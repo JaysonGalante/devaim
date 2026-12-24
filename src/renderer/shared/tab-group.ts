@@ -27,7 +27,7 @@ export function createTabGroup(
   return {
     element,
     activate,
-    showActive: () => panels.get(activeTabId)?.onShow?.(),
+    showActive: (options?: ShowOptions) => panels.get(activeTabId)?.onShow?.(options),
     hideActive: () => panels.get(activeTabId)?.onHide?.(),
   };
 
