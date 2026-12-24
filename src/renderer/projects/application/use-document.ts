@@ -3,7 +3,8 @@ import { type Ref, computed, inject } from 'vue';
 import { DESKTOP_GATEWAY } from '#renderer/desktop/index.ts';
 import { resolveLocalImageUrl } from '#shared/local-media.ts';
 import { PROJECT_GATEWAY } from './ports.ts';
-import { devaimFileQuery, projectsQuery } from './queries.ts';
+import { devaimFileQuery } from './queries.ts';
+import { useProject } from './use-project.ts';
 
 export interface ProjectDocument {
   // The Markdown of the document. Null when its file does not exist, undefined until it was read once.
@@ -42,11 +43,6 @@ export function useDocument(projectId: string, fileName: string, isShown: () => 
 // Gives the address to load each image of a document from, given its source in the document. An image is a file of the
 // .devaim folder, or on the web: any other gives null, such as a file elsewhere on the computer.
 export function useDocumentImages(projectId: string): (source: string) => string | null {
-  const projects = inject(PROJECT_GATEWAY);
-  if (!projects) throw new Error('The projects gateway is not provided: createRendererApp() provides it.');
-  const { data } = useQuery(projectsQuery(projects));
-  return (source) => {
-    const project = data.value?.find((candidate) => candidate.id === projectId);
-    return project ? resolveLocalImageUrl(`${project.worktreePath}/.devaim`, source) : null;
-  };
+  const project = useProject(projectId);
+  return (source) => (project.value ? resolveLocalImageUrl(`${project.value.worktreePath}/.devaim`, source) : null);
 }

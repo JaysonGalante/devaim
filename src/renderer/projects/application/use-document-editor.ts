@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/vue-query';
 import { type Ref, type WritableComputedRef, computed, inject, onBeforeUnmount, shallowRef, watch } from 'vue';
-import type { Text } from '#shared/i18n/text.ts';
+import { describeError } from '#shared/errors.ts';
+import { type Text, text } from '#shared/i18n/text.ts';
 import {
   type DocumentNews,
   type UnsavedText,
@@ -14,6 +15,9 @@ import { devaimFileQuery, readDevaimFile, wasProjectDeleted, writeDevaimFile } f
 // How long after the last change it is saved, and how long after a save that failed it is tried again.
 const SAVE_DELAY_MS = 600;
 const RETRY_DELAY_MS = 5000;
+
+// How a save ends: the file holds the text, the user must choose a version first, or saveError tells why it failed.
+type SaveOutcome = 'saved' | 'must-choose' | 'failed';
 
 // What the editor of the screen does when asked.
 export interface TextEditor {
@@ -31,6 +35,12 @@ export interface DocumentEditor {
   readonly agentVersion: Readonly<Ref<string | null>>;
   readonly loadAgentVersion: () => Promise<void>;
   readonly keepMine: () => void;
+  // Saves without the usual pause. Gives whether the file holds the text: it does not when the user must choose first, or
+  // when the save fails.
+  readonly saveNow: () => Promise<boolean>;
+  // Why saveNow() last gave false, until the text or its file changes, and how many times it did so far.
+  readonly refusal: Readonly<Ref<Text | null>>;
+  readonly refusals: Readonly<Ref<number>>;
   // The editor is drawn, with its text.
   readonly markReady: () => void;
 }
@@ -61,9 +71,11 @@ export function useDocumentEditor(
   );
   const news = shallowRef<DocumentNews>('saved');
   const saveError = shallowRef<unknown>(null);
+  const refusal = shallowRef<Text | null>(null);
+  const refusals = shallowRef(0);
   const isReady = shallowRef(false);
   let saveTimer: ReturnType<typeof setTimeout> | undefined;
-  let isSaving = false;
+  let runningSave: Promise<SaveOutcome> | null = null;
   let isClosed = false;
 
   const flushEditor = () => editor()?.flush();
@@ -71,6 +83,7 @@ export function useDocumentEditor(
 
   function hold(next: UnsavedText): void {
     held.value = next;
+    refusal.value = null;
     // Once this tab closed, the project can have opened another one, which keeps a later text.
     if (isClosed && unsavedTexts.read(projectId, fileName)?.markdown !== next.markdown) return;
     if (hasUnsavedText(next) && !wasDeleted()) unsavedTexts.write(projectId, fileName, next);
@@ -81,6 +94,16 @@ export function useDocumentEditor(
     hold({ markdown, base: markdown });
     news.value = nextNews;
     saveError.value = null;
+  }
+
+  // The first time that the file is read, takes the text that this computer keeps, or else what the file holds. A save can
+  // have failed before that, as the file could not be read.
+  function open(content: string | null): UnsavedText {
+    if (held.value) return held.value;
+    const first = unsavedTexts.read(projectId, fileName) ?? { markdown: content ?? '', base: content };
+    hold(first);
+    saveError.value = null;
+    return first;
   }
 
   // Takes what the file holds, unless the user has a text to save: the user then chooses. A text that waits for no choice
@@ -99,37 +122,67 @@ export function useDocumentEditor(
     if (!isClosed && isUnsaved.value && agentVersion.value === null) saveTimer = setTimeout(() => void save(), delay);
   }
 
-  async function save(): Promise<void> {
+  // A save that runs already is not doubled.
+  function save(): Promise<SaveOutcome> {
     clearTimeout(saveTimer);
-    if (isSaving) return;
-    isSaving = true;
+    runningSave ??= writeText().then((outcome) => {
+      runningSave = null;
+      return goOnAfter(outcome);
+    });
+    return runningSave;
+  }
+
+  async function writeText(): Promise<SaveOutcome> {
     try {
       flushEditor();
       // The window hears of what the agent writes a moment later. The file tells it now, right before the save replaces it.
       const current = await readDevaimFile(data, projectId, fileName);
-      const saved = held.value;
-      if (!saved || !hasUnsavedText(saved) || findAgentVersion(current, saved) !== null) return;
+      const saved = open(current);
+      if (!hasUnsavedText(saved)) return 'saved';
+      if (findAgentVersion(current, saved) !== null) return 'must-choose';
       sent.value = saved.markdown;
       await writeDevaimFile(data, projectId, fileName, saved.markdown);
       hold({ markdown: held.value?.markdown ?? saved.markdown, base: saved.markdown });
       news.value = 'saved';
       saveError.value = null;
+      return 'saved';
     } catch (error) {
       saveError.value = error;
+      return 'failed';
     } finally {
-      isSaving = false;
       sent.value = null;
     }
-    // What the user typed during the save is saved next. A tab that closed does not wait, and does not try again.
-    if (!isClosed) saveIn(saveError.value === null ? SAVE_DELAY_MS : RETRY_DELAY_MS);
-    else if (isUnsaved.value && saveError.value === null && !wasDeleted()) await save();
+  }
+
+  // What the user typed during the save is saved next. A tab that closed does not wait, and does not try again.
+  async function goOnAfter(outcome: SaveOutcome): Promise<SaveOutcome> {
+    if (!isClosed) saveIn(outcome === 'failed' ? RETRY_DELAY_MS : SAVE_DELAY_MS);
+    else if (outcome === 'saved' && isUnsaved.value && !wasDeleted()) return save();
+    return outcome;
+  }
+
+  // Until the file is read, the text to save is the one that this computer keeps.
+  const hasTextToSave = () => (held.value ? isUnsaved.value : unsavedTexts.read(projectId, fileName) !== null);
+
+  async function saveNow(): Promise<boolean> {
+    await runningSave;
+    flushEditor();
+    if (!hasTextToSave()) return true;
+    const outcome = await save();
+    if (outcome === 'saved') return true;
+    refusal.value =
+      outcome === 'must-choose'
+        ? text('shared.markdown.agentChangedHint')
+        : text('shared.markdown.saveFailed', { error: describeError(saveError.value) });
+    refusals.value += 1;
+    return false;
   }
 
   watch(
     inFile,
     (content) => {
       if (content === undefined) return;
-      held.value ??= unsavedTexts.read(projectId, fileName) ?? { markdown: content ?? '', base: content };
+      open(content);
       flushEditor();
       follow(content);
     },
@@ -189,10 +242,18 @@ export function useDocumentEditor(
       if (held.value && agentVersion.value !== null) hold({ markdown: held.value.markdown, base: agentVersion.value });
       void save();
     },
+    saveNow,
+    refusal,
+    refusals,
     markReady: () => {
       isReady.value = true;
     },
   };
+}
+
+// Whether this computer keeps a text that the user typed in a file of the project, as the file does not hold it yet.
+export function useHasUnsavedText(projectId: string, fileName: string): boolean {
+  return injectPorts().unsavedTexts.read(projectId, fileName) !== null;
 }
 
 function injectPorts(): { projects: ProjectGateway; unsavedTexts: UnsavedTextStore } {
