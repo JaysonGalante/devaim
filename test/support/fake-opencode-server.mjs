@@ -16,12 +16,14 @@ const CLAUDE_SIGNED_OUT = 'Claude Code is not logged in. Run `claude auth login`
 const PLUGINS = [{ id: 'opencode.models.dev', source: { type: 'builtin' }, features: { server: true }, state: { status: 'active' } }];
 const FAILURE = { _tag: 'UnknownError', message: 'The fake OpenCode failed on purpose.' };
 const SERVER_FAILURE = { _tag: 'UnknownError', message: 'Server failed to handle the request. Check server logs for details.' };
+const CONFIG_FILES = ['opencode.json', 'opencode.jsonc'];
 const JSON_HEADERS = { 'content-type': 'application/json' };
 const AUTHORIZATION = `Basic ${Buffer.from(`opencode:${process.env.OPENCODE_PASSWORD ?? ''}`).toString('base64')}`;
 const GLOBAL_CONFIG_DIRECTORY =
   process.env.OPENCODE_CONFIG_DIR || path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), 'opencode');
 const PROVIDER_POLICIES = listProviderPolicies();
 const startedAt = Date.now();
+const loadedConfigs = new Map();
 let claudeConnectedAt = null;
 let claudeProblem;
 
@@ -32,25 +34,23 @@ const oauthAttempts = new Map();
 let oauthAttemptSequence = 0;
 
 const ROUTES = {
-  'GET /api/plugin': () => ({ location: { directory: process.cwd() }, data: hasWaited(PLUGINS_DELAY_MS) ? PLUGINS : [] }),
-  'GET /api/model': () => ({
-    location: { directory: process.cwd() },
-    data: listVisibleModels(),
-  }),
-  'POST /api/session': () => createSession(),
-  [`GET /api/integration/${CLAUDE_AGENT_ID}`]: () =>
-    hasWaited(PLUGINS_DELAY_MS)
-      ? { location: { directory: process.cwd() }, data: describeClaudeAgentIntegration() }
-      : integrationNotFound(CLAUDE_AGENT_ID),
+  'GET /api/plugin': ({ location }) => ({ location, data: hasWaited(PLUGINS_DELAY_MS) ? PLUGINS : [] }),
+  'GET /api/model': ({ location }) => ({ location, data: listVisibleModels() }),
+  'POST /api/session': ({ body }) => createSession(body),
+  [`GET /api/integration/${CLAUDE_AGENT_ID}`]: ({ location }) =>
+    hasWaited(PLUGINS_DELAY_MS) ? { location, data: describeClaudeAgentIntegration() } : integrationNotFound(CLAUDE_AGENT_ID),
   [`POST /api/integration/${CLAUDE_AGENT_ID}/connect/external`]: () => connectClaudeAgent(),
-  'GET /api/config': () => listConfigDocuments(),
+  'GET /api/config': ({ location }) => listConfigDocuments(location.directory),
+  'DELETE /api/debug/location': ({ location }) => forgetFolder(location.directory),
 };
 
 const server = http.createServer((request, response) => {
   let body = '';
   request.on('data', (chunk) => (body += chunk));
   request.on('end', () => {
-    const route = `${request.method} ${new URL(request.url ?? '/', 'http://127.0.0.1').pathname}`;
+    const { pathname, searchParams } = new URL(request.url ?? '/', 'http://127.0.0.1');
+    const route = `${request.method} ${pathname}`;
+    const location = { directory: path.resolve(searchParams.get('location[directory]') ?? process.cwd()) };
     recordRequest(route, body);
     if (route === process.env.DEVAIM_FAKE_OPENCODE_CRASHING_ROUTE) process.exit(1);
     if (route === process.env.DEVAIM_FAKE_OPENCODE_STALLED_ROUTE) return;
@@ -63,7 +63,12 @@ const server = http.createServer((request, response) => {
       return;
     }
     const sessionAnswer = answerSessionRoute(route, body);
-    const answer = route in ROUTES ? ROUTES[route]() : sessionAnswer !== undefined ? sessionAnswer : answerIntegrationRoute(route, body);
+    const answer =
+      route in ROUTES
+        ? ROUTES[route]({ location, body })
+        : sessionAnswer !== undefined
+          ? sessionAnswer
+          : answerIntegrationRoute(route, body, location);
     if (request.headers.authorization !== AUTHORIZATION) response.writeHead(401).end();
     else if (answer === undefined) response.writeHead(404).end();
     else if (answer === null) response.writeHead(204).end();
@@ -200,18 +205,19 @@ function findSessionsPath() {
   return path.join(dataHome, 'opencode', 'fake-sessions.json');
 }
 
-function createSession() {
+function createSession(body) {
+  const directory = path.resolve(JSON.parse(body || '{}').location?.directory ?? process.cwd());
   const sessionsPath = findSessionsPath();
   const sessions = fs.existsSync(sessionsPath) ? readJson(sessionsPath) : [];
   const now = Date.now();
   const id = `ses_fake_${now}_${sessions.length + 1}`;
   const session = {
     id,
-    projectID: createHash('sha1').update(process.cwd()).digest('hex'),
+    projectID: createHash('sha1').update(directory).digest('hex'),
     cost: 0,
     tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
     time: { created: now, updated: now },
-    location: { directory: process.cwd() },
+    location: { directory },
   };
   fs.mkdirSync(path.dirname(sessionsPath), { recursive: true });
   fs.writeFileSync(sessionsPath, JSON.stringify([...sessions, session]));
@@ -233,18 +239,22 @@ function answerSessionRoute(route, body) {
     // OpenCode 2.5.1 keeps the variant it gets, even an unknown one, and saves "default" when it gets none
     const { model } = JSON.parse(body);
     session.model = { ...model, variant: model.variant ?? 'default' };
-  } else session.location = { directory: JSON.parse(body).directory };
+  } else {
+    const { directory } = JSON.parse(body);
+    session.location = { directory };
+    listConfigDocuments(directory);
+  }
   fs.writeFileSync(sessionsPath, JSON.stringify(sessions));
   return null;
 }
 
-function answerIntegrationRoute(route, body) {
+function answerIntegrationRoute(route, body, location) {
   const [, method, rawProviderId, connectKind, rawAttemptId, completeSuffix] = route.match(INTEGRATION_ROUTE) ?? [];
   if (!rawProviderId) return undefined;
   const providerId = decodeURIComponent(rawProviderId);
   if (!hasWaited(PLUGINS_DELAY_MS)) return answerUnknownIntegration(providerId, method, connectKind, rawAttemptId);
   if (method === 'GET' && !connectKind) {
-    return { location: { directory: process.cwd() }, data: describeIntegration(providerId) };
+    return { location, data: describeIntegration(providerId) };
   }
   if (method === 'POST' && connectKind === 'key' && !rawAttemptId) {
     saveAccountConnection(providerId, { type: 'credential', id: `cred_key_${Date.now()}`, label: 'API key', method: 'key' });
@@ -257,7 +267,7 @@ function answerIntegrationRoute(route, body) {
     const created = Date.now();
     const attempt = buildOAuthAttempt(providerId, methodID, attemptID, created, answer);
     oauthAttempts.set(attemptID, { ...attempt, providerId, methodID, status: 'pending', createdAt: created });
-    return { location: { directory: process.cwd() }, data: attempt };
+    return { location, data: attempt };
   }
   if (connectKind === 'oauth' && rawAttemptId) {
     const attemptID = decodeURIComponent(rawAttemptId);
@@ -270,10 +280,7 @@ function answerIntegrationRoute(route, body) {
     if (!attempt) return attemptNotFound(providerId, attemptID);
     if (method === 'GET' && !completeSuffix) {
       maybeCompleteOAuthAttempt(attempt);
-      return {
-        location: { directory: process.cwd() },
-        data: { status: attempt.status, time: attempt.time },
-      };
+      return { location, data: { status: attempt.status, time: attempt.time } };
     }
     if (method === 'POST' && completeSuffix === '/complete') {
       completeOAuthAttempt(attempt);
@@ -405,14 +412,26 @@ function saveAccountConnection(providerId, connection) {
   );
 }
 
-function listConfigDocuments() {
-  const directories = [GLOBAL_CONFIG_DIRECTORY, process.cwd()];
+// OpenCode 2.5.1 keeps the config of a folder. It sees an edit late, or never for a symlink, a secret file or a folder made
+// again. The fake one never sees it, until it forgets the folder.
+function listConfigDocuments(directory) {
+  if (!fs.existsSync(directory)) return locationNotFound(directory);
+  if (!loadedConfigs.has(directory)) loadedConfigs.set(directory, readConfigDocuments([GLOBAL_CONFIG_DIRECTORY, directory]));
+  return loadedConfigs.get(directory);
+}
+
+// OpenCode 2.5.1 keeps the sign-ins that wait for the browser with the folder of their request, here always its own one
+function forgetFolder(directory) {
+  loadedConfigs.delete(directory);
+  if (directory === process.cwd()) oauthAttempts.clear();
+  return null;
+}
+
+function readConfigDocuments(directories) {
   const seen = new Set();
   const documents = [];
   for (const directory of directories) {
-    const configPath = ['opencode.json', 'opencode.jsonc']
-      .map((fileName) => path.join(directory, fileName))
-      .find((candidate) => fs.existsSync(candidate));
+    const configPath = CONFIG_FILES.map((fileName) => path.join(directory, fileName)).find((candidate) => fs.existsSync(candidate));
     if (!configPath) continue;
     const resolved = path.resolve(configPath);
     if (seen.has(resolved)) continue;
@@ -453,6 +472,14 @@ function integrationNotFound(integrationID) {
 function attemptNotFound(integrationID, attemptID) {
   const message = `OAuth attempt not found: ${attemptID}`;
   return new ErrorAnswer(404, { _tag: 'IntegrationAttemptNotFoundError', integrationID, attemptID, message });
+}
+
+function locationNotFound(directory) {
+  return new ErrorAnswer(404, {
+    _tag: 'LocationNotFoundError',
+    location: { directory },
+    message: `Location not found: ${directory}`,
+  });
 }
 
 function sessionNotFound(sessionID) {

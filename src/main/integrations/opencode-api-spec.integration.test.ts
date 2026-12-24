@@ -69,13 +69,34 @@ const SCENARIOS: Record<ApiCall, Scenario> = {
     saw: { early: 0, providers: ['anthropic', 'claude-agent', 'ollama', 'openai', 'opencode'] },
   },
   'config.get': {
-    run: async (api) => parseMcpServers(await api.config.get()),
-    saw: { docs: DOCS, linear: LINEAR, sentry: { type: 'remote', url: SENTRY_URL, disabled: true } },
+    run: async (api, project) => {
+      const servers = parseMcpServers(await api.config.get({ location: { directory: project } }));
+      const outsideProject = await api.config.get({ location: { directory: createTemporaryDirectory() } });
+      const missing = await readFailure(api.config.get({ location: { directory: path.join(project, 'missing') } }));
+      return { servers, outsideProject: Object.keys(parseMcpServers(outsideProject)).sort(), missing };
+    },
+    saw: {
+      servers: { docs: DOCS, linear: LINEAR, sentry: { type: 'remote', url: SENTRY_URL, disabled: true } },
+      outsideProject: ['linear', 'sentry'],
+      missing: 'LocationNotFoundError',
+    },
+  },
+  'debug.location.evict': {
+    run: async (api, project) => {
+      const location = { directory: project };
+      const listServers = async () => Object.keys(parseMcpServers(await api.config.get({ location }))).sort();
+      const before = await listServers();
+      fs.rmSync(path.join(project, 'opencode.json'));
+      const kept = await listServers();
+      await api.debug.location.evict({ location });
+      return { before, kept, after: await listServers() };
+    },
+    saw: { before: ['docs', 'linear', 'sentry'], kept: ['docs', 'linear', 'sentry'], after: ['linear', 'sentry'] },
   },
   'session.create': {
     run: async (api, project) => {
-      const { location } = await api.session.create();
-      return { isInProject: location.directory === fs.realpathSync(project) };
+      const { location } = await api.session.create({ location: { directory: project } });
+      return { isInProject: location.directory === project };
     },
     saw: { isInProject: true },
   },
@@ -447,7 +468,6 @@ async function startFakeOpencode(env: Record<string, string> = {}): Promise<{
     ]),
   );
   const server = await startOpencodeServer(FAKE_OPENCODE, {
-    cwd: project,
     env: {
       XDG_CONFIG_HOME: configHome,
       DEVAIM_FAKE_OPENCODE_ACCOUNTS: accountsPath,

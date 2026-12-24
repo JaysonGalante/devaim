@@ -37,6 +37,7 @@ export interface ModelListApi {
 // streams its answer, such as the events, needs another fetch before it joins this list.
 export interface OpencodeServerApi extends ModelListApi {
   config: Pick<ConfigApi, 'get'>;
+  debug: { location: Pick<ReturnType<typeof OpenCode.make>['debug']['location'], 'evict'> };
   session: Pick<SessionApi, 'create' | 'get' | 'switchModel' | 'move'>;
   integration: Pick<IntegrationApi, 'get'> & {
     connect: Pick<IntegrationApi['connect'], 'key' | 'external'>;
