@@ -4,6 +4,53 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Changed
+
+- **Run again** asks first when the session of the review still runs. It used to stop that session without a question.
+
+### Fixed
+
+- The **Git tree** stays in place while devaim reads it again. It disappeared, and lost your place and the keyboard focus.
+- When devaim cannot read the **Git tree** again, the error shows above it. It used to replace the tree.
+- When **Remove from list** fails, the **Git tree** says why.
+- After **Remove from list**, the keyboard focus goes to the next branch to remove.
+- The **Git tree** follows the repositories and the GitHub account you change in **Settings**, without **Refresh**.
+- The **Changes** tab keeps your place while it reads the files again. It lost the keyboard focus and the text you selected every 5 seconds.
+- The **Changes** tab shows the files of a repository where git takes more than 5 seconds. It showed none.
+- When devaim cannot read the changes, the files and the diff stay, with the error above them.
+- When you choose another file or branch in **Changes**, the old diff no longer shows while devaim reads the new one. A diff starts at its top.
+- **Changes** shows a path that starts with a dot as it is: `.editorconfig`, not `editorconfig.`.
+- In the diff of **Changes**, a removed line that starts with `--` is red, and an added one that starts with `++` is green. Both were grey.
+- Screen readers say what changed in each file of **Changes**, and which file is chosen.
+- **Investigation** and the report of the functional review keep the text they have not saved yet. It could be lost when you moved the project, quit or changed the language.
+- **Investigation** and the report of the functional review no longer replace what the agent has just written. devaim reads the file before each save, and asks you which version to keep.
+- In **Investigation** and in the report of the functional review, the cursor and the selection stay in place when the agent writes. The cursor jumped to the end.
+- In **Investigation** and in the report of the functional review, an undo no longer removes what the agent wrote.
+- In **Investigation**, the question about the version of the agent goes away once the file is back as it was.
+- **Investigation** tries a failed save again every 5 seconds. It waited for your next change.
+- When **Investigation** cannot read its file, it tries again each time the tab shows. The error stayed until devaim restarted.
+- An image that you add to **Investigation** is stored with the project. It stopped working once devaim closed, and the agent never saw it.
+- **Investigation** and **Decisions** show the images of the `.devaim` folder that their text links. They were broken.
+- **Investigation** leaves the parts that you do not edit as they are in the file. Your first edit wrote the whole file again.
+- Screen readers say when **Investigation** waits for your choice.
+- **Issue**, **Decisions** and the reports of the reviews keep the text you selected and the keyboard focus when their file changes. They also say why they cannot read it.
+- **Refresh from source** is greyed out while it runs, and its error goes away with the next refresh.
+- **Issue** shows the new image when one replaces another of the same name. It kept the old one.
+- In the report of the functional review, **Preview** no longer replaces what the agent wrote while devaim asks which version to keep. It no longer loses your text when a save fails.
+- When you open the report of the functional review again while devaim publishes it, it still says **Publishing…**. It offered to publish again, which posted a second comment.
+- When devaim cannot publish the report of the functional review, the reason is still there once you come back to it.
+- A double click on **Publish on the issue** opens one dialog, not two.
+- The dialog that publishes the report counts the screenshots again when the agent changes the report. It kept the old number.
+- In the report of the functional review, **Edit** and **Preview** keep your place. Each one went back to the top.
+- The time after **Last published** is right each time the report shows. It could still say "just now" hours later.
+- A review says **Running** as soon as you run it, and after **Restart** in its session. When it cannot start, it says **Not run**. It said **Finished** in all three cases.
+- The list of reviews stays when devaim cannot read it again, with the reason above it. It disappeared, so you could not open another session.
+- A review that you ran stays in the list when you turn its skill off, so you can still open its session.
+- The reports of the reviews show their images. Only the report of the functional review did.
+- **Report** leaves a report that is already open as it is. It went back to the top, and closed the editor.
+- Screen readers name the review of each button, and say which session or report is open.
+- A review, or a sign-in in **Settings**, uses the whole height of its terminal when it runs again. It could start two rows short.
+
 ## [0.8.0] - 2026-12-23
 
 ### Changed
