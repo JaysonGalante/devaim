@@ -2,7 +2,6 @@ import type { Crepe } from '@milkdown/crepe';
 import type { ListenerManager } from '@milkdown/kit/plugin/listener';
 import { replaceAll } from '@milkdown/kit/utils';
 import { readDevaimFile, writeDevaimFile } from '#renderer/projects/index.ts';
-import { UserFacingError } from '#shared/errors.ts';
 import { type Text, text } from '#shared/i18n/text.ts';
 import { onDevaimFileChanged, watchDevaimFile } from './devaim-file-feed.ts';
 import { buildButton, buildMutedText, buildToolbar, h, setChildren, setText } from './dom.ts';
@@ -13,10 +12,6 @@ import { renderText } from './render-text.ts';
 import { windowData } from './window-data.ts';
 import { followCodeBlockTheme } from './widgets/code-block-theme.ts';
 import { createCrepe } from './widgets/crepe.ts';
-
-export interface MarkdownEditor extends Panel {
-  saveChanges(): Promise<void>;
-}
 
 const SAVE_DELAY_MS = 600;
 
@@ -55,15 +50,13 @@ export function createMarkdownEditor({
   placeholder,
   onSaved,
   resolveImageUrl,
-  uploadImage,
 }: {
   projectId: string;
   fileName: string;
   placeholder: Text | string;
   onSaved?: () => void;
   resolveImageUrl?: (url: string) => string;
-  uploadImage?: (file: File) => Promise<string>;
-}): MarkdownEditor {
+}): Panel {
   const editorRoot = h('div', { class: 'doc-editor-root' });
   const saveState = h('span', { class: 'muted', role: 'status' }, text('shared.markdown.loading'));
   const conflictBanner = h('div', { class: 'banner', hidden: true });
@@ -83,12 +76,12 @@ export function createMarkdownEditor({
   let stopFollowingTheme: (() => void) | null = null;
   let agentContent: string | null = null;
   mount().catch((error: unknown) => setSaveState(text('shared.markdown.openFailed', { error: formatError(error) })));
-  return { element, dispose, saveChanges };
+  return { element, dispose };
 
   async function mount(): Promise<void> {
     savedMarkdown = (await readDevaimFile(windowData(), projectId, fileName)) ?? '';
     editorMarkdown = savedMarkdown;
-    crepe = createCrepe({ root: editorRoot, markdown: savedMarkdown, placeholder, render: renderText, resolveImageUrl, uploadImage });
+    crepe = createCrepe({ root: editorRoot, markdown: savedMarkdown, placeholder, render: renderText, resolveImageUrl });
     crepe.on((listener) => {
       editorListener = listener;
       listener.markdownUpdated((_context, markdown) => {
@@ -111,13 +104,6 @@ export function createMarkdownEditor({
     await crepe?.destroy();
   }
 
-  async function saveChanges(): Promise<void> {
-    editorListener?.flush();
-    if (agentContent !== null) throw new UserFacingError('shared.markdown.agentChangedHint');
-    clearTimeout(saveTimer);
-    if (editorMarkdown !== savedMarkdown) await writeMarkdown();
-  }
-
   function scheduleSave(): void {
     if (editorMarkdown === savedMarkdown) return;
     setSaveState(text('shared.markdown.unsaved'));
@@ -126,17 +112,12 @@ export function createMarkdownEditor({
   }
 
   async function save(): Promise<void> {
-    await writeMarkdown().catch(() => {});
-  }
-
-  async function writeMarkdown(): Promise<void> {
     const markdown = editorMarkdown;
     try {
       await writeDevaimFile(windowData(), projectId, fileName, markdown);
     } catch (error) {
-      const failure = new UserFacingError('shared.markdown.saveFailed', { error: formatError(error) });
-      setSaveState(failure.text);
-      throw failure;
+      setSaveState(text('shared.markdown.saveFailed', { error: formatError(error) }));
+      return;
     }
     savedMarkdown = markdown;
     setSaveState(editorMarkdown === savedMarkdown ? text('shared.markdown.saved') : text('shared.markdown.unsaved'));
