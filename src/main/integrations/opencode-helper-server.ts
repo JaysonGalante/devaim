@@ -1,10 +1,15 @@
 import { buildHelperConfigContent } from '#main/agents/domain/helper-config.ts';
 import { waitAtMost } from '#main/shared/infrastructure/wait-at-most.ts';
-import type { OpencodeServerApi, OpencodeServerSession } from './opencode-server.ts';
-import { type OpencodeServerLease, type SharedOpencodeServer, createSharedOpencodeServer } from './shared-opencode-server.ts';
+import { type OpencodeServerApi, type OpencodeServerSession, OpencodeTimeoutError } from './opencode-server.ts';
+import { type SharedOpencodeServer, createSharedOpencodeServer } from './shared-opencode-server.ts';
 
 // A little more than the time that a server gets to end by itself before devaim kills it.
 const CLOSE_TIMEOUT_MS = 4_000;
+
+export interface OpencodeHelperLease {
+  run<Result>(call: (api: OpencodeServerApi) => Promise<Result>): Promise<Result>;
+  release(): void;
+}
 
 // The one OpenCode server that devaim keeps for its own calls: it only reads and prepares, and never runs a prompt or a
 // tool. devaim never reloads it, as OpenCode then forgets the sign-ins that wait for the browser: it replaces it. The
@@ -12,8 +17,8 @@ const CLOSE_TIMEOUT_MS = 4_000;
 export interface OpencodeHelperServer {
   // Runs a call on the helper. A call that needs a config of OpenCode gives it, and the others take the last one given.
   use<Result>(call: (api: OpencodeServerApi) => Promise<Result>, configContent?: string): Promise<Result>;
-  // Keeps the helper for a call that lasts, such as a sign-in in the browser, until its release.
-  lease(): Promise<OpencodeServerLease>;
+  // Keeps the helper for several calls that need the same server, such as a sign-in in the browser, until its release.
+  lease(): Promise<OpencodeHelperLease>;
   replace(): void;
   close(): Promise<void>;
 }
@@ -55,17 +60,34 @@ export function createOpencodeHelperServer({
     return current.server;
   };
 
+  const lease = async (configContent?: string): Promise<OpencodeHelperLease> => {
+    const server = findServer(configContent);
+    const { api, release } = await server.lease();
+    return {
+      release,
+      async run(call) {
+        try {
+          return await call(api);
+        } catch (error) {
+          // One server that hangs would otherwise fail every later call, until devaim restarts.
+          if (error instanceof OpencodeTimeoutError) retire(server);
+          throw error;
+        }
+      },
+    };
+  };
+
   return {
     async use(call, configContent) {
-      const { api, release } = await findServer(configContent).lease();
+      const { run, release } = await lease(configContent);
       try {
-        return await call(api);
+        return await run(call);
       } finally {
         release();
       }
     },
 
-    lease: async () => findServer().lease(),
+    lease: () => lease(),
 
     replace() {
       if (current) retire(current.server);

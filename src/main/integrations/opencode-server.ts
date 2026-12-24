@@ -51,6 +51,11 @@ export interface OpencodeServerSession {
   close(): Promise<void>;
 }
 
+// OpenCode gave no answer, or did not load, within the time that devaim waits. A new server may do better.
+export class OpencodeTimeoutError extends Error {
+  override readonly name = 'OpencodeTimeoutError';
+}
+
 interface ServerOptions {
   binaryPath: string;
   cwd: string;
@@ -104,7 +109,7 @@ export async function fetchSettledModelList(api: ModelListApi): Promise<Opencode
     await wait(MODEL_LIST_POLL_MS);
   }
   if (settling) return settling.models;
-  throw new Error(`OpenCode did not list its models in time.${lastError ? ` Last error: ${lastError.message}` : ''}`);
+  throw new OpencodeTimeoutError(`OpenCode did not list its models in time.${lastError ? ` Last error: ${lastError.message}` : ''}`);
 }
 
 export async function connectExternalLogin(
@@ -183,7 +188,7 @@ async function fetchWithinTime(input: RequestInfo | URL, init?: RequestInit): Pr
     return new Response(NULL_BODY_STATUSES.has(response.status) ? null : body, response);
   } catch (error) {
     if ((error as Error).name !== 'TimeoutError') throw error;
-    throw new Error(`OpenCode did not answer ${apiPath} within ${REQUEST_TIMEOUT_MS / 1000} seconds.`);
+    throw new OpencodeTimeoutError(`OpenCode did not answer ${apiPath} within ${REQUEST_TIMEOUT_MS / 1000} seconds.`);
   }
 }
 
@@ -214,7 +219,7 @@ export async function waitForPlugins(api: Pick<ModelListApi, 'plugin'>): Promise
     if (plugins.length > 0) return;
     await wait(PLUGINS_POLL_MS);
   }
-  throw new Error('OpenCode did not load its plugins in time.');
+  throw new OpencodeTimeoutError('OpenCode did not load its plugins in time.');
 }
 
 async function waitForProviderModels(api: OpencodeServerApi, providerId: string): Promise<ExternalLoginResult> {
