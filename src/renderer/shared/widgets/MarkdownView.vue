@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { onMounted, useTemplateRef, watch } from 'vue';
+import type { MarkdownPlaceHandle } from './handles.ts';
+import { readMarkdownPlace, showMarkdownPlace } from './markdown-place.ts';
 import { interceptLinkClick, renderMarkdownFragment, replaceChangedNodes } from './markdown-render.ts';
 
 // Markdown, read only: GitHub-flavoured, sanitised by DOMPurify, each table in a box that scrolls sideways. Its
@@ -36,6 +38,15 @@ function followLink(event: MouseEvent): void {
   const url = interceptLinkClick(event);
   if (url) emit('openLink', url);
 }
+
+const listBlocks = () => [...(article.value?.children ?? [])];
+
+defineExpose({
+  readPlace: () => readMarkdownPlace(listBlocks()),
+  showPlace: (place) => {
+    showMarkdownPlace(listBlocks(), place);
+  },
+} satisfies MarkdownPlaceHandle);
 </script>
 
 <template>
