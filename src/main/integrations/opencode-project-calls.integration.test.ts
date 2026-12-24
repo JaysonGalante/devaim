@@ -8,6 +8,8 @@ import { BUNDLED_OPENCODE } from '#test-support/opencode-api-spec.ts';
 import { OPENCODE_PROGRAMS, createOpencodeHome, writeMcpConfig } from '#test-support/opencode-home.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
 
+const OPUS = { providerID: 'anthropic', id: 'claude-opus-5-5', variant: 'high' };
+const GPT_5 = { providerID: 'openai', id: 'gpt-5', variant: 'low' };
 const OPTIONS = { timeout: 30_000 };
 
 interface ConfigEdit {
@@ -144,6 +146,57 @@ describe('the calls for a project on the helper server', () => {
       const readings = await Promise.all([acme, beta, acme, beta, acme, beta].map((project) => listServerNames(opencode, project)));
 
       assert.deepEqual(readings, [['acme'], ['beta'], ['acme'], ['beta'], ['acme'], ['beta']]);
+    },
+    OPTIONS,
+  );
+
+  itParam(
+    'create a session in the real path of the project, with its model, for the agent to resume, on ${value.name}',
+    OPENCODE_PROGRAMS,
+    async ({ binaryPath }) => {
+      const { opencode, startAgentServer } = createOpencodeHome(binaryPath);
+      const agent = await startAgentServer();
+      const project = createTemporaryDirectory();
+      const link = path.join(createTemporaryDirectory(), 'link');
+      fs.symlinkSync(project, link);
+
+      const sessionId = await opencode.createSession(link, OPUS);
+
+      const { location, model } = await agent.session.get({ sessionID: sessionId });
+      assert.deepEqual({ directory: location.directory, model }, { directory: project, model: OPUS });
+    },
+    OPTIONS,
+  );
+
+  itParam(
+    'see the model that the agent gave its session meanwhile, on ${value.name}',
+    OPENCODE_PROGRAMS,
+    async ({ binaryPath }) => {
+      const { opencode, startAgentServer } = createOpencodeHome(binaryPath);
+      const sessionId = await opencode.createSession(createTemporaryDirectory(), OPUS);
+      const agent = await startAgentServer();
+      await agent.session.switchModel({ sessionID: sessionId, model: GPT_5 });
+      const seenModels: unknown[] = [];
+
+      await opencode.updateSessionModel(sessionId, (current) => (seenModels.push(current), OPUS));
+
+      const { model } = await agent.session.get({ sessionID: sessionId });
+      assert.deepEqual({ seenModels, model }, { seenModels: [GPT_5], model: OPUS });
+    },
+    OPTIONS,
+  );
+
+  itParam(
+    'fail for a folder that does not exist, on ${value.name}',
+    OPENCODE_PROGRAMS,
+    async ({ binaryPath }) => {
+      const { opencode } = createOpencodeHome(binaryPath);
+      const missing = path.join(createTemporaryDirectory(), 'missing');
+
+      const act = () => opencode.createSession(missing, null);
+
+      await assert.rejects(act, { code: 'ENOENT' });
+      await assert.rejects(() => opencode.fetchMcpServers(missing), { code: 'ENOENT' });
     },
     OPTIONS,
   );

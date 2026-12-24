@@ -79,18 +79,6 @@ export async function startOpencodeServerSession(options: ServerOptions): Promis
   };
 }
 
-export async function withOpencodeServer<Result>(
-  options: ServerOptions,
-  use: (api: OpencodeServerApi) => Promise<Result>,
-): Promise<Result> {
-  const session = await startOpencodeServerSession(options);
-  try {
-    return await use(session.api);
-  } finally {
-    void session.close();
-  }
-}
-
 export async function fetchSettledModelList(api: ModelListApi): Promise<OpencodeModelInfo[]> {
   const deadline = Date.now() + MODEL_LIST_TIMEOUT_MS;
   let settling: { models: OpencodeModelInfo[]; modelIds: string; since: number } | null = null;

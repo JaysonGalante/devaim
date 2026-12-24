@@ -1,26 +1,16 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import { type TestContext, describe, it } from 'node:test';
-import { FAKE_BIN_DIRECTORY } from '#test-support/fake-binaries.ts';
+import { type TestContext, after, describe, it } from 'node:test';
+import { FAKE_OPENCODE } from '#test-support/fake-binaries.ts';
+import { itParam } from '#test-support/it-param.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
 import { createTestOpencode } from '#test-support/test-opencode.ts';
 import { createOpencodeDatabaseGate } from './opencode-database-gate.ts';
-import {
-  OpencodeTimeoutError,
-  fetchSettledModelList,
-  startOpencodeServerSession,
-  waitForPlugins,
-  withOpencodeServer,
-} from './opencode-server.ts';
+import { OpencodeTimeoutError, fetchSettledModelList, startOpencodeServerSession, waitForPlugins } from './opencode-server.ts';
 
 describe('startOpencodeServerSession', () => {
   it('ends the server on close, which waits until its process has ended', async () => {
-    const session = await startOpencodeServerSession({
-      binaryPath: path.join(FAKE_BIN_DIRECTORY, 'opencode'),
-      cwd: createTemporaryDirectory(),
-      env: { XDG_CONFIG_HOME: createTemporaryDirectory() },
-      databaseGate: createOpencodeDatabaseGate(),
-    });
+    const session = await startTestServer({ XDG_CONFIG_HOME: createTemporaryDirectory() });
     let hasExited = false;
     void session.exited.then(() => (hasExited = true));
     const configWhileOpen = await session.api.config.get();
@@ -36,69 +26,42 @@ describe('startOpencodeServerSession', () => {
   });
 
   it('tells that the server ended on its own', async () => {
-    const session = await startOpencodeServerSession({
-      binaryPath: path.join(FAKE_BIN_DIRECTORY, 'opencode'),
-      cwd: createTemporaryDirectory(),
-      env: { DEVAIM_FAKE_OPENCODE_CRASHING_ROUTE: 'GET /api/config' },
-      databaseGate: createOpencodeDatabaseGate(),
-    });
+    const session = await startTestServer({ DEVAIM_FAKE_OPENCODE_CRASHING_ROUTE: 'GET /api/config' });
 
     const [reading] = await Promise.allSettled([session.api.config.get(), session.exited]);
 
     assert.equal(reading.status, 'rejected');
   });
-});
-
-describe('withOpencodeServer', () => {
-  it('stops waiting for an answer that OpenCode never sends', { timeout: 20_000 }, async () => {
-    const server = {
-      binaryPath: path.join(FAKE_BIN_DIRECTORY, 'opencode'),
-      cwd: createTemporaryDirectory(),
-      env: { DEVAIM_FAKE_OPENCODE_STALLED_ROUTE: 'GET /api/config' },
-      databaseGate: createOpencodeDatabaseGate(),
-    };
-
-    const act = () => withOpencodeServer(server, (api) => api.config.get());
-
-    await assert.rejects(act, new OpencodeTimeoutError('OpenCode did not answer /api/config within 10 seconds.'));
-  });
 
   it('starts no other server until a first one has set up a new OpenCode database', async () => {
-    const server = {
-      binaryPath: path.join(FAKE_BIN_DIRECTORY, 'opencode'),
-      cwd: createTemporaryDirectory(),
-      env: { XDG_CONFIG_HOME: createTemporaryDirectory(), DEVAIM_FAKE_OPENCODE_DATA: createTemporaryDirectory() },
-      databaseGate: createOpencodeDatabaseGate(),
-    };
-    const readConfig = () => withOpencodeServer(server, (api) => api.config.get());
+    const env = { XDG_CONFIG_HOME: createTemporaryDirectory(), DEVAIM_FAKE_OPENCODE_DATA: createTemporaryDirectory() };
+    const databaseGate = createOpencodeDatabaseGate();
 
-    const configs = await Promise.all([readConfig(), readConfig()]);
+    const sessions = await Promise.all([startTestServer(env, databaseGate), startTestServer(env, databaseGate)]);
 
-    assert.deepEqual(configs, [[], []]);
+    assert.deepEqual(await Promise.all(sessions.map(({ api }) => api.config.get())), [[], []]);
   });
 
-  it('stops waiting for the rest of an answer that OpenCode started', { timeout: 20_000 }, async () => {
-    const server = {
-      binaryPath: path.join(FAKE_BIN_DIRECTORY, 'opencode'),
-      cwd: createTemporaryDirectory(),
-      env: { DEVAIM_FAKE_OPENCODE_STALLED_BODY_ROUTE: 'GET /api/config' },
-      databaseGate: createOpencodeDatabaseGate(),
-    };
+  itParam(
+    'stops waiting for ${value.title}',
+    [
+      { title: 'an answer that OpenCode never sends', variable: 'DEVAIM_FAKE_OPENCODE_STALLED_ROUTE' },
+      { title: 'the rest of an answer that OpenCode started', variable: 'DEVAIM_FAKE_OPENCODE_STALLED_BODY_ROUTE' },
+    ],
+    async ({ variable }) => {
+      const { api } = await startTestServer({ [variable]: 'GET /api/config' });
 
-    const act = () => withOpencodeServer(server, (api) => api.config.get());
+      const act = () => api.config.get();
 
-    await assert.rejects(act, new OpencodeTimeoutError('OpenCode did not answer /api/config within 10 seconds.'));
-  });
+      await assert.rejects(act, new OpencodeTimeoutError('OpenCode did not answer /api/config within 10 seconds.'));
+    },
+    { timeout: 20_000 },
+  );
 
   it('fails with the status and the body that OpenCode answered, which the client of OpenCode does not tell', async () => {
-    const server = {
-      binaryPath: path.join(FAKE_BIN_DIRECTORY, 'opencode'),
-      cwd: createTemporaryDirectory(),
-      env: { DEVAIM_FAKE_OPENCODE_FAILING_ROUTE: 'GET /api/config' },
-      databaseGate: createOpencodeDatabaseGate(),
-    };
+    const { api } = await startTestServer({ DEVAIM_FAKE_OPENCODE_FAILING_ROUTE: 'GET /api/config' });
 
-    const act = () => withOpencodeServer(server, (api) => api.config.get());
+    const act = () => api.config.get();
 
     await assert.rejects(act, {
       message: 'OpenCode answered 500 for /api/config: {"_tag":"UnknownError","message":"The fake OpenCode failed on purpose."}',
@@ -141,6 +104,12 @@ describe('waitForPlugins', () => {
     await assert.rejects(waiting, new OpencodeTimeoutError('OpenCode did not load its plugins in time.'));
   });
 });
+
+async function startTestServer(env: Record<string, string>, databaseGate = createOpencodeDatabaseGate()) {
+  const session = await startOpencodeServerSession({ binaryPath: FAKE_OPENCODE, cwd: createTemporaryDirectory(), env, databaseGate });
+  after(() => session.close());
+  return session;
+}
 
 async function advanceMockedTime(context: TestContext, durationMs: number): Promise<void> {
   for (let elapsedMs = 0; elapsedMs <= durationMs; elapsedMs += 100) {
