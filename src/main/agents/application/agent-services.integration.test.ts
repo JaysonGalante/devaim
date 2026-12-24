@@ -1,13 +1,11 @@
 import assert from 'node:assert/strict';
-import path from 'node:path';
 import { describe, it } from 'node:test';
-import { createOpencodeCli } from '#main/integrations/opencode-cli.ts';
 import type { ModelInfo, Project } from '#shared/contract';
-import { FAKE_BIN_DIRECTORY } from '#test-support/fake-binaries.ts';
 import { createScriptedConfirmation, createTestCollection, createTestSettings } from '#test-support/fakes.ts';
 import { generateOllamaModel } from '#test-support/generators/ollama-model.ts';
 import { generateProject } from '#test-support/generators/project.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
+import { createTestOpencode } from '#test-support/test-opencode.ts';
 import { deleteLocalModel, fetchModelCatalog, listModels, listSessionHistory } from './agent-services.ts';
 import type { OpencodeSession } from './ports.ts';
 
@@ -85,8 +83,7 @@ describe('fetchModelCatalog', () => {
     const homedir = createTemporaryDirectory();
     const dependencies = {
       settings: createSettingsWithProvidersOff(['anthropic']),
-      opencode: createOpencodeCli({
-        binaryPath: path.join(FAKE_BIN_DIRECTORY, 'opencode'),
+      opencode: createTestOpencode({
         homedir,
         environment: () => ({ XDG_CONFIG_HOME: homedir }),
       }),
@@ -120,6 +117,26 @@ describe('fetchModelCatalog', () => {
     await fetchModelCatalog(dependencies, { refresh: false });
 
     assert.equal(listingCount, 2);
+  });
+
+  it('asks OpenCode for a new server only when it refreshes the list', async () => {
+    const listings: Array<{ refresh: boolean } | undefined> = [];
+    const settings = createTestSettings(createTemporaryDirectory());
+    const dependencies = {
+      settings,
+      opencode: {
+        listModels: async (_configContent: string, options?: { refresh: boolean }) => {
+          listings.push(options);
+          return [];
+        },
+      },
+      localModels: { baseUrl: 'http://127.0.0.1:11434', isRunning: async () => false, listModels: async () => [] },
+    };
+    await fetchModelCatalog(dependencies, { refresh: false });
+
+    await fetchModelCatalog(dependencies, { refresh: true });
+
+    assert.deepEqual(listings, [{ refresh: false }, { refresh: true }]);
   });
 
   it('shares a model list that OpenCode is still building', async () => {

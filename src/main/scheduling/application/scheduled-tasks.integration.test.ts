@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { after, describe, it } from 'node:test';
 import { setImmediate, setTimeout } from 'node:timers/promises';
-import { createOpencodeCli } from '#main/integrations/opencode-cli.ts';
 import type { AppNotification, Project, ScheduledTask } from '#shared/contract';
 import { STOP_GRACE_MS } from '#main/shared/infrastructure/process-groups.ts';
 import { UserFacingError } from '#shared/errors.ts';
@@ -16,6 +15,7 @@ import {
 } from '#test-support/fakes.ts';
 import { generateScheduledTask } from '#test-support/generators/scheduled-task.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
+import { createTestOpencode } from '#test-support/test-opencode.ts';
 import { createTaskProcessRunner } from '../infrastructure/task-process-runner.ts';
 import { runTask, startTaskScheduler, stopTasksOnQuit } from './scheduled-tasks.ts';
 
@@ -277,7 +277,7 @@ describe('runTask', () => {
     const { dependencies } = setUpScheduler();
     const binaryPath = path.join(FAKE_BIN_DIRECTORY, 'opencode');
     const opencodeVariables = { XDG_CONFIG_HOME: createTemporaryDirectory(), DEVAIM_FAKE_OPENCODE_DATA: createTemporaryDirectory() };
-    const opencode = createOpencodeCli({ binaryPath, homedir: createTemporaryDirectory(), environment: () => opencodeVariables });
+    const opencode = createTestOpencode({ binaryPath, homedir: createTemporaryDirectory(), environment: () => opencodeVariables });
     const logDirectory = createTemporaryDirectory();
     const taskProcesses = createTaskProcessRunner({
       binaryPath,

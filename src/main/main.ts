@@ -62,10 +62,12 @@ Promise.all([app.whenReady(), waitForStartRelease()]).then(() => {
       dependencies.terminals.close(),
       dependencies.providerSignInSessions.closeAll(),
       stopTasksOnQuit(dependencies, taskScheduler),
-    ]).then(() => {
-      haveProcessesEnded = true;
-      app.quit();
-    });
+    ])
+      .then(() => dependencies.opencode.close())
+      .finally(() => {
+        haveProcessesEnded = true;
+        app.quit();
+      });
   });
   const rendererEntry = buildRendererEntry({
     appPath: app.getAppPath(),

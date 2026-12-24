@@ -3,7 +3,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 import { CLAUDE_INSTALLER_URL, createClaudeCli } from '#main/integrations/claude-cli.ts';
-import { createOpencodeCli } from '#main/integrations/opencode-cli.ts';
 import { UserFacingError } from '#shared/errors.ts';
 import { FAKE_BIN_DIRECTORY } from '#test-support/fake-binaries.ts';
 import { createFakeClaudeCode, readFakeClaudeCalls } from '#test-support/fake-claude-code.ts';
@@ -11,6 +10,7 @@ import { createFakeOpencodeRecord } from '#test-support/fake-opencode-calls.ts';
 import { createScriptedConfirmation, createTestSettings } from '#test-support/fakes.ts';
 import { itParam } from '#test-support/it-param.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
+import { createTestOpencode } from '#test-support/test-opencode.ts';
 import {
   connectClaudeSubscription,
   createClaudeConnectionState,
@@ -55,7 +55,7 @@ function setUpClaudeSubscription({
   const settings = createTestSettings(homedir);
   const record = createFakeOpencodeRecord();
   const claude = createClaudeCli({ homedir, installerUrl: CLAUDE_INSTALLER_URL, findExecutable: () => claudeExecutable });
-  const opencode = createOpencodeCli({
+  const opencode = createTestOpencode({
     binaryPath: opencodeBinaryPath,
     homedir,
     environment: () => ({

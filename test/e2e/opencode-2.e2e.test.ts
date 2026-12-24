@@ -7,11 +7,14 @@ import { generateProject } from '#test-support/generators/project.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
 import { launchDevaim } from './support/launch-devaim.ts';
 import { createProjectFromAssignedIssue, findSidebarProject, startNewProject } from './support/project-steps.ts';
+import { isProcessAlive } from './support/process-tree.ts';
+import { listRunProcesses } from './support/run-processes.ts';
 import { openSettingsSection } from './support/settings-steps.ts';
 import { waitUntil } from './support/wait-until.ts';
 
 const DATABASE_SET_UP_WAIT_MS = READY_TIMEOUT_MS;
 const MARGIN_MS = 10_000;
+const FAKE_SERVER_FILE = 'fake-opencode-server.mjs';
 const MCP_SERVER_LIST_TIMEOUT_MS = DATABASE_SET_UP_WAIT_MS + READY_TIMEOUT_MS + REQUEST_TIMEOUT_MS + MARGIN_MS;
 const CLAUDE_AGENT_SIGN_IN = {
   id: 'claude-agent',
@@ -28,6 +31,26 @@ describe('OpenCode 2', () => {
 
     const { model, variant } = devaim.fetchProjectByTitle(project.issue.title);
     assert.deepEqual({ model, variant }, { model: 'google-vertex/claude-opus-5-5@default', variant: 'high' });
+  });
+
+  it('ends the helper server of OpenCode when devaim quits, even one that does not end by itself', async () => {
+    const devaim = await launchDevaim({ environment: { DEVAIM_FAKE_OPENCODE_IGNORES_CLOSE: '1' } });
+    after(() => devaim.close());
+    const listHelperServers = () =>
+      listRunProcesses(devaim.rootPath).filter(({ programPaths }) => programPaths.some((program) => program.endsWith(FAKE_SERVER_FILE)));
+    await waitUntil(() => listHelperServers().length > 0);
+    const helperServers = listHelperServers();
+
+    const { hasQuitInTime } = await devaim.restart();
+
+    assert.deepEqual(
+      {
+        serverCount: helperServers.length,
+        hasQuitInTime,
+        survivingServers: helperServers.filter(({ processId }) => isProcessAlive(processId)),
+      },
+      { serverCount: 1, hasQuitInTime: true, survivingServers: [] },
+    );
   });
 
   it('gives the resumed agent session the model that the project switched to', async () => {

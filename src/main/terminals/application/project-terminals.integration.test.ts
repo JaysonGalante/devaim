@@ -7,11 +7,9 @@ import type { TerminalLaunch } from '#main/agents/application/agent-launch.ts';
 import { deleteLocalModel } from '#main/agents/application/agent-services.ts';
 import { clearStaleVariants } from '#main/agents/application/stale-variants.ts';
 import type { SessionModel } from '#main/agents/domain/session-model.ts';
-import { createOpencodeCli } from '#main/integrations/opencode-cli.ts';
 import { AGENT_FIRST_PROMPT } from '#main/projects/domain/project-brief.ts';
 import { type AppNotification, type Project, type ScheduledTask, buildSessionId } from '#shared/contract';
 import { UserFacingError } from '#shared/errors.ts';
-import { FAKE_BIN_DIRECTORY } from '#test-support/fake-binaries.ts';
 import {
   createScriptedConfirmation,
   createTestCollection,
@@ -23,6 +21,7 @@ import { generateOllamaModel } from '#test-support/generators/ollama-model.ts';
 import { generateProject } from '#test-support/generators/project.ts';
 import { itParam } from '#test-support/it-param.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
+import { createTestOpencode } from '#test-support/test-opencode.ts';
 import { createPtySessions } from '../infrastructure/pty-sessions.ts';
 import { startTerminal, stopProjectTerminals } from './project-terminals.ts';
 
@@ -709,8 +708,7 @@ function setUpTerminalsOnNewDatabase() {
   after(() => terminals.close());
   const outputs = new EventEmitter();
   Object.assign(dependencies, {
-    opencode: createOpencodeCli({
-      binaryPath: path.join(FAKE_BIN_DIRECTORY, 'opencode'),
+    opencode: createTestOpencode({
       homedir: home,
       environment: () => opencodeVariables,
     }),

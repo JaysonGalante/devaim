@@ -6,7 +6,7 @@ import { FAKE_BIN_DIRECTORY } from '#test-support/fake-binaries.ts';
 import { createFakeClaudeCode } from '#test-support/fake-claude-code.ts';
 import { createFakeOpencodeRecord } from '#test-support/fake-opencode-calls.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
-import { createOpencodeCli } from './opencode-cli.ts';
+import { createTestOpencode } from '#test-support/test-opencode.ts';
 
 function setUpOpencode({
   binaryPath = path.join(FAKE_BIN_DIRECTORY, 'opencode'),
@@ -23,7 +23,7 @@ function setUpOpencode({
   const claudeExecutable =
     claudeCode === 'missing' ? null : createFakeClaudeCode(createTemporaryDirectory(), { isSignedIn: claudeCode === 'signed-in' });
   const record = createFakeOpencodeRecord();
-  const opencode = createOpencodeCli({
+  const opencode = createTestOpencode({
     binaryPath,
     homedir: createTemporaryDirectory(),
     environment: () => ({
@@ -48,6 +48,22 @@ describe('createOpencodeCli', () => {
       { id: 'anthropic/claude-opus-5-5', name: 'Claude Opus 5.5', providerId: 'anthropic', variants: ['high', 'max'] },
       { id: 'openai/gpt-5', name: 'GPT-5', providerId: 'openai', variants: ['low', 'medium', 'high'] },
     ]);
+  });
+
+  it('lists the models again on the same server, and on a new one for a refresh', async () => {
+    const { opencode, readCalls } = setUpOpencode();
+    const countServers = () => readCalls().filter(([command]) => command === 'serve').length;
+    await opencode.waitForDatabase();
+    await opencode.listModels('{}');
+    await opencode.listModels('{}');
+    const serverCount = countServers();
+
+    const models = await opencode.listModels('{}', { refresh: true });
+
+    assert.deepEqual(
+      { serverCount, serverCountAfterRefresh: countServers(), modelCount: models.length },
+      { serverCount: 1, serverCountAfterRefresh: 2, modelCount: 2 },
+    );
   });
 
   it('says why the model list failed when OpenCode cannot start its server', async () => {

@@ -3,7 +3,7 @@ import path from 'node:path';
 import { type TestContext, describe, it } from 'node:test';
 import { FAKE_BIN_DIRECTORY } from '#test-support/fake-binaries.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
-import { createOpencodeCli } from './opencode-cli.ts';
+import { createTestOpencode } from '#test-support/test-opencode.ts';
 import { createOpencodeDatabaseGate } from './opencode-database-gate.ts';
 import {
   OpencodeTimeoutError,
@@ -153,8 +153,7 @@ describe('createOpencodeCli integration auth', () => {
   it('lists methods, connects by API key, and runs an OAuth session to completion', async () => {
     const dir = createTemporaryDirectory();
     const accountsPath = path.join(dir, 'accounts.json');
-    const opencode = createOpencodeCli({
-      binaryPath: path.join(FAKE_BIN_DIRECTORY, 'opencode'),
+    const opencode = createTestOpencode({
       homedir: dir,
       environment: () => ({
         DEVAIM_FAKE_OPENCODE_ACCOUNTS: accountsPath,

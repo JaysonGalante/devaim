@@ -7,6 +7,7 @@ import { parseProviderSignInMethods } from '#main/agents/domain/provider-sign-in
 import type { ProviderOAuthStatus } from '#shared/contract';
 import { type CommandOptions, runCommand } from '#main/shared/infrastructure/run-command.ts';
 import { createOpencodeDatabaseGate } from './opencode-database-gate.ts';
+import { createOpencodeHelperServer } from './opencode-helper-server.ts';
 import {
   connectExternalLogin,
   fetchSettledModelList,
@@ -26,7 +27,11 @@ export function createOpencodeCli({
 }): OpencodeGateway {
   const databaseGate = createOpencodeDatabaseGate();
   const serverOptions = (cwd: string, env = environment()) => ({ binaryPath, cwd, env, databaseGate });
-  const waitForDatabase = () => databaseGate.waitForSetUp(() => withOpencodeServer(serverOptions(homedir), async () => {}));
+  const helper = createOpencodeHelperServer({
+    environment,
+    start: (helperEnvironment) => startOpencodeServerSession(serverOptions(homedir, helperEnvironment)),
+  });
+  const waitForDatabase = () => databaseGate.waitForSetUp(() => helper.use(async () => {}));
   const opencode = async (args: string[], { cwd, env }: CommandOptions = {}) => {
     await waitForDatabase();
     return runCommand(binaryPath, args, { cwd, env: { ...environment(), ...env } });
@@ -37,9 +42,9 @@ export function createOpencodeCli({
     environment,
     waitForDatabase,
 
-    async listModels(configContent) {
-      const env = { ...environment(), OPENCODE_CONFIG_CONTENT: configContent };
-      return parseModelCatalog(await withOpencodeServer(serverOptions(homedir, env), fetchSettledModelList));
+    async listModels(configContent, { refresh } = { refresh: false }) {
+      if (refresh) helper.replace();
+      return parseModelCatalog(await helper.use(fetchSettledModelList, configContent));
     },
 
     async fetchMcpServers(directory) {
@@ -152,5 +157,7 @@ export function createOpencodeCli({
       for (const credentialId of credentialIds)
         await opencode(buildOpencodeArgs(['auth', 'logout', providerId, credentialId]), { cwd: homedir });
     },
+
+    close: () => helper.close(),
   };
 }
