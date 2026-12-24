@@ -1,0 +1,79 @@
+import { buildHelperConfigContent } from '#main/agents/domain/helper-config.ts';
+import { waitAtMost } from '#main/shared/infrastructure/wait-at-most.ts';
+import type { OpencodeServerApi, OpencodeServerSession } from './opencode-server.ts';
+import { type OpencodeServerLease, type SharedOpencodeServer, createSharedOpencodeServer } from './shared-opencode-server.ts';
+
+// A little more than the time that a server gets to end by itself before devaim kills it.
+const CLOSE_TIMEOUT_MS = 4_000;
+
+// The one OpenCode server that devaim keeps for its own calls: it only reads and prepares, and never runs a prompt or a
+// tool. devaim never reloads it, as OpenCode then forgets the sign-ins that wait for the browser: it replaces it. The
+// next call starts a new server, and the old one ends after its last call.
+export interface OpencodeHelperServer {
+  // Runs a call on the helper. A call that needs a config of OpenCode gives it, and the others take the last one given.
+  use<Result>(call: (api: OpencodeServerApi) => Promise<Result>, configContent?: string): Promise<Result>;
+  // Keeps the helper for a call that lasts, such as a sign-in in the browser, until its release.
+  lease(): Promise<OpencodeServerLease>;
+  replace(): void;
+  close(): Promise<void>;
+}
+
+export function createOpencodeHelperServer({
+  environment,
+  start,
+}: {
+  environment(): Record<string, string>;
+  start(environment: Record<string, string>): Promise<OpencodeServerSession>;
+}): OpencodeHelperServer {
+  const servers = new Set<SharedOpencodeServer>();
+  let current: { server: SharedOpencodeServer; launchKey: string } | null = null;
+  let lastConfigContent = '{}';
+  let isClosed = false;
+
+  const retire = (server: SharedOpencodeServer) => {
+    if (current?.server === server) current = null;
+    server.retire();
+  };
+
+  const startServer = (launchEnvironment: Record<string, string>): SharedOpencodeServer => {
+    const server = createSharedOpencodeServer(start(launchEnvironment));
+    servers.add(server);
+    void server.ended.then(() => {
+      retire(server);
+      servers.delete(server);
+    });
+    return server;
+  };
+
+  const findServer = (configContent = lastConfigContent): SharedOpencodeServer => {
+    if (isClosed) throw new Error('devaim has closed the helper server of OpenCode.');
+    lastConfigContent = configContent;
+    const launchEnvironment = { ...environment(), OPENCODE_CONFIG_CONTENT: buildHelperConfigContent(configContent) };
+    const launchKey = JSON.stringify(launchEnvironment);
+    if (current && current.launchKey !== launchKey) retire(current.server);
+    current ??= { server: startServer(launchEnvironment), launchKey };
+    return current.server;
+  };
+
+  return {
+    async use(call, configContent) {
+      const { api, release } = await findServer(configContent).lease();
+      try {
+        return await call(api);
+      } finally {
+        release();
+      }
+    },
+
+    lease: async () => findServer().lease(),
+
+    replace() {
+      if (current) retire(current.server);
+    },
+
+    async close() {
+      isClosed = true;
+      await waitAtMost(Promise.all([...servers].map((server) => server.stop())), CLOSE_TIMEOUT_MS);
+    },
+  };
+}
