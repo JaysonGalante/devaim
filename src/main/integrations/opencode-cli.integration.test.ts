@@ -111,7 +111,7 @@ describe('createOpencodeCli', () => {
     await assert.rejects(act, /ENOENT/);
   });
 
-  it('reads the MCP servers of the OpenCode config, those of the project included, on a private server in the project', async () => {
+  it('reads the MCP servers of the OpenCode config, those of the project included, on the helper server', async () => {
     const { opencode, configHome, readCalls } = setUpOpencode();
     const sentry = { type: 'remote', url: 'https://mcp.sentry.dev/mcp' };
     const linear = { type: 'remote', url: 'https://mcp.linear.app/mcp' };
@@ -129,16 +129,31 @@ describe('createOpencodeCli', () => {
         servers: { sentry, linear },
         entries: {
           sentry: { config: sentry, sourcePath: path.join(configHome, 'opencode', 'opencode.json') },
-          linear: { config: linear, sourcePath: path.join(fs.realpathSync(project), 'opencode.json') },
+          linear: { config: linear, sourcePath: path.join(project, 'opencode.json') },
         },
         calls: [
           ['serve', '--stdio', '--port', '0'],
+          ['DELETE', '/api/debug/location'],
           ['GET', '/api/config'],
-          ['serve', '--stdio', '--port', '0'],
+          ['DELETE', '/api/debug/location'],
           ['GET', '/api/config'],
         ],
       },
     );
+  });
+
+  it('reads the MCP servers on a new server when OpenCode fails to forget the folder', async () => {
+    const { opencode, readCalls } = setUpOpencode({ extraEnv: { DEVAIM_FAKE_OPENCODE_FAILING_ROUTE: 'DELETE /api/debug/location' } });
+    const linear = { type: 'remote', url: 'https://mcp.linear.app/mcp' };
+    const project = createTemporaryDirectory();
+    fs.writeFileSync(path.join(project, 'opencode.json'), JSON.stringify({ mcp: { servers: {} } }));
+    await opencode.fetchMcpServers(project);
+    const serverCount = countServers(readCalls());
+    fs.writeFileSync(path.join(project, 'opencode.json'), JSON.stringify({ mcp: { servers: { linear } } }));
+
+    const servers = await opencode.fetchMcpServers(project);
+
+    assert.deepEqual({ servers, newServers: countServers(readCalls()) - serverCount }, { servers: { linear }, newServers: 1 });
   });
 
   it('lists and deletes the sessions of a folder on a private server', async () => {
@@ -170,13 +185,13 @@ describe('createOpencodeCli', () => {
     );
   });
 
-  it('creates a session in the given folder and sets its model on a private server', async () => {
+  it('creates a session in the given folder on the helper server, and gives it back once it has its model', async () => {
     const claudeOpus = { providerID: 'claude-agent', id: 'opus', variant: 'high' };
     const { opencode, sessionsPath, readCalls } = setUpOpencode();
     const directory = createTemporaryDirectory();
 
-    const withModelId = await opencode.createSession(directory, claudeOpus);
     const withoutModelId = await opencode.createSession(directory, null);
+    const withModelId = await opencode.createSession(directory, claudeOpus);
 
     const savedSessions = JSON.parse(fs.readFileSync(sessionsPath, 'utf8')) as Array<{
       id: string;
@@ -186,17 +201,18 @@ describe('createOpencodeCli', () => {
     assert.deepEqual(
       {
         sessions: savedSessions.map(({ id, location, model }) => ({ id, directory: location.directory, model: model ?? null })),
-        posts: readCalls().filter(([method]) => method === 'POST'),
+        calls: readCalls(),
       },
       {
         sessions: [
-          { id: withModelId, directory: fs.realpathSync(directory), model: claudeOpus },
-          { id: withoutModelId, directory: fs.realpathSync(directory), model: null },
+          { id: withoutModelId, directory, model: null },
+          { id: withModelId, directory, model: claudeOpus },
         ],
-        posts: [
-          ['POST', '/api/session', '{}'],
+        calls: [
+          ['serve', '--stdio', '--port', '0'],
+          ['POST', '/api/session', JSON.stringify({ location: { directory } })],
+          ['POST', '/api/session', JSON.stringify({ location: { directory } })],
           ['POST', `/api/session/${withModelId}/model`, JSON.stringify({ model: claudeOpus })],
-          ['POST', '/api/session', '{}'],
         ],
       },
     );
@@ -204,7 +220,8 @@ describe('createOpencodeCli', () => {
 
   it('sends the answers of a sign-in form, the code and the cancel of a sign-in, and the folder a session moves to', async () => {
     const { opencode, readCalls } = setUpOpencode();
-    const sessionId = await opencode.createSession(createTemporaryDirectory(), null);
+    const directory = createTemporaryDirectory();
+    const sessionId = await opencode.createSession(directory, null);
     const folder = createTemporaryDirectory();
     const enterprise = { deploymentType: 'enterprise', enterpriseUrl: 'acme.ghe.com' };
 
@@ -221,7 +238,7 @@ describe('createOpencodeCli', () => {
     assert.deepEqual(
       readCalls().filter(([method]) => method === 'POST' || method === 'DELETE'),
       [
-        ['POST', '/api/session', '{}'],
+        ['POST', '/api/session', JSON.stringify({ location: { directory } })],
         ['POST', '/api/integration/acme/connect/key', JSON.stringify({ key: 'sk-acme', answer: { region: 'eu' } })],
         ['POST', '/api/integration/github-copilot/connect/oauth', JSON.stringify({ methodID: 'device', answer: enterprise })],
         ['POST', '/api/integration/github-copilot/connect/oauth/con_1/complete', JSON.stringify({ code: 'CODE-42' })],
@@ -242,6 +259,19 @@ describe('createOpencodeCli', () => {
     await oauth.complete('CODE-42');
     oauth.close();
     await opencode.listModels(configContent);
+
+    assert.equal(countServers(readCalls()), 1);
+  });
+
+  it('makes the calls for a project on the server that lists the models with the config of devaim', async () => {
+    const { opencode, readCalls } = setUpOpencode();
+    const directory = createTemporaryDirectory();
+    await opencode.listModels(JSON.stringify({ providers: { ollama: { models: {} } } }));
+
+    await opencode.fetchMcpServers(directory);
+    const sessionId = await opencode.createSession(directory, null);
+    await opencode.updateSessionModel(sessionId, () => null);
+    await opencode.moveSession(sessionId, createTemporaryDirectory());
 
     assert.equal(countServers(readCalls()), 1);
   });

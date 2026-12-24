@@ -48,22 +48,28 @@ interface SpecOperation {
   operation: Operation;
 }
 
+// The variables that keep the config, the sessions and the cache of OpenCode in a home of its own.
+export function buildHomeVariables(home: string): Record<string, string> {
+  return {
+    HOME: home,
+    XDG_CONFIG_HOME: path.join(home, '.config'),
+    XDG_DATA_HOME: path.join(home, '.local', 'share'),
+    XDG_CACHE_HOME: path.join(home, '.cache'),
+    XDG_STATE_HOME: path.join(home, '.local', 'state'),
+  };
+}
+
 // Starts `opencode serve` as devaim does, in a home of its own, and gives its address once it answers.
 export async function startOpencodeServer(
   binaryPath: string,
   { cwd = createTemporaryDirectory(), env = {} }: { cwd?: string; env?: Record<string, string> } = {},
 ): Promise<RunningOpencodeServer> {
   const password = randomBytes(24).toString('base64url');
-  const home = createTemporaryDirectory();
   const child = spawn(binaryPath, ['serve', '--stdio', '--port', '0'], {
     cwd,
     env: {
       ...withoutOpencodeVariables(process.env),
-      HOME: home,
-      XDG_CONFIG_HOME: path.join(home, '.config'),
-      XDG_DATA_HOME: path.join(home, '.local', 'share'),
-      XDG_CACHE_HOME: path.join(home, '.cache'),
-      XDG_STATE_HOME: path.join(home, '.local', 'state'),
+      ...buildHomeVariables(createTemporaryDirectory()),
       ...env,
       OPENCODE_PASSWORD: password,
     },

@@ -126,10 +126,12 @@ devaim keeps one OpenCode server for its own calls, the helper server (`src/main
 | devaim quits                                   | It ends before the app                                                                        |
 
 - **Replaced, never reloaded.** The next calls go to a new server, and the old one ends after its last call. OpenCode can reload its config on request, but it then forgets the sign-ins that wait for the browser.
+- **The folder of a project.** A call for a project gives its folder to OpenCode, as `location[directory]`. OpenCode then reads the config of that folder, and creates the session there. The projects share the helper, but never their config.
+- **A config read is always fresh.** OpenCode keeps the config of each folder that it reads. It misses an edit of a symlink, of a secret file, or of a folder made again. So `src/main/integrations/opencode-cli.ts` makes it forget the folder before each read, with `debug.location.evict`. A sign-in that waits for the browser stays, unless the folder is the home folder. When OpenCode fails to forget the folder, devaim replaces the helper.
 - **No MCP server.** One policy of its config denies them all (`src/main/agents/domain/helper-config.ts`). Without it, OpenCode starts the MCP servers of each folder that the helper reads.
 - **A log at the debug level.** Each call of `OpencodeGateway` logs its name and its duration, and each start of the helper logs its reason. The steps of a sign-in in the browser are not logged after its start. The log never holds a key or a config.
 
-The model list and the sign-in steps use it. The other calls move to it with [#136](https://github.com/JaysonGalante/devaim/issues/136). Until then, the sessions and the MCP config of a project start a server for each call. The list of sign-ins and the session history run the CLI.
+Every call to the API of OpenCode uses it. The list of sign-ins, the sign-out and the session history still run the CLI. They move to the helper with [#136](https://github.com/JaysonGalante/devaim/issues/136).
 
 ## Wordings in JSON locales, behind one i18n brick
 
