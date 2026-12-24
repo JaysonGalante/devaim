@@ -8,7 +8,7 @@ import { settingsQuery } from '#renderer/settings/index.ts';
 import { INVOKE_METHODS, type InvokeApi, type Project, type ReviewPublication } from '#shared/contract';
 import { type FakeDevaim, createFakeDevaim } from '#test-support/fake-devaim.ts';
 import { generateProject } from '#test-support/generators/project.ts';
-import { type ReviewData, connectReviews, publicationQuery, publishFunctionalReview, readPublication } from './queries.ts';
+import { type ReviewData, connectReviews, publicationQuery, publishFunctionalReview } from './queries.ts';
 
 const REPORT_FILE = 'reviews/functional-review.md';
 const publication: ReviewPublication = { repo: 'acme/shop', issueNumber: 42, branch: 'devaim-reviews', imageCount: 2, comment: null };
@@ -82,26 +82,6 @@ describe('the publication of a functional review', () => {
 
     expect(read).toEqual([publication, null]);
     expect(fetchPublication.mock.calls).toEqual([['project-2'], ['project-2']]);
-  });
-
-  it('is read by the old window for each call, even while an earlier one is still running, and kept apart for each project', async () => {
-    const fetchPublication = vi
-      .fn<InvokeApi['fetchFunctionalReviewPublication']>()
-      .mockResolvedValueOnce(publication)
-      .mockResolvedValueOnce({ ...publication, imageCount: 3 })
-      .mockResolvedValueOnce(null);
-    const { devaim, queryClient, data } = setUpReviews({ fetchFunctionalReviewPublication: fetchPublication });
-
-    const read = await Promise.all([
-      readPublication(data, 'project-1'),
-      readPublication(data, 'project-1'),
-      readPublication(data, 'project-2'),
-    ]);
-
-    expect(read).toEqual([publication, { ...publication, imageCount: 3 }, null]);
-    expect(fetchPublication.mock.calls).toEqual([['project-1'], ['project-1'], ['project-2']]);
-    expect(queryClient.getQueryData(publicationQuery(devaim, 'project-1').queryKey)).toEqual({ ...publication, imageCount: 3 });
-    expect(queryClient.getQueryData(publicationQuery(devaim, 'project-2').queryKey)).toBeNull();
   });
 });
 

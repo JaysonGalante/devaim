@@ -43,8 +43,8 @@ export function createProjectWorkspace(
   const setupPanel = createTerminalPanel({ projectId: project.id, kind: 'setup' });
   const shellPanel = createTerminalPanel({ projectId: project.id, kind: 'shell' });
   let bugDashboardPanel: BugDashboardPanel | null = null;
-  // The tabs moved to Vue, which close with the workspace: they would go on reading a project that is gone. The old ones
-  // stay in memory until they move, as they always have.
+  // The tabs moved to Vue, and the Review tab, which holds one of their screens. They close with the workspace: they would
+  // go on reading a project that is gone. The old ones stay in memory until they move, as they always have.
   const islandPanels: Panel[] = [];
   const agentWaitingNote = h('p', { class: 'empty-state' }, text('projects.workspace.waitingForSetup'));
   const restartBanner = h(
@@ -246,7 +246,7 @@ export function createProjectWorkspace(
           create: () => keepIsland(createIslandPanel(DecisionsView, ({ isShown }) => ({ projectId: project.id, isShown }))),
         },
         gitTreeTab,
-        { id: 'review', label: text('projects.workspace.review'), create: () => createReviewPanel(project) },
+        { id: 'review', label: text('projects.workspace.review'), create: () => keepIsland(createReviewPanel(project)) },
         changesTab,
       ],
       free: [...(hasIssue ? [issueTab] : []), changesTab, gitTreeTab],

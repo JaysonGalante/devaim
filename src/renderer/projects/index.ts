@@ -1,4 +1,8 @@
 export { PROJECT_GATEWAY, type ProjectGateway } from './application/ports.ts';
+export type { StoreImage } from './application/use-added-images.ts';
+export { useHasUnsavedText } from './application/use-document-editor.ts';
+export { useDocument } from './application/use-document.ts';
+export { useProject } from './application/use-project.ts';
 export {
   type ProjectData,
   createFolder,
@@ -21,5 +25,8 @@ export {
   writeDevaimFile,
 } from './application/queries.ts';
 export { default as DecisionsView } from './ui/DecisionsView.vue';
+export { default as DocumentEditorView } from './ui/DocumentEditorView.vue';
+export { default as DocumentPage } from './ui/DocumentPage.vue';
 export { default as InvestigationView } from './ui/InvestigationView.vue';
 export { default as IssueView } from './ui/IssueView.vue';
+export type { DocumentEditorHandle } from './ui/handles.ts';

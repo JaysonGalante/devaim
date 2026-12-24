@@ -1,8 +1,7 @@
 <script setup lang="ts">
-import { AppText } from '#renderer/shared/i18n/index.ts';
 import { BaseErrorMessage, BaseToolbar } from '#renderer/shared/ui/index.ts';
-import { MarkdownView } from '#renderer/shared/widgets/index.ts';
 import type { Text } from '#shared/i18n/text.ts';
+import DocumentPage from './DocumentPage.vue';
 
 // A document of a project that the user reads, such as its issue, on a page under a bar with its actions. Why something
 // failed shows above the page, which keeps the document. While there is none, the page says what it will hold.
@@ -24,17 +23,12 @@ defineSlots<{ actions?(): unknown }>();
   <div class="doc-panel">
     <BaseToolbar :title="title"><slot name="actions" /></BaseToolbar>
     <BaseErrorMessage :key="failures" :error="error" />
-    <div class="doc-scroll">
-      <div class="doc-page">
-        <p v-if="markdown === null" class="doc-empty muted"><AppText :text="emptyText" /></p>
-        <MarkdownView
-          v-else-if="markdown !== undefined"
-          :markdown="markdown"
-          :resolve-image-url="resolveImageUrl"
-          :image-version="readAt"
-          @open-link="emit('openLink', $event)"
-        />
-      </div>
-    </div>
+    <DocumentPage
+      :markdown="markdown"
+      :empty-text="emptyText"
+      :read-at="readAt"
+      :resolve-image-url="resolveImageUrl"
+      @open-link="emit('openLink', $event)"
+    />
   </div>
 </template>

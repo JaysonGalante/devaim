@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { itParam } from '#test-support/it-param.ts';
-import { listReportImagePaths, replaceReportImageLinks, resolveReportImagePath } from './review-report.ts';
+import { listReportImagePaths, replaceReportImageLinks, resolveReportImagePath, resolveReportImageUrl } from './review-report.ts';
 
 describe('resolveReportImagePath', () => {
   itParam(
@@ -38,6 +38,23 @@ describe('resolveReportImagePath', () => {
       const imagePath = resolveReportImagePath(reference);
 
       assert.equal(imagePath, null);
+    },
+  );
+});
+
+describe('resolveReportImageUrl', () => {
+  itParam(
+    'loads ${value.reference} from ${value.expectedUrl}',
+    [
+      { reference: 'functional-review/new button.png', expectedUrl: 'file:///work/one/.devaim/reviews/functional-review/new%20button.png' },
+      { reference: 'https://example.com/shot.svg', expectedUrl: 'https://example.com/shot.svg' },
+      { reference: '../brief.png', expectedUrl: null },
+      { reference: 'functional-review/diagram.svg', expectedUrl: null },
+    ],
+    ({ reference, expectedUrl }) => {
+      const url = resolveReportImageUrl('/work/one', reference);
+
+      assert.equal(url, expectedUrl);
     },
   );
 });

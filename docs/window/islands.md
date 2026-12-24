@@ -63,7 +63,7 @@ The name comes from the [islands architecture](https://jasonformat.com/islands-a
 
 - The workspace of a project mounts a tab the first time the tab shows, with `createIslandPanel()`. It gives the tab the id of the project, and `isShown` when the tab reads only while the user sees it. The tab follows the rest from the cache, such as the branches of the project.
 - An island lives as long as its workspace. The workspace closes when its project is deleted or moved, and unmounts the islands it keeps with `keepIsland()`. Without that, a tab would go on reading a deleted project.
-- The tabs not moved yet stay in memory, as they always have.
+- The tabs not moved yet stay in memory, as they always have. The Review tab is the exception: it closes the report that it holds.
 
 The documents of a project are files of its `.devaim` folder, which the agent writes too:
 
@@ -72,6 +72,11 @@ The documents of a project are files of its `.devaim` folder, which the agent wr
 - A save reads the file first. What the agent has just written is there before the window hears of it.
 - What the agent writes shows at once while the user has nothing to save. Otherwise nothing is saved until the user chooses a version. The question goes once the file is back as it was.
 - A text that is not in the file yet is kept on this computer, by the `UnsavedTextStore`. So it is there again after a move of the project, a restart, or a new language of the app. It is forgotten once the project is deleted.
+- The report of the functional review is both. `FunctionalReviewReportView` in `reviews/` switches between `DocumentPage` and `DocumentEditorView`, which it takes from `projects/`.
+- The report saves with `saveNow()` before it leaves the editor. When the user must choose first, or when the save fails, the editor stays and says why.
+- The report opens in its editor when this computer keeps a text of it (`useHasUnsavedText()`).
+- The place of the user stays from the page to the editor and back, through `readPlace()` and `showPlace()`.
+- The old Review tab holds the report. It tells the report when the tab shows, hides or closes.
 
 ## Hidden islands and fresh data
 

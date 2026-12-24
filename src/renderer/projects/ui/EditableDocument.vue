@@ -30,6 +30,8 @@ defineExpose({
   flush: () => editor.value?.flush(),
   load: (version) => editor.value?.load(version),
   focus: () => editor.value?.focus(),
+  readPlace: () => editor.value?.readPlace() ?? null,
+  showPlace: (place) => editor.value?.showPlace(place),
 } satisfies EditableDocumentHandle);
 </script>
 

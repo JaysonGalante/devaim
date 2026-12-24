@@ -1,12 +1,15 @@
 <script setup lang="ts">
 import type { Crepe } from '@milkdown/crepe';
 import { editorViewCtx } from '@milkdown/kit/core';
+import { Selection } from '@milkdown/kit/prose/state';
+import type { EditorView } from '@milkdown/kit/prose/view';
 import { onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue';
 import type { Text } from '#shared/i18n/text.ts';
 import { useText } from '../i18n/index.ts';
 import { followCodeBlockTheme } from './code-block-theme.ts';
 import { createCrepe } from './crepe.ts';
 import type { MarkdownEditorHandle } from './handles.ts';
+import { type MarkdownPlace, readMarkdownPlace, showMarkdownPlace } from './markdown-place.ts';
 
 // The Milkdown editor of a Markdown document, bound with v-model to its Markdown; the label names its text box. The
 // label, the placeholder and the image functions are read once, when Milkdown is created.
@@ -105,16 +108,43 @@ function replace(value: string, { isUndoable }: { isUndoable: boolean }): void {
   editorMarkdown = crepe.getMarkdown();
 }
 
+const findView = () => crepe?.editor.action((context) => context.get(editorViewCtx));
+
+// The blocks of the document, without what Milkdown draws between them, such as its cursor.
+function listBlocks(view: EditorView): Element[] {
+  const blocks: Element[] = [];
+  view.state.doc.forEach((_node, position) => {
+    const block = view.nodeDOM(position);
+    if (block instanceof Element) blocks.push(block);
+  });
+  return blocks;
+}
+
+function showPlace(place: MarkdownPlace): void {
+  const view = findView();
+  const block = view && showMarkdownPlace(listBlocks(view), place);
+  if (!block) return;
+  // The cursor goes there too. The page would else scroll back to it, at the start, once the keyboard reaches the text. It
+  // goes to a text: an image at that place would be selected as a whole, and the next key would replace it.
+  const { doc, tr } = view.state;
+  const start = doc.resolve(view.posAtDOM(block, 0));
+  const cursor = Selection.findFrom(start, 1, true) ?? Selection.findFrom(start, -1, true);
+  if (cursor) view.dispatch(tr.setSelection(cursor));
+}
+
 defineExpose({
   flush,
   load: (value) => {
     replace(value, { isUndoable: true });
   },
   focus: () => {
-    crepe?.editor.action((context) => {
-      context.get(editorViewCtx).focus();
-    });
+    findView()?.focus();
   },
+  readPlace: () => {
+    const view = findView();
+    return view ? readMarkdownPlace(listBlocks(view)) : null;
+  },
+  showPlace,
 } satisfies MarkdownEditorHandle);
 </script>
 

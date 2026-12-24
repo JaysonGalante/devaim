@@ -192,6 +192,20 @@ describe('MarkdownEditor', () => {
     expect(onUpdate.mock.calls).toEqual([[`# DraftNotes\n\n${rest}`]]);
   });
 
+  it.each([
+    { markdown: 'One\n\n![Shot](a.png)\n\nThree\n', expected: 'One\n\n![Shot](a.png)\n\nNewThree\n', place: 'the text after it' },
+    { markdown: 'One\n\n![Shot](a.png)\n', expected: 'OneNew\n\n![Shot](a.png)\n', place: 'the text before it, with none after' },
+  ])('puts the cursor in $place when it shows an image, which the next key would replace', async ({ markdown, expected }) => {
+    const { ready, editor, onUpdate } = renderEditor({ markdown });
+    await ready();
+
+    editor().showPlace({ block: 1, progress: 0 });
+    await paste('New ');
+    editor().flush();
+
+    expect(onUpdate.mock.calls).toEqual([[expected]]);
+  });
+
   it('gives the focus to its text box', async () => {
     const { ready, editor } = renderEditor({ markdown: NOTES });
     await ready();

@@ -8,7 +8,7 @@ import { generateProject } from '#test-support/generators/project.ts';
 import { createScreenApp } from '#test-support/screen-app.ts';
 import { createUnsavedTextStore } from '../infrastructure/unsaved-text-store.ts';
 import { deleteProject, devaimFileQuery } from './queries.ts';
-import { type DocumentEditor, useDocumentEditor } from './use-document-editor.ts';
+import { type DocumentEditor, useDocumentEditor, useHasUnsavedText } from './use-document-editor.ts';
 
 const PROJECT = generateProject({ type: 'bug' });
 const FILE = 'investigation.md';
@@ -88,6 +88,7 @@ async function setUpEditor({
     loaded,
     typed,
     readStatus: () => render(editor.status.value),
+    readRefusal: () => editor.refusal.value && render(editor.refusal.value),
     listWrites: () => devaim.writeDevaimFile.mock.calls.map(([, , content]) => content),
     // The agent writes the file, and the window hears of it, or not yet.
     writeAsAgent: async (content: string | null, { isHeard = true }: { isHeard?: boolean } = {}) => {
@@ -684,6 +685,205 @@ describe('the text that is not in the file yet', () => {
     const { readStatus } = await setUpEditor({ inFile: MINE });
 
     expect({ status: readStatus(), kept: readKept() }).toEqual({ status: 'Saved', kept: null });
+  });
+});
+
+describe('a save that the screen asks for', () => {
+  it('writes the text at once, with what the editor has not reported yet', async () => {
+    const { editor, typed, readRefusal, listWrites } = await setUpEditor();
+    editor.markdown.value = MINE;
+    typed.value = MORE;
+
+    const isSaved = await editor.saveNow();
+    await wait(SAVE_DELAY_S);
+
+    expect({ isSaved, writes: listWrites(), refusal: readRefusal() }).toEqual({ isSaved: true, writes: [MORE], refusal: null });
+  });
+
+  it.each([
+    { state: 'nothing to save', inFile: NOTES },
+    { state: 'an empty text and no file', inFile: null },
+  ])('writes nothing with $state', async ({ inFile }) => {
+    const { editor, listWrites } = await setUpEditor({ inFile });
+
+    const isSaved = await editor.saveNow();
+
+    expect({ isSaved, writes: listWrites() }).toEqual({ isSaved: true, writes: [] });
+  });
+
+  it('waits for nothing before the file is read, when this computer keeps no text', async () => {
+    const reads = answerWhenTold<[string, string], string | null>();
+    const { editor, listWrites } = await setUpEditor({ calls: { readDevaimFile: reads.call } });
+
+    const isSaved = await editor.saveNow();
+
+    expect({ isSaved, reads: reads.answers.length, writes: listWrites() }).toEqual({ isSaved: true, reads: 1, writes: [] });
+  });
+
+  it.each([
+    { state: 'as it was', inFile: NOTES, isSaved: true, writes: [MINE], refusal: null },
+    {
+      state: 'with another version',
+      inFile: AGENT,
+      isSaved: false,
+      writes: [],
+      refusal: 'The agent changed this file while you were editing it. Load the agent version or keep yours first.',
+    },
+  ])('writes the text kept on this computer before the file is read, which comes $state', async ({ inFile, isSaved, writes, refusal }) => {
+    createUnsavedTextStore().write(PROJECT.id, FILE, { markdown: MINE, base: NOTES });
+    const reads = answerWhenTold<[string, string], string | null>();
+    const { editor, listWrites, readRefusal } = await setUpEditor({ calls: { readDevaimFile: reads.call } });
+
+    const saving = editor.saveNow();
+    await settle();
+    for (const read of reads.answers) read.resolve(inFile);
+
+    expect({ isSaved: await saving, writes: listWrites(), refusal: readRefusal(), markdown: editor.markdown.value }).toEqual({
+      isSaved,
+      writes,
+      refusal,
+      markdown: MINE,
+    });
+  });
+
+  it('is refused with a text kept on this computer while the file cannot be read, until it is', async () => {
+    createUnsavedTextStore().write(PROJECT.id, FILE, { markdown: MINE, base: NOTES });
+    const { editor, readRefusal, readStatus, writeAsAgent } = await setUpEditor({
+      calls: { readDevaimFile: () => Promise.reject(new Error('EACCES')) },
+    });
+
+    const isSaved = await editor.saveNow();
+    const onceRefused = { refusal: readRefusal(), kept: readKept() };
+    await writeAsAgent(AGENT);
+    editor.markReady();
+
+    expect({ isSaved, onceRefused, refusal: readRefusal(), status: readStatus() }).toEqual({
+      isSaved: false,
+      onceRefused: { refusal: 'Not saved: EACCES', kept: { markdown: MINE, base: NOTES } },
+      refusal: null,
+      status: 'Unsaved changes',
+    });
+  });
+
+  it('is done when the agent wrote the text of the user already, unheard', async () => {
+    const { editor, listWrites, writeAsAgent } = await setUpEditor();
+    editor.markdown.value = MINE;
+    await writeAsAgent(MINE, { isHeard: false });
+
+    const isSaved = await editor.saveNow();
+
+    expect(isSaved).toBe(true);
+    expect(listWrites()).toEqual([]);
+  });
+
+  it('is done when it writes what the user typed while it read the file', async () => {
+    const reads = answerWhenTold<[string, string], string | null>();
+    const readDevaimFile = vi.fn<InvokeApi['readDevaimFile']>(reads.call).mockResolvedValueOnce(NOTES);
+    const { editor, listWrites, readRefusal } = await setUpEditor({ calls: { readDevaimFile } });
+    editor.markdown.value = MINE;
+    const saving = editor.saveNow();
+    await settle();
+    editor.markdown.value = MORE;
+
+    reads.answers[0]?.resolve(NOTES);
+
+    expect({ isSaved: await saving, writes: listWrites(), refusal: readRefusal() }).toEqual({
+      isSaved: true,
+      writes: [MORE],
+      refusal: null,
+    });
+  });
+
+  it('comes after the save that runs, with what was typed since', async () => {
+    const writes = answerWhenTold<[string, string, string], undefined>();
+    const { editor, file } = await setUpEditor({ calls: { writeDevaimFile: writes.call } });
+    editor.markdown.value = MINE;
+    await wait(SAVE_DELAY_S);
+    editor.markdown.value = MORE;
+    const saving = editor.saveNow();
+    await settle();
+    const whileFirstRuns = writes.answers.length;
+
+    file.content = MINE;
+    writes.answers[0]?.resolve(undefined);
+    await settle();
+    writes.answers[1]?.resolve(undefined);
+
+    expect({ whileFirstRuns, isSaved: await saving, writes: writes.call.mock.calls.map(([, , content]) => content) }).toEqual({
+      whileFirstRuns: 1,
+      isSaved: true,
+      writes: [MINE, MORE],
+    });
+  });
+
+  it('is done once the text of that moment is saved, not what the user types meanwhile', async () => {
+    const writes = answerWhenTold<[string, string, string], undefined>();
+    const { editor, readRefusal } = await setUpEditor({ calls: { writeDevaimFile: writes.call } });
+    editor.markdown.value = MINE;
+    const saving = editor.saveNow();
+    await settle();
+    editor.markdown.value = MORE;
+
+    writes.answers[0]?.resolve(undefined);
+
+    expect({ isSaved: await saving, refusal: readRefusal(), markdown: editor.markdown.value }).toEqual({
+      isSaved: true,
+      refusal: null,
+      markdown: MORE,
+    });
+  });
+
+  it('is refused while the user must choose a version, heard of or not, until the choice is made', async () => {
+    const { editor, listWrites, readRefusal, writeAsAgent } = await setUpEditor();
+    editor.markdown.value = MINE;
+    await writeAsAgent(AGENT, { isHeard: false });
+
+    const isSaved = await editor.saveNow();
+    const isSavedAgain = await editor.saveNow();
+    const onceRefused = { refusal: readRefusal(), refusals: editor.refusals.value, writes: listWrites() };
+    editor.keepMine();
+    await settle();
+
+    expect({ isSaved, isSavedAgain, onceRefused, refusal: readRefusal(), writes: listWrites() }).toEqual({
+      isSaved: false,
+      isSavedAgain: false,
+      onceRefused: {
+        refusal: 'The agent changed this file while you were editing it. Load the agent version or keep yours first.',
+        refusals: 2,
+        writes: [],
+      },
+      refusal: null,
+      writes: [MINE],
+    });
+  });
+
+  it('is refused when it fails, with the reason, until a save works', async () => {
+    const write = vi.fn<InvokeApi['writeDevaimFile']>().mockRejectedValueOnce(new Error('ENOSPC')).mockResolvedValue();
+    const { editor, readRefusal } = await setUpEditor({ calls: { writeDevaimFile: write } });
+    editor.markdown.value = MINE;
+
+    const isSaved = await editor.saveNow();
+    const refusal = readRefusal();
+    await wait(RETRY_DELAY_S);
+
+    expect({ isSaved, refusal, refusalOnceSaved: readRefusal() }).toEqual({
+      isSaved: false,
+      refusal: 'Not saved: ENOSPC',
+      refusalOnceSaved: null,
+    });
+  });
+});
+
+describe('useHasUnsavedText', () => {
+  it.each([
+    { kept: FILE, expected: true },
+    { kept: 'issue.md', expected: false },
+  ])('is $expected for the investigation when this computer keeps a text of $kept', async ({ kept, expected }) => {
+    createUnsavedTextStore().write(PROJECT.id, kept, { markdown: MINE, base: NOTES });
+
+    const hasUnsavedText = await createScreenApp().mountComposable(() => useHasUnsavedText(PROJECT.id, FILE));
+
+    expect(hasUnsavedText).toBe(expected);
   });
 });
 
