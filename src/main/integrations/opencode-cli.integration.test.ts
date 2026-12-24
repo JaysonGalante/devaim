@@ -2,18 +2,19 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, it } from 'node:test';
-import { FAKE_BIN_DIRECTORY } from '#test-support/fake-binaries.ts';
+import { FAKE_OPENCODE, writeFakeProgram } from '#test-support/fake-binaries.ts';
 import { createFakeClaudeCode } from '#test-support/fake-claude-code.ts';
 import { createFakeOpencodeRecord } from '#test-support/fake-opencode-calls.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
 import { createTestOpencode } from '#test-support/test-opencode.ts';
 
 function setUpOpencode({
-  binaryPath = path.join(FAKE_BIN_DIRECTORY, 'opencode'),
+  binaryPath = FAKE_OPENCODE,
   sessions = [] as unknown[],
   accounts = [] as unknown[],
   claudeCode = 'missing' as 'missing' | 'signed-out' | 'signed-in',
   extraEnv = {} as Record<string, string>,
+  homedir = createTemporaryDirectory(),
 } = {}) {
   const configHome = createTemporaryDirectory();
   const sessionsPath = path.join(configHome, 'opencode-sessions.json');
@@ -25,7 +26,7 @@ function setUpOpencode({
   const record = createFakeOpencodeRecord();
   const opencode = createTestOpencode({
     binaryPath,
-    homedir: createTemporaryDirectory(),
+    homedir,
     environment: () => ({
       XDG_CONFIG_HOME: configHome,
       DEVAIM_FAKE_OPENCODE_RECORD: record.recordPath,
@@ -38,8 +39,34 @@ function setUpOpencode({
   return { opencode, configHome, sessionsPath, readCalls: record.readCalls };
 }
 
+const countServers = (calls: string[][]) => calls.filter(([command]) => command === 'serve').length;
+
+function isRunning(processId: number): boolean {
+  try {
+    return process.kill(processId, 0);
+  } catch {
+    return false;
+  }
+}
+
+// A fake OpenCode that tells the folder of each of its servers and whether it still runs, in the order of their start.
+function createObservedOpencode() {
+  const serversPath = path.join(createTemporaryDirectory(), 'servers');
+  const listServers = () =>
+    fs
+      .readFileSync(serversPath, 'utf8')
+      .trim()
+      .split('\n')
+      .map((line) => line.split(' '));
+  return {
+    binaryPath: writeFakeProgram(`echo "$$ $PWD" >> '${serversPath}'\nexec '${FAKE_OPENCODE}' "$@"`),
+    listServerFolders: () => listServers().map(([, folder]) => folder),
+    listServerStates: () => listServers().map(([processId]) => isRunning(Number(processId))),
+  };
+}
+
 describe('createOpencodeCli', () => {
-  it('lists the models of a private OpenCode server once its plugins have loaded them all, with their names and efforts', async () => {
+  it('lists the models of the helper server once its plugins have loaded them all, with their names and efforts', async () => {
     const { opencode } = setUpOpencode();
 
     const models = await opencode.listModels('{}');
@@ -52,18 +79,28 @@ describe('createOpencodeCli', () => {
 
   it('lists the models again on the same server, and on a new one for a refresh', async () => {
     const { opencode, readCalls } = setUpOpencode();
-    const countServers = () => readCalls().filter(([command]) => command === 'serve').length;
     await opencode.waitForDatabase();
     await opencode.listModels('{}');
     await opencode.listModels('{}');
-    const serverCount = countServers();
+    const serverCount = countServers(readCalls());
 
     const models = await opencode.listModels('{}', { refresh: true });
 
     assert.deepEqual(
-      { serverCount, serverCountAfterRefresh: countServers(), modelCount: models.length },
+      { serverCount, serverCountAfterRefresh: countServers(readCalls()), modelCount: models.length },
       { serverCount: 1, serverCountAfterRefresh: 2, modelCount: 2 },
     );
+  });
+
+  it('starts the helper server in the home folder, and frees it once the database is set up', async () => {
+    const { binaryPath, listServerFolders, listServerStates } = createObservedOpencode();
+    const homedir = createTemporaryDirectory();
+    const { opencode } = setUpOpencode({ binaryPath, homedir });
+    await opencode.waitForDatabase();
+
+    await opencode.listModels('{}', { refresh: true });
+
+    assert.deepEqual({ folders: listServerFolders(), states: listServerStates() }, { folders: [homedir, homedir], states: [false, true] });
   });
 
   it('says why the model list failed when OpenCode cannot start its server', async () => {
@@ -194,6 +231,60 @@ describe('createOpencodeCli', () => {
     );
   });
 
+  it('makes a whole sign-in on one server, the one that lists the models with the config of devaim', async () => {
+    const { opencode, readCalls } = setUpOpencode();
+    const configContent = JSON.stringify({ providers: { ollama: { models: {} } } });
+    await opencode.listModels(configContent);
+
+    await opencode.fetchIntegrationMethods('openai');
+    await opencode.connectProviderWithKey('openai', 'sk-openai');
+    const oauth = await opencode.startProviderOAuth('openai', 'chatgpt-token-sharing');
+    await oauth.complete('CODE-42');
+    oauth.close();
+    await opencode.listModels(configContent);
+
+    assert.equal(countServers(readCalls()), 1);
+  });
+
+  it('ends a sign-in on the server that started it, once devaim has replaced it, then ends that server', async () => {
+    const { binaryPath, listServerStates } = createObservedOpencode();
+    const { opencode } = setUpOpencode({ binaryPath, extraEnv: { DEVAIM_FAKE_OAUTH_COMPLETE_DELAY_MS: 'never' } });
+    const oauth = await opencode.startProviderOAuth('openai', 'chatgpt-token-sharing');
+    await oauth.poll();
+    await opencode.listModels('{}', { refresh: true });
+    await oauth.complete('CODE-42');
+    const { status } = await oauth.poll();
+    const statesDuringSignIn = listServerStates();
+
+    oauth.close();
+    await opencode.listModels('{}');
+
+    assert.deepEqual(
+      { status, statesDuringSignIn, states: listServerStates() },
+      { status: 'complete', statesDuringSignIn: [true, true], states: [false, true] },
+    );
+  });
+
+  it('frees the server when a sign-in cannot start, so that it ends once devaim has replaced it', async () => {
+    const { binaryPath, listServerStates } = createObservedOpencode();
+    const extraEnv = { DEVAIM_FAKE_OPENCODE_FAILING_ROUTE: 'POST /api/integration/openai/connect/oauth' };
+    const { opencode } = setUpOpencode({ binaryPath, extraEnv });
+    await assert.rejects(() => opencode.startProviderOAuth('openai', 'chatgpt-token-sharing'), /OpenCode answered 500/);
+
+    await opencode.listModels('{}', { refresh: true });
+
+    assert.deepEqual(listServerStates(), [false, true]);
+  });
+
+  it('keeps the helper server after an error that OpenCode answered', async () => {
+    const { opencode, readCalls } = setUpOpencode({ extraEnv: { DEVAIM_FAKE_OPENCODE_FAILING_ROUTE: 'GET /api/integration/openai' } });
+    await assert.rejects(() => opencode.fetchIntegrationMethods('openai'), /OpenCode answered 500/);
+
+    await opencode.fetchIntegrationMethods('github-copilot');
+
+    assert.equal(countServers(readCalls()), 1);
+  });
+
   it('waits past early free models until the chosen provider settles when listing models', async () => {
     const { opencode } = setUpOpencode({
       accounts: [
@@ -231,20 +322,26 @@ describe('createOpencodeCli', () => {
     ]);
   });
 
-  it('connects the Claude Code login on a private server, and waits until OpenCode lists its models', async () => {
+  it('connects the Claude Code login on the helper server, and waits until OpenCode lists its models', async () => {
     const { opencode, readCalls } = setUpOpencode({ claudeCode: 'signed-in' });
 
     const result = await opencode.connectExternalLogin('claude-agent', 'claude-login');
 
     assert.deepEqual(
-      { result, calls: readCalls(), modelsOfNextServer: (await opencode.listModels('{}')).map(({ id }) => id) },
+      {
+        result,
+        calls: readCalls(),
+        modelsAfter: (await opencode.listModels('{}')).map(({ id }) => id),
+        serverCountAfter: countServers(readCalls()),
+      },
       {
         result: { isConnected: true },
         calls: [
           ['serve', '--stdio', '--port', '0'],
           ['POST', '/api/integration/claude-agent/connect/external', JSON.stringify({ methodID: 'claude-login' })],
         ],
-        modelsOfNextServer: ['anthropic/claude-opus-5-5', 'claude-agent/haiku', 'claude-agent/opus', 'claude-agent/sonnet', 'openai/gpt-5'],
+        modelsAfter: ['anthropic/claude-opus-5-5', 'claude-agent/haiku', 'claude-agent/opus', 'claude-agent/sonnet', 'openai/gpt-5'],
+        serverCountAfter: 1,
       },
     );
   });

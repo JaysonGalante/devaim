@@ -90,7 +90,7 @@ export function createOpencodeCli({
     },
 
     async fetchIntegrationMethods(providerId) {
-      return withOpencodeServer(serverOptions(homedir), async (api) => {
+      return helper.use(async (api) => {
         await waitForPlugins(api);
         const { data } = await api.integration.get({ integrationID: providerId });
         return parseProviderSignInMethods(data);
@@ -98,7 +98,7 @@ export function createOpencodeCli({
     },
 
     async connectProviderWithKey(providerId, key, answers) {
-      await withOpencodeServer(serverOptions(homedir), async (api) => {
+      await helper.use(async (api) => {
         await waitForPlugins(api);
         await api.integration.connect.key({
           integrationID: providerId,
@@ -109,13 +109,15 @@ export function createOpencodeCli({
     },
 
     async startProviderOAuth(providerId, methodId, answers): Promise<ProviderOAuthSession> {
-      const session = await startOpencodeServerSession(serverOptions(homedir));
+      const { run, release } = await helper.lease();
       try {
-        await waitForPlugins(session.api);
-        const { data } = await session.api.integration.oauth.connect({
-          integrationID: providerId,
-          methodID: methodId,
-          ...(answers && Object.keys(answers).length > 0 ? { answer: answers } : {}),
+        const { data } = await run(async (api) => {
+          await waitForPlugins(api);
+          return api.integration.oauth.connect({
+            integrationID: providerId,
+            methodID: methodId,
+            ...(answers && Object.keys(answers).length > 0 ? { answer: answers } : {}),
+          });
         });
         const attempt = { integrationID: providerId, attemptID: data.attemptID };
         return {
@@ -129,28 +131,28 @@ export function createOpencodeCli({
             expiresAt: data.time.expires,
           },
           async poll() {
-            const { data: statusData } = await session.api.integration.oauth.status(attempt);
+            const { data: statusData } = await run((api) => api.integration.oauth.status(attempt));
             if (statusData.status === 'failed') {
               return { status: 'failed', message: statusData.message ?? 'Authentication failed.' } satisfies ProviderOAuthStatus;
             }
             return { status: statusData.status };
           },
           async complete(code) {
-            await session.api.integration.oauth.complete({ ...attempt, code });
+            await run((api) => api.integration.oauth.complete({ ...attempt, code }));
           },
           async cancel() {
-            await session.api.integration.oauth.cancel(attempt).catch(() => {});
+            await run((api) => api.integration.oauth.cancel(attempt)).catch(() => {});
           },
-          close: () => void session.close(),
+          close: release,
         };
       } catch (error) {
-        void session.close();
+        release();
         throw error;
       }
     },
 
     connectExternalLogin(providerId, methodId) {
-      return withOpencodeServer(serverOptions(homedir), (api) => connectExternalLogin(api, { providerId, methodId }));
+      return helper.use((api) => connectExternalLogin(api, { providerId, methodId }));
     },
 
     async logOut(providerId, credentialIds) {
