@@ -4,39 +4,39 @@ import { type ProjectGateway, findDevaimFile, projectsQuery } from '#renderer/pr
 import { type SettingsGateway, accountsQuery, settingsQuery } from '#renderer/settings/index.ts';
 import { forget, isSame, watchData, watchEachData } from '#renderer/shared/cache/index.ts';
 import type { ConfluenceTree, FigmaLink, PageNode, Project } from '#shared/contract';
-import type { DesignGateway } from './ports.ts';
+import type { MockupGateway } from './ports.ts';
 
-// What connectDesign() watches: the Figma links come from files of the project and from the copy of its Confluence
+// What connectMockups() watches: the Figma links come from files of the project and from the copy of its Confluence
 // pages, and the mockups from Figma, with the token of the settings.
-export interface DesignSources {
+export interface MockupSources {
   queryClient: QueryClient;
   settings: SettingsGateway;
   projects: ProjectGateway;
 }
 
-const MOCKUPS_KEY = ['design', 'figma-mockups'] as const;
+const MOCKUPS_KEY = ['mockups', 'figma-mockups'] as const;
 // The files of the .devaim folder the main process finds the Figma links in, with the copy of each Confluence page.
 const LINKED_FILES = ['issue.md', 'investigation.md', 'decisions.md', 'dri-status.json'];
 const CONFLUENCE_PAGE_FILE = /^confluence\/pages\/\d+\.md$/;
 
 function buildLinksKey(projectId: string) {
-  return ['design', 'figma-links', projectId] as const;
+  return ['mockups', 'figma-links', projectId] as const;
 }
 
-export function figmaLinksQuery(design: DesignGateway, projectId: string) {
-  return queryOptions({ queryKey: buildLinksKey(projectId), queryFn: () => design.listFigmaLinks(projectId) });
+export function figmaLinksQuery(mockups: MockupGateway, projectId: string) {
+  return queryOptions({ queryKey: buildLinksKey(projectId), queryFn: () => mockups.listFigmaLinks(projectId) });
 }
 
 // The frames of the file or of the frame a link points to: two links to the same frame share them.
-export function figmaMockupsQuery(design: DesignGateway, link: FigmaLink) {
-  return queryOptions({ queryKey: [...MOCKUPS_KEY, link.fileKey, link.nodeId] as const, queryFn: () => design.fetchFigmaMockups(link) });
+export function figmaMockupsQuery(mockups: MockupGateway, link: FigmaLink) {
+  return queryOptions({ queryKey: [...MOCKUPS_KEY, link.fileKey, link.nodeId] as const, queryFn: () => mockups.fetchFigmaMockups(link) });
 }
 
 // Marks stale the links of a project when a file they come from changes, when its copy of Confluence is synced again or
 // its pages change, or when its worktree moves. Forgets every mockup when the Figma token or account changes. Whether a
 // change, an event or a read brought it, until the returned function is called. A sync copies every page again in one
 // move, which the main process does not announce page by page: the links follow the time of the sync.
-export function connectDesign({ queryClient, settings, projects }: DesignSources): () => void {
+export function connectMockups({ queryClient, settings, projects }: MockupSources): () => void {
   const stops = [
     watchData(queryClient, projectsQuery(projects).queryKey, findProjectsDependents),
     watchEachData(queryClient, findLinkedFile, ({ projectId }) => [buildLinksKey(projectId)]),

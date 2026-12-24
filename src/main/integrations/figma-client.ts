@@ -1,5 +1,5 @@
-import type { FigmaGateway } from '#main/design/application/figma-mockups.ts';
-import type { FigmaNode } from '#main/design/domain/figma.ts';
+import type { FigmaGateway } from '#main/mockups/application/figma-mockups.ts';
+import type { FigmaNode } from '#main/mockups/domain/figma.ts';
 import { UserFacingError } from '#shared/errors.ts';
 
 export const FIGMA_API_URL = 'https://api.figma.com/v1';

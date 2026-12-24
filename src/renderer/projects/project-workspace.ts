@@ -1,7 +1,7 @@
 import { type BugDashboardPanel, createBugDashboard } from '#renderer/bug/bug-dashboard.ts';
-import { MockupsView } from '#renderer/design/index.ts';
 import { createDriDashboard } from '#renderer/dri/dri-dashboard.ts';
 import { ChangesView, GitTreeView } from '#renderer/git/index.ts';
+import { MockupsView } from '#renderer/mockups/index.ts';
 import { DecisionsView, InvestigationView, IssueView, updateProject } from '#renderer/projects/index.ts';
 import { ReviewsView } from '#renderer/reviews/index.ts';
 import { buildButton, h, setChildren, setText } from '#renderer/shared/dom.ts';

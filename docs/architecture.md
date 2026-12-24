@@ -71,7 +71,7 @@ src/
     contract/          the typed IPC contract: one interface per call, event and payload
     i18n/              the translate function and the English and French JSON locales, keyed by area
   main/                the Electron main process
-    <context>/         agents, confluence, design, git, issues, memories, migration,
+    <context>/         agents, confluence, git, issues, memories, migration, mockups,
                        notifications, projects, reviews, scheduling, settings, skills,
                        terminals, updates, and shared (the adapters every context uses)
       domain/          pure rules, no I/O
@@ -88,7 +88,7 @@ src/
     app/               App.vue, the shell layout, hash-history routes, the global error handler, and SettingsView,
                        which puts the screens of several contexts together: no context imports app/
     <context>/         bounded contexts matching src/main (settings, projects, issues, agents, reviews, git,
-                       confluence, design, terminals, scheduling, notifications, skills, memories, migration,
+                       confluence, mockups, terminals, scheduling, notifications, skills, memories, migration,
                        updates), and two with no counterpart there: desktop (the browser, the language of the app
                        and the platform) and help (the pages of docs/help/)
       index.ts         public API of the context: the only entry point other contexts import

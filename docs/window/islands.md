@@ -85,7 +85,7 @@ The Review tab lists the reviews of the project, over the session or the report 
 - When the user clicks the tab, the focus goes to the open session. It stays where it is when the user reaches the tab with an arrow key. When the project opens, it goes to the terminal beside, such as that of the agent.
 - A report stays open when its review leaves the project.
 
-The Mockups tab shows the frames of one Figma link of the project, one by one (`MockupsView` in `design/`):
+The Mockups tab shows the frames of one Figma link of the project, one by one (`MockupsView` in `mockups/`):
 
 - The links are read each time the tab shows, and follow the files of the project from then on. The file and the mockup on screen stay while the project and the file have them.
 - Figma limits how many reads an account can make, to 20 a month for some. So the mockups of a link are read once, whether that works or not. They are read again on **Refresh**, or when the Figma account changes.

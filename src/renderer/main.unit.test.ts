@@ -14,13 +14,13 @@ import { AGENT_GATEWAY, modelsQuery, projectConnectorsQuery, reviewsQuery, sessi
 import type { AppErrorRecord } from './app/error-handler.ts';
 import { ISLANDS } from './app/islands.ts';
 import { CONFLUENCE_GATEWAY, confluencePageQuery, confluenceTreeQuery } from './confluence/index.ts';
-import { DESIGN_GATEWAY, figmaLinksQuery, figmaMockupsQuery } from './design/index.ts';
 import { DESKTOP_GATEWAY } from './desktop/index.ts';
 import { GIT_GATEWAY, changesQuery, diffQuery, gitTreeQuery } from './git/index.ts';
 import { ISSUE_GATEWAY } from './issues/index.ts';
 import { createGateways, mountRendererApp } from './main.ts';
 import { MEMORY_GATEWAY } from './memories/index.ts';
 import { MIGRATION_GATEWAY, importScanQuery } from './migration/index.ts';
+import { MOCKUP_GATEWAY, figmaLinksQuery, figmaMockupsQuery } from './mockups/index.ts';
 import { NOTIFICATION_GATEWAY, notificationsQuery } from './notifications/index.ts';
 import { PROJECT_GATEWAY, devaimFileQuery, projectsQuery, readDevaimFile } from './projects/index.ts';
 import { REVIEW_GATEWAY, publicationQuery } from './reviews/index.ts';
@@ -128,7 +128,7 @@ describe('mountRendererApp', () => {
         reviews: inject(REVIEW_GATEWAY),
         git: inject(GIT_GATEWAY),
         confluence: inject(CONFLUENCE_GATEWAY),
-        design: inject(DESIGN_GATEWAY),
+        mockups: inject(MOCKUP_GATEWAY),
         terminals: inject(TERMINAL_GATEWAY),
         scheduling: inject(SCHEDULING_GATEWAY),
         notifications: inject(NOTIFICATION_GATEWAY),
@@ -146,7 +146,7 @@ describe('mountRendererApp', () => {
       expect(provided.reviews).toBe(data.reviews);
       expect(provided.git).toBe(data.git);
       expect(provided.confluence).toBe(data.confluence);
-      expect(provided.design).toBe(data.design);
+      expect(provided.mockups).toBe(data.mockups);
       expect(provided.terminals).toBe(data.terminals);
       expect(provided.scheduling).toBe(data.scheduling);
       expect(provided.notifications).toBe(data.notifications);
@@ -287,7 +287,7 @@ describe('mountRendererApp', () => {
     const devaim = createFakeDevaim();
     const { data, unmount } = mountWithFakeDevaim(devaim);
     const decisionsKey = devaimFileQuery(data.projects, 'project-1', 'decisions.md').queryKey;
-    const linksKey = figmaLinksQuery(data.design, 'project-1').queryKey;
+    const linksKey = figmaLinksQuery(data.mockups, 'project-1').queryKey;
     const isLinksStale = () => data.queryClient.getQueryState(linksKey)?.isInvalidated;
     data.queryClient.setQueryData(linksKey, []);
 
@@ -437,8 +437,8 @@ describe('the watchers of every context, together', () => {
       tree: gitTreeQuery(data.git, 'project-1').queryKey,
       confluenceTree: confluenceTreeQuery(data.confluence, 'project-1').queryKey,
       confluencePage: confluencePageQuery(data.confluence, 'project-1', '101').queryKey,
-      figmaLinks: figmaLinksQuery(data.design, 'project-1').queryKey,
-      figmaMockups: figmaMockupsQuery(data.design, link).queryKey,
+      figmaLinks: figmaLinksQuery(data.mockups, 'project-1').queryKey,
+      figmaMockups: figmaMockupsQuery(data.mockups, link).queryKey,
       coreSkills: coreSkillsQuery(data.skills).queryKey,
       importScan: importScanQuery(data.migration).queryKey,
     };

@@ -13,14 +13,14 @@ export interface FigmaGateway {
   renderImages(fileKey: string, nodeIds: string[]): Promise<Record<string, string | null>>;
 }
 
-interface DesignDependencies {
+interface MockupDependencies {
   projects: ProjectRepository;
   devaimFiles: DevaimFileStore;
   confluenceMirror: ConfluenceMirror;
   figma: FigmaGateway;
 }
 
-export function listFigmaLinks({ projects, devaimFiles, confluenceMirror }: DesignDependencies, projectId: string): FigmaLink[] {
+export function listFigmaLinks({ projects, devaimFiles, confluenceMirror }: MockupDependencies, projectId: string): FigmaLink[] {
   const project = projects.fetch(projectId);
   const pageIds = collectPageIds(confluenceMirror.readTree(project)?.root ?? null);
   return parseFigmaLinks(
@@ -29,7 +29,7 @@ export function listFigmaLinks({ projects, devaimFiles, confluenceMirror }: Desi
   );
 }
 
-export async function fetchFigmaMockups({ figma }: Pick<DesignDependencies, 'figma'>, link: FigmaLink): Promise<FigmaMockups> {
+export async function fetchFigmaMockups({ figma }: Pick<MockupDependencies, 'figma'>, link: FigmaLink): Promise<FigmaMockups> {
   const { fileName, roots } = await fetchMockupRoots(figma, link);
   const frames = selectMockupFrames(roots, link.fileKey);
   const imageUrls: Record<string, string | null> = {};

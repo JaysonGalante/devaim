@@ -43,11 +43,11 @@ import {
   readConfluenceTree,
   syncConfluence,
 } from '#main/confluence/application/confluence-pages.ts';
-import { fetchFigmaMockups, listFigmaLinks } from '#main/design/application/figma-mockups.ts';
 import { fetchGitTree } from '#main/git/application/fetch-git-tree.ts';
 import { fetchAssignedIssues } from '#main/issues/application/fetch-issue.ts';
 import { createMemory, deleteMemory, listMemories, readMemory, writeMemory } from '#main/memories/application/manage-memories.ts';
 import { applyImport, scanImport } from '#main/migration/application/import-settings.ts';
+import { fetchFigmaMockups, listFigmaLinks } from '#main/mockups/application/figma-mockups.ts';
 import { deleteNotifications, listNotifications, markNotificationsRead } from '#main/notifications/application/manage-notifications.ts';
 import { createInvestigationImage } from '#main/projects/application/create-document-image.ts';
 import { createFolder, deleteFolder, listFolders, updateFolder } from '#main/projects/application/manage-folders.ts';

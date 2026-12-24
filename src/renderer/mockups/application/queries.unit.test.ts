@@ -9,8 +9,8 @@ import { type FakeDevaim, createFakeDevaim } from '#test-support/fake-devaim.ts'
 import { generatePageNode } from '#test-support/generators/page-node.ts';
 import { generateProject } from '#test-support/generators/project.ts';
 import { changeSettingsExcept, generateAccounts, generateSettings } from '#test-support/generators/settings.ts';
-import type { DesignGateway } from './ports.ts';
-import { connectDesign, figmaLinksQuery, figmaMockupsQuery } from './queries.ts';
+import type { MockupGateway } from './ports.ts';
+import { connectMockups, figmaLinksQuery, figmaMockupsQuery } from './queries.ts';
 
 const fileLink: FigmaLink = { fileKey: 'AbC123', nodeId: null, url: 'https://www.figma.com/design/AbC123/Shop' };
 const frameLink: FigmaLink = { fileKey: 'AbC123', nodeId: '1:2', url: 'https://www.figma.com/design/AbC123/Shop?node-id=1-2' };
@@ -19,12 +19,12 @@ const tree: ConfluenceTree = {
   root: generatePageNode({ id: '101', children: [generatePageNode({ id: '102' })] }),
 };
 
-function setUpDesign(calls: Partial<InvokeApi> = {}) {
+function setUpMockups(calls: Partial<InvokeApi> = {}) {
   const devaim = createFakeDevaim(calls);
   return { devaim, queryClient: new QueryClient() };
 }
 
-// Fills the keys of design, and keys of the other contexts, so a test sees which ones the watcher marks stale. The
+// Fills the keys of mockups, and keys of the other contexts, so a test sees which ones the watcher marks stale. The
 // settings, the accounts and the projects hold what `sources` gives, or a marker.
 function seedEveryKey(
   queryClient: QueryClient,
@@ -68,13 +68,13 @@ const READS = [
   {
     read: 'figmaLinksQuery',
     method: 'listFigmaLinks',
-    options: (design: DesignGateway) => figmaLinksQuery(design, 'project-1'),
+    options: (mockups: MockupGateway) => figmaLinksQuery(mockups, 'project-1'),
     args: ['project-1'],
   },
   {
     read: 'figmaMockupsQuery',
     method: 'fetchFigmaMockups',
-    options: (design: DesignGateway) => figmaMockupsQuery(design, frameLink),
+    options: (mockups: MockupGateway) => figmaMockupsQuery(mockups, frameLink),
     args: [frameLink],
   },
 ] as const;
@@ -82,7 +82,7 @@ const READS = [
 describe('the Figma mockups of a project', () => {
   it.each(READS)('$read reads through $method, with its arguments, each time it is asked for', async ({ method, options, args }) => {
     const answer = vi.fn().mockResolvedValueOnce({ answer: 'first' }).mockResolvedValueOnce({ answer: 'second' });
-    const { devaim, queryClient } = setUpDesign({ [method]: answer });
+    const { devaim, queryClient } = setUpMockups({ [method]: answer });
 
     const read = [await queryClient.query(options(devaim) as never), await queryClient.query(options(devaim) as never)];
 
@@ -91,7 +91,7 @@ describe('the Figma mockups of a project', () => {
   });
 
   it('keeps apart the links of each project and the mockups of each file or frame, whatever the address of the link', async () => {
-    const { devaim, queryClient } = setUpDesign({
+    const { devaim, queryClient } = setUpMockups({
       listFigmaLinks: (projectId) => Promise.resolve([{ ...fileLink, url: projectId }]),
       fetchFigmaMockups: (link) => Promise.resolve({ fileName: link.url, frames: [] }),
     });
@@ -121,12 +121,12 @@ describe('the Figma mockups that the files of the project, its Confluence pages 
     calls: Partial<InvokeApi> = {},
     seeded: { accounts?: unknown; treeOne?: unknown } = {},
   ) {
-    const { devaim, queryClient } = setUpDesign(calls);
+    const { devaim, queryClient } = setUpMockups(calls);
     const keys = seedEveryKey(queryClient, devaim, { settings, accounts, projects: before, ...seeded });
     const stopProjects = connectProjects({ queryClient, projects: devaim });
-    const stopDesign = connectDesign({ queryClient, settings: devaim, projects: devaim });
+    const stopMockups = connectMockups({ queryClient, settings: devaim, projects: devaim });
     const disconnect = () => {
-      stopDesign();
+      stopMockups();
       stopProjects();
     };
     return { devaim, queryClient, keys, disconnect };

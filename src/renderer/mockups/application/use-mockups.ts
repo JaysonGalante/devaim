@@ -3,7 +3,7 @@ import { type Ref, computed, inject, shallowRef, watch } from 'vue';
 import { DESKTOP_GATEWAY } from '#renderer/desktop/index.ts';
 import type { FigmaFrame, FigmaLink, FigmaMockups } from '#shared/contract';
 import { nameLink } from '../domain/mockups.ts';
-import { DESIGN_GATEWAY } from './ports.ts';
+import { MOCKUP_GATEWAY } from './ports.ts';
 import { figmaLinksQuery, figmaMockupsQuery } from './queries.ts';
 
 // Stands for the link of the mockups while the project has none: it is never read.
@@ -36,20 +36,20 @@ export interface MockupsOfProject {
 // how many reads an account can make, to 20 a month for some. So the mockups of a link are read once, whether that works or
 // not, then when the user refreshes, or when the Figma account changes.
 export function useMockups(projectId: string, isShown: () => boolean): MockupsOfProject {
-  const design = inject(DESIGN_GATEWAY);
+  const mockups = inject(MOCKUP_GATEWAY);
   const desktop = inject(DESKTOP_GATEWAY);
-  if (!design || !desktop) throw new Error('The design and desktop gateways are not provided: createRendererApp() provides them.');
+  if (!mockups || !desktop) throw new Error('The mockups and desktop gateways are not provided: createRendererApp() provides them.');
   const link = shallowRef<FigmaLink | null>(null);
   const linkName = computed(() => (link.value ? nameLink(link.value) : null));
   const refreshedLinkName = shallowRef<string | null>(null);
   const chosenFrameId = shallowRef<string | null>(null);
 
-  const linksRead = useQuery(computed(() => ({ ...figmaLinksQuery(design, projectId), enabled: isShown(), gcTime: 0, shallow: true })));
+  const linksRead = useQuery(computed(() => ({ ...figmaLinksQuery(mockups, projectId), enabled: isShown(), gcTime: 0, shallow: true })));
   const mockupsRead = useQuery(
     computed(() => {
       const canRead = isShown() && link.value !== null;
       return {
-        ...figmaMockupsQuery(design, link.value ?? NO_LINK),
+        ...figmaMockupsQuery(mockups, link.value ?? NO_LINK),
         enabled: ({ state }: Pick<Query, 'state'>) => canRead && state.status === 'pending',
         gcTime: Infinity,
         shallow: true,
