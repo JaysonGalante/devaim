@@ -1,5 +1,5 @@
 import { type Ref, inject, nextTick, onScopeDispose, shallowRef } from 'vue';
-import { buildSessionId } from '#shared/contract';
+import { type TerminalStartRequest, type TerminalStartResult, buildSessionId } from '#shared/contract';
 import { describeError } from '#shared/errors.ts';
 import { type Text, text } from '#shared/i18n/text.ts';
 import { TERMINAL_GATEWAY, type TerminalGateway } from './ports.ts';
@@ -9,15 +9,33 @@ export interface SessionScreen {
   write(data: string): void;
   reset(): void;
   focus(): void;
-  readSize(): { cols: number; rows: number } | null;
+  readSize(): ScreenSize | null;
+}
+
+interface ScreenSize {
+  readonly cols: number;
+  readonly rows: number;
+}
+
+// Where the program of a session stands. It is not started before its first run, and when it could not start.
+export type TerminalState = 'not-started' | 'starting' | 'running' | 'ended';
+
+export interface TerminalSessionOptions {
+  // The project that the program is for, or null for a program of the window, such as a sign-in.
+  readonly projectId?: string | null;
+  // Starts the program, such as with what else its start changes. The gateway starts it otherwise.
+  readonly start?: (request: TerminalStartRequest) => Promise<TerminalStartResult>;
+  // Reports each end of the program the screen shows, with its kind and exit code.
+  readonly onExit?: (kind: string, exitCode: number) => void;
 }
 
 export interface TerminalSession {
   // The kind of the program the screen shows, such as 'claude-login', or null until the first run.
   readonly kind: Readonly<Ref<string | null>>;
+  readonly state: Readonly<Ref<TerminalState>>;
   // How the program ended, or why it could not start, for the bar of the screen. Null while it starts and runs.
   readonly status: Readonly<Ref<Text | null>>;
-  // Runs a program of the window from the start, in a screen drawn for its kind: the program of another kind stops
+  // Runs a program from the start, in a screen drawn for its kind: the program of another kind stops
   // first, and the program of the same kind starts again. show runs once the session is the program's, before its
   // screen is drawn, such as to show the steps the user follows. The screen takes the keyboard focus.
   readonly run: (kind: string, show?: () => void) => Promise<void>;
@@ -25,22 +43,23 @@ export interface TerminalSession {
   readonly restart: () => Promise<void>;
   // What the user types, and the new size of the screen, which reach the program while it runs.
   readonly input: (data: string) => void;
-  readonly resize: (size: { cols: number; rows: number }) => void;
+  readonly resize: (size: ScreenSize) => void;
 }
 
 type PendingEvent = { launchId: number; data: string } | { launchId: number; exitCode: number };
 
-// The terminal session of the main process that a screen of the window shows, for a program of the window rather than
-// of a project, such as a sign-in under the cards of Settings → Accounts. The screen shows the output of the launch it
-// started only: what an earlier launch prints, or a launch of the same session started elsewhere, is not shown. What
-// the session sends while the start is still answered waits until it is. onExit reports each end of the program the
-// screen shows, with its kind and exit code. When its screen goes, the program stops, even one still starting.
+// The terminal session of the main process that a screen of the window shows. Its program is a sign-in of Settings, or a
+// review of a project, for example. The screen shows the output of the launch it started only: what an earlier launch
+// prints, or a launch of the same session started elsewhere, is not shown. What the session sends while the start is still
+// answered waits until it is, and so does a new size of the screen. When its screen goes, the program stops, even one
+// still starting.
 export function useTerminalSession(
   screen: Readonly<Ref<SessionScreen | null>>,
-  { onExit }: { onExit: (kind: string, exitCode: number) => void },
+  { projectId = null, start: startProgram, onExit }: TerminalSessionOptions = {},
 ): TerminalSession {
   const terminals = injectTerminals();
   const kind = shallowRef<string | null>(null);
+  const state = shallowRef<TerminalState>('not-started');
   const status = shallowRef<Text | null>(null);
   let sessionId: string | null = null;
   let launchId: number | null = null;
@@ -49,6 +68,7 @@ export function useTerminalSession(
   let isStarting = false;
   let isDisposed = false;
   const pendingEvents: PendingEvent[] = [];
+  let pendingSize: ScreenSize | null = null;
 
   onScopeDispose(
     terminals.onTerminalData((event) => {
@@ -65,13 +85,13 @@ export function useTerminalSession(
     void stop();
   });
 
-  return { kind, status, run, restart, input, resize };
+  return { kind, state, status, run, restart, input, resize };
 
   async function run(next: string, show?: () => void): Promise<void> {
     if (kind.value !== next) {
-      await stop();
+      if (!(await stopBeforeStart())) return;
       kind.value = next;
-      sessionId = buildSessionId(null, next);
+      sessionId = buildSessionId(projectId, next);
       status.value = null;
     }
     show?.();
@@ -82,9 +102,28 @@ export function useTerminalSession(
   }
 
   async function restart(): Promise<void> {
-    await stop();
+    state.value = 'starting';
+    if (!(await stopBeforeStart())) return;
     screen.value?.reset();
     await start();
+  }
+
+  // Gives false when the program that runs cannot stop. The bar of the screen then says why, unless another program started
+  // since.
+  async function stopBeforeStart(): Promise<boolean> {
+    const attempt = starts;
+    try {
+      await stop();
+      return true;
+    } catch (error) {
+      if (attempt === starts) failStart(error);
+      return false;
+    }
+  }
+
+  function failStart(error: unknown): void {
+    state.value = 'not-started';
+    status.value = text('shared.terminal.startFailed', { error: describeError(error) });
   }
 
   async function stop(): Promise<void> {
@@ -101,9 +140,11 @@ export function useTerminalSession(
     const started = sessionId;
     status.value = null;
     isStarting = true;
+    pendingSize = null;
     try {
       const { cols, rows } = screen.value?.readSize() ?? { cols: 80, rows: 24 };
-      const result = await terminals.startTerminal({ projectId: null, kind: kind.value, cols, rows });
+      const request = { projectId, kind: kind.value, cols, rows };
+      const result = await (startProgram ? startProgram(request) : terminals.startTerminal(request));
       if (isGone()) {
         // The screen went while the program started.
         await terminals.stopTerminal(started);
@@ -115,9 +156,11 @@ export function useTerminalSession(
         return;
       }
       launchId = result.launchId;
+      state.value = 'running';
+      sendPendingSize({ cols, rows });
       if (result.replay) screen.value?.write(result.replay);
     } catch (error) {
-      if (attempt === starts) status.value = text('shared.terminal.startFailed', { error: describeError(error) });
+      if (attempt === starts) failStart(error);
     } finally {
       if (attempt === starts) {
         isStarting = false;
@@ -146,16 +189,23 @@ export function useTerminalSession(
     }
     if (eventLaunchId !== launchId || kind.value === null) return;
     launchId = null;
+    state.value = 'ended';
     status.value = text('shared.terminal.exited', { code: exitCode });
-    onExit(kind.value, exitCode);
+    onExit?.(kind.value, exitCode);
   }
 
   function input(data: string): void {
     if (launchId !== null && sessionId !== null) terminals.writeTerminal(sessionId, data);
   }
 
-  function resize({ cols, rows }: { cols: number; rows: number }): void {
-    if (launchId !== null && sessionId !== null) terminals.resizeTerminal(sessionId, cols, rows);
+  // The screen can change size while its program starts.
+  function sendPendingSize(atStart: ScreenSize): void {
+    if (pendingSize && (pendingSize.cols !== atStart.cols || pendingSize.rows !== atStart.rows)) resize(pendingSize);
+  }
+
+  function resize(size: ScreenSize): void {
+    if (launchId !== null && sessionId !== null) terminals.resizeTerminal(sessionId, size.cols, size.rows);
+    else if (isStarting) pendingSize = size;
   }
 }
 

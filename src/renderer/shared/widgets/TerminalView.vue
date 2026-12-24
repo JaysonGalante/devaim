@@ -3,7 +3,7 @@ import { onBeforeUnmount, onMounted, useId, useTemplateRef, watch } from 'vue';
 import { type Text, text } from '#shared/i18n/text.ts';
 import { AppText, useText } from '../i18n/index.ts';
 import { BaseButton, BaseStatusMessage } from '../ui/index.ts';
-import type { TerminalViewHandle } from './handles.ts';
+import type { FocusableControl, TerminalViewHandle } from './handles.ts';
 import { type TerminalScreen, type TerminalSize, createTerminalScreen } from './terminal-screen.ts';
 
 // The screen of a program that runs in a terminal session of the main process, which the screen holding it starts and
@@ -14,7 +14,11 @@ import { type TerminalScreen, type TerminalSize, createTerminalScreen } from './
 // program, a bar shows it with a Restart button. A screen reader hears it from a live region that stays in the page, as
 // the bar is hidden while the program runs: the words of the bar are for the eye only. When the bar hides while it holds
 // the focus, as once Restart is pressed, the terminal takes the focus.
-const { status = null } = defineProps<{ status?: Text | string | null }>();
+const { status = null, findPreviousControl } = defineProps<{
+  status?: Text | string | null;
+  // Where Ctrl+Shift+Tab leaves the terminal to, read at each press. It is the control before the terminal otherwise.
+  findPreviousControl?: () => FocusableControl | undefined;
+}>();
 const emit = defineEmits<{ input: [data: string]; resize: [size: TerminalSize]; restart: [] }>();
 
 const render = useText();
@@ -25,7 +29,7 @@ let terminalScreen: TerminalScreen | null = null;
 
 onMounted(() => {
   if (!screen.value) return;
-  terminalScreen = createTerminalScreen({ screen: screen.value, hintId });
+  terminalScreen = createTerminalScreen({ screen: screen.value, hintId, findPreviousControl: () => findPreviousControl?.() });
   terminalScreen.terminal.onData((data) => {
     emit('input', data);
   });
@@ -60,7 +64,9 @@ function focus(): void {
   terminalScreen?.terminal.focus();
 }
 
+// The screen can have changed size while it was hidden.
 function readSize(): TerminalSize | null {
+  terminalScreen?.fit();
   return terminalScreen ? { cols: terminalScreen.terminal.cols, rows: terminalScreen.terminal.rows } : null;
 }
 

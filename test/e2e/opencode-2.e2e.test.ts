@@ -7,6 +7,7 @@ import { generateProject } from '#test-support/generators/project.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
 import { launchDevaim } from './support/launch-devaim.ts';
 import { createProjectFromAssignedIssue, findSidebarProject, startNewProject } from './support/project-steps.ts';
+import { findReview, findReviewButton, findReviewViewer } from './support/review-steps.ts';
 import { openSettingsSection } from './support/settings-steps.ts';
 import { waitUntil } from './support/wait-until.ts';
 
@@ -101,13 +102,8 @@ describe('OpenCode 2', () => {
     assert.ok(agentSessionId);
 
     await devaim.page.getByRole('tab', { name: 'Review', exact: true }).click();
-    await devaim.page
-      .getByRole('region', { name: /^Reviews/ })
-      .getByRole('article')
-      .first()
-      .getByRole('button', { name: 'Run', exact: true })
-      .click();
-    const reviewTerminal = devaim.page.getByRole('region', { name: 'Review output' });
+    await findReviewButton(findReview(devaim, 'Functional review'), 'Run').click();
+    const reviewTerminal = findReviewViewer(devaim);
     await reviewTerminal.getByText('Model: claude-agent/opus#high', { exact: true }).waitFor();
     await reviewTerminal.getByText('Looking at the code paths that send the invitations…').waitFor();
 

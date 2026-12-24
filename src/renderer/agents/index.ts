@@ -20,7 +20,6 @@ export {
   readModels,
   readOllamaStatusAgain,
   readProjectConnectors,
-  readReviews,
   readSessionHistoryAgain,
   recommendedConnectorsQuery,
   refreshModels,

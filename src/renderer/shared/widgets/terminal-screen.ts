@@ -1,6 +1,7 @@
 import { FitAddon } from '@xterm/addon-fit';
 import { Terminal } from '@xterm/xterm';
 import { findControlOutside } from './focus-order.ts';
+import type { FocusableControl } from './handles.ts';
 import { buildTerminalTheme, followTerminalTheme } from './terminal-theme.ts';
 
 // xterm lightens or darkens a color that a program chose when it would read below this contrast on its background.
@@ -29,7 +30,7 @@ export function createTerminalScreen({
 }: {
   screen: HTMLElement;
   hintId: string;
-  findPreviousControl?: () => HTMLElement | undefined;
+  findPreviousControl?: () => FocusableControl | undefined;
 }): TerminalScreen {
   const terminal = new Terminal({
     fontFamily: '"SF Mono", Menlo, Monaco, monospace',

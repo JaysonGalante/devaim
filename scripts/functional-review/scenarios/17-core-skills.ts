@@ -161,7 +161,7 @@ export const scenario: ReviewScenario = {
         await devaim.page
           .locator('.review-row')
           .filter({ hasText: 'a11y-check' })
-          .getByRole('button', { name: 'Run', exact: true })
+          .getByRole('button', { name: /^Run(:|$)/ })
           .click();
         await devaim.page.locator('.review-row').filter({ hasText: 'a11y-check' }).getByText('Running', { exact: true }).waitFor();
       },

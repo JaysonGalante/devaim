@@ -3,7 +3,7 @@ import { defineComponent, h, nextTick, onScopeDispose } from 'vue';
 import { createMemoryHistory } from 'vue-router';
 import { createGateways, mountRendererApp } from '#renderer/main.ts';
 import { createFakeDevaim } from '#test-support/fake-devaim.ts';
-import { createIslandPanel } from './island-panel.ts';
+import { type IslandPanelState, createIslandPanel } from './island-panel.ts';
 import { connectIslands } from './window-data.ts';
 
 const Label = defineComponent({
@@ -74,5 +74,28 @@ describe('createIslandPanel', () => {
       app.unmount();
       target.remove();
     }
+  });
+
+  it('tells the screen each time that the panel is shown, and whether the focus stays where it is', () => {
+    const update = vi.fn();
+    connectIslands(() => ({ update, unmount: vi.fn() }));
+    const states: IslandPanelState[] = [];
+    const panel = createIslandPanel(Label, (state) => {
+      states.push(state);
+      return { label: 'Reviews' };
+    });
+
+    panel.onShow?.();
+    panel.onShow?.({ isFocusKept: true });
+    panel.onHide?.();
+
+    expect(states).toEqual([
+      { isShown: false, lastShow: null },
+      { isShown: true, lastShow: {} },
+      { isShown: true, lastShow: { isFocusKept: true } },
+      { isShown: false, lastShow: { isFocusKept: true } },
+    ]);
+    expect(states[3]?.lastShow).toBe(states[2]?.lastShow);
+    expect(update).toHaveBeenCalledTimes(3);
   });
 });

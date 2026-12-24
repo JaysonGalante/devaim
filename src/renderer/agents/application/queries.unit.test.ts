@@ -55,7 +55,6 @@ import {
   readModels,
   readOllamaStatusAgain,
   readProjectConnectors,
-  readReviews,
   readSessionHistoryAgain,
   recommendedConnectorsQuery,
   refreshModels,
@@ -176,13 +175,13 @@ describe('the queries of the agents', () => {
       query: 'projectConnectorsQuery',
       method: 'listConnectors',
       key: (agents: Gateway, id: string) => projectConnectorsQuery(agents, id).queryKey,
-      read: (data: AgentData, id: string) => readProjectConnectors(data, id),
+      read: ({ queryClient, agents }: AgentData, id: string) => queryClient.query(projectConnectorsQuery(agents, id)),
     },
     {
       query: 'reviewsQuery',
       method: 'listReviews',
       key: (agents: Gateway, id: string) => reviewsQuery(agents, id).queryKey,
-      read: (data: AgentData, id: string) => readReviews(data, id),
+      read: ({ queryClient, agents }: AgentData, id: string) => queryClient.query(reviewsQuery(agents, id)),
     },
   ] as const)('$query keeps what it reads for each id apart', async ({ method, key, read }) => {
     const { devaim, queryClient, data } = setUpAgents({ [method]: (id: string) => Promise.resolve({ answer: id }) });
@@ -210,13 +209,6 @@ describe('the reads of the old window', () => {
       method: 'listConnectors',
       run: (data: AgentData) => readProjectConnectors(data, 'project-1'),
       key: (agents: Gateway) => projectConnectorsQuery(agents, 'project-1').queryKey,
-      args: ['project-1'],
-    },
-    {
-      read: 'readReviews',
-      method: 'listReviews',
-      run: (data: AgentData) => readReviews(data, 'project-1'),
-      key: (agents: Gateway) => reviewsQuery(agents, 'project-1').queryKey,
       args: ['project-1'],
     },
   ] as const)(

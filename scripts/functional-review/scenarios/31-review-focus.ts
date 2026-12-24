@@ -31,7 +31,10 @@ export const scenario: ReviewScenario = {
           typeLabel: 'domain.projectTypes.feature.label',
         });
         await openReviewTab(devaim);
-        const lastReport = devaim.page.locator('.review-row').last().getByRole('button', { name: 'Report', exact: true });
+        const lastReport = devaim.page
+          .locator('.review-row')
+          .last()
+          .getByRole('button', { name: /^Report(:|$)/ });
         await lastReport.focus();
         await devaim.page.keyboard.press('Enter');
         await devaim.page.getByText('performance-review report').waitFor();
@@ -54,9 +57,17 @@ export const scenario: ReviewScenario = {
       steps: 'Move the focus to **Run** of the functional review and press Enter.',
       expected: 'The session opens and takes the focus, so the user can type in it.',
       async run({ devaim, capture }) {
-        await devaim.page.locator('.review-row').first().getByRole('button', { name: 'Run', exact: true }).focus();
+        await devaim.page
+          .locator('.review-row')
+          .first()
+          .getByRole('button', { name: /^Run(:|$)/ })
+          .focus();
         await devaim.page.keyboard.press('Enter');
-        await devaim.page.locator('.review-row').first().getByRole('button', { name: 'Run again', exact: true }).waitFor();
+        await devaim.page
+          .locator('.review-row')
+          .first()
+          .getByRole('button', { name: /^Run again(:|$)/ })
+          .waitFor();
         const isInSession = await devaim.page.evaluate(() => Boolean(document.activeElement?.closest('.review-viewer')));
         if (!isInSession) throw new Error('The focus is not in the session.');
         await capture('2-run-focuses-session', devaim.page.locator('.review-panel'));

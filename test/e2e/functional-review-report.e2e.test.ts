@@ -7,6 +7,7 @@ import type { Locator } from 'playwright';
 import { type DevaimSession, answerNextConfirmation, launchDevaim } from './support/launch-devaim.ts';
 import { answerMainProcessCalls } from './support/main-process-calls.ts';
 import { createProjectFromAssignedIssue, findSidebarProject, startNewProject } from './support/project-steps.ts';
+import { findReview, findReviewButton, findReviewViewer } from './support/review-steps.ts';
 import { waitUntil } from './support/wait-until.ts';
 
 const FEATURE_ISSUE = { number: 103, title: 'Bulk archive of board cards' };
@@ -630,10 +631,6 @@ async function waitUntilNearTop(heading: Locator): Promise<boolean> {
   return isNearTop();
 }
 
-function findReviewViewer({ page }: DevaimSession) {
-  return page.getByRole('region', { name: 'Review output' });
-}
-
 function writeReport(devaim: DevaimSession, projectTitle: string): void {
   const reviewsPath = findReviewsPath(devaim, projectTitle);
   fs.mkdirSync(path.join(reviewsPath, path.dirname(SCREENSHOT_PATH)), { recursive: true });
@@ -663,12 +660,7 @@ function openFunctionalReviewReport(devaim: DevaimSession): Promise<void> {
   return openReport(devaim, 'Functional review');
 }
 
-async function openReport({ page }: DevaimSession, review: string): Promise<void> {
-  await page.getByRole('tab', { name: 'Review' }).click();
-  await page
-    .getByRole('region', { name: /^Reviews/ })
-    .getByRole('article')
-    .filter({ has: page.getByRole('heading', { name: review }) })
-    .getByRole('button', { name: 'Report', exact: true })
-    .click();
+async function openReport(devaim: DevaimSession, review: string): Promise<void> {
+  await devaim.page.getByRole('tab', { name: 'Review' }).click();
+  await findReviewButton(findReview(devaim, review), 'Report').click();
 }

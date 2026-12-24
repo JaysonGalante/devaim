@@ -14,7 +14,6 @@ import type {
   ProviderOAuthStatus,
   PullResult,
   RecommendedConnectorSummary,
-  ReviewSummary,
   Settings,
   TerminalStartRequest,
   TerminalStartResult,
@@ -132,10 +131,6 @@ export async function refreshModels({ queryClient, agents }: AgentData): Promise
 
 export async function readProjectConnectors({ queryClient, agents }: AgentData, projectId: string): Promise<ConnectorSummary[]> {
   return write(queryClient, projectConnectorsQuery(agents, projectId).queryKey, await agents.listConnectors(projectId));
-}
-
-export async function readReviews({ queryClient, agents }: AgentData, projectId: string): Promise<ReviewSummary[]> {
-  return write(queryClient, reviewsQuery(agents, projectId).queryKey, await agents.listReviews(projectId));
 }
 
 // The history lists the OpenCode sessions, which a change of another context can create, such as starting an agent.
