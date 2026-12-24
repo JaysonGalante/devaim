@@ -6,6 +6,7 @@ import { readAccessibleDescription } from './support/accessibility-tree.ts';
 import { type DevaimSession, launchDevaim } from './support/launch-devaim.ts';
 import { isProcessAlive, listProcessTree } from './support/process-tree.ts';
 import { createProjectFromAssignedIssue, startAgentAndHangupProofShell, startNewProject } from './support/project-steps.ts';
+import { findReview, findReviewButton, findReviewViewer } from './support/review-steps.ts';
 
 const FEATURE_ISSUE_TITLE = 'Bulk archive of board cards';
 const LEAVE_HINT = 'Press Ctrl+Tab or Ctrl+Shift+Tab to leave the terminal.';
@@ -69,12 +70,7 @@ describe('terminals', () => {
 
     await endFunctionalReview(devaim);
 
-    await devaim.page
-      .getByRole('region', { name: /^Reviews/ })
-      .getByRole('article')
-      .first()
-      .getByText('Finished', { exact: true })
-      .waitFor();
+    await findReview(devaim, 'Functional review').getByText('Finished', { exact: true }).waitFor();
     assert.deepEqual(await describeFocusedControl(devaim), { name: 'Session', review: 'Functional review', isFocusVisible: true });
   });
 
@@ -219,13 +215,11 @@ async function focusReviewSession(devaim: DevaimSession): Promise<void> {
   await startNewProject(devaim);
   await createProjectFromAssignedIssue(devaim, { issueTitle: FEATURE_ISSUE_TITLE, typeLabel: 'domain.projectTypes.feature.label' });
   await devaim.page.getByRole('tab', { name: 'Review' }).click();
-  const firstReview = devaim.page
-    .getByRole('region', { name: /^Reviews/ })
-    .getByRole('article')
-    .first();
-  await firstReview.getByRole('button', { name: 'Run', exact: true }).click();
-  await firstReview.getByText('Running', { exact: true }).waitFor();
-  await devaim.page.getByRole('region', { name: 'Review output' }).getByRole('textbox', { name: 'Terminal input' }).focus();
+  const review = findReview(devaim, 'Functional review');
+  await findReviewButton(review, 'Run').click();
+  await review.getByText('Running', { exact: true }).waitFor();
+  await findReviewViewer(devaim).getByText('Looking at the code paths that send the invitations…').waitFor();
+  await findReviewViewer(devaim).getByRole('textbox', { name: 'Terminal input' }).focus();
 }
 
 async function endFunctionalReview(devaim: DevaimSession): Promise<void> {
@@ -238,7 +232,7 @@ async function describeFocusedControl({ page }: DevaimSession) {
   const [control, review] = await Promise.all([
     page.evaluate(() => {
       const element = document.activeElement;
-      return { name: element?.getAttribute('aria-label') ?? element?.textContent, isFocusVisible: element?.matches(':focus-visible') };
+      return { name: element?.textContent || element?.getAttribute('aria-label'), isFocusVisible: element?.matches(':focus-visible') };
     }),
     focusedReview.count().then((count) => (count === 1 ? focusedReview.getByRole('heading').textContent() : null)),
   ]);

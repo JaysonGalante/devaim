@@ -3,6 +3,7 @@ import { after, describe, it } from 'node:test';
 import { itParam } from '#test-support/it-param.ts';
 import { type DevaimSession, launchDevaim } from './support/launch-devaim.ts';
 import { createProjectFromAssignedIssue, startNewProject } from './support/project-steps.ts';
+import { findReview, findReviewButton } from './support/review-steps.ts';
 
 const FEATURE_ISSUE_TITLE = 'Bulk archive of board cards';
 const DRI_ISSUE_TITLE = 'Weekly reminders by team lead';
@@ -157,14 +158,11 @@ async function createFeatureProject(devaim: DevaimSession): Promise<void> {
   await createProjectFromAssignedIssue(devaim, { issueTitle: FEATURE_ISSUE_TITLE, typeLabel: 'domain.projectTypes.feature.label' });
 }
 
-async function runFunctionalReview({ page }: DevaimSession): Promise<void> {
-  await page.getByRole('tab', { name: 'Review', exact: true }).click();
-  const firstReview = page
-    .getByRole('region', { name: /^Reviews/ })
-    .getByRole('article')
-    .first();
-  await firstReview.getByRole('button', { name: 'Run', exact: true }).click();
-  await firstReview.getByText('Running', { exact: true }).waitFor();
+async function runFunctionalReview(devaim: DevaimSession): Promise<void> {
+  await devaim.page.getByRole('tab', { name: 'Review', exact: true }).click();
+  const review = findReview(devaim, 'Functional review');
+  await findReviewButton(review, 'Run').click();
+  await review.getByText('Running', { exact: true }).waitFor();
 }
 
 async function exitShell({ page }: DevaimSession) {

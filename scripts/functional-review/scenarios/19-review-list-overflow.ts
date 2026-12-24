@@ -56,15 +56,23 @@ export const scenario: ReviewScenario = {
       expected: 'The list scrolls to show it. It says its skill is not found, with **Run** disabled, like the other missing skills.',
       async run({ devaim, capture }) {
         const rows = devaim.page.locator('.review-row');
-        const lastReport = rows.last().getByRole('button', { name: 'Report', exact: true });
-        await rows.first().getByRole('button', { name: 'Report', exact: true }).focus();
+        const lastReport = rows.last().getByRole('button', { name: /^Report(:|$)/ });
+        await rows
+          .first()
+          .getByRole('button', { name: /^Report(:|$)/ })
+          .focus();
         for (let presses = 0; presses < 20 && !(await lastReport.evaluate((button) => button === document.activeElement)); presses++) {
           await devaim.page.keyboard.press('Tab');
         }
         if (!(await lastReport.evaluate((button) => button === document.activeElement)))
           throw new Error('Tab never reached the last review.');
         await rows.last().getByText('The skill is not found on this machine. Check it in Settings → Skills.').waitFor();
-        if (!(await rows.last().getByRole('button', { name: 'Run', exact: true }).isDisabled()))
+        if (
+          !(await rows
+            .last()
+            .getByRole('button', { name: /^Run(:|$)/ })
+            .isDisabled())
+        )
           throw new Error('Run is enabled for a missing skill.');
         await capture('2-last-review', devaim.page.locator('.review-panel'));
       },

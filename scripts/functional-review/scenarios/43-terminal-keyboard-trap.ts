@@ -172,7 +172,11 @@ export const scenario: ReviewScenario = {
       isIssueTest: true,
       async run({ devaim, capture }) {
         await devaim.page.getByRole('tab', { name: 'Review' }).click();
-        await devaim.page.locator('.review-row').first().getByRole('button', { name: 'Run', exact: true }).click();
+        await devaim.page
+          .locator('.review-row')
+          .first()
+          .getByRole('button', { name: /^Run(:|$)/ })
+          .click();
         await devaim.page.locator('.review-row').first().getByText('Running', { exact: true }).waitFor();
         const sessionInput = devaim.page.locator('.review-viewer .xterm-helper-textarea');
         await sessionInput.focus();

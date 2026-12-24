@@ -1,9 +1,16 @@
 import assert from 'node:assert/strict';
 import { after, describe, it } from 'node:test';
+import type { Locator } from 'playwright';
 import { type DevaimSession, launchDevaim } from './support/launch-devaim.ts';
 import { countMainProcessCalls } from './support/main-process-calls.ts';
-import { createProjectFromAssignedIssue, startNewProject } from './support/project-steps.ts';
+import { createProjectFromAssignedIssue, findSidebarProject, startNewProject } from './support/project-steps.ts';
+import { findReview, findReviewButton, findReviewList, findReviewViewer } from './support/review-steps.ts';
 import { addCoreSkillInSettings, openSettingsSection } from './support/settings-steps.ts';
+import { waitForFocus } from './support/wait-until.ts';
+
+const FEATURE_ISSUE_TITLE = 'Bulk archive of board cards';
+// More than what a screen takes to draw itself and move the focus.
+const SCREEN_SETTLES_MS = 300;
 
 describe('reviews', () => {
   it('shows the number of reviews and a scrollbar when they do not fit', async () => {
@@ -14,7 +21,7 @@ describe('reviews', () => {
     await openReviewTab(devaim);
 
     await devaim.page.getByText('Reviews (6)', { exact: true }).waitFor();
-    const scrollbar = await devaim.page.getByRole('region', { name: /^Reviews/ }).evaluate((list: HTMLElement) => ({
+    const scrollbar = await findReviewList(devaim).evaluate((list: HTMLElement) => ({
       overflows: list.scrollHeight > list.clientHeight,
       width: list.offsetWidth - list.clientWidth,
     }));
@@ -26,8 +33,8 @@ describe('reviews', () => {
     after(() => devaim.close());
     await createFeatureProjectWithSixReviews(devaim);
     await openReviewTab(devaim);
-    const list = devaim.page.getByRole('region', { name: /^Reviews/ });
-    const lastReport = list.getByRole('article').last().getByRole('button', { name: 'Report', exact: true });
+    const list = findReviewList(devaim);
+    const lastReport = findReviewButton(findReview(devaim, 'performance-review'), 'Report');
     await lastReport.focus();
     const scrollBefore = await list.evaluate((element) => element.scrollTop);
 
@@ -46,18 +53,13 @@ describe('reviews', () => {
     after(() => devaim.close());
     await createFeatureProjectWithSixReviews(devaim);
     await openReviewTab(devaim);
-    const firstReview = devaim.page
-      .getByRole('region', { name: /^Reviews/ })
-      .getByRole('article')
-      .first();
-    await firstReview.getByRole('button', { name: 'Run', exact: true }).focus();
+    const review = findReview(devaim, 'Functional review');
+    await findReviewButton(review, 'Run').focus();
 
     await devaim.page.keyboard.press('Enter');
 
-    await firstReview.getByRole('button', { name: 'Run again', exact: true }).waitFor();
-    const isInSession = await devaim.page
-      .getByRole('region', { name: 'Review output' })
-      .evaluate((viewer) => viewer.contains(document.activeElement));
+    await findReviewButton(review, 'Run again').waitFor();
+    const isInSession = await findReviewViewer(devaim).evaluate((viewer) => viewer.contains(document.activeElement));
     assert.equal(isInSession, true);
   });
 
@@ -66,27 +68,81 @@ describe('reviews', () => {
     after(() => devaim.close());
     await createFeatureProjectWithSixReviews(devaim);
     await openReviewTab(devaim);
-    const firstReview = devaim.page
-      .getByRole('region', { name: /^Reviews/ })
-      .getByRole('article')
-      .first();
-    const session = devaim.page.getByRole('region', { name: 'Review output' }).getByRole('region', { name: 'Terminal output' });
-    await firstReview.getByRole('button', { name: 'Run', exact: true }).click();
-    await firstReview.getByText('Running', { exact: true }).waitFor();
+    const review = findReview(devaim, 'Functional review');
+    const session = findReviewViewer(devaim).getByRole('region', { name: 'Terminal output' });
+    await findReviewButton(review, 'Run').click();
+    await review.getByText('Running', { exact: true }).waitFor();
     await session.getByText(/\S/).filter({ visible: true }).first().waitFor();
     const countStops = await countMainProcessCalls(devaim.app, 'stopTerminal');
 
-    await firstReview.getByRole('button', { name: 'Report', exact: true }).click();
-    await session.waitFor({ state: 'detached' });
-    await firstReview.getByRole('button', { name: 'Session', exact: true }).click();
+    await findReviewButton(review, 'Report').click();
+    await session.waitFor({ state: 'hidden' });
+    await findReviewButton(review, 'Session').click();
 
     await session.getByText(/\S/).filter({ visible: true }).first().waitFor();
     assert.deepEqual(
-      { stops: await countStops(), isRunning: await firstReview.getByText('Running', { exact: true }).isVisible() },
+      { stops: await countStops(), isRunning: await review.getByText('Running', { exact: true }).isVisible() },
       { stops: 0, isRunning: true },
     );
   });
+
+  it('shows the session of the review that the user opens, each with its own output', async () => {
+    const devaim = await launchOnReviewTab();
+    await runReview(devaim, 'Functional review');
+    await devaim.page.keyboard.type('hello from the first');
+    await devaim.page.keyboard.press('Enter');
+    await findSession(devaim).getByText('> hello from the first', { exact: true }).waitFor();
+    await runReview(devaim, 'Fresh review');
+    const isFirstInSecond = await findSession(devaim).getByText('> hello from the first', { exact: true }).isVisible();
+
+    await findReviewButton(findReview(devaim, 'Functional review'), 'Session').click();
+
+    await findSession(devaim).getByText('> hello from the first', { exact: true }).waitFor();
+    assert.equal(isFirstInSecond, false);
+  });
+
+  it('runs a review that ended again without asking', async () => {
+    const devaim = await launchOnReviewTab();
+    const review = await runReview(devaim, 'Functional review');
+    await endSession(devaim, review);
+
+    await findReviewButton(review, 'Run again').click();
+
+    await review.getByText('Running', { exact: true }).waitFor();
+    assert.equal(await devaim.page.getByRole('dialog').count(), 0);
+  });
+
+  it('leaves the focus to the agent when the project opens on the session of a review', async () => {
+    const devaim = await launchOnReviewTab();
+    await runReview(devaim, 'Functional review');
+    await openSettingsSection(devaim, 'Skills');
+
+    await findSidebarProject(devaim, FEATURE_ISSUE_TITLE).click();
+    const agentInput = devaim.page.getByRole('tabpanel', { name: 'Agent' }).getByRole('textbox', { name: 'Terminal input' });
+    await waitForFocus(agentInput);
+    await new Promise((resolve) => setTimeout(resolve, SCREEN_SETTLES_MS));
+
+    assert.equal(await waitForFocus(agentInput), true);
+  });
+
+  it('gives the focus to the session shown when the user clicks the Review tab, open or not', async () => {
+    const devaim = await launchOnReviewTab();
+    await runReview(devaim, 'Functional review');
+    const input = findReviewViewer(devaim).getByRole('textbox', { name: 'Terminal input' });
+
+    await showReviewTabAgain(devaim);
+    const isFocusedOnShow = await waitForFocus(input);
+    await devaim.page.getByRole('tab', { name: 'Review' }).click();
+    const isFocusedOnClick = await waitForFocus(input);
+
+    assert.deepEqual({ isFocusedOnShow, isFocusedOnClick }, { isFocusedOnShow: true, isFocusedOnClick: true });
+  });
 });
+
+async function createFeatureProject(devaim: DevaimSession): Promise<void> {
+  await startNewProject(devaim);
+  await createProjectFromAssignedIssue(devaim, { issueTitle: FEATURE_ISSUE_TITLE, typeLabel: 'domain.projectTypes.feature.label' });
+}
 
 async function createFeatureProjectWithSixReviews(devaim: DevaimSession): Promise<void> {
   await openSettingsSection(devaim, 'Skills');
@@ -94,18 +150,43 @@ async function createFeatureProjectWithSixReviews(devaim: DevaimSession): Promis
     await addCoreSkillInSettings(devaim, 'Feature implementation', { name, source: 'repository', usage: 'review' });
     await devaim.page.getByText(name, { exact: true }).waitFor();
   }
-  await startNewProject(devaim);
-  await createProjectFromAssignedIssue(devaim, {
-    issueTitle: 'Bulk archive of board cards',
-    typeLabel: 'domain.projectTypes.feature.label',
-  });
+  await createFeatureProject(devaim);
+}
+
+// The rest of the tests need the four built-in reviews only.
+async function launchOnReviewTab(options?: Parameters<typeof launchDevaim>[0]): Promise<DevaimSession> {
+  const devaim = await launchDevaim(options);
+  after(() => devaim.close());
+  await createFeatureProject(devaim);
+  await openReviewTab(devaim);
+  return devaim;
+}
+
+// Leaves the tab, then shows it again: devaim reads the reviews again.
+async function showReviewTabAgain(devaim: DevaimSession): Promise<void> {
+  await devaim.page.getByRole('tab', { name: 'Changes' }).click();
+  await devaim.page.getByRole('tab', { name: 'Review' }).click();
+}
+
+function findSession(devaim: DevaimSession): Locator {
+  return findReviewViewer(devaim).getByRole('region', { name: 'Terminal output' }).filter({ visible: true });
+}
+
+async function runReview(devaim: DevaimSession, name: string): Promise<Locator> {
+  const review = findReview(devaim, name);
+  await findReviewButton(review, 'Run').click();
+  await review.getByText('Running', { exact: true }).waitFor();
+  await findSession(devaim).getByText('Looking at the code paths that send the invitations…').waitFor();
+  return review;
+}
+
+// The user leaves OpenCode, with the focus in the session.
+async function endSession(devaim: DevaimSession, review: Locator): Promise<void> {
+  await devaim.page.keyboard.press('Control+d');
+  await review.getByText('Finished', { exact: true }).waitFor();
 }
 
 async function openReviewTab(devaim: DevaimSession): Promise<void> {
   await devaim.page.getByRole('tab', { name: 'Review' }).click();
-  await devaim.page
-    .getByRole('region', { name: /^Reviews/ })
-    .getByRole('article')
-    .nth(5)
-    .waitFor();
+  await findReview(devaim, 'Functional review').waitFor();
 }
