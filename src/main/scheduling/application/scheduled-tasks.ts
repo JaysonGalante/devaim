@@ -10,6 +10,7 @@ import { findProjectRepository } from '#main/settings/domain/repositories.ts';
 import type { Confirmation } from '#main/shared/infrastructure/confirmation-dialog.ts';
 import type { Collection } from '#main/shared/infrastructure/json-collection.ts';
 import { STOP_GRACE_MS } from '#main/shared/infrastructure/process-groups.ts';
+import { waitAtMost } from '#main/shared/infrastructure/wait-at-most.ts';
 import type { Notify } from '#main/terminals/application/project-terminals.ts';
 import type { ScheduledTask, TaskFields, TaskStopCause, TaskView } from '#shared/contract';
 import { UserFacingError } from '#shared/errors.ts';
@@ -233,12 +234,6 @@ async function stopStartingRuns(dependencies: TaskDependencies, startingRuns: Ma
     startingRuns.delete(starting);
     recordRunThatDidNotStart(dependencies, startingRun, new QuitInProgressError());
   }
-}
-
-async function waitAtMost(promise: Promise<unknown>, timeoutMs: number): Promise<void> {
-  let timer: NodeJS.Timeout | undefined;
-  await Promise.race([promise, new Promise((resolve) => (timer = setTimeout(resolve, timeoutMs)))]);
-  clearTimeout(timer);
 }
 
 function recordRunThatDidNotStart(dependencies: TaskDependencies, { taskId, scheduledFor }: StartingRun, error: unknown): void {
