@@ -1,3 +1,4 @@
+import fs from 'node:fs/promises';
 import type { OpencodeGateway, OpencodeSession, ProviderOAuthSession } from '#main/agents/application/ports.ts';
 import { parseModelCatalog } from '#main/agents/domain/model-catalog.ts';
 import type { ProviderAccount } from '#main/agents/domain/model-providers.ts';
@@ -31,6 +32,17 @@ export function createOpencodeCli({
     environment,
     start: (helperEnvironment) => startOpencodeServerSession(serverOptions(homedir, helperEnvironment)),
   });
+  // The folder of a call, as OpenCode names the folder that it runs in: by its real path. It fails for a missing folder.
+  const findLocation = async (directory: string) => ({ directory: await fs.realpath(directory) });
+  // OpenCode keeps the config of each folder that it reads, and misses some of its edits, such as those of a symlink. So
+  // devaim makes it forget the folder before each read. A sign-in that waits for the browser stays, unlike with a reload,
+  // unless the folder is the home folder. The call can fail, as with a plugin of the user that fails to clean up: devaim
+  // then replaces the helper, as a new one has read nothing.
+  const fetchConfig = async (directory: string) => {
+    const location = await findLocation(directory);
+    await helper.use((api) => api.debug.location.evict({ location })).catch(() => helper.replace('a folder that OpenCode did not forget'));
+    return helper.use((api) => api.config.get({ location }));
+  };
   const waitForDatabase = () => databaseGate.waitForSetUp(() => helper.use(async () => {}));
   const opencode = async (args: string[], { cwd, env }: CommandOptions = {}) => {
     await waitForDatabase();
@@ -48,11 +60,11 @@ export function createOpencodeCli({
     },
 
     async fetchMcpServers(directory) {
-      return parseMcpServers(await withOpencodeServer(serverOptions(directory), (api) => api.config.get()));
+      return parseMcpServers(await fetchConfig(directory));
     },
 
     async fetchMcpServerEntries(directory) {
-      return parseMcpServerEntries(await withOpencodeServer(serverOptions(directory), (api) => api.config.get()));
+      return parseMcpServerEntries(await fetchConfig(directory));
     },
 
     async listSessions(directory, count) {

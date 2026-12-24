@@ -1,0 +1,150 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { describe, it } from 'node:test';
+import type { OpencodeGateway } from '#main/agents/application/ports.ts';
+import { itParam } from '#test-support/it-param.ts';
+import { BUNDLED_OPENCODE } from '#test-support/opencode-api-spec.ts';
+import { OPENCODE_PROGRAMS, createOpencodeHome, writeMcpConfig } from '#test-support/opencode-home.ts';
+import { createTemporaryDirectory } from '#test-support/temporary.ts';
+
+const OPTIONS = { timeout: 30_000 };
+
+interface ConfigEdit {
+  title: string;
+  // Prepares the config with the server 'old', and gives back the edit that leaves only the server 'new'.
+  prepare(folders: { configDirectory: string; project: string }): () => void;
+}
+
+const CONFIG_EDITS: ConfigEdit[] = [
+  {
+    title: 'the global config',
+    prepare({ configDirectory }) {
+      writeMcpConfig(configDirectory, ['old']);
+      return () => writeMcpConfig(configDirectory, ['new']);
+    },
+  },
+  {
+    title: 'the config of the project',
+    prepare({ project }) {
+      writeMcpConfig(project, ['old']);
+      return () => writeMcpConfig(project, ['new']);
+    },
+  },
+  {
+    title: 'a config that is a symlink',
+    prepare({ project }) {
+      const dotfiles = createTemporaryDirectory();
+      writeMcpConfig(dotfiles, ['old']);
+      fs.symlinkSync(path.join(dotfiles, 'opencode.json'), path.join(project, 'opencode.json'));
+      return () => writeMcpConfig(dotfiles, ['new']);
+    },
+  },
+  {
+    title: 'the config of a project whose folder is a symlink',
+    prepare({ project }) {
+      const folder = createTemporaryDirectory();
+      writeMcpConfig(folder, ['old']);
+      fs.rmdirSync(project);
+      fs.symlinkSync(folder, project);
+      return () => writeMcpConfig(folder, ['new']);
+    },
+  },
+  {
+    title: 'a global config whose folder is a symlink',
+    prepare({ configDirectory }) {
+      const dotfiles = createTemporaryDirectory();
+      writeMcpConfig(dotfiles, ['old']);
+      fs.mkdirSync(path.dirname(configDirectory), { recursive: true });
+      fs.symlinkSync(dotfiles, configDirectory);
+      return () => writeMcpConfig(dotfiles, ['new']);
+    },
+  },
+  {
+    title: 'a project folder deleted, then made again',
+    prepare({ project }) {
+      writeMcpConfig(project, ['old']);
+      return () => {
+        fs.rmSync(project, { recursive: true });
+        writeMcpConfig(project, ['new']);
+      };
+    },
+  },
+];
+
+const listServerNames = async (opencode: OpencodeGateway, directory: string) =>
+  Object.keys(await opencode.fetchMcpServers(directory)).sort();
+
+// The helper server lives long, and OpenCode keeps what it reads: these tests change what it has read.
+describe('the calls for a project on the helper server', () => {
+  itParam(
+    'read at once an edit of ${value.title}, on ${value.name}',
+    CONFIG_EDITS.flatMap((edit) => OPENCODE_PROGRAMS.map((program) => ({ ...edit, ...program }))),
+    async ({ prepare, binaryPath }) => {
+      const { opencode, configDirectory } = createOpencodeHome(binaryPath);
+      const project = path.join(createTemporaryDirectory(), 'project');
+      fs.mkdirSync(project);
+      const edit = prepare({ configDirectory, project });
+      const before = await listServerNames(opencode, project);
+      edit();
+
+      const after = await listServerNames(opencode, project);
+
+      assert.deepEqual({ before, after }, { before: ['old'], after: ['new'] });
+    },
+    OPTIONS,
+  );
+
+  it('read at once an edit of a secret file that the config names, on the bundled OpenCode', OPTIONS, async () => {
+    const { opencode } = createOpencodeHome(BUNDLED_OPENCODE);
+    const project = createTemporaryDirectory();
+    const sentry = { type: 'remote', url: 'https://sentry.example.test/mcp', headers: { Authorization: '{file:./token}' } };
+    fs.writeFileSync(path.join(project, 'opencode.json'), JSON.stringify({ mcp: { servers: { sentry } } }));
+    fs.writeFileSync(path.join(project, 'token'), 'old');
+    const before = await opencode.fetchMcpServers(project);
+    fs.writeFileSync(path.join(project, 'token'), 'new');
+
+    const after = await opencode.fetchMcpServers(project);
+
+    assert.deepEqual(
+      { before, after },
+      {
+        before: { sentry: { ...sentry, headers: { Authorization: 'old' } } },
+        after: { sentry: { ...sentry, headers: { Authorization: 'new' } } },
+      },
+    );
+  });
+
+  itParam(
+    'read the config while a sign-in waits for the browser, which goes on, on ${value.name}',
+    OPENCODE_PROGRAMS,
+    async ({ binaryPath }) => {
+      const { opencode } = createOpencodeHome(binaryPath, { DEVAIM_FAKE_OAUTH_COMPLETE_DELAY_MS: 'never' });
+      const signIn = await opencode.startProviderOAuth('openai', 'chatgpt-token-sharing');
+
+      await opencode.fetchMcpServers(createTemporaryDirectory());
+
+      const { status } = await signIn.poll();
+      await signIn.cancel();
+      signIn.close();
+      assert.equal(status, 'pending');
+    },
+    OPTIONS,
+  );
+
+  itParam(
+    'read two projects many times at the same time, each with its own config, on ${value.name}',
+    OPENCODE_PROGRAMS,
+    async ({ binaryPath }) => {
+      const { opencode } = createOpencodeHome(binaryPath);
+      const [acme, beta] = [createTemporaryDirectory(), createTemporaryDirectory()];
+      writeMcpConfig(acme, ['acme']);
+      writeMcpConfig(beta, ['beta']);
+
+      const readings = await Promise.all([acme, beta, acme, beta, acme, beta].map((project) => listServerNames(opencode, project)));
+
+      assert.deepEqual(readings, [['acme'], ['beta'], ['acme'], ['beta'], ['acme'], ['beta']]);
+    },
+    OPTIONS,
+  );
+});

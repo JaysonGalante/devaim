@@ -111,7 +111,7 @@ describe('createOpencodeCli', () => {
     await assert.rejects(act, /ENOENT/);
   });
 
-  it('reads the MCP servers of the OpenCode config, those of the project included, on a private server in the project', async () => {
+  it('reads the MCP servers of the OpenCode config, those of the project included, on the helper server', async () => {
     const { opencode, configHome, readCalls } = setUpOpencode();
     const sentry = { type: 'remote', url: 'https://mcp.sentry.dev/mcp' };
     const linear = { type: 'remote', url: 'https://mcp.linear.app/mcp' };
@@ -129,16 +129,31 @@ describe('createOpencodeCli', () => {
         servers: { sentry, linear },
         entries: {
           sentry: { config: sentry, sourcePath: path.join(configHome, 'opencode', 'opencode.json') },
-          linear: { config: linear, sourcePath: path.join(fs.realpathSync(project), 'opencode.json') },
+          linear: { config: linear, sourcePath: path.join(project, 'opencode.json') },
         },
         calls: [
           ['serve', '--stdio', '--port', '0'],
+          ['DELETE', '/api/debug/location'],
           ['GET', '/api/config'],
-          ['serve', '--stdio', '--port', '0'],
+          ['DELETE', '/api/debug/location'],
           ['GET', '/api/config'],
         ],
       },
     );
+  });
+
+  it('reads the MCP servers on a new server when OpenCode fails to forget the folder', async () => {
+    const { opencode, readCalls } = setUpOpencode({ extraEnv: { DEVAIM_FAKE_OPENCODE_FAILING_ROUTE: 'DELETE /api/debug/location' } });
+    const linear = { type: 'remote', url: 'https://mcp.linear.app/mcp' };
+    const project = createTemporaryDirectory();
+    fs.writeFileSync(path.join(project, 'opencode.json'), JSON.stringify({ mcp: { servers: {} } }));
+    await opencode.fetchMcpServers(project);
+    const serverCount = countServers(readCalls());
+    fs.writeFileSync(path.join(project, 'opencode.json'), JSON.stringify({ mcp: { servers: { linear } } }));
+
+    const servers = await opencode.fetchMcpServers(project);
+
+    assert.deepEqual({ servers, newServers: countServers(readCalls()) - serverCount }, { servers: { linear }, newServers: 1 });
   });
 
   it('lists and deletes the sessions of a folder on a private server', async () => {
