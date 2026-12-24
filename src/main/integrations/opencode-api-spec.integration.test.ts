@@ -4,15 +4,14 @@ import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import { before, describe, it } from 'node:test';
-import { fileURLToPath } from 'node:url';
 import { OpenCode } from '@opencode/client';
 import { parseMcpServers } from '#main/agents/domain/opencode-mcp-servers.ts';
-import { buildOpencodeBinaryPath } from '#main/shared/infrastructure/opencode-binary-path.ts';
-import { FAKE_BIN_DIRECTORY } from '#test-support/fake-binaries.ts';
+import { FAKE_OPENCODE } from '#test-support/fake-binaries.ts';
 import { createFakeClaudeCode } from '#test-support/fake-claude-code.ts';
 import { generateOpencodeExchange, generateOpencodeModel, generateOpencodeSession } from '#test-support/generators/opencode-api.ts';
 import { itParam } from '#test-support/it-param.ts';
 import {
+  BUNDLED_OPENCODE,
   type OpencodeExchange,
   createOpencodeSpecChecker,
   readOpencodeApiSpec,
@@ -22,9 +21,6 @@ import {
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
 import { type OpencodeServerApi, waitForPlugins } from './opencode-server.ts';
 
-const APP_DIRECTORY = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
-const BUNDLED_OPENCODE = buildOpencodeBinaryPath({ appDirectory: APP_DIRECTORY, platform: process.platform, arch: process.arch });
-const FAKE_OPENCODE = path.join(FAKE_BIN_DIRECTORY, 'opencode');
 // The fake OpenCode loads its plugins 300 ms after it starts, and lists all its models after 700 ms.
 const USUAL_PLUGINS_DELAY_MS = 400;
 const ALL_MODELS_DELAY_MS = 800;

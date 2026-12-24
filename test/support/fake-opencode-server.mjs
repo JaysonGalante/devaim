@@ -52,6 +52,7 @@ const server = http.createServer((request, response) => {
   request.on('end', () => {
     const route = `${request.method} ${new URL(request.url ?? '/', 'http://127.0.0.1').pathname}`;
     recordRequest(route, body);
+    if (route === process.env.DEVAIM_FAKE_OPENCODE_CRASHING_ROUTE) process.exit(1);
     if (route === process.env.DEVAIM_FAKE_OPENCODE_STALLED_ROUTE) return;
     if (route === process.env.DEVAIM_FAKE_OPENCODE_STALLED_BODY_ROUTE) {
       response.writeHead(200, JSON_HEADERS).write('[');
@@ -71,7 +72,7 @@ const server = http.createServer((request, response) => {
   });
 });
 server.listen(0, '127.0.0.1', () => process.stdout.write(`${JSON.stringify({ url: `http://127.0.0.1:${server.address().port}` })}\n`));
-process.stdin.on('end', () => process.exit(0)).resume();
+if (!process.env.DEVAIM_FAKE_OPENCODE_IGNORES_CLOSE) process.stdin.on('end', () => process.exit(0)).resume();
 
 function listVisibleModels() {
   // OpenCode 2.5.1 lists no model until its plugins load them

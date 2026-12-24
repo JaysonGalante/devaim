@@ -4,7 +4,6 @@ import path from 'node:path';
 import { after, describe, it } from 'node:test';
 import { CLAUDE_INSTALLER_URL, createClaudeCli } from '#main/integrations/claude-cli.ts';
 import { createGoogleCloudCli } from '#main/integrations/google-cloud-cli.ts';
-import { createOpencodeCli } from '#main/integrations/opencode-cli.ts';
 import { createOpenRouterSignIn } from '#main/integrations/openrouter-sign-in.ts';
 import { UserFacingError } from '#shared/errors.ts';
 import { FAKE_BIN_DIRECTORY } from '#test-support/fake-binaries.ts';
@@ -14,6 +13,7 @@ import { OPENROUTER_KEY, startFakeServices } from '#test-support/fake-services.t
 import { createScriptedConfirmation, createTestSettings } from '#test-support/fakes.ts';
 import { itParam } from '#test-support/it-param.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
+import { createTestOpencode } from '#test-support/test-opencode.ts';
 import { buildProviderSelection } from './agent-config.ts';
 import {
   fetchProviderEnvironment,
@@ -64,7 +64,7 @@ async function setUpProviders({
     readOpencodeCalls: record.readCalls,
     dependencies: {
       settings: createTestSettings(homedir, { vertexProjectId }),
-      opencode: createOpencodeCli({
+      opencode: createTestOpencode({
         binaryPath: opencodeBinaryPath,
         homedir,
         environment: () => opencodeEnvironment,
@@ -187,8 +187,7 @@ describe('fetchProviderEnvironment', () => {
     async ({ changes, modelIds }) => {
       const { dependencies, homedir } = await setUpProviders();
       dependencies.settings.update(changes);
-      const opencode = createOpencodeCli({
-        binaryPath: path.join(FAKE_BIN_DIRECTORY, 'opencode'),
+      const opencode = createTestOpencode({
         homedir,
         environment: () => ({ ...fetchProviderEnvironment(dependencies), DEVAIM_FAKE_OPENCODE_FREE_MODELS: '1' }),
       });

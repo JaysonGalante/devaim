@@ -17,6 +17,7 @@ import { createGitCli } from './integrations/git-cli.ts';
 import { createGithubCli } from './integrations/github-cli.ts';
 import { createGithubPublisher } from './integrations/github-publisher.ts';
 import { OLLAMA_URL, createOllamaClient } from './integrations/ollama-client.ts';
+import { logOpencodeCalls } from './integrations/opencode-call-log.ts';
 import { createOpencodeCli } from './integrations/opencode-cli.ts';
 import { TRELLO_API_URL, createTrelloClient } from './integrations/trello-client.ts';
 import { createMemoryFileStore } from './memories/infrastructure/memory-file-store.ts';
@@ -104,7 +105,9 @@ export function createDependencies({
     findExecutable: createClaudeExecutableFinder({ homedir: system.homedir, overridePath: process.env.DEVAIM_CLAUDE_BIN || undefined }),
   });
   const providerEnvironment = () => fetchProviderEnvironment({ settings, claude });
-  const opencode = createOpencodeCli({ binaryPath: opencodeBinaryPath, homedir: system.homedir, environment: providerEnvironment });
+  const opencode = logOpencodeCalls(
+    createOpencodeCli({ binaryPath: opencodeBinaryPath, homedir: system.homedir, environment: providerEnvironment }),
+  );
   const googleCloud = createGoogleCloudCli({ homedir: system.homedir });
 
   return {

@@ -12,6 +12,7 @@
 - In an end-to-end test, look for a text inside its card, or among the visible ones, with `filter({ visible: true })`. A section shown before stays in the page, hidden, and `getByText()` finds its texts too.
 - Check each Vue component with `axe-core`.
 - Run the end-to-end tests on the demo repository and the fakes: they never read your accounts or send data anywhere.
+- Create OpenCode in an integration test with `createTestOpencode()`, which ends its helper server after the test. A server left running keeps the test file from ending.
 - Keep the fake OpenCode true to the bundled one. `opencode-api-spec.integration.test.ts` checks each call of `OpencodeServerApi` against the API spec that the bundled OpenCode serves. A new call needs its own case there, or the typecheck fails. When a bump of `@opencode/cli` fails the test, change the fake.
 
 ## Kinds of tests

@@ -80,7 +80,7 @@ export async function fetchModelCatalog(dependencies: ModelCatalogDependencies, 
   const key = JSON.stringify({ configContent, areFreeModelsEnabled: dependencies.settings.fetch().areFreeModelsEnabled });
   if (cachedCatalog?.opencode === dependencies.opencode && cachedCatalog.key === key && !refresh) return cachedCatalog.models;
   const previousCatalog = cachedCatalog;
-  const catalog = { opencode: dependencies.opencode, key, models: loadModelCatalog(dependencies, configContent) };
+  const catalog = { opencode: dependencies.opencode, key, models: loadModelCatalog(dependencies, configContent, { refresh }) };
   cachedCatalog = catalog;
   catalog.models.catch(() => {
     if (cachedCatalog === catalog) cachedCatalog = previousCatalog;
@@ -88,8 +88,12 @@ export async function fetchModelCatalog(dependencies: ModelCatalogDependencies, 
   return catalog.models;
 }
 
-async function loadModelCatalog(dependencies: ModelCatalogDependencies, configContent: string): Promise<ModelInfo[]> {
-  const models = await dependencies.opencode.listModels(configContent);
+async function loadModelCatalog(
+  dependencies: ModelCatalogDependencies,
+  configContent: string,
+  { refresh }: { refresh: boolean },
+): Promise<ModelInfo[]> {
+  const models = await dependencies.opencode.listModels(configContent, { refresh });
   if (!dependencies.claude?.fetchSupportedEfforts || !models.some((model) => model.providerId === CLAUDE_AGENT_PROVIDER_ID)) {
     return models;
   }

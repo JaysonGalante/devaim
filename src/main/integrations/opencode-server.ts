@@ -46,7 +46,14 @@ export interface OpencodeServerApi extends ModelListApi {
 
 export interface OpencodeServerSession {
   api: OpencodeServerApi;
-  close(): void;
+  // Settles once the process of the server has ended, on its own or after close().
+  exited: Promise<void>;
+  close(): Promise<void>;
+}
+
+// OpenCode gave no answer, or did not load, within the time that devaim waits. A new server may do better.
+export class OpencodeTimeoutError extends Error {
+  override readonly name = 'OpencodeTimeoutError';
 }
 
 interface ServerOptions {
@@ -58,14 +65,15 @@ interface ServerOptions {
 
 export async function startOpencodeServerSession(options: ServerOptions): Promise<OpencodeServerSession> {
   const password = randomBytes(32).toString('base64url');
-  const { server, url } = await options.databaseGate.startServer(() => spawnServer(options, password));
+  const { server, url, exited } = await options.databaseGate.startServer(() => spawnServer(options, password));
   let isClosed = false;
   return {
     api: buildServerApi(url, password),
+    exited,
     close() {
-      if (isClosed) return;
+      if (!isClosed) stopServer(server);
       isClosed = true;
-      stopServer(server);
+      return exited;
     },
   };
 }
@@ -78,7 +86,7 @@ export async function withOpencodeServer<Result>(
   try {
     return await use(session.api);
   } finally {
-    session.close();
+    void session.close();
   }
 }
 
@@ -101,7 +109,7 @@ export async function fetchSettledModelList(api: ModelListApi): Promise<Opencode
     await wait(MODEL_LIST_POLL_MS);
   }
   if (settling) return settling.models;
-  throw new Error(`OpenCode did not list its models in time.${lastError ? ` Last error: ${lastError.message}` : ''}`);
+  throw new OpencodeTimeoutError(`OpenCode did not list its models in time.${lastError ? ` Last error: ${lastError.message}` : ''}`);
 }
 
 export async function connectExternalLogin(
@@ -119,8 +127,9 @@ async function spawnServer({ binaryPath, cwd, env }: ServerOptions, password: st
     env: { ...process.env, ...env, OPENCODE_PASSWORD: password },
   });
   server.stdin.on('error', () => {});
+  const exited = new Promise<void>((resolve) => server.once('exit', () => resolve()));
   try {
-    return { server, url: await readServerUrl(server) };
+    return { server, url: await readServerUrl(server), exited };
   } catch (error) {
     stopServer(server);
     throw error;
@@ -179,7 +188,7 @@ async function fetchWithinTime(input: RequestInfo | URL, init?: RequestInit): Pr
     return new Response(NULL_BODY_STATUSES.has(response.status) ? null : body, response);
   } catch (error) {
     if ((error as Error).name !== 'TimeoutError') throw error;
-    throw new Error(`OpenCode did not answer ${apiPath} within ${REQUEST_TIMEOUT_MS / 1000} seconds.`);
+    throw new OpencodeTimeoutError(`OpenCode did not answer ${apiPath} within ${REQUEST_TIMEOUT_MS / 1000} seconds.`);
   }
 }
 
@@ -210,7 +219,7 @@ export async function waitForPlugins(api: Pick<ModelListApi, 'plugin'>): Promise
     if (plugins.length > 0) return;
     await wait(PLUGINS_POLL_MS);
   }
-  throw new Error('OpenCode did not load its plugins in time.');
+  throw new OpencodeTimeoutError('OpenCode did not load its plugins in time.');
 }
 
 async function waitForProviderModels(api: OpencodeServerApi, providerId: string): Promise<ExternalLoginResult> {

@@ -1,11 +1,10 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { after, describe, it } from 'node:test';
-import { createOpencodeCli } from '#main/integrations/opencode-cli.ts';
 import { UserFacingError } from '#shared/errors.ts';
-import { FAKE_BIN_DIRECTORY } from '#test-support/fake-binaries.ts';
 import { createTestSettings } from '#test-support/fakes.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
+import { createTestOpencode } from '#test-support/test-opencode.ts';
 import {
   cancelProviderOAuthSignIn,
   completeProviderOAuthSignIn,
@@ -25,8 +24,7 @@ function setUpProviderSignIn(extraEnv: Record<string, string> = {}) {
   const dependencies = {
     settings: createTestSettings(root),
     googleCloud: { isInstalled: () => false, hasApplicationDefaultCredentials: () => false },
-    opencode: createOpencodeCli({
-      binaryPath: path.join(FAKE_BIN_DIRECTORY, 'opencode'),
+    opencode: createTestOpencode({
       homedir: root,
       environment: () => ({ DEVAIM_FAKE_OPENCODE_ACCOUNTS: accountsPath, ...extraEnv }),
     }),
