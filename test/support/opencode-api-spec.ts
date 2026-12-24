@@ -2,8 +2,13 @@ import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import path from 'node:path';
 import readline from 'node:readline';
+import { fileURLToPath } from 'node:url';
 import { Ajv2020, type ErrorObject, type ValidateFunction } from 'ajv/dist/2020.js';
+import { buildOpencodeBinaryPath } from '#main/shared/infrastructure/opencode-binary-path.ts';
 import { createTemporaryDirectory } from './temporary.ts';
+
+const APP_DIRECTORY = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+export const BUNDLED_OPENCODE = buildOpencodeBinaryPath({ appDirectory: APP_DIRECTORY, platform: process.platform, arch: process.arch });
 
 const START_TIMEOUT_MS = 30_000;
 const SPEC_TIMEOUT_MS = 10_000;
