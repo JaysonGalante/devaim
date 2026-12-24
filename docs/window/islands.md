@@ -85,10 +85,16 @@ The Review tab lists the reviews of the project, over the session or the report 
 - When the user clicks the tab, the focus goes to the open session. It stays where it is when the user reaches the tab with an arrow key. When the project opens, it goes to the terminal beside, such as that of the agent.
 - A report stays open when its review leaves the project.
 
+The Mockups tab shows the frames of one Figma link of the project, one by one (`MockupsView` in `design/`):
+
+- The links are read each time the tab shows, and follow the files of the project from then on. The file and the mockup on screen stay while the project and the file have them.
+- Figma limits how many reads an account can make, to 20 a month for some. So the mockups of a link are read once, whether that works or not. They are read again on **Refresh**, or when the Figma account changes.
+- When the user opens the tab, the focus goes to the mockup, so that the arrow keys show the next one.
+
 ## Hidden islands and fresh data
 
 - A sectioned view keeps each section once created, and never disposes of it. `BaseSectionedLayout` works this way, which Settings and Help use.
-- A hidden screen stays mounted, and so do its queries. A change that marks their data stale reads it again, even while the screen is hidden. The connectors, the history, the memories and the scan of Import are the exceptions (below). So are the changes of a project, which are not read while hidden.
+- A hidden screen stays mounted, and so do its queries. A change that marks their data stale reads it again, even while the screen is hidden. The connectors, the history, the memories and the scan of Import are the exceptions (below). So are the changes and the mockups of a project, which are not read while hidden.
 - A Vue screen follows the cache: it shows at once the data the main process sends while it is on screen, where the old screen read it again only when shown. The same four are the exceptions: marked for the next show, they wait for it, even on screen. For example, History names a session after a deleted project until it next shows, or until Refresh.
 - The scheduled tasks are read again on each show too, with `readTasksAgain()`. The main process tells the next run of each task as it lists them. Their view reads them when its `lastShow` changes. Between two shows, `taskUpdated` brings each task that runs.
 - The Git tree of a project is read when its tab first shows, and on **Refresh**. devaim reads it again when the branches of the project, the repositories of Settings or the GitHub account change, even while the tab is hidden.

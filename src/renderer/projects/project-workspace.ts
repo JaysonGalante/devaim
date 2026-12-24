@@ -1,6 +1,6 @@
 import { type BugDashboardPanel, createBugDashboard } from '#renderer/bug/bug-dashboard.ts';
+import { MockupsView } from '#renderer/design/index.ts';
 import { createDriDashboard } from '#renderer/dri/dri-dashboard.ts';
-import { createMockupsPanel } from '#renderer/dri/mockups-panel.ts';
 import { ChangesView, GitTreeView } from '#renderer/git/index.ts';
 import { DecisionsView, InvestigationView, IssueView, updateProject } from '#renderer/projects/index.ts';
 import { ReviewsView } from '#renderer/reviews/index.ts';
@@ -235,7 +235,11 @@ export function createProjectWorkspace(
       ],
       dri: [
         { id: 'dashboard', label: text('projects.workspace.dashboard'), create: () => createDriDashboard(project) },
-        { id: 'mockups', label: text('projects.workspace.mockups'), create: () => createMockupsPanel(project) },
+        {
+          id: 'mockups',
+          label: text('projects.workspace.mockups'),
+          create: () => keepIsland(createIslandPanel(MockupsView, (state) => ({ projectId: project.id, ...state }))),
+        },
         issueTab,
         changesTab,
       ],

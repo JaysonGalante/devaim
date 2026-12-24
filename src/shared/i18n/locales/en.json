@@ -164,7 +164,7 @@
   "dri.mockups.next": "Next mockup",
   "dri.mockups.noFrame": "This Figma file has no frame to show.",
   "dri.mockups.noLink": "No Figma link in the issue or the Confluence pages.",
-  "dri.mockups.noLinkHint": "Add a Figma link to the issue or to a Confluence page, then refresh.",
+  "dri.mockups.noLinkHint": "Add a Figma link to the issue or to a Confluence page, then refresh the issue or sync the pages.",
   "dri.mockups.openInFigma": "Open in Figma",
   "dri.mockups.pagesLabel": "Mockup pages",
   "dri.mockups.position": "{current} / {total}",

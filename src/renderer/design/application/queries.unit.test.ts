@@ -9,9 +9,8 @@ import { type FakeDevaim, createFakeDevaim } from '#test-support/fake-devaim.ts'
 import { generatePageNode } from '#test-support/generators/page-node.ts';
 import { generateProject } from '#test-support/generators/project.ts';
 import { changeSettingsExcept, generateAccounts, generateSettings } from '#test-support/generators/settings.ts';
-import { type DesignData, connectDesign, figmaLinksQuery, figmaMockupsQuery, readFigmaLinks, readFigmaMockups } from './queries.ts';
-
-type Gateway = DesignData['design'];
+import type { DesignGateway } from './ports.ts';
+import { connectDesign, figmaLinksQuery, figmaMockupsQuery } from './queries.ts';
 
 const fileLink: FigmaLink = { fileKey: 'AbC123', nodeId: null, url: 'https://www.figma.com/design/AbC123/Shop' };
 const frameLink: FigmaLink = { fileKey: 'AbC123', nodeId: '1:2', url: 'https://www.figma.com/design/AbC123/Shop?node-id=1-2' };
@@ -22,9 +21,7 @@ const tree: ConfluenceTree = {
 
 function setUpDesign(calls: Partial<InvokeApi> = {}) {
   const devaim = createFakeDevaim(calls);
-  const queryClient = new QueryClient();
-  const data: DesignData = { queryClient, design: devaim };
-  return { devaim, queryClient, data };
+  return { devaim, queryClient: new QueryClient() };
 }
 
 // Fills the keys of design, and keys of the other contexts, so a test sees which ones the watcher marks stale. The
@@ -59,6 +56,7 @@ function seedEveryKey(
         .filter(([, key]) => queryClient.getQueryState(key)?.isInvalidated)
         .map(([name]) => name)
         .sort(),
+    listForgotten: () => Object.keys(keys).filter((name) => queryClient.getQueryData(keys[name] as QueryKey) === undefined),
   };
 }
 
@@ -70,15 +68,13 @@ const READS = [
   {
     read: 'figmaLinksQuery',
     method: 'listFigmaLinks',
-    options: (design: Gateway) => figmaLinksQuery(design, 'project-1'),
-    run: (data: DesignData) => readFigmaLinks(data, 'project-1'),
+    options: (design: DesignGateway) => figmaLinksQuery(design, 'project-1'),
     args: ['project-1'],
   },
   {
     read: 'figmaMockupsQuery',
     method: 'fetchFigmaMockups',
-    options: (design: Gateway) => figmaMockupsQuery(design, frameLink),
-    run: (data: DesignData) => readFigmaMockups(data, frameLink),
+    options: (design: DesignGateway) => figmaMockupsQuery(design, frameLink),
     args: [frameLink],
   },
 ] as const;
@@ -94,29 +90,16 @@ describe('the Figma mockups of a project', () => {
     expect(answer.mock.calls).toEqual([args, args]);
   });
 
-  it.each(READS)(
-    'is read by the old window for each call, even while an earlier one is still running, and written: $read',
-    async ({ method, options, run, args }) => {
-      const answer = vi.fn().mockResolvedValueOnce({ answer: 'first' }).mockResolvedValueOnce({ answer: 'second' });
-      const { devaim, queryClient, data } = setUpDesign({ [method]: answer });
-
-      const read = await Promise.all([run(data), run(data)]);
-
-      expect(read).toEqual([{ answer: 'first' }, { answer: 'second' }]);
-      expect(answer.mock.calls).toEqual([args, args]);
-      expect(queryClient.getQueryData(options(devaim).queryKey as QueryKey)).toEqual({ answer: 'second' });
-    },
-  );
-
   it('keeps apart the links of each project and the mockups of each file or frame, whatever the address of the link', async () => {
-    const { devaim, queryClient, data } = setUpDesign({
+    const { devaim, queryClient } = setUpDesign({
       listFigmaLinks: (projectId) => Promise.resolve([{ ...fileLink, url: projectId }]),
       fetchFigmaMockups: (link) => Promise.resolve({ fileName: link.url, frames: [] }),
     });
 
-    await Promise.all([readFigmaLinks(data, 'project-1'), readFigmaLinks(data, 'project-2'), readFigmaMockups(data, fileLink)]);
-    await readFigmaMockups(data, frameLink);
-    await readFigmaMockups(data, { ...frameLink, url: 'https://www.figma.com/file/AbC123?node-id=1:2' });
+    for (const projectId of ['project-1', 'project-2']) await queryClient.query(figmaLinksQuery(devaim, projectId));
+    for (const link of [fileLink, frameLink, { ...frameLink, url: 'https://www.figma.com/file/AbC123?node-id=1:2' }]) {
+      await queryClient.query(figmaMockupsQuery(devaim, link));
+    }
 
     expect([
       queryClient.getQueryData(figmaLinksQuery(devaim, 'project-1').queryKey)?.[0]?.url,
@@ -251,46 +234,55 @@ describe('the Figma mockups that the files of the project, its Confluence pages 
     {
       change: 'Figma token saved',
       settings: { ...settings, savedSecrets: { ...settings.savedSecrets, figmaToken: true } },
-      stale: ['mockupsFile', 'mockupsFrame'],
+      forgotten: ['mockupsFile', 'mockupsFrame'],
     },
-    { change: 'Trello token saved', settings: { ...settings, savedSecrets: { ...settings.savedSecrets, trelloToken: true } }, stale: [] },
-    { change: 'every other field', settings: changeSettingsExcept(settings, ['savedSecrets']), stale: [] },
-  ])('marks every mockup stale when the Figma token is saved or removed: $change', ({ settings: changed, stale }) => {
+    {
+      change: 'Trello token saved',
+      settings: { ...settings, savedSecrets: { ...settings.savedSecrets, trelloToken: true } },
+      forgotten: [],
+    },
+    { change: 'every other field', settings: changeSettingsExcept(settings, ['savedSecrets']), forgotten: [] },
+  ])('forgets every mockup when the Figma token is saved or removed: $change', ({ settings: changed, forgotten }) => {
     const { queryClient, keys, disconnect } = setUpWatcher();
 
     writeSettings(queryClient, changed);
     disconnect();
 
-    expect(keys.listStale()).toEqual(stale);
+    expect({ forgotten: keys.listForgotten(), stale: keys.listStale() }).toEqual({ forgotten, stale: [] });
   });
 
   it.each([
     {
       change: 'Figma connected',
       accounts: { ...accounts, figma: { isConnected: true, name: 'Ada' } },
-      stale: ['mockupsFile', 'mockupsFrame'],
+      forgotten: ['mockupsFile', 'mockupsFrame'],
     },
-    { change: 'GitHub signed out', accounts: { ...accounts, github: { isInstalled: true, isLoggedIn: false } }, stale: [] },
-  ])('marks every mockup stale when the Figma account changes: $change', ({ accounts: changed, stale }) => {
+    {
+      change: 'Figma account not checked',
+      accounts: { ...accounts, figma: { isConnected: false, error: 'No network' } },
+      forgotten: [],
+    },
+    { change: 'GitHub signed out', accounts: { ...accounts, github: { isInstalled: true, isLoggedIn: false } }, forgotten: [] },
+  ])('forgets every mockup when the Figma account changes: $change', ({ accounts: changed, forgotten }) => {
     const { devaim, queryClient, keys, disconnect } = setUpWatcher();
 
     queryClient.setQueryData(accountsQuery(devaim).queryKey, changed);
     disconnect();
 
-    expect(keys.listStale()).toEqual(stale);
+    expect({ forgotten: keys.listForgotten(), stale: keys.listStale() }).toEqual({ forgotten, stale: [] });
   });
 
-  it('marks every mockup stale when another Figma account connects', () => {
+  it('forgets every mockup when another Figma account connects', () => {
     const connected = { ...accounts, figma: { isConnected: true, name: 'Ada' } };
     const { devaim, queryClient, keys, disconnect } = setUpWatcher(projects, {}, { accounts: connected });
 
     queryClient.setQueryData(accountsQuery(devaim).queryKey, { ...connected, figma: { isConnected: true, name: 'Grace' } });
     disconnect();
 
-    expect(keys.listStale()).toEqual(['mockupsFile', 'mockupsFrame']);
+    expect(keys.listForgotten()).toEqual(['mockupsFile', 'mockupsFrame']);
   });
 
-  it('marks nothing once it is disconnected', () => {
+  it('marks and forgets nothing once it is disconnected', () => {
     const { devaim, queryClient, keys, disconnect } = setUpWatcher();
 
     disconnect();
@@ -300,6 +292,6 @@ describe('the Figma mockups that the files of the project, its Confluence pages 
     writeSettings(queryClient, { ...settings, savedSecrets: { ...settings.savedSecrets, figmaToken: true } });
     queryClient.setQueryData(accountsQuery(devaim).queryKey, { ...accounts, figma: { isConnected: true, name: 'Ada' } });
 
-    expect(keys.listStale()).toEqual([]);
+    expect([keys.listStale(), keys.listForgotten()]).toEqual([[], []]);
   });
 });

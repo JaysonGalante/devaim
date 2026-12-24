@@ -35,6 +35,7 @@ Quand le ticket ou une page Confluence contient un lien Figma, l'onglet **Maquet
 
 - La colonne de gauche liste les frames, regroupées par page Figma.
 - Utilisez **←** et **→**, ou les flèches du clavier, pour passer d'une maquette à la suivante.
-- **Taille réelle** affiche la frame à 100 %. **Ouvrir dans Figma** ouvre la frame dans Figma.
+- **Taille réelle** affiche la frame à 100 %. Pour la faire défiler au clavier, appuyez sur Tab jusqu'à ce que la frame ait le focus, puis utilisez les flèches.
+- **Ouvrir dans Figma** ouvre la frame dans Figma.
 
 Ajoutez d'abord votre jeton d'accès personnel Figma dans **Paramètres → Comptes**.
