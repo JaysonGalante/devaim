@@ -1,11 +1,13 @@
+import { userEvent } from '@testing-library/user-event';
 import { screen, within } from '@testing-library/vue';
 import { describe, expect, it } from 'vitest';
-import { h } from 'vue';
+import { defineComponent, h, useTemplateRef } from 'vue';
 import { rawText, text } from '#shared/i18n/text.ts';
 import { listAxeViolations, renderComponent } from '#test-support/render-component.ts';
 import BaseButton from './BaseButton.vue';
 import BaseCard from './BaseCard.vue';
 import BasePill from './BasePill.vue';
+import type { TitleHandle } from './layouts.ts';
 
 describe('BaseCard', () => {
   it('shows its title as a heading, with its count, and its actions and content under it, in the window language', () => {
@@ -52,6 +54,21 @@ describe('BaseCard', () => {
     });
 
     expect(screen.getByRole('heading', { level: 3 }).textContent).toBe('mainRunning2');
+  });
+
+  it('gives the focus to its title, a heading of the level it is given, through its template ref', async () => {
+    const Screen = defineComponent(() => {
+      const card = useTemplateRef<TitleHandle>('card');
+      return () => [
+        h(BaseCard, { ref: 'card', title: text('settings.memories.title'), titleLevel: 2, isTitleFocusable: true }),
+        h('button', { type: 'button', onClick: () => card.value?.focusTitle() }, 'Focus'),
+      ];
+    });
+    renderComponent(Screen);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Focus' }));
+
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 2, name: 'Memories' }));
   });
 
   it('has no header when its title is empty', () => {

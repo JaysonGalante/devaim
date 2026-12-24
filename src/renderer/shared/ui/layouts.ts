@@ -7,6 +7,10 @@ export interface ViewPart<Id extends string> {
   readonly label: Text | string;
 }
 
+// The level of the title of a card. It is 3 under the title of a section, and 2 in a tab with no title of its own. So the
+// headings of the window follow each other.
+export type TitleLevel = 2 | 3;
+
 // The template ref of a header or a card whose title can take the focus.
 export interface TitleHandle {
   focusTitle(): void;

@@ -107,6 +107,33 @@ describe('BaseSwitch', () => {
     });
   });
 
+  describe('listed', () => {
+    const GITHUB = { label: 'GitHub CLI', hint: 'Issues and pull requests', isListed: true };
+
+    it('is a line of a list instead of a card, after what the before slot draws, and its text still turns it', async () => {
+      const onUpdate = vi.fn();
+      renderComponent(BaseSwitch, {
+        props: { ...GITHUB, modelValue: false, 'onUpdate:modelValue': onUpdate },
+        slots: { before: () => h('span', 'CLI') },
+      });
+      const github = screen.getByRole('switch', { name: 'GitHub CLI', description: 'Issues and pull requests' });
+
+      await userEvent.click(screen.getByText('Issues and pull requests'));
+
+      expect({
+        line: github.parentElement?.className,
+        texts: [...(github.parentElement?.children ?? [])].map((part) => part.textContent),
+        updates: onUpdate.mock.calls,
+      }).toEqual({ line: 'connector', texts: ['CLI', 'GitHub CLIIssues and pull requests', ''], updates: [[true]] });
+    });
+
+    it('has no accessibility violations', async () => {
+      const { container } = renderComponent(BaseSwitch, { props: { ...GITHUB, modelValue: true } });
+
+      expect(await listAxeViolations(container)).toEqual([]);
+    });
+  });
+
   it.each([
     { variant: 'in its card', props: FREE_MODELS, name: 'OpenCode free models' },
     { variant: 'alone', props: USE_OLLAMA, name: 'Use Ollama' },
