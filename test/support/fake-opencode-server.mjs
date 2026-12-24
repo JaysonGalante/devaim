@@ -52,6 +52,7 @@ const server = http.createServer((request, response) => {
   request.on('end', () => {
     const route = `${request.method} ${new URL(request.url ?? '/', 'http://127.0.0.1').pathname}`;
     recordRequest(route, body);
+    if (route === process.env.DEVAIM_FAKE_OPENCODE_CRASHING_ROUTE) process.exit(1);
     if (route === process.env.DEVAIM_FAKE_OPENCODE_STALLED_ROUTE) return;
     if (route === process.env.DEVAIM_FAKE_OPENCODE_STALLED_BODY_ROUTE) {
       response.writeHead(200, JSON_HEADERS).write('[');

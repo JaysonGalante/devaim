@@ -5,7 +5,43 @@ import { FAKE_BIN_DIRECTORY } from '#test-support/fake-binaries.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
 import { createOpencodeCli } from './opencode-cli.ts';
 import { createOpencodeDatabaseGate } from './opencode-database-gate.ts';
-import { fetchSettledModelList, withOpencodeServer } from './opencode-server.ts';
+import { fetchSettledModelList, startOpencodeServerSession, withOpencodeServer } from './opencode-server.ts';
+
+describe('startOpencodeServerSession', () => {
+  it('ends the server on close, which waits until its process has ended', async () => {
+    const session = await startOpencodeServerSession({
+      binaryPath: path.join(FAKE_BIN_DIRECTORY, 'opencode'),
+      cwd: createTemporaryDirectory(),
+      env: { XDG_CONFIG_HOME: createTemporaryDirectory() },
+      databaseGate: createOpencodeDatabaseGate(),
+    });
+    let hasExited = false;
+    void session.exited.then(() => (hasExited = true));
+    const configWhileOpen = await session.api.config.get();
+    const hasExitedBeforeClose = hasExited;
+
+    await session.close();
+
+    assert.deepEqual(
+      { configWhileOpen, hasExitedBeforeClose, hasExited },
+      { configWhileOpen: [], hasExitedBeforeClose: false, hasExited: true },
+    );
+    await assert.rejects(() => session.api.config.get(), { message: 'fetch failed' });
+  });
+
+  it('tells that the server ended on its own', async () => {
+    const session = await startOpencodeServerSession({
+      binaryPath: path.join(FAKE_BIN_DIRECTORY, 'opencode'),
+      cwd: createTemporaryDirectory(),
+      env: { DEVAIM_FAKE_OPENCODE_CRASHING_ROUTE: 'GET /api/config' },
+      databaseGate: createOpencodeDatabaseGate(),
+    });
+
+    const [reading] = await Promise.allSettled([session.api.config.get(), session.exited]);
+
+    assert.equal(reading.status, 'rejected');
+  });
+});
 
 describe('withOpencodeServer', () => {
   it('stops waiting for an answer that OpenCode never sends', { timeout: 20_000 }, async () => {

@@ -136,10 +136,10 @@ export function createOpencodeCli({
           async cancel() {
             await session.api.integration.oauth.cancel(attempt).catch(() => {});
           },
-          close: session.close,
+          close: () => void session.close(),
         };
       } catch (error) {
-        session.close();
+        void session.close();
         throw error;
       }
     },
