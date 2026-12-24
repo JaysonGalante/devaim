@@ -35,6 +35,7 @@ When the issue or a Confluence page links to Figma, the **Mockups** tab shows th
 
 - The left column lists the frames, grouped by Figma page.
 - Use **←** and **→**, or the arrow keys, to go from one mockup to the next.
-- **Actual size** shows the frame at 100%. **Open in Figma** opens the frame in Figma.
+- **Actual size** shows the frame at 100%. To scroll it with the keyboard, press Tab until the frame has the focus, then use the arrow keys.
+- **Open in Figma** opens the frame in Figma.
 
 Add your Figma personal access token in **Settings → Accounts** first.

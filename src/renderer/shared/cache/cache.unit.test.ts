@@ -2,7 +2,7 @@ import { QueryClient, type QueryKey, queryOptions, useQuery } from '@tanstack/vu
 import { describe, expect, it, vi } from 'vitest';
 import { effectScope, nextTick } from 'vue';
 import { answerWhenTold } from '#test-support/answers.ts';
-import { isSame, markForNextShow, markStale, runChange, watchData, watchEachData, write } from './index.ts';
+import { forget, isSame, markForNextShow, markStale, runChange, watchData, watchEachData, write } from './index.ts';
 
 const NUMBER_KEY = queryOptions({ queryKey: ['test', 'number'] as const, queryFn: () => 0 }).queryKey;
 const PROJECT_ONE_KEY = ['test', 'project', 'project-1'] as const;
@@ -250,6 +250,31 @@ describe('markForNextShow', () => {
     } finally {
       screen.stop();
     }
+  });
+});
+
+describe('forget', () => {
+  it('empties each key and the keys it starts, and no other', async () => {
+    const { queryClient, listStale } = setUpCache();
+
+    await forget(queryClient, [NUMBER_KEY, PROJECT_ONE_KEY]);
+
+    const kept = Object.keys(KEYS).filter((name) => queryClient.getQueryData(KEYS[name] as QueryKey) !== undefined);
+    expect({ kept, stale: listStale() }).toEqual({ kept: ['projectTwo', 'other'], stale: [] });
+  });
+
+  it('forgets why the last read failed, and has a screen that shows the key read it again', async () => {
+    const queryClient = new QueryClient();
+    const read = vi.fn<() => Promise<unknown>>().mockRejectedValueOnce(new Error('No network')).mockResolvedValue('read');
+    const scope = effectScope();
+    const query = scope.run(() => useQuery({ queryKey: NUMBER_KEY, queryFn: read, retry: false }, queryClient));
+    await vi.waitUntil(() => query?.isError.value);
+
+    await forget(queryClient, [NUMBER_KEY]);
+
+    await vi.waitUntil(() => query?.isSuccess.value);
+    expect({ data: query?.data.value, error: query?.error.value }).toEqual({ data: 'read', error: null });
+    scope.stop();
   });
 });
 

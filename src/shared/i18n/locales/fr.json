@@ -164,7 +164,7 @@
   "dri.mockups.next": "Maquette suivante",
   "dri.mockups.noFrame": "Ce fichier Figma n'a aucune frame à afficher.",
   "dri.mockups.noLink": "Aucun lien Figma dans le ticket ni dans les pages Confluence.",
-  "dri.mockups.noLinkHint": "Ajoutez un lien Figma au ticket ou à une page Confluence, puis rafraîchissez.",
+  "dri.mockups.noLinkHint": "Ajoutez un lien Figma au ticket ou à une page Confluence, puis rafraîchissez le ticket ou synchronisez les pages.",
   "dri.mockups.openInFigma": "Ouvrir dans Figma",
   "dri.mockups.pagesLabel": "Pages de maquettes",
   "dri.mockups.position": "{current} / {total}",

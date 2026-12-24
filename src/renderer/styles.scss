@@ -534,7 +534,8 @@
 // copy.
 .changes-panel > .form-error,
 .doc-panel > .form-error,
-.review-panel > .form-error {
+.review-panel > .form-error,
+.mockups-panel > .form-error {
   margin: var(--space-2) var(--space-3);
   white-space: pre-wrap;
 }
@@ -1272,6 +1273,10 @@
   min-height: 0;
 }
 
+.mockup-position {
+  white-space: nowrap;
+}
+
 .mockups-body {
   display: grid;
   flex: 1;
@@ -1352,7 +1357,12 @@
   outline: none;
 }
 
-.mockup-stage:focus-visible {
+.mockup-stage:only-child {
+  grid-column: 1 / -1;
+}
+
+.mockup-stage:focus-visible,
+.mockup-canvas:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }

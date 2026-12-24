@@ -14,7 +14,8 @@ describe('BaseEmptyState', () => {
 
     expect([
       screen.getByText('Aucun lien Figma dans le ticket ni dans les pages Confluence.').tagName,
-      screen.getByText('Ajoutez un lien Figma au ticket ou à une page Confluence, puis rafraîchissez.').className,
+      screen.getByText('Ajoutez un lien Figma au ticket ou à une page Confluence, puis rafraîchissez le ticket ou synchronisez les pages.')
+        .className,
     ]).toEqual(['P', 'muted']);
   });
 

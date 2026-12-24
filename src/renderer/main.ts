@@ -13,9 +13,6 @@ import { createAppRouter } from './app/router.ts';
 import { connectConfluence } from './confluence/application/queries.ts';
 import { CONFLUENCE_GATEWAY, type ConfluenceGateway } from './confluence/index.ts';
 import { createConfluenceGateway } from './confluence/infrastructure/confluence-gateway.ts';
-import { connectDesign } from './design/application/queries.ts';
-import { DESIGN_GATEWAY, type DesignGateway } from './design/index.ts';
-import { createDesignGateway } from './design/infrastructure/design-gateway.ts';
 import { DESKTOP_GATEWAY, type DesktopGateway } from './desktop/index.ts';
 import { createDesktopGateway } from './desktop/infrastructure/desktop-gateway.ts';
 import { connectGit } from './git/application/queries.ts';
@@ -28,6 +25,9 @@ import { createMemoryGateway } from './memories/infrastructure/memory-gateway.ts
 import { connectMigration } from './migration/application/queries.ts';
 import { MIGRATION_GATEWAY, type MigrationGateway } from './migration/index.ts';
 import { createMigrationGateway } from './migration/infrastructure/migration-gateway.ts';
+import { connectMockups } from './mockups/application/queries.ts';
+import { MOCKUP_GATEWAY, type MockupGateway } from './mockups/index.ts';
+import { createMockupGateway } from './mockups/infrastructure/mockup-gateway.ts';
 import { connectNotifications } from './notifications/application/queries.ts';
 import { NOTIFICATION_GATEWAY, type NotificationGateway } from './notifications/index.ts';
 import { createNotificationGateway } from './notifications/infrastructure/notification-gateway.ts';
@@ -63,7 +63,7 @@ export interface Gateways {
   readonly reviews: ReviewGateway;
   readonly git: GitGateway;
   readonly confluence: ConfluenceGateway;
-  readonly design: DesignGateway;
+  readonly mockups: MockupGateway;
   readonly terminals: TerminalGateway;
   readonly scheduling: SchedulingGateway;
   readonly notifications: NotificationGateway;
@@ -103,7 +103,7 @@ export function createGateways(devaim?: DevaimApi): Gateways {
     reviews: createReviewGateway(devaim),
     git: createGitGateway(devaim),
     confluence: createConfluenceGateway(devaim),
-    design: createDesignGateway(devaim),
+    mockups: createMockupGateway(devaim),
     terminals: createTerminalGateway(devaim),
     scheduling: createSchedulingGateway(devaim),
     notifications: createNotificationGateway(devaim),
@@ -149,7 +149,7 @@ export function createRendererApp(options: RendererAppOptions = {}): RendererApp
     connectReviews(data),
     connectGit(data),
     connectConfluence(data),
-    connectDesign(data),
+    connectMockups(data),
     connectScheduling(data),
     connectNotifications(data),
     connectSkills(data),
@@ -170,7 +170,7 @@ export function createRendererApp(options: RendererAppOptions = {}): RendererApp
   app.provide(REVIEW_GATEWAY, data.reviews);
   app.provide(GIT_GATEWAY, data.git);
   app.provide(CONFLUENCE_GATEWAY, data.confluence);
-  app.provide(DESIGN_GATEWAY, data.design);
+  app.provide(MOCKUP_GATEWAY, data.mockups);
   app.provide(TERMINAL_GATEWAY, data.terminals);
   app.provide(SCHEDULING_GATEWAY, data.scheduling);
   app.provide(NOTIFICATION_GATEWAY, data.notifications);
