@@ -7,7 +7,7 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 ### Changed
 
 - **Run again** asks first when the session of the review still runs. It used to stop that session without a question.
-- devaim starts fewer OpenCode processes. Loading the models and signing in to a provider now share one OpenCode server, which starts no MCP server.
+- devaim starts fewer OpenCode processes. Loading the models, signing in to a provider and preparing an agent now share one OpenCode server. It starts no MCP server.
 
 ### Fixed
 
