@@ -3,6 +3,11 @@ import type { TerminalSize } from './terminal-screen.ts';
 
 // What a screen asks of a widget through its template ref, as useTemplateRef<TerminalViewHandle>('terminal').
 
+// A control that takes the focus, such as an element, or a button through its template ref.
+export interface FocusableControl {
+  focus(options?: FocusOptions): void;
+}
+
 export interface TerminalViewHandle {
   write(data: string): void;
   reset(): void;

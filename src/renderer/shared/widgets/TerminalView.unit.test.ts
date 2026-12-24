@@ -120,6 +120,23 @@ describe('TerminalView', () => {
     expect({ focused, typed: view.onInput.mock.calls }).toEqual({ focused: ['After', 'Before'], typed: [] });
   });
 
+  it('leaves on Ctrl+Shift+Tab for the control that its screen gives, else for the previous one', async () => {
+    const button = document.createElement('button');
+    const controls = [button, undefined];
+    const view = renderTerminal({ findPreviousControl: () => controls.shift() });
+    document.body.append(button);
+    const focused: unknown[] = [];
+
+    for (let press = 0; press < 2; press += 1) {
+      view.terminal().focus();
+      await fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Tab', code: 'Tab', ctrlKey: true, shiftKey: true });
+      focused.push(document.activeElement === button ? 'the control given' : document.activeElement?.textContent);
+    }
+    button.remove();
+
+    expect(focused).toEqual(['the control given', 'Before']);
+  });
+
   it('draws itself and reports its size once its screen has one, as when its tab is shown', () => {
     screenSize.width = 0;
     screenSize.height = 0;
@@ -135,6 +152,21 @@ describe('TerminalView', () => {
       input: true,
       size: { cols: 120, rows: 40 },
       resizes: [[{ cols: 120, rows: 40 }]],
+    });
+  });
+
+  it('gives the size that its screen has now, such as when it was hidden while the window changed size', () => {
+    screenSize.width = 0;
+    screenSize.height = 0;
+    const { terminal } = renderTerminal();
+    const whileHidden = terminal().readSize();
+
+    screenSize.width = 800;
+    screenSize.height = 400;
+
+    expect({ whileHidden, onceShown: terminal().readSize() }).toEqual({
+      whileHidden: { cols: 80, rows: 24 },
+      onceShown: { cols: 120, rows: 40 },
     });
   });
 
@@ -211,7 +243,11 @@ describe('TerminalView', () => {
   });
 });
 
-function renderTerminal({ status = null, language = 'en' }: { status?: Text | string | null; language?: Language } = {}) {
+function renderTerminal({
+  status = null,
+  language = 'en',
+  findPreviousControl,
+}: { status?: Text | string | null; language?: Language; findPreviousControl?: () => HTMLElement | undefined } = {}) {
   const terminal = ref<TerminalViewHandle | null>(null);
   const onInput = vi.fn();
   const onResize = vi.fn();
@@ -221,7 +257,14 @@ function renderTerminal({ status = null, language = 'en' }: { status?: Text | st
     setup: (props) => () =>
       h('main', [
         h('button', { type: 'button' }, 'Before'),
-        h(TerminalView, { ref: terminal, status: props.status as Text | string | null, onInput, onResize, onRestart }),
+        h(TerminalView, {
+          ref: terminal,
+          status: props.status as Text | string | null,
+          findPreviousControl,
+          onInput,
+          onResize,
+          onRestart,
+        }),
         h('button', { type: 'button' }, 'After'),
       ]),
   });

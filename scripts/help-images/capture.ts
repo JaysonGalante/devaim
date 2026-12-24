@@ -173,7 +173,7 @@ async function captureLanguage(language: Language): Promise<void> {
     await page.getByRole('tab', { name: t('projects.workspace.review') }).click();
     await page
       .locator('.review-row', { has: page.getByRole('heading', { name: t('domain.reviews.functionalReview.label') }) })
-      .getByRole('button', { name: t('review.panel.report'), exact: true })
+      .getByRole('button', { name: new RegExp(`^${t('review.panel.report')}`) })
       .click();
     await page.locator('.review-viewer img').evaluate((image: HTMLImageElement) => image.decode());
     await page.locator('.review-row').last().scrollIntoViewIfNeeded();

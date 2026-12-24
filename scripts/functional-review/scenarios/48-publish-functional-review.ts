@@ -207,7 +207,7 @@ export const scenario: ReviewScenario = {
       async run({ devaim }) {
         await devaim.page
           .locator('.review-row', { has: devaim.page.getByRole('heading', { name: 'Accessibility check' }) })
-          .getByRole('button', { name: 'Report', exact: true })
+          .getByRole('button', { name: /^Report(:|$)/ })
           .click();
         await devaim.page.getByText('Accessibility check report').waitFor();
         await openFunctionalReviewReport(devaim);
@@ -316,7 +316,9 @@ export const scenario: ReviewScenario = {
       expected: `The prompt says "${NEVER_POST}" and "${SCREENSHOT_INSTRUCTION}". Only the button publishes.`,
       isIssueTest: true,
       async run({ devaim }) {
-        await findReviewRow(devaim, 'Functional review').getByRole('button', { name: 'Run', exact: true }).click();
+        await findReviewRow(devaim, 'Functional review')
+          .getByRole('button', { name: /^Run(:|$)/ })
+          .click();
         await devaim.page.waitForFunction(
           (expected) =>
             (document.querySelector('.project-workspace:not([hidden]) .review-viewer .xterm-rows')?.textContent ?? '')
@@ -380,7 +382,9 @@ async function openPublishedReport(devaim: DevaimSession): Promise<void> {
 
 async function openFunctionalReviewReport(devaim: DevaimSession): Promise<void> {
   await devaim.page.getByRole('tab', { name: 'Review' }).click();
-  await findReviewRow(devaim, 'Functional review').getByRole('button', { name: 'Report', exact: true }).click();
+  await findReviewRow(devaim, 'Functional review')
+    .getByRole('button', { name: /^Report(:|$)/ })
+    .click();
 }
 
 function findViewer({ page }: DevaimSession) {

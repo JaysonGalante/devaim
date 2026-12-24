@@ -5,7 +5,7 @@ import { text } from '#shared/i18n/text.ts';
 import { answerWhenTold } from '#test-support/answers.ts';
 import { type FakeDevaim, createFakeDevaim } from '#test-support/fake-devaim.ts';
 import { createScreenApp } from '#test-support/screen-app.ts';
-import { type SessionScreen, useTerminalSession } from './use-terminal-session.ts';
+import { type SessionScreen, type TerminalSessionOptions, useTerminalSession } from './use-terminal-session.ts';
 
 const CLAUDE = 'global:claude-login';
 const GITHUB = 'global:gh-login';
@@ -26,7 +26,11 @@ function started(sessionId: string, launchId: number, replay = ''): TerminalStar
   return { sessionId, launchId, replay };
 }
 
-async function setUpSession(calls: Partial<InvokeApi>, size?: { cols: number; rows: number } | null) {
+async function setUpSession(
+  calls: Partial<InvokeApi>,
+  size?: { cols: number; rows: number } | null,
+  options: Omit<TerminalSessionOptions, 'onExit'> = {},
+) {
   const devaim = createFakeDevaim({
     stopTerminal: () => Promise.resolve(),
     writeTerminal: () => undefined,
@@ -40,7 +44,7 @@ async function setUpSession(calls: Partial<InvokeApi>, size?: { cols: number; ro
   let session: ReturnType<typeof useTerminalSession> | undefined;
   const { island } = await app.mountScreen(
     defineComponent(() => {
-      session = useTerminalSession(screenRef, { onExit });
+      session = useTerminalSession(screenRef, { ...options, onExit });
       return () => null;
     }),
     {},
@@ -78,6 +82,182 @@ describe('useTerminalSession', () => {
       steps: ['focus', 'reset', 'write Opening… '],
       starts: [[{ projectId: null, kind: 'claude-login', cols: 120, rows: 40 }]],
     });
+  });
+
+  it('runs a program of a project, through the start it is given', async () => {
+    const start = vi.fn<InvokeApi['startTerminal']>().mockResolvedValue(started('project-1:review:fresh-review', 4));
+    const { session, devaim, steps } = await setUpSession({}, undefined, { projectId: 'project-1', start });
+
+    await session.run('review:fresh-review');
+    sendOutput(devaim, 'project-1:review:fresh-review', 4, 'Reading…');
+    await session.restart();
+
+    expect({ steps, starts: start.mock.calls, stops: devaim.stopTerminal.mock.calls, others: devaim.startTerminal.mock.calls }).toEqual({
+      steps: ['focus', 'reset', 'write Reading…', 'reset'],
+      starts: [
+        [{ projectId: 'project-1', kind: 'review:fresh-review', cols: 120, rows: 40 }],
+        [{ projectId: 'project-1', kind: 'review:fresh-review', cols: 120, rows: 40 }],
+      ],
+      stops: [['project-1:review:fresh-review']],
+      others: [],
+    });
+  });
+
+  it('tells where the program stands, from the run on', async () => {
+    const { call: startTerminal, answers } = answerWhenTold<[TerminalStartRequest], TerminalStartResult>();
+    const { session, devaim } = await setUpSession({ startTerminal });
+    const states = [session.state.value];
+    const note = async (action: () => void) => {
+      action();
+      await vi.waitFor(() => {
+        expect(session.state.value).not.toBe(states.at(-1));
+      });
+      states.push(session.state.value);
+    };
+
+    await note(() => void session.run('claude-login'));
+    await vi.waitUntil(() => answers.length === 1);
+    await note(() => answers[0]?.resolve(started(CLAUDE, 1)));
+    await note(() => {
+      sendExit(devaim, CLAUDE, 1, 0);
+    });
+    await note(() => void session.restart());
+    await vi.waitUntil(() => answers.length === 2);
+    await note(() => answers[1]?.reject(new Error('No model')));
+
+    expect(states).toEqual(['not-started', 'starting', 'running', 'ended', 'starting', 'not-started']);
+  });
+
+  it('has ended when the program ended while its start was answered', async () => {
+    const { call: startTerminal, answers } = answerWhenTold<[TerminalStartRequest], TerminalStartResult>();
+    const { session, devaim } = await setUpSession({ startTerminal });
+    const running = session.run('claude-login');
+    await vi.waitUntil(() => answers.length === 1);
+
+    sendExit(devaim, CLAUDE, 1, 0);
+    answers[0]?.resolve(started(CLAUDE, 1));
+    await running;
+
+    expect(session.state.value).toBe('ended');
+  });
+
+  it('says why it could not start again when the program that runs cannot stop, and can be started again', async () => {
+    const stopTerminal = vi.fn<InvokeApi['stopTerminal']>().mockRejectedValueOnce(new Error('EPERM')).mockResolvedValue(undefined);
+    const { session, devaim } = await setUpSession({ startTerminal: () => Promise.resolve(started(CLAUDE, 1)), stopTerminal });
+    await session.run('claude-login');
+
+    await session.restart();
+    const onceFailed = { state: session.state.value, status: session.status.value, starts: devaim.startTerminal.mock.calls.length };
+    await session.restart();
+
+    expect({ onceFailed, state: session.state.value, starts: devaim.startTerminal.mock.calls.length }).toEqual({
+      onceFailed: {
+        state: 'not-started',
+        status: text('shared.terminal.startFailed', { error: text('errors.unexpected', { message: 'EPERM' }) }),
+        starts: 1,
+      },
+      state: 'running',
+      starts: 2,
+    });
+  });
+
+  it.each([
+    {
+      change: 'the last size that its screen took during the start',
+      sizes: [
+        { cols: 90, rows: 40 },
+        { cols: 80, rows: 40 },
+      ],
+      sent: [[CLAUDE, 80, 40]],
+    },
+    { change: 'a size that differs by its rows only', sizes: [{ cols: 120, rows: 42 }], sent: [[CLAUDE, 120, 42]] },
+    {
+      change: 'no size when its screen is back at the one of the start',
+      sizes: [
+        { cols: 90, rows: 40 },
+        { cols: 120, rows: 40 },
+      ],
+      sent: [],
+    },
+    { change: 'no size when its screen kept the one of the start', sizes: [], sent: [] },
+  ])('sends the program $change', async ({ sizes, sent }) => {
+    const { call: startTerminal, answers } = answerWhenTold<[TerminalStartRequest], TerminalStartResult>();
+    const { session, devaim } = await setUpSession({ startTerminal });
+    const running = session.run('claude-login');
+    await vi.waitUntil(() => answers.length === 1);
+
+    for (const size of sizes) session.resize(size);
+    answers[0]?.resolve(started(CLAUDE, 1));
+    await running;
+
+    expect(devaim.resizeTerminal.mock.calls).toEqual(sent);
+  });
+
+  it('forgets a size of an earlier start that failed', async () => {
+    const { call: startTerminal, answers } = answerWhenTold<[TerminalStartRequest], TerminalStartResult>();
+    const { session, devaim } = await setUpSession({ startTerminal });
+    const failing = session.run('claude-login');
+    await vi.waitUntil(() => answers.length === 1);
+    session.resize({ cols: 90, rows: 40 });
+    answers[0]?.reject(new Error('No model'));
+    await failing;
+
+    const running = session.restart();
+    await vi.waitUntil(() => answers.length === 2);
+    answers[1]?.resolve(started(CLAUDE, 1));
+    await running;
+
+    expect(devaim.resizeTerminal).not.toHaveBeenCalled();
+  });
+
+  it('says why the program of the last kind cannot stop, and runs the other kind the next time', async () => {
+    const stopTerminal = vi.fn<InvokeApi['stopTerminal']>().mockRejectedValueOnce(new Error('EPERM')).mockResolvedValue(undefined);
+    const { session } = await setUpSession({ startTerminal: ({ kind }) => Promise.resolve(started(`global:${kind}`, 1)), stopTerminal });
+    await session.run('claude-login');
+
+    await session.run('gh-login');
+    const onceFailed = { kind: session.kind.value, status: session.status.value };
+    await session.run('gh-login');
+
+    expect({ onceFailed, kind: session.kind.value, state: session.state.value, status: session.status.value }).toEqual({
+      onceFailed: {
+        kind: 'claude-login',
+        status: text('shared.terminal.startFailed', { error: text('errors.unexpected', { message: 'EPERM' }) }),
+      },
+      kind: 'gh-login',
+      state: 'running',
+      status: null,
+    });
+  });
+
+  it.each(['gh-login', 'claude-login'])('says nothing over %s, which started since, of a stop that fails late', async (next) => {
+    const stops = answerWhenTold<[string], undefined>();
+    let launchId = 0;
+    const { session } = await setUpSession({
+      startTerminal: ({ kind }) => Promise.resolve(started(`global:${kind}`, (launchId += 1))),
+      stopTerminal: stops.call,
+    });
+    await session.run('claude-login');
+    const restarting = session.restart();
+    await session.run(next);
+
+    stops.answers[0]?.reject(new Error('EPERM'));
+    await restarting;
+
+    expect({ state: session.state.value, status: session.status.value }).toEqual({ state: 'running', status: null });
+  });
+
+  it('starts while the program that runs stops', async () => {
+    const stops = answerWhenTold<[string], undefined>();
+    const { session } = await setUpSession({ startTerminal: () => Promise.resolve(started(CLAUDE, 1)), stopTerminal: stops.call });
+    await session.run('claude-login');
+
+    const restarting = session.restart();
+    const whileItStops = session.state.value;
+    stops.answers[0]?.resolve(undefined);
+    await restarting;
+
+    expect([whileItStops, session.state.value]).toEqual(['starting', 'running']);
   });
 
   it('starts at the size of a terminal that has not measured its screen yet when the screen is not drawn', async () => {

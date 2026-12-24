@@ -3,10 +3,9 @@ import type { ListenerManager } from '@milkdown/kit/plugin/listener';
 import { replaceAll } from '@milkdown/kit/utils';
 import { readDevaimFile, writeDevaimFile } from '#renderer/projects/index.ts';
 import { type Text, text } from '#shared/i18n/text.ts';
-import { onDevaimFileChanged, watchDevaimFile } from './devaim-file-feed.ts';
-import { buildButton, buildMutedText, buildToolbar, h, setChildren, setText } from './dom.ts';
+import { onDevaimFileChanged } from './devaim-file-feed.ts';
+import { buildButton, buildToolbar, h, setChildren, setText } from './dom.ts';
 import { formatError } from './format.ts';
-import { renderMarkdown, routeLinksToBrowser } from './markdown.ts';
 import type { Panel } from './panel.ts';
 import { renderText } from './render-text.ts';
 import { windowData } from './window-data.ts';
@@ -14,35 +13,6 @@ import { followCodeBlockTheme } from './widgets/code-block-theme.ts';
 import { createCrepe } from './widgets/crepe.ts';
 
 const SAVE_DELAY_MS = 600;
-
-export function createMarkdownFilePanel({
-  projectId,
-  fileName,
-  title,
-  emptyText,
-}: {
-  projectId: string;
-  fileName: string;
-  title: Text | string;
-  emptyText: Text | string;
-}): Panel {
-  const article = h('article', { class: 'markdown-body' });
-  routeLinksToBrowser(article);
-  const element = h(
-    'div',
-    { class: 'doc-panel' },
-    buildToolbar(title),
-    h('div', { class: 'doc-scroll' }, h('div', { class: 'doc-page' }, article)),
-  );
-  const dispose = watchDevaimFile(projectId, fileName, (content) => {
-    if (content === null) {
-      setChildren(article, buildMutedText(emptyText));
-      return;
-    }
-    renderMarkdown(article, content);
-  });
-  return { element, dispose };
-}
 
 export function createMarkdownEditor({
   projectId,

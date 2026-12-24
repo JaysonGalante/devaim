@@ -170,7 +170,7 @@ export const scenario: ReviewScenario = {
         await devaim.page.getByRole('tab', { name: 'Review' }).click();
         await devaim.page
           .locator('.review-row', { hasText: 'Functional review' })
-          .getByRole('button', { name: 'Run', exact: true })
+          .getByRole('button', { name: /^Run(:|$)/ })
           .click();
         await expectTerminalLines(devaim.page.locator('.review-viewer .xterm'), ['Providers denied: anthropic']);
         await capture('5-review', devaim.page.locator('.review-viewer'));

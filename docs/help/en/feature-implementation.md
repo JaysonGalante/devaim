@@ -35,7 +35,7 @@ The **Review** tab runs one review per review skill of feature projects, each in
 | Fresh review        | The pull request, with fresh eyes                     |
 | UI regression hunt  | The regressions the branch can cause on other screens |
 
-Click **Run**, follow the session, then open the **Report**. A review needs its skill. Choose the skills of feature projects in **Settings → Skills**.
+Click **Run**, follow the session, then open the **Report**. **Run again** starts a new session. When the last one still runs, devaim asks before it stops it. A review needs its skill. Choose the skills of feature projects in **Settings → Skills**.
 
 To let a review use a browser, add a browser connector first: see **Settings → Connectors**.
 
