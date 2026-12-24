@@ -12,7 +12,7 @@ import { generateProject } from '#test-support/generators/project.ts';
 import { describeMarkup } from '#test-support/markup.ts';
 import { listAxeViolations } from '#test-support/render-component.ts';
 import { createScreenApp } from '#test-support/screen-app.ts';
-import { FunctionalReviewReportView } from '../index.ts';
+import FunctionalReviewReportView from './FunctionalReviewReportView.vue';
 
 const PROJECT = generateProject({ worktreePath: '/worktrees/one' });
 const FILE = 'reviews/functional-review.md';

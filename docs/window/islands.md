@@ -36,13 +36,13 @@ The name comes from the [islands architecture](https://jasonformat.com/islands-a
 
 ## Pieces
 
-| Piece          | Where                                                                       | What it does                                                                                                                                                                                                                                                                                                                                        |
-| -------------- | --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The islands    | `src/renderer/app/islands.ts`                                               | `createIslands()` keeps the islands mounted; `mount(host, component, props)` returns `update(props)` and `unmount()`. The props are those the component declares (`IslandProps<Component>`), but not the key, the ref or the hooks of a vnode                                                                                                       |
-| Composition    | `src/renderer/main.ts`, `src/renderer/app/App.vue`                          | `createRendererApp()` creates and provides the islands, and returns them. `App.vue` draws each into its host                                                                                                                                                                                                                                        |
-| The old window | `src/renderer/shared/window-data.ts`, `src/renderer/shared/island-panel.ts` | `index.ts` connects the islands as it connects the window data. The old window mounts a screen with `mountIsland()`, or makes a panel of a tab group with `createIslandPanel()`, which mounts the screen into the element of the panel until it is disposed. Its props come from a function of `isShown`, called each time the panel shows or hides |
-| A view         | `src/renderer/shared/island-view.ts`                                        | `createIslandView()` makes a view of the old shell, such as Settings or the scheduled tasks, from a Vue view. It mounts the view the first time it shows. With a `storageKey`, it keeps the section shown, for the next time devaim opens                                                                                                           |
-| Tests          | `test/support/screen-app.ts`                                                | `createScreenApp()` mounts the app on a fake `window.devaim` and a real cache; seed the cache through `app.data`, then `mountScreen()` mounts a screen as an island, as the old window shows it, and `mountComposable()` calls a composable in one, to test it alone                                                                                |
+| Piece          | Where                                                                       | What it does                                                                                                                                                                                                                                                                                                                                                       |
+| -------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| The islands    | `src/renderer/app/islands.ts`                                               | `createIslands()` keeps the islands mounted; `mount(host, component, props)` returns `update(props)` and `unmount()`. The props are those the component declares (`IslandProps<Component>`), but not the key, the ref or the hooks of a vnode                                                                                                                      |
+| Composition    | `src/renderer/main.ts`, `src/renderer/app/App.vue`                          | `createRendererApp()` creates and provides the islands, and returns them. `App.vue` draws each into its host                                                                                                                                                                                                                                                       |
+| The old window | `src/renderer/shared/window-data.ts`, `src/renderer/shared/island-panel.ts` | `index.ts` connects the islands as it connects the window data. The old window mounts a screen with `mountIsland()`, or makes a panel of a tab group with `createIslandPanel()`, which mounts the screen into the element of the panel until it is disposed. Its props come from a function of `isShown` and `lastShow`, called each time the panel shows or hides |
+| A view         | `src/renderer/shared/island-view.ts`                                        | `createIslandView()` makes a view of the old shell, such as Settings or the scheduled tasks, from a Vue view. It mounts the view the first time it shows. With a `storageKey`, it keeps the section shown, for the next time devaim opens                                                                                                                          |
+| Tests          | `test/support/screen-app.ts`                                                | `createScreenApp()` mounts the app on a fake `window.devaim` and a real cache; seed the cache through `app.data`, then `mountScreen()` mounts a screen as an island, as the old window shows it, and `mountComposable()` calls a composable in one, to test it alone                                                                                               |
 
 ## What the old window loads
 
@@ -63,7 +63,7 @@ The name comes from the [islands architecture](https://jasonformat.com/islands-a
 
 - The workspace of a project mounts a tab the first time the tab shows, with `createIslandPanel()`. It gives the tab the id of the project, and `isShown` when the tab reads only while the user sees it. The tab follows the rest from the cache, such as the branches of the project.
 - An island lives as long as its workspace. The workspace closes when its project is deleted or moved, and unmounts the islands it keeps with `keepIsland()`. Without that, a tab would go on reading a deleted project.
-- The tabs not moved yet stay in memory, as they always have. The Review tab is the exception: it closes the report that it holds.
+- The tabs not moved yet stay in memory, as they always have.
 
 The documents of a project are files of its `.devaim` folder, which the agent writes too:
 
@@ -76,7 +76,14 @@ The documents of a project are files of its `.devaim` folder, which the agent wr
 - The report saves with `saveNow()` before it leaves the editor. When the user must choose first, or when the save fails, the editor stays and says why.
 - The report opens in its editor when this computer keeps a text of it (`useHasUnsavedText()`).
 - The place of the user stays from the page to the editor and back, through `readPlace()` and `showPlace()`.
-- The old Review tab holds the report. It tells the report when the tab shows, hides or closes.
+
+The Review tab lists the reviews of the project, over the session or the report that the user opened last (`ReviewsView`):
+
+- The reviews are read each time the tab shows, and when the user clicks it. When a read fails, the list stays, with the reason above it.
+- Each review that the user runs gets a terminal of its own, `ReviewSessionView`. It stays mounted, hidden while the user opens something else, so the session goes on.
+- A review keeps its row until the project closes once the user ran it, even when its skill is turned off.
+- When the user clicks the tab, the focus goes to the open session. It stays where it is when the user reaches the tab with an arrow key. When the project opens, it goes to the terminal beside, such as that of the agent.
+- A report stays open when its review leaves the project.
 
 ## Hidden islands and fresh data
 
@@ -108,7 +115,7 @@ How a read on show works:
 3. `SettingsView` calls the function of the section, from its `READS_ON_SHOW`. The function marks the data stale, so the section reads it again, and shows the answer or the error.
 4. The first time, the section is not drawn yet: the mark reads nothing, and the section reads its data once as it mounts.
 
-A panel of the old window tells its screen whether the user sees it: `createIslandPanel(View, ({ isShown }) => ({ projectId, isShown }))`. The tab group and the workspace call `onShow` and `onHide` of the panel. The screen gives `isShown` to the `enabled` of its query, which then reads each time the panel shows.
+A panel of the old window tells its screen whether the user sees it: `createIslandPanel(View, ({ isShown }) => ({ projectId, isShown }))`. The tab group and the workspace call `onShow` and `onHide` of the panel. The screen gives `isShown` to the `enabled` of its query, which then reads each time the panel shows. A screen that takes the focus as it shows watches `lastShow`, a new object each time. Its `isFocusKept` tells the screen to leave the focus where it is.
 
 The changes of a project work this way (`useChanges()`):
 

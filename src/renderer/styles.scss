@@ -533,7 +533,8 @@
 // Why the files or a document could not be read, above them. A reason of git can hold several lines, such as a command to
 // copy.
 .changes-panel > .form-error,
-.doc-panel > .form-error {
+.doc-panel > .form-error,
+.review-panel > .form-error {
   margin: var(--space-2) var(--space-3);
   white-space: pre-wrap;
 }
@@ -699,7 +700,7 @@
   overflow-y: auto;
 }
 
-.review-list-title {
+.review-panel > .panel-toolbar > .panel-toolbar-title {
   white-space: nowrap;
 }
 
