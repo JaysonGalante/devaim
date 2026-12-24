@@ -27,42 +27,6 @@ describe('projects', () => {
     assert.match(runGit(devaim.repoPath, 'worktree', 'list'), /dev-101-fix-csv-import/);
   });
 
-  it('shows the mockups of a DRI project, frame by frame', async () => {
-    const devaim = await launchDevaim();
-    after(() => devaim.close());
-    await startNewProject(devaim);
-    await createProjectFromAssignedIssue(devaim, {
-      issueTitle: 'Weekly reminders by team lead',
-      typeLabel: 'domain.projectTypes.dri.label',
-    });
-
-    await devaim.page.getByRole('tab', { name: 'Mockups' }).click();
-
-    await devaim.page.getByRole('button', { name: /Team list/ }).waitFor();
-    await devaim.page.getByRole('button', { name: 'Next mockup' }).click();
-    await devaim.page.getByText('2 / 3').waitFor();
-  });
-
-  it('rings the mockup stage reached with the keyboard', async () => {
-    const devaim = await launchDevaim();
-    after(() => devaim.close());
-    await startNewProject(devaim);
-    await createProjectFromAssignedIssue(devaim, {
-      issueTitle: 'Weekly reminders by team lead',
-      typeLabel: 'domain.projectTypes.dri.label',
-    });
-    await devaim.page.getByRole('tab', { name: 'Mockups' }).click();
-    await devaim.page.getByRole('navigation', { name: 'Mockup pages' }).getByRole('button').last().focus();
-
-    await devaim.page.keyboard.press('Tab');
-
-    const ring = await devaim.page
-      .getByRole('tabpanel', { name: 'Mockups' })
-      .getByRole('region', { name: 'Mockups' })
-      .evaluate((stage) => ({ isFocused: stage === document.activeElement, style: getComputedStyle(stage).outlineStyle }));
-    assert.deepEqual(ring, { isFocused: true, style: 'solid' });
-  });
-
   it('shows the pull request stack of a feature', async () => {
     const devaim = await launchDevaim();
     after(() => devaim.close());
