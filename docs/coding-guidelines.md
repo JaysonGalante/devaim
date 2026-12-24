@@ -33,7 +33,7 @@
 | Data owned by the main process     | TanStack Vue Query (`application/queries.ts`) | Projects, folders, settings, repositories, reviews, models |
 | Window state shared across screens | Pinia setup store (`defineStore('id', ...)`)  | Selected project/tab id, collapsed folders                 |
 | State local to one component       | `ref` / `reactive` or `defineModel`           | Dialog form fields, hover, open menu                       |
-| Text of the user not saved yet     | A port of its context (`UnsavedTextStore`)    | The investigation, until its file holds it                 |
+| Text of the user not saved yet     | A port of its context (`UnsavedTextStore`)    | The investigation or a report, until its file holds it     |
 | Navigation state                   | Vue Router (`createWebHashHistory()`)         | Active project, settings section, help page                |
 
 Pinia stores never duplicate server state: they hold IDs and UI state, expose `readonly` state plus getters and actions, and read main-process data through Vue Query.

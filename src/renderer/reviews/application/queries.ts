@@ -1,8 +1,8 @@
 import { type QueryClient, type QueryKey, queryOptions } from '@tanstack/vue-query';
 import { type ProjectGateway, findDevaimFile, projectsQuery } from '#renderer/projects/index.ts';
-import { markStale, runChange, watchData, watchEachData, write } from '#renderer/shared/cache/index.ts';
-import type { Project, PublishedComment, ReviewPublication } from '#shared/contract';
-import { FUNCTIONAL_REVIEW_ID } from '#shared/review-report.ts';
+import { markStale, runChange, watchData, watchEachData } from '#renderer/shared/cache/index.ts';
+import type { Project, PublishedComment } from '#shared/contract';
+import { REPORT_FILE } from '../domain/functional-review.ts';
 import type { ReviewGateway } from './ports.ts';
 
 export interface ReviewData {
@@ -16,8 +16,6 @@ export interface ReviewSources {
   projects: ProjectGateway;
 }
 
-const REPORT_FILE = `reviews/${FUNCTIONAL_REVIEW_ID}.md`;
-
 function buildPublicationKey(projectId: string) {
   return ['reviews', 'publication', projectId] as const;
 }
@@ -29,12 +27,6 @@ export function publicationQuery(reviews: ReviewGateway, projectId: string) {
     queryKey: buildPublicationKey(projectId),
     queryFn: () => reviews.fetchFunctionalReviewPublication(projectId),
   });
-}
-
-// The old window reads at the moments it always has: each call reaches the main process, even while an earlier read
-// is still running, and writes what it reads.
-export async function readPublication({ queryClient, reviews }: ReviewData, projectId: string): Promise<ReviewPublication | null> {
-  return write(queryClient, publicationQuery(reviews, projectId).queryKey, await reviews.fetchFunctionalReviewPublication(projectId));
 }
 
 // Marks stale the publication of a project when what the main process reads it from changes, whether a change, an

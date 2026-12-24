@@ -1,5 +1,5 @@
 import { marked } from 'marked';
-import { resolveLocalImagePath } from './local-media.ts';
+import { resolveLocalImagePath, resolveLocalImageUrl } from './local-media.ts';
 
 export const FUNCTIONAL_REVIEW_ID = 'functional-review';
 
@@ -10,6 +10,12 @@ const HTML_IMAGE = /(<img\b[^>]*?\ssrc\s*=\s*)(["'])(.*?)\2/gi;
 
 export function resolveReportImagePath(reference: string): string | null {
   return resolveLocalImagePath(reference, { extensionPattern: IMAGE_EXTENSION });
+}
+
+// The address that the window loads an image of a report from, given its source in the report. Null refuses an image that
+// GitHub would not show either: devaim uploads those of the folder of the reviews only.
+export function resolveReportImageUrl(worktreePath: string, reference: string): string | null {
+  return resolveLocalImageUrl(`${worktreePath}/.devaim/reviews`, reference, { extensionPattern: IMAGE_EXTENSION });
 }
 
 export function listReportImagePaths(markdown: string): string[] {

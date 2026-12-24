@@ -302,7 +302,7 @@ export const scenario: ReviewScenario = {
         await capture('8-pasted-image', viewer);
         await viewer.getByRole('button', { name: 'Preview', exact: true }).click();
         const width = await viewer
-          .locator('article.markdown-body img[src$="/functional-review/Pasted-image.png"]')
+          .locator('article.markdown-body img[src*="/functional-review/Pasted-image.png"]')
           .evaluate(async (pasted: HTMLImageElement) => (await pasted.decode(), pasted.naturalWidth));
         if (width === 0) throw new Error('The preview does not show the pasted image.');
         if (!readReport(devaim, FEATURE_ISSUE.title).includes('(functional-review/Pasted-image.png)')) {

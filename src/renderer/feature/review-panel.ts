@@ -1,4 +1,5 @@
 import { readReviews } from '#renderer/agents/index.ts';
+import { FunctionalReviewReportView } from '#renderer/reviews/index.ts';
 import {
   buildButton,
   buildErrorText,
@@ -9,20 +10,21 @@ import {
   setChildrenKeepingFocus,
   setText,
 } from '#renderer/shared/dom.ts';
+import { createIslandPanel } from '#renderer/shared/island-panel.ts';
 import { createMarkdownFilePanel } from '#renderer/shared/markdown-panels.ts';
 import type { Panel } from '#renderer/shared/panel.ts';
 import { type TerminalPanel, createTerminalPanel } from '#renderer/shared/terminal-panel.ts';
 import { windowData } from '#renderer/shared/window-data.ts';
 import type { Project, ReviewSummary } from '#shared/contract';
-import { text } from '#shared/i18n/text.ts';
+import { type Text, text } from '#shared/i18n/text.ts';
 import { FUNCTIONAL_REVIEW_ID } from '#shared/review-report.ts';
-import { createFunctionalReviewReport } from './functional-review-report.ts';
 
 export function createReviewPanel(project: Project): Panel {
   const terminals = new Map<string, TerminalPanel>();
   let reviews: ReviewSummary[] = [];
   let selectedReviewId: string | null = null;
-  let disposeViewer: (() => void | Promise<void>) | undefined;
+  // What the viewer shows: a report, or a session, which goes on once another one takes its place.
+  let shown: Panel | null = null;
   const reviewsTitleId = `reviews-title-${project.id}`;
   const reviewsTitle = h('span', { id: reviewsTitleId, class: 'review-list-title' }, text('review.panel.title'));
   const list = h('div', { class: 'review-list', role: 'region', 'aria-labelledby': reviewsTitleId });
@@ -43,8 +45,10 @@ export function createReviewPanel(project: Project): Panel {
     element,
     onShow: (options) => {
       loadReviews();
-      if (selectedReviewId) terminals.get(selectedReviewId)?.onShow(options);
+      shown?.onShow?.(options);
     },
+    onHide: () => shown?.onHide?.(),
+    dispose: () => shown?.dispose?.(),
   };
 
   function loadReviews(): void {
@@ -116,33 +120,40 @@ export function createReviewPanel(project: Project): Panel {
   function showSession(reviewId: string): void {
     const terminal = terminals.get(reviewId);
     if (!terminal) return;
-    replaceViewer(reviewId, terminal.element);
-    terminal.onShow();
+    replaceViewer(reviewId, { element: terminal.element, onShow: terminal.onShow });
   }
 
   function showReport(review: ReviewSummary): void {
     const title = text('review.panel.reportTitle', { review: review.label });
     const report =
       review.id === FUNCTIONAL_REVIEW_ID
-        ? createFunctionalReviewReport(project, { title })
+        ? createFunctionalReviewReport(title)
         : createMarkdownFilePanel({
             projectId: project.id,
             fileName: `reviews/${review.id}.md`,
             title,
             emptyText: text('review.report.noReportYet'),
           });
-    replaceViewer(review.id, report.element, report.dispose);
+    replaceViewer(review.id, report);
+  }
+
+  function createFunctionalReviewReport(title: Text): Panel {
+    const report = createIslandPanel(FunctionalReviewReportView, ({ isShown }) => ({ projectId: project.id, title, isShown }));
+    // The viewer lays out the report itself, not the element that holds it.
+    report.element.className = 'island-view';
+    return report;
   }
 
   function findSessionButton(reviewId: string): HTMLElement | undefined {
     return list.querySelector<HTMLElement>(`[data-focus-key="${CSS.escape(`${reviewId}:session`)}"]`) ?? undefined;
   }
 
-  function replaceViewer(reviewId: string, content: HTMLElement, dispose?: () => void | Promise<void>): void {
-    disposeViewer?.();
-    disposeViewer = dispose;
+  function replaceViewer(reviewId: string, content: Panel): void {
+    shown?.dispose?.();
+    shown = content;
     selectedReviewId = reviewId;
-    setChildren(viewer, content);
+    setChildren(viewer, content.element);
     renderList();
+    content.onShow?.();
   }
 }
