@@ -40,6 +40,12 @@ export async function markForNextShow(queryClient: QueryClient, keys: readonly Q
   await Promise.all(keys.map((queryKey) => queryClient.invalidateQueries({ queryKey, refetchType: 'none' })));
 }
 
+// Forgets data that another account may no longer give, and why its last read failed. A screen that shows it reads it again
+// as if for the first time.
+export async function forget(queryClient: QueryClient, keys: readonly QueryKey[]): Promise<void> {
+  await Promise.all(keys.map((queryKey) => queryClient.resetQueries({ queryKey })));
+}
+
 // A change that fails marks stale all it would have written or marked, as the main process can fail after changing part
 // of it, then fails the same way.
 export async function runChange<Result>(call: () => Promise<Result>, markOnFailure: () => Promise<unknown>): Promise<Result> {
@@ -54,7 +60,7 @@ export async function runChange<Result>(call: () => Promise<Result>, markOnFailu
 // Calls findStaleKeys each time new data is written to the key, with what it held before, from the moment it holds
 // data. A key removed, or collected while unused, is then compared with what it last held. It marks without waiting:
 // a change of another context resolves before a screen reads the data it marks again. mark is markForNextShow for data
-// that its screen reads on each show.
+// that its screen reads on each show, and forget for data that its screen reads only once.
 export function watchData<Data>(
   queryClient: QueryClient,
   queryKey: DataTag<QueryKey, Data, unknown>,
