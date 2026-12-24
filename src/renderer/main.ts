@@ -31,9 +31,11 @@ import { createMigrationGateway } from './migration/infrastructure/migration-gat
 import { connectNotifications } from './notifications/application/queries.ts';
 import { NOTIFICATION_GATEWAY, type NotificationGateway } from './notifications/index.ts';
 import { createNotificationGateway } from './notifications/infrastructure/notification-gateway.ts';
-import { connectProjects } from './projects/application/queries.ts';
+import { connectProjects, forgetTextsOfDeletedProjects } from './projects/application/queries.ts';
+import { UNSAVED_TEXT_STORE } from './projects/application/ports.ts';
 import { PROJECT_GATEWAY, type ProjectGateway } from './projects/index.ts';
 import { createProjectGateway } from './projects/infrastructure/project-gateway.ts';
+import { createUnsavedTextStore } from './projects/infrastructure/unsaved-text-store.ts';
 import { connectReviews } from './reviews/application/queries.ts';
 import { REVIEW_GATEWAY, type ReviewGateway } from './reviews/index.ts';
 import { createReviewGateway } from './reviews/infrastructure/review-gateway.ts';
@@ -137,10 +139,12 @@ export function createRendererApp(options: RendererAppOptions = {}): RendererApp
   const pinia = createPinia();
   const router = createAppRouter(options.history);
   const data: WindowData = { queryClient: options.queryClient ?? createQueryClient(), ...(options.gateways ?? createGateways()) };
+  const unsavedTexts = createUnsavedTextStore();
   const islands = createIslands();
   const disconnects = [
     connectSettings(data),
     connectProjects(data),
+    forgetTextsOfDeletedProjects(data, unsavedTexts),
     connectAgents(data),
     connectReviews(data),
     connectGit(data),
@@ -160,6 +164,7 @@ export function createRendererApp(options: RendererAppOptions = {}): RendererApp
   app.use(VueQueryPlugin, { queryClient: data.queryClient });
   app.provide(SETTINGS_GATEWAY, data.settings);
   app.provide(PROJECT_GATEWAY, data.projects);
+  app.provide(UNSAVED_TEXT_STORE, unsavedTexts);
   app.provide(ISSUE_GATEWAY, data.issues);
   app.provide(AGENT_GATEWAY, data.agents);
   app.provide(REVIEW_GATEWAY, data.reviews);

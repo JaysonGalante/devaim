@@ -11,6 +11,4 @@ export interface GithubPublisher {
 
 export interface ReportImageFiles {
   read(project: Project, imagePath: string): Buffer | null;
-  exists(project: Project, imagePath: string): boolean;
-  write(project: Project, imagePath: string, content: Uint8Array): void;
 }

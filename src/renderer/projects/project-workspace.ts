@@ -3,11 +3,10 @@ import { createDriDashboard } from '#renderer/dri/dri-dashboard.ts';
 import { createMockupsPanel } from '#renderer/dri/mockups-panel.ts';
 import { createReviewPanel } from '#renderer/feature/review-panel.ts';
 import { ChangesView, GitTreeView } from '#renderer/git/index.ts';
-import { updateProject } from '#renderer/projects/index.ts';
+import { DecisionsView, InvestigationView, IssueView, updateProject } from '#renderer/projects/index.ts';
 import { buildButton, h, setChildren, setText } from '#renderer/shared/dom.ts';
 import { formatError, formatIssueReference } from '#renderer/shared/format.ts';
 import { createIslandPanel } from '#renderer/shared/island-panel.ts';
-import { createMarkdownEditor, createMarkdownFilePanel } from '#renderer/shared/markdown-panels.ts';
 import { loadModelsInto } from '#renderer/shared/model-catalog.ts';
 import { createModelPicker } from '#renderer/shared/model-picker.ts';
 import type { Panel } from '#renderer/shared/panel.ts';
@@ -45,8 +44,7 @@ export function createProjectWorkspace(
   const shellPanel = createTerminalPanel({ projectId: project.id, kind: 'shell' });
   let bugDashboardPanel: BugDashboardPanel | null = null;
   // The tabs moved to Vue, which close with the workspace: they would go on reading a project that is gone. The old ones
-  // stay in memory until they move, as they always have. The editor of the investigation saves as it closes, even over a
-  // version of the agent that waits for the choice of the user.
+  // stay in memory until they move, as they always have.
   const islandPanels: Panel[] = [];
   const agentWaitingNote = h('p', { class: 'empty-state' }, text('projects.workspace.waitingForSetup'));
   const restartBanner = h(
@@ -207,19 +205,7 @@ export function createProjectWorkspace(
     const issueTab: Tab = {
       id: 'issue',
       label: text('projects.workspace.issue'),
-      create: () =>
-        createMarkdownFilePanel({
-          projectId: project.id,
-          fileName: 'issue.md',
-          title: text('projects.workspace.issue'),
-          emptyText: text('projects.workspace.noIssue'),
-          imageRootPath: `${project.worktreePath}/.devaim`,
-          actions: [
-            buildButton(text('projects.workspace.refreshIssue'), () => runSafely(() => data.projects.refreshIssue(project.id)), {
-              variant: 'quiet',
-            }),
-          ],
-        }),
+      create: () => keepIsland(createIslandPanel(IssueView, ({ isShown }) => ({ projectId: project.id, isShown }))),
     };
     const changesTab: Tab = {
       id: 'changes',
@@ -241,12 +227,7 @@ export function createProjectWorkspace(
         {
           id: 'investigation',
           label: text('projects.workspace.investigation'),
-          create: () =>
-            createMarkdownEditor({
-              projectId: project.id,
-              fileName: 'investigation.md',
-              placeholder: text('projects.workspace.editorPlaceholder'),
-            }),
+          create: () => keepIsland(createIslandPanel(InvestigationView, ({ isShown }) => ({ projectId: project.id, isShown }))),
         },
         issueTab,
         changesTab,
@@ -262,13 +243,7 @@ export function createProjectWorkspace(
         {
           id: 'decisions',
           label: text('projects.workspace.decisions'),
-          create: () =>
-            createMarkdownFilePanel({
-              projectId: project.id,
-              fileName: 'decisions.md',
-              title: text('projects.workspace.decisionsTitle'),
-              emptyText: text('projects.workspace.noDecisionYet'),
-            }),
+          create: () => keepIsland(createIslandPanel(DecisionsView, ({ isShown }) => ({ projectId: project.id, isShown }))),
         },
         gitTreeTab,
         { id: 'review', label: text('projects.workspace.review'), create: () => createReviewPanel(project) },

@@ -54,7 +54,7 @@ const CACHE_CALL = /\bqueryClient\s*(?:\?\.|\.)\s*([\w$]+)/g;
 // What the old window calls on a gateway itself, which keeps nothing in the cache: a call that returns nothing to keep,
 // or an event. Every other read or change goes through the queries of its context, which keep the cache.
 const DIRECT_GATEWAY_CALLS = [
-  ...['projects.onProjectUpdated', 'projects.onDevaimFileChanged', 'projects.refreshIssue', 'projects.revealProject'],
+  ...['projects.onProjectUpdated', 'projects.onDevaimFileChanged', 'projects.revealProject'],
   ...['reviews.createFunctionalReviewImage', 'terminals.stopTerminal', 'terminals.writeTerminal', 'terminals.resizeTerminal'],
   ...['terminals.sendToAgent', 'terminals.onTerminalData', 'terminals.onTerminalExit'],
   ...['desktop.openExternal', 'desktop.appLanguage', 'desktop.platform'],

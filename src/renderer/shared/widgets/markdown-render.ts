@@ -8,13 +8,15 @@ export interface MarkdownRenderOptions {
   headingOffset?: number;
   // The address to load each image from, given its source in the Markdown. Null drops the image's source.
   resolveImageUrl?: (source: string) => string | null;
+  // Has the window load a local image again when it differs, rather than show the one it holds for the same file.
+  imageVersion?: number;
 }
 
 // GitHub-flavoured Markdown as nodes safe to put in the window: DOMPurify removes scripts, event handlers and
 // javascript: links. Each table is put in a box that scrolls sideways, so a wide table does not widen the page.
 export function renderMarkdownFragment(
   markdown: string,
-  { headingOffset = 0, resolveImageUrl }: MarkdownRenderOptions = {},
+  { headingOffset = 0, resolveImageUrl, imageVersion }: MarkdownRenderOptions = {},
 ): DocumentFragment {
   const tokens = marked.lexer(markdown, { gfm: true });
   // walkTokens returns what the callback returns for each token: nothing here.
@@ -28,7 +30,10 @@ export function renderMarkdownFragment(
     DOMPurify.sanitize(marked.parser(tokens, { gfm: true }), { RETURN_DOM_FRAGMENT: true }) ?? document.createDocumentFragment();
   for (const table of fragment.querySelectorAll('table')) wrapTable(table);
   // The sources are resolved once sanitised: DOMPurify drops the file: addresses of the local images.
-  if (resolveImageUrl) for (const image of fragment.querySelectorAll('img')) resolveImage(image, resolveImageUrl);
+  for (const image of fragment.querySelectorAll('img')) {
+    if (resolveImageUrl) resolveImage(image, resolveImageUrl);
+    if (imageVersion !== undefined && isLocalFile(image)) image.src = `${image.src}?version=${String(imageVersion)}`;
+  }
   return fragment;
 }
 
@@ -43,6 +48,39 @@ function resolveImage(image: HTMLImageElement, resolveImageUrl: (source: string)
   const url = resolveImageUrl(image.getAttribute('src') ?? '');
   if (url === null) image.removeAttribute('src');
   else image.src = url;
+}
+
+function isLocalFile(image: HTMLImageElement): boolean {
+  return image.src.startsWith('file:');
+}
+
+// Puts the new nodes in the element, but for those equal to the first and the last ones it holds. These stay, with the
+// focus and the selection in them, and with their images loaded. An image whose version alone changed keeps its element
+// too. It shows the old image until the new one is loaded, so the page does not jump.
+export function replaceChangedNodes(element: HTMLElement, fragment: DocumentFragment): void {
+  takeNewVersions(element, fragment);
+  const oldNodes = [...element.childNodes];
+  const newNodes = [...fragment.childNodes];
+  const shortest = Math.min(oldNodes.length, newNodes.length);
+  let start = 0;
+  while (start < shortest && oldNodes[start]?.isEqualNode(newNodes[start] ?? null)) start += 1;
+  let end = 0;
+  while (end < shortest - start && oldNodes.at(-1 - end)?.isEqualNode(newNodes.at(-1 - end) ?? null)) end += 1;
+  const firstKeptAfter = oldNodes[oldNodes.length - end] ?? null;
+  for (const node of oldNodes.slice(start, oldNodes.length - end)) node.remove();
+  for (const node of newNodes.slice(start, newNodes.length - end)) element.insertBefore(node, firstKeptAfter);
+}
+
+function takeNewVersions(element: HTMLElement, fragment: DocumentFragment): void {
+  const newUrls = new Map([...fragment.querySelectorAll('img')].filter(isLocalFile).map((image) => [dropVersion(image.src), image.src]));
+  for (const image of element.querySelectorAll('img')) {
+    const newUrl = newUrls.get(dropVersion(image.src));
+    if (newUrl !== undefined && newUrl !== image.src) image.src = newUrl;
+  }
+}
+
+function dropVersion(url: string): string {
+  return url.replace(/\?version=\d+$/, '');
 }
 
 // A click in Markdown that the window shows: the window never follows a link, an SVG one included. Returns the address

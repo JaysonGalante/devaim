@@ -20,3 +20,6 @@ export {
   wasProjectDeleted,
   writeDevaimFile,
 } from './application/queries.ts';
+export { default as DecisionsView } from './ui/DecisionsView.vue';
+export { default as InvestigationView } from './ui/InvestigationView.vue';
+export { default as IssueView } from './ui/IssueView.vue';

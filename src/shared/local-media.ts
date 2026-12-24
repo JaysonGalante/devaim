@@ -1,10 +1,19 @@
 const DEFAULT_IMAGE_EXTENSION = /\.(?:png|jpe?g|gif|webp|svg|avif|bmp)$/i;
 const URL_SCHEME = /^[a-z][a-z\d+.-]*:/i;
+const REMOTE_IMAGE = /^(?:https?|data):/i;
 const FORBIDDEN_CHARACTER = /[\u0000-\u001f\\]/;
 
 export interface ResolveLocalImageOptions {
   baseSubpath?: string;
   extensionPattern?: RegExp;
+}
+
+// The address that the window loads an image of a document from, given its source in the document. It is that of the file
+// for an image in the directory of the document, and the source itself for one of the web. Null refuses any other.
+export function resolveLocalImageUrl(rootDirectory: string, reference: string, options?: ResolveLocalImageOptions): string | null {
+  if (REMOTE_IMAGE.test(reference)) return reference;
+  const imagePath = resolveLocalImagePath(reference, options);
+  return imagePath ? buildFileUrl(`${rootDirectory.replace(/\/+$/, '')}/${imagePath}`) : null;
 }
 
 export function resolveLocalImagePath(
@@ -26,6 +35,10 @@ export function resolveLocalImagePath(
   }
   const imagePath = segments.join('/');
   return extensionPattern.test(imagePath) ? imagePath : null;
+}
+
+function buildFileUrl(filePath: string): string {
+  return `file://${filePath.split('/').map(encodeURIComponent).join('/')}`;
 }
 
 function decodePath(target: string): string | null {

@@ -102,7 +102,8 @@ describe('MarkdownEditor', () => {
     expect({ shown, reportedBack, reported: onUpdate.mock.calls }).toEqual({
       shown: 'Agent version',
       reportedBack: 0,
-      reported: [['# Agent version\n\nRewritten by the agent.Draft\n']],
+      // The cursor stays where it was, at the start.
+      reported: [['# DraftAgent version\n\nRewritten by the agent.\n']],
     });
   });
 
@@ -118,6 +119,86 @@ describe('MarkdownEditor', () => {
       shown: 'Agent version',
       reported: [],
     });
+  });
+
+  it('keeps the blocks that a new Markdown from outside leaves as they are', async () => {
+    const { ready, model } = renderEditor({ markdown: '# Notes\n\nFirst.\n\nLast.\n' });
+    await ready();
+    const kept = [screen.getByRole('heading', { level: 1 }), screen.getByText('First.'), screen.getByText('Last.')];
+
+    model.value = '# Notes\n\nFirst.\n\nBetween.\n\nLast.\n';
+    await nextTick();
+
+    expect({ isKept: kept.map((element) => element.isConnected), isAdded: screen.queryByText('Between.') !== null }).toEqual({
+      isKept: [true, true, true],
+      isAdded: true,
+    });
+  });
+
+  it('reports a change that takes back by hand what came from outside', async () => {
+    const { ready, editor, model, onUpdate } = renderEditor({ markdown: 'Notes.\n' });
+    await ready();
+    model.value = 'DraftNotes.\n';
+    await nextTick();
+
+    await eraseFirst('Draft');
+    editor().flush();
+
+    expect(onUpdate.mock.calls).toEqual([['Notes.\n']]);
+  });
+
+  it('undoes what the user did only, and not a new Markdown from outside', async () => {
+    const { ready, editor, model, onUpdate } = renderEditor({ markdown: 'First.\n\nLast.\n' });
+    await ready();
+    await paste('Draft ');
+    editor().flush();
+
+    model.value = 'DraftFirst.\n\nLast.\n\nFrom the agent.\n';
+    await nextTick();
+    undo();
+    editor().flush();
+
+    expect(onUpdate.mock.calls.at(-1)).toEqual(['First.\n\nLast.\n\nFrom the agent.\n']);
+  });
+
+  it('loads a Markdown without reporting it back, and undoes it, even at once', async () => {
+    const { ready, editor, model, onUpdate } = renderEditor({ markdown: 'Mine.\n' });
+    await ready();
+
+    editor().load('From the agent.\n');
+    model.value = 'From the agent.\n';
+    await nextTick();
+    const loaded = textbox().textContent;
+    editor().flush();
+    const reportedBack = onUpdate.mock.calls.length;
+    undo();
+    editor().flush();
+
+    expect({ loaded, reportedBack, reported: onUpdate.mock.calls }).toEqual({
+      loaded: 'From the agent.',
+      reportedBack: 0,
+      reported: [['Mine.\n']],
+    });
+  });
+
+  it('leaves the blocks that the user does not edit as they were given', async () => {
+    const rest = '---\ntitle: x\n---\n\n* one\n* two\n\n|a|b|\n|-|-|\n|1|2|\n';
+    const { ready, editor, onUpdate } = renderEditor({ markdown: `Notes\n=====\n\n${rest}` });
+    await ready();
+
+    await paste('Draft ');
+    editor().flush();
+
+    expect(onUpdate.mock.calls).toEqual([[`# DraftNotes\n\n${rest}`]]);
+  });
+
+  it('gives the focus to its text box', async () => {
+    const { ready, editor } = renderEditor({ markdown: NOTES });
+    await ready();
+
+    editor().focus();
+
+    expect(document.activeElement).toBe(textbox());
   });
 
   it('stays silent when removed before Milkdown is drawn, and does not follow the color scheme', async () => {
@@ -152,6 +233,22 @@ describe('MarkdownEditor', () => {
     expect(await listAxeViolations(document.body)).toEqual([]);
   });
 });
+
+const textbox = () => screen.getByRole('textbox', { name: 'Investigation' });
+
+function undo(): void {
+  textbox().dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true, cancelable: true }));
+}
+
+// Selects the first letters of the document, and deletes them.
+async function eraseFirst(letters: string): Promise<void> {
+  textbox().focus();
+  const start = textbox().querySelector('p')?.firstChild;
+  if (!start) throw new Error('The document is empty.');
+  document.getSelection()?.setBaseAndExtent(start, 0, start, letters.length);
+  document.dispatchEvent(new Event('selectionchange'));
+  await userEvent.keyboard('{Backspace}');
+}
 
 // happy-dom does not write typed text in an editable element, which ProseMirror reads back. ProseMirror handles a paste
 // itself, at its selection: the start of the document at first, its end once the content was replaced.

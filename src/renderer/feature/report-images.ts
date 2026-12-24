@@ -1,4 +1,5 @@
-import { resolveArticleLocalImages, resolveLocalImageUrl } from '#renderer/shared/local-images.ts';
+import { resolveArticleLocalImages } from '#renderer/shared/local-images.ts';
+import { resolveLocalImageUrl } from '#shared/local-media.ts';
 
 const REPORT_IMAGE_EXTENSION = /\.(?:png|jpe?g|gif|webp)$/i;
 

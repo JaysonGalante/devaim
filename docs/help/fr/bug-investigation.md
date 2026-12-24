@@ -27,7 +27,9 @@ L'onglet **Investigation** est un éditeur de document pour `.devaim/investigati
 
 ![Le rapport d'investigation dans l'éditeur de document](../images/fr/investigation-editor.png)
 
-L'agent écrit dans le même fichier. S'il modifie le fichier pendant que vous l'éditez, devaim vous demande quelle version garder.
+L'agent écrit dans le même fichier. S'il modifie le fichier pendant que vous l'éditez, devaim vous demande quelle version garder. Tant que vous n'avez pas choisi, votre texte reste sur cet ordinateur, même si vous quittez devaim ou déplacez le projet.
+
+Les images que vous ajoutez vont dans `.devaim/investigation/`, pour que l'agent puisse les ouvrir.
 
 ## Bon à savoir
 

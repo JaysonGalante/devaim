@@ -10,8 +10,11 @@ export type FolderRepository = Collection<ProjectFolder>;
 export interface DevaimFileStore {
   buildPath(project: Project, relativePath: string): string;
   read(project: Project, relativePath: string): string | null;
+  exists(project: Project, relativePath: string): boolean;
   write(project: Project, relativePath: string, content: string): void;
-  writeBinary(project: Project, relativePath: string, content: Buffer): void;
+  writeBinary(project: Project, relativePath: string, content: Uint8Array): void;
+  // Fails when something has this name already, even a link that leads elsewhere.
+  createBinary(project: Project, relativePath: string, content: Uint8Array): void;
   delete(project: Project, relativePath: string): void;
   deleteDirectory(project: Project, relativePath: string): void;
   copyDirectory(fromWorktreePath: string, toWorktreePath: string): void;

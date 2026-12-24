@@ -31,6 +31,30 @@ import { SKILL_GATEWAY, coreSkillsQuery } from './skills/index.ts';
 import { TERMINAL_GATEWAY } from './terminals/index.ts';
 import { UPDATE_GATEWAY, updateStateQuery } from './updates/index.ts';
 
+// The wiring of the store of unsaved texts, which only the app knows.
+describe('the texts kept on this computer', () => {
+  it('are forgotten once their project leaves the list, and not while the list is first read', () => {
+    localStorage.setItem('unsavedText:deleted/investigation.md', '{}');
+    localStorage.setItem('unsavedText:kept/investigation.md', '{}');
+    const { data, unmount } = mountWithFakeDevaim();
+    const { queryKey } = projectsQuery(data.projects);
+    const [kept, deleted] = [generateProject({ id: 'kept' }), generateProject({ id: 'deleted' })];
+    const listKept = () => Object.keys(localStorage).sort();
+
+    data.queryClient.setQueryData(queryKey, [kept, deleted]);
+    const onceRead = listKept();
+    data.queryClient.setQueryData(queryKey, [kept]);
+    const onceDeleted = listKept();
+    unmount();
+    localStorage.clear();
+
+    expect({ onceRead, onceDeleted }).toEqual({
+      onceRead: ['unsavedText:deleted/investigation.md', 'unsavedText:kept/investigation.md'],
+      onceDeleted: ['unsavedText:kept/investigation.md'],
+    });
+  });
+});
+
 function mountWithFakeDevaim(devaim = createFakeDevaim()) {
   const target = document.createElement('div');
   document.body.appendChild(target);

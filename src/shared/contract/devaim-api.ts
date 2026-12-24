@@ -88,6 +88,7 @@ export interface InvokeApi {
 
   readDevaimFile(projectId: string, fileName: string): Promise<string | null>;
   writeDevaimFile(projectId: string, fileName: string, content: string): Promise<void>;
+  createInvestigationImage(projectId: string, image: ReportImageUpload): Promise<string>;
 
   listChanges(projectId: string, worktreePath?: string): Promise<ChangedFile[]>;
   fetchDiff(projectId: string, file: ChangedFile, worktreePath?: string): Promise<string>;
@@ -231,6 +232,7 @@ const INVOKE_METHOD_SET: Record<keyof InvokeApi, true> = {
   createFunctionalReviewImage: true,
   readDevaimFile: true,
   writeDevaimFile: true,
+  createInvestigationImage: true,
   listChanges: true,
   fetchDiff: true,
   fetchGitTree: true,

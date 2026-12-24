@@ -1,7 +1,27 @@
 import assert from 'node:assert/strict';
 import { describe } from 'node:test';
 import { itParam } from '#test-support/it-param.ts';
-import { resolveLocalImagePath } from './local-media.ts';
+import { resolveLocalImagePath, resolveLocalImageUrl } from './local-media.ts';
+
+describe('resolveLocalImageUrl', () => {
+  itParam(
+    'gives ${value.expectedUrl} for ${value.reference}: ${value.reason}',
+    [
+      {
+        reference: 'shots/row limit.png#top',
+        expectedUrl: 'file:///work/a%20b/.devaim/shots/row%20limit.png',
+        reason: 'a file of the folder',
+      },
+      { reference: 'https://example.com/a.png?v=2', expectedUrl: 'https://example.com/a.png?v=2', reason: 'an image of the web' },
+      { reference: 'data:image/png;base64,AAAA', expectedUrl: 'data:image/png;base64,AAAA', reason: 'an image in the document' },
+      { reference: '../secret.png', expectedUrl: null, reason: 'a file out of the folder' },
+      { reference: 'blob:file:///1234', expectedUrl: null, reason: 'an image that the window no longer holds' },
+    ],
+    ({ reference, expectedUrl }) => {
+      assert.equal(resolveLocalImageUrl('/work/a b/.devaim/', reference), expectedUrl);
+    },
+  );
+});
 
 describe('resolveLocalImagePath', () => {
   itParam(

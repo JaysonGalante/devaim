@@ -49,6 +49,7 @@ import { fetchAssignedIssues } from '#main/issues/application/fetch-issue.ts';
 import { createMemory, deleteMemory, listMemories, readMemory, writeMemory } from '#main/memories/application/manage-memories.ts';
 import { applyImport, scanImport } from '#main/migration/application/import-settings.ts';
 import { deleteNotifications, listNotifications, markNotificationsRead } from '#main/notifications/application/manage-notifications.ts';
+import { createInvestigationImage } from '#main/projects/application/create-document-image.ts';
 import { createFolder, deleteFolder, listFolders, updateFolder } from '#main/projects/application/manage-folders.ts';
 import {
   buildTitlePreview,
@@ -195,6 +196,7 @@ export function buildInvokeHandlers(dependencies: Dependencies): InvokeHandlers 
       assertEditableByUser(fileName);
       devaimFiles.write(fetchProject(projectId), fileName, content);
     },
+    createInvestigationImage: (projectId, image) => createInvestigationImage(dependencies, projectId, image),
 
     listChanges: (projectId, worktreePath) => {
       const resolved = resolveAllowedWorktreePath(fetchProject(projectId), worktreePath);

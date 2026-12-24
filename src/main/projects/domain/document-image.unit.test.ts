@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { itParam } from '#test-support/it-param.ts';
-import { buildReportImageName, buildReportImagePath, isImageContent } from './report-image-name.ts';
+import { buildImageName, isImageContent, numberImageName } from './document-image.ts';
 
-describe('buildReportImageName', () => {
+describe('buildImageName', () => {
   itParam(
     'names ${value.fileName} ${value.expectedName}',
     [
@@ -14,30 +14,30 @@ describe('buildReportImageName', () => {
       { fileName: '日本.webp', expectedName: 'image.webp' },
     ],
     ({ fileName, expectedName }) => {
-      const imageName = buildReportImageName(fileName);
+      const imageName = buildImageName(fileName);
 
       assert.equal(imageName, expectedName);
     },
   );
 
   itParam('refuses ${value}, which is not an image', ['notes.md', 'diagram.svg', 'archive.png.zip', 'png'], (fileName) => {
-    const imageName = buildReportImageName(fileName);
+    const imageName = buildImageName(fileName);
 
     assert.equal(imageName, null);
   });
 });
 
-describe('buildReportImagePath', () => {
+describe('numberImageName', () => {
   itParam(
-    'files copy ${value.copyNumber} of new-button.png as ${value.expectedPath}',
+    'names copy ${value.copyNumber} of new-button.png ${value.expectedName}',
     [
-      { copyNumber: 1, expectedPath: 'functional-review/new-button.png' },
-      { copyNumber: 2, expectedPath: 'functional-review/new-button-2.png' },
+      { copyNumber: 1, expectedName: 'new-button.png' },
+      { copyNumber: 2, expectedName: 'new-button-2.png' },
     ],
-    ({ copyNumber, expectedPath }) => {
-      const imagePath = buildReportImagePath('new-button.png', copyNumber);
+    ({ copyNumber, expectedName }) => {
+      const imageName = numberImageName('new-button.png', copyNumber);
 
-      assert.equal(imagePath, expectedPath);
+      assert.equal(imageName, expectedName);
     },
   );
 });
