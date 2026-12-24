@@ -68,7 +68,6 @@ export function buildButton(
     disabled = false,
     title,
     ariaLabel,
-    focusKey,
     type = 'button',
   }: {
     variant?: 'default' | 'primary' | 'quiet' | 'danger-quiet';
@@ -76,12 +75,11 @@ export function buildButton(
     disabled?: boolean;
     title?: Text | string | null;
     ariaLabel?: Text | string;
-    focusKey?: string;
     type?: 'button' | 'submit';
   } = {},
 ): HTMLButtonElement {
   const classes = ['button', variant !== 'default' && `button-${variant}`, size === 'small' && 'button-small'].filter(Boolean).join(' ');
-  return h('button', { class: classes, type, disabled, title, 'aria-label': ariaLabel, 'data-focus-key': focusKey, onClick }, label);
+  return h('button', { class: classes, type, disabled, title, 'aria-label': ariaLabel, onClick }, label);
 }
 
 export function buildPill(label: Child, tone?: Tone): HTMLSpanElement {

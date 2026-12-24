@@ -132,7 +132,7 @@ export const scenario: ReviewScenario = {
       async run({ devaim, capture }) {
         await findDetailsButton(devaim, PLAIN_FIX.title).click();
         const dialog = devaim.page.getByRole('dialog', { name: PLAIN_FIX.title });
-        const texts = (await dialog.locator('p').allTextContents()).join(' | ');
+        const texts = (await dialog.locator('p:visible').allTextContents()).join(' | ');
         if (texts !== `${PLAIN_FIX.summary} | The agent gave no details for this fix.`) throw new Error(`The dialog says ${texts}.`);
         await capture('3-fix-without-details', dialog);
       },
@@ -185,14 +185,18 @@ export const scenario: ReviewScenario = {
     {
       name: 'A fix that the agent removed meanwhile is not sent',
       steps:
-        'Open **Details** of the first fix. The agent rewrites the status file without it. Click **Implement this fix** in the dialog. Then the agent writes both fixes again.',
-      expected: 'Nothing is sent and the chosen fix stays the same. The fixes card says "The agent removed this fix. Pick another one."',
+        'Open **Details** of the first fix. The agent rewrites the status file without it. Close the dialog. Then the agent writes both fixes again.',
+      expected:
+        'The dialog says "The agent removed this fix. Pick another one.", and **Implement this fix** is not available. The chosen fix stays the same.',
       async run({ devaim, capture }) {
         await openDetailedFixDialog(devaim);
         writeInvestigationStatus(devaim, { status: 'investigating', confidence: 90, fixes: [PLAIN_FIX] });
         await findDetailsButton(devaim, DETAILED_FIX.title).waitFor({ state: 'detached' });
-        await devaim.page.getByRole('dialog', { name: DETAILED_FIX.title }).getByRole('button', { name: 'Implement this fix' }).click();
-        await devaim.page.getByRole('alert').filter({ hasText: 'The agent removed this fix. Pick another one.' }).waitFor();
+        const dialog = devaim.page.getByRole('dialog', { name: DETAILED_FIX.title });
+        await dialog.getByRole('alert').getByText('The agent removed this fix. Pick another one.').waitFor();
+        if (await dialog.getByRole('button', { name: 'Implement this fix' }).isEnabled()) throw new Error('The removed fix can be sent.');
+        await capture('6-removed-fix', dialog);
+        await closeDialog(devaim);
         const chosenFixId = devaim.fetchProject(BUG_ISSUE.number).chosenFixId;
         const sentCount = await devaim.page
           .locator('.xterm-rows')
@@ -200,7 +204,6 @@ export const scenario: ReviewScenario = {
           .count();
         if (chosenFixId !== PLAIN_FIX.id) throw new Error(`The chosen fix became ${chosenFixId}.`);
         if (sentCount > 0) throw new Error('The removed fix was sent to the agent.');
-        await capture('6-removed-fix', devaim.page.locator('.card', { has: devaim.page.locator('.fix-list') }));
         writeInvestigationStatus(devaim, { status: 'investigating', confidence: 90, fixes: [DETAILED_FIX, PLAIN_FIX] });
         await findDetailsButton(devaim, DETAILED_FIX.title).waitFor();
       },

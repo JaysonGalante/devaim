@@ -5,7 +5,6 @@ import { isSame, markForNextShow, markStale, runChange, watchData, write } from 
 import type { TerminalGateway } from '#renderer/terminals/index.ts';
 import type {
   ClaudeSubscriptionSetup,
-  ConnectorSummary,
   McpServerDraft,
   McpServerDraftProblem,
   ModelList,
@@ -127,10 +126,6 @@ export async function readModels({ queryClient, agents }: AgentData): Promise<Mo
 
 export async function refreshModels({ queryClient, agents }: AgentData): Promise<ModelList> {
   return write(queryClient, modelsQuery(agents).queryKey, await agents.listModels(true));
-}
-
-export async function readProjectConnectors({ queryClient, agents }: AgentData, projectId: string): Promise<ConnectorSummary[]> {
-  return write(queryClient, projectConnectorsQuery(agents, projectId).queryKey, await agents.listConnectors(projectId));
 }
 
 // The history lists the OpenCode sessions, which a change of another context can create, such as starting an agent.
@@ -397,15 +392,15 @@ function findSettingsDependents(previous: Settings, next: Settings): QueryKey[] 
   return [...new Map(keys.map((key) => [hashKey(key), key])).values()];
 }
 
-// The connectors of a project come from its worktree, its repository and the connectors it turned off; its reviews
-// from the skills of its worktree (the core skills mark them with markReviewsStale()).
+// The connectors of a project come from its worktree and its repository. The project itself says which ones are off, so
+// OpenCode does not list them all again when the user turns one off (useProjectConnectors()). The reviews come from the
+// skills of its worktree (the core skills mark them with markReviewsStale()).
 function findProjectsDependents(previous: Project[], next: Project[]): QueryKey[] {
   return next.flatMap((project) => {
     const before = previous.find((candidate) => candidate.id === project.id);
     if (!before) return [];
     const hasMoved = before.worktreePath !== project.worktreePath;
-    const hasConnectorsChanged =
-      hasMoved || before.repositoryId !== project.repositoryId || !isSame(before.disabledConnectors, project.disabledConnectors);
+    const hasConnectorsChanged = hasMoved || before.repositoryId !== project.repositoryId;
     return [...(hasConnectorsChanged ? [buildProjectConnectorsKey(project.id)] : []), ...(hasMoved ? [buildReviewsKey(project.id)] : [])];
   });
 }

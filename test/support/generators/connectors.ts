@@ -1,5 +1,19 @@
-import type { McpServerSummary, RecommendedConnectorSummary } from '#shared/contract';
+import type { ConnectorSummary, McpServerSummary, RecommendedConnectorSummary } from '#shared/contract';
 import { generateNumber } from './sequence.ts';
+
+// A command-line tool that the agent of a project can use, on.
+export function generateConnector(overrides: Partial<ConnectorSummary> = {}): ConnectorSummary {
+  const number = generateNumber();
+  return {
+    id: `cli:tool-${number}`,
+    kind: 'cli',
+    name: `Tool ${number}`,
+    origin: 'domain.connectors.fromCommandLine',
+    description: 'domain.connectors.gh.description',
+    enabled: true,
+    ...overrides,
+  };
+}
 
 // A remote MCP server of the global OpenCode config, on, that devaim can edit and the user can sign in to.
 export function generateMcpServer(overrides: Partial<McpServerSummary> = {}): McpServerSummary {
