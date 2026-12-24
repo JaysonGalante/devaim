@@ -15,21 +15,26 @@ export interface SharedOpencodeServer {
   stop(): Promise<void>;
 }
 
-export function createSharedOpencodeServer(session: Promise<OpencodeServerSession>): SharedOpencodeServer {
+export function createSharedOpencodeServer(
+  session: Promise<OpencodeServerSession>,
+  { idleMs, onIdle }: { idleMs: number; onIdle(): void },
+): SharedOpencodeServer {
   const ended = session.then(
     ({ exited }) => exited,
     () => {},
   );
   let leaseCount = 0;
   let isRetired = false;
+  let idleTimer: NodeJS.Timeout | undefined;
 
   const stop = () =>
     session.then(
       (started) => started.close(),
       () => {},
     );
-  const stopWhenUnused = () => {
-    if (isRetired && leaseCount === 0) void stop();
+  const handleLastRelease = () => {
+    if (isRetired) void stop();
+    else idleTimer = setTimeout(onIdle, idleMs).unref();
   };
   const createRelease = () => {
     let isReleased = false;
@@ -37,7 +42,7 @@ export function createSharedOpencodeServer(session: Promise<OpencodeServerSessio
       if (isReleased) return;
       isReleased = true;
       leaseCount -= 1;
-      stopWhenUnused();
+      if (leaseCount === 0) handleLastRelease();
     };
   };
 
@@ -46,14 +51,16 @@ export function createSharedOpencodeServer(session: Promise<OpencodeServerSessio
     stop,
 
     async lease() {
+      clearTimeout(idleTimer);
       leaseCount += 1;
       const { api } = await session;
       return { api, release: createRelease() };
     },
 
     retire() {
+      clearTimeout(idleTimer);
       isRetired = true;
-      stopWhenUnused();
+      if (leaseCount === 0) void stop();
     },
   };
 }

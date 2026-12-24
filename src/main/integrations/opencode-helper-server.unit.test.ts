@@ -6,6 +6,7 @@ import { createOpencodeHelperServer } from './opencode-helper-server.ts';
 import { type OpencodeServerApi, OpencodeTimeoutError } from './opencode-server.ts';
 
 const DENY_MCP = { action: 'mcp.use', resource: '*', effect: 'deny' };
+const TEN_MINUTES_MS = 10 * 60_000;
 const OLLAMA_CONFIG = JSON.stringify({ providers: { ollama: {} } });
 
 interface StartedServer {
@@ -250,6 +251,40 @@ describe('createOpencodeHelperServer', () => {
     const serverNumber = await helper.use(readServerNumber);
 
     assert.deepEqual({ serverNumber, states: listStates() }, { serverNumber: 2, states: ['ended', 'running'] });
+  });
+
+  it('ends the server after 10 minutes without a call, and starts another one at the next call', async (context: TestContext) => {
+    context.mock.timers.enable({ apis: ['setTimeout'] });
+    const { helper, listStates } = setUpHelper();
+    await helper.use(readServerNumber);
+    context.mock.timers.tick(TEN_MINUTES_MS - 1);
+    await helper.use(readServerNumber);
+    context.mock.timers.tick(TEN_MINUTES_MS - 1);
+    await setImmediate();
+    const statesBefore = listStates();
+    context.mock.timers.tick(1);
+    await setImmediate();
+    const statesAfter = listStates();
+
+    const serverNumber = await helper.use(readServerNumber);
+
+    assert.deepEqual({ statesBefore, statesAfter, serverNumber }, { statesBefore: ['running'], statesAfter: ['ended'], serverNumber: 2 });
+  });
+
+  it('keeps the server for a sign-in that lasts longer than 10 minutes', async (context: TestContext) => {
+    context.mock.timers.enable({ apis: ['setTimeout'] });
+    const { helper, listStates } = setUpHelper();
+    const signIn = await helper.lease();
+    await helper.use(readServerNumber);
+    context.mock.timers.tick(TEN_MINUTES_MS);
+    await setImmediate();
+    const statesDuringSignIn = listStates();
+
+    signIn.release();
+    context.mock.timers.tick(TEN_MINUTES_MS);
+    await setImmediate();
+
+    assert.deepEqual({ statesDuringSignIn, states: listStates() }, { statesDuringSignIn: ['running'], states: ['ended'] });
   });
 
   it('ends every server on close, even during their calls, and refuses the next calls', async () => {

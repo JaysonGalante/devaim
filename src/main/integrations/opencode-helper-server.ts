@@ -3,6 +3,8 @@ import { waitAtMost } from '#main/shared/infrastructure/wait-at-most.ts';
 import { type OpencodeServerApi, type OpencodeServerSession, OpencodeTimeoutError } from './opencode-server.ts';
 import { type SharedOpencodeServer, createSharedOpencodeServer } from './shared-opencode-server.ts';
 
+// The helper takes about 300 MB, and starts again in less than half a second.
+const IDLE_STOP_MS = 10 * 60_000;
 // A little more than the time that a server gets to end by itself before devaim kills it.
 const CLOSE_TIMEOUT_MS = 4_000;
 
@@ -12,8 +14,9 @@ export interface OpencodeHelperLease {
 }
 
 // The one OpenCode server that devaim keeps for its own calls: it only reads and prepares, and never runs a prompt or a
-// tool. devaim never reloads it, as OpenCode then forgets the sign-ins that wait for the browser: it replaces it. The
-// next call starts a new server, and the old one ends after its last call.
+// tool. It ends after a while without a call, and the next call starts it again. devaim never reloads it, as OpenCode
+// then forgets the sign-ins that wait for the browser: it replaces it. The next call starts a new server, and the old one
+// ends after its last call.
 export interface OpencodeHelperServer {
   // Runs a call on the helper. A call that needs a config of OpenCode gives it, and the others take the last one given.
   use<Result>(call: (api: OpencodeServerApi) => Promise<Result>, configContent?: string): Promise<Result>;
@@ -41,7 +44,7 @@ export function createOpencodeHelperServer({
   };
 
   const startServer = (launchEnvironment: Record<string, string>): SharedOpencodeServer => {
-    const server = createSharedOpencodeServer(start(launchEnvironment));
+    const server = createSharedOpencodeServer(start(launchEnvironment), { idleMs: IDLE_STOP_MS, onIdle: () => retire(server) });
     servers.add(server);
     void server.ended.then(() => {
       retire(server);
