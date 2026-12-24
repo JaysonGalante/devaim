@@ -22,7 +22,8 @@ export interface OpencodeHelperServer {
   use<Result>(call: (api: OpencodeServerApi) => Promise<Result>, configContent?: string): Promise<Result>;
   // Keeps the helper for several calls that need the same server, such as a sign-in in the browser, until its release.
   lease(): Promise<OpencodeHelperLease>;
-  replace(): void;
+  // The reason is for the log.
+  replace(reason: string): void;
   close(): Promise<void>;
 }
 
@@ -36,18 +37,24 @@ export function createOpencodeHelperServer({
   const servers = new Set<SharedOpencodeServer>();
   let current: { server: SharedOpencodeServer; launchKey: string } | null = null;
   let lastConfigContent = '{}';
+  let startReason = 'first call';
   let isClosed = false;
 
-  const retire = (server: SharedOpencodeServer) => {
-    if (current?.server === server) current = null;
+  const retire = (server: SharedOpencodeServer, reason: string) => {
+    if (current?.server === server) {
+      current = null;
+      startReason = reason;
+    }
     server.retire();
   };
 
   const startServer = (launchEnvironment: Record<string, string>): SharedOpencodeServer => {
-    const server = createSharedOpencodeServer(start(launchEnvironment), { idleMs: IDLE_STOP_MS, onIdle: () => retire(server) });
+    const session = start(launchEnvironment);
+    logStart(session, startReason);
+    const server = createSharedOpencodeServer(session, { idleMs: IDLE_STOP_MS, onIdle: () => retire(server, 'after an idle stop') });
     servers.add(server);
     void server.ended.then(() => {
-      retire(server);
+      retire(server, 'the last one ended');
       servers.delete(server);
     });
     return server;
@@ -58,7 +65,7 @@ export function createOpencodeHelperServer({
     lastConfigContent = configContent;
     const launchEnvironment = { ...environment(), OPENCODE_CONFIG_CONTENT: buildHelperConfigContent(configContent) };
     const launchKey = JSON.stringify(launchEnvironment);
-    if (current && current.launchKey !== launchKey) retire(current.server);
+    if (current && current.launchKey !== launchKey) retire(current.server, 'new environment or config');
     current ??= { server: startServer(launchEnvironment), launchKey };
     return current.server;
   };
@@ -73,7 +80,7 @@ export function createOpencodeHelperServer({
           return await call(api);
         } catch (error) {
           // One server that hangs would otherwise fail every later call, until devaim restarts.
-          if (error instanceof OpencodeTimeoutError) retire(server);
+          if (error instanceof OpencodeTimeoutError) retire(server, 'no answer in time');
           throw error;
         }
       },
@@ -92,8 +99,8 @@ export function createOpencodeHelperServer({
 
     lease: () => lease(),
 
-    replace() {
-      if (current) retire(current.server);
+    replace(reason) {
+      if (current) retire(current.server, reason);
     },
 
     async close() {
@@ -101,4 +108,12 @@ export function createOpencodeHelperServer({
       await waitAtMost(Promise.all([...servers].map((server) => server.stop())), CLOSE_TIMEOUT_MS);
     },
   };
+}
+
+function logStart(session: Promise<OpencodeServerSession>, reason: string): void {
+  const startedAt = performance.now();
+  session.then(
+    () => console.debug(`OpenCode helper server: started in ${Math.round(performance.now() - startedAt)} ms (${reason})`),
+    () => {},
+  );
 }

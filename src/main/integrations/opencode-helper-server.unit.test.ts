@@ -95,7 +95,7 @@ describe('createOpencodeHelperServer', () => {
     const { helper, servers } = setUpHelper();
     await helper.use(readServerNumber, OLLAMA_CONFIG);
     const sameServer = await helper.use(readServerNumber);
-    helper.replace();
+    helper.replace('test');
 
     await helper.use(readServerNumber);
 
@@ -125,7 +125,7 @@ describe('createOpencodeHelperServer', () => {
     const [firstCall, secondCall] = [createLongCall(), createLongCall()];
     const calls = [helper.use(firstCall.run), helper.use(secondCall.run)];
     await setImmediate();
-    helper.replace();
+    helper.replace('test');
     const newCall = await helper.use(readServerNumber);
     firstCall.end();
     await calls[0];
@@ -142,7 +142,7 @@ describe('createOpencodeHelperServer', () => {
   it('keeps a replaced server for a sign-in until its release, counted once', async () => {
     const { helper, listStates } = setUpHelper();
     const [firstLease, secondLease] = [await helper.lease(), await helper.lease()];
-    helper.replace();
+    helper.replace('test');
     const server = await secondLease.run(readServerNumber);
     firstLease.release();
     firstLease.release();
@@ -165,7 +165,7 @@ describe('createOpencodeHelperServer', () => {
       await setImmediate();
       return listStates();
     });
-    helper.replace();
+    helper.replace('test');
 
     start.resolve();
 
@@ -175,7 +175,7 @@ describe('createOpencodeHelperServer', () => {
   it('starts nothing when it replaces a server that never started', () => {
     const { helper, listStates } = setUpHelper();
 
-    helper.replace();
+    helper.replace('test');
 
     assert.deepEqual(listStates(), []);
   });
@@ -184,7 +184,7 @@ describe('createOpencodeHelperServer', () => {
     const { helper, listStates } = setUpHelper();
     await assert.rejects(() => helper.use(() => Promise.reject(new Error('OpenCode answered 500'))), { message: 'OpenCode answered 500' });
 
-    helper.replace();
+    helper.replace('test');
     await setImmediate();
 
     assert.deepEqual(listStates(), ['ended']);
@@ -243,7 +243,7 @@ describe('createOpencodeHelperServer', () => {
     const lateCall = Promise.withResolvers<never>();
     const oldCall = helper.use(() => lateCall.promise);
     await setImmediate();
-    helper.replace();
+    helper.replace('test');
     await helper.use(readServerNumber);
     lateCall.reject(new OpencodeTimeoutError('OpenCode did not answer'));
     await assert.rejects(oldCall);
@@ -287,10 +287,39 @@ describe('createOpencodeHelperServer', () => {
     assert.deepEqual({ statesDuringSignIn, states: listStates() }, { statesDuringSignIn: ['running'], states: ['ended'] });
   });
 
+  it('logs each start with its reason, and never a key or a config', async (context: TestContext) => {
+    context.mock.timers.enable({ apis: ['setTimeout'] });
+    const debug = context.mock.method(console, 'debug', () => {});
+    const { helper, variables, servers } = setUpHelper();
+    await helper.use(readServerNumber);
+    variables.OPENAI_API_KEY = 'sk-secret';
+    await helper.use(readServerNumber);
+    helper.replace('refresh of the models');
+    await helper.use(readServerNumber);
+    servers.at(-1)?.end();
+    await setImmediate();
+    await helper.use(readServerNumber);
+    await assert.rejects(() => helper.use(() => Promise.reject(new OpencodeTimeoutError('OpenCode did not answer'))));
+    await helper.use(readServerNumber);
+    context.mock.timers.tick(TEN_MINUTES_MS);
+
+    await helper.use(readServerNumber);
+
+    const lines = debug.mock.calls.map(({ arguments: args }) => args.join(' ').replace(/\d+ ms/, 'N ms'));
+    assert.deepEqual(lines, [
+      'OpenCode helper server: started in N ms (first call)',
+      'OpenCode helper server: started in N ms (new environment or config)',
+      'OpenCode helper server: started in N ms (refresh of the models)',
+      'OpenCode helper server: started in N ms (the last one ended)',
+      'OpenCode helper server: started in N ms (no answer in time)',
+      'OpenCode helper server: started in N ms (after an idle stop)',
+    ]);
+  });
+
   it('ends every server on close, even during their calls, and refuses the next calls', async () => {
     const { helper, listStates } = setUpHelper();
     await helper.lease();
-    helper.replace();
+    helper.replace('test');
     await helper.lease();
 
     await helper.close();
