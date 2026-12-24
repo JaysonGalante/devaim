@@ -284,6 +284,25 @@ describe('functional review report', () => {
     assert.equal(await viewer.getByRole('textbox').count(), 1);
   });
 
+  it('says that there is no report yet, then shows it as soon as the agent writes it', async () => {
+    const devaim = await launchDevaim();
+    after(() => devaim.close());
+    await createFeatureProject(devaim);
+    await openFunctionalReviewReport(devaim);
+    const viewer = findReviewViewer(devaim);
+    await viewer.getByText('No report yet. Run the review first.', { exact: true }).waitFor();
+    const areAvailableAtFirst = await Promise.all(
+      ['Edit', 'Publish on the issue'].map((name) => viewer.getByRole('button', { name, exact: true }).isEnabled()),
+    );
+
+    writeReport(devaim, FEATURE_ISSUE.title);
+
+    await viewer.getByRole('heading', { name: 'Functional review of #103', level: 1 }).waitFor();
+    assert.deepEqual(areAvailableAtFirst, [false, false]);
+    await viewer.getByRole('button', { name: 'Edit', exact: true }).click({ trial: true });
+    await viewer.getByRole('button', { name: 'Publish on the issue' }).click({ trial: true });
+  });
+
   it('offers no Publish for a project made from a Trello card', async () => {
     const devaim = await launchDevaim();
     after(() => devaim.close());
@@ -300,9 +319,13 @@ describe('functional review report', () => {
 });
 
 async function createFeatureProjectWithReport(devaim: DevaimSession): Promise<void> {
+  await createFeatureProject(devaim);
+  writeReport(devaim, FEATURE_ISSUE.title);
+}
+
+async function createFeatureProject(devaim: DevaimSession): Promise<void> {
   await startNewProject(devaim);
   await createProjectFromAssignedIssue(devaim, { issueTitle: FEATURE_ISSUE.title, typeLabel: 'domain.projectTypes.feature.label' });
-  writeReport(devaim, FEATURE_ISSUE.title);
 }
 
 async function createFeatureProjectFromTrelloCard(devaim: DevaimSession): Promise<void> {

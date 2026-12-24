@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, describe, it } from 'node:test';
 import { type DevaimSession, launchDevaim } from './support/launch-devaim.ts';
+import { countMainProcessCalls } from './support/main-process-calls.ts';
 import { createProjectFromAssignedIssue, startNewProject } from './support/project-steps.ts';
 import { addCoreSkillInSettings, openSettingsSection } from './support/settings-steps.ts';
 
@@ -58,6 +59,32 @@ describe('reviews', () => {
       .getByRole('region', { name: 'Review output' })
       .evaluate((viewer) => viewer.contains(document.activeElement));
     assert.equal(isInSession, true);
+  });
+
+  it('keeps the session of a review running while its report shows', async () => {
+    const devaim = await launchDevaim();
+    after(() => devaim.close());
+    await createFeatureProjectWithSixReviews(devaim);
+    await openReviewTab(devaim);
+    const firstReview = devaim.page
+      .getByRole('region', { name: /^Reviews/ })
+      .getByRole('article')
+      .first();
+    const session = devaim.page.getByRole('region', { name: 'Review output' }).getByRole('region', { name: 'Terminal output' });
+    await firstReview.getByRole('button', { name: 'Run', exact: true }).click();
+    await firstReview.getByText('Running', { exact: true }).waitFor();
+    await session.getByText(/\S/).filter({ visible: true }).first().waitFor();
+    const countStops = await countMainProcessCalls(devaim.app, 'stopTerminal');
+
+    await firstReview.getByRole('button', { name: 'Report', exact: true }).click();
+    await session.waitFor({ state: 'detached' });
+    await firstReview.getByRole('button', { name: 'Session', exact: true }).click();
+
+    await session.getByText(/\S/).filter({ visible: true }).first().waitFor();
+    assert.deepEqual(
+      { stops: await countStops(), isRunning: await firstReview.getByText('Running', { exact: true }).isVisible() },
+      { stops: 0, isRunning: true },
+    );
   });
 });
 
