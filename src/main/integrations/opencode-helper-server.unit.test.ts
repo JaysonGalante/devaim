@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { type TestContext, describe, it } from 'node:test';
 import { setImmediate } from 'node:timers/promises';
+import { buildHelperConfigContent } from '#main/agents/domain/helper-config.ts';
 import { itParam } from '#test-support/it-param.ts';
 import { createOpencodeHelperServer } from './opencode-helper-server.ts';
 import { type OpencodeServerApi, OpencodeTimeoutError } from './opencode-server.ts';
 
-const DENY_MCP = { action: 'mcp.use', resource: '*', effect: 'deny' };
 const TEN_MINUTES_MS = 10 * 60_000;
 const OLLAMA_CONFIG = JSON.stringify({ providers: { ollama: {} } });
 
@@ -83,11 +83,8 @@ describe('createOpencodeHelperServer', () => {
     await helper.use(readServerNumber, OLLAMA_CONFIG);
 
     assert.deepEqual(
-      servers.map(({ environment: { OPENCODE_CONFIG_CONTENT, ...environment } }) => ({
-        environment,
-        config: JSON.parse(OPENCODE_CONFIG_CONTENT ?? '') as unknown,
-      })),
-      [{ environment: { OPENAI_API_KEY: 'first' }, config: { providers: { ollama: {} }, policies: [DENY_MCP] } }],
+      servers.map(({ environment }) => environment),
+      [{ OPENAI_API_KEY: 'first', OPENCODE_CONFIG_CONTENT: buildHelperConfigContent(OLLAMA_CONFIG) }],
     );
   });
 
