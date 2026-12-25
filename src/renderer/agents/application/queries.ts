@@ -130,7 +130,7 @@ export async function refreshModels({ queryClient, agents }: AgentData): Promise
 
 // The history lists the OpenCode sessions, which a change of another context can create, such as starting an agent.
 // The History reads them each time it is shown, on Refresh and after a deletion. This marks them stale without reading
-// them, so the change waits for no `opencode session list`, even while the History stays mounted, hidden.
+// them, so the change waits for no read of the sessions, even while the History stays mounted, hidden.
 export async function markSessionHistoryStale(queryClient: QueryClient): Promise<void> {
   await markForNextShow(queryClient, [SESSIONS_KEY]);
 }
