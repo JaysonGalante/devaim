@@ -78,7 +78,7 @@ async function launchTogether({ opencode, startAgentServer }: OpencodeHome, proj
     agentInstructions: { write: () => null },
     memoryFiles: { indexPath: () => path.join(directory, 'MEMORY.md') },
     system: createTestSystem({ isCommandInstalled: () => false }),
-    agentEventPluginUrl: 'file:///plugins/devaim-agent-events',
+    agentPluginUrls: ['file:///plugins/devaim-agent-events'],
   } as unknown as AgentConfigDependencies;
   const launches = await Promise.all(projects.map((project) => prepareAgentLaunch(dependencies, project, MODELS)));
   const agent = await startAgentServer();

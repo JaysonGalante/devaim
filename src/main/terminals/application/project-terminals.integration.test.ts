@@ -727,7 +727,7 @@ function setUpTerminals({ bundledSkillNames }: { bundledSkillNames?: string[] } 
     savedModelCatalog: createTestModelCatalogStore(),
     agentInstructions: { write: () => null },
     memoryFiles: { indexPath: () => path.join(directory, 'memories', 'MEMORY.md') },
-    agentEventPluginUrl: 'file:///plugins/devaim-agent-events',
+    agentPluginUrls: ['file:///plugins/devaim-agent-events'],
     terminals: {
       isRunning: (sessionId: string) => runningSessions.has(sessionId),
       attach: () => ({ launchId: 1, replay: '' }),

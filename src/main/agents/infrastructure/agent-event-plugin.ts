@@ -1,15 +1,9 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { DEVAIM_DIR } from '#main/projects/domain/devaim-files.ts';
 import { AGENT_EVENT_FILE, AGENT_LOCATION_FILE } from '../domain/agent-event.ts';
-
-const PLUGIN_ENTRY_FILE = 'index.js';
+import { writeOpencodePlugin } from './opencode-plugin.ts';
 
 export function writeAgentEventPlugin(pluginDirectory: string): string {
-  fs.mkdirSync(pluginDirectory, { recursive: true });
-  fs.writeFileSync(path.join(pluginDirectory, PLUGIN_ENTRY_FILE), buildAgentEventPluginSource());
-  return pathToFileURL(pluginDirectory).href;
+  return writeOpencodePlugin(pluginDirectory, buildAgentEventPluginSource());
 }
 
 function buildAgentEventPluginSource(): string {

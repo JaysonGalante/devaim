@@ -161,7 +161,7 @@ export function createDependencies({
       runningAppImagePath: process.env.APPIMAGE ?? null,
     }),
     installTarget: { platform: process.platform, isAppImage: process.platform === 'linux' && Boolean(process.env.APPIMAGE) },
-    agentEventPluginUrl: writeAgentEventPlugin(userDataPath('opencode-plugins', 'devaim-agent-events')),
+    agentPluginUrls: [writeAgentEventPlugin(userDataPath('opencode-plugins', 'devaim-agent-events'))],
     projects,
     folders: createJsonCollection<ProjectFolder>({
       filePath: () => userDataPath('folders.json'),
