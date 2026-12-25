@@ -13,7 +13,6 @@ import { type ProjectWorkspace, createProjectWorkspace } from '#renderer/project
 import * as projectData from '#renderer/projects/index.ts';
 import { ScheduledTasksView } from '#renderer/scheduling/index.ts';
 import { settingsQuery } from '#renderer/settings/index.ts';
-import { startDevaimFileFeed } from '#renderer/shared/devaim-file-feed.ts';
 import { buildButton, h } from '#renderer/shared/dom.ts';
 import { createIslandView } from '#renderer/shared/island-view.ts';
 import { readStoredValue, storeValue } from '#renderer/shared/local-preferences.ts';
@@ -73,7 +72,6 @@ export async function startApp(root: HTMLElement): Promise<void> {
   const deletingFolderIds = new Set<string>();
 
   root.append(sidebar.element, workspaceHost);
-  startDevaimFileFeed();
   fetchModels().catch(() => {});
   data.projects.onProjectUpdated(handleProjectUpdated);
   select(findInitialSelection());

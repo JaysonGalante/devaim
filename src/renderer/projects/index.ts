@@ -2,7 +2,8 @@ export { PROJECT_GATEWAY, type ProjectGateway } from './application/ports.ts';
 export type { StoreImage } from './application/use-added-images.ts';
 export { useAgentStatus } from './application/use-agent-status.ts';
 export { useHasUnsavedText } from './application/use-document-editor.ts';
-export { useDocument } from './application/use-document.ts';
+export { useDocumentMode } from './application/use-document-mode.ts';
+export { useDocument, useDocumentImages } from './application/use-document.ts';
 export { useProject } from './application/use-project.ts';
 export {
   type ProjectData,
@@ -18,12 +19,10 @@ export {
   moveProject,
   projectTypesQuery,
   projectsQuery,
-  readDevaimFile,
   removeTrackedBranch,
   updateFolder,
   updateProject,
   wasProjectDeleted,
-  writeDevaimFile,
 } from './application/queries.ts';
 export { default as AgentStatusMessages } from './ui/AgentStatusMessages.vue';
 export { default as DecisionsView } from './ui/DecisionsView.vue';

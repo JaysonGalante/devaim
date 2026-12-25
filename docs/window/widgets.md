@@ -24,7 +24,7 @@ import { marked } from 'marked';
 
 ## Components
 
-A screen shows a terminal or Markdown with the components of `src/renderer/shared/widgets/index.ts`, the only Vue code that touches xterm, Milkdown, marked and DOMPurify; the legacy panels share their setup until their screens move. Each creates its widget when it mounts and disposes of it when it unmounts. A screen calls what a widget exposes through a template ref typed with its handle, such as `useTemplateRef<TerminalViewHandle>('terminal')`.
+A screen shows a terminal or Markdown with the components of `src/renderer/shared/widgets/index.ts`, the only Vue code that touches xterm, Milkdown, marked and DOMPurify; the old terminals share their setup until they move. Each creates its widget when it mounts and disposes of it when it unmounts. A screen calls what a widget exposes through a template ref typed with its handle, such as `useTemplateRef<TerminalViewHandle>('terminal')`.
 
 | Need                                                                 | Component                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -35,7 +35,7 @@ A screen shows a terminal or Markdown with the components of `src/renderer/share
 ## The place in a document
 
 - `MarkdownView` and `MarkdownEditor` give the place at the top of the page with `readPlace()`, and go to one with `showPlace()`. The handle of both is `MarkdownPlaceHandle`.
-- A place is the rank of a block, and how far into it. So a screen that switches from one widget to the other keeps the place of the user, as the report of the functional review does.
+- A place is the rank of a block, and how far into it. So a screen that switches from one widget to the other keeps the place of the user. The report of the functional review and the Confluence pages do so, with `useDocumentMode()` of `projects/`.
 - The place is near when one widget draws a block that the other does not, such as an HTML comment.
 
 ## Terminals of a screen

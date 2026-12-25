@@ -18,12 +18,14 @@
 
 ## Confluence pages
 
-1. Paste the URL of the root page of the investigation and click **Link page**. You can also give it when you create the project.
+1. Paste the URL of the root page of the investigation and click **Link page**. You can also give it when you create the project. Until devaim has copied a page, you can link another one.
 2. devaim copies the page and its subpages into `.devaim/confluence/`, so the agent can read them. Click **Sync now** to refresh the copy.
-3. Click a page to read it, then **Edit** to change it. The agent can edit the copied pages too, when you ask it.
+3. Click a page to read it, then **Edit** to change it. The agent can edit the copied pages too, when you ask it. If you both change the same page, devaim asks which version to keep.
 4. A changed page shows **Changed**. Click **Push to Confluence** to publish it. devaim asks you to confirm every push, and never pushes by itself.
 
 If Confluence has a newer version of a page, the page shows **Conflict** and devaim refuses the push. Click **Discard local changes** to get the new version, then apply your changes again.
+
+The editor cannot add images to a page yet. Add them in Confluence.
 
 A push replaces the page with your version. If the page has Confluence elements that devaim cannot copy, such as macros or Jira links, the confirmation tells you that the push removes them.
 

@@ -1,8 +1,8 @@
 import { QueryClient, type QueryKey, useQuery } from '@tanstack/vue-query';
 import { describe, expect, it, vi } from 'vitest';
 import { effectScope } from 'vue';
-import { connectProjects } from '#renderer/projects/application/queries.ts';
-import { devaimFileQuery, projectsQuery, writeDevaimFile } from '#renderer/projects/index.ts';
+import { connectProjects, writeDevaimFile } from '#renderer/projects/application/queries.ts';
+import { devaimFileQuery, projectsQuery } from '#renderer/projects/index.ts';
 import { publicationQuery } from '#renderer/reviews/index.ts';
 import { type ConfluenceTree, INVOKE_METHODS, type InvokeApi, type Project } from '#shared/contract';
 import { type FakeDevaim, createFakeDevaim } from '#test-support/fake-devaim.ts';
@@ -10,18 +10,13 @@ import { generatePageNode } from '#test-support/generators/page-node.ts';
 import { generateProject } from '#test-support/generators/project.ts';
 import {
   type ConfluenceData,
-  confluencePageQuery,
   confluenceTreeQuery,
   connectConfluence,
   discardConfluenceChanges,
   findConfluenceTree,
   pushConfluencePage,
-  readConfluencePage,
-  readConfluenceTree,
   syncConfluence,
 } from './queries.ts';
-
-type Gateway = ConfluenceData['confluence'];
 
 const tree: ConfluenceTree = { syncedAt: '2026-12-18T10:00:00.000Z', root: generatePageNode({ id: '101' }) };
 
@@ -38,9 +33,6 @@ function seedEveryKey(queryClient: QueryClient, devaim: FakeDevaim, sources: { p
   const keys: Record<string, QueryKey> = {
     treeOne: confluenceTreeQuery(devaim, 'project-1').queryKey,
     treeTwo: confluenceTreeQuery(devaim, 'project-2').queryKey,
-    pageOne101: confluencePageQuery(devaim, 'project-1', '101').queryKey,
-    pageOne102: confluencePageQuery(devaim, 'project-1', '102').queryKey,
-    pageTwo101: confluencePageQuery(devaim, 'project-2', '101').queryKey,
     fileOne101: devaimFileQuery(devaim, 'project-1', 'confluence/pages/101.md').queryKey,
     fileOne102: devaimFileQuery(devaim, 'project-1', 'confluence/pages/102.md').queryKey,
     fileOneIssue: devaimFileQuery(devaim, 'project-1', 'issue.md').queryKey,
@@ -81,90 +73,36 @@ function answerLater(answer: unknown) {
     });
 }
 
-const READS = [
-  {
-    read: 'confluenceTreeQuery',
-    method: 'readConfluenceTree',
-    options: (confluence: Gateway) => confluenceTreeQuery(confluence, 'project-1'),
-    run: (data: ConfluenceData) => readConfluenceTree(data, 'project-1'),
-    args: ['project-1'],
-  },
-  {
-    read: 'confluencePageQuery',
-    method: 'readConfluencePage',
-    options: (confluence: Gateway) => confluencePageQuery(confluence, 'project-1', '101'),
-    run: (data: ConfluenceData) => readConfluencePage(data, 'project-1', '101'),
-    args: ['project-1', '101'],
-  },
-] as const;
-
 describe('the copy of the Confluence pages', () => {
-  it.each(READS)('$read reads through $method, with its arguments, each time it is asked for', async ({ method, options, args }) => {
-    const answer = vi.fn().mockResolvedValueOnce({ answer: 'first' }).mockResolvedValueOnce({ answer: 'second' });
-    const { devaim, queryClient } = setUpConfluence({ [method]: answer });
+  it('reads the pages of each project, each time they are asked for', async () => {
+    const readConfluenceTree = vi.fn((projectId: string) => Promise.resolve({ ...tree, syncedAt: projectId }));
+    const { devaim, queryClient } = setUpConfluence({ readConfluenceTree });
+    const read = async (projectId: string) => (await queryClient.query(confluenceTreeQuery(devaim, projectId)))?.syncedAt;
 
-    const read = [await queryClient.query(options(devaim) as never), await queryClient.query(options(devaim) as never)];
+    const answers = [await read('project-1'), await read('project-2'), await read('project-1')];
 
-    expect(read).toEqual([{ answer: 'first' }, { answer: 'second' }]);
-    expect(answer.mock.calls).toEqual([args, args]);
+    expect(answers).toEqual(['project-1', 'project-2', 'project-1']);
+    expect(readConfluenceTree.mock.calls).toEqual([['project-1'], ['project-2'], ['project-1']]);
   });
-
-  it.each(READS)(
-    'is read by the old window for each call, even while an earlier one is still running, and written: $read',
-    async ({ method, options, run, args }) => {
-      const answer = vi.fn().mockResolvedValueOnce({ answer: 'first' }).mockResolvedValueOnce({ answer: 'second' });
-      const { devaim, queryClient, data } = setUpConfluence({ [method]: answer });
-
-      const read = await Promise.all([run(data), run(data)]);
-
-      expect(read).toEqual([{ answer: 'first' }, { answer: 'second' }]);
-      expect(answer.mock.calls).toEqual([args, args]);
-      expect(queryClient.getQueryData(options(devaim).queryKey as QueryKey)).toEqual({ answer: 'second' });
-    },
-  );
 
   it('tells the project of a key of a tree, and of no other key', () => {
     const devaim = createFakeDevaim();
 
     const found = [
       confluenceTreeQuery(devaim, 'project-1').queryKey,
-      confluencePageQuery(devaim, 'project-1', '101').queryKey,
       ['confluence', 'page', 'project-1'],
       ['confluence', 'tree'],
       ['projects', 'tree', 'project-1'],
     ].map(findConfluenceTree);
 
-    expect(found).toEqual([{ projectId: 'project-1' }, null, null, null, null]);
-  });
-
-  it('keeps apart what it reads for each project and each page', async () => {
-    const { devaim, queryClient, data } = setUpConfluence({
-      readConfluenceTree: (projectId) => Promise.resolve({ ...tree, syncedAt: projectId }),
-      readConfluencePage: (projectId, pageId) => Promise.resolve(`${projectId} ${pageId}`),
-    });
-
-    await Promise.all([
-      readConfluenceTree(data, 'project-1'),
-      readConfluenceTree(data, 'project-2'),
-      readConfluencePage(data, 'project-1', '101'),
-      readConfluencePage(data, 'project-1', '102'),
-      readConfluencePage(data, 'project-2', '101'),
-    ]);
-
-    expect([
-      queryClient.getQueryData(confluenceTreeQuery(devaim, 'project-1').queryKey)?.syncedAt,
-      queryClient.getQueryData(confluenceTreeQuery(devaim, 'project-2').queryKey)?.syncedAt,
-      queryClient.getQueryData(confluencePageQuery(devaim, 'project-1', '101').queryKey),
-      queryClient.getQueryData(confluencePageQuery(devaim, 'project-1', '102').queryKey),
-      queryClient.getQueryData(confluencePageQuery(devaim, 'project-2', '101').queryKey),
-    ]).toEqual(['project-1', 'project-2', 'project-1 101', 'project-1 102', 'project-2 101']);
+    expect(found).toEqual([{ projectId: 'project-1' }, null, null, null]);
   });
 });
 
 const sync = (data: ConfluenceData) => syncConfluence(data, 'project-1');
 const push = (data: ConfluenceData) => pushConfluencePage(data, 'project-1', '101');
 const discard = (data: ConfluenceData) => discardConfluenceChanges(data, 'project-1', '101');
-const EVERY_PAGE = ['fileOne101', 'fileOne102', 'pageOne101', 'pageOne102'];
+const EVERY_PAGE = ['fileOne101', 'fileOne102'];
 
 const CHANGES = [
   { change: 'syncConfluence', run: sync, args: ['project-1'], answer: tree, written: [['treeOne', tree]], stale: EVERY_PAGE },
@@ -177,7 +115,7 @@ const CHANGES = [
     args: ['project-1', '101'],
     answer: tree,
     written: [['treeOne', tree]],
-    stale: ['fileOne101', 'pageOne101'],
+    stale: ['fileOne101'],
   },
   { change: 'discardConfluenceChanges', run: discard, args: ['project-1', '101'], answer: null, written: [], stale: [] },
 ] as const;
@@ -186,7 +124,7 @@ const CHANGES = [
 const FAILING_CHANGES = [
   { change: 'syncConfluence', run: sync, stale: [...EVERY_PAGE, 'treeOne'] },
   { change: 'pushConfluencePage', run: push, stale: ['treeOne'] },
-  { change: 'discardConfluenceChanges', run: discard, stale: ['fileOne101', 'pageOne101', 'treeOne'] },
+  { change: 'discardConfluenceChanges', run: discard, stale: ['fileOne101', 'treeOne'] },
 ] as const;
 
 describe('the changes of the copy of the Confluence pages', () => {
@@ -237,13 +175,13 @@ describe('the changes of the copy of the Confluence pages', () => {
     const isPageMarked = change !== 'pushConfluencePage';
     const { devaim, queryClient, data } = setUpConfluence({
       [change]: call,
-      readConfluencePage: read,
+      readDevaimFile: read,
       readConfluenceTree: read,
     });
     const screen = effectScope();
     const shown = screen.run(() =>
       isPageMarked
-        ? useQuery(confluencePageQuery(devaim, 'project-1', '101'), queryClient)
+        ? useQuery(devaimFileQuery(devaim, 'project-1', 'confluence/pages/101.md'), queryClient)
         : useQuery(confluenceTreeQuery(devaim, 'project-1'), queryClient),
     );
     try {
@@ -279,13 +217,13 @@ describe('the copy of the Confluence pages that the projects and the files of th
     {
       change: 'worktree moved',
       after: [{ ...first, worktreePath: '/worktrees/moved' }, second],
-      stale: ['pageOne101', 'pageOne102', 'treeOne'],
+      stale: ['treeOne'],
     },
     { change: 'another page linked', after: [first, { ...second, confluencePageId: '202' }], stale: [] },
     { change: 'issue renamed', after: [{ ...first, issue: { ...first.issue, title: 'Another title' } }, second], stale: [] },
     { change: 'project added', before: [first], after: [second, first], stale: [] },
     { change: 'project deleted', after: [second], stale: [] },
-  ])('marks stale the copy of the pages of the project whose worktree moved, with no call: $change', ({ before, after, stale }) => {
+  ])('marks stale the pages of the project whose worktree moved, with no call: $change', ({ before, after, stale }) => {
     const { devaim, queryClient, keys, disconnect } = setUpWatcher(before);
 
     queryClient.setQueryData(projectsQuery(devaim).queryKey, after);
@@ -299,17 +237,17 @@ describe('the copy of the Confluence pages that the projects and the files of th
     {
       change: 'a page edited',
       file: { projectId: 'project-1', fileName: 'confluence/pages/101.md', content: '# Edited' },
-      stale: ['pageOne101', 'treeOne'],
+      stale: ['treeOne'],
     },
     {
       change: 'a page deleted',
       file: { projectId: 'project-1', fileName: 'confluence/pages/101.md', content: null },
-      stale: ['pageOne101', 'treeOne'],
+      stale: ['treeOne'],
     },
     {
       change: 'a page never read before',
       file: { projectId: 'project-2', fileName: 'confluence/pages/101.md', content: '# New' },
-      stale: ['pageTwo101', 'treeTwo'],
+      stale: ['treeTwo'],
     },
     {
       change: 'a page written again unchanged',
@@ -317,7 +255,7 @@ describe('the copy of the Confluence pages that the projects and the files of th
       stale: [],
     },
     { change: 'another file', file: { projectId: 'project-1', fileName: 'issue.md', content: '# Issue' }, stale: [] },
-  ])('marks stale the tree and the page whose copy devaimFileChanged changes: $change', ({ file, stale }) => {
+  ])('marks stale the pages of the project when devaimFileChanged changes the copy of one: $change', ({ file, stale }) => {
     const { devaim, keys, disconnect } = setUpWatcher();
 
     devaim.emit('devaimFileChanged', file);
@@ -327,7 +265,7 @@ describe('the copy of the Confluence pages that the projects and the files of th
     expect(listCalledMethods(devaim)).toEqual([]);
   });
 
-  it('marks stale the tree and the page whose copy the window saves', async () => {
+  it('marks stale the pages of the project when the window saves the copy of one', async () => {
     const { devaim, queryClient, keys, disconnect } = setUpWatcher();
 
     await writeDevaimFile(
@@ -338,7 +276,7 @@ describe('the copy of the Confluence pages that the projects and the files of th
     );
     disconnect();
 
-    expect(keys.listStale()).toEqual(['pageOne102', 'treeOne']);
+    expect(keys.listStale()).toEqual(['treeOne']);
   });
 
   it('marks nothing once it is disconnected', () => {

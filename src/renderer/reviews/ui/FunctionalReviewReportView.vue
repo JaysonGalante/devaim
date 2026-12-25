@@ -1,15 +1,15 @@
 <script setup lang="ts">
-import { computed, nextTick, shallowRef, useTemplateRef, watch } from 'vue';
+import { computed, shallowRef, useTemplateRef, watch } from 'vue';
 import {
   type DocumentEditorHandle,
   DocumentEditorView,
   DocumentPage,
   useDocument,
-  useHasUnsavedText,
+  useDocumentMode,
   useProject,
 } from '#renderer/projects/index.ts';
 import { useText } from '#renderer/shared/i18n/index.ts';
-import type { MarkdownPlace, MarkdownPlaceHandle } from '#renderer/shared/widgets/index.ts';
+import type { MarkdownPlaceHandle } from '#renderer/shared/widgets/index.ts';
 import { type Text, text } from '#shared/i18n/text.ts';
 import { useReportImages } from '../application/use-report-images.ts';
 import { useReportPublication } from '../application/use-report-publication.ts';
@@ -17,8 +17,7 @@ import { REPORT_FILE } from '../domain/functional-review.ts';
 import FunctionalReviewReport from './FunctionalReviewReport.vue';
 import PublishReviewDialog from './PublishReviewDialog.vue';
 
-// The report of the functional review of a project, to read, to edit and to publish on its GitHub issue. It opens in its
-// editor when it has a text that is not saved yet. The user must then choose between two versions, for example.
+// The report of the functional review of a project, to read, to edit and to publish on its GitHub issue.
 const { projectId, title, isShown } = defineProps<{ projectId: string; title: Text; isShown: boolean }>();
 
 const render = useText();
@@ -38,10 +37,11 @@ const {
 
 const page = useTemplateRef<MarkdownPlaceHandle>('page');
 const editor = useTemplateRef<DocumentEditorHandle>('editor');
-const isEditing = shallowRef(useHasUnsavedText(projectId, REPORT_FILE));
+const { isEditing, edit, showPlaceInEditor, showPage } = useDocumentMode(projectId, REPORT_FILE, {
+  page: () => page.value,
+  editor: () => editor.value,
+});
 const isAskedToPublish = shallowRef(false);
-// Where the user was on the page, for the editor, which draws itself a moment later.
-let placeOnPage: MarkdownPlace | null = null;
 
 // The editor says itself why it cannot open.
 const readError = computed(() => (isEditing.value ? null : documentError.value) ?? publicationError.value);
@@ -51,29 +51,9 @@ watch(publicationFailures, () => {
   isAskedToPublish.value = false;
 });
 
-function edit(): void {
-  placeOnPage = page.value?.readPlace() ?? null;
-  isEditing.value = true;
-}
-
-function showPlaceInEditor(): void {
-  if (placeOnPage) editor.value?.showPlace(placeOnPage);
-}
-
-// Shows the page once the text of the user is saved. The editor stays when it cannot be, and says why.
-async function showPage(): Promise<void> {
-  const closing = editor.value;
-  if (!closing || !(await closing.saveNow())) return;
-  const place = closing.readPlace();
-  isEditing.value = false;
-  await nextTick();
-  if (place) page.value?.showPlace(place);
-}
-
 // Asks from the page only. The editor can stay, and the user can go back to it while devaim reads where the report goes.
 async function askToPublish(): Promise<void> {
-  await showPage();
-  if (isEditing.value) return;
+  if (!(await showPage())) return;
   const canPublish = await readAgain();
   isAskedToPublish.value = canPublish && !isEditing.value;
 }

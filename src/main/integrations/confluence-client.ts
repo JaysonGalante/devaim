@@ -2,6 +2,10 @@ import type { ConfluenceCredentials, ConfluenceGateway } from '#main/confluence/
 import { UserFacingError } from '#shared/errors.ts';
 
 const CHILDREN_PAGE_SIZE = 250;
+// While a request waits, the user can neither sync nor push.
+const REQUEST_TIMEOUT_MS = 60 * 1000;
+// A large image takes a while on a slow network.
+const IMAGE_TIMEOUT_MS = 5 * 60 * 1000;
 const LOSSY_ELEMENT = /<ac:(?:structured-macro(?![^>]*ac:name="code")|link|image|task-list|emoticon|layout)\b/g;
 
 interface ConfluencePageResponse {
@@ -17,21 +21,34 @@ export function createConfluenceClient({ siteUrl, email, apiToken }: ConfluenceC
   const baseUrl = siteUrl.replace(/\/+$/, '').replace(/\/wiki$/, '');
   const authorization = `Basic ${Buffer.from(`${email}:${apiToken}`).toString('base64')}`;
 
-  async function requestJson<Result>(
-    pathAndQuery: string,
-    { method = 'GET', body }: { method?: string; body?: unknown } = {},
+  // path is the one that an error shows.
+  async function request<Result>(
+    url: string,
+    { path, timeoutMs, ...init }: RequestInit & { path: string; timeoutMs: number },
+    read: (response: Response) => Promise<Result>,
   ): Promise<Result> {
-    const response = await fetch(`${baseUrl}${pathAndQuery}`, {
-      method,
-      headers: { Authorization: authorization, Accept: 'application/json', ...(body ? { 'Content-Type': 'application/json' } : {}) },
-      ...(body ? { body: JSON.stringify(body) } : {}),
-    });
-    if (!response.ok)
-      throw new UserFacingError('errors.confluence.httpError', {
-        status: response.status,
+    try {
+      const response = await fetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
+      if (!response.ok) throw new UserFacingError('errors.confluence.httpError', { status: response.status, path });
+      return await read(response);
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'TimeoutError') throw new UserFacingError('errors.confluence.noAnswer');
+      throw error;
+    }
+  }
+
+  function requestJson<Result>(pathAndQuery: string, { method = 'GET', body }: { method?: string; body?: unknown } = {}): Promise<Result> {
+    return request(
+      `${baseUrl}${pathAndQuery}`,
+      {
+        method,
+        headers: { Authorization: authorization, Accept: 'application/json', ...(body ? { 'Content-Type': 'application/json' } : {}) },
+        ...(body ? { body: JSON.stringify(body) } : {}),
         path: pathAndQuery.split('?')[0] ?? '',
-      });
-    return (await response.json()) as Result;
+        timeoutMs: REQUEST_TIMEOUT_MS,
+      },
+      async (response) => (await response.json()) as Result,
+    );
   }
 
   return {
@@ -79,16 +96,10 @@ export function createConfluenceClient({ siteUrl, email, apiToken }: ConfluenceC
     async downloadAttachment(downloadLink) {
       const targetUrl = resolveDownloadUrl(baseUrl, downloadLink);
       const isSameOrigin = new URL(targetUrl).origin === new URL(baseUrl).origin;
-      const response = await fetch(targetUrl, {
-        headers: isSameOrigin ? { Authorization: authorization } : {},
-      });
-      if (!response.ok) {
-        throw new UserFacingError('errors.confluence.httpError', {
-          status: response.status,
-          path: new URL(targetUrl).pathname,
-        });
-      }
-      return Buffer.from(await response.arrayBuffer());
+      const headers = isSameOrigin ? { Authorization: authorization } : undefined;
+      return request(targetUrl, { headers, path: new URL(targetUrl).pathname, timeoutMs: IMAGE_TIMEOUT_MS }, async (response) =>
+        Buffer.from(await response.arrayBuffer()),
+      );
     },
 
     async updatePage({ pageId, title, storageBody, version }) {

@@ -1,4 +1,4 @@
-import { createDriDashboard } from '#renderer/dri/dri-dashboard.ts';
+import { DriDashboardView } from '#renderer/dri/index.ts';
 import { ChangesView, GitTreeView } from '#renderer/git/index.ts';
 import { InvestigationDashboardView } from '#renderer/investigations/index.ts';
 import { MockupsView } from '#renderer/mockups/index.ts';
@@ -42,9 +42,13 @@ export function createProjectWorkspace(
   const agentPanel = createTerminalPanel({ projectId: project.id, kind: 'agent' });
   const setupPanel = createTerminalPanel({ projectId: project.id, kind: 'setup' });
   const shellPanel = createTerminalPanel({ projectId: project.id, kind: 'shell' });
-  // The tabs moved to Vue, which close with the workspace: they would go on reading a project that is gone. The old ones
-  // stay in memory until they move, as they always have.
-  const islandPanels: Panel[] = [];
+  // The document tabs opened so far. They close with the workspace, or they would go on reading a project that is gone.
+  const documentPanels: Panel[] = [];
+  const createDocumentPanel: typeof createIslandPanel = (component, props) => {
+    const panel = createIslandPanel(component, props);
+    documentPanels.push(panel);
+    return panel;
+  };
   const agentWaitingNote = h('p', { class: 'empty-state' }, text('projects.workspace.waitingForSetup'));
   const restartBanner = h(
     'div',
@@ -139,7 +143,7 @@ export function createProjectWorkspace(
     },
     async dispose() {
       await Promise.all([
-        ...islandPanels.map((panel) => panel.dispose?.()),
+        ...documentPanels.map((panel) => panel.dispose?.()),
         agentPanel.dispose(),
         setupPanel.dispose(),
         shellPanel.dispose(),
@@ -204,17 +208,17 @@ export function createProjectWorkspace(
     const issueTab: Tab = {
       id: 'issue',
       label: text('projects.workspace.issue'),
-      create: () => keepIsland(createIslandPanel(IssueView, ({ isShown }) => ({ projectId: project.id, isShown }))),
+      create: () => createDocumentPanel(IssueView, ({ isShown }) => ({ projectId: project.id, isShown })),
     };
     const changesTab: Tab = {
       id: 'changes',
       label: text('projects.workspace.changes'),
-      create: () => keepIsland(createIslandPanel(ChangesView, ({ isShown }) => ({ projectId: project.id, isShown }))),
+      create: () => createDocumentPanel(ChangesView, ({ isShown }) => ({ projectId: project.id, isShown })),
     };
     const gitTreeTab: Tab = {
       id: 'git-tree',
       label: text('projects.workspace.gitTree'),
-      create: () => keepIsland(createIslandPanel(GitTreeView, () => ({ projectId: project.id }))),
+      create: () => createDocumentPanel(GitTreeView, () => ({ projectId: project.id })),
     };
     const tabsByType: Record<Project['type'], Tab[]> = {
       bug: [
@@ -222,28 +226,30 @@ export function createProjectWorkspace(
           id: 'dashboard',
           label: text('projects.workspace.dashboard'),
           create: () =>
-            keepIsland(
-              createIslandPanel(InvestigationDashboardView, ({ isShown }) => ({
-                projectId: project.id,
-                isShown,
-                onAgentSettingsChange: showRestartBanner,
-              })),
-            ),
+            createDocumentPanel(InvestigationDashboardView, ({ isShown }) => ({
+              projectId: project.id,
+              isShown,
+              onAgentSettingsChange: showRestartBanner,
+            })),
         },
         {
           id: 'investigation',
           label: text('projects.workspace.investigation'),
-          create: () => keepIsland(createIslandPanel(InvestigationView, ({ isShown }) => ({ projectId: project.id, isShown }))),
+          create: () => createDocumentPanel(InvestigationView, ({ isShown }) => ({ projectId: project.id, isShown })),
         },
         issueTab,
         changesTab,
       ],
       dri: [
-        { id: 'dashboard', label: text('projects.workspace.dashboard'), create: () => keepIsland(createDriDashboard(project)) },
+        {
+          id: 'dashboard',
+          label: text('projects.workspace.dashboard'),
+          create: () => createDocumentPanel(DriDashboardView, ({ isShown }) => ({ projectId: project.id, isShown })),
+        },
         {
           id: 'mockups',
           label: text('projects.workspace.mockups'),
-          create: () => keepIsland(createIslandPanel(MockupsView, (state) => ({ projectId: project.id, ...state }))),
+          create: () => createDocumentPanel(MockupsView, (state) => ({ projectId: project.id, ...state })),
         },
         issueTab,
         changesTab,
@@ -253,13 +259,13 @@ export function createProjectWorkspace(
         {
           id: 'decisions',
           label: text('projects.workspace.decisions'),
-          create: () => keepIsland(createIslandPanel(DecisionsView, ({ isShown }) => ({ projectId: project.id, isShown }))),
+          create: () => createDocumentPanel(DecisionsView, ({ isShown }) => ({ projectId: project.id, isShown })),
         },
         gitTreeTab,
         {
           id: 'review',
           label: text('projects.workspace.review'),
-          create: () => keepIsland(createIslandPanel(ReviewsView, (state) => ({ projectId: project.id, ...state }))),
+          create: () => createDocumentPanel(ReviewsView, (state) => ({ projectId: project.id, ...state })),
         },
         changesTab,
       ],
@@ -296,11 +302,6 @@ export function createProjectWorkspace(
           ]
         : []),
     ];
-  }
-
-  function keepIsland(panel: Panel): Panel {
-    islandPanels.push(panel);
-    return panel;
   }
 
   function renderStatus(): void {

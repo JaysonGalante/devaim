@@ -96,7 +96,6 @@ export interface InvokeApi {
 
   syncConfluence(projectId: string): Promise<ConfluenceTree | null>;
   readConfluenceTree(projectId: string): Promise<ConfluenceTree | null>;
-  readConfluencePage(projectId: string, pageId: string): Promise<string | null>;
   pushConfluencePage(projectId: string, pageId: string): Promise<ConfluenceTree | null>;
   discardConfluenceChanges(projectId: string, pageId: string): Promise<ConfluenceTree | null>;
 
@@ -238,7 +237,6 @@ const INVOKE_METHOD_SET: Record<keyof InvokeApi, true> = {
   fetchGitTree: true,
   syncConfluence: true,
   readConfluenceTree: true,
-  readConfluencePage: true,
   pushConfluencePage: true,
   discardConfluenceChanges: true,
   listFigmaLinks: true,

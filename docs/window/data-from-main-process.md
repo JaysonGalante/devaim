@@ -39,7 +39,7 @@ Each context reaches the main process through one port, and keeps what it reads 
 ## Reads
 
 - What the main process keeps and announces (the settings, the projects, the folders and the project types) is seeded by `loadApp` when the window starts. It never goes stale and is never collected: only its events and the results of its changes update it, and a change that fails after it may have changed it marks it stale.
-- Any other read is made again each time it is asked for. The old window reads with the `read…()` functions, such as `readModels()` or `readDevaimFile()`: each call reaches the main process at the moment it always has, even while an earlier read of the same data is running, and writes what it reads. Nothing is read again on focus or on reconnect, a failed read is not tried again, and no read waits for the computer to be online: the main process answers without the network.
+- Any other read is made again each time it is asked for. The old window reads with the `read…()` functions, such as `readModels()`: each call reaches the main process at the moment it always has, even while an earlier read of the same data is running, and writes what it reads. Nothing is read again on focus or on reconnect, a failed read is not tried again, and no read waits for the computer to be online: the main process answers without the network.
 
 ## Changes, and events that carry the whole data
 

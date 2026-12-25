@@ -458,10 +458,18 @@
 
 .page-browser {
   display: grid;
+  // The list and the page each scroll on their own.
+  grid-template-rows: minmax(0, 1fr);
   grid-template-columns: minmax(180px, 0.35fr) minmax(0, 1fr);
   gap: 12px;
   min-height: 320px;
   max-height: 560px;
+}
+
+// The editor has all the height at once. The card would else shrink until the editor is drawn, then grow with the text, and
+// the dashboard would scroll under the user.
+.page-browser:has(.doc-panel) {
+  height: 560px;
 }
 
 .page-tree {

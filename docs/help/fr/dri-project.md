@@ -18,12 +18,14 @@
 
 ## Pages Confluence
 
-1. Collez l'URL de la page racine de l'investigation et cliquez sur **Lier la page**. Vous pouvez aussi la donner à la création du projet.
+1. Collez l'URL de la page racine de l'investigation et cliquez sur **Lier la page**. Vous pouvez aussi la donner à la création du projet. Tant que devaim n'a copié aucune page, vous pouvez en lier une autre.
 2. devaim copie la page et ses sous-pages dans `.devaim/confluence/`, pour que l'agent puisse les lire. Cliquez sur **Synchroniser** pour rafraîchir la copie.
-3. Cliquez sur une page pour la lire, puis sur **Modifier** pour la changer. L'agent peut aussi modifier les pages copiées, quand vous le lui demandez.
+3. Cliquez sur une page pour la lire, puis sur **Modifier** pour la changer. L'agent peut aussi modifier les pages copiées, quand vous le lui demandez. Si vous changez tous les deux la même page, devaim demande quelle version garder.
 4. Une page modifiée affiche **Modifiée**. Cliquez sur **Envoyer vers Confluence** pour la publier. devaim vous demande de confirmer chaque envoi, et n'envoie jamais rien de lui-même.
 
 Si Confluence a une version plus récente d'une page, la page affiche **Conflit** et devaim refuse l'envoi. Cliquez sur **Annuler les modifications locales** pour récupérer la nouvelle version, puis appliquez à nouveau vos modifications.
+
+L'éditeur ne peut pas encore ajouter d'images à une page. Ajoutez-les dans Confluence.
 
 Un envoi remplace la page par votre version. Si la page contient des éléments Confluence que devaim ne sait pas copier, comme des macros ou des liens Jira, la confirmation vous prévient que l'envoi les supprime.
 

@@ -41,8 +41,10 @@ export function useDocument(projectId: string, fileName: string, isShown: () => 
 }
 
 // Gives the address to load each image of a document from, given its source in the document. An image is a file of the
-// .devaim folder, or on the web: any other gives null, such as a file elsewhere on the computer.
-export function useDocumentImages(projectId: string): (source: string) => string | null {
+// .devaim folder, or on the web: any other gives null, such as a file elsewhere on the computer. folder is that of the
+// document in the .devaim folder, which its links start from.
+export function useDocumentImages(projectId: string, folder = ''): (source: string) => string | null {
   const project = useProject(projectId);
-  return (source) => (project.value ? resolveLocalImageUrl(`${project.value.worktreePath}/.devaim`, source) : null);
+  return (source) =>
+    project.value ? resolveLocalImageUrl(`${project.value.worktreePath}/.devaim`, source, { baseSubpath: folder }) : null;
 }

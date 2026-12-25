@@ -251,9 +251,10 @@ export function useDocumentEditor(
   };
 }
 
-// Whether this computer keeps a text that the user typed in a file of the project, as the file does not hold it yet.
-export function useHasUnsavedText(projectId: string, fileName: string): boolean {
-  return injectPorts().unsavedTexts.read(projectId, fileName) !== null;
+// Tells whether this computer keeps a text that the user typed in a file of the project, as the file does not hold it yet.
+export function useHasUnsavedText(projectId: string): (fileName: string) => boolean {
+  const { unsavedTexts } = injectPorts();
+  return (fileName) => unsavedTexts.read(projectId, fileName) !== null;
 }
 
 function injectPorts(): { projects: ProjectGateway; unsavedTexts: UnsavedTextStore } {
