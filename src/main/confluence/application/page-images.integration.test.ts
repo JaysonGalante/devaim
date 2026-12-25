@@ -24,6 +24,7 @@ import { itParam } from '#test-support/it-param.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
 import { createConfluenceMirror } from '../infrastructure/confluence-mirror.ts';
 import { discardConfluenceChanges, pushConfluencePage, readConfluenceTree } from './confluence-pages.ts';
+import { createPageImage } from './create-page-image.ts';
 import type { ConfluenceGateway, ConfluenceMirror } from './ports.ts';
 import { syncConfluence } from './sync-confluence.ts';
 
@@ -663,4 +664,59 @@ describe('syncConfluence, with images', () => {
 
     assert.deepEqual([findLocalState(tree, '101'), tree && findPageNode(tree.root, '101')?.baseVersion], ['synced', 3]);
   });
+});
+
+describe('createPageImage', () => {
+  it('stores the image under a name of its own in the folder of its page, and returns the link to it', async () => {
+    const { dependencies, project, confluenceMirror } = await setUpCopiedPages();
+    const page = { projectId: project.id, pageId: '101' };
+    const store = (bytes: Buffer) =>
+      createPageImage({ ...dependencies, devaimFiles: createDevaimFileStore() }, page, {
+        name: 'Row limit.png',
+        bytes: new Uint8Array(bytes),
+      });
+
+    const links = [store(NEW_PNG), store(OTHER_PNG)];
+
+    const names = links.map((link) => /^\.\.\/media\/101\/(Row-limit-[0-9a-f]{8}\.png)$/.exec(link)?.[1] ?? '');
+    assert.equal(new Set(names).size, 2);
+    assert.deepEqual(
+      names.map((fileName) => confluenceMirror.readImage(project, { pageId: '101', fileName })),
+      [NEW_PNG, OTHER_PNG],
+    );
+  });
+
+  itParam(
+    'refuses ${value.label}, and stores nothing',
+    [
+      {
+        label: 'a file that is no image',
+        pageId: '101',
+        name: 'notes.png',
+        bytes: Buffer.from('# Notes'),
+        error: 'errors.review.unsupportedImage',
+      },
+      {
+        label: 'a page that leads elsewhere',
+        pageId: '../pages',
+        name: 'a.png',
+        bytes: NEW_PNG,
+        error: 'Invalid Confluence page id ../pages.',
+      },
+    ],
+    async ({ pageId, name, bytes, error }) => {
+      const { dependencies, project } = await setUpCopiedPages();
+      const before = listMirrorFiles(project);
+
+      const act = () =>
+        createPageImage(
+          { ...dependencies, devaimFiles: createDevaimFileStore() },
+          { projectId: project.id, pageId },
+          { name, bytes: new Uint8Array(bytes) },
+        );
+
+      assert.throws(act, { message: error });
+      assert.deepEqual(listMirrorFiles(project), before);
+    },
+  );
 });

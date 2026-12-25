@@ -98,6 +98,7 @@ export interface InvokeApi {
   readConfluenceTree(projectId: string): Promise<ConfluenceTree | null>;
   pushConfluencePage(projectId: string, pageId: string): Promise<ConfluenceTree | null>;
   discardConfluenceChanges(projectId: string, pageId: string): Promise<ConfluenceTree | null>;
+  createConfluencePageImage(projectId: string, pageId: string, image: ReportImageUpload): Promise<string>;
 
   listFigmaLinks(projectId: string): Promise<FigmaLink[]>;
   fetchFigmaMockups(link: FigmaLink): Promise<FigmaMockups>;
@@ -241,6 +242,7 @@ const INVOKE_METHOD_SET: Record<keyof InvokeApi, true> = {
   readConfluenceTree: true,
   pushConfluencePage: true,
   discardConfluenceChanges: true,
+  createConfluencePageImage: true,
   listFigmaLinks: true,
   fetchFigmaMockups: true,
   startTerminal: true,

@@ -6,6 +6,7 @@ export const CONFLUENCE_METHODS = [
   'readConfluenceTree',
   'pushConfluencePage',
   'discardConfluenceChanges',
+  'createConfluencePageImage',
   'onConfluenceImagesChanged',
 ] as const;
 

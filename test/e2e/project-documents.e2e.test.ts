@@ -550,7 +550,7 @@ describe('Investigation, for the keyboard, screen readers and images', () => {
     const alert = findPanel(devaim, 'Investigation').getByRole('alert');
     await alert.waitFor({ timeout: 3000 });
 
-    assert.equal(await alert.textContent(), 'Only PNG, JPEG, GIF and WebP images can go in the report.');
+    assert.equal(await alert.textContent(), 'devaim can add only PNG, JPEG, GIF and WebP images.');
   });
 });
 

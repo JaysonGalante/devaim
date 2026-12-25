@@ -94,6 +94,7 @@ function buildDriBrief(project: Project): string[] {
           '',
           'The Confluence pages of the project are copied in `.devaim/confluence/pages/`. Start with `.devaim/confluence/index.md`.',
           'When I ask, edit the copied pages in `.devaim/confluence/pages/`. Never edit `index.md`, `tree.json` or the `synced/` folder.',
+          'Save the images of a page as PNG, JPEG, GIF or WebP in `.devaim/confluence/media/<page id>/`. Link them as `../media/<page id>/<file name>`: my push sends them.',
           'devaim never pushes a page by itself: I push each page to Confluence from the dashboard.',
         ]
       : []),

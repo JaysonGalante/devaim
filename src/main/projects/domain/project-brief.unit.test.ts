@@ -14,6 +14,16 @@ describe('buildProjectBrief', () => {
     assert.match(brief, /\.devaim\/investigation-status\.json/);
   });
 
+  it('tells the agent of a DRI project where to save the images of a Confluence page, once it has pages', () => {
+    const briefs = ['100', null].map((confluencePageId) =>
+      buildProjectBrief(generateProject({ type: 'dri', confluencePageId }), { skills: [] }),
+    );
+
+    const hasFolder = briefs.map((brief) => brief.includes('`.devaim/confluence/media/<page id>/`'));
+
+    assert.deepEqual(hasFolder, [true, false]);
+  });
+
   it('asks a bug investigation to fill the Markdown details of each fix', () => {
     const project = generateProject({ type: 'bug' });
 

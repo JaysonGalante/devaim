@@ -6,6 +6,7 @@ export const CONFLUENCE_FOLDER = 'confluence';
 
 const PAGE_IMAGE_PATH = new RegExp(`^${CONFLUENCE_FOLDER}/media/(\\d+)/([^/]+)$`);
 const ANY_NAME = /./;
+const NAME_HASH_LENGTH = 8;
 // The limit of the file systems.
 const MAX_NAME_BYTES = 255;
 
@@ -57,4 +58,9 @@ export function buildAttachmentFileName(attachmentName: string): string {
 
 export function hashImageContent(content: Uint8Array): string {
   return crypto.createHash('sha256').update(content).digest('hex');
+}
+
+// flow.png becomes flow-3f2a9c1d.png: two images of the same name have the same content.
+export function addHashToName(fileName: string, content: Uint8Array): string {
+  return fileName.replace(/(\.[^.]*)$/, `-${hashImageContent(content).slice(0, NAME_HASH_LENGTH)}$1`);
 }

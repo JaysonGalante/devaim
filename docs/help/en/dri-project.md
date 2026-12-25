@@ -25,7 +25,11 @@
 
 If Confluence has a newer version of a page, the page shows **Conflict** and devaim refuses the push. Click **Discard local changes** to get the new version, then apply your changes again.
 
-The editor cannot add images to a page yet. Add them in Confluence.
+To add an image, paste it in the editor, or click the image button. The next push sends it to Confluence, with its caption:
+
+- The size that you give to a new image in devaim does not go to Confluence, which shows the image at its own size.
+- The images that the page already has keep their size and their alignment on Confluence.
+- The push also sends the PNG, JPEG, GIF and WebP images that the agent adds or draws again. They must be in the folder of the page, `.devaim/confluence/media/<page id>/`.
 
 A push replaces the page with your version. If the page has Confluence elements that devaim cannot copy, such as macros or Jira links, the confirmation tells you that the push removes them.
 

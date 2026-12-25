@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { itParam } from '#test-support/it-param.ts';
-import { buildAttachmentFileName, buildPageImageLink, buildPageImagePath, findPageImage } from './page-image.ts';
+import { addHashToName, buildAttachmentFileName, buildPageImageLink, buildPageImagePath, findPageImage } from './page-image.ts';
 
 describe('buildPageImageLink', () => {
   it('writes no character that ends a link of Markdown', () => {
@@ -79,4 +79,14 @@ describe('buildAttachmentFileName', () => {
       assert.equal(fileName, expected);
     },
   );
+});
+
+describe('addHashToName', () => {
+  it('names two images apart by their content, before the extension', () => {
+    const [one, two] = ['one', 'two'].map((content) => addHashToName('Row limit.v2.png', Buffer.from(content)));
+
+    assert.match(one ?? '', /^Row limit\.v2-[0-9a-f]{8}\.png$/);
+    assert.notEqual(one, two);
+    assert.equal(addHashToName('Row limit.v2.png', Buffer.from('one')), one);
+  });
 });

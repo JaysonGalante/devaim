@@ -346,21 +346,39 @@ describe('Confluence pages', () => {
     );
   });
 
-  it('refuses an image in the editor, says why, and changes only what the user typed', async () => {
+  it('sends the image that the user pastes with the push, and shows it again after a sync', async () => {
     const devaim = await launchWithPages();
-    const written = readPage(devaim, 'Rate limit');
     await editPage(devaim, 'Rate limit');
     await typeAfter(devaim, LIMIT_TEXT, ' Five a week.');
-    await waitForSave(devaim, 'Rate limit', 'Five a week.');
-
     await pasteImage(devaim);
-    await findPanel(devaim)
-      .getByRole('alert')
-      .filter({ hasText: 'devaim cannot add images to a Confluence page yet.' })
-      .waitFor({ timeout: SHORT_TIMEOUT_MS });
-    await wait(SETTLE_MS);
+    await waitForSave(devaim, 'Rate limit', '](../media/102/image-');
+    await answerNextConfirmation(devaim.app, true);
 
-    assert.equal(readPage(devaim, 'Rate limit'), `${written.trimEnd()} Five a week.\n`);
+    await findButton(devaim, 'Push to Confluence').click();
+    await findPanel(devaim).getByText('Pushed to Confluence.').waitFor();
+    const pushed = readRemotePage(devaim, 'Rate limit');
+    await findButton(devaim, 'Sync now').click();
+    await findPanel(devaim).getByText('Synced just now').waitFor();
+
+    const [attachment] = pushed.attachments ?? [];
+    assert.ok(attachment);
+    assert.match(attachment.title, /^image-[0-9a-f]+\.png$/);
+    assert.deepEqual(
+      {
+        details: (await listShownConfirmations(devaim.app)).map(({ detail }) => detail?.split('\n\n').slice(1)),
+        sent: attachment.content.toString('base64'),
+        isShownOnPage: pushed.storage.includes(`<ac:image><ri:attachment ri:filename="${attachment.title}" /></ac:image>`),
+        width: await readImageWidth(findReader(devaim).getByRole('img')),
+        pages: await listPages(devaim),
+      },
+      {
+        details: [['Images to add or replace on Confluence: 1.']],
+        sent: SMALL_PNG,
+        isShownOnPage: true,
+        width: 1,
+        pages: ['Spec: weekly reminders', 'Rights', 'Rate limit'],
+      },
+    );
   });
 
   it('keeps the images of the page as they are on Confluence, and tells only what a push removes', async () => {
