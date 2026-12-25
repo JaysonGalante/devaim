@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { buildConfluenceMarkdownConverter, listConfluenceImageAttachmentNames } from './confluence-markdown.ts';
+import { itParam } from '#test-support/it-param.ts';
+import { buildConfluenceMarkdownConverter } from './confluence-markdown.ts';
 
 describe('buildConfluenceMarkdownConverter', () => {
   it('converts headings, tables and code macros to Markdown', () => {
@@ -89,22 +90,83 @@ describe('buildConfluenceMarkdownConverter', () => {
       '<p><ac:image><ri:url ri:value="https://cdn.example.com/banner.png" /><ac:caption><p>Banner</p></ac:caption></ac:image></p>';
     const convertToMarkdown = buildConfluenceMarkdownConverter();
 
-    assert.deepEqual(listConfluenceImageAttachmentNames(storage), ['flow diagram.png']);
-
     const markdown = convertToMarkdown(storage, {
       resolveAttachment: (fileName) => (fileName === 'flow diagram.png' ? '../media/100/flow%20diagram.png' : null),
     });
 
     assert.match(markdown, /!\[Flow chart\]\(\.\.\/media\/100\/flow%20diagram\.png\)/);
-    assert.match(markdown, /!\[Banner\]\(https:\/\/cdn\.example\.com\/banner\.png\)/);
+    assert.match(markdown, /!\[Banner\]\(https:\/\/cdn\.example\.com\/banner\.png "Banner"\)/);
   });
 
-  it('lists only attachments inside ac:image tags without crossing closing tags or breaking on &apos;', () => {
-    const storage =
-      '<p><ac:image><ri:url ri:value="https://cdn.example.com/a.png" /></ac:image></p>' +
-      '<p><ac:link><ri:attachment ri:filename="spec.pdf" /></ac:link></p>' +
-      '<p><ac:image><ri:attachment ri:filename="user&apos;s diagram.png" /></ac:image></p>';
+  itParam(
+    'keeps an image in its text: ${value.where}',
+    [
+      {
+        where: 'after an emoji',
+        before: '<p>Hello <ac:emoticon ac:name="smile" /> click ',
+        after: ' now.</p>',
+        expected: 'Hello click ![a.png](a.png) now.',
+      },
+      {
+        where: 'after a date',
+        before: '<p>On <time datetime="2026-12-25" /> click ',
+        after: ' now.</p>',
+        expected: 'On click ![a.png](a.png) now.',
+      },
+      {
+        where: 'a commented text',
+        before: '<p>One <ac:inline-comment-marker ac:ref="1">two ',
+        after: '</ac:inline-comment-marker></p>',
+        expected: 'One two ![a.png](a.png)',
+      },
+      { where: 'a heading', before: '<h2>Title ', after: '</h2>', expected: '## Title ![a.png](a.png)' },
+      { where: 'a list', before: '<ul><li>One ', after: ' two</li></ul>', expected: '-   One ![a.png](a.png) two' },
+      {
+        where: 'a task',
+        before: '<ac:task-list><ac:task><ac:task-status>complete</ac:task-status><ac:task-body>One ',
+        after: ' two</ac:task-body></ac:task></ac:task-list>',
+        expected: '- [x] One ![a.png](a.png) two',
+      },
+      { where: 'a link', before: '<a href="https://x.test/">', after: '</a>', expected: '[![a.png](a.png)](https://x.test/)' },
+      { where: 'a small heading', before: '<h5>Title ', after: '</h5>', expected: '##### Title ![a.png](a.png)' },
+      { where: 'another bold text', before: '<b>One ', after: '</b>', expected: '**One ![a.png](a.png)**' },
+      { where: 'an italic text', before: '<i>One ', after: '</i>', expected: '_One ![a.png](a.png)_' },
+      { where: 'a bold text', before: '<strong>One ', after: '</strong>', expected: '**One ![a.png](a.png)**' },
+    ],
+    ({ before, after, expected }) => {
+      const storage = `${before}<ac:image><ri:attachment ri:filename="a.png" /></ac:image>${after}`;
 
-    assert.deepEqual(listConfluenceImageAttachmentNames(storage), ["user's diagram.png"]);
+      const markdown = buildConfluenceMarkdownConverter()(storage, { resolveAttachment: (fileName) => fileName });
+
+      assert.equal(markdown.replace(/ {2,}(?=click)/, ' '), expected);
+    },
+  );
+
+  it('describes an image by its caption when it has no text, rather than by its name', () => {
+    const storage = '<ac:image><ri:attachment ri:filename="a.png" /><ac:caption><p>Two&nbsp;steps</p></ac:caption></ac:image>';
+
+    const markdown = buildConfluenceMarkdownConverter()(storage, { resolveAttachment: (fileName) => fileName });
+
+    assert.equal(markdown, '![Two steps](a.png "Two steps")');
+  });
+
+  it('keeps each image that stands on its own in a paragraph of its own, and the others in their text', () => {
+    const image = (name: string) => `<ac:image><ri:attachment ri:filename="${name}" /></ac:image>`;
+    const storage =
+      `<p>Start</p><p />${image('one.png')}${image('two.png')}<p>Text ${image('three.png')}${image('four.png')} inline</p>` +
+      `<table><tbody><tr><th>Icon</th></tr><tr><td>${image('five.png')} five</td></tr></tbody></table>`;
+
+    const markdown = buildConfluenceMarkdownConverter()(storage, { resolveAttachment: (fileName) => fileName });
+
+    assert.equal(
+      markdown,
+      [
+        'Start',
+        '![one.png](one.png)',
+        '![two.png](two.png)',
+        'Text ![three.png](three.png)![four.png](four.png) inline',
+        '| Icon |\n| --- |\n| ![five.png](five.png) five |',
+      ].join('\n\n'),
+    );
   });
 });

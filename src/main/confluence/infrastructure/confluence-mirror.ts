@@ -1,21 +1,47 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { DevaimFileStore } from '#main/projects/application/ports.ts';
+import { readFileInside } from '#main/shared/infrastructure/read-file-inside.ts';
 import type { ConfluenceTree, Project } from '#shared/contract';
-import type { ConfluenceMirror, MirrorMediaFile } from '../application/ports.ts';
-
-const MIRROR_DIR = 'confluence';
-const PAGE_ID = /^\d+$/;
+import { findPageNode } from '#shared/page-tree.ts';
+import type { ConfluenceMirror, MirrorPage } from '../application/ports.ts';
+import { assertPageId } from '../domain/confluence-page-id.ts';
+import {
+  CONFLUENCE_FOLDER as MIRROR_DIR,
+  type PageImage,
+  buildPageImagePath,
+  hashImageContent,
+  parsePageImagePath,
+} from '../domain/page-image.ts';
 
 export function createConfluenceMirror(files: DevaimFileStore): ConfluenceMirror {
   const pagePath = (folder: 'pages' | 'synced', pageId: string) => {
-    if (!PAGE_ID.test(pageId)) throw new Error(`Invalid Confluence page id ${pageId}.`);
+    assertPageId(pageId);
     return `${MIRROR_DIR}/${folder}/${pageId}.md`;
+  };
+  const readTree = (project: Project): ConfluenceTree | null => {
+    const content = files.read(project, `${MIRROR_DIR}/tree.json`);
+    return content === null ? null : (JSON.parse(content) as ConfluenceTree);
   };
   const writeTree = (project: Project, tree: ConfluenceTree) =>
     files.write(project, `${MIRROR_DIR}/tree.json`, `${JSON.stringify(tree, null, 2)}\n`);
   const writeChange = (project: Project, relativePath: string, content: string) => {
     if (files.read(project, relativePath) !== content) files.write(project, relativePath, content);
+  };
+  const readImage = (project: Project, image: PageImage) => readFileInside(files.buildPath(project, ''), buildPageImagePath(image));
+  // The list of the pages compares every image each time it is read: an image is read again only once its file changed.
+  const knownHashes = new Map<string, { version: string; hash: string }>();
+  const hashImage = (project: Project, image: PageImage): string | null => {
+    const filePath = files.buildPath(project, buildPageImagePath(image));
+    const stats = fs.statSync(filePath, { throwIfNoEntry: false });
+    const version = `${stats?.mtimeMs} ${stats?.size}`;
+    const known = knownHashes.get(filePath);
+    if (known?.version === version) return known.hash;
+    const content = stats ? readImage(project, image) : null;
+    if (content === null) return null;
+    const hash = hashImageContent(content);
+    knownHashes.set(filePath, { version, hash });
+    return hash;
   };
   // Every file of a folder of the .devaim folder and of its subfolders, by its path from there.
   const listFiles = (project: Project, folder: string): string[] => {
@@ -29,39 +55,38 @@ export function createConfluenceMirror(files: DevaimFileStore): ConfluenceMirror
   };
 
   return {
-    readTree(project) {
-      const content = files.read(project, `${MIRROR_DIR}/tree.json`);
-      return content === null ? null : (JSON.parse(content) as ConfluenceTree);
-    },
+    readTree,
     readPage: (project, pageId) => files.read(project, pagePath('pages', pageId)),
     readSyncedPage: (project, pageId) => files.read(project, pagePath('synced', pageId)),
     writePage: (project, pageId, content) => files.write(project, pagePath('pages', pageId), content),
     writeSyncedPage: (project, pageId, content) => files.write(project, pagePath('synced', pageId), content),
     writeTree,
+    readImage,
+    hashImage,
+    deleteImage: (project, image) => files.delete(project, buildPageImagePath(image)),
 
     // Writes only what differs, file by file, in the folder that is there. On Linux, Node stops watching a folder that another
     // one replaces: devaim would no longer hear what the agent writes. What is gone goes first, as some systems take an
     // image renamed from flow.png to Flow.png for the same file. The tree comes last, and a page before its synced version:
     // the next sync completes one that stops half way.
-    replaceMirror(project, { tree, index, pages, media = [], preserveMediaPageIds = [] }) {
-      const mediaByPath = new Map(media.map((item) => [mediaPath(item), item.content]));
+    replaceMirror(project, { tree, index, pages }) {
+      const imagesByPath = new Map(pages.flatMap(({ images = [] }) => images.map((image) => [buildPageImagePath(image), image.content])));
       const pagesByPath = new Map(
         pages.flatMap(({ id, content, syncedContent }) => [
           [pagePath('pages', id), content],
           [pagePath('synced', id), syncedContent],
         ]),
       );
+      const isLocalImage = createLocalImageFilter(pages, readTree(project));
       const isKept = (relativePath: string) =>
-        mediaByPath.has(relativePath) ||
-        pagesByPath.has(relativePath) ||
-        preserveMediaPageIds.some((pageId) => relativePath.startsWith(`${MIRROR_DIR}/media/${pageId}/`));
+        imagesByPath.has(relativePath) || pagesByPath.has(relativePath) || isLocalImage(relativePath);
 
       for (const folder of ['pages', 'synced', 'media']) {
         for (const relativePath of listFiles(project, `${MIRROR_DIR}/${folder}`)) {
           if (!isKept(relativePath)) files.delete(project, relativePath);
         }
       }
-      for (const [relativePath, content] of mediaByPath) {
+      for (const [relativePath, content] of imagesByPath) {
         if (!isSameFile(files.buildPath(project, relativePath), content)) files.writeBinary(project, relativePath, content);
       }
       for (const [relativePath, content] of pagesByPath) writeChange(project, relativePath, content);
@@ -71,12 +96,16 @@ export function createConfluenceMirror(files: DevaimFileStore): ConfluenceMirror
   };
 }
 
-function mediaPath({ pageId, fileName }: MirrorMediaFile): string {
-  if (!PAGE_ID.test(pageId)) throw new Error(`Invalid Confluence page id ${pageId}.`);
-  if (!fileName || fileName === '.' || fileName === '..' || fileName !== path.basename(fileName)) {
-    throw new Error(`Invalid Confluence media filename ${fileName}.`);
-  }
-  return `${MIRROR_DIR}/media/${pageId}/${fileName}`;
+// Tells the images that a sync keeps though Confluence does not have them: all those of a page with local changes, and those
+// added since the last sync. The text that shows one of them can still wait to be saved.
+function createLocalImageFilter(pages: MirrorPage[], previousTree: ConfluenceTree | null): (relativePath: string) => boolean {
+  return (relativePath) => {
+    const image = parsePageImagePath(relativePath);
+    const page = pages.find(({ id }) => id === image?.pageId);
+    if (!image || !page) return false;
+    const copiedImages = previousTree && findPageNode(previousTree.root, image.pageId)?.imageHashes;
+    return !page.images || (copiedImages ? !Object.hasOwn(copiedImages, image.fileName) : false);
+  };
 }
 
 function isSameFile(filePath: string, content: Buffer): boolean {

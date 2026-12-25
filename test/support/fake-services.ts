@@ -11,7 +11,7 @@ export const SAMPLE_PNG = Buffer.from(
 );
 const OPENROUTER_CODE = 'demo-authorization-code';
 
-interface FakeConfluenceAttachment {
+export interface FakeConfluenceAttachment {
   id: string;
   title: string;
   mediaType: string;
@@ -157,7 +157,8 @@ export async function startFakeServices(): Promise<FakeServices> {
       response.writeHead(status, { 'Content-Type': type });
       response.end(typeof body === 'string' ? body : JSON.stringify(body));
     };
-    const body = await readBody(request);
+    const bytes = await readBytes(request);
+    const body = bytes.toString();
 
     if (url.pathname.startsWith('/trello/1/')) {
       const authHeader = request.headers.authorization ?? '';
@@ -251,6 +252,15 @@ export async function startFakeServices(): Promise<FakeServices> {
         body: { storage: { value: page.storage } },
         _links: { webui: `/spaces/P/pages/${pageId}` },
       });
+    }
+
+    const uploadPath = /^\/confluence\/wiki\/rest\/api\/content\/(\d+)\/child\/attachment(?:\/([^/]+)\/data)?$/.exec(url.pathname);
+    if (uploadPath && request.method === 'POST') {
+      if (!request.headers.authorization?.startsWith('Basic ')) return send(401, { message: 'no auth' });
+      const page = confluencePages.get(uploadPath[1] ?? '');
+      if (!page) return send(404, { message: 'not found' });
+      const answer = await receiveAttachment(page, uploadPath[2], { headers: request.headers, bytes });
+      return send(answer.status, answer.body);
     }
 
     if (url.pathname.startsWith('/confluence/wiki/download/attachments/')) {
@@ -371,12 +381,34 @@ export async function startFakeServices(): Promise<FakeServices> {
   };
 }
 
-function readBody(request: http.IncomingMessage): Promise<string> {
+function readBytes(request: http.IncomingMessage): Promise<Buffer> {
   return new Promise((resolve) => {
-    let body = '';
-    request.on('data', (chunk: Buffer) => (body += chunk.toString()));
-    request.on('end', () => resolve(body));
+    const chunks: Buffer[] = [];
+    request.on('data', (chunk: Buffer) => chunks.push(chunk));
+    request.on('end', () => resolve(Buffer.concat(chunks)));
   });
+}
+
+// Answers as the reference of Atlassian says. A new attachment has a name of its own. One that is there is updated by its id.
+// Confluence blocks a form without the token.
+async function receiveAttachment(
+  page: FakeConfluencePage,
+  attachmentId: string | undefined,
+  { headers, bytes }: { headers: http.IncomingHttpHeaders; bytes: Buffer },
+): Promise<{ status: number; body: unknown }> {
+  if (headers['x-atlassian-token'] !== 'nocheck') return { status: 403, body: { message: 'XSRF check failed' } };
+  const form = await new Response(new Uint8Array(bytes), { headers: { 'Content-Type': headers['content-type'] ?? '' } }).formData();
+  const file = form.get('file');
+  if (!(file instanceof File) || form.get('minorEdit') !== 'true')
+    return { status: 400, body: { message: 'file and minorEdit are required' } };
+  const attachments = (page.attachments ??= []);
+  const updated = attachments.find(({ id }) => id === attachmentId);
+  if (attachmentId && !updated) return { status: 404, body: { message: 'attachment not found' } };
+  if (!attachmentId && attachments.some(({ title }) => title === file.name)) return { status: 400, body: { message: 'same file name' } };
+  const received = { title: file.name, mediaType: file.type, content: Buffer.from(await file.arrayBuffer()) };
+  const attachment = updated ? Object.assign(updated, received) : { id: `att-new-${attachments.length}`, ...received };
+  if (!updated) attachments.push(attachment);
+  return { status: 200, body: { results: [{ id: attachment.id, title: attachment.title }] } };
 }
 
 function buildMockupSvg(title: string): string {

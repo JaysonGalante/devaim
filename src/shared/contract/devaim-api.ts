@@ -175,6 +175,8 @@ export interface DevaimEvents {
   terminalExit: TerminalExitEvent;
   projectUpdated: Project;
   devaimFileChanged: DevaimFileChange;
+  // The agent, the user or a sync wrote or deleted images of the copied pages.
+  confluenceImagesChanged: { projectId: string };
   taskUpdated: TaskView;
   settingsUpdated: Settings;
   ollamaPullProgress: PullProgress;
@@ -306,6 +308,7 @@ const EVENT_SET: Record<keyof DevaimEvents, true> = {
   terminalExit: true,
   projectUpdated: true,
   devaimFileChanged: true,
+  confluenceImagesChanged: true,
   taskUpdated: true,
   settingsUpdated: true,
   ollamaPullProgress: true,

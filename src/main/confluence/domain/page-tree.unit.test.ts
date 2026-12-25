@@ -3,18 +3,34 @@ import { describe, it } from 'node:test';
 import { findPageNode } from '#shared/page-tree.ts';
 import { generatePageNode } from '#test-support/generators/page-node.ts';
 import { itParam } from '#test-support/it-param.ts';
-import { buildIndexMarkdown, computeLocalState, setBaseVersions } from './page-tree.ts';
+import { type PageBase, buildIndexMarkdown, computeLocalState, setPageBases } from './page-tree.ts';
 
 describe('computeLocalState', () => {
   itParam(
     'marks ${value.label} as ${value.expected}',
     [
-      { label: 'an untouched page', node: generatePageNode(), contents: { localContent: 'a', syncedContent: 'a' }, expected: 'synced' },
-      { label: 'an edited page', node: generatePageNode(), contents: { localContent: 'b', syncedContent: 'a' }, expected: 'changed' },
+      {
+        label: 'an untouched page',
+        node: generatePageNode(),
+        contents: { localContent: 'a', syncedContent: 'a', hasRedrawnImage: false },
+        expected: 'synced',
+      },
+      {
+        label: 'a page whose image was drawn again',
+        node: generatePageNode(),
+        contents: { localContent: 'a', syncedContent: 'a', hasRedrawnImage: true },
+        expected: 'changed',
+      },
+      {
+        label: 'an edited page',
+        node: generatePageNode(),
+        contents: { localContent: 'b', syncedContent: 'a', hasRedrawnImage: false },
+        expected: 'changed',
+      },
       {
         label: 'an edited page also changed on Confluence',
         node: generatePageNode({ version: 4, baseVersion: 3 }),
-        contents: { localContent: 'b', syncedContent: 'a' },
+        contents: { localContent: 'b', syncedContent: 'a', hasRedrawnImage: false },
         expected: 'conflict',
       },
     ],
@@ -26,14 +42,24 @@ describe('computeLocalState', () => {
   );
 });
 
-describe('setBaseVersions', () => {
-  it('keeps the base version of the changed pages and moves the others to their latest version', () => {
-    const changedPage = generatePageNode({ version: 5 });
-    const root = generatePageNode({ version: 3, baseVersion: 2, children: [changedPage] });
+describe('setPageBases', () => {
+  it('gives each page what its local changes started from, and forgets their state', () => {
+    const changedPage = generatePageNode({ version: 5, localState: 'changed' });
+    const root = generatePageNode({ version: 3, children: [changedPage] });
+    const bases = new Map<string, PageBase>([
+      [root.id, { baseVersion: 3, lossyElementCount: 0, imageHashes: {} }],
+      [changedPage.id, { baseVersion: 4, lossyElementCount: 2, imageHashes: { 'flow.png': 'hash' } }],
+    ]);
 
-    const tree = setBaseVersions(root, new Map([[changedPage.id, 4]]));
+    const tree = setPageBases(root, bases);
 
-    assert.equal(findPageNode(tree, changedPage.id)?.baseVersion, 4);
+    assert.deepEqual(findPageNode(tree, changedPage.id), {
+      ...changedPage,
+      baseVersion: 4,
+      lossyElementCount: 2,
+      imageHashes: { 'flow.png': 'hash' },
+      localState: undefined,
+    });
     assert.equal(findPageNode(tree, root.id)?.baseVersion, 3);
   });
 });

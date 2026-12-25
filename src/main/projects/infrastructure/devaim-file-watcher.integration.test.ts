@@ -26,15 +26,21 @@ async function setUpWatchedProject(initialFiles: Record<string, string>) {
   await setTimeout(FILE_EVENTS_SETTLE_MS);
   const changes: Array<{ change: DevaimFileChange; previousContent: string | null }> = [];
   let resolveNextChange = () => {};
-  const watcher = createDevaimFileWatcher(createDevaimFileStore(), (change, { previousContent }) => {
-    changes.push({ change, previousContent });
-    resolveNextChange();
-  });
+  const imageChanges: string[] = [];
+  const watcher = createDevaimFileWatcher(
+    createDevaimFileStore(),
+    (change, { previousContent }) => {
+      changes.push({ change, previousContent });
+      resolveNextChange();
+    },
+    (projectId) => imageChanges.push(projectId),
+  );
   watcher.watch(project);
   after(() => watcher.unwatchAll());
   await setTimeout(FILE_EVENTS_SETTLE_MS);
   return {
     changes,
+    imageChanges,
     devaimDirectory,
     project,
     watcher,
@@ -133,6 +139,33 @@ describe('createDevaimFileWatcher', () => {
     stop();
 
     assert.deepEqual(changes, []);
+  });
+
+  it('tells once that Confluence images changed, whatever their number, and again later', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const { changes, imageChanges, devaimDirectory, project, stop } = await setUpWatchedProject({
+      'confluence/media/101/flow.png': 'first',
+      'confluence/media/101/notes/deep.png': 'first',
+    });
+    const writeImage = (relativePath: string, content: string) => {
+      const filePath = path.join(devaimDirectory, 'confluence', 'media', relativePath);
+      fs.mkdirSync(path.dirname(filePath), { recursive: true });
+      fs.writeFileSync(filePath, content);
+    };
+
+    for (const image of ['101/flow.png', '101/new.png', '102/first.png']) writeImage(image, 'second');
+    await setTimeout(2 * FILE_EVENTS_SETTLE_MS);
+    const together = [...imageChanges];
+    writeImage('101/notes/deep.png', 'second');
+    await setTimeout(2 * FILE_EVENTS_SETTLE_MS);
+    const elsewhere = imageChanges.length;
+    writeImage('102/first.png', 'third');
+    await setTimeout(2 * FILE_EVENTS_SETTLE_MS);
+    stop();
+
+    assert.deepEqual(
+      { together, elsewhere, later: imageChanges.length, changes },
+      { together: [project.id], elsewhere: 1, later: 2, changes: [] },
+    );
   });
 
   it('watches a project once, and no more once told to stop', { timeout: TEST_TIMEOUT_MS }, async () => {

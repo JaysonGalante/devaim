@@ -230,7 +230,11 @@ describe('syncConfluence', () => {
     const { dependencies, project, services } = await setUpConfluence();
     fs.mkdirSync(path.join(project.worktreePath, '.devaim'), { recursive: true });
     const heard: Array<{ fileName: string; content: string | null }> = [];
-    const watcher = createDevaimFileWatcher(createDevaimFileStore(), ({ fileName, content }) => heard.push({ fileName, content }));
+    const watcher = createDevaimFileWatcher(
+      createDevaimFileStore(),
+      ({ fileName, content }) => heard.push({ fileName, content }),
+      () => {},
+    );
     watcher.watch(project);
     after(() => watcher.unwatchAll());
     for (const version of [3, 4]) {

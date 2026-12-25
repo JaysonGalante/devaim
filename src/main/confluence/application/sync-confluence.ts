@@ -1,14 +1,28 @@
-import type { ConfluenceTree, PageNode } from '#shared/contract';
+import type { ConfluenceTree, PageNode, Project } from '#shared/contract';
 import { UserFacingError } from '#shared/errors.ts';
 import { findPageNode } from '#shared/page-tree.ts';
-import { buildConfluenceMarkdownConverter, listConfluenceImageAttachmentNames } from '../domain/confluence-markdown.ts';
-import { buildMirrorPage } from '../domain/confluence-storage.ts';
-import { buildIndexMarkdown, setBaseVersions } from '../domain/page-tree.ts';
+import { buildConfluenceMarkdownConverter } from '../domain/confluence-markdown.ts';
+import { buildMirrorPage, countLostElements } from '../domain/confluence-storage.ts';
+import { buildAttachmentFileName, buildPageImageLink, hashImageContent } from '../domain/page-image.ts';
+import { type PageBase, buildIndexMarkdown, setPageBases } from '../domain/page-tree.ts';
+import { listStorageImages } from '../domain/storage-image.ts';
 import { type ConfluenceDependencies, buildGateway, readConfluenceTree } from './confluence-pages.ts';
-import type { ConfluenceGateway, ConfluencePage, MirrorMediaFile, MirrorPage } from './ports.ts';
+import type { ConfluenceGateway, ConfluenceMirror, ConfluencePage, MirrorPage, PageImageFile } from './ports.ts';
+import { listRedrawnImages } from './redrawn-images.ts';
 
 const MAX_DEPTH = 6;
 const MAX_PAGES = 300;
+
+interface PageImages {
+  files: PageImageFile[];
+  // The link to the copy of each image from the copy of its page, by the name of its attachment.
+  links: Map<string, string>;
+}
+
+interface PageDownload {
+  page: ConfluencePage;
+  images: PageImages;
+}
 
 export async function syncConfluence(dependencies: ConfluenceDependencies, projectId: string): Promise<ConfluenceTree | null> {
   const project = dependencies.projects.fetch(projectId);
@@ -16,60 +30,63 @@ export async function syncConfluence(dependencies: ConfluenceDependencies, proje
   const gateway = buildGateway(dependencies);
   const pages: ConfluencePage[] = [];
   const remoteRoot = await fetchPageTree(gateway, project.confluencePageId, { depth: 0, pages });
-  const imagesByPageId = new Map<string, PageImages>();
-  for (const page of pages) imagesByPageId.set(page.id, await downloadPageImages(gateway, page));
+  const downloads: PageDownload[] = [];
+  for (const page of pages) downloads.push({ page, images: await downloadPageImages(gateway, page) });
   // The agent and the user write in the pages meanwhile. Nothing waits from here on, so no local change is missed.
-  const previousTree = readConfluenceTree(dependencies, project);
+  const previousTree = dependencies.confluenceMirror.readTree(project);
   const convertToMarkdown = buildConfluenceMarkdownConverter();
-  const baseVersions = new Map<string, number>();
-  const media: MirrorMediaFile[] = [];
-  const preserveMediaPageIds: string[] = [];
-  const mirrorPages: MirrorPage[] = [];
-  for (const page of pages) {
-    const images = imagesByPageId.get(page.id);
-    const markdown = convertToMarkdown(page.storageBody, {
-      resolveAttachment: (fileName) => images?.links.get(fileName) ?? null,
-    });
-    const remoteContent = buildMirrorPage({ title: page.title, url: page.url, markdown });
-    const localContent = dependencies.confluenceMirror.readPage(project, page.id);
+  const copies = downloads.map(({ page, images }) => {
+    const markdown = convertToMarkdown(page.storageBody, { resolveAttachment: (fileName) => images.links.get(fileName) ?? null });
     const previousNode = previousTree ? findPageNode(previousTree.root, page.id) : null;
-    // A page that the last list does not hold can have a text here: it left Confluence and is back. A sync that stopped half
-    // way can have written a page and not its synced version: that is no local change.
-    if (localContent !== null && localContent !== remoteContent && previousNode?.localState !== 'synced') {
-      baseVersions.set(page.id, previousNode?.baseVersion ?? page.version);
-      preserveMediaPageIds.push(page.id);
-      mirrorPages.push({
-        id: page.id,
-        content: localContent,
-        syncedContent: dependencies.confluenceMirror.readSyncedPage(project, page.id) ?? remoteContent,
-      });
-      continue;
-    }
-    media.push(...(images?.files ?? []));
-    baseVersions.set(page.id, page.version);
-    mirrorPages.push({ id: page.id, content: remoteContent, syncedContent: remoteContent });
-  }
-  const root = setBaseVersions(remoteRoot, baseVersions);
+    return copyPage(dependencies.confluenceMirror, project, { page, images, markdown, previousNode });
+  });
+  const root = setPageBases(remoteRoot, new Map(copies.map(({ mirrorPage, base }) => [mirrorPage.id, base])));
   dependencies.confluenceMirror.replaceMirror(project, {
     tree: { syncedAt: new Date().toISOString(), root },
     index: buildIndexMarkdown(root),
-    pages: mirrorPages,
-    media,
-    preserveMediaPageIds,
+    pages: copies.map(({ mirrorPage }) => mirrorPage),
   });
   return readConfluenceTree(dependencies, project);
 }
 
-interface PageImages {
-  files: MirrorMediaFile[];
-  // The link to the copy of each image from the copy of its page, by the name of its attachment.
-  links: Map<string, string>;
+// What a sync writes for a page: what Confluence holds, or what is here when the user or the agent changed it. A sync that
+// stopped half way can have written a text and not its synced version, or an image and not its hash. They are as on
+// Confluence, so they are no local change.
+function copyPage(
+  confluenceMirror: ConfluenceMirror,
+  project: Project,
+  { page, images, markdown, previousNode }: PageDownload & { markdown: string; previousNode: PageNode | null },
+): { mirrorPage: MirrorPage; base: PageBase } {
+  const remoteContent = buildMirrorPage({ title: page.title, url: page.url, markdown });
+  const localContent = confluenceMirror.readPage(project, page.id);
+  const syncedContent = confluenceMirror.readSyncedPage(project, page.id);
+  const lossyElementCount = countLostElements(page.storageBody, (attachmentName) => images.links.has(attachmentName));
+  const imageHashes = Object.fromEntries(images.files.map(({ fileName, content }) => [fileName, hashImageContent(content)]));
+
+  const isTextLocal = localContent !== null && localContent !== syncedContent && localContent !== remoteContent;
+  const hasLocalImage = listRedrawnImages(confluenceMirror, project, previousNode).some(
+    ({ fileName, hash }) => hash !== imageHashes[fileName],
+  );
+  if (isTextLocal || hasLocalImage) {
+    return {
+      mirrorPage: { id: page.id, content: localContent ?? remoteContent, syncedContent: syncedContent ?? remoteContent },
+      base: {
+        baseVersion: previousNode?.baseVersion ?? page.version,
+        lossyElementCount: previousNode?.lossyElementCount ?? lossyElementCount,
+        imageHashes: previousNode?.imageHashes,
+      },
+    };
+  }
+  return {
+    mirrorPage: { id: page.id, content: remoteContent, syncedContent: remoteContent, images: images.files },
+    base: { baseVersion: page.version, lossyElementCount, imageHashes },
+  };
 }
 
 async function downloadPageImages(gateway: ConfluenceGateway, page: ConfluencePage): Promise<PageImages> {
   const images: PageImages = { files: [], links: new Map() };
-  const referencedNames = listConfluenceImageAttachmentNames(page.storageBody);
-  if (referencedNames.length === 0) return images;
+  const referencedNames = new Set(listStorageImages(page.storageBody).flatMap(({ attachmentName }) => attachmentName ?? []));
+  if (referencedNames.size === 0) return images;
   const attachments = await gateway.fetchPageAttachments(page.id).catch((error: unknown) => {
     throwNoAnswer(error);
     return [];
@@ -78,13 +95,12 @@ async function downloadPageImages(gateway: ConfluenceGateway, page: ConfluencePa
     const attachment =
       attachments.find((item) => item.title === name) ?? attachments.find((item) => item.title.toLowerCase() === name.toLowerCase());
     if (!attachment) continue;
-    const safeFileName = sanitizeAttachmentFileName(attachment.title);
-    if (!safeFileName) continue;
+    const image = { pageId: page.id, fileName: buildAttachmentFileName(attachment.title) };
+    if (!image.fileName) continue;
     try {
       const content = await gateway.downloadAttachment(attachment.downloadLink);
-      images.files.push({ pageId: page.id, fileName: safeFileName, content });
-      const encodedName = encodeURIComponent(safeFileName).replaceAll('(', '%28').replaceAll(')', '%29');
-      images.links.set(name, `../media/${page.id}/${encodedName}`);
+      images.files.push({ ...image, content });
+      images.links.set(name, buildPageImageLink(image));
     } catch (error) {
       // Keep syncing remaining attachments and pages if one attachment cannot be downloaded.
       throwNoAnswer(error);
@@ -96,14 +112,6 @@ async function downloadPageImages(gateway: ConfluenceGateway, page: ConfluencePa
 // When Confluence does not answer, each other image would wait as long. The sync stops, and the copy that is there stays.
 function throwNoAnswer(error: unknown): void {
   if (error instanceof UserFacingError && error.text.key === 'errors.confluence.noAnswer') throw error;
-}
-
-function sanitizeAttachmentFileName(fileName: string): string {
-  const cleaned = fileName
-    .replace(/[/\\\u0000-\u001f]+/g, '-')
-    .replace(/^\.+/, '')
-    .trim();
-  return cleaned && cleaned !== '.' && cleaned !== '..' ? cleaned : '';
 }
 
 async function fetchPageTree(
@@ -125,7 +133,7 @@ async function fetchPageTree(
     url: page.url,
     version: page.version,
     baseVersion: page.version,
-    lossyElementCount: page.lossyElementCount,
+    lossyElementCount: 0,
     children,
   };
 }

@@ -314,6 +314,20 @@ describe('the Confluence pages of a project', () => {
     expect(screen.getByAltText('Flow').getAttribute('src')).not.toBe(address);
   });
 
+  it('show an image that the agent draws again, and the new state of its page', async () => {
+    const { copy, devaim } = await openPages({ copies: { '100': '![Flow](../media/100/flow.png)\n' } });
+    const address = screen.getByAltText('Flow').getAttribute('src');
+    copy.root = generatePageNode({ ...ROOT, title: 'Spec once drawn' });
+
+    devaim.emit('confluenceImagesChanged', { projectId: PROJECT.id });
+    await settle();
+
+    expect({ isLoadedAgain: screen.getByAltText('Flow').getAttribute('src') !== address, page: describePages()[0] }).toEqual({
+      isLoadedAgain: true,
+      page: '[Spec once drawnChanged]',
+    });
+  });
+
   it('say why the list or a page cannot be read, again at each read, until it can', async () => {
     const treeReads = vi
       .fn<InvokeApi['readConfluenceTree']>()

@@ -1,11 +1,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { parsePageImagePath } from '#main/confluence/domain/page-image.ts';
 import type { DevaimFileChange, Project } from '#shared/contract';
 import type { DevaimFileStore, DevaimFileWatcher } from '../application/ports.ts';
 import { WATCHED_FILES, isWatchedDevaimFile } from '../domain/devaim-files.ts';
 
 // One write of a file can send several events: a file is looked at once it has been quiet for this long.
 const QUIET_TIME_MS = 150;
+const IMAGES = 'images';
 
 type ReadableFiles = Pick<DevaimFileStore, 'buildPath' | 'read'>;
 
@@ -14,10 +16,12 @@ interface ContentChange {
   previousContent: string | null;
 }
 
-// Tells what changes in the .devaim folder of the projects it is asked to watch.
+// Tells what changes in the .devaim folder of the projects it is asked to watch. The images of the Confluence pages are
+// told together, and without their content: a sync can write hundreds.
 export function createDevaimFileWatcher(
   files: ReadableFiles,
   onChange: (change: DevaimFileChange, { previousContent }: { previousContent: string | null }) => void,
+  onConfluenceImagesChange: (projectId: string) => void,
 ): DevaimFileWatcher {
   const watchers = new Map<string, fs.FSWatcher>();
 
@@ -29,7 +33,12 @@ export function createDevaimFileWatcher(
       const change = findChange(fileName);
       if (change) onChange({ projectId: project.id, fileName, content: change.content }, { previousContent: change.previousContent });
     };
-    const watcher = watchFolder(directory, waitForQuiet(reportChange));
+    const onFileEvent = waitForQuiet(reportChange);
+    const onImageEvent = waitForQuiet(() => onConfluenceImagesChange(project.id));
+    const watcher = watchFolder(directory, (fileName) => {
+      if (isWatchedDevaimFile(fileName)) onFileEvent(fileName);
+      else if (parsePageImagePath(fileName)) onImageEvent(IMAGES);
+    });
     watcher.on('error', () => unwatch(project.id));
     watchers.set(project.id, watcher);
   }
@@ -46,15 +55,15 @@ export function createDevaimFileWatcher(
   return { watch, unwatch, unwatchAll };
 }
 
-// Calls onEvent with the name of each watched file that something happens to, with / between its folders on any system.
+// Calls onEvent with the name of each file that something happens to, with / between its folders on any system.
 function watchFolder(directory: string, onEvent: (fileName: string) => void): fs.FSWatcher {
   return fs.watch(directory, { recursive: true }, (_eventType, systemFileName) => {
     const fileName = systemFileName?.split(path.sep).join('/');
-    if (fileName && isWatchedDevaimFile(fileName)) onEvent(fileName);
+    if (fileName) onEvent(fileName);
   });
 }
 
-// Calls run for a file once nothing happened to it for a moment, each file on its own.
+// Calls run for a file once nothing happened to it for a moment, each file on its own. The images wait as one.
 function waitForQuiet(run: (fileName: string) => void): (fileName: string) => void {
   const timers = new Map<string, NodeJS.Timeout>();
   return (fileName) => {

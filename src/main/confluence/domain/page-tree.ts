@@ -3,15 +3,18 @@ import { mapPageTree } from '#shared/page-tree.ts';
 
 export function computeLocalState(
   node: PageNode,
-  { localContent, syncedContent }: { localContent: string | null; syncedContent: string | null },
+  { localContent, syncedContent, hasRedrawnImage }: { localContent: string | null; syncedContent: string | null; hasRedrawnImage: boolean },
 ): PageLocalState {
-  const isChanged = localContent !== null && syncedContent !== null && localContent !== syncedContent;
-  if (!isChanged) return 'synced';
+  const isTextChanged = localContent !== null && syncedContent !== null && localContent !== syncedContent;
+  if (!isTextChanged && !hasRedrawnImage) return 'synced';
   return node.version === node.baseVersion ? 'changed' : 'conflict';
 }
 
-export function setBaseVersions(root: PageNode, baseVersions: Map<string, number>): PageNode {
-  return mapPageTree(root, (node) => ({ baseVersion: baseVersions.get(node.id) ?? node.version, localState: undefined }));
+// What the tree keeps of the copy of each page: what the local changes of the page started from.
+export type PageBase = Pick<PageNode, 'baseVersion' | 'lossyElementCount' | 'imageHashes'>;
+
+export function setPageBases(root: PageNode, bases: ReadonlyMap<string, PageBase>): PageNode {
+  return mapPageTree(root, (node) => ({ ...bases.get(node.id), localState: undefined }));
 }
 
 export function buildIndexMarkdown(root: PageNode): string {
