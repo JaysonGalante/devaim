@@ -35,6 +35,11 @@ const GROQ_SIGN_IN = {
   name: 'Groq',
   connections: [{ type: 'credential', id: 'cred_groq', label: 'API key', method: 'key' }],
 };
+const DATADOG_SIGN_IN = {
+  id: 'mcp_1647c9ab3d8d3ad3',
+  name: 'datadog-eu',
+  connections: [{ type: 'credential', id: 'cred_datadog', label: 'datadog-eu', method: 'oauth' }],
+};
 const CHATGPT_SIGN_IN = {
   id: 'openai',
   name: 'OpenAI',
@@ -154,6 +159,35 @@ describe('listModelProviders', () => {
     const providers = await listModelProviders(dependencies);
 
     assert.equal(findConnection(providers, 'openai'), 'domain.providers.connection.signedIn');
+  });
+});
+
+describe('the account of an MCP server', () => {
+  it('never shows as a model provider, next to the other providers that OpenCode holds a sign-in for', async () => {
+    const { dependencies } = await setUpProviders({ opencodeAccounts: [DATADOG_SIGN_IN, GROQ_SIGN_IN] });
+
+    const { providers } = await listModelProviders(dependencies);
+
+    assert.deepEqual(
+      providers.filter(({ company }) => company === '').map(({ id }) => id),
+      ['groq'],
+    );
+  });
+
+  it('cannot be signed out of or turned off as a model provider, and devaim asks nothing', async () => {
+    const { dependencies, readOpencodeCalls } = await setUpProviders({ opencodeAccounts: [DATADOG_SIGN_IN] });
+
+    await assert.rejects(() => logOutOfProvider(dependencies, DATADOG_SIGN_IN.id), /is the account of an MCP server/);
+    await assert.rejects(() => setProviderEnabled(dependencies, DATADOG_SIGN_IN.id, false), /devaim does not know the provider/);
+
+    assert.deepEqual(
+      {
+        questions: dependencies.confirmation.requests,
+        signOuts: readOpencodeCalls().filter(([method]) => method === 'DELETE'),
+        disabledProviderIds: dependencies.settings.fetch().disabledProviderIds,
+      },
+      { questions: [], signOuts: [], disabledProviderIds: [] },
+    );
   });
 });
 

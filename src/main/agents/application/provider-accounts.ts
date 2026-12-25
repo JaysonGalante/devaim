@@ -1,4 +1,5 @@
 import type { SettingsStore } from '#main/settings/application/ports.ts';
+import { isMcpAccountId } from '#main/shared/domain/mcp-account.ts';
 import type { Confirmation } from '#main/shared/infrastructure/confirmation-dialog.ts';
 import type { ModelProviderList, Settings, VertexStatus } from '#shared/contract';
 import { type TranslatableText, text } from '#shared/i18n/text.ts';
@@ -78,6 +79,7 @@ export async function signInToOpenRouter(dependencies: ProviderDependencies): Pr
 }
 
 export async function logOutOfProvider(dependencies: ProviderDependencies, providerId: string): Promise<ModelProviderList> {
+  if (isMcpAccountId(providerId)) throw new Error(`${providerId} is the account of an MCP server, not of a model provider.`);
   const isConfirmed = await dependencies.confirmation.confirm({
     message: text('settings.providers.disconnectConfirm', { provider: providerId }),
     details: [text('settings.providers.disconnectDetails')],

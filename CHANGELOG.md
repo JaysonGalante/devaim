@@ -4,6 +4,10 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Fixed
+
+- **Settings → Model providers** no longer lists the account of an MCP server, such as Datadog, as a model provider.
+
 ## [0.9.0] - 2026-12-25
 
 ### Changed

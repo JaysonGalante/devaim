@@ -1,3 +1,4 @@
+import { isMcpAccountId } from '#main/shared/domain/mcp-account.ts';
 import type { ModelProvider, ProviderConnection } from '#shared/contract';
 import { type Text, rawText, text } from '#shared/i18n/text.ts';
 import { CLAUDE_AGENT_PROVIDER_ID } from './claude-subscription.ts';
@@ -89,9 +90,10 @@ export interface ProviderAccount {
   connections: ProviderConnectionSource[];
 }
 
-// OpenCode lists every provider that it knows: this keeps the ones with a sign-in, a key or an environment variable.
+// OpenCode lists every provider that it knows, and the MCP servers that it loaded. This keeps the providers with a
+// sign-in, a key or an environment variable.
 export function parseProviderAccounts(integrations: readonly ProviderAccount[]): ProviderAccount[] {
-  return integrations.filter(({ connections }) => connections.length > 0);
+  return integrations.filter(({ id, connections }) => connections.length > 0 && !isMcpAccountId(id));
 }
 
 export function buildModelProviders({

@@ -15,11 +15,12 @@ const CONNECTED_STATE: Parameters<typeof buildModelProviders>[0] = {
 };
 
 describe('parseProviderAccounts', () => {
-  it('keeps the providers with a connection, out of all those that OpenCode knows', () => {
+  it('keeps the providers with a connection, out of all those that OpenCode knows and the MCP servers', () => {
     const google: ProviderAccount = { id: 'google', name: 'Google', connections: [{ type: 'env', name: 'GEMINI_API_KEY' }] };
     const mistral: ProviderAccount = { id: 'mistral', name: 'Mistral', connections: [] };
+    const datadog: ProviderAccount = { ...GROQ, id: 'mcp_1647c9ab3d8d3ad3', name: 'datadog-eu' };
 
-    const accounts = parseProviderAccounts([google, mistral, GROQ]);
+    const accounts = parseProviderAccounts([google, mistral, datadog, GROQ]);
 
     assert.deepEqual(accounts, [google, GROQ]);
   });
