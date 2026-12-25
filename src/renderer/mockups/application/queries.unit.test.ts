@@ -1,6 +1,6 @@
 import { QueryClient, type QueryKey } from '@tanstack/vue-query';
 import { describe, expect, it, vi } from 'vitest';
-import { confluencePageQuery, confluenceTreeQuery, readConfluenceTree, syncConfluence } from '#renderer/confluence/index.ts';
+import { confluenceTreeQuery } from '#renderer/confluence/index.ts';
 import { connectProjects } from '#renderer/projects/application/queries.ts';
 import { devaimFileQuery, projectsQuery } from '#renderer/projects/index.ts';
 import { accountsQuery, settingsQuery, writeSettings } from '#renderer/settings/index.ts';
@@ -37,7 +37,6 @@ function seedEveryKey(
     mockupsFile: figmaMockupsQuery(devaim, fileLink).queryKey,
     mockupsFrame: figmaMockupsQuery(devaim, frameLink).queryKey,
     treeOne: confluenceTreeQuery(devaim, 'project-1').queryKey,
-    pageOne101: confluencePageQuery(devaim, 'project-1', '101').queryKey,
     issueOne: devaimFileQuery(devaim, 'project-1', 'issue.md').queryKey,
     settings: settingsQuery(devaim).queryKey,
     accounts: accountsQuery(devaim).queryKey,
@@ -211,11 +210,11 @@ describe('the Figma mockups that the files of the project, its Confluence pages 
     expect(keys.listStale()).toEqual(['linksOne']);
   });
 
-  it('marks stale the links of a project whose copy of Confluence a sync copies again, with the same pages', async () => {
+  it('marks stale the links of a project whose copy of Confluence a sync copies again, with the same pages', () => {
     const synced = { ...tree, syncedAt: '2026-12-18T11:00:00.000Z' };
-    const { keys, disconnect, queryClient, devaim } = setUpWatcher(projects, { syncConfluence: () => Promise.resolve(synced) });
+    const { keys, disconnect, queryClient, devaim } = setUpWatcher(projects);
 
-    await syncConfluence({ queryClient, confluence: devaim }, 'project-1');
+    queryClient.setQueryData(confluenceTreeQuery(devaim, 'project-1').queryKey, synced);
     disconnect();
 
     expect(keys.listStale().filter((name) => name.startsWith('links'))).toEqual(['linksOne']);
@@ -224,7 +223,7 @@ describe('the Figma mockups that the files of the project, its Confluence pages 
   it('marks stale the links of a project whose copy of Confluence is read for the first time', async () => {
     const { keys, disconnect, queryClient, devaim } = setUpWatcher(projects, { readConfluenceTree: () => Promise.resolve(tree) });
 
-    await readConfluenceTree({ queryClient, confluence: devaim }, 'project-2');
+    await queryClient.query(confluenceTreeQuery(devaim, 'project-2'));
     disconnect();
 
     expect(keys.listStale()).toEqual(['linksTwo']);

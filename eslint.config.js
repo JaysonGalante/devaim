@@ -12,7 +12,6 @@ const LEGACY_RENDERER_FILES = [
   'src/renderer/styles.unit.test.ts',
   'src/renderer/app/app-shell.ts',
   'src/renderer/app/project-sidebar.ts',
-  'src/renderer/dri/*.ts',
   'src/renderer/projects/*.ts',
   'src/renderer/shared/*.ts',
 ];

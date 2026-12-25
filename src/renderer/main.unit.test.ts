@@ -13,7 +13,7 @@ import { generateSettings } from '#test-support/generators/settings.ts';
 import { AGENT_GATEWAY, modelsQuery, projectConnectorsQuery, reviewsQuery, sessionHistoryQuery } from './agents/index.ts';
 import type { AppErrorRecord } from './app/error-handler.ts';
 import { ISLANDS } from './app/islands.ts';
-import { CONFLUENCE_GATEWAY, confluencePageQuery, confluenceTreeQuery } from './confluence/index.ts';
+import { CONFLUENCE_GATEWAY, confluenceTreeQuery } from './confluence/index.ts';
 import { DESKTOP_GATEWAY } from './desktop/index.ts';
 import { GIT_GATEWAY, changesQuery, diffQuery, gitTreeQuery } from './git/index.ts';
 import { ISSUE_GATEWAY } from './issues/index.ts';
@@ -22,7 +22,7 @@ import { MEMORY_GATEWAY } from './memories/index.ts';
 import { MIGRATION_GATEWAY, importScanQuery } from './migration/index.ts';
 import { MOCKUP_GATEWAY, figmaLinksQuery, figmaMockupsQuery } from './mockups/index.ts';
 import { NOTIFICATION_GATEWAY, notificationsQuery } from './notifications/index.ts';
-import { PROJECT_GATEWAY, devaimFileQuery, projectsQuery, readDevaimFile } from './projects/index.ts';
+import { PROJECT_GATEWAY, devaimFileQuery, projectsQuery } from './projects/index.ts';
 import { REVIEW_GATEWAY, publicationQuery } from './reviews/index.ts';
 import { SCHEDULING_GATEWAY, tasksQuery } from './scheduling/index.ts';
 import { SETTINGS_GATEWAY, settingsQuery, writeSettings } from './settings/index.ts';
@@ -341,13 +341,12 @@ describe('mountRendererApp', () => {
         }, 200);
       });
     try {
-      const read = await Promise.race([readDevaimFile(data, 'project-1', 'issue.md'), giveUp()]);
-      const queried = await Promise.race([
+      const read = await Promise.race([
         data.queryClient.query({ ...devaimFileQuery(data.projects, 'project-1', 'issue.md'), staleTime: 0 }),
         giveUp(),
       ]);
 
-      expect([read, queried]).toEqual(['# Offline', '# Offline']);
+      expect(read).toBe('# Offline');
     } finally {
       unmount();
     }
@@ -436,7 +435,6 @@ describe('the watchers of every context, together', () => {
       diff: diffQuery(data.git, 'project-1', changedFile).queryKey,
       tree: gitTreeQuery(data.git, 'project-1').queryKey,
       confluenceTree: confluenceTreeQuery(data.confluence, 'project-1').queryKey,
-      confluencePage: confluencePageQuery(data.confluence, 'project-1', '101').queryKey,
       figmaLinks: figmaLinksQuery(data.mockups, 'project-1').queryKey,
       figmaMockups: figmaMockupsQuery(data.mockups, link).queryKey,
       coreSkills: coreSkillsQuery(data.skills).queryKey,
@@ -454,7 +452,7 @@ describe('the watchers of every context, together', () => {
   it.each([
     { change: 'the agent writes issue.md', file: 'issue.md', stale: ['figmaLinks'] },
     { change: 'the agent writes the report', file: 'reviews/functional-review.md', stale: ['publication'] },
-    { change: 'the agent edits a copied page', file: 'confluence/pages/101.md', stale: ['confluencePage', 'confluenceTree', 'figmaLinks'] },
+    { change: 'the agent edits a copied page', file: 'confluence/pages/101.md', stale: ['confluenceTree', 'figmaLinks'] },
   ])('marks stale only what the main process reads from a file, across every context: $change', ({ file, stale }) => {
     const { devaim, listStale, unmount } = mountWithEveryKey();
 
@@ -472,7 +470,6 @@ describe('the watchers of every context, together', () => {
 
     expect(listStale()).toEqual([
       'changes',
-      'confluencePage',
       'confluenceTree',
       'connectors',
       'diff',

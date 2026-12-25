@@ -190,8 +190,8 @@ export async function deleteFolder(
   return { deletion, removedProjectIds };
 }
 
-// The old window reads at the moments it always has: each call reaches the main process, even while an earlier read
-// of the same file is still running, and writes what it reads.
+// Each call reaches the main process, even while an earlier read of the same file is still running, and writes what it
+// reads. So an editor knows what the file holds right before it saves.
 export async function readDevaimFile({ queryClient, projects }: ProjectData, projectId: string, fileName: string): Promise<string | null> {
   const content = await projects.readDevaimFile(projectId, fileName);
   queryClient.setQueryData<string | null>(buildDevaimFileKey(projectId, fileName), content);

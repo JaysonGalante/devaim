@@ -31,7 +31,6 @@ const TEXT_RENDERERS: Record<string, string> = {
   'src/renderer/shared/i18n/text-renderer.ts': 'holds the renderer of the window language for the Vue components',
   'src/renderer/shared/dom.ts': 'h(), setText(), setAttributeText() and updateText() put the texts in the window',
   'src/renderer/shared/filter-by-query.ts': 'matches the query against the texts as the user reads them',
-  'src/renderer/shared/markdown-panels.ts': 'the Markdown editor takes its placeholder as a string',
   'src/main/notifications/infrastructure/desktop-notifier.ts': 'shows the desktop notifications',
   'src/main/shared/infrastructure/confirmation-dialog.ts': 'shows the native confirmation dialog',
   'src/main/scheduling/infrastructure/task-process-runner.ts': 'writes the run logs the user reads',
@@ -54,7 +53,7 @@ const CACHE_CALL = /\bqueryClient\s*(?:\?\.|\.)\s*([\w$]+)/g;
 // What the old window calls on a gateway itself, which keeps nothing in the cache: a call that returns nothing to keep,
 // or an event. Every other read or change goes through the queries of its context, which keep the cache.
 const DIRECT_GATEWAY_CALLS = [
-  ...['projects.onProjectUpdated', 'projects.onDevaimFileChanged', 'projects.revealProject'],
+  ...['projects.onProjectUpdated', 'projects.revealProject'],
   ...['terminals.stopTerminal', 'terminals.writeTerminal', 'terminals.resizeTerminal'],
   ...['terminals.onTerminalData', 'terminals.onTerminalExit'],
   ...['desktop.openExternal', 'desktop.appLanguage', 'desktop.platform'],

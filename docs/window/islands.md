@@ -63,7 +63,6 @@ The name comes from the [islands architecture](https://jasonformat.com/islands-a
 
 - The workspace of a project mounts a tab the first time the tab shows, with `createIslandPanel()`. It gives the tab the id of the project, and `isShown` when the tab reads only while the user sees it. The tab follows the rest from the cache, such as the branches of the project.
 - An island lives as long as its workspace. The workspace closes when its project is deleted or moved, and unmounts the islands it keeps with `keepIsland()`. Without that, a tab would go on reading a deleted project.
-- The tabs not moved yet stay in memory, as they always have.
 
 The documents of a project are files of its `.devaim` folder, which the agent writes too:
 
@@ -72,10 +71,10 @@ The documents of a project are files of its `.devaim` folder, which the agent wr
 - A save reads the file first. What the agent has just written is there before the window hears of it.
 - What the agent writes shows at once while the user has nothing to save. Otherwise nothing is saved until the user chooses a version. The question goes once the file is back as it was.
 - A text that is not in the file yet is kept on this computer, by the `UnsavedTextStore`. So it is there again after a move of the project, a restart, or a new language of the app. It is forgotten once the project is deleted.
-- The report of the functional review is both. `FunctionalReviewReportView` in `reviews/` switches between `DocumentPage` and `DocumentEditorView`, which it takes from `projects/`.
-- The report saves with `saveNow()` before it leaves the editor. When the user must choose first, or when the save fails, the editor stays and says why.
-- The report opens in its editor when this computer keeps a text of it (`useHasUnsavedText()`).
-- The place of the user stays from the page to the editor and back, through `readPlace()` and `showPlace()`.
+- The report of the functional review and the Confluence pages are both. Their screens switch between a page and `DocumentEditorView` with `useDocumentMode()` of `projects/`:
+  - The text is saved with `saveNow()` before the page shows. When the user must choose first, or when the save fails, the editor stays and says why.
+  - The document opens in its editor when this computer keeps a text of it (`useHasUnsavedText()`).
+  - The place of the user stays from the page to the editor and back, through `readPlace()` and `showPlace()`.
 
 The Review tab lists the reviews of the project, over the session or the report that the user opened last (`ReviewsView`):
 
@@ -94,11 +93,20 @@ The Dashboard tab of a bug shows what the agent says of its investigation, then 
 - The project says which connectors are off. So OpenCode does not list them again when the user turns one off.
 - The tab emits `agentSettingsChange` once a connector is saved, and the workspace then offers to restart the agent.
 
-The Dashboard tab of a DRI project shows what the agent says of the feature (`DriStatusView` in `dri/`), over the Confluence pages:
+The Dashboard tab of a DRI project shows what the agent says of the feature, over the Confluence pages (`DriDashboardView` in `dri/`):
 
 - The agent writes `dri-status.json`, which the tab reads and follows as that of a bug.
-- The Confluence pages are still in the old window. So `createDriDashboard()` puts the element of the island over them, in one tab.
 - A spec or a question keeps its line while the agent adds others. So the selected text stays, and so do the answered questions that the user opened.
+
+The Confluence pages of a project are copies in `.devaim/confluence/`, which the user and the agent edit (`ConfluencePagesView` in `confluence/`):
+
+- The list is read each time the tab shows, and when a copy changes. The page on screen is a document of the project, read with `useDocument()`.
+- A sync copies the pages again. The card starts one as it opens when the last copy is over 10 minutes old, or when there is none.
+- A sync, a push and a discard run one at a time. A sync that read a page right before its push would copy the older version over it.
+- A push and a discard save the text of the editor and show the page first. devaim then asks the user to confirm.
+- A sync writes only the files that differ, one by one. On Linux, Node stops watching a folder that another one replaces, and devaim would no longer hear what the agent writes in the pages.
+- A sync reads the local changes after it downloaded everything, so it keeps what is written meanwhile.
+- While no page is copied, the card asks for the address of the root page. It does so even once the project is linked, as that address can be wrong.
 
 The Mockups tab shows the frames of one Figma link of the project, one by one (`MockupsView` in `mockups/`):
 

@@ -1,1 +1,1 @@
-export { default as DriStatusView } from './ui/DriStatusView.vue';
+export { default as DriDashboardView } from './ui/DriDashboardView.vue';

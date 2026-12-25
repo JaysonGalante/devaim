@@ -8,7 +8,7 @@ import { createFakeDevaim } from '#test-support/fake-devaim.ts';
 import { describeMarkup } from '#test-support/markup.ts';
 import { listAxeViolations } from '#test-support/render-component.ts';
 import { createScreenApp } from '#test-support/screen-app.ts';
-import { DriStatusView } from '../index.ts';
+import DriStatusView from './DriStatusView.vue';
 
 const RIGHTS = { title: 'Who can send a reminder', status: 'filled', source: 'Rights' };
 const EMAIL = { title: 'Reminder email', status: 'partial', source: '' };

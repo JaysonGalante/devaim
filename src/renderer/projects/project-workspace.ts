@@ -1,4 +1,4 @@
-import { createDriDashboard } from '#renderer/dri/dri-dashboard.ts';
+import { DriDashboardView } from '#renderer/dri/index.ts';
 import { ChangesView, GitTreeView } from '#renderer/git/index.ts';
 import { InvestigationDashboardView } from '#renderer/investigations/index.ts';
 import { MockupsView } from '#renderer/mockups/index.ts';
@@ -42,8 +42,7 @@ export function createProjectWorkspace(
   const agentPanel = createTerminalPanel({ projectId: project.id, kind: 'agent' });
   const setupPanel = createTerminalPanel({ projectId: project.id, kind: 'setup' });
   const shellPanel = createTerminalPanel({ projectId: project.id, kind: 'shell' });
-  // The tabs moved to Vue, which close with the workspace: they would go on reading a project that is gone. The old ones
-  // stay in memory until they move, as they always have.
+  // The document tabs, which close with the workspace: they would go on reading a project that is gone.
   const islandPanels: Panel[] = [];
   const agentWaitingNote = h('p', { class: 'empty-state' }, text('projects.workspace.waitingForSetup'));
   const restartBanner = h(
@@ -239,7 +238,11 @@ export function createProjectWorkspace(
         changesTab,
       ],
       dri: [
-        { id: 'dashboard', label: text('projects.workspace.dashboard'), create: () => keepIsland(createDriDashboard(project)) },
+        {
+          id: 'dashboard',
+          label: text('projects.workspace.dashboard'),
+          create: () => keepIsland(createIslandPanel(DriDashboardView, ({ isShown }) => ({ projectId: project.id, isShown }))),
+        },
         {
           id: 'mockups',
           label: text('projects.workspace.mockups'),

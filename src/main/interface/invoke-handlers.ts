@@ -100,7 +100,7 @@ import { resolveProjectRepositoryId } from '#main/settings/domain/repositories.t
 import type { InvokeHandlers } from '#shared/contract';
 
 export function buildInvokeHandlers(dependencies: Dependencies): InvokeHandlers {
-  const { settings, projects, folders, devaimFiles, devaimWatcher, git, terminals, localModels, confluenceMirror, notify } = dependencies;
+  const { settings, projects, folders, devaimFiles, devaimWatcher, git, terminals, localModels, notify } = dependencies;
   const fetchProject = (projectId: string) => projects.fetch(projectId);
 
   return {
@@ -212,7 +212,6 @@ export function buildInvokeHandlers(dependencies: Dependencies): InvokeHandlers 
 
     syncConfluence: (projectId) => syncConfluence(dependencies, projectId),
     readConfluenceTree: (projectId) => readConfluenceTree(dependencies, fetchProject(projectId)),
-    readConfluencePage: (projectId, pageId) => confluenceMirror.readPage(fetchProject(projectId), pageId),
     pushConfluencePage: (projectId, pageId) => pushConfluencePage(dependencies, projectId, pageId),
     discardConfluenceChanges: (projectId, pageId) => discardConfluenceChanges(dependencies, projectId, pageId),
 
