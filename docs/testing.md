@@ -14,6 +14,7 @@
 - Run the end-to-end tests on the demo repository and the fakes: they never read your accounts or send data anywhere.
 - Create OpenCode in an integration test with `createTestOpencode()`, which ends its helper server after the test. A server left running keeps the test file from ending.
 - Keep the fake OpenCode true to the bundled one. `opencode-api-spec.integration.test.ts` checks each call of `OpencodeServerApi` against the API spec that the bundled OpenCode serves. A new call needs its own case there, or the typecheck fails. When a bump of `@opencode/cli` fails the test, change the fake.
+- Test what an agent does with a message or a permission on the bundled OpenCode, with the model of `startStubModel()`, which answers from this computer. Give its `environment` to OpenCode too. Otherwise a slow start can pick a free model online, and the test sends its prompt there.
 - Test what OpenCode keeps in memory, such as the config of a folder, on the fake and on the bundled one, with `OPENCODE_PROGRAMS` of `test/support/opencode-home.ts`.
 
 ## Kinds of tests
