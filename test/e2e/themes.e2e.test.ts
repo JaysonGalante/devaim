@@ -133,14 +133,18 @@ async function stopCursorBlink(devaim: DevaimSession) {
   await devaim.page.addStyleTag({ content: '.xterm-cursor { animation: none !important; }' });
 }
 
+// xterm replaces the elements of a row each time it draws it, and an element that left the page has empty colors: the
+// cursor is found and read in one step, from the region around it, which stays.
 async function readCursorColors(devaim: DevaimSession) {
-  const cursor = devaim.page
-    .getByRole('tabpanel', { name: 'Agent' })
-    .getByRole('region', { name: 'Terminal output' })
-    .locator('.xterm-cursor-block');
-  await cursor.waitFor();
-  return cursor.evaluate((element) => {
-    const style = getComputedStyle(element);
-    return { block: style.backgroundColor, character: style.color };
-  });
+  const output = devaim.page.getByRole('tabpanel', { name: 'Agent' }).getByRole('region', { name: 'Terminal output' });
+  const colors = await devaim.page.waitForFunction(
+    (region) => {
+      const cursor = region?.querySelector('.xterm-cursor-block');
+      if (!cursor) return null;
+      const { backgroundColor, color } = getComputedStyle(cursor);
+      return { block: backgroundColor, character: color };
+    },
+    await output.elementHandle(),
+  );
+  return colors.jsonValue();
 }
