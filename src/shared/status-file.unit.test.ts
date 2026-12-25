@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import { describe } from 'node:test';
+import { describe, it } from 'node:test';
 import { itParam } from '#test-support/it-param.ts';
-import { parseStatusFile, toStatusObjects, toStatusText } from './status-file.ts';
+import { createStatusKeys, parseStatusFile, toStatusDate, toStatusObjects, toStatusText } from './status-file.ts';
 
 describe('parseStatusFile', () => {
   itParam(
@@ -34,6 +34,31 @@ describe('toStatusText', () => {
       assert.equal(toStatusText(value), expected);
     },
   );
+});
+
+describe('toStatusDate', () => {
+  itParam(
+    'takes ${value.value} as the date ${value.expected}',
+    [
+      { value: '2026-12-24T10:00:00.000Z', expected: '2026-12-24T10:00:00.000Z' },
+      { value: '2026-12-24', expected: '2026-12-24' },
+      { value: 'this morning', expected: null },
+      { value: null, expected: null },
+    ],
+    ({ value, expected }) => {
+      assert.equal(toStatusDate(value), expected);
+    },
+  );
+});
+
+describe('createStatusKeys', () => {
+  it('gives another key to each object, even with the same name', () => {
+    const toKey = createStatusKeys();
+
+    const keys = ['Rate', 'Rights', 'Rate', ''].map(toKey);
+
+    assert.deepEqual(keys, ['Rate 1', 'Rights 1', 'Rate 2', ' 1']);
+  });
 });
 
 describe('toStatusObjects', () => {

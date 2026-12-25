@@ -25,6 +25,7 @@ export {
   wasProjectDeleted,
   writeDevaimFile,
 } from './application/queries.ts';
+export { default as AgentStatusMessages } from './ui/AgentStatusMessages.vue';
 export { default as DecisionsView } from './ui/DecisionsView.vue';
 export { default as DocumentEditorView } from './ui/DocumentEditorView.vue';
 export { default as DocumentPage } from './ui/DocumentPage.vue';

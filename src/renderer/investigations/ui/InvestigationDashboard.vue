@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, useTemplateRef } from 'vue';
 import { AppText } from '#renderer/shared/i18n/index.ts';
-import { BaseCard, BaseErrorMessage, BaseStatusMessage, type TitleHandle } from '#renderer/shared/ui/index.ts';
+import { BaseCard, type TitleHandle } from '#renderer/shared/ui/index.ts';
 import { text } from '#shared/i18n/text.ts';
 import type { InvestigationFix, InvestigationStatus } from '../domain/investigation-status.ts';
 import ConfidenceCard from './ConfidenceCard.vue';
@@ -9,21 +9,18 @@ import FixCard from './FixCard.vue';
 import type { InvestigationDashboardHandle } from './handles.ts';
 
 // The dashboard of a bug investigation: the confidence of the agent, the root cause, the fixes that it proposes, and the
-// connectors of the slot. The last status stays while the agent writes a new one, or when it cannot be read. The reason
-// shows above it.
-const { status, isBeingWritten, error, failures, chosenFixId, isSending, sendingFailure } = defineProps<{
+// connectors of the slot. The last status stays while the agent writes a new one, or when it cannot be read. The messages
+// slot says so above it.
+const { status, chosenFixId, isSending, sendingFailure } = defineProps<{
   // Null when the agent said nothing yet, undefined until its status was read once.
   status: InvestigationStatus | null | undefined;
-  isBeingWritten: boolean;
-  error: unknown;
-  failures: number;
   chosenFixId: string | null;
   isSending: boolean;
   // Why a fix was not sent, which shows on that fix.
   sendingFailure: { readonly fixKey: string; readonly error: Error } | null;
 }>();
 const emit = defineEmits<{ openDetails: [fix: InvestigationFix]; implement: [fix: InvestigationFix] }>();
-defineSlots<{ connectors(): unknown }>();
+defineSlots<{ messages(): unknown; connectors(): unknown }>();
 
 const fixesCard = useTemplateRef<TitleHandle>('fixesCard');
 const fixes = computed(() => status?.fixes ?? []);
@@ -37,12 +34,7 @@ defineExpose({ focusFixes } satisfies InvestigationDashboardHandle);
 
 <template>
   <div class="dashboard panel-scroll">
-    <BaseErrorMessage :key="failures" :error="error" />
-    <BaseStatusMessage
-      class="dashboard-note"
-      :message="isBeingWritten ? text('bug.dashboard.statusBeingWritten') : null"
-      :is-visually-hidden="!isBeingWritten"
-    />
+    <slot name="messages" />
     <template v-if="status !== undefined">
       <div class="dashboard-row">
         <ConfidenceCard :status="status" />

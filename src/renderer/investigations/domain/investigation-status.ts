@@ -1,4 +1,4 @@
-import { type StatusFile, toStatusObjects, toStatusText } from '#shared/status-file.ts';
+import { type StatusFile, createStatusKeys, toStatusDate, toStatusObjects, toStatusText } from '#shared/status-file.ts';
 
 // What the agent says of its investigation, in investigation-status.json.
 export interface InvestigationStatus {
@@ -28,7 +28,7 @@ export function toInvestigationStatus(file: StatusFile): InvestigationStatus {
     confidenceReason: toStatusText(file.confidenceReason),
     rootCause: toStatusText(file.rootCause),
     fixes: toFixes(file.fixes),
-    updatedAt: toDate(file.updatedAt),
+    updatedAt: toStatusDate(file.updatedAt),
   };
 }
 
@@ -40,13 +40,11 @@ function toConfidence(value: unknown): number | null {
 }
 
 function toFixes(value: unknown): InvestigationFix[] {
-  const uses = new Map<string, number>();
+  const toKey = createStatusKeys();
   return toStatusObjects(value).map((fix, index) => {
     const id = toStatusText(fix.id) || `fix-${String(index + 1)}`;
-    const use = (uses.get(id) ?? 0) + 1;
-    uses.set(id, use);
     return {
-      key: `${id} ${String(use)}`,
+      key: toKey(id),
       id,
       title: toStatusText(fix.title),
       summary: toStatusText(fix.summary),
@@ -55,9 +53,4 @@ function toFixes(value: unknown): InvestigationFix[] {
       details: typeof fix.details === 'string' ? fix.details : '',
     };
   });
-}
-
-function toDate(value: unknown): string | null {
-  const date = toStatusText(value);
-  return Number.isNaN(Date.parse(date)) ? null : date;
 }
