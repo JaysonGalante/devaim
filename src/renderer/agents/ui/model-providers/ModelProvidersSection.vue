@@ -28,9 +28,10 @@ import VertexCard from './VertexCard.vue';
 
 // Settings → Model providers: the switch of the free models of OpenCode, the cards of Vertex AI and of the Claude plan,
 // each with the terminal of the programs it runs, from its slot, then the other providers. Each card shows "Loading…"
-// until its first read answers, and why its last read failed in its place. Why a change failed shows under the card of
-// Vertex AI, under the card of the Claude plan, or in the card of another provider. A status line says each change of
-// Vertex AI and of the other providers that worked, to screen readers only: the cards show it.
+// until its first read answers. When a later read fails, the card stays, with the reason above it. It may show data that
+// is no longer true, but it keeps the focus. Why a change failed shows under the card of Vertex AI, under the card of the
+// Claude plan, or in the card of another provider. A status line says each change of Vertex AI and of the other providers
+// that worked, to screen readers only: the cards show it.
 const {
   vertex,
   vertexReadError,
@@ -123,7 +124,8 @@ defineExpose({
       :is-warning="freeModels"
     />
     <BaseErrorMessage :key="freeModelsFailures" :error="freeModelsError" />
-    <BaseAsyncContent :is-loading="vertex === undefined && vertexReadError === null" :error="vertexReadError">
+    <BaseErrorMessage :error="vertexReadError" />
+    <BaseAsyncContent v-if="vertex !== undefined || vertexReadError === null" :is-loading="vertex === undefined">
       <VertexCard
         v-if="vertex !== undefined"
         v-model:project-id="vertexProjectId"
@@ -145,7 +147,8 @@ defineExpose({
       is-scrolled-to
     />
     <slot name="vertexTerminal" />
-    <BaseAsyncContent :is-loading="claude === undefined && claudeReadError === null" :error="claudeReadError">
+    <BaseErrorMessage :error="claudeReadError" />
+    <BaseAsyncContent v-if="claude !== undefined || claudeReadError === null" :is-loading="claude === undefined">
       <ClaudeSubscriptionCard
         v-if="claude !== undefined"
         ref="claudeCard"
@@ -175,10 +178,11 @@ defineExpose({
     <slot name="claudeTerminal" />
     <h3 ref="othersTitle" class="settings-subtitle" tabindex="-1"><AppText :text="text('settings.providers.otherProviders')" /></h3>
     <BaseBanner :message="providers?.warning ?? null" tone="warning" />
+    <BaseErrorMessage :error="providersReadError" />
     <BaseAsyncContent
+      v-if="providers !== undefined || providersReadError === null"
       class="provider-grid"
-      :is-loading="providers === undefined && providersReadError === null"
-      :error="providersReadError"
+      :is-loading="providers === undefined"
     >
       <ProviderCard
         v-for="provider in others"

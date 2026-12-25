@@ -157,6 +157,8 @@ interface OldState {
   readonly turnedOff?: readonly string[];
   // The providers whose switch saves.
   readonly saving?: readonly string[];
+  // Why the last read of a card failed, while the card stays.
+  readonly readErrors?: { readonly vertex?: Error; readonly claude?: Error; readonly providers?: Error };
   // Why the last change of each provider failed, by its id.
   readonly errors?: Readonly<Record<string, unknown>>;
   // What the status line of the providers says.
@@ -584,6 +586,20 @@ function withOutcomes(section: HTMLElement, { errors = {}, status = null }: OldS
   return changed;
 }
 
+// What #219 changed when a read fails, as the user approved: the reason shows above the cards, which stay once read.
+function withReadErrors(section: HTMLElement, { readErrors = {} }: OldState): HTMLElement {
+  const changed = section.cloneNode(true) as HTMLElement;
+  const areas = changed.querySelectorAll(':scope > div:not(.card, .inline-terminal-block, .banner-region)');
+  for (const [index, error] of [readErrors.vertex, readErrors.claude, readErrors.providers].entries()) {
+    const area = areas[index];
+    const reason = area?.firstElementChild;
+    if (reason?.matches('[role="alert"]')) area?.replaceWith(reason);
+    else if (error) area?.before(element('p', { class: 'form-error', role: 'alert' }, error.message));
+    else area?.before(element('p', { class: 'form-error', role: 'alert', hidden: '' }));
+  }
+  return changed;
+}
+
 // The name of a button, by its label, in a card. The label of the first sign-in to OpenRouter names it already.
 function findNameKey(label: string, provider: string, render: (value: Text) => string): MessageKey {
   const isClaudePlan = provider === render(text('domain.providers.claudeAgent.label'));
@@ -615,7 +631,7 @@ function findNameKey(label: string, provider: string, render: (value: Text) => s
 
 function describeOld(state: OldState, { language = 'en', isSavingVertex }: { language?: Language; isSavingVertex?: boolean } = {}) {
   const old = withApprovedChanges(withInvisibleChanges(buildOldSection(language, state)), { isSavingVertex });
-  return describeSection(withOutcomes(withNames(old, language), state, language));
+  return describeSection(withReadErrors(withOutcomes(withNames(old, language), state, language), state));
 }
 
 beforeEach(() => {
@@ -1669,6 +1685,9 @@ describe('ModelProvidersView: the Claude plan', () => {
   });
 });
 
+// A card of each read, whose button has the focus while the read fails.
+const FOCUSED_CARDS = { vertex: 'Vertex AI', claude: 'Claude subscription', providers: 'Claude API' };
+
 describe('ModelProvidersView: the reads', () => {
   it('keeps the cards, and the focus, while the section reads again, as the user approved', async () => {
     const vertex = answerWhenTold<[], VertexStatus>();
@@ -1699,25 +1718,31 @@ describe('ModelProvidersView: the reads', () => {
   });
 
   it.each([
-    { card: 'Vertex AI', read: 'fetchVertexStatus', answer: VERTEX_SIGNED_OUT, area: 'vertex' },
-    { card: 'the Claude plan', read: 'fetchClaudeSubscription', answer: CLAUDE_INSTALL, area: 'claude' },
-    { card: 'the providers', read: 'listModelProviders', answer: LIST, area: 'providers' },
-  ] as const)('shows why a read of $card failed in place of its card, then the card once a read works', async ({ read, answer, area }) => {
-    const failure = new Error('read crashed');
-    const call = vi.fn().mockResolvedValueOnce(answer).mockRejectedValueOnce(failure).mockResolvedValue(answer);
-    const { app, section } = await drawProviders({ [read]: call });
+    { card: 'the card of Vertex AI', read: 'fetchVertexStatus', answer: VERTEX_SIGNED_OUT, area: 'vertex' },
+    { card: 'the card of the Claude plan', read: 'fetchClaudeSubscription', answer: CLAUDE_INSTALL, area: 'claude' },
+    { card: 'the cards of the providers and their warning', read: 'listModelProviders', answer: LIST_WARNING, area: 'providers' },
+  ] as const)(
+    'keeps $card and the focus when a later read fails, with the reason above, until a read works',
+    async ({ read, answer, area }) => {
+      const failure = new Error('read crashed');
+      const call = vi.fn().mockResolvedValueOnce(answer).mockRejectedValueOnce(failure).mockResolvedValue(answer);
+      const { app, section } = await drawProviders({ [read]: call });
+      const focused = findProviderButton(FOCUSED_CARDS[area], /^(Paste|Install|Sign in)/);
+      focused.focus();
 
-    await readModelProvidersAgain(app.data.queryClient);
-    await nextTick();
-    const failed = describeSection(section());
-    await readModelProvidersAgain(app.data.queryClient);
-    await nextTick();
+      await readModelProvidersAgain(app.data.queryClient);
+      await nextTick();
+      const failed = describeSection(section());
+      await readModelProvidersAgain(app.data.queryClient);
+      await nextTick();
 
-    expect({ failed, read: describeSection(section()) }).toEqual({
-      failed: describeOld({ ...LOADED, [area]: { error: failure } }),
-      read: describeOld(LOADED),
-    });
-  });
+      expect({ failed, read: describeSection(section()), isFocused: document.activeElement === focused }).toEqual({
+        failed: describeOld({ ...LOADED, [area]: answer, readErrors: { [area]: failure } }),
+        read: describeOld({ ...LOADED, [area]: answer }),
+        isFocused: true,
+      });
+    },
+  );
 
   it('follows the settings live: a provider turned off elsewhere shows off at once', async () => {
     const { app } = await drawProviders();

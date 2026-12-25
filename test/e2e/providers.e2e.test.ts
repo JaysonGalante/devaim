@@ -12,7 +12,7 @@ import {
   listOpenedUrls,
   listShownConfirmations,
 } from './support/launch-devaim.ts';
-import { countMainProcessCalls, holdMainProcessCalls } from './support/main-process-calls.ts';
+import { answerMainProcessCalls, countMainProcessCalls, holdMainProcessCalls } from './support/main-process-calls.ts';
 import { showSettingsSection } from './support/settings-steps.ts';
 import { waitForFocus, waitUntil } from './support/wait-until.ts';
 
@@ -354,6 +354,23 @@ describe('model providers', () => {
       { whileRunning, calls: await calls(), unavailable: await paste.getAttribute('aria-disabled') },
       { whileRunning: { isFocused: true, unavailable: 'true' }, calls: 1, unavailable: null },
     );
+  });
+
+  it('keeps the card of Vertex AI when a later read fails, and says why above it', async () => {
+    const devaim = await launchDevaim();
+    after(() => devaim.close());
+    await openModelProviders(devaim);
+    const card = devaim.page.getByRole('article', { name: 'Vertex AI', exact: true });
+    await card.waitFor();
+    await answerMainProcessCalls(devaim.app, 'fetchVertexStatus', [{ error: 'gcloud did not answer.' }]);
+
+    await showSettingsSection(devaim, 'Accounts');
+    await showSettingsSection(devaim, 'Model providers');
+
+    const reason = devaim.page.getByRole('alert').getByText('gcloud did not answer.', { exact: true });
+    await reason.waitFor();
+    const [reasonBox, cardBox] = await Promise.all([reason.boundingBox(), card.boundingBox()]);
+    assert.equal((reasonBox?.y ?? Infinity) < (cardBox?.y ?? 0), true);
   });
 
   it('opens the page that gives a key of a provider in the browser', async () => {
