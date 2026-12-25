@@ -3,6 +3,7 @@ import path from 'node:path';
 import { type BrowserWindow, app, clipboard, powerMonitor, safeStorage, shell } from 'electron';
 import type { AppNotification, DevaimEvents, Project, ProjectFolder, ScheduledTask, SkillSync } from '#shared/contract';
 import { resolveOpencodeConfigDirectory } from './agents/domain/opencode-config-directory.ts';
+import { createAgentInbox } from './agents/infrastructure/agent-inbox.ts';
 import { createAgentInstructionsFile } from './agents/infrastructure/agent-instructions-file.ts';
 import { createModelCatalogStore } from './agents/infrastructure/model-catalog-store.ts';
 import { createConfluenceMirror } from './confluence/infrastructure/confluence-mirror.ts';
@@ -39,6 +40,7 @@ import { createJsonCollection } from './shared/infrastructure/json-collection.ts
 import { createSystemGateway } from './shared/infrastructure/system.ts';
 import { createPtySessions } from './terminals/infrastructure/pty-sessions.ts';
 import { writeAgentEventPlugin } from './agents/infrastructure/agent-event-plugin.ts';
+import { writeAgentMessagePlugin } from './agents/infrastructure/agent-message-plugin.ts';
 import { notifyUserOfFileChange } from './notifications/application/notify-user.ts';
 import { createDesktopNotifier } from './notifications/infrastructure/desktop-notifier.ts';
 import { createBundledSkills } from './skills/infrastructure/bundled-skills.ts';
@@ -161,7 +163,11 @@ export function createDependencies({
       runningAppImagePath: process.env.APPIMAGE ?? null,
     }),
     installTarget: { platform: process.platform, isAppImage: process.platform === 'linux' && Boolean(process.env.APPIMAGE) },
-    agentPluginUrls: [writeAgentEventPlugin(userDataPath('opencode-plugins', 'devaim-agent-events'))],
+    agentPluginUrls: [
+      writeAgentEventPlugin(userDataPath('opencode-plugins', 'devaim-agent-events')),
+      writeAgentMessagePlugin(userDataPath('opencode-plugins', 'devaim-agent-messages')),
+    ],
+    agentInbox: createAgentInbox({ directory: () => userDataPath('agent-inbox') }),
     projects,
     folders: createJsonCollection<ProjectFolder>({
       filePath: () => userDataPath('folders.json'),

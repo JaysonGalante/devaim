@@ -3,12 +3,14 @@ import { findProjectRepository } from '#main/settings/domain/repositories.ts';
 import { type SkillFinderDependencies, findProjectSkills } from '#main/skills/application/find-core-skills.ts';
 import type { ModelInfo, Project, ReviewSummary } from '#shared/contract';
 import { UserFacingError } from '#shared/errors.ts';
+import { AGENT_INBOX_VARIABLE } from '../domain/agent-message.ts';
 import { findModelInfo, isVariantOffered } from '../domain/model-catalog.ts';
 import { buildOpencodeArgs } from '../domain/opencode-command.ts';
 import { buildReview, buildReviewPrompt } from '../domain/reviews.ts';
 import { buildSessionModel } from '../domain/session-model.ts';
 import { type AgentConfigDependencies, buildProjectConfigContent } from './agent-config.ts';
 import { fetchModelCatalogForCheck, findTurnedOffSwitchNow } from './model-catalog.ts';
+import type { AgentInbox } from './ports.ts';
 import { alignResumedSessionModel } from './resumed-session.ts';
 
 export interface TerminalLaunch {
@@ -34,6 +36,16 @@ export async function buildReviewLaunch(
 }
 
 export async function prepareAgentLaunch(
+  dependencies: AgentConfigDependencies & { agentInbox: Pick<AgentInbox, 'open'> },
+  project: Project,
+  models: ModelInfo[] | null,
+): Promise<PreparedOpencodeLaunch> {
+  const prepared = await prepareSessionLaunch(dependencies, project, models);
+  const env = { ...prepared.launch.env, [AGENT_INBOX_VARIABLE]: dependencies.agentInbox.open(project.id) };
+  return { ...prepared, launch: { ...prepared.launch, env } };
+}
+
+async function prepareSessionLaunch(
   dependencies: AgentConfigDependencies,
   project: Project,
   models: ModelInfo[] | null,
