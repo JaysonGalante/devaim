@@ -1,0 +1,149 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="772" viewBox="0 0 1280 772" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif">
+  <title>The helper server of OpenCode, next to the agents</title>
+  <desc>devaim asks OpenCode in three ways. The model list goes through model-catalog.ts, which gives the last list at once to an agent that starts. The MCP config of a folder, the sign-ins and the session history go through shared-reads.ts, where calls for the same data at the same time share one read. Signing in or out, and creating or changing a session, go straight to the helper. The one helper server is an opencode serve that starts no MCP server and never runs a prompt or a tool. It starts at the first call. devaim replaces it when the keys, the providers or the local models change, on a refresh of the models, or when it gives no answer in time. It ends after 10 minutes without a call, or with devaim. Each agent, review and scheduled task has an OpenCode of its own, apart from the helper. All of them use the same sessions, sign-ins and global config files. When devaim starts, the agent starts after a check on the last list, while OpenCode lists its models again for the pickers.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#5B6270"/>
+    </marker>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#2E9D6E"/>
+    </marker>
+    <style>
+      .h { font-size: 20px; font-weight: 700; fill: #1F2430; }
+      .h-blue { font-size: 20px; font-weight: 700; fill: #2A4F9E; }
+      .h-sm { font-size: 16px; font-weight: 700; fill: #1F2430; }
+      .body { font-size: 14px; fill: #3F4654; }
+      .body-strong { font-size: 15px; fill: #1F2430; }
+      .note { font-size: 14px; fill: #5B6270; }
+      .label { font-size: 13px; fill: #5B6270; font-style: italic; }
+      .mono { font-family: 'SF Mono', Menlo, Consolas, monospace; font-size: 13px; fill: #5B6270; }
+      .stable { fill: #FFFFFF; stroke: #5B6270; stroke-width: 1.5; }
+      .row { fill: #F4F5F7; stroke: #C9CDD6; stroke-width: 1.2; }
+      .ports { fill: #E7EEFC; stroke: #3A6FD8; stroke-width: 2; }
+      .chip { fill: #FFFFFF; stroke: #3A6FD8; stroke-width: 1; }
+      .vue { fill: #E3F4EC; stroke: #2E9D6E; stroke-width: 2; }
+      .bar { fill: #8FD3B2; }
+      .bar-light { fill: #D3EEE0; }
+      .line { stroke: #5B6270; stroke-width: 2; fill: none; }
+      .line-green { stroke: #2E9D6E; stroke-width: 2.5; fill: none; }
+    </style>
+  </defs>
+
+  <rect width="1280" height="772" fill="#FFFFFF"/>
+
+  <!-- What devaim asks -->
+  <rect x="20" y="20" width="320" height="552" rx="14" class="stable"/>
+  <text x="36" y="52" class="h">devaim main process</text>
+  <text x="36" y="74" class="note">What it asks OpenCode</text>
+  <rect x="36" y="119" width="288" height="54" rx="8" class="row"/>
+  <text x="50" y="142" class="h-sm">Model list</text>
+  <text x="50" y="161" class="mono">listModels</text>
+  <rect x="36" y="226" width="288" height="54" rx="8" class="row"/>
+  <text x="50" y="249" class="h-sm">MCP config of a folder</text>
+  <text x="50" y="268" class="mono">fetchMcpServers</text>
+  <rect x="36" y="288" width="288" height="54" rx="8" class="row"/>
+  <text x="50" y="311" class="h-sm">Sign-ins</text>
+  <text x="50" y="330" class="mono">listProviderAccounts</text>
+  <rect x="36" y="350" width="288" height="54" rx="8" class="row"/>
+  <text x="50" y="373" class="h-sm">Session history</text>
+  <text x="50" y="392" class="mono">listSessions</text>
+  <rect x="36" y="436" width="288" height="54" rx="8" class="row"/>
+  <text x="50" y="459" class="h-sm">Sign in, sign out</text>
+  <text x="50" y="478" class="mono">startProviderOAuth, logOut</text>
+  <rect x="36" y="498" width="288" height="54" rx="8" class="row"/>
+  <text x="50" y="521" class="h-sm">Create or change a session</text>
+  <text x="50" y="540" class="mono">createSession, moveSession</text>
+
+  <!-- What devaim answers or shares itself -->
+  <rect x="400" y="20" width="290" height="400" rx="14" class="ports"/>
+  <text x="416" y="52" class="h-blue">Before the helper</text>
+  <text x="416" y="74" class="note">What devaim answers or shares</text>
+  <rect x="416" y="97" width="258" height="98" rx="8" class="chip"/>
+  <text x="430" y="121" class="h-sm">The last list of models</text>
+  <text x="430" y="139" class="mono">model-catalog.ts</text>
+  <text x="430" y="160" class="body">An agent starts with it at once.</text>
+  <text x="430" y="179" class="body">The pickers wait for the new list.</text>
+  <rect x="416" y="266" width="258" height="98" rx="8" class="chip"/>
+  <text x="430" y="290" class="h-sm">One read for two calls</text>
+  <text x="430" y="308" class="mono">shared-reads.ts</text>
+  <text x="430" y="329" class="body">Calls for the same data at the same</text>
+  <text x="430" y="348" class="body">time share it. No answer is kept.</text>
+
+  <!-- The three paths -->
+  <path d="M324,146 H410" class="line-green" marker-end="url(#arrow-green)"/>
+  <path d="M324,253 H370" class="line-green"/>
+  <path d="M324,315 H370" class="line-green"/>
+  <path d="M324,377 H370" class="line-green"/>
+  <path d="M370,253 V377" class="line-green"/>
+  <path d="M370,315 H410" class="line-green" marker-end="url(#arrow-green)"/>
+  <path d="M324,463 H370" class="line-green"/>
+  <path d="M324,525 H370" class="line-green"/>
+  <path d="M370,463 V525" class="line-green"/>
+  <path d="M370,494 H746" class="line-green" marker-end="url(#arrow-green)"/>
+  <text x="552" y="484" class="label" text-anchor="middle">changes go straight to it</text>
+  <path d="M674,146 H746" class="line-green" marker-end="url(#arrow-green)"/>
+  <text x="717" y="130" class="label" text-anchor="middle">new list</text>
+  <path d="M674,315 H746" class="line-green" marker-end="url(#arrow-green)"/>
+
+  <!-- The helper server -->
+  <rect x="752" y="20" width="242" height="552" rx="14" class="vue"/>
+  <text x="768" y="52" class="h">One helper server</text>
+  <text x="768" y="74" class="note">opencode serve, for devaim</text>
+  <circle cx="777" cy="107" r="9" fill="#2E9D6E"/><path d="M772.5,107 l3.2,3.4 l6,-6.6" fill="none" stroke="#FFFFFF" stroke-width="2"/>
+  <text x="795" y="112" class="body-strong">No MCP server</text>
+  <circle cx="777" cy="141" r="9" fill="#2E9D6E"/><path d="M772.5,141 l3.2,3.4 l6,-6.6" fill="none" stroke="#FFFFFF" stroke-width="2"/>
+  <text x="795" y="146" class="body-strong">No prompt and no tool</text>
+  <circle cx="777" cy="175" r="9" fill="#2E9D6E"/><path d="M772.5,175 l3.2,3.4 l6,-6.6" fill="none" stroke="#FFFFFF" stroke-width="2"/>
+  <text x="795" y="180" class="body-strong">Loads its plugins once</text>
+  <text x="768" y="236" class="h-sm">Starts</text>
+  <text x="768" y="257" class="body">at the first call</text>
+  <text x="768" y="296" class="h-sm">Is replaced</text>
+  <text x="768" y="317" class="body">when the keys, the providers or</text>
+  <text x="768" y="336" class="body">the local models change, on a</text>
+  <text x="768" y="355" class="body">refresh of the models, or when</text>
+  <text x="768" y="374" class="body">it gives no answer in time</text>
+  <text x="768" y="413" class="h-sm">Ends</text>
+  <text x="768" y="434" class="body">after 10 minutes without a call,</text>
+  <text x="768" y="453" class="body">or with devaim</text>
+
+  <!-- The agents -->
+  <rect x="1030" y="20" width="230" height="552" rx="14" class="stable"/>
+  <text x="1046" y="52" class="h">Agents and tasks</text>
+  <text x="1046" y="74" class="note">One OpenCode each</text>
+  <rect x="1046" y="91" width="198" height="82" rx="8" class="row"/>
+  <text x="1060" y="116" class="h-sm">Agent of a project</text>
+  <text x="1060" y="137" class="body">Its model, its connectors</text>
+  <text x="1060" y="156" class="body">and their MCP servers</text>
+  <rect x="1046" y="189" width="198" height="101" rx="8" class="row"/>
+  <text x="1060" y="214" class="h-sm">Review</text>
+  <text x="1060" y="235" class="body">Its own session, with the</text>
+  <text x="1060" y="254" class="body">model and the connectors</text>
+  <text x="1060" y="273" class="body">of its project</text>
+  <rect x="1046" y="306" width="198" height="101" rx="8" class="row"/>
+  <text x="1060" y="331" class="h-sm">Scheduled task</text>
+  <text x="1060" y="352" class="body">Its own model, and the</text>
+  <text x="1060" y="371" class="body">MCP servers of your</text>
+  <text x="1060" y="390" class="body">config files</text>
+  <text x="1046" y="439" class="note">Each project keeps its own</text>
+  <text x="1046" y="458" class="note">process. So the projects</text>
+  <text x="1046" y="477" class="note">stay apart.</text>
+
+  <!-- What they share -->
+  <path d="M873,572 V602" class="line" marker-end="url(#arrow)"/>
+  <path d="M1145,572 V602" class="line" marker-end="url(#arrow)"/>
+  <rect x="752" y="608" width="508" height="62" rx="10" class="row"/>
+  <text x="1006" y="634" class="h-sm" text-anchor="middle">All of them use the same</text>
+  <text x="1006" y="655" class="body" text-anchor="middle">sessions, sign-ins and global config files of OpenCode</text>
+
+  <!-- The start of devaim -->
+  <text x="20" y="626" class="h">When devaim starts</text>
+  <rect x="20" y="642" width="250" height="36" rx="6" class="bar"/>
+  <text x="145" y="665" class="body-strong" text-anchor="middle">Check its model on the last list</text>
+  <path d="M276,660 H306" class="line" marker-end="url(#arrow)"/>
+  <text x="316" y="665" class="h-sm">The agent starts</text>
+  <rect x="20" y="690" width="440" height="36" rx="6" class="bar-light"/>
+  <text x="240" y="713" class="body-strong" text-anchor="middle">OpenCode lists its models again</text>
+  <path d="M466,708 H496" class="line" marker-end="url(#arrow)"/>
+  <text x="506" y="713" class="h-sm">The pickers show them</text>
+  <text x="20" y="752" class="note">When its model is not on the last list, the agent waits for the new one.</text>
+</svg>
