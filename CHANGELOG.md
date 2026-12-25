@@ -4,6 +4,8 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-25
+
 ### Changed
 
 - **Run again** asks first when the session of the review still runs. It used to stop that session without a question.
@@ -243,6 +245,7 @@ First release.
 - Help pages with walkthroughs and screenshots, in the app and in `docs/help`.
 - A macOS DMG for Apple silicon. It is not signed or notarized yet.
 
+[0.9.0]: ../../releases/tag/v0.9.0
 [0.8.0]: ../../releases/tag/v0.8.0
 [0.7.0]: ../../releases/tag/v0.7.0
 [0.6.0]: ../../releases/tag/v0.6.0
