@@ -20,6 +20,24 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 - When devaim cannot read the model providers again, their cards stay, with the reason above them. The error replaced them.
 - In the Markdown editor, the keyboard focus shows on the buttons of the toolbar. Nothing showed it.
 - When the open project is in a folded folder, the folder name is green and bold. Only its color told it.
+- The **Answered** questions of a DRI project stay open when the agent writes. The keyboard focus and the text that you selected stay too.
+- On the dashboard of a DRI project, "Updated just now" now moves as time goes by.
+- When devaim cannot read the status of a DRI project, the dashboard says why, and keeps the last one.
+- A long link on a dashboard goes on the next line. Before, it was cut.
+- A screen reader now says whether a spec is filled, partial or missing.
+- The Confluence pages of a DRI project show what the agent writes at once, and you can push it. It took a sync before.
+- A Confluence sync keeps what you or the agent write in the pages while it runs. Before, the sync replaced that text without a word.
+- **Done editing** no longer loses the text of a Confluence page. When devaim cannot save it, or must ask which version to keep, the editor stays and says why.
+- The text that you typed right before devaim quits is there again, in the editor of its Confluence page.
+- **Push to Confluence** and **Discard local changes** no longer leave a blank page when you click them in the editor.
+- A double click on **Push to Confluence** pushes the page once. It asked twice, then showed an error.
+- A long Confluence page and a long list of pages each scroll in their card.
+- When the first copy of the Confluence page of a project fails, you can link another page.
+- The editor of a Confluence page says that it cannot add images yet. It pushed them with an address that worked nowhere.
+- The first change in a Confluence page no longer rewrites the rest of its file.
+- When devaim cannot read a Confluence page or their list, the card says why.
+- In the Confluence pages, the keyboard focus stays where you are, and the keyboard scrolls the page.
+- **Push to Confluence** and **Discard local changes** stop when the agent changes the page while devaim asks you to confirm.
 
 ## [0.9.0] - 2026-12-25
 
