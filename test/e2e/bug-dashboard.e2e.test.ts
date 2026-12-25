@@ -14,6 +14,7 @@ const BUG_ISSUE = { number: 101, title: 'CSV import ignores the row limit' };
 // How long a second message, or a change of focus, would take to show at most.
 const QUIET_MS = 600;
 const LONG_LIST_LENGTH = 9;
+const LONG_LINK = `https://example.atlassian.net/wiki/spaces/PRODUCT/pages/${'Weekly+reminders+by+team+lead'.repeat(5)}`;
 const KEY_REPEATS = 15;
 const KEY_REPEAT_MS = 40;
 const DETAILED_FIX = {
@@ -98,6 +99,17 @@ describe('bug dashboard', () => {
 
     await dashboard.getByText('90%').waitFor();
     assert.equal(await devaim.page.evaluate(() => getSelection()?.toString()), STATUS.rootCause);
+  });
+
+  it('keeps the title of a fix in the dashboard when it holds a long link', async () => {
+    const devaim = await launchDevaim();
+    after(() => devaim.close());
+
+    await openBugDashboardWithFixes(devaim, [{ ...PLAIN_FIX, title: LONG_LINK }]);
+
+    const readRight = (element: Locator) => element.evaluate((node) => node.getBoundingClientRect().right);
+    const title = findDashboard(devaim).getByRole('heading', { name: LONG_LINK });
+    assert.equal((await readRight(title)) < (await readRight(findDashboard(devaim))), true);
   });
 
   it('says why it cannot read the status file, and keeps what it last read', async () => {

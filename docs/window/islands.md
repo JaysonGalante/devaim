@@ -94,6 +94,12 @@ The Dashboard tab of a bug shows what the agent says of its investigation, then 
 - The project says which connectors are off. So OpenCode does not list them again when the user turns one off.
 - The tab emits `agentSettingsChange` once a connector is saved, and the workspace then offers to restart the agent.
 
+The Dashboard tab of a DRI project shows what the agent says of the feature (`DriStatusView` in `dri/`), over the Confluence pages:
+
+- The agent writes `dri-status.json`, which the tab reads and follows as that of a bug.
+- The Confluence pages are still in the old window. So `createDriDashboard()` puts the element of the island over them, in one tab.
+- A spec or a question keeps its line while the agent adds others. So the selected text stays, and so do the answered questions that the user opened.
+
 The Mockups tab shows the frames of one Figma link of the project, one by one (`MockupsView` in `mockups/`):
 
 - The links are read each time the tab shows, and follow the files of the project from then on. The file and the mockup on screen stay while the project and the file have them.

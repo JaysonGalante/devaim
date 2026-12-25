@@ -89,8 +89,9 @@ src/
                        which puts the screens of several contexts together: no context imports app/
     <context>/         bounded contexts matching src/main (settings, projects, issues, agents, reviews, git,
                        confluence, mockups, terminals, scheduling, notifications, skills, memories, migration,
-                       updates), and three with no counterpart there: desktop (the browser, the language of the app
-                       and the platform), help (the pages of docs/help/) and investigations (the dashboard of a bug)
+                       updates), and four with no counterpart there: desktop (the browser, the language of the app
+                       and the platform), help (the pages of docs/help/), investigations (the dashboard of a bug)
+                       and dri (the dashboard of a DRI project)
       index.ts         public API of the context: the only entry point other contexts import
       domain/          pure TypeScript rules and value objects (no Vue, Pinia, Vue Query or I/O)
       application/     ports.ts, queries.ts (the queries, the changes and the events of the context), Pinia setup stores,

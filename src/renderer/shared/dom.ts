@@ -48,17 +48,6 @@ export function setAttributeText(element: Element, name: string, content: Text |
   element.setAttribute(name, renderText(content));
 }
 
-export function setChildrenKeepingFocus(element: HTMLElement, ...children: Child[]): void {
-  const focused = document.activeElement;
-  const focusKey = focused instanceof HTMLElement && element.contains(focused) ? focused.dataset.focusKey : undefined;
-  const isFocusVisible = focused?.matches(':focus-visible') ?? false;
-  setChildren(element, ...children);
-  if (focusKey)
-    element
-      .querySelector<HTMLElement>(`[data-focus-key="${CSS.escape(focusKey)}"]`)
-      ?.focus({ preventScroll: true, focusVisible: isFocusVisible });
-}
-
 export function buildButton(
   label: Child,
   onClick: (event: MouseEvent) => void,

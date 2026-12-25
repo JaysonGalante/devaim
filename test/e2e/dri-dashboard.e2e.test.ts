@@ -5,6 +5,7 @@ import { after, describe, it } from 'node:test';
 import type { Locator } from 'playwright';
 import { itParam } from '#test-support/it-param.ts';
 import { type DevaimSession, launchDevaim } from './support/launch-devaim.ts';
+import { answerMainProcessCalls } from './support/main-process-calls.ts';
 import { createProjectFromAssignedIssue, startNewProject } from './support/project-steps.ts';
 
 const DRI_ISSUE = { number: 102, title: 'Weekly reminders by team lead' };
@@ -12,6 +13,8 @@ const LONG_LIST_LENGTH = 30;
 const MAXIMUM_TAB_PRESSES = 30;
 const SCROLL_TIMEOUT_MS = 5000;
 const KEPT_SCROLL_TOP = 200;
+const LONG_LINK =
+  'https://example.atlassian.net/wiki/spaces/PRODUCT/pages/1234567890/Weekly+reminders+by+team+lead?focusedCommentId=1234567890';
 const SUMMARY = 'Remind the members through their team lead.';
 const STATUS = {
   summary: SUMMARY,
@@ -63,6 +66,70 @@ describe('DRI dashboard', () => {
     await dashboard.getByText('Remind the members and their team lead.').waitFor();
 
     assert.deepEqual({ whileWritten, isNoteLeft: await note.isVisible() }, { whileWritten: true, isNoteLeft: false });
+  });
+
+  it('keeps the answered questions open, their focus and the selected text when the agent writes', async () => {
+    const devaim = await launchDevaim();
+    after(() => devaim.close());
+    await openDriDashboard(devaim, STATUS);
+    const dashboard = findDashboard(devaim);
+    await dashboard.getByText('Answered (1)').click();
+    await dashboard.getByText('Rate limit').selectText();
+
+    writeDriStatus(devaim, {
+      ...STATUS,
+      specs: [{ title: 'Late members', status: 'missing', source: '' }, ...STATUS.specs],
+      questions: STATUS.questions.map((question) => ({ ...question, status: 'answered', answer: 'Yes, as a team lead.' })),
+    });
+
+    await dashboard.getByText('Answered (2)').waitFor();
+    assert.deepEqual(
+      {
+        questions: await listLines(findScrollBox(devaim, 'Questions left to answer')),
+        isFocusKept: await dashboard.getByText('Answered (2)').evaluate((summary) => summary === document.activeElement),
+        selected: await devaim.page.evaluate(() => getSelection()?.toString()),
+      },
+      {
+        questions: ['✓ How many reminders a week? Yes, as a team lead.', '✓ Can a deputy send one? Yes, as a team lead.'],
+        isFocusKept: true,
+        selected: 'Rate limit',
+      },
+    );
+  });
+
+  it('says why it cannot read the status file, and keeps what it last read', async () => {
+    const devaim = await launchDevaim();
+    after(() => devaim.close());
+    await openDriDashboard(devaim, STATUS);
+    const dashboard = findDashboard(devaim);
+    await devaim.page.getByRole('tab', { name: 'Changes' }).click();
+    await answerMainProcessCalls(devaim.app, 'readDevaimFile', [{ error: 'EACCES: permission denied' }]);
+
+    await devaim.page.getByRole('tab', { name: 'Dashboard' }).click();
+
+    await dashboard.getByRole('alert').getByText('EACCES: permission denied').waitFor();
+    assert.equal(await dashboard.getByText(SUMMARY).isVisible(), true);
+  });
+
+  it('shows the whole of a long link in its card', async () => {
+    const devaim = await launchDevaim();
+    after(() => devaim.close());
+
+    await openDriDashboard(devaim, {
+      summary: `${SUMMARY} ${LONG_LINK}`,
+      specs: [{ title: 'Rate limit', status: 'filled', source: LONG_LINK }],
+      questions: [{ question: LONG_LINK, owner: LONG_LINK, status: 'open', answer: '' }],
+    });
+
+    const isCutOff = (element: Locator) => element.evaluate(({ scrollWidth, clientWidth }) => scrollWidth > clientWidth);
+    assert.deepEqual(
+      {
+        summary: await isCutOff(findDashboard(devaim).getByText(SUMMARY)),
+        specs: await isCutOff(findScrollBox(devaim, 'Specs')),
+        questions: await isCutOff(findScrollBox(devaim, 'Questions left to answer')),
+      },
+      { summary: false, specs: false, questions: false },
+    );
   });
 
   it('scrolls a long Specs list inside its box, and keeps the rest of the dashboard in place', async () => {
