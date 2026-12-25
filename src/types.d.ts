@@ -13,6 +13,12 @@ declare module '*.md' {
   export default content;
 }
 
+// The source of a file, as text.
+declare module '*?raw' {
+  const source: string;
+  export default source;
+}
+
 declare module '*.svg' {
   const dataUrl: string;
   export default dataUrl;

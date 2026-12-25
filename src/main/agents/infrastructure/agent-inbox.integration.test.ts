@@ -5,7 +5,8 @@ import { describe, it } from 'node:test';
 import { setTimeout } from 'node:timers/promises';
 import { UserFacingError } from '#shared/errors.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
-import { ANSWER_EXTENSION, MESSAGE_EXTENSION, TAKEN_EXTENSION } from '../domain/agent-message.ts';
+import type { AgentInbox } from '../application/ports.ts';
+import { AGENT_INBOX_VARIABLE, ANSWER_EXTENSION, MESSAGE_EXTENSION, TAKEN_EXTENSION } from './plugins/agent-message-plugin.ts';
 import { createAgentInbox } from './agent-inbox.ts';
 
 const PROJECT_ID = 'project-1';
@@ -15,11 +16,11 @@ describe('createAgentInbox', () => {
   it('opens an empty inbox, that only the user can read, out of the ones of the other projects', () => {
     const directory = createTemporaryDirectory();
     const inbox = createAgentInbox({ directory: () => directory });
-    const other = inbox.open('project-2');
+    const other = openFolder(inbox, 'project-2');
     fs.writeFileSync(path.join(other, 'kept.json'), '{}');
-    fs.writeFileSync(path.join(inbox.open(PROJECT_ID), 'old.json'), '{}');
+    fs.writeFileSync(path.join(openFolder(inbox), 'old.json'), '{}');
 
-    const opened = inbox.open(PROJECT_ID);
+    const opened = openFolder(inbox);
 
     assert.deepEqual(
       { opened, files: fs.readdirSync(opened), mode: fs.statSync(opened).mode & 0o777, others: fs.readdirSync(other) },
@@ -84,7 +85,11 @@ describe('createAgentInbox', () => {
 function openInbox({ timeoutMs = 5000 }: { timeoutMs?: number } = {}) {
   const directory = createTemporaryDirectory();
   const inbox = createAgentInbox({ directory: () => directory, timeoutMs });
-  return { inbox, folder: inbox.open(PROJECT_ID) };
+  return { inbox, folder: openFolder(inbox) };
+}
+
+function openFolder(inbox: AgentInbox, projectId = PROJECT_ID): string {
+  return inbox.open(projectId)[AGENT_INBOX_VARIABLE] ?? '';
 }
 
 // Takes a message as the plugin does.

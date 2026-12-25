@@ -39,7 +39,7 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
 // Runs the plugins of devaim, as OpenCode does. A message that they queue shows as one that the user typed.
 async function loadPlugins() {
   for (const url of config.plugins ?? []) {
-    const { default: plugin } = await import(new URL('index.js', `${url}/`).href);
+    const { default: plugin } = await import(new URL('index.ts', `${url}/`).href);
     plugin.setup({
       location: { directory: process.cwd() },
       event: { subscribe: () => new ReadableStream() },

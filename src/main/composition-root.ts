@@ -39,8 +39,9 @@ import { openExternalUrl } from './shared/infrastructure/external-url.ts';
 import { createJsonCollection } from './shared/infrastructure/json-collection.ts';
 import { createSystemGateway } from './shared/infrastructure/system.ts';
 import { createPtySessions } from './terminals/infrastructure/pty-sessions.ts';
-import { writeAgentEventPlugin } from './agents/infrastructure/agent-event-plugin.ts';
-import { writeAgentMessagePlugin } from './agents/infrastructure/agent-message-plugin.ts';
+import { writeOpencodePlugin } from './agents/infrastructure/opencode-plugin.ts';
+import agentEventPlugin from './agents/infrastructure/plugins/agent-event-plugin.ts?raw';
+import agentMessagePlugin from './agents/infrastructure/plugins/agent-message-plugin.ts?raw';
 import { notifyUserOfFileChange } from './notifications/application/notify-user.ts';
 import { createDesktopNotifier } from './notifications/infrastructure/desktop-notifier.ts';
 import { createBundledSkills } from './skills/infrastructure/bundled-skills.ts';
@@ -164,8 +165,8 @@ export function createDependencies({
     }),
     installTarget: { platform: process.platform, isAppImage: process.platform === 'linux' && Boolean(process.env.APPIMAGE) },
     agentPluginUrls: [
-      writeAgentEventPlugin(userDataPath('opencode-plugins', 'devaim-agent-events')),
-      writeAgentMessagePlugin(userDataPath('opencode-plugins', 'devaim-agent-messages')),
+      writeOpencodePlugin(userDataPath('opencode-plugins', 'devaim-agent-events'), agentEventPlugin),
+      writeOpencodePlugin(userDataPath('opencode-plugins', 'devaim-agent-messages'), agentMessagePlugin),
     ],
     agentInbox: createAgentInbox({ directory: () => userDataPath('agent-inbox') }),
     projects,

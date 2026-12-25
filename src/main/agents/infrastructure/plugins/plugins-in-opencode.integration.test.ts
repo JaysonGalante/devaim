@@ -9,10 +9,10 @@ import { BUNDLED_OPENCODE, buildHomeVariables } from '#test-support/opencode-api
 import { startStubModel } from '#test-support/stub-model.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
 import { createTestOpencode } from '#test-support/test-opencode.ts';
-import { AGENT_INBOX_VARIABLE } from '../domain/agent-message.ts';
-import { buildOpencodeArgs } from '../domain/opencode-command.ts';
-import { createAgentInbox } from './agent-inbox.ts';
-import { writeAgentMessagePlugin } from './agent-message-plugin.ts';
+import { parseAgentEvent } from '../../domain/agent-event.ts';
+import { buildOpencodeArgs } from '../../domain/opencode-command.ts';
+import { createAgentInbox } from '../agent-inbox.ts';
+import { writeOpencodePlugin } from '../opencode-plugin.ts';
 
 const PROJECT_ID = 'project-1';
 const COMMAND_PROMPT = 'Run the command.';
@@ -25,6 +25,17 @@ const ENTER_KEY = '\r';
 const ESCAPE_KEY = '\x1b';
 const STEP_TIMEOUT_MS = 30_000;
 const TEST_TIMEOUT_MS = 90_000;
+
+describe('the events of the agent, in the bundled OpenCode', () => {
+  it('tell devaim that the agent ended its turn', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const { sessionId, readEvent } = await startAgent({ firstPrompt: 'Say hello.' });
+
+    await waitUntil('the plugin writes an event', () => readEvent() !== null);
+
+    const event = readEvent();
+    assert.deepEqual({ type: event?.type, sessionId: event?.sessionId }, { type: 'idle', sessionId });
+  });
+});
 
 describe('the messages of devaim, in the bundled OpenCode', () => {
   itParam(
@@ -85,7 +96,7 @@ async function startAgent({ firstPrompt = COMMAND_PROMPT }: { firstPrompt?: stri
   const home = createTemporaryDirectory();
   const worktreePath = path.join(home, 'worktree');
   const ranFile = path.join(home, 'ran');
-  fs.mkdirSync(worktreePath);
+  fs.mkdirSync(path.join(worktreePath, '.devaim'), { recursive: true });
   const options = [
     { label: 'Sent', description: 'The invitations sent' },
     { label: 'Accepted', description: 'The invitations accepted' },
@@ -99,7 +110,7 @@ async function startAgent({ firstPrompt = COMMAND_PROMPT }: { firstPrompt?: stri
   const inbox = createAgentInbox({ directory: () => path.join(home, 'inboxes') });
   const config = {
     ...model.config,
-    plugins: [writeAgentMessagePlugin(path.join(home, 'plugin'))],
+    plugins: ['agent-event-plugin', 'agent-message-plugin'].map((name) => shipPlugin(name, path.join(home, name))),
     permissions: [{ action: 'shell', resource: '*', effect: 'ask' }],
   };
   const env = { ...buildHomeVariables(home), ...model.environment, OPENCODE_CONFIG_CONTENT: JSON.stringify(config) };
@@ -115,7 +126,7 @@ async function startAgent({ firstPrompt = COMMAND_PROMPT }: { firstPrompt?: stri
       command: BUNDLED_OPENCODE,
       args: buildOpencodeArgs([worktreePath, '--session', sessionId, '--prompt', firstPrompt]),
       cwd: worktreePath,
-      env: { ...env, [AGENT_INBOX_VARIABLE]: inbox.open(PROJECT_ID) },
+      env: { ...env, ...inbox.open(PROJECT_ID) },
       cols: 120,
       rows: 40,
     },
@@ -125,7 +136,14 @@ async function startAgent({ firstPrompt = COMMAND_PROMPT }: { firstPrompt?: stri
     waitFor: (words: string) => waitUntil(`the terminal shows "${words}"`, () => output.includes(words)),
     press: (key: string) => terminals.write('agent', key),
   };
-  return { inbox, sessionId, createSession, ranFile, model, terminal };
+  const eventFile = path.join(worktreePath, '.devaim', 'agent-event.json');
+  const readEvent = () => (fs.existsSync(eventFile) ? parseAgentEvent(fs.readFileSync(eventFile, 'utf8')) : null);
+  return { inbox, sessionId, createSession, ranFile, model, terminal, readEvent };
+}
+
+// Writes the file of a plugin where OpenCode loads it, as devaim does.
+function shipPlugin(name: string, directory: string): string {
+  return writeOpencodePlugin(directory, fs.readFileSync(path.join(import.meta.dirname, `${name}.ts`), 'utf8'));
 }
 
 // Fails after a while: a loop without an end would keep the test file alive after its test timed out.

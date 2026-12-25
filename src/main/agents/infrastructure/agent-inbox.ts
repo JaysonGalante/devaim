@@ -5,13 +5,14 @@ import { setTimeout } from 'node:timers/promises';
 import { readTextFile, writeFileAtomically } from '#main/shared/infrastructure/json-file.ts';
 import { UserFacingError } from '#shared/errors.ts';
 import type { AgentInbox } from '../application/ports.ts';
+import type { AgentMessageAnswer } from '../domain/agent-message.ts';
 import {
+  AGENT_INBOX_VARIABLE,
   ANSWER_EXTENSION,
-  type AgentMessageAnswer,
   MESSAGE_EXTENSION,
   NO_SESSION_ERROR,
   TAKEN_EXTENSION,
-} from '../domain/agent-message.ts';
+} from './plugins/agent-message-plugin.ts';
 
 // An agent that starts takes its messages once OpenCode has loaded its plugins.
 const ANSWER_TIMEOUT_MS = 10_000;
@@ -37,7 +38,7 @@ export function createAgentInbox({
       const inbox = findInbox(projectId);
       fs.rmSync(inbox, { recursive: true, force: true });
       fs.mkdirSync(inbox, { recursive: true, mode: 0o700 });
-      return inbox;
+      return { [AGENT_INBOX_VARIABLE]: inbox };
     },
     async send(projectId, message) {
       const files = nameFiles(path.join(findInbox(projectId), randomUUID()));

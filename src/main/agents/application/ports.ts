@@ -107,8 +107,8 @@ export interface LocalModelGateway {
 
 // Where the agent of a project takes the messages of devaim.
 export interface AgentInbox {
-  // Empties the inbox of a project for an agent about to start, and gives its folder.
-  open(projectId: string): string;
+  // Empties the inbox of a project for an agent about to start, and gives the variables that the agent needs to find it.
+  open(projectId: string): Record<string, string>;
   // Resolves once the message is in the session of the agent, even when the agent is busy or waits for the user.
   send(projectId: string, message: AgentMessage): Promise<void>;
 }

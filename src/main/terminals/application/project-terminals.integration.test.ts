@@ -798,7 +798,7 @@ function setUpTerminals({ bundledSkillNames }: { bundledSkillNames?: string[] } 
     agentInstructions: { write: () => null },
     memoryFiles: { indexPath: () => path.join(directory, 'memories', 'MEMORY.md') },
     agentPluginUrls: ['file:///plugins/devaim-agent-events'],
-    agentInbox: { open: (projectId: string) => `/inboxes/${projectId}` },
+    agentInbox: { open: (projectId: string) => ({ DEVAIM_AGENT_INBOX: `/inboxes/${projectId}` }) },
     terminals: {
       isRunning: (sessionId: string) => runningSessions.has(sessionId),
       attach: () => ({ launchId: 1, replay: '' }),
