@@ -881,9 +881,9 @@ describe('useHasUnsavedText', () => {
   ])('is $expected for the investigation when this computer keeps a text of $kept', async ({ kept, expected }) => {
     createUnsavedTextStore().write(PROJECT.id, kept, { markdown: MINE, base: NOTES });
 
-    const hasUnsavedText = await createScreenApp().mountComposable(() => useHasUnsavedText(PROJECT.id, FILE));
+    const hasUnsavedText = await createScreenApp().mountComposable(() => useHasUnsavedText(PROJECT.id));
 
-    expect(hasUnsavedText).toBe(expected);
+    expect(hasUnsavedText(FILE)).toBe(expected);
   });
 });
 

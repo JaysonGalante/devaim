@@ -1,7 +1,7 @@
 export { PROJECT_GATEWAY, type ProjectGateway } from './application/ports.ts';
 export type { StoreImage } from './application/use-added-images.ts';
 export { useAgentStatus } from './application/use-agent-status.ts';
-export { useHasUnsavedText } from './application/use-document-editor.ts';
+export { useDocumentMode } from './application/use-document-mode.ts';
 export { useDocument } from './application/use-document.ts';
 export { useProject } from './application/use-project.ts';
 export {
