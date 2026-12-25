@@ -154,12 +154,13 @@ interface OldState {
   readonly vertex?: OldArea<VertexStatus>;
   readonly claude?: OldArea<ClaudeSubscriptionSetup>;
   readonly providers?: OldArea<ModelProviderList>;
-  // The warning of the last list of providers read, which a read that fails leaves.
-  readonly warning?: Text | null;
   readonly turnedOff?: readonly string[];
   // The providers whose switch saves.
   readonly saving?: readonly string[];
-  readonly errors?: { readonly vertex?: unknown; readonly claude?: unknown; readonly others?: unknown };
+  // Why the last change of each provider failed, by its id.
+  readonly errors?: Readonly<Record<string, unknown>>;
+  // What the status line of the providers says.
+  readonly status?: Text | null;
   readonly claudeStatus?: Text | null;
   // What the card of the Claude plan shows of its last change: a connection that runs, or why a change failed.
   readonly claudeChange?: { readonly isConnecting?: boolean; readonly error?: unknown };
@@ -181,7 +182,6 @@ function buildOldSection(
     vertex = 'loading',
     claude = 'loading',
     providers = 'loading',
-    warning = null,
     turnedOff = ['mistral'],
     saving = [],
     errors = {},
@@ -431,7 +431,7 @@ function buildOldSection(
       ),
     );
   };
-  const shownWarning = typeof providers === 'object' && 'providers' in providers ? providers.warning : warning;
+  const shownWarning = typeof providers === 'object' && 'providers' in providers ? providers.warning : null;
   return element(
     'div',
     { class: 'settings-section' },
@@ -450,14 +450,14 @@ function buildOldSection(
     ),
     alert(freeModelsError),
     area(vertex, (status) => [vertexCard(status)]),
-    alert(errors.vertex),
+    alert(errors['google-vertex']),
     terminal(),
     area(claude, (setup) => [claudeCard(setup)]),
-    alert(errors.claude),
+    alert(errors['claude-agent']),
     element('p', { class: 'visually-hidden', role: 'status' }, claudeStatus === null ? '' : render(claudeStatus)),
     terminal(),
     element('h3', { class: 'settings-subtitle' }, t('settings.providers.otherProviders')),
-    alert(errors.others),
+    alert(null),
     shownWarning === null
       ? element('p', { class: 'banner banner-inline', role: 'status', hidden: '' })
       : element('p', { class: 'banner banner-inline', role: 'status' }, render(shownWarning)),
@@ -562,6 +562,28 @@ function withNames(section: HTMLElement, language: Language): HTMLElement {
   return changed;
 }
 
+// What #219 changed under Other providers, as the user approved: why a change failed shows in the card of its provider,
+// no longer above the cards, and a hidden status line says each change that worked. The titles can take the focus that
+// Disconnect loses.
+function withOutcomes(section: HTMLElement, { errors = {}, status = null }: OldState, language: Language): HTMLElement {
+  const changed = section.cloneNode(true) as HTMLElement;
+  const render = createTextRenderer(language);
+  const subtitle = changed.querySelector('.settings-subtitle');
+  subtitle?.setAttribute('tabindex', '-1');
+  subtitle?.nextElementSibling?.remove();
+  changed.append(element('p', { class: 'visually-hidden', role: 'status' }, status === null ? '' : render(status)));
+  for (const card of changed.querySelectorAll('.provider-card')) {
+    const title = card.querySelector('h3');
+    title?.setAttribute('tabindex', '-1');
+    const error = errors[PROVIDERS.find(({ label }) => label === title?.textContent)?.id ?? ''];
+    const alert = element('p', { class: 'form-error', role: 'alert' });
+    if (error === undefined) alert.setAttribute('hidden', '');
+    else alert.append(render(isText(error) ? error : describeError(error)));
+    card.append(alert);
+  }
+  return changed;
+}
+
 // The name of a button, by its label, in a card. The label of the first sign-in to OpenRouter names it already.
 function findNameKey(label: string, provider: string, render: (value: Text) => string): MessageKey {
   const isClaudePlan = provider === render(text('domain.providers.claudeAgent.label'));
@@ -593,7 +615,7 @@ function findNameKey(label: string, provider: string, render: (value: Text) => s
 
 function describeOld(state: OldState, { language = 'en', isSavingVertex }: { language?: Language; isSavingVertex?: boolean } = {}) {
   const old = withApprovedChanges(withInvisibleChanges(buildOldSection(language, state)), { isSavingVertex });
-  return describeSection(withNames(old, language));
+  return describeSection(withOutcomes(withNames(old, language), state, language));
 }
 
 beforeEach(() => {
@@ -803,6 +825,22 @@ describe('ModelProvidersView: the names', () => {
     }).toEqual({ shared: [], withoutLabel: [] });
   });
 
+  it.each<Language>(['en', 'fr'])('keeps in each name what the button shows while its change runs, in %s', async (language) => {
+    const { section } = await drawProviders(
+      {
+        fetchClaudeSubscription: () => Promise.resolve(CLAUDE_CONNECTING),
+        connectClaudeSubscription: () => new Promise(() => undefined),
+        signInToOpenRouter: () => new Promise(() => undefined),
+      },
+      { language },
+    );
+    await userEvent.click(findProviderButton('OpenRouter', /OpenRouter$/));
+
+    const busy = [...section().querySelectorAll('button[aria-disabled="true"]')];
+
+    expect(busy.map((button) => button.getAttribute('aria-label')?.startsWith(`${button.textContent} `))).toEqual([true, true]);
+  });
+
   it('describes the fields of Vertex AI by the role that the account needs, in a form with a name', async () => {
     await drawProviders();
 
@@ -897,31 +935,40 @@ describe('ModelProvidersView: the switches', () => {
   );
 
   it.each([
+    { label: 'under the card of Vertex AI', name: 'Use Vertex AI' },
     { label: 'under the card of the Claude plan', name: 'Use Claude subscription' },
-    { label: 'above the other providers', name: 'Use ChatGPT' },
-  ])('says again $label why a switch was not saved, when it fails again', async ({ name }) => {
-    const failure = new UserFacingError('errors.settings.keychainUnavailable');
-    await drawProviders({ setProviderEnabled: () => Promise.reject(failure), fetchSettings: () => Promise.resolve(SETTINGS) });
+    { label: 'in the card of a provider', name: 'Use ChatGPT' },
+  ])('says again $label why a switch was not saved, when it fails again: the reason goes while it saves', async ({ name }) => {
+    const { call, answers } = answerWhenTold<[string, boolean], Settings>();
+    await drawProviders({ setProviderEnabled: call, fetchSettings: () => Promise.resolve(SETTINGS) });
+    const alertsWhileSaved: number[] = [];
+    const alerts = new Set<HTMLElement>();
 
-    await userEvent.click(findSwitch(name));
-    const reason = await screen.findByRole('alert');
-    await vi.waitFor(() => {
-      expect(findSwitch(name).disabled).toBe(false);
-    });
-    await userEvent.click(findSwitch(name));
+    for (const attempt of [0, 1]) {
+      await userEvent.click(findSwitch(name));
+      await vi.waitFor(() => {
+        expect(answers).toHaveLength(attempt + 1);
+      });
+      alertsWhileSaved.push(screen.queryAllByRole('alert').length);
+      answers[attempt]?.reject(new UserFacingError('errors.settings.keychainUnavailable'));
+      alerts.add(await screen.findByRole('alert'));
+      await vi.waitFor(() => {
+        expect(findSwitch(name).disabled).toBe(false);
+      });
+    }
 
-    await vi.waitFor(() => {
-      expect(screen.getByRole('alert')).not.toBe(reason);
-    });
+    // An alert drawn afresh is said again, even in the same words.
+    expect({ alertsWhileSaved, alerts: alerts.size }).toEqual({ alertsWhileSaved: [0, 0], alerts: 2 });
   });
 
   it.each([
-    { label: 'under the card of Vertex AI', name: 'Use Vertex AI', area: 'vertex' },
-    { label: 'under the card of the Claude plan', name: 'Use Claude subscription', area: 'claude' },
-    { label: 'above the other providers', name: 'Use ChatGPT', area: 'others' },
-  ] as const)(
-    'says why the switch of a provider was not saved $label, turns it back and gives it the focus back',
-    async ({ name, area }) => {
+    { label: 'under the card of Vertex AI', name: 'Use Vertex AI', providerId: 'google-vertex' },
+    { label: 'under the card of the Claude plan', name: 'Use Claude subscription', providerId: 'claude-agent' },
+    { label: 'in the card of another provider', name: 'Use ChatGPT', providerId: 'openai' },
+  ])(
+    'says why the switch of a provider was not saved $label, in view, turns it back and gives it the focus back',
+    async ({ name, providerId }) => {
+      const scrollIntoView = vi.spyOn(HTMLElement.prototype, 'scrollIntoView').mockReturnValue(undefined);
       const failure = new UserFacingError('errors.settings.keychainUnavailable');
       const { call, answers } = answerWhenTold<[string, boolean], Settings>();
       const { section, onModelsChange } = await drawProviders({ setProviderEnabled: call, fetchSettings: () => Promise.resolve(SETTINGS) });
@@ -937,11 +984,13 @@ describe('ModelProvidersView: the switches', () => {
         isFocused: await waitForFocus(() => findSwitch(name)),
         isOn: findSwitch(name).checked,
         markup: describeSection(section()),
+        scrolledTo: scrollIntoView.mock.contexts,
         models: onModelsChange.mock.calls.length,
       }).toEqual({
         isFocused: true,
         isOn: true,
-        markup: describeOld({ ...LOADED, errors: { [area]: failure } }),
+        markup: describeOld({ ...LOADED, errors: { [providerId]: failure } }),
+        scrolledTo: [screen.getByRole('alert')],
         models: 0,
       });
     },
@@ -949,7 +998,7 @@ describe('ModelProvidersView: the switches', () => {
 });
 
 describe('ModelProvidersView: the other providers', () => {
-  it('says above the other providers why a key could not be pasted, reads them again, and keeps the focus on the button, as the user approved', async () => {
+  it('says in the card of a provider why its key could not be pasted, reads the providers again, and keeps the focus on the button, as the user approved', async () => {
     const failure = new UserFacingError('errors.providers.noKeyInClipboard');
     const listModelProviders = vi.fn().mockResolvedValueOnce(LIST).mockResolvedValue(LIST_NO_CHATGPT);
     const { section, onModelsChange } = await drawProviders({
@@ -966,7 +1015,7 @@ describe('ModelProvidersView: the other providers', () => {
       isFocused: document.activeElement === paste(),
       models: onModelsChange.mock.calls.length,
     }).toEqual({
-      markup: describeOld({ ...LOADED, providers: LIST_NO_CHATGPT, errors: { others: failure } }),
+      markup: describeOld({ ...LOADED, providers: LIST_NO_CHATGPT, errors: { anthropic: failure } }),
       isFocused: true,
       models: 0,
     });
@@ -997,24 +1046,141 @@ describe('ModelProvidersView: the other providers', () => {
       label: button().textContent,
     }).toEqual({
       whileSigningIn: { markup: describeOld({ ...LOADED, isWaitingForOpenRouter: true }), isFocused: true, calls: 1 },
-      markup: describeOld({ ...LOADED, providers: LIST_OPENROUTER }),
+      markup: describeOld({
+        ...LOADED,
+        providers: LIST_OPENROUTER,
+        status: text('settings.providers.connectedStatus', { provider: 'OpenRouter' }),
+      }),
       isFocused: true,
       label: 'Sign in again',
     });
   });
 
-  it('disconnects a provider, whose card then shows it signed out, and tells the models changed', async () => {
-    const { section, devaim, onModelsChange } = await drawProviders({ logOutOfProvider: () => Promise.resolve(LIST_NO_CHATGPT) });
+  it.each([
+    { provider: 'Claude API', label: 'Paste key from clipboard', method: 'saveProviderKeyFromClipboard', said: 'Claude API is connected.' },
+    { provider: 'ChatGPT', label: 'Disconnect', method: 'logOutOfProvider', said: 'ChatGPT is disconnected.' },
+  ] as const)(
+    '$label keeps the focus while it runs, and ignores a second press, then the status line says it worked',
+    async ({ provider, label, method, said }) => {
+      const { call, answers } = answerWhenTold<[string], ModelProviderList>();
+      const { onModelsChange } = await drawProviders({ [method]: call });
+      const button = () => findProviderButton(provider, label);
+      const isBusy = (each: HTMLElement) => each.getAttribute('aria-disabled') === 'true';
+
+      await userEvent.click(button());
+      await userEvent.click(button());
+      const whileRunning = {
+        calls: call.mock.calls.length,
+        isFocused: document.activeElement === button(),
+        busy: screen.getAllByRole('button').filter(isBusy),
+        said: screen.queryByText(said),
+      };
+      const pressed = button();
+      answers[0]?.resolve(LIST_NO_CHATGPT);
+      await vi.waitFor(() => {
+        expect(onModelsChange).toHaveBeenCalledOnce();
+      });
+      await nextTick();
+
+      expect({ whileRunning, busy: screen.getAllByRole('button').filter(isBusy), role: screen.getByText(said).role }).toEqual({
+        whileRunning: { calls: 1, isFocused: true, busy: [pressed], said: null },
+        busy: [],
+        role: 'status',
+      });
+    },
+  );
+
+  it('disconnects a provider, whose card then shows it signed out, and whose title takes the focus from Disconnect', async () => {
+    const { section, devaim } = await drawProviders({ logOutOfProvider: () => Promise.resolve(LIST_NO_CHATGPT) });
 
     await userEvent.click(findProviderButton('ChatGPT', 'Disconnect'));
 
+    expect({
+      isTitleFocused: await waitForFocus(() => screen.getByRole('heading', { level: 3, name: 'ChatGPT' })),
+      markup: describeSection(section()),
+      calls: devaim.logOutOfProvider.mock.calls,
+    }).toEqual({
+      isTitleFocused: true,
+      markup: describeOld({
+        ...LOADED,
+        providers: LIST_NO_CHATGPT,
+        status: text('settings.providers.disconnectedStatus', { provider: 'ChatGPT' }),
+      }),
+      calls: [['openai']],
+    });
+  });
+
+  it('gives the focus to the title Other providers once a provider that only OpenCode knows is disconnected, with its card', async () => {
+    const withoutGroq = { ...LIST, providers: PROVIDERS.filter(({ id }) => id !== 'groq') };
+    await drawProviders({ logOutOfProvider: () => Promise.resolve(withoutGroq) });
+
+    await userEvent.click(findProviderButton('Groq', 'Disconnect'));
+
+    expect({
+      isTitleFocused: await waitForFocus(() => screen.getByRole('heading', { level: 3, name: 'Other providers' })),
+      cards: screen.queryAllByRole('article', { name: 'Groq' }).length,
+    }).toEqual({ isTitleFocused: true, cards: 0 });
+  });
+
+  it('gives the focus to the title of a card when a read, such as after a sign-out made elsewhere, takes Disconnect away', async () => {
+    const { app } = await drawProviders({
+      listModelProviders: vi.fn().mockResolvedValueOnce(LIST).mockResolvedValue(LIST_NO_CHATGPT),
+    });
+    findProviderButton('ChatGPT', 'Disconnect').focus();
+
+    await readModelProvidersAgain(app.data.queryClient);
+
+    expect(await waitForFocus(() => screen.getByRole('heading', { level: 3, name: 'ChatGPT' }))).toBe(true);
+  });
+
+  it('gives the focus to the title Other providers when a card goes while its switch has the focus', async () => {
+    const withoutGroq = { ...LIST, providers: PROVIDERS.filter(({ id }) => id !== 'groq') };
+    const { app } = await drawProviders({ listModelProviders: vi.fn().mockResolvedValueOnce(LIST).mockResolvedValue(withoutGroq) });
+    findSwitch('Use Groq').focus();
+
+    await readModelProvidersAgain(app.data.queryClient);
+
+    expect(await waitForFocus(() => screen.getByRole('heading', { level: 3, name: 'Other providers' }))).toBe(true);
+  });
+
+  it('leaves the focus in the field where the user types when a read takes a card away', async () => {
+    const withoutGroq = { ...LIST, providers: PROVIDERS.filter(({ id }) => id !== 'groq') };
+    const { app } = await drawProviders({ listModelProviders: vi.fn().mockResolvedValueOnce(LIST).mockResolvedValue(withoutGroq) });
+    const field = findVertexField('Project ID');
+    field.focus();
+
+    await readModelProvidersAgain(app.data.queryClient);
+    await vi.waitFor(() => {
+      expect(screen.queryByRole('article', { name: 'Groq' })).toBeNull();
+    });
+
+    expect(document.activeElement).toBe(field);
+  });
+
+  it('leaves the focus where the user went while a provider is disconnected', async () => {
+    const { call, answers } = answerWhenTold<[string], ModelProviderList>();
+    await drawProviders({ logOutOfProvider: call });
+    await userEvent.click(findProviderButton('ChatGPT', 'Disconnect'));
+    const enterKey = findProviderButton('Claude API', 'Enter key');
+    enterKey.focus();
+
+    answers[0]?.resolve(LIST_NO_CHATGPT);
+
+    await screen.findByText('ChatGPT is disconnected.');
+    await nextTick();
+    expect(document.activeElement).toBe(enterKey);
+  });
+
+  it('leaves the focus on Disconnect when the user keeps the provider', async () => {
+    const { onModelsChange } = await drawProviders({ logOutOfProvider: () => Promise.resolve(LIST) });
+
+    await userEvent.click(findProviderButton('ChatGPT', 'Disconnect'));
     await vi.waitFor(() => {
       expect(onModelsChange).toHaveBeenCalledOnce();
     });
-    expect({ markup: describeSection(section()), calls: devaim.logOutOfProvider.mock.calls }).toEqual({
-      markup: describeOld({ ...LOADED, providers: LIST_NO_CHATGPT }),
-      calls: [['openai']],
-    });
+    await nextTick();
+
+    expect(document.activeElement).toBe(findProviderButton('ChatGPT', 'Disconnect'));
   });
 
   it('opens the page that gives a key of a provider in the browser', async () => {
@@ -1025,14 +1191,14 @@ describe('ModelProvidersView: the other providers', () => {
     expect(devaim.openExternal.mock.calls).toEqual([['https://console.anthropic.com/settings/keys']]);
   });
 
-  it('opens the sign-in dialog of a provider, which gives the focus back on Cancel; once signed in, forgets why the last change failed and reads everything again', async () => {
-    const failure = new UserFacingError('errors.providers.noKeyInClipboard');
+  it('opens the sign-in dialog of a provider, which gives the focus back on Cancel; once signed in, says so, forgets why its last change failed and reads everything again', async () => {
     const { devaim, onModelsChange } = await drawProviders({
-      saveProviderKeyFromClipboard: () => Promise.reject(failure),
+      setProviderEnabled: () => Promise.reject(new Error('EACCES')),
+      fetchSettings: () => Promise.resolve(SETTINGS),
       fetchProviderSignInMethods: () => Promise.resolve([{ id: 'key', type: 'key', label: 'API key', form: [] }]),
       connectProviderWithApiKey: () => Promise.resolve(LIST),
     });
-    await userEvent.click(findProviderButton('Claude API', 'Paste key from clipboard'));
+    await userEvent.click(findSwitch('Use GitHub Copilot'));
     await screen.findByRole('alert');
     const readsBefore = [devaim.fetchVertexStatus, devaim.fetchClaudeSubscription, devaim.listModelProviders].map(
       (read) => read.mock.calls.length,
@@ -1063,17 +1229,19 @@ describe('ModelProvidersView: the other providers', () => {
       connected: devaim.connectProviderWithApiKey.mock.calls,
       dialogs: screen.queryAllByRole('dialog').length,
       alerts: screen.queryAllByRole('alert').length,
+      isSaid: screen.queryByText('GitHub Copilot is connected.') !== null,
       models: onModelsChange.mock.calls.length,
     }).toEqual({
       afterCancel: { dialogs: 0, focused: true, alerts: 1, models: 0 },
       connected: [['github-copilot', 'sk-copilot-1', {}]],
       dialogs: 0,
       alerts: 0,
+      isSaid: true,
       models: 1,
     });
   });
 
-  it('opens the key dialog of a provider; once the key is saved, forgets why the last change failed and tells the models changed', async () => {
+  it('opens the key dialog of a provider; once the key is saved, says so, forgets why its last change failed and tells the models changed', async () => {
     const failure = new UserFacingError('errors.providers.noKeyInClipboard');
     const { devaim, onModelsChange } = await drawProviders({
       saveProviderKeyFromClipboard: () => Promise.reject(failure),
@@ -1106,14 +1274,35 @@ describe('ModelProvidersView: the other providers', () => {
       saved: devaim.saveProviderKey.mock.calls,
       dialogs: screen.queryAllByRole('dialog').length,
       alerts: screen.queryAllByRole('alert').length,
+      isSaid: screen.queryByText('Claude API is connected.') !== null,
       reads: devaim.listModelProviders.mock.calls.length - reads,
     }).toEqual({
       afterCancel: { dialogs: 0, focused: true, alerts: 1, models: 0 },
       saved: [['anthropic', 'sk-ant-1']],
       dialogs: 0,
       alerts: 0,
+      isSaid: true,
       reads: 0,
     });
+  });
+
+  it('says again that a provider is connected when the dialog saves another key, in the same words', async () => {
+    await drawProviders({ saveProviderKey: () => Promise.resolve(LIST) });
+    const words: Array<ChildNode | null> = [];
+
+    for (let save = 0; save < 2; save += 1) {
+      await userEvent.click(findProviderButton('Claude API', 'Enter key'));
+      const dialog = await screen.findByRole('dialog', { name: 'API key for Claude API' });
+      await userEvent.type(within(dialog).getByLabelText('API key'), 'sk-ant-1');
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Save key' }));
+      await vi.waitFor(() => {
+        expect(screen.queryByRole('dialog')).toBeNull();
+      });
+      words.push(screen.getByText('Claude API is connected.').firstChild);
+    }
+
+    // A screen reader says words written again, not words that stay.
+    expect(words[1]).not.toBe(words[0]);
   });
 });
 
@@ -1152,7 +1341,7 @@ describe('ModelProvidersView: Vertex AI', () => {
     });
   });
 
-  it('says that Save is busy while it saves, keeping its focus, as the user approved, then tells the models changed', async () => {
+  it('says that Save is busy while it saves, keeping its focus, as the user approved, then says it is saved and tells the models changed', async () => {
     const { call, answers } = answerWhenTold<[SettingsChanges], Settings>();
     const { section, onModelsChange } = await drawProviders({ updateSettings: call });
 
@@ -1166,23 +1355,35 @@ describe('ModelProvidersView: Vertex AI', () => {
     await vi.waitFor(() => {
       expect(onModelsChange).toHaveBeenCalledOnce();
     });
-    expect({ whileSaved, isBusy: findSave().getAttribute('aria-disabled'), alerts: screen.queryAllByRole('alert').length }).toEqual({
+    await nextTick();
+    expect({
+      whileSaved,
+      isBusy: findSave().getAttribute('aria-disabled'),
+      alerts: screen.queryAllByRole('alert').length,
+      said: screen.queryByText('The Vertex AI project is saved.')?.role,
+    }).toEqual({
       whileSaved: { markup: describeOld(LOADED, { isSavingVertex: true }), isFocused: true },
       isBusy: null,
       alerts: 0,
+      said: 'status',
     });
   });
 
   it('says why the project was not saved under the card of Vertex AI, each time, as the user approved, and keeps the typing', async () => {
     const failure = new Error('EACCES: permission denied');
-    const { section, onModelsChange } = await drawProviders({
-      updateSettings: () => Promise.reject(failure),
-      fetchSettings: () => Promise.resolve(SETTINGS),
-    });
+    const { call, answers } = answerWhenTold<[SettingsChanges], Settings>();
+    const { section, onModelsChange } = await drawProviders({ updateSettings: call, fetchSettings: () => Promise.resolve(SETTINGS) });
     await userEvent.type(findVertexField('Project ID'), 'acme-ai');
 
     await userEvent.click(findSave());
-    const reason = await screen.findByRole('alert');
+    await vi.waitFor(() => {
+      expect(answers).toHaveLength(1);
+    });
+    answers[0]?.reject(failure);
+    await screen.findByRole('alert');
+    await vi.waitFor(() => {
+      expect(findSave().getAttribute('aria-disabled')).toBeNull();
+    });
     const first = {
       markup: describeSection(section()),
       projectId: findVertexField('Project ID').value,
@@ -1190,11 +1391,15 @@ describe('ModelProvidersView: Vertex AI', () => {
     };
     await userEvent.click(findSave());
     await vi.waitFor(() => {
-      expect(screen.getByRole('alert')).not.toBe(reason);
+      expect(answers).toHaveLength(2);
     });
+    const alertsWhileSaved = screen.queryAllByRole('alert').length;
+    answers[1]?.reject(failure);
+    await screen.findByRole('alert');
 
-    expect({ first, models: onModelsChange.mock.calls.length }).toEqual({
-      first: { markup: describeOld({ ...LOADED, errors: { vertex: failure } }), projectId: 'acme-ai', isFocused: true },
+    expect({ first, alertsWhileSaved, models: onModelsChange.mock.calls.length }).toEqual({
+      first: { markup: describeOld({ ...LOADED, errors: { 'google-vertex': failure } }), projectId: 'acme-ai', isFocused: true },
+      alertsWhileSaved: 0,
       models: 0,
     });
   });
@@ -1314,6 +1519,24 @@ describe('ModelProvidersView: the Claude plan', () => {
     });
   });
 
+  it('brings into view why the connection failed, but not the problem that a read of the plan finds', async () => {
+    const scrollIntoView = vi.spyOn(HTMLElement.prototype, 'scrollIntoView').mockReturnValue(undefined);
+    const { app } = await drawProviders({
+      connectClaudeSubscription: () => Promise.reject(new UserFacingError('errors.claudeSubscription.claudeCodeSignedOut')),
+      fetchClaudeSubscription: () => Promise.resolve(CLAUDE_PROBLEM),
+    });
+    await userEvent.click(findProviderButton('Claude subscription', 'Connect'));
+    const failure = await screen.findByText(/^Claude Code is not signed in for OpenCode/);
+
+    await readModelProvidersAgain(app.data.queryClient);
+    await nextTick();
+
+    expect({ problem: screen.queryAllByRole('alert').length, scrolledTo: scrollIntoView.mock.contexts }).toEqual({
+      problem: 1,
+      scrolledTo: [failure],
+    });
+  });
+
   it('follows a connection the main process runs, as when the user comes back to the section, then gives the focus to the card', async () => {
     const { call, answers } = answerWhenTold<[], ClaudeSubscriptionSetup>();
     const { section } = await drawProviders({
@@ -1358,6 +1581,21 @@ describe('ModelProvidersView: the Claude plan', () => {
       markup: describeOld({ ...LOADED, claude: CLAUDE_CONNECT, claudeStatus: text('settings.providers.disconnected') }),
       models: 1,
     });
+  });
+
+  it('keeps the focus on Disconnect while the agents are disconnected, and ignores a second press', async () => {
+    const { call } = answerWhenTold<[], ClaudeSubscriptionSetup>();
+    await drawProviders({ fetchClaudeSubscription: () => Promise.resolve(CLAUDE_CONNECTED), disconnectClaudeSubscription: call });
+    const disconnect = findProviderButton('Claude subscription', 'Disconnect');
+
+    await userEvent.click(disconnect);
+    await userEvent.click(disconnect);
+
+    expect({
+      calls: call.mock.calls.length,
+      isFocused: document.activeElement === disconnect,
+      unavailable: disconnect.getAttribute('aria-disabled'),
+    }).toEqual({ calls: 1, isFocused: true, unavailable: 'true' });
   });
 
   it('says why the agents were not disconnected, each time, and keeps the focus on Disconnect', async () => {

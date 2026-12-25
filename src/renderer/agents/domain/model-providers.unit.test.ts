@@ -8,9 +8,10 @@ import {
   describeProviderCard,
   describeProviderSwitch,
   describeVertex,
-  findProviderArea,
   isConnectionToFollow,
+  isDisconnected,
   listOtherProviders,
+  listRunningActions,
   readVertexForm,
   toVertexChanges,
 } from './model-providers.ts';
@@ -51,14 +52,47 @@ describe('listOtherProviders', () => {
   });
 });
 
-describe('findProviderArea', () => {
+describe('listRunningActions', () => {
+  it('gives the changes that run for a provider, and not those of the others', () => {
+    const running = [
+      { providerId: 'openrouter', action: 'openrouter-sign-in' },
+      { providerId: 'anthropic', action: 'paste-key' },
+      { providerId: 'openrouter', action: 'disconnect' },
+    ] as const;
+
+    const actions = ['openrouter', 'anthropic', 'openai'].map((providerId) => listRunningActions(running, providerId));
+
+    expect(actions).toEqual([['openrouter-sign-in', 'disconnect'], ['paste-key'], []]);
+  });
+});
+
+describe('isDisconnected', () => {
+  const chatGpt = provider({ id: 'openai', connectMethod: 'browser-sign-in' });
+  const claudeApi = provider({ id: 'anthropic', connectMethod: 'api-key', connection: 'domain.providers.connection.apiKey' });
+
   it.each([
-    { providerId: 'google-vertex', area: 'vertex' },
-    { providerId: 'claude-agent', area: 'claude' },
-    { providerId: 'anthropic', area: 'others' },
-    { providerId: 'ollama', area: 'others' },
-  ])('says why a change of $providerId failed in the $area area', ({ providerId, area }) => {
-    expect(findProviderArea(providerId)).toBe(area);
+    { label: 'the provider is signed out, while another one is not', providers: [chatGpt, claudeApi], warning: null, expected: true },
+    { label: 'only OpenCode knew the provider, which left', providers: [claudeApi], warning: null, expected: true },
+    {
+      label: 'the user kept the provider',
+      providers: [{ ...chatGpt, connection: 'domain.providers.connection.signedIn', canLogOut: true }, claudeApi],
+      warning: null,
+      expected: false,
+    },
+    {
+      label: 'its key is gone, and an environment variable still connects it',
+      providers: [{ ...chatGpt, connection: 'domain.providers.connection.environmentVariable' }, claudeApi],
+      warning: null,
+      expected: false,
+    },
+    {
+      label: 'OpenCode did not list its sign-ins',
+      providers: [chatGpt, claudeApi],
+      warning: text('settings.providers.accountsWarning', { error: 'timeout' }),
+      expected: false,
+    },
+  ] as const)('is $expected when $label', ({ providers, warning, expected }) => {
+    expect(isDisconnected({ providers: [...providers], warning }, 'openai')).toBe(expected);
   });
 });
 

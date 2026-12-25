@@ -140,14 +140,37 @@ describe('useClaudeSubscription', () => {
 
     await plan.connect();
     // The failure has the plan read again before it ends: the reason stays.
-    const afterFailure = { ...readPlan(plan), reads: fetchClaudeSubscription.mock.calls.length };
+    const afterFailure = { ...readPlan(plan), hasFailed: plan.hasFailed.value, reads: fetchClaudeSubscription.mock.calls.length };
     await readModelProvidersAgain(app.data.queryClient);
 
-    expect({ afterFailure, afterRead: plan.error.value, changed: onChanged.mock.calls.length }).toEqual({
-      afterFailure: { isConnecting: false, error: failure, failures: 1, status: null, statusCount: 2, reads: 2 },
-      afterRead: PROBLEM,
+    expect({
+      afterFailure,
+      afterRead: { error: plan.error.value, hasFailed: plan.hasFailed.value },
+      changed: onChanged.mock.calls.length,
+    }).toEqual({
+      afterFailure: { isConnecting: false, error: failure, failures: 1, status: null, statusCount: 2, hasFailed: true, reads: 2 },
+      afterRead: { error: PROBLEM, hasFailed: false },
       changed: 0,
     });
+  });
+
+  it('waits for the plan to be read again before it says why a connection failed, so that this read leaves the reason', async () => {
+    const failure = new Error('OpenCode stopped');
+    const { call, answers } = answerWhenTold<[], ClaudeSubscriptionSetup>();
+    const fetchClaudeSubscription = vi.fn().mockResolvedValueOnce(OFFERED).mockImplementation(call);
+    const app = createPlanApp({ connectClaudeSubscription: () => Promise.reject(failure), fetchClaudeSubscription });
+    const { plan } = await mountPlan(app);
+
+    const connection = plan.connect();
+    await vi.waitFor(() => {
+      expect(answers).toHaveLength(1);
+    });
+    const whileRead = plan.error.value;
+    answers[0]?.resolve(OFFERED);
+    await connection;
+    await nextTick();
+
+    expect({ whileRead, error: plan.error.value }).toEqual({ whileRead: null, error: failure });
   });
 
   it('follows a connection the main process runs, once, as if the user pressed Connect', async () => {
@@ -310,6 +333,26 @@ describe('useClaudeSubscription', () => {
         status: null,
         statusCount: 0,
         changed: 0,
+      });
+    });
+
+    it('runs once at a time, and again once it ended', async () => {
+      const { call, answers } = answerWhenTold<[], ClaudeSubscriptionSetup>();
+      const app = createPlanApp({ disconnectClaudeSubscription: call, fetchClaudeSubscription: () => Promise.resolve(CONNECTED) });
+      const { plan } = await mountPlan(app);
+
+      const first = plan.disconnect();
+      await plan.disconnect();
+      const whileDisconnecting = { isDisconnecting: plan.isDisconnecting.value, calls: answers.length };
+      answers[0]?.reject(new Error('OpenCode did not answer'));
+      await first;
+      const isDisconnectingOnceFailed = plan.isDisconnecting.value;
+      void plan.disconnect();
+
+      expect({ whileDisconnecting, isDisconnectingOnceFailed, calls: answers.length }).toEqual({
+        whileDisconnecting: { isDisconnecting: true, calls: 1 },
+        isDisconnectingOnceFailed: false,
+        calls: 2,
       });
     });
 

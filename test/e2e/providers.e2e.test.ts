@@ -12,7 +12,7 @@ import {
   listOpenedUrls,
   listShownConfirmations,
 } from './support/launch-devaim.ts';
-import { holdMainProcessCalls } from './support/main-process-calls.ts';
+import { countMainProcessCalls, holdMainProcessCalls } from './support/main-process-calls.ts';
 import { showSettingsSection } from './support/settings-steps.ts';
 import { waitForFocus, waitUntil } from './support/wait-until.ts';
 
@@ -305,7 +305,7 @@ describe('model providers', () => {
     );
   });
 
-  it('says why the clipboard holds no key to paste, keeps the cards, and hides the reason on the next change', async () => {
+  it('says in the card of a provider, in view, why the clipboard holds no key to paste, until the next change of that provider', async () => {
     const devaim = await launchDevaim();
     after(() => devaim.close());
     // The clipboard of the main process, not the one of the computer, which the test leaves alone.
@@ -313,17 +313,46 @@ describe('model providers', () => {
       clipboard.readText = () => Promise.resolve('not a key');
     });
     await openModelProviders(devaim);
-    const reason = devaim.page.getByRole('alert').getByText('The clipboard does not hold an API key. Copy the key, then try again.');
+    const card = findProviderCard(devaim, 'DeepSeek');
+    const reason = card.getByRole('alert').getByText('The clipboard does not hold an API key. Copy the key, then try again.');
+    // The button is on the last line of the window: the reason, under it, is out of view.
+    const paste = card.getByRole('button', { name: 'Paste key from clipboard for DeepSeek', exact: true });
+    await paste.evaluate((button) => {
+      button.scrollIntoView({ block: 'end' });
+    });
 
-    await findProviderCard(devaim, 'Claude API').getByRole('button', { name: 'Paste key from clipboard' }).click();
+    await paste.click();
 
     await reason.waitFor();
-    const cards = await devaim.page.getByRole('article').count();
+    const isInView = await reason.evaluate((alert) => alert.getBoundingClientRect().bottom <= window.innerHeight);
     await devaim.page.getByRole('switch', { name: 'Use Mistral' }).click();
+    await findProviderCard(devaim, 'Mistral').getByText('Off', { exact: true }).waitFor();
+    const isKept = await reason.isVisible();
+    await devaim.page.getByRole('switch', { name: 'Use DeepSeek' }).click();
     await reason.waitFor({ state: 'detached' });
+    assert.deepEqual({ isInView, isKept }, { isInView: true, isKept: true });
+  });
+
+  it('ignores a second press of Paste key from clipboard while the first one runs, with the focus kept', async () => {
+    const devaim = await launchDevaim();
+    after(() => devaim.close());
+    await devaim.app.evaluate(({ clipboard }) => {
+      clipboard.readText = () => Promise.resolve('not a key');
+    });
+    await openModelProviders(devaim);
+    const card = findProviderCard(devaim, 'Claude API');
+    const paste = card.getByRole('button', { name: 'Paste key from clipboard for Claude API', exact: true });
+    const release = await holdMainProcessCalls(devaim.app, 'saveProviderKeyFromClipboard');
+    const calls = await countMainProcessCalls(devaim.app, 'saveProviderKeyFromClipboard');
+
+    await paste.dblclick();
+
+    const whileRunning = { isFocused: await waitForFocus(paste), unavailable: await paste.getAttribute('aria-disabled') };
+    await release();
+    await card.getByRole('alert').getByText('The clipboard does not hold an API key. Copy the key, then try again.').waitFor();
     assert.deepEqual(
-      { hasChatGpt: await findProviderCard(devaim, 'ChatGPT').isVisible(), hasMoreThanTheClaudePlan: cards > 1 },
-      { hasChatGpt: true, hasMoreThanTheClaudePlan: true },
+      { whileRunning, calls: await calls(), unavailable: await paste.getAttribute('aria-disabled') },
+      { whileRunning: { isFocused: true, unavailable: 'true' }, calls: 1, unavailable: null },
     );
   });
 
@@ -338,7 +367,7 @@ describe('model providers', () => {
     assert.deepEqual(await listOpenedUrls(devaim.app), ['https://console.anthropic.com/settings/keys']);
   });
 
-  it('disconnects a provider after a confirmation, and offers to sign in again', async () => {
+  it('disconnects a provider after a confirmation, says so, offers to sign in again, and gives the focus to its title', async () => {
     const devaim = await launchDevaim({ environment: { DEVAIM_FAKE_OPENCODE_ACCOUNTS: createOpencodeAccounts([SIGNED_IN_CHATGPT]) } });
     after(() => devaim.close());
     await openModelProviders(devaim);
@@ -349,13 +378,15 @@ describe('model providers', () => {
     await card.getByRole('button', { name: 'Disconnect ChatGPT', exact: true }).click();
 
     await card.getByText('Not connected', { exact: true }).waitFor();
+    await devaim.page.getByRole('status').getByText('ChatGPT is disconnected.', { exact: true }).waitFor({ state: 'attached' });
     assert.deepEqual(
       {
+        isTitleFocused: await waitForFocus(card.getByRole('heading', { name: 'ChatGPT', exact: true })),
         confirmations: (await listShownConfirmations(devaim.app)).map(({ message }) => message),
         signIn: await card.getByRole('button', { name: 'Sign in to ChatGPT', exact: true }).isVisible(),
         disconnect: await card.getByRole('button', { name: 'Disconnect ChatGPT', exact: true }).count(),
       },
-      { confirmations: ['Disconnect openai?'], signIn: true, disconnect: 0 },
+      { isTitleFocused: true, confirmations: ['Disconnect openai?'], signIn: true, disconnect: 0 },
     );
   });
 

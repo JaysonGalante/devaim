@@ -9,16 +9,17 @@ import {
   BaseSwitch,
   type TitleHandle,
 } from '#renderer/shared/ui/index.ts';
-import type { ClaudeSubscriptionSetup, ModelProviderList, VertexStatus } from '#shared/contract';
+import type { ClaudeSubscriptionSetup, ModelProvider, ModelProviderList, VertexStatus } from '#shared/contract';
 import { type Text, text } from '#shared/i18n/text.ts';
 import {
-  type AreaErrors,
-  type AreaFailures,
   CLAUDE_AGENT_PROVIDER_ID,
   type ProviderAction,
+  type ProviderFailure,
+  type RunningAction,
   VERTEX_PROVIDER_ID,
   describeProviderSwitch,
   listOtherProviders,
+  listRunningActions,
 } from '../../domain/model-providers.ts';
 import ClaudeSubscriptionCard from './ClaudeSubscriptionCard.vue';
 import type { ModelProvidersSectionHandle } from './handles.ts';
@@ -28,7 +29,8 @@ import VertexCard from './VertexCard.vue';
 // Settings → Model providers: the switch of the free models of OpenCode, the cards of Vertex AI and of the Claude plan,
 // each with the terminal of the programs it runs, from its slot, then the other providers. Each card shows "Loading…"
 // until its first read answers, and why its last read failed in its place. Why a change failed shows under the card of
-// Vertex AI, under the card of the Claude plan, or above the other providers.
+// Vertex AI, under the card of the Claude plan, or in the card of another provider. A status line says each change of
+// Vertex AI and of the other providers that worked, to screen readers only: the cards show it.
 const {
   vertex,
   vertexReadError,
@@ -40,15 +42,18 @@ const {
   switching,
   freeModelsError,
   freeModelsFailures,
-  errors,
+  running,
   failures,
+  status,
+  statusCount,
   isSavingVertex,
   isConnecting,
+  isDisconnecting,
   claudeError,
+  hasClaudeFailed,
   claudeFailures,
   claudeStatus,
   claudeStatusCount,
-  isSigningInToOpenRouter,
 } = defineProps<{
   vertex: VertexStatus | undefined;
   vertexReadError: Error | null;
@@ -61,15 +66,19 @@ const {
   switching: ReadonlyMap<string, boolean>;
   freeModelsError: Error | null;
   freeModelsFailures: number;
-  errors: AreaErrors;
-  failures: AreaFailures;
+  // The changes that the buttons of the cards run, and why the last change of each provider failed, by its id.
+  running: readonly RunningAction[];
+  failures: ReadonlyMap<string, ProviderFailure>;
+  status: Text | null;
+  statusCount: number;
   isSavingVertex: boolean;
   isConnecting: boolean;
+  isDisconnecting: boolean;
   claudeError: unknown;
+  hasClaudeFailed: boolean;
   claudeFailures: number;
   claudeStatus: Text | null;
   claudeStatusCount: number;
-  isSigningInToOpenRouter: boolean;
 }>();
 const emit = defineEmits<{
   setEnabled: [providerId: string, isOn: boolean];
@@ -81,7 +90,7 @@ const emit = defineEmits<{
   connect: [];
   disconnect: [];
   openAccounts: [];
-  act: [action: ProviderAction, providerId: string];
+  act: [action: ProviderAction, provider: ModelProvider];
 }>();
 defineSlots<{ vertexTerminal?(): unknown; claudeTerminal?(): unknown }>();
 const freeModels = defineModel<boolean>('freeModels', { required: true });
@@ -90,6 +99,7 @@ const vertexLocation = defineModel<string>('vertexLocation', { required: true })
 
 const others = computed(() => (providers === undefined ? [] : listOtherProviders(providers)));
 const claudeCard = useTemplateRef<TitleHandle>('claudeCard');
+const othersTitle = useTemplateRef<HTMLHeadingElement>('othersTitle');
 
 function switchOf(providerId: string) {
   return describeProviderSwitch(providerId, turnedOff, switching);
@@ -129,7 +139,11 @@ defineExpose({
         @save="emit('saveVertex')"
       />
     </BaseAsyncContent>
-    <BaseErrorMessage :key="failures.vertex" :error="errors.vertex" />
+    <BaseErrorMessage
+      :error="failures.get(VERTEX_PROVIDER_ID)?.error"
+      :announcement="failures.get(VERTEX_PROVIDER_ID)?.count"
+      is-scrolled-to
+    />
     <slot name="vertexTerminal" />
     <BaseAsyncContent :is-loading="claude === undefined && claudeReadError === null" :error="claudeReadError">
       <ClaudeSubscriptionCard
@@ -140,7 +154,9 @@ defineExpose({
         :is-on="switchOf(CLAUDE_AGENT_PROVIDER_ID).isOn"
         :is-switch-saving="switchOf(CLAUDE_AGENT_PROVIDER_ID).isSaving"
         :is-connecting="isConnecting"
+        :is-disconnecting="isDisconnecting"
         :error="claudeError"
+        :has-failed="hasClaudeFailed"
         :failures="claudeFailures"
         @update:switch="(isOn) => emit('setEnabled', CLAUDE_AGENT_PROVIDER_ID, isOn)"
         @install="emit('installClaude')"
@@ -150,11 +166,14 @@ defineExpose({
         @open-accounts="emit('openAccounts')"
       />
     </BaseAsyncContent>
-    <BaseErrorMessage :key="failures.claude" :error="errors.claude" />
+    <BaseErrorMessage
+      :error="failures.get(CLAUDE_AGENT_PROVIDER_ID)?.error"
+      :announcement="failures.get(CLAUDE_AGENT_PROVIDER_ID)?.count"
+      is-scrolled-to
+    />
     <BaseStatusMessage :message="claudeStatus" :announcement="claudeStatusCount" is-visually-hidden />
     <slot name="claudeTerminal" />
-    <h3 class="settings-subtitle"><AppText :text="text('settings.providers.otherProviders')" /></h3>
-    <BaseErrorMessage :key="failures.others" :error="errors.others" />
+    <h3 ref="othersTitle" class="settings-subtitle" tabindex="-1"><AppText :text="text('settings.providers.otherProviders')" /></h3>
     <BaseBanner :message="providers?.warning ?? null" tone="warning" />
     <BaseAsyncContent
       class="provider-grid"
@@ -168,10 +187,13 @@ defineExpose({
         :provider="provider"
         :is-on="switchOf(provider.id).isOn"
         :is-switch-saving="switchOf(provider.id).isSaving"
-        :is-signing-in-to-open-router="isSigningInToOpenRouter"
+        :running="listRunningActions(running, provider.id)"
+        :failure="failures.get(provider.id)"
         @update:switch="(isOn) => emit('setEnabled', provider.id, isOn)"
-        @act="(action) => emit('act', action, provider.id)"
+        @act="(action) => emit('act', action, provider)"
+        @lose-focus="othersTitle?.focus()"
       />
     </BaseAsyncContent>
+    <BaseStatusMessage :message="status" :announcement="statusCount" is-visually-hidden />
   </div>
 </template>

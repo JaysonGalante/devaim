@@ -12,9 +12,13 @@ export interface ClaudeSubscription {
   readonly readError: Readonly<Ref<Error | null>>;
   // Whether the card connects the agents to the plan, from Connect or from a connection the main process runs.
   readonly isConnecting: Readonly<Ref<boolean>>;
+  // Whether Disconnect runs, from the question of the main process on.
+  readonly isDisconnecting: Readonly<Ref<boolean>>;
   // Why the last connection or disconnection failed, until the plan is read again, then the problem the plan records.
   // Null while the card connects.
   readonly error: Readonly<Ref<unknown>>;
+  // Whether the last change failed, until the plan is read again: error is then its reason, not the recorded problem.
+  readonly hasFailed: Readonly<Ref<boolean>>;
   // How many changes failed, so that a screen reader says each failure, even in the same words.
   readonly failures: Readonly<Ref<number>>;
   // What the status line under the card says to screen readers, and how many times it said something.
@@ -44,6 +48,7 @@ export function useClaudeSubscription({ onChanged }: { onChanged: () => void }):
     dataUpdatedAt,
   } = useQuery({ queryKey: query.queryKey, queryFn: () => agents.fetchClaudeSubscription() });
   const isConnecting = shallowRef(false);
+  const isDisconnecting = shallowRef(false);
   const failure = shallowRef<unknown>(null);
   const failures = shallowRef(0);
   const status = shallowRef<Text | null>(null);
@@ -101,12 +106,16 @@ export function useClaudeSubscription({ onChanged }: { onChanged: () => void }):
     setup,
     readError,
     isConnecting,
+    isDisconnecting,
     error: computed(() => (isConnecting.value ? null : (failure.value ?? setup.value?.connectProblem ?? null))),
+    hasFailed: computed(() => failure.value !== null),
     failures,
     status,
     statusCount,
     connect,
     disconnect: async () => {
+      if (isDisconnecting.value) return;
+      isDisconnecting.value = true;
       try {
         const answer = await disconnectClaudeSubscription(data);
         // The user did not confirm: the agents stay connected.
@@ -116,6 +125,8 @@ export function useClaudeSubscription({ onChanged }: { onChanged: () => void }):
         onChanged();
       } catch (error) {
         fail(error);
+      } finally {
+        isDisconnecting.value = false;
       }
     },
   };

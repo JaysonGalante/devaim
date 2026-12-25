@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { settingsQuery, writeSettings } from '#renderer/settings/index.ts';
 import type { ModelProviderList, Settings, SettingsChanges } from '#shared/contract';
 import { UserFacingError } from '#shared/errors.ts';
+import { text } from '#shared/i18n/text.ts';
 import { answerWhenTold } from '#test-support/answers.ts';
 import { type FakeDevaim, createFakeDevaim } from '#test-support/fake-devaim.ts';
 import { generateModelProvider, generateVertexStatus } from '#test-support/generators/model-providers.ts';
@@ -23,6 +24,7 @@ const CLAUDE_API = generateModelProvider({
   label: 'Claude API',
   keyPageUrl: 'https://console.anthropic.com/settings/keys',
 });
+const OPENROUTER = generateModelProvider({ id: 'openrouter', label: 'OpenRouter', connectMethod: 'openrouter-sign-in' });
 const LIST: ModelProviderList = { providers: [CHATGPT, CLAUDE_API], warning: null };
 const SIGNED_OUT: ModelProviderList = { providers: [{ ...CHATGPT, connection: null, canLogOut: false }, CLAUDE_API], warning: null };
 const VERTEX = generateVertexStatus();
@@ -69,13 +71,13 @@ describe('useModelProviders', () => {
       vertex: providers.vertex.value,
       providers: providers.providers.value,
       turnedOff: providers.turnedOff.value,
-      errors: providers.errors.value,
+      failures: providers.failures.value,
       reads: { ...countReads(app.devaim), settings: app.devaim.fetchSettings.mock.calls.length },
     }).toEqual({
       vertex: VERTEX,
       providers: LIST,
       turnedOff: ['mistral'],
-      errors: { vertex: null, claude: null, others: null },
+      failures: new Map(),
       reads: { vertex: 1, providers: 1, settings: 0 },
     });
   });
@@ -155,26 +157,20 @@ describe('useModelProviders', () => {
       });
     });
 
-    it.each([
-      { providerId: 'google-vertex', area: 'vertex' },
-      { providerId: 'claude-agent', area: 'claude' },
-      { providerId: 'openai', area: 'others' },
-    ] as const)('says why the switch of $providerId was not saved in the $area area, and in no other', async ({ providerId, area }) => {
+    it('says why the switch of a provider was not saved, for that provider only', async () => {
       const failure = new UserFacingError('errors.settings.keychainUnavailable');
       const app = createProvidersApp({ setProviderEnabled: () => Promise.reject(failure), fetchSettings: () => Promise.resolve(SETTINGS) });
       const { providers, onModelsChange } = await mountProviders(app);
 
-      await providers.setEnabled(providerId, false);
+      await providers.setEnabled('openai', false);
 
       expect({
-        errors: providers.errors.value,
         failures: providers.failures.value,
         switching: providers.switching.value.size,
         cached: readCachedSettings(app)?.disabledProviderIds,
         models: onModelsChange.mock.calls.length,
       }).toEqual({
-        errors: { vertex: null, claude: null, others: null, [area]: failure },
-        failures: { vertex: 0, claude: 0, others: 0, [area]: 1 },
+        failures: new Map([['openai', { error: failure, count: 1 }]]),
         switching: 0,
         cached: ['mistral'],
         models: 0,
@@ -182,26 +178,38 @@ describe('useModelProviders', () => {
     });
 
     type Starter = (providers: ReturnType<typeof useModelProviders>) => void;
-    it.each<{ starter: string; start: Starter; area: 'vertex' | 'claude' | 'others' }>([
-      { starter: 'the switch of Vertex AI', start: (providers) => void providers.setEnabled('google-vertex', true), area: 'vertex' },
+    it.each<{ starter: string; start: Starter; providerId: string }>([
+      {
+        starter: 'the switch of Vertex AI',
+        start: (providers) => void providers.setEnabled('google-vertex', true),
+        providerId: 'google-vertex',
+      },
       {
         starter: 'a save of Vertex AI',
         start: (providers) => {
           providers.saveVertex();
         },
-        area: 'vertex',
+        providerId: 'google-vertex',
       },
-      { starter: 'the switch of the Claude plan', start: (providers) => void providers.setEnabled('claude-agent', true), area: 'claude' },
-      { starter: 'the switch of another provider', start: (providers) => void providers.setEnabled('anthropic', false), area: 'others' },
-      { starter: 'a change of another provider', start: (providers) => void providers.pasteKey('anthropic'), area: 'others' },
       {
-        starter: 'a sign-in in a dialog',
-        start: (providers) => {
-          providers.forgetOthersError();
-        },
-        area: 'others',
+        starter: 'the switch of the Claude plan',
+        start: (providers) => void providers.setEnabled('claude-agent', true),
+        providerId: 'claude-agent',
       },
-    ])('forgets why its own area failed, and only that, as $starter starts', async ({ start, area }) => {
+      {
+        starter: 'the switch of another provider',
+        start: (providers) => void providers.setEnabled('anthropic', false),
+        providerId: 'anthropic',
+      },
+      { starter: 'a button of its card', start: (providers) => void providers.pasteKey(CLAUDE_API), providerId: 'anthropic' },
+      {
+        starter: 'a dialog that connected it',
+        start: (providers) => {
+          providers.endConnection(CLAUDE_API);
+        },
+        providerId: 'anthropic',
+      },
+    ])('forgets why the last change of a provider failed, and only that, at the start of $starter', async ({ start, providerId }) => {
       const failure = new Error('EACCES');
       const toggle = answerWhenTold<[string, boolean], Settings>();
       const app = createProvidersApp({
@@ -221,121 +229,196 @@ describe('useModelProviders', () => {
       });
       toggle.answers[0]?.reject(failure);
       toggle.answers[1]?.reject(failure);
-      await providers.pasteKey('anthropic');
+      await providers.pasteKey(CLAUDE_API);
       await vi.waitFor(() => {
         expect(providers.switching.value.size).toBe(0);
       });
-      const before = providers.errors.value;
+      const before = [...providers.failures.value.keys()].sort();
 
       start(providers);
 
-      expect({ before, after: providers.errors.value }).toEqual({
-        before: { vertex: failure, claude: failure, others: failure },
-        after: { vertex: failure, claude: failure, others: failure, [area]: null },
+      expect({ before, after: [...providers.failures.value.keys()].sort() }).toEqual({
+        before: ['anthropic', 'claude-agent', 'google-vertex'],
+        after: before.filter((id) => id !== providerId),
       });
     });
   });
 
-  describe('the changes of the other providers', () => {
+  describe('the buttons of the other providers', () => {
+    const PASTED = text('settings.providers.connectedStatus', { provider: 'Claude API' });
+
     it.each([
       {
         change: 'logOut',
         method: 'logOutOfProvider',
-        run: (providers: ReturnType<typeof useModelProviders>) => providers.logOut('openai'),
+        action: 'disconnect',
+        provider: CHATGPT,
+        args: ['openai'],
+        said: text('settings.providers.disconnectedStatus', { provider: 'ChatGPT' }),
       },
       {
         change: 'pasteKey',
         method: 'saveProviderKeyFromClipboard',
-        run: (providers: ReturnType<typeof useModelProviders>) => providers.pasteKey('openai'),
+        action: 'paste-key',
+        provider: CLAUDE_API,
+        args: ['anthropic'],
+        said: PASTED,
       },
-    ] as const)('$change: writes the providers it answers, and tells the models changed', async ({ method, run }) => {
-      const app = createProvidersApp({ [method]: () => Promise.resolve(SIGNED_OUT), listModels: () => new Promise(() => undefined) });
-      const { providers, onModelsChange } = await mountProviders(app);
+      {
+        change: 'signInToOpenRouter',
+        method: 'signInToOpenRouter',
+        action: 'openrouter-sign-in',
+        provider: OPENROUTER,
+        args: [],
+        said: text('settings.providers.connectedStatus', { provider: 'OpenRouter' }),
+      },
+    ] as const)(
+      '$change: runs once at a time, writes the providers it answers, says it worked, and tells the models changed',
+      async ({ change, method, action, provider, args, said }) => {
+        const { call, answers } = answerWhenTold<unknown[], ModelProviderList>();
+        const app = createProvidersApp({ [method]: call, listModels: () => new Promise(() => undefined) });
+        const { providers, onModelsChange } = await mountProviders(app);
 
-      await run(providers);
+        const first = providers[change](provider);
+        await providers[change](provider);
+        const whileRunning = { running: providers.running.value, status: providers.status.value, models: onModelsChange.mock.calls.length };
+        answers[0]?.resolve(SIGNED_OUT);
+        await first;
 
-      expect({
-        calls: app.devaim[method].mock.calls,
-        cached: readCachedProviders(app),
-        models: onModelsChange.mock.calls.length,
-        errors: providers.errors.value,
-      }).toEqual({
-        calls: [['openai']],
-        cached: SIGNED_OUT,
-        models: 1,
-        errors: { vertex: null, claude: null, others: null },
+        expect({
+          whileRunning,
+          running: providers.running.value,
+          calls: app.devaim[method].mock.calls,
+          cached: readCachedProviders(app),
+          status: providers.status.value,
+          models: onModelsChange.mock.calls.length,
+          failures: providers.failures.value,
+        }).toEqual({
+          whileRunning: { running: [{ providerId: provider.id, action }], status: null, models: 0 },
+          running: [],
+          calls: [args],
+          cached: SIGNED_OUT,
+          status: said,
+          models: 1,
+          failures: new Map(),
+        });
+      },
+    );
+
+    it('runs a change while another one runs, of the same provider or of another one', async () => {
+      const paste = answerWhenTold<[string], ModelProviderList>();
+      const logOut = answerWhenTold<[string], ModelProviderList>();
+      const app = createProvidersApp({ saveProviderKeyFromClipboard: paste.call, logOutOfProvider: logOut.call });
+      const { providers } = await mountProviders(app);
+
+      void providers.pasteKey(CLAUDE_API);
+      void providers.logOut(CLAUDE_API);
+      const chatGpt = providers.logOut(CHATGPT);
+      const whileAllRun = providers.running.value;
+      logOut.answers[1]?.resolve(SIGNED_OUT);
+      await chatGpt;
+
+      expect({ whileAllRun, running: providers.running.value }).toEqual({
+        whileAllRun: [
+          { providerId: 'anthropic', action: 'paste-key' },
+          { providerId: 'anthropic', action: 'disconnect' },
+          { providerId: 'openai', action: 'disconnect' },
+        ],
+        running: [
+          { providerId: 'anthropic', action: 'paste-key' },
+          { providerId: 'anthropic', action: 'disconnect' },
+        ],
       });
     });
 
-    it('says why a change failed above the other providers, reads them again, and forgets why as the next change starts', async () => {
+    it('says nothing when the user keeps the provider', async () => {
+      const app = createProvidersApp({ logOutOfProvider: () => Promise.resolve(LIST) });
+      const { providers } = await mountProviders(app);
+
+      await providers.logOut(CHATGPT);
+
+      expect(providers.status.value).toBeNull();
+    });
+
+    it('says why a change failed for its provider, reads the providers again, and can run again', async () => {
       const failure = new UserFacingError('errors.providers.noKeyInClipboard');
       const listModelProviders = vi.fn().mockResolvedValueOnce(LIST).mockResolvedValue(SIGNED_OUT);
-      const { call, answers } = answerWhenTold<[string], ModelProviderList>();
-      const app = createProvidersApp({
-        listModelProviders,
-        saveProviderKeyFromClipboard: () => Promise.reject(failure),
-        logOutOfProvider: call,
-      });
+      const app = createProvidersApp({ listModelProviders, saveProviderKeyFromClipboard: () => Promise.reject(failure) });
       const { providers, onModelsChange } = await mountProviders(app);
 
-      await providers.pasteKey('anthropic');
-      const afterFailure = { errors: providers.errors.value, failures: providers.failures.value.others, shown: providers.providers.value };
-      void providers.logOut('openai');
+      await providers.pasteKey(CLAUDE_API);
 
-      expect({ afterFailure, errors: providers.errors.value, models: onModelsChange.mock.calls.length, held: answers.length }).toEqual({
-        afterFailure: { errors: { vertex: null, claude: null, others: failure }, failures: 1, shown: SIGNED_OUT },
-        errors: { vertex: null, claude: null, others: null },
+      expect({
+        failures: providers.failures.value,
+        status: providers.status.value,
+        running: providers.running.value,
+        shown: providers.providers.value,
+        models: onModelsChange.mock.calls.length,
+      }).toEqual({
+        failures: new Map([['anthropic', { error: failure, count: 1 }]]),
+        status: null,
+        running: [],
+        shown: SIGNED_OUT,
         models: 0,
-        held: 1,
       });
     });
 
-    it('forgets why a change failed once the user signed in elsewhere', async () => {
+    it('counts each failure, even in the same words, so that a screen reader says it again', async () => {
       const failure = new UserFacingError('errors.providers.noKeyInClipboard');
       const app = createProvidersApp({ saveProviderKeyFromClipboard: () => Promise.reject(failure) });
       const { providers } = await mountProviders(app);
-      await providers.pasteKey('anthropic');
+      const counts: Array<number | undefined> = [];
 
-      providers.forgetOthersError();
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        await providers.pasteKey(CLAUDE_API);
+        counts.push(providers.failures.value.get('anthropic')?.count);
+      }
 
-      expect(providers.errors.value.others).toBeNull();
+      expect(counts).toEqual([1, 2]);
     });
 
-    it('signs in to OpenRouter once at a time, and says it does until the sign-in ends', async () => {
-      const { call, answers } = answerWhenTold<[], ModelProviderList>();
-      const app = createProvidersApp({ signInToOpenRouter: call });
-      const { providers, onModelsChange } = await mountProviders(app);
-
-      const first = providers.signInToOpenRouter();
-      void providers.signInToOpenRouter();
-      const whileSigningIn = providers.isSigningInToOpenRouter.value;
-      answers[0]?.resolve(LIST);
-      await first;
-
-      expect({
-        whileSigningIn,
-        after: providers.isSigningInToOpenRouter.value,
-        calls: app.devaim.signInToOpenRouter.mock.calls.length,
-        models: onModelsChange.mock.calls.length,
-      }).toEqual({
-        whileSigningIn: true,
-        after: false,
-        calls: 1,
-        models: 1,
-      });
-    });
-
-    it('stops saying it signs in to OpenRouter when the sign-in fails, and says why', async () => {
-      const failure = new UserFacingError('errors.openRouter.signInTimeout');
-      const app = createProvidersApp({ signInToOpenRouter: () => Promise.reject(failure) });
+    it('says each change that works, even in the same words, and nothing while the next one runs', async () => {
+      const { call, answers } = answerWhenTold<[string], ModelProviderList>();
+      const app = createProvidersApp({ saveProviderKeyFromClipboard: call });
       const { providers } = await mountProviders(app);
+      const said: Array<{ status: unknown; count: number }> = [];
+      const read = () => said.push({ status: providers.status.value, count: providers.statusCount.value });
 
-      await providers.signInToOpenRouter();
+      for (const index of [0, 1]) {
+        const paste = providers.pasteKey(CLAUDE_API);
+        read();
+        answers[index]?.resolve(LIST);
+        await paste;
+        read();
+      }
 
-      expect({ isSigningIn: providers.isSigningInToOpenRouter.value, error: providers.errors.value.others }).toEqual({
-        isSigningIn: false,
-        error: failure,
+      expect(said).toEqual([
+        { status: null, count: 1 },
+        { status: PASTED, count: 2 },
+        { status: null, count: 3 },
+        { status: PASTED, count: 4 },
+      ]);
+    });
+
+    it('says nothing any more once a switch changes', async () => {
+      const app = createProvidersApp({
+        saveProviderKeyFromClipboard: () => Promise.resolve(LIST),
+        setProviderEnabled: () => new Promise(() => undefined),
       });
+      const { providers } = await mountProviders(app);
+      await providers.pasteKey(CLAUDE_API);
+
+      void providers.setEnabled('openai', false);
+
+      expect(providers.status.value).toBeNull();
+    });
+
+    it('says a provider is connected once a dialog connected it', async () => {
+      const { providers } = await mountProviders(createProvidersApp());
+
+      providers.endConnection(CLAUDE_API);
+
+      expect(providers.status.value).toEqual(PASTED);
     });
 
     it('opens the page that gives a key in the browser, and nothing for a provider without one', async () => {
@@ -396,11 +479,13 @@ describe('useModelProviders', () => {
       expect({
         projectId: providers.vertexProjectId.value,
         isSaving: providers.isSavingVertex.value,
-        error: providers.errors.value.vertex,
+        failures: providers.failures.value,
+        status: providers.status.value,
       }).toEqual({
         projectId: 'acme-ai',
         isSaving: false,
-        error: null,
+        failures: new Map(),
+        status: text('settings.providers.projectSavedStatus', { provider: 'Vertex AI' }),
       });
     });
 
@@ -435,20 +520,20 @@ describe('useModelProviders', () => {
       });
       answers[0]?.reject(failure);
       await vi.waitFor(() => {
-        expect(providers.errors.value.vertex).toBe(failure);
+        expect(providers.failures.value.get('google-vertex')?.error).toBe(failure);
       });
       const afterFailure = {
         projectId: providers.vertexProjectId.value,
-        failures: providers.failures.value,
+        status: providers.status.value,
         models: onModelsChange.mock.calls.length,
       };
 
       providers.saveVertex();
 
       await vi.waitFor(() => {
-        expect(providers.errors.value.vertex).toBeNull();
+        expect(providers.failures.value.has('google-vertex')).toBe(false);
       });
-      expect(afterFailure).toEqual({ projectId: 'acme-ai', failures: { vertex: 1, claude: 0, others: 0 }, models: 0 });
+      expect(afterFailure).toEqual({ projectId: 'acme-ai', status: null, models: 0 });
     });
 
     it('forgets why the save failed as a change of the switch of Vertex AI starts, and the other way round', async () => {
@@ -468,21 +553,24 @@ describe('useModelProviders', () => {
       });
       save.answers[0]?.reject(saveFailure);
       await vi.waitFor(() => {
-        expect(providers.errors.value.vertex).toBe(saveFailure);
+        expect(providers.failures.value.get('google-vertex')?.error).toBe(saveFailure);
       });
 
       void providers.setEnabled('google-vertex', false);
-      const whileSwitchSaves = providers.errors.value.vertex;
+      const whileSwitchSaves = providers.failures.value;
       toggle.answers[0]?.reject(switchFailure);
       await vi.waitFor(() => {
-        expect(providers.errors.value.vertex).toBe(switchFailure);
+        expect(providers.failures.value.get('google-vertex')?.error).toBe(switchFailure);
       });
       providers.saveVertex();
       await vi.waitFor(() => {
         expect(save.answers).toHaveLength(2);
       });
 
-      expect({ whileSwitchSaves, whileFormSaves: providers.errors.value.vertex }).toEqual({ whileSwitchSaves: null, whileFormSaves: null });
+      expect({ whileSwitchSaves, whileFormSaves: providers.failures.value }).toEqual({
+        whileSwitchSaves: new Map(),
+        whileFormSaves: new Map(),
+      });
     });
   });
 });

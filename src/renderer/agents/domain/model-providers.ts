@@ -31,15 +31,6 @@ export interface ProviderPill {
   readonly tone: 'success' | 'accent' | 'neutral' | 'warning';
 }
 
-// Where Settings → Model providers says why a change of a provider failed: under the card of Vertex AI, under the card
-// of the Claude plan, or above the other providers.
-export type ProviderArea = 'vertex' | 'claude' | 'others';
-
-// Why the last change of each area failed, until a change of the area starts; null while none failed.
-export type AreaErrors = Readonly<Record<ProviderArea, unknown>>;
-// How many changes of each area failed, so that a screen reader says each failure, even in the same words.
-export type AreaFailures = Readonly<Record<ProviderArea, number>>;
-
 // What the switch of a provider shows, and whether its card shows it on. While its change is saved, the card shows the
 // provider as before, as the old card was drawn again only once the save ended, and the switch shows the change.
 export interface ProviderSwitchState {
@@ -61,6 +52,19 @@ export interface ButtonWords {
 export interface ProviderButton extends ButtonWords {
   readonly action: ProviderAction;
   readonly isQuiet: boolean;
+}
+
+// Why the last change of a provider failed. The count is new at each failure, so that a screen reader says the reason
+// again, even in the same words.
+export interface ProviderFailure {
+  readonly error: unknown;
+  readonly count: number;
+}
+
+// A change of a provider that a button of its card started, while it runs.
+export interface RunningAction {
+  readonly providerId: string;
+  readonly action: ProviderAction;
 }
 
 export interface ProviderCardState {
@@ -102,10 +106,16 @@ export function listOtherProviders(list: ModelProviderList): ModelProvider[] {
   return list.providers.filter((provider) => !SETUP_CARD_METHODS.has(provider.connectMethod));
 }
 
-export function findProviderArea(providerId: string): ProviderArea {
-  if (providerId === VERTEX_PROVIDER_ID) return 'vertex';
-  if (providerId === CLAUDE_AGENT_PROVIDER_ID) return 'claude';
-  return 'others';
+export function listRunningActions(running: readonly RunningAction[], providerId: string): ProviderAction[] {
+  return running.filter((each) => each.providerId === providerId).map(({ action }) => action);
+}
+
+// Whether a provider is no longer connected, in the providers that a disconnection answers. The main process answers the
+// same ones when the user does not confirm. An environment variable can still connect the provider once its key is gone.
+// A provider that only OpenCode knows leaves the list. A list with a warning cannot tell: OpenCode did not list its
+// sign-ins.
+export function isDisconnected({ providers, warning }: ModelProviderList, providerId: string): boolean {
+  return warning === null && !providers.some(({ id, connection }) => id === providerId && connection !== null);
 }
 
 // turnedOff holds the providers the settings turn off; switching, the value asked for each provider whose change is

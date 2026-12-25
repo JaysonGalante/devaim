@@ -988,6 +988,10 @@
   white-space: nowrap;
 }
 
+.provider-card > .form-error {
+  overflow-wrap: anywhere;
+}
+
 .provider-signin-step,
 .provider-signin-fields,
 .provider-signin-methods {
