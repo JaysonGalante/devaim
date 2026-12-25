@@ -119,6 +119,29 @@ src/
 
 devaim keeps one OpenCode server for its own calls, the helper server (`src/main/integrations/opencode-helper-server.ts`). It only reads and prepares: it never runs a prompt or a tool. The agent of each project keeps its own OpenCode process, with its own config.
 
+```mermaid
+flowchart TB
+    accTitle: The helper server of OpenCode, next to the agents
+    accDescr: In the main process, the use cases of the contexts get the models from the model catalog, which keeps the last list. The calls to OpenCode read and change the sign-ins and the sessions, and read the MCP config. One of these reads, asked for twice at the same time, runs once. The model catalog gets its new list through the same calls. All of them go over HTTP to one helper server, which starts no MCP server. The use cases also start each agent, review and scheduled task in an OpenCode of its own, with its MCP servers. Every OpenCode uses the same sessions, sign-ins and global config files. Each one also reads the config files of the folders it works in.
+    subgraph main["Main process"]
+        contexts["Use cases<br/>of the contexts"]
+        catalog["model-catalog.ts<br/>keeps the last list"]
+        calls["opencode-cli.ts<br/>calls to OpenCode"]
+    end
+    subgraph processes["OpenCode processes"]
+        helper["Helper server<br/>one for devaim,<br/>no MCP server"]
+        agents["Agents, reviews,<br/>scheduled tasks<br/>one each, with<br/>their MCP servers"]
+    end
+    data[("Sessions, sign-ins,<br/>global config files")]
+    contexts -- "models" --> catalog
+    contexts -- "sign-ins, sessions,<br/>MCP config" --> calls
+    catalog -- "new list" --> calls
+    calls -- "HTTP" --> helper
+    contexts -- "start" --> agents
+    helper --> data
+    agents --> data
+```
+
 | Moment                                         | What the helper does                                                                          |
 | ---------------------------------------------- | --------------------------------------------------------------------------------------------- |
 | The first call                                 | It starts. The calls made meanwhile wait for the same server                                  |
