@@ -8,6 +8,7 @@ import type { ProviderOAuthStatus } from '#shared/contract';
 import { createOpencodeDatabaseGate } from './opencode-database-gate.ts';
 import { createOpencodeHelperServer } from './opencode-helper-server.ts';
 import { connectExternalLogin, fetchSettledModelList, startOpencodeServerSession, waitForPlugins } from './opencode-server.ts';
+import { createSharedReads } from './shared-reads.ts';
 
 export function createOpencodeCli({
   binaryPath,
@@ -35,10 +36,16 @@ export function createOpencodeCli({
     await helper.use((api) => api.debug.location.evict({ location })).catch(() => helper.replace('a folder that OpenCode did not forget'));
     return location;
   };
-  const fetchConfig = async (directory: string) => {
-    const location = await findFreshLocation(directory);
-    return helper.use((api) => api.config.get({ location }));
-  };
+  // Settings and an agent that starts can ask for the same data at the same time.
+  const shareRead = createSharedReads();
+  const fetchConfig = (directory: string) =>
+    shareRead(`config of ${directory}`, async (markSent) => {
+      const location = await findFreshLocation(directory);
+      return helper.use((api) => {
+        markSent();
+        return api.config.get({ location });
+      });
+    });
 
   return {
     binaryPath,
@@ -58,17 +65,20 @@ export function createOpencodeCli({
       return parseMcpServerEntries(await fetchConfig(directory));
     },
 
-    async listSessions(directory, count) {
-      const location = await findFreshLocation(directory);
-      return helper.use(async (api) => {
-        const { project } = await api.location.get({ location });
-        const { data: sessions } = await api.session.list({ project: project.id, parentID: null, order: 'desc', limit: count });
-        return sessions.map((session) => ({
-          id: session.id,
-          title: session.title,
-          updated: session.time.updated,
-          directory: session.location.directory,
-        }));
+    listSessions(directory, count) {
+      return shareRead(`last ${count} sessions of ${directory}`, async (markSent) => {
+        const location = await findFreshLocation(directory);
+        return helper.use(async (api) => {
+          markSent();
+          const { project } = await api.location.get({ location });
+          const { data: sessions } = await api.session.list({ project: project.id, parentID: null, order: 'desc', limit: count });
+          return sessions.map((session) => ({
+            id: session.id,
+            title: session.title,
+            updated: session.time.updated,
+            directory: session.location.directory,
+          }));
+        });
       });
     },
 
@@ -98,11 +108,14 @@ export function createOpencodeCli({
     },
 
     listProviderAccounts() {
-      return helper.use(async (api) => {
-        await waitForPlugins(api);
-        const { data } = await api.integration.list();
-        return parseProviderAccounts(data);
-      });
+      return shareRead('sign-ins', (markSent) =>
+        helper.use(async (api) => {
+          await waitForPlugins(api);
+          markSent();
+          const { data } = await api.integration.list();
+          return parseProviderAccounts(data);
+        }),
+      );
     },
 
     async fetchIntegrationMethods(providerId) {
