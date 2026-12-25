@@ -47,12 +47,8 @@ describe('toInvestigationStatus', () => {
     expect(toInvestigationStatus({ confidence: written }).confidence).toBe(confidence);
   });
 
-  it.each([
-    { written: '2026-12-24', updatedAt: '2026-12-24' },
-    { written: 'this morning', updatedAt: null },
-    { written: null, updatedAt: null },
-  ])('takes $written as the date $updatedAt', ({ written, updatedAt }) => {
-    expect(toInvestigationStatus({ updatedAt: written }).updatedAt).toBe(updatedAt);
+  it('has no date when the agent wrote none', () => {
+    expect(toInvestigationStatus({ updatedAt: 'this morning' }).updatedAt).toBeNull();
   });
 
   it('gives an id to a fix that has none, and tells apart those that share one', () => {

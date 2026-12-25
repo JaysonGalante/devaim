@@ -239,7 +239,7 @@ export function createProjectWorkspace(
         changesTab,
       ],
       dri: [
-        { id: 'dashboard', label: text('projects.workspace.dashboard'), create: () => createDriDashboard(project) },
+        { id: 'dashboard', label: text('projects.workspace.dashboard'), create: () => keepIsland(createDriDashboard(project)) },
         {
           id: 'mockups',
           label: text('projects.workspace.mockups'),

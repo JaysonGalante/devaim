@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, shallowRef, useTemplateRef, watch } from 'vue';
 import { ProjectConnectorsView } from '#renderer/agents/index.ts';
+import { AgentStatusMessages } from '#renderer/projects/index.ts';
 import { useFixImplementation } from '../application/use-fix-implementation.ts';
 import { useInvestigation } from '../application/use-investigation.ts';
 import type { InvestigationFix } from '../domain/investigation-status.ts';
@@ -42,15 +43,15 @@ async function giveFocusBack(): Promise<void> {
   <InvestigationDashboard
     ref="dashboard"
     :status="status"
-    :is-being-written="isBeingWritten"
-    :error="error"
-    :failures="failures"
     :chosen-fix-id="chosenFixId"
     :is-sending="isSending"
     :sending-failure="failure"
     @open-details="openFix = $event"
     @implement="implement"
   >
+    <template #messages>
+      <AgentStatusMessages :error="error" :failures="failures" :is-being-written="isBeingWritten" />
+    </template>
     <template #connectors>
       <ProjectConnectorsView :project-id="projectId" :is-shown="isShown" @change="emit('agentSettingsChange')" />
     </template>

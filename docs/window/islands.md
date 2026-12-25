@@ -87,12 +87,18 @@ The Review tab lists the reviews of the project, over the session or the report 
 
 The Dashboard tab of a bug shows what the agent says of its investigation, then the connectors of the project (`InvestigationDashboardView` in `investigations/`):
 
-- The agent writes `investigation-status.json`. `useAgentStatus()` of `projects/` reads it each time the tab shows, and follows it from then on. While the agent writes the file, the last status stays.
+- The agent writes `investigation-status.json`. `useAgentStatus()` of `projects/` reads it each time the tab shows, and follows it from then on. While the agent writes the file, the last status stays. `AgentStatusMessages` says so, or why the file cannot be read.
 - A fix keeps its card, its focus and its selected text while the agent changes it or adds others. When the agent removes the fix that has the focus, the focus goes to the title of the fixes.
 - The dialog of a fix follows the agent, so the user always sends the fix that shows. Once the agent removed the fix, the dialog says so, and sends nothing.
 - The connectors are in `agents/` (`ProjectConnectorsView`). OpenCode lists them each time the tab shows.
 - The project says which connectors are off. So OpenCode does not list them again when the user turns one off.
 - The tab emits `agentSettingsChange` once a connector is saved, and the workspace then offers to restart the agent.
+
+The Dashboard tab of a DRI project shows what the agent says of the feature (`DriStatusView` in `dri/`), over the Confluence pages:
+
+- The agent writes `dri-status.json`, which the tab reads and follows as that of a bug.
+- The Confluence pages are still in the old window. So `createDriDashboard()` puts the element of the island over them, in one tab.
+- A spec or a question keeps its line while the agent adds others. So the selected text stays, and so do the answered questions that the user opened.
 
 The Mockups tab shows the frames of one Figma link of the project, one by one (`MockupsView` in `mockups/`):
 

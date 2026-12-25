@@ -276,6 +276,8 @@
   flex-direction: column;
   gap: 12px;
   padding: 14px;
+  // A link that the agent writes goes on the next line, rather than out of its card.
+  overflow-wrap: break-word;
 }
 
 .dashboard-row {
@@ -358,6 +360,7 @@
 
 .fix-title {
   flex: 1 1 200px;
+  min-width: 0;
   font-size: 13px;
 }
 

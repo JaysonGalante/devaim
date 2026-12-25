@@ -1,4 +1,3 @@
-import { readDevaimFile } from '#renderer/projects/index.ts';
 import { windowData } from './window-data.ts';
 
 type FileListener = (content: string | null) => void;
@@ -17,11 +16,6 @@ export function onDevaimFileChanged(projectId: string, fileName: string, listene
   listeners.add(listener);
   listenersByKey.set(key, listeners);
   return () => listeners.delete(listener);
-}
-
-export function watchDevaimFile(projectId: string, fileName: string, listener: FileListener): () => void {
-  readDevaimFile(windowData(), projectId, fileName).then(listener);
-  return onDevaimFileChanged(projectId, fileName, listener);
 }
 
 function buildKey(projectId: string, fileName: string): string {
