@@ -7,6 +7,8 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 ### Changed
 
 - The agent of your project starts sooner when you open devaim. devaim keeps the list of models from the last time, and reads it again in the background.
+- The main buttons, the checkboxes, the radio buttons, the switches and the tabs take the green of the devaim logo. Links and the keyboard focus are sky blue.
+- A link inside a sentence is underlined. Only its color told it.
 
 ### Fixed
 
@@ -16,6 +18,8 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 - In **Model providers**, screen readers say when a provider is connected or disconnected. After **Disconnect**, the keyboard focus goes to the title of its card.
 - A second press of **Paste key from clipboard** or **Disconnect** does nothing while the first one runs. It ran the change twice.
 - When devaim cannot read the model providers again, their cards stay, with the reason above them. The error replaced them.
+- In the Markdown editor, the keyboard focus shows on the buttons of the toolbar. Nothing showed it.
+- When the open project is in a folded folder, the folder name is green and bold. Only its color told it.
 
 ## [0.9.0] - 2026-12-25
 
