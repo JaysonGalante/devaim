@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1280" height="772" viewBox="0 0 1280 772" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif">
   <title>The helper server of OpenCode, next to the agents</title>
-  <desc>devaim asks OpenCode in three ways. The model list goes through model-catalog.ts, which gives the last list at once to an agent that starts. The MCP config of a folder, the sign-ins and the session history go through shared-reads.ts, where calls for the same data at the same time share one read. Signing in or out, and creating or changing a session, go straight to the helper. The one helper server is an opencode serve that starts no MCP server and never runs a prompt or a tool. It starts at the first call. devaim replaces it when the keys, the providers or the local models change, on a refresh of the models, or when it gives no answer in time. It ends after 10 minutes without a call, or with devaim. Each agent, review and scheduled task has an OpenCode of its own, apart from the helper. All of them use the same sessions, sign-ins and global config files. When devaim starts, the agent starts after a check on the last list, while OpenCode lists its models again for the pickers.</desc>
+  <desc>devaim asks OpenCode in three ways. The model list goes through model-catalog.ts, which gives the last list at once to an agent that starts. The MCP config of a folder, the sign-ins and the session history go through shared-reads.ts. There, calls for the same data at the same time share one read. Signing in or out, and creating or changing a session, go straight to the helper. The one helper server is an opencode serve. It starts no MCP server, and never runs a prompt or a tool. It starts at the first call. devaim replaces it when the keys, the providers turned off or the local models change. It also does so on a refresh of the models, or when it gives no answer in time. It ends after 10 minutes without a call, or with devaim. Each agent, review and scheduled task has an OpenCode of its own, apart from the helper. All of them use the same sessions, sign-ins and global config files. When devaim starts, the agent starts after a check on the last list, while OpenCode lists its models again for the pickers.</desc>
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
       <path d="M0,0 L10,5 L0,10 z" fill="#5B6270"/>
@@ -62,7 +62,7 @@
   <text x="430" y="121" class="h-sm">The last list of models</text>
   <text x="430" y="139" class="mono">model-catalog.ts</text>
   <text x="430" y="160" class="body">An agent starts with it at once.</text>
-  <text x="430" y="179" class="body">The pickers wait for the new list.</text>
+  <text x="430" y="179" class="body">The pickers need one of this run.</text>
   <rect x="416" y="266" width="258" height="98" rx="8" class="chip"/>
   <text x="430" y="290" class="h-sm">One read for two calls</text>
   <text x="430" y="308" class="mono">shared-reads.ts</text>
@@ -94,17 +94,18 @@
   <circle cx="777" cy="141" r="9" fill="#2E9D6E"/><path d="M772.5,141 l3.2,3.4 l6,-6.6" fill="none" stroke="#FFFFFF" stroke-width="2"/>
   <text x="795" y="146" class="body-strong">No prompt and no tool</text>
   <circle cx="777" cy="175" r="9" fill="#2E9D6E"/><path d="M772.5,175 l3.2,3.4 l6,-6.6" fill="none" stroke="#FFFFFF" stroke-width="2"/>
-  <text x="795" y="180" class="body-strong">Loads its plugins once</text>
+  <text x="795" y="180" class="body-strong">Shared by every project</text>
   <text x="768" y="236" class="h-sm">Starts</text>
   <text x="768" y="257" class="body">at the first call</text>
   <text x="768" y="296" class="h-sm">Is replaced</text>
-  <text x="768" y="317" class="body">when the keys, the providers or</text>
-  <text x="768" y="336" class="body">the local models change, on a</text>
-  <text x="768" y="355" class="body">refresh of the models, or when</text>
-  <text x="768" y="374" class="body">it gives no answer in time</text>
-  <text x="768" y="413" class="h-sm">Ends</text>
-  <text x="768" y="434" class="body">after 10 minutes without a call,</text>
-  <text x="768" y="453" class="body">or with devaim</text>
+  <text x="768" y="317" class="body">when the keys, the providers</text>
+  <text x="768" y="336" class="body">turned off or the local models</text>
+  <text x="768" y="355" class="body">change, on a refresh of the</text>
+  <text x="768" y="374" class="body">models, or when it gives no</text>
+  <text x="768" y="393" class="body">answer in time</text>
+  <text x="768" y="432" class="h-sm">Ends</text>
+  <text x="768" y="453" class="body">after 10 minutes without a call,</text>
+  <text x="768" y="472" class="body">or with devaim</text>
 
   <!-- The agents -->
   <rect x="1030" y="20" width="230" height="552" rx="14" class="stable"/>
@@ -124,8 +125,8 @@
   <text x="1060" y="352" class="body">Its own model, and the</text>
   <text x="1060" y="371" class="body">MCP servers of your</text>
   <text x="1060" y="390" class="body">config files</text>
-  <text x="1046" y="439" class="note">Each project keeps its own</text>
-  <text x="1046" y="458" class="note">process. So the projects</text>
+  <text x="1046" y="439" class="note">Each agent keeps its own</text>
+  <text x="1046" y="458" class="note">OpenCode. So the projects</text>
   <text x="1046" y="477" class="note">stay apart.</text>
 
   <!-- What they share -->
