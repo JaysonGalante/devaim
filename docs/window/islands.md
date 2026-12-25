@@ -61,8 +61,8 @@ The name comes from the [islands architecture](https://jasonformat.com/islands-a
 
 ## The tabs of a project
 
-- The workspace of a project mounts a tab the first time the tab shows, with `createIslandPanel()`. It gives the tab the id of the project, and `isShown` when the tab reads only while the user sees it. The tab follows the rest from the cache, such as the branches of the project.
-- An island lives as long as its workspace. The workspace closes when its project is deleted or moved, and unmounts the islands it keeps with `keepIsland()`. Without that, a tab would go on reading a deleted project.
+- The workspace of a project mounts a tab the first time the tab shows, with `createDocumentPanel()`. It gives the tab the id of the project, and `isShown` when the tab reads only while the user sees it. The tab follows the rest from the cache, such as the branches of the project.
+- An island lives as long as its workspace. The workspace closes when its project is deleted or moved, and unmounts every tab that `createDocumentPanel()` made. Without that, a tab would go on reading a deleted project.
 
 The documents of a project are files of its `.devaim` folder, which the agent writes too:
 
