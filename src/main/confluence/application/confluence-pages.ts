@@ -44,6 +44,9 @@ export async function syncConfluence(dependencies: ConfluenceDependencies, proje
   const gateway = buildGateway(dependencies);
   const pages: ConfluencePage[] = [];
   const remoteRoot = await fetchPageTree(gateway, project.confluencePageId, { depth: 0, pages });
+  const imagesByPageId = new Map<string, PageImages>();
+  for (const page of pages) imagesByPageId.set(page.id, await downloadPageImages(gateway, page));
+  // The agent and the user write in the pages meanwhile. Nothing waits from here on, so no local change is missed.
   const previousTree = readConfluenceTree(dependencies, project);
   const convertToMarkdown = buildConfluenceMarkdownConverter();
   const baseVersions = new Map<string, number>();
@@ -51,23 +54,26 @@ export async function syncConfluence(dependencies: ConfluenceDependencies, proje
   const preserveMediaPageIds: string[] = [];
   const mirrorPages: MirrorPage[] = [];
   for (const page of pages) {
+    const images = imagesByPageId.get(page.id);
+    const markdown = convertToMarkdown(page.storageBody, {
+      resolveAttachment: (fileName) => images?.links.get(fileName) ?? null,
+    });
+    const remoteContent = buildMirrorPage({ title: page.title, url: page.url, markdown });
+    const localContent = dependencies.confluenceMirror.readPage(project, page.id);
     const previousNode = previousTree ? findPageNode(previousTree.root, page.id) : null;
-    if (previousNode && previousNode.localState !== 'synced') {
-      baseVersions.set(page.id, previousNode.baseVersion);
+    // A page that the last list does not hold can have a text here: it left Confluence and is back. A sync that stopped half
+    // way can have written a page and not its synced version: that is no local change.
+    if (localContent !== null && localContent !== remoteContent && previousNode?.localState !== 'synced') {
+      baseVersions.set(page.id, previousNode?.baseVersion ?? page.version);
       preserveMediaPageIds.push(page.id);
-      const fallbackContent = buildMirrorPage({ title: page.title, url: page.url, markdown: convertToMarkdown(page.storageBody) });
       mirrorPages.push({
         id: page.id,
-        content: dependencies.confluenceMirror.readPage(project, page.id) ?? fallbackContent,
-        syncedContent: dependencies.confluenceMirror.readSyncedPage(project, page.id) ?? fallbackContent,
+        content: localContent,
+        syncedContent: dependencies.confluenceMirror.readSyncedPage(project, page.id) ?? remoteContent,
       });
       continue;
     }
-    const attachmentPaths = await downloadPageImageAttachments(gateway, page, media);
-    const markdown = convertToMarkdown(page.storageBody, {
-      resolveAttachment: (fileName) => attachmentPaths.get(fileName) ?? null,
-    });
-    const remoteContent = buildMirrorPage({ title: page.title, url: page.url, markdown });
+    media.push(...(images?.files ?? []));
     baseVersions.set(page.id, page.version);
     mirrorPages.push({ id: page.id, content: remoteContent, syncedContent: remoteContent });
   }
@@ -82,16 +88,17 @@ export async function syncConfluence(dependencies: ConfluenceDependencies, proje
   return readConfluenceTree(dependencies, project);
 }
 
-async function downloadPageImageAttachments(
-  gateway: ConfluenceGateway,
-  page: ConfluencePage,
-  media: MirrorMediaFile[],
-): Promise<Map<string, string>> {
-  const attachmentPaths = new Map<string, string>();
+interface PageImages {
+  files: MirrorMediaFile[];
+  // The link to the copy of each image from the copy of its page, by the name of its attachment.
+  links: Map<string, string>;
+}
+
+async function downloadPageImages(gateway: ConfluenceGateway, page: ConfluencePage): Promise<PageImages> {
+  const images: PageImages = { files: [], links: new Map() };
   const referencedNames = listConfluenceImageAttachmentNames(page.storageBody);
-  if (referencedNames.length === 0) return attachmentPaths;
+  if (referencedNames.length === 0) return images;
   const attachments = await gateway.fetchPageAttachments(page.id).catch(() => []);
-  if (attachments.length === 0) return attachmentPaths;
   for (const name of referencedNames) {
     const attachment =
       attachments.find((item) => item.title === name) ?? attachments.find((item) => item.title.toLowerCase() === name.toLowerCase());
@@ -100,14 +107,14 @@ async function downloadPageImageAttachments(
     if (!safeFileName) continue;
     try {
       const content = await gateway.downloadAttachment(attachment.downloadLink);
-      media.push({ pageId: page.id, fileName: safeFileName, content });
+      images.files.push({ pageId: page.id, fileName: safeFileName, content });
       const encodedName = encodeURIComponent(safeFileName).replaceAll('(', '%28').replaceAll(')', '%29');
-      attachmentPaths.set(name, `../media/${page.id}/${encodedName}`);
+      images.links.set(name, `../media/${page.id}/${encodedName}`);
     } catch {
       // Keep syncing remaining attachments and pages if one attachment cannot be downloaded.
     }
   }
-  return attachmentPaths;
+  return images;
 }
 
 function sanitizeAttachmentFileName(fileName: string): string {

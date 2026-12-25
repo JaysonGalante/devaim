@@ -18,7 +18,7 @@ interface FakeConfluenceAttachment {
   content: Buffer;
 }
 
-interface FakeConfluencePage {
+export interface FakeConfluencePage {
   title: string;
   version: number;
   storage: string;
