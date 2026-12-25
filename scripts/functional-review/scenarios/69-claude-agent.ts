@@ -82,7 +82,7 @@ export const scenario: ReviewScenario = {
       isIssueTest: true,
       async run({ devaim, capture }) {
         const card = findClaudeSubscriptionCard(devaim.page);
-        await card.getByRole('button', { name: 'Install', exact: true }).click();
+        await card.getByRole('button', { name: 'Install Claude Code for the Claude subscription', exact: true }).click();
         await devaim.page.locator('.inline-terminal').getByText('Claude Code successfully installed!').waitFor();
         await expectStepButtons(card, ['Sign in']);
         await capture('2-claude-code-installed', devaim.page.locator('.settings-section:visible'));
@@ -96,7 +96,7 @@ export const scenario: ReviewScenario = {
       isIssueTest: true,
       async run({ devaim, capture }) {
         const card = findClaudeSubscriptionCard(devaim.page);
-        await card.getByRole('button', { name: 'Sign in', exact: true }).click();
+        await card.getByRole('button', { name: 'Sign in to Claude Code for the Claude subscription', exact: true }).click();
         await devaim.page.locator('.inline-terminal').getByText('Login successful.').waitFor();
         await card.getByText('Plan: Max', { exact: true }).waitFor();
         await expectStepButtons(card, ['Connect']);
@@ -111,11 +111,11 @@ export const scenario: ReviewScenario = {
       isIssueTest: true,
       async run({ devaim, capture }) {
         const card = findClaudeSubscriptionCard(devaim.page);
-        await card.getByRole('button', { name: 'Connect', exact: true }).click();
-        await card.getByRole('button', { name: 'Connecting…', exact: true }).waitFor();
+        await card.getByRole('button', { name: 'Connect the Claude subscription', exact: true }).click();
+        await card.getByRole('button', { name: 'Connecting… to the Claude subscription', exact: true }).waitFor();
         await capture('4-connecting', card);
         await card.getByText('Connected', { exact: true }).waitFor();
-        await card.getByRole('button', { name: 'Disconnect', exact: true }).waitFor();
+        await card.getByRole('button', { name: 'Disconnect the Claude subscription', exact: true }).waitFor();
         assertRecordedCall(['POST', '/api/integration/claude-agent/connect/external', JSON.stringify({ methodID: 'claude-login' })]);
         await capture('4-connected', card);
       },
@@ -236,8 +236,8 @@ export const scenario: ReviewScenario = {
       async run({ devaim, capture }) {
         const card = findClaudeSubscriptionCard(devaim.page);
         await answerNextConfirmation(devaim.app, true);
-        await card.getByRole('button', { name: 'Disconnect', exact: true }).click();
-        await card.getByRole('button', { name: 'Connect', exact: true }).waitFor();
+        await card.getByRole('button', { name: 'Disconnect the Claude subscription', exact: true }).click();
+        await card.getByRole('button', { name: 'Connect the Claude subscription', exact: true }).waitFor();
         await card.getByText('Plan: Max', { exact: true }).waitFor();
         await openSettingsSection(devaim, 'Accounts');
         const claudeAccount = devaim.page.locator('.card', { has: devaim.page.getByRole('heading', { name: 'Claude', exact: true }) });
@@ -308,7 +308,7 @@ function findProviderCard(page: Page, label: string): Locator {
 }
 
 async function expectStepButtons(card: Locator, labels: string[]): Promise<void> {
-  await card.getByRole('button', { name: labels[0], exact: true }).waitFor();
+  await card.locator('.setup-step button', { hasText: labels[0] }).waitFor();
   const buttons = await card.locator('.setup-step button').allTextContents();
   if (buttons.join(', ') !== labels.join(', ')) throw new Error(`The steps offer ${buttons.join(', ') || 'no button'}.`);
 }

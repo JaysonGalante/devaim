@@ -19,7 +19,7 @@ import { rawText } from '#shared/i18n/text.ts';
 import { answerWhenTold } from '#test-support/answers.ts';
 import { type FakeDevaim, createFakeDevaim } from '#test-support/fake-devaim.ts';
 import { generateMcpServer, generateRecommendedConnectors } from '#test-support/generators/connectors.ts';
-import { generateModelList } from '#test-support/generators/model-list.ts';
+import { generateModelInfo, generateModelList } from '#test-support/generators/model-list.ts';
 import { generateClaudeSubscription } from '#test-support/generators/model-providers.ts';
 import { generateProject } from '#test-support/generators/project.ts';
 import { generateSessionSummary } from '#test-support/generators/session-summary.ts';
@@ -387,6 +387,24 @@ const failingChanges = [
     })),
 ];
 
+// The changes that wait for no screen to read the models again, which OpenCode can take seconds to list.
+const PROVIDER_CHANGES: readonly string[] = [
+  'logOutOfProvider',
+  'saveProviderKey',
+  'saveProviderKeyFromClipboard',
+  'connectProviderWithApiKey',
+  'completeProviderOAuthSignIn',
+  'signInToOpenRouter',
+  'pollProviderOAuthSignIn',
+  'connectClaudeSubscription',
+  'disconnectClaudeSubscription',
+];
+
+// The first screen of a data that a change marks stale and waits for, or undefined when it waits for none.
+function findAwaitedScreen({ change, stale }: { change: string; stale: readonly string[] }) {
+  return Object.entries(SCREENS).find(([name]) => stale.includes(name) && !(name === 'models' && PROVIDER_CHANGES.includes(change)))?.[1];
+}
+
 // A read that answers after a timer: only a change that waits for the screen to read again sees its answer.
 function answerLater(answer: unknown) {
   return () =>
@@ -474,11 +492,11 @@ describe('the changes of the agents', () => {
   );
 
   it.each(
-    [...changesWithData.map((row) => ({ ...row, answer: { answer: row.method } })), ...changesWithoutData].filter(
-      ({ stale }) => stale.length > 0,
-    ),
-  )('$change has a screen showing what it marks stale read it again before it ends', async ({ method, run, answer, stale }) => {
-    const shown = Object.entries(SCREENS).find(([name]) => (stale as readonly string[]).includes(name))?.[1] ?? SCREENS.models;
+    [...changesWithData.map((row) => ({ ...row, answer: { answer: row.method } })), ...changesWithoutData].flatMap((row) => {
+      const shown = findAwaitedScreen(row);
+      return shown ? [{ ...row, shown }] : [];
+    }),
+  )('$change has a screen showing what it marks stale read it again before it ends', async ({ method, run, answer, shown }) => {
     const read = vi
       .fn()
       .mockResolvedValueOnce({ read: 'first' })
@@ -499,33 +517,60 @@ describe('the changes of the agents', () => {
   });
 });
 
+describe('the changes of the providers and of the Claude plan', () => {
+  const rows = failingChanges.filter(({ change }) => PROVIDER_CHANGES.includes(change));
+
+  it.each([
+    ...rows.map((row) => ({ ...row, end: 'ends', call: () => Promise.resolve({ status: 'complete' }) })),
+    ...rows.map((row) => ({ ...row, end: 'fails', call: () => Promise.reject(new Error('OpenCode stopped')) })),
+  ])('$change $end before a screen has read the models again', async ({ method, run, call }) => {
+    const listModels = vi
+      .fn()
+      .mockResolvedValueOnce({ read: 'first' })
+      .mockReturnValue(new Promise(() => undefined));
+    const { devaim, queryClient, data } = setUpAgents({ [method]: call, listModels });
+    const screen = effectScope();
+    const result = screen.run(() => SCREENS.models.show(devaim, queryClient));
+    try {
+      await vi.waitUntil(() => result?.isShown());
+
+      await run(data).catch(() => undefined);
+
+      expect(listModels).toHaveBeenCalledTimes(2);
+    } finally {
+      screen.stop();
+    }
+  });
+});
+
 describe('the changes of the agents that fail', () => {
-  it.each(failingChanges)(
-    '$change has a screen showing what it marks stale read it again before it fails',
-    async ({ method, run, stale }) => {
-      const shown = Object.entries(SCREENS).find(([name]) => (stale as readonly string[]).includes(name))?.[1] ?? SCREENS.models;
-      const read = vi
-        .fn()
-        .mockResolvedValueOnce({ read: 'first' })
-        .mockImplementationOnce(answerLater({ read: 'second' }));
-      const { devaim, queryClient, data } = setUpAgents({
-        [method]: () => Promise.reject(new Error('OpenCode stopped')),
-        [shown.method]: read,
-      });
-      const screen = effectScope();
-      const result = screen.run(() => shown.show(devaim, queryClient));
-      try {
-        await vi.waitUntil(() => result?.isShown());
+  it.each(
+    failingChanges.flatMap((row) => {
+      const shown = findAwaitedScreen(row);
+      return shown ? [{ ...row, shown }] : [];
+    }),
+  )('$change has a screen showing what it marks stale read it again before it fails', async ({ method, run, shown }) => {
+    const read = vi
+      .fn()
+      .mockResolvedValueOnce({ read: 'first' })
+      .mockImplementationOnce(answerLater({ read: 'second' }));
+    const { devaim, queryClient, data } = setUpAgents({
+      [method]: () => Promise.reject(new Error('OpenCode stopped')),
+      [shown.method]: read,
+    });
+    const screen = effectScope();
+    const result = screen.run(() => shown.show(devaim, queryClient));
+    try {
+      await vi.waitUntil(() => result?.isShown());
 
-        await expect(run(data)).rejects.toThrow('OpenCode stopped');
+      await expect(run(data)).rejects.toThrow('OpenCode stopped');
 
-        expect(read).toHaveBeenCalledTimes(2);
-        expect(result?.read()).toEqual({ read: 'second' });
-      } finally {
-        screen.stop();
-      }
-    },
-  );
+      expect(read).toHaveBeenCalledTimes(2);
+      expect(result?.read()).toEqual({ read: 'second' });
+    } finally {
+      screen.stop();
+    }
+  });
 });
 
 describe('the agents data that a change of another context changes', () => {
@@ -643,7 +688,9 @@ describe('Vertex AI, the Claude plan and the providers, which Settings → Model
   });
 });
 
-describe('a read of the providers, of the Claude plan or of the recommended connectors that started before a change and ends after it', () => {
+const REFRESHED_MODELS = generateModelList({ models: [generateModelInfo()] });
+
+describe('a read of the providers, of the Claude plan, of the recommended connectors or of the models that started before a change and ends after it', () => {
   it.each([
     {
       data: 'the providers a sign-out answers',
@@ -674,6 +721,16 @@ describe('a read of the providers, of the Claude plan or of the recommended conn
         addRecommendedConnector: () => Promise.resolve(generateRecommendedConnectors({ isChromeAdded: true })),
         listMcpServers: () => Promise.resolve([]),
       },
+    },
+    {
+      data: 'the models that a refresh answers',
+      key: (devaim: FakeDevaim) => modelsQuery(devaim).queryKey,
+      read: 'listModels',
+      before: generateModelList(),
+      answer: REFRESHED_MODELS,
+      change: (data: AgentData) =>
+        refreshModels({ ...data, agents: { ...data.agents, listModels: () => Promise.resolve(REFRESHED_MODELS) } }),
+      calls: {},
     },
   ] as const)('keeps $data, as the read is cancelled', async ({ key, read, before, answer, change, calls }) => {
     const reads = answerWhenTold<[], unknown>();

@@ -8,9 +8,10 @@ import {
   describeProviderCard,
   describeProviderSwitch,
   describeVertex,
-  findProviderArea,
   isConnectionToFollow,
+  isDisconnected,
   listOtherProviders,
+  listRunningActions,
   readVertexForm,
   toVertexChanges,
 } from './model-providers.ts';
@@ -51,14 +52,47 @@ describe('listOtherProviders', () => {
   });
 });
 
-describe('findProviderArea', () => {
+describe('listRunningActions', () => {
+  it('gives the changes that run for a provider, and not those of the others', () => {
+    const running = [
+      { providerId: 'openrouter', action: 'openrouter-sign-in' },
+      { providerId: 'anthropic', action: 'paste-key' },
+      { providerId: 'openrouter', action: 'disconnect' },
+    ] as const;
+
+    const actions = ['openrouter', 'anthropic', 'openai'].map((providerId) => listRunningActions(running, providerId));
+
+    expect(actions).toEqual([['openrouter-sign-in', 'disconnect'], ['paste-key'], []]);
+  });
+});
+
+describe('isDisconnected', () => {
+  const chatGpt = provider({ id: 'openai', connectMethod: 'browser-sign-in' });
+  const claudeApi = provider({ id: 'anthropic', connectMethod: 'api-key', connection: 'domain.providers.connection.apiKey' });
+
   it.each([
-    { providerId: 'google-vertex', area: 'vertex' },
-    { providerId: 'claude-agent', area: 'claude' },
-    { providerId: 'anthropic', area: 'others' },
-    { providerId: 'ollama', area: 'others' },
-  ])('says why a change of $providerId failed in the $area area', ({ providerId, area }) => {
-    expect(findProviderArea(providerId)).toBe(area);
+    { label: 'the provider is signed out, while another one is not', providers: [chatGpt, claudeApi], warning: null, expected: true },
+    { label: 'only OpenCode knew the provider, which left', providers: [claudeApi], warning: null, expected: true },
+    {
+      label: 'the user kept the provider',
+      providers: [{ ...chatGpt, connection: 'domain.providers.connection.signedIn', canLogOut: true }, claudeApi],
+      warning: null,
+      expected: false,
+    },
+    {
+      label: 'its key is gone, and an environment variable still connects it',
+      providers: [{ ...chatGpt, connection: 'domain.providers.connection.environmentVariable' }, claudeApi],
+      warning: null,
+      expected: false,
+    },
+    {
+      label: 'OpenCode did not list its sign-ins',
+      providers: [chatGpt, claudeApi],
+      warning: text('settings.providers.accountsWarning', { error: 'timeout' }),
+      expected: false,
+    },
+  ] as const)('is $expected when $label', ({ providers, warning, expected }) => {
+    expect(isDisconnected({ providers: [...providers], warning }, 'openai')).toBe(expected);
   });
 });
 
@@ -102,24 +136,68 @@ describe('describeProviderCard', () => {
         canLogOut: true,
       }),
       buttons: [
-        { action: 'sign-in', label: text('settings.providers.signInAgain'), isQuiet: false },
-        { action: 'disconnect', label: text('settings.providers.disconnect'), isQuiet: true },
+        {
+          action: 'sign-in',
+          label: text('settings.providers.signInAgain'),
+          name: text('settings.providers.signInAgainLabel', { provider: 'openai' }),
+          isQuiet: false,
+        },
+        {
+          action: 'disconnect',
+          label: text('settings.providers.disconnect'),
+          name: text('settings.providers.disconnectLabel', { provider: 'openai' }),
+          isQuiet: true,
+        },
       ],
     },
     {
       label: 'not signed in to in the browser',
       provider: provider({ id: 'github-copilot', connectMethod: 'browser-sign-in' }),
-      buttons: [{ action: 'sign-in', label: text('settings.providers.signIn'), isQuiet: false }],
+      buttons: [
+        {
+          action: 'sign-in',
+          label: text('settings.providers.signIn'),
+          name: text('settings.providers.signInLabel', { provider: 'github-copilot' }),
+          isQuiet: false,
+        },
+      ],
     },
     {
       label: 'OpenRouter, not signed in',
       provider: provider({ id: 'openrouter', connectMethod: 'openrouter-sign-in' }),
-      buttons: [{ action: 'openrouter-sign-in', label: text('settings.providers.signInWithOpenRouter'), isQuiet: false }],
+      buttons: [
+        {
+          action: 'openrouter-sign-in',
+          label: text('settings.providers.signInWithOpenRouter'),
+          name: text('settings.providers.signInWithOpenRouter'),
+          isQuiet: false,
+        },
+      ],
     },
     {
       label: 'OpenRouter, signed in',
       provider: provider({ id: 'openrouter', connectMethod: 'openrouter-sign-in', connection: 'domain.providers.connection.apiKey' }),
-      buttons: [{ action: 'openrouter-sign-in', label: text('settings.providers.signInAgain'), isQuiet: false }],
+      buttons: [
+        {
+          action: 'openrouter-sign-in',
+          label: text('settings.providers.signInAgain'),
+          name: text('settings.providers.signInAgainLabel', { provider: 'openrouter' }),
+          isQuiet: false,
+        },
+      ],
+    },
+    {
+      label: 'OpenRouter, signed in, while a new sign-in waits for the browser',
+      provider: provider({ id: 'openrouter', connectMethod: 'openrouter-sign-in', connection: 'domain.providers.connection.apiKey' }),
+      isWaitingForBrowser: true,
+      buttons: [
+        {
+          action: 'openrouter-sign-in',
+          label: text('settings.providers.waitingForBrowser'),
+          name: text('settings.providers.waitingForBrowserLabel', { provider: 'openrouter' }),
+          isQuiet: false,
+        },
+      ],
     },
     {
       label: 'with a key and a page to get one',
@@ -131,32 +209,69 @@ describe('describeProviderCard', () => {
         canLogOut: true,
       }),
       buttons: [
-        { action: 'enter-key', label: text('settings.providers.enterKey'), isQuiet: false },
-        { action: 'get-key', label: text('settings.providers.getKey'), isQuiet: true },
-        { action: 'paste-key', label: text('settings.providers.pasteKey'), isQuiet: true },
-        { action: 'disconnect', label: text('settings.providers.disconnect'), isQuiet: true },
+        {
+          action: 'enter-key',
+          label: text('settings.providers.enterKey'),
+          name: text('settings.providers.enterKeyLabel', { provider: 'anthropic' }),
+          isQuiet: false,
+        },
+        {
+          action: 'get-key',
+          label: text('settings.providers.getKey'),
+          name: text('settings.providers.getKeyLabel', { provider: 'anthropic' }),
+          isQuiet: true,
+        },
+        {
+          action: 'paste-key',
+          label: text('settings.providers.pasteKey'),
+          name: text('settings.providers.pasteKeyLabel', { provider: 'anthropic' }),
+          isQuiet: true,
+        },
+        {
+          action: 'disconnect',
+          label: text('settings.providers.disconnect'),
+          name: text('settings.providers.disconnectLabel', { provider: 'anthropic' }),
+          isQuiet: true,
+        },
       ],
     },
     {
       label: 'with a key and no page to get one',
       provider: provider({ id: 'mistral', connectMethod: 'api-key' }),
       buttons: [
-        { action: 'enter-key', label: text('settings.providers.enterKey'), isQuiet: false },
-        { action: 'paste-key', label: text('settings.providers.pasteKey'), isQuiet: true },
+        {
+          action: 'enter-key',
+          label: text('settings.providers.enterKey'),
+          name: text('settings.providers.enterKeyLabel', { provider: 'mistral' }),
+          isQuiet: false,
+        },
+        {
+          action: 'paste-key',
+          label: text('settings.providers.pasteKey'),
+          name: text('settings.providers.pasteKeyLabel', { provider: 'mistral' }),
+          isQuiet: true,
+        },
       ],
     },
     {
       label: 'of Vertex AI, which its own card connects',
       provider: provider({ id: 'google-vertex', connectMethod: 'google-cloud', canLogOut: true }),
-      buttons: [{ action: 'disconnect', label: text('settings.providers.disconnect'), isQuiet: true }],
+      buttons: [
+        {
+          action: 'disconnect',
+          label: text('settings.providers.disconnect'),
+          name: text('settings.providers.disconnectLabel', { provider: 'google-vertex' }),
+          isQuiet: true,
+        },
+      ],
     },
     {
       label: 'of the Claude plan, which its own card connects',
       provider: provider({ id: 'claude-agent', connectMethod: 'claude-code' }),
       buttons: [],
     },
-  ])('offers the buttons of a provider $label', ({ provider: shown, buttons }) => {
-    expect(describeProviderCard(shown).buttons).toEqual(buttons);
+  ])('offers the buttons of a provider $label', ({ provider: shown, isWaitingForBrowser = false, buttons }) => {
+    expect(describeProviderCard(shown, isWaitingForBrowser).buttons).toEqual(buttons);
   });
 
   it.each([
@@ -167,7 +282,7 @@ describe('describeProviderCard', () => {
     },
     { label: 'not connected', connection: null, pill: { label: text('common.notConnected'), tone: 'neutral' } },
   ] as const)('shows how a provider is connected: $label', ({ connection, pill }) => {
-    expect(describeProviderCard(provider({ id: 'google', connectMethod: 'api-key', connection })).connection).toEqual(pill);
+    expect(describeProviderCard(provider({ id: 'google', connectMethod: 'api-key', connection }), false).connection).toEqual(pill);
   });
 
   it.each([
@@ -175,9 +290,9 @@ describe('describeProviderCard', () => {
     { label: 'the name of the provider', company: 'ChatGPT', shown: null },
     { label: 'no name', company: '', shown: null },
   ])('shows the company when it has $label', ({ company, shown }) => {
-    expect(describeProviderCard(provider({ id: 'openai', label: 'ChatGPT', connectMethod: 'browser-sign-in', company })).company).toBe(
-      shown,
-    );
+    expect(
+      describeProviderCard(provider({ id: 'openai', label: 'ChatGPT', connectMethod: 'browser-sign-in', company }), false).company,
+    ).toBe(shown);
   });
 });
 
@@ -192,7 +307,10 @@ describe('describeVertex', () => {
         isInstalled: true,
         isSignedIn: true,
         hasProject: true,
-        signInLabel: text('settings.providers.signInAgain'),
+        signIn: {
+          label: text('settings.providers.signInAgain'),
+          name: text('settings.providers.signInAgainLabel', { provider: 'Vertex AI' }),
+        },
       },
     },
     {
@@ -204,7 +322,10 @@ describe('describeVertex', () => {
         isInstalled: true,
         isSignedIn: true,
         hasProject: false,
-        signInLabel: text('settings.providers.signInAgain'),
+        signIn: {
+          label: text('settings.providers.signInAgain'),
+          name: text('settings.providers.signInAgainLabel', { provider: 'Vertex AI' }),
+        },
       },
     },
     {
@@ -216,7 +337,10 @@ describe('describeVertex', () => {
         isInstalled: true,
         isSignedIn: false,
         hasProject: true,
-        signInLabel: text('settings.providers.signInWithGoogle'),
+        signIn: {
+          label: text('settings.providers.signInWithGoogle'),
+          name: text('settings.providers.signInWithGoogleLabel', { provider: 'Vertex AI' }),
+        },
       },
     },
     {
@@ -228,7 +352,7 @@ describe('describeVertex', () => {
         isInstalled: false,
         isSignedIn: false,
         hasProject: false,
-        signInLabel: null,
+        signIn: null,
       },
     },
   ] as const)('describes Vertex AI $label', ({ status, isOn, card }) => {

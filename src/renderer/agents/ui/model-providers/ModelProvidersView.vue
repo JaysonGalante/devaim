@@ -38,9 +38,10 @@ const {
   providersReadError,
   turnedOff,
   switching,
-  errors,
+  running,
   failures,
-  isSigningInToOpenRouter,
+  status,
+  statusCount,
   vertexProjectId,
   vertexLocation,
   isSavingVertex,
@@ -50,7 +51,7 @@ const {
   signInToOpenRouter,
   openKeyPage,
   saveVertex,
-  forgetOthersError,
+  endConnection,
   readAgain,
 } = useModelProviders({ onModelsChange: tellModelsChange });
 const section = useTemplateRef<ModelProvidersSectionHandle>('section');
@@ -58,7 +59,9 @@ const {
   setup: claude,
   readError: claudeReadError,
   isConnecting,
+  isDisconnecting,
   error: claudeError,
+  hasFailed: hasClaudeFailed,
   failures: claudeFailures,
   status: claudeStatus,
   statusCount: claudeStatusCount,
@@ -103,21 +106,19 @@ function signInToClaude(): void {
   void claudeTerminal.value?.run('claude-login', text('settings.providers.claudeSignInSteps'));
 }
 
-function endSignIn(): void {
+function endSignIn(provider: ModelProvider): void {
   signingInTo.value = null;
-  forgetOthersError();
+  endConnection(provider);
   readEverythingAgain();
 }
 
-function endKey(): void {
+function endKey(provider: ModelProvider): void {
   takingKeyOf.value = null;
-  forgetOthersError();
+  endConnection(provider);
   tellModelsChange();
 }
 
-async function act(action: ProviderAction, providerId: string): Promise<void> {
-  const provider = providers.value?.providers.find((candidate) => candidate.id === providerId);
-  if (!provider) return;
+async function act(action: ProviderAction, provider: ModelProvider): Promise<void> {
   switch (action) {
     case 'sign-in':
       signingInTo.value = provider;
@@ -126,16 +127,16 @@ async function act(action: ProviderAction, providerId: string): Promise<void> {
       takingKeyOf.value = provider;
       return;
     case 'openrouter-sign-in':
-      await signInToOpenRouter();
+      await signInToOpenRouter(provider);
       return;
     case 'get-key':
       openKeyPage(provider);
       return;
     case 'paste-key':
-      await pasteKey(providerId);
+      await pasteKey(provider);
       return;
     case 'disconnect':
-      await logOut(providerId);
+      await logOut(provider);
       return;
     default:
       throw new UnreachableCaseError(action);
@@ -160,15 +161,18 @@ async function act(action: ProviderAction, providerId: string): Promise<void> {
     :switching="switching"
     :free-models-error="freeModelsError"
     :free-models-failures="freeModelsFailures"
-    :errors="errors"
+    :running="running"
     :failures="failures"
+    :status="status"
+    :status-count="statusCount"
     :is-saving-vertex="isSavingVertex"
     :is-connecting="isConnecting"
+    :is-disconnecting="isDisconnecting"
     :claude-error="claudeError"
+    :has-claude-failed="hasClaudeFailed"
     :claude-failures="claudeFailures"
     :claude-status="claudeStatus"
     :claude-status-count="claudeStatusCount"
-    :is-signing-in-to-open-router="isSigningInToOpenRouter"
     @update:free-models="changeFreeModels"
     @set-enabled="setEnabled"
     @install-gcloud="installGcloud"
@@ -188,6 +192,18 @@ async function act(action: ProviderAction, providerId: string): Promise<void> {
       <InlineTerminalView ref="claudeTerminal" @exit="readEverythingAgain" />
     </template>
   </ModelProvidersSection>
-  <ProviderSignInView v-if="signingInTo" :key="signingInTo.id" :provider="signingInTo" @connected="endSignIn" @close="signingInTo = null" />
-  <ProviderKeyView v-if="takingKeyOf" :key="takingKeyOf.id" :provider="takingKeyOf" @saved="endKey" @close="takingKeyOf = null" />
+  <ProviderSignInView
+    v-if="signingInTo"
+    :key="signingInTo.id"
+    :provider="signingInTo"
+    @connected="endSignIn(signingInTo)"
+    @close="signingInTo = null"
+  />
+  <ProviderKeyView
+    v-if="takingKeyOf"
+    :key="takingKeyOf.id"
+    :provider="takingKeyOf"
+    @saved="endKey(takingKeyOf)"
+    @close="takingKeyOf = null"
+  />
 </template>

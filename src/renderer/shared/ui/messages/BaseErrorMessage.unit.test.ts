@@ -1,5 +1,6 @@
 import { screen } from '@testing-library/vue';
 import { describe, expect, it, vi } from 'vitest';
+import { nextTick } from 'vue';
 import { UserFacingError } from '#shared/errors.ts';
 import { text } from '#shared/i18n/text.ts';
 import { listAxeViolations, renderComponent } from '#test-support/render-component.ts';
@@ -49,6 +50,32 @@ describe('BaseErrorMessage', () => {
         textsScrolledTo: ['Disk full', 'No access', 'Disk full'],
         options: [{ block: 'nearest' }],
       });
+    });
+
+    it('comes into view, drawn afresh, at each new announcement, even with the same error', async () => {
+      const scrollIntoView = vi.spyOn(HTMLElement.prototype, 'scrollIntoView').mockReturnValue(undefined);
+      const error = new Error('Disk full');
+      const view = renderComponent(BaseErrorMessage, { props: { error: null, isScrolledTo: true } });
+      const alerts: HTMLElement[] = [];
+
+      for (const announcement of [1, 2]) {
+        await view.rerender({ error, isScrolledTo: true, announcement });
+        alerts.push(screen.getByRole('alert'));
+      }
+
+      expect({ isDrawnAfresh: alerts[0] !== alerts[1], scrolledTo: scrollIntoView.mock.contexts }).toEqual({
+        isDrawnAfresh: true,
+        scrolledTo: alerts,
+      });
+    });
+
+    it('stays where it is when it was already there as its screen is drawn', async () => {
+      const scrollIntoView = vi.spyOn(HTMLElement.prototype, 'scrollIntoView').mockReturnValue(undefined);
+
+      renderComponent(BaseErrorMessage, { props: { error: new Error('Disk full'), isScrolledTo: true, announcement: 1 } });
+      await nextTick();
+
+      expect(scrollIntoView).not.toHaveBeenCalled();
     });
 
     it('stays where it is otherwise, such as for a read that devaim makes by itself', async () => {

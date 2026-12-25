@@ -7,6 +7,11 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 ### Fixed
 
 - **Settings → Model providers** no longer lists the account of an MCP server, such as Datadog, as a model provider.
+- In **Settings → Model providers**, screen readers name the provider of each card and of each button. Many buttons shared a name, such as **Sign in**.
+- In **Model providers**, the reason of a failed change shows in the card of its provider. It showed above all the cards, often out of view.
+- In **Model providers**, screen readers say when a provider is connected or disconnected. After **Disconnect**, the keyboard focus goes to the title of its card.
+- A second press of **Paste key from clipboard** or **Disconnect** does nothing while the first one runs. It ran the change twice.
+- When devaim cannot read the model providers again, their cards stay, with the reason above them. The error replaced them.
 
 ## [0.9.0] - 2026-12-25
 

@@ -11,11 +11,14 @@ import type {
   VertexStatus,
 } from '#shared/contract';
 import { UnreachableCaseError } from '#shared/errors.ts';
-import { type Text, text } from '#shared/i18n/text.ts';
+import { type MessageKey, type Text, text } from '#shared/i18n/text.ts';
 
 // The ids of Vertex AI and of the Claude plan among the model providers: each has a card of its own, above the others.
 export const VERTEX_PROVIDER_ID = 'google-vertex';
 export const CLAUDE_AGENT_PROVIDER_ID = 'claude-agent';
+
+// The name of Vertex AI, the same in every language.
+export const VERTEX_LABEL = 'Vertex AI';
 
 // The example in the field of the Google Cloud project, the same in every language.
 export const VERTEX_PROJECT_EXAMPLE = 'my-company-ai';
@@ -27,15 +30,6 @@ export interface ProviderPill {
   readonly label: Text;
   readonly tone: 'success' | 'accent' | 'neutral' | 'warning';
 }
-
-// Where Settings → Model providers says why a change of a provider failed: under the card of Vertex AI, under the card
-// of the Claude plan, or above the other providers.
-export type ProviderArea = 'vertex' | 'claude' | 'others';
-
-// Why the last change of each area failed, until a change of the area starts; null while none failed.
-export type AreaErrors = Readonly<Record<ProviderArea, unknown>>;
-// How many changes of each area failed, so that a screen reader says each failure, even in the same words.
-export type AreaFailures = Readonly<Record<ProviderArea, number>>;
 
 // What the switch of a provider shows, and whether its card shows it on. While its change is saved, the card shows the
 // provider as before, as the old card was drawn again only once the save ended, and the switch shows the change.
@@ -49,10 +43,28 @@ export interface ProviderSwitchState {
 // to be turned on again.
 export type ProviderAction = 'sign-in' | 'openrouter-sign-in' | 'enter-key' | 'get-key' | 'paste-key' | 'disconnect';
 
-export interface ProviderButton {
-  readonly action: ProviderAction;
+// What a button shows, and its name for screen readers: the label, then the provider. The cards have the same buttons.
+export interface ButtonWords {
   readonly label: Text;
+  readonly name: Text;
+}
+
+export interface ProviderButton extends ButtonWords {
+  readonly action: ProviderAction;
   readonly isQuiet: boolean;
+}
+
+// Why the last change of a provider failed. The count is new at each failure, so that a screen reader says the reason
+// again, even in the same words.
+export interface ProviderFailure {
+  readonly error: unknown;
+  readonly count: number;
+}
+
+// A change of a provider that a button of its card started, while it runs.
+export interface RunningAction {
+  readonly providerId: string;
+  readonly action: ProviderAction;
 }
 
 export interface ProviderCardState {
@@ -69,7 +81,7 @@ export interface VertexCardState {
   readonly isSignedIn: boolean;
   readonly hasProject: boolean;
   // The button of the Google sign-in, once the Google Cloud CLI is installed.
-  readonly signInLabel: Text | null;
+  readonly signIn: ButtonWords | null;
 }
 
 // The Project ID and the Region of Vertex AI, as the form of its card shows them.
@@ -94,10 +106,16 @@ export function listOtherProviders(list: ModelProviderList): ModelProvider[] {
   return list.providers.filter((provider) => !SETUP_CARD_METHODS.has(provider.connectMethod));
 }
 
-export function findProviderArea(providerId: string): ProviderArea {
-  if (providerId === VERTEX_PROVIDER_ID) return 'vertex';
-  if (providerId === CLAUDE_AGENT_PROVIDER_ID) return 'claude';
-  return 'others';
+export function listRunningActions(running: readonly RunningAction[], providerId: string): ProviderAction[] {
+  return running.filter((each) => each.providerId === providerId).map(({ action }) => action);
+}
+
+// Whether a provider is no longer connected, in the providers that a disconnection answers. The main process answers the
+// same ones when the user does not confirm. An environment variable can still connect the provider once its key is gone.
+// A provider that only OpenCode knows leaves the list. A list with a warning cannot tell: OpenCode did not list its
+// sign-ins.
+export function isDisconnected({ providers, warning }: ModelProviderList, providerId: string): boolean {
+  return warning === null && !providers.some(({ id, connection }) => id === providerId && connection !== null);
 }
 
 // turnedOff holds the providers the settings turn off; switching, the value asked for each provider whose change is
@@ -113,15 +131,23 @@ export function describeProviderSwitch(
   return { isOn: !asked, shownIsOn: asked, isSaving: true };
 }
 
-export function describeProviderCard(provider: ModelProvider): ProviderCardState {
+export function describeProviderCard(provider: ModelProvider, isWaitingForBrowser: boolean): ProviderCardState {
   return {
     company: provider.company !== '' && provider.company !== provider.label ? provider.company : null,
     connection: provider.connection
       ? { label: text(provider.connection), tone: 'success' }
       : { label: text('common.notConnected'), tone: 'neutral' },
     buttons: [
-      ...listConnectButtons(provider),
-      ...(provider.canLogOut ? [{ action: 'disconnect', label: text('settings.providers.disconnect'), isQuiet: true } as const] : []),
+      ...listConnectButtons(provider, isWaitingForBrowser),
+      ...(provider.canLogOut
+        ? [
+            {
+              action: 'disconnect',
+              ...nameButton('settings.providers.disconnect', 'settings.providers.disconnectLabel', provider.label),
+              isQuiet: true,
+            } as const,
+          ]
+        : []),
     ],
   };
 }
@@ -138,9 +164,7 @@ export function describeVertex(status: VertexStatus, isOn: boolean): VertexCardS
     isInstalled: status.isGcloudInstalled,
     isSignedIn: status.isSignedIn,
     hasProject,
-    signInLabel: status.isGcloudInstalled
-      ? text(status.isSignedIn ? 'settings.providers.signInAgain' : 'settings.providers.signInWithGoogle')
-      : null,
+    signIn: status.isGcloudInstalled ? describeGoogleSignIn(status.isSignedIn) : null,
   };
 }
 
@@ -180,30 +204,26 @@ export function isConnectionToFollow(setup: ClaudeSubscriptionSetup): boolean {
   return setup.isConnecting && setup.steps.some((step) => step.kind === 'connect' && step.isActionOffered);
 }
 
-function listConnectButtons(provider: ModelProvider): ProviderButton[] {
-  const { connectMethod } = provider;
+function listConnectButtons(provider: ModelProvider, isWaitingForBrowser: boolean): ProviderButton[] {
+  const { connectMethod, label } = provider;
   switch (connectMethod) {
     case 'browser-sign-in':
-      return [
-        {
-          action: 'sign-in',
-          label: text(provider.connection ? 'settings.providers.signInAgain' : 'settings.providers.signIn'),
-          isQuiet: false,
-        },
-      ];
+      return [{ action: 'sign-in', ...describeSignIn(provider), isQuiet: false }];
     case 'openrouter-sign-in':
-      return [
-        {
-          action: 'openrouter-sign-in',
-          label: text(provider.connection ? 'settings.providers.signInAgain' : 'settings.providers.signInWithOpenRouter'),
-          isQuiet: false,
-        },
-      ];
+      return [{ action: 'openrouter-sign-in', ...describeOpenRouterSignIn(provider, isWaitingForBrowser), isQuiet: false }];
     case 'api-key':
       return [
-        { action: 'enter-key', label: text('settings.providers.enterKey'), isQuiet: false },
-        ...(provider.keyPageUrl ? [{ action: 'get-key', label: text('settings.providers.getKey'), isQuiet: true } as const] : []),
-        { action: 'paste-key', label: text('settings.providers.pasteKey'), isQuiet: true },
+        { action: 'enter-key', ...nameButton('settings.providers.enterKey', 'settings.providers.enterKeyLabel', label), isQuiet: false },
+        ...(provider.keyPageUrl
+          ? [
+              {
+                action: 'get-key',
+                ...nameButton('settings.providers.getKey', 'settings.providers.getKeyLabel', label),
+                isQuiet: true,
+              } as const,
+            ]
+          : []),
+        { action: 'paste-key', ...nameButton('settings.providers.pasteKey', 'settings.providers.pasteKeyLabel', label), isQuiet: true },
       ];
     case 'google-cloud':
     case 'claude-code':
@@ -211,6 +231,30 @@ function listConnectButtons(provider: ModelProvider): ProviderButton[] {
     default:
       throw new UnreachableCaseError(connectMethod);
   }
+}
+
+function nameButton(label: MessageKey, name: MessageKey, provider: string): ButtonWords {
+  return { label: text(label), name: text(name, { provider }) };
+}
+
+function describeSignIn({ label, connection }: ModelProvider): ButtonWords {
+  return connection
+    ? nameButton('settings.providers.signInAgain', 'settings.providers.signInAgainLabel', label)
+    : nameButton('settings.providers.signIn', 'settings.providers.signInLabel', label);
+}
+
+// The label of the first sign-in already names OpenRouter.
+function describeOpenRouterSignIn(provider: ModelProvider, isWaitingForBrowser: boolean): ButtonWords {
+  if (isWaitingForBrowser)
+    return nameButton('settings.providers.waitingForBrowser', 'settings.providers.waitingForBrowserLabel', provider.label);
+  if (provider.connection) return describeSignIn(provider);
+  return { label: text('settings.providers.signInWithOpenRouter'), name: text('settings.providers.signInWithOpenRouter') };
+}
+
+function describeGoogleSignIn(isSignedIn: boolean): ButtonWords {
+  return isSignedIn
+    ? nameButton('settings.providers.signInAgain', 'settings.providers.signInAgainLabel', VERTEX_LABEL)
+    : nameButton('settings.providers.signInWithGoogle', 'settings.providers.signInWithGoogleLabel', VERTEX_LABEL);
 }
 
 function describeClaudeStepTitle(kind: ClaudeSubscriptionStepKind): Text {

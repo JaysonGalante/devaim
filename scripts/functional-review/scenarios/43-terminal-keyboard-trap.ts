@@ -210,7 +210,7 @@ export const scenario: ReviewScenario = {
         await openSettingsSection(devaim, 'Model providers');
         await devaim.page
           .locator('.provider-card', { has: devaim.page.getByRole('heading', { name: 'ChatGPT', exact: true }) })
-          .getByRole('button', { name: 'Sign in', exact: true })
+          .getByRole('button', { name: 'Sign in to ChatGPT', exact: true })
           .click();
         const settingsTerminal = devaim.page.locator('.inline-terminal-block:not([hidden])');
         await settingsTerminal.getByText('The process ended with code 0.').waitFor();

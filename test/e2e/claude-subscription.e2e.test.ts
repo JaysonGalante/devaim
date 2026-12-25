@@ -22,9 +22,9 @@ describe('Claude subscription', () => {
     await openSettingsSection(devaim, 'Model providers');
     const card = findClaudeSubscriptionCard(devaim.page);
 
-    await card.getByRole('button', { name: 'Install', exact: true }).click();
-    await card.getByRole('button', { name: 'Sign in', exact: true }).click();
-    await card.getByRole('button', { name: 'Connect', exact: true }).click();
+    await card.getByRole('button', { name: 'Install Claude Code for the Claude subscription', exact: true }).click();
+    await card.getByRole('button', { name: 'Sign in to Claude Code for the Claude subscription', exact: true }).click();
+    await card.getByRole('button', { name: 'Connect the Claude subscription', exact: true }).click();
 
     await card.getByText('Connected', { exact: true }).waitFor();
     assert.deepEqual(
@@ -45,7 +45,7 @@ describe('Claude subscription', () => {
     await openSettingsSection(devaim, 'Model providers');
     const card = findClaudeSubscriptionCard(devaim.page);
 
-    await card.getByRole('button', { name: 'Connect', exact: true }).click();
+    await card.getByRole('button', { name: 'Connect the Claude subscription', exact: true }).click();
 
     await card.getByRole('listitem').filter({ hasText: '(done)' }).nth(2).waitFor();
     await devaim.page
@@ -69,9 +69,9 @@ describe('Claude subscription', () => {
     await openSettingsSection(devaim, 'Model providers');
     const card = findClaudeSubscriptionCard(devaim.page);
 
-    await card.getByRole('button', { name: 'Connect', exact: true }).click();
+    await card.getByRole('button', { name: 'Connect the Claude subscription', exact: true }).click();
 
-    const connecting = card.getByRole('button', { name: 'Connecting…', exact: true });
+    const connecting = card.getByRole('button', { name: 'Connecting… to the Claude subscription', exact: true });
     await connecting.waitFor();
     const whileConnecting = { isFocused: await waitForFocus(connecting), unavailable: await connecting.getAttribute('aria-disabled') };
     fs.rmSync(probeHoldPath, { force: true });
@@ -91,13 +91,13 @@ describe('Claude subscription', () => {
     });
     after(() => devaim.close());
     await openSettingsSection(devaim, 'Model providers');
-    await findClaudeSubscriptionCard(devaim.page).getByRole('button', { name: 'Connect', exact: true }).click();
+    await findClaudeSubscriptionCard(devaim.page).getByRole('button', { name: 'Connect the Claude subscription', exact: true }).click();
 
     await openSettingsSection(devaim, 'Accounts');
     await openSettingsSection(devaim, 'Model providers');
 
     const card = findClaudeSubscriptionCard(devaim.page);
-    await card.getByRole('button', { name: 'Connecting…', exact: true }).waitFor();
+    await card.getByRole('button', { name: 'Connecting… to the Claude subscription', exact: true }).waitFor();
     fs.rmSync(probeHoldPath, { force: true });
     await card.getByRole('listitem').filter({ hasText: '(done)' }).nth(2).waitFor();
   });
@@ -112,9 +112,9 @@ describe('Claude subscription', () => {
     const card = findClaudeSubscriptionCard(devaim.page);
     await answerNextConfirmation(devaim.app, true);
 
-    await card.getByRole('button', { name: 'Disconnect', exact: true }).click();
+    await card.getByRole('button', { name: 'Disconnect the Claude subscription', exact: true }).click();
 
-    await card.getByRole('button', { name: 'Connect', exact: true }).waitFor();
+    await card.getByRole('button', { name: 'Connect the Claude subscription', exact: true }).waitFor();
     assert.deepEqual(
       (await listShownConfirmations(devaim.app)).map(({ message }) => message),
       ['Disconnect the Claude subscription?'],
@@ -132,7 +132,7 @@ describe('Claude subscription', () => {
 
     const card = findClaudeSubscriptionCard(devaim.page);
     await card.getByText('Signed out', { exact: true }).waitFor();
-    await card.getByRole('button', { name: 'Sign in', exact: true }).waitFor();
+    await card.getByRole('button', { name: 'Sign in to Claude Code for the Claude subscription', exact: true }).waitFor();
   });
 
   it('warns that Claude Code bills the ANTHROPIC_API_KEY of the environment of devaim instead of the plan', async () => {
@@ -205,7 +205,7 @@ describe('Claude subscription', () => {
 });
 
 function findClaudeSubscriptionCard(page: Page) {
-  return page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Claude subscription', exact: true }) });
+  return page.getByRole('article', { name: 'Claude subscription', exact: true });
 }
 
 function createOpencodeAccounts(accounts: unknown[] = []): string {

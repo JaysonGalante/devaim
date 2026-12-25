@@ -287,7 +287,7 @@ async function openModelProviders(devaim: DevaimSession): Promise<void> {
 
 async function openModelProvidersWithVertexOff(devaim: DevaimSession): Promise<void> {
   await openModelProviders(devaim);
-  const vertexCard = devaim.page.locator('section.card', { has: devaim.page.getByRole('heading', { name: 'Vertex AI', exact: true }) });
+  const vertexCard = devaim.page.getByRole('article', { name: 'Vertex AI', exact: true });
   await vertexCard.getByRole('switch', { name: 'Use Vertex AI' }).click();
   await vertexCard.getByText('Off', { exact: true }).waitFor();
 }

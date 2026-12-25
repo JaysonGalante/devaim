@@ -231,7 +231,7 @@ async function captureLanguage(language: Language): Promise<void> {
       .getByRole('button', { name: t('settings.providers.title') })
       .click();
     await page.getByRole('button', { name: t('settings.providers.signInWithGoogle') }).click();
-    await page.locator('section.card', { hasText: 'Vertex AI' }).getByText(t('common.connected'), { exact: true }).waitFor();
+    await page.getByRole('article', { name: 'Vertex AI', exact: true }).getByText(t('common.connected'), { exact: true }).waitFor();
     const claudeSubscriptionCard = page.locator('article.card', {
       has: page.getByRole('heading', { name: t('domain.providers.claudeAgent.label'), exact: true }),
     });

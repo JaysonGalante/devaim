@@ -53,7 +53,7 @@ export const scenario: ReviewScenario = {
       isIssueTest: true,
       async run({ devaim, capture }) {
         await devaim.page.getByLabel('Project ID').fill('acme-ai-platform');
-        await devaim.page.getByRole('button', { name: 'Save', exact: true }).click();
+        await devaim.page.getByRole('button', { name: 'Save the Vertex AI project', exact: true }).click();
         await devaim.page.getByText('Connected', { exact: true }).filter({ visible: true }).waitFor();
         await waitForCount(devaim.page, '.setup-step.is-done', 3);
         await capture('2-vertex-connected', devaim.page.locator('.settings-section:visible .card').first());
