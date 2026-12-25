@@ -37,12 +37,8 @@ import { addRecommendedConnector, listRecommendedConnectors } from '#main/agents
 import { clearStaleVariantsFromCatalog } from '#main/agents/application/stale-variants.ts';
 import { buildConnectorSummary } from '#main/agents/domain/connectors.ts';
 import type { Dependencies } from '#main/composition-root.ts';
-import {
-  discardConfluenceChanges,
-  pushConfluencePage,
-  readConfluenceTree,
-  syncConfluence,
-} from '#main/confluence/application/confluence-pages.ts';
+import { discardConfluenceChanges, pushConfluencePage, readConfluenceTree } from '#main/confluence/application/confluence-pages.ts';
+import { syncConfluence } from '#main/confluence/application/sync-confluence.ts';
 import { fetchGitTree } from '#main/git/application/fetch-git-tree.ts';
 import { fetchAssignedIssues } from '#main/issues/application/fetch-issue.ts';
 import { createMemory, deleteMemory, listMemories, readMemory, writeMemory } from '#main/memories/application/manage-memories.ts';
