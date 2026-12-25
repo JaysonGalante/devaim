@@ -27,6 +27,8 @@ const STOP_GRACE_MS = 3_000;
 const MAX_ERROR_OUTPUT_CHARS = 2_000;
 const NULL_BODY_STATUSES = new Set([204, 205]);
 
+type OpencodeClient = ReturnType<typeof OpenCode.make>;
+
 // What the model list needs of the API: the plugins, which load the models, then the models.
 export interface ModelListApi {
   plugin: Pick<PluginApi, 'list'>;
@@ -37,9 +39,11 @@ export interface ModelListApi {
 // streams its answer, such as the events, needs another fetch before it joins this list.
 export interface OpencodeServerApi extends ModelListApi {
   config: Pick<ConfigApi, 'get'>;
-  debug: { location: Pick<ReturnType<typeof OpenCode.make>['debug']['location'], 'evict'> };
-  session: Pick<SessionApi, 'create' | 'get' | 'switchModel' | 'move'>;
-  integration: Pick<IntegrationApi, 'get'> & {
+  location: Pick<OpencodeClient['location'], 'get'>;
+  debug: { location: Pick<OpencodeClient['debug']['location'], 'evict'> };
+  session: Pick<SessionApi, 'list' | 'create' | 'get' | 'switchModel' | 'move' | 'remove'>;
+  credential: Pick<OpencodeClient['credential'], 'remove'>;
+  integration: Pick<IntegrationApi, 'list' | 'get'> & {
     connect: Pick<IntegrationApi['connect'], 'key' | 'external'>;
     oauth: Pick<IntegrationApi['oauth'], 'connect' | 'status' | 'complete' | 'cancel'>;
   };

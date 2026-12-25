@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 const FIXTURES_DIRECTORY = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures');
 const PLUGINS_DELAY_MS = Number(process.env.DEVAIM_FAKE_OPENCODE_PLUGINS_DELAY_MS ?? 300);
 const LATE_MODELS_DELAY_MS = 700;
+const DEFAULT_SESSION_COUNT = 50;
 const CLAUDE_AGENT_ID = 'claude-agent';
 const CLAUDE_PROBE_DELAY_MS = Number(process.env.DEVAIM_FAKE_CLAUDE_PROBE_DELAY_MS ?? 1500);
 const CLAUDE_MISSING = 'Claude Code is not installed. Install it, then run `claude auth login`.';
@@ -23,11 +24,12 @@ const GLOBAL_CONFIG_DIRECTORY =
   process.env.OPENCODE_CONFIG_DIR || path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), 'opencode');
 const PROVIDER_POLICIES = listProviderPolicies();
 const startedAt = Date.now();
-const loadedConfigs = new Map();
+const loadedFolders = new Map();
 let claudeConnectedAt = null;
 let claudeProblem;
 
-const SESSION_ROUTE = /^(GET|POST) \/api\/session\/([^/]+)(\/(?:model|move))?$/;
+const SESSION_ROUTE = /^(GET|POST|DELETE) \/api\/session\/([^/]+)(\/(?:model|move))?$/;
+const CREDENTIAL_ROUTE = /^DELETE \/api\/credential\/([^/]+)$/;
 const INTEGRATION_ROUTE = /^(GET|POST|DELETE) \/api\/integration\/([^/]+)(?:\/connect\/(key|oauth)(?:\/([^/]+)(\/complete)?)?)?$/;
 const POLLED_ROUTES = new Set(['GET /api/plugin', 'GET /api/model', `GET /api/integration/${CLAUDE_AGENT_ID}`]);
 const oauthAttempts = new Map();
@@ -36,7 +38,10 @@ let oauthAttemptSequence = 0;
 const ROUTES = {
   'GET /api/plugin': ({ location }) => ({ location, data: hasWaited(PLUGINS_DELAY_MS) ? PLUGINS : [] }),
   'GET /api/model': ({ location }) => ({ location, data: listVisibleModels() }),
+  'GET /api/location': ({ location }) => describeLocation(location.directory),
+  'GET /api/session': ({ query }) => listSessions(query),
   'POST /api/session': ({ body }) => createSession(body),
+  'GET /api/integration': ({ location }) => ({ location, data: hasWaited(PLUGINS_DELAY_MS) ? listIntegrations() : [] }),
   [`GET /api/integration/${CLAUDE_AGENT_ID}`]: ({ location }) =>
     hasWaited(PLUGINS_DELAY_MS) ? { location, data: describeClaudeAgentIntegration() } : integrationNotFound(CLAUDE_AGENT_ID),
   [`POST /api/integration/${CLAUDE_AGENT_ID}/connect/external`]: () => connectClaudeAgent(),
@@ -62,13 +67,8 @@ const server = http.createServer((request, response) => {
       response.writeHead(500, JSON_HEADERS).end(JSON.stringify(FAILURE));
       return;
     }
-    const sessionAnswer = answerSessionRoute(route, body);
     const answer =
-      route in ROUTES
-        ? ROUTES[route]({ location, body })
-        : sessionAnswer !== undefined
-          ? sessionAnswer
-          : answerIntegrationRoute(route, body, location);
+      route in ROUTES ? ROUTES[route]({ location, body, query: searchParams }) : answerRouteWithParameters(route, body, location);
     if (request.headers.authorization !== AUTHORIZATION) response.writeHead(401).end();
     else if (answer === undefined) response.writeHead(404).end();
     else if (answer === null) response.writeHead(204).end();
@@ -78,6 +78,14 @@ const server = http.createServer((request, response) => {
 });
 server.listen(0, '127.0.0.1', () => process.stdout.write(`${JSON.stringify({ url: `http://127.0.0.1:${server.address().port}` })}\n`));
 if (!process.env.DEVAIM_FAKE_OPENCODE_IGNORES_CLOSE) process.stdin.on('end', () => process.exit(0)).resume();
+
+function answerRouteWithParameters(route, body, location) {
+  for (const answerRoute of [answerSessionRoute, answerCredentialRoute, answerIntegrationRoute]) {
+    const answer = answerRoute(route, body, location);
+    if (answer !== undefined) return answer;
+  }
+  return undefined;
+}
 
 function listVisibleModels() {
   // OpenCode 2.5.1 lists no model until its plugins load them
@@ -153,25 +161,15 @@ function describeClaudeAgentIntegration() {
 
 function connectClaudeAgent() {
   if (!hasWaited(PLUGINS_DELAY_MS)) return integrationNotFound(CLAUDE_AGENT_ID);
-  const accountsPath = process.env.DEVAIM_FAKE_OPENCODE_ACCOUNTS;
-  const accounts = accountsPath && fs.existsSync(accountsPath) ? readJson(accountsPath) : [];
   const connection = { type: 'credential', id: `cred_claude_${Date.now()}`, label: 'Claude Agent', method: 'external' };
-  const others = accounts.filter((account) => account.id !== CLAUDE_AGENT_ID);
-  const existing = accounts.find((account) => account.id === CLAUDE_AGENT_ID)?.connections ?? [];
-  if (accountsPath)
-    fs.writeFileSync(
-      accountsPath,
-      JSON.stringify([...others, { id: CLAUDE_AGENT_ID, name: 'Claude Agent', connections: [...existing, connection] }]),
-    );
+  saveAccountConnection(CLAUDE_AGENT_ID, connection, 'Claude Agent');
   claudeConnectedAt = Date.now();
   claudeProblem = undefined;
   return null;
 }
 
 function findClaudeAgentConnections() {
-  const accountsPath = process.env.DEVAIM_FAKE_OPENCODE_ACCOUNTS;
-  if (!accountsPath || !fs.existsSync(accountsPath)) return [];
-  return readJson(accountsPath).find((account) => account.id === CLAUDE_AGENT_ID)?.connections ?? [];
+  return readAccounts().find((account) => account.id === CLAUDE_AGENT_ID)?.connections ?? [];
 }
 
 function hasProbedClaudeCode() {
@@ -205,47 +203,98 @@ function findSessionsPath() {
   return path.join(dataHome, 'opencode', 'fake-sessions.json');
 }
 
-function createSession(body) {
-  const directory = path.resolve(JSON.parse(body || '{}').location?.directory ?? process.cwd());
+function readSessions() {
   const sessionsPath = findSessionsPath();
-  const sessions = fs.existsSync(sessionsPath) ? readJson(sessionsPath) : [];
+  return fs.existsSync(sessionsPath) ? readJson(sessionsPath) : [];
+}
+
+// Gives what OpenCode 2.5.1 answers when it cannot write its database, or nothing once the sessions are saved
+function writeSessions(sessions) {
+  const sessionsPath = findSessionsPath();
+  try {
+    fs.mkdirSync(path.dirname(sessionsPath), { recursive: true });
+    fs.writeFileSync(sessionsPath, JSON.stringify(sessions));
+    return null;
+  } catch {
+    return new ErrorAnswer(500, SERVER_FAILURE);
+  }
+}
+
+function describeLocation(directory) {
+  if (!fs.existsSync(directory)) return locationNotFound(directory);
+  return { directory, project: { id: loadFolder(directory).projectId, directory, canonical: directory } };
+}
+
+// OpenCode 2.5.1 names the project of a folder after its Git origin or first commit, which its worktrees share
+function findProjectId(directory) {
+  const readGit = (...args) => spawnSync('git', args, { cwd: directory, encoding: 'utf8' }).stdout?.trim();
+  const origin = readGit('config', '--get', 'remote.origin.url');
+  return createHash('sha1')
+    .update(origin || readGit('rev-list', '--max-parents=0', 'HEAD') || directory)
+    .digest('hex');
+}
+
+// A session that a test wrote without a project belongs to every project
+function listSessions(query) {
+  const project = query.get('project');
+  const direction = query.get('order') === 'asc' ? 1 : -1;
+  const sessions = readSessions()
+    .filter((session) => !project || !session.projectID || session.projectID === project)
+    .filter((session) => query.get('parentID') !== 'null' || !session.parentID)
+    .sort((first, second) => direction * (first.time.updated - second.time.updated));
+  return { data: sessions.slice(0, Number(query.get('limit') ?? DEFAULT_SESSION_COUNT)), cursor: {} };
+}
+
+function createSession(body) {
+  const { location, parentID } = JSON.parse(body || '{}');
+  const sessions = readSessions();
+  const parent = sessions.find((session) => session.id === parentID);
+  const directory = path.resolve(parent?.location.directory ?? location?.directory ?? process.cwd());
   const now = Date.now();
   const id = `ses_fake_${now}_${sessions.length + 1}`;
   const session = {
     id,
-    projectID: createHash('sha1').update(directory).digest('hex'),
+    ...(parentID && { parentID }),
+    projectID: findProjectId(directory),
     cost: 0,
     tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
     time: { created: now, updated: now },
     location: { directory },
   };
-  fs.mkdirSync(path.dirname(sessionsPath), { recursive: true });
-  fs.writeFileSync(sessionsPath, JSON.stringify([...sessions, session]));
-  return { data: session };
+  return writeSessions([...sessions, session]) ?? { data: session };
 }
 
 function answerSessionRoute(route, body) {
   const [, method, rawSessionId, subPath] = route.match(SESSION_ROUTE) ?? [];
   const isRead = method === 'GET' && !subPath;
+  const isRemoval = method === 'DELETE' && !subPath;
   const isChange = method === 'POST' && Boolean(subPath);
-  if (!rawSessionId || !(isRead || isChange)) return undefined;
+  if (!rawSessionId || !(isRead || isRemoval || isChange)) return undefined;
   const sessionId = decodeURIComponent(rawSessionId);
-  const sessionsPath = findSessionsPath();
-  const sessions = fs.existsSync(sessionsPath) ? readJson(sessionsPath) : [];
+  const sessions = readSessions();
   const session = sessions.find((candidate) => candidate.id === sessionId);
   if (!session) return sessionNotFound(sessionId);
   if (isRead) return { data: session };
+  if (isRemoval) return writeSessions(removeSession(sessions, sessionId));
   if (subPath === '/model') {
     // OpenCode 2.5.1 keeps the variant it gets, even an unknown one, and saves "default" when it gets none
     const { model } = JSON.parse(body);
     session.model = { ...model, variant: model.variant ?? 'default' };
+    session.time = { ...session.time, updated: Date.now() };
   } else {
     const { directory } = JSON.parse(body);
     session.location = { directory };
-    listConfigDocuments(directory);
+    session.projectID = findProjectId(directory);
+    loadFolder(directory);
   }
-  fs.writeFileSync(sessionsPath, JSON.stringify(sessions));
-  return null;
+  return writeSessions(sessions);
+}
+
+// OpenCode 2.5.1 deletes the sessions of its sub-agents too, and those of theirs
+function removeSession(sessions, sessionId) {
+  const others = sessions.filter(({ id }) => id !== sessionId);
+  const children = others.filter(({ parentID }) => parentID === sessionId);
+  return children.reduce((left, child) => removeSession(left, child.id), others);
 }
 
 function answerIntegrationRoute(route, body, location) {
@@ -290,6 +339,13 @@ function answerIntegrationRoute(route, body, location) {
   return undefined;
 }
 
+// OpenCode 2.5.1 lists every provider it knows, signed in or not, and the MCP servers that it loaded and that sign in
+function listIntegrations() {
+  const otherIds = readAccounts().map(({ id }) => id);
+  const providerIds = new Set(['openai', 'github-copilot', ...otherIds.filter((id) => id !== CLAUDE_AGENT_ID)]);
+  return [describeClaudeAgentIntegration(), ...[...providerIds].map(describeIntegration)];
+}
+
 // What OpenCode 2.5.1 answers for a provider it does not know
 function answerUnknownIntegration(providerId, method, connectKind, rawAttemptId) {
   if (method === 'POST' && connectKind === 'oauth' && !rawAttemptId) return new ErrorAnswer(500, SERVER_FAILURE);
@@ -298,9 +354,8 @@ function answerUnknownIntegration(providerId, method, connectKind, rawAttemptId)
 }
 
 function describeIntegration(providerId) {
-  const accountsPath = process.env.DEVAIM_FAKE_OPENCODE_ACCOUNTS;
-  const accounts = accountsPath && fs.existsSync(accountsPath) ? readJson(accountsPath) : [];
-  const connections = accounts.find((account) => account.id === providerId)?.connections ?? [];
+  const account = readAccounts().find(({ id }) => id === providerId);
+  const connections = account?.connections ?? [];
   if (providerId === 'openai') {
     return {
       id: 'openai',
@@ -348,7 +403,8 @@ function describeIntegration(providerId) {
   }
   return {
     id: providerId,
-    name: providerId,
+    name: account?.name ?? providerId,
+    ...(providerId.startsWith('mcp_') && { metadata: { source: 'mcp' } }),
     methods: [
       { id: 'oauth', type: 'oauth', label: `Sign in with ${providerId}` },
       { type: 'key', label: 'API key' },
@@ -399,30 +455,54 @@ function completeOAuthAttempt(attempt) {
   });
 }
 
-function saveAccountConnection(providerId, connection) {
-  const accountsPath = process.env.DEVAIM_FAKE_OPENCODE_ACCOUNTS;
-  if (!accountsPath) return;
-  const accounts = fs.existsSync(accountsPath) ? readJson(accountsPath) : [];
+function saveAccountConnection(providerId, connection, name = providerId) {
+  const accounts = readAccounts();
   const others = accounts.filter((account) => account.id !== providerId);
   const existing = accounts.find((account) => account.id === providerId);
   const nextConnections = [...(existing?.connections ?? []), connection];
-  fs.writeFileSync(
-    accountsPath,
-    JSON.stringify([...others, { id: providerId, name: existing?.name ?? providerId, connections: nextConnections }]),
-  );
+  writeAccounts([...others, { id: providerId, name: existing?.name ?? name, connections: nextConnections }]);
 }
 
-// OpenCode 2.5.1 keeps the config of a folder. It sees an edit late, or never for a symlink, a secret file or a folder made
-// again. The fake one never sees it, until it forgets the folder.
+// OpenCode 2.5.1 answers the same for a credential that is gone
+function answerCredentialRoute(route) {
+  const [, rawCredentialId] = route.match(CREDENTIAL_ROUTE) ?? [];
+  if (!rawCredentialId) return undefined;
+  const credentialId = decodeURIComponent(rawCredentialId);
+  const accounts = readAccounts().map((account) => ({
+    ...account,
+    connections: account.connections.filter((connection) => connection.id !== credentialId),
+  }));
+  writeAccounts(accounts.filter((account) => account.connections.length > 0));
+  return null;
+}
+
+function readAccounts() {
+  const accountsPath = process.env.DEVAIM_FAKE_OPENCODE_ACCOUNTS;
+  return accountsPath && fs.existsSync(accountsPath) ? readJson(accountsPath) : [];
+}
+
+function writeAccounts(accounts) {
+  if (process.env.DEVAIM_FAKE_OPENCODE_ACCOUNTS) fs.writeFileSync(process.env.DEVAIM_FAKE_OPENCODE_ACCOUNTS, JSON.stringify(accounts));
+}
+
 function listConfigDocuments(directory) {
-  if (!fs.existsSync(directory)) return locationNotFound(directory);
-  if (!loadedConfigs.has(directory)) loadedConfigs.set(directory, readConfigDocuments([GLOBAL_CONFIG_DIRECTORY, directory]));
-  return loadedConfigs.get(directory);
+  return fs.existsSync(directory) ? loadFolder(directory).documents : locationNotFound(directory);
+}
+
+// OpenCode 2.5.1 keeps the config and the project of a folder. It sees an edit of the config late, or never for a symlink,
+// a secret file or a folder made again, and never a change of the project. The fake one sees none, until it forgets the folder.
+function loadFolder(directory) {
+  const folder = loadedFolders.get(directory) ?? {
+    projectId: findProjectId(directory),
+    documents: readConfigDocuments([GLOBAL_CONFIG_DIRECTORY, directory]),
+  };
+  loadedFolders.set(directory, folder);
+  return folder;
 }
 
 // OpenCode 2.5.1 keeps the sign-ins that wait for the browser with the folder of their request, here always its own one
 function forgetFolder(directory) {
-  loadedConfigs.delete(directory);
+  loadedFolders.delete(directory);
   if (directory === process.cwd()) oauthAttempts.clear();
   return null;
 }

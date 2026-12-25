@@ -18,7 +18,7 @@ import {
   recordOpencodeExchanges,
   startOpencodeServer,
 } from '#test-support/opencode-api-spec.ts';
-import { createTemporaryDirectory } from '#test-support/temporary.ts';
+import { createTemporaryDirectory, runGit } from '#test-support/temporary.ts';
 import { type OpencodeServerApi, waitForPlugins } from './opencode-server.ts';
 
 // The fake OpenCode loads its plugins 300 ms after it starts, and lists all its models after 700 ms.
@@ -85,13 +85,41 @@ const SCENARIOS: Record<ApiCall, Scenario> = {
     run: async (api, project) => {
       const location = { directory: project };
       const listServers = async () => Object.keys(parseMcpServers(await api.config.get({ location }))).sort();
-      const before = await listServers();
+      const readProjectId = async () => (await api.location.get({ location })).project.id;
+      const [before, oldId] = [await listServers(), await readProjectId()];
       fs.rmSync(path.join(project, 'opencode.json'));
-      const kept = await listServers();
+      runGit(project, 'init', '-q');
+      runGit(project, 'remote', 'add', 'origin', 'https://github.com/acme/demo.git');
+      const [kept, keptId] = [await listServers(), await readProjectId()];
       await api.debug.location.evict({ location });
-      return { before, kept, after: await listServers() };
+      return { before, kept, after: await listServers(), isIdKept: keptId === oldId, isIdNewAfter: (await readProjectId()) !== oldId };
     },
-    saw: { before: ['docs', 'linear', 'sentry'], kept: ['docs', 'linear', 'sentry'], after: ['linear', 'sentry'] },
+    saw: {
+      before: ['docs', 'linear', 'sentry'],
+      kept: ['docs', 'linear', 'sentry'],
+      after: ['linear', 'sentry'],
+      isIdKept: true,
+      isIdNewAfter: true,
+    },
+  },
+  'location.get': {
+    run: async (api, project) => {
+      const found = await api.location.get({ location: { directory: project } });
+      const missing = await readFailure(api.location.get({ location: { directory: path.join(project, 'missing') } }));
+      return { isProject: found.directory === project, missing };
+    },
+    saw: { isProject: true, missing: 'LocationNotFoundError' },
+  },
+  'session.list': {
+    run: async (api, project) => {
+      const location = { directory: project };
+      const { project: ofProject } = await api.location.get({ location });
+      const { id, projectID } = await api.session.create({ location });
+      await api.session.create({ location: { directory: createTemporaryDirectory() } });
+      const { data: sessions } = await api.session.list({ project: ofProject.id, parentID: null, order: 'desc', limit: 20 });
+      return { isInProject: projectID === ofProject.id, isListed: sessions.map((session) => session.id).join() === id };
+    },
+    saw: { isInProject: true, isListed: true },
   },
   'session.create': {
     run: async (api, project) => {
@@ -130,6 +158,41 @@ const SCENARIOS: Record<ApiCall, Scenario> = {
       return { isMoved: moved.location.directory === directory, missing };
     },
     saw: { isMoved: true, missing: 'SessionNotFoundError' },
+  },
+  'session.remove': {
+    run: async (api) => {
+      const { id } = await api.session.create();
+      await api.session.remove({ sessionID: id });
+      return {
+        removed: await readFailure(api.session.get({ sessionID: id })),
+        again: await readFailure(api.session.remove({ sessionID: id })),
+      };
+    },
+    saw: { removed: 'SessionNotFoundError', again: 'SessionNotFoundError' },
+  },
+  'credential.remove': {
+    run: async (api) => {
+      await waitForPlugins(api);
+      await api.credential.remove({ credentialID: 'cred_chatgpt' });
+      return {
+        openai: await listConnections(api, 'openai'),
+        again: await readFailure(api.credential.remove({ credentialID: 'cred_chatgpt' })),
+      };
+    },
+    saw: { openai: [], again: null },
+  },
+  'integration.list': {
+    run: async (api) => {
+      const early = await api.integration.list();
+      await waitForPlugins(api);
+      const { data: integrations } = await api.integration.list();
+      return {
+        early: early.data.length,
+        signedIn: integrations.flatMap(({ id, connections }) => (connections.length > 0 ? [id] : [])).sort(),
+        signedOut: integrations.flatMap(({ id, connections }) => (connections.length > 0 ? [] : [id])).sort(),
+      };
+    },
+    saw: { early: 0, signedIn: ['claude-agent', 'google', 'mcp_1647c9ab3d8d3ad3', 'openai'], signedOut: ['github-copilot'] },
   },
   'integration.get': {
     run: async (api) => {
@@ -464,6 +527,11 @@ async function startFakeOpencode(env: Record<string, string> = {}): Promise<{
         id: 'claude-agent',
         name: 'Claude Agent',
         connections: [{ type: 'credential', id: 'cred_claude', label: 'Claude Agent', method: 'external' }],
+      },
+      {
+        id: 'mcp_1647c9ab3d8d3ad3',
+        name: 'datadog-eu',
+        connections: [{ type: 'credential', id: 'cred_datadog', label: 'datadog-eu', method: 'oauth' }],
       },
     ]),
   );
