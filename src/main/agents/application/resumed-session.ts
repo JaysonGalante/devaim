@@ -1,7 +1,7 @@
 import type { SettingsStore } from '#main/settings/application/ports.ts';
 import type { ModelInfo, Project } from '#shared/contract';
 import { buildResumedSessionModel } from '../domain/session-model.ts';
-import { fetchModelCatalog } from './agent-services.ts';
+import { fetchModelCatalog } from './model-catalog.ts';
 import type { ClaudeCodeGateway, LocalModelGateway, OpencodeGateway } from './ports.ts';
 
 const SESSION_MODEL_TIMEOUT_MS = 10_000;

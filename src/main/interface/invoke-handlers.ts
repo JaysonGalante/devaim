@@ -7,7 +7,6 @@ import {
   deleteSession,
   fetchLocalModelStatus,
   listMcpServers,
-  listModels,
   listSessionHistory,
   pullLocalModel,
 } from '#main/agents/application/agent-services.ts';
@@ -16,6 +15,7 @@ import {
   disconnectClaudeSubscription,
   fetchClaudeSubscription,
 } from '#main/agents/application/claude-subscription.ts';
+import { listModels } from '#main/agents/application/model-catalog.ts';
 import {
   fetchVertexStatus,
   listModelProviders,

@@ -2,7 +2,7 @@ import type { SettingsStore } from '#main/settings/application/ports.ts';
 import type { ModelProviderList, ProviderOAuthAttempt, ProviderOAuthStatus, ProviderSignInMethod } from '#shared/contract';
 import { UserFacingError } from '#shared/errors.ts';
 import { validateFormAnswers } from '../domain/provider-sign-in.ts';
-import { invalidateModelCatalog } from './agent-services.ts';
+import { invalidateModelCatalog } from './model-catalog.ts';
 import type { GoogleCloudGateway, OpencodeGateway, ProviderOAuthSession } from './ports.ts';
 import { listModelProviders } from './provider-accounts.ts';
 

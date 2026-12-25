@@ -8,7 +8,7 @@ import { buildOpencodeArgs } from '../domain/opencode-command.ts';
 import { buildReview, buildReviewPrompt } from '../domain/reviews.ts';
 import { buildSessionModel } from '../domain/session-model.ts';
 import { type AgentConfigDependencies, buildProjectConfigContent } from './agent-config.ts';
-import { fetchModelCatalogForCheck, findTurnedOffSwitchNow } from './agent-services.ts';
+import { fetchModelCatalogForCheck, findTurnedOffSwitchNow } from './model-catalog.ts';
 import { alignResumedSessionModel } from './resumed-session.ts';
 
 export interface TerminalLaunch {

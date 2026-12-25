@@ -9,7 +9,7 @@ import {
   describeConnectProblem,
 } from '../domain/claude-subscription.ts';
 import { listCredentialIds } from '../domain/model-providers.ts';
-import { invalidateModelCatalog } from './agent-services.ts';
+import { invalidateModelCatalog } from './model-catalog.ts';
 import type { ClaudeCodeGateway, OpencodeGateway } from './ports.ts';
 
 export interface ClaudeConnectionState {

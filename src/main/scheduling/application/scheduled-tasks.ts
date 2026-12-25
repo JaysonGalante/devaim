@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { type AgentConfigDependencies, buildSharedConfigContent } from '#main/agents/application/agent-config.ts';
-import { fetchModelCatalogForCheck, findTurnedOffSwitchNow } from '#main/agents/application/agent-services.ts';
+import { fetchModelCatalogForCheck, findTurnedOffSwitchNow } from '#main/agents/application/model-catalog.ts';
 import { findModelInfo, isVariantOffered } from '#main/agents/domain/model-catalog.ts';
 import type { ModelInfo } from '#shared/contract';
 import { type NotificationDependencies, createNotification, notifyUser } from '#main/notifications/application/notify-user.ts';

@@ -1,7 +1,7 @@
 import type { SettingsStore } from '#main/settings/application/ports.ts';
 import type { ModelInfo, Settings } from '#shared/contract';
 import { isVariantOffered } from '../domain/model-catalog.ts';
-import { fetchModelCatalog } from './agent-services.ts';
+import { fetchModelCatalog } from './model-catalog.ts';
 import type { ClaudeCodeGateway, LocalModelGateway, OpencodeGateway } from './ports.ts';
 
 interface VariantOwner {
