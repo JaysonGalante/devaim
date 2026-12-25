@@ -33,7 +33,11 @@
 }
 
 .markdown-body a {
-  color: var(--accent-hover);
+  color: var(--link);
+}
+
+.markdown-body a:hover {
+  color: var(--link-hover);
 }
 
 .markdown-body code {

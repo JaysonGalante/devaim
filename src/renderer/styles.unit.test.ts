@@ -20,8 +20,9 @@ const NON_TEXT_CONTRAST = 3;
 const TRANSPARENT: Color = { label: 'transparent', resolve: () => [0, 0, 0, 0] };
 const SURFACES = tokens('--bg', '--bg-sidebar', '--bg-elevated', '--bg-hover', '--bg-input', '--bg-sunken');
 const SELECTED_ROWS = tokens('--bg', '--bg-sidebar', '--bg-elevated').map((surface) => over(token('--accent-soft'), surface));
-const PILL_SURFACES = [token('--bg'), token('--bg-elevated'), over(token('--accent-soft'), token('--bg-elevated'))];
-const TONES = ['--success', '--warning', '--danger', '--accent-hover', '--type-bug', '--type-dri', '--type-feature', '--type-free'];
+const PILL_SURFACES = [token('--bg'), token('--bg-elevated'), ...SELECTED_ROWS];
+const INFO_BANNERS = tokens('--bg', '--bg-elevated').map((surface) => over(tint('--link', 14), surface));
+const TONES = ['--success', '--warning', '--danger', '--link', '--type-bug', '--type-dri', '--type-feature', '--type-free'];
 const TYPE_COLORS = ['--type-bug', '--type-dri', '--type-feature', '--type-free'];
 const TERMINAL_COLORS = ['red', 'green', 'yellow', 'blue', 'magenta', 'cyan'].flatMap((color) => [
   `--terminal-${color}`,
@@ -29,7 +30,11 @@ const TERMINAL_COLORS = ['red', 'green', 'yellow', 'blue', 'magenta', 'cyan'].fl
 ]);
 
 const CONTRAST_RULES: Array<{ foregrounds: Color[]; backgrounds: Color[]; minimum: number; palettes?: PaletteName[] }> = [
-  { foregrounds: tokens('--text', '--text-muted', '--accent-hover'), backgrounds: [...SURFACES, ...SELECTED_ROWS], minimum: TEXT_CONTRAST },
+  {
+    foregrounds: tokens('--text', '--text-muted', '--accent-hover', '--link', '--link-hover'),
+    backgrounds: [...SURFACES, ...SELECTED_ROWS],
+    minimum: TEXT_CONTRAST,
+  },
   {
     foregrounds: tokens('--danger', '--success', '--warning'),
     backgrounds: [...tokens('--bg', '--bg-elevated', '--bg-hover', '--bg-input'), over(token('--accent-soft'), token('--bg'))],
@@ -56,12 +61,17 @@ const CONTRAST_RULES: Array<{ foregrounds: Color[]; backgrounds: Color[]; minimu
     minimum: TEXT_CONTRAST,
   },
   {
+    foregrounds: tokens('--text', '--link', '--link-hover'),
+    backgrounds: INFO_BANNERS,
+    minimum: TEXT_CONTRAST,
+  },
+  {
     foregrounds: tokens('--text', '--text-muted'),
     backgrounds: TYPE_COLORS.map((type) => mix(token(type), 12, token('--bg'))),
     minimum: TEXT_CONTRAST,
   },
   { foregrounds: tokens('--bg'), backgrounds: tokens('--danger'), minimum: TEXT_CONTRAST },
-  { foregrounds: tokens('--on-accent'), backgrounds: tokens('--accent-strong', '--accent-strong-hover'), minimum: TEXT_CONTRAST },
+  { foregrounds: tokens('--on-accent'), backgrounds: tokens('--accent', '--accent-hover'), minimum: TEXT_CONTRAST },
   { foregrounds: tokens(...TERMINAL_COLORS), backgrounds: tokens('--bg'), minimum: TEXT_CONTRAST },
   { foregrounds: tokens('--text'), backgrounds: [over(token('--terminal-selection'), token('--bg'))], minimum: TEXT_CONTRAST },
   { foregrounds: tokens('--bg'), backgrounds: tokens('--text'), minimum: TEXT_CONTRAST },
@@ -72,11 +82,15 @@ const CONTRAST_RULES: Array<{ foregrounds: Color[]; backgrounds: Color[]; minimu
     palettes: ['dark'],
   },
   { foregrounds: tokens('--terminal-black', '--terminal-white'), backgrounds: tokens('--bg'), minimum: TEXT_CONTRAST, palettes: ['light'] },
-  { foregrounds: tokens('--accent'), backgrounds: SURFACES, minimum: NON_TEXT_CONTRAST },
+  { foregrounds: tokens('--accent'), backgrounds: [...SURFACES, ...SELECTED_ROWS, ...INFO_BANNERS], minimum: NON_TEXT_CONTRAST },
   { foregrounds: tokens('--focus-ring-color'), backgrounds: [...SURFACES, ...SELECTED_ROWS], minimum: NON_TEXT_CONTRAST },
   { foregrounds: tokens('--border-input'), backgrounds: tokens('--bg', '--bg-elevated'), minimum: NON_TEXT_CONTRAST },
-  { foregrounds: tokens(...TYPE_COLORS), backgrounds: tokens('--bg', '--bg-sidebar', '--bg-elevated'), minimum: NON_TEXT_CONTRAST },
-  { foregrounds: tokens('--switch-knob'), backgrounds: tokens('--switch-track', '--accent'), minimum: NON_TEXT_CONTRAST },
+  {
+    foregrounds: tokens(...TYPE_COLORS),
+    backgrounds: [...tokens('--bg', '--bg-sidebar', '--bg-elevated'), ...SELECTED_ROWS],
+    minimum: NON_TEXT_CONTRAST,
+  },
+  { foregrounds: tokens('--switch-knob'), backgrounds: tokens('--switch-track'), minimum: NON_TEXT_CONTRAST },
 ];
 
 const THEMES_FILE = 'src/renderer/shared/ui/themes.scss';
@@ -98,6 +112,26 @@ const SCALED_PROPERTIES = [
   { property: /^font-family$/, rawValue: RAW_FONT_FAMILY },
   { property: /^(?:transition|animation)(?:-duration|-delay)?$/, rawValue: RAW_DURATION },
 ];
+// Every use of the sky blue: a link, information or the focus (docs/window/design-system.md).
+const SKY_BLUE = /var\(--(?:link(?:-hover)?|focus-ring-color)\)/;
+const SKY_BLUE_USES = [
+  '.banner { background: color-mix(in srgb, var(--link) 14%, transparent) }',
+  '.dark { --focus-ring-color: var(--link) }',
+  '.doc-editor-root .milkdown .ProseMirror a { color: var(--link) }',
+  '.doc-editor-root .milkdown .ProseMirror a:hover { color: var(--link-hover) }',
+  '.doc-editor-root .milkdown :is(button, input):focus-visible { outline: var(--focus-ring-width) solid var(--focus-ring-color) }',
+  '.link-button { color: var(--link) }',
+  '.link-button:hover { color: var(--link-hover) }',
+  '.markdown-body a { color: var(--link) }',
+  '.markdown-body a:hover { color: var(--link-hover) }',
+  '.mockup-stage:focus-visible, .mockup-canvas:focus-visible { outline: 2px solid var(--focus-ring-color) }',
+  '.tone-accent { --tone: var(--link) }',
+  '.type-option:has(.type-option-input:focus-visible) { outline: 2px solid var(--focus-ring-color) }',
+  ':focus-visible { outline: var(--focus-ring-width) solid var(--focus-ring-color) }',
+  ':root { --focus-ring-color: var(--link) }',
+  ':root:not(.dark) { --focus-ring-color: var(--link) }',
+];
+const GREEN = /var\(--accent(?:-hover)?\)/;
 const TARGET_SIZE_TOKEN = /^--(?:target-size|control-height|icon-button-size)/;
 const MINIMUM_TARGET_SIZE = 24;
 
@@ -146,6 +180,48 @@ describe('the stylesheets of the window', () => {
     expect(Object.fromEntries(counts)).toEqual(Object.fromEntries(LEGACY_RAW_SIZE_COUNTS));
   });
 
+  it('keep the sky blue for the links, the information and the focus', () => {
+    expect(listRules(({ value }) => SKY_BLUE.test(value))).toEqual(SKY_BLUE_USES);
+  });
+
+  it('write a text in green only where it can be clicked', () => {
+    const greenTexts = listRules(({ property, value }) => property === 'color' && GREEN.test(value));
+
+    expect(greenTexts).toEqual(['.folder-row.contains-selection .folder-name { color: var(--accent-hover) }']);
+  });
+
+  it('underline a link inside a sentence, which its color alone does not tell from the words around it', () => {
+    expect(listRules(({ property }) => property.startsWith('text-decoration'))).toEqual([
+      '.link-button:hover { text-decoration: underline }',
+      'p .link-button { text-decoration: underline }',
+    ]);
+  });
+
+  it('tell the folded folder that holds the open project by its weight too, not by its color alone', () => {
+    const weights = listRules(
+      ({ selector, property }) => selector.endsWith('.contains-selection .folder-name') && property === 'font-weight',
+    );
+
+    expect(weights).toEqual(['.folder-row.contains-selection .folder-name { font-weight: var(--font-weight-bold) }']);
+  });
+
+  it('draw the knob of a switch that is on like a label on the accent, as white does not show on the dark theme green', () => {
+    const knob = DECLARATIONS.filter(({ selector, property }) => selector === '.switch:checked::after' && property === 'background');
+
+    expect(knob.map(({ value }) => value)).toEqual(['var(--on-accent)']);
+  });
+
+  it('draw no outline in another color than the focus, and hide none, but for a drop target and the stage, which rings itself', () => {
+    const otherOutlines = listRules(
+      ({ property, value }) => /^outline(?:-color)?$/.test(property) && !value.includes('var(--focus-ring-color)'),
+    );
+
+    expect(otherOutlines).toEqual([
+      '.mockup-stage { outline: none }',
+      '.tree-row.is-drop-target, .project-list.is-drop-target { outline: 2px dashed var(--accent) }',
+    ]);
+  });
+
   it('use only the custom properties that a stylesheet or the window code sets', () => {
     const known = new Set([...DECLARATIONS.map(({ property }) => property), ...listInlineCustomProperties()]);
 
@@ -183,6 +259,14 @@ function neutralizeTokensAndStrings(value: string): string {
     .replace(/'[^']*'|"[^"]*"|url\([^)]*\)/g, ' quoted ')
     .replace(/var\(\s*--[\w-]+\s*\)/g, '')
     .replace(/var\(\s*--[\w-]+\s*,/g, '(');
+}
+
+// The rules that a stylesheet of the window writes, once each: several entries load the same partial.
+function listRules(isListed: (declaration: StylesheetDeclaration) => boolean): string[] {
+  const rules = DECLARATIONS.filter(isListed).map(({ selector, property, value }) => {
+    return `${selector.replace(/\s+/g, ' ')} { ${property}: ${value} }`;
+  });
+  return [...new Set(rules)].sort();
 }
 
 function describeDeclaration({ file, line, property, value }: StylesheetDeclaration): string {

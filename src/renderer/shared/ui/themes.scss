@@ -1,5 +1,7 @@
 // The colors of the window, for each theme: the only place where raw colors are written.
 // Dark is the default palette; the light palette overrides it when the system or Settings asks for light.
+// accent is the brand green, for what the user acts on or has chosen; link is for the links, the information and the focus
+// (docs/window/design-system.md).
 // Every pairing that carries text or a control is checked against WCAG 2.2 AA in styles.unit.test.ts.
 @use 'sass:map';
 
@@ -20,12 +22,12 @@ $dark: (
   'text': #dfe1e5,
   'text-muted': #9da1a9,
   'text-strong': #fff,
-  'accent': #4b8bf5,
-  'accent-hover': #6da2f8,
-  'accent-soft': rgba(75, 139, 245, 0.16),
-  'accent-strong': #0d63f2,
-  'accent-strong-hover': #0b57d5,
-  'on-accent': #fff,
+  'accent': #4ac994,
+  'accent-hover': #6dd6aa,
+  'accent-soft': rgba(74, 201, 148, 0.11),
+  'on-accent': #18191d,
+  'link': #4fb9fc,
+  'link-hover': #88cefe,
   'success': #5fb865,
   'warning': #e0b040,
   'danger': #ef7169,
@@ -54,7 +56,7 @@ $dark: (
   'terminal-bright-magenta': #d3a8ff,
   'terminal-bright-cyan': #73ddd5,
   'terminal-bright-white': #fff,
-  'focus-ring-color': var(--accent),
+  'focus-ring-color': var(--link),
 );
 
 $light: (
@@ -74,9 +76,12 @@ $light: (
   'text': #1f2328,
   'text-muted': #555c66,
   'text-strong': #000,
-  'accent': #0d63f2,
-  'accent-hover': #0a55d0,
-  'accent-soft': rgba(13, 99, 242, 0.12),
+  'accent': #137a4f,
+  'accent-hover': #0e6a43,
+  'accent-soft': rgba(19, 122, 79, 0.12),
+  'on-accent': #fff,
+  'link': #015f8e,
+  'link-hover': #014e75,
   'success': #176f30,
   'warning': #8a5a00,
   'danger': #c0222b,

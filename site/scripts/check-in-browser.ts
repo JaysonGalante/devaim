@@ -535,7 +535,7 @@ async function checkExplorer(page: Page): Promise<void> {
   // The color of the accent token, as the browser computes it, against the background of the primary button.
   const { background, accent } = await primary.evaluate((button) => {
     const probe = document.body.appendChild(document.createElement('span'));
-    probe.style.color = 'var(--accent-strong)';
+    probe.style.color = 'var(--accent)';
     const color = getComputedStyle(probe).color;
     probe.remove();
     return { background: getComputedStyle(button).backgroundColor, accent: color };

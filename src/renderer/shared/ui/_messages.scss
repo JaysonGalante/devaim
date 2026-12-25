@@ -29,7 +29,7 @@
   gap: var(--space-2-5);
   padding: var(--space-2) var(--space-4);
   border-bottom: 1px solid var(--border);
-  background: var(--accent-soft);
+  background: color-mix(in srgb, var(--link) 14%, transparent);
 }
 
 .banner-danger {

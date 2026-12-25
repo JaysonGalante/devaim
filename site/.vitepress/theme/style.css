@@ -1,4 +1,4 @@
-/* devaim's colors on VitePress. The green is the brand of the logo, which #180 adds to the app as --brand.
+/* devaim's colors on VitePress. The green is the brand of the logo, the --accent of the app.
    It is #137a4f on light backgrounds (5.3:1 on white), and #4ac994 on dark ones (7.9:1 on the app's #1e1f22).
    Text in the light theme takes a darker green, #0e6a43: it stays over 4.5:1 on the grey of inline code in tables.
    The dark theme takes the surfaces of the app, from src/renderer/shared/ui/themes.scss. */
