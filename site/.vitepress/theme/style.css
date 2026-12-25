@@ -1,8 +1,14 @@
 /* devaim's colors on VitePress. The green is the brand of the logo, the --accent of the app.
    It is #137a4f on light backgrounds (5.3:1 on white), and #4ac994 on dark ones (7.9:1 on the app's #1e1f22).
    Text in the light theme takes a darker green, #0e6a43: it stays over 4.5:1 on the grey of inline code in tables.
+   Links and the focus take the sky blue of the app, its --link. What else VitePress draws in its brand color stays green,
+   such as the buttons and the open page in the menus.
    The dark theme takes the surfaces of the app, from src/renderer/shared/ui/themes.scss. */
 :root {
+  --devaim-link: #015f8e;
+  --devaim-link-hover: #014e75;
+  --vp-code-link-color: var(--devaim-link);
+  --vp-code-link-hover-color: var(--devaim-link-hover);
   --vp-c-brand-1: #0e6a43;
   --vp-c-brand-2: #0b5737;
   --vp-c-brand-3: #137a4f;
@@ -16,6 +22,8 @@
 }
 
 .dark {
+  --devaim-link: #4fb9fc;
+  --devaim-link-hover: #88cefe;
   --vp-c-bg: #1e1f22;
   --vp-c-bg-alt: #18191b;
   --vp-c-bg-elv: #26282c;
@@ -35,9 +43,38 @@
   --vp-home-hero-name-color: #4ac994;
 }
 
-:focus-visible {
-  outline: 2px solid var(--vp-c-brand-1);
+/* :root wins over VitePress, which hides the focus of the fields and gives the buttons the ring of the browser. */
+:root :focus-visible {
+  outline: 2px solid var(--devaim-link);
   outline-offset: 2px;
+}
+
+/* The search field shows its focus on the bar around it. A heading takes the focus when a link opens its section: it is no
+   control, so it shows none. */
+:root .VPLocalSearchBox .search-input:focus-visible,
+.vp-doc :is(h1, h2, h3, h4, h5, h6):focus-visible {
+  outline: none;
+}
+
+/* What is around these cuts a ring drawn outside them. */
+.vp-doc [class*='language-'] > pre:focus-visible,
+.VPLocalNavOutlineDropdown .top-link:focus-visible,
+.VPNavScreenTranslations .title:focus-visible {
+  outline-offset: -2px;
+}
+
+:root .VPLocalSearchBox .search-bar:focus-within {
+  border-color: var(--devaim-link);
+}
+
+/* VitePress has one brand color for the links, the menus and the buttons. In these parts, the docs show it on links only. */
+.vp-doc,
+.VPDocFooter,
+.VPFeature,
+.VPLocalNavOutlineDropdown .top-link,
+.VPSkipLink {
+  --vp-c-brand-1: var(--devaim-link);
+  --vp-c-brand-2: var(--devaim-link-hover);
 }
 
 /* From 768 px, the nav bar replaces the menu button. Just above, the French nav needs narrower links to fit. */
@@ -325,6 +362,10 @@
   gap: 6px;
   align-items: center;
   min-height: 24px;
+}
+
+.coming-soon__filters input {
+  accent-color: var(--vp-c-brand-3);
 }
 
 .coming-soon__label-filter {

@@ -34,4 +34,13 @@ const src = `${SITE_BASE}explorer/`;
   margin: 8px 0 0;
   font-size: 14px;
 }
+
+.design-system-explorer__fallback a {
+  color: var(--devaim-link);
+  text-decoration: underline;
+}
+
+.design-system-explorer__fallback a:hover {
+  color: var(--devaim-link-hover);
+}
 </style>

@@ -297,15 +297,146 @@ async function checkNavWidth(page: Page): Promise<void> {
   check('no page scrolls sideways from 768 to 960 px', wide.length === 0, wide.slice(0, 3).join('; '));
 }
 
+async function openInTheme(page: Page, path: string, theme: 'light' | 'dark'): Promise<void> {
+  await page.goto(BASE + path, { waitUntil: 'networkidle' });
+  await page.evaluate((value) => {
+    localStorage.setItem('vitepress-theme-appearance', value);
+  }, theme);
+  await page.reload({ waitUntil: 'networkidle' });
+}
+
+async function forgetTheme(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    localStorage.removeItem('vitepress-theme-appearance');
+  });
+}
+
+const COLORS = {
+  light: { link: 'rgb(1, 95, 142)', linkHover: 'rgb(1, 78, 117)', openPage: 'rgb(14, 106, 67)', button: 'rgb(19, 122, 79)' },
+  dark: { link: 'rgb(79, 185, 252)', linkHover: 'rgb(136, 206, 254)', openPage: 'rgb(74, 201, 148)', button: 'rgb(74, 201, 148)' },
+};
+const PAGE_LINK = '.vp-doc p a, .vp-doc li a';
+const EXPLORER_LINK = '.design-system-explorer__fallback a';
+const TOP_LINK = '.VPLocalNavOutlineDropdown .top-link';
+
+type StyleName =
+  | 'accentColor'
+  | 'color'
+  | 'backgroundColor'
+  | 'borderTopColor'
+  | 'outline'
+  | 'outlineOffset'
+  | 'outlineStyle'
+  | 'textDecorationLine';
+
+function readStyle(page: Page, selector: string, property: StyleName): Promise<string> {
+  return page
+    .locator(selector)
+    .first()
+    .evaluate((element, name) => getComputedStyle(element)[name], property);
+}
+
+function checkAll(name: string, expected: string, actual: string[]): void {
+  check(
+    name,
+    actual.every((value) => value === expected),
+    actual.join(' / '),
+  );
+}
+
+// Links take the sky blue of the app. The buttons, the choices, and the open page in the menus, take its green.
+async function checkColors(page: Page): Promise<void> {
+  for (const theme of ['light', 'dark'] as const) {
+    const { link, linkHover, openPage, button } = COLORS[theme];
+    await openInTheme(page, '', theme);
+    const card = await readStyle(page, '.VPFeature .link-text-value', 'color');
+    checkAll(`the main button of the home is green in the ${theme} theme`, button, [
+      await readStyle(page, '.VPButton.brand', 'backgroundColor'),
+    ]);
+
+    await page.goto(`${BASE}coming-soon`, { waitUntil: 'networkidle' });
+    const choices = ['.coming-soon__filters input[type="radio"]', '.coming-soon__filters input[type="checkbox"]'];
+    checkAll(
+      `the choices of Coming soon are green in the ${theme} theme`,
+      button,
+      await Promise.all(choices.map((choice) => readStyle(page, choice, 'accentColor'))),
+    );
+
+    await page.goto(`${BASE}design-system`, { waitUntil: 'networkidle' });
+    const explorer = await readStyle(page, EXPLORER_LINK, 'color');
+    checkAll(`the link of the explorer is underlined in the ${theme} theme`, 'underline', [
+      await readStyle(page, EXPLORER_LINK, 'textDecorationLine'),
+    ]);
+
+    await page.goto(`${BASE}technical/architecture`, { waitUntil: 'networkidle' });
+    const openPages = ['.VPSidebarItem.is-active > .item .link > .text', '.VPNavBarMenuLink.active'];
+    checkAll(
+      `the open page is green in the menus in the ${theme} theme`,
+      openPage,
+      await Promise.all(openPages.map((menu) => readStyle(page, menu, 'color'))),
+    );
+    const links = await Promise.all([PAGE_LINK, '.VPDocFooter .title', '.VPSkipLink'].map((place) => readStyle(page, place, 'color')));
+    await page.locator(PAGE_LINK).first().hover();
+    await page.waitForTimeout(400);
+    checkAll(`a link changes under the pointer in the ${theme} theme`, linkHover, [await readStyle(page, PAGE_LINK, 'color')]);
+
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.locator('.VPLocalNavOutlineDropdown button').click();
+    const top = await readStyle(page, TOP_LINK, 'color');
+    await page.setViewportSize({ width: 1440, height: 900 });
+    checkAll(`the links are sky blue in the ${theme} theme`, link, [card, explorer, ...links, top]);
+  }
+  await forgetTheme(page);
+}
+
+// The focus takes the color of the links, on the controls only, and inside those whose surroundings cut a ring.
+async function checkFocusRings(page: Page): Promise<void> {
+  const focus = async (selector: string, property: StyleName) => {
+    // The Tab key first: the browser rings only what the keyboard focuses.
+    await page.keyboard.press('Tab');
+    await page.locator(selector).first().focus();
+    return readStyle(page, ':focus', property);
+  };
+  for (const theme of ['light', 'dark'] as const) {
+    const { link } = COLORS[theme];
+    await openInTheme(page, 'coming-soon', theme);
+    const fields = [await focus('.coming-soon__phases input', 'outline'), await focus('.coming-soon__label-filter select', 'outline')];
+    await page.goto(`${BASE}technical/architecture`, { waitUntil: 'networkidle' });
+    const others = [await focus('.VPSidebarItem.is-active > .item .link', 'outline'), await focus('.VPNavBarSearch button', 'outline')];
+    checkAll(`a sky blue ring shows the focus in the ${theme} theme`, `2px solid ${link}`, [...fields, ...others]);
+
+    await page.keyboard.press('Control+k');
+    checkAll(`the bar of the search field shows its focus in the ${theme} theme`, link, [
+      await readStyle(page, '.VPLocalSearchBox .search-bar', 'borderTopColor'),
+    ]);
+    checkAll(`the search field has no second ring in the ${theme} theme`, 'none', [
+      await readStyle(page, '.VPLocalSearchBox .search-input:focus', 'outlineStyle'),
+    ]);
+    await page.keyboard.press('Escape');
+  }
+  await forgetTheme(page);
+
+  const inset = [await focus('.vp-doc pre', 'outlineOffset')];
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.locator('.VPLocalNavOutlineDropdown button').click();
+  inset.push(await focus(TOP_LINK, 'outlineOffset'));
+  await page.keyboard.press('Escape');
+  await page.locator('.VPNavBarHamburger').click();
+  inset.push(await focus('.VPNavScreenTranslations .title', 'outlineOffset'));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  checkAll('the ring of a code block, of Return to top and of the languages on a phone is inside them', '-2px', inset);
+
+  await page.goto('about:blank');
+  await page.goto(`${BASE}technical/architecture#one-contract`, { waitUntil: 'networkidle' });
+  const heading = '#one-contract:focus-visible';
+  checkAll('the heading that a link opens shows no ring', 'none', [await readStyle(page, heading, 'outlineStyle')]);
+}
+
 // The dots of the kinds of project take the colors of the app in each theme.
 async function checkHomeColors(page: Page): Promise<void> {
   const fills: string[] = [];
-  for (const theme of ['light', 'dark']) {
-    await page.goto(BASE, { waitUntil: 'networkidle' });
-    await page.evaluate((value) => {
-      localStorage.setItem('vitepress-theme-appearance', value);
-    }, theme);
-    await page.reload({ waitUntil: 'networkidle' });
+  for (const theme of ['light', 'dark'] as const) {
+    await openInTheme(page, '', theme);
     fills.push(
       await page
         .locator('.project-type--bug')
@@ -313,9 +444,7 @@ async function checkHomeColors(page: Page): Promise<void> {
         .evaluate((dot) => getComputedStyle(dot).fill),
     );
   }
-  await page.evaluate(() => {
-    localStorage.removeItem('vitepress-theme-appearance');
-  });
+  await forgetTheme(page);
   check('the dots of the home follow the theme', fills[0] === 'rgb(192, 34, 43)' && fills[1] === 'rgb(236, 106, 98)', fills.join(' / '));
 }
 
@@ -579,7 +708,7 @@ const AREAS: Record<string, ((page: Page) => Promise<void>)[]> = {
   nav: [checkNavWidth, checkLanguages],
   links: [checkLinks, checkSearch],
   'coming-soon': [checkComingSoon],
-  pages: [checkPages, checkHomeColors],
+  pages: [checkPages, checkHomeColors, checkColors, checkFocusRings],
   diagrams: [checkDiagram],
   explorer: [checkExplorer],
 };
