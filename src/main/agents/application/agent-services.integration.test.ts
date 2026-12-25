@@ -1,16 +1,22 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import type { SettingsStore } from '#main/settings/application/ports.ts';
 import type { ModelInfo, Project } from '#shared/contract';
 import { rawText } from '#shared/i18n/text.ts';
 import { createScriptedConfirmation, createTestCollection, createTestSettings } from '#test-support/fakes.ts';
 import { generateOllamaModel } from '#test-support/generators/ollama-model.ts';
 import { generateProject } from '#test-support/generators/project.ts';
+import { itParam } from '#test-support/it-param.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
 import { createTestOpencode } from '#test-support/test-opencode.ts';
 import { deleteLocalModel, deleteSession, fetchModelCatalog, listModels, listSessionHistory } from './agent-services.ts';
 import type { OpencodeSession } from './ports.ts';
 
 type ServiceDependencies = Parameters<typeof listSessionHistory>[0];
+
+const GPT: ModelInfo = { id: 'openai/gpt-5', name: 'GPT-5', providerId: 'openai', variants: [] };
+const OPUS: ModelInfo = { id: 'anthropic/claude-opus-5-5', name: 'Claude Opus 5.5', providerId: 'anthropic', variants: [] };
+const BIG_PICKLE: ModelInfo = { id: 'opencode/big-pickle', name: 'Big Pickle', providerId: 'opencode', variants: [] };
 
 function setUpHistory(sessions: OpencodeSession[]) {
   const directory = createTemporaryDirectory();
@@ -315,6 +321,68 @@ describe('listModels', () => {
       areFreeModelsEnabled: false,
     });
   });
+
+  itParam(
+    'lists the models again when the user ${value.title} while OpenCode lists them',
+    [
+      {
+        title: 'turns a provider on',
+        reads: [{ change: (settings: SettingsStore) => settings.saveDisabledProviderIds([]), listed: [GPT] }, { listed: [GPT, OPUS] }],
+        models: [GPT, OPUS],
+      },
+      {
+        title: 'turns the free models on',
+        reads: [
+          { change: (settings: SettingsStore) => settings.update({ areFreeModelsEnabled: true }), listed: [GPT] },
+          { listed: [GPT, BIG_PICKLE] },
+        ],
+        models: [GPT, BIG_PICKLE],
+      },
+      {
+        title: 'turns a provider on and another one off',
+        reads: [{ change: (settings: SettingsStore) => settings.saveDisabledProviderIds(['openai']), listed: [GPT] }, { listed: [OPUS] }],
+        models: [OPUS],
+      },
+      {
+        title: 'turns a provider on, then off again,',
+        reads: [
+          { change: (settings: SettingsStore) => settings.saveDisabledProviderIds([]), listed: [GPT] },
+          { change: (settings: SettingsStore) => settings.saveDisabledProviderIds(['anthropic']), listed: [GPT, OPUS] },
+          { listed: [GPT] },
+        ],
+        models: [GPT],
+      },
+      {
+        title: 'turns a provider on, and this list fails,',
+        reads: [{ change: (settings: SettingsStore) => settings.saveDisabledProviderIds([]), listed: null }, { listed: [GPT, OPUS] }],
+        models: [GPT, OPUS],
+      },
+    ],
+    async ({ reads, models }) => {
+      const settings = createSettingsWithProvidersOff(['anthropic']);
+      const refreshes: unknown[] = [];
+      const dependencies = {
+        settings,
+        opencode: {
+          async listModels(_configContent: string, options?: { refresh: boolean }) {
+            const { change, listed } = reads[refreshes.length] ?? { listed: [] };
+            refreshes.push(options?.refresh);
+            change?.(settings);
+            if (!listed) throw new Error('OpenCode did not list its models in time.');
+            return listed;
+          },
+        },
+        localModels: { baseUrl: 'http://127.0.0.1:11434', isRunning: async () => false, listModels: async () => [] },
+      };
+
+      const modelList = await listModels(dependencies, { refresh: true });
+
+      assert.deepEqual(
+        { models: modelList.models, areModelsListed: modelList.areModelsListed, refreshes },
+        { models, areModelsListed: true, refreshes: [true, ...reads.slice(1).map(() => false)] },
+      );
+    },
+  );
 
   it('leaves out the models of a provider turned off even when another OpenCode config allows it', async () => {
     const dependencies = {
