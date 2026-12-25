@@ -16,6 +16,9 @@ const MODELS = [
   generateModelInfo({ id: 'openai/gpt-5', providerId: 'openai', variants: ['low', 'high'] }),
 ];
 
+// Another config than the one of the first calls: devaim replaces the helper server for it.
+const OLLAMA_CONFIG = JSON.stringify({ providers: { ollama: { models: {} } } });
+
 describe('two projects on the helper server', () => {
   itParam(
     'keep their own config, MCP servers, session folder and model, before and after a new helper, on ${value.name}',
@@ -35,7 +38,7 @@ describe('two projects on the helper server', () => {
       });
 
       const before = await launchTogether(home, [acme, beta]);
-      await home.opencode.listModels('{}', { refresh: true });
+      await home.opencode.listModels(OLLAMA_CONFIG);
       const after = await launchTogether(home, [acme, beta]);
 
       const expected = [

@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
-import { type TestContext, describe, it } from 'node:test';
+import { type TestContext, after, describe, it, mock } from 'node:test';
 import { setImmediate } from 'node:timers/promises';
 import { buildHelperConfigContent } from '#main/agents/domain/helper-config.ts';
 import { itParam } from '#test-support/it-param.ts';
 import { createOpencodeHelperServer } from './opencode-helper-server.ts';
 import { type OpencodeServerApi, OpencodeTimeoutError } from './opencode-server.ts';
 
+const FIVE_SECONDS_MS = 5_000;
 const TEN_MINUTES_MS = 10 * 60_000;
 const OLLAMA_CONFIG = JSON.stringify({ providers: { ollama: {} } });
 
@@ -16,11 +17,17 @@ interface StartedServer {
 }
 
 // A helper whose servers are only recorded. Each call sees which server it runs on, counted from 1.
-function setUpHelper({ startErrors = [] as Error[], ready = Promise.resolve(), hasServersThatNeverEnd = false } = {}) {
+function setUpHelper({
+  startErrors = [] as Error[],
+  ready = Promise.resolve(),
+  hasServersThatNeverEnd = false,
+  fetchInitialConfigContent = async () => '{}',
+} = {}) {
   const servers: StartedServer[] = [];
   const variables: Record<string, string> = { OPENAI_API_KEY: 'first' };
   const helper = createOpencodeHelperServer({
     environment: () => ({ ...variables }),
+    fetchInitialConfigContent,
     async start(environment) {
       const { promise: exited, resolve } = Promise.withResolvers<void>();
       const server: StartedServer = {
@@ -85,6 +92,44 @@ describe('createOpencodeHelperServer', () => {
     assert.deepEqual(
       servers.map(({ environment }) => environment),
       [{ OPENAI_API_KEY: 'first', OPENCODE_CONFIG_CONTENT: buildHelperConfigContent(OLLAMA_CONFIG) }],
+    );
+  });
+
+  it('starts with the initial config for a first call that gives none, then keeps the server for a call that gives the same', async () => {
+    let askCount = 0;
+    const { helper, servers } = setUpHelper({ fetchInitialConfigContent: async () => ((askCount += 1), OLLAMA_CONFIG) });
+    await helper.use(readServerNumber);
+    await helper.use(readServerNumber);
+
+    const serverNumber = await helper.use(readServerNumber, OLLAMA_CONFIG);
+
+    const configContents = servers.map(({ environment }) => environment.OPENCODE_CONFIG_CONTENT);
+    assert.deepEqual(
+      { serverNumber, configContents, askCount },
+      { serverNumber: 1, configContents: [buildHelperConfigContent(OLLAMA_CONFIG)], askCount: 1 },
+    );
+  });
+
+  it('runs a first call that waits for the initial config on the server of a call that gave its own meanwhile', async () => {
+    const initialConfig = Promise.withResolvers<string>();
+    const { helper, listStates } = setUpHelper({ fetchInitialConfigContent: () => initialConfig.promise });
+    const firstCall = helper.use(readServerNumber);
+    const callWithConfig = await helper.use(readServerNumber, OLLAMA_CONFIG);
+    initialConfig.resolve('{}');
+
+    const serverNumber = await firstCall;
+
+    assert.deepEqual({ serverNumber, callWithConfig, states: listStates() }, { serverNumber: 1, callWithConfig: 1, states: ['running'] });
+  });
+
+  it('starts without a config for a first call when devaim cannot build the initial one', async () => {
+    const { helper, servers } = setUpHelper({ fetchInitialConfigContent: () => Promise.reject(new Error('Ollama answered 500')) });
+
+    await helper.use(readServerNumber);
+
+    assert.deepEqual(
+      servers.map(({ environment }) => environment.OPENCODE_CONFIG_CONTENT),
+      [buildHelperConfigContent('{}')],
     );
   });
 
@@ -169,13 +214,34 @@ describe('createOpencodeHelperServer', () => {
     assert.deepEqual(await readStatesDuringCall, ['running']);
   });
 
-  it('starts nothing when it replaces a server that never started', () => {
+  it('starts nothing when it replaces or refreshes a server that never started', () => {
     const { helper, listStates } = setUpHelper();
 
     helper.replace('test');
+    helper.refresh();
 
     assert.deepEqual(listStates(), []);
   });
+
+  itParam(
+    'has a refresh ${value.title}',
+    [
+      { title: 'keep a server that started less than 5 seconds ago', ageMs: 4_999, states: ['running'] },
+      { title: 'replace one that started before', ageMs: 5_000, states: ['ended', 'running'] },
+    ],
+    async ({ ageMs, states }) => {
+      const { helper, listStates } = setUpHelper();
+      mock.timers.enable({ apis: ['Date'] });
+      after(() => mock.timers.reset());
+      await helper.use(readServerNumber);
+      mock.timers.tick(ageMs);
+
+      helper.refresh();
+
+      await helper.use(readServerNumber);
+      assert.deepEqual(listStates(), states);
+    },
+  );
 
   it('frees the server after a call that failed', async () => {
     const { helper, listStates } = setUpHelper();
@@ -285,13 +351,14 @@ describe('createOpencodeHelperServer', () => {
   });
 
   it('logs each start with its reason, and never a key or a config', async (context: TestContext) => {
-    context.mock.timers.enable({ apis: ['setTimeout'] });
+    context.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
     const debug = context.mock.method(console, 'debug', () => {});
     const { helper, variables, servers } = setUpHelper();
     await helper.use(readServerNumber);
     variables.OPENAI_API_KEY = 'sk-secret';
     await helper.use(readServerNumber);
-    helper.replace('refresh of the models');
+    context.mock.timers.tick(FIVE_SECONDS_MS);
+    helper.refresh();
     await helper.use(readServerNumber);
     servers.at(-1)?.end();
     await setImmediate();
@@ -331,6 +398,7 @@ describe('createOpencodeHelperServer', () => {
     const start = Promise.withResolvers<void>();
     const { helper } = setUpHelper({ ready: start.promise, startErrors: [new Error('spawn opencode ENOENT')] });
     const waitingCall = assert.rejects(() => helper.use(readServerNumber), { message: 'spawn opencode ENOENT' });
+    await setImmediate();
     const closing = helper.close();
 
     start.resolve();

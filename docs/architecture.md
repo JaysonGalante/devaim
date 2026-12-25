@@ -123,7 +123,7 @@ devaim keeps one OpenCode server for its own calls, the helper server (`src/main
 | ---------------------------------------------- | --------------------------------------------------------------------------------------------- |
 | The first call                                 | It starts. The calls made meanwhile wait for the same server                                  |
 | Its environment or its config changes          | devaim replaces it. This covers the keys, the providers turned off and the local models       |
-| A refresh of the model list                    | devaim replaces it, as OpenCode checks the Claude Code login when it starts, not at each call |
+| A refresh of the model list                    | devaim replaces it, unless it just started, as OpenCode checks the Claude Code login at start |
 | It gives no answer in time, or ends on its own | The next call starts another one                                                              |
 | 10 minutes without a call                      | It ends, to free about 300 MB. The next call starts it again                                  |
 | devaim quits                                   | It ends before the app                                                                        |
@@ -132,11 +132,27 @@ devaim keeps one OpenCode server for its own calls, the helper server (`src/main
 - **The folder of a project.** A call for a project gives its folder to OpenCode, as `location[directory]`. OpenCode then reads the config of that folder, and creates the session there. The projects share the helper, but never their config.
 - **A config read is always fresh.** OpenCode keeps the config of each folder that it reads. It misses an edit of a symlink, of a secret file, or of a folder made again. So `src/main/integrations/opencode-cli.ts` makes it forget the folder before each read, with `debug.location.evict`. A sign-in that waits for the browser stays, unless the folder is the home folder. When OpenCode fails to forget the folder, devaim replaces the helper.
 - **The sign-ins, never kept.** The helper reads them at each call, so a sign-in made in the terminal of an agent shows at once. A new helper lists none at first, so each read waits for its plugins. OpenCode keeps the account of an MCP server among them, under an id that starts with `mcp_`. devaim leaves it out: it is no model provider (`src/main/shared/domain/mcp-account.ts`).
+- **One read for the calls made at the same time.** The config of a folder, the sign-ins and the session history go through `shareRead()` (`src/main/integrations/shared-reads.ts`). A call joins a read only until OpenCode is asked. A later call starts its own, so no call gets an answer older than itself.
 - **The session history.** It holds the sessions of the repository and its worktrees, as `opencode session list` does, without those of the sub-agents. OpenCode keeps the project of each folder too. So devaim makes it forget the repository before each read, as for a config.
 - **No MCP server.** Its config turns off the plugin of OpenCode that starts them (`src/main/agents/domain/helper-config.ts`). Otherwise OpenCode starts the MCP servers of each folder that the helper reads. Its config also denies them with a policy, for the servers that a plugin of the user adds. The policy alone is not enough: a policy of the user that allows a server wins over it.
+- **The list of models.** OpenCode adds models little by little when it starts, and some of a provider just after a sign-in. So each list waits until it has not changed for 1 second.
+- **One config from the first call on.** A call that gives no config, such as a sign-in, gets the one of the last list of models. Before the first list, devaim builds that config for it. Otherwise the first list would replace the server.
 - **A log at the debug level.** Each call of `OpencodeGateway` logs its name and its duration, and each start of the helper logs its reason. The steps of a sign-in in the browser are not logged after its start. The log never holds a key or a config.
 
 devaim runs no command of the OpenCode CLI for its own data: each read and each change goes through the helper.
+
+### The list of models of the last run
+
+devaim saves the last list of models in `model-catalog.json`, in its user data folder. An agent can then start before OpenCode has listed its models, which takes more than a second. The code is in `src/main/agents/application/model-catalog.ts`.
+
+| Who needs the models                       | What it gets                                                                                    |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------------- |
+| The check before an agent or a task starts | The last list known, at once. When the check fails on it, the list that OpenCode gives now      |
+| The model pickers and the other screens    | The list that OpenCode gives now, or gave since devaim started. They never show the one on disk |
+
+- **Listed again at each start.** The saved list serves until then.
+- **Forgotten when it is wrong.** The file holds a hash of the config, the free models and the settings of Vertex AI: another config does not use it. `invalidateModelCatalog()` deletes it. Call it after each change that OpenCode makes for devaim, such as a sign-in or a sign-out. Another version of devaim does not use it either, as it has another OpenCode.
+- **No key.** The file holds the names and the efforts of the models, and the hash.
 
 ## Wordings in JSON locales, behind one i18n brick
 

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { after, describe, it } from 'node:test';
 import { setImmediate, setTimeout } from 'node:timers/promises';
+import { fetchModelCatalog } from '#main/agents/application/model-catalog.ts';
 import type { AppNotification, Project, ScheduledTask } from '#shared/contract';
 import { STOP_GRACE_MS } from '#main/shared/infrastructure/process-groups.ts';
 import { UserFacingError } from '#shared/errors.ts';
@@ -10,6 +11,7 @@ import {
   createFakeProgramRunner,
   createScriptedConfirmation,
   createTestCollection,
+  createTestModelCatalogStore,
   createTestSettings,
   createTestSystem,
 } from '#test-support/fakes.ts';
@@ -39,6 +41,7 @@ function setUpScheduler({ runningTaskIds = [] as string[] } = {}) {
     confirmation: createScriptedConfirmation(),
     system: createTestSystem(),
     localModels: { baseUrl: 'http://127.0.0.1:11434', isRunning: async () => false, listModels: async () => [] },
+    savedModelCatalog: createTestModelCatalogStore(),
     opencode: {
       waitForDatabase: async () => {},
       listModels: async () => [
@@ -245,6 +248,20 @@ describe('startTaskScheduler', () => {
 });
 
 describe('runTask', () => {
+  it('waits for the models that OpenCode lists now to run on a model that the last run of devaim did not have', async () => {
+    const { dependencies, startedTaskIds } = setUpScheduler();
+    const lastModel = { id: 'openai/gpt-5', name: 'GPT-5', providerId: 'openai', variants: [] };
+    await fetchModelCatalog({ ...dependencies, opencode: { listModels: async () => [lastModel] } }, { refresh: false });
+    const { listModels } = dependencies.opencode;
+    dependencies.opencode.listModels = (configContent) => setImmediate().then(() => listModels(configContent));
+    const task = generateScheduledTask({ model: 'anthropic/claude-opus-4-5' });
+    dependencies.tasks.insert(task);
+
+    await runTask(dependencies, task.id);
+
+    assert.deepEqual(startedTaskIds, [task.id]);
+  });
+
   it('runs without an effort that the model no longer offers in OpenCode 2, and says so in the log', async () => {
     const { dependencies, startedRuns } = setUpScheduler();
     const task = generateScheduledTask({ name: 'Monday release', model: 'anthropic/claude-opus-4-5', variant: 'max' });

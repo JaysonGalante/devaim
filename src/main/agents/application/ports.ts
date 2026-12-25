@@ -25,8 +25,8 @@ export interface OpencodeGateway {
   binaryPath: string;
   environment(): Record<string, string>;
   waitForDatabase(): Promise<void>;
-  // A refresh lists them on a new server, which reads again what OpenCode reads only when it starts, such as the Claude
-  // Code login.
+  // A refresh lists them on a server that has just started, for what OpenCode reads only when it starts, such as the
+  // Claude Code login.
   listModels(configContent: string, options?: { refresh: boolean }): Promise<ModelInfo[]>;
   fetchMcpServers(directory: string): Promise<Record<string, McpConfig>>;
   fetchMcpServerEntries(directory: string): Promise<Record<string, OpencodeMcpServerEntry>>;
@@ -43,6 +43,19 @@ export interface OpencodeGateway {
   connectExternalLogin(providerId: string, methodId: string): Promise<ExternalLoginResult>;
   logOut(credentialIds: string[]): Promise<void>;
   close(): Promise<void>;
+}
+
+export interface SavedModelCatalog {
+  // Tells the config that the models were listed with.
+  key: string;
+  models: ModelInfo[];
+}
+
+// The last list of models that OpenCode gave, kept for the next start of devaim.
+export interface ModelCatalogStore {
+  fetch(): SavedModelCatalog | null;
+  save(catalog: SavedModelCatalog): void;
+  clear(): void;
 }
 
 export interface ProviderOAuthSession {

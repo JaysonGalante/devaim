@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { after, describe, it } from 'node:test';
 import { UserFacingError } from '#shared/errors.ts';
-import { createTestSettings } from '#test-support/fakes.ts';
+import { createTestModelCatalogStore, createTestSettings } from '#test-support/fakes.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
 import { createTestOpencode } from '#test-support/test-opencode.ts';
 import {
@@ -22,6 +22,7 @@ function setUpProviderSignIn(extraEnv: Record<string, string> = {}) {
   const providerSignInSessions = createProviderSignInSessions();
   after(() => providerSignInSessions.closeAll());
   const dependencies = {
+    savedModelCatalog: createTestModelCatalogStore(),
     settings: createTestSettings(root),
     googleCloud: { isInstalled: () => false, hasApplicationDefaultCredentials: () => false },
     opencode: createTestOpencode({

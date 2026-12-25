@@ -5,7 +5,7 @@ import { describe, it } from 'node:test';
 import { createMemory } from '#main/memories/application/manage-memories.ts';
 import { createMemoryFileStore } from '#main/memories/infrastructure/memory-file-store.ts';
 import { createSystemGateway } from '#main/shared/infrastructure/system.ts';
-import { createTestSettings } from '#test-support/fakes.ts';
+import { createTestModelCatalogStore, createTestSettings } from '#test-support/fakes.ts';
 import { generateOllamaModel } from '#test-support/generators/ollama-model.ts';
 import { generateProject } from '#test-support/generators/project.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
@@ -70,6 +70,7 @@ describe('devaim-owned memory sharing in agent instructions', () => {
       settings,
       opencode: { fetchMcpServers: async () => ({}) } as unknown as AgentConfigDependencies['opencode'],
       claude: { readMcpServers: () => ({}) },
+      savedModelCatalog: createTestModelCatalogStore(),
       localModels: {
         baseUrl: '',
         isRunning: async () => false,

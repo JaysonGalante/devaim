@@ -2,8 +2,8 @@ import type { SettingsStore } from '#main/settings/application/ports.ts';
 import type { ModelProviderList, ProviderOAuthAttempt, ProviderOAuthStatus, ProviderSignInMethod } from '#shared/contract';
 import { UserFacingError } from '#shared/errors.ts';
 import { validateFormAnswers } from '../domain/provider-sign-in.ts';
-import { invalidateModelCatalog } from './agent-services.ts';
-import type { GoogleCloudGateway, OpencodeGateway, ProviderOAuthSession } from './ports.ts';
+import { invalidateModelCatalog } from './model-catalog.ts';
+import type { GoogleCloudGateway, ModelCatalogStore, OpencodeGateway, ProviderOAuthSession } from './ports.ts';
 import { listModelProviders } from './provider-accounts.ts';
 
 export interface ProviderSignInSessions {
@@ -19,6 +19,7 @@ export interface ProviderSignInDependencies {
   opencode: Pick<OpencodeGateway, 'listProviderAccounts' | 'fetchIntegrationMethods' | 'connectProviderWithKey' | 'startProviderOAuth'>;
   providerSignInSessions: ProviderSignInSessions;
   openBrowser(url: string): Promise<void>;
+  savedModelCatalog: ModelCatalogStore;
 }
 
 export function createProviderSignInSessions(): ProviderSignInSessions {
@@ -84,7 +85,7 @@ export async function connectProviderWithApiKey(
   const keyMethod = methods.find((method) => method.type === 'key');
   const validatedAnswers = keyMethod ? validateFormAnswers(keyMethod.form, answers) : answers;
   await dependencies.opencode.connectProviderWithKey(providerId, trimmedKey, validatedAnswers);
-  invalidateModelCatalog();
+  invalidateModelCatalog(dependencies);
   return listModelProviders(dependencies);
 }
 
@@ -106,14 +107,15 @@ export async function startProviderOAuthSignIn(
 }
 
 export async function pollProviderOAuthSignIn(
-  { providerSignInSessions }: Pick<ProviderSignInDependencies, 'providerSignInSessions'>,
+  dependencies: Pick<ProviderSignInDependencies, 'providerSignInSessions' | 'savedModelCatalog'>,
   attemptId: string,
 ): Promise<ProviderOAuthStatus> {
+  const { providerSignInSessions } = dependencies;
   const session = providerSignInSessions.get(attemptId);
   if (!session) throw new UserFacingError('errors.providers.noSignInAttempt');
   try {
     const status = await session.poll();
-    if (status.status === 'complete') invalidateModelCatalog();
+    if (status.status === 'complete') invalidateModelCatalog(dependencies);
     if (status.status !== 'pending') {
       providerSignInSessions.delete(attemptId);
       session.close();
@@ -135,7 +137,7 @@ export async function completeProviderOAuthSignIn(
   const trimmedCode = code.trim();
   if (!trimmedCode) throw new UserFacingError('errors.providers.missingAuthCode');
   await session.complete(trimmedCode);
-  invalidateModelCatalog();
+  invalidateModelCatalog(dependencies);
   dependencies.providerSignInSessions.delete(attemptId);
   session.close();
   return listModelProviders(dependencies);

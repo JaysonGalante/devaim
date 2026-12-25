@@ -11,6 +11,7 @@ import {
   createRecordingWatcher,
   createScriptedConfirmation,
   createTestCollection,
+  createTestModelCatalogStore,
   createTestSettings,
   createTestSkillFinder,
   createTestSystem,
@@ -146,6 +147,7 @@ describe('multi-repository projects', () => {
           return {};
         },
       },
+      savedModelCatalog: createTestModelCatalogStore(),
       localModels: { baseUrl: '', isRunning: async () => false, listModels: async () => [] } as never,
       agentInstructions: {
         write(lines: string[]) {

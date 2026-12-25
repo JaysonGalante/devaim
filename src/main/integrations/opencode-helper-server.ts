@@ -7,6 +7,7 @@ import { type SharedOpencodeServer, createSharedOpencodeServer } from './shared-
 const IDLE_STOP_MS = 10 * 60_000;
 // A little more than the time that a server gets to end by itself before devaim kills it.
 const CLOSE_TIMEOUT_MS = 4_000;
+const JUST_STARTED_MS = 5_000;
 
 export interface OpencodeHelperLease {
   run<Result>(call: (api: OpencodeServerApi) => Promise<Result>): Promise<Result>;
@@ -18,25 +19,31 @@ export interface OpencodeHelperLease {
 // then forgets the sign-ins that wait for the browser: it replaces it. The next call starts a new server, and the old one
 // ends after its last call.
 export interface OpencodeHelperServer {
-  // Runs a call on the helper. A call that needs a config of OpenCode gives it, and the others take the last one given.
+  // Runs a call on the helper. A call that needs a config of OpenCode gives it, and the others take the last one given, or
+  // the initial one.
   use<Result>(call: (api: OpencodeServerApi) => Promise<Result>, configContent?: string): Promise<Result>;
   // Keeps the helper for several calls that need the same server, such as a sign-in in the browser, until its release.
   lease(): Promise<OpencodeHelperLease>;
   // The reason is for the log.
   replace(reason: string): void;
+  // Replaces the server, for what OpenCode reads only when it starts. A server that has just started stays: it has read it.
+  refresh(): void;
   close(): Promise<void>;
 }
 
 export function createOpencodeHelperServer({
   environment,
+  fetchInitialConfigContent,
   start,
 }: {
   environment(): Record<string, string>;
+  // The config for the calls made before one gives its own. Without it, the first call that gives one replaces the server.
+  fetchInitialConfigContent(): Promise<string>;
   start(environment: Record<string, string>): Promise<OpencodeServerSession>;
 }): OpencodeHelperServer {
   const servers = new Set<SharedOpencodeServer>();
-  let current: { server: SharedOpencodeServer; launchKey: string } | null = null;
-  let lastConfigContent = '{}';
+  let current: { server: SharedOpencodeServer; launchKey: string; startedAt: number } | null = null;
+  let lastConfigContent: string | null = null;
   let startReason = 'first call';
   let isClosed = false;
 
@@ -60,18 +67,25 @@ export function createOpencodeHelperServer({
     return server;
   };
 
-  const findServer = (configContent = lastConfigContent): SharedOpencodeServer => {
+  const findConfigContent = async (): Promise<string> => {
+    if (lastConfigContent !== null) return lastConfigContent;
+    // The calls that need no config, such as the sign-ins, still work when devaim cannot build it.
+    const initialConfigContent = await fetchInitialConfigContent().catch(() => '{}');
+    return lastConfigContent ?? initialConfigContent;
+  };
+
+  const findServer = (configContent: string): SharedOpencodeServer => {
     if (isClosed) throw new Error('devaim has closed the helper server of OpenCode.');
     lastConfigContent = configContent;
     const launchEnvironment = { ...environment(), OPENCODE_CONFIG_CONTENT: buildHelperConfigContent(configContent) };
     const launchKey = JSON.stringify(launchEnvironment);
     if (current && current.launchKey !== launchKey) retire(current.server, 'new environment or config');
-    current ??= { server: startServer(launchEnvironment), launchKey };
+    current ??= { server: startServer(launchEnvironment), launchKey, startedAt: Date.now() };
     return current.server;
   };
 
   const lease = async (configContent?: string): Promise<OpencodeHelperLease> => {
-    const server = findServer(configContent);
+    const server = findServer(configContent ?? (await findConfigContent()));
     const { api, release } = await server.lease();
     return {
       release,
@@ -87,6 +101,10 @@ export function createOpencodeHelperServer({
     };
   };
 
+  const replace = (reason: string) => {
+    if (current) retire(current.server, reason);
+  };
+
   return {
     async use(call, configContent) {
       const { run, release } = await lease(configContent);
@@ -99,8 +117,10 @@ export function createOpencodeHelperServer({
 
     lease: () => lease(),
 
-    replace(reason) {
-      if (current) retire(current.server, reason);
+    replace,
+
+    refresh() {
+      if (current && Date.now() - current.startedAt >= JUST_STARTED_MS) replace('refresh of the models');
     },
 
     async close() {

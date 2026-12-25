@@ -1,8 +1,8 @@
 import type { SettingsStore } from '#main/settings/application/ports.ts';
 import type { ModelInfo, Project } from '#shared/contract';
 import { buildResumedSessionModel } from '../domain/session-model.ts';
-import { fetchModelCatalog } from './agent-services.ts';
-import type { ClaudeCodeGateway, LocalModelGateway, OpencodeGateway } from './ports.ts';
+import { fetchLastModels } from './model-catalog.ts';
+import type { ClaudeCodeGateway, LocalModelGateway, ModelCatalogStore, OpencodeGateway } from './ports.ts';
 
 const SESSION_MODEL_TIMEOUT_MS = 10_000;
 
@@ -11,6 +11,7 @@ interface ResumeDependencies {
   opencode: Pick<OpencodeGateway, 'listModels' | 'updateSessionModel'>;
   localModels: Pick<LocalModelGateway, 'baseUrl' | 'isRunning' | 'listModels'>;
   claude?: Pick<ClaudeCodeGateway, 'fetchSupportedEfforts'>;
+  savedModelCatalog: ModelCatalogStore;
 }
 
 export async function alignResumedSessionModel(
@@ -20,7 +21,7 @@ export async function alignResumedSessionModel(
 ): Promise<void> {
   const { agentSessionId } = project;
   if (!agentSessionId) return;
-  const catalog = models ? Promise.resolve(models) : fetchModelCatalog(dependencies, { refresh: false }).catch(() => []);
+  const catalog = models ? Promise.resolve(models) : fetchLastModels(dependencies).catch(() => []);
   const alignment = catalog.then((resolvedModels) =>
     dependencies.opencode.updateSessionModel(agentSessionId, (current) => buildResumedSessionModel(current, project, resolvedModels)),
   );

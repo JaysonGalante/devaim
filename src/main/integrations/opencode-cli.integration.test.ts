@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { describe, it } from 'node:test';
+import { type TestContext, describe, it } from 'node:test';
+import { setTimeout } from 'node:timers/promises';
+import type { OpencodeGateway } from '#main/agents/application/ports.ts';
 import { listCredentialIds } from '#main/agents/domain/model-providers.ts';
 import { FAKE_OPENCODE, writeFakeProgram } from '#test-support/fake-binaries.ts';
 import { createFakeClaudeCode } from '#test-support/fake-claude-code.ts';
 import { createFakeOpencodeRecord } from '#test-support/fake-opencode-calls.ts';
+import { itParam } from '#test-support/it-param.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
 import { createTestOpencode } from '#test-support/test-opencode.ts';
 
@@ -40,7 +43,39 @@ function setUpOpencode({
   return { opencode, configHome, sessionsPath, readCalls: record.readCalls };
 }
 
+const REQUEST_POLL_MS = 20;
+// Another config than '{}': the helper server that has the first one is replaced for a call that gives the second.
+const OLLAMA_CONFIG = JSON.stringify({ providers: { ollama: { models: {} } } });
+
+type ReadOfFolder = (opencode: OpencodeGateway, directory: string) => Promise<unknown>;
+
+// The data that several callers can want at the same time, with the first request that OpenCode gets for it.
+const SHARED_READS: Array<{ title: string; route: string; isOfFolder: boolean; read: ReadOfFolder; readByAnother?: ReadOfFolder }> = [
+  {
+    title: 'the config of a folder',
+    route: 'GET /api/config',
+    isOfFolder: true,
+    read: (opencode, directory) => opencode.fetchMcpServers(directory),
+    readByAnother: (opencode, directory) => opencode.fetchMcpServerEntries(directory),
+  },
+  { title: 'the sign-ins', route: 'GET /api/integration', isOfFolder: false, read: (opencode) => opencode.listProviderAccounts() },
+  {
+    title: 'the last sessions of a repository',
+    route: 'GET /api/location',
+    isOfFolder: true,
+    read: (opencode, directory) => opencode.listSessions(directory, 20),
+  },
+];
+
 const countServers = (calls: string[][]) => calls.filter(([command]) => command === 'serve').length;
+const countCalls = (calls: string[][], route: string) => calls.filter(([method, apiPath]) => `${method} ${apiPath}` === route).length;
+
+// Starts the helper server, for the first call, a minute ago.
+async function startHelperInThePast(context: TestContext, opencode: OpencodeGateway): Promise<void> {
+  context.mock.timers.enable({ apis: ['Date'], now: Date.now() - 60_000 });
+  await opencode.waitForDatabase();
+  context.mock.timers.reset();
+}
 
 function isRunning(processId: number): boolean {
   try {
@@ -78,9 +113,9 @@ describe('createOpencodeCli', () => {
     ]);
   });
 
-  it('lists the models again on the same server, and on a new one for a refresh', async () => {
+  it('lists the models again on the same server, and on a new one for a refresh', async (context) => {
     const { opencode, readCalls } = setUpOpencode();
-    await opencode.waitForDatabase();
+    await startHelperInThePast(context, opencode);
     await opencode.listModels('{}');
     await opencode.listModels('{}');
     const serverCount = countServers(readCalls());
@@ -93,13 +128,24 @@ describe('createOpencodeCli', () => {
     );
   });
 
+  it('refreshes the models on the same server when it has just started', async () => {
+    const { opencode, readCalls } = setUpOpencode();
+
+    const lists = await Promise.all([opencode.listModels('{}'), opencode.listModels('{}', { refresh: true })]);
+
+    assert.deepEqual(
+      { modelCounts: lists.map((models) => models.length), serverCount: countServers(readCalls()) },
+      { modelCounts: [2, 2], serverCount: 1 },
+    );
+  });
+
   it('starts the helper server in the home folder, and frees it once the database is set up', async () => {
     const { binaryPath, listServerFolders, listServerStates } = createObservedOpencode();
     const homedir = createTemporaryDirectory();
     const { opencode } = setUpOpencode({ binaryPath, homedir });
     await opencode.waitForDatabase();
 
-    await opencode.listModels('{}', { refresh: true });
+    await opencode.listModels(OLLAMA_CONFIG);
 
     assert.deepEqual({ folders: listServerFolders(), states: listServerStates() }, { folders: [homedir, homedir], states: [false, true] });
   });
@@ -141,6 +187,61 @@ describe('createOpencodeCli', () => {
         ],
       },
     );
+  });
+
+  itParam(
+    'asks OpenCode once for ${value.title} that two callers want at the same time',
+    SHARED_READS,
+    async ({ route, read, readByAnother = read }) => {
+      const { opencode, readCalls } = setUpOpencode();
+      const project = createTemporaryDirectory();
+
+      await Promise.all([read(opencode, project), readByAnother(opencode, project)]);
+
+      assert.equal(countCalls(readCalls(), route), 1);
+    },
+  );
+
+  itParam(
+    'asks OpenCode for ${value.title} once for each folder that callers want at the same time',
+    SHARED_READS.filter(({ isOfFolder }) => isOfFolder),
+    async ({ route, read }) => {
+      const { opencode, readCalls } = setUpOpencode();
+
+      await Promise.all([read(opencode, createTemporaryDirectory()), read(opencode, createTemporaryDirectory())]);
+
+      assert.equal(countCalls(readCalls(), route), 2);
+    },
+  );
+
+  itParam(
+    'asks OpenCode again for ${value.title} when a caller wants it after the first request',
+    SHARED_READS,
+    async ({ route, read }) => {
+      const { opencode, readCalls } = setUpOpencode({ extraEnv: { DEVAIM_FAKE_OPENCODE_STALLED_ROUTE: route } });
+      const project = createTemporaryDirectory();
+      const waitForRequests = async (count: number) => {
+        while (countCalls(readCalls(), route) < count) await setTimeout(REQUEST_POLL_MS);
+      };
+      read(opencode, project).catch(() => {});
+      await waitForRequests(1);
+
+      read(opencode, project).catch(() => {});
+
+      await waitForRequests(2);
+    },
+    { timeout: 5_000 },
+  );
+
+  it('asks OpenCode once for the sign-ins that a caller wants while another one waits for the plugins', async () => {
+    const { opencode, readCalls } = setUpOpencode({ extraEnv: { DEVAIM_FAKE_OPENCODE_PLUGINS_DELAY_MS: '1000' } });
+    await opencode.waitForDatabase();
+    const first = opencode.listProviderAccounts();
+    await setTimeout(REQUEST_POLL_MS);
+
+    await Promise.all([first, opencode.listProviderAccounts()]);
+
+    assert.equal(countCalls(readCalls(), 'GET /api/integration'), 1);
   });
 
   it('reads the MCP servers on a new server when OpenCode fails to forget the folder', async () => {
@@ -251,8 +352,7 @@ describe('createOpencodeCli', () => {
 
   it('makes a whole sign-in and the sign-out on one server, the one that lists the models with the config of devaim', async () => {
     const { opencode, readCalls } = setUpOpencode();
-    const configContent = JSON.stringify({ providers: { ollama: { models: {} } } });
-    await opencode.listModels(configContent);
+    await opencode.listModels(OLLAMA_CONFIG);
 
     await opencode.fetchIntegrationMethods('openai');
     await opencode.connectProviderWithKey('openai', 'sk-openai');
@@ -261,7 +361,7 @@ describe('createOpencodeCli', () => {
     oauth.close();
     await opencode.logOut(listCredentialIds(await opencode.listProviderAccounts(), 'openai'));
     const accounts = await opencode.listProviderAccounts();
-    await opencode.listModels(configContent);
+    await opencode.listModels(OLLAMA_CONFIG);
 
     assert.deepEqual({ accounts, serverCount: countServers(readCalls()) }, { accounts: [], serverCount: 1 });
   });
@@ -269,7 +369,7 @@ describe('createOpencodeCli', () => {
   it('makes the calls for a project on the server that lists the models with the config of devaim', async () => {
     const { opencode, readCalls } = setUpOpencode();
     const directory = createTemporaryDirectory();
-    await opencode.listModels(JSON.stringify({ providers: { ollama: { models: {} } } }));
+    await opencode.listModels(OLLAMA_CONFIG);
 
     await opencode.fetchMcpServers(directory);
     const sessionId = await opencode.createSession(directory, null);
@@ -281,23 +381,20 @@ describe('createOpencodeCli', () => {
     assert.equal(countServers(readCalls()), 1);
   });
 
-  it('ends a sign-in on the server that started it, once devaim has replaced it, then ends that server', async () => {
+  it('ends a sign-in on the server that started it, once devaim has replaced it, then ends that server', async (context) => {
     const { binaryPath, listServerStates } = createObservedOpencode();
     const { opencode } = setUpOpencode({ binaryPath, extraEnv: { DEVAIM_FAKE_OAUTH_COMPLETE_DELAY_MS: 'never' } });
     const oauth = await opencode.startProviderOAuth('openai', 'chatgpt-token-sharing');
     await oauth.poll();
-    await opencode.listModels('{}', { refresh: true });
+    await opencode.listModels(OLLAMA_CONFIG);
     await oauth.complete('CODE-42');
     const { status } = await oauth.poll();
     const statesDuringSignIn = listServerStates();
 
     oauth.close();
-    await opencode.listModels('{}');
 
-    assert.deepEqual(
-      { status, statesDuringSignIn, states: listServerStates() },
-      { status: 'complete', statesDuringSignIn: [true, true], states: [false, true] },
-    );
+    await context.waitFor(() => assert.deepEqual(listServerStates(), [false, true]));
+    assert.deepEqual({ status, statesDuringSignIn }, { status: 'complete', statesDuringSignIn: [true, true] });
   });
 
   it('frees the server when a sign-in cannot start, so that it ends once devaim has replaced it', async () => {
@@ -306,7 +403,7 @@ describe('createOpencodeCli', () => {
     const { opencode } = setUpOpencode({ binaryPath, extraEnv });
     await assert.rejects(() => opencode.startProviderOAuth('openai', 'chatgpt-token-sharing'), /OpenCode answered 500/);
 
-    await opencode.listModels('{}', { refresh: true });
+    await opencode.listModels(OLLAMA_CONFIG);
 
     assert.deepEqual(listServerStates(), [false, true]);
   });

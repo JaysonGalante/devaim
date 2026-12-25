@@ -6,8 +6,15 @@ import { type TranslatableText, text } from '#shared/i18n/text.ts';
 import { LOCAL_PROVIDER_ID } from '../domain/local-models.ts';
 import { type ProviderAccount, buildModelProviders, isFeaturedProvider, listCredentialIds } from '../domain/model-providers.ts';
 import { assertApiKeyProvider, buildApiKey, buildEnteredApiKey, buildProviderEnvironment } from '../domain/provider-environment.ts';
-import { invalidateModelCatalog } from './agent-services.ts';
-import type { ClaudeCodeGateway, ClipboardReader, GoogleCloudGateway, OpencodeGateway, OpenRouterSignIn } from './ports.ts';
+import { invalidateModelCatalog } from './model-catalog.ts';
+import type {
+  ClaudeCodeGateway,
+  ClipboardReader,
+  GoogleCloudGateway,
+  ModelCatalogStore,
+  OpencodeGateway,
+  OpenRouterSignIn,
+} from './ports.ts';
 
 const OPENROUTER_PROVIDER_ID = 'openrouter';
 const MAX_ERROR_DETAILS_CHARS = 240;
@@ -20,6 +27,7 @@ interface ProviderDependencies {
   clipboard: ClipboardReader;
   openRouter: OpenRouterSignIn;
   confirmation: Confirmation;
+  savedModelCatalog: ModelCatalogStore;
 }
 
 export async function listModelProviders({
@@ -89,7 +97,7 @@ export async function logOutOfProvider(dependencies: ProviderDependencies, provi
   const credentialIds = listCredentialIds(await dependencies.opencode.listProviderAccounts(), providerId);
   if (providerId in dependencies.settings.fetchProviderKeys()) dependencies.settings.deleteProviderKey(providerId);
   if (credentialIds.length > 0) await dependencies.opencode.logOut(credentialIds);
-  invalidateModelCatalog();
+  invalidateModelCatalog(dependencies);
   return listModelProviders(dependencies);
 }
 

@@ -8,7 +8,7 @@ import { buildOpencodeArgs } from '../domain/opencode-command.ts';
 import { buildReview, buildReviewPrompt } from '../domain/reviews.ts';
 import { buildSessionModel } from '../domain/session-model.ts';
 import { type AgentConfigDependencies, buildProjectConfigContent } from './agent-config.ts';
-import { fetchModelCatalogForCheck, findTurnedOffSwitchNow } from './agent-services.ts';
+import { fetchModelCatalogForCheck, findTurnedOffSwitchNow } from './model-catalog.ts';
 import { alignResumedSessionModel } from './resumed-session.ts';
 
 export interface TerminalLaunch {
@@ -39,15 +39,11 @@ export async function prepareAgentLaunch(
   models: ModelInfo[] | null,
 ): Promise<PreparedOpencodeLaunch> {
   if (project.agentSessionId) {
-    await alignResumedSessionModel(dependencies, project, models);
-    return {
-      launch: await buildOpencodeLaunch(dependencies, project, {
-        hasAgentEvents: true,
-        sessionArgs: ['--session', project.agentSessionId],
-      }),
-      createdSessionId: null,
-      createdAgentSessionId: null,
-    };
+    const [launch] = await Promise.all([
+      buildOpencodeLaunch(dependencies, project, { hasAgentEvents: true, sessionArgs: ['--session', project.agentSessionId] }),
+      alignResumedSessionModel(dependencies, project, models),
+    ]);
+    return { launch, createdSessionId: null, createdAgentSessionId: null };
   }
   const configContent = await buildProjectConfigContent(dependencies, project, { hasAgentEvents: true });
   const createdSessionId = await dependencies.opencode.createSession(project.worktreePath, buildSessionModel(project, models ?? []));

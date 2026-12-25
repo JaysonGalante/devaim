@@ -1,4 +1,5 @@
-import type { ModelInfo } from '#shared/contract';
+import { createHash } from 'node:crypto';
+import type { ModelInfo, Settings } from '#shared/contract';
 
 const DEFAULT_VARIANT = 'default';
 
@@ -20,6 +21,16 @@ export function parseModelCatalog(models: readonly OpencodeModel[]): ModelInfo[]
       variants: (model.variants ?? []).map((variant) => variant.id),
     }))
     .sort((first, second) => first.id.localeCompare(second.id));
+}
+
+// Tells the config and the settings that a list of models was made with. devaim saves it on disk, and the config holds
+// keys: it is a hash.
+export function buildModelCatalogKey(
+  configContent: string,
+  { areFreeModelsEnabled, vertexProjectId, vertexLocation }: Pick<Settings, 'areFreeModelsEnabled' | 'vertexProjectId' | 'vertexLocation'>,
+): string {
+  const parts = [configContent, areFreeModelsEnabled, vertexProjectId, vertexLocation];
+  return createHash('sha256').update(JSON.stringify(parts)).digest('hex');
 }
 
 export function findModelInfo(models: ModelInfo[], modelId: string): ModelInfo | undefined {

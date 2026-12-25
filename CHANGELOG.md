@@ -4,6 +4,10 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Changed
+
+- The agent of your project starts sooner when you open devaim. devaim keeps the list of models from the last time, and reads it again in the background.
+
 ### Fixed
 
 - **Settings → Model providers** no longer lists the account of an MCP server, such as Datadog, as a model provider.

@@ -4,10 +4,12 @@ import { type BrowserWindow, app, clipboard, powerMonitor, safeStorage, shell } 
 import type { AppNotification, DevaimEvents, Project, ProjectFolder, ScheduledTask, SkillSync } from '#shared/contract';
 import { resolveOpencodeConfigDirectory } from './agents/domain/opencode-config-directory.ts';
 import { createAgentInstructionsFile } from './agents/infrastructure/agent-instructions-file.ts';
+import { createModelCatalogStore } from './agents/infrastructure/model-catalog-store.ts';
 import { createConfluenceMirror } from './confluence/infrastructure/confluence-mirror.ts';
 import { CLAUDE_INSTALLER_URL, createClaudeCli, createClaudeExecutableFinder } from './integrations/claude-cli.ts';
 import { createConfluenceClient } from './integrations/confluence-client.ts';
 import { FIGMA_API_URL, createFigmaClient } from './integrations/figma-client.ts';
+import { buildModelListConfigContent } from './agents/application/agent-config.ts';
 import { createClaudeConnectionState } from './agents/application/claude-subscription.ts';
 import { fetchProviderEnvironment } from './agents/application/provider-accounts.ts';
 import { createProviderSignInSessions } from './agents/application/provider-sign-in.ts';
@@ -105,8 +107,14 @@ export function createDependencies({
     findExecutable: createClaudeExecutableFinder({ homedir: system.homedir, overridePath: process.env.DEVAIM_CLAUDE_BIN || undefined }),
   });
   const providerEnvironment = () => fetchProviderEnvironment({ settings, claude });
+  const localModels = createOllamaClient({ baseUrl: process.env.DEVAIM_OLLAMA_URL || OLLAMA_URL });
   const opencode = logOpencodeCalls(
-    createOpencodeCli({ binaryPath: opencodeBinaryPath, homedir: system.homedir, environment: providerEnvironment }),
+    createOpencodeCli({
+      binaryPath: opencodeBinaryPath,
+      homedir: system.homedir,
+      environment: providerEnvironment,
+      fetchInitialConfigContent: () => buildModelListConfigContent({ settings, localModels }),
+    }),
   );
   const googleCloud = createGoogleCloudCli({ homedir: system.homedir });
 
@@ -165,7 +173,8 @@ export function createDependencies({
       itemLabel: 'scheduled task',
       insertPosition: 'last',
     }),
-    localModels: createOllamaClient({ baseUrl: process.env.DEVAIM_OLLAMA_URL || OLLAMA_URL }),
+    localModels,
+    savedModelCatalog: createModelCatalogStore({ filePath: () => userDataPath('model-catalog.json'), appVersion: app.getVersion() }),
     terminals: createPtySessions(),
     agentInstructions: createAgentInstructionsFile(() => userDataPath('agent-instructions.md')),
     confluenceMirror: createConfluenceMirror(devaimFiles),
