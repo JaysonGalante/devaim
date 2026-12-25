@@ -51,8 +51,6 @@ const REVIEWS_KEY = ['agents', 'reviews'] as const;
 // Adding, changing or removing an MCP server changes the servers, which recommended connectors are added, and the
 // connectors of every project.
 const CONNECTOR_KEYS = [MCP_SERVERS_KEY, RECOMMENDED_CONNECTORS_KEY, PROJECT_CONNECTORS_KEY];
-const PROVIDER_KEYS = [PROVIDERS_KEY, MODELS_KEY];
-const CLAUDE_SUBSCRIPTION_KEYS = [CLAUDE_SUBSCRIPTION_KEY, PROVIDERS_KEY, MODELS_KEY];
 const OLLAMA_KEYS = [OLLAMA_STATUS_KEY, MODELS_KEY];
 // What Settings → Connectors and Settings → History read from the repository, again each time they show.
 const REPOSITORY_KEYS = [MCP_SERVERS_KEY, RECOMMENDED_CONNECTORS_KEY, SESSIONS_KEY];
@@ -125,7 +123,7 @@ export async function readModels({ queryClient, agents }: AgentData): Promise<Mo
 }
 
 export async function refreshModels({ queryClient, agents }: AgentData): Promise<ModelList> {
-  return write(queryClient, modelsQuery(agents).queryKey, await agents.listModels(true));
+  return writeOverReads(queryClient, modelsQuery(agents).queryKey, await agents.listModels(true));
 }
 
 // The history lists the OpenCode sessions, which a change of another context can create, such as starting an agent.
@@ -262,9 +260,9 @@ export function signInToOpenRouter(data: AgentData): Promise<ModelProviderList> 
 export async function pollProviderOAuthSignIn({ queryClient, agents }: AgentData, attemptId: string): Promise<ProviderOAuthStatus> {
   const status = await runChange(
     () => agents.pollProviderOAuthSignIn(attemptId),
-    () => markStale(queryClient, PROVIDER_KEYS),
+    () => markProvidersStale(queryClient),
   );
-  if (status.status === 'complete') await markStale(queryClient, PROVIDER_KEYS);
+  if (status.status === 'complete') await markProvidersStale(queryClient);
   return status;
 }
 
@@ -356,9 +354,9 @@ export async function deleteSession({ queryClient, agents }: AgentData, sessionI
 // A provider signed in or out changes the models the main process lists. Logging out answers the same list when the
 // user does not confirm: the window cannot tell, so it always marks the models stale.
 async function changeProviders({ queryClient, agents }: AgentData, call: () => Promise<ModelProviderList>): Promise<ModelProviderList> {
-  const answer = await runChange(call, () => markStale(queryClient, PROVIDER_KEYS));
+  const answer = await runChange(call, () => markProvidersStale(queryClient));
   const providers = await writeOverReads(queryClient, modelProvidersQuery(agents).queryKey, answer);
-  await markStale(queryClient, [MODELS_KEY]);
+  markModelsStale(queryClient);
   return providers;
 }
 
@@ -368,10 +366,19 @@ async function changeClaudeSubscription(
   { queryClient, agents }: AgentData,
   call: () => Promise<ClaudeSubscriptionSetup>,
 ): Promise<ClaudeSubscriptionSetup> {
-  const answer = await runChange(call, () => markStale(queryClient, CLAUDE_SUBSCRIPTION_KEYS));
+  const answer = await runChange(call, () =>
+    Promise.all([markStale(queryClient, [CLAUDE_SUBSCRIPTION_KEY]), markProvidersStale(queryClient)]),
+  );
   const setup = await writeOverReads(queryClient, claudeSubscriptionQuery(agents).queryKey, answer);
-  await markStale(queryClient, [PROVIDERS_KEY, MODELS_KEY]);
+  await markProvidersStale(queryClient);
   return setup;
+}
+
+// What a sign-in, a key or a disconnection changes. It resolves once a screen showing the providers has read them again,
+// but does not wait for the models: the button or the dialog of the change would wait for OpenCode to list them.
+function markProvidersStale(queryClient: QueryClient): Promise<void> {
+  markModelsStale(queryClient);
+  return markStale(queryClient, [PROVIDERS_KEY]);
 }
 
 // Writes the answer of a change, once the read of the same data that runs, if any, is cancelled: that read started
