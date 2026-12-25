@@ -41,7 +41,7 @@ export interface OpencodeGateway {
   connectProviderWithKey(providerId: string, key: string, answers?: Record<string, string>): Promise<void>;
   startProviderOAuth(providerId: string, methodId: string, answers?: Record<string, string>): Promise<ProviderOAuthSession>;
   connectExternalLogin(providerId: string, methodId: string): Promise<ExternalLoginResult>;
-  logOut(providerId: string, credentialIds: string[]): Promise<void>;
+  logOut(credentialIds: string[]): Promise<void>;
   close(): Promise<void>;
 }
 

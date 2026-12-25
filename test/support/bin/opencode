@@ -36,27 +36,6 @@ case "$1" in
       esac
     elif [ "$2" = "list" ]; then cat "$(dirname "$0")/../fixtures/opencode-session-list.json"; else echo "Session $3 deleted"; fi
     ;;
-  auth)
-    case "$2" in
-      list) if [ -f "$DEVAIM_FAKE_OPENCODE_ACCOUNTS" ]; then cat "$DEVAIM_FAKE_OPENCODE_ACCOUNTS"; else echo '[]'; fi ;;
-      logout)
-        [ -f "$DEVAIM_FAKE_OPENCODE_ACCOUNTS" ] && node -e '
-          const fs = require("node:fs");
-          const [accountsPath, integrationId, credentialId] = process.argv.slice(1);
-          const accounts = JSON.parse(fs.readFileSync(accountsPath, "utf8"))
-            .map((account) =>
-              account.id === integrationId
-                ? { ...account, connections: account.connections.filter((connection) => connection.id !== credentialId) }
-                : account,
-            )
-            .filter((account) => account.connections.length > 0);
-          fs.writeFileSync(accountsPath, JSON.stringify(accounts));
-        ' "$DEVAIM_FAKE_OPENCODE_ACCOUNTS" "$3" "$4"
-        echo "Removed the account of $3"
-        ;;
-      *) echo "OpenCode test double: $*" ;;
-    esac
-    ;;
   mcp) echo "OpenCode test double: $*" ;;
   run)
     if [ -n "$DEVAIM_FAKE_OPENCODE_RUN_HANGS" ]; then trap '' TERM HUP; sleep 600 & fi

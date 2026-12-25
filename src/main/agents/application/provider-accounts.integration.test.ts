@@ -41,12 +41,18 @@ const CHATGPT_SIGN_IN = {
   connections: [{ type: 'credential', id: 'cred_chatgpt', label: 'OAuth', method: 'oauth' }],
 };
 
+const TWO_CHATGPT_SIGN_INS = {
+  ...CHATGPT_SIGN_IN,
+  connections: [...CHATGPT_SIGN_IN.connections, { type: 'credential', id: 'cred_chatgpt_team', label: 'Team', method: 'oauth' }],
+};
+
 async function setUpProviders({
   clipboardText = CLIPBOARD_KEY,
   confirmationAnswers = [] as boolean[],
   vertexProjectId = '',
   opencodeAccounts = [] as unknown[],
   opencodeBinaryPath = path.join(FAKE_BIN_DIRECTORY, 'opencode'),
+  opencodeVariables = {} as Record<string, string>,
   claudeCode = 'missing' as 'missing' | 'signed-out' | 'signed-in',
 } = {}) {
   const homedir = createTemporaryDirectory();
@@ -57,7 +63,11 @@ async function setUpProviders({
   const accountsPath = path.join(homedir, 'opencode-accounts.json');
   fs.writeFileSync(accountsPath, JSON.stringify(opencodeAccounts));
   const record = createFakeOpencodeRecord();
-  const opencodeEnvironment = { DEVAIM_FAKE_OPENCODE_ACCOUNTS: accountsPath, DEVAIM_FAKE_OPENCODE_RECORD: record.recordPath };
+  const opencodeEnvironment = {
+    DEVAIM_FAKE_OPENCODE_ACCOUNTS: accountsPath,
+    DEVAIM_FAKE_OPENCODE_RECORD: record.recordPath,
+    ...opencodeVariables,
+  };
   return {
     homedir,
     claudeExecutable,
@@ -275,18 +285,40 @@ describe('logOutOfProvider', () => {
     },
   );
 
-  it('signs out of the provider in OpenCode on a private server', async () => {
-    const { dependencies, readOpencodeCalls } = await setUpProviders({ confirmationAnswers: [true], opencodeAccounts: [CHATGPT_SIGN_IN] });
+  it('signs out of every account of the provider in OpenCode, and of no other provider', async () => {
+    const { dependencies, readOpencodeCalls } = await setUpProviders({
+      confirmationAnswers: [true],
+      opencodeAccounts: [TWO_CHATGPT_SIGN_INS, GROQ_SIGN_IN],
+    });
 
     const providers = await logOutOfProvider(dependencies, 'openai');
 
     assert.deepEqual(
       {
-        connection: findConnection(providers, 'openai'),
-        logOutCalls: readOpencodeCalls().filter(([, subcommand]) => subcommand === 'logout'),
+        chatgpt: findConnection(providers, 'openai'),
+        groq: findConnection(providers, 'groq'),
+        signOuts: readOpencodeCalls().filter(([method]) => method === 'DELETE'),
       },
-      { connection: null, logOutCalls: [['auth', 'logout', 'openai', 'cred_chatgpt', '--standalone']] },
+      {
+        chatgpt: null,
+        groq: 'domain.providers.connection.apiKey',
+        signOuts: [
+          ['DELETE', '/api/credential/cred_chatgpt'],
+          ['DELETE', '/api/credential/cred_chatgpt_team'],
+        ],
+      },
     );
+  });
+
+  it('fails when OpenCode cannot remove the sign-in', async () => {
+    const { dependencies } = await setUpProviders({
+      opencodeAccounts: [GROQ_SIGN_IN],
+      opencodeVariables: { DEVAIM_FAKE_OPENCODE_FAILING_ROUTE: 'DELETE /api/credential/cred_groq' },
+    });
+
+    const act = () => logOutOfProvider(dependencies, 'groq');
+
+    await assert.rejects(act, { message: 'OpenCode answered 500 for /api/credential/cred_groq: The fake OpenCode failed on purpose.' });
   });
 
   it('fails and keeps the saved key when OpenCode cannot list its sign-ins', async () => {

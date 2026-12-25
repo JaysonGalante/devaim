@@ -86,7 +86,7 @@ export async function logOutOfProvider(dependencies: ProviderDependencies, provi
   if (!isConfirmed) return listModelProviders(dependencies);
   const credentialIds = listCredentialIds(await dependencies.opencode.listProviderAccounts(), providerId);
   if (providerId in dependencies.settings.fetchProviderKeys()) dependencies.settings.deleteProviderKey(providerId);
-  if (credentialIds.length > 0) await dependencies.opencode.logOut(providerId, credentialIds);
+  if (credentialIds.length > 0) await dependencies.opencode.logOut(credentialIds);
   invalidateModelCatalog();
   return listModelProviders(dependencies);
 }

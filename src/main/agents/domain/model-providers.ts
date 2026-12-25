@@ -89,6 +89,11 @@ export interface ProviderAccount {
   connections: ProviderConnectionSource[];
 }
 
+// OpenCode lists every provider that it knows: this keeps the ones with a sign-in, a key or an environment variable.
+export function parseProviderAccounts(integrations: readonly ProviderAccount[]): ProviderAccount[] {
+  return integrations.filter(({ connections }) => connections.length > 0);
+}
+
 export function buildModelProviders({
   accounts,
   savedKeyProviderIds,

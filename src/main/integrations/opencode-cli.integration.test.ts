@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, it } from 'node:test';
+import { listCredentialIds } from '#main/agents/domain/model-providers.ts';
 import { FAKE_OPENCODE, writeFakeProgram } from '#test-support/fake-binaries.ts';
 import { createFakeClaudeCode } from '#test-support/fake-claude-code.ts';
 import { createFakeOpencodeRecord } from '#test-support/fake-opencode-calls.ts';
@@ -248,7 +249,7 @@ describe('createOpencodeCli', () => {
     );
   });
 
-  it('makes a whole sign-in on one server, the one that lists the models with the config of devaim', async () => {
+  it('makes a whole sign-in and the sign-out on one server, the one that lists the models with the config of devaim', async () => {
     const { opencode, readCalls } = setUpOpencode();
     const configContent = JSON.stringify({ providers: { ollama: { models: {} } } });
     await opencode.listModels(configContent);
@@ -258,9 +259,11 @@ describe('createOpencodeCli', () => {
     const oauth = await opencode.startProviderOAuth('openai', 'chatgpt-token-sharing');
     await oauth.complete('CODE-42');
     oauth.close();
+    await opencode.logOut(listCredentialIds(await opencode.listProviderAccounts(), 'openai'));
+    const accounts = await opencode.listProviderAccounts();
     await opencode.listModels(configContent);
 
-    assert.equal(countServers(readCalls()), 1);
+    assert.deepEqual({ accounts, serverCount: countServers(readCalls()) }, { accounts: [], serverCount: 1 });
   });
 
   it('makes the calls for a project on the server that lists the models with the config of devaim', async () => {

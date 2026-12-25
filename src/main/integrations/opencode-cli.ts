@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import type { OpencodeGateway, OpencodeSession, ProviderOAuthSession } from '#main/agents/application/ports.ts';
 import { parseModelCatalog } from '#main/agents/domain/model-catalog.ts';
-import type { ProviderAccount } from '#main/agents/domain/model-providers.ts';
+import { parseProviderAccounts } from '#main/agents/domain/model-providers.ts';
 import { buildOpencodeArgs } from '#main/agents/domain/opencode-command.ts';
 import { parseMcpServerEntries, parseMcpServers } from '#main/agents/domain/opencode-mcp-servers.ts';
 import { parseProviderSignInMethods } from '#main/agents/domain/provider-sign-in.ts';
@@ -91,9 +91,12 @@ export function createOpencodeCli({
       await helper.use((api) => api.session.move({ sessionID: sessionId, directory }));
     },
 
-    async listProviderAccounts() {
-      const output = await opencode(buildOpencodeArgs(['auth', 'list', '--format', 'json']), { cwd: homedir });
-      return output.trim() ? (JSON.parse(output) as ProviderAccount[]) : [];
+    listProviderAccounts() {
+      return helper.use(async (api) => {
+        await waitForPlugins(api);
+        const { data } = await api.integration.list();
+        return parseProviderAccounts(data);
+      });
     },
 
     async fetchIntegrationMethods(providerId) {
@@ -162,9 +165,10 @@ export function createOpencodeCli({
       return helper.use((api) => connectExternalLogin(api, { providerId, methodId }));
     },
 
-    async logOut(providerId, credentialIds) {
-      for (const credentialId of credentialIds)
-        await opencode(buildOpencodeArgs(['auth', 'logout', providerId, credentialId]), { cwd: homedir });
+    async logOut(credentialIds) {
+      await helper.use(async (api) => {
+        for (const credentialID of credentialIds) await api.credential.remove({ credentialID });
+      });
     },
 
     close: () => helper.close(),

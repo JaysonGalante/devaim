@@ -281,7 +281,7 @@ export const scenario: ReviewScenario = {
       name: 'Model providers show the ChatGPT sign-in that OpenCode 2 keeps, and Disconnect signs out of it',
       steps: 'Open **Settings → Model providers**, then click **Disconnect** on the ChatGPT card and confirm.',
       expected:
-        'The ChatGPT card first shows **Signed in**, then **Not connected**. devaim ran `opencode auth logout openai cred_chatgpt --standalone`.',
+        'The ChatGPT card first shows **Signed in**, then **Not connected**. devaim removed the sign-in `cred_chatgpt` through the API of OpenCode.',
       isIssueTest: true,
       async run({ devaim, capture }) {
         await openSettingsSection(devaim, 'Model providers');
@@ -291,7 +291,7 @@ export const scenario: ReviewScenario = {
         await answerNextConfirmation(devaim.app, true);
         await card.getByRole('button', { name: 'Disconnect' }).click();
         await card.getByText('Not connected', { exact: true }).waitFor();
-        assertRecordedCall(['auth', 'logout', 'openai', 'cred_chatgpt', '--standalone']);
+        assertRecordedCall(['DELETE', '/api/credential/cred_chatgpt']);
       },
     },
     {

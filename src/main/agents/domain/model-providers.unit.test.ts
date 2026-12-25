@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { itParam } from '#test-support/it-param.ts';
-import { buildModelProviders, findProviderLabel } from './model-providers.ts';
+import { type ProviderAccount, buildModelProviders, findProviderLabel, parseProviderAccounts } from './model-providers.ts';
 
+const GROQ: ProviderAccount = { id: 'groq', name: 'Groq', connections: [{ type: 'credential', id: 'cred_groq', method: 'key' }] };
 const CONNECTED_STATE: Parameters<typeof buildModelProviders>[0] = {
   accounts: [
     { id: 'openai', name: 'OpenAI', connections: [{ type: 'credential', id: 'cred_chatgpt', method: 'oauth' }] },
@@ -12,6 +13,17 @@ const CONNECTED_STATE: Parameters<typeof buildModelProviders>[0] = {
   savedKeyProviderIds: ['anthropic'],
   isVertexConnected: true,
 };
+
+describe('parseProviderAccounts', () => {
+  it('keeps the providers with a connection, out of all those that OpenCode knows', () => {
+    const google: ProviderAccount = { id: 'google', name: 'Google', connections: [{ type: 'env', name: 'GEMINI_API_KEY' }] };
+    const mistral: ProviderAccount = { id: 'mistral', name: 'Mistral', connections: [] };
+
+    const accounts = parseProviderAccounts([google, mistral, GROQ]);
+
+    assert.deepEqual(accounts, [google, GROQ]);
+  });
+});
 
 describe('buildModelProviders', () => {
   itParam(
