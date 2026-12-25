@@ -20,11 +20,11 @@ const emit = defineEmits<{ act: [action: ProviderAction] }>();
 // What the switch shows.
 const shownIsOn = defineModel<boolean>('switch', { required: true });
 
-const card = computed(() => describeProviderCard(provider));
+const card = computed(() => describeProviderCard(provider, isSigningInToOpenRouter));
 </script>
 
 <template>
-  <BaseArticleCard class="provider-card" :title="provider.label">
+  <BaseArticleCard class="provider-card" :title="provider.label" is-named-by-title>
     <template #actions>
       <span v-if="card.company !== null" class="muted provider-company">{{ card.company }}</span>
       <ProviderSwitch v-model="shownIsOn" :provider="provider.label" :is-saving="isSwitchSaving" />
@@ -35,22 +35,16 @@ const card = computed(() => describeProviderCard(provider));
     </div>
     <BaseHint v-if="provider.hint !== null" :message="text(provider.hint)" />
     <div class="card-actions">
-      <template v-for="button in card.buttons" :key="button.action">
-        <BaseButton
-          v-if="button.action === 'openrouter-sign-in'"
-          :label="isSigningInToOpenRouter ? text('settings.providers.waitingForBrowser') : button.label"
-          :is-busy="isSigningInToOpenRouter"
-          :disabled="!isOn"
-          @click="emit('act', button.action)"
-        />
-        <BaseButton
-          v-else
-          :label="button.label"
-          :variant="button.isQuiet ? 'quiet' : 'default'"
-          :disabled="!isOn && button.action !== 'disconnect'"
-          @click="emit('act', button.action)"
-        />
-      </template>
+      <BaseButton
+        v-for="button in card.buttons"
+        :key="button.action"
+        :label="button.label"
+        :aria-label="button.name"
+        :variant="button.isQuiet ? 'quiet' : 'default'"
+        :is-busy="button.action === 'openrouter-sign-in' && isSigningInToOpenRouter"
+        :disabled="!isOn && button.action !== 'disconnect'"
+        @click="emit('act', button.action)"
+      />
     </div>
   </BaseArticleCard>
 </template>

@@ -541,8 +541,59 @@ function withApprovedChanges(section: HTMLElement, { isSavingVertex = false }: {
   return changed;
 }
 
+// What #219 changed for screen readers: the cards are articles named by their provider, their buttons name it too, and
+// the form of Vertex AI has a name, and fields described by the role that the account needs.
+function withNames(section: HTMLElement, language: Language): HTMLElement {
+  const changed = section.cloneNode(true) as HTMLElement;
+  const render = createTextRenderer(language);
+  for (const card of changed.querySelectorAll('.card:has(.card-header)')) {
+    const provider = card.querySelector('h3')?.textContent ?? '';
+    for (const button of card.querySelectorAll('.setup-step button, .card-actions > button')) {
+      const key = findNameKey(button.textContent, provider, render);
+      button.setAttribute('aria-label', render(text(key, { provider })));
+    }
+    card.querySelector('h3')?.setAttribute('id', 'title');
+    const article = element('article', { class: card.className, 'aria-labelledby': 'title' }, ...card.childNodes);
+    article.querySelector('form')?.setAttribute('aria-label', render(text('settings.providers.chooseProject')));
+    for (const input of article.querySelectorAll('.vertex-form input')) input.setAttribute('aria-describedby', 'role');
+    if (provider === 'Vertex AI') article.lastElementChild?.setAttribute('id', 'role');
+    card.replaceWith(article);
+  }
+  return changed;
+}
+
+// The name of a button, by its label, in a card. The label of the first sign-in to OpenRouter names it already.
+function findNameKey(label: string, provider: string, render: (value: Text) => string): MessageKey {
+  const isClaudePlan = provider === render(text('domain.providers.claudeAgent.label'));
+  const keys: Array<[MessageKey, MessageKey]> = isClaudePlan
+    ? [
+        ['settings.claudeSubscription.install', 'settings.claudeSubscription.installLabel'],
+        ['settings.claudeSubscription.signIn', 'settings.claudeSubscription.signInLabel'],
+        ['settings.claudeSubscription.connect', 'settings.claudeSubscription.connectLabel'],
+        ['settings.claudeSubscription.connecting', 'settings.claudeSubscription.connectingLabel'],
+        ['settings.claudeSubscription.disconnect', 'settings.claudeSubscription.disconnectLabel'],
+      ]
+    : [
+        ['settings.providers.install', 'settings.providers.installLabel'],
+        ['settings.providers.signInWithGoogle', 'settings.providers.signInWithGoogleLabel'],
+        ['common.save', 'settings.providers.saveProjectLabel'],
+        ['settings.providers.signIn', 'settings.providers.signInLabel'],
+        ['settings.providers.signInAgain', 'settings.providers.signInAgainLabel'],
+        ['settings.providers.signInWithOpenRouter', 'settings.providers.signInWithOpenRouter'],
+        ['settings.providers.waitingForBrowser', 'settings.providers.waitingForBrowserLabel'],
+        ['settings.providers.enterKey', 'settings.providers.enterKeyLabel'],
+        ['settings.providers.getKey', 'settings.providers.getKeyLabel'],
+        ['settings.providers.pasteKey', 'settings.providers.pasteKeyLabel'],
+        ['settings.providers.disconnect', 'settings.providers.disconnectLabel'],
+      ];
+  const found = keys.find(([labelKey]) => render(text(labelKey)) === label);
+  if (!found) throw new Error(`No name for ${label}.`);
+  return found[1];
+}
+
 function describeOld(state: OldState, { language = 'en', isSavingVertex }: { language?: Language; isSavingVertex?: boolean } = {}) {
-  return describeSection(withApprovedChanges(withInvisibleChanges(buildOldSection(language, state)), { isSavingVertex }));
+  const old = withApprovedChanges(withInvisibleChanges(buildOldSection(language, state)), { isSavingVertex });
+  return describeSection(withNames(old, language));
 }
 
 beforeEach(() => {
@@ -599,13 +650,17 @@ async function drawProviders(
 }
 
 function findCard(name: string): HTMLElement {
-  const card = screen.getAllByRole('article').find((candidate) => within(candidate).queryByRole('heading', { level: 3, name }) !== null);
-  if (!card) throw new Error(`No card of ${name}.`);
-  return card;
+  return screen.getByRole('article', { name });
 }
 
-function findProviderButton(provider: string, name: string): HTMLButtonElement {
-  return within(findCard(provider)).getByRole<HTMLButtonElement>('button', { name });
+// A button of the card of a provider, by what it shows: its name holds the provider too.
+function findProviderButton(provider: string, label: string | RegExp): HTMLButtonElement {
+  return within(findCard(provider)).getByText<HTMLButtonElement>(label, { selector: 'button' });
+}
+
+function describedText(control: HTMLElement): string {
+  const ids = control.getAttribute('aria-describedby')?.split(' ') ?? [];
+  return ids.map((id) => document.getElementById(id)?.textContent).join(' ');
 }
 
 function findSwitch(name: string): HTMLInputElement {
@@ -730,6 +785,31 @@ describe('ModelProvidersView', () => {
     });
 
     expect(describeSection(section())).toEqual(describeOld(state));
+  });
+});
+
+describe('ModelProvidersView: the names', () => {
+  it.each<Language>(['en', 'fr'])('gives each button a name of its own, which starts with what it shows, in %s', async (language) => {
+    const { section } = await drawProviders({ fetchClaudeSubscription: () => Promise.resolve(CLAUDE_NO_PLAN) }, { language });
+
+    const names = within(section())
+      .getAllByRole('button')
+      .map((button) => ({ label: button.textContent, name: button.getAttribute('aria-label') ?? button.textContent }));
+
+    // A user who speaks what a button shows reaches it (WCAG 2.5.3).
+    expect({
+      shared: names.filter(({ name }, index) => names.findIndex((other) => other.name === name) !== index),
+      withoutLabel: names.filter(({ label, name }) => !name.startsWith(label)),
+    }).toEqual({ shared: [], withoutLabel: [] });
+  });
+
+  it('describes the fields of Vertex AI by the role that the account needs, in a form with a name', async () => {
+    await drawProviders();
+
+    const form = within(screen.getByRole('form', { name: 'Choose the Google Cloud project' }));
+
+    const role = 'Your account needs the Vertex AI User role on the project, and the models must be turned on in Model Garden.';
+    expect(form.getAllByRole('textbox').map((field) => describedText(field))).toEqual([role, role]);
   });
 });
 
@@ -896,7 +976,7 @@ describe('ModelProvidersView: the other providers', () => {
     const { call, answers } = answerWhenTold<[], ModelProviderList>();
     const { section, onModelsChange } = await drawProviders({ signInToOpenRouter: call });
     // Its first button, before Disconnect once signed in.
-    const button = () => within(findCard('OpenRouter')).getByRole('button', { name: /^(Sign in|Waiting)/ });
+    const button = () => findProviderButton('OpenRouter', /^(Sign in|Waiting)/);
 
     await userEvent.click(button());
     await userEvent.click(button());
@@ -1042,7 +1122,7 @@ function findVertexField(name: 'Project ID' | 'Region'): HTMLInputElement {
 }
 
 function findSave(): HTMLButtonElement {
-  return screen.getByRole<HTMLButtonElement>('button', { name: 'Save' });
+  return screen.getByRole<HTMLButtonElement>('button', { name: 'Save the Vertex AI project' });
 }
 
 function countReads(devaim: FakeDevaim): number[] {
@@ -1139,7 +1219,7 @@ describe('ModelProvidersView: Vertex AI', () => {
     });
     const terminal = section().querySelectorAll('[role="region"]')[0];
 
-    await userEvent.click(screen.getByRole('button', { name: 'Install' }));
+    await userEvent.click(findProviderButton('Vertex AI', 'Install'));
     await vi.waitUntil(() => devaim.startTerminal.mock.calls.length === 1);
     devaim.emit('terminalExit', { sessionId: 'global:gcloud-install', launchId: 1, exitCode: 0 });
     await vi.waitFor(() => {
@@ -1162,7 +1242,7 @@ describe('ModelProvidersView: Vertex AI', () => {
   it('runs the Google sign-in in the terminal under the card', async () => {
     const { devaim } = await drawProviders();
 
-    await userEvent.click(screen.getByRole('button', { name: 'Sign in with Google' }));
+    await userEvent.click(findProviderButton('Vertex AI', 'Sign in with Google'));
 
     await vi.waitUntil(() => devaim.startTerminal.mock.calls.length === 1);
     expect(devaim.startTerminal.mock.calls.map(([{ kind }]) => kind)).toEqual(['gcloud-login']);
@@ -1176,7 +1256,7 @@ describe('ModelProvidersView: the Claude plan', () => {
       connectClaudeSubscription: call,
       fetchClaudeSubscription: () => Promise.resolve(CLAUDE_CONNECT),
     });
-    const connect = () => within(findCard('Claude subscription')).getByRole('button', { name: /^Connect/ });
+    const connect = () => findProviderButton('Claude subscription', /^Connect/);
 
     await userEvent.click(connect());
     await userEvent.click(connect());
@@ -1216,7 +1296,7 @@ describe('ModelProvidersView: the Claude plan', () => {
       connectClaudeSubscription: () => Promise.reject(failure),
       fetchClaudeSubscription: () => Promise.resolve(CLAUDE_PROBLEM),
     });
-    const connect = () => within(findCard('Claude subscription')).getByRole('button', { name: 'Connect' });
+    const connect = () => findProviderButton('Claude subscription', 'Connect');
 
     await userEvent.click(connect());
     await screen.findByText(/^Claude Code is not signed in for OpenCode/);
@@ -1267,7 +1347,7 @@ describe('ModelProvidersView: the Claude plan', () => {
       disconnectClaudeSubscription: () => Promise.resolve(CLAUDE_CONNECT),
     });
 
-    await userEvent.click(within(findCard('Claude subscription')).getByRole('button', { name: 'Disconnect' }));
+    await userEvent.click(findProviderButton('Claude subscription', 'Disconnect'));
 
     expect({
       isTitleFocused: await waitForFocus(() => screen.getByRole('heading', { level: 3, name: 'Claude subscription' })),
@@ -1286,7 +1366,7 @@ describe('ModelProvidersView: the Claude plan', () => {
       fetchClaudeSubscription: () => Promise.resolve(CLAUDE_CONNECTED),
       disconnectClaudeSubscription: () => Promise.reject(failure),
     });
-    const disconnect = () => within(findCard('Claude subscription')).getByRole('button', { name: 'Disconnect' });
+    const disconnect = () => findProviderButton('Claude subscription', 'Disconnect');
 
     await userEvent.click(disconnect());
     const reason = await screen.findByRole('alert');
@@ -1322,7 +1402,7 @@ describe('ModelProvidersView: the Claude plan', () => {
       const { devaim, section, onModelsChange } = await drawProviders({ fetchClaudeSubscription: () => Promise.resolve(setup) });
       const terminal = section().querySelectorAll('[role="region"]')[1];
 
-      await userEvent.click(within(findCard('Claude subscription')).getByRole('button', { name: button }));
+      await userEvent.click(findProviderButton('Claude subscription', button));
       await vi.waitUntil(() => devaim.startTerminal.mock.calls.length === 1);
       const shownSteps = terminal?.querySelector('p')?.textContent;
       devaim.emit('terminalExit', { sessionId: `global:${kind}`, launchId: 1, exitCode: 0 });

@@ -49,7 +49,7 @@ defineExpose({
 </script>
 
 <template>
-  <BaseArticleCard ref="card" :title="text('domain.providers.claudeAgent.label')" is-title-focusable>
+  <BaseArticleCard ref="card" :title="text('domain.providers.claudeAgent.label')" is-named-by-title is-title-focusable>
     <template #actions>
       <span class="muted">{{ ANTHROPIC }}</span>
       <BasePill :label="state.label" :tone="state.tone" />
@@ -73,18 +73,23 @@ defineExpose({
         <BaseButton
           v-if="step.button === 'install'"
           :label="text('settings.claudeSubscription.install')"
+          :aria-label="text('settings.claudeSubscription.installLabel')"
           :disabled="!isOn"
           @click="emit('install')"
         />
         <BaseButton
           v-else-if="step.button === 'sign-in'"
           :label="text('settings.claudeSubscription.signIn')"
+          :aria-label="text('settings.claudeSubscription.signInLabel')"
           :disabled="!isOn"
           @click="emit('signIn')"
         />
         <BaseButton
           v-else-if="step.button === 'connect'"
           :label="isConnecting ? text('settings.claudeSubscription.connecting') : text('settings.claudeSubscription.connect')"
+          :aria-label="
+            isConnecting ? text('settings.claudeSubscription.connectingLabel') : text('settings.claudeSubscription.connectLabel')
+          "
           :is-busy="isConnecting"
           :disabled="!isOn"
           @click="emit('connect')"
@@ -97,7 +102,12 @@ defineExpose({
       <BaseLinkButton :label="text('settings.claudeSubscription.logOutInAccounts')" @click="emit('openAccounts')" />
     </BaseHint>
     <div v-if="setup.canDisconnect && !setup.isConnecting" class="card-actions">
-      <BaseButton :label="text('settings.claudeSubscription.disconnect')" variant="quiet" @click="emit('disconnect')" />
+      <BaseButton
+        :label="text('settings.claudeSubscription.disconnect')"
+        :aria-label="text('settings.claudeSubscription.disconnectLabel')"
+        variant="quiet"
+        @click="emit('disconnect')"
+      />
     </div>
   </BaseArticleCard>
 </template>

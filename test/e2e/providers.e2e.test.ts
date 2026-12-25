@@ -39,7 +39,7 @@ async function openModelProviders(devaim: DevaimSession): Promise<void> {
 }
 
 function findProviderCard(devaim: DevaimSession, name: string) {
-  return devaim.page.getByRole('article').filter({ has: devaim.page.getByRole('heading', { name, exact: true }) });
+  return devaim.page.getByRole('article', { name, exact: true });
 }
 
 describe('model providers', () => {
@@ -90,7 +90,7 @@ describe('model providers', () => {
     await openModelProviders(devaim);
 
     const chatGptCard = findProviderCard(devaim, 'ChatGPT');
-    await chatGptCard.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await chatGptCard.getByRole('button', { name: 'Sign in to ChatGPT', exact: true }).click();
 
     const dialog = devaim.page.getByRole('dialog', { name: 'Sign in to ChatGPT' });
     await dialog.getByRole('button', { name: 'Sign in with ChatGPT' }).click();
@@ -107,7 +107,7 @@ describe('model providers', () => {
     await openModelProviders(devaim);
 
     const chatGptCard = findProviderCard(devaim, 'ChatGPT');
-    await chatGptCard.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await chatGptCard.getByRole('button', { name: 'Sign in to ChatGPT', exact: true }).click();
 
     const dialog = devaim.page.getByRole('dialog', { name: 'Sign in to ChatGPT' });
     await dialog.getByRole('button', { name: 'API key' }).click();
@@ -126,7 +126,7 @@ describe('model providers', () => {
     await openModelProviders(devaim);
 
     const copilotCard = findProviderCard(devaim, 'GitHub Copilot');
-    await copilotCard.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await copilotCard.getByRole('button', { name: 'Sign in to GitHub Copilot', exact: true }).click();
 
     const dialog = devaim.page.getByRole('dialog', { name: 'Sign in to GitHub Copilot' });
     const deploymentSelect = dialog.getByLabel('Select GitHub deployment type');
@@ -148,7 +148,7 @@ describe('model providers', () => {
     await openModelProviders(devaim);
 
     const claudeApiCard = findProviderCard(devaim, 'Claude API');
-    await claudeApiCard.getByRole('button', { name: 'Enter key', exact: true }).click();
+    await claudeApiCard.getByRole('button', { name: 'Enter key for Claude API', exact: true }).click();
 
     const dialog = devaim.page.getByRole('dialog', { name: 'API key for Claude API' });
     await dialog.getByLabel('API key').fill('short');
@@ -224,7 +224,7 @@ describe('model providers', () => {
     await devaim.page.getByLabel('Project ID', { exact: true }).fill('acme-ai-platform');
     await devaim.page.getByLabel('Region', { exact: true }).fill('europe-west4');
 
-    await devaim.page.getByRole('button', { name: 'Save', exact: true }).click();
+    await devaim.page.getByRole('button', { name: 'Save the Vertex AI project', exact: true }).click();
 
     await projectStep.getByText('(done)').waitFor();
     const { vertexProjectId, vertexLocation } = readSettings(devaim);
@@ -255,7 +255,7 @@ describe('model providers', () => {
           signIn: await signIn.isEnabled(),
           projectId: await devaim.page.getByLabel('Project ID', { exact: true }).isEnabled(),
           region: await devaim.page.getByLabel('Region', { exact: true }).isEnabled(),
-          save: await devaim.page.getByRole('button', { name: 'Save', exact: true }).isEnabled(),
+          save: await devaim.page.getByRole('button', { name: 'Save the Vertex AI project', exact: true }).isEnabled(),
         },
         saved: readSettings(devaim).disabledProviderIds,
       },
@@ -346,14 +346,14 @@ describe('model providers', () => {
     await card.getByText('Signed in', { exact: true }).waitFor();
     await answerNextConfirmation(devaim.app, true);
 
-    await card.getByRole('button', { name: 'Disconnect', exact: true }).click();
+    await card.getByRole('button', { name: 'Disconnect ChatGPT', exact: true }).click();
 
     await card.getByText('Not connected', { exact: true }).waitFor();
     assert.deepEqual(
       {
         confirmations: (await listShownConfirmations(devaim.app)).map(({ message }) => message),
-        signIn: await card.getByRole('button', { name: 'Sign in', exact: true }).isVisible(),
-        disconnect: await card.getByRole('button', { name: 'Disconnect', exact: true }).count(),
+        signIn: await card.getByRole('button', { name: 'Sign in to ChatGPT', exact: true }).isVisible(),
+        disconnect: await card.getByRole('button', { name: 'Disconnect ChatGPT', exact: true }).count(),
       },
       { confirmations: ['Disconnect openai?'], signIn: true, disconnect: 0 },
     );
@@ -372,7 +372,7 @@ describe('model providers', () => {
 
     // Twice: the window has handled the answer of the first dialog by the time the user opens the second.
     for (let attempt = 0; attempt < 2; attempt += 1) {
-      await findProviderCard(devaim, 'ChatGPT').getByRole('button', { name: 'Sign in', exact: true }).click();
+      await findProviderCard(devaim, 'ChatGPT').getByRole('button', { name: 'Sign in to ChatGPT', exact: true }).click();
       const dialog = devaim.page.getByRole('dialog', { name: 'Sign in to ChatGPT' });
       await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
       await dialog.waitFor({ state: 'detached' });
@@ -401,7 +401,9 @@ describe('model providers', () => {
         .getByRole('alert')
         .getByText(/keychain is not available/i)
         .waitFor();
-    await card.getByRole('button', { name: hasKeychain ? 'Sign in again' : 'Sign in with OpenRouter', exact: true }).waitFor();
+    await card
+      .getByRole('button', { name: hasKeychain ? 'Sign in again to OpenRouter' : 'Sign in with OpenRouter', exact: true })
+      .waitFor();
     assert.match(page, /devaim is connected to OpenRouter/);
   });
 
@@ -458,7 +460,7 @@ describe('model providers', () => {
     await waitUntil(async () => (await listOpenedUrls(devaim.app)).length > 0);
     const [signInPage = ''] = await listOpenedUrls(devaim.app);
     await fetch(signInPage);
-    const button = card.getByRole('button', { name: /^Sign in (again|with OpenRouter)$/ });
+    const button = card.getByRole('button', { name: /^Sign in (again to|with) OpenRouter$/ });
     await button.waitFor();
     assert.deepEqual(
       { whileWaiting, isFocusedOnceSignedIn: await waitForFocus(button) },
@@ -471,7 +473,7 @@ describe('model providers', () => {
     after(() => devaim.close());
     const userDataPath = path.join(devaim.rootPath, 'user-data');
     await openModelProviders(devaim);
-    const save = devaim.page.getByRole('button', { name: 'Save', exact: true });
+    const save = devaim.page.getByRole('button', { name: 'Save the Vertex AI project', exact: true });
     await devaim.page.getByLabel('Project ID', { exact: true }).fill('acme-ai-platform');
 
     fs.chmodSync(userDataPath, 0o555);

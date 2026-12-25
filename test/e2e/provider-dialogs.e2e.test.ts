@@ -23,11 +23,11 @@ async function openModelProviders(environment: Record<string, string> = {}): Pro
 }
 
 function findProviderCard(devaim: DevaimSession, name: string) {
-  return devaim.page.getByRole('article').filter({ has: devaim.page.getByRole('heading', { name, exact: true }) });
+  return devaim.page.getByRole('article', { name, exact: true });
 }
 
 function findSignIn(devaim: DevaimSession, provider: string) {
-  return findProviderCard(devaim, provider).getByRole('button', { name: 'Sign in', exact: true });
+  return findProviderCard(devaim, provider).getByRole('button', { name: `Sign in to ${provider}`, exact: true });
 }
 
 describe('the dialogs of the model providers', () => {
@@ -153,7 +153,7 @@ describe('the dialogs of the model providers', () => {
 
     await dialog.waitFor({ state: 'detached' });
     await card.getByText('Signed in', { exact: true }).waitFor();
-    assert.equal(await waitForFocus(card.getByRole('button', { name: 'Sign in again', exact: true })), true);
+    assert.equal(await waitForFocus(card.getByRole('button', { name: 'Sign in again to ChatGPT', exact: true })), true);
   });
 
   it('cancels the sign-in in OpenCode when the user closes the dialog with Escape while it waits for the browser', async () => {
@@ -210,7 +210,7 @@ describe('the dialogs of the model providers', () => {
 
   it('gives the focus to the field of the key dialog, opens the page of a key, and gives the focus back on Escape', async () => {
     const devaim = await openModelProviders();
-    const enterKey = findProviderCard(devaim, 'Claude API').getByRole('button', { name: 'Enter key', exact: true });
+    const enterKey = findProviderCard(devaim, 'Claude API').getByRole('button', { name: 'Enter key for Claude API', exact: true });
     await enterKey.click();
     const dialog = devaim.page.getByRole('dialog', { name: 'API key for Claude API' });
     assert.equal(await waitForFocus(dialog.getByLabel('API key')), true);
@@ -239,7 +239,7 @@ describe('the dialogs of the model providers', () => {
 
   it('keeps the focus on Save key of the key dialog while it saves, then when the key is refused, as the user approved', async () => {
     const devaim = await openModelProviders();
-    await findProviderCard(devaim, 'Claude API').getByRole('button', { name: 'Enter key', exact: true }).click();
+    await findProviderCard(devaim, 'Claude API').getByRole('button', { name: 'Enter key for Claude API', exact: true }).click();
     const dialog = devaim.page.getByRole('dialog', { name: 'API key for Claude API' });
     await dialog.getByLabel('API key').fill('short');
     const release = await holdMainProcessCalls(devaim.app, 'saveProviderKey');

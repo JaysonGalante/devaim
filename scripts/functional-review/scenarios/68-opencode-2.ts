@@ -301,7 +301,7 @@ export const scenario: ReviewScenario = {
       isIssueTest: true,
       async run({ devaim, capture }) {
         const card = devaim.page.locator('.provider-card', { has: devaim.page.getByRole('heading', { name: 'ChatGPT', exact: true }) });
-        await card.getByRole('button', { name: 'Sign in', exact: true }).click();
+        await card.getByRole('button', { name: 'Sign in to ChatGPT', exact: true }).click();
         await devaim.page.getByText('OpenCode test double: auth login --standalone').waitFor();
         await devaim.page.getByText('Pick OpenAI, then Sign in with ChatGPT. Your browser opens to sign in.').first().waitFor();
         await capture('10-provider-sign-in', devaim.page.locator('.settings-section:visible'));
