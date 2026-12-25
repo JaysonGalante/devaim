@@ -9,13 +9,21 @@ import { LOCAL_PROVIDER_ID, buildLocalProviders } from '../domain/local-models.t
 import { type Connector, type ProviderSelection, buildOpencodeConfig } from '../domain/opencode-config.ts';
 import { buildProviderKeyConfig, filterProviderKeys } from '../domain/provider-environment.ts';
 import { buildProviderPolicies } from '../domain/provider-policies.ts';
-import type { AgentInstructionsFile, ClaudeCodeGateway, ClaudeConfigGateway, LocalModelGateway, OpencodeGateway } from './ports.ts';
+import type {
+  AgentInstructionsFile,
+  ClaudeCodeGateway,
+  ClaudeConfigGateway,
+  LocalModelGateway,
+  ModelCatalogStore,
+  OpencodeGateway,
+} from './ports.ts';
 
 export interface AgentConfigDependencies {
   settings: SettingsStore;
   opencode: OpencodeGateway;
   claude: ClaudeConfigGateway & Pick<ClaudeCodeGateway, 'fetchSupportedEfforts'>;
   localModels: LocalModelGateway;
+  savedModelCatalog: ModelCatalogStore;
   agentInstructions: AgentInstructionsFile;
   memoryFiles: Pick<MemoryFileStore, 'indexPath'>;
   system: SystemGateway;

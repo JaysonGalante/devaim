@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { createTestSettings } from '#test-support/fakes.ts';
+import { createTestModelCatalogStore, createTestSettings } from '#test-support/fakes.ts';
 import { generateProject } from '#test-support/generators/project.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
 import type { SessionModel } from '../domain/session-model.ts';
+import { fetchModelCatalog } from './model-catalog.ts';
 import { alignResumedSessionModel } from './resumed-session.ts';
 
 const OPUS_4_5 = { id: 'anthropic/claude-opus-4-5', name: 'Claude Opus 4.5', providerId: 'anthropic', variants: ['low', 'medium', 'high'] };
@@ -12,6 +13,7 @@ function setUpSession(current: SessionModel | null, { isAnswering = true } = {})
   const switchedModels: SessionModel[] = [];
   const dependencies = {
     settings: createTestSettings(createTemporaryDirectory()),
+    savedModelCatalog: createTestModelCatalogStore(),
     localModels: { baseUrl: 'http://127.0.0.1:11434', isRunning: async () => false, listModels: async () => [] },
     opencode: {
       listModels: async () => [OPUS_4_5],
@@ -41,6 +43,16 @@ describe('alignResumedSessionModel', () => {
     await alignResumedSessionModel(dependencies, generateProject({ agentSessionId: 'ses_main', model: OPUS_4_5.id, variant: 'high' }));
 
     assert.deepEqual(switchedModels, []);
+  });
+
+  it('checks the effort of a session at once against the last list of models, when the project has no model', async () => {
+    const { dependencies, switchedModels } = setUpSession({ providerID: 'anthropic', id: 'claude-opus-4-5', variant: 'max' });
+    await fetchModelCatalog(dependencies, { refresh: false });
+    dependencies.opencode = { ...dependencies.opencode, listModels: () => new Promise<never>(() => {}) };
+
+    await alignResumedSessionModel(dependencies, generateProject({ agentSessionId: 'ses_main', model: null }));
+
+    assert.deepEqual(switchedModels, [{ providerID: 'anthropic', id: 'claude-opus-4-5' }]);
   });
 
   it('lets the agent start when OpenCode cannot switch the model', async () => {

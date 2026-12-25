@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { itParam } from '#test-support/it-param.ts';
-import { filterProviderVariants, isVariantOffered, parseModelCatalog } from './model-catalog.ts';
+import { buildModelCatalogKey, filterProviderVariants, isVariantOffered, parseModelCatalog } from './model-catalog.ts';
 
 describe('parseModelCatalog', () => {
   it('reads each model of OpenCode with its variants, sorted by id', () => {
@@ -31,6 +31,33 @@ describe('parseModelCatalog', () => {
 
     assert.deepEqual(models, []);
   });
+});
+
+describe('buildModelCatalogKey', () => {
+  const CONFIG = '{"providers":{"anthropic":{"settings":{"apiKey":"sk-secret"}}}}';
+  const SETTINGS = { areFreeModelsEnabled: false, vertexProjectId: 'acme', vertexLocation: 'global' };
+
+  it('is a hash, the same each time, which never shows the config', () => {
+    const [first, second] = [buildModelCatalogKey(CONFIG, SETTINGS), buildModelCatalogKey(CONFIG, { ...SETTINGS })];
+
+    assert.match(first, /^[0-9a-f]{64}$/);
+    assert.equal(second, first);
+  });
+
+  itParam(
+    'changes with ${value.title}',
+    [
+      { title: 'the config', configContent: '{}', settings: SETTINGS },
+      { title: 'the free models', configContent: CONFIG, settings: { ...SETTINGS, areFreeModelsEnabled: true } },
+      { title: 'the project of Vertex AI', configContent: CONFIG, settings: { ...SETTINGS, vertexProjectId: '' } },
+      { title: 'the region of Vertex AI', configContent: CONFIG, settings: { ...SETTINGS, vertexLocation: 'europe-west1' } },
+    ],
+    ({ configContent, settings }) => {
+      const key = buildModelCatalogKey(configContent, settings);
+
+      assert.notEqual(key, buildModelCatalogKey(CONFIG, SETTINGS));
+    },
+  );
 });
 
 describe('isVariantOffered', () => {

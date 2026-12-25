@@ -2,9 +2,10 @@ import assert from 'node:assert/strict';
 import { EventEmitter, once } from 'node:events';
 import path from 'node:path';
 import { after, describe, it } from 'node:test';
-import { setTimeout } from 'node:timers/promises';
+import { setImmediate, setTimeout } from 'node:timers/promises';
 import type { TerminalLaunch } from '#main/agents/application/agent-launch.ts';
 import { deleteLocalModel } from '#main/agents/application/agent-services.ts';
+import { fetchModelCatalog } from '#main/agents/application/model-catalog.ts';
 import { clearStaleVariants } from '#main/agents/application/stale-variants.ts';
 import type { SessionModel } from '#main/agents/domain/session-model.ts';
 import { AGENT_FIRST_PROMPT } from '#main/projects/domain/project-brief.ts';
@@ -13,6 +14,7 @@ import { UserFacingError } from '#shared/errors.ts';
 import {
   createScriptedConfirmation,
   createTestCollection,
+  createTestModelCatalogStore,
   createTestSettings,
   createTestSkillFinder,
   createTestSystem,
@@ -397,6 +399,26 @@ describe('startTerminal', () => {
     },
   );
 
+  itParam(
+    'waits for the models that OpenCode lists now to start an agent on ${value.title} that the last run did not have',
+    [
+      { title: 'a model', lastModel: { id: 'openai/gpt-5', name: 'GPT-5', providerId: 'openai', variants: ['high'] } },
+      { title: 'an effort', lastModel: { id: 'claude-agent/opus', name: 'Opus 5.5', providerId: 'claude-agent', variants: ['low'] } },
+    ],
+    async ({ lastModel }) => {
+      const { dependencies, launches } = setUpTerminals();
+      await fetchModelCatalog({ ...dependencies, opencode: { listModels: async () => [lastModel] } }, { refresh: false });
+      const { listModels } = dependencies.opencode;
+      dependencies.opencode.listModels = (configContent) => setImmediate().then(() => listModels(configContent));
+      const project = generateProject({ model: 'claude-agent/opus', variant: 'high' });
+      dependencies.projects.insert(project);
+
+      await startTerminal(dependencies, { projectId: project.id, kind: 'agent', cols: 80, rows: 24 });
+
+      assert.equal(launches.length, 1);
+    },
+  );
+
   it('refuses to start the agent when the saved effort is not offered by the model', async () => {
     const { dependencies, launches } = setUpTerminals();
     let listCalls = 0;
@@ -432,6 +454,7 @@ describe('startTerminal', () => {
       tasks,
       opencode: dependencies.opencode,
       localModels: dependencies.localModels,
+      savedModelCatalog: dependencies.savedModelCatalog,
     });
     const starting = startTerminal(dependencies, { projectId: project.id, kind: 'agent', cols: 80, rows: 24 });
     catalogGate.resolve();
@@ -683,6 +706,7 @@ function setUpTerminals({ bundledSkillNames }: { bundledSkillNames?: string[] } 
     },
     claude: { readMcpServers: () => ({}), findExecutable: () => CLAUDE_EXECUTABLE, installerUrl: CLAUDE_INSTALLER_URL },
     localModels: { isRunning: async () => false },
+    savedModelCatalog: createTestModelCatalogStore(),
     agentInstructions: { write: () => null },
     memoryFiles: { indexPath: () => path.join(directory, 'memories', 'MEMORY.md') },
     agentEventPluginUrl: 'file:///plugins/devaim-agent-events',

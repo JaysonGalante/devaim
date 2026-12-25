@@ -10,7 +10,7 @@ import { FAKE_BIN_DIRECTORY } from '#test-support/fake-binaries.ts';
 import { createFakeClaudeCode } from '#test-support/fake-claude-code.ts';
 import { createFakeOpencodeRecord } from '#test-support/fake-opencode-calls.ts';
 import { OPENROUTER_KEY, startFakeServices } from '#test-support/fake-services.ts';
-import { createScriptedConfirmation, createTestSettings } from '#test-support/fakes.ts';
+import { createScriptedConfirmation, createTestModelCatalogStore, createTestSettings } from '#test-support/fakes.ts';
 import { itParam } from '#test-support/it-param.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
 import { createTestOpencode } from '#test-support/test-opencode.ts';
@@ -78,6 +78,7 @@ async function setUpProviders({
     claudeExecutable,
     readOpencodeCalls: record.readCalls,
     dependencies: {
+      savedModelCatalog: createTestModelCatalogStore(),
       settings: createTestSettings(homedir, { vertexProjectId }),
       opencode: createTestOpencode({
         binaryPath: opencodeBinaryPath,

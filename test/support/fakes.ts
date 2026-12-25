@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { after } from 'node:test';
+import type { ModelCatalogStore, SavedModelCatalog } from '#main/agents/application/ports.ts';
 import { createTaskProcessRunner } from '#main/scheduling/infrastructure/task-process-runner.ts';
 import { type SecretEncryption, createSettingsStore } from '#main/settings/infrastructure/settings-store.ts';
 import type { ConfirmationRequest } from '#main/shared/infrastructure/confirmation-dialog.ts';
@@ -43,6 +44,19 @@ export function createTestSettings(directory: string, changes: SettingsChanges =
 
 export function createTestCollection<Item extends { id: string }>(directory: string, itemLabel: string): Collection<Item> {
   return createJsonCollection<Item>({ filePath: () => path.join(directory, `${itemLabel}s.json`), itemLabel, insertPosition: 'first' });
+}
+
+// Keeps the last list of models in memory, as devaim does on disk.
+export function createTestModelCatalogStore(saved: SavedModelCatalog | null = null): ModelCatalogStore {
+  return {
+    fetch: () => saved,
+    save(catalog) {
+      saved = catalog;
+    },
+    clear() {
+      saved = null;
+    },
+  };
 }
 
 export function createTestSkillFinder(

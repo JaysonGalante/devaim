@@ -2,7 +2,7 @@ import type { SettingsStore } from '#main/settings/application/ports.ts';
 import type { ModelInfo, Settings } from '#shared/contract';
 import { isVariantOffered } from '../domain/model-catalog.ts';
 import { fetchModelCatalog } from './model-catalog.ts';
-import type { ClaudeCodeGateway, LocalModelGateway, OpencodeGateway } from './ports.ts';
+import type { ClaudeCodeGateway, LocalModelGateway, ModelCatalogStore, OpencodeGateway } from './ports.ts';
 
 interface VariantOwner {
   id: string;
@@ -22,6 +22,7 @@ export async function clearStaleVariants<Project extends VariantOwner, Task exte
   opencode,
   localModels,
   claude,
+  savedModelCatalog,
 }: {
   settings: SettingsStore;
   projects: VariantOwners<Project>;
@@ -29,8 +30,9 @@ export async function clearStaleVariants<Project extends VariantOwner, Task exte
   opencode: Pick<OpencodeGateway, 'listModels'>;
   localModels: Pick<LocalModelGateway, 'baseUrl' | 'isRunning' | 'listModels'>;
   claude?: Pick<ClaudeCodeGateway, 'fetchSupportedEfforts'>;
+  savedModelCatalog: ModelCatalogStore;
 }): Promise<{ settings: Settings | null; projects: Project[]; tasks: Task[] }> {
-  const models = await fetchModelCatalog({ settings, opencode, localModels, claude }, { refresh: false });
+  const models = await fetchModelCatalog({ settings, opencode, localModels, claude, savedModelCatalog }, { refresh: false });
   return clearStaleVariantsFromCatalog({ settings, projects, tasks }, models);
 }
 

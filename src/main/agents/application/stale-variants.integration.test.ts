@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { ModelInfo, Project, ScheduledTask } from '#shared/contract';
-import { createTestCollection, createTestSettings } from '#test-support/fakes.ts';
+import { createTestCollection, createTestModelCatalogStore, createTestSettings } from '#test-support/fakes.ts';
 import { generateProject } from '#test-support/generators/project.ts';
 import { generateScheduledTask } from '#test-support/generators/scheduled-task.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
@@ -27,6 +27,7 @@ describe('clearStaleVariants', () => {
       settings: createTestSettings(directory, { defaultModel: OPUS_4_5.id, defaultVariant: 'max' }),
       projects: createTestCollection<Project>(directory, 'project'),
       tasks: createTestCollection<ScheduledTask>(directory, 'task'),
+      savedModelCatalog: createTestModelCatalogStore(),
       localModels: { baseUrl: 'http://127.0.0.1:11434', isRunning: async () => false, listModels: async () => [] },
       opencode: { listModels: async () => [OPUS_4_5, VERTEX_OPUS_5_5] },
     };
@@ -61,6 +62,30 @@ describe('clearStaleVariants', () => {
     );
   });
 
+  it('checks the efforts against the models that OpenCode lists now, not against the list of the last run', async () => {
+    const directory = createTemporaryDirectory();
+    const lastRun = {
+      settings: createTestSettings(directory),
+      projects: createTestCollection<Project>(directory, 'project'),
+      tasks: createTestCollection<ScheduledTask>(directory, 'task'),
+      savedModelCatalog: createTestModelCatalogStore(),
+      localModels: { baseUrl: 'http://127.0.0.1:11434', isRunning: async () => false, listModels: async () => [] },
+      opencode: { listModels: async () => [OPUS_4_5] },
+    };
+    await clearStaleVariants(lastRun);
+    lastRun.projects.insert(generateProject({ id: 'opus-high', model: OPUS_4_5.id, variant: 'high' }));
+
+    const { projects } = await clearStaleVariants({
+      ...lastRun,
+      opencode: { listModels: async () => [{ ...OPUS_4_5, variants: ['low'] }] },
+    });
+
+    assert.deepEqual(
+      projects.map(({ id, variant }) => ({ id, variant })),
+      [{ id: 'opus-high', variant: null }],
+    );
+  });
+
   it('clears xhigh for claude-agent across the default model, projects and tasks when Claude Code does not accept it', async () => {
     const directory = createTemporaryDirectory();
     const claudeOpus: ModelInfo = {
@@ -73,6 +98,7 @@ describe('clearStaleVariants', () => {
       settings: createTestSettings(directory, { defaultModel: claudeOpus.id, defaultVariant: 'xhigh' }),
       projects: createTestCollection<Project>(directory, 'project'),
       tasks: createTestCollection<ScheduledTask>(directory, 'task'),
+      savedModelCatalog: createTestModelCatalogStore(),
       localModels: { baseUrl: 'http://127.0.0.1:11434', isRunning: async () => false, listModels: async () => [] },
       opencode: { listModels: async () => [claudeOpus] },
       claude: { fetchSupportedEfforts: async () => ['low', 'medium', 'high', 'max'] },

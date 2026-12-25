@@ -45,6 +45,19 @@ export interface OpencodeGateway {
   close(): Promise<void>;
 }
 
+export interface SavedModelCatalog {
+  // Tells the config that the models were listed with.
+  key: string;
+  models: ModelInfo[];
+}
+
+// The last list of models that OpenCode gave, kept for the next start of devaim.
+export interface ModelCatalogStore {
+  fetch(): SavedModelCatalog | null;
+  save(catalog: SavedModelCatalog): void;
+  clear(): void;
+}
+
 export interface ProviderOAuthSession {
   attempt: ProviderOAuthAttempt;
   poll(): Promise<ProviderOAuthStatus>;

@@ -29,14 +29,15 @@ export async function fetchLocalModelStatus({ localModels }: AgentConfigDependen
 }
 
 export async function pullLocalModel(
-  { localModels }: AgentConfigDependencies,
+  dependencies: AgentConfigDependencies,
   name: string,
   onProgress: (progress: PullProgress) => void,
 ): Promise<PullResult> {
+  const { localModels } = dependencies;
   assertLocalModelName(name);
   if (localModels.listPullingModels().includes(name)) throw new UserFacingError('errors.localModels.alreadyDownloading', { name });
   const result = await localModels.pull(name, onProgress);
-  if (result === 'downloaded') invalidateModelCatalog();
+  if (result === 'downloaded') invalidateModelCatalog(dependencies);
   return result;
 }
 
@@ -48,7 +49,7 @@ export async function deleteLocalModel(dependencies: ServiceDependencies, name: 
   });
   if (!isConfirmed) return false;
   await dependencies.localModels.deleteModel(name);
-  invalidateModelCatalog();
+  invalidateModelCatalog(dependencies);
   return true;
 }
 

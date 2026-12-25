@@ -4,6 +4,7 @@ import { type BrowserWindow, app, clipboard, powerMonitor, safeStorage, shell } 
 import type { AppNotification, DevaimEvents, Project, ProjectFolder, ScheduledTask, SkillSync } from '#shared/contract';
 import { resolveOpencodeConfigDirectory } from './agents/domain/opencode-config-directory.ts';
 import { createAgentInstructionsFile } from './agents/infrastructure/agent-instructions-file.ts';
+import { createModelCatalogStore } from './agents/infrastructure/model-catalog-store.ts';
 import { createConfluenceMirror } from './confluence/infrastructure/confluence-mirror.ts';
 import { CLAUDE_INSTALLER_URL, createClaudeCli, createClaudeExecutableFinder } from './integrations/claude-cli.ts';
 import { createConfluenceClient } from './integrations/confluence-client.ts';
@@ -166,6 +167,7 @@ export function createDependencies({
       insertPosition: 'last',
     }),
     localModels: createOllamaClient({ baseUrl: process.env.DEVAIM_OLLAMA_URL || OLLAMA_URL }),
+    savedModelCatalog: createModelCatalogStore({ filePath: () => userDataPath('model-catalog.json'), appVersion: app.getVersion() }),
     terminals: createPtySessions(),
     agentInstructions: createAgentInstructionsFile(() => userDataPath('agent-instructions.md')),
     confluenceMirror: createConfluenceMirror(devaimFiles),

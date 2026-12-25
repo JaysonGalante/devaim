@@ -10,7 +10,7 @@ import {
 } from '../domain/claude-subscription.ts';
 import { listCredentialIds } from '../domain/model-providers.ts';
 import { invalidateModelCatalog } from './model-catalog.ts';
-import type { ClaudeCodeGateway, OpencodeGateway } from './ports.ts';
+import type { ClaudeCodeGateway, ModelCatalogStore, OpencodeGateway } from './ports.ts';
 
 export interface ClaudeConnectionState {
   running: Promise<void> | null;
@@ -22,6 +22,7 @@ interface ClaudeSubscriptionDependencies {
   claudeConnection: ClaudeConnectionState;
   claude: Pick<ClaudeCodeGateway, 'fetchAccount'>;
   opencode: Pick<OpencodeGateway, 'listProviderAccounts' | 'connectExternalLogin' | 'logOut'>;
+  savedModelCatalog: ModelCatalogStore;
 }
 
 export function createClaudeConnectionState(): ClaudeConnectionState {
@@ -53,7 +54,7 @@ export async function connectClaudeSubscription(dependencies: ClaudeSubscription
     claudeConnection.running = null;
   });
   await claudeConnection.running;
-  invalidateModelCatalog();
+  invalidateModelCatalog(dependencies);
   return fetchClaudeSubscription(dependencies);
 }
 
@@ -67,7 +68,7 @@ export async function disconnectClaudeSubscription(
   });
   if (isConfirmed) {
     await removeClaudeAgentConnection(dependencies.opencode);
-    invalidateModelCatalog();
+    invalidateModelCatalog(dependencies);
   }
   return fetchClaudeSubscription(dependencies);
 }

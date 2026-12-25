@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { Project } from '#shared/contract';
 import { rawText } from '#shared/i18n/text.ts';
-import { createScriptedConfirmation, createTestCollection, createTestSettings } from '#test-support/fakes.ts';
+import { createScriptedConfirmation, createTestCollection, createTestModelCatalogStore, createTestSettings } from '#test-support/fakes.ts';
 import { generateOllamaModel } from '#test-support/generators/ollama-model.ts';
 import { generateProject } from '#test-support/generators/project.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
@@ -88,6 +88,7 @@ describe('deleteLocalModel', () => {
           ];
         },
       },
+      savedModelCatalog: createTestModelCatalogStore(),
       localModels: {
         baseUrl: 'http://127.0.0.1:11434',
         isRunning: async () => true,

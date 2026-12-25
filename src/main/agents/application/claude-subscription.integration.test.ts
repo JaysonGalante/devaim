@@ -7,7 +7,7 @@ import { UserFacingError } from '#shared/errors.ts';
 import { FAKE_BIN_DIRECTORY } from '#test-support/fake-binaries.ts';
 import { createFakeClaudeCode, readFakeClaudeCalls } from '#test-support/fake-claude-code.ts';
 import { createFakeOpencodeRecord } from '#test-support/fake-opencode-calls.ts';
-import { createScriptedConfirmation, createTestSettings } from '#test-support/fakes.ts';
+import { createScriptedConfirmation, createTestModelCatalogStore, createTestSettings } from '#test-support/fakes.ts';
 import { itParam } from '#test-support/it-param.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
 import { createTestOpencode } from '#test-support/test-opencode.ts';
@@ -71,6 +71,7 @@ function setUpClaudeSubscription({
     readOpencodeCalls: record.readCalls,
     dependencies: {
       variables,
+      savedModelCatalog: createTestModelCatalogStore(),
       claudeConnection: createClaudeConnectionState(),
       claude,
       opencode,

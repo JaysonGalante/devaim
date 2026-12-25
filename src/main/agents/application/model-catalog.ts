@@ -2,20 +2,25 @@ import { isDeepStrictEqual } from 'node:util';
 import type { ModelInfo, ModelList } from '#shared/contract';
 import { type TurnedOffSwitch, canBeFreeModel, findTurnedOffSwitch } from '#shared/turned-off-models.ts';
 import { CLAUDE_AGENT_PROVIDER_ID } from '../domain/claude-subscription.ts';
-import { filterProviderVariants } from '../domain/model-catalog.ts';
+import { buildModelCatalogKey, filterProviderVariants, findModelInfo } from '../domain/model-catalog.ts';
 import { findProviderLabel } from '../domain/model-providers.ts';
 import { type AgentConfigDependencies, buildModelListConfigContent } from './agent-config.ts';
-import type { ClaudeCodeGateway, OpencodeGateway } from './ports.ts';
+import type { ClaudeCodeGateway, ModelCatalogStore, OpencodeGateway } from './ports.ts';
 
 interface ModelCatalog {
   opencode: Pick<OpencodeGateway, 'listModels'>;
   key: string;
   models: Promise<ModelInfo[]>;
+  hasFailed: boolean;
+  // The last list known for the same config. While OpenCode lists the models, it is the one before, which the last run of
+  // devaim may have saved.
+  lastModels: ModelInfo[] | null;
 }
 
 type ModelCatalogDependencies = Parameters<typeof buildModelListConfigContent>[0] & {
   opencode: Pick<OpencodeGateway, 'listModels'>;
   claude?: Pick<ClaudeCodeGateway, 'fetchSupportedEfforts'> & Partial<AgentConfigDependencies['claude']>;
+  savedModelCatalog: ModelCatalogStore;
 };
 
 let cachedCatalog: ModelCatalog | null = null;
@@ -40,11 +45,14 @@ export async function listModels(dependencies: ModelCatalogDependencies, { refre
 
 export async function findTurnedOffSwitchNow(dependencies: ModelCatalogDependencies, modelId: string): Promise<TurnedOffSwitch | null> {
   const switches = readModelSwitches(dependencies);
-  const modelList =
-    !switches.areFreeModelsEnabled && canBeFreeModel(modelId)
-      ? await listModels(dependencies, { refresh: false })
-      : { models: [], areModelsListed: false, ...switches };
+  const canBeHidden = !switches.areFreeModelsEnabled && canBeFreeModel(modelId) && !(await isInLastModels(dependencies, modelId));
+  const modelList = canBeHidden ? await listModels(dependencies, { refresh: false }) : { models: [], areModelsListed: false, ...switches };
   return findTurnedOffSwitch(modelId, modelList);
+}
+
+async function isInLastModels(dependencies: ModelCatalogDependencies, modelId: string): Promise<boolean> {
+  const catalog = await findCatalog(dependencies, { refresh: false }).catch(() => null);
+  return findModelInfo(catalog?.lastModels ?? [], modelId) !== undefined;
 }
 
 function readModelSwitches({ settings }: Pick<ModelCatalogDependencies, 'settings'>) {
@@ -52,32 +60,77 @@ function readModelSwitches({ settings }: Pick<ModelCatalogDependencies, 'setting
   return { disabledProviderIds, areFreeModelsEnabled };
 }
 
-export function invalidateModelCatalog(): void {
+// Forgets every list of models, once a change of devaim, such as a sign-out, makes them wrong.
+export function invalidateModelCatalog({ savedModelCatalog }: Pick<ModelCatalogDependencies, 'savedModelCatalog'>): void {
   cachedCatalog = null;
+  savedModelCatalog.clear();
 }
 
+// The models for a check that must not wait, such as before an agent starts. It gets the last list known. When the check
+// fails on it, it gets the one that OpenCode gives now.
 export async function fetchModelCatalogForCheck(
   dependencies: ModelCatalogDependencies,
   isSatisfied: (models: ModelInfo[]) => boolean,
 ): Promise<ModelInfo[] | null> {
-  const wasCached = cachedCatalog?.opencode === dependencies.opencode;
-  const first = await fetchModelCatalog(dependencies, { refresh: false }).catch(() => null);
-  if (!first) return null;
-  if (isSatisfied(first) || !wasCached) return first;
+  const catalog = await findCatalog(dependencies, { refresh: false }).catch(() => null);
+  if (!catalog) return null;
+  const { lastModels } = catalog;
+  if (lastModels && isSatisfied(lastModels)) return lastModels;
+  const models = await catalog.models.catch(() => null);
+  const isJustListed = models !== lastModels;
+  if (!models || isJustListed) return models;
   return fetchModelCatalog(dependencies, { refresh: true }).catch(() => null);
 }
 
+// The last list known. It waits for OpenCode only when devaim knows none.
+export async function fetchLastModels(dependencies: ModelCatalogDependencies): Promise<ModelInfo[]> {
+  const { lastModels, models } = await findCatalog(dependencies, { refresh: false });
+  return lastModels ?? models;
+}
+
+// The models that OpenCode lists now, or listed since devaim started.
 export async function fetchModelCatalog(dependencies: ModelCatalogDependencies, { refresh }: { refresh: boolean }): Promise<ModelInfo[]> {
+  const { models } = await findCatalog(dependencies, { refresh });
+  return models;
+}
+
+async function findCatalog(dependencies: ModelCatalogDependencies, { refresh }: { refresh: boolean }): Promise<ModelCatalog> {
+  const { opencode, settings, savedModelCatalog } = dependencies;
   const configContent = await buildModelListConfigContent(dependencies);
-  const key = JSON.stringify({ configContent, areFreeModelsEnabled: dependencies.settings.fetch().areFreeModelsEnabled });
-  if (cachedCatalog?.opencode === dependencies.opencode && cachedCatalog.key === key && !refresh) return cachedCatalog.models;
+  const key = buildModelCatalogKey(configContent, settings.fetch());
+  const knownCatalog = cachedCatalog?.opencode === opencode && cachedCatalog.key === key ? cachedCatalog : null;
+  if (knownCatalog && !refresh) return knownCatalog;
+  const catalog = {
+    opencode,
+    key,
+    models: loadModelCatalog(dependencies, configContent, { refresh }),
+    hasFailed: false,
+    lastModels: knownCatalog ? knownCatalog.lastModels : findSavedModels(savedModelCatalog, key),
+  };
+  keepCatalog(catalog, savedModelCatalog);
+  return catalog;
+}
+
+// Keeps a catalog as soon as OpenCode starts to list it, so that every caller shares it. When OpenCode fails, the one
+// before comes back, unless it failed too.
+function keepCatalog(catalog: ModelCatalog, savedModelCatalog: ModelCatalogStore): void {
   const previousCatalog = cachedCatalog;
-  const catalog = { opencode: dependencies.opencode, key, models: loadModelCatalog(dependencies, configContent, { refresh }) };
   cachedCatalog = catalog;
-  catalog.models.catch(() => {
-    if (cachedCatalog === catalog) cachedCatalog = previousCatalog;
-  });
-  return catalog.models;
+  catalog.models.then(
+    (models) => {
+      catalog.lastModels = models;
+      if (cachedCatalog === catalog) savedModelCatalog.save({ key: catalog.key, models });
+    },
+    () => {
+      catalog.hasFailed = true;
+      if (cachedCatalog === catalog) cachedCatalog = previousCatalog?.hasFailed ? null : previousCatalog;
+    },
+  );
+}
+
+function findSavedModels(savedModelCatalog: ModelCatalogStore, key: string): ModelInfo[] | null {
+  const saved = savedModelCatalog.fetch();
+  return saved?.key === key ? saved.models : null;
 }
 
 async function loadModelCatalog(
