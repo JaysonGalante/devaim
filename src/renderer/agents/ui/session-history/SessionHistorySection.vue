@@ -5,7 +5,7 @@ import { BaseButton, BaseErrorMessage, BaseSectionHeader, BaseTextInput } from '
 import type { SessionSummary } from '#shared/contract';
 import { filterByQuery } from '#shared/filter-by-query.ts';
 import { type Text, joinTexts, text } from '#shared/i18n/text.ts';
-import { describeSessionTitle } from '../domain/session-history.ts';
+import { describeSessionTitle } from '../../domain/session-history.ts';
 
 // Settings → History: the OpenCode sessions, newest first, found by a search over their title, their project and their
 // folder, each with when it was updated and a Delete button. Why the last deletion failed shows above the sessions; a

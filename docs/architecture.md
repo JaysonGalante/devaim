@@ -96,7 +96,8 @@ src/
       application/     ports.ts, queries.ts (the queries, the changes and the events of the context), Pinia setup stores,
                        and one use-*.ts composable per use case
       infrastructure/  the adapter of the port: the calls and the events of window.devaim the context uses
-      ui/              *View.vue route/panel containers and presentational *.vue components
+      ui/              *View.vue route/panel containers and presentational *.vue components, in one subfolder per
+                       feature when there are many, as in agents/ui/
     shared/
       ui/              the design system: tokens.scss (type, space, radii, elevation, layers, focus ring,
                        targets, motion), themes.scss (the dark and light colors), base.scss (element

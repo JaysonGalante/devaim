@@ -2,9 +2,9 @@
 import { onUnmounted, ref, useTemplateRef } from 'vue';
 import { type InlineTerminalHandle, InlineTerminalView } from '#renderer/terminals/index.ts';
 import { text } from '#shared/i18n/text.ts';
-import { useLocalModels } from '../application/use-local-models.ts';
-import { useProviderSwitch } from '../application/use-provider-switch.ts';
-import { OLLAMA_PROVIDER_ID } from '../domain/local-models.ts';
+import { useLocalModels } from '../../application/use-local-models.ts';
+import { useProviderSwitch } from '../../application/use-provider-switch.ts';
+import { OLLAMA_PROVIDER_ID } from '../../domain/local-models.ts';
 import type { LocalModelsSectionHandle } from './handles.ts';
 import LocalModelsSection from './LocalModelsSection.vue';
 

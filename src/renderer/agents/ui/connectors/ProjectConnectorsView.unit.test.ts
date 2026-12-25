@@ -12,7 +12,7 @@ import { generateProject } from '#test-support/generators/project.ts';
 import { describeMarkup } from '#test-support/markup.ts';
 import { listAxeViolations } from '#test-support/render-component.ts';
 import { createScreenApp } from '#test-support/screen-app.ts';
-import { ProjectConnectorsView } from '../index.ts';
+import { ProjectConnectorsView } from '../../index.ts';
 
 const GITHUB = generateConnector({ id: 'cli:gh', name: 'GitHub CLI', description: 'domain.connectors.gh.description' });
 const SENTRY = generateConnector({

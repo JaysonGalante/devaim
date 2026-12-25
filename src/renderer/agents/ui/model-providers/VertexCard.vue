@@ -3,8 +3,8 @@ import { computed } from 'vue';
 import { BaseButton, BaseCard, BaseField, BaseHint, BasePill, BaseTextInput } from '#renderer/shared/ui/index.ts';
 import type { VertexStatus } from '#shared/contract';
 import { text } from '#shared/i18n/text.ts';
-import { VERTEX_PROJECT_EXAMPLE, describeVertex } from '../domain/model-providers.ts';
-import ProviderSwitch from './ProviderSwitch.vue';
+import { VERTEX_PROJECT_EXAMPLE, describeVertex } from '../../domain/model-providers.ts';
+import ProviderSwitch from '../ProviderSwitch.vue';
 import SetupStep from './SetupStep.vue';
 
 // The card of Vertex AI in Settings → Model providers: its switch, then its three steps, to install the Google Cloud

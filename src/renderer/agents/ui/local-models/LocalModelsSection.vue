@@ -16,9 +16,9 @@ import {
 } from '#renderer/shared/ui/index.ts';
 import type { OllamaStatus } from '#shared/contract';
 import { type Text, text } from '#shared/i18n/text.ts';
-import { type Download, SUGGESTED_MODELS, describeModelDetails, describeOllama } from '../domain/local-models.ts';
+import { type Download, SUGGESTED_MODELS, describeModelDetails, describeOllama } from '../../domain/local-models.ts';
 import type { LocalModelsSectionHandle } from './handles.ts';
-import ProviderSwitch from './ProviderSwitch.vue';
+import ProviderSwitch from '../ProviderSwitch.vue';
 
 // Settings → Local models: the Ollama card, with its switch and why the switch was not saved under it, the card to
 // download a model, with the downloads, and the models on this computer, then the terminal of the programs the section

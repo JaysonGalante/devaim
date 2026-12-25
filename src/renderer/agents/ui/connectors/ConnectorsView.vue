@@ -4,8 +4,8 @@ import { type InlineTerminalHandle, InlineTerminalView } from '#renderer/termina
 import type { McpServerDraft } from '#shared/contract';
 import { UnreachableCaseError } from '#shared/errors.ts';
 import { text } from '#shared/i18n/text.ts';
-import { useConnectors } from '../application/use-connectors.ts';
-import { chooseFocusAfterDeletion } from '../domain/connectors.ts';
+import { useConnectors } from '../../application/use-connectors.ts';
+import { chooseFocusAfterDeletion } from '../../domain/connectors.ts';
 import ConnectorsSection from './ConnectorsSection.vue';
 import type { ConnectorsSectionHandle } from './handles.ts';
 

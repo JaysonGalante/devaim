@@ -3,7 +3,7 @@ import { useTemplateRef } from 'vue';
 import { BaseField, BaseSelect, BaseTextInput, type SelectHandle, type TextInputHandle } from '#renderer/shared/ui/index.ts';
 import type { ProviderSignInMethod } from '#shared/contract';
 import { text } from '#shared/i18n/text.ts';
-import { type SignInAnswers, describeFieldOptions, isFieldVisible } from '../domain/provider-sign-in.ts';
+import { type SignInAnswers, describeFieldOptions, isFieldVisible } from '../../domain/provider-sign-in.ts';
 import type { SignInFormHandle } from './handles.ts';
 
 // The form of a sign-in method: the fields OpenCode asks for, each shown while its conditions hold, then the key when

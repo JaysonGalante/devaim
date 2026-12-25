@@ -9,7 +9,7 @@ import { createFakeDevaim } from '#test-support/fake-devaim.ts';
 import { generateSessionSummary } from '#test-support/generators/session-summary.ts';
 import { listAxeViolations } from '#test-support/render-component.ts';
 import { createScreenApp } from '#test-support/screen-app.ts';
-import { readSessionHistoryAgain } from '../application/queries.ts';
+import { readSessionHistoryAgain } from '../../application/queries.ts';
 import SessionHistoryView from './SessionHistoryView.vue';
 
 const RELEASE = generateSessionSummary({ id: 'ses_release', title: 'Scheduled: Monday release' });

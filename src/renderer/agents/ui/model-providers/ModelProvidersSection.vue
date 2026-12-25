@@ -19,7 +19,7 @@ import {
   VERTEX_PROVIDER_ID,
   describeProviderSwitch,
   listOtherProviders,
-} from '../domain/model-providers.ts';
+} from '../../domain/model-providers.ts';
 import ClaudeSubscriptionCard from './ClaudeSubscriptionCard.vue';
 import type { ModelProvidersSectionHandle } from './handles.ts';
 import ProviderCard from './ProviderCard.vue';

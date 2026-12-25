@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useProjectConnectors } from '../application/use-project-connectors.ts';
+import { useProjectConnectors } from '../../application/use-project-connectors.ts';
 import ProjectConnectors from './ProjectConnectors.vue';
 
 // The connectors of a project, on the dashboard of its investigation. isShown tells whether the user sees it.

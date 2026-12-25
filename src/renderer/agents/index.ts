@@ -40,10 +40,10 @@ export {
   isSelectionUnavailable,
   normalizeVariant,
 } from './domain/model-choices.ts';
-export { default as ConnectorsView } from './ui/ConnectorsView.vue';
-export { default as LanguageAndAgentsView } from './ui/LanguageAndAgentsView.vue';
-export { default as LocalModelsView } from './ui/LocalModelsView.vue';
+export { default as ConnectorsView } from './ui/connectors/ConnectorsView.vue';
+export { default as LanguageAndAgentsView } from './ui/language-and-agents/LanguageAndAgentsView.vue';
+export { default as LocalModelsView } from './ui/local-models/LocalModelsView.vue';
 export { default as ModelPicker } from './ui/ModelPicker.vue';
-export { default as ModelProvidersView } from './ui/ModelProvidersView.vue';
-export { default as ProjectConnectorsView } from './ui/ProjectConnectorsView.vue';
-export { default as SessionHistoryView } from './ui/SessionHistoryView.vue';
+export { default as ModelProvidersView } from './ui/model-providers/ModelProvidersView.vue';
+export { default as ProjectConnectorsView } from './ui/connectors/ProjectConnectorsView.vue';
+export { default as SessionHistoryView } from './ui/session-history/SessionHistoryView.vue';

@@ -16,7 +16,7 @@
 ## Example
 
 ```vue
-<!-- Good: the control of shared/ui, named by its label (agents/ui/SessionHistorySection.vue) -->
+<!-- Good: the control of shared/ui, named by its label (agents/ui/session-history/SessionHistorySection.vue) -->
 <BaseTextInput v-model="query" type="search" :placeholder="text('settings.history.search')" :label="text('settings.history.search')" />
 
 <!-- Bad: a native control outside shared/ui, which vue/no-restricted-html-elements refuses -->

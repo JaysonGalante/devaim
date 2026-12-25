@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useSessionHistory } from '../application/use-session-history.ts';
+import { useSessionHistory } from '../../application/use-session-history.ts';
 import SessionHistorySection from './SessionHistorySection.vue';
 
 // Settings → History, on the sessions OpenCode kept for the repository. The settings view marks them stale each time

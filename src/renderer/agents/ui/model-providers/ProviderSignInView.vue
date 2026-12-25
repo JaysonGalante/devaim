@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useTemplateRef } from 'vue';
 import type { ModelProvider } from '#shared/contract';
-import { useProviderSignIn } from '../application/use-provider-sign-in.ts';
+import { useProviderSignIn } from '../../application/use-provider-sign-in.ts';
 import type { ProviderSignInDialogHandle } from './handles.ts';
 import ProviderSignInDialog from './ProviderSignInDialog.vue';
 

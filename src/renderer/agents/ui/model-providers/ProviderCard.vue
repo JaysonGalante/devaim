@@ -3,8 +3,8 @@ import { computed } from 'vue';
 import { BaseArticleCard, BaseButton, BaseHint, BasePill } from '#renderer/shared/ui/index.ts';
 import type { ModelProvider } from '#shared/contract';
 import { text } from '#shared/i18n/text.ts';
-import { type ProviderAction, describeProviderCard } from '../domain/model-providers.ts';
-import ProviderSwitch from './ProviderSwitch.vue';
+import { type ProviderAction, describeProviderCard } from '../../domain/model-providers.ts';
+import ProviderSwitch from '../ProviderSwitch.vue';
 
 // The card of a provider under Other providers in Settings → Model providers: its company and its switch after its
 // name, how it is connected, and its buttons. While the provider is off, its buttons wait, but Disconnect. The sign-in

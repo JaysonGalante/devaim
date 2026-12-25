@@ -10,7 +10,7 @@ import {
   type TextInputHandle,
 } from '#renderer/shared/ui/index.ts';
 import { text } from '#shared/i18n/text.ts';
-import type { SignInWait } from '../domain/provider-sign-in.ts';
+import type { SignInWait } from '../../domain/provider-sign-in.ts';
 import type { SignInWaitHandle } from './handles.ts';
 
 // The step of a sign-in that waits for the browser: the instructions of OpenCode, the code they give to type in the

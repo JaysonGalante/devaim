@@ -6,7 +6,7 @@ import { type Text, text } from '#shared/i18n/text.ts';
 import { generateModelInfo, generateModelList } from '#test-support/generators/model-list.ts';
 import { describeMarkup } from '#test-support/markup.ts';
 import { listAxeViolations, renderComponent } from '#test-support/render-component.ts';
-import { type ModelSelection, NO_MODELS } from '../domain/model-choices.ts';
+import { type ModelSelection, NO_MODELS } from '../../domain/model-choices.ts';
 import LanguageAndAgentsSection from './LanguageAndAgentsSection.vue';
 
 const OPUS = generateModelInfo({

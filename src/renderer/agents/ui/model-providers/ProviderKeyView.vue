@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { ModelProvider } from '#shared/contract';
-import { useProviderKey } from '../application/use-provider-key.ts';
+import { useProviderKey } from '../../application/use-provider-key.ts';
 import ProviderKeyDialog from './ProviderKeyDialog.vue';
 
 // The key of a provider of Settings → Model providers, in its dialog, while the screen draws it. saved reports the key

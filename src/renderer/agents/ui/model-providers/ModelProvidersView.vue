@@ -5,9 +5,9 @@ import { type InlineTerminalHandle, InlineTerminalView } from '#renderer/termina
 import type { ModelProvider } from '#shared/contract';
 import { UnreachableCaseError } from '#shared/errors.ts';
 import { text } from '#shared/i18n/text.ts';
-import { useClaudeSubscription } from '../application/use-claude-subscription.ts';
-import { useModelProviders } from '../application/use-model-providers.ts';
-import type { ProviderAction } from '../domain/model-providers.ts';
+import { useClaudeSubscription } from '../../application/use-claude-subscription.ts';
+import { useModelProviders } from '../../application/use-model-providers.ts';
+import type { ProviderAction } from '../../domain/model-providers.ts';
 import type { ModelProvidersSectionHandle } from './handles.ts';
 import ModelProvidersSection from './ModelProvidersSection.vue';
 import ProviderKeyView from './ProviderKeyView.vue';

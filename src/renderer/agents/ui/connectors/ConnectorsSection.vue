@@ -17,7 +17,7 @@ import {
   type EditServerFormState,
   NEW_MCP_SERVER,
   toMcpServerDraft,
-} from '../domain/connectors.ts';
+} from '../../domain/connectors.ts';
 import type { ConnectorsSectionHandle, McpServerCardHandle, McpServerFormHandle } from './handles.ts';
 import McpServerCard from './McpServerCard.vue';
 import McpServerForm from './McpServerForm.vue';

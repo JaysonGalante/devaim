@@ -12,7 +12,7 @@ import {
 } from '#renderer/shared/ui/index.ts';
 import type { McpServerDraft } from '#shared/contract';
 import { type Text, text } from '#shared/i18n/text.ts';
-import type { ServerFormState } from '../domain/connectors.ts';
+import type { ServerFormState } from '../../domain/connectors.ts';
 import type { McpServerFormHandle } from './handles.ts';
 
 // The form that adds an MCP server, or edits one in place of its card, in Settings → Connectors. Why its last save

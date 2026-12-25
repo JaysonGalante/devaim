@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useLanguageAndAgents } from '../application/use-language-and-agents.ts';
+import { useLanguageAndAgents } from '../../application/use-language-and-agents.ts';
 import LanguageAndAgentsSection from './LanguageAndAgentsSection.vue';
 
 // Settings → Language and agents, once the settings are read: the window reads them as it starts.

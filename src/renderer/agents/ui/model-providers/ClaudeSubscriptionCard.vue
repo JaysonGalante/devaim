@@ -13,8 +13,8 @@ import {
 } from '#renderer/shared/ui/index.ts';
 import type { ClaudeSubscriptionSetup } from '#shared/contract';
 import { text } from '#shared/i18n/text.ts';
-import { describeClaudeState, describeClaudeSteps } from '../domain/model-providers.ts';
-import ProviderSwitch from './ProviderSwitch.vue';
+import { describeClaudeState, describeClaudeSteps } from '../../domain/model-providers.ts';
+import ProviderSwitch from '../ProviderSwitch.vue';
 import SetupStep from './SetupStep.vue';
 
 // The card of the Claude plan in Settings → Model providers: its state and its switch, then its three steps, to

@@ -12,7 +12,7 @@ import { generateMcpServer, generateRecommendedConnectors } from '#test-support/
 import { type Markup, describeMarkup } from '#test-support/markup.ts';
 import { listAxeViolations } from '#test-support/render-component.ts';
 import { createScreenApp } from '#test-support/screen-app.ts';
-import { mcpServersQuery, readConnectorsAgain } from '../application/queries.ts';
+import { mcpServersQuery, readConnectorsAgain } from '../../application/queries.ts';
 import ConnectorsView from './ConnectorsView.vue';
 
 // happy-dom measures no character, so the fit addon cannot work out the columns and rows that fit the screen: this one

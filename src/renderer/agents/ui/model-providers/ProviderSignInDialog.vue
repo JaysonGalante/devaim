@@ -4,7 +4,7 @@ import { BaseButton, BaseDialog, BaseErrorMessage, BaseHint, BaseStatusMessage, 
 import type { ModelProvider, ProviderSignInMethod } from '#shared/contract';
 import { UnreachableCaseError } from '#shared/errors.ts';
 import { text } from '#shared/i18n/text.ts';
-import type { SignInAnswers, SignInStep } from '../domain/provider-sign-in.ts';
+import type { SignInAnswers, SignInStep } from '../../domain/provider-sign-in.ts';
 import type { ProviderSignInDialogHandle, SignInFormHandle, SignInWaitHandle } from './handles.ts';
 import SignInForm from './SignInForm.vue';
 import SignInWaitStep from './SignInWaitStep.vue';

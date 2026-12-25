@@ -13,8 +13,8 @@ import {
 import type { ModelList } from '#shared/contract';
 import { LANGUAGES, type Language, isLanguage } from '#shared/i18n/languages.ts';
 import { type MessageKey, type Text, text } from '#shared/i18n/text.ts';
-import type { ModelSelection } from '../domain/model-choices.ts';
-import ModelPicker from './ModelPicker.vue';
+import type { ModelSelection } from '../../domain/model-choices.ts';
+import ModelPicker from '../ModelPicker.vue';
 
 // Settings → Language and agents: the language of the app, the language the agents write in, the model and effort new
 // projects start with, and whether they start in auto mode, saved together, with what the last save did.

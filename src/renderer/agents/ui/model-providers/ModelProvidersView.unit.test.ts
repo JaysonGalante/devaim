@@ -23,7 +23,7 @@ import { generateSettings } from '#test-support/generators/settings.ts';
 import { type Markup, describeMarkup } from '#test-support/markup.ts';
 import { listAxeViolations } from '#test-support/render-component.ts';
 import { type ScreenApp, createScreenApp } from '#test-support/screen-app.ts';
-import { readModelProvidersAgain } from '../application/queries.ts';
+import { readModelProvidersAgain } from '../../application/queries.ts';
 import ModelProvidersView from './ModelProvidersView.vue';
 
 const VERTEX_SIGNED_OUT = generateVertexStatus();

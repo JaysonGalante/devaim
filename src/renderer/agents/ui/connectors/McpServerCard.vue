@@ -3,7 +3,7 @@ import { computed, useTemplateRef } from 'vue';
 import { BaseArticleCard, BaseButton, BaseHint, BasePill, type ButtonHandle } from '#renderer/shared/ui/index.ts';
 import type { McpServerSummary } from '#shared/contract';
 import { text } from '#shared/i18n/text.ts';
-import { describeServerCard } from '../domain/connectors.ts';
+import { describeServerCard } from '../../domain/connectors.ts';
 import type { McpServerCardHandle } from './handles.ts';
 
 // The card of an MCP server in Settings → Connectors: its name, whether it is remote or local, the config it comes

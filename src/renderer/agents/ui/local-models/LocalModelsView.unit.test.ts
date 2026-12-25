@@ -14,7 +14,7 @@ import { generateSettings } from '#test-support/generators/settings.ts';
 import { type Markup, describeMarkup } from '#test-support/markup.ts';
 import { listAxeViolations } from '#test-support/render-component.ts';
 import { createScreenApp } from '#test-support/screen-app.ts';
-import { readOllamaStatusAgain } from '../application/queries.ts';
+import { readOllamaStatusAgain } from '../../application/queries.ts';
 import LocalModelsView from './LocalModelsView.vue';
 
 const QWEN = generateOllamaModel({ name: 'qwen3:4b', sizeBytes: 2_500_000_000, parameterSize: '4B', quantization: 'Q4_K_M' });
