@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { type TestContext, after, describe, it } from 'node:test';
-import { FAKE_OPENCODE } from '#test-support/fake-binaries.ts';
+import { FAKE_OPENCODE, writeFakeProgram } from '#test-support/fake-binaries.ts';
 import { itParam } from '#test-support/it-param.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
 import { createTestOpencode } from '#test-support/test-opencode.ts';
@@ -33,11 +33,25 @@ describe('startOpencodeServerSession', () => {
     assert.equal(reading.status, 'rejected');
   });
 
+  itParam(
+    'says why a server ended during its start, even when ${value.title}',
+    [
+      { title: 'the reason comes after its end', script: `(sleep 0.1; echo 'The database is locked.' >&2) &\nexit 1` },
+      { title: 'it leaves a process behind', script: `sleep 3 &\necho 'The database is locked.' >&2\nexit 1` },
+    ],
+    async ({ script }) => {
+      const act = () => startTestServer({}, { binaryPath: writeFakeProgram(script) });
+
+      await assert.rejects(act, { message: 'The database is locked.' });
+    },
+    { timeout: 2_000 },
+  );
+
   it('starts no other server until a first one has set up a new OpenCode database', async () => {
     const env = { XDG_CONFIG_HOME: createTemporaryDirectory(), DEVAIM_FAKE_OPENCODE_DATA: createTemporaryDirectory() };
     const databaseGate = createOpencodeDatabaseGate();
 
-    const sessions = await Promise.all([startTestServer(env, databaseGate), startTestServer(env, databaseGate)]);
+    const sessions = await Promise.all([startTestServer(env, { databaseGate }), startTestServer(env, { databaseGate })]);
 
     assert.deepEqual(await Promise.all(sessions.map(({ api }) => api.config.get())), [[], []]);
   });
@@ -105,8 +119,11 @@ describe('waitForPlugins', () => {
   });
 });
 
-async function startTestServer(env: Record<string, string>, databaseGate = createOpencodeDatabaseGate()) {
-  const session = await startOpencodeServerSession({ binaryPath: FAKE_OPENCODE, cwd: createTemporaryDirectory(), env, databaseGate });
+async function startTestServer(
+  env: Record<string, string>,
+  { binaryPath = FAKE_OPENCODE, databaseGate = createOpencodeDatabaseGate() } = {},
+) {
+  const session = await startOpencodeServerSession({ binaryPath, cwd: createTemporaryDirectory(), env, databaseGate });
   after(() => session.close());
   return session;
 }

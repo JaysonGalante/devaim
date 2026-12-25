@@ -12,6 +12,7 @@ import {
   type SessionApi,
 } from '@opencode/client';
 import type { ExternalLoginResult } from '#main/agents/application/ports.ts';
+import { waitAtMost } from '#main/shared/infrastructure/wait-at-most.ts';
 import type { OpencodeDatabaseGate } from './opencode-database-gate.ts';
 
 export const READY_TIMEOUT_MS = 30_000;
@@ -24,6 +25,7 @@ const PLUGINS_POLL_MS = 100;
 const PROVIDER_MODELS_TIMEOUT_MS = 120_000;
 const PROVIDER_MODELS_POLL_MS = 500;
 const STOP_GRACE_MS = 3_000;
+const ERROR_OUTPUT_TIMEOUT_MS = 1_000;
 const MAX_ERROR_OUTPUT_CHARS = 2_000;
 const NULL_BODY_STATUSES = new Set([204, 205]);
 
@@ -153,9 +155,12 @@ function readServerUrl(server: ChildProcessWithoutNullStreams): Promise<string> 
       }),
     );
     server.on('error', (error) => settle(() => reject(error)));
-    server.once('exit', (exitCode) =>
-      settle(() => reject(new Error(errorOutput.trim() || `OpenCode stopped its server with the exit code ${exitCode}.`))),
-    );
+    // The rest of the error output can come after the end of the server. A process that the server started and left behind
+    // can keep it open, so devaim does not wait for ever.
+    server.once('exit', async (exitCode) => {
+      await waitAtMost(new Promise((resolve) => server.once('close', resolve)), ERROR_OUTPUT_TIMEOUT_MS);
+      settle(() => reject(new Error(errorOutput.trim() || `OpenCode stopped its server with the exit code ${exitCode}.`)));
+    });
   });
 }
 
