@@ -21,23 +21,23 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 - In the Markdown editor, the keyboard focus shows on the buttons of the toolbar. Nothing showed it.
 - When the open project is in a folded folder, the folder name is green and bold. Only its color told it.
 - The **Answered** questions of a DRI project stay open when the agent writes. The keyboard focus and the text that you selected stay too.
-- On the dashboard of a DRI project, "Updated just now" now moves as time goes by.
+- On the dashboard of a DRI project, the time since the last update follows the clock. It stayed at "just now".
 - When devaim cannot read the status of a DRI project, the dashboard says why, and keeps the last one.
 - A long link on a dashboard goes on the next line. Before, it was cut.
 - A screen reader now says whether a spec is filled, partial or missing.
-- The Confluence pages of a DRI project show what the agent writes at once, and you can push it. It took a sync before.
-- A Confluence sync keeps what you or the agent write in the pages while it runs. Before, the sync replaced that text without a word.
+- The Confluence pages of a DRI project show at once what the agent writes, and you can push it. It took a sync before.
+- A Confluence sync keeps what you or the agent write in its pages while it runs. Before, it could replace that text without a word. It still deletes the pages that left Confluence.
 - **Done editing** no longer loses the text of a Confluence page. When devaim cannot save it, or must ask which version to keep, the editor stays and says why.
 - The text that you typed right before devaim quits is there again, in the editor of its Confluence page.
 - **Push to Confluence** and **Discard local changes** no longer leave a blank page when you click them in the editor.
 - A double click on **Push to Confluence** pushes the page once. It asked twice, then showed an error.
-- A long Confluence page and a long list of pages each scroll in their card.
+- A long Confluence page and a long list of pages each scroll on their own, inside the card.
 - When the first copy of the Confluence page of a project fails, you can link another page.
-- The editor of a Confluence page says that it cannot add images yet. It pushed them with an address that worked nowhere.
+- When you add an image file to a Confluence page, the editor says that it cannot do it yet. Before, the push sent an address that worked nowhere.
 - The first change in a Confluence page no longer rewrites the rest of its file.
-- When devaim cannot read a Confluence page or their list, the card says why.
-- In the Confluence pages, the keyboard focus stays where you are, and the keyboard scrolls the page.
-- **Push to Confluence** and **Discard local changes** stop when the agent changes the page while devaim asks you to confirm.
+- When devaim cannot read a Confluence page, or the list of pages, the card says why.
+- In the Confluence pages, a click no longer loses the keyboard focus. After a push or a discard, it goes to **Edit**. The keyboard also scrolls the page.
+- When the agent changes the page while devaim asks you to confirm, **Push to Confluence** and **Discard local changes** change nothing. The card says why.
 
 ## [0.9.0] - 2026-12-25
 
