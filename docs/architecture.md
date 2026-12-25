@@ -119,6 +119,8 @@ src/
 
 devaim keeps one OpenCode server for its own calls, the helper server (`src/main/integrations/opencode-helper-server.ts`). It only reads and prepares: it never runs a prompt or a tool. The agent of each project keeps its own OpenCode process, with its own config.
 
+![The calls of devaim take three paths to one helper server. Each agent, review and scheduled task has an OpenCode of its own, apart from it. All of them use the same sessions, sign-ins and global config files.](architecture/helper-server.svg)
+
 | Moment                                         | What the helper does                                                                          |
 | ---------------------------------------------- | --------------------------------------------------------------------------------------------- |
 | The first call                                 | It starts. The calls made meanwhile wait for the same server                                  |
