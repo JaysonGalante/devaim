@@ -53,7 +53,7 @@ export function createOpencodeCli({
     waitForDatabase: () => databaseGate.waitForSetUp(() => helper.use(async () => {})),
 
     async listModels(configContent, { refresh } = { refresh: false }) {
-      if (refresh) helper.replace('refresh of the models');
+      if (refresh) helper.refresh();
       return parseModelCatalog(await helper.use(fetchSettledModelList, configContent));
     },
 

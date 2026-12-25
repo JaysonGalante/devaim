@@ -7,6 +7,7 @@ import { type SharedOpencodeServer, createSharedOpencodeServer } from './shared-
 const IDLE_STOP_MS = 10 * 60_000;
 // A little more than the time that a server gets to end by itself before devaim kills it.
 const CLOSE_TIMEOUT_MS = 4_000;
+const JUST_STARTED_MS = 5_000;
 
 export interface OpencodeHelperLease {
   run<Result>(call: (api: OpencodeServerApi) => Promise<Result>): Promise<Result>;
@@ -24,6 +25,8 @@ export interface OpencodeHelperServer {
   lease(): Promise<OpencodeHelperLease>;
   // The reason is for the log.
   replace(reason: string): void;
+  // Replaces the server, for what OpenCode reads only when it starts. A server that has just started stays: it has read it.
+  refresh(): void;
   close(): Promise<void>;
 }
 
@@ -35,7 +38,7 @@ export function createOpencodeHelperServer({
   start(environment: Record<string, string>): Promise<OpencodeServerSession>;
 }): OpencodeHelperServer {
   const servers = new Set<SharedOpencodeServer>();
-  let current: { server: SharedOpencodeServer; launchKey: string } | null = null;
+  let current: { server: SharedOpencodeServer; launchKey: string; startedAt: number } | null = null;
   let lastConfigContent = '{}';
   let startReason = 'first call';
   let isClosed = false;
@@ -66,7 +69,7 @@ export function createOpencodeHelperServer({
     const launchEnvironment = { ...environment(), OPENCODE_CONFIG_CONTENT: buildHelperConfigContent(configContent) };
     const launchKey = JSON.stringify(launchEnvironment);
     if (current && current.launchKey !== launchKey) retire(current.server, 'new environment or config');
-    current ??= { server: startServer(launchEnvironment), launchKey };
+    current ??= { server: startServer(launchEnvironment), launchKey, startedAt: Date.now() };
     return current.server;
   };
 
@@ -87,6 +90,10 @@ export function createOpencodeHelperServer({
     };
   };
 
+  const replace = (reason: string) => {
+    if (current) retire(current.server, reason);
+  };
+
   return {
     async use(call, configContent) {
       const { run, release } = await lease(configContent);
@@ -99,8 +106,10 @@ export function createOpencodeHelperServer({
 
     lease: () => lease(),
 
-    replace(reason) {
-      if (current) retire(current.server, reason);
+    replace,
+
+    refresh() {
+      if (current && Date.now() - current.startedAt >= JUST_STARTED_MS) replace('refresh of the models');
     },
 
     async close() {

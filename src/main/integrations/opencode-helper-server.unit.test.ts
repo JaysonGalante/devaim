@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
-import { type TestContext, describe, it } from 'node:test';
+import { type TestContext, after, describe, it, mock } from 'node:test';
 import { setImmediate } from 'node:timers/promises';
 import { buildHelperConfigContent } from '#main/agents/domain/helper-config.ts';
 import { itParam } from '#test-support/it-param.ts';
 import { createOpencodeHelperServer } from './opencode-helper-server.ts';
 import { type OpencodeServerApi, OpencodeTimeoutError } from './opencode-server.ts';
 
+const FIVE_SECONDS_MS = 5_000;
 const TEN_MINUTES_MS = 10 * 60_000;
 const OLLAMA_CONFIG = JSON.stringify({ providers: { ollama: {} } });
 
@@ -169,13 +170,34 @@ describe('createOpencodeHelperServer', () => {
     assert.deepEqual(await readStatesDuringCall, ['running']);
   });
 
-  it('starts nothing when it replaces a server that never started', () => {
+  it('starts nothing when it replaces or refreshes a server that never started', () => {
     const { helper, listStates } = setUpHelper();
 
     helper.replace('test');
+    helper.refresh();
 
     assert.deepEqual(listStates(), []);
   });
+
+  itParam(
+    'has a refresh ${value.title}',
+    [
+      { title: 'keep a server that started less than 5 seconds ago', ageMs: 4_999, states: ['running'] },
+      { title: 'replace one that started before', ageMs: 5_000, states: ['ended', 'running'] },
+    ],
+    async ({ ageMs, states }) => {
+      const { helper, listStates } = setUpHelper();
+      mock.timers.enable({ apis: ['Date'] });
+      after(() => mock.timers.reset());
+      await helper.use(readServerNumber);
+      mock.timers.tick(ageMs);
+
+      helper.refresh();
+
+      await helper.use(readServerNumber);
+      assert.deepEqual(listStates(), states);
+    },
+  );
 
   it('frees the server after a call that failed', async () => {
     const { helper, listStates } = setUpHelper();
@@ -285,13 +307,14 @@ describe('createOpencodeHelperServer', () => {
   });
 
   it('logs each start with its reason, and never a key or a config', async (context: TestContext) => {
-    context.mock.timers.enable({ apis: ['setTimeout'] });
+    context.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
     const debug = context.mock.method(console, 'debug', () => {});
     const { helper, variables, servers } = setUpHelper();
     await helper.use(readServerNumber);
     variables.OPENAI_API_KEY = 'sk-secret';
     await helper.use(readServerNumber);
-    helper.replace('refresh of the models');
+    context.mock.timers.tick(FIVE_SECONDS_MS);
+    helper.refresh();
     await helper.use(readServerNumber);
     servers.at(-1)?.end();
     await setImmediate();
