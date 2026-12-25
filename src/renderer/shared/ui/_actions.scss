@@ -84,13 +84,19 @@
   padding: 0;
   border: 0;
   background: none;
-  color: var(--accent-hover);
+  color: var(--link);
   font: inherit;
   cursor: pointer;
   text-align: left;
 }
 
 .link-button:hover {
+  color: var(--link-hover);
+  text-decoration: underline;
+}
+
+// Inside a sentence, the color alone does not tell the link from the words around it (WCAG 1.4.1).
+p .link-button {
   text-decoration: underline;
 }
 

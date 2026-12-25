@@ -640,10 +640,7 @@
   color: var(--danger);
 }
 
-.diff-hunk {
-  color: var(--accent-hover);
-}
-
+.diff-hunk,
 .diff-meta,
 .graph-edge {
   color: var(--text-muted);
@@ -895,7 +892,7 @@
 }
 
 .type-option:has(.type-option-input:focus-visible) {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus-ring-color);
   outline-offset: 2px;
 }
 
@@ -1370,7 +1367,7 @@
 
 .mockup-stage:focus-visible,
 .mockup-canvas:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus-ring-color);
   outline-offset: -2px;
 }
 

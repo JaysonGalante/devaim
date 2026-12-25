@@ -44,7 +44,7 @@ describe('project folders', () => {
       .getByRole('menuitem')
       .and(devaim.page.locator(':focus'))
       .evaluate((item) => ({ style: getComputedStyle(item).outlineStyle, color: getComputedStyle(item).outlineColor }));
-    assert.deepEqual(ring, { style: 'solid', color: 'rgb(75, 139, 245)' });
+    assert.deepEqual(ring, { style: 'solid', color: 'rgb(79, 185, 252)' });
   });
 
   it('creates a project inside a nested folder and hides it when the folder is collapsed', async () => {

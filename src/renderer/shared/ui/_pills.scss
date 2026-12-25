@@ -24,6 +24,7 @@
 }
 
 // A tone sets --tone by meaning. Any element can read it; the screens tint their chips and markers with it.
+// .tone-accent informs: it takes the color of the links, and only ever fills a shape.
 .tone-success {
   --tone: var(--success);
 }
@@ -37,7 +38,7 @@
 }
 
 .tone-accent {
-  --tone: var(--accent-hover);
+  --tone: var(--link);
 }
 
 .pill:is(.tone-success, .tone-warning, .tone-danger, .tone-accent, .tone-neutral) {

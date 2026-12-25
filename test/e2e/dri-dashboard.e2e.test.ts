@@ -213,13 +213,13 @@ describe('DRI dashboard', () => {
 
     const ring = await findScrollBox(devaim, 'Specs').evaluate((box) => {
       const style = getComputedStyle(box);
-      const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
-      const probe = document.body.appendChild(Object.assign(document.createElement('span'), { style: `color: ${accent}` }));
-      const accentColor = getComputedStyle(probe).color;
+      const focusColor = getComputedStyle(document.documentElement).getPropertyValue('--focus-ring-color').trim();
+      const probe = document.body.appendChild(Object.assign(document.createElement('span'), { style: `color: ${focusColor}` }));
+      const ringColor = getComputedStyle(probe).color;
       probe.remove();
-      return { style: style.outlineStyle, offset: style.outlineOffset, isAccent: style.outlineColor === accentColor };
+      return { style: style.outlineStyle, offset: style.outlineOffset, isFocusColor: style.outlineColor === ringColor };
     });
-    assert.deepEqual(ring, { style: 'solid', offset: '-2px', isAccent: true });
+    assert.deepEqual(ring, { style: 'solid', offset: '-2px', isFocusColor: true });
   });
 
   it('keeps the focus and the scroll position of a box when the agent rewrites the status', async () => {

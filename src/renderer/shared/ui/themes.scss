@@ -26,6 +26,8 @@ $dark: (
   'accent-strong': #0d63f2,
   'accent-strong-hover': #0b57d5,
   'on-accent': #fff,
+  'link': #4fb9fc,
+  'link-hover': #88cefe,
   'success': #5fb865,
   'warning': #e0b040,
   'danger': #ef7169,
@@ -54,7 +56,7 @@ $dark: (
   'terminal-bright-magenta': #d3a8ff,
   'terminal-bright-cyan': #73ddd5,
   'terminal-bright-white': #fff,
-  'focus-ring-color': var(--accent),
+  'focus-ring-color': var(--link),
 );
 
 $light: (
@@ -77,6 +79,8 @@ $light: (
   'accent': #0d63f2,
   'accent-hover': #0a55d0,
   'accent-soft': rgba(13, 99, 242, 0.12),
+  'link': #015f8e,
+  'link-hover': #014e75,
   'success': #176f30,
   'warning': #8a5a00,
   'danger': #c0222b,

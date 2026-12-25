@@ -15,3 +15,17 @@
   max-width: 100%;
   height: auto;
 }
+
+// Crepe draws its links in its own grey, and removes the focus ring of its buttons and fields: they take those of the window.
+.doc-editor-root .milkdown .ProseMirror a {
+  color: var(--link);
+}
+
+.doc-editor-root .milkdown .ProseMirror a:hover {
+  color: var(--link-hover);
+}
+
+.doc-editor-root .milkdown :is(button, input):focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset-inset);
+}

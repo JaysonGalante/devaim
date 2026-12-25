@@ -7,6 +7,7 @@ import { type CompileResult, compile, compileString } from 'sass-embedded';
 export interface StylesheetDeclaration {
   file: string;
   line: number;
+  selector: string;
   property: string;
   value: string;
 }
@@ -60,6 +61,7 @@ function readDeclarations(file: string, { css, sourceMap }: CompileResult, lineO
     declarations.push({
       file: originFile,
       line: (origin ? origin.line : (start?.line ?? 0)) + (originFile === file ? lineOffset : 0),
+      selector: declaration.parent instanceof postcss.Rule ? declaration.parent.selector : '',
       property: declaration.prop.startsWith('--') ? declaration.prop : declaration.prop.toLowerCase(),
       value: declaration.value,
     });
