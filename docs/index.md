@@ -67,6 +67,7 @@ Many readers of devaim do not speak English as their first language. Coding agen
 - Code names exactly as in the code, in backticks.
 - A diagram when a flow, a structure or an architecture is hard to say in words:
   - In the README, the docs, the issues and the pull requests: Mermaid. GitHub draws it, and agents read it as text.
+  - When Mermaid cannot show it well: an SVG image in `docs/architecture/`, with its content in `<desc>`.
   - In the help: an SVG image in `docs/help/images/en/` and `fr/`, readable in the light and the dark theme. The Help view of the app does not draw Mermaid.
 - Really shorten a long sentence. Do not hide prose in a code span, or cut it into pieces that do not stand alone.
 - French too: split a long translation into two sentences, rather than drop a fact.
