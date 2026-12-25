@@ -51,6 +51,20 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 - **Report** leaves a report that is already open as it is. It went back to the top, and closed the editor.
 - Screen readers name the review of each button, and say which session or report is open.
 - A review, or a sign-in in **Settings**, uses the whole height of its terminal when it runs again. It could start two rows short.
+- The arrow keys work as soon as the **Mockups** tab opens. You had to click the mockup first.
+- In **Mockups**, **Refresh** keeps the file and the mockup on screen. It went back to the first ones.
+- **Mockups** no longer shows the mockups of one Figma file under the name of another.
+- **Mockups** shows a Figma link that is added after the tab opens, without **Refresh**. It also says why it cannot read the links.
+- In **Mockups**, the arrow keys scroll a mockup in **Actual size** once Tab gives it the focus. Screen readers say which mockup of the list is on screen.
+- On the dashboard of a bug, two connectors that you turn off quickly are both saved. Only the last one was.
+- On the dashboard of a bug, a switch goes back when devaim cannot save the connector. The dashboard says why.
+- A double click on **Implement this fix**, or the Enter key held down, sends the fix once. When devaim cannot send it, the reason shows on the fix, not above the list.
+- The **Details** of a fix change when the agent changes the fix. They kept the old text. They also say when the agent removed it.
+- The dashboard of a bug no longer shows "0% Low" when the agent has not rated its confidence yet.
+- On the dashboard of a bug, the time since the last update moves as time goes by. It stayed the same until the agent wrote again.
+- The dashboard of a bug keeps the text you selected when the agent writes. It keeps the keyboard focus when devaim lists the connectors again.
+- When devaim cannot read what the agent says of a bug, the dashboard says why.
+- Screen readers say which fix each **Implement this fix** button is for.
 
 ## [0.8.0] - 2026-12-23
 
