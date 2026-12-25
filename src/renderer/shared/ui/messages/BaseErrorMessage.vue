@@ -10,7 +10,14 @@ import { AppText } from '../../i18n/index.ts';
 // page, so the next one is announced. A polite error, for a value checked as the user types, waits for a pause
 // instead: it stays in the page, empty and out of the flow, so each change of its text is announced. isScrolledTo brings
 // each new error into view. It is for an action of the user, which can be far from it, and never for a read of devaim.
-const { error, isPolite, isScrolledTo } = defineProps<{ error: unknown; isPolite?: boolean; isScrolledTo?: boolean }>();
+// Each new announcement draws the alert afresh, but not a polite error: a screen reader says the same words again, such
+// as after a second save that fails. An error already there as the component is drawn is not new, and does not scroll.
+const { error, isPolite, isScrolledTo, announcement } = defineProps<{
+  error: unknown;
+  isPolite?: boolean;
+  isScrolledTo?: boolean;
+  announcement?: number;
+}>();
 
 const description = computed(() => {
   if (error === null || error === undefined) return null;
@@ -22,14 +29,14 @@ function scrollToError(): void {
   if (isScrolledTo && description.value !== null) alert.value?.scrollIntoView({ block: 'nearest' });
 }
 
-watch(() => error, scrollToError, { flush: 'post' });
+watch([() => error, () => announcement], scrollToError, { flush: 'post' });
 </script>
 
 <template>
   <p v-if="isPolite" class="form-error live-region" aria-live="polite">
     <AppText v-if="description !== null" :text="description" />
   </p>
-  <p v-else ref="alert" class="form-error" role="alert" :hidden="description === null">
+  <p v-else :key="announcement" ref="alert" class="form-error" role="alert" :hidden="description === null">
     <AppText v-if="description !== null" :text="description" />
   </p>
 </template>
