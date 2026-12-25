@@ -1,6 +1,6 @@
 import type { ProjectRepository } from '#main/projects/application/ports.ts';
 import type { SettingsStore } from '#main/settings/application/ports.ts';
-import type { Confirmation } from '#main/shared/infrastructure/confirmation-dialog.ts';
+import type { Confirmation, ConfirmationRequest } from '#main/shared/infrastructure/confirmation-dialog.ts';
 import type { ConfluenceTree, PageNode, Project } from '#shared/contract';
 import { UserFacingError } from '#shared/errors.ts';
 import { text } from '#shared/i18n/text.ts';
@@ -98,7 +98,10 @@ async function downloadPageImages(gateway: ConfluenceGateway, page: ConfluencePa
   const images: PageImages = { files: [], links: new Map() };
   const referencedNames = listConfluenceImageAttachmentNames(page.storageBody);
   if (referencedNames.length === 0) return images;
-  const attachments = await gateway.fetchPageAttachments(page.id).catch(() => []);
+  const attachments = await gateway.fetchPageAttachments(page.id).catch((error: unknown) => {
+    throwNoAnswer(error);
+    return [];
+  });
   for (const name of referencedNames) {
     const attachment =
       attachments.find((item) => item.title === name) ?? attachments.find((item) => item.title.toLowerCase() === name.toLowerCase());
@@ -110,11 +113,17 @@ async function downloadPageImages(gateway: ConfluenceGateway, page: ConfluencePa
       images.files.push({ pageId: page.id, fileName: safeFileName, content });
       const encodedName = encodeURIComponent(safeFileName).replaceAll('(', '%28').replaceAll(')', '%29');
       images.links.set(name, `../media/${page.id}/${encodedName}`);
-    } catch {
+    } catch (error) {
       // Keep syncing remaining attachments and pages if one attachment cannot be downloaded.
+      throwNoAnswer(error);
     }
   }
   return images;
+}
+
+// When Confluence does not answer, each other image would wait as long. The sync stops, and the copy that is there stays.
+function throwNoAnswer(error: unknown): void {
+  if (error instanceof UserFacingError && error.text.key === 'errors.confluence.noAnswer') throw error;
 }
 
 function sanitizeAttachmentFileName(fileName: string): string {
@@ -143,7 +152,7 @@ export async function pushConfluencePage(
   const localContent = dependencies.confluenceMirror.readPage(project, pageId) ?? '';
   const { title, markdown } = parseMirrorPage(localContent);
   const pageTitle = title ?? node.title;
-  const isConfirmed = await dependencies.confirmation.confirm({
+  const isConfirmed = await confirmForPage(dependencies, project, pageId, {
     message: text('dri.confluencePages.pushConfirm', { title: pageTitle }),
     details: [
       text('dri.confluencePages.pushDetails', {
@@ -178,7 +187,7 @@ export async function discardConfluenceChanges(
   const tree = dependencies.confluenceMirror.readTree(project);
   const node = tree ? findPageNode(tree.root, pageId) : null;
   if (!node) throw new Error(`Unknown Confluence page ${pageId}.`);
-  const isConfirmed = await dependencies.confirmation.confirm({
+  const isConfirmed = await confirmForPage(dependencies, project, pageId, {
     message: text('dri.confluencePages.discardConfirm', { title: node.title }),
     details: [text('dri.confluencePages.discardDetails')],
     confirmLabel: text('dri.confluencePages.discard'),
@@ -186,6 +195,19 @@ export async function discardConfluenceChanges(
   if (!isConfirmed) return null;
   dependencies.confluenceMirror.writePage(project, pageId, dependencies.confluenceMirror.readSyncedPage(project, pageId) ?? '');
   return readConfluenceTree(dependencies, project);
+}
+
+// Asks the user, who sees the page behind the question. The agent can write another text meanwhile: the answer is not for it.
+async function confirmForPage(
+  { confirmation, confluenceMirror }: ConfluenceDependencies,
+  project: Project,
+  pageId: string,
+  request: ConfirmationRequest,
+): Promise<boolean> {
+  const seenContent = confluenceMirror.readPage(project, pageId);
+  if (!(await confirmation.confirm(request))) return false;
+  if (confluenceMirror.readPage(project, pageId) !== seenContent) throw new UserFacingError('errors.confluence.changedMeanwhile');
+  return true;
 }
 
 function buildGateway({ settings, createConfluenceGateway }: ConfluenceDependencies): ConfluenceGateway {

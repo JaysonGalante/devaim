@@ -1,17 +1,19 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { after, describe, it } from 'node:test';
+import { after, describe, it, mock } from 'node:test';
 import { setTimeout } from 'node:timers/promises';
 import { createConfluenceClient } from '#main/integrations/confluence-client.ts';
 import { createDevaimFileWatcher } from '#main/projects/infrastructure/devaim-file-watcher.ts';
 import { createDevaimFileStore } from '#main/projects/infrastructure/devaim-files.ts';
+import type { Confirmation } from '#main/shared/infrastructure/confirmation-dialog.ts';
 import type { ConfluenceTree, Project } from '#shared/contract';
 import { UserFacingError } from '#shared/errors.ts';
 import { findPageNode } from '#shared/page-tree.ts';
 import { type FakeConfluencePage, type FakeServices, SAMPLE_PNG, VALID_TOKEN, startFakeServices } from '#test-support/fake-services.ts';
 import { createScriptedConfirmation, createTestCollection, createTestSettings } from '#test-support/fakes.ts';
 import { generateProject } from '#test-support/generators/project.ts';
+import { itParam } from '#test-support/it-param.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
 import { createConfluenceMirror } from '../infrastructure/confluence-mirror.ts';
 import { discardConfluenceChanges, pushConfluencePage, syncConfluence } from './confluence-pages.ts';
@@ -216,6 +218,30 @@ describe('syncConfluence', () => {
     assert.match(confluenceMirror.readPage(project, '101') ?? '', /\]\(\.\.\/media\/101\/diagram\.png\)/);
   });
 
+  itParam(
+    'gives up when Confluence does not answer for ${value.what}, and keeps the copy that is there',
+    [
+      { what: 'a page', slowMs: 60 * 1000 },
+      { what: 'an image', slowMs: 5 * 60 * 1000 },
+    ],
+    async ({ slowMs }) => {
+      const { dependencies, project, services } = await setUpConfluence();
+      changeRemotePage(services, '101', { storage: DIAGRAM_STORAGE, attachments: [DIAGRAM] });
+      await syncConfluence(dependencies, project.id);
+      const before = listMirrorFiles(project);
+      const timeout = mock.method(AbortSignal, 'timeout', (delay: number) =>
+        delay === slowMs ? AbortSignal.abort(new DOMException('The operation timed out', 'TimeoutError')) : new AbortController().signal,
+      );
+      after(() => timeout.mock.restore());
+
+      const act = () => syncConfluence(dependencies, project.id);
+
+      await assert.rejects(act, (error: unknown) => error instanceof UserFacingError && error.text.key === 'errors.confluence.noAnswer');
+      timeout.mock.restore();
+      assert.deepEqual(listMirrorFiles(project), before);
+    },
+  );
+
   it('deletes what is gone before it writes: some systems take flow.png and Flow.png for one file', async () => {
     const { dependencies, project, services } = await setUpConfluence();
     changeRemotePage(services, '101', { storage: DIAGRAM_STORAGE, attachments: [DIAGRAM] });
@@ -330,6 +356,26 @@ describe('pushConfluencePage', () => {
     assert.equal(services.confluencePages.get('101')?.version, 2);
   });
 
+  it('refuses to push another text than the one that the user saw behind the question', async () => {
+    const { dependencies, project, services, confluenceMirror } = await setUpConfluence();
+    await syncConfluence(dependencies, project.id);
+    confluenceMirror.writePage(project, '101', EDITED_RIGHTS_PAGE);
+    const confirmation: Confirmation = {
+      confirm: () => {
+        confluenceMirror.writePage(project, '101', '# Rights\n\nFrom the agent.\n');
+        return Promise.resolve(true);
+      },
+    };
+
+    const act = () => pushConfluencePage({ ...dependencies, confirmation }, project.id, '101');
+
+    await assert.rejects(
+      act,
+      (error: unknown) => error instanceof UserFacingError && error.text.key === 'errors.confluence.changedMeanwhile',
+    );
+    assert.equal(services.confluencePages.get('101')?.version, 2);
+  });
+
   it('refuses to overwrite a page changed on Confluence since the last sync', async () => {
     const { dependencies, project, services, confluenceMirror } = await setUpConfluence([true]);
     await syncConfluence(dependencies, project.id);
@@ -344,6 +390,26 @@ describe('pushConfluencePage', () => {
 });
 
 describe('discardConfluenceChanges', () => {
+  it('drops no other text than the one that the user saw behind the question', async () => {
+    const { dependencies, project, confluenceMirror } = await setUpConfluence();
+    await syncConfluence(dependencies, project.id);
+    confluenceMirror.writePage(project, '101', '# Rights\n\nMine.\n');
+    const confirmation: Confirmation = {
+      confirm: () => {
+        confluenceMirror.writePage(project, '101', EDITED_RIGHTS_PAGE);
+        return Promise.resolve(true);
+      },
+    };
+
+    const act = () => discardConfluenceChanges({ ...dependencies, confirmation }, project.id, '101');
+
+    await assert.rejects(
+      act,
+      (error: unknown) => error instanceof UserFacingError && error.text.key === 'errors.confluence.changedMeanwhile',
+    );
+    assert.equal(confluenceMirror.readPage(project, '101'), EDITED_RIGHTS_PAGE);
+  });
+
   it('puts back the last synced version', async () => {
     const { dependencies, project, confluenceMirror } = await setUpConfluence([true]);
     await syncConfluence(dependencies, project.id);
