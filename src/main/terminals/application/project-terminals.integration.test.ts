@@ -319,6 +319,24 @@ describe('startTerminal', () => {
     );
   });
 
+  it('prepares a resumed agent and the model of its session at the same time, and starts it once both are ready', async () => {
+    const { dependencies, launches } = setUpTerminals();
+    const project = generateProject({ agentSessionId: 'ses_main' });
+    dependencies.projects.insert(project);
+    const [configRead, modelSwitch] = [Promise.withResolvers<void>(), Promise.withResolvers<null>()];
+    dependencies.opencode.fetchMcpServers = async () => (configRead.resolve(), {});
+    dependencies.opencode.updateSessionModel = () => modelSwitch.promise;
+
+    const starting = startTerminal(dependencies, { projectId: project.id, kind: 'agent', cols: 80, rows: 24 });
+
+    await configRead.promise;
+    await setImmediate();
+    const launchCountBeforeModel = launches.length;
+    modelSwitch.resolve(null);
+    await starting;
+    assert.deepEqual({ launchCountBeforeModel, launchCount: launches.length }, { launchCountBeforeModel: 0, launchCount: 1 });
+  });
+
   it('resumes the session of the agent on a private OpenCode server, with the model in the config and in the session', async () => {
     const { dependencies, launches, alignedSessionIds } = setUpTerminals();
     const project = generateProject({ model: 'google-vertex/claude-opus-5-5@default', variant: 'high', agentSessionId: 'ses_main' });
