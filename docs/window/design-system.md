@@ -1,14 +1,15 @@
 # Design system (`shared/ui`)
 
-**Scope:** the `Base*` components that every Vue screen builds its recurring patterns from, and what lint refuses outside them.
+**Scope:** the `Base*` components that every Vue screen builds its recurring patterns from, the colors by meaning, and what lint refuses outside the components.
 
-**Source of truth:** `src/renderer/shared/ui/index.ts`, `src/renderer/shared/ui/patterns.scss`, `src/renderer/shared/ui/tokens.scss`, `eslint.config.js`, `histoire.config.ts`. When they disagree with this page, they win.
+**Source of truth:** `src/renderer/shared/ui/index.ts`, `src/renderer/shared/ui/patterns.scss`, `src/renderer/shared/ui/tokens.scss`, `src/renderer/shared/ui/themes.scss`, `eslint.config.js`, `histoire.config.ts`. When they disagree with this page, they win.
 
 ## Rules
 
 - Draw a recurring pattern with its `Base*` component. Outside `shared/ui`, a Vue file never draws `<input>`, `<select>`, `<textarea>`, `<svg>`, `<fieldset>`, `<legend>` or `<dialog>`, a role that a component gives, such as `status`, `alert` or `menu`, or a class of the patterns: lint refuses them ([What lint refuses](#what-lint-refuses)).
 - Give every `<button>` its `type`.
 - Import `shared/ui` through its `index.ts`. Inside it, each component is in the folder of its group ([The explorer](#the-explorer)).
+- Color by meaning: green for what the user acts on or has chosen, sky blue for the links, the information and the focus ([Colors](#colors)).
 - Add a variant that a component lacks to the component, with its tests, rather than rebuilding the pattern ([Variants](#variants)).
 - Keep the live regions mounted while they have nothing to say, and pass `null` ([Live regions](#live-regions)).
 - Give each component a story, `Base<Name>.story.vue`, next to it: the explorer of the docs site shows it ([The explorer](#the-explorer)).
@@ -70,6 +71,27 @@ A screen builds its recurring patterns from the `Base*` components of `src/rende
 ## Styles
 
 - The components draw the classes of `patterns.scss`, which the screens not moved to Vue yet share, so a screen keeps its look when it moves. A new pattern adds its partial to `patterns.scss`, written with the tokens.
+
+## Colors
+
+The colors are the tokens of `themes.scss`, for the dark and the light theme. Pick a token by what it means, not by how it looks.
+
+| Meaning                                                                                  | Token                                                         |
+| ---------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| What the user acts on: a primary button, a checkbox, a radio button, a switch, a divider | `--accent`, the brand green, and `--accent-hover`             |
+| What the user has chosen: the tab, the row, the fix                                      | `--accent` for a line, `--accent-soft` for the tint of a row  |
+| The label of a primary button, and the knob of a switch that is on                       | `--on-accent`: dark in the dark theme, white in the light one |
+| A link                                                                                   | `--link`, a sky blue, and `--link-hover`                      |
+| The keyboard focus                                                                       | `--focus-ring-color`, the color of the links                  |
+| Information: a banner, or a pill or a marker with the tone `accent`                      | A shape filled with `--link`, or with a tint of it            |
+| A state                                                                                  | `--success`, `--warning`, `--danger`                          |
+| A type of project                                                                        | `--type-bug`, `--type-dri`, `--type-feature`, `--type-free`   |
+
+- A text in the brand green or in sky blue, without a background, is always something to click. `styles.unit.test.ts` lists every use of the sky blue, and every text in green.
+- A text in green takes `--accent-hover`. In the light theme, `--accent` is under 4.5:1 on a row that the pointer is over.
+- A link inside a sentence is underlined. The color alone does not tell it from the words around it. Put the sentence in a `<p>`, and `BaseLinkButton` does the rest.
+- Never tell a state by its color alone: add a text, a mark or a weight. The brand green and the success green are close.
+- `styles.unit.test.ts` holds the contrast rules. Add one for each new pair of colors.
 
 ## Variants
 

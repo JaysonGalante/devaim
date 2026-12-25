@@ -25,7 +25,7 @@
 | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Move a screen to Vue, or add one                          | [Add a screen](workflows/add-a-screen.md), then [Data from the main process](window/data-from-main-process.md), [Design system](window/design-system.md) and [Islands](window/islands.md) |
 | Read or change data of the main process in the window     | [Data from the main process](window/data-from-main-process.md)                                                                                                                            |
-| Draw a button, a field, a dialog or a menu                | [Design system](window/design-system.md)                                                                                                                                                  |
+| Draw a button, a field or a dialog, or pick a color       | [Design system](window/design-system.md)                                                                                                                                                  |
 | Show a terminal or Markdown                               | [Widgets](window/widgets.md)                                                                                                                                                              |
 | Add or change a text of the app                           | [Add a wording](workflows/add-a-wording.md)                                                                                                                                               |
 | Add a call between the main process and the window        | [One contract](architecture.md#one-contract), [Imports by alias](architecture.md#imports-by-alias) and [Data from the main process](window/data-from-main-process.md#pieces)              |
@@ -45,7 +45,7 @@
 ## The window
 
 - [Data from the main process](window/data-from-main-process.md): the ports, the adapters, the queries and the rules of the cache.
-- [Design system](window/design-system.md): the `Base*` components of `shared/ui`.
+- [Design system](window/design-system.md): the `Base*` components of `shared/ui`, and which color is for what.
 - [Widgets](window/widgets.md): the terminal and the Markdown of `shared/widgets`.
 - [Islands](window/islands.md): how a Vue screen shows inside the old window. It goes with the islands, once the shell moves to Vue (#133).
 
