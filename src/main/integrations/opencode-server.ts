@@ -174,7 +174,7 @@ function buildServerApi(url: string, password: string): OpencodeServerApi {
 }
 
 // Every call devaim makes answers JSON at once, so the time limit covers the whole answer, read here. An answer other
-// than a success fails with its status and its body, as OpenCode sent them.
+// than a success fails with its status and what OpenCode says of it.
 async function fetchWithinTime(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   const url = new URL(input instanceof Request ? input.url : input);
   const apiPath = `${url.pathname}${url.search}`;
@@ -182,11 +182,21 @@ async function fetchWithinTime(input: RequestInfo | URL, init?: RequestInit): Pr
     const timeLimit = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
     const response = await fetch(input, { ...init, signal: init?.signal ? AbortSignal.any([init.signal, timeLimit]) : timeLimit });
     const body = await response.text();
-    if (!response.ok) throw new Error(`OpenCode answered ${response.status} for ${apiPath}: ${body}`);
+    if (!response.ok) throw new Error(`OpenCode answered ${response.status} for ${apiPath}: ${readErrorMessage(body)}`);
     return new Response(NULL_BODY_STATUSES.has(response.status) ? null : body, response);
   } catch (error) {
     if ((error as Error).name !== 'TimeoutError') throw error;
     throw new OpencodeTimeoutError(`OpenCode did not answer ${apiPath} within ${REQUEST_TIMEOUT_MS / 1000} seconds.`);
+  }
+}
+
+// OpenCode answers an error as JSON, with a sentence that says what went wrong. Any other answer stays as it is.
+function readErrorMessage(body: string): string {
+  try {
+    const { message } = JSON.parse(body) as { message?: unknown };
+    return typeof message === 'string' ? message : body;
+  } catch {
+    return body;
   }
 }
 

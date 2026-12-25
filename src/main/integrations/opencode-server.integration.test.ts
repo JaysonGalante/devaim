@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import { type TestContext, after, describe, it } from 'node:test';
 import { FAKE_OPENCODE, writeFakeProgram } from '#test-support/fake-binaries.ts';
@@ -72,15 +74,26 @@ describe('startOpencodeServerSession', () => {
     { timeout: 20_000 },
   );
 
-  it('fails with the status and the body that OpenCode answered, which the client of OpenCode does not tell', async () => {
-    const { api } = await startTestServer({ DEVAIM_FAKE_OPENCODE_FAILING_ROUTE: 'GET /api/config' });
+  itParam(
+    'fails with the status and ${value.title}, which the client of OpenCode does not tell',
+    [
+      {
+        title: 'the sentence of the error that OpenCode answered',
+        body: JSON.stringify({ _tag: 'UnknownError', message: 'The database is locked.' }),
+        told: 'The database is locked.',
+      },
+      { title: 'the whole error when it has no sentence', body: '{"_tag":"UnknownError"}', told: '{"_tag":"UnknownError"}' },
+      { title: 'the whole answer when it is not JSON', body: 'Bad gateway', told: 'Bad gateway' },
+    ],
+    async ({ body, told }) => {
+      const url = await startFailingServer(body);
+      const { api } = await startTestServer({}, { binaryPath: writeFakeProgram(`echo '{"url":"${url}"}'\nexec cat`) });
 
-    const act = () => api.config.get();
+      const act = () => api.config.get();
 
-    await assert.rejects(act, {
-      message: 'OpenCode answered 500 for /api/config: {"_tag":"UnknownError","message":"The fake OpenCode failed on purpose."}',
-    });
-  });
+      await assert.rejects(act, { message: `OpenCode answered 500 for /api/config: ${told}` });
+    },
+  );
 });
 
 describe('fetchSettledModelList', () => {
@@ -126,6 +139,14 @@ async function startTestServer(
   const session = await startOpencodeServerSession({ binaryPath, cwd: createTemporaryDirectory(), env, databaseGate });
   after(() => session.close());
   return session;
+}
+
+// A server that answers each request with the status 500 and the same body.
+async function startFailingServer(body: string): Promise<string> {
+  const server = http.createServer((_request, response) => response.writeHead(500).end(body));
+  after(() => server.close());
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 }
 
 async function advanceMockedTime(context: TestContext, durationMs: number): Promise<void> {
