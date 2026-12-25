@@ -53,7 +53,6 @@ onMounted(async () => {
     render,
     resolveImageUrl,
     uploadImage,
-    isSourceKept: true,
   });
   // Not markdownUpdated: it compares with the document as it was before the last change that cannot be undone. So it would
   // not report that the user takes this change back by hand.
