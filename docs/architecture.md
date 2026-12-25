@@ -89,8 +89,8 @@ src/
                        which puts the screens of several contexts together: no context imports app/
     <context>/         bounded contexts matching src/main (settings, projects, issues, agents, reviews, git,
                        confluence, mockups, terminals, scheduling, notifications, skills, memories, migration,
-                       updates), and two with no counterpart there: desktop (the browser, the language of the app
-                       and the platform) and help (the pages of docs/help/)
+                       updates), and three with no counterpart there: desktop (the browser, the language of the app
+                       and the platform), help (the pages of docs/help/) and investigations (the dashboard of a bug)
       index.ts         public API of the context: the only entry point other contexts import
       domain/          pure TypeScript rules and value objects (no Vue, Pinia, Vue Query or I/O)
       application/     ports.ts, queries.ts (the queries, the changes and the events of the context), Pinia setup stores,
@@ -104,8 +104,8 @@ src/
                        each), and the accessible Base* components drawn with them, exported from index.ts
       widgets/         third-party DOM wrappers (xterm, Milkdown) mounted/disposed via lifecycle hooks
       i18n/            useText() and <AppText>: the only Vue code that turns a text key into words,
-                       in the window language; useLanguage(), formatRelativeTime() for dates and
-                       formatFileSize() for sizes
+                       in the window language; useLanguage(), formatRelativeTime() and useRelativeTime()
+                       for dates and formatFileSize() for sizes
 ```
 
 ## One contract

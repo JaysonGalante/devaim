@@ -1,5 +1,5 @@
 import { screen } from '@testing-library/vue';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { UserFacingError } from '#shared/errors.ts';
 import { text } from '#shared/i18n/text.ts';
 import { listAxeViolations, renderComponent } from '#test-support/render-component.ts';
@@ -31,6 +31,33 @@ describe('BaseErrorMessage', () => {
       wasHidden: true,
       text: 'Disk full',
       isSameAlert: true,
+    });
+  });
+
+  describe('that an action of the user causes', () => {
+    it('comes into view each time there is a new one, but not as it goes', async () => {
+      const textsScrolledTo: string[] = [];
+      const scrollIntoView = vi.spyOn(HTMLElement.prototype, 'scrollIntoView').mockImplementation(function (this: HTMLElement) {
+        textsScrolledTo.push(this.hidden ? 'nothing' : this.textContent);
+      });
+      const view = renderComponent(BaseErrorMessage, { props: { error: null, isScrolledTo: true } });
+
+      for (const error of [new Error('Disk full'), new Error('No access'), null, new Error('Disk full')])
+        await view.rerender({ error, isScrolledTo: true });
+
+      expect({ textsScrolledTo, options: scrollIntoView.mock.lastCall }).toEqual({
+        textsScrolledTo: ['Disk full', 'No access', 'Disk full'],
+        options: [{ block: 'nearest' }],
+      });
+    });
+
+    it('stays where it is otherwise, such as for a read that devaim makes by itself', async () => {
+      const scrollIntoView = vi.spyOn(HTMLElement.prototype, 'scrollIntoView').mockReturnValue(undefined);
+      const view = renderComponent(BaseErrorMessage, { props: { error: new Error('Disk full') } });
+
+      await view.rerender({ error: new Error('No access') });
+
+      expect(scrollIntoView).not.toHaveBeenCalled();
     });
   });
 

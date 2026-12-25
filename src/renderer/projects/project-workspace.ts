@@ -1,6 +1,6 @@
-import { type BugDashboardPanel, createBugDashboard } from '#renderer/bug/bug-dashboard.ts';
 import { createDriDashboard } from '#renderer/dri/dri-dashboard.ts';
 import { ChangesView, GitTreeView } from '#renderer/git/index.ts';
+import { InvestigationDashboardView } from '#renderer/investigations/index.ts';
 import { MockupsView } from '#renderer/mockups/index.ts';
 import { DecisionsView, InvestigationView, IssueView, updateProject } from '#renderer/projects/index.ts';
 import { ReviewsView } from '#renderer/reviews/index.ts';
@@ -42,7 +42,6 @@ export function createProjectWorkspace(
   const agentPanel = createTerminalPanel({ projectId: project.id, kind: 'agent' });
   const setupPanel = createTerminalPanel({ projectId: project.id, kind: 'setup' });
   const shellPanel = createTerminalPanel({ projectId: project.id, kind: 'shell' });
-  let bugDashboardPanel: BugDashboardPanel | null = null;
   // The tabs moved to Vue, which close with the workspace: they would go on reading a project that is gone. The old ones
   // stay in memory until they move, as they always have.
   const islandPanels: Panel[] = [];
@@ -125,7 +124,6 @@ export function createProjectWorkspace(
       project = nextProject;
       setText(titleElement, project.issue.title);
       modelPicker.setValue({ model: project.model, variant: project.variant });
-      bugDashboardPanel?.update(project);
       renderStatus();
       if (isStarted && project.status === 'ready' && (!wasReady || (wasWaitingForModel && !modelPicker.isUnavailable(project)))) {
         startAgent();
@@ -223,7 +221,14 @@ export function createProjectWorkspace(
         {
           id: 'dashboard',
           label: text('projects.workspace.dashboard'),
-          create: () => (bugDashboardPanel = createBugDashboard(project, { onAgentSettingsChange: showRestartBanner })),
+          create: () =>
+            keepIsland(
+              createIslandPanel(InvestigationDashboardView, ({ isShown }) => ({
+                projectId: project.id,
+                isShown,
+                onAgentSettingsChange: showRestartBanner,
+              })),
+            ),
         },
         {
           id: 'investigation',

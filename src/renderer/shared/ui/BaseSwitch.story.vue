@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { reactive } from 'vue';
+import BasePill from './BasePill.vue';
 import BaseSwitch from './BaseSwitch.vue';
 
 const state = reactive({
@@ -8,6 +9,7 @@ const state = reactive({
   hint: 'Tell me when an agent needs an answer.',
   disabled: false,
   isWarning: false,
+  isListed: false,
   isAlone: false,
 });
 </script>
@@ -21,6 +23,7 @@ const state = reactive({
         :hint="state.hint"
         :disabled="state.disabled"
         :is-warning="state.isWarning"
+        :is-listed="state.isListed"
         :is-alone="state.isAlone"
       />
       <template #controls>
@@ -29,8 +32,18 @@ const state = reactive({
         <HstText v-model="state.hint" title="hint" />
         <HstCheckbox v-model="state.disabled" title="disabled" />
         <HstCheckbox v-model="state.isWarning" title="isWarning" />
+        <HstCheckbox v-model="state.isListed" title="isListed" />
         <HstCheckbox v-model="state.isAlone" title="isAlone" />
       </template>
+    </Variant>
+    <Variant title="Lines of a list">
+      <ul class="connector-list">
+        <li v-for="name in ['GitHub CLI', 'HTTP requests (curl)']" :key="name">
+          <BaseSwitch :model-value="true" :label="name" hint="Command line" is-listed>
+            <template #before><BasePill label="CLI" /></template>
+          </BaseSwitch>
+        </li>
+      </ul>
     </Variant>
   </Story>
 </template>

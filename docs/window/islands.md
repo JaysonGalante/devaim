@@ -85,6 +85,15 @@ The Review tab lists the reviews of the project, over the session or the report 
 - When the user clicks the tab, the focus goes to the open session. It stays where it is when the user reaches the tab with an arrow key. When the project opens, it goes to the terminal beside, such as that of the agent.
 - A report stays open when its review leaves the project.
 
+The Dashboard tab of a bug shows what the agent says of its investigation, then the connectors of the project (`InvestigationDashboardView` in `investigations/`):
+
+- The agent writes `investigation-status.json`. `useAgentStatus()` of `projects/` reads it each time the tab shows, and follows it from then on. While the agent writes the file, the last status stays.
+- A fix keeps its card, its focus and its selected text while the agent changes it or adds others. When the agent removes the fix that has the focus, the focus goes to the title of the fixes.
+- The dialog of a fix follows the agent, so the user always sends the fix that shows. Once the agent removed the fix, the dialog says so, and sends nothing.
+- The connectors are in `agents/` (`ProjectConnectorsView`). OpenCode lists them each time the tab shows.
+- The project says which connectors are off. So OpenCode does not list them again when the user turns one off.
+- The tab emits `agentSettingsChange` once a connector is saved, and the workspace then offers to restart the agent.
+
 The Mockups tab shows the frames of one Figma link of the project, one by one (`MockupsView` in `mockups/`):
 
 - The links are read each time the tab shows, and follow the files of the project from then on. The file and the mockup on screen stay while the project and the file have them.

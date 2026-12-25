@@ -54,7 +54,6 @@ import {
   readModelProvidersAgain,
   readModels,
   readOllamaStatusAgain,
-  readProjectConnectors,
   readSessionHistoryAgain,
   recommendedConnectorsQuery,
   refreshModels,
@@ -203,13 +202,6 @@ describe('the reads of the old window', () => {
       run: refreshModels,
       key: (agents: Gateway) => modelsQuery(agents).queryKey,
       args: [true],
-    },
-    {
-      read: 'readProjectConnectors',
-      method: 'listConnectors',
-      run: (data: AgentData) => readProjectConnectors(data, 'project-1'),
-      key: (agents: Gateway) => projectConnectorsQuery(agents, 'project-1').queryKey,
-      args: ['project-1'],
     },
   ] as const)(
     '$read reaches $method for each call, even while an earlier one is still running, and writes what it reads',
@@ -951,7 +943,8 @@ describe('the agents data that the settings, the accounts and the projects decid
 
   const [first, second] = projects as [Project, Project];
   it.each([
-    { change: 'connectors turned off', after: [{ ...first, disabledConnectors: ['github'] }, second], stale: ['projectOneConnectors'] },
+    // The project says which connectors are off: OpenCode does not list them again.
+    { change: 'connectors turned off', after: [{ ...first, disabledConnectors: ['github'] }, second], stale: [] },
     {
       change: 'worktree moved',
       after: [{ ...first, worktreePath: '/worktrees/moved' }, second],
@@ -1028,7 +1021,7 @@ describe('the agents data that the settings, the accounts and the projects decid
     writeSettings(queryClient, { ...settings, areFreeModelsEnabled: true, repoPath: '/repositories/other' });
     queryClient.setQueryData(accountsQuery(devaim).queryKey, { ...accounts, claudeCode: { isInstalled: false, isLoggedIn: false } });
     queryClient.setQueryData(projectsQuery(devaim).queryKey, [
-      { ...first, disabledConnectors: ['github'], issue: { ...first.issue, title: 'Another title' } },
+      { ...first, worktreePath: '/worktrees/moved', issue: { ...first.issue, title: 'Another title' } },
     ]);
 
     expect(keys.listStale()).toEqual([]);

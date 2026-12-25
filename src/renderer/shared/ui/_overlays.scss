@@ -47,6 +47,12 @@
   background: var(--bg-elevated);
 }
 
+// Why a button beside it cannot be used, in view with it however long the content is.
+.dialog-footer > .form-error {
+  align-self: center;
+  margin-right: auto;
+}
+
 // A menu of actions, floating over the window below the button that opens it, or above when it does not fit.
 .menu {
   position: fixed;

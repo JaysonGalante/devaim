@@ -47,6 +47,12 @@ describe('BaseSubsectionHeader', () => {
     expect(screen.getByRole('heading', { level: 3 }).textContent).toBe('Memories0');
   });
 
+  it('makes its title a heading of another level, with the same look', () => {
+    renderComponent(BaseSubsectionHeader, { props: { title: text('settings.memories.title'), titleLevel: 2 } });
+
+    expect(screen.getByRole('heading', { level: 2, name: 'Memories' }).className).toBe('card-title');
+  });
+
   it('puts a class it is given on the header, around the title', () => {
     const { container } = renderComponent(BaseSubsectionHeader, {
       props: { title: rawText('keep-ci-green.md') },
