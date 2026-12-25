@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import { type TestContext, after, describe, it } from 'node:test';
-import { FAKE_OPENCODE } from '#test-support/fake-binaries.ts';
+import { FAKE_OPENCODE, writeFakeProgram } from '#test-support/fake-binaries.ts';
 import { itParam } from '#test-support/it-param.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
 import { createTestOpencode } from '#test-support/test-opencode.ts';
@@ -33,11 +35,25 @@ describe('startOpencodeServerSession', () => {
     assert.equal(reading.status, 'rejected');
   });
 
+  itParam(
+    'says why a server ended during its start, even when ${value.title}',
+    [
+      { title: 'the reason comes after its end', script: `(sleep 0.1; echo 'The database is locked.' >&2) &\nexit 1` },
+      { title: 'it leaves a process behind', script: `sleep 3 &\necho 'The database is locked.' >&2\nexit 1` },
+    ],
+    async ({ script }) => {
+      const act = () => startTestServer({}, { binaryPath: writeFakeProgram(script) });
+
+      await assert.rejects(act, { message: 'The database is locked.' });
+    },
+    { timeout: 2_000 },
+  );
+
   it('starts no other server until a first one has set up a new OpenCode database', async () => {
     const env = { XDG_CONFIG_HOME: createTemporaryDirectory(), DEVAIM_FAKE_OPENCODE_DATA: createTemporaryDirectory() };
     const databaseGate = createOpencodeDatabaseGate();
 
-    const sessions = await Promise.all([startTestServer(env, databaseGate), startTestServer(env, databaseGate)]);
+    const sessions = await Promise.all([startTestServer(env, { databaseGate }), startTestServer(env, { databaseGate })]);
 
     assert.deepEqual(await Promise.all(sessions.map(({ api }) => api.config.get())), [[], []]);
   });
@@ -58,15 +74,26 @@ describe('startOpencodeServerSession', () => {
     { timeout: 20_000 },
   );
 
-  it('fails with the status and the body that OpenCode answered, which the client of OpenCode does not tell', async () => {
-    const { api } = await startTestServer({ DEVAIM_FAKE_OPENCODE_FAILING_ROUTE: 'GET /api/config' });
+  itParam(
+    'fails with the status and ${value.title}, which the client of OpenCode does not tell',
+    [
+      {
+        title: 'the sentence of the error that OpenCode answered',
+        body: JSON.stringify({ _tag: 'UnknownError', message: 'The database is locked.' }),
+        told: 'The database is locked.',
+      },
+      { title: 'the whole error when it has no sentence', body: '{"_tag":"UnknownError"}', told: '{"_tag":"UnknownError"}' },
+      { title: 'the whole answer when it is not JSON', body: 'Bad gateway', told: 'Bad gateway' },
+    ],
+    async ({ body, told }) => {
+      const url = await startFailingServer(body);
+      const { api } = await startTestServer({}, { binaryPath: writeFakeProgram(`echo '{"url":"${url}"}'\nexec cat`) });
 
-    const act = () => api.config.get();
+      const act = () => api.config.get();
 
-    await assert.rejects(act, {
-      message: 'OpenCode answered 500 for /api/config: {"_tag":"UnknownError","message":"The fake OpenCode failed on purpose."}',
-    });
-  });
+      await assert.rejects(act, { message: `OpenCode answered 500 for /api/config: ${told}` });
+    },
+  );
 });
 
 describe('fetchSettledModelList', () => {
@@ -105,10 +132,21 @@ describe('waitForPlugins', () => {
   });
 });
 
-async function startTestServer(env: Record<string, string>, databaseGate = createOpencodeDatabaseGate()) {
-  const session = await startOpencodeServerSession({ binaryPath: FAKE_OPENCODE, cwd: createTemporaryDirectory(), env, databaseGate });
+async function startTestServer(
+  env: Record<string, string>,
+  { binaryPath = FAKE_OPENCODE, databaseGate = createOpencodeDatabaseGate() } = {},
+) {
+  const session = await startOpencodeServerSession({ binaryPath, cwd: createTemporaryDirectory(), env, databaseGate });
   after(() => session.close());
   return session;
+}
+
+// A server that answers each request with the status 500 and the same body.
+async function startFailingServer(body: string): Promise<string> {
+  const server = http.createServer((_request, response) => response.writeHead(500).end(body));
+  after(() => server.close());
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 }
 
 async function advanceMockedTime(context: TestContext, durationMs: number): Promise<void> {

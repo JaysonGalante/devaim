@@ -2,15 +2,18 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, it } from 'node:test';
+import { setTimeout } from 'node:timers/promises';
 import type { OpencodeGateway } from '#main/agents/application/ports.ts';
 import { itParam } from '#test-support/it-param.ts';
 import { BUNDLED_OPENCODE } from '#test-support/opencode-api-spec.ts';
 import { OPENCODE_PROGRAMS, createOpencodeHome, writeMcpConfig } from '#test-support/opencode-home.ts';
-import { createTemporaryDirectory } from '#test-support/temporary.ts';
+import { createDemoRepository, createTemporaryDirectory, runGit } from '#test-support/temporary.ts';
 
 const OPUS = { providerID: 'anthropic', id: 'claude-opus-5-5', variant: 'high' };
 const GPT_5 = { providerID: 'openai', id: 'gpt-5', variant: 'low' };
 const OPTIONS = { timeout: 30_000 };
+// OpenCode orders the sessions by their last change, in milliseconds.
+const BETWEEN_SESSIONS_MS = 5;
 
 interface ConfigEdit {
   title: string;
@@ -187,6 +190,110 @@ describe('the calls for a project on the helper server', () => {
   );
 
   itParam(
+    'list the last sessions of a repository and its worktrees, without those of the sub-agents and of other folders, on ${value.name}',
+    OPENCODE_PROGRAMS,
+    async ({ binaryPath }) => {
+      const { opencode, startAgentServer } = createOpencodeHome(binaryPath);
+      const agent = await startAgentServer();
+      const { repoPath, worktreeDir } = createDemoRepository(createTemporaryDirectory());
+      const worktree = path.join(worktreeDir, 'fix');
+      runGit(repoPath, 'worktree', 'add', '-q', '-b', 'fix', worktree);
+      const createSession = async (directory: string) => {
+        await setTimeout(BETWEEN_SESSIONS_MS);
+        return opencode.createSession(directory, null);
+      };
+      const first = await createSession(repoPath);
+      const ofWorktree = await createSession(worktree);
+      await agent.session.create({ parentID: first });
+      await createSession(createTemporaryDirectory());
+      await setTimeout(BETWEEN_SESSIONS_MS);
+      const last = await agent.session.create({ location: { directory: repoPath }, title: 'Monday release' });
+
+      const sessions = await opencode.listSessions(repoPath, 20);
+
+      assert.deepEqual(
+        {
+          folders: sessions.map(({ id, directory }) => [id, directory]),
+          titles: sessions.map(({ title }) => title),
+          lastTwoFromWorktree: (await opencode.listSessions(worktree, 2)).map(({ id }) => id),
+        },
+        {
+          folders: [
+            [last.id, repoPath],
+            [ofWorktree, worktree],
+            [first, repoPath],
+          ],
+          titles: ['Monday release', undefined, undefined],
+          lastTwoFromWorktree: [last.id, ofWorktree],
+        },
+      );
+    },
+    OPTIONS,
+  );
+
+  itParam(
+    'list the sessions of the new project at once when the origin of the repository changes, on ${value.name}',
+    OPENCODE_PROGRAMS,
+    async ({ binaryPath }) => {
+      const { opencode } = createOpencodeHome(binaryPath);
+      const { repoPath } = createDemoRepository(createTemporaryDirectory());
+      const ofOldOrigin = await opencode.createSession(repoPath, null);
+      const before = await opencode.listSessions(repoPath, 20);
+      runGit(repoPath, 'remote', 'set-url', 'origin', 'https://github.com/acme/other.git');
+      const ofNewOrigin = await opencode.createSession(repoPath, null);
+
+      const sessions = await opencode.listSessions(repoPath, 20);
+
+      assert.deepEqual(
+        { before: before.map(({ id }) => id), after: sessions.map(({ id }) => id) },
+        { before: [ofOldOrigin], after: [ofNewOrigin] },
+      );
+    },
+    OPTIONS,
+  );
+
+  it('list a session that the user archived in OpenCode, with the time of that change, on the bundled OpenCode', OPTIONS, async () => {
+    const { opencode, startAgentServer } = createOpencodeHome(BUNDLED_OPENCODE);
+    const project = createTemporaryDirectory();
+    const sessionId = await opencode.createSession(project, null);
+    const agent = await startAgentServer();
+    await agent.session.update({ sessionID: sessionId, archived: true });
+    const { time } = await agent.session.get({ sessionID: sessionId });
+
+    const sessions = await opencode.listSessions(project, 20);
+
+    assert.deepEqual(
+      { sessions: sessions.map(({ id, updated }) => [id, updated]), isChanged: time.updated > time.created },
+      { sessions: [[sessionId, time.updated]], isChanged: true },
+    );
+  });
+
+  itParam(
+    'delete a session with those of its sub-agents, once, on ${value.name}',
+    OPENCODE_PROGRAMS,
+    async ({ binaryPath }) => {
+      const { opencode, startAgentServer } = createOpencodeHome(binaryPath);
+      const agent = await startAgentServer();
+      const project = createTemporaryDirectory();
+      const [deleted, kept] = [await opencode.createSession(project, null), await opencode.createSession(project, null)];
+      const { id: ofSubAgent } = await agent.session.create({ parentID: deleted });
+
+      await opencode.deleteSession(deleted);
+
+      const sessions = await opencode.listSessions(project, 20);
+      assert.deepEqual(
+        sessions.map(({ id }) => id),
+        [kept],
+      );
+      await assert.rejects(() => agent.session.get({ sessionID: ofSubAgent }), { name: 'SessionNotFoundError' });
+      await assert.rejects(() => opencode.deleteSession(deleted), {
+        message: `OpenCode answered 404 for /api/session/${deleted}: Session not found: ${deleted}`,
+      });
+    },
+    OPTIONS,
+  );
+
+  itParam(
     'fail for a folder that does not exist, on ${value.name}',
     OPENCODE_PROGRAMS,
     async ({ binaryPath }) => {
@@ -197,6 +304,7 @@ describe('the calls for a project on the helper server', () => {
 
       await assert.rejects(act, { code: 'ENOENT' });
       await assert.rejects(() => opencode.fetchMcpServers(missing), { code: 'ENOENT' });
+      await assert.rejects(() => opencode.listSessions(missing, 20), { code: 'ENOENT' });
     },
     OPTIONS,
   );

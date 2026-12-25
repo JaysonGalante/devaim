@@ -1,3 +1,4 @@
+import { isMcpAccountId } from '#main/shared/domain/mcp-account.ts';
 import { readJsonFile, writeJsonFile } from '#main/shared/infrastructure/json-file.ts';
 import type { SecretName } from '#shared/contract';
 import { UserFacingError } from '#shared/errors.ts';
@@ -59,7 +60,8 @@ export function createSettingsStore({
       repositories,
       defaultRepositoryId,
       savedSecrets,
-      disabledProviderIds: stored.disabledProviderIds ?? [],
+      // An older devaim showed the MCP servers as model providers too, with a switch that saved them here.
+      disabledProviderIds: (stored.disabledProviderIds ?? []).filter((providerId) => !isMcpAccountId(providerId)),
     };
   };
 

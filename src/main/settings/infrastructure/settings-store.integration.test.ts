@@ -39,6 +39,15 @@ describe('createSettingsStore', () => {
     );
   });
 
+  it('forgets an MCP server that an older devaim turned off as a model provider', () => {
+    const { settings } = createStore();
+    settings.saveDisabledProviderIds(['anthropic', 'mcp_1647c9ab3d8d3ad3', 'mistral']);
+
+    const { disabledProviderIds } = settings.fetch();
+
+    assert.deepEqual(disabledProviderIds, ['anthropic', 'mistral']);
+  });
+
   it('saves a secret encrypted, never in plain text', () => {
     const { settings, filePath } = createStore();
 

@@ -187,7 +187,7 @@ describe('startTerminal', () => {
         savedSessionId: dependencies.projects.fetch(project.id).agentSessionId,
         deletedSessions,
       },
-      { createdCount: 1, savedSessionId: null, deletedSessions: [{ sessionId: 'ses_created_1', directory: project.worktreePath }] },
+      { createdCount: 1, savedSessionId: null, deletedSessions: ['ses_created_1'] },
     );
   });
 
@@ -216,7 +216,7 @@ describe('startTerminal', () => {
         savedSessionId: dependencies.projects.fetch(project.id).agentSessionId,
         deletedSessions,
       },
-      { launches: [], savedSessionId: null, deletedSessions: [{ sessionId: 'ses_created_1', directory: project.worktreePath }] },
+      { launches: [], savedSessionId: null, deletedSessions: ['ses_created_1'] },
     );
   });
 
@@ -635,7 +635,7 @@ function setUpTerminals({ bundledSkillNames }: { bundledSkillNames?: string[] } 
   const launches: TerminalLaunch[] = [];
   const alignedSessionIds: string[] = [];
   const createdSessions: Array<{ id: string; directory: string; model: SessionModel | null }> = [];
-  const deletedSessions: Array<{ sessionId: string; directory: string }> = [];
+  const deletedSessions: string[] = [];
   const updatedProjects: Project[] = [];
   const events: string[] = [];
   const runningSessions = new Set<string>();
@@ -673,8 +673,8 @@ function setUpTerminals({ bundledSkillNames }: { bundledSkillNames?: string[] } 
         createdSessions.push({ id, directory: sessionDirectory, model });
         return id;
       },
-      deleteSession: async (sessionId: string, sessionDirectory: string) => {
-        deletedSessions.push({ sessionId, directory: sessionDirectory });
+      deleteSession: async (sessionId: string) => {
+        deletedSessions.push(sessionId);
       },
       updateSessionModel: async (sessionId: string) => {
         alignedSessionIds.push(sessionId);

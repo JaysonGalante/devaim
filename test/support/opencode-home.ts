@@ -42,3 +42,10 @@ export function writeMcpConfig(directory: string, serverNames: string[]): void {
   fs.mkdirSync(directory, { recursive: true });
   fs.writeFileSync(path.join(directory, 'opencode.json'), JSON.stringify({ mcp: { servers } }));
 }
+
+// Writes a plugin of the user that adds an MCP server, which no config names, in the global config folder of OpenCode.
+export function writeMcpPlugin(configDirectory: string, name: string, server: object): void {
+  const setup = `async (ctx) => { await ctx.mcp.transform((servers) => servers.set('${name}', ${JSON.stringify(server)})); }`;
+  fs.mkdirSync(path.join(configDirectory, 'plugins'), { recursive: true });
+  fs.writeFileSync(path.join(configDirectory, 'plugins', `${name}.js`), `export default { id: '${name}', setup: ${setup} };`);
+}

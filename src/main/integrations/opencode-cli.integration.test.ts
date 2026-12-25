@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, it } from 'node:test';
+import { listCredentialIds } from '#main/agents/domain/model-providers.ts';
 import { FAKE_OPENCODE, writeFakeProgram } from '#test-support/fake-binaries.ts';
 import { createFakeClaudeCode } from '#test-support/fake-claude-code.ts';
 import { createFakeOpencodeRecord } from '#test-support/fake-opencode-calls.ts';
@@ -156,18 +157,18 @@ describe('createOpencodeCli', () => {
     assert.deepEqual({ servers, newServers: countServers(readCalls()) - serverCount }, { servers: { linear }, newServers: 1 });
   });
 
-  it('lists and deletes the sessions of a folder on a private server', async () => {
-    const { opencode, readCalls } = setUpOpencode();
+  it('lists as many sessions as asked, more than the 50 that OpenCode gives by default', async () => {
     const directory = createTemporaryDirectory();
+    const sessions = Array.from({ length: 320 }, (_, index) => ({
+      id: `ses_${index}`,
+      time: { created: index, updated: index },
+      location: { directory },
+    }));
+    const { opencode } = setUpOpencode({ sessions });
 
-    await opencode.listSessions(directory, 20);
-    await opencode.deleteSession('ses_main', directory);
+    const listed = await opencode.listSessions(directory, 300);
 
-    assert.deepEqual(readCalls(), [
-      ['serve', '--stdio', '--port', '0'],
-      ['session', 'list', '--format', 'json', '-n', '20', '--standalone'],
-      ['session', 'delete', 'ses_main', '--standalone'],
-    ]);
+    assert.deepEqual({ count: listed.length, last: listed.at(-1)?.id }, { count: 300, last: 'ses_20' });
   });
 
   it('switches the model of a session only when the new model differs', async () => {
@@ -248,7 +249,7 @@ describe('createOpencodeCli', () => {
     );
   });
 
-  it('makes a whole sign-in on one server, the one that lists the models with the config of devaim', async () => {
+  it('makes a whole sign-in and the sign-out on one server, the one that lists the models with the config of devaim', async () => {
     const { opencode, readCalls } = setUpOpencode();
     const configContent = JSON.stringify({ providers: { ollama: { models: {} } } });
     await opencode.listModels(configContent);
@@ -258,9 +259,11 @@ describe('createOpencodeCli', () => {
     const oauth = await opencode.startProviderOAuth('openai', 'chatgpt-token-sharing');
     await oauth.complete('CODE-42');
     oauth.close();
+    await opencode.logOut(listCredentialIds(await opencode.listProviderAccounts(), 'openai'));
+    const accounts = await opencode.listProviderAccounts();
     await opencode.listModels(configContent);
 
-    assert.equal(countServers(readCalls()), 1);
+    assert.deepEqual({ accounts, serverCount: countServers(readCalls()) }, { accounts: [], serverCount: 1 });
   });
 
   it('makes the calls for a project on the server that lists the models with the config of devaim', async () => {
@@ -272,6 +275,8 @@ describe('createOpencodeCli', () => {
     const sessionId = await opencode.createSession(directory, null);
     await opencode.updateSessionModel(sessionId, () => null);
     await opencode.moveSession(sessionId, createTemporaryDirectory());
+    await opencode.listSessions(directory, 20);
+    await opencode.deleteSession(sessionId);
 
     assert.equal(countServers(readCalls()), 1);
   });
@@ -333,23 +338,6 @@ describe('createOpencodeCli', () => {
       models.map((model) => model.id),
       ['anthropic/claude-opus-5-5', 'claude-agent/haiku', 'claude-agent/opus', 'claude-agent/sonnet', 'openai/gpt-5'],
     );
-  });
-
-  it('reads the session list in the JSON shape of OpenCode 2.5.1', async () => {
-    const { opencode } = setUpOpencode();
-
-    const sessions = await opencode.listSessions(createTemporaryDirectory(), 20);
-
-    assert.deepEqual(sessions, [
-      {
-        id: 'ses_d8bc418ceffe9YzL4LEHAk59uV',
-        title: 'Scheduled: Monday release',
-        updated: 1797246412807,
-        created: 1797246412601,
-        projectId: '63b80cdb6cf409db6d199f1dee8b127fe049a1b9',
-        directory: '/Users/demo/code/acme',
-      },
-    ]);
   });
 
   it('connects the Claude Code login on the helper server, and waits until OpenCode lists its models', async () => {

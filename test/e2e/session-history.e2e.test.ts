@@ -8,17 +8,18 @@ import { openSettingsSection } from './support/settings-steps.ts';
 import { waitUntil } from './support/wait-until.ts';
 
 const HOUR_MS = 60 * 60 * 1000;
+const SESSION_READ = JSON.stringify(['GET', '/api/session']);
 const RELEASE_SESSION = { id: 'ses_release', title: 'Scheduled: Monday release', directory: '/Users/demo/code/acme' };
-const UNTITLED_SESSION = { id: 'ses_untitled', title: '', directory: '/Users/demo/code/billing' };
+const UNTITLED_SESSION = { id: 'ses_untitled', directory: '/Users/demo/code/billing' };
 const NEW_SESSION = { id: 'ses_new', title: 'Fix the CSV import', directory: '/Users/demo/code/acme' };
 const LATER_SESSION = { id: 'ses_later', title: 'Review the release notes', directory: '/Users/demo/code/acme' };
 
+// What the History reads of a session of OpenCode, which has no title until its first prompt.
 interface FakeSession {
   id: string;
-  title: string;
-  directory: string;
-  updated: number;
-  created: number;
+  title?: string;
+  time: { created: number; updated: number };
+  location: { directory: string };
 }
 
 describe('Settings → History', () => {
@@ -160,7 +161,7 @@ describe('Settings → History, when a deletion fails', () => {
       fs.chmodSync(sessionsPath, 0o644);
     }
     const shownAfterFailure = {
-      alert: (await alert.textContent())?.replace(sessionsPath, '<sessions>'),
+      alert: await alert.textContent(),
       texts: await countShownTexts(devaim, texts),
       isDeleteFocused: await findDeleteButton(devaim).evaluate((button) => button === document.activeElement),
     };
@@ -175,7 +176,7 @@ describe('Settings → History, when a deletion fails', () => {
       },
       {
         shownAfterFailure: {
-          alert: "Error: EACCES: permission denied, open '<sessions>'",
+          alert: 'OpenCode answered 500 for /api/session/ses_release: Server failed to handle the request. Check server logs for details.',
           texts: { [RELEASE_SESSION.title]: 1 },
           isDeleteFocused: true,
         },
@@ -186,8 +187,8 @@ describe('Settings → History, when a deletion fails', () => {
   });
 });
 
-// devaim with the fake OpenCode listing these sessions, from a file that `opencode session delete` changes, and
-// recording its calls, so that a test counts the reads of the sessions.
+// devaim with the fake OpenCode keeping these sessions in a file, and recording its calls, so that a test counts the
+// reads of the sessions.
 async function launchWithSessions(
   sessions: FakeSession[],
 ): Promise<{ devaim: DevaimSession; sessionsPath: string; countSessionReads(): number }> {
@@ -196,7 +197,7 @@ async function launchWithSessions(
   const callsPath = path.join(directory, 'opencode-calls.jsonl');
   fs.writeFileSync(sessionsPath, JSON.stringify(sessions));
   const devaim = await launchDevaim({
-    environment: { DEVAIM_FAKE_OPENCODE_SESSION_LIST: sessionsPath, DEVAIM_FAKE_OPENCODE_RECORD: callsPath },
+    environment: { DEVAIM_FAKE_OPENCODE_SESSIONS: sessionsPath, DEVAIM_FAKE_OPENCODE_RECORD: callsPath },
   });
   after(() => devaim.close());
   const countSessionReads = () =>
@@ -204,20 +205,20 @@ async function launchWithSessions(
       ? fs
           .readFileSync(callsPath, 'utf8')
           .split('\n')
-          .filter((line) => line.startsWith('["session","list"')).length
+          .filter((line) => line === SESSION_READ).length
       : 0;
   return { devaim, sessionsPath, countSessionReads };
 }
 
-// A session as `opencode session list --format json` gives it, updated the given time ago.
-function buildSession({ id, title, directory }: { id: string; title: string; directory: string }, updatedAgoMs: number): FakeSession {
+// A session updated the given time ago.
+function buildSession({ directory, ...session }: { id: string; title?: string; directory: string }, updatedAgoMs: number): FakeSession {
   const updated = Date.now() - updatedAgoMs;
-  return { id, title, directory, updated, created: updated };
+  return { ...session, time: { created: updated, updated }, location: { directory } };
 }
 
-// A session OpenCode made outside devaim, newest first as OpenCode lists them.
+// A session OpenCode made outside devaim.
 function addSession(sessionsPath: string, session: FakeSession): void {
-  fs.writeFileSync(sessionsPath, JSON.stringify([session, ...(JSON.parse(fs.readFileSync(sessionsPath, 'utf8')) as FakeSession[])]));
+  fs.writeFileSync(sessionsPath, JSON.stringify([...(JSON.parse(fs.readFileSync(sessionsPath, 'utf8')) as FakeSession[]), session]));
 }
 
 function readStoredSessionIds(sessionsPath: string): string[] {

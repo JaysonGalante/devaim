@@ -1102,7 +1102,7 @@ describe('starting a terminal', () => {
     }
   });
 
-  // Only the History reads the history, each time it is shown: starting an agent waits for no `opencode session list`,
+  // Only the History reads the history, each time it is shown: starting an agent waits for no read of the sessions,
   // even while the History stays mounted, hidden, after it was shown.
   it.each([
     { start: 'succeeds', call: () => Promise.resolve(startedTerminal) },

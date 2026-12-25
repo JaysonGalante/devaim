@@ -12,6 +12,7 @@ import {
   type SessionApi,
 } from '@opencode/client';
 import type { ExternalLoginResult } from '#main/agents/application/ports.ts';
+import { waitAtMost } from '#main/shared/infrastructure/wait-at-most.ts';
 import type { OpencodeDatabaseGate } from './opencode-database-gate.ts';
 
 export const READY_TIMEOUT_MS = 30_000;
@@ -24,8 +25,11 @@ const PLUGINS_POLL_MS = 100;
 const PROVIDER_MODELS_TIMEOUT_MS = 120_000;
 const PROVIDER_MODELS_POLL_MS = 500;
 const STOP_GRACE_MS = 3_000;
+const ERROR_OUTPUT_TIMEOUT_MS = 1_000;
 const MAX_ERROR_OUTPUT_CHARS = 2_000;
 const NULL_BODY_STATUSES = new Set([204, 205]);
+
+type OpencodeClient = ReturnType<typeof OpenCode.make>;
 
 // What the model list needs of the API: the plugins, which load the models, then the models.
 export interface ModelListApi {
@@ -37,9 +41,11 @@ export interface ModelListApi {
 // streams its answer, such as the events, needs another fetch before it joins this list.
 export interface OpencodeServerApi extends ModelListApi {
   config: Pick<ConfigApi, 'get'>;
-  debug: { location: Pick<ReturnType<typeof OpenCode.make>['debug']['location'], 'evict'> };
-  session: Pick<SessionApi, 'create' | 'get' | 'switchModel' | 'move'>;
-  integration: Pick<IntegrationApi, 'get'> & {
+  location: Pick<OpencodeClient['location'], 'get'>;
+  debug: { location: Pick<OpencodeClient['debug']['location'], 'evict'> };
+  session: Pick<SessionApi, 'list' | 'create' | 'get' | 'switchModel' | 'move' | 'remove'>;
+  credential: Pick<OpencodeClient['credential'], 'remove'>;
+  integration: Pick<IntegrationApi, 'list' | 'get'> & {
     connect: Pick<IntegrationApi['connect'], 'key' | 'external'>;
     oauth: Pick<IntegrationApi['oauth'], 'connect' | 'status' | 'complete' | 'cancel'>;
   };
@@ -149,9 +155,12 @@ function readServerUrl(server: ChildProcessWithoutNullStreams): Promise<string> 
       }),
     );
     server.on('error', (error) => settle(() => reject(error)));
-    server.once('exit', (exitCode) =>
-      settle(() => reject(new Error(errorOutput.trim() || `OpenCode stopped its server with the exit code ${exitCode}.`))),
-    );
+    // The rest of the error output can come after the end of the server. A process that the server started and left behind
+    // can keep it open, so devaim does not wait for ever.
+    server.once('exit', async (exitCode) => {
+      await waitAtMost(new Promise((resolve) => server.once('close', resolve)), ERROR_OUTPUT_TIMEOUT_MS);
+      settle(() => reject(new Error(errorOutput.trim() || `OpenCode stopped its server with the exit code ${exitCode}.`)));
+    });
   });
 }
 
@@ -165,7 +174,7 @@ function buildServerApi(url: string, password: string): OpencodeServerApi {
 }
 
 // Every call devaim makes answers JSON at once, so the time limit covers the whole answer, read here. An answer other
-// than a success fails with its status and its body, as OpenCode sent them.
+// than a success fails with its status and what OpenCode says of it.
 async function fetchWithinTime(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   const url = new URL(input instanceof Request ? input.url : input);
   const apiPath = `${url.pathname}${url.search}`;
@@ -173,11 +182,21 @@ async function fetchWithinTime(input: RequestInfo | URL, init?: RequestInit): Pr
     const timeLimit = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
     const response = await fetch(input, { ...init, signal: init?.signal ? AbortSignal.any([init.signal, timeLimit]) : timeLimit });
     const body = await response.text();
-    if (!response.ok) throw new Error(`OpenCode answered ${response.status} for ${apiPath}: ${body}`);
+    if (!response.ok) throw new Error(`OpenCode answered ${response.status} for ${apiPath}: ${readErrorMessage(body)}`);
     return new Response(NULL_BODY_STATUSES.has(response.status) ? null : body, response);
   } catch (error) {
     if ((error as Error).name !== 'TimeoutError') throw error;
     throw new OpencodeTimeoutError(`OpenCode did not answer ${apiPath} within ${REQUEST_TIMEOUT_MS / 1000} seconds.`);
+  }
+}
+
+// OpenCode answers an error as JSON, with a sentence that says what went wrong. Any other answer stays as it is.
+function readErrorMessage(body: string): string {
+  try {
+    const { message } = JSON.parse(body) as { message?: unknown };
+    return typeof message === 'string' ? message : body;
+  } catch {
+    return body;
   }
 }
 

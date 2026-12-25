@@ -105,5 +105,5 @@ async function hasClaudeAgentConnection(opencode: ClaudeSubscriptionDependencies
 
 async function removeClaudeAgentConnection(opencode: ClaudeSubscriptionDependencies['opencode']): Promise<void> {
   const credentialIds = listCredentialIds(await opencode.listProviderAccounts(), CLAUDE_AGENT_PROVIDER_ID);
-  if (credentialIds.length > 0) await opencode.logOut(CLAUDE_AGENT_PROVIDER_ID, credentialIds);
+  if (credentialIds.length > 0) await opencode.logOut(credentialIds);
 }

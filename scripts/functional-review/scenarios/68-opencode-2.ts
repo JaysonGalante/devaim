@@ -48,7 +48,7 @@ export const scenario: ReviewScenario = {
   title: 'Move devaim to OpenCode 2',
   setup: [
     'devaim starts on demo data, with **Claude Opus 5.5** at the **High** effort as the default model of new projects.',
-    'OpenCode is a test double that answers as OpenCode 2 for what devaim uses: the model list of the server API, the config API, `session list`, `auth list` and `auth logout`. It records every command devaim runs.',
+    'OpenCode is a test double that answers as OpenCode 2 for what devaim uses: the models, the config, the sessions and the sign-ins of its API. It records every command and every call of devaim.',
     'The agent, the reviews and the scheduled runs print what they received instead of working: the server they run on, the session they open, the model and the plugins.',
     'OpenCode 2 holds a ChatGPT sign-in, as if the user had signed in before.',
   ],
@@ -281,7 +281,7 @@ export const scenario: ReviewScenario = {
       name: 'Model providers show the ChatGPT sign-in that OpenCode 2 keeps, and Disconnect signs out of it',
       steps: 'Open **Settings → Model providers**, then click **Disconnect** on the ChatGPT card and confirm.',
       expected:
-        'The ChatGPT card first shows **Signed in**, then **Not connected**. devaim ran `opencode auth logout openai cred_chatgpt --standalone`.',
+        'The ChatGPT card first shows **Signed in**, then **Not connected**. devaim removed the sign-in `cred_chatgpt` through the API of OpenCode.',
       isIssueTest: true,
       async run({ devaim, capture }) {
         await openSettingsSection(devaim, 'Model providers');
@@ -291,7 +291,7 @@ export const scenario: ReviewScenario = {
         await answerNextConfirmation(devaim.app, true);
         await card.getByRole('button', { name: 'Disconnect' }).click();
         await card.getByText('Not connected', { exact: true }).waitFor();
-        assertRecordedCall(['auth', 'logout', 'openai', 'cred_chatgpt', '--standalone']);
+        assertRecordedCall(['DELETE', '/api/credential/cred_chatgpt']);
       },
     },
     {

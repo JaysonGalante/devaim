@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import type { OpencodeConfigTarget } from '#main/migration/application/import-settings.ts';
 import type { ProjectRepository } from '#main/projects/application/ports.ts';
 import type { Confirmation } from '#main/shared/infrastructure/confirmation-dialog.ts';
@@ -37,11 +38,14 @@ type ModelCatalogDependencies = Parameters<typeof buildModelListConfigContent>[0
 let cachedCatalog: ModelCatalog | null = null;
 
 export async function listModels(dependencies: ModelCatalogDependencies, { refresh }: { refresh: boolean }): Promise<ModelList> {
+  const switches = readModelSwitches(dependencies);
   const models = await fetchModelCatalog(dependencies, { refresh }).catch((error: Error) => {
     console.warn(`OpenCode did not list its models: ${error.message}`);
     return null;
   });
-  const { disabledProviderIds, areFreeModelsEnabled } = dependencies.settings.fetch();
+  // The user changed a switch meanwhile: the models of a provider turned back on are missing from this list.
+  if (!isDeepStrictEqual(readModelSwitches(dependencies), switches)) return listModels(dependencies, { refresh: false });
+  const { disabledProviderIds, areFreeModelsEnabled } = switches;
   return {
     models: (models ?? []).filter(({ providerId }) => !disabledProviderIds.includes(providerId)),
     areModelsListed: models !== null,
@@ -52,12 +56,17 @@ export async function listModels(dependencies: ModelCatalogDependencies, { refre
 }
 
 export async function findTurnedOffSwitchNow(dependencies: ModelCatalogDependencies, modelId: string): Promise<TurnedOffSwitch | null> {
-  const { disabledProviderIds, areFreeModelsEnabled } = dependencies.settings.fetch();
+  const switches = readModelSwitches(dependencies);
   const modelList =
-    !areFreeModelsEnabled && canBeFreeModel(modelId)
+    !switches.areFreeModelsEnabled && canBeFreeModel(modelId)
       ? await listModels(dependencies, { refresh: false })
-      : { models: [], areModelsListed: false, disabledProviderIds, areFreeModelsEnabled };
+      : { models: [], areModelsListed: false, ...switches };
   return findTurnedOffSwitch(modelId, modelList);
+}
+
+function readModelSwitches({ settings }: Pick<ModelCatalogDependencies, 'settings'>) {
+  const { disabledProviderIds, areFreeModelsEnabled } = settings.fetch();
+  return { disabledProviderIds, areFreeModelsEnabled };
 }
 
 export function invalidateModelCatalog(): void {
@@ -179,7 +188,7 @@ export async function deleteSession(dependencies: ServiceDependencies, sessionId
     confirmLabel: text('settings.history.deleteSession'),
   });
   if (!isConfirmed) return false;
-  await dependencies.opencode.deleteSession(sessionId, dependencies.settings.fetch().repoPath);
+  await dependencies.opencode.deleteSession(sessionId);
   for (const project of dependencies.projects.fetchAll().filter((candidate) => candidate.agentSessionId === sessionId)) {
     dependencies.projects.update(project.id, { agentSessionId: null });
   }
