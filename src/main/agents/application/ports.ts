@@ -17,7 +17,6 @@ import type { OpencodeMcpServerEntry } from '../domain/opencode-mcp-servers.ts';
 export interface OpencodeSession {
   id: string;
   title?: string;
-  created: number;
   updated: number;
   directory: string;
 }
@@ -31,9 +30,10 @@ export interface OpencodeGateway {
   listModels(configContent: string, options?: { refresh: boolean }): Promise<ModelInfo[]>;
   fetchMcpServers(directory: string): Promise<Record<string, McpConfig>>;
   fetchMcpServerEntries(directory: string): Promise<Record<string, OpencodeMcpServerEntry>>;
+  // The last sessions of the repository of a folder and of its worktrees, without those of the sub-agents.
   listSessions(directory: string, count: number): Promise<OpencodeSession[]>;
   createSession(directory: string, model: SessionModel | null): Promise<string>;
-  deleteSession(sessionId: string, directory: string): Promise<void>;
+  deleteSession(sessionId: string): Promise<void>;
   updateSessionModel(sessionId: string, buildModel: (current: SessionModel | null) => SessionModel | null): Promise<SessionModel | null>;
   moveSession(sessionId: string, directory: string): Promise<void>;
   listProviderAccounts(): Promise<ProviderAccount[]>;

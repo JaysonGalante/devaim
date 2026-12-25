@@ -13,29 +13,6 @@ if [ -n "$DEVAIM_FAKE_OPENCODE_DATA" ] && { [ "$1" = serve ] || [ "${@: -1}" = -
 fi
 case "$1" in
   serve) exec node "$(dirname "$0")/../fake-opencode-server.mjs" ;;
-  session)
-    # The sessions `session list` prints and `session delete` removes, apart from those the fake server keeps
-    # (DEVAIM_FAKE_OPENCODE_SESSIONS).
-    if [ -f "$DEVAIM_FAKE_OPENCODE_SESSION_LIST" ]; then
-      case "$2" in
-        list) cat "$DEVAIM_FAKE_OPENCODE_SESSION_LIST" ;;
-        delete)
-          node -e '
-            const fs = require("node:fs");
-            const [sessionsPath, sessionId] = process.argv.slice(1);
-            const sessions = JSON.parse(fs.readFileSync(sessionsPath, "utf8"));
-            try {
-              fs.writeFileSync(sessionsPath, JSON.stringify(sessions.filter((session) => session.id !== sessionId)));
-            } catch (error) {
-              console.error(`Error: ${error.message}`);
-              process.exit(1);
-            }
-          ' "$DEVAIM_FAKE_OPENCODE_SESSION_LIST" "$3" || exit 1
-          echo "Session $3 deleted"
-          ;;
-      esac
-    elif [ "$2" = "list" ]; then cat "$(dirname "$0")/../fixtures/opencode-session-list.json"; else echo "Session $3 deleted"; fi
-    ;;
   mcp) echo "OpenCode test double: $*" ;;
   run)
     if [ -n "$DEVAIM_FAKE_OPENCODE_RUN_HANGS" ]; then trap '' TERM HUP; sleep 600 & fi

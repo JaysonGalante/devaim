@@ -1,12 +1,10 @@
 import fs from 'node:fs/promises';
-import type { OpencodeGateway, OpencodeSession, ProviderOAuthSession } from '#main/agents/application/ports.ts';
+import type { OpencodeGateway, ProviderOAuthSession } from '#main/agents/application/ports.ts';
 import { parseModelCatalog } from '#main/agents/domain/model-catalog.ts';
 import { parseProviderAccounts } from '#main/agents/domain/model-providers.ts';
-import { buildOpencodeArgs } from '#main/agents/domain/opencode-command.ts';
 import { parseMcpServerEntries, parseMcpServers } from '#main/agents/domain/opencode-mcp-servers.ts';
 import { parseProviderSignInMethods } from '#main/agents/domain/provider-sign-in.ts';
 import type { ProviderOAuthStatus } from '#shared/contract';
-import { type CommandOptions, runCommand } from '#main/shared/infrastructure/run-command.ts';
 import { createOpencodeDatabaseGate } from './opencode-database-gate.ts';
 import { createOpencodeHelperServer } from './opencode-helper-server.ts';
 import { connectExternalLogin, fetchSettledModelList, startOpencodeServerSession, waitForPlugins } from './opencode-server.ts';
@@ -28,25 +26,24 @@ export function createOpencodeCli({
   // The folder of a call, as OpenCode names the folder that it runs in: by its real path. It fails for a missing folder,
   // where OpenCode would create a session.
   const findLocation = async (directory: string) => ({ directory: await fs.realpath(directory) });
-  // OpenCode keeps the config of each folder that it reads, and misses some of its edits, such as those of a symlink. So
-  // devaim makes it forget the folder before each read. A sign-in that waits for the browser stays, unlike with a reload,
-  // unless the folder is the home folder. The call can fail, as with a plugin of the user that fails to clean up: devaim
-  // then replaces the helper, as a new one has read nothing.
-  const fetchConfig = async (directory: string) => {
+  // OpenCode keeps the config and the project of each folder that it reads. It misses some changes, such as an edit of a
+  // symlinked config, or a new origin in Git. So devaim makes it forget the folder before each read. A sign-in that waits
+  // for the browser stays, unlike with a reload, unless the folder is the home folder. The call can fail, as with a plugin
+  // of the user that fails to clean up: devaim then replaces the helper, as a new one has read nothing.
+  const findFreshLocation = async (directory: string) => {
     const location = await findLocation(directory);
     await helper.use((api) => api.debug.location.evict({ location })).catch(() => helper.replace('a folder that OpenCode did not forget'));
-    return helper.use((api) => api.config.get({ location }));
+    return location;
   };
-  const waitForDatabase = () => databaseGate.waitForSetUp(() => helper.use(async () => {}));
-  const opencode = async (args: string[], { cwd, env }: CommandOptions = {}) => {
-    await waitForDatabase();
-    return runCommand(binaryPath, args, { cwd, env: { ...environment(), ...env } });
+  const fetchConfig = async (directory: string) => {
+    const location = await findFreshLocation(directory);
+    return helper.use((api) => api.config.get({ location }));
   };
 
   return {
     binaryPath,
     environment,
-    waitForDatabase,
+    waitForDatabase: () => databaseGate.waitForSetUp(() => helper.use(async () => {})),
 
     async listModels(configContent, { refresh } = { refresh: false }) {
       if (refresh) helper.replace('refresh of the models');
@@ -62,8 +59,17 @@ export function createOpencodeCli({
     },
 
     async listSessions(directory, count) {
-      const output = await opencode(buildOpencodeArgs(['session', 'list', '--format', 'json', '-n', String(count)]), { cwd: directory });
-      return output.trim() ? (JSON.parse(output) as OpencodeSession[]) : [];
+      const location = await findFreshLocation(directory);
+      return helper.use(async (api) => {
+        const { project } = await api.location.get({ location });
+        const { data: sessions } = await api.session.list({ project: project.id, parentID: null, order: 'desc', limit: count });
+        return sessions.map((session) => ({
+          id: session.id,
+          title: session.title,
+          updated: session.time.updated,
+          directory: session.location.directory,
+        }));
+      });
     },
 
     async createSession(directory, model) {
@@ -75,8 +81,8 @@ export function createOpencodeCli({
       });
     },
 
-    async deleteSession(sessionId, directory) {
-      await opencode(buildOpencodeArgs(['session', 'delete', sessionId]), { cwd: directory });
+    async deleteSession(sessionId) {
+      await helper.use((api) => api.session.remove({ sessionID: sessionId }));
     },
 
     updateSessionModel(sessionId, buildModel) {

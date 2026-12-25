@@ -246,7 +246,7 @@ function listSessions(query) {
 }
 
 function createSession(body) {
-  const { location, parentID } = JSON.parse(body || '{}');
+  const { location, parentID, title } = JSON.parse(body || '{}');
   const sessions = readSessions();
   const parent = sessions.find((session) => session.id === parentID);
   const directory = path.resolve(parent?.location.directory ?? location?.directory ?? process.cwd());
@@ -255,6 +255,7 @@ function createSession(body) {
   const session = {
     id,
     ...(parentID && { parentID }),
+    ...(title && { title }),
     projectID: findProjectId(directory),
     cost: 0,
     tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },

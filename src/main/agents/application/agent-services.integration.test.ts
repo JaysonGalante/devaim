@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { ModelInfo, Project } from '#shared/contract';
+import { rawText } from '#shared/i18n/text.ts';
 import { createScriptedConfirmation, createTestCollection, createTestSettings } from '#test-support/fakes.ts';
 import { generateOllamaModel } from '#test-support/generators/ollama-model.ts';
 import { generateProject } from '#test-support/generators/project.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
 import { createTestOpencode } from '#test-support/test-opencode.ts';
-import { deleteLocalModel, fetchModelCatalog, listModels, listSessionHistory } from './agent-services.ts';
+import { deleteLocalModel, deleteSession, fetchModelCatalog, listModels, listSessionHistory } from './agent-services.ts';
 import type { OpencodeSession } from './ports.ts';
 
 type ServiceDependencies = Parameters<typeof listSessionHistory>[0];
@@ -17,7 +18,8 @@ function setUpHistory(sessions: OpencodeSession[]) {
     settings: createTestSettings(directory, { repoPath: directory }),
     projects: createTestCollection<Project>(directory, 'project'),
     confirmation: createScriptedConfirmation(),
-    opencode: { listSessions: async () => sessions },
+    // OpenCode gives the last sessions, as many as asked.
+    opencode: { listSessions: async (_directory: string, count: number) => sessions.slice(0, count) },
   } as unknown as ServiceDependencies;
 }
 
@@ -30,9 +32,7 @@ function createSettingsWithProvidersOff(providerIds: string[]) {
 describe('listSessionHistory', () => {
   it('lists a session that OpenCode has not titled yet with an empty title and its project', async () => {
     const project = generateProject({ worktreePath: '/worktrees/42-invitations' });
-    const dependencies = setUpHistory([
-      { id: 'ses_main', created: Date.UTC(2026, 11, 14, 9), updated: Date.UTC(2026, 11, 14, 10), directory: '/worktrees/42-invitations' },
-    ]);
+    const dependencies = setUpHistory([{ id: 'ses_main', updated: Date.UTC(2026, 11, 14, 10), directory: '/worktrees/42-invitations' }]);
     dependencies.projects.insert(project);
 
     const sessions = await listSessionHistory(dependencies);
@@ -46,6 +46,30 @@ describe('listSessionHistory', () => {
         projectTitle: project.issue.title,
       },
     ]);
+  });
+
+  it('holds the last 300', async () => {
+    const sessions = Array.from({ length: 301 }, (_, index) => ({ id: `ses_${index}`, updated: 0, directory: '/worktrees/42' }));
+
+    const history = await listSessionHistory(setUpHistory(sessions));
+
+    assert.deepEqual({ count: history.length, last: history.at(-1)?.id }, { count: 300, last: 'ses_299' });
+  });
+});
+
+describe('deleteSession', () => {
+  it('keeps the session of a project when OpenCode cannot delete it', async () => {
+    const dependencies = {
+      ...setUpHistory([]),
+      opencode: { deleteSession: () => Promise.reject(new Error('The database is locked.')) },
+    } as unknown as ServiceDependencies;
+    const project = generateProject({ agentSessionId: 'ses_main' });
+    dependencies.projects.insert(project);
+
+    const act = () => deleteSession(dependencies, 'ses_main', rawText('Fix the invite'));
+
+    await assert.rejects(act, { message: 'The database is locked.' });
+    assert.equal(dependencies.projects.fetch(project.id).agentSessionId, 'ses_main');
   });
 });
 

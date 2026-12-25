@@ -81,7 +81,7 @@ async function launchTerminal(
   const project = projectId ? dependencies.projects.fetch(projectId) : null;
   const { launch, createdSessionId, createdAgentSessionId } = await buildTerminalLaunch(dependencies, target, project);
   const discardCreatedSession = () => {
-    if (createdSessionId) dependencies.opencode.deleteSession?.(createdSessionId, launch.cwd).catch(() => {});
+    if (createdSessionId) dependencies.opencode.deleteSession?.(createdSessionId).catch(() => {});
   };
   let isAgentSessionSaved = false;
   try {

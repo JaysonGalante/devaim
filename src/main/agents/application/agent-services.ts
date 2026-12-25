@@ -179,7 +179,7 @@ export async function deleteSession(dependencies: ServiceDependencies, sessionId
     confirmLabel: text('settings.history.deleteSession'),
   });
   if (!isConfirmed) return false;
-  await dependencies.opencode.deleteSession(sessionId, dependencies.settings.fetch().repoPath);
+  await dependencies.opencode.deleteSession(sessionId);
   for (const project of dependencies.projects.fetchAll().filter((candidate) => candidate.agentSessionId === sessionId)) {
     dependencies.projects.update(project.id, { agentSessionId: null });
   }
