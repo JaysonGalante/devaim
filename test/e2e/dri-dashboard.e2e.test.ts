@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { after, describe, it } from 'node:test';
+import type { Locator } from 'playwright';
 import { itParam } from '#test-support/it-param.ts';
 import { type DevaimSession, launchDevaim } from './support/launch-devaim.ts';
 import { createProjectFromAssignedIssue, startNewProject } from './support/project-steps.ts';
@@ -11,8 +12,59 @@ const LONG_LIST_LENGTH = 30;
 const MAXIMUM_TAB_PRESSES = 30;
 const SCROLL_TIMEOUT_MS = 5000;
 const KEPT_SCROLL_TOP = 200;
+const SUMMARY = 'Remind the members through their team lead.';
+const STATUS = {
+  summary: SUMMARY,
+  specs: [
+    { title: 'Who can send a reminder', status: 'filled', source: 'Rights' },
+    { title: 'Reminder email', status: 'partial', source: '' },
+    { title: 'Rate limit', status: 'missing', source: 'Product brief' },
+  ],
+  questions: [
+    { question: 'How many reminders a week?', owner: 'Product', status: 'open', answer: '' },
+    { question: 'Can a deputy send one?', owner: 'Legal', status: 'answered', answer: 'Yes, as a team lead.' },
+  ],
+};
 
 describe('DRI dashboard', () => {
+  it('shows the summary, the state of each spec and the questions, over the Confluence pages', async () => {
+    const devaim = await launchDevaim();
+    after(() => devaim.close());
+
+    await openDriDashboard(devaim, STATUS);
+
+    const dashboard = findDashboard(devaim);
+    await dashboard.getByText('Answered (1)').click();
+    assert.deepEqual(
+      {
+        titles: await listTexts(dashboard.getByRole('heading')),
+        specs: await listLines(findScrollBox(devaim, 'Specs')),
+        questions: await listLines(findScrollBox(devaim, 'Questions left to answer')),
+      },
+      {
+        titles: ['Feature summary', 'Specs 1/3 filled', 'Questions left to answer 1', 'Confluence pages'],
+        specs: ['✓ Who can send a reminder Rights', '◐ Reminder email', '○ Rate limit Product brief'],
+        questions: ['? How many reminders a week? Ask Product', '✓ Can a deputy send one? Yes, as a team lead.'],
+      },
+    );
+  });
+
+  it('keeps the last valid version while the agent writes the status file, and says so', async () => {
+    const devaim = await launchDevaim();
+    after(() => devaim.close());
+    await openDriDashboard(devaim, STATUS);
+    const dashboard = findDashboard(devaim);
+    const note = dashboard.getByText('The agent is writing the status file. The dashboard shows the last valid version.');
+
+    writeStatusFile(devaim, '{ "summary": ');
+    await note.waitFor();
+    const whileWritten = await dashboard.getByText(SUMMARY).isVisible();
+    writeDriStatus(devaim, { ...STATUS, summary: 'Remind the members and their team lead.' });
+    await dashboard.getByText('Remind the members and their team lead.').waitFor();
+
+    assert.deepEqual({ whileWritten, isNoteLeft: await note.isVisible() }, { whileWritten: true, isNoteLeft: false });
+  });
+
   it('scrolls a long Specs list inside its box, and keeps the rest of the dashboard in place', async () => {
     const devaim = await launchDevaim();
     after(() => devaim.close());
@@ -132,16 +184,37 @@ describe('DRI dashboard', () => {
   });
 });
 
-async function openDriDashboard(devaim: DevaimSession, status: { specs?: object[]; questions?: object[] }): Promise<void> {
+async function openDriDashboard(
+  devaim: DevaimSession,
+  status: { summary?: string; specs?: object[]; questions?: object[] },
+): Promise<void> {
   await startNewProject(devaim);
   await createProjectFromAssignedIssue(devaim, { issueTitle: DRI_ISSUE.title, typeLabel: 'domain.projectTypes.dri.label' });
-  writeDriStatus(devaim, { summary: 'Remind the members through their team lead.', ...status });
-  await devaim.page.getByText('Remind the members through their team lead.').waitFor();
+  writeDriStatus(devaim, { summary: SUMMARY, ...status });
+  await devaim.page.getByText(SUMMARY).waitFor();
 }
 
 function writeDriStatus(devaim: DevaimSession, status: object): void {
+  writeStatusFile(devaim, JSON.stringify(status));
+}
+
+function writeStatusFile(devaim: DevaimSession, content: string): void {
   const { worktreePath } = devaim.fetchProject(DRI_ISSUE.number);
-  fs.writeFileSync(path.join(worktreePath, '.devaim', 'dri-status.json'), JSON.stringify(status));
+  fs.writeFileSync(path.join(worktreePath, '.devaim', 'dri-status.json'), content);
+}
+
+function findDashboard(devaim: DevaimSession): Locator {
+  return devaim.page.getByRole('tabpanel', { name: 'Dashboard' });
+}
+
+// The specs or the questions that show in a box, each on one line.
+function listLines(box: Locator): Promise<string[]> {
+  return listTexts(box.getByRole('listitem'));
+}
+
+async function listTexts(elements: Locator): Promise<string[]> {
+  const texts = await elements.allInnerTexts();
+  return texts.map((text) => text.replace(/\s+/g, ' '));
 }
 
 function generateSpecs(count: number): object[] {
