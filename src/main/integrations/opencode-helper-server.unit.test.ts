@@ -17,11 +17,17 @@ interface StartedServer {
 }
 
 // A helper whose servers are only recorded. Each call sees which server it runs on, counted from 1.
-function setUpHelper({ startErrors = [] as Error[], ready = Promise.resolve(), hasServersThatNeverEnd = false } = {}) {
+function setUpHelper({
+  startErrors = [] as Error[],
+  ready = Promise.resolve(),
+  hasServersThatNeverEnd = false,
+  fetchInitialConfigContent = async () => '{}',
+} = {}) {
   const servers: StartedServer[] = [];
   const variables: Record<string, string> = { OPENAI_API_KEY: 'first' };
   const helper = createOpencodeHelperServer({
     environment: () => ({ ...variables }),
+    fetchInitialConfigContent,
     async start(environment) {
       const { promise: exited, resolve } = Promise.withResolvers<void>();
       const server: StartedServer = {
@@ -86,6 +92,44 @@ describe('createOpencodeHelperServer', () => {
     assert.deepEqual(
       servers.map(({ environment }) => environment),
       [{ OPENAI_API_KEY: 'first', OPENCODE_CONFIG_CONTENT: buildHelperConfigContent(OLLAMA_CONFIG) }],
+    );
+  });
+
+  it('starts with the initial config for a first call that gives none, then keeps the server for a call that gives the same', async () => {
+    let askCount = 0;
+    const { helper, servers } = setUpHelper({ fetchInitialConfigContent: async () => ((askCount += 1), OLLAMA_CONFIG) });
+    await helper.use(readServerNumber);
+    await helper.use(readServerNumber);
+
+    const serverNumber = await helper.use(readServerNumber, OLLAMA_CONFIG);
+
+    const configContents = servers.map(({ environment }) => environment.OPENCODE_CONFIG_CONTENT);
+    assert.deepEqual(
+      { serverNumber, configContents, askCount },
+      { serverNumber: 1, configContents: [buildHelperConfigContent(OLLAMA_CONFIG)], askCount: 1 },
+    );
+  });
+
+  it('runs a first call that waits for the initial config on the server of a call that gave its own meanwhile', async () => {
+    const initialConfig = Promise.withResolvers<string>();
+    const { helper, listStates } = setUpHelper({ fetchInitialConfigContent: () => initialConfig.promise });
+    const firstCall = helper.use(readServerNumber);
+    const callWithConfig = await helper.use(readServerNumber, OLLAMA_CONFIG);
+    initialConfig.resolve('{}');
+
+    const serverNumber = await firstCall;
+
+    assert.deepEqual({ serverNumber, callWithConfig, states: listStates() }, { serverNumber: 1, callWithConfig: 1, states: ['running'] });
+  });
+
+  it('starts without a config for a first call when devaim cannot build the initial one', async () => {
+    const { helper, servers } = setUpHelper({ fetchInitialConfigContent: () => Promise.reject(new Error('Ollama answered 500')) });
+
+    await helper.use(readServerNumber);
+
+    assert.deepEqual(
+      servers.map(({ environment }) => environment.OPENCODE_CONFIG_CONTENT),
+      [buildHelperConfigContent('{}')],
     );
   });
 
@@ -354,6 +398,7 @@ describe('createOpencodeHelperServer', () => {
     const start = Promise.withResolvers<void>();
     const { helper } = setUpHelper({ ready: start.promise, startErrors: [new Error('spawn opencode ENOENT')] });
     const waitingCall = assert.rejects(() => helper.use(readServerNumber), { message: 'spawn opencode ENOENT' });
+    await setImmediate();
     const closing = helper.close();
 
     start.resolve();

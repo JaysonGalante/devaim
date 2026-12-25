@@ -19,7 +19,8 @@ export interface OpencodeHelperLease {
 // then forgets the sign-ins that wait for the browser: it replaces it. The next call starts a new server, and the old one
 // ends after its last call.
 export interface OpencodeHelperServer {
-  // Runs a call on the helper. A call that needs a config of OpenCode gives it, and the others take the last one given.
+  // Runs a call on the helper. A call that needs a config of OpenCode gives it, and the others take the last one given, or
+  // the initial one.
   use<Result>(call: (api: OpencodeServerApi) => Promise<Result>, configContent?: string): Promise<Result>;
   // Keeps the helper for several calls that need the same server, such as a sign-in in the browser, until its release.
   lease(): Promise<OpencodeHelperLease>;
@@ -32,14 +33,17 @@ export interface OpencodeHelperServer {
 
 export function createOpencodeHelperServer({
   environment,
+  fetchInitialConfigContent,
   start,
 }: {
   environment(): Record<string, string>;
+  // The config for the calls made before one gives its own. Without it, the first call that gives one replaces the server.
+  fetchInitialConfigContent(): Promise<string>;
   start(environment: Record<string, string>): Promise<OpencodeServerSession>;
 }): OpencodeHelperServer {
   const servers = new Set<SharedOpencodeServer>();
   let current: { server: SharedOpencodeServer; launchKey: string; startedAt: number } | null = null;
-  let lastConfigContent = '{}';
+  let lastConfigContent: string | null = null;
   let startReason = 'first call';
   let isClosed = false;
 
@@ -63,7 +67,14 @@ export function createOpencodeHelperServer({
     return server;
   };
 
-  const findServer = (configContent = lastConfigContent): SharedOpencodeServer => {
+  const findConfigContent = async (): Promise<string> => {
+    if (lastConfigContent !== null) return lastConfigContent;
+    // The calls that need no config, such as the sign-ins, still work when devaim cannot build it.
+    const initialConfigContent = await fetchInitialConfigContent().catch(() => '{}');
+    return lastConfigContent ?? initialConfigContent;
+  };
+
+  const findServer = (configContent: string): SharedOpencodeServer => {
     if (isClosed) throw new Error('devaim has closed the helper server of OpenCode.');
     lastConfigContent = configContent;
     const launchEnvironment = { ...environment(), OPENCODE_CONFIG_CONTENT: buildHelperConfigContent(configContent) };
@@ -74,7 +85,7 @@ export function createOpencodeHelperServer({
   };
 
   const lease = async (configContent?: string): Promise<OpencodeHelperLease> => {
-    const server = findServer(configContent);
+    const server = findServer(configContent ?? (await findConfigContent()));
     const { api, release } = await server.lease();
     return {
       release,

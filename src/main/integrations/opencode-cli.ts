@@ -14,14 +14,17 @@ export function createOpencodeCli({
   binaryPath,
   homedir,
   environment,
+  fetchInitialConfigContent,
 }: {
   binaryPath: string;
   homedir: string;
   environment: () => Record<string, string>;
+  fetchInitialConfigContent: () => Promise<string>;
 }): OpencodeGateway {
   const databaseGate = createOpencodeDatabaseGate();
   const helper = createOpencodeHelperServer({
     environment,
+    fetchInitialConfigContent,
     start: (helperEnvironment) => startOpencodeServerSession({ binaryPath, cwd: homedir, env: helperEnvironment, databaseGate }),
   });
   // The folder of a call, as OpenCode names the folder that it runs in: by its real path. It fails for a missing folder,

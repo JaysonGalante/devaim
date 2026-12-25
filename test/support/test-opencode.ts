@@ -9,8 +9,9 @@ export function createTestOpencode({
   binaryPath = FAKE_OPENCODE,
   homedir = createTemporaryDirectory(),
   environment = () => ({}),
+  fetchInitialConfigContent = async () => '{}',
 }: Partial<Parameters<typeof createOpencodeCli>[0]> = {}): OpencodeGateway {
-  const opencode = createOpencodeCli({ binaryPath, homedir, environment });
+  const opencode = createOpencodeCli({ binaryPath, homedir, environment, fetchInitialConfigContent });
   after(() => opencode.close());
   return opencode;
 }
