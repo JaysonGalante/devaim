@@ -1495,8 +1495,10 @@
   cursor: default;
 }
 
+// The hover green, darker in the light theme: --accent is under 4.5:1 on the row that the pointer is over.
 .folder-row.contains-selection .folder-name {
   color: var(--accent-hover);
+  font-weight: var(--font-weight-bold);
 }
 
 .tree-row .row-menu-button {

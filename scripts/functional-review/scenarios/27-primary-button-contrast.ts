@@ -16,7 +16,7 @@ export const scenario: ReviewScenario = {
   cases: [
     {
       name: 'The label of a primary button reaches 4.5:1',
-      steps: 'Open **Settings → Local models** and measure the white label of **Download** against its blue.',
+      steps: 'Open **Settings → Local models** and measure the label of **Download** against its green.',
       expected: 'At least 4.5:1. It was 3.32:1.',
       isIssueTest: true,
       async run({ devaim, capture }) {
@@ -28,13 +28,13 @@ export const scenario: ReviewScenario = {
     {
       name: 'It keeps 4.5:1 on hover',
       steps: 'Point at **Download**.',
-      expected: 'The blue darkens, so the hover shows, and the label stays at 4.5:1 or more.',
+      expected: 'The green changes, so the hover shows, and the label stays at 4.5:1 or more.',
       isIssueTest: true,
       async run({ devaim, capture }) {
         const restBackground = (await readColors(findDownloadButton(devaim))).background;
         await findDownloadButton(devaim).hover();
         const hoverBackground = (await readColors(findDownloadButton(devaim))).background;
-        if (hoverBackground === restBackground) throw new Error('The blue does not change on hover.');
+        if (hoverBackground === restBackground) throw new Error('The green does not change on hover.');
         await assertLabelContrast(devaim, 'on hover');
         await capture(
           '2-download-on-hover',
@@ -64,7 +64,7 @@ export const scenario: ReviewScenario = {
     {
       name: 'Primary buttons still read as the main action',
       steps: 'Open **Scheduled tasks** and look at **New task**.',
-      expected: 'It keeps the accent blue, darker than before, stands out from the other buttons, and its label reaches 4.5:1.',
+      expected: 'It takes the brand green, stands out from the other buttons, and its label reaches 4.5:1.',
       async run({ devaim, capture }) {
         await devaim.page.locator('.sidebar').getByRole('button', { name: 'Scheduled tasks', exact: true }).click();
         const newTask = devaim.page.getByRole('button', { name: 'New task', exact: true });

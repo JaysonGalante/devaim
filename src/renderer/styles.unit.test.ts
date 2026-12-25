@@ -71,7 +71,7 @@ const CONTRAST_RULES: Array<{ foregrounds: Color[]; backgrounds: Color[]; minimu
     minimum: TEXT_CONTRAST,
   },
   { foregrounds: tokens('--bg'), backgrounds: tokens('--danger'), minimum: TEXT_CONTRAST },
-  { foregrounds: tokens('--on-accent'), backgrounds: tokens('--accent-strong', '--accent-strong-hover'), minimum: TEXT_CONTRAST },
+  { foregrounds: tokens('--on-accent'), backgrounds: tokens('--accent', '--accent-hover'), minimum: TEXT_CONTRAST },
   { foregrounds: tokens(...TERMINAL_COLORS), backgrounds: tokens('--bg'), minimum: TEXT_CONTRAST },
   { foregrounds: tokens('--text'), backgrounds: [over(token('--terminal-selection'), token('--bg'))], minimum: TEXT_CONTRAST },
   { foregrounds: tokens('--bg'), backgrounds: tokens('--text'), minimum: TEXT_CONTRAST },
@@ -90,7 +90,7 @@ const CONTRAST_RULES: Array<{ foregrounds: Color[]; backgrounds: Color[]; minimu
     backgrounds: [...tokens('--bg', '--bg-sidebar', '--bg-elevated'), ...SELECTED_ROWS],
     minimum: NON_TEXT_CONTRAST,
   },
-  { foregrounds: tokens('--switch-knob'), backgrounds: tokens('--switch-track', '--accent'), minimum: NON_TEXT_CONTRAST },
+  { foregrounds: tokens('--switch-knob'), backgrounds: tokens('--switch-track'), minimum: NON_TEXT_CONTRAST },
 ];
 
 const THEMES_FILE = 'src/renderer/shared/ui/themes.scss';
@@ -195,6 +195,20 @@ describe('the stylesheets of the window', () => {
       '.link-button:hover { text-decoration: underline }',
       'p .link-button { text-decoration: underline }',
     ]);
+  });
+
+  it('tell the folded folder that holds the open project by its weight too, not by its color alone', () => {
+    const weights = listRules(
+      ({ selector, property }) => selector.endsWith('.contains-selection .folder-name') && property === 'font-weight',
+    );
+
+    expect(weights).toEqual(['.folder-row.contains-selection .folder-name { font-weight: var(--font-weight-bold) }']);
+  });
+
+  it('draw the knob of a switch that is on like a label on the accent, as white does not show on the dark theme green', () => {
+    const knob = DECLARATIONS.filter(({ selector, property }) => selector === '.switch:checked::after' && property === 'background');
+
+    expect(knob.map(({ value }) => value)).toEqual(['var(--on-accent)']);
   });
 
   it('draw no outline in another color than the focus, and hide none, but for a drop target and the stage, which rings itself', () => {

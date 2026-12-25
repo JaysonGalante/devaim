@@ -26,14 +26,14 @@
 }
 
 .button-primary {
-  border-color: var(--accent-strong);
-  background: var(--accent-strong);
+  border-color: var(--accent);
+  background: var(--accent);
   color: var(--on-accent);
 }
 
 .button-primary:hover:not(:disabled, [aria-disabled='true']) {
-  border-color: var(--accent-strong-hover);
-  background: var(--accent-strong-hover);
+  border-color: var(--accent-hover);
+  background: var(--accent-hover);
 }
 
 .button-quiet {
