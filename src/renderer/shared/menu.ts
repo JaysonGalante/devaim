@@ -1,7 +1,7 @@
 import type { Text } from '#shared/i18n/text.ts';
 import { h } from './dom.ts';
 import { buildIcon } from './icons.ts';
-import { placePopover } from './ui/popover.ts';
+import { placePopover } from './ui/overlays/popover.ts';
 
 export interface MenuItem {
   label: Text | string;

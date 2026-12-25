@@ -505,7 +505,7 @@ async function checkAccessibility(theme: 'light' | 'dark'): Promise<void> {
 // one with the styles and the texts of the window. It needs npm run explorer:build, at the root, after the build.
 async function checkExplorer(page: Page): Promise<void> {
   // Every story file of shared/ui is in the explorer, and every variant draws with no error on the page.
-  const storyFiles = fs.readdirSync(UI_DIRECTORY).filter((name) => name.endsWith('.story.vue'));
+  const storyFiles = fs.readdirSync(UI_DIRECTORY, { recursive: true, encoding: 'utf8' }).filter((file) => file.endsWith('.story.vue'));
   const listing = (await (await fetch(`${BASE}explorer/histoire.json`)).json()) as {
     stories: { id: string; title: string; variants: { id: string; title: string }[] }[];
   };
@@ -528,7 +528,7 @@ async function checkExplorer(page: Page): Promise<void> {
   check('every variant of the explorer draws with no error', failures.length === 0, failures.slice(0, 3).join('; '));
 
   // The variants of BaseButton: the second button is the primary one, whose label is the text key common.save.
-  const story = 'src-renderer-shared-ui-basebutton-story-vue';
+  const story = 'src-renderer-shared-ui-actions-basebutton-story-vue';
   await page.goto(`${BASE}explorer/__sandbox.html?storyId=${story}&variantId=${story}-1`, { waitUntil: 'networkidle' });
   const primary = page.getByRole('button', { name: 'Save' }).nth(1);
   await primary.waitFor({ timeout: 15000 });
@@ -544,7 +544,7 @@ async function checkExplorer(page: Page): Promise<void> {
 
   // BaseCheckboxList draws .connector-list, which styles.scss still holds: the explorer loads it, and the story takes
   // the whole width of the preview, not the first column of the shell of the window.
-  const list = 'src-renderer-shared-ui-basecheckboxlist-story-vue';
+  const list = 'src-renderer-shared-ui-forms-basecheckboxlist-story-vue';
   await page.goto(`${BASE}explorer/__sandbox.html?storyId=${list}&variantId=${list}-0`, { waitUntil: 'networkidle' });
   const connectors = page.locator('.connector-list');
   await connectors.waitFor({ timeout: 15000 });

@@ -101,7 +101,8 @@ src/
       ui/              the design system: tokens.scss (type, space, radii, elevation, layers, focus ring,
                        targets, motion), themes.scss (the dark and light colors), base.scss (element
                        defaults), patterns.scss (the styles of the recurring patterns, one _*.scss partial
-                       each), and the accessible Base* components drawn with them, exported from index.ts
+                       each), and the accessible Base* components drawn with them, in one subfolder per group of the
+                       explorer, exported from index.ts
       widgets/         third-party DOM wrappers (xterm, Milkdown) mounted/disposed via lifecycle hooks
       i18n/            useText() and <AppText>: the only Vue code that turns a text key into words,
                        in the window language; useLanguage(), formatRelativeTime() and useRelativeTime()

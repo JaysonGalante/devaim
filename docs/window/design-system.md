@@ -8,7 +8,7 @@
 
 - Draw a recurring pattern with its `Base*` component. Outside `shared/ui`, a Vue file never draws `<input>`, `<select>`, `<textarea>`, `<svg>`, `<fieldset>`, `<legend>` or `<dialog>`, a role that a component gives, such as `status`, `alert` or `menu`, or a class of the patterns: lint refuses them ([What lint refuses](#what-lint-refuses)).
 - Give every `<button>` its `type`.
-- Import `shared/ui` through its `index.ts`.
+- Import `shared/ui` through its `index.ts`. Inside it, each component is in the folder of its group ([The explorer](#the-explorer)).
 - Add a variant that a component lacks to the component, with its tests, rather than rebuilding the pattern ([Variants](#variants)).
 - Keep the live regions mounted while they have nothing to say, and pass `null` ([Live regions](#live-regions)).
 - Give each component a story, `Base<Name>.story.vue`, next to it: the explorer of the docs site shows it ([The explorer](#the-explorer)).
@@ -85,6 +85,8 @@ The docs site shows every component in an explorer, built with [Histoire](https:
 
 - Each component has a story next to it, such as `BaseButton.story.vue`. Its test fails when a component has no story, or a story has no component.
 - A story is a Vue file with a `<Story>`, titled `<group>/<component>`, such as `Actions/BaseButton`. The groups are Actions, Messages, Forms, Layout and Overlays.
+- The folder of a component has the name of its group, such as `actions/`. The test of the stories checks it.
+- A file that one group uses is in its folder, such as `forms/fields.ts`. What several groups use, such as `icons.ts`, and the styles are at the root of `shared/ui`.
 - Its `<Variant>` blocks show the cases. A variant puts the props it lets you change in its `#controls` slot, with the `Hst*` controls of Histoire. That variant is usually **Playground**.
 - Pass the props a text key, such as `text('common.save')`, or plain words. A story is in English, and lint allows words in it.
 - Wrap a list or an object that is not a prop in `markRaw()`, so the panel does not show it.
