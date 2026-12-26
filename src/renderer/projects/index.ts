@@ -31,5 +31,6 @@ export { default as DocumentEditorView } from './ui/DocumentEditorView.vue';
 export { default as DocumentPage } from './ui/DocumentPage.vue';
 export { default as InvestigationView } from './ui/InvestigationView.vue';
 export { default as IssueView } from './ui/IssueView.vue';
+export { default as ProjectSidebarView } from './ui/sidebar/ProjectSidebarView.vue';
 export { default as ReadableDocument } from './ui/ReadableDocument.vue';
 export type { DocumentEditorHandle } from './ui/handles.ts';
