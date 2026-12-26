@@ -330,7 +330,7 @@ describe('Changes, the lines of a diff', () => {
     await findFile(devaim, 'long.ts').click();
     await findDiff(devaim).getByText('const line0 = 0;').waitFor();
     const readScroll = () => findDiff(devaim).evaluate((diff) => Math.round(diff.scrollTop));
-    const readFocused = () => devaim.page.evaluate(() => document.activeElement?.lastElementChild?.textContent?.trim());
+    const readFocused = () => devaim.page.evaluate(() => document.activeElement?.children[3]?.textContent?.trim());
     const rowHeight = await findDiff(devaim)
       .getByRole('row')
       .first()
@@ -559,6 +559,317 @@ describe('Changes, kept in place', () => {
   });
 });
 
+describe('Changes, the comments for the agent', () => {
+  it('go to the agent in one message, with their lines, and are kept until then', async () => {
+    const devaim = await launchWithProject();
+    const { worktreePath } = devaim.fetchProject(ISSUE.number);
+    fs.writeFileSync(path.join(worktreePath, 'archive.ts'), 'open();\ncheck(cards);\narchive(cards);\n');
+    commit(worktreePath, 'archive.ts', 'feat: archive the cards');
+    await openChanges(devaim);
+    await findFile(devaim, 'archive.ts').click();
+    await addComment(devaim, 'check(cards);', 'Name each missing card.');
+    await chooseView(devaim, 'By commit');
+    await findCommits(devaim)
+      .getByRole('button', { name: /archive the cards/ })
+      .click();
+    await addComment(devaim, 'archive(cards);', 'Only once.');
+    const commits = await findCommits(devaim).getByRole('button').allInnerTexts();
+
+    await devaim.page.reload();
+    await findSidebarProject(devaim, ISSUE.title).click();
+    await openChanges(devaim);
+    const send = findPanel(devaim).getByRole('button', { name: 'Send 2 comments to the agent', exact: true });
+    // The agent of the project starts with its workspace.
+    await findAgentOutput(devaim).getByText('Reading .devaim/brief.md').first().waitFor();
+    await send.click();
+    await findPanel(devaim).getByText('2 comments sent to the agent.').waitFor();
+
+    const output = findAgentOutput(devaim);
+    for (const words of ['1. archive.ts, line 2', 'Name each missing card.', '2. archive.ts, line 3, in the commit', 'Only once.']) {
+      await output.getByText(words).first().waitFor();
+    }
+    assert.deepEqual(
+      { hasCount: commits.map((text) => text.replaceAll(/\s+/g, ' ').endsWith('· 1 comment')), isSendLeft: await send.isVisible() },
+      { hasCount: [true], isSendLeft: false },
+    );
+  });
+
+  it('are written without losing the caret, nor an accent, while the agent changes and commits the file', async () => {
+    const devaim = await launchWithProject();
+    const { worktreePath } = devaim.fetchProject(ISSUE.number);
+    const write = (text: string) => {
+      fs.writeFileSync(path.join(worktreePath, 'archive.ts'), text);
+    };
+    write('open();\ncheck(cards);\narchive(cards);\n');
+    await openChanges(devaim);
+    await findFile(devaim, 'archive.ts').click();
+    await findLine(devaim, 'check(cards);').click();
+    await devaim.page.keyboard.press('Enter');
+    await devaim.page.keyboard.type('Name card.');
+    for (let step = 0; step < 5; step += 1) await devaim.page.keyboard.press('ArrowLeft');
+    const session = await devaim.page.context().newCDPSession(devaim.page);
+    await session.send('Input.imeSetComposition', { text: '´', selectionStart: 1, selectionEnd: 1 });
+    const editor = findEditor(devaim);
+    await editor.evaluate((element) => {
+      element.addEventListener('compositionend', () => (element.dataset.isEnded = 'true'), { once: true });
+      element.addEventListener('blur', () => (element.dataset.isLeft = 'true'), { once: true });
+    });
+    const readState = async () => ({
+      isUnderItsLine: await isUnder(findCommentRow(devaim), findLine(devaim, 'check(cards);')),
+      hasFocus: await editor.evaluate((element) => element === document.activeElement),
+      isDisturbed: await editor.evaluate((element) => Boolean(element.dataset.isEnded ?? element.dataset.isLeft)),
+    });
+
+    write('// More.\n// And more.\nopen();\ncheck(cards);\narchive(cards);\n');
+    await findDiff(devaim).getByText('// And more.').waitFor();
+    const onceChanged = await readState();
+    commit(worktreePath, 'archive.ts');
+    await findDiff(devaim).getByText('new file mode 100644').waitFor();
+    const onceCommitted = await readState();
+    await session.send('Input.insertText', { text: 'é ' });
+    const words = await editor.inputValue();
+    write('');
+    commit(worktreePath, 'archive.ts');
+    await findDiff(devaim).getByText('check(cards);').first().waitFor();
+    await findPanel(devaim).getByText('On the line as it was:').waitFor();
+
+    const kept = { isUnderItsLine: true, hasFocus: true, isDisturbed: false };
+    assert.deepEqual(
+      { onceChanged, onceCommitted, words, wordsOnceGone: await editor.inputValue(), hasFocusOnceGone: await waitForFocus(editor) },
+      { onceChanged: kept, onceCommitted: kept, words: 'Name é card.', wordsOnceGone: 'Name é card.', hasFocusOnceGone: true },
+    );
+  });
+
+  it('are written on a file that the agent renames, commits and squashes, without a key lost', async () => {
+    const devaim = await launchWithProject();
+    const { worktreePath } = devaim.fetchProject(ISSUE.number);
+    fs.writeFileSync(path.join(worktreePath, 'first.ts'), 'first();\n');
+    commit(worktreePath, 'first.ts');
+    fs.writeFileSync(path.join(worktreePath, 'archive.ts'), 'open();\ncheck(cards);\n');
+    commit(worktreePath, 'archive.ts', 'feat: archive the cards');
+    await openChanges(devaim);
+    await chooseView(devaim, 'By commit');
+    await findCommits(devaim)
+      .getByRole('button', { name: /archive the cards/ })
+      .click();
+    await findLine(devaim, 'check(cards);').click();
+    await devaim.page.keyboard.press('Enter');
+    await devaim.page.keyboard.type('One');
+
+    // The commit leaves the branch, and its file is then in the whole branch only.
+    runGit(worktreePath, 'reset', '--soft', 'HEAD~1');
+    runGit(
+      worktreePath,
+      '-c',
+      'user.name=Agent',
+      '-c',
+      'user.email=agent@example.com',
+      'commit',
+      '--no-verify',
+      '--amend',
+      '-m',
+      'feat: all',
+    );
+    await findCommits(devaim)
+      .getByRole('button', { name: /feat: all/ })
+      .waitFor();
+    await devaim.page.keyboard.type(' two');
+    const onceSquashed = await findEditor(devaim).inputValue();
+    await devaim.page.keyboard.press('Control+Enter');
+    await chooseView(devaim, 'Whole branch');
+    await findPanel(devaim).getByRole('button', { name: /^Edit/ }).click();
+    runGit(worktreePath, 'mv', 'archive.ts', 'cards.ts');
+    await findFile(devaim, 'cards.ts').waitFor();
+    await devaim.page.keyboard.type(' three');
+
+    assert.deepEqual(
+      { onceSquashed, onceRenamed: await findEditor(devaim).inputValue(), hasFocus: await waitForFocus(findEditor(devaim)) },
+      { onceSquashed: 'One two', onceRenamed: 'One two three', hasFocus: true },
+    );
+  });
+
+  it('are written in Uncommitted without a key lost when the agent commits the file', async () => {
+    const devaim = await launchWithProject();
+    const { worktreePath } = devaim.fetchProject(ISSUE.number);
+    fs.writeFileSync(path.join(worktreePath, 'first.ts'), 'first();\n');
+    commit(worktreePath, 'first.ts');
+    fs.writeFileSync(path.join(worktreePath, 'archive.ts'), 'open();\ncheck(cards);\n');
+    await openChanges(devaim);
+    await chooseView(devaim, 'Uncommitted');
+    await findFile(devaim, 'archive.ts').click();
+    await findLine(devaim, 'check(cards);').click();
+    await devaim.page.keyboard.press('Enter');
+    await devaim.page.keyboard.type('One');
+
+    commit(worktreePath, 'archive.ts');
+    await findFiles(devaim).getByRole('heading', { name: 'Other files with comments 1', exact: true }).waitFor();
+    await devaim.page.keyboard.type(' two');
+    const inUncommitted = await findEditor(devaim).inputValue();
+    await devaim.page.keyboard.press('Control+Enter');
+    await chooseView(devaim, 'Whole branch');
+    await findDiff(devaim).getByRole('article').getByText('One two').waitFor();
+
+    assert.deepEqual(
+      { inUncommitted, isUnderItsLine: await isUnder(findCommentRow(devaim), findLine(devaim, 'check(cards);')) },
+      { inUncommitted: 'One two', isUnderItsLine: true },
+    );
+  });
+
+  it('stay at the same height on screen while the agent writes above them, then takes their line away', async () => {
+    const devaim = await launchWithProject();
+    await openChanges(devaim, [generateChangedFile({ path: 'long.ts' })]);
+    await answerEachRead(devaim, 'fetchDiff', { value: LONG_DIFF });
+    await findFile(devaim, 'long.ts').click();
+    await findLine(devaim, 'const line60 = 60;').click();
+    await devaim.page.keyboard.press('Enter');
+    await devaim.page.keyboard.type('Here');
+    const readTop = async () => Math.round((await findEditor(devaim).boundingBox())?.y ?? -1);
+    const before = await readTop();
+
+    const more = Array.from({ length: 40 }, (_, index) => `+more(${index});\n`).join('');
+    await answerEachRead(devaim, 'fetchDiff', { value: LONG_DIFF.replace('+const line0 = 0;\n', `${more}+const line0 = 0;\n`) });
+    await findDiff(devaim).getByText('more(39);').waitFor();
+    const onceMoved = await readTop();
+    await answerEachRead(devaim, 'fetchDiff', { value: LONG_DIFF.replaceAll('line', 'other') });
+    await findDiff(devaim).getByText('const other0 = 0;').waitFor();
+    const { y: viewTop, height } = (await findDiff(devaim).boundingBox()) ?? { y: 0, height: 0 };
+    const onceGone = await readTop();
+
+    assert.deepEqual(
+      { isSteady: Math.abs(onceMoved - before) <= 1, isInViewOnceGone: onceGone >= viewTop && onceGone < viewTop + height },
+      { isSteady: true, isInViewOnceGone: true },
+    );
+  });
+
+  it('take no room from the lines, and keep their words in their card, in a narrow window too', async () => {
+    const devaim = await launchWithProject();
+    await openChanges(devaim, [generateChangedFile({ path: 'one.ts' })]);
+    await answerEachRead(devaim, 'fetchDiff', { value: buildAddedLines(9) });
+    await findFile(devaim, 'one.ts').click();
+    const readLine = (words: string) =>
+      findLine(devaim, words).evaluate((line) => {
+        const button = line.querySelector('button');
+        const text = line.children[3]?.getBoundingClientRect();
+        return {
+          height: line.getBoundingClientRect().height,
+          textLeft: text?.left,
+          button: button && getComputedStyle(button.parentElement ?? button).opacity,
+        };
+      });
+    const readCards = () =>
+      findPanel(devaim)
+        .locator('[data-comment]')
+        .evaluateAll((rows) =>
+          rows.map((row) => {
+            const card = row.querySelector('[role="gridcell"] > *');
+            const diff = row.closest('[role="grid"]');
+            if (!card || !diff) throw new Error('The comment is not in a diff.');
+            const box = card.getBoundingClientRect();
+            const outside = [...card.querySelectorAll('button, textarea, p')].filter((part) => {
+              const { left, right } = part.getBoundingClientRect();
+              return right > left && (left < box.left || right > box.right);
+            });
+            return {
+              outside: outside.map((part) => part.outerHTML),
+              isWide: box.width > 0.7 * diff.clientWidth || box.width > 200,
+              isCut: card.scrollWidth > card.clientWidth,
+            };
+          }),
+        );
+
+    await findLine(devaim, 'line 5').hover();
+    const [hovered, other] = [await readLine('line 5'), await readLine('line 6')];
+    await addComment(devaim, 'line 2', 'Short');
+    await findPanel(devaim).getByRole('button', { name: /^Edit/ }).click();
+    await findEditor(devaim).fill(`One\nTwo\n${'long'.repeat(80)}`);
+    await devaim.page.keyboard.press('Control+Enter');
+    const linesOfWords = await findDiff(devaim)
+      .getByRole('article')
+      .getByText('One')
+      .evaluate((words) => (words as HTMLElement).innerText.split('\n').length);
+    await findLine(devaim, 'line 4').focus();
+    await devaim.page.keyboard.press('Enter');
+    const wide = await readCards();
+    await devaim.app.evaluate(({ BrowserWindow }) => {
+      BrowserWindow.getAllWindows()[0]?.setContentSize(980, 700);
+    });
+    await waitUntil(async () => (await devaim.page.evaluate(() => innerWidth)) <= 980);
+
+    const fits = { outside: [], isWide: true, isCut: false };
+    assert.deepEqual(
+      { hovered, linesOfWords, wide, narrow: await readCards() },
+      { hovered: { ...other, button: '1' }, linesOfWords: 3, wide: [fits, fits], narrow: [fits, fits] },
+    );
+  });
+
+  it('are where their lines are for the Tab key, a screen reader and the mouse, and never in what the user copies', async () => {
+    const devaim = await launchWithProject();
+    await openChanges(devaim, [generateChangedFile({ path: 'long.ts' })]);
+    await answerEachRead(devaim, 'fetchDiff', { value: `${LONG_DIFF.trimEnd()} // ${'wide '.repeat(80)}\n` });
+    await findFile(devaim, 'long.ts').click();
+    await findLine(devaim, 'const line5 = 5;').hover();
+    await findPanel(devaim).getByRole('button', { name: 'Comment on this line' }).click();
+    await devaim.page.keyboard.type('Under the fifth.');
+    await devaim.page.keyboard.press('Control+Enter');
+    await addComment(devaim, 'const line2 = 2;', 'Under the second.');
+
+    const focused: string[] = [];
+    for (let step = 0; step < 5; step += 1) {
+      await devaim.page.keyboard.press('Tab');
+      focused.push(await devaim.page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? ''));
+    }
+    const session = await devaim.page.context().newCDPSession(devaim.page);
+    const { nodes } = await session.send('Accessibility.getFullAXTree');
+    await findDiff(devaim).evaluate((diff) => {
+      diff.scrollLeft = 300;
+    });
+    const places = await findCommentRow(devaim).evaluateAll((rows) =>
+      rows.map((row) => {
+        const [card, diff] = [row.querySelector('article')?.getBoundingClientRect(), row.closest('[role="grid"]')];
+        const box = diff?.getBoundingClientRect();
+        if (!card || !diff || !box) throw new Error('The comment is not in a diff.');
+        return { isInView: card.left >= box.left && card.right <= box.left + diff.clientWidth };
+      }),
+    );
+    const copied = await findDiff(devaim).evaluate((diff) => {
+      const [from, to] = [diff.querySelector('[data-line="3"]'), diff.querySelector('[data-line="6"]')];
+      if (from && to) document.getSelection()?.setBaseAndExtent(from, 0, to, to.childNodes.length);
+      return String(document.getSelection());
+    });
+
+    assert.deepEqual(
+      { focused, read: readLinesAndComments(nodes), places, copied: copied.trimEnd().split('\n') },
+      {
+        focused: [
+          'Comment on this line',
+          ...['Edit the comment, line 3', 'Delete the comment, line 3'],
+          ...['Edit the comment, line 6', 'Delete the comment, line 6'],
+        ],
+        read: ['line0', 'line1', 'line2', 'Under the second.', 'line3', 'line4', 'line5', 'Under the fifth.', 'line6'],
+        places: [{ isInView: true }, { isInView: true }],
+        copied: [2, 3, 4, 5].map((line) => `const line${line} = ${line};`),
+      },
+    );
+  });
+
+  it('stay when the agent does not take them, and the bar says why', async () => {
+    const devaim = await launchWithProject();
+    await openChanges(devaim, [generateChangedFile({ path: 'one.ts' })]);
+    await answerEachRead(devaim, 'fetchDiff', { value: buildAddedLines(3) });
+    await findFile(devaim, 'one.ts').click();
+    await addComment(devaim, 'line 2', 'Name it.');
+    await answerMainProcessCalls(devaim.app, 'sendToAgent', [{ error: 'The agent is busy' }]);
+
+    await findPanel(devaim).getByRole('button', { name: 'Send 1 comment to the agent' }).click();
+    await findAlert(devaim).waitFor();
+
+    assert.deepEqual(
+      { reason: await findAlert(devaim).textContent(), comments: await findPanel(devaim).getByRole('article').count() },
+      { reason: 'The agent is busy', comments: 1 },
+    );
+  });
+});
+
 async function launchWithProject(): Promise<DevaimSession> {
   const devaim = await launchDevaim();
   after(() => devaim.close());
@@ -622,6 +933,56 @@ function findAlert(devaim: DevaimSession): Locator {
 
 function findDiff(devaim: DevaimSession): Locator {
   return findPanel(devaim).getByRole('grid', { name: /^Diff of/ });
+}
+
+// The line of the diff that has these words.
+function findLine(devaim: DevaimSession, words: string): Locator {
+  return findDiff(devaim).locator('[data-line]').filter({ hasText: words });
+}
+
+function findCommentRow(devaim: DevaimSession): Locator {
+  return findDiff(devaim).locator('[data-comment]');
+}
+
+function findEditor(devaim: DevaimSession): Locator {
+  return findDiff(devaim).getByRole('textbox');
+}
+
+function findAgentOutput(devaim: DevaimSession): Locator {
+  return devaim.page.getByRole('tabpanel', { name: 'Agent' });
+}
+
+// Comments a line with the keyboard.
+async function addComment(devaim: DevaimSession, line: string, words: string): Promise<void> {
+  await findLine(devaim, line).focus();
+  await devaim.page.keyboard.press('Enter');
+  await waitForFocus(findEditor(devaim));
+  await devaim.page.keyboard.type(words);
+  await devaim.page.keyboard.press('Control+Enter');
+  await findDiff(devaim).getByRole('article').getByText(words).waitFor();
+}
+
+// Whether the first one is drawn right under the second one.
+async function isUnder(lower: Locator, upper: Locator): Promise<boolean> {
+  const [below, above] = [await lower.boundingBox(), await upper.boundingBox()];
+  return below !== null && above !== null && Math.abs(below.y - (above.y + above.height)) < 1;
+}
+
+// The first lines and the comments, in the order that a screen reader reads them.
+function readLinesAndComments(
+  nodes: Array<{ nodeId: string; childIds?: string[]; role?: { value?: unknown }; name?: { value?: unknown } }>,
+): string[] {
+  const byId = new Map(nodes.map((node) => [node.nodeId, node]));
+  const read: string[] = [];
+  const visit = (node: (typeof nodes)[number] | undefined) => {
+    if (!node) return;
+    const words = node.role?.value === 'StaticText' ? String(node.name?.value) : '';
+    const line = /^const (line\d+) =/.exec(words)?.[1];
+    if (line ?? words.startsWith('Under')) read.push(line ?? words);
+    for (const childId of node.childIds ?? []) visit(byId.get(childId));
+  };
+  visit(nodes[0]);
+  return read.slice(0, 9);
 }
 
 // Each line of the diff on screen: its numbers before and after the change, its sign, then its text.

@@ -6,12 +6,18 @@ import type { ChangedFile } from '#shared/contract';
 import { text } from '#shared/i18n/text.ts';
 import { describeFileStatus, listFileRows } from '../domain/changes.ts';
 import type { FileChoice, FileGroup } from '../domain/changes-views.ts';
+import CommentCount from './CommentCount.vue';
 import FilePath from './FilePath.vue';
 import LineCounts from './LineCounts.vue';
 import { useKeptFocus } from './use-kept-focus.ts';
 
-// The files that changed, in groups, each with the letter of git for what changed and its lines added and removed.
-const { groups, chosen } = defineProps<{ groups: readonly FileGroup[]; chosen: FileChoice | undefined }>();
+// The files that changed, in groups, each with the letter of git for what changed, its lines added and removed, and the
+// count of its comments.
+const { groups, commentCounts, chosen } = defineProps<{
+  groups: readonly FileGroup[];
+  commentCounts: ReadonlyMap<ChangedFile, number>;
+  chosen: FileChoice | undefined;
+}>();
 const emit = defineEmits<{ choose: [file: FileChoice] }>();
 
 const render = useText();
@@ -20,7 +26,7 @@ const list = useTemplateRef<HTMLElement>('list');
 const shownGroups = computed(() =>
   groups.map((group) => ({
     ...group,
-    titleId: `${id}-${group.scope.kind}`,
+    titleId: `${id}-${group.id}`,
     rows: listFileRows(group.files).map((row) => ({ ...row, status: render(describeFileStatus(row.file)) })),
   })),
 );
@@ -52,8 +58,11 @@ function isChosen(file: ChangedFile, { scope }: FileGroup): boolean {
             :aria-current="isChosen(file, group) || undefined"
             @click="emit('choose', { file, scope: group.scope })"
           >
-            <span :class="['file-status', `status-${file.status}`]" role="img" :aria-label="status" :title="status">{{ file.status }}</span>
+            <span v-if="file.status" :class="['file-status', `status-${file.status}`]" role="img" :aria-label="status" :title="status">{{
+              file.status
+            }}</span>
             <FilePath class="path" :path="file.path" />
+            <CommentCount v-if="commentCounts.has(file)" :count="commentCounts.get(file) ?? 0" />
             <LineCounts v-if="file.lines" :lines="file.lines" />
           </button>
         </li>
