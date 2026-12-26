@@ -39,9 +39,9 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 - A double click on **Push to Confluence** pushes the page once. It asked twice, then showed an error.
 - A long Confluence page and a long list of pages each scroll on their own, inside the card.
 - When the first copy of the Confluence page of a project fails, you can link another page.
-- **Push to Confluence** also sends the PNG, JPEG, GIF and WebP images that the agent adds to a page, or draws again. Before, an added image became a broken link, and the next sync deleted its file.
-- The images of a Confluence page keep their size, their alignment, their caption and their description after a push.
-- Before a push, devaim counts only the elements that it really removes. It counted the images that stay, too.
+- **Push to Confluence** also sends the images that the agent adds to a page, or draws again. They must be PNG, JPEG, GIF or WebP files in the folder of the page. Before, an added image became a broken link, and the next sync deleted its local file.
+- The images that a page already has on Confluence keep their size, alignment, caption and description after a push. The size that you give to an image in devaim does not go to Confluence.
+- Before a push, devaim says how many elements the push removes. It no longer counts the images that stay.
 - **Push to Confluence** no longer changes a code block that shows the HTML of an image.
 - The first change in a Confluence page no longer rewrites the rest of its file.
 - When devaim cannot read a Confluence page, or the list of pages, the card says why.
