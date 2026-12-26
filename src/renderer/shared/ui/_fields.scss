@@ -82,6 +82,59 @@ input[type='checkbox'] {
   cursor: pointer;
 }
 
+// A segmented control: radio buttons drawn as the parts of one box. Each radio button covers its part, so it takes the click
+// and shows the focus.
+.segmented-control {
+  display: inline-flex;
+  flex: none;
+  gap: var(--space-0-5);
+  padding: var(--space-0-5);
+  border: 1px solid var(--border-input);
+  border-radius: var(--radius-md);
+}
+
+.segment {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--target-size-min);
+  padding: 0 var(--space-2-5);
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  font-size: var(--font-size-sm);
+  white-space: nowrap;
+}
+
+// The label in bold, out of sight: it keeps the place that the option takes once chosen.
+.segment::after {
+  content: attr(data-label);
+  height: 0;
+  overflow: hidden;
+  font-weight: var(--font-weight-semibold);
+  visibility: hidden;
+}
+
+.segment:hover {
+  color: var(--text);
+}
+
+.segment:has(:checked) {
+  background: var(--accent-soft);
+  color: var(--accent-hover);
+  font-weight: var(--font-weight-semibold);
+}
+
+.segment-input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  border-radius: inherit;
+  appearance: none;
+  cursor: pointer;
+}
+
 // The text of a switch, or of a row that holds a control: its name over a muted detail.
 .connector-text {
   display: flex;

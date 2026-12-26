@@ -14,7 +14,7 @@ Quand le projet part d'un ticket ou d'une carte, l'onglet **Ticket** l'affiche. 
 
 ## Modifications
 
-L'onglet **Modifications** liste les fichiers modifiés et pas encore commités. Cliquez sur un fichier pour voir son diff.
+L'onglet **Modifications** montre ce qui a changé : les fichiers pas encore commités, toute la branche, ou un seul commit. Cliquez sur un fichier pour voir son diff.
 
 ## Arbre Git
 

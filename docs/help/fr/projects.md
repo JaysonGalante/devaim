@@ -57,9 +57,22 @@ L'onglet **Ticket** affiche `.devaim/issue.md`, que l'agent lit en premier :
 
 ## Modifications
 
-L'onglet **Modifications** liste les fichiers modifiés et pas encore commités. Cliquez sur un fichier pour voir son diff. Quand le projet suit des branches supplémentaires créées par l'agent, un sélecteur **Branche** permet de voir les modifications de chaque worktree.
+L'onglet **Modifications** montre ce qui a changé dans le worktree. Le sélecteur en haut propose trois vues :
 
-La flèche en haut à droite relit les fichiers. Le temps affiché à côté, comme « il y a 2 min », dit quand devaim les a lus pour la dernière fois. **Arbre Git**, **Maquettes** et **Paramètres → Historique** ont la même flèche.
+- **Non commitées** liste les fichiers modifiés et pas encore commités.
+- **Toute la branche** liste les mêmes fichiers, puis ceux que les commits de la branche modifient depuis son départ de la branche de base.
+- **Par commit** liste les commits de la branche, le plus récent en dernier, sans les commits de fusion. Choisissez un commit pour voir ses fichiers.
+
+Cliquez sur un fichier pour voir son diff :
+
+- Chaque ligne a son numéro avant et après la modification.
+- Les flèches et les touches **Page préc.**, **Page suiv.**, **Début** et **Fin** passent d'une ligne à l'autre.
+
+L'onglet s'ouvre sur **Toute la branche** dès que la branche a des commits, et sur **Non commitées** avant. Quand vous choisissez une vue, devaim la garde pour le projet.
+
+Quand le projet suit des branches supplémentaires créées par l'agent, un sélecteur **Branche** permet de voir les modifications de chaque worktree.
+
+La flèche en haut à droite relit les modifications. Le temps affiché à côté, comme « il y a 2 min », dit quand devaim les a lues pour la dernière fois. **Arbre Git**, **Maquettes** et **Paramètres → Historique** ont la même flèche.
 
 ## Déplacer un projet
 

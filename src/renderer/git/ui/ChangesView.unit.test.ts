@@ -3,13 +3,13 @@ import { screen, within } from '@testing-library/vue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 import { projectsQuery } from '#renderer/projects/index.ts';
-import type { ChangedFile, InvokeApi, Project } from '#shared/contract';
+import type { BranchChanges, ChangedFile, InvokeApi, Project } from '#shared/contract';
 import type { Language } from '#shared/i18n/languages.ts';
 import { answerWhenTold } from '#test-support/answers.ts';
 import { createFakeDevaim } from '#test-support/fake-devaim.ts';
+import { generateBranchChanges, generateBranchCommit } from '#test-support/generators/branch-changes.ts';
 import { generateChangedFile } from '#test-support/generators/changed-file.ts';
 import { generateProject } from '#test-support/generators/project.ts';
-import { REFRESH_BUTTON_PLACE, cloneWithRefreshButtonPlace, describeMarkup } from '#test-support/markup.ts';
 import { listAxeViolations } from '#test-support/render-component.ts';
 import { createScreenApp } from '#test-support/screen-app.ts';
 import { ChangesView } from '../index.ts';
@@ -23,6 +23,7 @@ const WITH_SIDE: Project = {
   branches: [{ branch: 'dev-1-side', worktreePath: SIDE, repositoryId: 'default', isAgentActive: false }],
 };
 const FILES = ['one.ts', 'two.ts', 'three.ts', 'four.ts'].map((path) => generateChangedFile({ path }));
+const listed = (files: ChangedFile[]) => generateBranchChanges({ uncommitted: files });
 const DIFF = 'diff --git a/one.ts b/one.ts\n@@ -1 +1 @@\n-old\n+new\n';
 
 // Mounts the tab, shown, on a main process that answers FILES, each with DIFF, or the calls given.
@@ -31,7 +32,7 @@ async function drawChanges({
   project = PROJECT,
   language = 'en',
 }: { calls?: Partial<InvokeApi>; project?: Project; language?: Language } = {}) {
-  const devaim = createFakeDevaim({ listChanges: () => Promise.resolve(FILES), fetchDiff: () => Promise.resolve(DIFF), ...calls });
+  const devaim = createFakeDevaim({ fetchChanges: () => Promise.resolve(listed(FILES)), fetchDiff: () => Promise.resolve(DIFF), ...calls });
   const app = createScreenApp({ devaim, language });
   app.data.queryClient.setQueryData(projectsQuery(devaim).queryKey, [project]);
   const { host } = await app.mountScreen(ChangesView, { projectId: PROJECT.id, isShown: true });
@@ -52,58 +53,21 @@ async function readAgain(): Promise<void> {
 }
 
 const findRefresh = () => screen.getByRole('button', { name: /^Refresh/ });
-const findFile = (path: string) => screen.getByTitle(path);
-const findDiff = () => screen.getByLabelText('Diff');
-
-function describeHtml(html: string) {
-  const template = document.createElement('div');
-  template.innerHTML = html;
-  return describeMarkup(template);
-}
+const findList = () => within(screen.getByRole('group', { name: 'Changed files' }));
+const findFile = (path: string) => findList().getByTitle(path);
+const findDiff = () => screen.getByRole('grid');
+const findLine = () => within(findDiff()).getAllByRole('row')[1] as HTMLElement;
 
 afterEach(() => {
+  localStorage.clear();
   vi.useRealTimers();
 });
 
 describe('ChangesView', () => {
-  it('draws the files and the diff as the old window did, with a place for each error and what a screen reader needs', async () => {
-    const files = [
-      generateChangedFile({ path: 'one.ts' }),
-      generateChangedFile({ path: '.github/ci.yml', status: 'U', isUntracked: true }),
-      generateChangedFile({ path: 'link', status: 'T' }),
-    ];
-    const { host } = await drawChanges({ calls: { listChanges: () => Promise.resolve(files) }, project: WITH_SIDE });
-
-    await userEvent.click(findFile('one.ts'));
-    await settle();
-
-    const buildFile = (path: string, { letter, meaning, isChosen }: { letter: string; meaning: string; isChosen?: boolean }) =>
-      `<li><button class="file-item${isChosen ? ' is-selected' : ''}" type="button" title="${path}"${isChosen ? ' aria-current="true"' : ''}>` +
-      `<span class="file-status status-${letter}" role="img" aria-label="${meaning}" title="${meaning}">${letter}</span>` +
-      `<span class="file-path"><bdi dir="ltr">${path}</bdi></span></button></li>`;
-    // The markup of the old window, from devaim 0.8.0, with what the new one adds:
-    // - in the list, its focus, the role of the letters, the current file and the direction of the paths
-    // - the box and the role of the diff, the id of the select and a place for each error
-    const oldMarkup = [
-      '<div class="changes-panel"><div class="panel-toolbar"><span class="panel-toolbar-title">Uncommitted changes</span><div class="toolbar-actions">',
-      `<select id="${screen.getByRole('combobox').id}" class="select select-narrow" aria-label="Branch"><option value="${OWN}">dev-1</option><option value="${SIDE}">dev-1-side</option></select>`,
-      `<span class="muted">3 changed files</span>${REFRESH_BUTTON_PLACE}</div></div>`,
-      '<p class="form-error" role="alert" hidden></p>',
-      '<div class="changes-body"><ul class="file-list" tabindex="-1" aria-label="Changed files">',
-      buildFile('one.ts', { letter: 'M', meaning: 'Modified', isChosen: true }),
-      buildFile('.github/ci.yml', { letter: 'U', meaning: 'New' }),
-      buildFile('link', { letter: 'T', meaning: 'T' }),
-      '</ul><div class="file-diff"><p class="form-error" role="alert" hidden></p><pre class="diff-view" tabindex="0" role="region" aria-label="Diff">',
-      '<span class="diff-meta">diff --git a/one.ts b/one.ts\n</span><span class="diff-hunk">@@ -1 +1 @@\n</span>',
-      '<span class="diff-removed">-old\n</span><span class="diff-added">+new\n</span></pre></div></div></div>',
-    ].join('');
-    expect(describeMarkup(cloneWithRefreshButtonPlace(host))).toEqual(describeHtml(oldMarkup));
-  });
-
   it('has no accessibility issue, with the files, a diff and two errors', async () => {
-    const reads = vi.fn().mockResolvedValueOnce(FILES).mockRejectedValue(new Error('fatal: not a git repository'));
+    const reads = vi.fn().mockResolvedValueOnce(listed(FILES)).mockRejectedValue(new Error('fatal: not a git repository'));
     const { host } = await drawChanges({
-      calls: { listChanges: reads, fetchDiff: () => Promise.reject(new Error('EACCES')) },
+      calls: { fetchChanges: reads, fetchDiff: () => Promise.reject(new Error('EACCES')) },
       project: WITH_SIDE,
     });
     await userEvent.click(findFile('one.ts'));
@@ -115,44 +79,30 @@ describe('ChangesView', () => {
     });
   });
 
-  it.each([
-    { language: 'en', summary: 'No change', clean: 'The working tree is clean.' },
-    { language: 'fr', summary: 'Aucune modification', clean: 'Le répertoire de travail est propre.' },
-  ] as const)('says that nothing changed, in $language', async ({ language, summary, clean }) => {
-    await drawChanges({ calls: { listChanges: () => Promise.resolve([]) }, language });
-
-    expect({ hasSummary: screen.queryByText(summary) !== null, hasClean: screen.queryByText(clean) !== null }).toEqual({
-      hasSummary: true,
-      hasClean: true,
-    });
-  });
-
-  it('counts no file until they are read, nor when they cannot be read, and shows no branch when there is no choice', async () => {
+  it('chooses no view and lists nothing until the changes are read, nor when they cannot be, and shows no branch when there is no choice', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
-    const reads = answerWhenTold<[string, string?], ChangedFile[]>();
-    await drawChanges({ calls: { listChanges: reads.call } });
-    const listTexts = () => ({
-      bar: screen.getByText('Uncommitted changes').parentElement?.textContent,
-      diff: findDiff().textContent,
+    const reads = answerWhenTold<[string, string?], BranchChanges>();
+    await drawChanges({ calls: { fetchChanges: reads.call } });
+    const readState = () => ({
+      views: screen.getAllByRole<HTMLInputElement>('radio').map((radio) => radio.checked),
+      files: findList().queryAllByRole('button').length,
+      message: screen.queryByText(/Choose|clean|nothing/),
       hasPicker: screen.queryByRole('combobox') !== null,
     });
 
-    const whileRead = listTexts();
+    const whileRead = readState();
     vi.advanceTimersByTime(MINUTE_MS);
     reads.answers[0]?.reject(new Error('fatal'));
     await settle();
 
-    const empty = { diff: '', hasPicker: false };
-    expect({ whileRead, onceFailed: listTexts() }).toEqual({
-      whileRead: { bar: 'Uncommitted changesReading…', ...empty },
-      onceFailed: { bar: 'Uncommitted changesRefresh', ...empty },
-    });
+    const empty = { views: [false, false, false], files: 0, message: null, hasPicker: false };
+    expect({ whileRead, onceFailed: readState() }).toEqual({ whileRead: empty, onceFailed: empty });
   });
 
   it('shows the files of the branch picked', async () => {
     const side = generateChangedFile({ path: 'side.ts' });
     const { devaim } = await drawChanges({
-      calls: { listChanges: (_, worktreePath) => Promise.resolve(worktreePath === SIDE ? [side] : FILES) },
+      calls: { fetchChanges: (_, worktreePath) => Promise.resolve(listed(worktreePath === SIDE ? [side] : FILES)) },
       project: WITH_SIDE,
     });
 
@@ -161,17 +111,17 @@ describe('ChangesView', () => {
     await userEvent.click(findFile('side.ts'));
 
     expect({
-      files: within(screen.getByRole('list'))
+      files: findList()
         .getAllByRole('button')
         .map((button) => button.title),
       diffCalls: devaim.fetchDiff.mock.calls,
-    }).toEqual({ files: ['side.ts'], diffCalls: [[PROJECT.id, side, SIDE]] });
+    }).toEqual({ files: ['side.ts'], diffCalls: [[PROJECT.id, side, { kind: 'uncommitted' }, SIDE]] });
   });
 
   it('says that it reads, and tells the files are busy, while the user waits for them, then when they were read', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
-    const reads = answerWhenTold<[string, string?], ChangedFile[]>();
-    const { host } = await drawChanges({ calls: { listChanges: reads.call } });
+    const reads = answerWhenTold<[string, string?], BranchChanges>();
+    const { host } = await drawChanges({ calls: { fetchChanges: reads.call } });
     const readState = () => ({
       refresh: findRefresh().getAttribute('aria-label'),
       isRefreshDisabled: findRefresh().getAttribute('aria-disabled'),
@@ -180,7 +130,7 @@ describe('ChangesView', () => {
 
     const first = readState();
     vi.advanceTimersByTime(MINUTE_MS);
-    reads.answers[0]?.resolve(FILES);
+    reads.answers[0]?.resolve(listed(FILES));
     await settle();
     const onceRead = readState();
     await userEvent.click(findRefresh());
@@ -195,7 +145,7 @@ describe('ChangesView', () => {
   });
 
   it.each([
-    { read: 'the files', calls: { listChanges: () => Promise.reject(new Error('fatal')) } },
+    { read: 'the files', calls: { fetchChanges: () => Promise.reject(new Error('fatal')) } },
     { read: 'the diff', calls: { fetchDiff: () => Promise.reject(new Error('fatal')) } },
   ])('draws the reason why $read cannot be read anew when it is to be said again', async ({ read, calls }) => {
     await drawChanges({ calls });
@@ -211,26 +161,10 @@ describe('ChangesView', () => {
     });
   });
 
-  it('draws again only the lines of the diff that changed', async () => {
-    const diffs = vi.fn().mockResolvedValueOnce('+one\n+two\n+three\n').mockResolvedValue('+one\n+2\n+three\n+four\n');
-    await drawChanges({ calls: { fetchDiff: diffs } });
-    await userEvent.click(findFile('one.ts'));
-    await settle();
-    const lines = [...findDiff().childNodes].filter((node) => node instanceof HTMLElement).map((line) => line.firstChild);
-
-    await readAgain();
-
-    const isKept = (node: ChildNode | null | undefined) => Boolean(node?.isConnected);
-    expect({ kept: lines.map(isKept), text: findDiff().textContent }).toEqual({
-      kept: [true, false, true],
-      text: '+one\n+2\n+three\n+four\n',
-    });
-  });
-
   it('tells only one file as chosen when its path is listed twice', async () => {
     const path = 'moved.ts';
     const files = [generateChangedFile({ path, status: 'D' }), generateChangedFile({ path, status: 'U', isUntracked: true })];
-    await drawChanges({ calls: { listChanges: () => Promise.resolve(files) } });
+    await drawChanges({ calls: { fetchChanges: () => Promise.resolve(listed(files)) } });
 
     await userEvent.click(screen.getByRole('button', { name: /New/ }));
     await settle();
@@ -239,10 +173,26 @@ describe('ChangesView', () => {
       isCurrent: button.getAttribute('aria-current'),
       isColored: button.classList.contains('is-selected'),
     });
-    expect(screen.getAllByTitle(path).map(describeFile)).toEqual([
+    expect(findList().getAllByTitle(path).map(describeFile)).toEqual([
       { isCurrent: null, isColored: false },
       { isCurrent: 'true', isColored: true },
     ]);
+  });
+
+  it('starts on the first line of the diff with the Tab key when another file is chosen', async () => {
+    await drawChanges();
+    await userEvent.click(findFile('one.ts'));
+    await settle();
+    findLine().focus();
+
+    await userEvent.click(findFile('two.ts'));
+    await settle();
+
+    expect(
+      within(findDiff())
+        .getAllByRole('row')
+        .findIndex((row) => row.tabIndex === 0),
+    ).toBe(0);
   });
 
   it('starts the diff at its top when another file is chosen, and keeps the scroll when the same one changes', async () => {
@@ -265,11 +215,266 @@ describe('ChangesView', () => {
   });
 });
 
+// What a screen reader says of a button: its text, with the words of its marks.
+function readWords(button: HTMLElement): string {
+  const copy = button.cloneNode(true) as HTMLElement;
+  for (const mark of copy.querySelectorAll('[role="img"]')) mark.replaceWith(` ${mark.getAttribute('aria-label') ?? ''} `);
+  return copy.textContent.replace(/\s+/g, ' ').trim();
+}
+
+describe('the views of the changes', () => {
+  const draft = generateChangedFile({ path: 'draft.ts', lines: { added: 3, removed: 1 } });
+  const done = generateChangedFile({ path: 'done.ts', status: 'A', lines: { added: 19, removed: 0 } });
+  const logo = generateChangedFile({ path: 'logo.png' });
+  const now = new Date().toISOString();
+  const first = generateBranchCommit({ shortHash: 'a41d0e2', subject: 'feat: archive', authoredAt: now, files: [logo] });
+  const second = generateBranchCommit({
+    shortHash: '3f2a1c9',
+    subject: 'docs: the page',
+    author: 'Lea',
+    authoredAt: now,
+    files: [done, logo],
+  });
+  const changes = generateBranchChanges({
+    uncommitted: [draft],
+    committed: { files: [done, logo], commits: [first, second], hasOlderCommits: false },
+  });
+  const drawBranch = (answer: BranchChanges = changes, language: Language = 'en') =>
+    drawChanges({ calls: { fetchChanges: () => Promise.resolve(answer) }, language });
+
+  // Each group of files as its title, with its count, then the name of each of its files.
+  const listGroups = () =>
+    findList()
+      .queryAllByRole('list')
+      .map((list) => [
+        document.getElementById(list.getAttribute('aria-labelledby') ?? '')?.textContent,
+        ...within(list).getAllByRole('button').map(readWords),
+      ]);
+  const findView = (name: string) => screen.getByRole<HTMLInputElement>('radio', { name });
+
+  it('shows the whole branch once it has commits: the files not committed yet, then the others, with their lines', async () => {
+    await drawBranch();
+
+    expect({
+      views: screen.getAllByRole<HTMLInputElement>('radio').map((radio) => [radio.labels?.[0]?.textContent, radio.checked]),
+      groups: listGroups(),
+      message: screen.queryByText('Choose a file to see its diff.') !== null,
+    }).toEqual({
+      views: [
+        ['Uncommitted', false],
+        ['Whole branch', true],
+        ['By commit', false],
+      ],
+      groups: [
+        ['Not committed1', 'Modified draft.ts 3 lines added, 1 line removed'],
+        ['Committed2', 'Added done.ts 19 lines added', 'Modified logo.png'],
+      ],
+      message: true,
+    });
+  });
+
+  it('reads the diff of the file chosen in its group', async () => {
+    const file = generateChangedFile({ path: 'one.ts' });
+    const { devaim } = await drawBranch(
+      generateBranchChanges({ uncommitted: [file], committed: { files: [{ ...file }], commits: [first], hasOlderCommits: false } }),
+    );
+    const [notCommitted, committed] = findList().getAllByTitle('one.ts') as [HTMLElement, HTMLElement];
+
+    await userEvent.click(committed);
+    await settle();
+    const current = [notCommitted, committed].map((button) => button.getAttribute('aria-current'));
+    await userEvent.click(notCommitted);
+    await settle();
+
+    expect({ current, scopes: devaim.fetchDiff.mock.calls.map(([, , scope]) => scope) }).toEqual({
+      current: [null, 'true'],
+      scopes: [{ kind: 'committed' }, { kind: 'uncommitted' }],
+    });
+  });
+
+  it('lists the commits, newest last, and shows the files of the one chosen with the diff of the first', async () => {
+    const { host, devaim } = await drawBranch();
+    await userEvent.click(findView('By commit'));
+    const commits = within(screen.getByRole('list', { name: /^Commits/ }));
+    const names = commits.getAllByRole('button').map(readWords);
+    const groupsBefore = listGroups();
+
+    await userEvent.click(commits.getByRole('button', { name: /docs: the page/ }));
+    await settle();
+
+    expect({
+      names,
+      groupsBefore,
+      groups: listGroups(),
+      current: commits.getByRole('button', { current: true }).textContent,
+      path: host.querySelector('.diff-file')?.textContent.replace(/\s+/g, ' '),
+      calls: devaim.fetchDiff.mock.calls,
+    }).toEqual({
+      names: ['a41d0e2 feat: archive Agent · just now', '3f2a1c9 docs: the page Lea · just now · 19 lines added'],
+      groupsBefore: [],
+      groups: [['Files in 3f2a1c92', 'Added done.ts 19 lines added', 'Modified logo.png']],
+      current: expect.stringContaining('docs: the page') as string,
+      path: 'done.ts · 3f2a1c9',
+      calls: [[PROJECT.id, done, { kind: 'commit', hash: second.hash }, OWN]],
+    });
+  });
+
+  it('names the commit beside the path in By commit only', async () => {
+    const { host } = await drawBranch();
+    const readPath = () => host.querySelector('.diff-file')?.textContent;
+    await userEvent.click(findView('By commit'));
+    await userEvent.click(screen.getByRole('button', { name: /docs: the page/ }));
+    await userEvent.click(findFile('done.ts'));
+    const inCommits = readPath();
+
+    await userEvent.click(findView('Whole branch'));
+
+    expect({ inCommits, inBranch: readPath() }).toEqual({ inCommits: 'done.ts · 3f2a1c9', inBranch: 'done.ts' });
+  });
+
+  it.each([
+    {
+      language: 'en',
+      views: ['Uncommitted', 'Whole branch', 'By commit'],
+      expected: ['The working tree is clean.', 'This branch changes nothing yet.', 'This branch has no commit yet.'],
+    },
+    {
+      language: 'fr',
+      views: ['Non commitées', 'Toute la branche', 'Par commit'],
+      expected: ['Le répertoire de travail est propre.', 'Cette branche ne modifie encore rien.', "Cette branche n'a encore aucun commit."],
+    },
+  ] as const)('says that nothing changed in each view, in $language', async ({ language, views, expected }) => {
+    const { host } = await drawBranch(generateBranchChanges(), language);
+    const messages: Array<string | undefined> = [];
+
+    for (const view of views) {
+      await userEvent.click(findView(view));
+      messages.push(host.querySelector('.diff-message')?.textContent);
+    }
+
+    expect({ messages, hasCommits: screen.queryByRole('list', { name: /^Commits/ }) !== null }).toEqual({
+      messages: expected,
+      hasCommits: false,
+    });
+  });
+
+  it('says that git does not find the base branch in the views that need it, and still lists the files not committed yet', async () => {
+    await drawBranch(generateBranchChanges({ baseBranch: 'develop', uncommitted: [draft], committed: null }));
+    const hasWarning = () => screen.queryByText(/shares with develop/) !== null;
+    const inUncommitted = { hasWarning: hasWarning(), isChosen: findView('Uncommitted').checked };
+
+    await userEvent.click(findView('Whole branch'));
+    const inBranch = { hasWarning: hasWarning(), groups: listGroups().map(([title]) => title) };
+    await userEvent.click(findView('By commit'));
+
+    expect({ inUncommitted, inBranch, inCommits: hasWarning() }).toEqual({
+      inUncommitted: { hasWarning: false, isChosen: true },
+      inBranch: { hasWarning: true, groups: ['Not committed1'] },
+      inCommits: true,
+    });
+  });
+
+  it.each([{ hasOlderCommits: true }, { hasOlderCommits: false }])(
+    'says whether the branch has older commits: $hasOlderCommits',
+    async ({ hasOlderCommits }) => {
+      await drawBranch(generateBranchChanges({ committed: { files: [done], commits: [first, second], hasOlderCommits } }));
+
+      await userEvent.click(findView('By commit'));
+
+      expect(screen.queryByText('Only the 2 latest commits show.') !== null).toBe(hasOlderCommits);
+    },
+  );
+
+  it('starts the diff at its top in another commit, even for the same file', async () => {
+    await drawBranch(generateBranchChanges({ committed: { files: [logo], commits: [first, second], hasOlderCommits: false } }));
+    await userEvent.click(findView('By commit'));
+    await userEvent.click(screen.getByRole('button', { name: /feat: archive/ }));
+    await settle();
+    findDiff().scrollTop = 200;
+
+    await userEvent.click(screen.getByRole('button', { name: /docs: the page/ }));
+    await userEvent.click(findFile('logo.png'));
+    await settle();
+
+    expect(findDiff().scrollTop).toBe(0);
+  });
+
+  it.each(['Whole branch', 'By commit'])('has no accessibility issue in the view %s', async (view) => {
+    const { host } = await drawBranch({ ...changes, committed: { files: [done], commits: [first, second], hasOlderCommits: true } });
+    await userEvent.click(findView(view));
+    if (view === 'By commit') await userEvent.click(screen.getByRole('button', { name: /docs: the page/ }));
+    else await userEvent.click(findFile('done.ts'));
+    await settle();
+
+    expect(await listAxeViolations(host)).toEqual([]);
+  });
+});
+
+describe('the focus in the list of commits', () => {
+  it('goes on from the next commit still listed when an amend takes away the one with the focus', async () => {
+    const [one, two, three] = [generateBranchCommit(), generateBranchCommit(), generateBranchCommit()] as const;
+    const answer = (...commits: (typeof one)[]) => generateBranchChanges({ committed: { files: FILES, commits, hasOlderCommits: false } });
+    const reads = vi
+      .fn()
+      .mockResolvedValueOnce(answer(one, two, three))
+      .mockResolvedValue(answer(one, three));
+    await drawChanges({ calls: { fetchChanges: reads } });
+    await userEvent.click(screen.getByRole('radio', { name: 'By commit' }));
+    screen.getByRole('button', { name: new RegExp(two.subject) }).focus();
+
+    await readAgain();
+
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: new RegExp(three.subject) }));
+  });
+});
+
+describe('the focus in the list of commits, once a rebase wrote them all again', () => {
+  it('stays at the same place', async () => {
+    const commits = ['one', 'two', 'three'].map((subject) => generateBranchCommit({ subject }));
+    const answer = (listedCommits: typeof commits) =>
+      generateBranchChanges({ committed: { files: FILES, commits: listedCommits, hasOlderCommits: false } });
+    const rebased = commits.map(({ subject }) => generateBranchCommit({ subject }));
+    const reads = vi.fn().mockResolvedValueOnce(answer(commits)).mockResolvedValue(answer(rebased));
+    await drawChanges({ calls: { fetchChanges: reads } });
+    await userEvent.click(screen.getByRole('radio', { name: 'By commit' }));
+    screen.getByRole('button', { name: / two / }).focus();
+
+    await readAgain();
+
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: / two / }));
+  });
+});
+
 describe('the focus in the list of files', () => {
+  it('follows a file among the committed ones once the agent commits it', async () => {
+    const reads = vi
+      .fn()
+      .mockResolvedValueOnce(listed(FILES))
+      .mockResolvedValue(
+        generateBranchChanges({
+          uncommitted: FILES.slice(2),
+          committed: { files: FILES.slice(0, 2).map((file) => ({ ...file })), commits: [generateBranchCommit()], hasOlderCommits: false },
+        }),
+      );
+    await drawChanges({ calls: { fetchChanges: reads } });
+    findFile('two.ts').focus();
+
+    await readAgain();
+
+    const list = document.activeElement?.closest('ul');
+    expect({
+      title: document.activeElement?.getAttribute('title'),
+      group: document.getElementById(list?.getAttribute('aria-labelledby') ?? '')?.textContent,
+    }).toEqual({
+      title: 'two.ts',
+      group: 'Committed2',
+    });
+  });
+
   // Draws FILES, gives the focus to one of them, then reads the files left.
   async function readWithFocus(focused: string, left: ChangedFile[]): Promise<Element | null> {
-    const reads = vi.fn().mockResolvedValueOnce(FILES).mockResolvedValue(left);
-    await drawChanges({ calls: { listChanges: reads } });
+    const reads = vi.fn().mockResolvedValueOnce(listed(FILES)).mockResolvedValue(listed(left));
+    await drawChanges({ calls: { fetchChanges: reads } });
     findFile(focused).focus();
     await readAgain();
     return document.activeElement;
@@ -293,9 +498,12 @@ describe('the focus in the list of files', () => {
     const path = 'moved.ts';
     const deleted = generateChangedFile({ path, status: 'D' });
     const created = generateChangedFile({ path, status: 'U', isUntracked: true });
-    const reads = vi.fn().mockResolvedValueOnce([deleted, one, created]).mockResolvedValue([created, one]);
-    await drawChanges({ calls: { listChanges: reads } });
-    screen.getAllByTitle(path)[1]?.focus();
+    const reads = vi
+      .fn()
+      .mockResolvedValueOnce(listed([deleted, one, created]))
+      .mockResolvedValue(listed([created, one]));
+    await drawChanges({ calls: { fetchChanges: reads } });
+    findList().getAllByTitle(path)[1]?.focus();
 
     await readAgain();
 
@@ -306,9 +514,9 @@ describe('the focus in the list of files', () => {
     const five = generateChangedFile({ path: 'five.ts' });
     const reads = vi
       .fn()
-      .mockResolvedValueOnce([...FILES, five])
-      .mockResolvedValue([four, five]);
-    await drawChanges({ calls: { listChanges: reads } });
+      .mockResolvedValueOnce(listed([...FILES, five]))
+      .mockResolvedValue(listed([four, five]));
+    await drawChanges({ calls: { fetchChanges: reads } });
     findFile('three.ts').focus();
 
     await readAgain();
@@ -325,18 +533,24 @@ describe('the focus in the list of files', () => {
   });
 
   it('goes to the list once it is empty', async () => {
-    expect(await readWithFocus('two.ts', [])).toBe(screen.getByRole('list', { name: 'Changed files' }));
+    expect(await readWithFocus('two.ts', [])).toBe(screen.getByRole('group', { name: 'Changed files' }));
   });
 
   it('is not taken from elsewhere, nor from the page, when a file leaves the list', async () => {
-    const reads = vi.fn().mockResolvedValueOnce(FILES).mockResolvedValueOnce([two, three, four]).mockResolvedValue([three, four]);
-    await drawChanges({ calls: { listChanges: reads } });
+    const reads = vi
+      .fn()
+      .mockResolvedValueOnce(listed(FILES))
+      .mockResolvedValueOnce(listed([two, three, four]))
+      .mockResolvedValue(listed([three, four]));
+    await drawChanges({ calls: { fetchChanges: reads } });
     await readAgain();
     const onPage = document.activeElement;
-    findDiff().focus();
+    await userEvent.click(findFile('three.ts'));
+    await settle();
+    findLine().focus();
 
     await readAgain();
 
-    expect({ onPage, onDiff: document.activeElement }).toEqual({ onPage: document.body, onDiff: findDiff() });
+    expect({ onPage, onDiff: document.activeElement }).toEqual({ onPage: document.body, onDiff: findLine() });
   });
 });

@@ -65,10 +65,11 @@ $scales: (
       '12': 48px,
       '16': 64px,
     ),
-  // Border widths. thin is a 1px line drawn with box-shadow, such as the track of a switch. The borders keep their raw 1px
-  // until the checks read border widths.
+  // Border widths, for the lines drawn with box-shadow: thin around the track of a switch, thick beside the item chosen in a
+  // list. The borders keep their raw 1px until the checks read border widths.
   'border-width': (
       'thin': 1px,
+      'thick': 2px,
     ),
   // Radii. md is for controls and fields, lg for cards, menus and panels, xl for dialogs, full for pills and dots.
   'radius': (

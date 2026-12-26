@@ -1,18 +1,15 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { buildNewFileDiff, parseGitStatus } from '#main/git/domain/git-status.ts';
 import { type LockedWorktree, isNotGitRepositoryError, parseLockedWorktrees, parseWorktreeList } from '#main/git/domain/worktree-list.ts';
 import type { WorktreeState } from '#main/projects/application/ports.ts';
 import { DEVAIM_EXCLUDE_PATTERN } from '#main/projects/domain/devaim-files.ts';
-import { isCommandSuccessful, runCommand } from '#main/shared/infrastructure/run-command.ts';
-import type { ChangedFile } from '#shared/contract';
+import { isCommandSuccessful } from '#main/shared/infrastructure/run-command.ts';
 import { UserFacingError } from '#shared/errors.ts';
+import { type RunGit, runGitCommand } from './git-command.ts';
 
-const MAX_NEW_FILE_PREVIEW_BYTES = 200 * 1024;
 const MAX_GRAPH_COMMITS = 300;
 const LOCKED_WORKTREE_ERROR = /cannot remove a locked working tree/i;
 const PARTIAL_DELETE_ERROR = /failed to delete/i;
-const GIT_ENGLISH_MESSAGES_ENV: NodeJS.ProcessEnv = { LC_ALL: '', LC_MESSAGES: 'C', LANGUAGE: 'C' };
 
 export interface WorktreeRequest {
   repoPath: string;
@@ -22,12 +19,10 @@ export interface WorktreeRequest {
 }
 
 export interface GitCliOptions {
-  runGit?: (cwd: string, args: string[]) => Promise<string>;
+  runGit?: RunGit;
 }
 
-export function createGitCli({ runGit }: GitCliOptions = {}) {
-  const git = runGit ?? ((cwd: string, args: string[]) => runCommand('git', args, { cwd, env: GIT_ENGLISH_MESSAGES_ENV }));
-
+export function createGitCli({ runGit: git = runGitCommand }: GitCliOptions = {}) {
   const findListedWorktree = async (repoPath: string, worktreePath: string) => {
     const listed = parseWorktreeList(await git(repoPath, ['worktree', 'list', '--porcelain']));
     const realWorktreePath = resolveRealPath(worktreePath);
@@ -233,17 +228,6 @@ export function createGitCli({ runGit }: GitCliOptions = {}) {
       } catch {
         return null;
       }
-    },
-
-    async fetchChangedFiles(worktreePath: string): Promise<ChangedFile[]> {
-      return parseGitStatus(await git(worktreePath, ['status', '--porcelain=v1', '-z', '--untracked-files=all']));
-    },
-
-    async fetchFileDiff(worktreePath: string, file: ChangedFile): Promise<string> {
-      const absolutePath = path.resolve(worktreePath, file.path);
-      if (!absolutePath.startsWith(`${worktreePath}${path.sep}`)) throw new Error(`${file.path} is outside the worktree.`);
-      if (!file.isUntracked) return git(worktreePath, ['diff', 'HEAD', '--', file.path]);
-      return buildNewFileDiff(fs.readFileSync(absolutePath).subarray(0, MAX_NEW_FILE_PREVIEW_BYTES).toString('utf8'));
     },
 
     async resolveExistingRefs(worktreePath: string, branches: string[]): Promise<string[]> {

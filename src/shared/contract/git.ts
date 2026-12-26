@@ -1,8 +1,47 @@
+export interface LineCount {
+  added: number;
+  removed: number;
+}
+
 export interface ChangedFile {
   path: string;
+  // The letter of git for what changed, or U for a file that git does not track yet.
   status: string;
   isUntracked: boolean;
+  // Where the file was before its rename.
+  previousPath?: string;
+  // Missing when git counts no line: an image, or a file that it does not track yet.
+  lines?: LineCount;
 }
+
+export interface BranchCommit {
+  hash: string;
+  shortHash: string;
+  subject: string;
+  author: string;
+  // When the author wrote it: a rebase and an amend keep this date.
+  authoredAt: string;
+  files: ChangedFile[];
+}
+
+// What the commits of a branch change since it left its base branch.
+export interface CommittedChanges {
+  files: ChangedFile[];
+  // Newest last, without the merge commits.
+  commits: BranchCommit[];
+  // Whether the branch has more commits than those listed, all older.
+  hasOlderCommits: boolean;
+}
+
+export interface BranchChanges {
+  baseBranch: string;
+  uncommitted: ChangedFile[];
+  // Null when git does not find where the branch left its base branch.
+  committed: CommittedChanges | null;
+}
+
+// Which change of a file a diff shows: the one not committed yet, that of all the commits of the branch, or of one of them.
+export type DiffScope = { kind: 'uncommitted' } | { kind: 'committed' } | { kind: 'commit'; hash: string };
 
 export interface PullRequest {
   number: number;

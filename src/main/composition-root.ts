@@ -16,6 +16,7 @@ import { fetchProviderEnvironment } from './agents/application/provider-accounts
 import { createProviderSignInSessions } from './agents/application/provider-sign-in.ts';
 import { createGoogleCloudCli } from './integrations/google-cloud-cli.ts';
 import { OPENROUTER_URL, createOpenRouterSignIn } from './integrations/openrouter-sign-in.ts';
+import { createGitChanges } from './integrations/git-changes.ts';
 import { createGitCli } from './integrations/git-cli.ts';
 import { createGithubCli } from './integrations/github-cli.ts';
 import { createGithubPublisher } from './integrations/github-publisher.ts';
@@ -127,6 +128,7 @@ export function createDependencies({
     windowTheme: createWindowTheme(window, process.platform),
     notify,
     git,
+    gitChanges: createGitChanges(),
     worktrees: git,
     github,
     githubPublisher: createGithubPublisher(),

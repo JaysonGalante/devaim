@@ -20,7 +20,7 @@ import type {
   SessionSummary,
   VertexStatus,
 } from './agents.ts';
-import type { ChangedFile, GitTree } from './git.ts';
+import type { BranchChanges, ChangedFile, DiffScope, GitTree } from './git.ts';
 import type { ImportItemId, ImportResult, ImportScan } from './imports.ts';
 import type { AssignedIssues, Issue, IssuePreview } from './issues.ts';
 import type { ConfluenceTree, FigmaLink, FigmaMockups, MemoryList, NewMemory } from './knowledge.ts';
@@ -90,8 +90,8 @@ export interface InvokeApi {
   writeDevaimFile(projectId: string, fileName: string, content: string): Promise<void>;
   createInvestigationImage(projectId: string, image: ReportImageUpload): Promise<string>;
 
-  listChanges(projectId: string, worktreePath?: string): Promise<ChangedFile[]>;
-  fetchDiff(projectId: string, file: ChangedFile, worktreePath?: string): Promise<string>;
+  fetchChanges(projectId: string, worktreePath?: string): Promise<BranchChanges>;
+  fetchDiff(projectId: string, file: ChangedFile, scope: DiffScope, worktreePath?: string): Promise<string>;
   fetchGitTree(projectId: string): Promise<GitTree>;
 
   syncConfluence(projectId: string): Promise<ConfluenceTree | null>;
@@ -235,7 +235,7 @@ const INVOKE_METHOD_SET: Record<keyof InvokeApi, true> = {
   readDevaimFile: true,
   writeDevaimFile: true,
   createInvestigationImage: true,
-  listChanges: true,
+  fetchChanges: true,
   fetchDiff: true,
   fetchGitTree: true,
   syncConfluence: true,

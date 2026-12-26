@@ -57,9 +57,22 @@ The **Issue** tab shows `.devaim/issue.md`, which the agent reads first:
 
 ## Changes
 
-The **Changes** tab lists the files changed and not committed yet. Click a file to see its diff. When the project tracks extra branches created by the agent, a **Branch** picker lets you inspect changes in each worktree.
+The **Changes** tab shows what changed in the worktree. The control at the top gives three views:
 
-The arrow at the top right reads the files again. The time beside it, such as "2 min. ago", says when devaim last read them. **Git tree**, **Mockups** and **Settings → History** have the same arrow.
+- **Uncommitted** lists the files changed and not committed yet.
+- **Whole branch** lists the same files, then those that the commits of the branch change since it left the base branch.
+- **By commit** lists the commits of the branch, newest last, without the merge commits. Choose a commit to see its files.
+
+Click a file to see its diff:
+
+- Each line has its number before and after the change.
+- The arrow keys, **Page Up**, **Page Down**, **Home** and **End** move between the lines.
+
+The tab opens on **Whole branch** once the branch has commits, and on **Uncommitted** until then. When you choose a view, devaim keeps it for the project.
+
+When the project tracks extra branches created by the agent, a **Branch** picker lets you inspect the changes in each worktree.
+
+The arrow at the top right reads the changes again. The time beside it, such as "2 min. ago", says when devaim last read them. **Git tree**, **Mockups** and **Settings → History** have the same arrow.
 
 ## Move a project
 

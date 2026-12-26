@@ -23,6 +23,15 @@ describe('BaseToolbar', () => {
     });
   });
 
+  it('holds a control in place of its title', () => {
+    renderComponent(BaseToolbar, { slots: { ...ACTIONS, title: () => h('input', { 'aria-label': 'Branch' }) } });
+
+    const control = screen.getByRole('textbox', { name: 'Branch' });
+
+    expect(control.nextElementSibling?.contains(screen.getByRole('button', { name: 'Save' }))).toBe(true);
+    expect(control.parentElement?.querySelector('.panel-toolbar-title')).toBeNull();
+  });
+
   it('has no accessibility violations', async () => {
     const { container } = renderComponent(BaseToolbar, { props: { title: rawText('docs/brief.md') }, slots: ACTIONS });
 

@@ -14,7 +14,7 @@ import type {
   ProjectFolder,
 } from '#shared/contract';
 import { addProject, listRemovedProjectIds, removeProject, replaceFolder, replaceProject, upsertProject } from '../domain/project-list.ts';
-import type { ProjectGateway, UnsavedTextStore } from './ports.ts';
+import type { ProjectGateway } from './ports.ts';
 
 export interface ProjectData {
   queryClient: QueryClient;
@@ -94,14 +94,18 @@ export function connectProjects({ queryClient, projects }: ProjectData): () => v
   };
 }
 
-// Forgets the texts that this computer keeps for a project once the project leaves the list, even if its tabs never opened.
-// It does so until the returned function is called, and marks no data stale.
-export function forgetTextsOfDeletedProjects(
-  { queryClient, projects }: ProjectData,
-  unsavedTexts: Pick<UnsavedTextStore, 'forgetProject'>,
-): () => void {
+// What this computer keeps for each project, such as the texts not saved yet or the view of its changes.
+export interface ProjectStore {
+  forgetProject(projectId: string): void;
+}
+
+// Has each store forget a project once it leaves the list, even if its tabs never opened. It does so until the returned
+// function is called, and marks no data stale.
+export function forgetDeletedProjects({ queryClient, projects }: ProjectData, stores: readonly ProjectStore[]): () => void {
   return watchData(queryClient, projectsQuery(projects).queryKey, (previous, next) => {
-    for (const projectId of listRemovedProjectIds(previous, next)) unsavedTexts.forgetProject(projectId);
+    for (const projectId of listRemovedProjectIds(previous, next)) {
+      for (const store of stores) store.forgetProject(projectId);
+    }
     return [];
   });
 }

@@ -121,8 +121,6 @@ describe('multi-repository projects', () => {
           resolveExistingRefs: async (_wt, branches) => branches,
           fetchCommitGraph: async (_wt, _refs, baseBranch) => `graph:${baseBranch}`,
           fetchDivergence: async () => ({ ahead: 1, behind: 0 }),
-          fetchChangedFiles: async () => [],
-          fetchFileDiff: async () => '',
         },
         github: {
           fetchRepoName: dependencies.github.fetchRepoName,
