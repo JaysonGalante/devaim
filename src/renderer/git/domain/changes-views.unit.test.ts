@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { joinTexts, rawText, text } from '#shared/i18n/text.ts';
 import { generateBranchChanges, generateBranchCommit } from '#test-support/generators/branch-changes.ts';
 import { generateChangedFile } from '#test-support/generators/changed-file.ts';
+import { generateCommitOrigin, generateReviewComment } from '#test-support/generators/review-comment.ts';
 import {
   type ChangesViewId,
   type FileGroup,
@@ -86,6 +87,57 @@ describe('listFileGroups', () => {
     expect(listFileGroups(view, CLEAN, EMPTY_COMMIT)).toEqual([]);
   });
 
+  it.each([
+    // done.ts was committed since: the comment stays where it was written.
+    { view: 'uncommitted', expected: [notCommitted, 'other'], paths: ['gone.ts', 'done.ts'] },
+    { view: 'branch', expected: [notCommitted, committed, 'other'], paths: ['gone.ts'] },
+  ] as const)('lists, in the view $view, a file that the user commented on and that is no longer there', ({ view, expected, paths }) => {
+    const comments = ['gone.ts', 'draft.ts', 'gone.ts', 'done.ts'].map((path) => generateReviewComment({ path }));
+
+    const groups = listFileGroups(view, FULL, COMMIT, comments);
+
+    expect({ ids: groups.map(({ id }) => id), other: groups.at(-1) }).toEqual({
+      ids: expected.map((group) => (typeof group === 'string' ? group : group.scope.kind)),
+      other: {
+        id: 'other',
+        title: text('projects.changes.otherFiles'),
+        scope: { kind: 'uncommitted' },
+        files: paths.map((path) => ({ path, status: '', isUntracked: false })),
+      },
+    });
+  });
+
+  it('lists, among the files not committed yet, one that was commented on in the whole branch and that no commit changes now', () => {
+    const comments = ['done.ts', 'gone.ts'].map((path) => generateReviewComment({ path, origin: { kind: 'committed' } }));
+
+    expect(
+      describeGroups(listFileGroups('uncommitted', FULL, undefined, comments))
+        .slice(1)
+        .map(({ paths }) => paths),
+    ).toEqual([['gone.ts']]);
+  });
+
+  it('lists, in a commit, a file that it no longer changes while it has a comment there', () => {
+    const comments = [
+      generateReviewComment({ path: 'gone.ts', origin: generateCommitOrigin(COMMIT) }),
+      generateReviewComment({ path: 'done.ts', origin: generateCommitOrigin(COMMIT) }),
+      generateReviewComment({ path: 'elsewhere.ts', origin: generateCommitOrigin(EMPTY_COMMIT) }),
+      generateReviewComment({ path: 'draft.ts' }),
+    ];
+
+    expect(describeGroups(listFileGroups('commits', FULL, COMMIT, comments)).slice(1)).toEqual([
+      { title: text('projects.changes.otherFiles'), scope: { kind: 'commit', hash: COMMIT.hash }, paths: ['gone.ts'] },
+    ]);
+  });
+
+  it('does not take a renamed file for one that nothing changes', () => {
+    const renamed = generateBranchChanges({ uncommitted: [generateChangedFile({ path: 'new.ts', previousPath: 'old.ts' })] });
+
+    expect(listFileGroups('uncommitted', renamed, undefined, [generateReviewComment({ path: 'old.ts' })]).map(({ id }) => id)).toEqual([
+      'uncommitted',
+    ]);
+  });
+
   it('still lists the files not committed yet when git does not find the base branch', () => {
     expect(describeGroups(listFileGroups('branch', WITHOUT_BASE, undefined))).toEqual([notCommitted]);
   });
@@ -97,7 +149,7 @@ describe('findChosenFile', () => {
   const inCommits = generateChangedFile({ path: 'one.ts' });
   const other = generateChangedFile({ path: 'two.ts' });
   const [uncommitted, committed] = [{ kind: 'uncommitted' }, { kind: 'committed' }] as const;
-  const group = (scope: FileGroup['scope'], ...files: FileGroup['files']): FileGroup => ({ title: rawText(''), scope, files });
+  const group = (scope: FileGroup['scope'], ...files: FileGroup['files']): FileGroup => ({ id: 'other', title: rawText(''), scope, files });
   const both = [group(uncommitted, other, deleted, created), group(committed, inCommits)];
 
   it.each([
@@ -183,6 +235,12 @@ describe('findChosenCommit', () => {
       rebased: findChosenCommit([firstAgain, sameSecondAgain], sameSecond),
       reworded: findChosenCommit([firstAgain, rewrite(sameSecond, 'another subject')], sameSecond),
     }).toEqual({ rebased: sameSecondAgain, reworded: undefined });
+  });
+
+  it('finds a commit by its hash once its subject changed, even among those of the same second', () => {
+    const reworded = generateBranchCommit({ authoredAt: first.authoredAt, subject: 'another subject' });
+
+    expect(findChosenCommit([sameSecond, reworded], { ...first, hash: reworded.hash })).toBe(reworded);
   });
 
   it('finds nothing once the commit left the branch', () => {
