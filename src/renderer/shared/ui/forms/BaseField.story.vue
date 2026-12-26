@@ -3,13 +3,26 @@ import { reactive } from 'vue';
 import BaseField from './BaseField.vue';
 import BaseTextInput from './BaseTextInput.vue';
 
-const state = reactive({ value: '', label: 'Jira URL', hint: 'Such as https://acme.atlassian.net.', error: '', isErrorPolite: false });
+const state = reactive({
+  value: '',
+  label: 'Jira URL',
+  hint: 'Such as https://acme.atlassian.net.',
+  error: '',
+  isErrorPolite: false,
+  isLabelMuted: false,
+});
 </script>
 
 <template>
   <Story title="Forms/BaseField">
     <Variant title="Playground">
-      <BaseField :label="state.label" :hint="state.hint" :error="state.error || null" :is-error-polite="state.isErrorPolite">
+      <BaseField
+        :label="state.label"
+        :hint="state.hint"
+        :error="state.error || null"
+        :is-error-polite="state.isErrorPolite"
+        :is-label-muted="state.isLabelMuted"
+      >
         <BaseTextInput v-model="state.value" type="url" />
       </BaseField>
       <template #controls>
@@ -17,6 +30,7 @@ const state = reactive({ value: '', label: 'Jira URL', hint: 'Such as https://ac
         <HstText v-model="state.hint" title="hint" />
         <HstText v-model="state.error" title="error" />
         <HstCheckbox v-model="state.isErrorPolite" title="isErrorPolite" />
+        <HstCheckbox v-model="state.isLabelMuted" title="isLabelMuted" />
       </template>
     </Variant>
   </Story>

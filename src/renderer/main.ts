@@ -17,10 +17,11 @@ import { DESKTOP_GATEWAY, type DesktopGateway, WINDOW_PREFERENCES } from './desk
 import { createDesktopGateway } from './desktop/infrastructure/desktop-gateway.ts';
 import { createWindowPreferences } from './desktop/infrastructure/window-preferences.ts';
 import { connectGit } from './git/application/queries.ts';
-import { CHANGES_VIEW_STORE } from './git/application/ports.ts';
+import { CHANGES_VIEW_STORE, REVIEW_COMMENT_STORE } from './git/application/ports.ts';
 import { GIT_GATEWAY, type GitGateway } from './git/index.ts';
 import { createChangesViewStore } from './git/infrastructure/changes-view-store.ts';
 import { createGitGateway } from './git/infrastructure/git-gateway.ts';
+import { createReviewCommentStore } from './git/infrastructure/review-comment-store.ts';
 import { ISSUE_GATEWAY, type IssueGateway } from './issues/index.ts';
 import { createIssueGateway } from './issues/infrastructure/issue-gateway.ts';
 import { MEMORY_GATEWAY, type MemoryGateway } from './memories/index.ts';
@@ -144,11 +145,12 @@ export function createRendererApp(options: RendererAppOptions = {}): RendererApp
   const data: WindowData = { queryClient: options.queryClient ?? createQueryClient(), ...(options.gateways ?? createGateways()) };
   const unsavedTexts = createUnsavedTextStore();
   const changesViews = createChangesViewStore();
+  const reviewComments = createReviewCommentStore();
   const islands = createIslands();
   const disconnects = [
     connectSettings(data),
     connectProjects(data),
-    forgetDeletedProjects(data, [unsavedTexts, changesViews]),
+    forgetDeletedProjects(data, [unsavedTexts, changesViews, reviewComments]),
     connectAgents(data),
     connectReviews(data),
     connectGit(data),
@@ -174,6 +176,7 @@ export function createRendererApp(options: RendererAppOptions = {}): RendererApp
   app.provide(REVIEW_GATEWAY, data.reviews);
   app.provide(GIT_GATEWAY, data.git);
   app.provide(CHANGES_VIEW_STORE, changesViews);
+  app.provide(REVIEW_COMMENT_STORE, reviewComments);
   app.provide(CONFLUENCE_GATEWAY, data.confluence);
   app.provide(MOCKUP_GATEWAY, data.mockups);
   app.provide(TERMINAL_GATEWAY, data.terminals);

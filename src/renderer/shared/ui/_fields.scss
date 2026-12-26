@@ -15,6 +15,12 @@
   font-weight: var(--font-weight-semibold);
 }
 
+.field-label.is-muted {
+  color: var(--text-muted);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-regular);
+}
+
 // The gap of a field does not apply under a legend.
 .field-label.is-spaced {
   margin-bottom: var(--space-1-5);

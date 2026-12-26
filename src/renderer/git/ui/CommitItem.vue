@@ -3,10 +3,11 @@ import { computed } from 'vue';
 import { AppText, useRelativeTime } from '#renderer/shared/i18n/index.ts';
 import type { BranchCommit } from '#shared/contract';
 import { countCommitLines, hasLines } from '../domain/changes-views.ts';
+import { describeCommentCount } from '../domain/review-comments.ts';
 import LineCounts from './LineCounts.vue';
 
-// A commit of the list: its hash and its subject, then who wrote it, when, and its lines added and removed.
-const { commit, isChosen } = defineProps<{ commit: BranchCommit; isChosen: boolean }>();
+// A commit of the list: its hash and its subject, then who wrote it, when, its lines added and removed, and its comments.
+const { commit, commentCount, isChosen } = defineProps<{ commit: BranchCommit; commentCount: number; isChosen: boolean }>();
 const emit = defineEmits<{ choose: [] }>();
 
 const lines = computed(() => countCommitLines(commit));
@@ -26,6 +27,7 @@ const age = useRelativeTime(() => commit.authoredAt, 'short');
     >{{ ' ' }}
     <span class="commit-facts"
       >{{ commit.author }} · <AppText v-if="age" :text="age" /><template v-if="hasLines(lines)"> · <LineCounts :lines="lines" /></template
+      ><template v-if="commentCount > 0"> · <AppText :text="describeCommentCount(commentCount)" /></template
     ></span>
   </button>
 </template>

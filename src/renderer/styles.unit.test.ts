@@ -205,7 +205,7 @@ describe('the stylesheets of the window', () => {
 
   // CONTRAST_RULES checks the text over these tints.
   it('tint the lines that a diff adds and removes lightly, so that their text stays readable', () => {
-    expect(listRules(({ file, property }) => file.endsWith('/FileDiff.vue') && property === 'background')).toEqual([
+    expect(listRules(({ file, property }) => /\/(?:DiffGrid|FileDiff)\.vue$/.test(file) && property === 'background')).toEqual([
       '.diff-file { background: var(--bg-elevated) }',
       '.file-diff { background: var(--bg-input) }',
       '.is-added { background: color-mix(in srgb, var(--success) 14%, transparent) }',

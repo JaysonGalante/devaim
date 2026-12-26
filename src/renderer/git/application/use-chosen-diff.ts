@@ -22,7 +22,7 @@ export interface ChosenDiff {
 // The diff of the file that the user chose in a worktree.
 export function useChosenDiff(
   projectId: string,
-  { file, place }: Pick<ChangesChoice, 'file' | 'place'>,
+  { file, fileKey }: Pick<ChangesChoice, 'file' | 'fileKey'>,
   worktreePath: Readonly<Ref<string>>,
 ): ChosenDiff {
   const git = inject(GIT_GATEWAY);
@@ -34,20 +34,19 @@ export function useChosenDiff(
       gcTime: 0,
     })),
   );
-  // Where the user is, and the file there, until it leaves the list. The diff and why it fails belong to them, so they stay
-  // while the change of the file becomes another one, such as once the agent stages or commits it.
-  const shown = computed(() => (file.value ? `${String(place.value)} ${file.value.file.path}` : null));
-  const last = shallowRef<{ shown: string; diff: string }>();
+  // The diff and why it fails stay with the file that shows while its change becomes another one, such as once the agent
+  // stages, commits or renames it.
+  const last = shallowRef<{ fileKey: string; diff: string }>();
   // Once the query follows the file: before that, it still has the diff of the one before.
   watch(
-    [data, shown],
+    [data, fileKey],
     () => {
-      if (data.value !== undefined && shown.value !== null) last.value = { shown: shown.value, diff: data.value };
+      if (data.value !== undefined && fileKey.value !== null) last.value = { fileKey: fileKey.value, diff: data.value };
     },
     { flush: 'post' },
   );
-  const lastDiff = computed(() => (last.value?.shown === shown.value ? last.value.diff : undefined));
-  const { failure, sayAgain } = useReadFailure({ error, isFetching }, shown);
+  const lastDiff = computed(() => (last.value?.fileKey === fileKey.value ? last.value.diff : undefined));
+  const { failure, sayAgain } = useReadFailure({ error, isFetching }, fileKey);
 
   return {
     diff: computed(() => (file.value ? (data.value ?? lastDiff.value) : undefined)),

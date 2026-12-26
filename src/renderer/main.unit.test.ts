@@ -36,7 +36,10 @@ describe('what this computer keeps for each project', () => {
   it('is forgotten once the project leaves the list, and not while the list is first read', () => {
     localStorage.setItem('unsavedText:deleted/investigation.md', '{}');
     localStorage.setItem('unsavedText:kept/investigation.md', '{}');
-    for (const projectId of ['deleted', 'kept']) localStorage.setItem(`changesView:${projectId}`, 'commits');
+    for (const projectId of ['deleted', 'kept']) {
+      localStorage.setItem(`changesView:${projectId}`, 'commits');
+      localStorage.setItem(`reviewComments:${projectId}`, '[]');
+    }
     const { data, unmount } = mountWithFakeDevaim();
     const { queryKey } = projectsQuery(data.projects);
     const [kept, deleted] = [generateProject({ id: 'kept' }), generateProject({ id: 'deleted' })];
@@ -52,9 +55,10 @@ describe('what this computer keeps for each project', () => {
     expect({ onceRead, onceDeleted }).toEqual({
       onceRead: [
         ...['changesView:deleted', 'changesView:kept'],
+        ...['reviewComments:deleted', 'reviewComments:kept'],
         ...['unsavedText:deleted/investigation.md', 'unsavedText:kept/investigation.md'],
       ],
-      onceDeleted: ['changesView:kept', 'unsavedText:kept/investigation.md'],
+      onceDeleted: ['changesView:kept', 'reviewComments:kept', 'unsavedText:kept/investigation.md'],
     });
   });
 });

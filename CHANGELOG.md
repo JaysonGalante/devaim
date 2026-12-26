@@ -10,6 +10,8 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 - **Changes** has three views: **Uncommitted**, **Whole branch** and **By commit**. The work of the agent no longer leaves the tab once it is committed.
 - In **Changes**, each file and each commit shows how many lines it adds and removes.
 - In **Changes**, the diff shows the number of each line. The arrow keys move from line to line, and screen readers say which lines are added or removed.
+- In **Changes**, you can comment on any line for the agent, with the mouse or the keyboard. **Send comments to the agent** sends them all in one message. The agent then changes the code and commits.
+- Your comments stay on this computer until the agent has them. They follow their lines while the agent changes the files, also while you write.
 
 ### Changed
 
