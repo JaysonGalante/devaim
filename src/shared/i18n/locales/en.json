@@ -228,6 +228,7 @@
   "errors.git.worktreeRemovalBlocked": "Could not remove the worktree folder: {gitError}. Blocked by {file} ({reason}).",
   "errors.github.cannotWrite": "Your GitHub account cannot write to {repo}.",
   "errors.github.folderMissing": "The folder {folder} does not exist in {repo}.",
+  "errors.github.notConnected": "Sign in to GitHub in Settings to load your issues.",
   "errors.github.tooManyFiles": "The folder {folder} of {repo} has too many files to download.",
   "errors.github.unsupportedEntry": "The skill folder holds {path}, a link or a submodule, which devaim cannot download.",
   "errors.issues.invalidReference": "Paste a GitHub issue URL, an issue number such as #12345, or a Trello card URL.",
