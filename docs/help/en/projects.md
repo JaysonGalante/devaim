@@ -68,6 +68,21 @@ Click a file to see its diff:
 - Each line has its number before and after the change.
 - The arrow keys, **Page Up**, **Page Down**, **Home** and **End** move between the lines.
 
+You can comment on a line for the agent, in any view:
+
+1. Move the pointer over the line and click **+**, or press **Enter** on the line.
+2. Write your comment, then click **Add the comment** or press **Ctrl+Enter**. On a Mac, press **Command+Enter**.
+3. Click **Send 2 comments to the agent**, above the views. The agent gets all the comments in one message. It changes the code and commits. It pushes only if the branch has a pull request.
+
+What happens to your comments:
+
+- They stay on this computer until the agent has them, even if you quit devaim.
+- A comment that is still open in its editor is not sent.
+- A comment follows its line when the agent changes the file. Once the line is gone, the comment shows above the diff, with the old line.
+- **Whole branch** shows all of them, and counts them for each file. When nothing changes in a file any more, it goes to **Other files with comments**.
+- When the project has several branches, the button sends the comments of the branch that you see.
+- When you move the project to another branch, the comments on the old one no longer show.
+
 The tab opens on **Whole branch** once the branch has commits, and on **Uncommitted** until then. When you choose a view, devaim keeps it for the project.
 
 When the project tracks extra branches created by the agent, a **Branch** picker lets you inspect the changes in each worktree.

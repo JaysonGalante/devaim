@@ -8,6 +8,7 @@ import { changesQuery } from './queries.ts';
 import { type ChangesChoice, useChangesChoice } from './use-changes-choice.ts';
 import { type ChosenDiff, useChosenDiff } from './use-chosen-diff.ts';
 import { useReadFailure } from './use-read-failure.ts';
+import { type ReviewComments, useReviewComments } from './use-review-comments.ts';
 
 // How long after a read the changes are read again while the tab shows, as nothing tells what the agent changes.
 const READ_INTERVAL_MS = 5000;
@@ -21,6 +22,7 @@ export interface ChangesOfProject {
   readonly changesFailure: Readonly<Ref<ReadFailure>>;
   // When the changes were last read, in milliseconds. 0 until read once for the worktree.
   readonly readAt: Readonly<Ref<number>>;
+  readonly comments: ReviewComments;
   readonly choice: ChangesChoice;
   readonly diff: ChosenDiff['diff'];
   readonly diffFailure: ChosenDiff['failure'];
@@ -62,7 +64,11 @@ export function useChanges(projectId: string, isShown: () => boolean): ChangesOf
       shallow: true,
     })),
   );
-  const choice = useChangesChoice(projectId, changesRead.data, worktreePath);
+  const comments = useReviewComments(projectId, worktreePath);
+  watch(changesRead.data, (nextChanges) => {
+    if (nextChanges?.committed) comments.follow(nextChanges.committed.commits);
+  });
+  const choice = useChangesChoice(projectId, changesRead.data, worktreePath, comments.comments);
   const { diff, failure: diffFailure, readAgain, sayFailureAgain: sayDiffFailureAgain } = useChosenDiff(projectId, choice, worktreePath);
   // The diff is read again after each read of the changes that works, never on its own: the file may be gone by then. A diff
   // read before Refresh may be older than the click, so Refresh starts another one.
@@ -85,6 +91,7 @@ export function useChanges(projectId: string, isShown: () => boolean): ChangesOf
     changes: changesRead.data,
     changesFailure,
     readAt: changesRead.dataUpdatedAt,
+    comments,
     choice,
     diff,
     diffFailure,

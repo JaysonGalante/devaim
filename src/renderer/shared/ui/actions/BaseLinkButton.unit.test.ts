@@ -1,7 +1,7 @@
 import { screen } from '@testing-library/vue';
 import { userEvent } from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { text } from '#shared/i18n/text.ts';
+import { rawText, text } from '#shared/i18n/text.ts';
 import { listAxeViolations, renderComponent } from '#test-support/render-component.ts';
 import BaseLinkButton from './BaseLinkButton.vue';
 
@@ -30,6 +30,16 @@ describe('BaseLinkButton', () => {
       href: 'https://github.com/acme/app/issues/7',
       clicks: 1,
     });
+  });
+
+  it.each([
+    { href: undefined, role: 'button' },
+    { href: '#top', role: 'link' },
+  ] as const)('takes a longer name, which holds its label, as a $role', ({ href, role }) => {
+    const ariaLabel = rawText('Edit the comment, line 15');
+    renderComponent(BaseLinkButton, { props: { label: text('common.edit'), ariaLabel, href } });
+
+    expect(screen.getByRole(role, { name: 'Edit the comment, line 15' }).textContent.trim()).toBe('Edit');
   });
 
   it('has no accessibility violations', async () => {

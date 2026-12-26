@@ -8,8 +8,10 @@ import CommitItem from './CommitItem.vue';
 import { useKeptFocus } from './use-kept-focus.ts';
 
 // The commits of a branch, newest last. hasOlderCommits tells that the branch has more of them than the list.
-const { commits, chosen, hasOlderCommits } = defineProps<{
+const { commits, commentCounts, chosen, hasOlderCommits } = defineProps<{
   commits: readonly BranchCommit[];
+  // How many comments the user wrote in each commit, by its hash.
+  commentCounts: ReadonlyMap<string, number>;
   chosen: BranchCommit | undefined;
   hasOlderCommits: boolean;
 }>();
@@ -33,7 +35,12 @@ useKeptFocus(list);
     <p v-if="hasOlderCommits" class="commits-note"><AppText :text="text('projects.changes.latestCommits', { count: commits.length })" /></p>
     <ul ref="list" class="commit-list" tabindex="-1" :aria-labelledby="titleId">
       <li v-for="commit in commits" :key="commit.hash">
-        <CommitItem :commit="commit" :is-chosen="commit === chosen" @choose="emit('choose', commit)" />
+        <CommitItem
+          :commit="commit"
+          :comment-count="commentCounts.get(commit.hash) ?? 0"
+          :is-chosen="commit === chosen"
+          @choose="emit('choose', commit)"
+        />
       </li>
     </ul>
   </section>

@@ -28,6 +28,15 @@ describe('BaseIconButton', () => {
     expect(onClick).toHaveBeenCalledOnce();
   });
 
+  it.each([
+    { props: {}, expected: 'icon-button' },
+    { props: { variant: 'primary', size: 'small' } as const, expected: 'icon-button icon-button-primary icon-button-small' },
+  ])('takes the style of its variant and its size: $expected', ({ props, expected }) => {
+    renderComponent(BaseIconButton, { props: { icon: 'plus', label: text('common.newProject'), ...props } });
+
+    expect(screen.getByRole('button').className).toBe(expected);
+  });
+
   it('passes the attributes of a popup button, such as aria-expanded, to the button', () => {
     renderComponent(BaseIconButton, {
       props: { icon: 'bell', label: text('common.notifications') },

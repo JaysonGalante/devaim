@@ -9,12 +9,13 @@ import {
   findDefaultView,
   listFileGroups,
 } from '../domain/changes-views.ts';
+import { type ReviewComment, findPlace, followCommit, isOnCommit } from '../domain/review-comments.ts';
 import { CHANGES_VIEW_STORE } from './ports.ts';
 
 export interface ChangesChoice {
   // The view the user chose for the project, or else the one that the branch calls for. Null until its changes are read.
   readonly view: WritableComputedRef<ChangesViewId | null>;
-  // The commit the user chose, while the branch has it.
+  // The commit the user chose, while the branch has it, or while it has comments: a squash does not close their editors.
   readonly commit: Readonly<Ref<BranchCommit | undefined>>;
   readonly chooseCommit: (commit: BranchCommit) => void;
   // The files that the view lists.
@@ -22,16 +23,21 @@ export interface ChangesChoice {
   // The file the user chose, while it is listed. A commit shows its first file until then.
   readonly file: Readonly<Ref<FileChoice | undefined>>;
   readonly chooseFile: (file: FileChoice) => void;
+  // Tells the file that shows from the one before, in the same place. It stays when the agent renames the file. Null while no
+  // file shows.
+  readonly fileKey: Readonly<Ref<string | null>>;
   // Another number each time the user goes elsewhere: to a branch, a view, a commit or a file. It stays when a read changes
   // what is there, such as when the agent stages or commits the file.
   readonly place: Readonly<Ref<number>>;
 }
 
-// What the user looks at in the changes of a worktree. The view is kept for the project, on this computer.
+// What the user looks at in the changes of a worktree. The view is kept for the project, on this computer. comments are
+// those of the user on this worktree: what they are on stays, even once nothing changes there.
 export function useChangesChoice(
   projectId: string,
   changes: Readonly<Ref<BranchChanges | undefined>>,
   worktreePath: Readonly<Ref<string>>,
+  comments: Readonly<Ref<readonly ReviewComment[]>>,
 ): ChangesChoice {
   const views = inject(CHANGES_VIEW_STORE);
   if (!views) throw new Error('The store of the views is not provided: createRendererApp() provides it.');
@@ -64,14 +70,26 @@ export function useChangesChoice(
       place.value += 1;
     },
   });
+  const listedCommit = computed(() =>
+    chosenCommit.value ? findChosenCommit(changes.value?.committed?.commits ?? [], chosenCommit.value) : undefined,
+  );
   const commit = computed(() => {
-    const commits = changes.value?.committed?.commits;
-    return commits && chosenCommit.value ? findChosenCommit(commits, chosenCommit.value) : undefined;
+    const chosen = chosenCommit.value;
+    if (!changes.value || !chosen) return undefined;
+    return listedCommit.value ?? (comments.value.some((comment) => isOnCommit(findPlace(comment), chosen)) ? chosen : undefined);
   });
-  const groups = computed(() => (changes.value && view.value ? listFileGroups(view.value, changes.value, commit.value) : []));
-  const file = computed(() => {
-    const listed = chosenFile.value ? findChosenFile(groups.value, chosenFile.value) : undefined;
-    return listed ?? (view.value === 'commits' ? findFirstFile(groups.value) : undefined);
+  // An amend or a rebase writes it again: the next search starts from what it is now, as for the comments on it.
+  watch(listedCommit, (listed) => {
+    if (listed && chosenCommit.value) chosenCommit.value = followCommit(chosenCommit.value, listed);
+  });
+  const groups = computed(() =>
+    changes.value && view.value ? listFileGroups(view.value, changes.value, commit.value, comments.value) : [],
+  );
+  const listedFile = computed(() => (chosenFile.value ? findChosenFile(groups.value, chosenFile.value) : undefined));
+  const file = computed(() => listedFile.value ?? (view.value === 'commits' ? findFirstFile(groups.value) : undefined));
+  const fileKey = computed(() => {
+    if (!file.value) return null;
+    return `${String(place.value)} ${listedFile.value ? 'chosen' : file.value.file.path}`;
   });
 
   return {
@@ -79,6 +97,7 @@ export function useChangesChoice(
     commit,
     groups,
     file,
+    fileKey,
     place,
     chooseCommit: (nextCommit) => {
       if (nextCommit === commit.value) return;

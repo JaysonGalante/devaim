@@ -80,6 +80,22 @@
   background: var(--bg-hover);
 }
 
+.icon-button-small {
+  width: var(--target-size-min);
+  height: var(--target-size-min);
+  border-radius: var(--radius-sm);
+}
+
+.icon-button-primary {
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.icon-button-primary:hover {
+  background: var(--accent-hover);
+}
+
 // A button that reads as a link, inside a sentence or a row of facts.
 .link-button {
   padding: 0;

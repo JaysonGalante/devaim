@@ -5,6 +5,7 @@ import type { Language } from '#shared/i18n/languages.ts';
 import { type Text, text } from '#shared/i18n/text.ts';
 import { listAxeViolations, renderComponent } from '#test-support/render-component.ts';
 import type { ReadFailure } from '../domain/changes.ts';
+import type { FileComment } from '../domain/commented-files.ts';
 import FileDiff from './FileDiff.vue';
 
 const DIFF = 'diff --git a/one.ts b/one.ts\n--- a/one.ts\n+++ b/one.ts\n@@ -8,3 +8,3 @@\n kept\n-old\n+new\n';
@@ -14,9 +15,17 @@ interface DiffProps {
   diff: string | undefined;
   failure: ReadFailure;
   message: Text | null;
+  comments: readonly FileComment[];
 }
 
-const PROPS: DiffProps = { path: 'src/one.ts', commit: undefined, diff: DIFF, failure: { error: null, count: 0 }, message: null };
+const PROPS: DiffProps = {
+  path: 'src/one.ts',
+  commit: undefined,
+  diff: DIFF,
+  failure: { error: null, count: 0 },
+  message: null,
+  comments: [],
+};
 const LINE_HEIGHT = 18;
 
 let scrollIntoView = vi.fn();

@@ -68,6 +68,21 @@ Cliquez sur un fichier pour voir son diff :
 - Chaque ligne a son numéro avant et après la modification.
 - Les flèches et les touches **Page préc.**, **Page suiv.**, **Début** et **Fin** passent d'une ligne à l'autre.
 
+Vous pouvez commenter une ligne pour l'agent, dans chaque vue :
+
+1. Passez le pointeur sur la ligne et cliquez sur **+**, ou appuyez sur **Entrée** sur la ligne.
+2. Écrivez votre commentaire, puis cliquez sur **Ajouter le commentaire** ou appuyez sur **Ctrl+Entrée**. Sur un Mac, appuyez sur **Commande+Entrée**.
+3. Cliquez sur **Envoyer 2 commentaires à l'agent**, au-dessus des vues. L'agent reçoit tous les commentaires en un seul message. Il modifie le code et commite. Il ne pousse que si la branche a une pull request.
+
+Ce que deviennent vos commentaires :
+
+- Ils restent sur cet ordinateur jusqu'à ce que l'agent les ait, même si vous quittez devaim.
+- Un commentaire encore ouvert dans son éditeur n'est pas envoyé.
+- Un commentaire suit sa ligne quand l'agent modifie le fichier. Quand la ligne n'existe plus, le commentaire s'affiche au-dessus du diff, avec l'ancienne ligne.
+- **Toute la branche** les affiche tous, et les compte pour chaque fichier. Quand plus rien ne change dans un fichier, il passe dans **Autres fichiers commentés**.
+- Quand le projet a plusieurs branches, le bouton envoie les commentaires de la branche que vous voyez.
+- Quand vous déplacez le projet vers une autre branche, les commentaires de l'ancienne ne s'affichent plus.
+
 L'onglet s'ouvre sur **Toute la branche** dès que la branche a des commits, et sur **Non commitées** avant. Quand vous choisissez une vue, devaim la garde pour le projet.
 
 Quand le projet suit des branches supplémentaires créées par l'agent, un sélecteur **Branche** permet de voir les modifications de chaque worktree.

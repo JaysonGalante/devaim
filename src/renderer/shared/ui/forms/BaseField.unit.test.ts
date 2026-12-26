@@ -22,6 +22,15 @@ describe('BaseField', () => {
     ).toBeDefined();
   });
 
+  it.each([
+    { isLabelMuted: undefined, expected: 'field-label' },
+    { isLabelMuted: true, expected: 'field-label is-muted' },
+  ])('draws its label as $expected', ({ isLabelMuted, expected }) => {
+    renderComponent(BaseField, { props: { label: text('common.name'), isLabelMuted }, slots: { default: '' } });
+
+    expect(screen.getByText('Name').className).toBe(expected);
+  });
+
   it('says the error as an alert, describes the control by the error then the hint, and marks it invalid', () => {
     renderBranchField({ error: ERROR });
 
