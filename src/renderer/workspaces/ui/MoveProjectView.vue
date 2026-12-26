@@ -11,9 +11,10 @@ import MoveProjectDialog from './MoveProjectDialog.vue';
 const { project } = defineProps<{ project: Project }>();
 const emit = defineEmits<{ moved: [result: MoveProjectResult]; close: [] }>();
 
+const issue = toIssue(project.issue);
 const { repositoryOptions, repositoryId, repository, branch, branchProblem, suggestionError, isReady } = useBranchChoice({
-  issue: toIssue(project.issue),
-  type: project.type,
+  getIssue: () => issue,
+  getType: () => project.type,
   chooseInitialId: (choices) => chooseDestinationId(project, choices),
 });
 const { isSaving, error, failures, save } = useMoveProject(project.id, {
