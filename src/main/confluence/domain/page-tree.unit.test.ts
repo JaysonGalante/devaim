@@ -33,6 +33,18 @@ describe('computeLocalState', () => {
         contents: { localContent: 'b', syncedContent: 'a', hasRedrawnImage: false },
         expected: 'conflict',
       },
+      {
+        label: 'an edited page that left Confluence after it changed there',
+        node: generatePageNode({ version: 4, baseVersion: 3, hasLeft: true }),
+        contents: { localContent: 'b', syncedContent: 'a', hasRedrawnImage: false },
+        expected: 'left',
+      },
+      {
+        label: 'a page that left Confluence and whose changes were just discarded',
+        node: generatePageNode({ hasLeft: true }),
+        contents: { localContent: 'a', syncedContent: 'a', hasRedrawnImage: false },
+        expected: 'left',
+      },
     ],
     ({ node, contents, expected }) => {
       const localState = computeLocalState(node, contents);
@@ -71,5 +83,20 @@ describe('buildIndexMarkdown', () => {
     const index = buildIndexMarkdown(root);
 
     assert.equal(index, '# Confluence pages\n\n- [Spec](pages/100.md)\n  - [Rights](pages/101.md)\n');
+  });
+
+  it('tells the agent which pages left Confluence', () => {
+    const root = generatePageNode({
+      id: '100',
+      title: 'Spec',
+      children: [generatePageNode({ id: '101', title: 'Rights', hasLeft: true })],
+    });
+
+    const index = buildIndexMarkdown(root);
+
+    assert.match(
+      index,
+      /\n {2}- \[Rights\]\(pages\/101\.md\) \(no longer under the linked Confluence page: kept for its local changes\)\n$/,
+    );
   });
 });

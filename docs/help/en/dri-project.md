@@ -25,6 +25,8 @@
 
 If Confluence has a newer version of a page, the page shows **Conflict** and devaim refuses the push. Click **Discard local changes** to get the new version, then apply your changes again.
 
+If a page with local changes is no longer under the linked Confluence page, it stays in the list and shows **Left**. This happens when someone deletes or moves it, for example. devaim cannot push it. Copy the text that you want to keep, then click **Discard local changes**. A page with no local change goes out of the list by itself.
+
 To add an image, paste it in the editor, or click the image button. The next push sends it to Confluence, with its caption:
 
 - The size that you give to a new image in devaim does not go to Confluence, which shows the image at its own size.

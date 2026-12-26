@@ -7,7 +7,9 @@ import { createConfluenceClient } from '#main/integrations/confluence-client.ts'
 import { createDevaimFileWatcher } from '#main/projects/infrastructure/devaim-file-watcher.ts';
 import { createDevaimFileStore } from '#main/projects/infrastructure/devaim-files.ts';
 import type { Confirmation } from '#main/shared/infrastructure/confirmation-dialog.ts';
+import type { ConfluenceTree, PageNode } from '#shared/contract';
 import { UserFacingError } from '#shared/errors.ts';
+import { text } from '#shared/i18n/text.ts';
 import { findPageNode } from '#shared/page-tree.ts';
 import {
   DIAGRAM,
@@ -18,7 +20,7 @@ import {
   listMirrorFiles,
   setUpConfluence,
 } from '#test-support/confluence.ts';
-import { SAMPLE_PNG } from '#test-support/fake-services.ts';
+import { type FakeServices, SAMPLE_PNG } from '#test-support/fake-services.ts';
 import { itParam } from '#test-support/it-param.ts';
 import { createConfluenceMirror } from '../infrastructure/confluence-mirror.ts';
 import { discardConfluenceChanges, pushConfluencePage } from './confluence-pages.ts';
@@ -26,6 +28,19 @@ import { syncConfluence } from './sync-confluence.ts';
 
 const EDITED_RIGHTS_PAGE = '# Rights\n\nTeam leads and their deputies.\n';
 const FILE_EVENTS_SETTLE_MS = 400;
+
+// Each page of the tree with its state, in the order of the list.
+function listStates(tree: ConfluenceTree | null): Array<[string, PageNode['localState']]> {
+  const listNode = ({ id, localState, children }: PageNode): Array<[string, PageNode['localState']]> => [
+    [id, localState],
+    ...children.flatMap(listNode),
+  ];
+  return tree ? listNode(tree.root) : [];
+}
+
+function addRemotePage(services: FakeServices, pageId: string, title: string): void {
+  services.confluencePages.set(pageId, { title, version: 1, storage: `<p>${title}</p>`, children: [] });
+}
 
 describe('syncConfluence', () => {
   it('copies the page and its subpages as Markdown', async () => {
@@ -291,6 +306,177 @@ describe('syncConfluence', () => {
   });
 });
 
+describe('syncConfluence, with local changes in a page that left Confluence', () => {
+  itParam(
+    'keeps the page at the end of the list, marked, after any number of syncs, when ${value.what}',
+    [
+      {
+        what: 'it is moved out of the linked page',
+        leave: (services: FakeServices) => changeRemotePage(services, '101', { children: [] }),
+        others: [
+          ['100', 'synced'],
+          ['101', 'synced'],
+          ['102', 'synced'],
+        ],
+      },
+      {
+        what: 'it is deleted',
+        leave: (services: FakeServices) => {
+          changeRemotePage(services, '101', { children: [] });
+          services.confluencePages.delete('103');
+        },
+        others: [
+          ['100', 'synced'],
+          ['101', 'synced'],
+          ['102', 'synced'],
+        ],
+      },
+      {
+        what: 'its parent page leaves',
+        leave: (services: FakeServices) => changeRemotePage(services, '100', { children: ['102'] }),
+        others: [
+          ['100', 'synced'],
+          ['102', 'synced'],
+        ],
+      },
+    ],
+    async ({ leave, others }) => {
+      const { dependencies, project, services, confluenceMirror } = await setUpConfluence();
+      addRemotePage(services, '103', 'Deputies');
+      changeRemotePage(services, '101', { children: ['103'] });
+      await syncConfluence(dependencies, project.id);
+      const syncedContent = confluenceMirror.readSyncedPage(project, '103');
+      confluenceMirror.writePage(project, '103', EDITED_RIGHTS_PAGE);
+      leave(services);
+
+      await syncConfluence(dependencies, project.id);
+      const tree = await syncConfluence(dependencies, project.id);
+
+      assert.deepEqual(listStates(tree), [...others, ['103', 'left']]);
+      assert.match(fs.readFileSync(buildMirrorPath(project, 'index.md'), 'utf8'), /\[Deputies\]\(pages\/103\.md\) \(no longer under/);
+      assert.deepEqual(
+        [confluenceMirror.readPage(project, '103'), confluenceMirror.readSyncedPage(project, '103')],
+        [EDITED_RIGHTS_PAGE, syncedContent],
+      );
+    },
+  );
+
+  it('lists a page and its subpage once each when both have local changes and leave together', async () => {
+    const { dependencies, project, services, confluenceMirror } = await setUpConfluence();
+    addRemotePage(services, '103', 'Deputies');
+    changeRemotePage(services, '101', { children: ['103'] });
+    await syncConfluence(dependencies, project.id);
+    for (const pageId of ['101', '103']) confluenceMirror.writePage(project, pageId, EDITED_RIGHTS_PAGE);
+    changeRemotePage(services, '100', { children: ['102'] });
+
+    const tree = await syncConfluence(dependencies, project.id);
+
+    assert.deepEqual(listStates(tree), [
+      ['100', 'synced'],
+      ['102', 'synced'],
+      ['101', 'left'],
+      ['103', 'left'],
+    ]);
+  });
+
+  it('keeps the page that a new one pushes over the limit of 300 pages', async () => {
+    const { dependencies, project, services, confluenceMirror } = await setUpConfluence();
+    const pageIds = Array.from({ length: 299 }, (_, index) => String(1000 + index));
+    for (const pageId of [...pageIds, '2000']) addRemotePage(services, pageId, `Page ${pageId}`);
+    changeRemotePage(services, '100', { children: pageIds });
+    await syncConfluence(dependencies, project.id);
+    confluenceMirror.writePage(project, '1298', EDITED_RIGHTS_PAGE);
+    changeRemotePage(services, '100', { children: ['2000', ...pageIds] });
+
+    const tree = await syncConfluence(dependencies, project.id);
+
+    assert.equal(findLocalState(tree, '1298'), 'left');
+    assert.equal(confluenceMirror.readPage(project, '1298'), EDITED_RIGHTS_PAGE);
+  });
+
+  itParam(
+    'lists the page again, as ${value.title}, when the editor or the agent writes in it after it left',
+    [
+      { title: 'Rights', edited: '# Rights\n\nSource: https://acme.atlassian.net/wiki/spaces/P/pages/101\n\nDeputies too.\n' },
+      { title: 'Rights of all', edited: 'Draft.\n\n# Rights of all\n\nDeputies too.\n' },
+      { title: '101', edited: 'Deputies too.\n' },
+    ],
+    async ({ title, edited }) => {
+      const { dependencies, project, services, confluenceMirror } = await setUpConfluence();
+      await syncConfluence(dependencies, project.id);
+      changeRemotePage(services, '100', { children: ['102'] });
+      const onceLeft = await syncConfluence(dependencies, project.id);
+      confluenceMirror.writePage(project, '101', edited);
+      fs.mkdirSync(buildMirrorPath(project, 'pages/drafts'));
+      for (const file of ['pages/notes.md', 'pages/drafts/104.md'])
+        fs.writeFileSync(buildMirrorPath(project, file), 'Not the copy of a page.');
+
+      const onceWritten = await syncConfluence(dependencies, project.id);
+      const tree = await syncConfluence(dependencies, project.id);
+
+      assert.equal(findLocalState(onceLeft, '101'), undefined);
+      for (const synced of [onceWritten, tree])
+        assert.deepEqual(listStates(synced), [
+          ['100', 'synced'],
+          ['102', 'synced'],
+          ['101', 'left'],
+        ]);
+      assert.deepEqual([tree && findPageNode(tree.root, '101')?.title, confluenceMirror.readPage(project, '101')], [title, edited]);
+    },
+  );
+
+  it('takes for a conflict a text written after its page left, once the page is back', async () => {
+    const { dependencies, project, services, confluenceMirror } = await setUpConfluence([true]);
+    changeRemotePage(services, '101', { version: 1 });
+    await syncConfluence(dependencies, project.id);
+    const remoteText = confluenceMirror.readPage(project, '101');
+    changeRemotePage(services, '100', { children: ['102'] });
+    await syncConfluence(dependencies, project.id);
+    confluenceMirror.writePage(project, '101', EDITED_RIGHTS_PAGE);
+    await syncConfluence(dependencies, project.id);
+    changeRemotePage(services, '100', { children: ['101', '102'] });
+
+    const onceBack = await syncConfluence(dependencies, project.id);
+    const backText = confluenceMirror.readPage(project, '101');
+    await discardConfluenceChanges(dependencies, project.id, '101');
+    const onceDiscarded = await syncConfluence(dependencies, project.id);
+
+    assert.deepEqual([findLocalState(onceBack, '101'), backText], ['conflict', EDITED_RIGHTS_PAGE]);
+    assert.deepEqual([findLocalState(onceDiscarded, '101'), confluenceMirror.readPage(project, '101')], ['synced', remoteText]);
+  });
+
+  itParam(
+    'gives the page its place back once it is again on Confluence, as ${value.state}',
+    [
+      { state: 'changed', version: 2, versionBefore: 2 },
+      { state: 'conflict', version: 3, versionBefore: 2 },
+      { state: 'conflict', version: 3, versionBefore: 3 },
+    ],
+    async ({ state, version, versionBefore }) => {
+      const { dependencies, project, services, confluenceMirror } = await setUpConfluence();
+      await syncConfluence(dependencies, project.id);
+      confluenceMirror.writePage(project, '101', EDITED_RIGHTS_PAGE);
+      changeRemotePage(services, '101', { version: versionBefore });
+      await syncConfluence(dependencies, project.id);
+      changeRemotePage(services, '100', { children: ['102'] });
+      await syncConfluence(dependencies, project.id);
+      changeRemotePage(services, '100', { children: ['101', '102'] });
+      changeRemotePage(services, '101', { version });
+
+      const tree = await syncConfluence(dependencies, project.id);
+
+      assert.deepEqual(listStates(tree), [
+        ['100', 'synced'],
+        ['101', state],
+        ['102', 'synced'],
+      ]);
+      const page = tree && findPageNode(tree.root, '101');
+      assert.deepEqual([page?.baseVersion, page?.lossyElementCount], [2, 1]);
+      assert.equal(confluenceMirror.readPage(project, '101'), EDITED_RIGHTS_PAGE);
+    },
+  );
+});
+
 describe('pushConfluencePage', () => {
   it('pushes an edited page as the next version, after the user confirms', async () => {
     const { dependencies, project, services, confluenceMirror } = await setUpConfluence([true]);
@@ -346,6 +532,23 @@ describe('pushConfluencePage', () => {
 
     await assert.rejects(act, (error: unknown) => error instanceof UserFacingError && error.text.key === 'errors.confluence.newerVersion');
   });
+
+  it('refuses to push a page that left the linked page, without asking', async () => {
+    const { dependencies, project, services, confluenceMirror } = await setUpConfluence([true]);
+    await syncConfluence(dependencies, project.id);
+    confluenceMirror.writePage(project, '101', EDITED_RIGHTS_PAGE);
+    changeRemotePage(services, '100', { children: ['102'] });
+    await syncConfluence(dependencies, project.id);
+    const isPageLeft = (error: unknown) => error instanceof UserFacingError && error.text.key === 'errors.confluence.pageLeft';
+    const act = () => pushConfluencePage(dependencies, project.id, '101');
+
+    await assert.rejects(act, isPageLeft);
+    const onceMoved = services.confluencePages.get('101')?.version;
+    services.confluencePages.delete('101');
+    await assert.rejects(act, isPageLeft);
+
+    assert.deepEqual([onceMoved, dependencies.confirmation.requests], [2, []]);
+  });
 });
 
 describe('discardConfluenceChanges', () => {
@@ -377,7 +580,33 @@ describe('discardConfluenceChanges', () => {
 
     const tree = await discardConfluenceChanges(dependencies, project.id, '101');
 
+    assert.deepEqual(
+      dependencies.confirmation.requests.map(({ details }) => details),
+      [[text('dri.confluencePages.discardDetails')]],
+    );
     assert.equal(confluenceMirror.readPage(project, '101'), syncedPage);
     assert.equal(findLocalState(tree, '101'), 'synced');
+  });
+
+  it('says that a page that left goes away, and the next sync deletes its copy', async () => {
+    const { dependencies, project, services, confluenceMirror } = await setUpConfluence([true]);
+    changeRemotePage(services, '101', { storage: DIAGRAM_STORAGE, attachments: [DIAGRAM] });
+    await syncConfluence(dependencies, project.id);
+    confluenceMirror.writePage(project, '101', EDITED_RIGHTS_PAGE);
+    changeRemotePage(services, '100', { children: ['102'] });
+    await syncConfluence(dependencies, project.id);
+
+    await discardConfluenceChanges(dependencies, project.id, '101');
+    const tree = await syncConfluence(dependencies, project.id);
+
+    assert.deepEqual(
+      dependencies.confirmation.requests.map(({ details }) => details),
+      [[text('dri.confluencePages.discardLeftDetails')]],
+    );
+    assert.equal(findLocalState(tree, '101'), undefined);
+    assert.deepEqual(
+      listMirrorFiles(project).filter((file) => file.includes('101')),
+      [],
+    );
   });
 });

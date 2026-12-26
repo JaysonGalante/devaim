@@ -43,7 +43,8 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 - A long link on a dashboard goes on the next line. Before, it was cut.
 - A screen reader now says whether a spec is filled, partial or missing.
 - The Confluence pages of a DRI project show at once what the agent writes, and you can push it. It took a sync before.
-- A Confluence sync keeps what you or the agent write in its pages while it runs. Before, it could replace that text without a word. It still deletes the pages that left Confluence.
+- A Confluence sync keeps what you or the agent write in its pages while it runs. Before, it could replace that text without a word.
+- A Confluence page with changes that you did not push stays in the list when someone deletes or moves it. It shows **Left** until you discard them. Before, the next sync deleted the changes without a word.
 - **Done editing** no longer loses the text of a Confluence page. When devaim cannot save it, or must ask which version to keep, the editor stays and says why.
 - The text that you typed right before devaim quits is there again, in the editor of its Confluence page.
 - **Push to Confluence** and **Discard local changes** no longer leave a blank page when you click them in the editor.

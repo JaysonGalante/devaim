@@ -46,6 +46,8 @@ export interface PageImageFile extends PageImage {
 
 export interface ConfluenceMirror {
   readTree(project: Project): ConfluenceTree | null;
+  // The pages that have a copy, sorted: the editor or the agent can write one that the tree does not list.
+  listPageIds(project: Project): string[];
   readPage(project: Project, pageId: string): string | null;
   readSyncedPage(project: Project, pageId: string): string | null;
   writePage(project: Project, pageId: string, content: string): void;

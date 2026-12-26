@@ -542,6 +542,18 @@ describe('syncConfluence, with images', () => {
     },
   );
 
+  it('keeps an image drawn again when its page leaves Confluence, and marks the page', async () => {
+    const { dependencies, project, services, writeImage } = await setUpCopiedPages();
+    writeImage('media/101/diagram.png', NEW_PNG);
+    changeRemotePage(services, '100', { children: ['102'] });
+
+    await syncConfluence(dependencies, project.id);
+    const tree = await syncConfluence(dependencies, project.id);
+
+    assert.equal(findLocalState(tree, '101'), 'left');
+    assert.deepEqual(fs.readFileSync(buildMirrorPath(project, 'media/101/diagram.png')), NEW_PNG);
+  });
+
   it('copies an image whose name Confluence writes with named characters, and pushes it as it was', async () => {
     const { dependencies, project, services, editRights, readRights } = await setUpCopiedPages();
     const image = '<ac:image ac:width="300"><ri:attachment ri:filename="Capture d&rsquo;&eacute;cran &agrave; 10.png" /></ac:image>';

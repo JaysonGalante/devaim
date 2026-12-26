@@ -12,6 +12,7 @@ import { listRedrawnImages } from './redrawn-images.ts';
 
 const MAX_DEPTH = 6;
 const MAX_PAGES = 300;
+const FIRST_HEADING = /^# (.+)$/m;
 
 interface PageImages {
   files: PageImageFile[];
@@ -40,11 +41,14 @@ export async function syncConfluence(dependencies: ConfluenceDependencies, proje
     const previousNode = previousTree ? findPageNode(previousTree.root, page.id) : null;
     return copyPage(dependencies.confluenceMirror, project, { page, images, markdown, previousNode });
   });
-  const root = setPageBases(remoteRoot, new Map(copies.map(({ mirrorPage, base }) => [mirrorPage.id, base])));
+  const leftPages = findLeftPages(dependencies.confluenceMirror, project, { previousTree, remoteIds: new Set(pages.map(({ id }) => id)) });
+  const remoteTree = setPageBases(remoteRoot, new Map(copies.map(({ mirrorPage, base }) => [mirrorPage.id, base])));
+  // The page that was over one that left can be gone too: they all go under the root.
+  const root = { ...remoteTree, children: [...remoteTree.children, ...leftPages.map(({ node }) => node)] };
   dependencies.confluenceMirror.replaceMirror(project, {
     tree: { syncedAt: new Date().toISOString(), root },
     index: buildIndexMarkdown(root),
-    pages: copies.map(({ mirrorPage }) => mirrorPage),
+    pages: [...copies, ...leftPages].map(({ mirrorPage }) => mirrorPage),
   });
   return readConfluenceTree(dependencies, project);
 }
@@ -81,6 +85,32 @@ function copyPage(
     mirrorPage: { id: page.id, content: remoteContent, syncedContent: remoteContent, images: images.files },
     base: { baseVersion: page.version, lossyElementCount, imageHashes },
   };
+}
+
+// The pages with local changes that Confluence no longer lists under the linked page. Someone deleted or moved them, or they
+// are past the limits of a sync. The others go with the sync, which writes only the pages it is given.
+function findLeftPages(
+  confluenceMirror: ConfluenceMirror,
+  project: Project,
+  { previousTree, remoteIds }: { previousTree: ConfluenceTree | null; remoteIds: ReadonlySet<string> },
+): Array<{ node: PageNode; mirrorPage: MirrorPage }> {
+  const missingIds = confluenceMirror.listPageIds(project).filter((id) => !remoteIds.has(id));
+  return missingIds.flatMap((id) => {
+    const content = confluenceMirror.readPage(project, id) ?? '';
+    const syncedContent = confluenceMirror.readSyncedPage(project, id);
+    const previousNode = previousTree ? findPageNode(previousTree.root, id) : null;
+    const hasLocalChange = content !== syncedContent || listRedrawnImages(confluenceMirror, project, previousNode).length > 0;
+    if (!hasLocalChange) return [];
+    const node = { ...(previousNode ?? buildForgottenNode(id, content)), hasLeft: true, children: [] };
+    return [{ node, mirrorPage: { id, content, syncedContent: syncedContent ?? '' } }];
+  });
+}
+
+// A page that left with no local change, so the tree forgot it, and that the editor or the agent wrote again since. Nothing
+// tells which version its text started from: with version 0, it is in conflict if a later sync finds the page again.
+function buildForgottenNode(id: string, content: string): PageNode {
+  const [, title = id] = FIRST_HEADING.exec(content) ?? [];
+  return { id, title, url: '', version: 0, baseVersion: 0, lossyElementCount: 0, children: [] };
 }
 
 async function downloadPageImages(gateway: ConfluenceGateway, page: ConfluencePage): Promise<PageImages> {

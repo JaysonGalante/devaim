@@ -12,6 +12,7 @@ const STATE_PILLS: Record<PageLocalState, { label: Text; tone: Tone } | null> = 
   synced: null,
   changed: { label: text('dri.confluencePages.changed'), tone: 'accent' },
   conflict: { label: text('dri.confluencePages.conflict'), tone: 'warning' },
+  left: { label: text('dri.confluencePages.left'), tone: 'warning' },
 };
 const pill = computed(() => STATE_PILLS[page.localState ?? 'synced']);
 const isCurrent = computed(() => page.id === currentPageId);

@@ -6,12 +6,19 @@ import { type Text, text } from '#shared/i18n/text.ts';
 
 // What the user can do with the page on screen. A page with no local change has nothing to push nor to discard. When the
 // button that has the focus goes or turns off, such as Push once the page is pushed, the first button takes it.
-const { localState, isEditing, isBusy } = defineProps<{ localState: PageLocalState; isEditing: boolean; isBusy: boolean }>();
+const { localState, isEditing, isBusy, hasAddress } = defineProps<{
+  localState: PageLocalState;
+  isEditing: boolean;
+  isBusy: boolean;
+  // Whether devaim knows where the page is on Confluence.
+  hasAddress: boolean;
+}>();
 const emit = defineEmits<{ edit: []; done: []; push: []; discard: []; open: [] }>();
 
 // Why a page with local changes cannot be pushed, and what the user can do. Nothing failed: these are warnings.
 const PUSH_REFUSALS: Partial<Record<PageLocalState, { reason: Text; hint: Text }>> = {
   conflict: { reason: text('dri.confluencePages.conflictTitle'), hint: text('dri.confluencePages.conflictHint') },
+  left: { reason: text('dri.confluencePages.leftTitle'), hint: text('dri.confluencePages.leftHint') },
 };
 const pushRefusal = computed(() => PUSH_REFUSALS[localState]);
 
@@ -51,7 +58,7 @@ function switchMode(): void {
       :is-busy="isBusy"
       @click="emit('discard')"
     />
-    <BaseButton :label="text('dri.confluencePages.openInConfluence')" variant="quiet" @click="emit('open')" />
+    <BaseButton v-if="hasAddress" :label="text('dri.confluencePages.openInConfluence')" variant="quiet" @click="emit('open')" />
     <BaseWarningCard v-if="pushRefusal" :title="pushRefusal.reason" :message="pushRefusal.hint">
       <template #actions>
         <BaseButton

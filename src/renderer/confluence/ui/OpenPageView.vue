@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useTemplateRef } from 'vue';
+import { onBeforeUpdate, onUpdated, useTemplateRef } from 'vue';
 import {
   type DocumentEditorHandle,
   DocumentEditorView,
@@ -8,7 +8,7 @@ import {
   useDocumentMode,
 } from '#renderer/projects/index.ts';
 import { AppText } from '#renderer/shared/i18n/index.ts';
-import { BaseErrorMessage } from '#renderer/shared/ui/index.ts';
+import { BaseBanner, BaseErrorMessage } from '#renderer/shared/ui/index.ts';
 import { type MarkdownPlaceHandle, MarkdownView } from '#renderer/shared/widgets/index.ts';
 import type { PageNode } from '#shared/contract';
 import { rawText, text } from '#shared/i18n/text.ts';
@@ -18,18 +18,20 @@ import PageActions from './PageActions.vue';
 import type { OpenPageHandle } from './handles.ts';
 
 // The copy of a Confluence page, to read or to edit. A push and a discard start from the page to read: the user sees it
-// behind the question of devaim, and stays on it. When the page leaves Confluence, the text that the user edits stays on
-// screen: the next sync deletes its file. A screen gives it a key, as it holds the same page until it goes.
+// behind the question of devaim, and stays on it. When the page leaves Confluence before the user changes it, its text stays
+// in the editor. The next sync lists the page again if the user changes it there. A screen gives it a key, as it holds the
+// same page until it goes.
 const { projectId, page, isGone, isShown, isBusy } = defineProps<{
   projectId: string;
   page: PageNode;
-  // Whether the page is no longer among those copied from Confluence.
+  // Whether the page is no longer in the list. A page that left Confluence with local changes still is.
   isGone: boolean;
   isShown: boolean;
   // Whether the pages are being synced, pushed or discarded.
   isBusy: boolean;
 }>();
-const emit = defineEmits<{ push: [pageId: string]; discard: [pageId: string] }>();
+// loseFocus tells that the page goes with the focus, such as once the user discards the changes of one that left Confluence.
+const emit = defineEmits<{ push: [pageId: string]; discard: [pageId: string]; loseFocus: [] }>();
 
 const fileName = buildPageFileName(page.id);
 const { markdown, error, failures, readAt, openLink } = useDocument(projectId, fileName, () => isShown);
@@ -40,6 +42,16 @@ const editor = useTemplateRef<DocumentEditorHandle>('editor');
 const { isEditing, edit, showPlaceInEditor, showPage } = useDocumentMode(projectId, fileName, {
   page: () => pageToRead.value,
   editor: () => editor.value,
+});
+
+const pane = useTemplateRef<HTMLElement>('pane');
+let hadFocus = false;
+
+onBeforeUpdate(() => {
+  hadFocus = pane.value?.contains(document.activeElement) ?? false;
+});
+onUpdated(() => {
+  if (isGone && hadFocus && document.activeElement === document.body) emit('loseFocus');
 });
 
 async function push(): Promise<void> {
@@ -55,13 +67,14 @@ defineExpose({ showPage } satisfies OpenPageHandle);
 
 <template>
   <p v-if="isGone && !isEditing" class="muted"><AppText :text="text('dri.confluencePages.pageGone')" /></p>
-  <div v-else class="page-pane">
-    <BaseErrorMessage v-if="isGone" :error="text('dri.confluencePages.pageGoneWhileEdited')" />
+  <div v-else ref="pane" class="page-pane">
+    <BaseBanner v-if="isEditing" :message="isGone ? text('dri.confluencePages.pageGoneWhileEdited') : null" tone="warning" />
     <PageActions
-      v-else
+      v-if="!isGone"
       :local-state="page.localState ?? 'synced'"
       :is-editing="isEditing"
       :is-busy="isBusy"
+      :has-address="page.url !== ''"
       @edit="edit"
       @done="showPage"
       @push="push"

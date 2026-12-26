@@ -103,6 +103,7 @@ async function changeOpenPage(pageId: string, change: (pageId: string) => Promis
           :is-busy="isBusy"
           @push="changeOpenPage($event, push)"
           @discard="changeOpenPage($event, discard)"
+          @lose-focus="card?.focusTitle()"
         />
       </div>
     </template>

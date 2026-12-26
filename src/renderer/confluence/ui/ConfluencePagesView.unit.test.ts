@@ -62,6 +62,7 @@ async function openPages({
   const files: Record<string, string | null | undefined> = { ...COPIES, ...copies };
   const copy = { root, syncedAt: new Date(Date.now() - copyAge).toISOString() };
   const findLocalState = (page: PageNode): PageLocalState => {
+    if (page.hasLeft) return 'left';
     if (files[page.id] === synced[page.id]) return 'synced';
     return page.version === page.baseVersion ? 'changed' : 'conflict';
   };
@@ -133,6 +134,9 @@ const findPage = (title: string) => within(findList()).getByRole('button', { nam
 const findButton = (name: string) => screen.getByRole<HTMLButtonElement>('button', { name });
 const findReader = (title: string) => screen.getByRole('region', { name: title });
 const readAlerts = () => screen.queryAllByRole('alert').flatMap(({ textContent }) => (textContent ? [textContent] : []));
+// The warnings that a screen reader says as they show.
+const readWarnings = () =>
+  screen.getAllByRole('status').flatMap((status) => [...status.querySelectorAll('.banner-inline')].map(({ textContent }) => textContent));
 // How the copy goes. A screen reader says the news by itself, and not the age of the copy.
 const readNews = () => screen.getAllByRole('status')[0]?.textContent;
 const readState = () => readNews() || screen.getByText(/^Synced /).textContent;
@@ -303,6 +307,38 @@ describe('the Confluence pages of a project', () => {
     });
   });
 
+  it.each([
+    { url: 'https://acme.atlassian.net/wiki/spaces/P/pages/102', actions: ['Edit', 'Discard local changes', 'Open in Confluence'] },
+    { url: '', actions: ['Edit', 'Discard local changes'] },
+  ])('say that a page left Confluence with local changes, and offer no push, with the address "$url"', async ({ url, actions }) => {
+    const root = { ...ROOT, children: [generatePageNode({ id: '102', title: 'Limit', url, hasLeft: true })] };
+    const { host } = await openPages({ root, copies: { '102': AGENT_LIMIT } });
+
+    await click(findPage('Limit'));
+
+    expect({
+      pages: describePages(),
+      actions: listActions(),
+      tone: within(findPage('Limit')).getByText('Left').className,
+      reason: findButton('Push to Confluence').title,
+      warning: describeWarning('devaim no longer finds this page under the linked Confluence page.'),
+      text: findReader('Limit').textContent,
+      issues: await listAxeViolations(host),
+    }).toEqual({
+      pages: ['Spec', '[LimitLeft]'],
+      actions,
+      tone: 'pill tone-warning',
+      reason: 'devaim no longer finds this page under the linked Confluence page.',
+      warning: [
+        'devaim no longer finds this page under the linked Confluence page.',
+        'Copy the text that you want to keep, then discard your local changes.',
+        'Discard local changes',
+      ],
+      text: 'Limit\nFive a week.\n',
+      issues: [],
+    });
+  });
+
   it('say that a page is not copied when its file is missing, and that the page on screen left Confluence', async () => {
     const { copy } = await openPages({ copies: { '101': null } });
     await click(findPage('Rights'));
@@ -311,15 +347,42 @@ describe('the Confluence pages of a project', () => {
     copy.root = { ...ROOT, children: [] };
     await click(findButton('Sync now'));
     const gone = screen.queryByText(PAGE_GONE) !== null;
+    const isFocusKept = document.activeElement === findButton('Sync now');
     const pagesOnceGone = describePages();
     await click(findPage('Spec'));
 
-    expect({ missing, gone, pagesOnceGone, text: findReader('Spec').textContent }).toEqual({
+    expect({ missing, gone, isFocusKept, pagesOnceGone, text: findReader('Spec').textContent }).toEqual({
       missing: 'This page is not copied yet. Sync again.',
       gone: true,
+      isFocusKept: true,
       pagesOnceGone: ['Spec'],
       text: 'Spec\nThe goal.\n',
     });
+  });
+
+  it('give the focus to the title when the page that the user reads with the keyboard goes', async () => {
+    const { copy, devaim } = await openPages();
+    await click(findPage('Limit'));
+    findReader('Limit').focus();
+    copy.root = { ...ROOT, children: [] };
+
+    devaim.emit('confluenceImagesChanged', { projectId: PROJECT.id });
+    await settle();
+
+    expect({ gone: screen.queryByText(PAGE_GONE) !== null, focused: document.activeElement?.textContent }).toEqual({
+      gone: true,
+      focused: 'Confluence pages',
+    });
+  });
+
+  it('leave the focus where it is when the agent writes again the page that the user reads', async () => {
+    const { writeAsAgent } = await openPages({ copies: { '102': '# Limit\n\n[Legal](https://example.com/legal)\n' } });
+    await click(findPage('Limit'));
+    screen.getByRole('link', { name: 'Legal' }).focus();
+
+    await writeAsAgent('102', AGENT_LIMIT);
+
+    expect(document.activeElement?.textContent).not.toBe('Confluence pages');
   });
 
   it('load the images again as the tab shows, as a file can hold another one', async () => {
@@ -678,6 +741,22 @@ describe('a push and a discard', () => {
     });
   });
 
+  it('take a page that left Confluence out of the list once its changes are discarded, and give the focus to the title', async () => {
+    const root = { ...ROOT, children: [generatePageNode({ id: '102', title: 'Limit', hasLeft: true })] };
+    const { copy, devaim } = await openPages({ root, copies: { '102': AGENT_LIMIT } });
+    await click(findPage('Limit'));
+    copy.root = { ...ROOT, children: [] };
+
+    await click(findButton('Discard local changes'));
+
+    expect({
+      calls: devaim.discardConfluenceChanges.mock.calls,
+      pages: describePages(),
+      gone: screen.queryByText(PAGE_GONE) !== null,
+      focused: document.activeElement?.textContent,
+    }).toEqual({ calls: [[PROJECT.id, '102']], pages: ['Spec'], gone: true, focused: 'Confluence pages' });
+  });
+
   it('change nothing when the user cancels, and leave the focus on the button', async () => {
     const cancelled = () => Promise.resolve(null);
     const { devaim, writeAsAgent } = await openPages({
@@ -774,11 +853,14 @@ describe('the editor of a Confluence page', () => {
   it('stays with its text when the page leaves Confluence, says so, and goes with the next page', async () => {
     const { copy, host } = await openPages();
     await typeDraft('Limit');
+    const atFirst = { warnings: readWarnings(), statuses: screen.getAllByRole('status').length };
     copy.root = { ...ROOT, children: [] };
 
     await click(findButton('Sync now'));
     const onceGone = {
       alerts: readAlerts(),
+      warnings: readWarnings(),
+      statuses: screen.getAllByRole('status').length,
       text: screen.getByRole('textbox', { name: 'Limit' }).textContent,
       pages: describePages(),
       actions: listActions(),
@@ -786,9 +868,15 @@ describe('the editor of a Confluence page', () => {
     };
     await click(findPage('Spec'));
 
-    expect({ onceGone, alerts: readAlerts(), text: findReader('Spec').textContent }).toEqual({
+    expect({ atFirst, onceGone, alerts: readAlerts(), text: findReader('Spec').textContent }).toEqual({
+      // The region is there before its message, so a screen reader says it.
+      atFirst: { warnings: [], statuses: onceGone.statuses },
       onceGone: {
-        alerts: ['This page is no longer under the linked Confluence page. Copy your text: the next sync deletes this page.'],
+        statuses: onceGone.statuses,
+        alerts: [],
+        warnings: [
+          'devaim no longer finds this page under the linked Confluence page. If you change it here, the next sync lists it again.',
+        ],
         text: 'DraftLimitTo define.',
         pages: ['Spec'],
         actions: [],
@@ -796,6 +884,20 @@ describe('the editor of a Confluence page', () => {
       },
       alerts: [],
       text: 'Spec\nThe goal.\n',
+    });
+  });
+
+  it('keeps the focus in the text when the page leaves Confluence', async () => {
+    const { copy, devaim } = await openPages();
+    await typeDraft('Limit');
+    copy.root = { ...ROOT, children: [] };
+
+    devaim.emit('confluenceImagesChanged', { projectId: PROJECT.id });
+    await settle();
+
+    expect({ warnings: readWarnings().length, focused: document.activeElement }).toEqual({
+      warnings: 1,
+      focused: screen.getByRole('textbox', { name: 'Limit' }),
     });
   });
 
