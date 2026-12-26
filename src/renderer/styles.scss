@@ -203,6 +203,11 @@
   color: var(--text-muted);
 }
 
+// The links take their clicks, and the branch can be selected, in the header that drags the window.
+.workspace-meta > * {
+  -webkit-app-region: no-drag;
+}
+
 .type-chip {
   flex: none;
   padding: 2px 8px;

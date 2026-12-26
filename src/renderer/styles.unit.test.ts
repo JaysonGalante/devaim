@@ -222,6 +222,21 @@ describe('the stylesheets of the window', () => {
     ]);
   });
 
+  it('drag the window by its headers only, never by what the user clicks in or over them', () => {
+    expect(listRules(({ property }) => property === '-webkit-app-region')).toEqual([
+      '.dialog { -webkit-app-region: no-drag }',
+      '.icon-button { -webkit-app-region: no-drag }',
+      '.sidebar-actions { -webkit-app-region: no-drag }',
+      '.sidebar-header { -webkit-app-region: drag }',
+      '.welcome .button { -webkit-app-region: no-drag }',
+      '.welcome { -webkit-app-region: drag }',
+      '.workspace-actions { -webkit-app-region: no-drag }',
+      '.workspace-header { -webkit-app-region: drag }',
+      '.workspace-meta > * { -webkit-app-region: no-drag }',
+      ':root:has(.menu, .popover) :is(.sidebar-header, .workspace-header, .welcome) { -webkit-app-region: no-drag }',
+    ]);
+  });
+
   it('use only the custom properties that a stylesheet or the window code sets', () => {
     const known = new Set([...DECLARATIONS.map(({ property }) => property), ...listInlineCustomProperties()]);
 
