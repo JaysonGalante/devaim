@@ -47,7 +47,7 @@ The name comes from the [islands architecture](https://jasonformat.com/islands-a
 ## What the old window loads
 
 - The old window takes the screen from the `index.ts` at the root of its context, such as `HelpView` from `help/index.ts`, whatever file it goes through: no file it loads, near or far, is a `.vue` file, another file of a context, such as a barrel of its `ui/` folder, or the `index.ts` of `shared/ui`, `shared/widgets` or `shared/i18n`, whose components are not screens. An `import type` loads nothing, so it counts for none of this.
-- The old shell takes `SettingsView` from `app/index.ts` the same way. No context imports `app/`: lint and the architecture test refuse it, as `app/` imports the contexts.
+- The old shell takes `SettingsView` and `AppSidebar` from `app/index.ts` the same way. No context imports `app/`: lint and the architecture test refuse it, as `app/` imports the contexts.
 - A file that the screens not moved yet share with the Vue code, such as the setup of a widget in `shared/widgets/`, loads no `.vue` file until those screens move: the old window would load it with them.
 
 ## One Vue app
@@ -57,7 +57,7 @@ The name comes from the [islands architecture](https://jasonformat.com/islands-a
 ## The host and the next tick
 
 - An island draws on the next tick of Vue: the old window does not reach into it right after mounting it.
-- The host is an element of the old window. For a panel, it is a `div` with no style, as `BaseSectionedLayout` puts each section in a `div`. For a view, or the bell of the notifications in the sidebar, it is a `div` that the layout skips (`display: contents`). The screen keeps the markup of the old one inside it, so the styles of the old window still apply.
+- The host is an element of the old window. For a panel, it is a `div` with no style, as `BaseSectionedLayout` puts each section in a `div`. For a view, or the sidebar, it is a `div` that the layout skips (`display: contents`). The screen keeps the markup of the old one inside it, so the styles of the old window still apply.
 
 ## The tabs of a project
 
@@ -117,6 +117,16 @@ The Mockups tab shows the frames of one Figma link of the project, one by one (`
 - The links are read each time the tab shows, and follow the files of the project from then on. The file and the mockup on screen stay while the project and the file have them.
 - Figma limits how many reads an account can make, to 20 a month for some. So the mockups of a link are read once, whether that works or not. They are read again on **Refresh**, or when the Figma account changes.
 - When the user opens the tab, the focus goes to the mockup, so that the arrow keys show the next one.
+
+## The sidebar
+
+The sidebar lists the projects in their folders (`projects/ui/sidebar/`):
+
+- It follows the cache, so a project or a folder shows as soon as it is saved, wherever the change comes from.
+- Each row stays in the page while its data changes. So the keyboard focus, an open menu and a drag go on.
+- A row that moves to another folder is drawn again there. Its buttons have a `data-focus-key`, by which `BaseDialog` gives them the focus back.
+- The rows are nested as deep as the folders. One event, `action`, carries what the user asks for from level to level.
+- The folded folders are in a Pinia store, `useCollapsedFolders()`, which keeps them on this computer. `useRevealFolder()` unfolds a folder and those around it.
 
 ## Hidden islands and fresh data
 
@@ -179,14 +189,16 @@ Other rules of the reads on show:
   - the model picker of the workspace
 - The event goes when those screens move to Vue. A Vue screen follows the models with `useModelList()`.
 - `open` is another one. `NotificationCenterView` emits it when the user clicks a notification, in its list or in the notifications of the system. The shell then shows what the notification is about: a project, the scheduled tasks or a section of Settings. The router does it once the shell moves.
+- `AppSidebar` asks the old shell for four things. `select` shows a project or a view, and `createProject` opens the dialog of a new project. `projectsDeleted` closes the projects that a deleted folder took with it. `openNotification` is the `open` of the bell.
 - An event between two Vue screens stays in Vue. Settings → Model providers emits `openAccounts` for its link, and `SettingsView` shows Accounts.
 
 ## Screens of the shell
 
-- A screen of the shell moved before the shell goes in the context of its data, and the old window takes it from the `index.ts` of that context: the notification center in `notifications/`, the project sidebar in `projects/`, and the help in a `help/` context, which, like `desktop/`, has no counterpart in the main process. The scheduled tasks are in `scheduling/`.
+- A screen of the shell moved before the shell goes in the context of its data, and the old window takes it from the `index.ts` of that context: the notification center in `notifications/`, the project list in `projects/`, and the help in a `help/` context, which, like `desktop/`, has no counterpart in the main process. The scheduled tasks are in `scheduling/`.
+- The sidebar is `AppSidebar` in `app/`. It puts the bell and the links to the views around the projects (`ProjectSidebarView` in `projects/`), through slots.
 - The Settings view goes in `app/`, as it shows the screens of six contexts. Five of them import `settings/`, so `settings/` cannot import their screens without a cycle.
 - The shell holds the section that Settings shows, and the page that Help shows. It gives each to its view with `v-model:section`. The router holds them once the shell moves.
-- Once the shell moves, `app/` holds only `App.vue`, the layout, the Settings view and the routes.
+- Once the shell moves, `app/` holds only `App.vue`, the layout, the sidebar, the Settings view and the routes.
 
 ## When the shell moves
 
