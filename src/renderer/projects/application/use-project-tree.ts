@@ -18,6 +18,7 @@ export interface ProjectTree {
 export function useProjectTree(): ProjectTree {
   const gateway = inject(PROJECT_GATEWAY);
   if (!gateway) throw new Error('The projects gateway is not provided: createRendererApp() provides it.');
+  // The reads start together, and none waits for another: useQuery() gives refs at once, not a promise to await.
   const { data: projects } = useQuery(projectsQuery(gateway));
   const { data: folders } = useQuery(foldersQuery(gateway));
   const items = computed(() => ({ projects: projects.value ?? [], folders: folders.value ?? [] }));
