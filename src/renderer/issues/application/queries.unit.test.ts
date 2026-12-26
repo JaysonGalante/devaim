@@ -1,17 +1,9 @@
 import { QueryClient, skipToken } from '@tanstack/vue-query';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import type { InvokeApi, IssuePreview } from '#shared/contract';
 import { createFakeDevaim } from '#test-support/fake-devaim.ts';
 import { generateIssue } from '#test-support/generators/issue.ts';
-import {
-  type IssueData,
-  assignedIssuesQuery,
-  branchSuggestionsQuery,
-  readAssignedIssues,
-  readBranchSuggestions,
-  readIssuePreview,
-  readTitlePreview,
-} from './queries.ts';
+import { type IssueData, assignedIssuesQuery, branchSuggestionsQuery, readIssuePreview, readTitlePreview } from './queries.ts';
 
 function generatePreview(reference: string): IssuePreview {
   const issue = generateIssue({ key: reference });
@@ -101,38 +93,4 @@ describe('the issue that the user names', () => {
     expect(devaim[method].mock.calls).toEqual([args]);
     expect(queryClient.getQueryData(branchSuggestionsQuery(devaim, preview.issue, suggestedFor).queryKey)).toBe(preview.branchSuggestions);
   });
-});
-
-describe('the reads of the old window', () => {
-  it.each([
-    {
-      read: 'readBranchSuggestions',
-      method: 'suggestBranches',
-      run: (data: IssueData) => readBranchSuggestions(data, issue, 'repository-2'),
-      key: (devaim: InvokeApi) => branchSuggestionsQuery(devaim, issue, 'repository-2').queryKey,
-      args: [issue, 'repository-2'],
-    },
-    {
-      read: 'readAssignedIssues',
-      method: 'fetchAssignedIssues',
-      run: (data: IssueData) => readAssignedIssues(data),
-      key: (devaim: InvokeApi) => assignedIssuesQuery(devaim).queryKey,
-      args: [],
-    },
-  ] as const)(
-    '$read reaches $method for each call, even while an earlier one is still running, and writes what it reads',
-    async ({ method, run, key, args }) => {
-      const answer = vi.fn().mockResolvedValueOnce({ answer: 'first' }).mockResolvedValueOnce({ answer: 'second' });
-      const devaim = createFakeDevaim({ [method]: answer });
-      const queryClient = new QueryClient();
-      const data: IssueData = { queryClient, issues: devaim };
-
-      const read = await Promise.all([run(data), run(data)]);
-
-      expect(read).toEqual([{ answer: 'first' }, { answer: 'second' }]);
-      expect(answer).toHaveBeenCalledTimes(2);
-      expect(answer).toHaveBeenLastCalledWith(...args);
-      expect(queryClient.getQueryData(key(devaim))).toEqual({ answer: 'second' });
-    },
-  );
 });

@@ -1,17 +1,15 @@
 import logoUrl from '#renderer/assets/logo.svg';
 import { HelpView } from '#renderer/help/index.ts';
-import { openNewProjectDialog } from '#renderer/projects/new-project-dialog.ts';
 import { type ProjectWorkspace, createProjectWorkspace } from '#renderer/projects/project-workspace.ts';
 import * as projectData from '#renderer/projects/index.ts';
 import { ScheduledTasksView } from '#renderer/scheduling/index.ts';
-import { settingsQuery } from '#renderer/settings/index.ts';
 import { buildButton, h } from '#renderer/shared/dom.ts';
 import { createIslandView } from '#renderer/shared/island-view.ts';
 import { readStoredValue, storeValue } from '#renderer/shared/local-preferences.ts';
 import { fetchModels } from '#renderer/shared/model-catalog.ts';
 import { mountIsland, windowData } from '#renderer/shared/window-data.ts';
-import { MoveProjectView } from '#renderer/workspaces/index.ts';
-import type { MoveProjectResult, NotificationTarget, Project, ProjectFolder, Settings } from '#shared/contract';
+import { MoveProjectView, NewProjectView } from '#renderer/workspaces/index.ts';
+import type { MoveProjectResult, NotificationTarget, Project } from '#shared/contract';
 import { joinTexts, text } from '#shared/i18n/text.ts';
 import { AppSidebar, SettingsView } from './index.ts';
 import type { IslandProps, ViewShow } from './islands.ts';
@@ -24,8 +22,6 @@ export async function startApp(root: HTMLElement): Promise<void> {
   const { queryClient } = data;
   const { projectTypes } = await projectData.loadApp(data);
   const getProjects = (): Project[] => queryClient.getQueryData(projectData.projectsQuery(data.projects).queryKey) ?? [];
-  const getFolders = (): ProjectFolder[] => queryClient.getQueryData(projectData.foldersQuery(data.projects).queryKey) ?? [];
-  const getSettings = (): Settings => queryClient.getQueryData(settingsQuery(data.settings).queryKey)!;
   const workspaces = new Map<string, ProjectWorkspace>();
   const views = {
     tasks: createIslandView(ScheduledTasksView, { props: ({ lastShow }) => ({ lastShow }) }),
@@ -54,8 +50,6 @@ export async function startApp(root: HTMLElement): Promise<void> {
     Object.values(views).map((view) => view.element),
   );
   let selection: Selection = null;
-  // The folder of the project created last, which the sidebar unfolds.
-  let revealed: { folderId: string | null } | null = null;
   const sidebarHost = h('div', { class: 'island-view' });
   const sidebar = mountIsland(sidebarHost, AppSidebar, describeSidebar());
 
@@ -93,7 +87,6 @@ export async function startApp(root: HTMLElement): Promise<void> {
   function describeSidebar(): IslandProps<typeof AppSidebar> {
     return {
       selection,
-      revealed,
       onSelect: select,
       onCreateProject: createNewProject,
       onProjectsDeleted: closeDeletedProjects,
@@ -120,19 +113,15 @@ export async function startApp(root: HTMLElement): Promise<void> {
     if (!projectData.wasProjectDeleted(queryClient, project.id)) workspaces.get(project.id)?.update(project);
   }
 
-  async function createNewProject(folderId: string | null): Promise<void> {
-    const project = await openNewProjectDialog({
-      projectTypes,
-      settings: getSettings(),
-      folders: getFolders(),
+  function createNewProject(folderId: string | null): void {
+    const dialog = mountIsland(h('div'), NewProjectView, {
       folderId,
-      onOpenRepositories: () => {
-        select('settings', 'repository', { isNavigationFocused: true });
+      onClosed: (next) => {
+        dialog.unmount();
+        if (next?.kind === 'project') select(next.projectId);
+        else if (next?.kind === 'settings') select('settings', next.sectionId, { isNavigationFocused: true });
       },
     });
-    if (!project) return;
-    revealed = { folderId: project.folderId };
-    select(project.id);
   }
 
   function askToMoveProject(projectId: string): void {
@@ -173,7 +162,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
 }
 
 // Settings tells that the models may have changed: the screens of the old window that list them apart from the cache,
-// the model pickers of the new-project dialog and the workspace, list them again, until they move to Vue.
+// the model picker of the workspace, list them again, until they move to Vue.
 function listModelsAgain(): void {
   fetchModels({ refresh: true }).catch(() => {});
 }

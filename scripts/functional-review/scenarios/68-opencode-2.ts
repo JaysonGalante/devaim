@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Locator, Page } from 'playwright';
 import { type DevaimSession, answerNextConfirmation } from '#e2e-support/launch-devaim.ts';
-import { createProjectFromAssignedIssue, findSidebarProject, startNewProject } from '#e2e-support/project-steps.ts';
+import { chooseProjectType, confirmNewProject, findSidebarProject, openNewProjectModels } from '#e2e-support/project-steps.ts';
 import { openSettingsSection } from '#e2e-support/settings-steps.ts';
 import type { Project } from '#shared/contract';
 import { createUnmanagedTemporaryDirectory } from '#test-support/temporary.ts';
@@ -70,13 +70,12 @@ export const scenario: ReviewScenario = {
   cases: [
     {
       name: 'The model list shows the names and efforts that OpenCode 2 gives',
-      steps: 'Click **New project**, then open the **Model** list and pick **Claude Opus 5.5**.',
+      steps: 'Click **New project** and pick the issue #103. Open the pill of the agent, then read its **Model** and **Effort** lists.',
       expected: 'The models are grouped by provider with their names. The **Effort** list offers **High** and **Max**.',
       isIssueTest: true,
       async run({ devaim, capture }) {
-        await startNewProject(devaim);
-        const dialog = devaim.page.locator('dialog');
-        const modelSelect = dialog.getByRole('combobox', { name: 'Model' });
+        const modelSelect = await openNewProjectModels(devaim, FEATURE_ISSUE_TITLE);
+        const dialog = devaim.page.getByRole('dialog');
         await modelSelect.locator('option', { hasText: 'Claude Opus 5.5' }).waitFor({ state: 'attached' });
         const groups = await modelSelect
           .locator('optgroup')
@@ -89,12 +88,13 @@ export const scenario: ReviewScenario = {
     },
     {
       name: 'The agent starts on a private OpenCode 2 server, with its model and the events plugin in the config',
-      steps: 'Create a feature project from the issue #103, then read the **Agent** tab.',
+      steps: 'Choose **Feature implementation**, create the project, then read the **Agent** tab.',
       expected:
         'The agent runs on a private server and opens a new session with the first prompt. The build agent gets `anthropic/claude-opus-5-5#high`, and the plugin `devaim-agent-events` loads.',
       isIssueTest: true,
       async run({ devaim, capture }) {
-        await createProjectFromAssignedIssue(devaim, { issueTitle: FEATURE_ISSUE_TITLE, typeLabel: 'domain.projectTypes.feature.label' });
+        await chooseProjectType(devaim, { workTitle: FEATURE_ISSUE_TITLE, typeLabel: 'domain.projectTypes.feature.label' });
+        await confirmNewProject(devaim);
         const agent = devaim.page.locator('.agent-tab .xterm');
         await expectTerminalLines(agent, [
           'Runs on a private server (--standalone)',

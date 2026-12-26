@@ -8,7 +8,7 @@ import type { FakeOllamaModel } from '#test-support/fake-services.ts';
 import { readAccessibleDescription } from './support/accessibility-tree.ts';
 import { type DevaimSession, answerNextConfirmation, launchDevaim, listShownConfirmations } from './support/launch-devaim.ts';
 import { countMainProcessCalls } from './support/main-process-calls.ts';
-import { createProjectFromAssignedIssue, findSidebarProject, startNewProject } from './support/project-steps.ts';
+import { chooseProjectType, confirmNewProject, findSidebarProject, openNewProjectModels } from './support/project-steps.ts';
 import { openSettingsSection, showSettingsSection } from './support/settings-steps.ts';
 import { waitUntil } from './support/wait-until.ts';
 
@@ -79,11 +79,9 @@ describe('local models', () => {
     await row.getByRole('button', { name: 'Delete', exact: true }).click();
     await row.waitFor({ state: 'detached' });
 
-    await startNewProject(devaim);
-    const dialog = devaim.page.getByRole('dialog');
-    const modelSelect = dialog.getByRole('combobox', { name: 'Model' });
+    const modelSelect = await openNewProjectModels(devaim, 'Bulk archive of board cards');
     await modelSelect.locator('optgroup[label="Claude subscription"] option', { hasText: 'Opus 5.5' }).waitFor({ state: 'attached' });
-    const effortSelect = dialog.getByRole('combobox', { name: 'Effort' });
+    const effortSelect = devaim.page.getByRole('dialog').getByRole('combobox', { name: 'Effort' });
     await effortSelect.locator('option', { hasText: 'High' }).waitFor({ state: 'attached' });
 
     assert.deepEqual(
@@ -100,10 +98,8 @@ describe('local models', () => {
     );
 
     await effortSelect.selectOption('high');
-    await createProjectFromAssignedIssue(devaim, {
-      issueTitle: 'Bulk archive of board cards',
-      typeLabel: 'domain.projectTypes.feature.label',
-    });
+    await chooseProjectType(devaim, { workTitle: 'Bulk archive of board cards', typeLabel: 'domain.projectTypes.feature.label' });
+    await confirmNewProject(devaim);
 
     const agent = devaim.page.getByRole('tabpanel', { name: 'Agent' });
     await agent.getByText('Model: claude-agent/opus#high', { exact: true }).waitFor();
@@ -399,8 +395,7 @@ function findInstalledModel(devaim: DevaimSession, name: string) {
 
 // The models the model picker of a new project offers, once it offers the given one.
 async function listNewProjectModels(devaim: DevaimSession, expected: string): Promise<string[]> {
-  await startNewProject(devaim);
-  const modelSelect = devaim.page.getByRole('dialog').getByRole('combobox', { name: devaim.t('shared.modelPicker.model'), exact: true });
+  const modelSelect = await openNewProjectModels(devaim);
   await modelSelect.locator('option', { hasText: expected }).waitFor({ state: 'attached' });
   return modelSelect.locator('option').allTextContents();
 }

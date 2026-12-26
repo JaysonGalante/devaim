@@ -4,7 +4,7 @@ import { generateProject } from '#test-support/generators/project.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
 import { readAccessibleDescription } from './support/accessibility-tree.ts';
 import { type DevaimSession, launchDevaim } from './support/launch-devaim.ts';
-import { findSidebarProject, startNewProject } from './support/project-steps.ts';
+import { findSidebarProject, openNewProjectModels } from './support/project-steps.ts';
 import { openSettingsSection } from './support/settings-steps.ts';
 
 const OPUS = { id: 'anthropic/claude-opus-5-5', name: 'Claude Opus 5.5' };
@@ -45,7 +45,7 @@ describe('model provider switches', () => {
 
     await devaim.page.waitForFunction((element) => (element as HTMLInputElement | null)?.checked, await freeModels.elementHandle());
     assert.deepEqual(
-      { modelsWhileOff, modelsWhileOn: await listNewProjectModels(devaim) },
+      { modelsWhileOff, modelsWhileOn: await listNewProjectModels(devaim, 'Big Pickle') },
       {
         modelsWhileOff: ['OpenCode default', OPUS.name, 'GPT-5'],
         modelsWhileOn: ['OpenCode default', OPUS.name, 'GPT-5', 'Big Pickle'],
@@ -81,9 +81,9 @@ function findProviderCard({ page }: DevaimSession, label: string) {
   return page.getByRole('article').filter({ has: page.getByRole('heading', { name: label, exact: true }) });
 }
 
-async function listNewProjectModels(devaim: DevaimSession): Promise<string[]> {
-  await startNewProject(devaim);
-  const modelSelect = devaim.page.getByRole('dialog').getByRole('combobox', { name: 'Model' });
-  await modelSelect.locator('option', { hasText: 'GPT-5' }).waitFor({ state: 'attached' });
+// The list first shows the models that the window knows, then those that OpenCode gives now.
+async function listNewProjectModels(devaim: DevaimSession, awaitedModel = 'GPT-5'): Promise<string[]> {
+  const modelSelect = await openNewProjectModels(devaim);
+  await modelSelect.locator('option', { hasText: awaitedModel }).waitFor({ state: 'attached' });
   return modelSelect.locator('option').allTextContents();
 }

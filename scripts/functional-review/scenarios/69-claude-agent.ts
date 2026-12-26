@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Locator, Page } from 'playwright';
 import { type DevaimSession, answerNextConfirmation } from '#e2e-support/launch-devaim.ts';
-import { createProjectFromAssignedIssue, startNewProject } from '#e2e-support/project-steps.ts';
+import { chooseProjectType, confirmNewProject, openNewProjectModels } from '#e2e-support/project-steps.ts';
 import { openSettingsSection } from '#e2e-support/settings-steps.ts';
 import { createUnmanagedTemporaryDirectory } from '#test-support/temporary.ts';
 import type { ReviewScenario } from '../review-kit.ts';
@@ -122,14 +122,13 @@ export const scenario: ReviewScenario = {
     },
     {
       name: 'The model pickers group the Claude models under Claude subscription, with their efforts',
-      steps: 'Click **New project**, then open the **Model** list and pick **Opus 5.5**.',
+      steps: 'Click **New project** and pick the issue #103. Open the pill of the agent, then pick **Opus 5.5** in **Model**.',
       expected:
         'The list has a **Claude subscription** group with Haiku 5.5, Opus 5.5 and Sonnet 5.5. The **Effort** list offers Low, Medium, High, Xhigh and Max.',
       isIssueTest: true,
       async run({ devaim, capture }) {
-        await startNewProject(devaim);
-        const dialog = devaim.page.locator('dialog');
-        const modelSelect = dialog.getByRole('combobox', { name: 'Model' });
+        const modelSelect = await openNewProjectModels(devaim, FEATURE_ISSUE_TITLE);
+        const dialog = devaim.page.getByRole('dialog');
         const group = modelSelect.locator('optgroup[label="Claude subscription"]');
         await group.locator('option', { hasText: 'Opus 5.5' }).waitFor({ state: 'attached' });
         const models = await group.locator('option').allTextContents();
@@ -142,13 +141,14 @@ export const scenario: ReviewScenario = {
     },
     {
       name: 'The agent runs on the Claude model, with the path of claude',
-      steps: 'Choose the **High** effort, create a feature project from the issue #103, then read the **Agent** tab.',
+      steps: 'Choose the **High** effort and **Feature implementation**, create the project, then read the **Agent** tab.',
       expected:
         'The agent gets `claude-agent/opus#high`, and OpenCode gets `~/.local/bin/claude` in `OPENCODE_CLAUDE_PATH`, although `~/.local/bin` is not on the PATH of the app.',
       isIssueTest: true,
       async run({ devaim, capture }) {
-        await devaim.page.locator('dialog').getByRole('combobox', { name: 'Effort' }).selectOption('high');
-        await createProjectFromAssignedIssue(devaim, { issueTitle: FEATURE_ISSUE_TITLE, typeLabel: 'domain.projectTypes.feature.label' });
+        await devaim.page.getByRole('dialog').getByRole('combobox', { name: 'Effort' }).selectOption('high');
+        await chooseProjectType(devaim, { workTitle: FEATURE_ISSUE_TITLE, typeLabel: 'domain.projectTypes.feature.label' });
+        await confirmNewProject(devaim);
         const agent = devaim.page.locator('.agent-tab .xterm');
         await expectTerminalLines(agent, [MODEL_LINE, CLAUDE_PATH_LINE]);
         await capture('6-agent', agent);
