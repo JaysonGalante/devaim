@@ -1,0 +1,710 @@
+import { userEvent } from '@testing-library/user-event';
+import { screen, within } from '@testing-library/vue';
+import type { Terminal } from '@xterm/xterm';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { nextTick } from 'vue';
+import { modelsQuery } from '#renderer/agents/index.ts';
+import { foldersQuery, projectTypesQuery, projectsQuery } from '#renderer/projects/index.ts';
+import { settingsQuery } from '#renderer/settings/index.ts';
+import type { InvokeApi, MoveProjectResult, Project, ProjectChanges } from '#shared/contract';
+import type { Language } from '#shared/i18n/languages.ts';
+import { text } from '#shared/i18n/text.ts';
+import { answerWhenTold } from '#test-support/answers.ts';
+import { createFakeDevaim } from '#test-support/fake-devaim.ts';
+import { generateConnector } from '#test-support/generators/connectors.ts';
+import { generateModelInfo, generateModelList } from '#test-support/generators/model-list.ts';
+import { generateProject, generateProjectTypeLabels } from '#test-support/generators/project.ts';
+import { generateReview } from '#test-support/generators/review.ts';
+import { generateSettings } from '#test-support/generators/settings.ts';
+import { listAxeViolations } from '#test-support/render-component.ts';
+import { createScreenApp } from '#test-support/screen-app.ts';
+import { ProjectWorkspaceView } from '../../index.ts';
+
+// happy-dom measures no character: every terminal fits 120 × 40, unless a test changes it.
+const fitSize = vi.hoisted(() => ({ cols: 120, rows: 40 }));
+vi.mock('@xterm/addon-fit', () => ({
+  FitAddon: class {
+    terminal: Terminal | null = null;
+    activate(terminal: Terminal): void {
+      this.terminal = terminal;
+    }
+    fit(): void {
+      this.terminal?.resize(fitSize.cols, fitSize.rows);
+    }
+    dispose(): void {}
+  },
+}));
+
+const TITLE = 'CSV import ignores the row limit';
+const RESTART_HINT = 'The agent settings changed. Restart the agent to apply them: the conversation continues.';
+const SETUP_FAILED = 'The setup failed. Read the Setup tab, then retry.';
+const MODELS = generateModelList({
+  models: [
+    generateModelInfo({ id: 'openai/gpt-5', name: 'GPT-5', providerId: 'openai', variants: ['high'] }),
+    generateModelInfo({ id: 'openai/gpt-5-mini', name: 'GPT-5 mini', providerId: 'openai', variants: [] }),
+  ],
+});
+type Terminals = 'Agent' | 'Shell' | 'Setup';
+
+let resizeCallbacks: Array<() => void> = [];
+
+beforeEach(() => {
+  fitSize.cols = 120;
+  resizeCallbacks = [];
+  // happy-dom never reports a change of size: the tests report it, as the browser would.
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(callback: () => void) {
+        resizeCallbacks.push(callback);
+      }
+      observe(): void {}
+      unobserve(): void {}
+      disconnect(): void {}
+    },
+  );
+  // happy-dom does not hide [hidden] elements, as browsers do.
+  const style = document.createElement('style');
+  style.textContent = '[hidden] { display: none; }';
+  document.head.append(style);
+  // A terminal has a size once its tab shows.
+  const readSize = (size: number) =>
+    function read(this: HTMLElement): number {
+      return this.closest('[hidden]') ? 0 : size;
+    };
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(readSize(800));
+  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(readSize(400));
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  localStorage.clear();
+  document.head.replaceChildren();
+});
+
+// The workspace of a project on a main process that saves what it is asked and starts every program.
+async function openWorkspace({
+  changes = {},
+  calls = {},
+  language = 'en',
+  isShown = true,
+}: { changes?: Partial<Project>; calls?: Partial<InvokeApi>; language?: Language; isShown?: boolean } = {}) {
+  const { issue } = generateProject();
+  let project = generateProject({
+    issue: { ...issue, source: 'github', number: 101, title: TITLE },
+    branch: 'dev-101-row-limit',
+    ...changes,
+  });
+  let launchId = 0;
+  const devaim = createFakeDevaim({
+    startTerminal: ({ projectId, kind }) =>
+      Promise.resolve({ sessionId: `${projectId ?? ''}:${kind}`, launchId: (launchId += 1), replay: '' }),
+    stopTerminal: () => Promise.resolve(),
+    writeTerminal: () => undefined,
+    resizeTerminal: () => undefined,
+    readDevaimFile: () => Promise.resolve('# The issue'),
+    fetchChanges: () => new Promise(() => undefined),
+    listReviews: () => Promise.resolve([generateReview()]),
+    listConnectors: () => Promise.resolve([generateConnector({ name: 'GitHub CLI' })]),
+    listModels: () => Promise.resolve(MODELS),
+    updateProject: (_projectId: string, next: ProjectChanges) => {
+      project = { ...project, ...(next as Partial<Project>) };
+      return Promise.resolve(project);
+    },
+    openExternal: () => Promise.resolve(),
+    revealProject: () => Promise.resolve(),
+    ...calls,
+  });
+  const app = createScreenApp({ devaim, language });
+  const { queryClient } = app.data;
+  const projectsKey = projectsQuery(devaim).queryKey;
+  queryClient.setQueryData(projectsKey, [project]);
+  queryClient.setQueryData(foldersQuery(devaim).queryKey, []);
+  queryClient.setQueryData(projectTypesQuery(devaim).queryKey, generateProjectTypeLabels());
+  queryClient.setQueryData(settingsQuery(devaim).queryKey, generateSettings());
+  queryClient.setQueryData(modelsQuery(devaim).queryKey, MODELS);
+  const onDeleted = vi.fn();
+  let props = { projectId: project.id, isShown, lastShow: {}, onDeleted };
+  const { host, island } = await app.mountScreen(ProjectWorkspaceView, props);
+  await settle();
+  const update = async (next: Partial<typeof props>) => {
+    props = { ...props, ...next };
+    island.update(props);
+    await settle();
+  };
+  return {
+    host,
+    devaim,
+    onDeleted,
+    project,
+    show: () => update({ isShown: true, lastShow: {} }),
+    hide: () => update({ isShown: false }),
+    // An event of the main process, such as once the setup ends.
+    change: async (next: Partial<Project>) => {
+      project = { ...project, ...next };
+      devaim.emit('projectUpdated', project);
+      await settle();
+    },
+    end: async (kind: string, exitCode: number, launch = launchId) => {
+      devaim.emit('terminalExit', { sessionId: `${project.id}:${kind}`, launchId: launch, exitCode });
+      await settle();
+    },
+    removeFromList: async () => {
+      queryClient.setQueryData(projectsKey, []);
+      await settle();
+    },
+    listStarts: () => devaim.startTerminal.mock.calls.map(([{ kind }]) => kind),
+    // Another project of the same window, on the same data.
+    openAnother: async () => {
+      const { host: otherHost } = await app.mountScreen(ProjectWorkspaceView, props);
+      await settle();
+      return otherHost;
+    },
+  };
+}
+
+// Lets what was answered reach the screen.
+async function settle(): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  await nextTick();
+}
+
+const findTerminalInput = (name: Terminals) =>
+  within(screen.getByRole('tabpanel', { name })).getByRole('textbox', { name: 'Terminal input' });
+const findTitle = () => screen.getByRole('heading', { level: 1, name: TITLE });
+const readSelected = (tabs: 'Documents' | 'Terminals') =>
+  within(screen.getByRole('tablist', { name: tabs })).getByRole('tab', { selected: true }).textContent;
+const listAlerts = () =>
+  screen
+    .queryAllByRole('alert')
+    .map((alert) => alert.textContent)
+    .filter(Boolean);
+
+describe('ProjectWorkspaceView', () => {
+  describe('header', () => {
+    it('names the project, and says what it is about, in the language of the window', async () => {
+      await openWorkspace({ changes: { type: 'bug' }, language: 'fr' });
+
+      const workspace = screen.getByRole('region', { name: TITLE });
+      const header = within(workspace);
+      expect({
+        type: findTitle().previousElementSibling?.textContent,
+        details: header.getByText('dev-101-row-limit').parentElement?.textContent,
+        autoMode: header.getByRole('switch', { name: 'Mode auto' }).closest('label')?.title,
+        documents: header.getByRole('tablist', { name: 'Documents' }).textContent,
+      }).toEqual({
+        type: 'Investigation de bug',
+        details: '#101 ↗dev-101-row-limitOuvrir le dossier',
+        autoMode: expect.stringMatching(/sans demander/) as string,
+        documents: 'Tableau de bordInvestigationTicketModifications',
+      });
+    });
+
+    it('has no link to the issue of a project made from a title', async () => {
+      const { issue } = generateProject();
+      await openWorkspace({ changes: { type: 'free', issue: { ...issue, source: 'none', title: TITLE } } });
+
+      expect({ button: screen.queryByRole('button', { name: /No issue/ }), words: screen.getByText('No issue').tagName }).toEqual({
+        button: null,
+        words: 'SPAN',
+      });
+    });
+
+    it('opens the issue and the folder, and says why when it cannot, each time', async () => {
+      const refuse = vi.fn<InvokeApi['revealProject']>().mockRejectedValue(new Error('The folder is gone'));
+      const { devaim, project } = await openWorkspace({ calls: { revealProject: refuse } });
+
+      await userEvent.click(screen.getByRole('button', { name: '#101 ↗' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Open folder' }));
+      await settle();
+      const [first] = screen.getAllByRole('alert').filter((alert) => alert.textContent);
+      await userEvent.click(screen.getByRole('button', { name: 'Open folder' }));
+      await settle();
+      const [second] = screen.getAllByRole('alert').filter((alert) => alert.textContent);
+
+      // A screen reader says an alert again only when it is drawn afresh.
+      expect({ urls: devaim.openExternal.mock.calls, alerts: listAlerts(), isSaidAgain: first !== second }).toEqual({
+        urls: [[project.issue.url]],
+        alerts: ['The folder is goneDismiss'],
+        isSaidAgain: true,
+      });
+    });
+
+    it('follows the project, such as its new title', async () => {
+      const { change, project } = await openWorkspace();
+
+      await change({ issue: { ...project.issue, title: 'CSV import stops at 100 rows' }, isAutoMode: true, model: 'openai/gpt-5' });
+
+      expect({
+        region: screen.getByRole('region', { name: 'CSV import stops at 100 rows' }).tagName,
+        isAutoMode: screen.getByRole<HTMLInputElement>('switch', { name: 'Auto mode' }).checked,
+        model: screen.getByRole<HTMLSelectElement>('combobox', { name: 'Model' }).value,
+      }).toEqual({ region: 'SECTION', isAutoMode: true, model: 'openai/gpt-5' });
+    });
+
+    it('puts the model and auto mode back when they cannot be saved, and gives the focus to the title once the reason is dismissed', async () => {
+      await openWorkspace({ changes: { model: 'openai/gpt-5-mini' }, calls: { updateProject: () => Promise.reject(new Error('EACCES')) } });
+      const model = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Model' });
+      const autoMode = screen.getByRole<HTMLInputElement>('switch', { name: 'Auto mode' });
+
+      await userEvent.selectOptions(model, 'GPT-5');
+      await userEvent.click(autoMode);
+      await settle();
+      const refused = { model: model.value, isAutoMode: autoMode.checked, alerts: listAlerts() };
+      await userEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+
+      expect({ refused, alerts: listAlerts(), focused: document.activeElement }).toEqual({
+        refused: { model: 'openai/gpt-5-mini', isAutoMode: false, alerts: ['EACCESDismiss'] },
+        alerts: [],
+        focused: findTitle(),
+      });
+    });
+
+    it('keeps the focus on Delete, busy while it runs, and asks once', async () => {
+      const { call: deleteProject, answers } = answerWhenTold<[string], boolean>();
+      const { onDeleted } = await openWorkspace({ calls: { deleteProject } });
+      const remove = screen.getByRole('button', { name: 'Delete' });
+
+      await userEvent.dblClick(remove);
+      const whileAsked = {
+        isBusy: remove.getAttribute('aria-disabled'),
+        isFocused: document.activeElement === remove,
+        questions: answers.length,
+      };
+      answers[0]?.resolve(false);
+      await settle();
+
+      expect({ whileAsked, isBusy: remove.getAttribute('aria-disabled'), deletions: onDeleted.mock.calls.length }).toEqual({
+        whileAsked: { isBusy: 'true', isFocused: true, questions: 1 },
+        isBusy: null,
+        deletions: 0,
+      });
+    });
+  });
+
+  it('tells once the user deleted the project, whose screen is then gone', async () => {
+    const { host, onDeleted } = await openWorkspace({ calls: { deleteProject: () => Promise.resolve(true) } });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    await settle();
+
+    expect({ deletions: onDeleted.mock.calls.length, screen: host.textContent }).toEqual({ deletions: 1, screen: '' });
+  });
+
+  it('is empty once the project went with its folder, which the sidebar tells', async () => {
+    const { host, onDeleted, removeFromList } = await openWorkspace();
+
+    await removeFromList();
+
+    expect({ deletions: onDeleted.mock.calls.length, screen: host.textContent }).toEqual({ deletions: 0, screen: '' });
+  });
+
+  describe('terminals', () => {
+    it('gives the focus to the terminal of the agent as the project shows, each time, and starts it once', async () => {
+      const { show, hide, listStarts } = await openWorkspace();
+      const focused = [document.activeElement === findTerminalInput('Agent')];
+      screen.getByRole('button', { name: 'Move' }).focus();
+
+      // The user clicks the open project in the sidebar, then leaves it and comes back.
+      await show();
+      focused.push(document.activeElement === findTerminalInput('Agent'));
+      await hide();
+      await show();
+      focused.push(document.activeElement === findTerminalInput('Agent'));
+
+      expect({ focused, starts: listStarts() }).toEqual({ focused: [true, true, true], starts: ['agent'] });
+    });
+
+    it('sends what the user types to the program of the terminal, and its end shows under it', async () => {
+      const { devaim, end, project } = await openWorkspace();
+
+      await userEvent.type(findTerminalInput('Agent'), 'y');
+      await end('agent', 2);
+
+      expect({
+        typed: devaim.writeTerminal.mock.calls,
+        ended: within(screen.getByRole('tabpanel', { name: 'Agent' })).getByRole('status').textContent,
+      }).toEqual({ typed: [[`${project.id}:agent`, 'y']], ended: 'The process ended with code 2.' });
+    });
+
+    it('tells the program the new size of its terminal', async () => {
+      const { devaim, project } = await openWorkspace();
+
+      fitSize.cols = 90;
+      for (const report of resizeCallbacks) report();
+
+      expect(devaim.resizeTerminal.mock.calls).toEqual([[`${project.id}:agent`, 90, 40]]);
+    });
+
+    it('starts a program again from the bar under it, which says how it ended in its own tab only', async () => {
+      const { end, listStarts } = await openWorkspace();
+      await userEvent.click(screen.getByRole('tab', { name: 'Shell' }));
+      await settle();
+      const isInShell = document.activeElement === findTerminalInput('Shell');
+      await end('shell', 3);
+      const readStatus = (name: Terminals) => within(screen.getByRole('tabpanel', { name })).getByRole('status').textContent;
+      const shellStatus = readStatus('Shell');
+
+      await userEvent.click(within(screen.getByRole('tabpanel', { name: 'Shell' })).getByRole('button', { name: 'Restart' }));
+      await settle();
+      const focused = document.activeElement === findTerminalInput('Shell');
+      await userEvent.click(screen.getByRole('tab', { name: 'Agent' }));
+
+      expect({ isInShell, shellStatus, focused, agentStatus: readStatus('Agent'), starts: listStarts() }).toEqual({
+        isInShell: true,
+        shellStatus: 'The process ended with code 3.',
+        focused: true,
+        agentStatus: '',
+        starts: ['agent', 'shell', 'shell'],
+      });
+    });
+
+    it('keeps what the agent prints while the user is in the shell, where the setup left them', async () => {
+      const { devaim, change, end, project } = await openWorkspace({ changes: { status: 'setting-up' } });
+      await userEvent.click(screen.getByRole('tab', { name: 'Shell' }));
+      await settle();
+      await end('setup', 0, 1);
+      await change({ status: 'ready' });
+
+      devaim.emit('terminalData', { sessionId: `${project.id}:agent`, launchId: 3, data: 'Reading the brief' });
+      const selected = readSelected('Terminals');
+      await userEvent.click(screen.getByRole('tab', { name: 'Agent' }));
+
+      await vi.waitFor(() => {
+        expect(screen.getByRole('tabpanel', { name: 'Agent' }).textContent).toContain('Reading the brief');
+      });
+      expect(selected).toBe('Shell');
+    });
+
+    it('waits for the setup, which it runs, then starts the agent without taking the focus from a document', async () => {
+      const { change, end, listStarts } = await openWorkspace({ changes: { status: 'setting-up' } });
+      const whileSettingUp = {
+        starts: listStarts(),
+        selected: readSelected('Terminals'),
+        isInSetup: document.activeElement === findTerminalInput('Setup'),
+      };
+      const issueTab = screen.getByRole('tab', { name: 'Issue' });
+      await userEvent.click(issueTab);
+
+      await end('setup', 0);
+      await change({ status: 'ready' });
+
+      expect({ whileSettingUp, starts: listStarts(), selected: readSelected('Terminals'), focused: document.activeElement }).toEqual({
+        whileSettingUp: { starts: ['setup'], selected: 'Setup', isInSetup: true },
+        starts: ['setup', 'agent'],
+        selected: 'Agent',
+        focused: issueTab,
+      });
+    });
+
+    it('says in the tab of the agent that it waits for the setup', async () => {
+      const { change } = await openWorkspace({ changes: { status: 'setting-up' } });
+      await userEvent.click(screen.getByRole('tab', { name: 'Agent' }));
+      const waiting = screen.queryByText('The agent starts when the setup is done.') !== null;
+
+      await change({ status: 'ready' });
+
+      expect({ waiting, isStillWaiting: screen.queryByText('The agent starts when the setup is done.') !== null }).toEqual({
+        waiting: true,
+        isStillWaiting: false,
+      });
+    });
+
+    it('offers to restart the agent once a setting is saved, which gives the focus to its terminal', async () => {
+      const { listStarts } = await openWorkspace();
+      await userEvent.click(screen.getByRole('switch', { name: 'Auto mode' }));
+      await settle();
+      const isOffered = screen.queryByText(RESTART_HINT) !== null;
+
+      await userEvent.click(screen.getByRole('button', { name: 'Restart agent' }));
+      await settle();
+
+      expect({
+        isOffered,
+        isStillOffered: screen.queryByText(RESTART_HINT) !== null,
+        starts: listStarts(),
+        focused: document.activeElement,
+      }).toEqual({ isOffered: true, isStillOffered: false, starts: ['agent', 'agent'], focused: findTerminalInput('Agent') });
+    });
+
+    it('offers to restart the agent even when the setting is saved once the user left the project', async () => {
+      const { call: updateProject, answers } = answerWhenTold<[string, ProjectChanges], Project>();
+      const { hide, show, project } = await openWorkspace({ calls: { updateProject } });
+      await userEvent.click(screen.getByRole('switch', { name: 'Auto mode' }));
+      await hide();
+
+      answers[0]?.resolve({ ...project, isAutoMode: true });
+      await settle();
+      await show();
+
+      expect(screen.queryByText(RESTART_HINT)).not.toBeNull();
+    });
+
+    it('offers to restart the agent of a bug once a connector is saved in its dashboard', async () => {
+      await openWorkspace({ changes: { type: 'bug' } });
+
+      await userEvent.click(await screen.findByRole('switch', { name: 'GitHub CLI' }));
+      await settle();
+
+      expect(screen.queryByText(RESTART_HINT)).not.toBeNull();
+    });
+
+    it('runs a setup that failed again, or skips it: the agent then takes the focus', async () => {
+      const { end, listStarts, devaim, project } = await openWorkspace({ changes: { status: 'setup-failed' } });
+      const alerts = [listAlerts()];
+      await userEvent.click(screen.getByRole('button', { name: 'Retry setup' }));
+      await settle();
+      alerts.push(listAlerts());
+      const retried = document.activeElement === findTerminalInput('Setup');
+      await end('setup', 3);
+      alerts.push(listAlerts());
+
+      await userEvent.click(screen.getByRole('button', { name: 'Start the agent anyway' }));
+      await settle();
+      alerts.push(listAlerts());
+
+      const failed = [`${SETUP_FAILED}Retry setupStart the agent anyway`];
+      expect({
+        alerts,
+        retried,
+        starts: listStarts(),
+        changes: devaim.updateProject.mock.calls,
+        focused: document.activeElement,
+      }).toEqual({
+        alerts: [failed, [], failed, []],
+        retried: true,
+        starts: ['setup', 'agent'],
+        changes: [[project.id, { status: 'ready' }]],
+        focused: findTerminalInput('Agent'),
+      });
+    });
+
+    it('keeps the focus on Start the agent anyway, busy, and says why when the project cannot be saved', async () => {
+      const { call: updateProject, answers } = answerWhenTold<[string, ProjectChanges], Project>();
+      const { listStarts } = await openWorkspace({ changes: { status: 'setup-failed' }, calls: { updateProject } });
+      const skip = screen.getByRole('button', { name: 'Start the agent anyway' });
+
+      await userEvent.click(skip);
+      const isBusy = skip.getAttribute('aria-disabled');
+      answers[0]?.reject(new Error('EACCES'));
+      await settle();
+
+      expect({
+        isBusy,
+        isFocused: document.activeElement === skip,
+        isStillBusy: skip.getAttribute('aria-disabled'),
+        starts: listStarts(),
+      }).toEqual({
+        isBusy: 'true',
+        isFocused: true,
+        isStillBusy: null,
+        starts: [],
+      });
+      expect(listAlerts()).toContain('EACCESDismiss');
+    });
+  });
+
+  describe('documents', () => {
+    it('reads a document only while the user sees it, and shows what the tab of each type is about', async () => {
+      const { devaim, hide, show } = await openWorkspace({ changes: { type: 'bug' } });
+      const listRead = () => [...new Set(devaim.readDevaimFile.mock.calls.map(([, fileName]) => fileName))];
+      const read = [listRead()];
+
+      await userEvent.click(screen.getByRole('tab', { name: 'Issue' }));
+      await settle();
+      read.push(listRead());
+      devaim.readDevaimFile.mockClear();
+      await hide();
+      await show();
+      read.push(listRead());
+
+      // The dashboard first, then the issue. Only the open tab reads again as the project shows again.
+      expect(read).toEqual([['investigation-status.json'], ['investigation-status.json', 'issue.md'], ['issue.md']]);
+    });
+
+    it('shows the dashboard of the feature for a DRI project', async () => {
+      const { devaim } = await openWorkspace({ changes: { type: 'dri' } });
+
+      expect(devaim.readDevaimFile.mock.calls.map(([, fileName]) => fileName)).toContain('dri-status.json');
+    });
+
+    it('gives the focus to the open review when the user clicks its tab, but to the agent alone as the project shows', async () => {
+      const { devaim, show } = await openWorkspace();
+      await userEvent.click(screen.getByRole('tab', { name: 'Review' }));
+      await userEvent.click(await screen.findByRole('button', { name: /^Run/ }));
+      await settle();
+      await userEvent.click(screen.getByRole('tab', { name: 'Issue' }));
+      await userEvent.click(screen.getByRole('tab', { name: 'Review' }));
+      await settle();
+      const review = within(screen.getByRole('tabpanel', { name: 'Review' })).getByRole('textbox', { name: 'Terminal input' });
+      const isInReview = document.activeElement === review;
+      const reads = devaim.listReviews.mock.calls.length;
+      screen.getByRole('button', { name: 'Move' }).focus();
+      const focusPath: Array<EventTarget | null> = [];
+      document.addEventListener('focusin', ({ target }) => focusPath.push(target));
+
+      await show();
+
+      expect({ isInReview, reads: devaim.listReviews.mock.calls.length - reads, focusPath }).toEqual({
+        isInReview: true,
+        reads: 1,
+        focusPath: [findTerminalInput('Agent')],
+      });
+    });
+  });
+
+  describe('move', () => {
+    const DESTINATIONS = { repositories: generateSettings().repositories };
+    const moveTo = (project: Project, reason: MoveProjectResult['cleanup']['reason'] = null): MoveProjectResult => ({
+      project: { ...project, branch: 'main-101-moved', worktreePath: '/worktrees/moved' },
+      cleanup: { status: reason ? 'kept-unsafe' : 'deleted', worktreePath: project.worktreePath, branch: project.branch, reason },
+    });
+
+    async function openMove(reason: MoveProjectResult['cleanup']['reason'] = null) {
+      const { call: moveProject, answers } = answerWhenTold<[string, unknown], MoveProjectResult>();
+      const workspace = await openWorkspace({
+        changes: { type: 'bug', repositoryId: DESTINATIONS.repositories[0]?.id },
+        calls: {
+          moveProject,
+          suggestBranches: () => Promise.resolve({ bug: 'main-101-moved', dri: '', feature: '', free: '' }),
+        },
+      });
+      await userEvent.click(screen.getByRole('tab', { name: 'Issue' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Move' }));
+      await settle();
+      return {
+        ...workspace,
+        confirm: () => userEvent.click(screen.getByRole('button', { name: 'Move project' })),
+        finish: async (next = reason) => {
+          answers.at(-1)?.resolve(moveTo(workspace.project, next));
+          await settle();
+        },
+      };
+    }
+
+    it('opens the project again at its new place, with its first document, another agent, and why the old folder was kept', async () => {
+      const { confirm, finish, end, devaim } = await openMove(text('projects.moveProject.keptUncommittedOne'));
+      await confirm();
+      // The main process stops the terminals before it moves the project.
+      await end('agent', 0);
+
+      await finish();
+
+      const notice = screen.getByText('The old worktree and branch were kept: 1 uncommitted change.');
+      expect({
+        dialog: screen.queryByRole('dialog'),
+        branch: screen.getByText('main-101-moved').className,
+        document: readSelected('Documents'),
+        starts: devaim.startTerminal.mock.calls.length,
+        stops: devaim.stopTerminal.mock.calls.length,
+        focused: document.activeElement,
+        role: notice.closest('[role]')?.getAttribute('role'),
+      }).toEqual({
+        dialog: null,
+        branch: 'mono',
+        document: 'Dashboard',
+        starts: 2,
+        stops: 0,
+        focused: findTerminalInput('Agent'),
+        role: 'status',
+      });
+
+      await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+
+      expect({ notice: notice.isConnected, focused: document.activeElement }).toEqual({
+        notice: false,
+        focused: findTitle(),
+      });
+    });
+
+    it('forgets what became of an earlier folder once the project moved again', async () => {
+      const { confirm, finish } = await openMove(text('projects.moveProject.keptUncommittedOne'));
+      await confirm();
+      await finish();
+      const afterFirst = screen.queryByRole('button', { name: 'Close' }) !== null;
+
+      await userEvent.click(screen.getByRole('button', { name: 'Move' }));
+      await settle();
+      await confirm();
+      await finish(null);
+
+      expect({ afterFirst, afterSecond: screen.queryByRole('button', { name: 'Close' }) !== null }).toEqual({
+        afterFirst: true,
+        afterSecond: false,
+      });
+    });
+
+    it('says nothing of the old folder once it is deleted', async () => {
+      const { confirm, finish } = await openMove();
+      await confirm();
+
+      await finish();
+
+      expect(screen.queryByRole('button', { name: 'Close' })).toBeNull();
+    });
+
+    it('starts no agent in the folder that the project leaves, but does once the user cancels', async () => {
+      const workspace = await openWorkspace({
+        changes: { type: 'bug', status: 'setting-up' },
+        calls: { suggestBranches: () => new Promise(() => undefined) },
+      });
+      await userEvent.click(screen.getByRole('button', { name: 'Move' }));
+      await settle();
+      await workspace.end('setup', 0);
+      await workspace.change({ status: 'ready' });
+      const whileMoving = workspace.listStarts();
+
+      await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      await settle();
+
+      expect({ whileMoving, starts: workspace.listStarts() }).toEqual({ whileMoving: ['setup'], starts: ['setup', 'agent'] });
+    });
+  });
+
+  it('hides with what it runs, and starts nothing before it shows', async () => {
+    const { host, listStarts, show, devaim } = await openWorkspace({ isShown: false });
+    const whileHidden = { isHidden: host.querySelector('section')?.hidden, starts: listStarts() };
+
+    await show();
+
+    expect({
+      whileHidden,
+      isHidden: host.querySelector('section')?.hidden,
+      starts: listStarts(),
+      stops: devaim.stopTerminal.mock.calls,
+    }).toEqual({
+      whileHidden: { isHidden: true, starts: [] },
+      isHidden: false,
+      starts: ['agent'],
+      stops: [],
+    });
+  });
+
+  it('keeps the split between the documents and the terminals that the user chose, for every project', async () => {
+    localStorage.setItem('workspaceSplit', '0.4');
+    const { host, openAnother } = await openWorkspace();
+    const hosts = [host, await openAnother()];
+    const readSplits = () => hosts.map((each) => within(each).getByRole('separator').getAttribute('aria-valuenow'));
+    const before = readSplits();
+    within(host).getByRole('separator').focus();
+
+    await userEvent.keyboard('{ArrowRight}');
+
+    expect({ before, after: readSplits(), stored: localStorage.getItem('workspaceSplit') }).toEqual({
+      before: ['40', '40'],
+      after: ['42', '42'],
+      stored: '0.42000000000000004',
+    });
+  });
+
+  it('has no accessibility violations, with its banners shown', async () => {
+    const { host } = await openWorkspace({
+      changes: { status: 'setup-failed' },
+      calls: { revealProject: () => Promise.reject(new Error('The folder is gone')) },
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'Open folder' }));
+    await settle();
+
+    expect({ alerts: listAlerts().length, violations: await listAxeViolations(host) }).toEqual({ alerts: 2, violations: [] });
+  });
+});
