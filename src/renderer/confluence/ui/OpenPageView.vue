@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUpdate, onUpdated, useTemplateRef } from 'vue';
+import { computed, onBeforeUpdate, onUpdated, useTemplateRef } from 'vue';
 import {
   type DocumentEditorHandle,
   DocumentEditorView,
@@ -44,6 +44,8 @@ const { isEditing, edit, showPlaceInEditor, showPage } = useDocumentMode(project
   editor: () => editor.value,
 });
 
+// Null while the page is in the list. The banner is there before its message, so a screen reader says it.
+const goneWarning = computed(() => (isGone ? text('dri.confluencePages.pageGoneWhileEdited') : null));
 const pane = useTemplateRef<HTMLElement>('pane');
 let hadFocus = false;
 
@@ -68,7 +70,7 @@ defineExpose({ showPage } satisfies OpenPageHandle);
 <template>
   <p v-if="isGone && !isEditing" class="muted"><AppText :text="text('dri.confluencePages.pageGone')" /></p>
   <div v-else ref="pane" class="page-pane">
-    <BaseBanner v-if="isEditing" :message="isGone ? text('dri.confluencePages.pageGoneWhileEdited') : null" tone="warning" />
+    <BaseBanner v-if="isEditing" :message="goneWarning" tone="warning" />
     <PageActions
       v-if="!isGone"
       :local-state="page.localState ?? 'synced'"
