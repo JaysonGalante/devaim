@@ -19,6 +19,7 @@ import { stopProjectTerminals } from '#main/terminals/application/project-termin
 import type { DevaimEvents, Issue, IssuePreview, Project, ProjectChanges, ProjectDraft, ProjectType } from '#shared/contract';
 import { UserFacingError } from '#shared/errors.ts';
 import { rawText, text } from '#shared/i18n/text.ts';
+import { readIssueReference } from '#shared/issue-reference.ts';
 import { buildBranchName, buildWorktreeName } from '../domain/branch-name.ts';
 import { assertProjectChanges, buildProject } from '../domain/project.ts';
 import { PROJECT_TYPES, PROJECT_TYPE_NAMES, isProjectType } from '../domain/project-types.ts';
@@ -239,9 +240,9 @@ function buildBranchSuggestions(issue: Issue, baseBranch: string): Record<Projec
   ) as Record<ProjectType, string>;
 }
 
-function hasExplicitGithubRepo(reference: string): boolean {
-  const trimmed = reference.trim();
-  return /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/issues\/\d+/.test(trimmed) || /^[\w.-]+\/[\w.-]+#?\d+$/.test(trimmed);
+function hasExplicitGithubRepo(value: string): boolean {
+  const reference = readIssueReference(value);
+  return reference?.source === 'github' && reference.repo !== null;
 }
 
 function extractGithubRepo(issue: Issue): string | null {
