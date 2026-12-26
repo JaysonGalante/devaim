@@ -43,6 +43,7 @@ interface TrelloMemberCard {
   name: string;
   shortUrl: string;
   idBoard: string;
+  labels: TrelloCard['labels'];
   dateLastActivity: string;
 }
 
@@ -108,7 +109,7 @@ export function createTrelloClient(getCredentials: () => TrelloCredentials, apiU
         number: null,
         title: card.name,
         url: card.url,
-        labels: card.labels.map((label) => label.name).filter(Boolean),
+        labels: listLabelNames(card),
         body: [card.desc, ...card.checklists.map(buildChecklistMarkdown)].filter(Boolean).join('\n\n'),
         comments: comments
           .map((action) => ({ author: action.memberCreator?.fullName ?? 'unknown', createdAt: action.date, body: action.data.text }))
@@ -139,7 +140,7 @@ export function createTrelloClient(getCredentials: () => TrelloCredentials, apiU
 
     async fetchAssignedCards(limit: number): Promise<AssignedItem[]> {
       const [cards, boards] = await Promise.all([
-        fetchJson<TrelloMemberCard[]>('/members/me/cards', { filter: 'open', fields: 'name,shortUrl,idBoard,dateLastActivity' }),
+        fetchJson<TrelloMemberCard[]>('/members/me/cards', { filter: 'open', fields: 'name,shortUrl,idBoard,labels,dateLastActivity' }),
         fetchJson<Array<{ id: string; name: string }>>('/members/me/boards', { fields: 'name' }),
       ]);
       const boardNames = new Map(boards.map((board) => [board.id, board.name]));
@@ -150,6 +151,7 @@ export function createTrelloClient(getCredentials: () => TrelloCredentials, apiU
           reference: card.shortUrl,
           title: card.name,
           context: boardNames.get(card.idBoard) ?? 'Trello',
+          labels: listLabelNames(card),
           updatedAt: card.dateLastActivity,
         }));
     },
@@ -173,6 +175,11 @@ function normalizeTrelloDownloadUrl(target: URL, apiUrl: string): URL {
     return rewritten;
   }
   return target;
+}
+
+// A label of Trello can be a color alone, with no name.
+function listLabelNames({ labels }: Pick<TrelloCard, 'labels'>): string[] {
+  return labels.map((label) => label.name).filter(Boolean);
 }
 
 function buildCardFacts({ list, members = [], due, dueComplete = false }: TrelloCard): IssueFacts {
