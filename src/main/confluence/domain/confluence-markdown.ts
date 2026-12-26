@@ -1,14 +1,13 @@
 import TurndownService from 'turndown';
 import turndownPluginGfm from 'turndown-plugin-gfm';
+import { escapeAttribute, escapeMarkup } from './markup.ts';
+import { type StorageImage, describeStorageImage, replaceStorageImages } from './storage-image.ts';
 
 const CDATA_SECTION = /<!\[CDATA\[([\s\S]*?)\]\]>/g;
-const CONFLUENCE_IMAGE = /<ac:image\b([^>]*)>([\s\S]*?)<\/ac:image>/gi;
-const ATTACHMENT_FILENAME = /<ri:attachment\b[^>]*\bri:filename=(["'])([^"']+)\1/i;
-const IMAGE_URL_VALUE = /<ri:url\b[^>]*\bri:value=(["'])([^"']+)\1/i;
-const IMAGE_CAPTION = /<ac:caption\b[^>]*>([\s\S]*?)<\/ac:caption>/i;
-const IMAGE_ALT = /\bac:alt=(["'])([^"']*)\1/i;
-const HTML_TAG = /<[^>]+>/g;
-const HTML_ENTITIES: Record<string, string> = { '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'", '&apos;': "'", '&amp;': '&' };
+// The parser would put what follows it in this paragraph.
+const EMPTY_PARAGRAPH = /<p\s*\/>/g;
+// Where an image is part of a text. Anywhere else, it stands on its own.
+const TEXT_ELEMENT = /^(?:p|li|td|th|h[1-6]|a|span|strong|b|em|i|u|ac:task-body)$/i;
 
 interface TableRowData {
   cells: string[];
@@ -17,16 +16,6 @@ interface TableRowData {
 
 export interface ConfluenceMarkdownOptions {
   resolveAttachment?: (fileName: string) => string | null;
-}
-
-export function listConfluenceImageAttachmentNames(storageBody: string): string[] {
-  const names = new Set<string>();
-  const withoutCdata = storageBody.replace(CDATA_SECTION, '');
-  for (const match of withoutCdata.matchAll(CONFLUENCE_IMAGE)) {
-    const attachmentMatch = ATTACHMENT_FILENAME.exec(match[2] ?? '');
-    if (attachmentMatch?.[2]) names.add(decodeHtml(attachmentMatch[2]).trim());
-  }
-  return [...names].filter(Boolean);
 }
 
 export function buildConfluenceMarkdownConverter(): (storageBody: string, options?: ConfluenceMarkdownOptions) => string {
@@ -74,7 +63,12 @@ export function buildConfluenceMarkdownConverter(): (storageBody: string, option
       const element = node as unknown as Element;
       const isComplete = (findChildByTag(element, 'ac:task-status')?.textContent ?? '').trim().toLowerCase() === 'complete';
       const bodyElement = findChildByTag(element, 'ac:task-body');
-      const body = bodyElement ? converter.turndown(bodyElement.innerHTML).replace(/\n+/g, ' ').trim() : '';
+      const body = bodyElement
+        ? converter
+            .turndown(bodyElement as HTMLElement)
+            .replace(/\n+/g, ' ')
+            .trim()
+        : '';
       return `- [${isComplete ? 'x' : ' '}] ${body}\n`;
     },
   });
@@ -89,35 +83,29 @@ export function buildConfluenceMarkdownConverter(): (storageBody: string, option
     replacement: () => '',
   });
 
+  converter.addRule('confluenceBlockImage', {
+    filter: (node) => node.nodeName === 'IMG' && !isInText(node),
+    replacement: (_content, node) => `\n\n${converter.turndown(`<p>${node.outerHTML}</p>`)}\n\n`,
+  });
+
   return (storageBody, options = {}) => {
-    const html = storageBody
-      .replace(CDATA_SECTION, (_match, cdata: string) => escapeHtml(cdata))
-      .replace(CONFLUENCE_IMAGE, (_match, attributes: string, inner: string) => convertConfluenceImageTag(attributes, inner, options));
-    return converter.turndown(html);
+    const html = storageBody.replace(CDATA_SECTION, (_match, cdata: string) => escapeMarkup(cdata)).replace(EMPTY_PARAGRAPH, '');
+    return converter.turndown(replaceStorageImages(html, (image) => buildHtmlImage(image, options)));
   };
 }
 
-function convertConfluenceImageTag(attributes: string, inner: string, options: ConfluenceMarkdownOptions): string {
-  const explicitAlt = decodeHtml(IMAGE_ALT.exec(attributes)?.[2] ?? '').trim();
-  const caption = decodeHtml((IMAGE_CAPTION.exec(inner)?.[1] ?? '').replace(HTML_TAG, ' '))
-    .replace(/\s+/g, ' ')
-    .trim();
-  const attachmentMatch = ATTACHMENT_FILENAME.exec(inner);
-  if (attachmentMatch?.[2]) {
-    const fileName = decodeHtml(attachmentMatch[2]).trim();
-    const resolved = fileName ? options.resolveAttachment?.(fileName) : null;
-    if (!resolved) return '';
-    const alt = explicitAlt || caption || fileName;
-    return `<img src="${escapeHtmlAttribute(resolved)}" alt="${escapeHtmlAttribute(alt)}" />`;
-  }
-  const urlMatch = IMAGE_URL_VALUE.exec(inner);
-  if (urlMatch?.[2]) {
-    const url = decodeHtml(urlMatch[2]).trim();
-    if (!url) return '';
-    const alt = explicitAlt || caption;
-    return `<img src="${escapeHtmlAttribute(url)}" alt="${escapeHtmlAttribute(alt)}" />`;
-  }
-  return '';
+// The parser puts what follows an empty element of Confluence in it, such as an emoji: the text can be any ancestor.
+function isInText(node: Node): boolean {
+  const parent = node.parentNode;
+  return parent !== null && (TEXT_ELEMENT.test(parent.nodeName) || isInText(parent));
+}
+
+// An image that devaim could not copy leaves the page. Turndown escapes the quotes of a title, and not its backslashes.
+function buildHtmlImage(image: StorageImage, { resolveAttachment }: ConfluenceMarkdownOptions): string {
+  const source = image.attachmentName === null ? image.url : resolveAttachment?.(image.attachmentName);
+  if (!source) return '';
+  const title = image.caption && ` title="${escapeAttribute(image.caption.replaceAll('\\', '\\\\'))}"`;
+  return `<img src="${escapeAttribute(source)}" alt="${escapeAttribute(describeStorageImage(image))}"${title} />`;
 }
 
 function convertTable(table: Element, converter: TurndownService): string {
@@ -160,7 +148,7 @@ function extractTableRows(table: Element, converter: TurndownService): TableRowD
     const isHeader = inThead || cellElements.every((cell) => cell.nodeName.toLowerCase() === 'th');
     const cells: string[] = [];
     for (const cell of cellElements) {
-      const content = formatTableCell(converter.turndown(cell.innerHTML));
+      const content = formatTableCell(converter.turndown(cell as HTMLElement));
       const isRowHeaderCell = !isHeader && cell.nodeName.toLowerCase() === 'th' && content !== '' && !/^\*\*.*\*\*$/.test(content);
       cells.push(isRowHeaderCell ? `**${content}**` : content);
       const colspan = Math.max(1, Number.parseInt(cell.getAttribute('colspan') ?? '1', 10) || 1);
@@ -196,16 +184,4 @@ function findMacroParameter(macro: Element, name: string): string {
     }
   }
   return '';
-}
-
-function escapeHtml(value: string): string {
-  return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
-}
-
-function escapeHtmlAttribute(value: string): string {
-  return escapeHtml(value).replaceAll('"', '&quot;');
-}
-
-function decodeHtml(value: string): string {
-  return value.replace(/&(lt|gt|quot|#39|apos|amp);/g, (entity) => HTML_ENTITIES[entity] ?? entity);
 }

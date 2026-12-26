@@ -98,6 +98,7 @@ export interface InvokeApi {
   readConfluenceTree(projectId: string): Promise<ConfluenceTree | null>;
   pushConfluencePage(projectId: string, pageId: string): Promise<ConfluenceTree | null>;
   discardConfluenceChanges(projectId: string, pageId: string): Promise<ConfluenceTree | null>;
+  createConfluencePageImage(projectId: string, pageId: string, image: ReportImageUpload): Promise<string>;
 
   listFigmaLinks(projectId: string): Promise<FigmaLink[]>;
   fetchFigmaMockups(link: FigmaLink): Promise<FigmaMockups>;
@@ -175,6 +176,8 @@ export interface DevaimEvents {
   terminalExit: TerminalExitEvent;
   projectUpdated: Project;
   devaimFileChanged: DevaimFileChange;
+  // The agent, the user or a sync wrote or deleted images of the copied pages.
+  confluenceImagesChanged: { projectId: string };
   taskUpdated: TaskView;
   settingsUpdated: Settings;
   ollamaPullProgress: PullProgress;
@@ -239,6 +242,7 @@ const INVOKE_METHOD_SET: Record<keyof InvokeApi, true> = {
   readConfluenceTree: true,
   pushConfluencePage: true,
   discardConfluenceChanges: true,
+  createConfluencePageImage: true,
   listFigmaLinks: true,
   fetchFigmaMockups: true,
   startTerminal: true,
@@ -306,6 +310,7 @@ const EVENT_SET: Record<keyof DevaimEvents, true> = {
   terminalExit: true,
   projectUpdated: true,
   devaimFileChanged: true,
+  confluenceImagesChanged: true,
   taskUpdated: true,
   settingsUpdated: true,
   ollamaPullProgress: true,

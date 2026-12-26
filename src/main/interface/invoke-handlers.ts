@@ -37,12 +37,9 @@ import { addRecommendedConnector, listRecommendedConnectors } from '#main/agents
 import { clearStaleVariantsFromCatalog } from '#main/agents/application/stale-variants.ts';
 import { buildConnectorSummary } from '#main/agents/domain/connectors.ts';
 import type { Dependencies } from '#main/composition-root.ts';
-import {
-  discardConfluenceChanges,
-  pushConfluencePage,
-  readConfluenceTree,
-  syncConfluence,
-} from '#main/confluence/application/confluence-pages.ts';
+import { discardConfluenceChanges, pushConfluencePage, readConfluenceTree } from '#main/confluence/application/confluence-pages.ts';
+import { createPageImage } from '#main/confluence/application/create-page-image.ts';
+import { syncConfluence } from '#main/confluence/application/sync-confluence.ts';
 import { fetchGitTree } from '#main/git/application/fetch-git-tree.ts';
 import { fetchAssignedIssues } from '#main/issues/application/fetch-issue.ts';
 import { createMemory, deleteMemory, listMemories, readMemory, writeMemory } from '#main/memories/application/manage-memories.ts';
@@ -214,6 +211,7 @@ export function buildInvokeHandlers(dependencies: Dependencies): InvokeHandlers 
     readConfluenceTree: (projectId) => readConfluenceTree(dependencies, fetchProject(projectId)),
     pushConfluencePage: (projectId, pageId) => pushConfluencePage(dependencies, projectId, pageId),
     discardConfluenceChanges: (projectId, pageId) => discardConfluenceChanges(dependencies, projectId, pageId),
+    createConfluencePageImage: (projectId, pageId, image) => createPageImage(dependencies, { projectId, pageId }, image),
 
     listFigmaLinks: (projectId) => listFigmaLinks(dependencies, projectId),
     fetchFigmaMockups: (link) => fetchFigmaMockups(dependencies, link),

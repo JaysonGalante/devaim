@@ -6,7 +6,10 @@ export interface PageNode {
   url: string;
   version: number;
   baseVersion: number;
+  // How many elements of the page its copy lacks, such as macros.
   lossyElementCount: number;
+  // The hash of each image as it was copied from Confluence, by the name of its file.
+  imageHashes?: Record<string, string>;
   localState?: PageLocalState;
   children: PageNode[];
 }

@@ -14,6 +14,7 @@ export interface ConfluenceData {
 export interface ConfluenceSources {
   queryClient: QueryClient;
   projects: ProjectGateway;
+  confluence: Pick<ConfluenceGateway, 'onConfluenceImagesChanged'>;
 }
 
 const TREE_KEY = ['confluence', 'tree'] as const;
@@ -38,11 +39,16 @@ export function findConfluenceTree(queryKey: QueryKey): { projectId: string } | 
 }
 
 // Marks stale the tree of a project when its worktree moves, and when the file of a page changes, until the returned function
-// is called. It does so whether a change, an event or a read brought them.
-export function connectConfluence({ queryClient, projects }: ConfluenceSources): () => void {
+// is called. It does so whether a change, an event or a read brought them. When the images change, it marks the pages stale
+// too: a page loads its images again once it is read.
+export function connectConfluence({ queryClient, projects, confluence }: ConfluenceSources): () => void {
   const stops = [
     watchData(queryClient, projectsQuery(projects).queryKey, findProjectsDependents),
     watchEachData(queryClient, findPageFile, ({ projectId }) => [buildTreeKey(projectId)]),
+    confluence.onConfluenceImagesChanged(({ projectId }) => {
+      void markStale(queryClient, [buildTreeKey(projectId)]);
+      void markPagesStale(queryClient, projectId);
+    }),
   ];
   return () => {
     for (const stop of stops) stop();

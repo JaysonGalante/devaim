@@ -6,7 +6,6 @@ const CHILDREN_PAGE_SIZE = 250;
 const REQUEST_TIMEOUT_MS = 60 * 1000;
 // A large image takes a while on a slow network.
 const IMAGE_TIMEOUT_MS = 5 * 60 * 1000;
-const LOSSY_ELEMENT = /<ac:(?:structured-macro(?![^>]*ac:name="code")|link|image|task-list|emoticon|layout)\b/g;
 
 interface ConfluencePageResponse {
   id: string;
@@ -54,14 +53,12 @@ export function createConfluenceClient({ siteUrl, email, apiToken }: ConfluenceC
   return {
     async fetchPage(pageId) {
       const page = await requestJson<ConfluencePageResponse>(`/wiki/api/v2/pages/${pageId}?body-format=storage`);
-      const storageBody = page.body?.storage?.value ?? '';
       return {
         id: page.id,
         title: page.title,
         url: `${baseUrl}/wiki${page._links.webui}`,
         version: page.version.number,
-        storageBody,
-        lossyElementCount: storageBody.match(LOSSY_ELEMENT)?.length ?? 0,
+        storageBody: page.body?.storage?.value ?? '',
       };
     },
 
@@ -102,6 +99,19 @@ export function createConfluenceClient({ siteUrl, email, apiToken }: ConfluenceC
       );
     },
 
+    async uploadAttachment({ pageId, attachmentId, title, content }) {
+      const path = `/wiki/rest/api/content/${pageId}/child/attachment${attachmentId === null ? '' : `/${attachmentId}/data`}`;
+      const form = new FormData();
+      form.append('file', new Blob([new Uint8Array(content)], { type: findMediaType(title) }), title);
+      // Confluence tells nobody about the attachment: the new version of the page does.
+      form.append('minorEdit', 'true');
+      // Confluence refuses a form without this token, which protects those that a browser sends.
+      const headers = { Authorization: authorization, Accept: 'application/json', 'X-Atlassian-Token': 'nocheck' };
+      await request(`${baseUrl}${path}`, { method: 'POST', headers, body: form, path, timeoutMs: IMAGE_TIMEOUT_MS }, (response) =>
+        response.arrayBuffer(),
+      );
+    },
+
     async updatePage({ pageId, title, storageBody, version }) {
       await requestJson(`/wiki/api/v2/pages/${pageId}`, {
         method: 'PUT',
@@ -122,4 +132,9 @@ function resolveDownloadUrl(baseUrl: string, downloadLink: string): string {
   if (downloadLink.startsWith('/wiki/')) return `${baseUrl}${downloadLink}`;
   if (downloadLink.startsWith('/')) return `${baseUrl}/wiki${downloadLink}`;
   return `${baseUrl}/wiki/${downloadLink}`;
+}
+
+function findMediaType(fileName: string): string {
+  const extension = fileName.split('.').pop()?.toLowerCase() ?? '';
+  return `image/${extension === 'jpg' ? 'jpeg' : extension}`;
 }

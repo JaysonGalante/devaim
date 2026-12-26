@@ -185,6 +185,7 @@ describe('mountRendererApp', () => {
       'settingsUpdated',
       'projectUpdated',
       'devaimFileChanged',
+      'confluenceImagesChanged',
       'taskUpdated',
       'notificationAdded',
       'updateChecked',
@@ -200,7 +201,7 @@ describe('mountRendererApp', () => {
     devaim.emit('updateChecked', updateState);
     unmount();
 
-    expect(listenersWhileMounted).toEqual([1, 1, 1, 1, 1, 1]);
+    expect(listenersWhileMounted).toEqual([1, 1, 1, 1, 1, 1, 1]);
     expect(data.queryClient.getQueryData(settingsQuery(data.settings).queryKey)).toEqual(settings);
     expect(data.queryClient.getQueryData(devaimFileQuery(data.projects, 'project-1', 'issue.md').queryKey)).toBe('# The issue');
     expect(data.queryClient.getQueryData(tasksQuery(data.scheduling).queryKey)).toEqual([task]);

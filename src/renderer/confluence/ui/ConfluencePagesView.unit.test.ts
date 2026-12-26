@@ -157,6 +157,15 @@ async function typeDraft(title: string): Promise<void> {
   await userEvent.paste('Draft ');
 }
 
+async function pasteImages(title: string, ...names: string[]): Promise<void> {
+  const clipboardData = new DataTransfer();
+  for (const name of names) clipboardData.items.add(new File([name], name, { type: 'image/png' }));
+  screen
+    .getByRole('textbox', { name: title })
+    .dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
+  await settle();
+}
+
 function describeHtml(html: string) {
   const template = document.createElement('div');
   template.innerHTML = html;
@@ -312,6 +321,20 @@ describe('the Confluence pages of a project', () => {
     await show(true);
 
     expect(screen.getByAltText('Flow').getAttribute('src')).not.toBe(address);
+  });
+
+  it('show an image that the agent draws again, and the new state of its page', async () => {
+    const { copy, devaim } = await openPages({ copies: { '100': '![Flow](../media/100/flow.png)\n' } });
+    const address = screen.getByAltText('Flow').getAttribute('src');
+    copy.root = generatePageNode({ ...ROOT, title: 'Spec once drawn' });
+
+    devaim.emit('confluenceImagesChanged', { projectId: PROJECT.id });
+    await settle();
+
+    expect({ isLoadedAgain: screen.getByAltText('Flow').getAttribute('src') !== address, page: describePages()[0] }).toEqual({
+      isLoadedAgain: true,
+      page: '[Spec once drawnChanged]',
+    });
   });
 
   it('say why the list or a page cannot be read, again at each read, until it can', async () => {
@@ -679,6 +702,32 @@ describe('a push and a discard', () => {
 });
 
 describe('the editor of a Confluence page', () => {
+  it('stores a pasted image with its page, shows it, and says why another one is refused', async () => {
+    const { devaim } = await openPages({
+      calls: {
+        createConfluencePageImage: (_projectId, pageId, { name }) =>
+          name === 'notes.png' ? Promise.reject(new Error('Not an image')) : Promise.resolve(`../media/${pageId}/${name}`),
+      },
+    });
+    await click(findPage('Limit'));
+    await click(findButton('Edit'));
+
+    await pasteImages('Limit', 'flow.png', 'notes.png');
+
+    expect({
+      asked: devaim.createConfluencePageImage.mock.calls.map(([projectId, pageId, { name }]) => [projectId, pageId, name]),
+      addresses: [...screen.getByRole('textbox', { name: 'Limit' }).querySelectorAll('img')].map((image) => image.getAttribute('src')),
+      alerts: readAlerts(),
+    }).toEqual({
+      asked: [
+        [PROJECT.id, '102', 'flow.png'],
+        [PROJECT.id, '102', 'notes.png'],
+      ],
+      addresses: ['file:///worktrees/one/.devaim/confluence/media/102/flow.png'],
+      alerts: ['Not an image'],
+    });
+  });
+
   it('stays with its text when the page leaves Confluence, says so, and goes with the next page', async () => {
     const { copy, host } = await openPages();
     await typeDraft('Limit');

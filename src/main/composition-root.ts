@@ -133,11 +133,15 @@ export function createDependencies({
     opencode,
     devaimFiles,
     reportImages: createReportImageFiles(devaimFiles),
-    devaimWatcher: createDevaimFileWatcher(devaimFiles, (change, { previousContent }) => {
-      notify('devaimFileChanged', change);
-      notifyUserOfFileChange({ ...notificationDependencies, projects }, { change, previousContent });
-      void handleDevaimFileTrackedBranches({ settings, projects, devaimFiles, worktrees: git, system, notify }, change).catch(() => {});
-    }),
+    devaimWatcher: createDevaimFileWatcher(
+      devaimFiles,
+      (change, { previousContent }) => {
+        notify('devaimFileChanged', change);
+        notifyUserOfFileChange({ ...notificationDependencies, projects }, { change, previousContent });
+        void handleDevaimFileTrackedBranches({ settings, projects, devaimFiles, worktrees: git, system, notify }, change).catch(() => {});
+      },
+      (projectId) => notify('confluenceImagesChanged', { projectId }),
+    ),
     notifications,
     desktopNotifier,
     coreSkills: createCoreSkillStore({ filePath: () => userDataPath('core-skills.json') }),

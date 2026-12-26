@@ -205,7 +205,7 @@ describe('the copy of the Confluence pages that the projects and the files of th
     const { devaim, queryClient } = setUpConfluence();
     const keys = seedEveryKey(queryClient, devaim, { projects: before });
     const stopProjects = connectProjects({ queryClient, projects: devaim });
-    const stopConfluence = connectConfluence({ queryClient, projects: devaim });
+    const stopConfluence = connectConfluence({ queryClient, projects: devaim, confluence: devaim });
     const disconnect = () => {
       stopConfluence();
       stopProjects();
@@ -265,6 +265,16 @@ describe('the copy of the Confluence pages that the projects and the files of th
     expect(listCalledMethods(devaim)).toEqual([]);
   });
 
+  it('marks stale the list and the pages of the project when its images change', () => {
+    const { devaim, keys, disconnect } = setUpWatcher();
+
+    devaim.emit('confluenceImagesChanged', { projectId: 'project-1' });
+    disconnect();
+
+    expect(keys.listStale()).toEqual(['fileOne101', 'fileOne102', 'treeOne']);
+    expect(listCalledMethods(devaim)).toEqual([]);
+  });
+
   it('marks stale the pages of the project when the window saves the copy of one', async () => {
     const { devaim, queryClient, keys, disconnect } = setUpWatcher();
 
@@ -285,6 +295,7 @@ describe('the copy of the Confluence pages that the projects and the files of th
     disconnect();
     queryClient.setQueryData(projectsQuery(devaim).queryKey, [{ ...first, worktreePath: '/worktrees/moved' }, second]);
     queryClient.setQueryData(devaimFileQuery(devaim, 'project-1', 'confluence/pages/101.md').queryKey, '# Edited');
+    devaim.emit('confluenceImagesChanged', { projectId: 'project-1' });
 
     expect(keys.listStale()).toEqual([]);
   });

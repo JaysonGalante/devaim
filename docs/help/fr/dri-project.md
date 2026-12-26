@@ -25,7 +25,11 @@
 
 Si Confluence a une version plus récente d'une page, la page affiche **Conflit** et devaim refuse l'envoi. Cliquez sur **Annuler les modifications locales** pour récupérer la nouvelle version, puis appliquez à nouveau vos modifications.
 
-L'éditeur ne peut pas encore ajouter d'images à une page. Ajoutez-les dans Confluence.
+Pour ajouter une image, collez-la dans l'éditeur, ou cliquez sur le bouton d'image. Le prochain envoi la publie sur Confluence, avec sa légende :
+
+- La taille que vous donnez à une nouvelle image dans devaim n'est pas envoyée à Confluence, qui affiche l'image à sa propre taille.
+- Les images que la page a déjà gardent leur taille et leur alignement sur Confluence.
+- L'envoi publie aussi les images PNG, JPEG, GIF et WebP que l'agent ajoute ou redessine. Elles doivent être dans le dossier de la page, `.devaim/confluence/media/<id de la page>/`.
 
 Un envoi remplace la page par votre version. Si la page contient des éléments Confluence que devaim ne sait pas copier, comme des macros ou des liens Jira, la confirmation vous prévient que l'envoi les supprime.
 

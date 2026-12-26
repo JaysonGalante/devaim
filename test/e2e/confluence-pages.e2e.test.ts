@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { after, describe, it } from 'node:test';
 import type { Locator } from 'playwright';
-import type { FakeConfluencePage } from '#test-support/fake-services.ts';
+import type { FakeConfluenceAttachment, FakeConfluencePage } from '#test-support/fake-services.ts';
 import { itParam } from '#test-support/it-param.ts';
 import { type DevaimSession, answerNextConfirmation, launchDevaim, listShownConfirmations } from './support/launch-devaim.ts';
 import { answerMainProcessCalls, countMainProcessCalls, holdMainProcessCalls } from './support/main-process-calls.ts';
@@ -22,7 +22,17 @@ const NEWER_VERSION = 'Confluence has a newer version of this page.';
 // Longer than what a change of the user takes to reach its file: the editor saves 0.8 s after the last key.
 const SETTLE_MS = 1200;
 const SHORT_TIMEOUT_MS = 4000;
-const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+// Two images, 1 pixel and 8 pixels wide.
+const SMALL_PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+const WIDE_PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAGCAIAAABxZ0isAAAAEUlEQVR4nGOwbvqGFTEMpAQAxA9RkQE5O6UAAAAASUVORK5CYII=';
+const FLOW: FakeConfluenceAttachment = {
+  id: 'att-1',
+  title: 'flow.png',
+  mediaType: 'image/png',
+  content: Buffer.from(SMALL_PNG, 'base64'),
+};
+const FLOW_IMAGE =
+  '<ac:image ac:align="center" ac:width="300" ac:alt="The flow"><ri:attachment ri:filename="flow.png" /><ac:caption><p>How it goes</p></ac:caption></ac:image>';
 
 type PageTitle = keyof typeof PAGE_IDS;
 
@@ -264,7 +274,9 @@ describe('Confluence pages', () => {
 
   it('says why a page cannot be read, in place of the page before', async () => {
     const devaim = await launchWithPages();
-    await answerMainProcessCalls(devaim.app, 'readDevaimFile', [{ error: 'EACCES: permission denied' }]);
+    // The page that the first sync copied can be read once more meanwhile.
+    const failure = { error: 'EACCES: permission denied' };
+    await answerMainProcessCalls(devaim.app, 'readDevaimFile', [failure, failure]);
 
     await findPage(devaim, 'Rights').click();
     await findPanel(devaim).getByRole('alert').filter({ hasText: 'EACCES: permission denied' }).waitFor({ timeout: SHORT_TIMEOUT_MS });
@@ -334,21 +346,121 @@ describe('Confluence pages', () => {
     );
   });
 
-  it('refuses an image in the editor, says why, and changes only what the user typed', async () => {
+  it('sends the image that the user pastes with the push, and shows it again after a sync', async () => {
     const devaim = await launchWithPages();
-    const written = readPage(devaim, 'Rate limit');
+    await editPage(devaim, 'Rate limit');
+    await typeAfter(devaim, LIMIT_TEXT, ' Five a week.');
+    await pasteImage(devaim);
+    await waitForSave(devaim, 'Rate limit', '](../media/102/image-');
+    await answerNextConfirmation(devaim.app, true);
+
+    await findButton(devaim, 'Push to Confluence').click();
+    await findPanel(devaim).getByText('Pushed to Confluence.').waitFor();
+    const pushed = readRemotePage(devaim, 'Rate limit');
+    await findButton(devaim, 'Sync now').click();
+    await findPanel(devaim).getByText('Synced just now').waitFor();
+
+    const [attachment] = pushed.attachments ?? [];
+    assert.ok(attachment);
+    assert.match(attachment.title, /^image-[0-9a-f]+\.png$/);
+    assert.deepEqual(
+      {
+        details: (await listShownConfirmations(devaim.app)).map(({ detail }) => detail?.split('\n\n').slice(1)),
+        sent: attachment.content.toString('base64'),
+        isShownOnPage: pushed.storage.includes(`<ac:image><ri:attachment ri:filename="${attachment.title}" /></ac:image>`),
+        width: await readImageWidth(findReader(devaim).getByRole('img')),
+        pages: await listPages(devaim),
+      },
+      {
+        details: [['Images to add or replace on Confluence: 1.']],
+        sent: SMALL_PNG,
+        isShownOnPage: true,
+        width: 1,
+        pages: ['Spec: weekly reminders', 'Rights', 'Rate limit'],
+      },
+    );
+  });
+
+  it('keeps the images of the page as they are on Confluence, and tells only what a push removes', async () => {
+    const macro = '<ac:structured-macro ac:name="toc" />';
+    const devaim = await launchWithPages((session) =>
+      changeRemotePage(session, 'Rate limit', { storage: `<p>${LIMIT_TEXT}</p>${FLOW_IMAGE}${macro}`, attachments: [FLOW] }),
+    );
     await editPage(devaim, 'Rate limit');
     await typeAfter(devaim, LIMIT_TEXT, ' Five a week.');
     await waitForSave(devaim, 'Rate limit', 'Five a week.');
+    await answerNextConfirmation(devaim.app, true);
 
-    await pasteImage(devaim);
-    await findPanel(devaim)
-      .getByRole('alert')
-      .filter({ hasText: 'devaim cannot add images to a Confluence page yet.' })
-      .waitFor({ timeout: SHORT_TIMEOUT_MS });
+    await findButton(devaim, 'Push to Confluence').click();
+    await findPanel(devaim).getByText('Pushed to Confluence.').waitFor();
+
+    const [question] = await listShownConfirmations(devaim.app);
+    const { storage } = readRemotePage(devaim, 'Rate limit');
+    assert.match(question?.detail ?? '', /The page has 1 Confluence elements that devaim cannot copy/);
+    assert.deepEqual(
+      ['ac:align="center"', 'ac:width="300"', 'ac:alt="The flow"', '<ac:caption><p>How it goes</p></ac:caption>'].filter(
+        (part) => !storage.includes(part),
+      ),
+      [],
+    );
+  });
+
+  it('shows the image that the agent draws again, and sends it with the push', async () => {
+    const devaim = await launchWithPages((session) =>
+      changeRemotePage(session, 'Rate limit', { storage: `<p>${LIMIT_TEXT}</p>${FLOW_IMAGE}`, attachments: [{ ...FLOW }] }),
+    );
+    await findPage(devaim, 'Rate limit').click();
+    const image = findReader(devaim).getByRole('img', { name: 'The flow' });
+    await image.waitFor();
+    // The files of the first sync are no longer news.
     await wait(SETTLE_MS);
 
-    assert.equal(readPage(devaim, 'Rate limit'), `${written.trimEnd()} Five a week.\n`);
+    writeImage(devaim, 'Rate limit', 'flow.png', WIDE_PNG);
+    await findPage(devaim, 'Rate limit', 'Changed').waitFor({ timeout: SHORT_TIMEOUT_MS });
+    await waitUntil(async () => (await readImageWidth(image)) === 8);
+    await answerNextConfirmation(devaim.app, true);
+    await findButton(devaim, 'Push to Confluence').click();
+    await findPanel(devaim).getByText('Pushed to Confluence.').waitFor();
+
+    assert.deepEqual(
+      {
+        sent: readRemotePage(devaim, 'Rate limit').attachments?.map(({ id, content }) => [id, content.toString('base64')]),
+        pages: await listPages(devaim),
+      },
+      { sent: [['att-1', WIDE_PNG]], pages: ['Spec: weekly reminders', 'Rights', 'Rate limit'] },
+    );
+  });
+
+  it('puts back the image that the agent drew again, once the user discards the changes', async () => {
+    const devaim = await launchWithPages((session) =>
+      changeRemotePage(session, 'Rate limit', { storage: `<p>${LIMIT_TEXT}</p>${FLOW_IMAGE}`, attachments: [FLOW] }),
+    );
+    await findPage(devaim, 'Rate limit').click();
+    writeImage(devaim, 'Rate limit', 'flow.png', WIDE_PNG);
+    await findPage(devaim, 'Rate limit', 'Changed').waitFor({ timeout: SHORT_TIMEOUT_MS });
+    await answerNextConfirmation(devaim.app, true);
+
+    await findButton(devaim, 'Discard local changes').click();
+    await findPanel(devaim).getByText('Synced just now').waitFor();
+    await waitUntil(async () => (await readImageWidth(findReader(devaim).getByRole('img', { name: 'The flow' }))) === 1);
+
+    assert.deepEqual(await listPages(devaim), ['Spec: weekly reminders', 'Rights', 'Rate limit']);
+  });
+
+  it('names the image that a push cannot send, before it asks anything', async () => {
+    const devaim = await launchWithPages();
+    await findPage(devaim, 'Rate limit').click();
+    writePage(devaim, 'Rate limit', '# Rate limit\n\n![The flow](../../flow.png)\n');
+    await findPage(devaim, 'Rate limit', 'Changed').waitFor({ timeout: SHORT_TIMEOUT_MS });
+    await answerNextConfirmation(devaim.app, true);
+
+    await findButton(devaim, 'Push to Confluence').click();
+    await findPanel(devaim).getByRole('alert').filter({ hasText: '../../flow.png' }).waitFor();
+
+    assert.deepEqual(
+      { questions: await listShownConfirmations(devaim.app), version: readRemotePage(devaim, 'Rate limit').version },
+      { questions: [], version: 1 },
+    );
   });
 
   it('keeps the text on screen when its page leaves Confluence while the user edits it, and says so', async () => {
@@ -429,14 +541,22 @@ function buildLongStorage(word: string, count: number): string {
   return Array.from({ length: count }, (_, index) => `<p>${word} ${index}</p>`).join('');
 }
 
-function changeRemotePage({ services }: DevaimSession, title: PageTitle, changes: Partial<FakeConfluencePage>): void {
+function changeRemotePage(devaim: DevaimSession, title: PageTitle, changes: Partial<FakeConfluencePage>): void {
+  devaim.services.confluencePages.set(PAGE_IDS[title], { ...readRemotePage(devaim, title), ...changes });
+}
+
+function readRemotePage({ services }: DevaimSession, title: PageTitle): FakeConfluencePage {
   const page = services.confluencePages.get(PAGE_IDS[title]);
   assert.ok(page);
-  services.confluencePages.set(PAGE_IDS[title], { ...page, ...changes });
+  return page;
+}
+
+function findCopyPath(devaim: DevaimSession, relativePath: string): string {
+  return path.join(devaim.fetchProject(DRI_ISSUE.number).worktreePath, '.devaim', 'confluence', relativePath);
 }
 
 function findPagePath(devaim: DevaimSession, title: PageTitle): string {
-  return path.join(devaim.fetchProject(DRI_ISSUE.number).worktreePath, '.devaim', 'confluence', 'pages', `${PAGE_IDS[title]}.md`);
+  return findCopyPath(devaim, `pages/${PAGE_IDS[title]}.md`);
 }
 
 function readPage(devaim: DevaimSession, title: PageTitle): string {
@@ -445,6 +565,17 @@ function readPage(devaim: DevaimSession, title: PageTitle): string {
 
 function writePage(devaim: DevaimSession, title: PageTitle, markdown: string): void {
   fs.writeFileSync(findPagePath(devaim, title), markdown);
+}
+
+function writeImage(devaim: DevaimSession, title: PageTitle, fileName: string, content: string): void {
+  fs.writeFileSync(findCopyPath(devaim, `media/${PAGE_IDS[title]}/${fileName}`), Buffer.from(content, 'base64'));
+}
+
+function readImageWidth(image: Locator): Promise<number> {
+  return image.evaluate(async (element: HTMLImageElement) => {
+    await element.decode();
+    return element.naturalWidth;
+  });
 }
 
 function waitForSave(devaim: DevaimSession, title: PageTitle, words: string): Promise<void> {
@@ -497,7 +628,7 @@ function pasteImage(devaim: DevaimSession): Promise<void> {
     const bytes = Uint8Array.from(atob(content), (character) => character.charCodeAt(0));
     clipboardData.items.add(new File([bytes], 'image.png', { type: 'image/png' }));
     text.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
-  }, PNG);
+  }, SMALL_PNG);
 }
 
 async function listPages(devaim: DevaimSession): Promise<string[]> {

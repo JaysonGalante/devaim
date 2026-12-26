@@ -7,70 +7,25 @@ import { createConfluenceClient } from '#main/integrations/confluence-client.ts'
 import { createDevaimFileWatcher } from '#main/projects/infrastructure/devaim-file-watcher.ts';
 import { createDevaimFileStore } from '#main/projects/infrastructure/devaim-files.ts';
 import type { Confirmation } from '#main/shared/infrastructure/confirmation-dialog.ts';
-import type { ConfluenceTree, Project } from '#shared/contract';
 import { UserFacingError } from '#shared/errors.ts';
 import { findPageNode } from '#shared/page-tree.ts';
-import { type FakeConfluencePage, type FakeServices, SAMPLE_PNG, VALID_TOKEN, startFakeServices } from '#test-support/fake-services.ts';
-import { createScriptedConfirmation, createTestCollection, createTestSettings } from '#test-support/fakes.ts';
-import { generateProject } from '#test-support/generators/project.ts';
+import {
+  DIAGRAM,
+  DIAGRAM_STORAGE,
+  buildMirrorPath,
+  changeRemotePage,
+  findLocalState,
+  listMirrorFiles,
+  setUpConfluence,
+} from '#test-support/confluence.ts';
+import { SAMPLE_PNG } from '#test-support/fake-services.ts';
 import { itParam } from '#test-support/it-param.ts';
-import { createTemporaryDirectory } from '#test-support/temporary.ts';
 import { createConfluenceMirror } from '../infrastructure/confluence-mirror.ts';
-import { discardConfluenceChanges, pushConfluencePage, syncConfluence } from './confluence-pages.ts';
-
-async function setUpConfluence(confirmationAnswers: boolean[] = []) {
-  const root = createTemporaryDirectory();
-  const services = await startFakeServices();
-  after(() => services.close());
-  const projects = createTestCollection<Project>(root, 'project');
-  const project = generateProject({ type: 'dri', confluencePageId: '100', worktreePath: path.join(root, 'worktree') });
-  projects.insert(project);
-  const confluenceMirror = createConfluenceMirror(createDevaimFileStore());
-  return {
-    project,
-    services,
-    confluenceMirror,
-    dependencies: {
-      settings: createTestSettings(root, {
-        confluenceSiteUrl: services.confluenceUrl,
-        confluenceEmail: 'demo@example.com',
-        secrets: { confluenceApiToken: VALID_TOKEN },
-      }),
-      projects,
-      confluenceMirror,
-      createConfluenceGateway: createConfluenceClient,
-      confirmation: createScriptedConfirmation(confirmationAnswers),
-    },
-  };
-}
+import { discardConfluenceChanges, pushConfluencePage } from './confluence-pages.ts';
+import { syncConfluence } from './sync-confluence.ts';
 
 const EDITED_RIGHTS_PAGE = '# Rights\n\nTeam leads and their deputies.\n';
 const FILE_EVENTS_SETTLE_MS = 400;
-const DIAGRAM = { id: 'att-1', title: 'diagram.png', mediaType: 'image/png', content: SAMPLE_PNG };
-const DIAGRAM_STORAGE = '<p><ac:image ac:alt="Diagram"><ri:attachment ri:filename="diagram.png" /></ac:image></p>';
-
-function changeRemotePage(services: FakeServices, pageId: string, changes: Partial<FakeConfluencePage>): void {
-  const page = services.confluencePages.get(pageId);
-  assert.ok(page);
-  services.confluencePages.set(pageId, { ...page, ...changes });
-}
-
-function buildMirrorPath(project: Project, relativePath: string): string {
-  return path.join(project.worktreePath, '.devaim', 'confluence', relativePath);
-}
-
-function listMirrorFiles(project: Project): string[] {
-  const folder = buildMirrorPath(project, '');
-  return fs
-    .readdirSync(folder, { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isFile())
-    .map((entry) => path.relative(folder, path.join(entry.parentPath, entry.name)))
-    .sort();
-}
-
-function findLocalState(tree: ConfluenceTree | null, pageId: string) {
-  return tree ? findPageNode(tree.root, pageId)?.localState : undefined;
-}
 
 describe('syncConfluence', () => {
   it('copies the page and its subpages as Markdown', async () => {
@@ -275,7 +230,11 @@ describe('syncConfluence', () => {
     const { dependencies, project, services } = await setUpConfluence();
     fs.mkdirSync(path.join(project.worktreePath, '.devaim'), { recursive: true });
     const heard: Array<{ fileName: string; content: string | null }> = [];
-    const watcher = createDevaimFileWatcher(createDevaimFileStore(), ({ fileName, content }) => heard.push({ fileName, content }));
+    const watcher = createDevaimFileWatcher(
+      createDevaimFileStore(),
+      ({ fileName, content }) => heard.push({ fileName, content }),
+      () => {},
+    );
     watcher.watch(project);
     after(() => watcher.unwatchAll());
     for (const version of [3, 4]) {

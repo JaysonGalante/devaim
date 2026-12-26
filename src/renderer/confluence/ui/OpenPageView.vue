@@ -11,8 +11,8 @@ import { AppText } from '#renderer/shared/i18n/index.ts';
 import { BaseErrorMessage } from '#renderer/shared/ui/index.ts';
 import { type MarkdownPlaceHandle, MarkdownView } from '#renderer/shared/widgets/index.ts';
 import type { PageNode } from '#shared/contract';
-import { UserFacingError } from '#shared/errors.ts';
 import { rawText, text } from '#shared/i18n/text.ts';
+import { usePageImageStore } from '../application/use-page-image.ts';
 import { PAGES_FOLDER, buildPageFileName } from '../domain/page-copies.ts';
 import PageActions from './PageActions.vue';
 import type { OpenPageHandle } from './handles.ts';
@@ -34,15 +34,13 @@ const emit = defineEmits<{ push: [pageId: string]; discard: [pageId: string] }>(
 const fileName = buildPageFileName(page.id);
 const { markdown, error, failures, readAt, openLink } = useDocument(projectId, fileName, () => isShown);
 const findImageUrl = useDocumentImages(projectId, PAGES_FOLDER);
+const storeImage = usePageImageStore(projectId, page.id);
 const pageToRead = useTemplateRef<MarkdownPlaceHandle>('pageToRead');
 const editor = useTemplateRef<DocumentEditorHandle>('editor');
 const { isEditing, edit, showPlaceInEditor, showPage } = useDocumentMode(projectId, fileName, {
   page: () => pageToRead.value,
   editor: () => editor.value,
 });
-
-// The images go to Confluence with the push in part 5 of #295.
-const refuseImage = () => Promise.reject(new UserFacingError('errors.confluence.imageNotAdded'));
 
 async function push(): Promise<void> {
   if (await showPage()) emit('push', page.id);
@@ -79,7 +77,7 @@ defineExpose({ showPage } satisfies OpenPageHandle);
       :label="rawText(page.title)"
       :placeholder="text('dri.confluencePages.editorPlaceholder')"
       :resolve-image-url="(source) => findImageUrl(source) ?? ''"
-      :store-image="refuseImage"
+      :store-image="storeImage"
       @ready="showPlaceInEditor"
     />
     <template v-else>
