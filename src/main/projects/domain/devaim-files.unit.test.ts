@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { describe } from 'node:test';
 import { itParam } from '#test-support/it-param.ts';
 import { assertEditableByUser, assertReadableByUser, isWatchedDevaimFile } from './devaim-files.ts';
 
@@ -14,25 +14,33 @@ describe('assertEditableByUser', () => {
     },
   );
 
-  itParam('refuses to let the user edit ${value}', ['brief.md', '../.git/config', 'reviews/fresh-review.md'], (relativePath) => {
-    const act = () => assertEditableByUser(relativePath);
+  itParam(
+    'refuses to let the user edit ${value}',
+    ['brief.md', '../.git/config', 'reviews/fresh-review.md', 'reviews/functional-review.activity.json'],
+    (relativePath) => {
+      const act = () => assertEditableByUser(relativePath);
 
-    assert.throws(act);
-  });
+      assert.throws(act);
+    },
+  );
 });
 
 describe('assertReadableByUser', () => {
-  it('hides the Confluence tree file', () => {
-    const act = () => assertReadableByUser('confluence/tree.json');
+  itParam('hides ${value}', ['confluence/tree.json', 'reviews/functional-review.published.json'], (relativePath) => {
+    const act = () => assertReadableByUser(relativePath);
 
     assert.throws(act);
   });
 });
 
 describe('isWatchedDevaimFile', () => {
-  itParam('watches ${value}', ['dri-status.json', 'reviews/fresh-review.md', 'reviews/a11y-check.md'], (relativePath) => {
-    const isWatched = isWatchedDevaimFile(relativePath);
+  itParam(
+    'watches ${value}',
+    ['dri-status.json', 'reviews/fresh-review.md', 'reviews/a11y-check.md', 'reviews/a11y-check.activity.json'],
+    (relativePath) => {
+      const isWatched = isWatchedDevaimFile(relativePath);
 
-    assert.equal(isWatched, true);
-  });
+      assert.equal(isWatched, true);
+    },
+  );
 });

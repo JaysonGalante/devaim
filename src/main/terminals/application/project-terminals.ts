@@ -2,6 +2,7 @@ import os from 'node:os';
 import type { AgentConfigDependencies } from '#main/agents/application/agent-config.ts';
 import {
   type PreparedOpencodeLaunch,
+  type ReviewLaunchDependencies,
   type TerminalLaunch,
   assertModelCanBeUsed,
   prepareAgentLaunch,
@@ -13,7 +14,6 @@ import { type NotificationDependencies, notifyUser } from '#main/notifications/a
 import { buildSetupFailedNotificationDraft } from '#main/notifications/domain/notification.ts';
 import type { ProjectRepository } from '#main/projects/application/ports.ts';
 import { findProjectRepository } from '#main/settings/domain/repositories.ts';
-import type { SkillFinderDependencies } from '#main/skills/application/find-core-skills.ts';
 import { type DevaimEvents, type Project, type TerminalStartRequest, type TerminalStartResult, buildSessionId } from '#shared/contract';
 import { UserFacingError } from '#shared/errors.ts';
 import { buildClaudeInstallCommand, buildInstallCommand } from '../domain/install-commands.ts';
@@ -24,7 +24,7 @@ const inFlightStarts = new WeakMap<TerminalSessions, Map<string, Promise<Termina
 
 export type Notify = <Event extends keyof DevaimEvents>(event: Event, payload: DevaimEvents[Event]) => void;
 
-interface TerminalDependencies extends AgentConfigDependencies, NotificationDependencies, SkillFinderDependencies {
+interface TerminalDependencies extends ReviewLaunchDependencies, NotificationDependencies {
   projects: ProjectRepository;
   terminals: TerminalSessions;
   agentInbox: Pick<AgentInbox, 'open'>;

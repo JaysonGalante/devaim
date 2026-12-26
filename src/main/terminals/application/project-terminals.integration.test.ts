@@ -39,6 +39,14 @@ const OPENCODE_BINARY = '/app/node_modules/@opencode/cli-darwin-arm64/bin/openco
 const CLAUDE_EXECUTABLE = '/Users/demo/.local/bin/claude';
 const CLAUDE_INSTALLER_URL = 'http://127.0.0.1:4000/claude/install.sh';
 
+// What the agent of the project project-main gets.
+const AGENT_LAUNCH = {
+  inbox: '/inboxes/project-main',
+  activityFile: undefined,
+  plugins: ['file:///plugins/devaim-agent-events'],
+  written: [],
+};
+
 describe('startTerminal', () => {
   itParam(
     'keeps the project setting up, with no notification, when ${value.action} stops the running setup',
@@ -360,12 +368,28 @@ describe('startTerminal', () => {
   itParam(
     'gives ${value.label}',
     [
-      { label: 'the agent the inbox of its project, and the plugins of devaim', kind: 'agent', hasInbox: true },
-      { label: 'a review neither an inbox nor a plugin', kind: 'review:fresh-review', hasInbox: false },
+      {
+        label: 'the agent the inbox of its project and the plugins of the agent',
+        kind: 'agent',
+        agentSessionId: 'ses_main',
+        expected: AGENT_LAUNCH,
+      },
+      { label: 'the agent the same on its first start', kind: 'agent', agentSessionId: null, expected: AGENT_LAUNCH },
+      {
+        label: 'a review the plugin of the reviews only, with a file that says that it works',
+        kind: 'review:fresh-review',
+        agentSessionId: 'ses_main',
+        expected: {
+          inbox: undefined,
+          activityFile: '/worktrees/main/.devaim/reviews/fresh-review.activity.json',
+          plugins: ['file:///plugins/devaim-review-activity'],
+          written: [{ file: 'reviews/fresh-review.activity.json', content: '{"isWorking":true}' }],
+        },
+      },
     ],
-    async ({ kind, hasInbox }) => {
-      const { dependencies, launches } = setUpTerminals({ bundledSkillNames: ['fresh-review'] });
-      const project = generateProject({ agentSessionId: 'ses_main' });
+    async ({ kind, agentSessionId, expected }) => {
+      const { dependencies, launches, writtenFiles } = setUpTerminals({ bundledSkillNames: ['fresh-review'] });
+      const project = generateProject({ id: 'project-main', worktreePath: '/worktrees/main', agentSessionId });
       dependencies.projects.insert(project);
 
       await startTerminal(dependencies, { projectId: project.id, kind, cols: 80, rows: 24 });
@@ -373,10 +397,8 @@ describe('startTerminal', () => {
       const env = launches[0]?.env;
       const { plugins } = JSON.parse(env?.OPENCODE_CONFIG_CONTENT ?? '{}') as { plugins?: string[] };
       assert.deepEqual(
-        { inbox: env?.DEVAIM_AGENT_INBOX, plugins },
-        hasInbox
-          ? { inbox: `/inboxes/${project.id}`, plugins: ['file:///plugins/devaim-agent-events'] }
-          : { inbox: undefined, plugins: undefined },
+        { inbox: env?.DEVAIM_AGENT_INBOX, activityFile: env?.DEVAIM_REVIEW_ACTIVITY_FILE, plugins, written: writtenFiles },
+        expected,
       );
     },
   );
@@ -749,6 +771,7 @@ function setUpTerminals({ bundledSkillNames }: { bundledSkillNames?: string[] } 
   const deletedSessions: string[] = [];
   const updatedProjects: Project[] = [];
   const events: string[] = [];
+  const writtenFiles: Array<{ file: string; content: string }> = [];
   const runningSessions = new Set<string>();
   const dependencies = {
     ...createTestSkillFinder(directory, { bundledSkillNames }),
@@ -798,6 +821,11 @@ function setUpTerminals({ bundledSkillNames }: { bundledSkillNames?: string[] } 
     agentInstructions: { write: () => null },
     memoryFiles: { indexPath: () => path.join(directory, 'memories', 'MEMORY.md') },
     agentPluginUrls: ['file:///plugins/devaim-agent-events'],
+    reviewPluginUrl: 'file:///plugins/devaim-review-activity',
+    devaimFiles: {
+      buildPath: (project: Project, file: string) => path.join(project.worktreePath, '.devaim', file),
+      write: (_project: Project, file: string, content: string) => void writtenFiles.push({ file, content }),
+    },
     agentInbox: { open: (projectId: string) => ({ DEVAIM_AGENT_INBOX: `/inboxes/${projectId}` }) },
     terminals: {
       isRunning: (sessionId: string) => runningSessions.has(sessionId),
@@ -810,7 +838,7 @@ function setUpTerminals({ bundledSkillNames }: { bundledSkillNames?: string[] } 
       },
     },
   } as unknown as TerminalDependencies;
-  return { dependencies, launches, alignedSessionIds, createdSessions, deletedSessions, updatedProjects, events };
+  return { dependencies, launches, alignedSessionIds, createdSessions, deletedSessions, updatedProjects, events, writtenFiles };
 }
 
 function setUpTerminalsOnNewDatabase() {

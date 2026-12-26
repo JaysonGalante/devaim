@@ -158,7 +158,7 @@ describe('multi-repository projects', () => {
       agentPluginUrls: ['file:///plugin.js'],
     };
     await fetchProjectConnectors(agentDeps, project);
-    await buildProjectConfigContent(agentDeps, project, { hasAgentPlugins: true });
+    await buildProjectConfigContent(agentDeps, project, { pluginUrls: [] });
     assert.equal(readMcpPaths[0]?.repoPath, path.join(directory, 'devaim'));
     assert.equal(writtenLines.length, 1);
 
