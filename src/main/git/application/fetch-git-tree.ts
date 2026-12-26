@@ -3,15 +3,13 @@ import { listAllProjectBranches } from '#main/projects/domain/tracked-branches.t
 import type { SettingsStore } from '#main/settings/application/ports.ts';
 import { findProjectRepository, findRepository } from '#main/settings/domain/repositories.ts';
 import type { SystemGateway } from '#main/shared/infrastructure/system.ts';
-import type { ChangedFile, GitTree, GitTreeGroup, Project, PullRequest } from '#shared/contract';
+import type { GitTree, GitTreeGroup, Project, PullRequest } from '#shared/contract';
 import { buildPullRequestForest, collectForestBranches } from '../domain/pull-request-stack.ts';
 
 export interface GitHistoryGateway {
   resolveExistingRefs(worktreePath: string, branches: string[]): Promise<string[]>;
   fetchCommitGraph(worktreePath: string, refs: string[], baseBranch: string): Promise<string>;
   fetchDivergence(worktreePath: string, baseBranch: string): Promise<{ ahead: number; behind: number }>;
-  fetchChangedFiles(worktreePath: string): Promise<ChangedFile[]>;
-  fetchFileDiff(worktreePath: string, file: ChangedFile): Promise<string>;
 }
 
 export interface PullRequestGateway {

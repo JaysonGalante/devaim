@@ -217,6 +217,7 @@
   "errors.figma.frameGone": "Ce lien Figma pointe vers une frame qui n'existe plus.",
   "errors.figma.httpError": "Figma a répondu {status}\u00a0: {message}",
   "errors.figma.notConfigured": "Ajoutez votre jeton d'accès personnel Figma dans les paramètres pour voir les maquettes.",
+  "errors.git.branchStartNotFound": "Git ne trouve aucun commit que cette branche partage avec {branch}. Vérifiez la branche de base du dépôt dans Paramètres → Dépôts.",
   "errors.git.folderRemovalBlocked": "Impossible de supprimer le dossier. Bloqué par {file} ({reason}).",
   "errors.git.worktreeExists": "{folder} existe déjà, sur la branche {branch}. Choisissez un autre nom de branche.",
   "errors.git.worktreeRemovalBlocked": "Impossible de supprimer le dossier du worktree\u00a0: {gitError}. Bloqué par {file} ({reason}).",

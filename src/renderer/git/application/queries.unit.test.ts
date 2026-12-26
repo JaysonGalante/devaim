@@ -1,21 +1,22 @@
-import { QueryClient, type QueryKey } from '@tanstack/vue-query';
+import { QueryClient, type QueryKey, hashKey } from '@tanstack/vue-query';
 import { describe, expect, it, vi } from 'vitest';
 import { reviewsQuery } from '#renderer/agents/index.ts';
 import { projectsQuery, removeTrackedBranch } from '#renderer/projects/index.ts';
 import { connectSettings } from '#renderer/settings/application/queries.ts';
 import { accountsQuery, settingsQuery, writeSettings } from '#renderer/settings/index.ts';
-import { type ChangedFile, INVOKE_METHODS, type Project, type Settings } from '#shared/contract';
+import { type ChangedFile, type DiffScope, INVOKE_METHODS, type Project, type Settings } from '#shared/contract';
 import { type FakeDevaim, createFakeDevaim } from '#test-support/fake-devaim.ts';
+import { generateBranchChanges } from '#test-support/generators/branch-changes.ts';
+import { generateChangedFile } from '#test-support/generators/changed-file.ts';
 import { generateProject } from '#test-support/generators/project.ts';
 import { changeSettingsExcept, generateAccounts, generateRepository, generateSettings } from '#test-support/generators/settings.ts';
 import type { GitGateway } from './ports.ts';
-import { changesQuery, connectGit, diffQuery, gitTreeQuery } from './queries.ts';
+import { type DiffChoice, changesQuery, connectGit, diffQuery, gitTreeQuery } from './queries.ts';
 
 const OWN_WORKTREE = '/worktrees/shop';
 const BRANCH_WORKTREE = '/worktrees/shop-api';
 const OTHER_WORKTREE = '/worktrees/other';
-const file: ChangedFile = { path: 'src/cart.ts', status: 'M', isUntracked: false };
-const otherFile: ChangedFile = { path: 'src/cart.ts', status: 'A', isUntracked: true };
+const file: DiffChoice = { file: generateChangedFile({ path: 'src/cart.ts' }), scope: { kind: 'uncommitted' } };
 
 function setUpGit(calls: Parameters<typeof createFakeDevaim>[0] = {}) {
   const devaim = createFakeDevaim(calls);
@@ -66,13 +67,13 @@ function listCalledMethods(devaim: FakeDevaim): string[] {
 const READS = [
   {
     read: 'changesQuery of the worktree of the project',
-    method: 'listChanges',
+    method: 'fetchChanges',
     options: (git: GitGateway) => changesQuery(git, 'project-1'),
     args: ['project-1', undefined],
   },
   {
     read: 'changesQuery of the worktree of a branch',
-    method: 'listChanges',
+    method: 'fetchChanges',
     options: (git: GitGateway) => changesQuery(git, 'project-1', BRANCH_WORKTREE),
     args: ['project-1', BRANCH_WORKTREE],
   },
@@ -80,13 +81,13 @@ const READS = [
     read: 'diffQuery of the worktree of the project',
     method: 'fetchDiff',
     options: (git: GitGateway) => diffQuery(git, 'project-1', file),
-    args: ['project-1', file, undefined],
+    args: ['project-1', file.file, file.scope, undefined],
   },
   {
     read: 'diffQuery of the worktree of a branch',
     method: 'fetchDiff',
     options: (git: GitGateway) => diffQuery(git, 'project-1', file, BRANCH_WORKTREE),
-    args: ['project-1', file, BRANCH_WORKTREE],
+    args: ['project-1', file.file, file.scope, BRANCH_WORKTREE],
   },
   {
     read: 'gitTreeQuery',
@@ -107,44 +108,52 @@ describe('the git data of a project', () => {
     expect(answer.mock.calls).toEqual([args, args]);
   });
 
-  it('keeps apart what it reads for each project, each worktree and each file', async () => {
+  it('keeps apart what it reads for each project and each worktree', async () => {
     const { devaim, queryClient } = setUpGit({
-      listChanges: (projectId, worktreePath) => Promise.resolve([{ ...file, path: `${projectId} ${worktreePath ?? 'own'}` }]),
-      fetchDiff: (projectId, changed, worktreePath) => Promise.resolve(`${projectId} ${changed.status} ${worktreePath ?? 'own'}`),
+      fetchChanges: (projectId, worktreePath) =>
+        Promise.resolve(generateBranchChanges({ baseBranch: `${projectId} ${worktreePath ?? 'own'}` })),
       fetchGitTree: (projectId) => Promise.resolve({ repo: projectId } as never),
     });
+    const changes = [
+      changesQuery(devaim, 'project-1'),
+      changesQuery(devaim, 'project-1', BRANCH_WORKTREE),
+      changesQuery(devaim, 'project-2'),
+    ];
+    const trees = [gitTreeQuery(devaim, 'project-1'), gitTreeQuery(devaim, 'project-2')];
 
-    await Promise.all([
-      queryClient.query(changesQuery(devaim, 'project-1')),
-      queryClient.query(changesQuery(devaim, 'project-1', BRANCH_WORKTREE)),
-      queryClient.query(changesQuery(devaim, 'project-2')),
-      queryClient.query(diffQuery(devaim, 'project-1', file)),
-      queryClient.query(diffQuery(devaim, 'project-1', otherFile)),
-      queryClient.query(diffQuery(devaim, 'project-1', file, BRANCH_WORKTREE)),
-      queryClient.query(gitTreeQuery(devaim, 'project-1')),
-      queryClient.query(gitTreeQuery(devaim, 'project-2')),
-    ]);
+    await Promise.all([...changes.map((query) => queryClient.query(query)), ...trees.map((query) => queryClient.query(query))]);
 
-    const cached = (key: QueryKey) => queryClient.getQueryData(key);
-    expect([
-      cached(changesQuery(devaim, 'project-1').queryKey),
-      cached(changesQuery(devaim, 'project-1', BRANCH_WORKTREE).queryKey),
-      cached(changesQuery(devaim, 'project-2').queryKey),
-      cached(diffQuery(devaim, 'project-1', file).queryKey),
-      cached(diffQuery(devaim, 'project-1', otherFile).queryKey),
-      cached(diffQuery(devaim, 'project-1', file, BRANCH_WORKTREE).queryKey),
-      cached(gitTreeQuery(devaim, 'project-1').queryKey),
-      cached(gitTreeQuery(devaim, 'project-2').queryKey),
-    ]).toEqual([
-      [{ ...file, path: 'project-1 own' }],
-      [{ ...file, path: `project-1 ${BRANCH_WORKTREE}` }],
-      [{ ...file, path: 'project-2 own' }],
-      'project-1 M own',
-      'project-1 A own',
-      `project-1 M ${BRANCH_WORKTREE}`,
-      { repo: 'project-1' },
-      { repo: 'project-2' },
-    ]);
+    expect({
+      changes: changes.map(({ queryKey }) => queryClient.getQueryData(queryKey)?.baseBranch),
+      trees: trees.map(({ queryKey }) => queryClient.getQueryData(queryKey)?.repo),
+    }).toEqual({
+      changes: ['project-1 own', `project-1 ${BRANCH_WORKTREE}`, 'project-2 own'],
+      trees: ['project-1', 'project-2'],
+    });
+  });
+
+  it('keeps apart the diffs of a file by its worktree, its change and where it was before, not by its letter or its lines', () => {
+    const { devaim } = setUpGit();
+    const buildKey = (choice: Partial<ChangedFile>, scope: DiffScope = { kind: 'uncommitted' }, worktreePath?: string) =>
+      hashKey(diffQuery(devaim, 'project-1', { file: { ...file.file, ...choice }, scope }, worktreePath).queryKey);
+
+    const others = [
+      buildKey({ path: 'src/other.ts' }),
+      buildKey({ isUntracked: true }),
+      buildKey({ previousPath: 'src/before.ts' }),
+      buildKey({}, { kind: 'committed' }),
+      buildKey({}, { kind: 'commit', hash: 'a' }),
+      buildKey({}, { kind: 'commit', hash: 'b' }),
+      buildKey({}, { kind: 'uncommitted' }, BRANCH_WORKTREE),
+    ];
+
+    expect({
+      isSame: buildKey({ status: 'A', lines: { added: 1, removed: 2 } }) === buildKey({}),
+      others: new Set([buildKey({}), ...others]).size,
+    }).toEqual({
+      isSame: true,
+      others: others.length + 1,
+    });
   });
 });
 
@@ -159,6 +168,10 @@ describe('the git data that the projects, the repositories and the GitHub accoun
   ];
   const [first, second] = projects as [Project, Project];
   const BRANCH_CHANGES = ['changesOneBranch', 'diffOneBranch'];
+  const EVERY_GIT_KEY = [
+    ...['changesOne', 'changesOneBranch', 'changesOneOwn', 'changesTwo', 'changesTwoOther'],
+    ...['diffOne', 'diffOneBranch', 'diffOneOwn', 'diffTwo', 'diffTwoOther', 'treeOne', 'treeTwo'],
+  ];
 
   function setUpWatcher(before: Project[] = projects) {
     const { devaim, queryClient } = setUpGit();
@@ -171,13 +184,13 @@ describe('the git data that the projects, the repositories and the GitHub accoun
     { field: 'repositories', value: [...settings.repositories, repository] },
     { field: 'repositories', value: settings.repositories.map((candidate) => ({ ...candidate, baseBranch: 'develop' })) },
     { field: 'defaultRepositoryId', value: repository.id },
-  ] as const)('marks every tree stale when $field changes, with no call', ({ field, value }) => {
+  ] as const)('marks all the git data stale when $field changes, with no call', ({ field, value }) => {
     const { devaim, queryClient, keys, disconnect } = setUpWatcher();
 
     writeSettings(queryClient, { ...settings, [field]: value });
     disconnect();
 
-    expect(keys.listStale()).toEqual(['treeOne', 'treeTwo']);
+    expect(keys.listStale()).toEqual(EVERY_GIT_KEY);
     expect(listCalledMethods(devaim)).toEqual([]);
   });
 
@@ -198,7 +211,7 @@ describe('the git data that the projects, the repositories and the GitHub accoun
     stopSettings();
     disconnect();
 
-    expect(keys.listStale()).toEqual(['treeOne', 'treeTwo']);
+    expect(keys.listStale()).toEqual(EVERY_GIT_KEY);
   });
 
   it.each([
@@ -252,10 +265,14 @@ describe('the git data that the projects, the repositories and the GitHub accoun
     {
       change: 'tracked branch moved to another repository',
       after: [{ ...first, branches: [{ ...branch, repositoryId: 'repository-other' }] }, second],
-      stale: ['treeOne'],
+      stale: [...BRANCH_CHANGES, 'treeOne'],
     },
     { change: 'branch renamed', after: [{ ...first, branch: 'dev-42-renamed' }, second], stale: ['treeOne'] },
-    { change: 'repository changed', after: [first, { ...second, repositoryId: repository.id }], stale: ['treeTwo'] },
+    {
+      change: 'repository changed',
+      after: [{ ...first, repositoryId: repository.id }, second],
+      stale: ['changesOne', 'changesOneOwn', 'diffOne', 'diffOneOwn', 'treeOne'],
+    },
     { change: 'issue renamed', after: [{ ...first, issue: { ...first.issue, title: 'Another title' } }, second], stale: [] },
     { change: 'status changed', after: [{ ...first, status: 'setup-failed' as const }, second], stale: [] },
     { change: 'project added', before: [first], after: [second, first], stale: [] },

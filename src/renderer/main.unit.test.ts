@@ -433,7 +433,7 @@ describe('the watchers of every context, together', () => {
       reviews: reviewsQuery(data.agents, 'project-1').queryKey,
       publication: publicationQuery(data.reviews, 'project-1').queryKey,
       changes: changesQuery(data.git, 'project-1').queryKey,
-      diff: diffQuery(data.git, 'project-1', changedFile).queryKey,
+      diff: diffQuery(data.git, 'project-1', { file: changedFile, scope: { kind: 'uncommitted' } }).queryKey,
       tree: gitTreeQuery(data.git, 'project-1').queryKey,
       confluenceTree: confluenceTreeQuery(data.confluence, 'project-1').queryKey,
       figmaLinks: figmaLinksQuery(data.mockups, 'project-1').queryKey,
@@ -488,7 +488,7 @@ describe('the watchers of every context, together', () => {
     devaim.emit('settingsUpdated', { ...settings, defaultRepositoryId: 'repository-other' });
     unmount();
 
-    expect(listStale()).toEqual(['connectors', 'tree']);
+    expect(listStale()).toEqual(['changes', 'connectors', 'diff', 'tree']);
   });
 
   it('marks stale only what the main process reads from the repository path, across every context', () => {

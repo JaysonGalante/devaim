@@ -3,7 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { after, describe, it } from 'node:test';
 import type { Locator } from 'playwright';
-import type { ChangedFile } from '#shared/contract';
+import type { BranchChanges, ChangedFile } from '#shared/contract';
+import { generateBranchChanges } from '#test-support/generators/branch-changes.ts';
 import { generateChangedFile } from '#test-support/generators/changed-file.ts';
 import { runGit } from '#test-support/temporary.ts';
 import { type DevaimSession, answerNextConfirmation, launchDevaim } from './support/launch-devaim.ts';
@@ -19,7 +20,7 @@ const LONG_TEXT = Array.from({ length: 200 }, (_, index) => `const line${index} 
 describe('Changes', () => {
   it('reads the files as the tab shows, then again and again, but not while it is hidden', async () => {
     const devaim = await launchWithProject();
-    const countReads = await countMainProcessCalls(devaim.app, 'listChanges');
+    const countReads = await countMainProcessCalls(devaim.app, 'fetchChanges');
 
     await openChanges(devaim);
     await waitUntil(async () => (await countReads()) > 0);
@@ -224,7 +225,7 @@ describe('Changes', () => {
     // The project shows afresh, on its first tab.
     await devaim.page.getByRole('region', { name: ISSUE.title }).getByText('dev-103-moved', { exact: true }).waitFor();
     await devaim.page.getByRole('tab', { name: 'Issue', exact: true, selected: true }).waitFor();
-    const countReads = await countMainProcessCalls(devaim.app, 'listChanges');
+    const countReads = await countMainProcessCalls(devaim.app, 'fetchChanges');
 
     assert.equal(await countReadsDuring(countReads, READ_INTERVAL_MS), 0);
   });
@@ -236,7 +237,7 @@ describe('Changes', () => {
     await answerNextConfirmation(devaim.app, true);
     await devaim.page.getByRole('main').getByRole('button', { name: 'Delete', exact: true }).click();
     await devaim.page.getByRole('heading', { name: ISSUE.title }).waitFor({ state: 'detached' });
-    const countReads = await countMainProcessCalls(devaim.app, 'listChanges');
+    const countReads = await countMainProcessCalls(devaim.app, 'fetchChanges');
 
     assert.equal(await countReadsDuring(countReads, READ_INTERVAL_MS), 0);
   });
@@ -254,7 +255,7 @@ describe('Changes, kept in place', () => {
     await devaim.page.keyboard.press('Enter');
     await findDiff(devaim).getByText('+a line').waitFor();
     const isFocusedOnceChosen = await waitForFocus(file);
-    await answerEachRead(devaim, 'listChanges', { value: [two, generateChangedFile({ path: 'new.ts' }), one] });
+    await answerEachRead(devaim, 'fetchChanges', listing([two, generateChangedFile({ path: 'new.ts' }), one]));
     await waitForNextRead(devaim);
 
     assert.deepEqual(
@@ -291,7 +292,7 @@ describe('Changes, kept in place', () => {
     await findFile(devaim, 'one.ts').click();
     await findDiff(devaim).getByText('+a line').waitFor();
     const reason = 'fatal: not a git repository\n\tgit config --global --add safe.directory /repo';
-    await answerEachRead(devaim, 'listChanges', { error: reason });
+    await answerEachRead(devaim, 'fetchChanges', { error: reason });
 
     await findRefresh(devaim).click();
     await findAlert(devaim).waitFor();
@@ -306,7 +307,7 @@ describe('Changes, kept in place', () => {
       files: await listFiles(devaim),
       diff: await findDiff(devaim).textContent(),
     };
-    await answerEachRead(devaim, 'listChanges', { value: files });
+    await answerEachRead(devaim, 'fetchChanges', listing(files));
     await findAlert(devaim).waitFor({ state: 'hidden' });
 
     assert.deepEqual(
@@ -345,8 +346,8 @@ describe('Changes, kept in place', () => {
     await findFile(devaim, 'own.ts').waitFor();
     writeBranches(devaim, [{ branch: 'dev-side', worktreePath: '/worktrees/side' }]);
     await findPicker(devaim).waitFor();
-    await answerEachRead(devaim, 'listChanges', { value: [generateChangedFile({ path: 'side.ts' })] });
-    const release = await holdMainProcessCalls(devaim.app, 'listChanges');
+    await answerEachRead(devaim, 'fetchChanges', listing([generateChangedFile({ path: 'side.ts' })]));
+    const release = await holdMainProcessCalls(devaim.app, 'fetchChanges');
 
     await findPicker(devaim).selectOption('/worktrees/side');
     await waitUntil(async () => (await listFiles(devaim)).length === 0);
@@ -435,14 +436,19 @@ async function launchWithProject(): Promise<DevaimSession> {
 
 // Opens the tab, on the files given, or on those of the worktree of the project.
 async function openChanges(devaim: DevaimSession, files?: ChangedFile[]): Promise<void> {
-  if (files) await answerEachRead(devaim, 'listChanges', { value: files });
+  if (files) await answerEachRead(devaim, 'fetchChanges', listing(files));
   await devaim.page.getByRole('tab', { name: 'Changes' }).click();
+}
+
+// The answer of a read that finds these files, not committed yet.
+function listing(files: ChangedFile[]): { value: BranchChanges } {
+  return { value: generateBranchChanges({ uncommitted: files }) };
 }
 
 // The tab reads again and again: each read gets the same answer, for longer than a test runs.
 async function answerEachRead(
   devaim: DevaimSession,
-  method: 'listChanges' | 'fetchDiff',
+  method: 'fetchChanges' | 'fetchDiff',
   answer: { value: unknown } | { error: string },
 ): Promise<void> {
   await answerMainProcessCalls(
@@ -454,7 +460,7 @@ async function answerEachRead(
 
 // Waits for a whole read of the files that starts from now on, with what the window draws from it.
 async function waitForNextRead(devaim: DevaimSession): Promise<void> {
-  const countReads = await countMainProcessCalls(devaim.app, 'listChanges');
+  const countReads = await countMainProcessCalls(devaim.app, 'fetchChanges');
   await waitUntil(async () => (await countReads()) > 0);
   await new Promise((resolve) => setTimeout(resolve, 500));
 }

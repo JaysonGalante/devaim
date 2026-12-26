@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/vue-query';
 import { type Ref, type WritableComputedRef, computed, inject, shallowRef, watch } from 'vue';
 import { PROJECT_GATEWAY, projectsQuery } from '#renderer/projects/index.ts';
 import { isSame } from '#renderer/shared/cache/index.ts';
-import type { ChangedFile } from '#shared/contract';
+import type { ChangedFile, DiffScope } from '#shared/contract';
 import { describeError } from '#shared/errors.ts';
 import { type BranchOption, type ReadFailure, findChosenFile, listBranchOptions } from '../domain/changes.ts';
 import { GIT_GATEWAY } from './ports.ts';
@@ -12,6 +12,7 @@ import { changesQuery, diffQuery } from './queries.ts';
 const READ_INTERVAL_MS = 5000;
 // Stands for the file of the diff while the user chose none: it is never read.
 const NO_FILE: ChangedFile = { path: '', status: '', isUntracked: false };
+const UNCOMMITTED: DiffScope = { kind: 'uncommitted' };
 
 export interface ChangesOfProject {
   readonly branches: Readonly<Ref<readonly BranchOption[]>>;
@@ -70,13 +71,14 @@ export function useChanges(projectId: string, isShown: () => boolean): ChangesOf
       shallow: true,
     })),
   );
-  const chosenFile = computed(() => (chosen.value ? findChosenFile(filesRead.data.value ?? [], chosen.value) : undefined));
+  const files = computed(() => filesRead.data.value?.uncommitted);
+  const chosenFile = computed(() => (chosen.value ? findChosenFile(files.value ?? [], chosen.value) : undefined));
   // What the user looks at: a choice, until its file leaves the list. The diff and why it fails belong to it, so they stay
   // while the change of the file becomes another one, such as once the agent stages it.
   const shownChoice = computed(() => (chosenFile.value ? chosen.value : null));
   const diffRead = useQuery(
     computed(() => ({
-      ...diffQuery(git, projectId, chosenFile.value ?? NO_FILE, worktreePath.value),
+      ...diffQuery(git, projectId, { file: chosenFile.value ?? NO_FILE, scope: UNCOMMITTED }, worktreePath.value),
       enabled: chosenFile.value !== undefined,
       gcTime: 0,
     })),
@@ -105,7 +107,7 @@ export function useChanges(projectId: string, isShown: () => boolean): ChangesOf
   return {
     branches,
     worktreePath,
-    files: filesRead.data,
+    files,
     filesFailure,
     readAt: filesRead.dataUpdatedAt,
     chosenFile,

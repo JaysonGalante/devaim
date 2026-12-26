@@ -3,10 +3,11 @@ import { screen, within } from '@testing-library/vue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 import { projectsQuery } from '#renderer/projects/index.ts';
-import type { ChangedFile, InvokeApi, Project } from '#shared/contract';
+import type { BranchChanges, ChangedFile, InvokeApi, Project } from '#shared/contract';
 import type { Language } from '#shared/i18n/languages.ts';
 import { answerWhenTold } from '#test-support/answers.ts';
 import { createFakeDevaim } from '#test-support/fake-devaim.ts';
+import { generateBranchChanges } from '#test-support/generators/branch-changes.ts';
 import { generateChangedFile } from '#test-support/generators/changed-file.ts';
 import { generateProject } from '#test-support/generators/project.ts';
 import { REFRESH_BUTTON_PLACE, cloneWithRefreshButtonPlace, describeMarkup } from '#test-support/markup.ts';
@@ -23,6 +24,7 @@ const WITH_SIDE: Project = {
   branches: [{ branch: 'dev-1-side', worktreePath: SIDE, repositoryId: 'default', isAgentActive: false }],
 };
 const FILES = ['one.ts', 'two.ts', 'three.ts', 'four.ts'].map((path) => generateChangedFile({ path }));
+const listed = (files: ChangedFile[]) => generateBranchChanges({ uncommitted: files });
 const DIFF = 'diff --git a/one.ts b/one.ts\n@@ -1 +1 @@\n-old\n+new\n';
 
 // Mounts the tab, shown, on a main process that answers FILES, each with DIFF, or the calls given.
@@ -31,7 +33,7 @@ async function drawChanges({
   project = PROJECT,
   language = 'en',
 }: { calls?: Partial<InvokeApi>; project?: Project; language?: Language } = {}) {
-  const devaim = createFakeDevaim({ listChanges: () => Promise.resolve(FILES), fetchDiff: () => Promise.resolve(DIFF), ...calls });
+  const devaim = createFakeDevaim({ fetchChanges: () => Promise.resolve(listed(FILES)), fetchDiff: () => Promise.resolve(DIFF), ...calls });
   const app = createScreenApp({ devaim, language });
   app.data.queryClient.setQueryData(projectsQuery(devaim).queryKey, [project]);
   const { host } = await app.mountScreen(ChangesView, { projectId: PROJECT.id, isShown: true });
@@ -72,7 +74,7 @@ describe('ChangesView', () => {
       generateChangedFile({ path: '.github/ci.yml', status: 'U', isUntracked: true }),
       generateChangedFile({ path: 'link', status: 'T' }),
     ];
-    const { host } = await drawChanges({ calls: { listChanges: () => Promise.resolve(files) }, project: WITH_SIDE });
+    const { host } = await drawChanges({ calls: { fetchChanges: () => Promise.resolve(listed(files)) }, project: WITH_SIDE });
 
     await userEvent.click(findFile('one.ts'));
     await settle();
@@ -101,9 +103,9 @@ describe('ChangesView', () => {
   });
 
   it('has no accessibility issue, with the files, a diff and two errors', async () => {
-    const reads = vi.fn().mockResolvedValueOnce(FILES).mockRejectedValue(new Error('fatal: not a git repository'));
+    const reads = vi.fn().mockResolvedValueOnce(listed(FILES)).mockRejectedValue(new Error('fatal: not a git repository'));
     const { host } = await drawChanges({
-      calls: { listChanges: reads, fetchDiff: () => Promise.reject(new Error('EACCES')) },
+      calls: { fetchChanges: reads, fetchDiff: () => Promise.reject(new Error('EACCES')) },
       project: WITH_SIDE,
     });
     await userEvent.click(findFile('one.ts'));
@@ -119,7 +121,7 @@ describe('ChangesView', () => {
     { language: 'en', summary: 'No change', clean: 'The working tree is clean.' },
     { language: 'fr', summary: 'Aucune modification', clean: 'Le répertoire de travail est propre.' },
   ] as const)('says that nothing changed, in $language', async ({ language, summary, clean }) => {
-    await drawChanges({ calls: { listChanges: () => Promise.resolve([]) }, language });
+    await drawChanges({ calls: { fetchChanges: () => Promise.resolve(listed([])) }, language });
 
     expect({ hasSummary: screen.queryByText(summary) !== null, hasClean: screen.queryByText(clean) !== null }).toEqual({
       hasSummary: true,
@@ -129,8 +131,8 @@ describe('ChangesView', () => {
 
   it('counts no file until they are read, nor when they cannot be read, and shows no branch when there is no choice', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
-    const reads = answerWhenTold<[string, string?], ChangedFile[]>();
-    await drawChanges({ calls: { listChanges: reads.call } });
+    const reads = answerWhenTold<[string, string?], BranchChanges>();
+    await drawChanges({ calls: { fetchChanges: reads.call } });
     const listTexts = () => ({
       bar: screen.getByText('Uncommitted changes').parentElement?.textContent,
       diff: findDiff().textContent,
@@ -152,7 +154,7 @@ describe('ChangesView', () => {
   it('shows the files of the branch picked', async () => {
     const side = generateChangedFile({ path: 'side.ts' });
     const { devaim } = await drawChanges({
-      calls: { listChanges: (_, worktreePath) => Promise.resolve(worktreePath === SIDE ? [side] : FILES) },
+      calls: { fetchChanges: (_, worktreePath) => Promise.resolve(listed(worktreePath === SIDE ? [side] : FILES)) },
       project: WITH_SIDE,
     });
 
@@ -165,13 +167,13 @@ describe('ChangesView', () => {
         .getAllByRole('button')
         .map((button) => button.title),
       diffCalls: devaim.fetchDiff.mock.calls,
-    }).toEqual({ files: ['side.ts'], diffCalls: [[PROJECT.id, side, SIDE]] });
+    }).toEqual({ files: ['side.ts'], diffCalls: [[PROJECT.id, side, { kind: 'uncommitted' }, SIDE]] });
   });
 
   it('says that it reads, and tells the files are busy, while the user waits for them, then when they were read', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
-    const reads = answerWhenTold<[string, string?], ChangedFile[]>();
-    const { host } = await drawChanges({ calls: { listChanges: reads.call } });
+    const reads = answerWhenTold<[string, string?], BranchChanges>();
+    const { host } = await drawChanges({ calls: { fetchChanges: reads.call } });
     const readState = () => ({
       refresh: findRefresh().getAttribute('aria-label'),
       isRefreshDisabled: findRefresh().getAttribute('aria-disabled'),
@@ -180,7 +182,7 @@ describe('ChangesView', () => {
 
     const first = readState();
     vi.advanceTimersByTime(MINUTE_MS);
-    reads.answers[0]?.resolve(FILES);
+    reads.answers[0]?.resolve(listed(FILES));
     await settle();
     const onceRead = readState();
     await userEvent.click(findRefresh());
@@ -195,7 +197,7 @@ describe('ChangesView', () => {
   });
 
   it.each([
-    { read: 'the files', calls: { listChanges: () => Promise.reject(new Error('fatal')) } },
+    { read: 'the files', calls: { fetchChanges: () => Promise.reject(new Error('fatal')) } },
     { read: 'the diff', calls: { fetchDiff: () => Promise.reject(new Error('fatal')) } },
   ])('draws the reason why $read cannot be read anew when it is to be said again', async ({ read, calls }) => {
     await drawChanges({ calls });
@@ -230,7 +232,7 @@ describe('ChangesView', () => {
   it('tells only one file as chosen when its path is listed twice', async () => {
     const path = 'moved.ts';
     const files = [generateChangedFile({ path, status: 'D' }), generateChangedFile({ path, status: 'U', isUntracked: true })];
-    await drawChanges({ calls: { listChanges: () => Promise.resolve(files) } });
+    await drawChanges({ calls: { fetchChanges: () => Promise.resolve(listed(files)) } });
 
     await userEvent.click(screen.getByRole('button', { name: /New/ }));
     await settle();
@@ -268,8 +270,8 @@ describe('ChangesView', () => {
 describe('the focus in the list of files', () => {
   // Draws FILES, gives the focus to one of them, then reads the files left.
   async function readWithFocus(focused: string, left: ChangedFile[]): Promise<Element | null> {
-    const reads = vi.fn().mockResolvedValueOnce(FILES).mockResolvedValue(left);
-    await drawChanges({ calls: { listChanges: reads } });
+    const reads = vi.fn().mockResolvedValueOnce(listed(FILES)).mockResolvedValue(listed(left));
+    await drawChanges({ calls: { fetchChanges: reads } });
     findFile(focused).focus();
     await readAgain();
     return document.activeElement;
@@ -293,8 +295,11 @@ describe('the focus in the list of files', () => {
     const path = 'moved.ts';
     const deleted = generateChangedFile({ path, status: 'D' });
     const created = generateChangedFile({ path, status: 'U', isUntracked: true });
-    const reads = vi.fn().mockResolvedValueOnce([deleted, one, created]).mockResolvedValue([created, one]);
-    await drawChanges({ calls: { listChanges: reads } });
+    const reads = vi
+      .fn()
+      .mockResolvedValueOnce(listed([deleted, one, created]))
+      .mockResolvedValue(listed([created, one]));
+    await drawChanges({ calls: { fetchChanges: reads } });
     screen.getAllByTitle(path)[1]?.focus();
 
     await readAgain();
@@ -306,9 +311,9 @@ describe('the focus in the list of files', () => {
     const five = generateChangedFile({ path: 'five.ts' });
     const reads = vi
       .fn()
-      .mockResolvedValueOnce([...FILES, five])
-      .mockResolvedValue([four, five]);
-    await drawChanges({ calls: { listChanges: reads } });
+      .mockResolvedValueOnce(listed([...FILES, five]))
+      .mockResolvedValue(listed([four, five]));
+    await drawChanges({ calls: { fetchChanges: reads } });
     findFile('three.ts').focus();
 
     await readAgain();
@@ -329,8 +334,12 @@ describe('the focus in the list of files', () => {
   });
 
   it('is not taken from elsewhere, nor from the page, when a file leaves the list', async () => {
-    const reads = vi.fn().mockResolvedValueOnce(FILES).mockResolvedValueOnce([two, three, four]).mockResolvedValue([three, four]);
-    await drawChanges({ calls: { listChanges: reads } });
+    const reads = vi
+      .fn()
+      .mockResolvedValueOnce(listed(FILES))
+      .mockResolvedValueOnce(listed([two, three, four]))
+      .mockResolvedValue(listed([three, four]));
+    await drawChanges({ calls: { fetchChanges: reads } });
     await readAgain();
     const onPage = document.activeElement;
     findDiff().focus();

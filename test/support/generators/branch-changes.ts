@@ -1,0 +1,20 @@
+import type { BranchChanges, BranchCommit } from '#shared/contract';
+import { generateNumber } from './sequence.ts';
+
+export function generateBranchCommit(overrides: Partial<BranchCommit> = {}): BranchCommit {
+  const hash = (overrides.hash ?? generateNumber().toString(16)).padStart(40, '0');
+  return {
+    shortHash: hash.slice(-7),
+    subject: `feat: commit ${generateNumber()}`,
+    author: 'Agent',
+    authoredAt: '2026-01-05T10:00:00Z',
+    files: [],
+    ...overrides,
+    hash,
+  };
+}
+
+// The changes of a branch without a commit, where nothing changed.
+export function generateBranchChanges(overrides: Partial<BranchChanges> = {}): BranchChanges {
+  return { baseBranch: 'dev', uncommitted: [], committed: { files: [], commits: [], hasOlderCommits: false }, ...overrides };
+}

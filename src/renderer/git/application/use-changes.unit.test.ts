@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick, shallowRef } from 'vue';
 import { projectsQuery } from '#renderer/projects/index.ts';
-import type { ChangedFile, Project } from '#shared/contract';
+import type { BranchChanges, ChangedFile, DiffScope, Project } from '#shared/contract';
 import { answerWhenTold } from '#test-support/answers.ts';
 import { createFakeDevaim } from '#test-support/fake-devaim.ts';
+import { generateBranchChanges } from '#test-support/generators/branch-changes.ts';
 import { generateChangedFile } from '#test-support/generators/changed-file.ts';
 import { generateProject } from '#test-support/generators/project.ts';
 import { createScreenApp } from '#test-support/screen-app.ts';
@@ -19,6 +20,7 @@ const PROJECT = generateProject({
 const ALONE: Project = { ...PROJECT, branches: [] };
 const ONE = generateChangedFile({ path: 'one.ts' });
 const TWO = generateChangedFile({ path: 'two.ts' });
+const UNCOMMITTED: DiffScope = { kind: 'uncommitted' };
 const NOTHING_FAILED = { error: null, count: 0 };
 
 // Vue Query answers through timers, and tells its reads apart by their time: the clock is the one of the test.
@@ -38,9 +40,9 @@ async function wait(seconds: number): Promise<void> {
 
 // The changes of PROJECT, shown. Each read waits until the test answers it.
 async function setUpChanges({ isShownFirst = true, project = PROJECT }: { isShownFirst?: boolean; project?: Project } = {}) {
-  const reads = answerWhenTold<[string, string?], ChangedFile[]>();
-  const diffs = answerWhenTold<[string, ChangedFile, string?], string>();
-  const devaim = createFakeDevaim({ listChanges: reads.call, fetchDiff: diffs.call });
+  const reads = answerWhenTold<[string, string?], BranchChanges>();
+  const diffs = answerWhenTold<[string, ChangedFile, DiffScope, string?], string>();
+  const devaim = createFakeDevaim({ fetchChanges: reads.call, fetchDiff: diffs.call });
   const app = createScreenApp({ devaim });
   const { queryClient } = app.data;
   const projectsKey = projectsQuery(devaim).queryKey;
@@ -50,7 +52,7 @@ async function setUpChanges({ isShownFirst = true, project = PROJECT }: { isShow
   await settle();
   const answerFiles = async (index: number, files: ChangedFile[] | Error) => {
     if (files instanceof Error) reads.answers[index]?.reject(files);
-    else reads.answers[index]?.resolve(files);
+    else reads.answers[index]?.resolve(generateBranchChanges({ uncommitted: files }));
     await settle();
   };
   const answerDiff = async (index: number, diff: string | Error) => {
@@ -349,8 +351,8 @@ describe('the diff of the file chosen', () => {
       whileRead: { diff: '+first', reads: 2 },
       diff: '+second',
       calls: [
-        [PROJECT.id, ONE, OWN],
-        [PROJECT.id, ONE, OWN],
+        [PROJECT.id, ONE, UNCOMMITTED, OWN],
+        [PROJECT.id, ONE, UNCOMMITTED, OWN],
       ],
     });
   });

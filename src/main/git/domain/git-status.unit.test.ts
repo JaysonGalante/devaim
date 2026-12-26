@@ -12,10 +12,29 @@ describe('parseGitStatus', () => {
     assert.deepEqual(changes, [
       { path: 'src/app.ts', status: 'M', isUntracked: false },
       { path: 'notes/new file.md', status: 'U', isUntracked: true },
-      { path: 'src/new-name.ts', status: 'R', isUntracked: false },
+      { path: 'src/new-name.ts', status: 'R', isUntracked: false, previousPath: 'src/old-name.ts' },
       { path: 'src/gone.ts', status: 'D', isUntracked: false },
     ]);
   });
+});
+
+describe('parseGitStatus, for a file with two paths', () => {
+  itParam(
+    'takes the second path for the one before, and not for another file: ${value.code}',
+    [
+      { code: 'RM', status: 'R', previousPath: { previousPath: 'before.ts' } },
+      { code: ' R', status: 'R', previousPath: { previousPath: 'before.ts' } },
+      { code: 'C ', status: 'C', previousPath: {} },
+    ],
+    ({ code, status, previousPath }) => {
+      const files = parseGitStatus([`${code} after.ts`, 'before.ts', '?? new.ts', ''].join('\0'));
+
+      assert.deepEqual(files, [
+        { path: 'after.ts', status, isUntracked: false, ...previousPath },
+        { path: 'new.ts', status: 'U', isUntracked: true },
+      ]);
+    },
+  );
 });
 
 describe('buildNewFileDiff', () => {

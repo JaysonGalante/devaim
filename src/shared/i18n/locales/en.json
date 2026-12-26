@@ -217,6 +217,7 @@
   "errors.figma.frameGone": "This Figma link points to a frame that no longer exists.",
   "errors.figma.httpError": "Figma answered {status}: {message}",
   "errors.figma.notConfigured": "Add your Figma personal access token in Settings to see the mockups.",
+  "errors.git.branchStartNotFound": "Git finds no commit that this branch shares with {branch}. Check the base branch of the repository in Settings → Repositories.",
   "errors.git.folderRemovalBlocked": "Could not remove the folder. Blocked by {file} ({reason}).",
   "errors.git.worktreeExists": "{folder} already exists, on branch {branch}. Pick another branch name.",
   "errors.git.worktreeRemovalBlocked": "Could not remove the worktree folder: {gitError}. Blocked by {file} ({reason}).",

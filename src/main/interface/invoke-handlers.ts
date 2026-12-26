@@ -41,6 +41,7 @@ import { discardConfluenceChanges, pushConfluencePage, readConfluenceTree } from
 import { createPageImage } from '#main/confluence/application/create-page-image.ts';
 import { syncConfluence } from '#main/confluence/application/sync-confluence.ts';
 import { fetchGitTree } from '#main/git/application/fetch-git-tree.ts';
+import { fetchProjectChanges, fetchProjectDiff } from '#main/git/application/project-changes.ts';
 import { fetchAssignedIssues } from '#main/issues/application/fetch-issue.ts';
 import { createMemory, deleteMemory, listMemories, readMemory, writeMemory } from '#main/memories/application/manage-memories.ts';
 import { applyImport, scanImport } from '#main/migration/application/import-settings.ts';
@@ -62,9 +63,8 @@ import { moveProject } from '#main/projects/application/move-project.ts';
 import { writeProjectBrief } from '#main/projects/application/project-context.ts';
 import { removeTrackedBranch, syncTrackedBranchesFromFile } from '#main/projects/application/tracked-branches.ts';
 import { assertEditableByUser, assertReadableByUser } from '#main/projects/domain/devaim-files.ts';
-import { BRANCHES_FILE, normalizePath } from '#main/projects/domain/tracked-branches.ts';
+import { BRANCHES_FILE } from '#main/projects/domain/tracked-branches.ts';
 import { runCommand } from '#main/shared/infrastructure/run-command.ts';
-import { UserFacingError } from '#shared/errors.ts';
 import { PROJECT_TYPES } from '#main/projects/domain/project-types.ts';
 import { createReportImage } from '#main/reviews/application/create-report-image.ts';
 import { fetchFunctionalReviewPublication, publishFunctionalReview } from '#main/reviews/application/publish-functional-review.ts';
@@ -195,16 +195,9 @@ export function buildInvokeHandlers(dependencies: Dependencies): InvokeHandlers 
     },
     createInvestigationImage: (projectId, image) => createInvestigationImage(dependencies, projectId, image),
 
-    listChanges: (projectId, worktreePath) => {
-      const resolved = resolveAllowedWorktreePath(fetchProject(projectId), worktreePath);
-      if (!dependencies.system.fileExists(resolved)) throw new UserFacingError('errors.projects.worktreeGone', { folder: resolved });
-      return git.fetchChangedFiles(resolved);
-    },
-    fetchDiff: (projectId, file, worktreePath) => {
-      const resolved = resolveAllowedWorktreePath(fetchProject(projectId), worktreePath);
-      if (!dependencies.system.fileExists(resolved)) throw new UserFacingError('errors.projects.worktreeGone', { folder: resolved });
-      return git.fetchFileDiff(resolved, file);
-    },
+    fetchChanges: (projectId, worktreePath) => fetchProjectChanges(dependencies, fetchProject(projectId), worktreePath),
+    fetchDiff: (projectId, file, scope, worktreePath) =>
+      fetchProjectDiff(dependencies, fetchProject(projectId), { file, scope, worktreePath }),
     fetchGitTree: (projectId) => fetchGitTree(dependencies, fetchProject(projectId)),
 
     syncConfluence: (projectId) => syncConfluence(dependencies, projectId),
@@ -267,16 +260,4 @@ export function buildInvokeHandlers(dependencies: Dependencies): InvokeHandlers 
 
     openExternal: (url) => openExternalUrl(url),
   };
-}
-
-function resolveAllowedWorktreePath(
-  project: { worktreePath: string; branches?: Array<{ worktreePath: string }> },
-  worktreePath?: string,
-): string {
-  if (!worktreePath) return project.worktreePath;
-  const targetKey = normalizePath(worktreePath);
-  const allowed = [project.worktreePath, ...(project.branches ?? []).map((entry) => entry.worktreePath)];
-  const matched = allowed.find((candidate) => normalizePath(candidate) === targetKey);
-  if (!matched) throw new Error(`The folder ${worktreePath} does not belong to this project.`);
-  return matched;
 }

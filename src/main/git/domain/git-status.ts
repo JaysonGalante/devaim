@@ -2,6 +2,7 @@ import type { ChangedFile } from '#shared/contract';
 
 const NO_NEWLINE_AT_END = '\\ No newline at end of file\n';
 
+// Reads what `git status --porcelain=v1 -z` writes. A renamed file has its new path, then the one before.
 export function parseGitStatus(output: string): ChangedFile[] {
   const entries = output.split('\0').filter(Boolean);
   const files: ChangedFile[] = [];
@@ -9,8 +10,14 @@ export function parseGitStatus(output: string): ChangedFile[] {
     const entry = entries[index] ?? '';
     const code = entry.slice(0, 2);
     const isUntracked = code === '??';
-    files.push({ path: entry.slice(3), status: isUntracked ? 'U' : (code.trim()[0] ?? '?'), isUntracked });
-    if (code[0] === 'R' || code[0] === 'C') index += 1;
+    const previousPath = code.includes('R') ? entries[index + 1] : undefined;
+    files.push({
+      path: entry.slice(3),
+      status: isUntracked ? 'U' : (code.trim()[0] ?? '?'),
+      isUntracked,
+      ...(previousPath && { previousPath }),
+    });
+    if (/[RC]/.test(code)) index += 1;
   }
   return files;
 }
