@@ -71,6 +71,12 @@ const CONTRAST_RULES: Array<{ foregrounds: Color[]; backgrounds: Color[]; minimu
     backgrounds: TYPE_COLORS.map((type) => mix(token(type), 12, token('--bg'))),
     minimum: TEXT_CONTRAST,
   },
+  // The lines that a diff adds and removes, and the sign of each.
+  ...['--success', '--danger'].map((tone) => ({
+    foregrounds: tokens('--text', '--text-muted', tone),
+    backgrounds: [over(tint(tone, 14), token('--bg-input'))],
+    minimum: TEXT_CONTRAST,
+  })),
   { foregrounds: tokens('--bg'), backgrounds: tokens('--danger'), minimum: TEXT_CONTRAST },
   { foregrounds: tokens('--on-accent'), backgrounds: tokens('--accent', '--accent-hover'), minimum: TEXT_CONTRAST },
   { foregrounds: tokens(...TERMINAL_COLORS), backgrounds: tokens('--bg'), minimum: TEXT_CONTRAST },

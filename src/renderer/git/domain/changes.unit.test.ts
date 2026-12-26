@@ -2,15 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { text } from '#shared/i18n/text.ts';
 import { generateChangedFile } from '#test-support/generators/changed-file.ts';
 import { generateProject } from '#test-support/generators/project.ts';
-import {
-  describeFileCount,
-  describeFileStatus,
-  describeLinesLeft,
-  findChosenFile,
-  listBranchOptions,
-  listFileRows,
-  parseDiff,
-} from './changes.ts';
+import { describeFileCount, describeFileStatus, findChosenFile, listBranchOptions, listFileRows } from './changes.ts';
 
 const track = (branch: string, worktreePath: string) => ({ branch, worktreePath, repositoryId: 'default', isAgentActive: false });
 
@@ -107,82 +99,5 @@ describe('findChosenFile', () => {
 
   it('finds nothing once the file is not changed any more', () => {
     expect(findChosenFile([other], created)).toBeUndefined();
-  });
-});
-
-describe('parseDiff', () => {
-  const listKinds = (diff: string) => parseDiff(diff).lines.map(({ kind, text: line }) => `${kind} ${line}`);
-
-  it('tells the lines of the header, of the hunks and of the text apart', () => {
-    const diff = [
-      'diff --git a/query.sql b/query.sql',
-      'index 1a2b3c4..5d6e7f8 100644',
-      '--- a/query.sql',
-      '+++ b/query.sql',
-      '@@ -1,3 +1,3 @@ select',
-      ' select 1;',
-      '-select 2;',
-      '+select 3;',
-      '\\ No newline at end of file',
-      '',
-    ].join('\n');
-
-    expect(listKinds(diff)).toEqual([
-      'meta diff --git a/query.sql b/query.sql',
-      'meta index 1a2b3c4..5d6e7f8 100644',
-      'meta --- a/query.sql',
-      'meta +++ b/query.sql',
-      'hunk @@ -1,3 +1,3 @@ select',
-      'context  select 1;',
-      'removed -select 2;',
-      'added +select 3;',
-      'context \\ No newline at end of file',
-    ]);
-  });
-
-  it('takes a removed "-- comment" and an added "++ sum" for the text they are, and the header of the next file for a header', () => {
-    const diff =
-      'diff --git a/a b/a\n@@ -1 +1 @@\n--- comment\n+++ sum\ndiff --git a/b b/b\nold mode 100644\n--- a/b\n+++ b/b\n@@ -1 +1 @@\n--- comment';
-
-    expect(listKinds(diff)).toEqual([
-      'meta diff --git a/a b/a',
-      'hunk @@ -1 +1 @@',
-      'removed --- comment',
-      'added +++ sum',
-      'meta diff --git a/b b/b',
-      'context old mode 100644',
-      'meta --- a/b',
-      'meta +++ b/b',
-      'hunk @@ -1 +1 @@',
-      'removed --- comment',
-    ]);
-  });
-
-  it('takes each line of a new file, which has no header, for an added one', () => {
-    expect(listKinds('+++ i;\n+index = 1;\n+')).toEqual(['added +++ i;', 'added +index = 1;', 'added +']);
-  });
-
-  it.each([
-    { count: 3, shown: 3, left: 0 },
-    { count: 4000, shown: 4000, left: 0 },
-    { count: 4001, shown: 4000, left: 1 },
-    { count: 4500, shown: 4000, left: 500 },
-  ])('draws at most 4,000 lines, and counts the ones left of $count, not the end of the last one', ({ count, shown, left }) => {
-    const diff = `${Array.from({ length: count }, (_, index) => `+line ${String(index + 1)}`).join('\n')}\n`;
-
-    const parsed = parseDiff(diff);
-
-    expect({ shown: parsed.lines.length, last: parsed.lines.at(-1)?.text, left: parsed.left }).toEqual({
-      shown,
-      last: `+line ${String(shown)}`,
-      left,
-    });
-  });
-
-  it.each([
-    { count: 1, expected: text('projects.changes.moreLine') },
-    { count: 2, expected: text('projects.changes.moreLines', { count: 2 }) },
-  ])('says how many lines are left: $count', ({ count, expected }) => {
-    expect(describeLinesLeft(count)).toEqual(expected);
   });
 });

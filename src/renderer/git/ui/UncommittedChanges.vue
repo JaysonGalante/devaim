@@ -39,7 +39,7 @@ const worktreePath = defineModel<string>('worktreePath', { required: true });
     <BaseErrorMessage :key="filesFailure.count" :error="filesFailure.error" />
     <div class="changes-body" :aria-busy="isWaiting || undefined">
       <ChangedFileList :files="files ?? []" :chosen-file="chosenFile" @choose="emit('choose', $event)" />
-      <FileDiff :path="chosenFile?.path" :diff="diff" :failure="diffFailure" :is-clean="files?.length === 0" />
+      <FileDiff :key="chosenFile?.path" :path="chosenFile?.path" :diff="diff" :failure="diffFailure" :is-clean="files?.length === 0" />
     </div>
   </div>
 </template>
