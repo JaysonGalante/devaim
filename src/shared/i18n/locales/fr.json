@@ -1024,6 +1024,8 @@
   "shared.modelPicker.unavailable": "{model} n'est pas disponible. Choisissez un autre modèle.",
   "shared.refresh.reading": "Lecture…",
   "shared.splitPanes.resizeLabel": "Redimensionner les panneaux",
+  "shared.steps.back": "Retour",
+  "shared.steps.position": "Étape {step} sur {count}",
   "shared.terminal.exited": "Le processus s'est terminé avec le code {code}.",
   "shared.terminal.inlineLabel": "Terminal",
   "shared.terminal.leaveHint": "Appuyez sur Ctrl+Tab ou Ctrl+Maj+Tab pour sortir du terminal.",

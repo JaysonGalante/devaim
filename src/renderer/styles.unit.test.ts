@@ -124,7 +124,10 @@ const SCALED_PROPERTIES = [
 const SKY_BLUE = /var\(--(?:link(?:-hover)?|focus-ring-color)\)/;
 const SKY_BLUE_USES = [
   '.banner { background: color-mix(in srgb, var(--link) 14%, transparent) }',
+  '.combobox-option[aria-selected=true] { box-shadow: inset var(--border-width-thick) 0 0 var(--focus-ring-color) }',
   '.dark { --focus-ring-color: var(--link) }',
+  '.disclosure-pill.is-quiet { color: var(--link) }',
+  '.disclosure-pill.is-quiet:hover { color: var(--link-hover) }',
   '.doc-editor-root .milkdown .ProseMirror a { color: var(--link) }',
   '.doc-editor-root .milkdown .ProseMirror a:hover { color: var(--link-hover) }',
   '.doc-editor-root .milkdown :is(button, input):focus-visible { outline: var(--focus-ring-width) solid var(--focus-ring-color) }',

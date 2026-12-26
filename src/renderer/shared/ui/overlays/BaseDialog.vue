@@ -7,6 +7,7 @@ import type { DialogSize } from './overlays.ts';
 // A modal dialog, open while v-model:open holds true, over the window, which stays out of reach until it closes. Bind
 // it with v-model:open: Escape closes it, and the model follows. Its title names it; describedBy lists the ids of what
 // describes it. Its content is created each time it opens, so a form starts afresh, and its footer holds its buttons.
+// It reports each key pressed in it. The header slot draws the title itself, with the id it is given, when it shows more than words.
 // isForm makes the content a form, which reports submit; without it, a form inside keeps its own submit.
 // While isBusy, as while its form is sent, Escape leaves it open and its content is marked busy. When it closes, it
 // gives the focus back to the element that had it, or to its copy with the same data-focus-key when the screen drew it
@@ -24,8 +25,8 @@ const {
   isForm?: boolean;
   isBusy?: boolean;
 }>();
-const emit = defineEmits<{ submit: []; closed: [] }>();
-defineSlots<{ default(): unknown; footer?(): unknown }>();
+const emit = defineEmits<{ submit: []; closed: []; keydown: [event: KeyboardEvent] }>();
+defineSlots<{ default(): unknown; header?(props: { titleId: string }): unknown; footer?(): unknown }>();
 const isOpen = defineModel<boolean>('open', { required: true });
 
 const titleId = useId();
@@ -95,6 +96,7 @@ function focusOpener(): void {
       :aria-labelledby="titleId"
       :aria-describedby="description"
       :closedby="isBusy ? 'none' : undefined"
+      @keydown="emit('keydown', $event)"
       @cancel="holdWhileBusy"
       @close="followClose"
     >
@@ -104,7 +106,9 @@ function focusOpener(): void {
         :aria-busy="isBusy ? 'true' : undefined"
         v-on="isForm ? { submit: submitForm } : {}"
       >
-        <h2 :id="titleId" class="dialog-title"><AppText :text="title" /></h2>
+        <slot name="header" :title-id="titleId">
+          <h2 :id="titleId" class="dialog-title"><AppText :text="title" /></h2>
+        </slot>
         <slot />
         <div v-if="$slots.footer" class="dialog-footer"><slot name="footer" /></div>
       </component>

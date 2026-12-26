@@ -175,3 +175,86 @@
 .popover-title {
   font-size: var(--font-size-md);
 }
+
+// A dialog in steps, drawn by BaseStepDialog: the same size at each step. Its header and its footer stay in view, and its
+// content scrolls between them.
+.dialog-steps {
+  width: min(640px, calc(100vw - 32px));
+  height: min(640px, calc(100vh - 48px));
+}
+
+.dialog-steps > .dialog-form {
+  gap: 0;
+  height: 100%;
+  padding: 0;
+}
+
+.dialog-steps .dialog-footer {
+  position: static;
+  align-items: center;
+  margin: 0;
+  padding: var(--space-3) var(--space-5);
+}
+
+.step-header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 56px;
+  padding: 0 var(--space-5);
+  border-bottom: 1px solid var(--border);
+}
+
+.step-heading {
+  flex: 1;
+  min-width: 0;
+}
+
+.step-position,
+.key-hints kbd,
+.radio-card-corner kbd {
+  padding: var(--space-px) var(--space-1-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: var(--font-size-xs);
+  white-space: nowrap;
+}
+
+.step-button {
+  flex: none;
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-muted);
+}
+
+.step-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.step-content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-3-5);
+  min-height: 0;
+  padding: var(--space-4) var(--space-5);
+  overflow-y: auto;
+}
+
+.step-content[inert] {
+  opacity: 0.5;
+}
+
+// What the keys do, on the left of the buttons.
+.key-hints {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  margin-right: auto;
+  color: var(--text-muted);
+  font-size: var(--font-size-sm);
+}

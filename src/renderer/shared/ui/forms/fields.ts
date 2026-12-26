@@ -39,3 +39,24 @@ export interface CheckboxOption<Value extends string> {
   readonly hint?: Text | string;
   readonly disabled?: boolean;
 }
+
+// The options of BaseCombobox under the name of their group. The id tells the group from the others.
+export interface ComboboxGroup<Option extends { readonly id: string }> {
+  readonly id: string;
+  readonly label: Text | string;
+  readonly options: readonly Option[];
+}
+
+// A card of BaseRadioCards: the value it sets, its name and what it is about. A badge says a word on it, such as "Suggested".
+export interface RadioCard<Value extends string> {
+  readonly value: Value;
+  readonly label: Text | string;
+  readonly description: Text | string;
+  readonly badge?: Text | string;
+  readonly disabled?: boolean;
+}
+
+// What a screen asks of BaseRadioCards through its template ref: to give the focus to the card chosen, or to the first one.
+export interface RadioCardsHandle {
+  focus(): void;
+}
