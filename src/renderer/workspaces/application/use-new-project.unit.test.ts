@@ -15,6 +15,7 @@ import { useNewProject } from './use-new-project.ts';
 
 const WEB = generateRepository({ id: 'web', baseBranch: 'dev' });
 const API = generateRepository({ id: 'api', baseBranch: 'main' });
+const DOCS = generateRepository({ id: 'docs', baseBranch: 'trunk' });
 const GPT = generateModelInfo({ id: 'openai/gpt-5', variants: ['low', 'high'] });
 const BUG = generateIssuePreview({ issue: generateIssue({ number: 101, labels: ['bug'] }) });
 const FEATURE = generateIssuePreview({ issue: generateIssue({ number: 102, labels: ['feature'] }) });
@@ -78,6 +79,7 @@ describe('useNewProject', () => {
 
     await start(FEATURE);
     const feature = { ...readChoices(project), page: project.confluencePageUrl.value };
+    project.type.value = 'free';
     await start(BUG);
 
     expect({ bug, changed, feature, back: { ...readChoices(project), page: project.confluencePageUrl.value } }).toEqual({
@@ -101,14 +103,37 @@ describe('useNewProject', () => {
     });
   });
 
-  it('takes the repository of the issue, and keeps the one chosen for an issue that has none', async () => {
+  it('takes the repository of the issue, or else the last one that the user picked, or else the default one', async () => {
+    const { project, start } = await openProject({ settings: { repositories: [WEB, API, DOCS], defaultRepositoryId: 'api' } });
+    const read = () => [project.branchChoice.repositoryId.value, project.usualRepository.value?.id];
+    const matched = { ...BUG, matchedRepositoryId: 'web' };
+
+    await start(matched);
+    const first = read();
+    await start(FEATURE);
+    const second = read();
+    project.branchChoice.repositoryId.value = 'docs';
+    await start(TITLE);
+    const third = read();
+    await start(matched);
+
+    // The repository of an issue says nothing of the next one.
+    expect({ first, second, third, back: read() }).toEqual({
+      first: ['web', 'api'],
+      second: ['api', 'api'],
+      third: ['docs', 'docs'],
+      back: ['web', 'docs'],
+    });
+  });
+
+  it('keeps the repository that the user picked for an issue when they come back to it', async () => {
     const { project, start } = await openProject();
+    await start({ ...BUG, matchedRepositoryId: 'api' });
+    project.branchChoice.repositoryId.value = 'web';
 
     await start({ ...BUG, matchedRepositoryId: 'api' });
-    const matched = project.branchChoice.repositoryId.value;
-    await start(FEATURE);
 
-    expect({ matched, next: project.branchChoice.repositoryId.value }).toEqual({ matched: 'api', next: 'api' });
+    expect(project.branchChoice.repositoryId.value).toBe('web');
   });
 
   it('creates the project with what the user sees, without an effort that the model does not offer', async () => {
@@ -204,10 +229,40 @@ describe('the quick start', () => {
     const { devaim, project, start, onCreated } = await openProject();
     await start(preview);
 
-    await project.createIfDecided();
+    await project.createIfDecided(null);
 
     expect(devaim.createProject.mock.calls.map(([draft]) => [draft.issue, draft.type])).toEqual([[preview.issue, type]]);
     expect(onCreated).toHaveBeenCalledTimes(1);
+  });
+
+  it('creates the project with the type that the user picked before for an issue that suggests none', async () => {
+    const { devaim, project, start } = await openProject();
+    await start(UNKNOWN);
+    project.type.value = 'free';
+    await start(UNKNOWN);
+
+    await project.createIfDecided(null);
+
+    expect(devaim.createProject.mock.calls.map(([{ type }]) => type)).toEqual(['free']);
+  });
+
+  it('lets OpenCode pick the model before it lists them', async () => {
+    const { devaim, project, start } = await openProject({ models: generateModelList({ areModelsListed: false }) });
+    await start(BUG);
+
+    await project.createIfDecided('bug');
+
+    expect(devaim.createProject).toHaveBeenCalledTimes(1);
+  });
+
+  // The rows go by the labels: the issue type comes with the issue.
+  it('leaves the user to decide when the issue suggests another type than its row', async () => {
+    const { devaim, project, start } = await openProject();
+    await start(BUG);
+
+    await project.createIfDecided('feature');
+
+    expect(devaim.createProject).not.toHaveBeenCalled();
   });
 
   it.each<{ reason: string; preview: IssuePreview; settings?: Partial<Settings>; models?: ModelList }>([
@@ -224,11 +279,17 @@ describe('the quick start', () => {
       settings: { defaultModel: 'openai/gone' },
       models: generateModelList({ models: [GPT, FREE_MODEL] }),
     },
+    {
+      reason: 'OpenCode has not listed its models yet',
+      preview: BUG,
+      settings: { defaultModel: 'openai/gpt-5' },
+      models: generateModelList({ areModelsListed: false }),
+    },
   ])('leaves the user to decide when $reason', async ({ preview, settings = {}, models }) => {
     const { devaim, project, start } = await openProject({ settings, ...(models && { models }) });
     await start(preview);
 
-    await project.createIfDecided();
+    await project.createIfDecided(null);
 
     expect(devaim.createProject).not.toHaveBeenCalled();
     expect(project.work.value).toBe(preview);

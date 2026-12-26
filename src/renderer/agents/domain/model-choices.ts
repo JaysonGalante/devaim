@@ -1,6 +1,6 @@
 import { capitalize } from '#shared/capitalize.ts';
 import type { ModelList } from '#shared/contract';
-import { type Text, text } from '#shared/i18n/text.ts';
+import { type Text, joinTexts, text } from '#shared/i18n/text.ts';
 import { findTurnedOffSwitch, isModelTurnedOff } from '#shared/turned-off-models.ts';
 
 // A model and its effort, as the default model, a project or a scheduled task holds them. A null model lets OpenCode
@@ -78,6 +78,14 @@ export function describeModelChoices(selection: ModelSelection, modelList: Model
     isEffortOff: variants.length === 0 && !keepsUnlistedVariant,
     warning: describeModelWarning(model, modelList),
   };
+}
+
+// The selection in a few words, such as "Claude Opus 5.5 · High", for a control too small for the picker.
+export function describeSelection(selection: ModelSelection, modelList: ModelList): Text {
+  const { selection: shown, models, modelGroups } = describeModelChoices(selection, modelList);
+  const choices = [...models, ...modelGroups.flatMap(({ options }) => options)];
+  const model = choices.find(({ value }) => value === (shown.model ?? ''))?.label ?? '';
+  return joinTexts(shown.variant ? [model, capitalize(shown.variant)] : [model], ' · ');
 }
 
 // The selection once the user picks a model: the effort stays only when the new model offers it.

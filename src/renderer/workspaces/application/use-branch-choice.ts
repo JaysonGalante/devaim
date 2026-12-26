@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/vue-query';
-import { type Ref, type WritableComputedRef, computed, inject, shallowRef } from 'vue';
+import { type Ref, type WritableComputedRef, computed, inject } from 'vue';
 import { ISSUE_GATEWAY, branchSuggestionsQuery } from '#renderer/issues/index.ts';
 import { SETTINGS_GATEWAY, formatRepositoryName, settingsQuery } from '#renderer/settings/index.ts';
 import type { Issue, ProjectType, Repository } from '#shared/contract';
@@ -30,26 +30,29 @@ const NO_REPOSITORIES: RepositoryChoices = { repositories: [], defaultRepository
 
 // The repository and the branch of a project to create or to move. A branch that the user typed stays when the repository
 // or the type changes, but another issue brings its own. The issue and the type are null until the user picks them: devaim
-// then suggests no branch. chooseInitialId picks the first repository.
+// then suggests no branch. getDefaultId gives the repository of the issue, until the user picks another one for it.
 export function useBranchChoice({
   getIssue,
   getType,
-  chooseInitialId,
+  getDefaultId,
 }: {
   getIssue: () => Issue | null;
   getType: () => ProjectType | null;
-  chooseInitialId: (choices: RepositoryChoices) => string;
+  getDefaultId: (choices: RepositoryChoices) => string;
 }): BranchChoice {
   const issues = inject(ISSUE_GATEWAY);
   const settingsGateway = inject(SETTINGS_GATEWAY);
   if (!issues || !settingsGateway) throw new Error('The issues and settings gateways are not provided: createRendererApp() provides them.');
   const { data: settings } = useQuery(settingsQuery(settingsGateway));
   const choices = computed((): RepositoryChoices => settings.value ?? NO_REPOSITORIES);
-  const repositoryId = shallowRef(chooseInitialId(choices.value));
   const issueId = computed(() => {
     const issue = getIssue();
     return issue && identifyIssue(issue);
   });
+  const repositoryId = useChoiceForIssue(
+    () => issueId.value,
+    () => getDefaultId(choices.value),
+  );
   const typedBranch = useChoiceForIssue<string | null>(
     () => issueId.value,
     () => null,

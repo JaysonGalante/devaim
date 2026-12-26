@@ -9,7 +9,7 @@ import type { WorkRow } from '../domain/work-choice.ts';
 import { useWorkReading } from './use-work-reading.ts';
 
 const ITEM = generateAssignedItem({ reference: 'https://github.com/acme/demo/issues/101' });
-const ASSIGNED: WorkRow = { kind: 'assigned', id: ITEM.reference, item: ITEM, origin: ITEM.context, suggestion: null };
+const ASSIGNED: WorkRow = { kind: 'assigned', id: ITEM.reference, item: ITEM, origin: ITEM.context, suggestedType: null };
 const NAMED: WorkRow = { kind: 'reference', id: 'reference', value: '#7', reference: { source: 'github', repo: null, number: 7 } };
 const TITLE: WorkRow = { kind: 'title', id: 'title', title: 'Spike' };
 

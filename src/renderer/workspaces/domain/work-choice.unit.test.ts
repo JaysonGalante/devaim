@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { AssignedSource } from '#shared/contract';
-import { rawText, text } from '#shared/i18n/text.ts';
+import { joinTexts, rawText, text } from '#shared/i18n/text.ts';
 import { generateAssignedIssues, generateAssignedItem } from '#test-support/generators/assigned-issues.ts';
 import { generateIssue, generateTitleOnlyIssue } from '#test-support/generators/issue.ts';
-import { type WorkRow, describeAssigned, identifyIssue, listAssignedWork, listWorkRows } from './work-choice.ts';
+import { type WorkRow, describeAssigned, describeWork, identifyIssue, listAssignedWork, listWorkRows } from './work-choice.ts';
 
 const CSV = generateAssignedItem({
   reference: 'https://github.com/acme/demo/issues/101',
@@ -32,10 +32,10 @@ const describeRow = (row: WorkRow) =>
 
 describe('listAssignedWork', () => {
   it('puts the issues and the cards in one list, the latest change first, with where each comes from', () => {
-    expect(ASSIGNED.map(({ item, origin, suggestion }) => [item.title, origin, suggestion?.type])).toEqual([
+    expect(ASSIGNED.map(({ item, origin, suggestedType }) => [item.title, origin, suggestedType])).toEqual([
       ['CSV import ignores the row limit', 'acme/demo #101', 'bug'],
       ['Weekly reminders', 'Trello · Boards squad', 'feature'],
-      ['Rate limit of the API', 'acme/api #101', undefined],
+      ['Rate limit of the API', 'acme/api #101', null],
     ]);
   });
 
@@ -78,6 +78,12 @@ describe('listWorkRows', () => {
       expected: ['reference:https://github.com/acme/demo/issues/7', 'title:https://github.com/acme/demo/issues/7'],
     },
     {
+      reason: 'the address of something else, for the main process to explain',
+      typed: 'https://github.com/acme/demo/pull/7',
+      expected: ['reference:https://github.com/acme/demo/pull/7', 'title:https://github.com/acme/demo/pull/7'],
+    },
+    { reason: 'a title that holds an address', typed: 'Read https://x.io', expected: ['title:Read https://x.io'] },
+    {
       reason: 'the card of an address',
       typed: 'https://trello.com/c/Rem1/12-weekly',
       expected: ['Trello · Boards squad', 'title:https://trello.com/c/Rem1/12-weekly'],
@@ -103,6 +109,7 @@ describe('describeAssigned', () => {
   const failed = (source: string) => text('projects.newProject.assignedFailed', { source: rawText(source), error: failure.error });
   const NOTHING = text('projects.newProject.nothingAssigned');
   const CONNECT = text('projects.newProject.notConnected');
+  const missing = (account: string) => text('projects.newProject.accountMissing', { account: rawText(account) });
 
   it.each<{
     reason: string;
@@ -117,9 +124,20 @@ describe('describeAssigned', () => {
       trello: noToken,
       expected: { hint: CONNECT, isConnectable: true, failures: [] },
     },
-    { reason: 'one account is not connected', trello: noToken, expected: { hint: CONNECT, isConnectable: true, failures: [] } },
     {
-      reason: 'the other account gives issues',
+      reason: 'GitHub alone is not connected',
+      github: notConnected,
+      expected: { hint: missing('GitHub'), isConnectable: true, failures: [] },
+    },
+    { reason: 'Trello alone is not connected', trello: noToken, expected: { hint: missing('Trello'), isConnectable: true, failures: [] } },
+    {
+      reason: 'Trello gives cards while GitHub is not connected',
+      github: notConnected,
+      trello: { items: [CARD] },
+      expected: { hint: text('projects.newProject.githubMissing'), isConnectable: true, failures: [] },
+    },
+    {
+      reason: 'GitHub gives issues while Trello is not connected',
       github: { items: [CSV] },
       trello: noToken,
       expected: { hint: null, isConnectable: false, failures: [] },
@@ -144,6 +162,19 @@ describe('describeAssigned', () => {
     },
   ])('tells the user when $reason', ({ github = {}, trello = {}, expected }) => {
     expect(describeAssigned(generateAssignedIssues({ github, trello }))).toEqual(expected);
+  });
+});
+
+describe('describeWork', () => {
+  it.each([
+    { issue: generateIssue({ number: 7, title: 'Login' }), expected: joinTexts([rawText('GitHub #7'), 'Login'], ' · ') },
+    {
+      issue: generateIssue({ source: 'trello', number: null, title: 'Login' }),
+      expected: joinTexts([text('shared.format.trelloCard'), 'Login'], ' · '),
+    },
+    { issue: generateTitleOnlyIssue({ title: 'Spike' }), expected: rawText('Spike') },
+  ])('says where an issue comes from, and its title: $issue.source', ({ issue, expected }) => {
+    expect(describeWork(issue)).toEqual(expected);
   });
 });
 
