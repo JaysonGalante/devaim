@@ -34,6 +34,7 @@
 | Window state shared across screens | Pinia setup store (`defineStore('id', ...)`)  | Selected project/tab id, collapsed folders                 |
 | State local to one component       | `ref` / `reactive` or `defineModel`           | Dialog form fields, hover, open menu                       |
 | Text of the user not saved yet     | A port of its context (`UnsavedTextStore`)    | The investigation or a report, until its file holds it     |
+| Comments that wait for the agent   | A port of its context (`ReviewCommentStore`)  | The comments on the changes, until the agent has them      |
 | What the window remembers          | A port, `WindowPreferences` of `desktop/`     | Folded folders                                             |
 | Navigation state                   | Vue Router (`createWebHashHistory()`)         | Active project, settings section, help page                |
 

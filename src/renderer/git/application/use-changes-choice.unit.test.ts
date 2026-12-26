@@ -3,7 +3,9 @@ import { nextTick, shallowRef } from 'vue';
 import type { BranchChanges } from '#shared/contract';
 import { generateBranchChanges, generateBranchCommit } from '#test-support/generators/branch-changes.ts';
 import { generateChangedFile } from '#test-support/generators/changed-file.ts';
+import { generateCommitOrigin, generateReviewComment } from '#test-support/generators/review-comment.ts';
 import { createScreenApp } from '#test-support/screen-app.ts';
+import type { ReviewComment } from '../domain/review-comments.ts';
 import { useChangesChoice } from './use-changes-choice.ts';
 
 const ONE = generateChangedFile({ path: 'one.ts' });
@@ -21,9 +23,10 @@ afterEach(() => {
 async function setUpChoice(first?: BranchChanges, projectId = 'project-1') {
   const changes = shallowRef(first);
   const worktreePath = shallowRef('/worktrees/own');
-  const choice = await createScreenApp().mountComposable(() => useChangesChoice(projectId, changes, worktreePath));
+  const comments = shallowRef<readonly ReviewComment[]>([]);
+  const choice = await createScreenApp().mountComposable(() => useChangesChoice(projectId, changes, worktreePath, comments));
   const readFile = () => choice.file.value && `${choice.file.value.scope.kind} ${choice.file.value.file.path}`;
-  return { changes, worktreePath, choice, readFile };
+  return { changes, worktreePath, comments, choice, readFile };
 }
 
 describe('the view', () => {
@@ -66,6 +69,23 @@ describe('the view', () => {
 });
 
 describe('the file', () => {
+  it('stays the one chosen when the agent drops its change, as long as the user has a comment on it', async () => {
+    const { changes, comments, choice, readFile } = await setUpChoice(DRAFTS);
+    choice.chooseFile({ file: ONE, scope: { kind: 'uncommitted' } });
+    comments.value = [generateReviewComment()];
+    const place = choice.place.value;
+
+    changes.value = generateBranchChanges({ uncommitted: [TWO] });
+    await nextTick();
+    const withComment = { file: readFile(), hasMoved: choice.place.value !== place };
+    comments.value = [];
+
+    expect({ withComment, without: readFile() }).toEqual({
+      withComment: { file: 'uncommitted one.ts', hasMoved: false },
+      without: undefined,
+    });
+  });
+
   it('stays the one chosen when the agent commits it, and in another view that lists it', async () => {
     const { changes, choice, readFile } = await setUpChoice(DRAFTS);
     choice.chooseFile({ file: ONE, scope: { kind: 'uncommitted' } });
@@ -164,5 +184,117 @@ describe('the place of the user', () => {
     await nextTick();
 
     expect({ commit: choice.commit.value, file: choice.file.value }).toEqual({ commit: undefined, file: undefined });
+  });
+});
+
+describe('a commit that has comments', () => {
+  // The user chose SECOND, and one.ts in it, then the agent wrote the commits again.
+  async function setUpCommented(comments: readonly ReviewComment[], ...commits: (typeof FIRST)[]) {
+    const setUp = await setUpChoice(FULL);
+    setUp.choice.view.value = 'commits';
+    setUp.choice.chooseCommit(SECOND);
+    setUp.choice.chooseFile({ file: ONE, scope: { kind: 'commit', hash: SECOND.hash } });
+    setUp.comments.value = comments;
+    const before = setUp.choice.fileKey.value;
+    setUp.changes.value = generateBranchChanges({ committed: committed(...commits) });
+    await nextTick();
+    return { ...setUp, isSamePlace: () => setUp.choice.fileKey.value === before };
+  }
+  const onSecond = generateReviewComment({ origin: generateCommitOrigin(SECOND) });
+  const squashed = generateBranchCommit({ authoredAt: FIRST.authoredAt, files: [ONE, TWO] });
+
+  it('stays on screen once a squash took it away, for as long as it has them', async () => {
+    const { choice, comments, readFile, isSamePlace } = await setUpCommented([onSecond], squashed);
+    const withComment = { commit: choice.commit.value?.hash, file: readFile(), isSamePlace: isSamePlace() };
+
+    comments.value = [];
+
+    expect({ withComment, without: choice.commit.value }).toEqual({
+      withComment: { commit: SECOND.hash, file: 'commit one.ts', isSamePlace: true },
+      without: undefined,
+    });
+  });
+
+  it('stays on screen while the user edits there a comment written elsewhere', async () => {
+    const editedAt = { path: 'one.ts', isUntracked: false, origin: generateCommitOrigin(SECOND) };
+    const { choice, comments } = await setUpCommented([generateReviewComment({ draft: 'Words', editedAt })], squashed);
+    const whileEdited = choice.commit.value?.hash;
+
+    comments.value = [generateReviewComment()];
+
+    expect({ whileEdited, onceSaved: choice.commit.value }).toEqual({ whileEdited: SECOND.hash, onceSaved: undefined });
+  });
+
+  it('leaves the screen when the comments are on another one', async () => {
+    const { choice } = await setUpCommented([generateReviewComment({ origin: generateCommitOrigin(FIRST) })], squashed);
+
+    expect(choice.commit.value).toBeUndefined();
+  });
+
+  it('is followed through an amend, then stays once a squash takes it away', async () => {
+    const amended = generateBranchCommit({ authoredAt: SECOND.authoredAt, files: [TWO] });
+    const onAmended = generateReviewComment({ origin: generateCommitOrigin(amended) });
+    const { choice, changes, readFile, isSamePlace } = await setUpCommented([onAmended], FIRST, amended);
+    // The amend dropped the file, which stays for its comment.
+    const onceAmended = { commit: choice.commit.value?.hash, file: readFile(), isSamePlace: isSamePlace() };
+
+    changes.value = generateBranchChanges({ committed: committed(squashed) });
+    await nextTick();
+
+    const kept = { commit: amended.hash, file: 'commit one.ts', isSamePlace: true };
+    expect({ onceAmended, onceSquashed: { commit: choice.commit.value?.hash, file: readFile(), isSamePlace: isSamePlace() } }).toEqual({
+      onceAmended: kept,
+      onceSquashed: kept,
+    });
+  });
+});
+
+describe('a commit written in the same second as another one', () => {
+  it('is found again once a rebase that had not reached it yet ends', async () => {
+    const { authoredAt } = FIRST;
+    const [one, two] = [generateBranchCommit({ authoredAt, files: [ONE] }), generateBranchCommit({ authoredAt, files: [TWO] })];
+    const again = generateBranchCommit({ authoredAt, subject: two.subject, files: [TWO] });
+    const { changes, choice } = await setUpChoice(generateBranchChanges({ committed: committed(one, two) }));
+    choice.chooseCommit(two);
+
+    changes.value = generateBranchChanges({ committed: committed(one) });
+    await nextTick();
+    changes.value = generateBranchChanges({ committed: committed(one, again) });
+    await nextTick();
+
+    expect(choice.commit.value).toBe(again);
+  });
+});
+
+describe('the key of the file', () => {
+  it('stays when the agent renames the file, and once that is committed', async () => {
+    const { changes, comments, choice, readFile } = await setUpChoice(DRAFTS);
+    choice.chooseFile({ file: ONE, scope: { kind: 'uncommitted' } });
+    comments.value = [generateReviewComment()];
+    const read = () => [readFile(), choice.fileKey.value];
+    const [, before] = read();
+    const renamed = generateChangedFile({ path: 'three.ts', status: 'R', previousPath: 'one.ts' });
+
+    changes.value = generateBranchChanges({ uncommitted: [renamed] });
+    const onceRenamed = read();
+    changes.value = generateBranchChanges({ committed: { ...committed(FIRST), files: [{ ...renamed, previousPath: undefined }] } });
+
+    expect({ onceRenamed, onceCommitted: read() }).toEqual({
+      onceRenamed: ['uncommitted three.ts', before],
+      onceCommitted: ['uncommitted one.ts', before],
+    });
+  });
+
+  it('is another one for the first file that a commit shows, for each place, and none without a file', async () => {
+    const { choice } = await setUpChoice(FULL);
+    const none = choice.fileKey.value;
+    choice.view.value = 'commits';
+    choice.chooseCommit(SECOND);
+    const first = choice.fileKey.value;
+    choice.chooseCommit(FIRST);
+    const other = choice.fileKey.value;
+    choice.chooseFile({ file: ONE, scope: { kind: 'commit', hash: FIRST.hash } });
+
+    expect({ none, count: new Set([first, other, choice.fileKey.value]).size }).toEqual({ none: null, count: 3 });
   });
 });
