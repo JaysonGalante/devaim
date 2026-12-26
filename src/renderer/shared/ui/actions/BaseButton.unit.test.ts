@@ -85,6 +85,12 @@ describe('BaseButton', () => {
     expect(onClick).not.toHaveBeenCalled();
   });
 
+  it('draws its before slot before its label', () => {
+    renderComponent(BaseButton, { props: { label: text('common.save') }, slots: { before: '<i>icon</i>' } });
+
+    expect(screen.getByRole('button').textContent).toBe('iconSave');
+  });
+
   it('takes a longer name and a tooltip, in the window language', () => {
     renderComponent(
       BaseButton,

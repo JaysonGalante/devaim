@@ -112,10 +112,12 @@ $scales: (
       'right': calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw)),
       'top': min(env(titlebar-area-x, 0px), env(titlebar-area-height, 0px)),
     ),
-  // Motion. fast is for small state changes (switches, chevrons), normal for larger moves (panels, popovers).
+  // Motion. fast is for small state changes (switches, chevrons), normal for larger moves (panels, popovers), turn for one
+  // turn of the arrow that shows a read (TURN_MS in use-whole-turn.ts).
   'duration': (
       'fast': 120ms,
       'normal': 200ms,
+      'turn': 800ms,
     ),
   'easing': (
     'standard': ease,

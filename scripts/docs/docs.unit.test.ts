@@ -99,7 +99,7 @@ const KNOWN_LONG_SENTENCES = new Map([
   ['docs/skills.md', { count: 3, extraWords: 51 }],
   ['docs/testing.md', { count: 1, extraWords: 4 }],
   ['docs/window/data-from-main-process.md', { count: 25, extraWords: 469 }],
-  ['docs/window/design-system.md', { count: 8, extraWords: 174 }],
+  ['docs/window/design-system.md', { count: 7, extraWords: 91 }],
   ['docs/window/islands.md', { count: 14, extraWords: 232 }],
   ['docs/window/widgets.md', { count: 8, extraWords: 65 }],
   ['docs/workflows/add-a-screen.md', { count: 12, extraWords: 251 }],

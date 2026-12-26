@@ -63,6 +63,7 @@ const SHARED_UI_PATTERN_CLASSES = [
   'button-small',
   'icon-button',
   'link-button',
+  'refresh-button',
   'icon',
   'pill',
   'pill-button',

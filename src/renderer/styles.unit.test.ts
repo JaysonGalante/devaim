@@ -7,6 +7,7 @@ import {
   listWindowCssFiles,
   listWindowStylesheetDeclarations,
 } from '#test-support/window-stylesheets.ts';
+import { TURN_MS } from './shared/ui/actions/use-whole-turn.ts';
 
 type Rgba = [number, number, number, number];
 
@@ -187,7 +188,11 @@ describe('the stylesheets of the window', () => {
   it('write a text in green only where it can be clicked', () => {
     const greenTexts = listRules(({ property, value }) => property === 'color' && GREEN.test(value));
 
-    expect(greenTexts).toEqual(['.folder-row.contains-selection .folder-name { color: var(--accent-hover) }']);
+    expect(greenTexts).toEqual([
+      '.button.refresh-button.is-turning { color: var(--accent-hover) }',
+      '.folder-row.contains-selection .folder-name { color: var(--accent-hover) }',
+      '.refresh-button:hover:not(:disabled, [aria-disabled=true]) { color: var(--accent-hover) }',
+    ]);
   });
 
   it('underline a link inside a sentence, which its color alone does not tell from the words around it', () => {
@@ -254,6 +259,25 @@ describe('the stylesheets of the window', () => {
       ':root:not([data-platform=darwin]) .workspace-heading { flex: 1 1 380px }',
       ':root[data-platform=darwin] .sidebar-header { padding-top: 44px }',
       ':root[data-platform=darwin] .workspace-header { padding-top: 34px }',
+    ]);
+  });
+
+  it('turn the arrow of a refresh button once in the time that the button waits for it, and not at all with reduced motion', () => {
+    const durations = DECLARATIONS.filter(({ property }) => property === '--duration-turn').map(({ value }) => value);
+
+    expect([...new Set(durations)]).toEqual([`${String(TURN_MS)}ms`, '0s']);
+  });
+
+  it('mute a refresh button at rest, and draw it in full while it reads, although it is unavailable then', () => {
+    const looks = listRules(
+      ({ selector, property }) =>
+        ['.refresh-button.button-quiet', '.button.refresh-button.is-turning'].includes(selector) && ['color', 'opacity'].includes(property),
+    );
+
+    expect(looks).toEqual([
+      '.button.refresh-button.is-turning { color: var(--accent-hover) }',
+      '.button.refresh-button.is-turning { opacity: 1 }',
+      '.refresh-button.button-quiet { color: var(--text-muted) }',
     ]);
   });
 
