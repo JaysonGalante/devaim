@@ -28,6 +28,14 @@ async function setUpIssueSources() {
   };
 }
 
+function useEmptyPath(): void {
+  const { PATH } = process.env;
+  process.env.PATH = createTemporaryDirectory();
+  after(() => {
+    process.env.PATH = PATH;
+  });
+}
+
 describe('fetchIssue', () => {
   it('reads a GitHub issue with its labels and comments', async () => {
     const dependencies = await setUpIssueSources();
@@ -350,6 +358,23 @@ describe('fetchAssignedIssues', () => {
       },
     ]);
   });
+
+  itParam(
+    'says that GitHub is not connected when gh is ${value.reason}, and still lists the Trello cards',
+    [
+      { reason: 'signed out', useGh: () => useFakeGhVariables({ DEVAIM_FAKE_GH_SIGNED_OUT: '1' }) },
+      { reason: 'not installed', useGh: () => useEmptyPath() },
+    ],
+    async ({ useGh }) => {
+      const dependencies = await setUpIssueSources();
+      useGh();
+
+      const assignedIssues = await fetchAssignedIssues(dependencies);
+
+      assert.deepEqual(assignedIssues.github, { items: [], error: { key: 'errors.github.notConnected', params: {} } });
+      assert.equal(assignedIssues.trello.items.length, 2);
+    },
+  );
 
   it('still lists the GitHub issues when Trello fails', async () => {
     const dependencies = await setUpIssueSources();

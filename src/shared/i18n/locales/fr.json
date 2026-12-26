@@ -228,6 +228,7 @@
   "errors.git.worktreeRemovalBlocked": "Impossible de supprimer le dossier du worktree\u00a0: {gitError}. Bloqué par {file} ({reason}).",
   "errors.github.cannotWrite": "Votre compte GitHub ne peut pas écrire dans {repo}.",
   "errors.github.folderMissing": "Le dossier {folder} n'existe pas dans {repo}.",
+  "errors.github.notConnected": "Connectez-vous à GitHub dans les paramètres pour charger vos tickets.",
   "errors.github.tooManyFiles": "Le dossier {folder} de {repo} a trop de fichiers à télécharger.",
   "errors.github.unsupportedEntry": "Le dossier du skill contient {path}, un lien ou un sous-module, que devaim ne peut pas télécharger.",
   "errors.issues.invalidReference": "Collez l'URL d'un ticket GitHub, un numéro de ticket (ex.\u00a0: #12345) ou l'URL d'une carte Trello.",
