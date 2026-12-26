@@ -2,9 +2,13 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { after, describe, it } from 'node:test';
-import type { ProjectFolder } from '#shared/contract';
+import type { Locator } from 'playwright';
+import type { FolderDeletion, Project, ProjectFolder } from '#shared/contract';
+import { generateProjectFolder } from '#test-support/generators/project-folder.ts';
+import { generateProject } from '#test-support/generators/project.ts';
 import { runGit } from '#test-support/temporary.ts';
 import { readAccessibleDescription } from './support/accessibility-tree.ts';
+import { answerMainProcessCalls, holdMainProcessCalls } from './support/main-process-calls.ts';
 import {
   type DevaimSession,
   answerNextConfirmation,
@@ -28,6 +32,15 @@ import {
 const ISSUE_TITLE = 'CSV import ignores the row limit';
 const OTHER_ISSUE_TITLE = 'Weekly reminders by team lead';
 const SPIKE_TITLE = 'Spike on the cache layer';
+const IMPORTS_FOLDER = generateProjectFolder({ name: 'Imports' });
+const SQUAD_FOLDER = generateProjectFolder({ name: 'Boards squad' });
+// The folds of the three folders of a test: whether each toggle is expanded, then whether it shows.
+const ALL_FOLDED = [
+  { name: 'Boards squad', isExpanded: 'false', isVisible: true },
+  { name: 'Bugs', isExpanded: 'false', isVisible: false },
+  { name: 'Imports', isExpanded: 'false', isVisible: true },
+];
+const ALL_UNFOLDED = ALL_FOLDED.map(({ name }) => ({ name, isExpanded: 'true', isVisible: true }));
 
 describe('project folders', () => {
   it('rings the menu item that the keyboard reaches', async () => {
@@ -206,7 +219,237 @@ describe('project folders', () => {
     const doneGroup = findSidebarFolderGroup(devaim, 'Done');
     await doneGroup.getByRole('button', { name: new RegExp(`^${ISSUE_TITLE}`) }).waitFor();
   });
+
+  it('moves a project into a folder, then out of every folder, when the user drags it', async () => {
+    const devaim = await launchDevaim();
+    after(() => devaim.close());
+    await createFolder(devaim, { name: 'Done' });
+    await startNewProject(devaim);
+    await createProjectFromTitle(devaim, { title: SPIKE_TITLE });
+    const folderId = findSavedFolderId(devaim, 'Done');
+    const projectInFolder = findSidebarFolderGroup(devaim, 'Done').getByRole('button', { name: new RegExp(`^${SPIKE_TITLE}`) });
+
+    await findSidebarProject(devaim, SPIKE_TITLE).dragTo(findSidebarFolder(devaim, 'Done'));
+    await projectInFolder.waitFor();
+    const folderIdInside = devaim.fetchProjectByTitle(SPIKE_TITLE).folderId;
+    await dragBelowTheProjects(devaim, SPIKE_TITLE);
+    await projectInFolder.waitFor({ state: 'detached' });
+
+    assert.deepEqual([folderIdInside, devaim.fetchProjectByTitle(SPIKE_TITLE).folderId], [folderId, null]);
+  });
+
+  it('renames a folder, and sorts the folders by their new names', async () => {
+    const devaim = await launchDevaim();
+    after(() => devaim.close());
+    await createFolder(devaim, { name: 'Boards squad' });
+    await createFolder(devaim, { name: 'Imports' });
+
+    await openRowMenu(devaim, 'Boards squad', 'projects.sidebar.rename');
+    const dialog = devaim.page.getByRole('dialog', { name: 'Rename folder' });
+    const nameBefore = await dialog.getByLabel('Name').inputValue();
+    await dialog.getByLabel('Name').fill('Reviews');
+    await dialog.getByRole('button', { name: 'Rename' }).click();
+
+    await findSidebarFolder(devaim, 'Reviews').waitFor();
+    assert.equal(nameBefore, 'Boards squad');
+    assert.deepEqual(await listFolderNames(devaim), ['Imports', 'Reviews']);
+  });
+
+  it('folds and unfolds all the folders at once, and keeps them folded after a restart', async () => {
+    const devaim = await launchDevaim();
+    after(() => devaim.close());
+    await createFolder(devaim, { name: 'Boards squad' });
+    await createFolder(devaim, { name: 'Bugs', parentName: 'Boards squad' });
+    await createFolder(devaim, { name: 'Imports' });
+    const readFolds = () => Promise.all(['Boards squad', 'Bugs', 'Imports'].map((name) => readFold(devaim, name)));
+
+    await devaim.page.getByRole('button', { name: 'Collapse all folders' }).click();
+    const folded = await readFolds();
+    await devaim.restart();
+    const foldedAfterRestart = await readFolds();
+    await devaim.page.getByRole('button', { name: 'Expand all folders' }).click();
+    const unfolded = await readFolds();
+
+    assert.deepEqual(
+      { folded, foldedAfterRestart, unfolded },
+      { folded: ALL_FOLDED, foldedAfterRestart: ALL_FOLDED, unfolded: ALL_UNFOLDED },
+    );
+  });
+
+  it('marks the open project, then the open view, as the current one', async () => {
+    const devaim = await launchDevaim();
+    after(() => devaim.close());
+    await startNewProject(devaim);
+    await createProjectFromTitle(devaim, { title: SPIKE_TITLE });
+    const project = findSidebarProject(devaim, SPIKE_TITLE);
+    const scheduledTasks = devaim.page.getByRole('button', { name: 'Scheduled tasks', exact: true });
+    const isCurrent = async (button: Locator) => (await button.getAttribute('aria-current')) === 'page';
+    const readCurrent = async () => ({ project: await isCurrent(project), scheduledTasks: await isCurrent(scheduledTasks) });
+
+    const onProject = await readCurrent();
+    await scheduledTasks.click();
+    const onScheduledTasks = await readCurrent();
+
+    assert.deepEqual(
+      { onProject, onScheduledTasks },
+      { onProject: { project: true, scheduledTasks: false }, onScheduledTasks: { project: false, scheduledTasks: true } },
+    );
+  });
+
+  it('keeps the keyboard focus on its row while a project changes', async () => {
+    // The window opens the first project, whose agent starts. The other one never opens, so nothing but the test changes it.
+    const [opened, project] = [generateProject(), generateProject()];
+    const devaim = await launchDevaim({ userDataFiles: { 'projects.json': [opened, project] } });
+    after(() => devaim.close());
+    await devaim.page.getByRole('button', { name: 'Help', exact: true }).click();
+    const row = findSidebarProject(devaim, project.issue.title);
+    await row.focus();
+
+    await sendProjectUpdated(devaim, { ...project, status: 'setup-failed' });
+    await row.getByText('Failed').waitFor();
+
+    assert.equal(await isFocused(row), true);
+  });
+
+  it('unfolds the folder of a project just created in it', async () => {
+    const devaim = await launchDevaim({ userDataFiles: { 'folders.json': [IMPORTS_FOLDER] } });
+    after(() => devaim.close());
+    await findSidebarFolder(devaim, 'Imports').click();
+
+    await openRowMenu(devaim, 'Imports', 'projects.sidebar.newProjectHere');
+    await createProjectFromTitle(devaim, { title: SPIKE_TITLE });
+
+    await findSidebarProject(devaim, SPIKE_TITLE).waitFor();
+    assert.equal((await readFold(devaim, 'Imports')).isExpanded, 'true');
+  });
+
+  it('leaves what the window shows as it is when a folder is deleted with projects that are not open', async () => {
+    const [first, open, deleted] = [generateProject(), generateProject(), generateProject({ folderId: SQUAD_FOLDER.id })];
+    const devaim = await launchDevaim({
+      userDataFiles: { 'folders.json': [IMPORTS_FOLDER, SQUAD_FOLDER], 'projects.json': [first, open, deleted] },
+    });
+    after(() => devaim.close());
+    await findSidebarProject(devaim, open.issue.title).click();
+    await answerMainProcessCalls(devaim.app, 'deleteFolder', [
+      { value: { projects: [first, open], folders: [IMPORTS_FOLDER], failures: [] } satisfies FolderDeletion },
+    ]);
+
+    await openRowMenu(devaim, 'Boards squad', 'projects.sidebar.deleteFolder');
+    await findSidebarProject(devaim, deleted.issue.title).waitFor({ state: 'detached' });
+    // The shell closes the project deleted before it shows another one.
+    await devaim.page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 200)));
+
+    assert.equal(await devaim.page.getByRole('region', { name: open.issue.title }).isVisible(), true);
+    assert.equal(await findSidebarProject(devaim, open.issue.title).getAttribute('aria-current'), 'page');
+  });
+
+  it('gives the keyboard focus back to the menu of a row once it is renamed or moved', async () => {
+    const devaim = await launchDevaim({ userDataFiles: { 'folders.json': [IMPORTS_FOLDER, SQUAD_FOLDER] } });
+    after(() => devaim.close());
+
+    await openRowMenu(devaim, 'Boards squad', 'projects.sidebar.rename');
+    await fillAndConfirm(devaim, { name: 'Reviews', button: 'Rename' });
+    const isFocusedOnceRenamed = await isFocused(findRowMenu(devaim, 'Reviews'));
+    await moveToFolder(devaim, { rowName: 'Reviews', folderName: 'Imports' });
+
+    assert.deepEqual([isFocusedOnceRenamed, await isFocused(findRowMenu(devaim, 'Reviews'))], [true, true]);
+  });
+
+  it('gives the keyboard focus to the next row once a folder is deleted, and to the folder when the user cancels', async () => {
+    const devaim = await launchDevaim({ userDataFiles: { 'folders.json': [IMPORTS_FOLDER, SQUAD_FOLDER] } });
+    after(() => devaim.close());
+    const squad = findSidebarFolder(devaim, 'Boards squad');
+
+    await answerNextConfirmation(devaim.app, false);
+    await openRowMenu(devaim, 'Boards squad', 'projects.sidebar.deleteFolder');
+    await squad.getByText('0', { exact: true }).waitFor();
+    const isFocusedOnceCancelled = await isFocused(squad);
+    await answerNextConfirmation(devaim.app, true);
+    await openRowMenu(devaim, 'Boards squad', 'projects.sidebar.deleteFolder');
+    await squad.waitFor({ state: 'detached' });
+
+    assert.deepEqual([isFocusedOnceCancelled, await isFocused(findSidebarFolder(devaim, 'Imports'))], [true, true]);
+  });
+
+  it('says why a project dropped on a folder did not move, until the next drop works', async () => {
+    const devaim = await launchDevaim({ userDataFiles: { 'folders.json': [IMPORTS_FOLDER] } });
+    after(() => devaim.close());
+    await startNewProject(devaim);
+    await createProjectFromTitle(devaim, { title: SPIKE_TITLE });
+    await answerMainProcessCalls(devaim.app, 'updateProject', [{ error: 'EACCES: permission denied' }]);
+    const alert = devaim.page.getByRole('complementary').getByRole('alert');
+
+    await findSidebarProject(devaim, SPIKE_TITLE).dragTo(findSidebarFolder(devaim, 'Imports'));
+    await alert.getByText('EACCES: permission denied').waitFor();
+    await findSidebarProject(devaim, SPIKE_TITLE).dragTo(findSidebarFolder(devaim, 'Imports'));
+    await alert.waitFor({ state: 'hidden' });
+
+    assert.equal(devaim.fetchProjectByTitle(SPIKE_TITLE).folderId, IMPORTS_FOLDER.id);
+  });
+
+  it('keeps the dialog of a folder open while the folder is saved, then shows the folder', async () => {
+    const devaim = await launchDevaim();
+    after(() => devaim.close());
+    const release = await holdMainProcessCalls(devaim.app, 'createFolder');
+    const dialog = devaim.page.getByRole('dialog');
+    await devaim.page.getByRole('button', { name: 'New folder' }).click();
+    await fillAndConfirm(devaim, { name: 'Imports', button: 'Create folder', isAwaited: false });
+
+    await devaim.page.keyboard.press('Escape');
+    // A dialog closes in a later task of the page.
+    await devaim.page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 200)));
+    const isOpenWhileSaved = await dialog.isVisible();
+    await release();
+    await dialog.waitFor({ state: 'detached' });
+
+    assert.equal(isOpenWhileSaved, true);
+    await findSidebarFolder(devaim, 'Imports').waitFor();
+  });
 });
+
+async function fillAndConfirm(
+  { page }: DevaimSession,
+  { name, button, isAwaited = true }: { name: string; button: string; isAwaited?: boolean },
+) {
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Name').fill(name);
+  await dialog.getByRole('button', { name: button }).click();
+  if (isAwaited) await dialog.waitFor({ state: 'detached' });
+}
+
+function findRowMenu({ page }: DevaimSession, name: string): Locator {
+  return page.getByRole('button', { name: `Actions for ${name}`, exact: true });
+}
+
+function isFocused(control: Locator): Promise<boolean> {
+  return control.evaluate((element) => element === document.activeElement);
+}
+
+// The event that the main process sends when a project changes, such as when its agent starts.
+function sendProjectUpdated({ app }: DevaimSession, project: Project): Promise<void> {
+  return app.evaluate(({ BrowserWindow }, updated) => {
+    BrowserWindow.getAllWindows()[0]?.webContents.send('projectUpdated', updated);
+  }, project);
+}
+
+// Drops the project on the empty part of the list, under its last row, which is outside every folder.
+async function dragBelowTheProjects(devaim: DevaimSession, title: string): Promise<void> {
+  const list = devaim.page.getByRole('navigation', { name: 'Projects' });
+  const { width, height } = (await list.boundingBox())!;
+  await findSidebarProject(devaim, title).dragTo(list, { targetPosition: { x: width / 2, y: height - 20 } });
+}
+
+async function readFold(devaim: DevaimSession, name: string) {
+  const toggle = devaim.page
+    .getByRole('navigation', { name: 'Projects' })
+    .getByRole('button', { name: new RegExp(`^${name}`), includeHidden: true });
+  return { name, isExpanded: await toggle.getAttribute('aria-expanded'), isVisible: await toggle.isVisible() };
+}
+
+async function listFolderNames({ page }: DevaimSession): Promise<string[]> {
+  const toggles = page.getByRole('navigation', { name: 'Projects' }).getByRole('button', { expanded: true });
+  return (await toggles.allInnerTexts()).map((name) => name.split('\n')[0] ?? '');
+}
 
 function findSavedFolderId({ rootPath }: DevaimSession, name: string): string {
   const folders = JSON.parse(fs.readFileSync(path.join(rootPath, 'user-data', 'folders.json'), 'utf8')) as ProjectFolder[];

@@ -1,9 +1,11 @@
 import { screen } from '@testing-library/vue';
 import { userEvent } from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { defineComponent, h, ref } from 'vue';
 import { text } from '#shared/i18n/text.ts';
 import { listAxeViolations, renderComponent } from '#test-support/render-component.ts';
 import BaseIconButton from './BaseIconButton.vue';
+import type { ButtonHandle } from './buttons.ts';
 
 describe('BaseIconButton', () => {
   it('is a button named by its label, which also shows as its tooltip, in the window language', () => {
@@ -33,6 +35,15 @@ describe('BaseIconButton', () => {
     });
 
     expect(screen.getByRole('button', { name: 'Notifications', expanded: false }).getAttribute('aria-haspopup')).toBe('dialog');
+  });
+
+  it('takes the focus when its screen asks', () => {
+    const handle = ref<ButtonHandle | null>(null);
+    renderComponent(defineComponent(() => () => h(BaseIconButton, { ref: handle, icon: 'plus', label: text('common.newProject') })));
+
+    handle.value?.focus();
+
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'New project' }));
   });
 
   it('has no accessibility violations', async () => {

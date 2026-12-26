@@ -1,5 +1,5 @@
 import { readAssignedIssues, readBranchSuggestions, readIssuePreview, readTitlePreview } from '#renderer/issues/index.ts';
-import { createProject } from '#renderer/projects/index.ts';
+import { createProject, listFolderOptions } from '#renderer/projects/index.ts';
 import { buildButton, buildMutedText, buildPill, h, setChildren, setText } from '#renderer/shared/dom.ts';
 import { formatError } from '#renderer/shared/format.ts';
 import { trackLatestCall } from '#renderer/shared/latest-call.ts';
@@ -19,7 +19,6 @@ import type {
   Settings,
 } from '#shared/contract';
 import { type Text, text } from '#shared/i18n/text.ts';
-import { buildFolderSelect } from './folder-dialogs.ts';
 
 const PREVIEW_LENGTH = 280;
 const TITLE_ONLY_TYPE: ProjectType = 'free';
@@ -157,7 +156,11 @@ export async function openNewProjectDialog({
       h('label', { class: 'field-label', for: 'confluence-page' }, text('projects.newProject.confluencePage')),
       confluenceInput,
     );
-    const folderSelect = buildFolderSelect({ id: 'project-folder', folders, selectedId: folderId });
+    const folderSelect = h(
+      'select',
+      { id: 'project-folder', class: 'input' },
+      listFolderOptions(folders).map(({ value, label }) => h('option', { value, selected: value === folderId }, label)),
+    );
     const repositorySelect = h(
       'select',
       {

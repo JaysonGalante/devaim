@@ -34,9 +34,10 @@
 | Window state shared across screens | Pinia setup store (`defineStore('id', ...)`)  | Selected project/tab id, collapsed folders                 |
 | State local to one component       | `ref` / `reactive` or `defineModel`           | Dialog form fields, hover, open menu                       |
 | Text of the user not saved yet     | A port of its context (`UnsavedTextStore`)    | The investigation or a report, until its file holds it     |
+| What the window remembers          | A port, `WindowPreferences` of `desktop/`     | Folded folders                                             |
 | Navigation state                   | Vue Router (`createWebHashHistory()`)         | Active project, settings section, help page                |
 
-Pinia stores never duplicate server state: they hold IDs and UI state, expose `readonly` state plus getters and actions, and read main-process data through Vue Query.
+Pinia stores never duplicate server state: they hold IDs and UI state, expose `readonly` state plus getters and actions, and read main-process data through Vue Query. A store that must survive a restart keeps its state with `WindowPreferences`, as `projects/application/collapsed-folders.ts` does.
 
 ## Conventions of the Vue code
 

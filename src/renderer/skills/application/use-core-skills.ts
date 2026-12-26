@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/vue-query';
 import { type Ref, inject, shallowRef, watch } from 'vue';
-import { PROJECT_GATEWAY, projectTypesQuery } from '#renderer/projects/index.ts';
+import { PROJECT_GATEWAY, useProjectTypes } from '#renderer/projects/index.ts';
 import type { CoreSkillDraft, CoreSkillView, ProjectType, ProjectTypeLabels } from '#shared/contract';
 import { text } from '#shared/i18n/text.ts';
 import { type SkillAddOutcome, type SkillsStatus, describeSyncResult } from '../domain/core-skills.ts';
@@ -47,10 +47,7 @@ export function useCoreSkills(): CoreSkills {
   const data = { queryClient, skills };
   // errorUpdateCount counts each read that fails, even with the same error.
   const { data: coreSkills, dataUpdatedAt, error: readError, errorUpdateCount } = useQuery(coreSkillsQuery(skills));
-  // The labels of the project types hold every message key: TypeScript gives up on useQuery() of their query options
-  // (TS2590), not on the same options written out.
-  const typesQuery = projectTypesQuery(projects);
-  const { data: projectTypes } = useQuery({ queryKey: typesQuery.queryKey, queryFn: () => projects.fetchProjectTypes() });
+  const projectTypes = useProjectTypes();
   const status = shallowRef<SkillsStatus | null>(null);
   const statusCount = shallowRef(0);
   const isSyncing = shallowRef(false);
