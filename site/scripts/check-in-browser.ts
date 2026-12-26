@@ -312,11 +312,24 @@ async function forgetTheme(page: Page): Promise<void> {
 }
 
 const COLORS = {
-  light: { link: 'rgb(1, 95, 142)', linkHover: 'rgb(1, 78, 117)', openPage: 'rgb(14, 106, 67)', button: 'rgb(19, 122, 79)' },
-  dark: { link: 'rgb(79, 185, 252)', linkHover: 'rgb(136, 206, 254)', openPage: 'rgb(74, 201, 148)', button: 'rgb(74, 201, 148)' },
+  light: {
+    link: 'rgb(1, 95, 142)',
+    linkHover: 'rgb(1, 78, 117)',
+    openPage: 'rgb(14, 106, 67)',
+    button: 'rgb(19, 122, 79)',
+    buttonLabel: 'rgb(255, 255, 255)',
+  },
+  dark: {
+    link: 'rgb(79, 185, 252)',
+    linkHover: 'rgb(136, 206, 254)',
+    openPage: 'rgb(74, 201, 148)',
+    button: 'rgb(74, 201, 148)',
+    buttonLabel: 'rgb(12, 61, 14)',
+  },
 };
 const PAGE_LINK = '.vp-doc p a, .vp-doc li a';
 const EXPLORER_LINK = '.design-system-explorer__fallback a';
+const MAIN_BUTTON = '.VPButton.brand';
 const TOP_LINK = '.VPLocalNavOutlineDropdown .top-link';
 
 type StyleName =
@@ -344,15 +357,34 @@ function checkAll(name: string, expected: string, actual: string[]): void {
   );
 }
 
+// The label of a button at rest, under the pointer, then pressed. The pointer leaves before the release, so no page opens.
+async function readLabelColors(page: Page, selector: string): Promise<string[]> {
+  const readSettledColor = async () => {
+    await page.waitForTimeout(400);
+    return readStyle(page, selector, 'color');
+  };
+  const atRest = await readSettledColor();
+  await page.locator(selector).first().hover();
+  const underPointer = await readSettledColor();
+  await page.mouse.down();
+  const pressed = await readSettledColor();
+  await page.mouse.move(0, 0);
+  await page.mouse.up();
+  return [atRest, underPointer, pressed];
+}
+
 // Links take the sky blue of the app. The buttons, the choices, and the open page in the menus, take its green.
 async function checkColors(page: Page): Promise<void> {
   for (const theme of ['light', 'dark'] as const) {
-    const { link, linkHover, openPage, button } = COLORS[theme];
+    const { link, linkHover, openPage, button, buttonLabel } = COLORS[theme];
     await openInTheme(page, '', theme);
     const card = await readStyle(page, '.VPFeature .link-text-value', 'color');
-    checkAll(`the main button of the home is green in the ${theme} theme`, button, [
-      await readStyle(page, '.VPButton.brand', 'backgroundColor'),
-    ]);
+    checkAll(`the main button of the home is green in the ${theme} theme`, button, [await readStyle(page, MAIN_BUTTON, 'backgroundColor')]);
+    checkAll(
+      `the label of the main button of the home has the color of the app in the ${theme} theme`,
+      buttonLabel,
+      await readLabelColors(page, MAIN_BUTTON),
+    );
 
     await page.goto(`${BASE}coming-soon`, { waitUntil: 'networkidle' });
     const choices = ['.coming-soon__filters input[type="radio"]', '.coming-soon__filters input[type="checkbox"]'];
