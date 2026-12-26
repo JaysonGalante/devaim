@@ -13,8 +13,9 @@ import { createAppRouter } from './app/router.ts';
 import { connectConfluence } from './confluence/application/queries.ts';
 import { CONFLUENCE_GATEWAY, type ConfluenceGateway } from './confluence/index.ts';
 import { createConfluenceGateway } from './confluence/infrastructure/confluence-gateway.ts';
-import { DESKTOP_GATEWAY, type DesktopGateway } from './desktop/index.ts';
+import { DESKTOP_GATEWAY, type DesktopGateway, WINDOW_PREFERENCES } from './desktop/index.ts';
 import { createDesktopGateway } from './desktop/infrastructure/desktop-gateway.ts';
+import { createWindowPreferences } from './desktop/infrastructure/window-preferences.ts';
 import { connectGit } from './git/application/queries.ts';
 import { GIT_GATEWAY, type GitGateway } from './git/index.ts';
 import { createGitGateway } from './git/infrastructure/git-gateway.ts';
@@ -179,6 +180,7 @@ export function createRendererApp(options: RendererAppOptions = {}): RendererApp
   app.provide(MIGRATION_GATEWAY, data.migration);
   app.provide(UPDATE_GATEWAY, data.updates);
   app.provide(DESKTOP_GATEWAY, data.desktop);
+  app.provide(WINDOW_PREFERENCES, createWindowPreferences());
   app.provide(ISLANDS, islands);
   app.onUnmount(() => {
     for (const disconnect of disconnects) disconnect();

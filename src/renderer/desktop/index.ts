@@ -1,1 +1,1 @@
-export { DESKTOP_GATEWAY, type DesktopGateway } from './application/ports.ts';
+export { DESKTOP_GATEWAY, type DesktopGateway, WINDOW_PREFERENCES, type WindowPreferences } from './application/ports.ts';
