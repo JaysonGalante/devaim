@@ -168,15 +168,27 @@ export async function startFakeServices(): Promise<FakeServices> {
       if (route === '/members/me') return send(200, { fullName: 'Demo User', username: 'demo' });
       if (route === '/members/me/boards') return send(200, [{ id: 'board-1', name: 'Boards squad' }]);
       if (route === '/members/me/cards') {
-        return send(200, [
-          { name: 'Older card', shortUrl: 'https://trello.com/c/Old1', idBoard: 'board-1', dateLastActivity: '2026-12-01T10:00:00.000Z' },
+        const memberCards = [
+          {
+            name: 'Older card',
+            shortUrl: 'https://trello.com/c/Old1',
+            idBoard: 'board-1',
+            labels: [],
+            dateLastActivity: '2026-12-01T10:00:00.000Z',
+          },
           {
             name: 'Weekly reminders by team lead',
             shortUrl: 'https://trello.com/c/Rem1',
             idBoard: 'board-1',
+            labels: [{ name: 'DRI' }, { name: '' }],
             dateLastActivity: '2026-12-12T10:00:00.000Z',
           },
-        ]);
+        ];
+        const fields = url.searchParams.get('fields')?.split(',') ?? [];
+        return send(
+          200,
+          memberCards.map((card) => Object.fromEntries(Object.entries(card).filter(([field]) => fields.includes(field)))),
+        );
       }
       const attachmentDownload = /^\/cards\/([^/]+)\/attachments\/([^/]+)\/download\/(.+)$/.exec(route);
       if (attachmentDownload) {

@@ -326,17 +326,28 @@ describe('fetchAssignedIssues', () => {
     const assignedIssues = await fetchAssignedIssues(dependencies);
 
     assert.deepEqual(
-      assignedIssues.github.items.map((item) => item.context),
-      ['acme/demo #101', 'acme/demo #102', 'acme/demo #103'],
+      assignedIssues.github.items.map(({ context, labels }) => ({ context, labels })),
+      [
+        { context: 'acme/demo #101', labels: ['bug', 's:import'] },
+        { context: 'acme/demo #102', labels: ['DRI'] },
+        { context: 'acme/demo #103', labels: ['feature'] },
+      ],
     );
     assert.deepEqual(assignedIssues.trello.items, [
       {
         reference: 'https://trello.com/c/Rem1',
         title: 'Weekly reminders by team lead',
         context: 'Boards squad',
+        labels: ['DRI'],
         updatedAt: '2026-12-12T10:00:00.000Z',
       },
-      { reference: 'https://trello.com/c/Old1', title: 'Older card', context: 'Boards squad', updatedAt: '2026-12-01T10:00:00.000Z' },
+      {
+        reference: 'https://trello.com/c/Old1',
+        title: 'Older card',
+        context: 'Boards squad',
+        labels: [],
+        updatedAt: '2026-12-01T10:00:00.000Z',
+      },
     ]);
   });
 
