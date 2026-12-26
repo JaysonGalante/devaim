@@ -1,11 +1,11 @@
 import logoUrl from '#renderer/assets/logo.svg';
+import { prepareModels } from '#renderer/agents/index.ts';
 import { HelpView } from '#renderer/help/index.ts';
 import * as projectData from '#renderer/projects/index.ts';
 import { ScheduledTasksView } from '#renderer/scheduling/index.ts';
 import { buildButton, h } from '#renderer/shared/dom.ts';
 import { type View, createIslandView } from '#renderer/shared/island-view.ts';
 import { readStoredValue, storeValue } from '#renderer/shared/local-preferences.ts';
-import { fetchModels } from '#renderer/shared/model-catalog.ts';
 import { mountIsland, windowData } from '#renderer/shared/window-data.ts';
 import { NewProjectView, ProjectWorkspaceView } from '#renderer/workspaces/index.ts';
 import type { NotificationTarget, Project } from '#shared/contract';
@@ -26,12 +26,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
     tasks: createIslandView(ScheduledTasksView, { props: ({ lastShow }) => ({ lastShow }) }),
     settings: createIslandView(SettingsView, {
       storageKey: 'settingsSection',
-      props: ({ section, lastShow, 'onUpdate:section': onUpdateSection }) => ({
-        section,
-        lastShow,
-        'onUpdate:section': onUpdateSection,
-        onModelsChange: listModelsAgain,
-      }),
+      props: ({ section, lastShow, 'onUpdate:section': onUpdateSection }) => ({ section, lastShow, 'onUpdate:section': onUpdateSection }),
     }),
     help: createIslandView(HelpView, {
       storageKey: 'helpPage',
@@ -58,7 +53,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
   const sidebar = mountIsland(sidebarHost, AppSidebar, describeSidebar());
 
   root.append(sidebarHost, workspaceHost);
-  fetchModels().catch(() => {});
+  prepareModels(data);
   select(findInitialSelection());
 
   function findInitialSelection(): Selection {
@@ -127,9 +122,4 @@ export async function startApp(root: HTMLElement): Promise<void> {
     }
     if (selection !== null && projectIds.includes(selection)) select(getProjects()[0]?.id ?? null);
   }
-}
-
-// Settings tells that the models may have changed. OpenCode lists them again, and every screen follows them in the cache.
-function listModelsAgain(): void {
-  fetchModels({ refresh: true }).catch(() => {});
 }

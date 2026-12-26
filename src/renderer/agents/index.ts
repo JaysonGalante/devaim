@@ -13,33 +13,27 @@ export {
   modelProvidersQuery,
   modelsQuery,
   ollamaStatusQuery,
+  prepareModels,
   projectConnectorsQuery,
   pullOllamaModel,
   readConnectorsAgain,
   readModelProvidersAgain,
-  readModels,
   readOllamaStatusAgain,
   readSessionHistoryAgain,
   recommendedConnectorsQuery,
-  refreshModels,
   reviewsQuery,
   sessionHistoryQuery,
   startTerminal,
   vertexStatusQuery,
 } from './application/queries.ts';
 export { useModelList } from './application/use-model-list.ts';
+export { useModelRefresh } from './application/use-model-refresh.ts';
 export {
-  type ModelChoice,
-  type ModelChoiceGroup,
-  type ModelChoices,
   type ModelSelection,
-  NO_MODELS,
-  chooseModel,
   describeModelChoices,
   describeModelWarning,
   describeSelection,
   isSelectionUnavailable,
-  normalizeVariant,
 } from './domain/model-choices.ts';
 export { default as ConnectorsView } from './ui/connectors/ConnectorsView.vue';
 export { default as LanguageAndAgentsView } from './ui/language-and-agents/LanguageAndAgentsView.vue';

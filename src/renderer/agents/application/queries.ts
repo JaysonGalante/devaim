@@ -7,7 +7,6 @@ import type {
   ClaudeSubscriptionSetup,
   McpServerDraft,
   McpServerDraftProblem,
-  ModelList,
   ModelProviderList,
   Project,
   ProviderOAuthStatus,
@@ -57,8 +56,8 @@ const REPOSITORY_KEYS = [MCP_SERVERS_KEY, RECOMMENDED_CONNECTORS_KEY, SESSIONS_K
 // The other agents data the main process reads from each field of the settings.
 const SETTINGS_DEPENDENTS: ReadonlyArray<{ fields: ReadonlyArray<keyof Settings>; keys: readonly QueryKey[] }> = [
   { fields: ['areFreeModelsEnabled', 'disabledProviderIds'], keys: [MODELS_KEY] },
-  { fields: ['vertexProjectId'], keys: [PROVIDERS_KEY, VERTEX_STATUS_KEY] },
-  { fields: ['vertexLocation'], keys: [VERTEX_STATUS_KEY] },
+  { fields: ['vertexProjectId'], keys: [PROVIDERS_KEY, VERTEX_STATUS_KEY, MODELS_KEY] },
+  { fields: ['vertexLocation'], keys: [VERTEX_STATUS_KEY, MODELS_KEY] },
   { fields: ['repoPath', 'repositories', 'defaultRepositoryId'], keys: [PROJECT_CONNECTORS_KEY] },
 ];
 
@@ -115,15 +114,18 @@ export function sessionHistoryQuery(agents: AgentGateway) {
   return queryOptions({ queryKey: SESSIONS_KEY, queryFn: () => agents.listSessionHistory() });
 }
 
-// The old window reads at the moments it always has: each call reaches the main process, even while an earlier read
-// of the same data is still running, and writes what it reads.
-
-export async function readModels({ queryClient, agents }: AgentData): Promise<ModelList> {
-  return write(queryClient, modelsQuery(agents).queryKey, await agents.listModels(false));
+// Lists the models as the window opens, so that the first screen that needs them does not wait. A screen that reads them
+// meanwhile shares this read. A failure says nothing: the screen reads them again.
+export function prepareModels({ queryClient, agents }: AgentData): void {
+  queryClient.query(modelsQuery(agents)).catch(() => undefined);
 }
 
-export async function refreshModels({ queryClient, agents }: AgentData): Promise<ModelList> {
-  return writeOverReads(queryClient, modelsQuery(agents).queryKey, await agents.listModels(true));
+// Has OpenCode list the models again, for what changes them outside devaim, such as the sign-in of the Google Cloud CLI.
+// A model can come meanwhile, such as one that Ollama downloaded. So the screens read the list that the main process has
+// at the end, and not this answer, which can be older.
+export async function refreshModels({ queryClient, agents }: AgentData): Promise<void> {
+  await agents.listModels(true);
+  await markStale(queryClient, [MODELS_KEY]);
 }
 
 // The history lists the OpenCode sessions, which a change of another context can create, such as starting an agent.

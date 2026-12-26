@@ -64,9 +64,7 @@ export interface ModelProviders {
 // shows the section, and the changes the user makes there. Each provider is followed on its own: its switch, the changes
 // that its buttons run, and why its last change failed. The status line says each key saved, sign-in, disconnection and
 // save that worked; a switch says its own state. A change that fails reads its data again, the rule of every screen.
-// onModelsChange runs once a change changed the models, such as to tell the screens of the old window, which list the
-// models apart from the cache.
-export function useModelProviders({ onModelsChange }: { onModelsChange: () => void }): ModelProviders {
+export function useModelProviders(): ModelProviders {
   const agents = inject(AGENT_GATEWAY);
   const settings = inject(SETTINGS_GATEWAY);
   const desktop = inject(DESKTOP_GATEWAY);
@@ -93,10 +91,10 @@ export function useModelProviders({ onModelsChange }: { onModelsChange: () => vo
     read: readVertexForm,
     toChanges: toVertexChanges,
     isSent: { projectId: (change, sent) => change === sent, location: (change, sent) => change === sent },
-    // A new project or region has Vertex AI and the providers read again, as the settings change (connectAgents()).
+    // A new project or region has Vertex AI, the providers and the models read again, as the settings change
+    // (connectAgents()).
     onSaved: () => {
       say(text('settings.providers.projectSavedStatus', { provider: VERTEX_LABEL }));
-      onModelsChange();
       return false;
     },
   });
@@ -140,7 +138,6 @@ export function useModelProviders({ onModelsChange }: { onModelsChange: () => vo
     startChange(providerId);
     try {
       say(describeOutcome(await change()));
-      onModelsChange();
     } catch (error) {
       fail(providerId, error);
     } finally {
@@ -168,7 +165,6 @@ export function useModelProviders({ onModelsChange }: { onModelsChange: () => vo
       changeSwitching((switches) => switches.set(providerId, isOn));
       try {
         await setProviderEnabled(data, providerId, isOn);
-        onModelsChange();
       } catch (error) {
         fail(providerId, error);
       } finally {

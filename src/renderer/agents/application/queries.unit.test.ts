@@ -49,10 +49,10 @@ import {
   ollamaStatusQuery,
   pollProviderOAuthSignIn,
   projectConnectorsQuery,
+  prepareModels,
   pullOllamaModel,
   readConnectorsAgain,
   readModelProvidersAgain,
-  readModels,
   readOllamaStatusAgain,
   readSessionHistoryAgain,
   recommendedConnectorsQuery,
@@ -193,30 +193,42 @@ describe('the queries of the agents', () => {
   });
 });
 
-describe('the reads of the old window', () => {
-  it.each([
-    { read: 'readModels', method: 'listModels', run: readModels, key: (agents: Gateway) => modelsQuery(agents).queryKey, args: [false] },
-    {
-      read: 'refreshModels',
-      method: 'listModels',
-      run: refreshModels,
-      key: (agents: Gateway) => modelsQuery(agents).queryKey,
-      args: [true],
-    },
-  ] as const)(
-    '$read reaches $method for each call, even while an earlier one is still running, and writes what it reads',
-    async ({ method, run, key, args }) => {
-      const answer = vi.fn().mockResolvedValueOnce({ answer: 'first' }).mockResolvedValueOnce({ answer: 'second' });
-      const { devaim, queryClient, data } = setUpAgents({ [method]: answer });
+describe('the models that OpenCode lists', () => {
+  it('are listed once as the window opens, for the first screen that shows them too', async () => {
+    const { call: listModels, answers } = answerWhenTold<[boolean], ModelList>();
+    const { devaim, queryClient, data } = setUpAgents({ listModels });
+    const screen = effectScope();
 
-      const read = await Promise.all([run(data), run(data)]);
+    prepareModels(data);
+    const shown = screen.run(() => useQuery(modelsQuery(devaim), queryClient));
+    await vi.waitUntil(() => answers.length > 0);
+    answers[0]?.resolve(REFRESHED_MODELS);
+    await vi.waitUntil(() => shown?.isSuccess.value);
+    screen.stop();
 
-      expect(read).toEqual([{ answer: 'first' }, { answer: 'second' }]);
-      expect(answer).toHaveBeenCalledTimes(2);
-      expect(answer).toHaveBeenLastCalledWith(...args);
-      expect(queryClient.getQueryData(key(devaim) as QueryKey)).toEqual({ answer: 'second' });
-    },
-  );
+    expect({ calls: listModels.mock.calls, shown: shown?.data.value }).toEqual({ calls: [[false]], shown: REFRESHED_MODELS });
+  });
+
+  it('are read again once a refresh ends, so that a model that came meanwhile stays', async () => {
+    const refresh = answerWhenTold<[], ModelList>();
+    let listed = generateModelList();
+    const { devaim, queryClient, data } = setUpAgents({
+      listModels: (isRefresh) => (isRefresh ? refresh.call() : Promise.resolve(listed)),
+    });
+    const screen = effectScope();
+    const shown = screen.run(() => useQuery(modelsQuery(devaim), queryClient));
+    await vi.waitUntil(() => shown?.isSuccess.value);
+
+    const refreshing = refreshModels(data);
+    // Ollama downloaded a model since.
+    listed = REFRESHED_MODELS;
+    refresh.answers[0]?.resolve(generateModelList());
+    await refreshing;
+    await vi.waitUntil(() => !shown?.isFetching.value);
+    screen.stop();
+
+    expect(shown?.data.value).toEqual(REFRESHED_MODELS);
+  });
 });
 
 const PROVIDER_CHANGE = { written: 'providers', stale: ['models'] };
@@ -690,7 +702,7 @@ describe('Vertex AI, the Claude plan and the providers, which Settings → Model
 
 const REFRESHED_MODELS = generateModelList({ models: [generateModelInfo()] });
 
-describe('a read of the providers, of the Claude plan, of the recommended connectors or of the models that started before a change and ends after it', () => {
+describe('a read of the providers, of the Claude plan or of the recommended connectors that started before a change and ends after it', () => {
   it.each([
     {
       data: 'the providers a sign-out answers',
@@ -721,16 +733,6 @@ describe('a read of the providers, of the Claude plan, of the recommended connec
         addRecommendedConnector: () => Promise.resolve(generateRecommendedConnectors({ isChromeAdded: true })),
         listMcpServers: () => Promise.resolve([]),
       },
-    },
-    {
-      data: 'the models that a refresh answers',
-      key: (devaim: FakeDevaim) => modelsQuery(devaim).queryKey,
-      read: 'listModels',
-      before: generateModelList(),
-      answer: REFRESHED_MODELS,
-      change: (data: AgentData) =>
-        refreshModels({ ...data, agents: { ...data.agents, listModels: () => Promise.resolve(REFRESHED_MODELS) } }),
-      calls: {},
     },
   ] as const)('keeps $data, as the read is cancelled', async ({ key, read, before, answer, change, calls }) => {
     const reads = answerWhenTold<[], unknown>();
@@ -908,8 +910,8 @@ describe('the agents data that the settings, the accounts and the projects decid
   it.each([
     { field: 'areFreeModelsEnabled', value: true, stale: ['models'] },
     { field: 'disabledProviderIds', value: ['openai'], stale: ['models'] },
-    { field: 'vertexProjectId', value: 'acme-ai', stale: ['providers', 'vertexStatus'] },
-    { field: 'vertexLocation', value: 'europe-west1', stale: ['vertexStatus'] },
+    { field: 'vertexProjectId', value: 'acme-ai', stale: ['models', 'providers', 'vertexStatus'] },
+    { field: 'vertexLocation', value: 'europe-west1', stale: ['models', 'vertexStatus'] },
     {
       field: 'repoPath',
       value: '/repositories/other',

@@ -1,6 +1,6 @@
 import { userEvent } from '@testing-library/user-event';
 import { screen, within } from '@testing-library/vue';
-import { type Mock, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 import { writeSettings } from '#renderer/settings/index.ts';
 import type { InvokeApi } from '#shared/contract';
@@ -40,10 +40,11 @@ interface DrawnSettings {
   readonly host: HTMLElement;
   // The sections the user picked, as the view reports them.
   readonly picked: string[];
-  readonly onModelsChange: Mock<() => void>;
   // Shows Settings again, on the section shown before or on another one.
   readonly show: (sectionId?: string, options?: ViewShow) => Promise<void>;
   readonly pick: (buttonName: string) => Promise<void>;
+  // How many times OpenCode was asked to list the models on a server that has just started.
+  readonly countModelRefreshes: () => number;
   // How many times each call was read, those never read left out.
   readonly countReads: () => Record<string, number>;
 }
@@ -81,7 +82,6 @@ async function drawSettings({
   const app = createScreenApp({ devaim, language });
   writeSettings(app.data.queryClient, generateSettings());
   const picked: string[] = [];
-  const onModelsChange = vi.fn<() => void>();
   let current = section;
   let lastShow = { isNavigationFocused };
   const buildProps = () => ({
@@ -92,7 +92,6 @@ async function drawSettings({
       current = sectionId;
       island.update(buildProps());
     },
-    onModelsChange,
   });
   const { host, island } = await app.mountScreen(SettingsView, buildProps());
   const waitForReads = () =>
@@ -103,7 +102,6 @@ async function drawSettings({
   return {
     host,
     picked,
-    onModelsChange,
     show: async (sectionId, options = { isNavigationFocused: false }) => {
       current = sectionId ?? current;
       lastShow = options;
@@ -115,6 +113,7 @@ async function drawSettings({
       await userEvent.click(screen.getByRole('button', { name }));
       await waitForReads();
     },
+    countModelRefreshes: () => devaim.listModels.mock.calls.filter(([isRefresh]) => isRefresh).length,
     countReads: () =>
       Object.fromEntries<number>(
         READS.map((method): [string, number] => [method, devaim[method].mock.calls.length]).filter(([, count]) => count !== 0),
@@ -217,38 +216,16 @@ describe('SettingsView', () => {
     expect(countReads()).toEqual({ listSessionHistory: 1, listMemories: 2 });
   });
 
-  it('tells the shell that the models may have changed each time Model providers shows, and no other section', async () => {
-    const { show, pick, onModelsChange } = await drawSettings({ section: 'providers' });
-    const counts = [onModelsChange.mock.calls.length];
+  it('has OpenCode list the models again each time Model providers shows, and no other section', async () => {
+    const { show, pick, countModelRefreshes } = await drawSettings({ section: 'providers' });
+    const counts = [countModelRefreshes()];
 
     await show();
-    counts.push(onModelsChange.mock.calls.length);
+    counts.push(countModelRefreshes());
     for (const { name } of SECTIONS.filter(({ id }) => id !== 'providers')) await pick(name);
-    counts.push(onModelsChange.mock.calls.length);
+    counts.push(countModelRefreshes());
 
     expect(counts).toEqual([1, 2, 2]);
-  });
-
-  it.each([
-    { section: 'providers', switchName: 'OpenCode free models' },
-    { section: 'local-models', switchName: 'Use Ollama' },
-  ])('tells the shell each change of the models that $section reports', async ({ section, switchName }) => {
-    const settings = generateSettings();
-    const { onModelsChange } = await drawSettings({
-      section,
-      calls: {
-        updateSettings: () => Promise.resolve({ ...settings, areFreeModelsEnabled: true }),
-        setProviderEnabled: () => Promise.resolve({ ...settings, disabledProviderIds: ['ollama'] }),
-      },
-    });
-    const modelsSwitch = screen.getByRole('switch', { name: switchName });
-    onModelsChange.mockClear();
-
-    await userEvent.click(modelsSwitch);
-
-    await vi.waitFor(() => {
-      expect(onModelsChange).toHaveBeenCalledOnce();
-    });
   });
 
   it('shows Accounts from the link of the Claude plan, with the focus on its name in the navigation', async () => {
