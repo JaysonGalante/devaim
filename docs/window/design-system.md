@@ -81,7 +81,7 @@ The colors are the tokens of `themes.scss`, for the dark and the light theme. Pi
 | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
 | What the user acts on: a primary button, a checkbox, a radio button, a switch, a divider | `--accent`, the brand green, and `--accent-hover`             |
 | What the user has chosen: the tab, the row, the fix                                      | `--accent` for a line, `--accent-soft` for the tint of a row  |
-| The label of a primary button, and the knob of a switch that is on                       | `--on-accent`: dark in the dark theme, white in the light one |
+| The label of a primary button, and the knob of a switch that is on                       | `--on-accent`: a dark green, or white when the theme is light |
 | A link                                                                                   | `--link`, a sky blue, and `--link-hover`                      |
 | The keyboard focus                                                                       | `--focus-ring-color`, the color of the links                  |
 | Information: a banner, or a pill or a marker with the tone `accent`                      | A shape filled with `--link`, or with a tint of it            |
