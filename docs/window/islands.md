@@ -194,6 +194,7 @@ Other rules of the reads on show:
 - The event goes when those screens move to Vue. A Vue screen follows the models with `useModelList()`.
 - `open` is another one. `NotificationCenterView` emits it when the user clicks a notification, in its list or in the notifications of the system. The shell then shows what the notification is about: a project, the scheduled tasks or a section of Settings. The router does it once the shell moves.
 - `AppSidebar` asks the old shell for four things. `select` shows a project or a view, and `createProject` opens the dialog of a new project. `projectsDeleted` closes the projects that a deleted folder took with it. `openNotification` is the `open` of the bell.
+- A dialog that the old shell opens is an island too, in an element out of the page, as `BaseDialog` draws itself in the body. The shell unmounts it once it reports `close` or its result, such as `moved` for `MoveProjectView`.
 - An event between two Vue screens stays in Vue. Settings → Model providers emits `openAccounts` for its link, and `SettingsView` shows Accounts.
 
 ## Screens of the shell
