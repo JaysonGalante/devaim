@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, describe, it } from 'node:test';
 import { launchDevaim } from './support/launch-devaim.ts';
-import { startNewProject } from './support/project-steps.ts';
+import { chooseProjectType, confirmNewProject, nameWork, startNewProject } from './support/project-steps.ts';
 
 const TRELLO_CARD_URL = 'https://trello.com/c/Rem1';
 const SCREENSHOT = Buffer.from(
@@ -30,13 +30,9 @@ describe('Trello card and Confluence page rendering', () => {
     card.attachments = [{ id: 'att-1', name: 'card-shot.png', mimeType: 'image/png', content: SCREENSHOT }];
 
     await startNewProject(devaim);
-    const dialog = devaim.page.getByRole('dialog');
-    await dialog.getByLabel('GitHub issue or Trello card').fill(TRELLO_CARD_URL);
-    await dialog.getByRole('button', { name: 'Fetch' }).click();
-    await dialog.getByRole('heading', { name: card.name }).waitFor();
-    await dialog.getByText('Feature implementation', { exact: true }).click();
-    await dialog.getByRole('button', { name: 'Create project' }).click();
-    await dialog.waitFor({ state: 'detached' });
+    await nameWork(devaim, TRELLO_CARD_URL);
+    await chooseProjectType(devaim, { workTitle: card.name, typeLabel: 'domain.projectTypes.feature.label' });
+    await confirmNewProject(devaim);
 
     await devaim.page.getByRole('tab', { name: 'Issue' }).click();
     const article = devaim.page.getByRole('tabpanel', { name: 'Issue' }).getByRole('article');
@@ -94,16 +90,13 @@ describe('Trello card and Confluence page rendering', () => {
     });
 
     await startNewProject(devaim);
-    const dialog = devaim.page.getByRole('dialog');
-    await dialog.getByLabel('GitHub issue or Trello card').fill(TRELLO_CARD_URL);
-    await dialog.getByRole('button', { name: 'Fetch' }).click();
-    await dialog.getByRole('heading', { name: 'Weekly reminders by team lead' }).waitFor();
-    await dialog.getByText('DRI project', { exact: true }).click();
-    await dialog
+    await nameWork(devaim, TRELLO_CARD_URL);
+    await chooseProjectType(devaim, { workTitle: 'Weekly reminders by team lead', typeLabel: 'domain.projectTypes.dri.label' });
+    await devaim.page
+      .getByRole('dialog')
       .getByLabel(devaim.t('projects.newProject.confluencePage'))
       .fill(`${devaim.services.confluenceUrl}/wiki/spaces/P/pages/100/Spec`);
-    await dialog.getByRole('button', { name: 'Create project' }).click();
-    await dialog.waitFor({ state: 'detached' });
+    await confirmNewProject(devaim);
 
     const reader = devaim.page.getByRole('tabpanel', { name: 'Dashboard' }).getByRole('article');
     const image = reader.getByRole('img', { name: 'Reminder diagram' });

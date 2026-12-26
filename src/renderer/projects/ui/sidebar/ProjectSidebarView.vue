@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, nextTick, shallowRef, useTemplateRef, watch } from 'vue';
+import { computed, nextTick, shallowRef, useTemplateRef } from 'vue';
 import type { ProjectFolder } from '#shared/contract';
 import { UnreachableCaseError } from '#shared/errors.ts';
-import { useCollapsedFolders, useRevealFolder } from '../../application/collapsed-folders.ts';
+import { useCollapsedFolders } from '../../application/collapsed-folders.ts';
 import type { FolderNaming } from '../../application/use-folder-dialogs.ts';
 import { useProjectTree } from '../../application/use-project-tree.ts';
 import { useTreeChanges } from '../../application/use-tree-changes.ts';
@@ -24,11 +24,7 @@ import type { TreeAction, TreeState } from './tree-actions.ts';
 // The sidebar, with the dialogs of its folders. It asks the shell to open a project, to create one in a folder, null being
 // outside every folder, and to close those that a deleted folder took with it. The headerActions slot goes before its
 // buttons, and the footer slot under its list.
-const { selectedProjectId, revealed } = defineProps<{
-  selectedProjectId: string | null;
-  // The folder to unfold, such as that of a project just created: a new object each time. Null until then.
-  revealed: { readonly folderId: string | null } | null;
-}>();
+const { selectedProjectId } = defineProps<{ selectedProjectId: string | null }>();
 const emit = defineEmits<{
   openProject: [projectId: string];
   createProject: [folderId: string | null];
@@ -40,7 +36,6 @@ type OpenDialog = { readonly kind: 'name'; readonly naming: FolderNaming } | { r
 
 const { items, tree, projectTypes } = useProjectTree();
 const collapsedFolders = useCollapsedFolders();
-const revealFolder = useRevealFolder();
 const { deletingFolderIds, deleteFolder, dropItem, dropError, dropFailures } = useTreeChanges();
 const sidebar = useTemplateRef<ProjectSidebarHandle>('sidebar');
 const dialog = shallowRef<OpenDialog | null>(null);
@@ -58,13 +53,6 @@ const state = computed(
     busyIds: listBusyFolderIds(items.value.folders, deletingFolderIds.value),
     selectedProjectId,
   }),
-);
-
-watch(
-  () => revealed,
-  (next) => {
-    if (next) revealFolder(next.folderId);
-  },
 );
 
 function toggleAll(): void {

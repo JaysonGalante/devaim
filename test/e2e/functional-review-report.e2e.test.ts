@@ -6,7 +6,14 @@ import { after, describe, it } from 'node:test';
 import type { Locator } from 'playwright';
 import { type DevaimSession, answerNextConfirmation, launchDevaim } from './support/launch-devaim.ts';
 import { answerMainProcessCalls } from './support/main-process-calls.ts';
-import { createProjectFromAssignedIssue, findSidebarProject, startNewProject } from './support/project-steps.ts';
+import {
+  chooseProjectType,
+  confirmNewProject,
+  createProjectFromAssignedIssue,
+  findSidebarProject,
+  nameWork,
+  startNewProject,
+} from './support/project-steps.ts';
 import { findReview, findReviewButton, findReviewViewer } from './support/review-steps.ts';
 import { waitUntil } from './support/wait-until.ts';
 
@@ -568,13 +575,9 @@ async function createFeatureProject(devaim: DevaimSession): Promise<void> {
 
 async function createFeatureProjectFromTrelloCard(devaim: DevaimSession): Promise<void> {
   await startNewProject(devaim);
-  const dialog = devaim.page.getByRole('dialog');
-  await dialog.getByLabel('GitHub issue or Trello card').fill(TRELLO_CARD.url);
-  await dialog.getByRole('button', { name: 'Fetch' }).click();
-  await dialog.getByRole('heading', { name: TRELLO_CARD.title }).waitFor();
-  await dialog.getByText('Feature implementation', { exact: true }).click();
-  await dialog.getByRole('button', { name: 'Create project' }).click();
-  await dialog.waitFor({ state: 'detached' });
+  await nameWork(devaim, TRELLO_CARD.url);
+  await chooseProjectType(devaim, { workTitle: TRELLO_CARD.title, typeLabel: 'domain.projectTypes.feature.label' });
+  await confirmNewProject(devaim);
 }
 
 async function publishReport(devaim: DevaimSession): Promise<void> {

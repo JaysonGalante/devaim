@@ -6,7 +6,14 @@ import { READY_TIMEOUT_MS, REQUEST_TIMEOUT_MS } from '#main/integrations/opencod
 import { generateProject } from '#test-support/generators/project.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
 import { launchDevaim } from './support/launch-devaim.ts';
-import { createProjectFromAssignedIssue, findSidebarProject, startNewProject } from './support/project-steps.ts';
+import {
+  chooseProjectType,
+  confirmNewProject,
+  createProjectFromAssignedIssue,
+  findSidebarProject,
+  openNewProjectModels,
+  startNewProject,
+} from './support/project-steps.ts';
 import { isProcessAlive } from './support/process-tree.ts';
 import { findReview, findReviewButton, findReviewViewer } from './support/review-steps.ts';
 import { listRunProcesses } from './support/run-processes.ts';
@@ -110,13 +117,10 @@ describe('OpenCode 2', () => {
     });
     after(() => devaim.close());
 
-    await startNewProject(devaim);
-    const dialog = devaim.page.getByRole('dialog');
-    await dialog.getByRole('combobox', { name: 'Model' }).locator('option[value="claude-agent/opus"]').waitFor({ state: 'attached' });
-    await createProjectFromAssignedIssue(devaim, {
-      issueTitle: 'Bulk archive of board cards',
-      typeLabel: 'domain.projectTypes.feature.label',
-    });
+    const modelSelect = await openNewProjectModels(devaim, 'Bulk archive of board cards');
+    await modelSelect.locator('option[value="claude-agent/opus"]').waitFor({ state: 'attached' });
+    await chooseProjectType(devaim, { workTitle: 'Bulk archive of board cards', typeLabel: 'domain.projectTypes.feature.label' });
+    await confirmNewProject(devaim);
 
     const agent = devaim.page.getByRole('tabpanel', { name: 'Agent' });
     await agent.getByText('Model: claude-agent/opus#high', { exact: true }).waitFor();

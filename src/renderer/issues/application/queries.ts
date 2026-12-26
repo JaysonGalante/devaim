@@ -1,5 +1,5 @@
 import { type QueryClient, queryOptions, skipToken } from '@tanstack/vue-query';
-import type { AssignedIssues, Issue, IssuePreview, ProjectType } from '#shared/contract';
+import type { Issue, IssuePreview } from '#shared/contract';
 import type { IssueGateway } from './ports.ts';
 
 export interface IssueData {
@@ -37,23 +37,4 @@ function keepBranchSuggestions({ queryClient, issues }: IssueData, preview: Issu
   const { queryKey } = branchSuggestionsQuery(issues, preview.issue, preview.matchedRepositoryId ?? repositoryId);
   queryClient.setQueryData(queryKey, preview.branchSuggestions);
   return preview;
-}
-
-// The old window reads at the moments it always has: each call reaches the main process, even while an earlier read
-// of the same data is still running, and writes what it reads.
-
-export async function readBranchSuggestions(
-  { queryClient, issues }: IssueData,
-  issue: Issue,
-  repositoryId?: string,
-): Promise<Record<ProjectType, string>> {
-  const suggestions = await issues.suggestBranches(issue, repositoryId);
-  queryClient.setQueryData(branchSuggestionsQuery(issues, issue, repositoryId).queryKey, suggestions);
-  return suggestions;
-}
-
-export async function readAssignedIssues({ queryClient, issues }: IssueData): Promise<AssignedIssues> {
-  const assigned = await issues.fetchAssignedIssues();
-  queryClient.setQueryData(assignedIssuesQuery(issues).queryKey, assigned);
-  return assigned;
 }

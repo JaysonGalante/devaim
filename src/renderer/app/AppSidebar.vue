@@ -9,11 +9,7 @@ import { type Selection, type ViewName, isView } from './selection.ts';
 
 // The sidebar of the window: the projects, with the bell of the notifications over them, and the links to the views under
 // them. It asks the shell for what only the shell does: to show something else, and to close the projects deleted.
-const { selection, revealed } = defineProps<{
-  selection: Selection;
-  // The folder to unfold: a new object each time. Null until then.
-  revealed: { readonly folderId: string | null } | null;
-}>();
+const { selection } = defineProps<{ selection: Selection }>();
 const emit = defineEmits<{
   select: [selection: Selection];
   createProject: [folderId: string | null];
@@ -33,7 +29,6 @@ const selectedProjectId = computed(() => (isView(selection) ? null : selection))
 <template>
   <ProjectSidebarView
     :selected-project-id="selectedProjectId"
-    :revealed="revealed"
     @open-project="emit('select', $event)"
     @create-project="emit('createProject', $event)"
     @projects-deleted="emit('projectsDeleted', $event)"

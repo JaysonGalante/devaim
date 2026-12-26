@@ -93,8 +93,8 @@ src/
                        confluence, mockups, terminals, scheduling, notifications, skills, memories, migration,
                        updates), and five with no counterpart there: desktop (the browser, the language of the app,
                        the platform and what the window remembers), help (the pages of docs/help/), investigations
-                       (the dashboard of a bug), dri (the dashboard of a DRI project) and workspaces (the Move dialog,
-                       then the New project dialog and the project workspace)
+                       (the dashboard of a bug), dri (the dashboard of a DRI project) and workspaces (the Move and
+                       New project dialogs, then the project workspace)
       index.ts         public API of the context: the only entry point other contexts import
       domain/          pure TypeScript rules and value objects (no Vue, Pinia, Vue Query or I/O)
       application/     ports.ts, queries.ts (the queries, the changes and the events of the context), Pinia setup stores,

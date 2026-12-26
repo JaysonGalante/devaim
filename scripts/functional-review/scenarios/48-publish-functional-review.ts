@@ -1,7 +1,15 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { DevaimSession } from '#e2e-support/launch-devaim.ts';
-import { createProjectFromAssignedIssue, createProjectFromTitle, findSidebarProject, startNewProject } from '#e2e-support/project-steps.ts';
+import {
+  chooseProjectType,
+  confirmNewProject,
+  createProjectFromAssignedIssue,
+  createProjectFromTitle,
+  findSidebarProject,
+  nameWork,
+  startNewProject,
+} from '#e2e-support/project-steps.ts';
 import type { ReviewScenario } from '../review-kit.ts';
 
 const FEATURE_ISSUE = { number: 103, title: 'Bulk archive of board cards' };
@@ -337,13 +345,9 @@ export const scenario: ReviewScenario = {
       isIssueTest: true,
       async run({ devaim, capture }) {
         await startNewProject(devaim);
-        const dialog = devaim.page.getByRole('dialog');
-        await dialog.getByLabel('GitHub issue or Trello card').fill(TRELLO_CARD.url);
-        await dialog.getByRole('button', { name: 'Fetch' }).click();
-        await dialog.locator('.issue-preview-title', { hasText: TRELLO_CARD.title }).waitFor();
-        await dialog.getByText('Feature implementation', { exact: true }).click();
-        await dialog.getByRole('button', { name: 'Create project' }).click();
-        await dialog.waitFor({ state: 'detached' });
+        await nameWork(devaim, TRELLO_CARD.url);
+        await chooseProjectType(devaim, { workTitle: TRELLO_CARD.title, typeLabel: 'domain.projectTypes.feature.label' });
+        await confirmNewProject(devaim);
         writeReport(devaim, TRELLO_CARD.title, fs.readFileSync(findScreenshotPath(devaim, FEATURE_ISSUE.title)));
         await openFunctionalReviewReport(devaim);
         const viewer = findViewer(devaim);

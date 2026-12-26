@@ -4,10 +4,13 @@ import { fileURLToPath } from 'node:url';
 import type { Locator, Page } from 'playwright';
 import { type DevaimSession, launchDevaim } from '#e2e-support/launch-devaim.ts';
 import {
+  chooseProjectType,
+  confirmNewProject,
   createFolder,
   createProjectFromAssignedIssue,
   findSidebarFolder,
   moveToFolder,
+  nameWork,
   startNewProject,
 } from '#e2e-support/project-steps.ts';
 import { addCoreSkillInSettings, openSettingsSection } from '#e2e-support/settings-steps.ts';
@@ -103,15 +106,13 @@ async function captureLanguage(language: Language): Promise<void> {
 
     await startNewProject(devaim);
     const dialog = page.getByRole('dialog');
-    await dialog
-      .getByRole('button', { name: new RegExp(`^${ISSUES.bug.title}`) })
-      .first()
-      .click();
-    await dialog.locator('.issue-preview-title').waitFor();
-    await dialog.getByText(t('domain.projectTypes.bug.label'), { exact: true }).click();
+    const bugRow = dialog.getByRole('option', { name: new RegExp(`^${ISSUES.bug.title}`) }).first();
+    await bugRow.waitFor();
     await capture('new-project', dialog);
-    await dialog.getByRole('button', { name: t('projects.newProject.create') }).click();
-    await dialog.waitFor({ state: 'detached' });
+    await bugRow.click();
+    await chooseProjectType(devaim, { workTitle: ISSUES.bug.title, typeLabel: 'domain.projectTypes.bug.label' });
+    await capture('new-project-type', dialog);
+    await confirmNewProject(devaim);
 
     writeDevaimFile(
       devaim,
@@ -191,9 +192,8 @@ async function captureLanguage(language: Language): Promise<void> {
     await capture('review-published', reviewViewer);
 
     await startNewProject(devaim);
-    await dialog.getByLabel(t('projects.newProject.titleOnly')).check();
-    await dialog.getByLabel(t('projects.newProject.projectTitle'), { exact: true }).fill(demo.freeProjectTitle);
-    await waitForBranchSuggestion(page);
+    await nameWork(devaim, demo.freeProjectTitle);
+    await dialog.getByRole('heading', { name: demo.freeProjectTitle }).waitFor();
     await capture('free-project', dialog);
     await dialog.getByRole('button', { name: t('common.cancel') }).click();
     await dialog.waitFor({ state: 'detached' });
@@ -306,8 +306,4 @@ function buildBulkArchiveMockup({ title, steps, button }: { title: string; steps
     `<button style="margin-top:18px;padding:10px 16px;border:0;border-radius:6px;background:#1d4ed8;color:#fff;font:inherit">${button}</button>`,
     '</div>',
   ].join('');
-}
-
-async function waitForBranchSuggestion(page: Page): Promise<void> {
-  await page.waitForFunction(() => (document.querySelector<HTMLInputElement>('#project-branch')?.value ?? '') !== '');
 }
