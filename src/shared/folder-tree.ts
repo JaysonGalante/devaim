@@ -15,7 +15,7 @@ export interface FolderChoice {
   depth: number;
 }
 
-export function buildFolderTree(folders: ProjectFolder[], projects: Project[]): FolderTree {
+export function buildFolderTree(folders: readonly ProjectFolder[], projects: readonly Project[]): FolderTree {
   const folderIds = new Set(folders.map((folder) => folder.id));
   const findLevelId = (folderId: string | null) => (folderId !== null && folderIds.has(folderId) ? folderId : null);
   return buildLevel(null);
@@ -37,17 +37,17 @@ export function buildFolderTree(folders: ProjectFolder[], projects: Project[]): 
   }
 }
 
-export function listFolderChoices(folders: ProjectFolder[]): FolderChoice[] {
+export function listFolderChoices(folders: readonly ProjectFolder[]): FolderChoice[] {
   return flattenFolderNodes(buildFolderTree(folders, []).folders, 0);
 }
 
-export function collectDescendantIds(folders: ProjectFolder[], folderId: string): string[] {
+export function collectDescendantIds(folders: readonly ProjectFolder[], folderId: string): string[] {
   return folders
     .filter((folder) => folder.parentId === folderId)
     .flatMap((child) => [child.id, ...collectDescendantIds(folders, child.id)]);
 }
 
-export function listFolderPathIds(folders: ProjectFolder[], folderId: string | null): string[] {
+export function listFolderPathIds(folders: readonly ProjectFolder[], folderId: string | null): string[] {
   const folder = folders.find((candidate) => candidate.id === folderId);
   return folder ? [folder.id, ...listFolderPathIds(folders, folder.parentId)] : [];
 }
