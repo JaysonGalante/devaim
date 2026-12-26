@@ -2,7 +2,7 @@
 
 ## Walkthrough: own a feature
 
-1. **Create the project.** In **New project**, pick the issue or the card and choose **DRI project**. Paste the URL of the root Confluence page of the investigation in **Confluence root page**.
+1. **Create the project.** In **New project**, pick the issue or the card and choose **DRI project**. Then paste the URL of the root Confluence page of the investigation in **Confluence root page**, which shows under the kinds of project.
 2. **Read the dashboard.** The agent writes the summary of the feature, the state of each spec, and the questions left to answer.
 3. **Sync Confluence.** In **Confluence pages**, click **Sync now** to copy the page and its subpages. The agent reads the copy.
 4. **Check the mockups.** Open the **Mockups** tab to go through the Figma frames, one by one.

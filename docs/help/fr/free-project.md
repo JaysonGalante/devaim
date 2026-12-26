@@ -2,11 +2,11 @@
 
 ## Pas à pas : d'un titre au travail
 
-1. **Créez le projet.** Dans **Nouveau projet**, choisissez un ticket ou une carte. Vous pouvez aussi choisir **Un titre seulement** et saisir un titre. Choisissez ensuite **Projet libre**.
+1. **Créez le projet.** Dans **Nouveau projet**, saisissez un titre et appuyez sur Entrée. Vous pouvez aussi choisir un ticket ou une carte, puis **Projet libre**.
 2. **Dites ce que vous voulez.** Dans l'onglet **Agent**, l'agent lit le ticket, s'il y en a un, et le code, puis vous demande ce que vous voulez, une question à la fois.
 3. **Suivez le travail.** L'onglet **Modifications** affiche les fichiers que l'agent modifie. L'onglet **Arbre Git** affiche vos pull requests et les commits de la branche.
 
-![La fenêtre « Nouveau projet », à partir d'un titre seulement : seul « Projet libre » peut être choisi](../images/fr/free-project.png)
+![La seconde étape de la fenêtre « Nouveau projet », à partir d'un titre seulement : seul « Projet libre » peut être choisi](../images/fr/free-project.png)
 
 ## Ticket
 

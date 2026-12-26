@@ -1,7 +1,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { DevaimSession } from '#e2e-support/launch-devaim.ts';
-import { createProjectFromAssignedIssue, findSidebarProject, startNewProject } from '#e2e-support/project-steps.ts';
+import {
+  confirmNewProject,
+  createProjectFromAssignedIssue,
+  findSidebarProject,
+  nameWork,
+  startNewProject,
+} from '#e2e-support/project-steps.ts';
 import { addCoreSkillInSettings, openSettingsSection } from '#e2e-support/settings-steps.ts';
 import { runGit } from '#test-support/temporary.ts';
 import type { ReviewScenario } from '../review-kit.ts';
@@ -42,61 +48,51 @@ export const scenario: ReviewScenario = {
     },
     {
       name: 'A free project starts from a title only',
-      steps: `Open **New project**, choose **A title only**, then type \`${SPIKE.title}\`.`,
+      steps: `Open **New project**, type \`${SPIKE.title}\`, then press Enter.`,
       expected:
-        'The issue fields hide and a **Title** field shows. **Free project** is chosen. The other kinds are disabled, with the hint **The other kinds need an issue or a card.** No preview card repeats the title: the field says **No issue: the agent starts from the title.** The branch is `dev-spike-cache-board-stats`.',
+        '**Create a project from this title** is the only row. The second step shows the title. **Free project** is chosen. The other kinds are disabled, with the hint **The other kinds need an issue or a card.** The branch is `dev-spike-cache-board-stats`.',
       isIssueTest: true,
       async run({ devaim, capture }) {
         await openTitleOnlyDialog(devaim);
         const dialog = devaim.page.getByRole('dialog');
-        if (await dialog.getByLabel('GitHub issue or Trello card').isVisible()) throw new Error('The issue field is still visible.');
-        if (!(await dialog.getByRole('radio', { name: /^Free project/ }).isChecked())) throw new Error('Free project is not chosen.');
+        if (!(await dialog.getByRole('radio', { name: 'Free project' }).isChecked())) throw new Error('Free project is not chosen.');
         for (const label of OTHER_TYPE_LABELS) {
-          if (!(await dialog.getByRole('radio', { name: new RegExp(`^${label}`) }).isDisabled())) throw new Error(`${label} is enabled.`);
+          if (!(await dialog.getByRole('radio', { name: label }).isDisabled())) throw new Error(`${label} is enabled.`);
         }
         const typeGroupDescription = await dialog
-          .getByRole('group', { name: 'What kind of project is it?' })
+          .getByRole('group', { name: 'Kind of project' })
           .evaluate((group) => document.getElementById(group.getAttribute('aria-describedby') ?? '')?.textContent);
         if (typeGroupDescription !== 'The other kinds need an issue or a card.') {
           throw new Error(`The kinds are described by ${typeGroupDescription}.`);
         }
-        if (await dialog.locator('.issue-preview').isVisible()) throw new Error('A preview card shows for a title only.');
-        const titleDescription = await dialog
-          .getByLabel('Title', { exact: true })
-          .evaluate((input) => document.getElementById(input.getAttribute('aria-describedby') ?? '')?.textContent);
-        if (titleDescription !== 'No issue: the agent starts from the title.')
-          throw new Error(`The title is described by ${titleDescription}.`);
         await capture('2-title-only-dialog', dialog);
       },
     },
     {
       name: 'A title with no letter or digit cannot use the base branch',
-      steps: 'Replace the title with `!!!`.',
-      expected: 'The branch falls back to `dev`. **Pick a branch other than dev.** shows under it, and **Create project** is disabled.',
+      steps: 'Go back, replace the title with `!!!`, then press Enter.',
+      expected:
+        'The branch falls back to `dev`. Its panel is open, with **Pick a branch other than dev.** under it, and **Create project** is disabled.',
       async run({ devaim }) {
         const dialog = devaim.page.getByRole('dialog');
-        await dialog.getByLabel('Title', { exact: true }).fill('!!!');
+        await dialog.getByRole('button', { name: 'Back' }).click();
+        await nameWork(devaim, '!!!');
         await waitForBranch(devaim, 'dev');
-        const branchDescription = await dialog
-          .getByLabel('Branch', { exact: true })
-          .evaluate((input) => document.getElementById(input.getAttribute('aria-describedby') ?? '')?.textContent);
-        if (branchDescription !== 'Pick a branch other than dev.') throw new Error(`The branch is described by ${branchDescription}.`);
-        await dialog.getByText('Pick a branch other than dev.').waitFor();
+        await dialog.getByText('Pick a branch other than dev.').filter({ visible: true }).waitFor();
         if (!(await dialog.getByRole('button', { name: 'Create project' }).isDisabled())) throw new Error('Create project is enabled.');
       },
     },
     {
       name: 'The free project of a title has the generic tabs and no issue link',
-      steps: `Type \`${SPIKE.title}\` again and click **Create project**.`,
+      steps: `Go back, type \`${SPIKE.title}\` again, press Enter, then click **Create project**.`,
       expected:
         'The project opens with **Changes** and **Git tree**, and **Agent** and **Shell** on the right: no **Issue** tab. The header reads **No issue** as plain text, not a link, and the sidebar reads **Free project · No issue**.',
       isIssueTest: true,
       async run({ devaim, capture }) {
-        const dialog = devaim.page.getByRole('dialog');
-        await dialog.getByLabel('Title', { exact: true }).fill(SPIKE.title);
+        await devaim.page.getByRole('dialog').getByRole('button', { name: 'Back' }).click();
+        await nameWork(devaim, SPIKE.title);
         await waitForBranch(devaim, SPIKE.branch);
-        await dialog.getByRole('button', { name: 'Create project' }).click();
-        await dialog.waitFor({ state: 'detached' });
+        await confirmNewProject(devaim);
         await findSidebarProject(devaim, SPIKE.title).getByText('Free project · No issue').waitFor();
         await expectTabs(devaim, 'Documents', 'Changes, Git tree');
         await expectTabs(devaim, 'Terminals', 'Agent, Shell');
@@ -194,17 +190,15 @@ export const scenario: ReviewScenario = {
 
 async function openTitleOnlyDialog(devaim: DevaimSession): Promise<void> {
   await startNewProject(devaim);
-  const dialog = devaim.page.getByRole('dialog');
-  await dialog.getByLabel('A title only').check();
-  await dialog.getByLabel('Title', { exact: true }).fill(SPIKE.title);
+  await nameWork(devaim, SPIKE.title);
   await waitForBranch(devaim, SPIKE.branch);
 }
 
 async function waitForBranch(devaim: DevaimSession, branch: string): Promise<void> {
-  await devaim.page.waitForFunction(
-    (expectedBranch) => document.querySelector<HTMLInputElement>('#project-branch')?.value === expectedBranch,
-    branch,
-  );
+  await devaim.page
+    .getByRole('dialog')
+    .getByRole('button', { name: `Branch: ${branch}`, exact: true })
+    .waitFor();
 }
 
 async function expectTabs(devaim: DevaimSession, groupLabel: string, expectedTabs: string): Promise<void> {

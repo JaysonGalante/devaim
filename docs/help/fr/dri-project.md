@@ -2,7 +2,7 @@
 
 ## Pas à pas : piloter une fonctionnalité
 
-1. **Créez le projet.** Dans **Nouveau projet**, choisissez le ticket ou la carte, puis **Projet DRI**. Collez l'URL de la page Confluence racine de l'investigation dans **Page racine Confluence**.
+1. **Créez le projet.** Dans **Nouveau projet**, choisissez le ticket ou la carte, puis **Projet DRI**. Collez ensuite l'URL de la page Confluence racine de l'investigation dans **Page racine Confluence**, qui s'affiche sous les types de projet.
 2. **Lisez le tableau de bord.** L'agent rédige le résumé de la fonctionnalité, l'état de chaque spécification et les questions en attente de réponse.
 3. **Synchronisez Confluence.** Dans **Pages Confluence**, cliquez sur **Synchroniser** pour copier la page et ses sous-pages. L'agent lit la copie.
 4. **Vérifiez les maquettes.** Ouvrez l'onglet **Maquettes** pour parcourir les frames Figma, une par une.

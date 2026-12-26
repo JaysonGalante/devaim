@@ -1,5 +1,5 @@
 import { type QueryClient, type QueryKey, queryOptions } from '@tanstack/vue-query';
-import { writeSettings } from '#renderer/settings/index.ts';
+import { type SettingsGateway, markSettingsStale, refreshSettings, writeSettings } from '#renderer/settings/index.ts';
 import { markMatchingStale, watchData } from '#renderer/shared/cache/index.ts';
 import type {
   AppState,
@@ -123,9 +123,15 @@ export function wasProjectDeleted(queryClient: QueryClient, projectId: string): 
   return deletedProjectIds.get(queryClient)?.has(projectId) ?? false;
 }
 
-export async function createProject({ queryClient, projects }: ProjectData, draft: ProjectDraft): Promise<Project> {
+// The model and the effort of a new project become the default ones: the window reads the settings again. The project is
+// created even when it cannot read them: they are marked stale instead.
+export async function createProject(
+  { queryClient, projects, settings }: ProjectData & { settings: SettingsGateway },
+  draft: ProjectDraft,
+): Promise<Project> {
   const project = await projects.createProject(draft);
   changeProjects(queryClient, (list) => addProject(list, project));
+  await refreshSettings({ queryClient, settings }).catch(() => markSettingsStale(queryClient));
   return project;
 }
 

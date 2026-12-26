@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Locator, Page } from 'playwright';
 import type { DevaimSession } from '#e2e-support/launch-devaim.ts';
-import { createProjectFromAssignedIssue, findSidebarProject, startNewProject } from '#e2e-support/project-steps.ts';
+import { chooseProjectType, confirmNewProject, findSidebarProject, openNewProjectModels } from '#e2e-support/project-steps.ts';
 import { openSettingsSection } from '#e2e-support/settings-steps.ts';
 import { generateProject } from '#test-support/generators/project.ts';
 import { createUnmanagedTemporaryDirectory } from '#test-support/temporary.ts';
@@ -113,19 +113,18 @@ export const scenario: ReviewScenario = {
     },
     {
       name: 'The models of Claude API leave the model pickers, and the default model says it is off',
-      steps: 'Click **New project** and open the **Model** list. Then open **Settings → Language and agents**.',
+      steps: 'Click **New project**, type a title and press Enter. Then open **Settings → Language and agents**.',
       expected:
-        'The **Model** list no longer offers Claude Opus 5.5: the default model shows as `anthropic/claude-opus-5-5 (turned off)`, with "anthropic/claude-opus-5-5 is turned off. Pick another model, or turn Claude API back on in Settings." under it. The default model of **Language and agents** says the same.',
+        'The panel of the agent is open. Its **Model** list no longer offers Claude Opus 5.5: the default model shows as `anthropic/claude-opus-5-5 (turned off)`, with "anthropic/claude-opus-5-5 is turned off. Pick another model, or turn Claude API back on in Settings." under it. The default model of **Language and agents** says the same.',
       isIssueTest: true,
       async run({ devaim, capture }) {
-        await startNewProject(devaim);
-        const dialog = devaim.page.locator('dialog');
-        const modelSelect = dialog.getByRole('combobox', { name: 'Model' });
+        const modelSelect = await openNewProjectModels(devaim);
+        const dialog = devaim.page.getByRole('dialog');
         await modelSelect.locator('option', { hasText: GPT.name }).waitFor({ state: 'attached' });
         const models = await modelSelect.locator('option').allTextContents();
         const expectedModels = ['OpenCode default', `${OPUS.id} (turned off)`, GPT.name];
         if (models.join(', ') !== expectedModels.join(', ')) throw new Error(`The list offers ${models.join(', ')}.`);
-        await dialog.getByText(TURNED_OFF_MESSAGE, { exact: true }).waitFor();
+        await dialog.getByText(TURNED_OFF_MESSAGE, { exact: true }).filter({ visible: true }).waitFor();
         await capture('3-model-list', dialog);
         await devaim.page.keyboard.press('Escape');
         await devaim.page.locator('dialog').waitFor({ state: 'detached' });
@@ -161,11 +160,11 @@ export const scenario: ReviewScenario = {
       expected: 'The agent, the review session and the run log all show `anthropic` among the providers denied in the config of OpenCode.',
       isIssueTest: true,
       async run({ devaim, capture }) {
-        await startNewProject(devaim);
-        const dialog = devaim.page.locator('dialog');
-        await dialog.getByRole('combobox', { name: 'Model' }).locator('option', { hasText: GPT.name }).waitFor({ state: 'attached' });
-        await dialog.getByRole('combobox', { name: 'Model' }).selectOption(GPT.id);
-        await createProjectFromAssignedIssue(devaim, { issueTitle: FEATURE_ISSUE_TITLE, typeLabel: 'domain.projectTypes.feature.label' });
+        const modelSelect = await openNewProjectModels(devaim, FEATURE_ISSUE_TITLE);
+        await modelSelect.locator('option', { hasText: GPT.name }).waitFor({ state: 'attached' });
+        await modelSelect.selectOption(GPT.id);
+        await chooseProjectType(devaim, { workTitle: FEATURE_ISSUE_TITLE, typeLabel: 'domain.projectTypes.feature.label' });
+        await confirmNewProject(devaim);
         await expectTerminalLines(devaim.page.locator('.project-workspace:visible .agent-tab .xterm'), ['Providers denied: anthropic']);
         await devaim.page.getByRole('tab', { name: 'Review' }).click();
         await devaim.page
@@ -232,7 +231,7 @@ export const scenario: ReviewScenario = {
     {
       name: 'Turn Claude API back on: its models come back, with its key',
       steps:
-        'In **Settings → Model providers**, turn **Use Claude API** on, then click **New project** and open the **Model** list. Open **Scheduled tasks**.',
+        'In **Settings → Model providers**, turn **Use Claude API** on. In **New project**, type a title, press Enter and open the **Model** list. Open **Scheduled tasks**.',
       expected:
         'The card shows **API key** without **Off**, and its buttons are usable again. The **Model** list offers Claude Opus 5.5 again, and **Monday release** no longer says that its model is off.',
       isIssueTest: true,
@@ -244,9 +243,8 @@ export const scenario: ReviewScenario = {
         await card.getByText('API key', { exact: true }).waitFor();
         await expectEnabled(card.getByRole('button', { name: 'Paste key from clipboard' }), true);
         await capture('8-card-on', card);
-        await startNewProject(devaim);
-        const dialog = devaim.page.locator('dialog');
-        await dialog.getByRole('combobox', { name: 'Model' }).locator('option', { hasText: OPUS.name }).waitFor({ state: 'attached' });
+        const modelSelect = await openNewProjectModels(devaim);
+        await modelSelect.locator('option', { hasText: OPUS.name }).waitFor({ state: 'attached' });
         await devaim.page.keyboard.press('Escape');
         await devaim.page.locator('dialog').waitFor({ state: 'detached' });
         await openScheduledTasks(devaim);

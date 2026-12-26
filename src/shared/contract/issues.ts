@@ -95,6 +95,7 @@ export interface AssignedItem {
   reference: string;
   title: string;
   context: string;
+  labels: string[];
   updatedAt: string;
 }
 

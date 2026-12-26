@@ -5,7 +5,7 @@ import { after, describe, it } from 'node:test';
 import type { Page } from 'playwright';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
 import { answerNextConfirmation, launchDevaim, listShownConfirmations } from './support/launch-devaim.ts';
-import { createProjectFromAssignedIssue, startNewProject } from './support/project-steps.ts';
+import { chooseProjectType, confirmNewProject, openNewProjectModels } from './support/project-steps.ts';
 import { openSettingsSection } from './support/settings-steps.ts';
 import { waitForFocus } from './support/wait-until.ts';
 
@@ -170,9 +170,8 @@ describe('Claude subscription', () => {
     });
     after(() => devaim.close());
 
-    await startNewProject(devaim);
+    const modelSelect = await openNewProjectModels(devaim);
 
-    const modelSelect = devaim.page.getByRole('dialog').getByRole('combobox', { name: 'Model' });
     await modelSelect.locator('optgroup[label="Claude subscription"]').waitFor({ state: 'attached' });
     const groupLabels = await modelSelect.locator('optgroup').evaluateAll((groups) => groups.map((group) => group.getAttribute('label')));
     assert.deepEqual(groupLabels, ['Claude API', 'Claude subscription', 'openai']);
@@ -187,16 +186,13 @@ describe('Claude subscription', () => {
       },
     });
     after(() => devaim.close());
-    await startNewProject(devaim);
-    const modelSelect = devaim.page.getByRole('dialog').getByRole('combobox', { name: 'Model' });
+    const modelSelect = await openNewProjectModels(devaim, 'Bulk archive of board cards');
     await modelSelect.locator('optgroup[label="Claude subscription"] option', { hasText: 'Opus 5.5' }).waitFor({ state: 'attached' });
     await modelSelect.selectOption('claude-agent/opus');
     await devaim.page.getByRole('dialog').getByRole('combobox', { name: 'Effort' }).selectOption('high');
 
-    await createProjectFromAssignedIssue(devaim, {
-      issueTitle: 'Bulk archive of board cards',
-      typeLabel: 'domain.projectTypes.feature.label',
-    });
+    await chooseProjectType(devaim, { workTitle: 'Bulk archive of board cards', typeLabel: 'domain.projectTypes.feature.label' });
+    await confirmNewProject(devaim);
 
     const agent = devaim.page.getByRole('tabpanel', { name: 'Agent' });
     await agent.getByText('Model: claude-agent/opus#high', { exact: true }).waitFor();
