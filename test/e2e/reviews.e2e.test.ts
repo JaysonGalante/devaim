@@ -13,6 +13,8 @@ import { waitForFocus, waitUntil } from './support/wait-until.ts';
 const FEATURE_ISSUE_TITLE = 'Bulk archive of board cards';
 // More than what a screen takes to draw itself and move the focus.
 const SCREEN_SETTLES_MS = 300;
+// Ends the turn of the agent in the fake OpenCode, which stays open (test/support/fake-opencode-tui.mjs).
+const END_OF_TURN = 'end the turn';
 
 describe('reviews', () => {
   it('shows the number of reviews and a scrollbar when they do not fit', async () => {
@@ -156,6 +158,34 @@ describe('reviews', () => {
     assert.deepEqual({ stopsOnCancel, stops: await countStops() }, { stopsOnCancel: 0, stops: 1 });
     await review.getByText('Running', { exact: true }).waitFor();
     assert.equal(await waitForFocus(findReviewViewer(devaim).getByRole('textbox', { name: 'Terminal input' })), true);
+  });
+
+  it('says that a review is finished once its agent is, and that it runs once the user writes in its session again', async () => {
+    const devaim = await launchOnReviewTab();
+    const review = await runReview(devaim, 'Functional review');
+    const countStops = await countMainProcessCalls(devaim.app, 'stopTerminal');
+    await typeInSession(devaim, END_OF_TURN);
+    await review.getByText('Finished', { exact: true }).waitFor();
+
+    await typeInSession(devaim, 'Check the dark theme too');
+
+    await review.getByText('Running', { exact: true }).waitFor();
+    await findSession(devaim).getByText('> Check the dark theme too', { exact: true }).waitFor();
+    assert.equal(await countStops(), 0);
+  });
+
+  it('runs a review whose agent finished again without asking', async () => {
+    const devaim = await launchOnReviewTab();
+    const review = await runReview(devaim, 'Functional review');
+    const countStops = await countMainProcessCalls(devaim.app, 'stopTerminal');
+    await typeInSession(devaim, END_OF_TURN);
+    await review.getByText('Finished', { exact: true }).waitFor();
+
+    await findReviewButton(review, 'Run again').click();
+    await waitUntil(async () => (await countStops()) === 1);
+
+    await review.getByText('Running', { exact: true }).waitFor();
+    assert.equal(await devaim.page.getByRole('dialog').count(), 0);
   });
 
   it('runs a review that ended again without asking', async () => {
@@ -337,6 +367,12 @@ async function runReview(devaim: DevaimSession, name: string): Promise<Locator> 
   await review.getByText('Running', { exact: true }).waitFor();
   await findSession(devaim).getByText('Looking at the code paths that send the invitations…').waitFor();
   return review;
+}
+
+// Types a line, with the focus in the session.
+async function typeInSession(devaim: DevaimSession, line: string): Promise<void> {
+  await devaim.page.keyboard.type(line);
+  await devaim.page.keyboard.press('Enter');
 }
 
 // The user leaves OpenCode, with the focus in the session.

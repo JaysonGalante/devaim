@@ -4,12 +4,15 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
 
+// Typed in the terminal, it ends the turn of the agent. Any other line starts one, as does the first prompt.
+const END_OF_TURN = 'end the turn';
 const FIXTURES_DIRECTORY = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures');
 const args = process.argv.slice(2);
 const sessionId = readFlagValue(args, '--session');
 const prompt = readFlagValue(args, '--prompt');
 const config = parseJson(process.env.OPENCODE_CONFIG_CONTENT) ?? {};
 const effectiveModel = resolveEffectiveModel();
+const eventListeners = [];
 
 process.stdout.write('\x1b[1mopencode\x1b[0m  build agent · demo session\n\n');
 process.stdout.write(`\x1b[36m>\x1b[0m ${prompt ?? args.at(-1) ?? ''}\n\n`);
@@ -31,9 +34,11 @@ if (prompt !== null && isBlockedByPolicies(effectiveModel, config.policies)) {
 }
 
 await loadPlugins();
+if (prompt !== null) sendEvent('session.execution.started');
 
 readline.createInterface({ input: process.stdin }).on('line', (line) => {
   process.stdout.write(`\x1b[36m>\x1b[0m ${line}\n`);
+  sendEvent(line === END_OF_TURN ? 'session.execution.succeeded' : 'session.execution.started');
 });
 
 // Runs the plugins of devaim, as OpenCode does. A message that they queue shows as one that the user typed.
@@ -42,7 +47,7 @@ async function loadPlugins() {
     const { default: plugin } = await import(new URL('index.ts', `${url}/`).href);
     plugin.setup({
       location: { directory: process.cwd() },
-      event: { subscribe: () => new ReadableStream() },
+      event: { subscribe: subscribeToEvents },
       session: {
         get: async ({ sessionID }) => ({ id: sessionID }),
         prompt: async ({ text }) => {
@@ -52,6 +57,20 @@ async function loadPlugins() {
       },
     });
   }
+}
+
+function subscribeToEvents({ types }) {
+  return new ReadableStream({
+    start(controller) {
+      eventListeners.push((event) => {
+        if (types.includes(event.type)) controller.enqueue(event);
+      });
+    },
+  });
+}
+
+function sendEvent(type) {
+  for (const listen of eventListeners) listen({ type, data: { sessionID: sessionId } });
 }
 
 function resolveEffectiveModel() {
