@@ -1,6 +1,6 @@
 import { userEvent } from '@testing-library/user-event';
 import { screen, within } from '@testing-library/vue';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 import { projectsQuery } from '#renderer/projects/index.ts';
 import type { ChangedFile, InvokeApi, Project } from '#shared/contract';
@@ -9,11 +9,12 @@ import { answerWhenTold } from '#test-support/answers.ts';
 import { createFakeDevaim } from '#test-support/fake-devaim.ts';
 import { generateChangedFile } from '#test-support/generators/changed-file.ts';
 import { generateProject } from '#test-support/generators/project.ts';
-import { describeMarkup } from '#test-support/markup.ts';
+import { REFRESH_BUTTON_PLACE, cloneWithRefreshButtonPlace, describeMarkup } from '#test-support/markup.ts';
 import { listAxeViolations } from '#test-support/render-component.ts';
 import { createScreenApp } from '#test-support/screen-app.ts';
 import { ChangesView } from '../index.ts';
 
+const MINUTE_MS = 60 * 1000;
 const OWN = '/worktrees/own';
 const SIDE = '/worktrees/side';
 const PROJECT = generateProject({ branch: 'dev-1', worktreePath: OWN, branches: [] });
@@ -46,10 +47,11 @@ async function settle(): Promise<void> {
 
 // Has the tab read the files again, as it does every 5 seconds, without a click that would move the focus.
 async function readAgain(): Promise<void> {
-  screen.getByRole('button', { name: 'Refresh' }).dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  findRefresh().dispatchEvent(new MouseEvent('click', { bubbles: true }));
   await settle();
 }
 
+const findRefresh = () => screen.getByRole('button', { name: /^Refresh/ });
 const findFile = (path: string) => screen.getByTitle(path);
 const findDiff = () => screen.getByLabelText('Diff');
 
@@ -58,6 +60,10 @@ function describeHtml(html: string) {
   template.innerHTML = html;
   return describeMarkup(template);
 }
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe('ChangesView', () => {
   it('draws the files and the diff as the old window did, with a place for each error and what a screen reader needs', async () => {
@@ -81,7 +87,7 @@ describe('ChangesView', () => {
     const oldMarkup = [
       '<div class="changes-panel"><div class="panel-toolbar"><span class="panel-toolbar-title">Uncommitted changes</span><div class="toolbar-actions">',
       `<select id="${screen.getByRole('combobox').id}" class="select select-narrow" aria-label="Branch"><option value="${OWN}">dev-1</option><option value="${SIDE}">dev-1-side</option></select>`,
-      '<span class="muted">3 changed files</span><button class="button button-quiet button-small" type="button">Refresh</button></div></div>',
+      `<span class="muted">3 changed files</span>${REFRESH_BUTTON_PLACE}</div></div>`,
       '<p class="form-error" role="alert" hidden></p>',
       '<div class="changes-body"><ul class="file-list" tabindex="-1" aria-label="Changed files">',
       buildFile('one.ts', { letter: 'M', meaning: 'Modified', isChosen: true }),
@@ -91,7 +97,7 @@ describe('ChangesView', () => {
       '<span class="diff-meta">diff --git a/one.ts b/one.ts\n</span><span class="diff-hunk">@@ -1 +1 @@\n</span>',
       '<span class="diff-removed">-old\n</span><span class="diff-added">+new\n</span></pre></div></div></div>',
     ].join('');
-    expect(describeMarkup(host)).toEqual(describeHtml(oldMarkup));
+    expect(describeMarkup(cloneWithRefreshButtonPlace(host))).toEqual(describeHtml(oldMarkup));
   });
 
   it('has no accessibility issue, with the files, a diff and two errors', async () => {
@@ -122,6 +128,7 @@ describe('ChangesView', () => {
   });
 
   it('counts no file until they are read, nor when they cannot be read, and shows no branch when there is no choice', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
     const reads = answerWhenTold<[string, string?], ChangedFile[]>();
     await drawChanges({ calls: { listChanges: reads.call } });
     const listTexts = () => ({
@@ -131,11 +138,15 @@ describe('ChangesView', () => {
     });
 
     const whileRead = listTexts();
+    vi.advanceTimersByTime(MINUTE_MS);
     reads.answers[0]?.reject(new Error('fatal'));
     await settle();
 
-    const empty = { bar: 'Uncommitted changesRefresh', diff: '', hasPicker: false };
-    expect({ whileRead, onceFailed: listTexts() }).toEqual({ whileRead: empty, onceFailed: empty });
+    const empty = { diff: '', hasPicker: false };
+    expect({ whileRead, onceFailed: listTexts() }).toEqual({
+      whileRead: { bar: 'Uncommitted changesReading…', ...empty },
+      onceFailed: { bar: 'Uncommitted changesRefresh', ...empty },
+    });
   });
 
   it('shows the files of the branch picked', async () => {
@@ -157,25 +168,28 @@ describe('ChangesView', () => {
     }).toEqual({ files: ['side.ts'], diffCalls: [[PROJECT.id, side, SIDE]] });
   });
 
-  it('greys out Refresh, and tells the files are busy, while the user waits for them', async () => {
+  it('says that it reads, and tells the files are busy, while the user waits for them, then when they were read', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
     const reads = answerWhenTold<[string, string?], ChangedFile[]>();
     const { host } = await drawChanges({ calls: { listChanges: reads.call } });
     const readState = () => ({
-      isRefreshDisabled: screen.getByRole('button', { name: 'Refresh' }).getAttribute('aria-disabled'),
+      refresh: findRefresh().getAttribute('aria-label'),
+      isRefreshDisabled: findRefresh().getAttribute('aria-disabled'),
       isBusy: host.querySelector('.changes-body')?.getAttribute('aria-busy'),
     });
 
     const first = readState();
+    vi.advanceTimersByTime(MINUTE_MS);
     reads.answers[0]?.resolve(FILES);
     await settle();
     const onceRead = readState();
-    await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    await userEvent.click(findRefresh());
     await settle();
 
-    const waiting = { isRefreshDisabled: 'true', isBusy: 'true' };
+    const waiting = { refresh: 'Refresh, Reading…', isRefreshDisabled: 'true', isBusy: 'true' };
     expect({ first, onceRead, onRefresh: readState() }).toEqual({
       first: waiting,
-      onceRead: { isRefreshDisabled: null, isBusy: null },
+      onceRead: { refresh: 'Refresh, just now', isRefreshDisabled: null, isBusy: null },
       onRefresh: waiting,
     });
   });

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, nextTick, shallowRef } from 'vue';
 import type { Language } from '#shared/i18n/languages.ts';
 import AppText from './AppText.vue';
+import type { RelativeTimeStyle } from './relative-time.ts';
 import { createI18n } from './text-renderer.ts';
 import { useRelativeTime } from './use-relative-time.ts';
 
@@ -11,13 +12,13 @@ const MINUTE_MS = 60 * 1000;
 
 const toDate = (time: number) => new Date(time).toISOString();
 
-function showTime(date: string | null, language: Language = 'en') {
+function showTime(date: string | null, { language, style }: { language?: Language; style?: RelativeTimeStyle } = {}) {
   const isoDate = shallowRef(date);
   const Time = defineComponent(() => {
-    const time = useRelativeTime(() => isoDate.value);
+    const time = useRelativeTime(() => isoDate.value, style);
     return () => (time.value ? h(AppText, { text: time.value }) : 'no date');
   });
-  const view = render(Time, { global: { plugins: [createI18n(language)] } });
+  const view = render(Time, { global: { plugins: [createI18n(language ?? 'en')] } });
   return { view, isoDate, read: () => view.container.textContent };
 }
 
@@ -34,7 +35,7 @@ describe('useRelativeTime', () => {
     { language: 'en', expected: ['just now', '1 minute ago', '5 minutes ago', '2 hours ago'] },
     { language: 'fr', expected: ["à l'instant", 'il y a 1 minute', 'il y a 5 minutes', 'il y a 2 heures'] },
   ])('moves as time goes by, in the window language: $language', async ({ language, expected }) => {
-    const { read } = showTime(toDate(NOW), language);
+    const { read } = showTime(toDate(NOW), { language });
     const seen = [read()];
 
     for (const minutes of [1, 4, 115]) {
@@ -53,6 +54,12 @@ describe('useRelativeTime', () => {
     await nextTick();
 
     expect(read()).toBe('just now');
+  });
+
+  it('writes the time in the short style, where there is little room', () => {
+    const { read } = showTime(toDate(NOW - 5 * MINUTE_MS), { style: 'short' });
+
+    expect(read()).toBe('5 min. ago');
   });
 
   it('gives nothing without a date', () => {

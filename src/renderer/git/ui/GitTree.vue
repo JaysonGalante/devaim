@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, useTemplateRef } from 'vue';
 import { AppText, useText } from '#renderer/shared/i18n/index.ts';
-import { BaseButton, BaseCard, BaseErrorMessage, BaseToolbar, type ButtonHandle } from '#renderer/shared/ui/index.ts';
+import { BaseCard, BaseErrorMessage, BaseRefreshButton, BaseToolbar, type ButtonHandle } from '#renderer/shared/ui/index.ts';
 import type { GitTree } from '#shared/contract';
 import { text } from '#shared/i18n/text.ts';
 import { countBranches, describeDivergence, nameRepository, parseGraph } from '../domain/git-tree.ts';
@@ -12,9 +12,10 @@ import StackBranch from './StackBranch.vue';
 // The Git tree of a project: for each of its repositories, the stack of its branches and their commits. While it is read
 // again, the tree stays, with the scroll and the focus of the user, and Refresh waits. Why the last read or change failed
 // shows above the tree.
-const { tree, isReading, error, failures, removingWorktrees } = defineProps<{
+const { tree, isReading, readAt, error, failures, removingWorktrees } = defineProps<{
   tree: GitTree | undefined;
   isReading: boolean;
+  readAt: number;
   error: unknown;
   failures: number;
   removingWorktrees: ReadonlySet<string>;
@@ -59,7 +60,7 @@ defineExpose({
 <template>
   <div class="git-tree-panel">
     <BaseToolbar :title="text('feature.gitTree.title')">
-      <BaseButton ref="refresh" :label="text('common.refresh')" variant="quiet" :is-busy="isReading" @click="emit('refresh')" />
+      <BaseRefreshButton ref="refresh" :read-at="readAt" :is-reading="isReading" @click="emit('refresh')" />
     </BaseToolbar>
     <div ref="body" class="panel-scroll" :aria-busy="isReading || undefined">
       <BaseErrorMessage :key="failures" :error="error" />

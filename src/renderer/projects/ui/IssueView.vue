@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { BaseButton } from '#renderer/shared/ui/index.ts';
+import { BaseRefreshButton } from '#renderer/shared/ui/index.ts';
 import { text } from '#shared/i18n/text.ts';
 import { useDocument, useDocumentImages } from '../application/use-document.ts';
 import { useIssueRefresh } from '../application/use-issue-refresh.ts';
@@ -27,7 +27,7 @@ const { isRefreshing, error: refreshError, refresh } = useIssueRefresh(projectId
     @open-link="openLink"
   >
     <template #actions>
-      <BaseButton :label="text('projects.workspace.refreshIssue')" variant="quiet" :is-busy="isRefreshing" @click="refresh" />
+      <BaseRefreshButton :label="text('projects.workspace.refreshIssue')" :is-reading="isRefreshing" @click="refresh" />
     </template>
   </ReadableDocument>
 </template>

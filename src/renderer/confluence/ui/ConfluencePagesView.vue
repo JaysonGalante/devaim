@@ -2,7 +2,7 @@
 import { computed, shallowRef, useTemplateRef, watch } from 'vue';
 import { useHasUnsavedText } from '#renderer/projects/index.ts';
 import { AppText } from '#renderer/shared/i18n/index.ts';
-import { BaseButton, BaseCard, BaseErrorMessage, BaseHint, BaseStatusMessage, type TitleHandle } from '#renderer/shared/ui/index.ts';
+import { BaseCard, BaseErrorMessage, BaseHint, BaseRefreshButton, BaseStatusMessage, type TitleHandle } from '#renderer/shared/ui/index.ts';
 import type { PageNode } from '#shared/contract';
 import { text } from '#shared/i18n/text.ts';
 import { findFirstPage, findPageNode } from '#shared/page-tree.ts';
@@ -24,6 +24,7 @@ const {
   readFailures,
   copyState,
   hasSyncFailed,
+  isSyncing,
   isBusy,
   link,
   linkError,
@@ -76,7 +77,7 @@ async function changeOpenPage(pageId: string, change: (pageId: string) => Promis
     <template v-if="isLinked" #actions>
       <BaseStatusMessage :message="copyState?.isNews ? copyState.text : null" />
       <p v-if="copyState && !copyState.isNews" class="muted"><AppText :text="copyState.text" /></p>
-      <BaseButton :label="text('dri.confluencePages.syncNow')" variant="quiet" :is-busy="isBusy" @click="sync" />
+      <BaseRefreshButton :label="text('dri.confluencePages.syncNow')" :is-reading="isSyncing" :is-unavailable="isBusy" @click="sync" />
     </template>
     <LinkPageForm
       v-if="isLinkAsked"

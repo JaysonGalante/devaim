@@ -1,4 +1,5 @@
-// Buttons and icons, drawn by BaseButton, BaseIconButton, BaseLinkButton and BaseIcon, and by the screens not moved to Vue yet.
+// Buttons and icons, drawn by BaseButton, BaseIconButton, BaseLinkButton, BaseRefreshButton and BaseIcon, and by the
+// screens not moved to Vue yet.
 // .button takes a variant (.button-primary, .button-quiet, .button-danger-quiet) and a size (.button-small).
 .button {
   display: inline-flex;
@@ -110,4 +111,56 @@ p .link-button {
 .icon svg {
   width: 100%;
   height: 100%;
+}
+
+// The button that reads again what a screen shows. Its arrow turns while it reads; with reduced motion, three dots take
+// its place, as the color alone does not tell the state (WCAG 1.4.1).
+.refresh-button {
+  padding: 0 var(--space-2-5) 0 var(--space-2);
+  border-radius: var(--radius-full);
+  background: transparent;
+}
+
+.refresh-button.button-quiet {
+  color: var(--text-muted);
+}
+
+.refresh-button.button-quiet:focus-visible {
+  color: var(--text);
+}
+
+.refresh-button:hover:not(:disabled, [aria-disabled='true']) {
+  color: var(--accent-hover);
+}
+
+// Under the pointer that clicked it too, once the read ended and while the arrow ends its turn.
+.button.refresh-button.is-turning {
+  border-color: transparent;
+  background: var(--accent-soft);
+  color: var(--accent-hover);
+  opacity: 1;
+}
+
+.is-turning .refresh-arrow {
+  animation: refresh-turn var(--duration-turn) linear infinite;
+}
+
+.refresh-dots {
+  display: none;
+}
+
+@keyframes refresh-turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .is-turning .refresh-arrow {
+    display: none;
+  }
+
+  .is-turning .refresh-dots {
+    display: inline-flex;
+  }
 }

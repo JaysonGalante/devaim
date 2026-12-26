@@ -1,6 +1,6 @@
 import { userEvent } from '@testing-library/user-event';
 import { screen, within } from '@testing-library/vue';
-import { type MockInstance, beforeEach, describe, expect, it, vi } from 'vitest';
+import { type MockInstance, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 import { projectsQuery } from '#renderer/projects/index.ts';
 import type { GitTree, InvokeApi, Project, StackNode } from '#shared/contract';
@@ -9,11 +9,12 @@ import { createFakeDevaim } from '#test-support/fake-devaim.ts';
 import { generateGitTree, generateGitTreeGroup, generateStackNode } from '#test-support/generators/git-tree.ts';
 import { generateProject } from '#test-support/generators/project.ts';
 import { generatePullRequest } from '#test-support/generators/pull-request.ts';
-import { describeMarkup } from '#test-support/markup.ts';
+import { REFRESH_BUTTON_PLACE, cloneWithRefreshButtonPlace, describeMarkup } from '#test-support/markup.ts';
 import { listAxeViolations } from '#test-support/render-component.ts';
 import { createScreenApp } from '#test-support/screen-app.ts';
 import { GitTreeView } from '../index.ts';
 
+const MINUTE_MS = 60 * 1000;
 const GONE = ['one', 'two', 'three', 'four'];
 const worktreeOf = (branch: string) => `/worktrees/${branch}`;
 const PROJECT = generateProject({
@@ -70,6 +71,8 @@ async function settle(): Promise<void> {
   await nextTick();
 }
 
+const findRefresh = () => screen.getByRole('button', { name: /^Refresh/ });
+
 function findRemove(branch: string): HTMLElement {
   return screen.getByRole('button', { name: `Remove ${branch} from list` });
 }
@@ -79,6 +82,10 @@ function describeHtml(html: string) {
   template.innerHTML = html;
   return describeMarkup(template);
 }
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe('GitTreeView', () => {
   it('draws the tree of a project in several repositories as the old window did, with a place for its errors', async () => {
@@ -100,7 +107,7 @@ describe('GitTreeView', () => {
     // The markup of the old window, captured from devaim 0.7.0.
     const oldMarkup = [
       '<div class="git-tree-panel"><div class="panel-toolbar"><span class="panel-toolbar-title">Git tree</span><div class="toolbar-actions">',
-      '<button class="button button-quiet button-small" type="button">Refresh</button></div></div><div class="panel-scroll">',
+      `${REFRESH_BUTTON_PLACE}</div></div><div class="panel-scroll">`,
       '<p class="form-error" role="alert" hidden></p>',
       '<section class="card"><div class="card-header"><h3 class="card-title">Pull request stack<span class="card-count">acme/demo</span></h3></div>',
       '<div class="stack-base mono">dev</div><ul class="stack-tree"><li><div class="stack-node"><span class="mono stack-branch">dev-201</span>',
@@ -126,7 +133,9 @@ describe('GitTreeView', () => {
       '<pre class="graph-view" tabindex="0" aria-label="Commit graph for web">',
       '<span class="muted">No commit on top of the base branch yet.</span></pre></section></div></div>',
     ].join('');
-    expect(describeMarkup(host, (name, value) => (name === 'data-worktree' ? null : value))).toEqual(describeHtml(oldMarkup));
+    expect(describeMarkup(cloneWithRefreshButtonPlace(host), (name, value) => (name === 'data-worktree' ? null : value))).toEqual(
+      describeHtml(oldMarkup),
+    );
     expect(await listAxeViolations(host)).toEqual([]);
   });
 
@@ -160,27 +169,30 @@ describe('GitTreeView', () => {
     });
   });
 
-  it('says that it reads the tree the first time, then only marks it busy, and Refresh waits', async () => {
+  it('says that it reads the tree the first time, then only marks it busy, and Refresh says so, then when it was read', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
     const reads = answerWhenTold<[string], GitTree>();
     const { host } = await drawTree({ fetchGitTree: reads.call });
     const readState = () => ({
       isLoadingTold: screen.queryByText('Loading the pull requests…') !== null,
       busyAreas: host.querySelectorAll('[aria-busy="true"]').length,
-      isRefreshDisabled: screen.getByRole('button', { name: 'Refresh' }).getAttribute('aria-disabled') === 'true',
+      refresh: findRefresh().getAttribute('aria-label'),
+      isRefreshDisabled: findRefresh().getAttribute('aria-disabled') === 'true',
       branches: screen.queryAllByRole('listitem').length,
     });
 
     const first = readState();
+    vi.advanceTimersByTime(MINUTE_MS);
     reads.answers[0]?.resolve(treeOf(STACK));
     await settle();
     const onceRead = readState();
-    await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    await userEvent.click(findRefresh());
     await settle();
 
     expect({ first, onceRead, refreshed: readState() }).toEqual({
-      first: { isLoadingTold: true, busyAreas: 1, isRefreshDisabled: true, branches: 0 },
-      onceRead: { isLoadingTold: false, busyAreas: 0, isRefreshDisabled: false, branches: 3 },
-      refreshed: { isLoadingTold: false, busyAreas: 1, isRefreshDisabled: true, branches: 3 },
+      first: { isLoadingTold: true, busyAreas: 1, refresh: 'Refresh, Reading…', isRefreshDisabled: true, branches: 0 },
+      onceRead: { isLoadingTold: false, busyAreas: 0, refresh: 'Refresh, just now', isRefreshDisabled: false, branches: 3 },
+      refreshed: { isLoadingTold: false, busyAreas: 1, refresh: 'Refresh, Reading…', isRefreshDisabled: true, branches: 3 },
     });
   });
 
@@ -189,7 +201,7 @@ describe('GitTreeView', () => {
     const first = screen.getByRole('alert');
     const firstText = first.textContent;
 
-    await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    await userEvent.click(findRefresh());
     await settle();
     const second = screen.getByRole('alert');
 
@@ -202,7 +214,7 @@ describe('GitTreeView', () => {
   });
 
   it.each([
-    { read: 'Refresh fails', act: () => userEvent.click(screen.getByRole('button', { name: 'Refresh' })), isScrolled: true },
+    { read: 'Refresh fails', act: () => userEvent.click(findRefresh()), isScrolled: true },
     { read: 'a branch cannot be removed', act: () => userEvent.click(findRemove('one')), isScrolled: true },
     { read: 'the user asked for nothing', act: () => Promise.resolve(), isScrolled: false },
   ])('scrolls to the reason of a failure only when the user asked for something: $read', async ({ act, isScrolled }) => {
@@ -268,7 +280,7 @@ describe('GitTreeView', () => {
     for (const branch of ['two', 'four', 'three', 'one']) {
       await userEvent.click(findRemove(branch));
       await settle();
-      focused.push(document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.textContent ?? null);
+      focused.push(document.activeElement === findRefresh() ? 'Refresh' : (document.activeElement?.getAttribute('aria-label') ?? null));
     }
 
     expect(focused).toEqual(['Remove three from list', 'Remove three from list', 'Remove one from list', 'Refresh']);

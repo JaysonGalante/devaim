@@ -6,7 +6,7 @@ import { UserFacingError, encodeErrorMessage } from '#shared/errors.ts';
 import type { Language } from '#shared/i18n/languages.ts';
 import { generateRelease } from '#test-support/generators/release.ts';
 import { generateAvailableCheck, generateUpdateState } from '#test-support/generators/update-state.ts';
-import { describeMarkup } from '#test-support/markup.ts';
+import { REFRESH_BUTTON_PLACE, cloneWithRefreshButtonPlace, describeMarkup } from '#test-support/markup.ts';
 import { listAxeViolations, renderComponent } from '#test-support/render-component.ts';
 import type { InstallerDownload } from '../domain/installer-download.ts';
 import AboutSection from './AboutSection.vue';
@@ -67,7 +67,6 @@ interface OldCard {
   summary?: string;
   isSummaryError?: boolean;
   checked?: string;
-  isChecking?: boolean;
   // The release area, shown when the last check found a release: the notes drawn, the attributes of the download
   // button, and the download status.
   release?: { buttonAttributes: string; status?: string; isStatusError?: boolean };
@@ -78,7 +77,6 @@ function drawOldSection({
   summary = '',
   isSummaryError = false,
   checked = 'Checked 2 hours ago',
-  isChecking = false,
   release,
 }: OldCard): string {
   return [
@@ -87,8 +85,7 @@ function drawOldSection({
     '<span class="connector-name">Check for updates automatically</span>',
     '<span class="muted">devaim checks at start and once a day, with your GitHub CLI sign-in.</span></label>',
     '<input id="update-check-automatic" class="switch" type="checkbox" role="switch"></div>',
-    '<section class="card"><div class="card-header"><h3 class="card-title">Updates</h3>',
-    `<button class="button button-small" type="button"${isChecking ? ' disabled=""' : ''}>Check now</button></div>`,
+    `<section class="card"><div class="card-header"><h3 class="card-title">Updates</h3>${REFRESH_BUTTON_PLACE}</div>`,
     `<p class="update-summary${isSummaryError ? ' form-error' : ''}" role="status">${summary}</p>`,
     `<p class="field-hint">${checked}</p>`,
     `<div class="update-release"${release ? '' : ' hidden=""'}><div class="markdown-body update-notes">${release ? OLD_NOTES : ''}</div>`,
@@ -209,12 +206,12 @@ describe('AboutSection', () => {
     {
       label: 'a check running',
       props: { state: UP_TO_DATE, isChecking: true },
-      old: { summary: 'Checking for updates…', isChecking: true },
+      old: { summary: 'Checking for updates…' },
     },
     {
       label: 'a check running after a check that failed',
       props: { state: FAILED, isChecking: true },
-      old: { summary: 'Checking for updates…', isChecking: true },
+      old: { summary: 'Checking for updates…' },
     },
     {
       label: 'a check of the window that failed',
@@ -249,7 +246,7 @@ describe('AboutSection', () => {
 
     const vue = container.firstElementChild;
     if (!vue) throw new Error('The section drew nothing.');
-    expect(describeMarkup(vue, withoutGeneratedIds)).toEqual(
+    expect(describeMarkup(cloneWithRefreshButtonPlace(vue), withoutGeneratedIds)).toEqual(
       describeMarkup(withInvisibleChanges(withApprovedChanges(parse(drawOldSection(old)))), withoutGeneratedIds),
     );
   });
@@ -283,17 +280,25 @@ describe('AboutSection', () => {
     }).toEqual({ turns: [[false]], status: 'EACCES: permission denied' });
   });
 
-  it('tells Check now, and turns it off while the check runs', async () => {
-    const view = drawSection({ state: UP_TO_DATE });
+  it.each([
+    { label: 'after a check', state: UP_TO_DATE },
+    { label: 'before the state is read', state: undefined },
+  ])('tells Check now, and ignores it while the check runs, keeping its focus, $label', async ({ state }) => {
+    const view = drawSection({ state });
     const checkNow = screen.getByRole<HTMLButtonElement>('button', { name: 'Check now' });
 
     await userEvent.click(checkNow);
     await view.rerender({ isChecking: true });
+    await userEvent.click(checkNow);
 
-    expect({ checks: view.emitted('checkNow'), isDisabled: checkNow.disabled }).toEqual({
-      checks: [[]],
-      isDisabled: true,
-    });
+    expect({
+      checks: view.emitted('checkNow'),
+      isUnavailable: checkNow.getAttribute('aria-disabled'),
+      // Chromium takes the focus off a disabled button (#190).
+      isDisabled: checkNow.disabled,
+      isTurning: checkNow.classList.contains('is-turning'),
+      isFocused: document.activeElement === checkNow,
+    }).toEqual({ checks: [[]], isUnavailable: 'true', isDisabled: false, isTurning: true, isFocused: true });
   });
 
   it('tells Download and install, and ignores it while the download runs, keeping its focus', async () => {

@@ -59,6 +59,8 @@ L'onglet **Ticket** affiche `.devaim/issue.md`, que l'agent lit en premier :
 
 L'onglet **Modifications** liste les fichiers modifiés et pas encore commités. Cliquez sur un fichier pour voir son diff. Quand le projet suit des branches supplémentaires créées par l'agent, un sélecteur **Branche** permet de voir les modifications de chaque worktree.
 
+La flèche en haut à droite relit les fichiers. Le temps affiché à côté, comme « il y a 2 min », dit quand devaim les a lus pour la dernière fois. **Arbre Git**, **Maquettes** et **Paramètres → Historique** ont la même flèche.
+
 ## Déplacer un projet
 
 **Déplacer** dans l'en-tête du projet déplace le projet vers une nouvelle branche de n'importe quel dépôt configuré :

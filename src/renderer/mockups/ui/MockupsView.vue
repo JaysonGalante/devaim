@@ -12,10 +12,8 @@ const { projectId, isShown, lastShow } = defineProps<{
   lastShow: { readonly isFocusKept?: boolean } | null;
 }>();
 
-const { links, link, chooseLink, mockups, frame, showFrame, isLoading, error, failures, isRefreshing, refresh, openInFigma } = useMockups(
-  projectId,
-  () => isShown,
-);
+const { links, link, chooseLink, mockups, frame, showFrame, isLoading, error, failures, readAt, isReading, refresh, openInFigma } =
+  useMockups(projectId, () => isShown);
 const panel = useTemplateRef<MockupsPanelHandle>('panel');
 
 function takeFocus(): void {
@@ -36,7 +34,8 @@ watch(() => lastShow, takeFocus, { flush: 'post' });
     :is-loading="isLoading"
     :error="error"
     :failures="failures"
-    :is-refreshing="isRefreshing"
+    :read-at="readAt"
+    :is-reading="isReading"
     @choose-link="chooseLink"
     @show-frame="showFrame"
     @refresh="refresh"

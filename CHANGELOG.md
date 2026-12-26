@@ -16,6 +16,8 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 - On Linux, the title bar and the **File**, **Edit**, **View**, **Window** menu bar are gone, which leaves more room for your project. Their shortcuts still work.
 - On Linux, the window buttons are at the top of the page, on the side that your desktop puts them. They follow the theme.
 - On Linux, the actions of a project go below its title in a narrow window. They left almost no room for the title.
+- **Refresh** is now an arrow with the time of the last read, such as "2 min. ago". While devaim reads, the arrow turns. **Changes**, **Git tree**, **Mockups** and **Settings → History** have it.
+- **Refresh from source**, **Sync now** and **Check now** have the same arrow. It turns while they work.
 
 ### Fixed
 
@@ -51,6 +53,7 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 - When devaim cannot read a Confluence page, or the list of pages, the card says why.
 - In the Confluence pages, a click no longer loses the keyboard focus. After a push or a discard, it goes to **Edit**. The keyboard also scrolls the page.
 - When the agent changes the page while devaim asks you to confirm, **Push to Confluence** and **Discard local changes** change nothing. The card says why.
+- In **Settings → About**, **Check now** keeps the keyboard focus while it checks. The focus went back to the top of the window.
 
 ## [0.9.0] - 2026-12-25
 

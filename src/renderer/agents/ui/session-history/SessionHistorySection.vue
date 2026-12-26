@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { AppText, formatRelativeTime, useLanguage, useText } from '#renderer/shared/i18n/index.ts';
-import { BaseButton, BaseErrorMessage, BaseSectionHeader, BaseTextInput } from '#renderer/shared/ui/index.ts';
+import { BaseButton, BaseErrorMessage, BaseRefreshButton, BaseSectionHeader, BaseTextInput } from '#renderer/shared/ui/index.ts';
 import type { SessionSummary } from '#shared/contract';
 import { filterByQuery } from '#shared/filter-by-query.ts';
 import { type Text, joinTexts, text } from '#shared/i18n/text.ts';
@@ -10,8 +10,9 @@ import { describeSessionTitle } from '../../domain/session-history.ts';
 // Settings → History: the OpenCode sessions, newest first, found by a search over their title, their project and their
 // folder, each with when it was updated and a Delete button. Why the last deletion failed shows above the sessions; a
 // read that failed shows in their place.
-const { sessions, readError, readAt, deleteError } = defineProps<{
+const { sessions, isReading, readError, readAt, deleteError } = defineProps<{
   sessions: readonly SessionSummary[] | undefined;
+  isReading: boolean;
   readError: Error | null;
   readAt: number;
   deleteError: Error | null;
@@ -44,7 +45,7 @@ function describePlace(session: SessionSummary): Text | string {
 <template>
   <div class="settings-section">
     <BaseSectionHeader :title="text('settings.history.title')">
-      <BaseButton :label="text('common.refresh')" variant="quiet" @click="emit('refresh')" />
+      <BaseRefreshButton :read-at="readAt" :is-reading="isReading" @click="emit('refresh')" />
     </BaseSectionHeader>
     <p class="muted"><AppText :text="text('settings.history.description')" /></p>
     <BaseTextInput v-model="query" type="search" :placeholder="text('settings.history.search')" :label="text('settings.history.search')" />

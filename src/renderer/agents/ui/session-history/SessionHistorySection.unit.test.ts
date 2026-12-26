@@ -3,7 +3,7 @@ import { screen } from '@testing-library/vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SessionSummary } from '#shared/contract';
 import { generateSessionSummary } from '#test-support/generators/session-summary.ts';
-import { describeMarkup } from '#test-support/markup.ts';
+import { REFRESH_BUTTON_PLACE, cloneWithRefreshButtonPlace, describeMarkup } from '#test-support/markup.ts';
 import { listAxeViolations, renderComponent } from '#test-support/render-component.ts';
 import SessionHistorySection from './SessionHistorySection.vue';
 
@@ -23,14 +23,14 @@ const UNTITLED = generateSessionSummary({
   updatedAt: new Date(NOW - 3 * 24 * HOUR_MS).toISOString(),
 });
 const SESSIONS = [RELEASE, UNTITLED];
-const READ = { readError: null, readAt: NOW, deleteError: null };
+const READ = { isReading: false, readError: null, readAt: NOW, deleteError: null };
 
 // The markup the old section drew (settings/history-section.ts, deleted when the section moved to Vue), around what its
 // list held. The look of the section comes from its classes.
 function drawOldSection(listContent: string): string {
   return [
     '<div class="settings-section"><div class="card-header"><h2 class="settings-section-title">History</h2>',
-    '<button class="button button-quiet button-small" type="button">Refresh</button></div>',
+    `${REFRESH_BUTTON_PLACE}</div>`,
     '<p class="muted">The agent sessions OpenCode kept for this repository, newest first. Deleting a session deletes its conversation.</p>',
     '<input class="input" type="search" placeholder="Search the sessions" aria-label="Search the sessions">',
     `<div class="history-list">${listContent}</div></div>`,
@@ -82,7 +82,7 @@ describe('SessionHistorySection', () => {
 
     expect({
       title: screen.getByRole('heading', { level: 2 }).textContent,
-      refresh: screen.getAllByRole('button', { name: 'Rafraîchir' }).length,
+      refresh: screen.getAllByRole('button', { name: "Rafraîchir, à l'instant" }).length,
       search: findSearchBox('Rechercher une session').getAttribute('placeholder'),
       rows: readRows(container),
       deleteButtons: screen.getAllByRole('button', { name: 'Supprimer' }).length,
@@ -172,12 +172,18 @@ describe('SessionHistorySection', () => {
     });
   });
 
+  it('says that it reads the sessions while it does', () => {
+    renderComponent(SessionHistorySection, { props: { sessions: SESSIONS, ...READ, isReading: true } });
+
+    expect(screen.getByRole('button', { name: 'Refresh, Reading…' }).getAttribute('aria-disabled')).toBe('true');
+  });
+
   it('asks to read the sessions again on Refresh, and to delete the session of a Delete button', async () => {
     const onRefresh = vi.fn();
     const onDelete = vi.fn();
     renderComponent(SessionHistorySection, { props: { sessions: SESSIONS, ...READ, onRefresh, onDelete } });
 
-    await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Refresh, just now' }));
     await userEvent.click(screen.getAllByRole('button', { name: 'Delete' })[1] ?? document.body);
 
     expect({ refreshes: onRefresh.mock.calls.length, deletions: onDelete.mock.calls }).toEqual({ refreshes: 1, deletions: [[UNTITLED]] });
@@ -215,10 +221,12 @@ describe('SessionHistorySection', () => {
       const { container } = renderComponent(SessionHistorySection, { props: { ...READ, sessions, readError } });
       const old = document.createElement('template');
       old.innerHTML = drawOldSection(listContent);
-      const [vue, legacy] = [container.firstElementChild, old.content.firstElementChild];
-      if (!vue || !legacy) throw new Error('A section drew nothing.');
+      const [section, legacy] = [container.firstElementChild, old.content.firstElementChild];
+      if (!section || !legacy) throw new Error('A section drew nothing.');
 
-      expect(describeMarkup(vue, withoutGeneratedIds)).toEqual(describeMarkup(withApprovedChanges(legacy), withoutGeneratedIds));
+      expect(describeMarkup(cloneWithRefreshButtonPlace(section), withoutGeneratedIds)).toEqual(
+        describeMarkup(withApprovedChanges(legacy), withoutGeneratedIds),
+      );
     },
   );
 

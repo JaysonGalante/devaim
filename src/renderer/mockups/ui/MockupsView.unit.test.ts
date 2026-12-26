@@ -1,6 +1,6 @@
 import { userEvent } from '@testing-library/user-event';
 import { screen, within } from '@testing-library/vue';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 import { settingsQuery, writeSettings } from '#renderer/settings/index.ts';
 import type { FigmaLink, FigmaMockups, InvokeApi } from '#shared/contract';
@@ -8,11 +8,14 @@ import { answerWhenTold } from '#test-support/answers.ts';
 import { createFakeDevaim } from '#test-support/fake-devaim.ts';
 import { generateFigmaFrame, generateFigmaLink } from '#test-support/generators/figma.ts';
 import { generateSettings } from '#test-support/generators/settings.ts';
-import { describeMarkup } from '#test-support/markup.ts';
+import { REFRESH_BUTTON_PLACE, cloneWithRefreshButtonPlace, describeMarkup } from '#test-support/markup.ts';
 import { listAxeViolations } from '#test-support/render-component.ts';
 import { createScreenApp } from '#test-support/screen-app.ts';
 import { MockupsView } from '../index.ts';
 
+const MINUTE_MS = 60 * 1000;
+// Refresh, with the time of the last read in its name.
+const REFRESH = /^Refresh/;
 const PROJECT_ID = 'project-1';
 const REMINDERS = generateFigmaLink({ fileKey: 'Reminders' });
 const EMAILS = generateFigmaLink({ fileKey: 'Emails', nodeId: '4:2' });
@@ -89,7 +92,7 @@ async function settle(): Promise<void> {
 
 const findStage = () => screen.getByRole('region', { name: 'Mockups' });
 const findList = () => screen.getByRole('navigation', { name: 'Mockup pages' });
-const findButton = (name: string) => screen.getByRole<HTMLButtonElement>('button', { name });
+const findButton = (name: string | RegExp) => screen.getByRole<HTMLButtonElement>('button', { name });
 const findAlert = () => screen.queryByRole('alert');
 const readFile = () => screen.queryByRole<HTMLSelectElement>('combobox', { name: 'Figma file' })?.value;
 // Whether an element leaves a key to the browser, as to scroll it.
@@ -100,9 +103,19 @@ const describeStage = () => ({
   position: screen.getByRole('status').textContent,
 });
 
-async function click(name: string): Promise<void> {
+async function click(name: string | RegExp): Promise<void> {
   await userEvent.click(findButton(name));
   await settle();
+}
+
+// Waits for what Refresh shows once its arrow made a whole turn.
+async function waitForRefresh(shown: string): Promise<void> {
+  await vi.waitFor(
+    () => {
+      expect(findButton(REFRESH).textContent).toBe(shown);
+    },
+    { timeout: 5000 },
+  );
 }
 
 async function press(key: string): Promise<void> {
@@ -120,6 +133,10 @@ function describeHtml(html: string) {
   template.innerHTML = html;
   return describeMarkup(template);
 }
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe('the mockups of a file', () => {
   it('are drawn as the old window did, with a place for an error', async () => {
@@ -140,11 +157,11 @@ describe('the mockups of a file', () => {
       '<button class="button button-quiet button-small" type="button">Actual size</button><button class="button button-quiet button-small" type="button">Open in Figma</button></div>' +
       '<div class="mockup-canvas is-fitted" role="group"><img src="https://figma.example.com/1:1.png" alt="Team list" width="1440" height="900"></div></div>';
     const id = screen.getByRole('combobox').id;
-    expect(describeMarkup(host)).toEqual(
+    expect(describeMarkup(cloneWithRefreshButtonPlace(host))).toEqual(
       describeHtml(
         '<div class="mockups-panel"><div class="panel-toolbar"><span class="panel-toolbar-title">Mockups</span><div class="toolbar-actions">' +
           `<select id="${id}" class="select" aria-label="Figma file"><option value="Reminders">Reminders</option><option value="${EMAILS_NAME}">${EMAILS_NAME}</option></select>` +
-          '<p class="muted mockup-position" role="status">1 / 3</p><button class="button button-quiet button-small" type="button">Refresh</button></div></div>' +
+          `<p class="muted mockup-position" role="status">1 / 3</p>${REFRESH_BUTTON_PLACE}</div></div>` +
           `<p class="form-error" role="alert" hidden></p><div class="mockups-body">${list}${stage}</div></div>`,
       ),
     );
@@ -322,7 +339,7 @@ describe('the mockups of a file', () => {
     const { devaim } = await openTab({ calls: { fetchFigmaMockups: () => Promise.resolve({ fileName: 'Empty', frames: [] }) } });
     devaim.fetchFigmaMockups.mockImplementation(answerWhenTold<[FigmaLink], FigmaMockups>().call);
 
-    await click('Refresh');
+    await click(REFRESH);
 
     expect({ stage: findStage().textContent, file: findList().textContent, position: screen.getByRole('status').textContent }).toEqual({
       stage: 'This Figma file has no frame to show.',
@@ -486,28 +503,32 @@ describe('what the Mockups tab reads', () => {
     expect(devaim.fetchFigmaMockups.mock.calls).toEqual([[REMINDERS], [EMAILS]]);
   });
 
-  it('is read again on Refresh, which keeps the file and the mockup', async () => {
+  it('is read again on Refresh, which keeps the file and the mockup, and says when it was read', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
     const { devaim } = await openTab();
     await chooseFile(EMAILS_NAME);
     await click('Next mockup');
     const { call, answers } = answerWhenTold<[FigmaLink], FigmaMockups>();
     devaim.fetchFigmaMockups.mockImplementation(call);
 
-    await click('Refresh');
-    await click('Refresh');
-    const during = { ...describeStage(), isBusy: findButton('Refresh').getAttribute('aria-disabled') };
+    const describeRefresh = () => [findButton(REFRESH).getAttribute('aria-label'), findButton(REFRESH).getAttribute('aria-disabled')];
+
+    await click(REFRESH);
+    await click(REFRESH);
+    const during = { ...describeStage(), refresh: describeRefresh() };
+    vi.advanceTimersByTime(MINUTE_MS);
     answers[0]?.resolve({ fileName: 'Emails, version 2', frames: [generateFigmaFrame({ id: '9:9', name: 'New' }), ...EMAILS_FILE.frames] });
     await settle();
 
     expect({
       during,
-      after: { ...describeStage(), isBusy: findButton('Refresh').getAttribute('aria-disabled') },
+      after: { ...describeStage(), refresh: describeRefresh() },
       file: [readFile(), findList().querySelector('p')?.textContent],
-      isFocused: document.activeElement === findButton('Refresh'),
+      isFocused: document.activeElement === findButton(REFRESH),
       reads: [devaim.listFigmaLinks.mock.calls.length, answers.length],
     }).toEqual({
-      during: { name: 'Goodbye', position: '2 / 2', isBusy: 'true' },
-      after: { name: 'Goodbye', position: '3 / 3', isBusy: null },
+      during: { name: 'Goodbye', position: '2 / 2', refresh: ['Refresh, Reading…', 'true'] },
+      after: { name: 'Goodbye', position: '3 / 3', refresh: ['Refresh, just now', null] },
       file: [EMAILS_NAME, 'Emails, version 2'],
       isFocused: true,
       reads: [2, 1],
@@ -518,7 +539,7 @@ describe('what the Mockups tab reads', () => {
     const { devaim } = await openTab();
     devaim.fetchFigmaMockups.mockResolvedValue({ fileName: 'Reminders', frames: [generateFigmaFrame({ id: '9:9' }), TEAM] });
 
-    await click('Refresh');
+    await click(REFRESH);
 
     expect(describeStage()).toEqual({ name: 'Team list', position: '2 / 2' });
   });
@@ -528,17 +549,56 @@ describe('what the Mockups tab reads', () => {
     await click('Next mockup');
     devaim.fetchFigmaMockups.mockResolvedValue({ fileName: 'Reminders', frames: [TEAM, MAIL] });
 
-    await click('Refresh');
+    await click(REFRESH);
 
     expect(describeStage()).toEqual({ name: 'Team list', position: '1 / 2' });
   });
 
-  it('asks Figma for nothing on Refresh while there is no link', async () => {
+  it('asks Figma for nothing on Refresh while there is no link, and tells no time', async () => {
     const { devaim } = await openTab({ links: [] });
 
-    await click('Refresh');
+    await click(REFRESH);
 
+    await waitForRefresh('Refresh');
     expect([devaim.listFigmaLinks.mock.calls.length, devaim.fetchFigmaMockups.mock.calls.length]).toEqual([2, 0]);
+  });
+
+  it.each([
+    { read: 'the links', calls: { listFigmaLinks: answerWhenTold<[string], FigmaLink[]>().call } },
+    { read: 'the mockups', calls: { fetchFigmaMockups: answerWhenTold<[FigmaLink], FigmaMockups>().call } },
+  ])('is said to be read the first time, while devaim reads $read', async ({ calls }) => {
+    await openTab({ calls });
+
+    expect([findButton(REFRESH).textContent, findButton(REFRESH).getAttribute('aria-disabled')]).toEqual(['Reading…', 'true']);
+  });
+
+  it('is asked for once while Refresh looks for a first link', async () => {
+    const { devaim } = await openTab({ links: [] });
+    devaim.listFigmaLinks.mockImplementation(answerWhenTold<[string], FigmaLink[]>().call);
+
+    await click(REFRESH);
+    await click(REFRESH);
+
+    expect({
+      reads: devaim.listFigmaLinks.mock.calls.length,
+      refresh: [findButton(REFRESH).textContent, findButton(REFRESH).getAttribute('aria-disabled')],
+    }).toEqual({ reads: 2, refresh: ['Reading…', 'true'] });
+  });
+
+  it('says when the file on screen was read, although the links are read each time the tab shows', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const { showAgain, devaim } = await openTab();
+    await waitForRefresh('just now');
+    devaim.listFigmaLinks.mockImplementation(answerWhenTold<[string], FigmaLink[]>().call);
+
+    vi.advanceTimersByTime(120 * MINUTE_MS);
+    await showAgain();
+    const whileLinksRead = findButton(REFRESH).getAttribute('aria-disabled');
+    await chooseFile(EMAILS_NAME);
+    await waitForRefresh('just now');
+    await chooseFile('Reminders');
+
+    expect({ whileLinksRead, shown: findButton(REFRESH).textContent }).toEqual({ whileLinksRead: null, shown: '2 hr. ago' });
   });
 
   it.each([
@@ -549,9 +609,9 @@ describe('what the Mockups tab reads', () => {
     await click('Next mockup');
     devaim[method].mockRejectedValue(new Error('No network'));
 
-    await click('Refresh');
+    await click(REFRESH);
     const alert = findAlert();
-    await click('Refresh');
+    await click(REFRESH);
 
     expect({
       reason: findAlert()?.textContent,
@@ -593,7 +653,7 @@ describe('what the Mockups tab reads', () => {
     await chooseFile(EMAILS_NAME);
     await chooseFile('Reminders');
     const before = { reason: findAlert()?.textContent, asked: fetchFigmaMockups.mock.calls.map(([{ fileKey }]) => fileKey) };
-    await click('Refresh');
+    await click(REFRESH);
 
     expect({ before, alert: findAlert(), ...describeStage() }).toEqual({
       before: { reason: 'Too many requests', asked: ['Reminders', 'Emails'] },
@@ -629,7 +689,7 @@ describe('what the Mockups tab reads', () => {
     const { devaim } = await openTab({ links: [REMINDERS] });
     devaim.listFigmaLinks.mockResolvedValue([EMAILS]);
 
-    await click('Refresh');
+    await click(REFRESH);
 
     expect({ asked: devaim.fetchFigmaMockups.mock.calls, ...describeStage() }).toEqual({
       asked: [[REMINDERS], [EMAILS]],
@@ -644,13 +704,13 @@ describe('what the Mockups tab reads', () => {
     await chooseFile('Reminders');
     const { call, answers } = answerWhenTold<[FigmaLink], FigmaMockups>();
     devaim.fetchFigmaMockups.mockImplementation(call);
-    const isBusy = () => findButton('Refresh').getAttribute('aria-disabled') === 'true';
+    const isBusy = () => findButton(REFRESH).getAttribute('aria-disabled') === 'true';
 
-    await click('Refresh');
+    await click(REFRESH);
     const seen = [isBusy()];
     await chooseFile(EMAILS_NAME);
     seen.push(isBusy());
-    await click('Refresh');
+    await click(REFRESH);
     seen.push(isBusy());
     answers[0]?.resolve(REMINDERS_FILE);
     await settle();
@@ -696,10 +756,10 @@ describe('the focus of the Mockups tab', () => {
     const isStageFocused = () => document.activeElement === findStage();
 
     const opened = isStageFocused();
-    findButton('Refresh').focus();
+    findButton(REFRESH).focus();
     await showAgain();
     const shown = isStageFocused();
-    findButton('Refresh').focus();
+    findButton(REFRESH).focus();
     await show();
 
     expect({ opened, shown, clicked: isStageFocused() }).toEqual({ opened: true, shown: true, clicked: true });
@@ -709,13 +769,13 @@ describe('the focus of the Mockups tab', () => {
     const { hide, show } = await openTab({ lastShow: { isFocusKept: true } });
 
     const opened = document.activeElement;
-    findButton('Refresh').focus();
+    findButton(REFRESH).focus();
     await show({ isFocusKept: true });
     const shown = document.activeElement;
     await show();
-    findButton('Refresh').focus();
+    findButton(REFRESH).focus();
     await hide();
 
-    expect([opened, shown, document.activeElement]).toEqual([document.body, findButton('Refresh'), findButton('Refresh')]);
+    expect([opened, shown, document.activeElement]).toEqual([document.body, findButton(REFRESH), findButton(REFRESH)]);
   });
 });

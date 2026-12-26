@@ -23,6 +23,7 @@ export { default as BasePill } from './messages/BasePill.vue';
 export { default as BasePillButton } from './actions/BasePillButton.vue';
 export { default as BasePopover } from './overlays/BasePopover.vue';
 export { default as BaseRadioGroup } from './forms/BaseRadioGroup.vue';
+export { default as BaseRefreshButton } from './actions/BaseRefreshButton.vue';
 export { default as BaseSectionHeader } from './layout/BaseSectionHeader.vue';
 export { default as BaseSectionedLayout } from './layout/BaseSectionedLayout.vue';
 export { default as BaseSelect } from './forms/BaseSelect.vue';

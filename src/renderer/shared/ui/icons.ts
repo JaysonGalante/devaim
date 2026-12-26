@@ -9,6 +9,7 @@ export const ICONS = {
   'folder-plus': [{ line: FOLDER }, { line: 'M8 7v4M6 9h4' }],
   plus: [{ line: 'M8 3v10M3 8h10' }],
   bell: [{ line: 'M4 11.5V7a4 4 0 0 1 8 0v4.5l1 1H3zM6.5 14a1.5 1.5 0 0 0 3 0' }],
+  refresh: [{ line: 'M13.25 8a5.25 5.25 0 1 1-1.54-3.71L13.25 5.8M13.25 2.6v3.2h-3.2' }],
   more: [{ dot: [3.5, 8, 1.3] }, { dot: [8, 8, 1.3] }, { dot: [12.5, 8, 1.3] }],
   'collapse-all': [{ line: 'M4.5 2.5L8 6l3.5-3.5M4.5 13.5L8 10l3.5 3.5' }],
   'expand-all': [{ line: 'M4.5 6L8 2.5 11.5 6M4.5 10L8 13.5l3.5-3.5' }],

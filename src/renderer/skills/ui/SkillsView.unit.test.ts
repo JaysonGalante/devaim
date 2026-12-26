@@ -13,7 +13,7 @@ import { answerWhenTold } from '#test-support/answers.ts';
 import { createFakeDevaim } from '#test-support/fake-devaim.ts';
 import { generateCoreSkill } from '#test-support/generators/core-skill.ts';
 import { generateProjectTypeLabels } from '#test-support/generators/project.ts';
-import { type Markup, describeMarkup } from '#test-support/markup.ts';
+import { type Markup, cloneWithRefreshButtonPlace, describeMarkup } from '#test-support/markup.ts';
 import { listAxeViolations } from '#test-support/render-component.ts';
 import { createScreenApp } from '#test-support/screen-app.ts';
 import { coreSkillsQuery, readCoreSkillsAgain } from '../application/queries.ts';
@@ -93,7 +93,6 @@ interface OldState {
   // Undefined until the skills are read: the lists stay empty.
   readonly skills?: readonly CoreSkillView[];
   readonly status?: string;
-  readonly isSyncing?: boolean;
   // The skills whose switch saves.
   readonly switching?: readonly string[];
   readonly forms?: Partial<Record<ProjectType, OldForm>>;
@@ -102,10 +101,7 @@ interface OldState {
 // The markup of the old section (settings/skills-section.ts, deleted when the section moved to Vue), written from the
 // old code and checked against the old section rendered in each state of the capture, in English and French. The old
 // alert of a form kept its last text while hidden, which no one sees or hears: the builder draws it empty.
-function buildOldSection(
-  language: Language,
-  { skills, status = '', isSyncing = false, switching = [], forms = {} }: OldState,
-): HTMLElement {
+function buildOldSection(language: Language, { skills, status = '', switching = [], forms = {} }: OldState): HTMLElement {
   const render = createTextRenderer(language);
   const t = (key: MessageKey, params?: TranslationParams) => render(text(key, params));
   const disabled = (isDisabled: boolean): Record<string, string> => (isDisabled ? { disabled: '' } : {});
@@ -284,7 +280,7 @@ function buildOldSection(
       'div',
       { class: 'card-header' },
       element('h2', { class: 'settings-section-title' }, t('settings.skills.title')),
-      element('button', { class: 'button button-small', type: 'button', ...disabled(isSyncing) }, t('settings.skills.syncNow')),
+      element('button', { class: 'refresh-button' }),
     ),
     element('p', { class: 'muted' }, t('settings.skills.description')),
     element('p', { class: 'field-hint' }, t('settings.skills.repositoryHint')),
@@ -330,7 +326,7 @@ function element(tag: string, attributes: Record<string, string> = {}, ...childr
 // The ids of the old section were fixed, those of Vue are generated: the tests by name check that each names what it
 // should. Vue writes the classes a component is given after or before its own: the order changes nothing.
 function describeSection(section: Element): Markup | null {
-  return describeMarkup(section, (name, value) => {
+  return describeMarkup(cloneWithRefreshButtonPlace(section), (name, value) => {
     if (name === 'id' || name === 'for' || name === 'aria-labelledby' || name === 'aria-describedby') return '(id)';
     return name === 'class' ? value.split(' ').sort().join(' ') : value;
   });
@@ -734,6 +730,8 @@ describe('SkillsView', () => {
     await userEvent.click(findSyncNow());
     const checking = {
       markup: describeSection(section()),
+      isUnavailable: findSyncNow().getAttribute('aria-disabled'),
+      isTurning: findSyncNow().classList.contains('is-turning'),
       isFocused: document.activeElement === findSyncNow(),
       calls: call.mock.calls.length,
     };
@@ -742,7 +740,9 @@ describe('SkillsView', () => {
 
     expect({ checking, markup: describeSection(section()), isFocused: document.activeElement === findSyncNow() }).toEqual({
       checking: {
-        markup: describeOld({ skills: SKILLS, status: 'Checking the skills from GitHub…', isSyncing: true }),
+        markup: describeOld({ skills: SKILLS, status: 'Checking the skills from GitHub…' }),
+        isUnavailable: 'true',
+        isTurning: true,
         isFocused: true,
         calls: 1,
       },

@@ -15,3 +15,14 @@ export function describeMarkup(node: Node, normalize: (name: string, value: stri
     children: [...node.childNodes].map((child) => describeMarkup(child, normalize)).filter((child): child is Markup => child !== null),
   };
 }
+
+// Stands for the BaseRefreshButton of a screen in a comparison with the markup of the old window: that button took the
+// place of an old one (#327), and has its own tests. The comparison still tells where it is.
+export const REFRESH_BUTTON_PLACE = '<button class="refresh-button"></button>';
+
+// A copy of what a screen draws, with REFRESH_BUTTON_PLACE in place of its BaseRefreshButton.
+export function cloneWithRefreshButtonPlace(screen: Element): Element {
+  const clone = screen.cloneNode(true) as Element;
+  for (const button of clone.querySelectorAll('.refresh-button')) button.outerHTML = REFRESH_BUTTON_PLACE;
+  return clone;
+}

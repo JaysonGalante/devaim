@@ -4,6 +4,7 @@ import { itParam } from '#test-support/it-param.ts';
 import { type DevaimSession, launchDevaim } from './support/launch-devaim.ts';
 import { createProjectFromAssignedIssue, startNewProject } from './support/project-steps.ts';
 import { findReview, findReviewButton } from './support/review-steps.ts';
+import { waitForFocus } from './support/wait-until.ts';
 
 const FEATURE_ISSUE_TITLE = 'Bulk archive of board cards';
 const DRI_ISSUE_TITLE = 'Weekly reminders by team lead';
@@ -19,9 +20,9 @@ describe('tab strips', () => {
     await devaim.page.keyboard.press('Tab');
     const firstStop = await readFocusedText(devaim);
     await devaim.page.keyboard.press('Tab');
-    const secondStop = await readFocusedText(devaim);
+    const isRefreshFocused = await waitForFocus(devaim.page.getByRole('button', { name: 'Refresh' }));
 
-    assert.deepEqual({ firstStop, secondStop }, { firstStop: 'Git tree', secondStop: 'Refresh' });
+    assert.deepEqual({ firstStop, isRefreshFocused }, { firstStop: 'Git tree', isRefreshFocused: true });
   });
 
   itParam(

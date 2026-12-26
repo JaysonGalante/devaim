@@ -994,6 +994,7 @@
   "shared.modelPicker.openCodeDefault": "Par défaut (OpenCode)",
   "shared.modelPicker.turnedOff": "{model} (désactivé)",
   "shared.modelPicker.unavailable": "{model} n'est pas disponible. Choisissez un autre modèle.",
+  "shared.refresh.reading": "Lecture…",
   "shared.splitPanes.resizeLabel": "Redimensionner les panneaux",
   "shared.terminal.exited": "Le processus s'est terminé avec le code {code}.",
   "shared.terminal.inlineLabel": "Terminal",

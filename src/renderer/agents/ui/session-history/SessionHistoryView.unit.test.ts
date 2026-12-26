@@ -24,6 +24,8 @@ function listSessions(...lists: SessionSummary[][]) {
   return listSessionHistory.mockResolvedValue(lists.at(-1) ?? []);
 }
 
+const findRefresh = () => screen.getByRole('button', { name: /^Refresh/ });
+
 function readShownTimes(host: HTMLElement): string[] {
   return [...host.querySelectorAll('.history-row > .muted')].map((time) => time.textContent);
 }
@@ -37,25 +39,34 @@ afterEach(() => {
 });
 
 describe('SessionHistoryView', () => {
-  it('shows a loading line until the sessions are read, then the sessions, in the window language', async () => {
+  it('shows a loading line until the sessions are read, then the sessions and when they were read, in the window language', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: NOW });
     const { call: listSessionHistory, answers } = answerWhenTold<[], SessionSummary[]>();
     const app = createScreenApp({ devaim: createFakeDevaim({ listSessionHistory }), language: 'fr' });
     const { host } = await app.mountScreen(SessionHistoryView, {});
-    const shownBefore = host.querySelector('.history-list')?.textContent;
+    const readState = () => ({
+      list: host.querySelector('.history-list')?.textContent,
+      refresh: screen.getByRole('button', { name: /^Rafraîchir/ }).textContent,
+    });
+    const before = readState();
+    vi.setSystemTime(NOW + HOUR_MS);
 
     answers[0]?.resolve([RELEASE, REVIEW]);
 
     await vi.waitFor(() => {
       expect(readShownTitles(host)).toEqual(['Scheduled: Monday release', 'Review the release notes']);
     });
-    expect({ shownBefore, title: screen.getByRole('heading', { level: 2 }).textContent }).toEqual({
-      shownBefore: "Chargement de l'historique…",
+    await vi.waitFor(() => {
+      expect(readState().refresh).toBe("à l'instant");
+    });
+    expect({ before, title: screen.getByRole('heading', { level: 2 }).textContent }).toEqual({
+      before: { list: "Chargement de l'historique…", refresh: 'Lecture…' },
       title: 'Historique',
     });
   });
 
   it.each<{ label: string; readAgain: (queryClient: QueryClient) => Promise<unknown> }>([
-    { label: 'on Refresh', readAgain: () => userEvent.click(screen.getByRole('button', { name: 'Refresh' })) },
+    { label: 'on Refresh', readAgain: () => userEvent.click(findRefresh()) },
     {
       label: 'each time the settings view shows the History',
       readAgain: (queryClient) => readSessionHistoryAgain(queryClient),
@@ -87,7 +98,7 @@ describe('SessionHistoryView', () => {
     });
     vi.setSystemTime(NOW + HOUR_MS);
 
-    await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    await userEvent.click(findRefresh());
 
     await vi.waitFor(() => {
       expect(readShownTimes(host)).toEqual(['3 hours ago']);
@@ -131,7 +142,7 @@ describe('SessionHistoryView', () => {
       isDeleteFocused: deleteButton !== undefined && deleteButton === document.activeElement,
       reads: listSessionHistory.mock.calls.length,
     };
-    await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    await userEvent.click(findRefresh());
 
     await vi.waitFor(() => {
       expect(screen.queryByRole('alert')).toBeNull();

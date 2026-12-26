@@ -7,6 +7,7 @@ import {
   BaseErrorText,
   BaseHint,
   BasePill,
+  BaseRefreshButton,
   BaseSectionHeader,
   BaseStatusMessage,
   BaseSwitch,
@@ -115,7 +116,7 @@ defineExpose({
 <template>
   <div class="settings-section">
     <BaseSectionHeader :title="text('settings.skills.title')">
-      <BaseButton :label="text('settings.skills.syncNow')" :is-busy="isSyncing" @click="emit('syncNow')" />
+      <BaseRefreshButton :label="text('settings.skills.syncNow')" :is-reading="isSyncing" @click="emit('syncNow')" />
     </BaseSectionHeader>
     <p class="muted"><AppText :text="text('settings.skills.description')" /></p>
     <BaseHint :message="text('settings.skills.repositoryHint')" />

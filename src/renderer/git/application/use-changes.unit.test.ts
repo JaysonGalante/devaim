@@ -183,6 +183,26 @@ describe('the files that changed', () => {
     });
   });
 
+  it('tell when they were last read on the branch on screen, which a read that fails does not change', async () => {
+    const { changes, answerFiles } = await setUpChanges();
+    const beforeFirstRead = changes.readAt.value;
+    const readAt = Date.now();
+    await answerFiles(0, [ONE]);
+    const onceRead = changes.readAt.value;
+    await wait(5.1);
+    await answerFiles(1, new Error('fatal'));
+    const onceFailed = changes.readAt.value;
+    changes.worktreePath.value = SIDE;
+    await settle();
+
+    expect({ beforeFirstRead, onceRead, onceFailed, onOtherBranch: changes.readAt.value }).toEqual({
+      beforeFirstRead: 0,
+      onceRead: readAt,
+      onceFailed: readAt,
+      onOtherBranch: 0,
+    });
+  });
+
   it('do not tell that the user waits while a first read that failed is tried again', async () => {
     const { changes, answerFiles } = await setUpChanges();
     await answerFiles(0, new Error('fatal'));

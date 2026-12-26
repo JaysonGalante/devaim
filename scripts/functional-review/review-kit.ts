@@ -112,7 +112,8 @@ export function publishFunctionalReview({ repo, issue, outputDirectory }: { repo
 async function runCase(devaim: DevaimSession, reviewCase: ReviewCase, outputDirectory: string): Promise<CaseResult> {
   const screenshots: string[] = [];
   const capture = async (name: string, target: Locator = devaim.page.locator('body')) => {
-    await devaim.page.waitForTimeout(300);
+    // The arrow of a refresh button makes a whole turn, 0.8 s, even for a short read.
+    await devaim.page.waitForTimeout(1000);
     const fileName = `${name}.png`;
     await target.screenshot({ path: path.join(outputDirectory, SCREENSHOTS_DIRECTORY, fileName) });
     screenshots.push(fileName);

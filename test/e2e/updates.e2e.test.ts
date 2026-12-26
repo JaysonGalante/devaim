@@ -4,9 +4,9 @@ import path from 'node:path';
 import { after, describe, it } from 'node:test';
 import { FAKE_INSTALLER_SIZE, NEWER_VERSION, RUNNING_VERSION } from '#test-support/fake-release.ts';
 import { type DevaimSession, countShownNotifications, launchDevaim, listOpenedPaths, listOpenedUrls } from './support/launch-devaim.ts';
-import { countMainProcessCalls } from './support/main-process-calls.ts';
+import { countMainProcessCalls, holdMainProcessCalls } from './support/main-process-calls.ts';
 import { openSettingsSection, showSettingsSection } from './support/settings-steps.ts';
-import { waitUntil } from './support/wait-until.ts';
+import { waitForFocus, waitUntil } from './support/wait-until.ts';
 
 const INSTALLER_NAME = process.platform === 'linux' ? `devaim_${NEWER_VERSION}_amd64.deb` : `devaim-${NEWER_VERSION}-arm64.dmg`;
 
@@ -53,6 +53,29 @@ describe('updates', () => {
 
     await devaim.page.getByRole('status').filter({ hasText: 'Install it, then restart devaim.' }).waitFor();
     assert.equal(await readFocusedText(devaim), 'Download and install');
+  });
+
+  it('keeps the keyboard focus on Check now while it checks, and ignores a second press', async () => {
+    const devaim = await launchDevaim({ environment: { DEVAIM_FAKE_RELEASE_VERSION: RUNNING_VERSION } });
+    after(() => devaim.close());
+    await openSettingsSection(devaim, 'About');
+    await devaim.page.getByText('devaim is up to date.').waitFor();
+    const countChecks = await countMainProcessCalls(devaim.app, 'checkForUpdate');
+    const release = await holdMainProcessCalls(devaim.app, 'checkForUpdate');
+    const checkNow = devaim.page.getByRole('button', { name: 'Check now' });
+    await checkNow.focus();
+
+    await devaim.page.keyboard.press('Enter');
+    await devaim.page.getByText('Checking for updates…').waitFor();
+    await devaim.page.keyboard.press('Enter');
+    const isFocusedWhileChecking = await waitForFocus(checkNow);
+    await release();
+    await devaim.page.getByText('devaim is up to date.').waitFor();
+
+    assert.deepEqual(
+      { isFocusedWhileChecking, isFocusedOnceChecked: await waitForFocus(checkNow), checks: await countChecks() },
+      { isFocusedWhileChecking: true, isFocusedOnceChecked: true, checks: 1 },
+    );
   });
 
   it('shows the size of the installer and a disabled button while it downloads', async () => {

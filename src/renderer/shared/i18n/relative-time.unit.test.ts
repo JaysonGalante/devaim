@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Language } from '#shared/i18n/languages.ts';
 import { createTextRenderer } from '#shared/i18n/render-text.ts';
-import { formatRelativeTime } from './relative-time.ts';
+import { type RelativeTimeStyle, formatRelativeTime } from './relative-time.ts';
 
 const NOW = Date.parse('2026-12-19T12:00:00.000Z');
 const SECOND_MS = 1000;
@@ -27,6 +27,19 @@ describe('formatRelativeTime', () => {
     expect(texts).toEqual({ english, french });
   });
 
+  it.each([
+    { offsetMs: -2 * MINUTE_MS, english: '2 min. ago', french: 'il y a 2\u00a0min' },
+    { offsetMs: -3 * HOUR_MS, english: '3 hr. ago', french: 'il y a 3\u00a0h' },
+    { offsetMs: -DAY_MS, english: 'yesterday', french: 'hier' },
+    { offsetMs: -30 * SECOND_MS, english: 'just now', french: "à l'instant" },
+  ])('says $english, or $french, in the short style', ({ offsetMs, english, french }) => {
+    const isoDate = new Date(NOW + offsetMs).toISOString();
+
+    const texts = { english: drawIn('en', isoDate, 'short'), french: drawIn('fr', isoDate, 'short') };
+
+    expect(texts).toEqual({ english, french });
+  });
+
   it('counts from the time of the clock when no time is given', () => {
     const isoDate = new Date(Date.now() - 2 * HOUR_MS).toISOString();
 
@@ -34,6 +47,6 @@ describe('formatRelativeTime', () => {
   });
 });
 
-function drawIn(language: Language, isoDate: string): string {
-  return createTextRenderer(language)(formatRelativeTime(isoDate, language, NOW));
+function drawIn(language: Language, isoDate: string, style?: RelativeTimeStyle): string {
+  return createTextRenderer(language)(formatRelativeTime(isoDate, language, NOW, style));
 }

@@ -8,7 +8,7 @@ import type { GitTreeHandle } from './handles.ts';
 // The Git tree tab of a project, whose workspace mounts it the first time the tab shows, and keeps it until it closes.
 const { projectId } = defineProps<{ projectId: string }>();
 
-const { tree, isReading, error, failures, removingWorktrees, refresh, remove, openPullRequest } = useGitTree(projectId);
+const { tree, isReading, readAt, error, failures, removingWorktrees, refresh, remove, openPullRequest } = useGitTree(projectId);
 const screen = useTemplateRef<GitTreeHandle>('screen');
 
 async function refreshTree(): Promise<void> {
@@ -38,6 +38,7 @@ function showFailure(): void {
     ref="screen"
     :tree="tree"
     :is-reading="isReading"
+    :read-at="readAt"
     :error="error"
     :failures="failures"
     :removing-worktrees="removingWorktrees"

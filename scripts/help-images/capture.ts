@@ -69,13 +69,15 @@ async function captureLanguage(language: Language): Promise<void> {
     { from: `${devaim.services.confluenceUrl}`, to: DEMO_CONFLUENCE_URL },
     { from: devaim.rootPath, to: '~' },
   ];
+  // The arrow of a refresh button makes a whole turn, 0.8 s, even for a short read.
+  const settle = () => page.waitForTimeout(1000);
   const capture = async (name: string, target: Locator = page.locator('body')) => {
-    await page.waitForTimeout(400);
+    await settle();
     await replaceTemporaryValues(page, replacements);
     await target.screenshot({ path: path.join(directory, `${name}.png`) });
   };
   const captureSidebar = async (name: string, ...extraTargets: Locator[]) => {
-    await page.waitForTimeout(400);
+    await settle();
     const boxes = await Promise.all(
       [page.locator('.sidebar-header'), page.locator('.project-list .tree-group').first(), ...extraTargets].map((target) =>
         target.boundingBox(),

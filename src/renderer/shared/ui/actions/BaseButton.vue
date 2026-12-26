@@ -5,7 +5,7 @@ import { AppText, useText } from '../../i18n/index.ts';
 import type { ButtonHandle, ButtonSize, ButtonVariant } from './buttons.ts';
 
 // A button, in a variant and a size. focus() of its template ref gives it the focus, such as the Cancel of a download
-// that the user asks to start again.
+// that the user asks to start again. The before slot draws an icon before the label.
 const {
   label,
   variant = 'default',
@@ -53,6 +53,7 @@ defineExpose({
     :title="title === undefined ? undefined : render(title)"
     @click="onClick"
   >
+    <slot name="before" />
     <AppText :text="label" />
   </button>
 </template>
