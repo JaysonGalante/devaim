@@ -14,6 +14,8 @@ import {
   parsePageImagePath,
 } from '../domain/page-image.ts';
 
+const PAGE_PATH = new RegExp(`^${MIRROR_DIR}/pages/(\\d+)\\.md$`);
+
 export function createConfluenceMirror(files: DevaimFileStore): ConfluenceMirror {
   const pagePath = (folder: 'pages' | 'synced', pageId: string) => {
     assertPageId(pageId);
@@ -56,6 +58,10 @@ export function createConfluenceMirror(files: DevaimFileStore): ConfluenceMirror
 
   return {
     readTree,
+    listPageIds: (project) =>
+      listFiles(project, `${MIRROR_DIR}/pages`)
+        .flatMap((relativePath) => PAGE_PATH.exec(relativePath)?.[1] ?? [])
+        .sort(),
     readPage: (project, pageId) => files.read(project, pagePath('pages', pageId)),
     readSyncedPage: (project, pageId) => files.read(project, pagePath('synced', pageId)),
     writePage: (project, pageId, content) => files.write(project, pagePath('pages', pageId), content),

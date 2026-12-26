@@ -46,6 +46,7 @@ export async function pushConfluencePage(
   const tree = readConfluenceTree(dependencies, project);
   const node = tree && findPageNode(tree.root, pageId);
   if (!node || node.localState === 'synced') throw new UserFacingError('errors.confluence.nothingToPush');
+  if (node.localState === 'left') throw new UserFacingError('errors.confluence.pageLeft');
 
   const gateway = buildGateway(dependencies);
   const seen = await readPagePush(dependencies, gateway, { project, node });
@@ -147,13 +148,13 @@ export async function discardConfluenceChanges(
   const seenState = readPageState(dependencies, project, node);
   const isConfirmed = await dependencies.confirmation.confirm({
     message: text('dri.confluencePages.discardConfirm', { title: node.title }),
-    details: [text('dri.confluencePages.discardDetails')],
+    details: [text(node.hasLeft ? 'dri.confluencePages.discardLeftDetails' : 'dri.confluencePages.discardDetails')],
     confirmLabel: text('dri.confluencePages.discard'),
   });
   if (!isConfirmed) return null;
   if (readPageState(dependencies, project, node) !== seenState) throw new UserFacingError('errors.confluence.changedMeanwhile');
   dependencies.confluenceMirror.writePage(project, pageId, dependencies.confluenceMirror.readSyncedPage(project, pageId) ?? '');
-  // The window syncs next, which copies them again.
+  // The window syncs next, which copies them again, or deletes the copy of a page that left.
   for (const { fileName } of listRedrawnImages(dependencies.confluenceMirror, project, node)) {
     dependencies.confluenceMirror.deleteImage(project, { pageId, fileName });
   }

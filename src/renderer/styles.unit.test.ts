@@ -23,6 +23,7 @@ const SURFACES = tokens('--bg', '--bg-sidebar', '--bg-elevated', '--bg-hover', '
 const SELECTED_ROWS = tokens('--bg', '--bg-sidebar', '--bg-elevated').map((surface) => over(token('--accent-soft'), surface));
 const PILL_SURFACES = [token('--bg'), token('--bg-elevated'), ...SELECTED_ROWS];
 const INFO_BANNERS = tokens('--bg', '--bg-elevated').map((surface) => over(tint('--link', 14), surface));
+const WARNING_BOXES = tokens('--bg', '--bg-elevated').map((surface) => over(tint('--warning', 10), surface));
 const TONES = ['--success', '--warning', '--danger', '--link', '--type-bug', '--type-dri', '--type-feature', '--type-free'];
 const TYPE_COLORS = ['--type-bug', '--type-dri', '--type-feature', '--type-free'];
 const TERMINAL_COLORS = ['red', 'green', 'yellow', 'blue', 'magenta', 'cyan'].flatMap((color) => [
@@ -50,15 +51,15 @@ const CONTRAST_RULES: Array<{ foregrounds: Color[]; backgrounds: Color[]; minimu
   })),
   {
     foregrounds: [mix(token('--danger'), 60, token('--text-strong'))],
-    backgrounds: tokens('--bg', '--bg-elevated').map((surface) => over(tint('--danger', 12), surface)),
+    backgrounds: [
+      ...WARNING_BOXES,
+      ...[...tokens('--bg', '--bg-elevated'), ...WARNING_BOXES].map((surface) => over(tint('--danger', 12), surface)),
+    ],
     minimum: TEXT_CONTRAST,
   },
   {
     foregrounds: tokens('--text'),
-    backgrounds: [
-      over(tint('--danger', 14), token('--bg')),
-      ...tokens('--bg', '--bg-elevated').map((surface) => over(tint('--warning', 10), surface)),
-    ],
+    backgrounds: [over(tint('--danger', 14), token('--bg')), ...WARNING_BOXES],
     minimum: TEXT_CONTRAST,
   },
   {
@@ -283,6 +284,12 @@ describe('the stylesheets of the window', () => {
     const durations = DECLARATIONS.filter(({ property }) => property === '--duration-turn').map(({ value }) => value);
 
     expect([...new Set(durations)]).toEqual([`${String(TURN_MS)}ms`, '0s']);
+  });
+
+  it('give a red button in the warning box the red that its contrast was checked with', () => {
+    expect(listRules(({ selector }) => selector === '.warning-card .button-danger-quiet')).toEqual([
+      '.warning-card .button-danger-quiet { color: color-mix(in srgb, var(--danger) 60%, var(--text-strong)) }',
+    ]);
   });
 
   it('mute a refresh button at rest, and draw it in full while it reads, although it is unavailable then', () => {

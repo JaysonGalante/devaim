@@ -1,8 +1,10 @@
-export type PageLocalState = 'synced' | 'changed' | 'conflict';
+// A page that left is no longer under the linked page. devaim keeps its copy until the user discards its local changes.
+export type PageLocalState = 'synced' | 'changed' | 'conflict' | 'left';
 
 export interface PageNode {
   id: string;
   title: string;
+  // Empty when devaim no longer knows it, which only happens to a page that left.
   url: string;
   version: number;
   baseVersion: number;
@@ -10,6 +12,8 @@ export interface PageNode {
   lossyElementCount: number;
   // The hash of each image as it was copied from Confluence, by the name of its file.
   imageHashes?: Record<string, string>;
+  // Whether the last sync did not find the page under the linked one, and kept its copy for its local changes.
+  hasLeft?: boolean;
   localState?: PageLocalState;
   children: PageNode[];
 }

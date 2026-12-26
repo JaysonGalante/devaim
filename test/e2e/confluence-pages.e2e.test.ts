@@ -463,28 +463,73 @@ describe('Confluence pages', () => {
     );
   });
 
-  it('keeps the text on screen when its page leaves Confluence while the user edits it, and says so', async () => {
+  it('keeps a page with local changes that left Confluence, until the user discards them', async () => {
+    const devaim = await launchWithPages();
+    await findPage(devaim, 'Rights').click();
+    writePage(devaim, 'Rights', '# Rights\n\nTeam leads and their deputies.\n');
+    await findPage(devaim, 'Rights', 'Changed').waitFor();
+    changeRemotePage(devaim, 'Spec: weekly reminders', { children: ['102'] });
+
+    await findButton(devaim, 'Sync now').click();
+    await findPage(devaim, 'Rights', 'Left').waitFor({ timeout: SHORT_TIMEOUT_MS });
+    const onceLeft = {
+      pages: await listPages(devaim),
+      canPush: await findButton(devaim, 'Push to Confluence').isEnabled(),
+      hasText: await findReader(devaim).getByText('Team leads and their deputies.').isVisible(),
+      isSaid: await findPanel(devaim).getByText('Copy the text that you want to keep, then discard your local changes.').isVisible(),
+    };
+    await answerNextConfirmation(devaim.app, true);
+    await findButton(devaim, 'Discard local changes').click();
+    await findPanel(devaim).getByText('Choose another one.').waitFor({ timeout: SHORT_TIMEOUT_MS });
+
+    assert.deepEqual(
+      {
+        onceLeft,
+        details: (await listShownConfirmations(devaim.app)).map(({ detail }) => detail),
+        pages: await listPages(devaim),
+        isCopyLeft: fs.existsSync(findPagePath(devaim, 'Rights')),
+        isTitleFocused: await waitForFocus(findPanel(devaim).getByRole('heading', { name: 'Confluence pages' })),
+      },
+      {
+        onceLeft: { pages: ['Spec: weekly reminders', 'Rate limit', 'Rights Left'], canPush: false, hasText: true, isSaid: true },
+        details: [
+          'The page is no longer under the linked Confluence page, so the next sync deletes its copy. Your changes and the agent changes are lost.',
+        ],
+        pages: ['Spec: weekly reminders', 'Rate limit'],
+        isCopyLeft: false,
+        isTitleFocused: true,
+      },
+    );
+  });
+
+  it('keeps the text on screen when its page leaves Confluence while the user edits it, then lists the page again', async () => {
     const devaim = await launchWithPages();
     await editPage(devaim, 'Rate limit');
     changeRemotePage(devaim, 'Spec: weekly reminders', { children: ['101'] });
     await typeAfter(devaim, LIMIT_TEXT, ' Five a week.');
 
-    for (const round of [1, 2]) {
-      await findButton(devaim, 'Sync now').click();
-      await findPanel(devaim).getByText('Synced just now').waitFor();
-      await wait(round * SETTLE_MS);
-    }
+    await findButton(devaim, 'Sync now').click();
+    const warning = findPanel(devaim).getByRole('status').filter({ hasText: 'the next sync lists it again' });
+    await warning.waitFor({ timeout: SHORT_TIMEOUT_MS });
+    const onceLeft = { pages: await listPages(devaim), hasText: (await findText(devaim).innerText()).includes('Five a week.') };
+    await wait(SETTLE_MS);
+    await findButton(devaim, 'Sync now').click();
+    await findPage(devaim, 'Rate limit', 'Left').waitFor({ timeout: SHORT_TIMEOUT_MS });
 
     assert.deepEqual(
       {
+        onceLeft,
         pages: await listPages(devaim),
         hasText: (await findText(devaim).innerText()).includes('Five a week.'),
-        reason: await findPanel(devaim).getByRole('alert').filter({ hasText: 'Copy your text' }).textContent({ timeout: SHORT_TIMEOUT_MS }),
+        isSaved: readPage(devaim, 'Rate limit').includes('Five a week.'),
+        isWarningShown: await warning.isVisible(),
       },
       {
-        pages: ['Spec: weekly reminders', 'Rights'],
+        onceLeft: { pages: ['Spec: weekly reminders', 'Rights'], hasText: true },
+        pages: ['Spec: weekly reminders', 'Rights', 'Rate limit Left'],
         hasText: true,
-        reason: 'This page is no longer under the linked Confluence page. Copy your text: the next sync deletes this page.',
+        isSaved: true,
+        isWarningShown: false,
       },
     );
   });
@@ -591,7 +636,7 @@ function findList(devaim: DevaimSession): Locator {
 }
 
 // The button of a page in the list, with the state that shows next to its title.
-function findPage(devaim: DevaimSession, title: PageTitle, state?: 'Changed' | 'Conflict'): Locator {
+function findPage(devaim: DevaimSession, title: PageTitle, state?: 'Changed' | 'Conflict' | 'Left'): Locator {
   return findList(devaim).getByRole('button', { name: state ? `${title} ${state}` : title });
 }
 

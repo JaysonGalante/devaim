@@ -37,6 +37,7 @@ export { default as BaseTextarea } from './forms/BaseTextarea.vue';
 export { default as BaseTextInput } from './forms/BaseTextInput.vue';
 export { default as BaseToolbar } from './layout/BaseToolbar.vue';
 export { default as BaseViewHeader } from './layout/BaseViewHeader.vue';
+export { default as BaseWarningCard } from './messages/BaseWarningCard.vue';
 export { default as BaseWarningText } from './messages/BaseWarningText.vue';
 export type { ButtonHandle, ButtonSize, ButtonVariant } from './actions/buttons.ts';
 export type { CheckboxOption, SelectHandle, SelectOption, SelectOptionGroup, SwitchHandle, TextInputHandle } from './forms/fields.ts';

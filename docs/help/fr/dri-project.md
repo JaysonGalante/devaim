@@ -25,6 +25,8 @@
 
 Si Confluence a une version plus récente d'une page, la page affiche **Conflit** et devaim refuse l'envoi. Cliquez sur **Annuler les modifications locales** pour récupérer la nouvelle version, puis appliquez à nouveau vos modifications.
 
+Si une page avec des modifications locales n'est plus sous la page Confluence liée, elle reste dans la liste et affiche **Retirée**. Cela arrive par exemple quand quelqu'un la supprime ou la déplace. devaim ne peut pas l'envoyer. Copiez le texte que vous voulez garder, puis cliquez sur **Annuler les modifications locales**. Une page sans modification locale sort toute seule de la liste.
+
 Pour ajouter une image, collez-la dans l'éditeur, ou cliquez sur le bouton d'image. Le prochain envoi la publie sur Confluence, avec sa légende :
 
 - La taille que vous donnez à une nouvelle image dans devaim n'est pas envoyée à Confluence, qui affiche l'image à sa propre taille.

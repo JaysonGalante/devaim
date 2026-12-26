@@ -106,6 +106,8 @@ The Confluence pages of a project are copies in `.devaim/confluence/`, which the
 - A push and a discard save the text of the editor and show the page first. devaim then asks the user to confirm.
 - A sync writes only the files that differ, one by one. On Linux, Node stops watching a folder that another one replaces, and devaim would no longer hear what the agent writes in the pages.
 - A sync reads the local changes after it downloaded everything, so it keeps what is written meanwhile.
+- A page with local changes that is no longer under the linked page stays at the end of the list, as `left`. It cannot be pushed. Once the user discards its changes, the next sync deletes its copy.
+- A sync looks for these pages among the files, not only in the tree. The editor can save a text after its page left the list.
 - The images of a page are in `.devaim/confluence/media/<page id>/`. The tree keeps the hash of each image that a sync copied. So a page is changed when its text or one of its images is.
 - A push sends the images that Confluence does not have as they are here, then the page. It refuses an image elsewhere on the computer. It never replaces an image that the user did not see.
 - A push keeps the markup of the images that Confluence has, such as their size. A sync keeps the images added since the last one, as the text that shows them may wait to be saved.
