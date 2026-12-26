@@ -1,7 +1,7 @@
 // Dialogs, menus and popovers, drawn by BaseDialog, BaseMenu and BasePopover, and by the screens not moved to Vue yet.
 // Loaded last among the patterns, before styles.scss.
 // A dialog opens in the top layer of the browser, over a backdrop. Its footer of buttons stays in view at the bottom
-// while its content scrolls.
+// while its content scrolls. It keeps its clicks over a header that drags the window.
 .dialog {
   width: min(560px, calc(100vw - 32px));
   max-height: calc(100vh - 48px);
@@ -10,6 +10,7 @@
   border-radius: var(--radius-xl);
   background: var(--bg-elevated);
   color: var(--text);
+  -webkit-app-region: no-drag;
 }
 
 .dialog-wide {
@@ -51,6 +52,12 @@
 .dialog-footer > .form-error {
   align-self: center;
   margin-right: auto;
+}
+
+// Nothing drags the window while a menu or a popover is open. A header that does would take the clicks on the part of
+// them that is over it, and a press on it would not close them.
+:root:has(.menu, .popover) :is(.sidebar-header, .workspace-header, .welcome) {
+  -webkit-app-region: no-drag;
 }
 
 // A menu of actions, floating over the window below the button that opens it, or above when it does not fit.
@@ -155,7 +162,6 @@
   border-radius: var(--radius-lg);
   background: var(--bg-elevated);
   box-shadow: var(--elevation-overlay);
-  -webkit-app-region: no-drag;
 }
 
 .popover-header {

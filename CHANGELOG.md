@@ -13,11 +13,15 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 - The agent of your project starts sooner when you open devaim. devaim keeps the list of models from the last time, and reads it again in the background.
 - The main buttons, the checkboxes, the radio buttons, the switches and the tabs take the green of the devaim logo. Links and the keyboard focus are sky blue.
 - A link inside a sentence is underlined. Only its color told it.
+- On Linux, the title bar and the **File**, **Edit**, **View**, **Window** menu bar are gone, which leaves more room for your project. Their shortcuts still work.
+- On Linux, the window buttons are at the top of the page, on the side that your desktop puts them. They follow the theme.
+- On Linux, the actions of a project go below its title in a narrow window. They left almost no room for the title.
 
 ### Fixed
 
 - **Implement this fix** no longer approves a command that the agent asks permission for. The permission stays for you to answer, and the agent then reads your choice.
 - When the agent does not take the fix that you chose, the dashboard says so.
+- On Linux, a press on **Alt** alone in a terminal does nothing. It took the next letter that you typed.
 - **Settings → Model providers** no longer lists the account of an MCP server, such as Datadog, as a model provider.
 - In **Settings → Model providers**, screen readers name the provider of each card and of each button. Many buttons shared a name, such as **Sign in**.
 - In **Model providers**, the reason of a failed change shows in the card of its provider. It showed above all the cards, often out of view.

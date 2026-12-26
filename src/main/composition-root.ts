@@ -124,7 +124,7 @@ export function createDependencies({
   return {
     system,
     settings,
-    windowTheme: createWindowTheme(window),
+    windowTheme: createWindowTheme(window, process.platform),
     notify,
     git,
     worktrees: git,

@@ -9,6 +9,7 @@
 - Draw a recurring pattern with its `Base*` component. Outside `shared/ui`, a Vue file never draws `<input>`, `<select>`, `<textarea>`, `<svg>`, `<fieldset>`, `<legend>` or `<dialog>`, a role that a component gives, such as `status`, `alert` or `menu`, or a class of the patterns: lint refuses them ([What lint refuses](#what-lint-refuses)).
 - Give every `<button>` its `type`.
 - Import `shared/ui` through its `index.ts`. Inside it, each component is in the folder of its group ([The explorer](#the-explorer)).
+- Keep the controls of a view in the `actions` slot of `BaseViewHeader`. The rest of a header drags the window, so a click there never reaches the page.
 - Color by meaning: green for what the user acts on or has chosen, sky blue for the links, the information and the focus ([Colors](#colors)).
 - Add a variant that a component lacks to the component, with its tests, rather than rebuilding the pattern ([Variants](#variants)).
 - Keep the live regions mounted while they have nothing to say, and pass `null` ([Live regions](#live-regions)).
@@ -80,7 +81,7 @@ The colors are the tokens of `themes.scss`, for the dark and the light theme. Pi
 | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
 | What the user acts on: a primary button, a checkbox, a radio button, a switch, a divider | `--accent`, the brand green, and `--accent-hover`             |
 | What the user has chosen: the tab, the row, the fix                                      | `--accent` for a line, `--accent-soft` for the tint of a row  |
-| The label of a primary button, and the knob of a switch that is on                       | `--on-accent`: dark in the dark theme, white in the light one |
+| The label of a primary button, and the knob of a switch that is on                       | `--on-accent`: a dark green, or white when the theme is light |
 | A link                                                                                   | `--link`, a sky blue, and `--link-hover`                      |
 | The keyboard focus                                                                       | `--focus-ring-color`, the color of the links                  |
 | Information: a banner, or a pill or a marker with the tone `accent`                      | A shape filled with `--link`, or with a tint of it            |

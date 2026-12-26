@@ -1,4 +1,5 @@
-// The scales of the window: type, space, radii, shadows, layers, focus rings, target sizes and durations.
+// The scales of the window: type, space, radii, shadows, layers, focus rings, target sizes and durations, and the space
+// of the window buttons.
 // Each map is written out as CSS custom properties, --<scale>-<step>, which the stylesheets use with var().
 // The colors are in themes.scss. styles.unit.test.ts refuses raw values for these anywhere else, apart from the
 // screen styles of styles.scss that have not moved onto the tokens yet.
@@ -104,6 +105,13 @@ $scales: (
   'icon-button': (
     'size': 28px,
   ),
+  // Window buttons. On Linux and Windows, the system draws them over the page, on the side the user chose. right is the
+  // width they take from the header of a view, and top the height that the sidebar leaves them when they are on the left.
+  // Both are 0 in full screen, on macOS and in a browser.
+  'window-buttons': (
+      'right': calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw)),
+      'top': min(env(titlebar-area-x, 0px), env(titlebar-area-height, 0px)),
+    ),
   // Motion. fast is for small state changes (switches, chevrons), normal for larger moves (panels, popovers).
   'duration': (
       'fast': 120ms,
