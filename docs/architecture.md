@@ -14,6 +14,8 @@
 - Never write words in code: a text is a key of the locales ([Wordings](#wordings-in-json-locales-behind-one-i18n-brick)).
 - Add folders to `skills/`; never rename or move one: older releases still sync some of them from GitHub ([Skills of devaim](skills.md)).
 - Make a new call to OpenCode through the helper server. Never start a server for one call ([The helper server of OpenCode](#the-helper-server-of-opencode)).
+- Give a message to the agent of a project with `sendToAgent()`. Never type it in its terminal ([The messages to the agent](#the-messages-to-the-agent)).
+- In a plugin of the agent, import only Node modules and types ([The plugins of the agent](#the-plugins-of-the-agent)).
 - Keep `@opencode/client` in `devDependencies`. electron-vite bundles the part that the main process uses, 86 KB. In `dependencies`, the app would also ship its packages: 46 MB, mostly `effect`.
 
 ## Example
@@ -155,6 +157,35 @@ devaim saves the last list of models in `model-catalog.json`, in its user data f
 - **Listed again at each start.** The saved list serves until then.
 - **Forgotten when it is wrong.** The file holds a hash of the config, the free models and the settings of Vertex AI: another config does not use it. `invalidateModelCatalog()` deletes it. Call it after each change that OpenCode makes for devaim, such as a sign-in or a sign-out. Another version of devaim does not use it either, as it has another OpenCode.
 - **No key.** The file holds the names and the efforts of the models, and the hash.
+
+## The messages to the agent
+
+Some buttons send a message to the agent of a project, such as **Implement this fix**. devaim never types it in the terminal of the agent. The Enter key would answer the permission that the agent may ask for, and the message would be lost.
+
+1. When an agent starts, devaim empties the inbox of its project, a folder of its user data. The agent gets the path in `DEVAIM_AGENT_INBOX`.
+2. `sendToAgent()` writes the message there, as a file (`src/main/agents/infrastructure/agent-inbox.ts`).
+3. A plugin of devaim takes it inside the agent, and queues it in the session with `ctx.session.prompt()` (`plugins/agent-message-plugin.ts`). OpenCode gives it to the model once the agent can read it.
+4. The plugin answers with another file. Without an answer in 10 seconds, devaim takes the message back, and says so.
+
+- **The session.** The message goes to the session that the user wrote in last. A session that the user has just opened in the terminal, and not written in yet, does not count. When the user deleted that session, the message goes to the one of the project.
+- **After a refusal.** When the user refuses a permission or dismisses a question, OpenCode stops the agent, even with a message waiting. The plugin then queues the same message again, and the agent goes on with it. When the agent starts again meanwhile, the message waits until the user writes.
+- **One copy for each folder.** OpenCode loads a copy of the plugin for each folder that it opens. The copies share what they know of the user on `globalThis`.
+- **One owner.** The first process that opens the inbox owns it. An OpenCode that the agent runs in its shell gets the same config and the same variables, and leaves the messages alone.
+- **Out of the worktree.** A repository cannot bring messages of its own.
+
+## The plugins of the agent
+
+devaim adds two plugins to the OpenCode of each agent. They are in `src/main/agents/infrastructure/plugins/`:
+
+| Plugin                    | What it does                                                          |
+| ------------------------- | --------------------------------------------------------------------- |
+| `agent-event-plugin.ts`   | It writes in `.devaim/` when the agent ends its turn, fails or moves  |
+| `agent-message-plugin.ts` | It takes the messages of devaim ([above](#the-messages-to-the-agent)) |
+
+- **Shipped as they are.** OpenCode reads TypeScript. `src/main/composition-root.ts` takes the source of each file with `?raw`, and `writeOpencodePlugin()` writes it in the user data of devaim. No step compiles it.
+- **Alone.** OpenCode runs a copy of the file, out of devaim. So a plugin imports only Node modules. It can import any type, as OpenCode drops the types. `plugins.unit.test.ts` checks it.
+- **Typed by OpenCode.** The events and the calls take their types from `@opencode/client`. When a new version of OpenCode renames an event, the typecheck fails.
+- **Tested in OpenCode.** `plugins-in-opencode.integration.test.ts` runs both in the bundled OpenCode.
 
 ## Wordings in JSON locales, behind one i18n brick
 

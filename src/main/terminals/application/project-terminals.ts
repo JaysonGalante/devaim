@@ -7,7 +7,7 @@ import {
   prepareAgentLaunch,
   prepareReviewLaunch,
 } from '#main/agents/application/agent-launch.ts';
-import type { ClaudeCodeGateway } from '#main/agents/application/ports.ts';
+import type { AgentInbox, ClaudeCodeGateway } from '#main/agents/application/ports.ts';
 import { buildOpencodeArgs } from '#main/agents/domain/opencode-command.ts';
 import { type NotificationDependencies, notifyUser } from '#main/notifications/application/notify-user.ts';
 import { buildSetupFailedNotificationDraft } from '#main/notifications/domain/notification.ts';
@@ -20,7 +20,6 @@ import { buildClaudeInstallCommand, buildInstallCommand } from '../domain/instal
 import { type GlobalTerminalKind, type TerminalTarget, parseTerminalKind } from '../domain/terminal-kinds.ts';
 import type { TerminalSessions } from './ports.ts';
 
-const SUBMIT_DELAY_MS = 150;
 const inFlightStarts = new WeakMap<TerminalSessions, Map<string, Promise<TerminalStartResult>>>();
 
 export type Notify = <Event extends keyof DevaimEvents>(event: Event, payload: DevaimEvents[Event]) => void;
@@ -28,6 +27,7 @@ export type Notify = <Event extends keyof DevaimEvents>(event: Event, payload: D
 interface TerminalDependencies extends AgentConfigDependencies, NotificationDependencies, SkillFinderDependencies {
   projects: ProjectRepository;
   terminals: TerminalSessions;
+  agentInbox: Pick<AgentInbox, 'open'>;
   notify: Notify;
   claude: AgentConfigDependencies['claude'] & Pick<ClaudeCodeGateway, 'findExecutable' | 'installerUrl'>;
 }
@@ -53,15 +53,18 @@ export async function startTerminal(dependencies: TerminalDependencies, request:
   }
 }
 
+// Never types the message in the terminal of the agent: the Enter key would answer a permission that the agent asks for.
 export async function sendToAgent(
-  { terminals }: { terminals: Pick<TerminalSessions, 'write'> },
+  {
+    projects,
+    terminals,
+    agentInbox,
+  }: { projects: Pick<ProjectRepository, 'fetch'>; terminals: Pick<TerminalSessions, 'isRunning'>; agentInbox: Pick<AgentInbox, 'send'> },
   projectId: string,
   message: string,
 ): Promise<void> {
-  const sessionId = buildSessionId(projectId, 'agent');
-  if (!terminals.write(sessionId, message)) throw new UserFacingError('errors.terminals.agentNotRunning');
-  await new Promise((resolve) => setTimeout(resolve, SUBMIT_DELAY_MS));
-  terminals.write(sessionId, '\r');
+  if (!terminals.isRunning(buildSessionId(projectId, 'agent'))) throw new UserFacingError('errors.terminals.agentNotRunning');
+  await agentInbox.send(projectId, { sessionId: projects.fetch(projectId).agentSessionId, text: message });
 }
 
 export async function stopProjectTerminals(

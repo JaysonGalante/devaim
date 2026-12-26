@@ -9,6 +9,7 @@ import { buildReview, buildReviewPrompt } from '../domain/reviews.ts';
 import { buildSessionModel } from '../domain/session-model.ts';
 import { type AgentConfigDependencies, buildProjectConfigContent } from './agent-config.ts';
 import { fetchModelCatalogForCheck, findTurnedOffSwitchNow } from './model-catalog.ts';
+import type { AgentInbox } from './ports.ts';
 import { alignResumedSessionModel } from './resumed-session.ts';
 
 export interface TerminalLaunch {
@@ -30,22 +31,32 @@ export async function buildReviewLaunch(
   reviewId: string,
 ): Promise<TerminalLaunch> {
   const prompt = resolveReviewPrompt(dependencies, project, reviewId);
-  return buildOpencodeLaunch(dependencies, project, { hasAgentEvents: false, sessionArgs: ['--prompt', prompt] });
+  return buildOpencodeLaunch(dependencies, project, { hasAgentPlugins: false, sessionArgs: ['--prompt', prompt] });
 }
 
 export async function prepareAgentLaunch(
+  dependencies: AgentConfigDependencies & { agentInbox: Pick<AgentInbox, 'open'> },
+  project: Project,
+  models: ModelInfo[] | null,
+): Promise<PreparedOpencodeLaunch> {
+  const prepared = await prepareSessionLaunch(dependencies, project, models);
+  const env = { ...prepared.launch.env, ...dependencies.agentInbox.open(project.id) };
+  return { ...prepared, launch: { ...prepared.launch, env } };
+}
+
+async function prepareSessionLaunch(
   dependencies: AgentConfigDependencies,
   project: Project,
   models: ModelInfo[] | null,
 ): Promise<PreparedOpencodeLaunch> {
   if (project.agentSessionId) {
     const [launch] = await Promise.all([
-      buildOpencodeLaunch(dependencies, project, { hasAgentEvents: true, sessionArgs: ['--session', project.agentSessionId] }),
+      buildOpencodeLaunch(dependencies, project, { hasAgentPlugins: true, sessionArgs: ['--session', project.agentSessionId] }),
       alignResumedSessionModel(dependencies, project, models),
     ]);
     return { launch, createdSessionId: null, createdAgentSessionId: null };
   }
-  const configContent = await buildProjectConfigContent(dependencies, project, { hasAgentEvents: true });
+  const configContent = await buildProjectConfigContent(dependencies, project, { hasAgentPlugins: true });
   const createdSessionId = await dependencies.opencode.createSession(project.worktreePath, buildSessionModel(project, models ?? []));
   return {
     launch: buildOpencodeLaunchWithConfig(dependencies, project, configContent, [
@@ -66,7 +77,7 @@ export async function prepareReviewLaunch(
   models: ModelInfo[] | null,
 ): Promise<PreparedOpencodeLaunch> {
   const prompt = resolveReviewPrompt(dependencies, project, reviewId);
-  const configContent = await buildProjectConfigContent(dependencies, project, { hasAgentEvents: false });
+  const configContent = await buildProjectConfigContent(dependencies, project, { hasAgentPlugins: false });
   const createdSessionId = await dependencies.opencode.createSession(project.worktreePath, buildSessionModel(project, models ?? []));
   return {
     launch: buildOpencodeLaunchWithConfig(dependencies, project, configContent, ['--session', createdSessionId, '--prompt', prompt]),
@@ -121,9 +132,9 @@ function resolveReviewPrompt(dependencies: AgentConfigDependencies & SkillFinder
 async function buildOpencodeLaunch(
   dependencies: AgentConfigDependencies,
   project: Project,
-  { hasAgentEvents, sessionArgs }: { hasAgentEvents: boolean; sessionArgs: string[] },
+  { hasAgentPlugins, sessionArgs }: { hasAgentPlugins: boolean; sessionArgs: string[] },
 ): Promise<TerminalLaunch> {
-  const configContent = await buildProjectConfigContent(dependencies, project, { hasAgentEvents });
+  const configContent = await buildProjectConfigContent(dependencies, project, { hasAgentPlugins });
   return buildOpencodeLaunchWithConfig(dependencies, project, configContent, sessionArgs);
 }
 

@@ -8,6 +8,7 @@ import type {
   PullProgress,
   PullResult,
 } from '#shared/contract';
+import type { AgentMessage } from '../domain/agent-message.ts';
 import type { ClaudeMcpServer } from '../domain/connectors.ts';
 import type { SessionModel } from '../domain/session-model.ts';
 import type { ProviderAccount } from '../domain/model-providers.ts';
@@ -102,6 +103,14 @@ export interface LocalModelGateway {
   cancelPull(name: string): void;
   deleteModel(name: string): Promise<void>;
   listPullingModels(): string[];
+}
+
+// Where the agent of a project takes the messages of devaim.
+export interface AgentInbox {
+  // Empties the inbox of a project for an agent about to start, and gives the variables that the agent needs to find it.
+  open(projectId: string): Record<string, string>;
+  // Resolves once the message is in the session of the agent, even when the agent is busy or waits for the user.
+  send(projectId: string, message: AgentMessage): Promise<void>;
 }
 
 export interface AgentInstructionsFile {

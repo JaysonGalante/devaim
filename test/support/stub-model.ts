@@ -1,0 +1,80 @@
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { after } from 'node:test';
+
+interface ChatRequest {
+  messages?: Array<{ role: string; content: string | Array<{ text?: string }> }>;
+}
+
+// What the model asks a tool of OpenCode to do, once the text of the user is this one.
+export interface ToolCall {
+  text: string;
+  tool: string;
+  input: object;
+}
+
+export interface StubModel {
+  // What the config of OpenCode needs to use the model, as `stub/model`.
+  config: { model: string; providers: Record<string, unknown> };
+  // OpenCode must get these variables too. When it starts slowly, it else picks a free model of its own, online.
+  environment: Record<string, string>;
+  // The last text of the user in each request, in order.
+  userTexts: string[];
+}
+
+// A model on this computer that OpenCode talks to, so that a test sends nothing anywhere. It answers "Done." to each
+// message, but for those of toolCalls.
+export async function startStubModel({ toolCalls }: { toolCalls: ToolCall[] }): Promise<StubModel> {
+  const userTexts: string[] = [];
+  const server = http.createServer((request, response) => {
+    let body = '';
+    request.on('data', (chunk: Buffer) => (body += chunk.toString()));
+    request.on('end', () => {
+      const { messages = [] } = JSON.parse(body || '{}') as ChatRequest;
+      const last = messages.at(-1);
+      const text = last?.role === 'user' ? readText(last.content) : null;
+      if (text !== null) userTexts.push(text);
+      const call = toolCalls.find((one) => one.text === text);
+      response.writeHead(200, { 'content-type': 'text/event-stream' });
+      response.end(
+        call
+          ? buildAnswer(
+              {
+                tool_calls: [
+                  { index: 0, id: 'call_1', type: 'function', function: { name: call.tool, arguments: JSON.stringify(call.input) } },
+                ],
+              },
+              'tool_calls',
+            )
+          : buildAnswer({ content: 'Done.' }, 'stop'),
+      );
+    });
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  after(() => {
+    server.closeAllConnections();
+    server.close();
+  });
+  const baseURL = `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`;
+  const provider = {
+    name: 'Stub',
+    package: 'aisdk:@ai-sdk/openai-compatible',
+    settings: { baseURL, apiKey: 'none' },
+    models: { model: { name: 'Stub model' } },
+  };
+  return { config: { model: 'stub/model', providers: { stub: provider } }, environment: { OPENCODE_DISABLE_FREE_MODELS: '1' }, userTexts };
+}
+
+function readText(content: string | Array<{ text?: string }>): string {
+  return typeof content === 'string' ? content : content.map((part) => part.text ?? '').join('');
+}
+
+function buildAnswer(delta: object, finishReason: string): string {
+  const chunk = (choice: object) =>
+    `data: ${JSON.stringify({ id: 'stub', object: 'chat.completion.chunk', created: 0, model: 'model', choices: [{ index: 0, ...choice }] })}\n\n`;
+  return [
+    chunk({ delta: { role: 'assistant', ...delta }, finish_reason: null }),
+    chunk({ delta: {}, finish_reason: finishReason }),
+    'data: [DONE]\n\n',
+  ].join('');
+}

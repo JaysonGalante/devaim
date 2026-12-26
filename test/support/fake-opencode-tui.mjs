@@ -30,9 +30,29 @@ if (prompt !== null && isBlockedByPolicies(effectiveModel, config.policies)) {
   process.stdout.write('Reading .devaim/brief.md and the issue…\nLooking at the code paths that send the invitations…\n');
 }
 
+await loadPlugins();
+
 readline.createInterface({ input: process.stdin }).on('line', (line) => {
   process.stdout.write(`\x1b[36m>\x1b[0m ${line}\n`);
 });
+
+// Runs the plugins of devaim, as OpenCode does. A message that they queue shows as one that the user typed.
+async function loadPlugins() {
+  for (const url of config.plugins ?? []) {
+    const { default: plugin } = await import(new URL('index.ts', `${url}/`).href);
+    plugin.setup({
+      location: { directory: process.cwd() },
+      event: { subscribe: () => new ReadableStream() },
+      session: {
+        get: async ({ sessionID }) => ({ id: sessionID }),
+        prompt: async ({ text }) => {
+          process.stdout.write(`\x1b[36m>\x1b[0m ${text.replaceAll('\n', '\r\n')}\n`);
+          return { id: 'msg_devaim' };
+        },
+      },
+    });
+  }
+}
 
 function resolveEffectiveModel() {
   const session = sessionId ? findSession(sessionId) : null;

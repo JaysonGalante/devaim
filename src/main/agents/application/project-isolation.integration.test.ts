@@ -8,7 +8,6 @@ import { generateProject } from '#test-support/generators/project.ts';
 import { itParam } from '#test-support/it-param.ts';
 import { OPENCODE_PROGRAMS, type OpencodeHome, createOpencodeHome, writeMcpConfig } from '#test-support/opencode-home.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
-import type { AgentConfigDependencies } from './agent-config.ts';
 import { prepareAgentLaunch } from './agent-launch.ts';
 
 const MODELS = [
@@ -78,8 +77,9 @@ async function launchTogether({ opencode, startAgentServer }: OpencodeHome, proj
     agentInstructions: { write: () => null },
     memoryFiles: { indexPath: () => path.join(directory, 'MEMORY.md') },
     system: createTestSystem({ isCommandInstalled: () => false }),
-    agentEventPluginUrl: 'file:///plugins/devaim-agent-events',
-  } as unknown as AgentConfigDependencies;
+    agentPluginUrls: ['file:///plugins/devaim-agent-events'],
+    agentInbox: { open: () => ({}) },
+  } as unknown as Parameters<typeof prepareAgentLaunch>[0];
   const launches = await Promise.all(projects.map((project) => prepareAgentLaunch(dependencies, project, MODELS)));
   const agent = await startAgentServer();
   return Promise.all(

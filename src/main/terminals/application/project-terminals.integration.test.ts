@@ -25,7 +25,7 @@ import { itParam } from '#test-support/it-param.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
 import { createTestOpencode } from '#test-support/test-opencode.ts';
 import { createPtySessions } from '../infrastructure/pty-sessions.ts';
-import { startTerminal, stopProjectTerminals } from './project-terminals.ts';
+import { sendToAgent, startTerminal, stopProjectTerminals } from './project-terminals.ts';
 
 type TerminalDependencies = Parameters<typeof startTerminal>[0];
 type PtySessions = ReturnType<typeof createPtySessions>;
@@ -358,6 +358,30 @@ describe('startTerminal', () => {
   });
 
   itParam(
+    'gives ${value.label}',
+    [
+      { label: 'the agent the inbox of its project, and the plugins of devaim', kind: 'agent', hasInbox: true },
+      { label: 'a review neither an inbox nor a plugin', kind: 'review:fresh-review', hasInbox: false },
+    ],
+    async ({ kind, hasInbox }) => {
+      const { dependencies, launches } = setUpTerminals({ bundledSkillNames: ['fresh-review'] });
+      const project = generateProject({ agentSessionId: 'ses_main' });
+      dependencies.projects.insert(project);
+
+      await startTerminal(dependencies, { projectId: project.id, kind, cols: 80, rows: 24 });
+
+      const env = launches[0]?.env;
+      const { plugins } = JSON.parse(env?.OPENCODE_CONFIG_CONTENT ?? '{}') as { plugins?: string[] };
+      assert.deepEqual(
+        { inbox: env?.DEVAIM_AGENT_INBOX, plugins },
+        hasInbox
+          ? { inbox: `/inboxes/${project.id}`, plugins: ['file:///plugins/devaim-agent-events'] }
+          : { inbox: undefined, plugins: undefined },
+      );
+    },
+  );
+
+  itParam(
     'refuses to start ${value.label} on a model turned off, and leaves its session alone',
     [
       { label: 'the agent', kind: 'agent' },
@@ -627,6 +651,52 @@ describe('stopProjectTerminals', () => {
   });
 });
 
+describe('sendToAgent', () => {
+  itParam(
+    'gives the message to the agent, and types nothing in its terminal, when ${value.label}',
+    [
+      { label: 'the project has a session', agentSessionId: 'ses_main' },
+      { label: 'the user deleted the session of the project', agentSessionId: null },
+    ],
+    async ({ agentSessionId }) => {
+      const { dependencies, project, sent, written } = setUpAgent({ runningKinds: ['agent'], agentSessionId });
+
+      await sendToAgent(dependencies, project.id, 'Fix the count.');
+
+      assert.deepEqual(
+        { sent, written },
+        { sent: [{ projectId: project.id, message: { sessionId: agentSessionId, text: 'Fix the count.' } }], written: [] },
+      );
+    },
+  );
+
+  it('asks to start the agent when only the shell of the project runs', async () => {
+    const { dependencies, project, sent } = setUpAgent({ runningKinds: ['shell'] });
+
+    await assert.rejects(sendToAgent(dependencies, project.id, 'Fix the count.'), new UserFacingError('errors.terminals.agentNotRunning'));
+
+    assert.deepEqual(sent, []);
+  });
+});
+
+function setUpAgent({ runningKinds, agentSessionId = 'ses_main' }: { runningKinds: string[]; agentSessionId?: string | null }) {
+  const project = generateProject({ agentSessionId });
+  const projects = createTestCollection<Project>(createTemporaryDirectory(), 'project');
+  projects.insert(project);
+  const running = runningKinds.map((kind) => buildSessionId(project.id, kind));
+  const sent: unknown[] = [];
+  const written: string[] = [];
+  const dependencies = {
+    projects,
+    terminals: {
+      isRunning: (sessionId: string) => running.includes(sessionId),
+      write: (_sessionId: string, data: string) => written.push(data) > 0,
+    },
+    agentInbox: { send: async (projectId: string, message: unknown) => void sent.push({ projectId, message }) },
+  };
+  return { dependencies, project, sent, written };
+}
+
 function setUpSetupTerminal(setupCommand: string) {
   const directory = createTemporaryDirectory();
   const terminals = createPtySessions();
@@ -727,7 +797,8 @@ function setUpTerminals({ bundledSkillNames }: { bundledSkillNames?: string[] } 
     savedModelCatalog: createTestModelCatalogStore(),
     agentInstructions: { write: () => null },
     memoryFiles: { indexPath: () => path.join(directory, 'memories', 'MEMORY.md') },
-    agentEventPluginUrl: 'file:///plugins/devaim-agent-events',
+    agentPluginUrls: ['file:///plugins/devaim-agent-events'],
+    agentInbox: { open: (projectId: string) => ({ DEVAIM_AGENT_INBOX: `/inboxes/${projectId}` }) },
     terminals: {
       isRunning: (sessionId: string) => runningSessions.has(sessionId),
       attach: () => ({ launchId: 1, replay: '' }),
