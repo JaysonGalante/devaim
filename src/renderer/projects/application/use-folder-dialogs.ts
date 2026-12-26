@@ -1,21 +1,12 @@
 import { useQuery, useQueryClient } from '@tanstack/vue-query';
-import { type Ref, computed, inject, shallowRef } from 'vue';
+import { type Ref, computed, inject } from 'vue';
 import type { ProjectFolder } from '#shared/contract';
 import { type FolderOption, type TreeItem, findParentId, listFolderOptions } from '../domain/project-tree.ts';
 import { useRevealFolder } from './collapsed-folders.ts';
 import { PROJECT_GATEWAY } from './ports.ts';
 import { createFolder, foldersQuery, projectsQuery, updateFolder } from './queries.ts';
+import { type DialogSave, useDialogSave } from './use-dialog-save.ts';
 import { useMoveItem } from './use-tree-changes.ts';
-
-export interface DialogSave<Value> {
-  readonly isSaving: Readonly<Ref<boolean>>;
-  // Why the last save failed, until the next one starts. failures counts them, so that a screen reader says each one, even
-  // in the same words.
-  readonly error: Readonly<Ref<unknown>>;
-  readonly failures: Readonly<Ref<number>>;
-  // Ignored while another save runs.
-  readonly save: (value: Value) => Promise<void>;
-}
 
 // What the dialog of the name of a folder does: it creates a folder in another one, null being outside every folder, or it
 // renames one.
@@ -57,30 +48,5 @@ export function useFolderChoice(item: TreeItem, { onSaved }: { onSaved: () => vo
     // A project whose folder is gone shows outside every folder.
     currentFolderId: options.value.find(({ value }) => value === parentId)?.value ?? '',
     ...useDialogSave((folderId) => moveItem(item, folderId || null), onSaved),
-  };
-}
-
-function useDialogSave<Value>(change: (value: Value) => Promise<void>, onSaved: () => void): DialogSave<Value> {
-  const isSaving = shallowRef(false);
-  const error = shallowRef<unknown>(null);
-  const failures = shallowRef(0);
-  return {
-    isSaving,
-    error,
-    failures,
-    save: async (value) => {
-      if (isSaving.value) return;
-      isSaving.value = true;
-      error.value = null;
-      try {
-        await change(value);
-        onSaved();
-      } catch (failure) {
-        error.value = failure;
-        failures.value += 1;
-      } finally {
-        isSaving.value = false;
-      }
-    },
   };
 }
