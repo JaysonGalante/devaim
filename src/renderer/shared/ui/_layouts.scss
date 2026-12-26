@@ -1,12 +1,13 @@
 // Layouts, drawn by BaseViewHeader, BaseSplitPanes, BaseTabs, BaseToolbar, BaseCard and BaseSectionedLayout, and by
 // the screens not moved to Vue yet. Loaded last among the patterns, before styles.scss.
-// The header of a view: its title and description, and its actions. The window is dragged by it, not by its controls.
+// The header of a view: its title and description, and its actions, beside the window buttons. The window is dragged by
+// it, not by its controls.
 .workspace-header {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
   gap: var(--space-4);
-  padding: var(--space-3) var(--space-4);
+  padding: var(--space-3) calc(var(--space-4) + var(--window-buttons-right)) var(--space-3) var(--space-4);
   border-bottom: 1px solid var(--border);
   -webkit-app-region: drag;
 }

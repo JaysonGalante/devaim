@@ -24,7 +24,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 14px 14px 10px;
+  padding: calc(14px + var(--window-buttons-top)) 14px 10px;
   -webkit-app-region: drag;
 }
 
@@ -34,6 +34,15 @@
 
 :root[data-platform='darwin'] .workspace-header {
   padding-top: 34px;
+}
+
+// The window buttons take a part of the row: in a narrow window, the actions go below the title.
+:root:not([data-platform='darwin']) .workspace-header {
+  flex-wrap: wrap;
+}
+
+:root:not([data-platform='darwin']) .workspace-heading {
+  flex: 1 1 380px;
 }
 
 .sidebar-actions {

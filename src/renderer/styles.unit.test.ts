@@ -237,6 +237,26 @@ describe('the stylesheets of the window', () => {
     ]);
   });
 
+  it('leave room for the window buttons, beside the header of a view and above the sidebar', () => {
+    const rules = listRules(({ property, value }) => property.startsWith('--window-buttons') || value.includes('var(--window-buttons'));
+
+    expect(rules).toEqual([
+      '.sidebar-header { padding: calc(14px + var(--window-buttons-top)) 14px 10px }',
+      '.workspace-header { padding: var(--space-3) calc(var(--space-4) + var(--window-buttons-right)) var(--space-3) var(--space-4) }',
+      ':root { --window-buttons-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw)) }',
+      ':root { --window-buttons-top: min(env(titlebar-area-x, 0px), env(titlebar-area-height, 0px)) }',
+    ]);
+  });
+
+  it('keep the space of the traffic lights for macOS, and the headers of two rows for the other systems', () => {
+    expect(listRules(({ selector }) => selector.includes('data-platform'))).toEqual([
+      ':root:not([data-platform=darwin]) .workspace-header { flex-wrap: wrap }',
+      ':root:not([data-platform=darwin]) .workspace-heading { flex: 1 1 380px }',
+      ':root[data-platform=darwin] .sidebar-header { padding-top: 44px }',
+      ':root[data-platform=darwin] .workspace-header { padding-top: 34px }',
+    ]);
+  });
+
   it('use only the custom properties that a stylesheet or the window code sets', () => {
     const known = new Set([...DECLARATIONS.map(({ property }) => property), ...listInlineCustomProperties()]);
 
