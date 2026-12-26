@@ -1,4 +1,4 @@
-import type { Issue, IssueRelations, RelatedIssue } from '#shared/contract';
+import type { Issue, IssuePreview, IssueRelations, RelatedIssue } from '#shared/contract';
 import { generateNumber } from './sequence.ts';
 
 export function generateRelatedIssue(overrides: Partial<RelatedIssue> = {}): RelatedIssue {
@@ -44,6 +44,19 @@ export function generateTitleOnlyIssue(overrides: Partial<Issue> = {}): Issue {
     labels: [],
     body: '',
     comments: [],
+    ...overrides,
+  };
+}
+
+// What devaim reads of an issue before it creates a project: the suggested branches name the issue and the type.
+export function generateIssuePreview(overrides: Partial<IssuePreview> = {}): IssuePreview {
+  const issue = overrides.issue ?? generateIssue();
+  const name = `dev-${issue.number ?? 'title'}`;
+  return {
+    issue,
+    branchSuggestions: { bug: `${name}-bug`, dri: `${name}-dri`, feature: `${name}-feature`, free: `${name}-free` },
+    matchedRepositoryId: null,
+    unmatchedGithubRepo: null,
     ...overrides,
   };
 }

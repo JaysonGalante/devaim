@@ -227,11 +227,11 @@ async function inspectNewProjectDialog(devaim: DevaimSession, inspect: () => Pro
   await startNewProject(devaim);
   await devaim.page
     .locator('dialog.dialog')
-    .getByRole('button', { name: new RegExp(`^${BUG_ISSUE_TITLE}`) })
+    .getByRole('option', { name: new RegExp(`^${BUG_ISSUE_TITLE}`) })
     .first()
     .waitFor();
   await inspect();
-  await devaim.page.locator('dialog.dialog').getByRole('button', { name: 'Cancel' }).click();
+  await devaim.page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
   await devaim.page.locator('dialog').waitFor({ state: 'detached' });
 }
 

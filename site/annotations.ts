@@ -124,48 +124,85 @@ export const ANNOTATIONS: Record<string, Marker[]> = {
   ],
   'new-project': [
     {
-      x: 1.6,
-      y: 8.1,
+      x: 96.7,
+      y: 11.4,
       note: {
-        en: '**Start from**: **An issue or a card**, or **A title only**, which only a free project can do.',
-        fr: '**Partir de** : **Un ticket ou une carte**, ou **Un titre seulement**, que seul un projet libre permet.',
+        en: 'The link of a GitHub issue or a Trello card, a number such as #12345, or a title.',
+        fr: 'Le lien d’un ticket GitHub ou d’une carte Trello, un numéro comme #12345, ou un titre.',
       },
     },
     {
-      x: 1.6,
-      y: 14.2,
+      x: 3.3,
+      y: 26,
       note: {
         en: 'The issues and the cards assigned to you. Click one to pick it.',
         fr: 'Les tickets et les cartes qui vous sont assignés. Cliquez sur l’un d’eux pour le choisir.',
       },
     },
     {
-      x: 1.6,
-      y: 38.3,
+      x: 96.7,
+      y: 23.9,
       note: {
-        en: 'Or paste a GitHub URL, #12345 or the URL of a Trello card, then click **Fetch**.',
-        fr: 'Ou collez une URL GitHub, #12345 ou l’URL d’une carte Trello, puis cliquez sur **Charger**.',
+        en: 'The kind of project that the labels suggest.',
+        fr: 'Le type de projet que les labels suggèrent.',
       },
     },
     {
       x: 3.3,
-      y: 45.7,
+      y: 70.3,
       note: {
-        en: 'A preview of the issue: its title, its labels and the start of its description.',
-        fr: 'Un aperçu du ticket : son titre, ses labels et le début de sa description.',
+        en: 'A project without an issue: a free project, which starts from the title that you type.',
+        fr: 'Un projet sans ticket : un projet libre, qui part du titre que vous saisissez.',
       },
     },
     {
-      x: 1.6,
-      y: 64.1,
+      x: 36.5,
+      y: 95.6,
+      at: { fr: { x: 42.7, y: 95.6 } },
       note: {
-        en: 'The kind of project. It decides the panels of the project.',
-        fr: 'Le type de projet. Il décide des panneaux du projet.',
+        en: 'Creates the project at once, with the kind that devaim suggests.',
+        fr: 'Crée le projet tout de suite, avec le type que devaim suggère.',
+      },
+    },
+  ],
+  'new-project-type': [
+    {
+      x: 76,
+      y: 4.5,
+      note: {
+        en: 'The issue that you picked, with its labels. The arrow on the left goes back.',
+        fr: 'Le ticket que vous avez choisi, avec ses labels. La flèche à gauche revient en arrière.',
       },
     },
     {
-      x: 98.5,
-      y: 95.8,
+      x: 3.3,
+      y: 15.3,
+      note: {
+        en: 'The kind of project. It decides the panels of the project. The keys 1 to 4 choose it too.',
+        fr: 'Le type de projet. Il décide des panneaux du projet. Les touches 1 à 4 le choisissent aussi.',
+      },
+    },
+    {
+      x: 36,
+      y: 55.5,
+      at: { fr: { x: 38.5, y: 58.2 } },
+      note: {
+        en: 'Why devaim suggests this kind: the type of the issue, or one of its labels.',
+        fr: 'Pourquoi devaim suggère ce type : le type du ticket, ou l’un de ses labels.',
+      },
+    },
+    {
+      x: 96.7,
+      y: 59.1,
+      at: { fr: { x: 96.7, y: 61.8 } },
+      note: {
+        en: 'Where the project runs: its repository, its branch and its agent. Click one to change it.',
+        fr: 'Où le projet tourne : son dépôt, sa branche et son agent. Cliquez sur l’un d’eux pour le changer.',
+      },
+    },
+    {
+      x: 96.7,
+      y: 93.3,
       note: {
         en: 'devaim creates the worktree from the base branch, runs the setup command, then starts the agent.',
         fr: 'devaim crée le worktree depuis la branche de base, lance la commande d’installation, puis démarre l’agent.',

@@ -4,7 +4,7 @@ import type { Locator } from 'playwright';
 import type { MessageKey } from '#shared/i18n/text.ts';
 import { type DevaimSession, launchDevaim } from './support/launch-devaim.ts';
 import { countMainProcessCalls } from './support/main-process-calls.ts';
-import { startNewProject } from './support/project-steps.ts';
+import { nameWork, startNewProject } from './support/project-steps.ts';
 import { openSettingsSection, showSettingsSection } from './support/settings-steps.ts';
 import { waitForFocus, waitUntil } from './support/wait-until.ts';
 
@@ -141,10 +141,11 @@ async function openView(devaim: DevaimSession, label: MessageKey): Promise<void>
 // Asks for a project from an issue of a repository that Settings does not hold, then follows the link that adds it.
 async function openRepositoriesFromNewProject(devaim: DevaimSession): Promise<void> {
   await startNewProject(devaim);
-  const dialog = devaim.page.getByRole('dialog');
-  await dialog.getByLabel('GitHub issue or Trello card', { exact: true }).fill('https://github.com/acme/elsewhere/issues/101');
-  await dialog.getByRole('button', { name: 'Fetch', exact: true }).click();
-  await dialog.getByRole('button', { name: devaim.t('projects.newProject.openRepositoriesSettings'), exact: true }).click();
+  await nameWork(devaim, 'https://github.com/acme/elsewhere/issues/101');
+  await devaim.page
+    .getByRole('dialog')
+    .getByRole('button', { name: devaim.t('projects.newProject.openRepositoriesSettings'), exact: true })
+    .click();
   await findHeading(devaim, 'Repositories').waitFor();
 }
 

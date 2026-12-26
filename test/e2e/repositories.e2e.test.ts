@@ -6,7 +6,7 @@ import { after, describe, it } from 'node:test';
 import type { Locator } from 'playwright';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
 import { launchDevaim } from './support/launch-devaim.ts';
-import { startNewProject } from './support/project-steps.ts';
+import { chooseProjectType, confirmNewProject, nameWork, startNewProject } from './support/project-steps.ts';
 import { openSettingsSection, showSettingsSection } from './support/settings-steps.ts';
 import { waitForFocus } from './support/wait-until.ts';
 
@@ -47,14 +47,12 @@ describe('repositories', () => {
 
     // Create a project in the second repository, then verify removing it is refused
     await startNewProject(devaim);
+    await nameWork(devaim, 'https://github.com/acme/devaim/issues/101');
+    await chooseProjectType(devaim, { workTitle: 'CSV import ignores the row limit', typeLabel: 'domain.projectTypes.feature.label' });
     const dialog = devaim.page.getByRole('dialog');
-    await dialog.getByLabel('GitHub issue or Trello card', { exact: true }).fill('https://github.com/acme/devaim/issues/101');
-    await dialog.getByRole('button', { name: 'Fetch', exact: true }).click();
-    await dialog.getByRole('heading', { name: 'CSV import ignores the row limit' }).waitFor();
-    await dialog.getByRole('radio', { name: /Feature implementation/ }).check();
-    const suggestedBranch = await dialog.getByLabel('Branch', { exact: true }).inputValue();
-    assert.match(suggestedBranch, /^main-101-/);
-    await dialog.getByRole('button', { name: 'Create project', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Repository: devaim', exact: true }).waitFor();
+    await dialog.getByRole('button', { name: /^Branch: main-101-/ }).waitFor();
+    await confirmNewProject(devaim);
     await devaim.page.getByRole('region', { name: 'CSV import ignores the row limit' }).waitFor();
     const project = devaim.fetchProject(101);
     assert.equal(project.worktreePath.startsWith(secondRepo.worktreeDir), true);
@@ -309,10 +307,11 @@ describe('repositories', () => {
 
     await startNewProject(devaim);
     const dialog = devaim.page.getByRole('dialog');
-    await dialog.getByLabel('GitHub issue or Trello card', { exact: true }).fill('https://github.com/other/unknown/issues/101');
-    await dialog.getByRole('button', { name: 'Fetch', exact: true }).click();
-    await dialog.getByText(/This issue comes from other\/unknown/).waitFor();
-    await dialog.getByRole('radio', { name: /Bug investigation/ }).check();
+    await nameWork(devaim, 'https://github.com/other/unknown/issues/101');
+    await dialog
+      .getByText(/This issue comes from other\/unknown/)
+      .filter({ visible: true })
+      .waitFor();
     assert.equal(await dialog.getByRole('button', { name: 'Create project', exact: true }).isDisabled(), false);
 
     await dialog.getByRole('button', { name: 'Add it in Settings', exact: true }).click();

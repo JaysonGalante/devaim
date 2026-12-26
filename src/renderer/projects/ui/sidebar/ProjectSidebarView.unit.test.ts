@@ -59,7 +59,6 @@ async function drawSidebar({
   const asked = { openProject: vi.fn(), createProject: vi.fn(), projectsDeleted: vi.fn() };
   const props = {
     selectedProjectId,
-    revealed: null,
     onOpenProject: asked.openProject,
     onCreateProject: asked.createProject,
     onProjectsDeleted: asked.projectsDeleted,
@@ -270,17 +269,6 @@ describe('the folds of the sidebar', () => {
     });
     expect({ collapseIcon, expandIcon }).toEqual({ collapseIcon: ICONS['collapse-all'][0].line, expandIcon: ICONS['expand-all'][0].line });
     expect(localStorage.getItem('collapsedFolders')).toBe('[]');
-  });
-
-  it('unfolds the folder of a project just created, each time the shell asks', async () => {
-    const { update } = await drawSidebar({ collapsed: ['squad', 'bugs', 'imports'] });
-
-    await update({ revealed: { folderId: 'bugs' } });
-    const first = listRows().length;
-    await userEvent.click(findRow('Squad'));
-    await update({ revealed: { folderId: 'bugs' } });
-
-    expect({ first, again: listRows().length }).toEqual({ first: 5, again: 5 });
   });
 });
 

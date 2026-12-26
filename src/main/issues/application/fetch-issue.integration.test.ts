@@ -28,6 +28,14 @@ async function setUpIssueSources() {
   };
 }
 
+function useEmptyPath(): void {
+  const { PATH } = process.env;
+  process.env.PATH = createTemporaryDirectory();
+  after(() => {
+    process.env.PATH = PATH;
+  });
+}
+
 describe('fetchIssue', () => {
   it('reads a GitHub issue with its labels and comments', async () => {
     const dependencies = await setUpIssueSources();
@@ -326,19 +334,47 @@ describe('fetchAssignedIssues', () => {
     const assignedIssues = await fetchAssignedIssues(dependencies);
 
     assert.deepEqual(
-      assignedIssues.github.items.map((item) => item.context),
-      ['acme/demo #101', 'acme/demo #102', 'acme/demo #103'],
+      assignedIssues.github.items.map(({ context, labels }) => ({ context, labels })),
+      [
+        { context: 'acme/demo #101', labels: ['bug', 's:import'] },
+        { context: 'acme/demo #102', labels: ['DRI'] },
+        { context: 'acme/demo #103', labels: ['feature'] },
+      ],
     );
     assert.deepEqual(assignedIssues.trello.items, [
       {
         reference: 'https://trello.com/c/Rem1',
         title: 'Weekly reminders by team lead',
         context: 'Boards squad',
+        labels: ['DRI'],
         updatedAt: '2026-12-12T10:00:00.000Z',
       },
-      { reference: 'https://trello.com/c/Old1', title: 'Older card', context: 'Boards squad', updatedAt: '2026-12-01T10:00:00.000Z' },
+      {
+        reference: 'https://trello.com/c/Old1',
+        title: 'Older card',
+        context: 'Boards squad',
+        labels: [],
+        updatedAt: '2026-12-01T10:00:00.000Z',
+      },
     ]);
   });
+
+  itParam(
+    'says that GitHub is not connected when gh is ${value.reason}, and still lists the Trello cards',
+    [
+      { reason: 'signed out', useGh: () => useFakeGhVariables({ DEVAIM_FAKE_GH_SIGNED_OUT: '1' }) },
+      { reason: 'not installed', useGh: () => useEmptyPath() },
+    ],
+    async ({ useGh }) => {
+      const dependencies = await setUpIssueSources();
+      useGh();
+
+      const assignedIssues = await fetchAssignedIssues(dependencies);
+
+      assert.deepEqual(assignedIssues.github, { items: [], error: { key: 'errors.github.notConnected', params: {} } });
+      assert.equal(assignedIssues.trello.items.length, 2);
+    },
+  );
 
   it('still lists the GitHub issues when Trello fails', async () => {
     const dependencies = await setUpIssueSources();

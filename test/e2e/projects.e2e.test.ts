@@ -5,7 +5,15 @@ import { after, describe, it } from 'node:test';
 import type { InvokeApi } from '#shared/contract';
 import { runGit } from '#test-support/temporary.ts';
 import { type DevaimSession, launchDevaim } from './support/launch-devaim.ts';
-import { createProjectFromAssignedIssue, createProjectFromTitle, findSidebarProject, startNewProject } from './support/project-steps.ts';
+import {
+  chooseProjectType,
+  confirmNewProject,
+  createProjectFromAssignedIssue,
+  createProjectFromTitle,
+  findSidebarProject,
+  nameWork,
+  startNewProject,
+} from './support/project-steps.ts';
 
 const SETUP_PROJECT_TITLE = 'Spike on the setup';
 const SETUP_STARTED_OUTPUT = 'setup started';
@@ -73,38 +81,14 @@ describe('projects', () => {
     assert.match(brief, /ask me what I want/);
   });
 
-  it('brings back the issue and its kind after a detour through a title only', async () => {
-    const devaim = await launchDevaim();
-    after(() => devaim.close());
-    await startNewProject(devaim);
-    const dialog = devaim.page.getByRole('dialog');
-    await dialog.getByLabel('GitHub issue or Trello card').fill('https://github.com/acme/demo/issues/101');
-    await dialog.getByRole('button', { name: 'Fetch' }).click();
-    await dialog.getByRole('heading', { name: 'CSV import ignores the row limit' }).waitFor();
-    await dialog.getByText('Bug investigation', { exact: true }).click();
-
-    await dialog.getByLabel('A title only').check();
-    await dialog.getByLabel('An issue or a card').check();
-
-    await dialog.getByRole('heading', { name: 'CSV import ignores the row limit' }).waitFor();
-    assert.equal(await dialog.getByRole('radio', { name: /^Bug investigation/ }).isChecked(), true);
-    await dialog.getByRole('button', { name: 'Create project' }).click();
-    await dialog.waitFor({ state: 'detached' });
-    assert.equal(devaim.fetchProject(101).type, 'bug');
-  });
-
   it('renames the project when Refresh from source finds its card renamed, and keeps its branch', async () => {
     const devaim = await launchDevaim();
     after(() => devaim.close());
     const { page, t } = devaim;
     await startNewProject(devaim);
-    const dialog = page.getByRole('dialog');
-    await dialog.getByLabel(t('projects.newProject.issue')).fill('https://trello.com/c/Rem1');
-    await dialog.getByRole('button', { name: t('projects.newProject.fetch') }).click();
-    await dialog.getByRole('heading', { name: 'Weekly reminders by team lead' }).waitFor();
-    await dialog.getByText(t('domain.projectTypes.feature.label'), { exact: true }).click();
-    await dialog.getByRole('button', { name: t('projects.newProject.create') }).click();
-    await dialog.waitFor({ state: 'detached' });
+    await nameWork(devaim, 'https://trello.com/c/Rem1');
+    await chooseProjectType(devaim, { workTitle: 'Weekly reminders by team lead', typeLabel: 'domain.projectTypes.feature.label' });
+    await confirmNewProject(devaim);
     const card = devaim.services.trelloCards.get('Rem1');
     assert.ok(card);
     card.name = 'Weekly reminders sent by their team lead';
@@ -122,20 +106,6 @@ describe('projects', () => {
       },
       { oldTitleInSidebar: 0, branch: 'dev-weekly-reminders-team-lead', briefTitle: 'Weekly reminders sent by their team lead' },
     );
-  });
-
-  it('disables Create project while the branch is the base branch', async () => {
-    const devaim = await launchDevaim();
-    after(() => devaim.close());
-    await startNewProject(devaim);
-    const dialog = devaim.page.getByRole('dialog');
-    await dialog.getByLabel('A title only').check();
-
-    await dialog.getByLabel('Title', { exact: true }).fill('!!!');
-
-    await dialog.getByText('Pick a branch other than dev.').waitFor();
-    assert.equal(await dialog.getByLabel('Branch', { exact: true }).inputValue(), 'dev');
-    assert.equal(await dialog.getByRole('button', { name: 'Create project' }).isDisabled(), true);
   });
 
   it('runs the setup again at the next start when devaim quits during it, with the project neither ready nor failed', async () => {

@@ -1,6 +1,5 @@
-import { screen } from '@testing-library/vue';
 import { describe, expect, it } from 'vitest';
-import { type Component, defineComponent, nextTick, h as vueH } from 'vue';
+import { type Component, defineComponent, h as vueH } from 'vue';
 import { createGateways, createQueryClient } from '#renderer/main.ts';
 import { UserFacingError } from '#shared/errors.ts';
 import { type Text, rawText, text } from '#shared/i18n/text.ts';
@@ -11,7 +10,6 @@ import BaseArticleCard from './layout/BaseArticleCard.vue';
 import BaseButton from './actions/BaseButton.vue';
 import BaseCard from './layout/BaseCard.vue';
 import BaseCheckboxList from './forms/BaseCheckboxList.vue';
-import BaseDialog from './overlays/BaseDialog.vue';
 import BaseErrorMessage from './messages/BaseErrorMessage.vue';
 import BaseErrorText from './messages/BaseErrorText.vue';
 import BaseHint from './messages/BaseHint.vue';
@@ -31,7 +29,6 @@ import type { ButtonSize, ButtonVariant } from './actions/buttons.ts';
 import type { ViewPart } from './layout/layouts.ts';
 import type { Tone } from './messages/tones.ts';
 import { buildButton, buildCard, buildErrorText, buildPill, buildSwitch, buildToolbar, buildViewHeader, h } from '../dom.ts';
-import { openModal } from '../modal.ts';
 import { createSplitPanes } from '../split-panes.ts';
 import { createTabGroup } from '../tab-group.ts';
 import { connectWindowData } from '../window-data.ts';
@@ -511,47 +508,6 @@ describe('the Base components draw the look of the legacy builders, with the acc
 
     expect(describeMarkup(vue, withoutWiring)).toEqual(describeMarkup(legacy, withoutWiring));
   });
-
-  it.each([
-    { isForm: true, tag: 'form' as const },
-    { isForm: false, tag: 'div' as const },
-  ])(
-    'BaseDialog: the dialog of openModal(), its content in a $tag, named by its title instead of a copy of it',
-    async ({ isForm, tag }) => {
-      const title = text('projects.moveProject.title');
-      void openModal<true>(
-        title,
-        () =>
-          h(
-            tag,
-            { class: 'dialog-form' },
-            h('h2', { class: 'dialog-title' }, title),
-            h('p', { id: 'move-summary' }, 'The project moves to another repository.'),
-            h(
-              'div',
-              { class: 'dialog-footer' },
-              buildButton(text('common.cancel'), () => undefined, { variant: 'quiet', size: 'regular' }),
-            ),
-          ),
-        { size: 'narrow', describedBy: ['move-summary'] },
-      );
-      const withoutNaming = (name: string, value: string) => (['id', 'aria-label', 'aria-labelledby'].includes(name) ? null : value);
-      const legacy = screen.getByRole<HTMLDialogElement>('dialog', { name: 'Move project' });
-      const legacyMarkup = describeMarkup(legacy, withoutNaming);
-      legacy.close();
-
-      renderComponent(BaseDialog, {
-        props: { title, open: true, size: 'narrow', describedBy: ['move-summary'], isForm },
-        slots: {
-          default: () => vueH('p', { id: 'move-summary' }, 'The project moves to another repository.'),
-          footer: () => vueH(BaseButton, { label: text('common.cancel'), variant: 'quiet', size: 'regular' }),
-        },
-      });
-      await nextTick();
-
-      expect(describeMarkup(screen.getByRole('dialog', { name: 'Move project' }), withoutNaming)).toEqual(legacyMarkup);
-    },
-  );
 });
 
 function drawComponent(

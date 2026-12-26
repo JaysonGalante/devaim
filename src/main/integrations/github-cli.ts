@@ -45,7 +45,7 @@ const ISSUE_FIELDS = [
   ...RELATION_FIELDS,
 ];
 const MAX_GH_ERROR_LENGTH = 200;
-const SEARCH_FIELDS = 'number,title,url,repository,updatedAt';
+const SEARCH_FIELDS = 'number,title,url,repository,labels,updatedAt';
 const PULL_REQUEST_FIELDS = 'number,title,headRefName,baseRefName,url,isDraft,reviewDecision';
 const MAX_PULL_REQUESTS = 100;
 const EXECUTABLE_MODE = '100755';
@@ -111,6 +111,7 @@ interface GithubSearchResult {
   title: string;
   url: string;
   repository: { nameWithOwner: string };
+  labels: Array<{ name: string }>;
   updatedAt: string;
 }
 
@@ -169,6 +170,7 @@ export function createGithubCli({ fetchUrl = fetch }: { fetchUrl?: typeof fetch 
     },
 
     async searchAssignedIssues(limit: number): Promise<AssignedItem[]> {
+      if (!isCommandInstalled('gh')) throw new UserFacingError('errors.github.notConnected');
       const issues = await runGhJson<GithubSearchResult[]>([
         'search',
         'issues',
@@ -179,11 +181,14 @@ export function createGithubCli({ fetchUrl = fetch }: { fetchUrl?: typeof fetch 
         String(limit),
         '--json',
         SEARCH_FIELDS,
-      ]);
+      ]).catch((error: unknown) => {
+        throw isSignedOut(error) ? new UserFacingError('errors.github.notConnected') : error;
+      });
       return issues.map((issue) => ({
         reference: issue.url,
         title: issue.title,
         context: `${issue.repository.nameWithOwner} #${issue.number}`,
+        labels: issue.labels.map((label) => label.name),
         updatedAt: issue.updatedAt,
       }));
     },
@@ -236,9 +241,8 @@ export function createGithubCli({ fetchUrl = fetch }: { fetchUrl?: typeof fetch 
           },
         };
       } catch (error) {
-        const message = error instanceof Error ? error.message : '';
-        if (message.includes(SIGNED_OUT_HINT)) return { status: 'signed-out' };
-        if (message.includes(NOT_FOUND_ERROR)) return { status: 'no-access' };
+        if (isSignedOut(error)) return { status: 'signed-out' };
+        if (error instanceof Error && error.message.includes(NOT_FOUND_ERROR)) return { status: 'no-access' };
         throw error;
       }
     },
@@ -383,6 +387,10 @@ function buildIssueFacts(issue: GithubIssue): IssueFacts {
 
 function encodePath(folder: string): string {
   return folder.split('/').map(encodeURIComponent).join('/');
+}
+
+function isSignedOut(error: unknown): boolean {
+  return error instanceof Error && error.message.includes(SIGNED_OUT_HINT);
 }
 
 async function runGhJson<Result>(args: string[]): Promise<Result> {

@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { text } from '#shared/i18n/text.ts';
+import { joinTexts, text } from '#shared/i18n/text.ts';
 import { generateModelInfo, generateModelList } from '#test-support/generators/model-list.ts';
 import {
   NO_MODELS,
   chooseModel,
   describeModelChoices,
+  describeSelection,
   describeTurnedOffModel,
   isSelectionUnavailable,
   normalizeVariant,
@@ -164,6 +165,18 @@ describe('isSelectionUnavailable', () => {
     },
   ])('says whether $label cannot run', ({ selection, modelList, expected }) => {
     expect(isSelectionUnavailable(selection, modelList)).toBe(expected);
+  });
+});
+
+describe('describeSelection', () => {
+  it.each([
+    { selection: { model: 'anthropic/claude-opus-5-5', variant: 'high' }, expected: ['Claude Opus 5.5', 'High'] },
+    { selection: { model: 'openai/gpt-5', variant: null }, expected: ['GPT-5'] },
+    { selection: { model: 'openai/gpt-5', variant: 'max' }, expected: ['GPT-5'] },
+    { selection: { model: null, variant: null }, expected: [text('shared.modelPicker.openCodeDefault')] },
+    { selection: { model: 'openai/gone', variant: null }, expected: [text('shared.modelPicker.notListed', { model: 'openai/gone' })] },
+  ])('says $selection in a few words, without an effort that the model does not offer', ({ selection, expected }) => {
+    expect(describeSelection(selection, LISTED)).toEqual(joinTexts(expected, ' · '));
   });
 });
 

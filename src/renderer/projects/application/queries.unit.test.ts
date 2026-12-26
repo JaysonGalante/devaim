@@ -44,9 +44,13 @@ function generateAppState(overrides: Partial<AppState> = {}): AppState {
 }
 
 async function setUpProjects(calls: Partial<InvokeApi> = {}, state: AppState = generateAppState()) {
-  const devaim = createFakeDevaim({ loadApp: () => Promise.resolve(state), ...calls });
+  const devaim = createFakeDevaim({
+    loadApp: () => Promise.resolve(state),
+    fetchSettings: () => Promise.resolve(state.settings),
+    ...calls,
+  });
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const data: ProjectData = { queryClient, projects: devaim };
+  const data = { queryClient, projects: devaim, settings: devaim };
   const disconnect = connectProjects(data);
   await loadApp(data);
   return {
@@ -145,6 +149,41 @@ describe('the changes of a project', () => {
     expect(returned).toBe(created);
     expect(devaim.createProject).toHaveBeenCalledWith(draft);
     expect(readProjects()).toEqual([sentSince, known]);
+  });
+
+  it('brings the model and the effort of a created project, which are the default ones from then on', async () => {
+    const settings = generateSettings({ defaultModel: 'openai/gpt-5', defaultVariant: 'high' });
+    const { devaim, queryClient, data } = await setUpProjects({
+      createProject: () => Promise.resolve(generateProject()),
+      fetchSettings: () => Promise.resolve(settings),
+    });
+
+    await createProject(data, generateProjectDraft());
+
+    expect(queryClient.getQueryData(settingsQuery(devaim).queryKey)).toEqual(settings);
+  });
+
+  it('creates a project even when the settings cannot be read again, and marks them stale instead', async () => {
+    const created = generateProject();
+    const { devaim, queryClient, data } = await setUpProjects({
+      createProject: () => Promise.resolve(created),
+      fetchSettings: () => Promise.reject(new Error('EACCES')),
+    });
+
+    const returned = await createProject(data, generateProjectDraft());
+
+    expect({ returned, isStale: queryClient.getQueryState(settingsQuery(devaim).queryKey)?.isInvalidated }).toEqual({
+      returned: created,
+      isStale: true,
+    });
+  });
+
+  it('leaves the settings alone when a project cannot be created', async () => {
+    const { devaim, data } = await setUpProjects({ createProject: () => Promise.reject(new Error('ENOENT')) });
+
+    await expect(createProject(data, generateProjectDraft())).rejects.toThrow('ENOENT');
+
+    expect(devaim.fetchSettings).not.toHaveBeenCalled();
   });
 
   const project = generateProject();

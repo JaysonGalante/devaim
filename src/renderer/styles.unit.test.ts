@@ -67,11 +67,12 @@ const CONTRAST_RULES: Array<{ foregrounds: Color[]; backgrounds: Color[]; minimu
     backgrounds: INFO_BANNERS,
     minimum: TEXT_CONTRAST,
   },
-  {
-    foregrounds: tokens('--text', '--text-muted'),
-    backgrounds: TYPE_COLORS.map((type) => mix(token(type), 12, token('--bg'))),
+  // The type that the labels of an issue suggest, on the row that the keyboard or the pointer is on.
+  ...['--type-bug', '--type-feature'].map((type) => ({
+    foregrounds: [mix(token(type), 60, token('--text-strong'))],
+    backgrounds: [over(tint(type, 18), token('--bg-hover'))],
     minimum: TEXT_CONTRAST,
-  },
+  })),
   // The lines that a diff adds and removes, and the sign of each.
   ...['--success', '--danger'].map((tone) => ({
     foregrounds: tokens('--text', '--text-muted', tone),
@@ -104,7 +105,7 @@ const CONTRAST_RULES: Array<{ foregrounds: Color[]; backgrounds: Color[]; minimu
 const THEMES_FILE = 'src/renderer/shared/ui/themes.scss';
 const TOKEN_FILES = new Set([THEMES_FILE, 'src/renderer/shared/ui/tokens.scss']);
 // The screen styles still written with raw sizes, and how many raw values: each area moved onto the tokens lowers its count (#110).
-const LEGACY_RAW_SIZE_COUNTS = new Map([['src/renderer/styles.scss', 242]]);
+const LEGACY_RAW_SIZE_COUNTS = new Map([['src/renderer/styles.scss', 225]]);
 const RAW_COLOR = /#[\da-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(/i;
 const RAW_LENGTH = /(?<![\w.#-])-?(?:\d+\.?\d*|\.\d+)(?:[a-z]+|%)(?![\w-])/gi;
 const RAW_NUMBER = /(?<![\w.#-])-?(?:\d+\.?\d*|\.\d+)(?:[a-z]+|%)?/gi;
@@ -124,7 +125,10 @@ const SCALED_PROPERTIES = [
 const SKY_BLUE = /var\(--(?:link(?:-hover)?|focus-ring-color)\)/;
 const SKY_BLUE_USES = [
   '.banner { background: color-mix(in srgb, var(--link) 14%, transparent) }',
+  '.combobox-option[aria-selected=true] { box-shadow: inset var(--border-width-thick) 0 0 var(--focus-ring-color) }',
   '.dark { --focus-ring-color: var(--link) }',
+  '.disclosure-pill.is-quiet { color: var(--link) }',
+  '.disclosure-pill.is-quiet:hover { color: var(--link-hover) }',
   '.doc-editor-root .milkdown .ProseMirror a { color: var(--link) }',
   '.doc-editor-root .milkdown .ProseMirror a:hover { color: var(--link-hover) }',
   '.doc-editor-root .milkdown :is(button, input):focus-visible { outline: var(--focus-ring-width) solid var(--focus-ring-color) }',
@@ -134,7 +138,6 @@ const SKY_BLUE_USES = [
   '.markdown-body a:hover { color: var(--link-hover) }',
   '.mockup-stage:focus-visible, .mockup-canvas:focus-visible { outline: 2px solid var(--focus-ring-color) }',
   '.tone-accent { --tone: var(--link) }',
-  '.type-option:has(.type-option-input:focus-visible) { outline: 2px solid var(--focus-ring-color) }',
   ':focus-visible { outline: var(--focus-ring-width) solid var(--focus-ring-color) }',
   ':root { --focus-ring-color: var(--link) }',
   ':root:not(.dark) { --focus-ring-color: var(--link) }',

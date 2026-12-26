@@ -190,13 +190,11 @@ Other rules of the reads on show:
 
 - A Vue screen tells the old window what it changed only where an old screen does not follow the cache. It also asks the shell for what only the shell does. It emits an event, which the old window listens to with the props of the island.
 - `modelsChange` is such an event. Settings → Local models emits it once a download is done, a model deleted or the Ollama switch saved. Settings → Model providers emits it for each change of the models, and `SettingsView` each time Model providers shows.
-- The shell answers it with `fetchModels({ refresh: true })`, as the old sections did. The screens of the old window that list the models apart from the cache then list them again:
-  - the model picker of the new-project dialog
-  - the model picker of the workspace
-- The event goes when those screens move to Vue. A Vue screen follows the models with `useModelList()`.
+- The shell answers it with `fetchModels({ refresh: true })`, as the old sections did. The model picker of the workspace, which lists the models apart from the cache, then lists them again.
+- The event goes when the workspace moves to Vue. A Vue screen follows the models with `useModelList()`.
 - `open` is another one. `NotificationCenterView` emits it when the user clicks a notification, in its list or in the notifications of the system. The shell then shows what the notification is about: a project, the scheduled tasks or a section of Settings. The router does it once the shell moves.
 - `AppSidebar` asks the old shell for four things. `select` shows a project or a view, and `createProject` opens the dialog of a new project. `projectsDeleted` closes the projects that a deleted folder took with it. `openNotification` is the `open` of the bell.
-- A dialog that the old shell opens is an island too, in an element out of the page, as `BaseDialog` draws itself in the body. The shell unmounts it once it reports `close` or its result, such as `moved` for `MoveProjectView`.
+- A dialog that the old shell opens is an island too, in an element out of the page, as `BaseDialog` draws itself in the body. The shell unmounts it once it reports `close` or its result, such as `moved` for `MoveProjectView`. `NewProjectView` reports `closed` once the focus is back, with what to show next: the project created, or a section of Settings.
 - An event between two Vue screens stays in Vue. Settings → Model providers emits `openAccounts` for its link, and `SettingsView` shows Accounts.
 
 ## Screens of the shell

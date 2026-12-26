@@ -34,7 +34,6 @@ async function drawSidebar({ selection = null, language = 'en' }: { selection?: 
   const asked = { select: vi.fn(), createProject: vi.fn(), projectsDeleted: vi.fn(), openNotification: vi.fn() };
   const props = {
     selection,
-    revealed: null,
     onSelect: asked.select,
     onCreateProject: asked.createProject,
     onProjectsDeleted: asked.projectsDeleted,
@@ -105,18 +104,6 @@ describe('the sidebar of the window', () => {
       created: [[null]],
       opened: [[{ kind: 'scheduled-tasks', taskId: 'task-1' }]],
     });
-  });
-
-  it('unfolds the folder that the shell gives, such as that of a new project', async () => {
-    const { island, props } = await drawSidebar();
-    const folder = screen.getByRole('button', { name: /^Imports/ });
-    await userEvent.click(folder);
-    const before = folder.getAttribute('aria-expanded');
-
-    island.update({ ...props, revealed: { folderId: FOLDER.id } });
-    await nextTick();
-
-    expect([before, folder.getAttribute('aria-expanded')]).toEqual(['false', 'true']);
   });
 
   it('tells the shell which projects a deleted folder took with it', async () => {

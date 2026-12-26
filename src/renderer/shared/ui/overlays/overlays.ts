@@ -1,7 +1,14 @@
 import type { Text } from '#shared/i18n/text.ts';
 
-// The width of a dialog: wide for a form or a report, narrow for a question or a short message.
-export type DialogSize = 'wide' | 'narrow';
+// The size of a dialog: wide for a form or a report, narrow for a question or a short message. steps is the one of
+// BaseStepDialog: its height stays the same from one step to the next.
+export type DialogSize = 'wide' | 'narrow' | 'steps';
+
+// A key that does something in a dialog, as its footer shows it: "↑↓" and "Navigate".
+export interface KeyHint {
+  readonly keys: string;
+  readonly label: Text | string;
+}
 
 // An action of BaseMenu: the id it reports when chosen, and its name. isDanger marks an action that destroys, such as
 // a deletion. Id is the union of the ids, so a handler of another id does not compile.
