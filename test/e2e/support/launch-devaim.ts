@@ -241,8 +241,15 @@ async function startApp({
   try {
     await assertIsolatedPath(app, pathDirectories);
     await app.evaluate(
-      ({ app: electronApp }) =>
+      ({ app: electronApp, BrowserWindow }) =>
         new Promise<void>((resolve) => {
+          const windowButtonColors: Electron.TitleBarOverlayOptions[] = [];
+          Object.assign(globalThis, { windowButtonColors });
+          const { setTitleBarOverlay } = BrowserWindow.prototype;
+          BrowserWindow.prototype.setTitleBarOverlay = function recordColors(this: Electron.BrowserWindow, options) {
+            windowButtonColors.push(options);
+            setTitleBarOverlay.call(this, options);
+          };
           electronApp.once('browser-window-created', (_event, window) => {
             window.webContents.once('did-start-loading', () => {
               Object.assign(globalThis, { firstWindowBackground: window.getBackgroundColor() });
@@ -312,6 +319,10 @@ export function listOpenedUrls(app: ElectronApplication): Promise<string[]> {
 
 export function readFirstWindowBackground(app: ElectronApplication): Promise<string | undefined> {
   return app.evaluate(() => (globalThis as unknown as { firstWindowBackground?: string }).firstWindowBackground);
+}
+
+export function listWindowButtonColors(app: ElectronApplication): Promise<Electron.TitleBarOverlayOptions[]> {
+  return app.evaluate(() => (globalThis as unknown as { windowButtonColors: Electron.TitleBarOverlayOptions[] }).windowButtonColors);
 }
 
 export function countShownNotifications(app: ElectronApplication): Promise<number> {

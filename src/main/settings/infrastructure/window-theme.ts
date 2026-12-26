@@ -1,17 +1,20 @@
-import { type BrowserWindow, nativeTheme } from 'electron';
+import { type BrowserWindow, type TitleBarOverlayOptions, nativeTheme } from 'electron';
 import type { Theme } from '#shared/contract';
 import type { WindowTheme } from '../application/ports.ts';
-import { WINDOW_BACKGROUND_COLORS } from './window-background-colors.ts';
+import { WINDOW_BACKGROUND_COLORS, WINDOW_BUTTON_SYMBOL_COLORS } from './window-colors.ts';
 
-export function createWindowTheme(window: BrowserWindow): WindowTheme {
-  const updateBackgroundColor = () => {
-    if (!window.isDestroyed()) window.setBackgroundColor(computeWindowBackgroundColor());
+export function createWindowTheme(window: BrowserWindow, platform: NodeJS.Platform): WindowTheme {
+  const updateColors = () => {
+    if (window.isDestroyed()) return;
+    window.setBackgroundColor(computeWindowBackgroundColor());
+    if (platform !== 'darwin') window.setTitleBarOverlay(computeWindowButtonColors());
   };
-  nativeTheme.on('updated', updateBackgroundColor);
+  updateColors();
+  nativeTheme.on('updated', updateColors);
   return {
     apply(theme) {
       applyThemeSource(theme);
-      updateBackgroundColor();
+      updateColors();
     },
   };
 }
@@ -21,5 +24,15 @@ export function applyThemeSource(theme: Theme): void {
 }
 
 export function computeWindowBackgroundColor(): string {
-  return nativeTheme.shouldUseDarkColors ? WINDOW_BACKGROUND_COLORS.dark : WINDOW_BACKGROUND_COLORS.light;
+  return WINDOW_BACKGROUND_COLORS[readColorScheme()];
+}
+
+// The background is transparent, as the buttons can be over a header, the sidebar or the backdrop of a dialog. The system
+// still reads its color, to draw the symbol of the button under the pointer.
+function computeWindowButtonColors(): TitleBarOverlayOptions {
+  return { color: `${computeWindowBackgroundColor()}00`, symbolColor: WINDOW_BUTTON_SYMBOL_COLORS[readColorScheme()] };
+}
+
+function readColorScheme(): 'dark' | 'light' {
+  return nativeTheme.shouldUseDarkColors ? 'dark' : 'light';
 }
