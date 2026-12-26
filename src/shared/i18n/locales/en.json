@@ -247,6 +247,7 @@
   "errors.projects.branchTaken": "The project \"{title}\" ({type}) already uses the branch {branch}. Pick another branch.",
   "errors.projects.folderInsideItself": "A folder cannot go inside itself or one of its subfolders.",
   "errors.projects.folderNameTooLong": "Keep the folder name under {max} characters.",
+  "errors.projects.folderNotOpened": "The folder {folder} did not open: {message}",
   "errors.projects.missingFolderName": "Give the folder a name.",
   "errors.projects.sameDestination": "Choose another repository or another branch to move the project.",
   "errors.projects.worktreeGone": "The worktree {folder} no longer exists on disk.",
