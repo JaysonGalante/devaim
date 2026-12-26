@@ -153,8 +153,8 @@ describe('the Base components draw the markup of the legacy builders', () => {
     expect(describeMarkup(vue)).toEqual(describeMarkup(legacy));
   });
 
-  it('BaseErrorText: the error line of the old screens that no one announces, such as the conflict of a Confluence page', () => {
-    const message = text('dri.confluencePages.conflictHint');
+  it('BaseErrorText: the error line of the old screens that no one announces, such as why the last check of a skill failed', () => {
+    const message = text('settings.skills.lastCheckFailed', { message: 'HTTP 404' });
     const legacy = h('p', { class: 'form-error' }, message);
 
     const vue = drawComponent(BaseErrorText, { message });

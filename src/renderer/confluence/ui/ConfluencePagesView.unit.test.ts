@@ -137,6 +137,11 @@ const readAlerts = () => screen.queryAllByRole('alert').flatMap(({ textContent }
 const readNews = () => screen.getAllByRole('status')[0]?.textContent;
 const readState = () => readNews() || screen.getByText(/^Synced /).textContent;
 const isEditing = () => screen.queryAllByRole('textbox').length > 0;
+// The warning box that says why a page cannot be pushed: its texts, then its button.
+const describeWarning = (title: string) => {
+  const box = screen.getByText(title).closest<HTMLElement>('.banner-inline');
+  return box && [...box.querySelectorAll('p, button')].map(({ textContent }) => textContent);
+};
 // The actions of the page that the user can take now.
 const listActions = () =>
   ['Edit', 'Done editing', 'Push to Confluence', 'Discard local changes', 'Open in Confluence'].filter((name) => {
@@ -282,14 +287,18 @@ describe('the Confluence pages of a project', () => {
       actions: listActions(),
       tone: within(findPage('Limit')).getByText('Conflict').className,
       reason: findButton('Push to Confluence').title,
-      hint: screen.getByText(/^Confluence has a newer version of this page\. Discard/).textContent,
+      warning: describeWarning('Confluence has a newer version of this page.'),
       issues: await listAxeViolations(host),
     }).toEqual({
       pages: ['Spec', '[LimitConflict]'],
       actions: ['Edit', 'Discard local changes', 'Open in Confluence'],
-      tone: 'pill tone-danger',
+      tone: 'pill tone-warning',
       reason: 'Confluence has a newer version of this page.',
-      hint: 'Confluence has a newer version of this page. Discard your local changes to get it, then apply them again.',
+      warning: [
+        'Confluence has a newer version of this page.',
+        'Discard your local changes to get it, then apply them again.',
+        'Discard local changes',
+      ],
       issues: [],
     });
   });
@@ -437,9 +446,13 @@ describe('the sync of the Confluence pages', () => {
     });
   });
 
-  it('runs alone: nothing else starts meanwhile, and the user can go on reading', async () => {
+  it.each([
+    { state: 'changed', baseVersion: 2 },
+    { state: 'in conflict', baseVersion: 1 },
+  ])('runs alone: nothing else starts meanwhile on a page $state, and the user can go on reading', async ({ baseVersion }) => {
+    const root = { ...ROOT, children: [generatePageNode({ id: '102', title: 'Limit', version: 2, baseVersion })] };
     const syncs = answerWhenTold<[string], ConfluenceTree | null>();
-    const { devaim } = await openPages({ copies: { '102': AGENT_LIMIT }, calls: { syncConfluence: syncs.call } });
+    const { devaim } = await openPages({ root, copies: { '102': AGENT_LIMIT }, calls: { syncConfluence: syncs.call } });
     await click(findPage('Limit'));
 
     await click(findButton('Sync now'));
@@ -640,8 +653,12 @@ describe('a push and a discard', () => {
     });
   });
 
-  it('put the page back, then sync to get a newer version, and give the focus to Edit', async () => {
-    const { devaim } = await openPages({ copies: { '102': AGENT_LIMIT } });
+  it.each([
+    { state: 'changed', baseVersion: 2 },
+    { state: 'in conflict', baseVersion: 1 },
+  ])('put a page $state back, then sync to get a newer version, and give the focus to Edit', async ({ baseVersion }) => {
+    const root = { ...ROOT, children: [generatePageNode({ id: '102', title: 'Limit', version: 2, baseVersion })] };
+    const { devaim } = await openPages({ root, copies: { '102': AGENT_LIMIT } });
     await click(findPage('Limit'));
 
     await click(findButton('Discard local changes'));
@@ -656,7 +673,7 @@ describe('a push and a discard', () => {
       calls: [[PROJECT.id, '102']],
       syncs: 1,
       text: 'Limit\nTo define.\n',
-      pages: ['Spec', 'Rights', 'Deputies', '[Limit]'],
+      pages: ['Spec', '[Limit]'],
       focused: 'Edit',
     });
   });

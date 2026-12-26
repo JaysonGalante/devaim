@@ -117,7 +117,7 @@
   "domain.reviews.uiRegressionHunt.label": "UI regression hunt",
   "dri.confluencePages.changed": "Changed",
   "dri.confluencePages.conflict": "Conflict",
-  "dri.confluencePages.conflictHint": "Confluence has a newer version of this page. Discard your local changes to get it, then apply them again.",
+  "dri.confluencePages.conflictHint": "Discard your local changes to get it, then apply them again.",
   "dri.confluencePages.conflictTitle": "Confluence has a newer version of this page.",
   "dri.confluencePages.discard": "Discard changes",
   "dri.confluencePages.discardConfirm": "Discard the local changes of \"{title}\"?",

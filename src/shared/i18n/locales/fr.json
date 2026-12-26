@@ -117,7 +117,7 @@
   "domain.reviews.uiRegressionHunt.label": "Chasse aux régressions d'interface",
   "dri.confluencePages.changed": "Modifiée",
   "dri.confluencePages.conflict": "Conflit",
-  "dri.confluencePages.conflictHint": "Confluence a une version plus récente de cette page. Annulez vos modifications locales pour la récupérer, puis appliquez-les à nouveau.",
+  "dri.confluencePages.conflictHint": "Annulez vos modifications locales pour la récupérer, puis appliquez-les à nouveau.",
   "dri.confluencePages.conflictTitle": "Confluence a une version plus récente de cette page.",
   "dri.confluencePages.discard": "Annuler les modifications",
   "dri.confluencePages.discardConfirm": "Annuler les modifications locales de «\u00a0{title}\u00a0»\u00a0?",

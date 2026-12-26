@@ -58,6 +58,18 @@
   background: color-mix(in srgb, var(--warning) 10%, transparent);
 }
 
+// The warning box with a title: its actions go under its text. It has the whole width among the buttons of a card.
+.warning-card {
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+}
+
+// On the box, the red alone is under 4.5:1 in the dark theme.
+.warning-card .button-danger-quiet {
+  color: color-mix(in srgb, var(--danger) 60%, var(--text-strong));
+}
+
 // Read by screen readers only: a live announcement, or the end of a name that the screen shows in another way.
 .visually-hidden {
   position: absolute;
