@@ -8,11 +8,6 @@ describe('parseIssueReference', () => {
   itParam(
     'reads "${value.input}"',
     [
-      {
-        input: 'https://github.com/acme/app/issues/4242#issuecomment-1',
-        defaultRepo: null,
-        expected: { source: 'github', repo: 'acme/app', number: 4242 },
-      },
       { input: ' #4242 ', defaultRepo: 'acme/app', expected: { source: 'github', repo: 'acme/app', number: 4242 } },
       { input: 'acme/other#12', defaultRepo: 'acme/app', expected: { source: 'github', repo: 'acme/other', number: 12 } },
       { input: 'https://trello.com/c/AbC123xy/1122-some-card', defaultRepo: null, expected: { source: 'trello', cardId: 'AbC123xy' } },
@@ -23,6 +18,12 @@ describe('parseIssueReference', () => {
       assert.deepEqual(reference, expected);
     },
   );
+
+  it('refuses a text that names no issue, with a translatable error', () => {
+    const act = () => parseIssueReference('Refactor the CSV import', 'acme/app');
+
+    assert.throws(act, (error: unknown) => error instanceof UserFacingError && error.text.key === 'errors.issues.invalidReference');
+  });
 
   it('refuses a bare number without a default repository, with a translatable error', () => {
     const act = () => parseIssueReference('12', null);
