@@ -6,7 +6,7 @@ import { type SessionScreen, TERMINAL_GATEWAY, type TerminalSession, useTerminal
 import { buildReviewActivityFile, isReviewWorking } from '#shared/review-activity.ts';
 import type { SessionState } from '../domain/review-list.ts';
 
-export type SessionOfReview = Omit<TerminalSession, 'kind' | 'state' | 'run'> & {
+export type SessionOfReview = Omit<TerminalSession, 'kind' | 'state' | 'run' | 'start'> & {
   readonly state: Readonly<Ref<SessionState>>;
   // Runs the review from the start. The session that runs stops first.
   readonly run: () => Promise<void>;

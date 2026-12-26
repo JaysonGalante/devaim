@@ -39,6 +39,9 @@ export interface TerminalSession {
   // first, and the program of the same kind starts again. show runs once the session is the program's, before its
   // screen is drawn, such as to show the steps the user follows. The screen takes the keyboard focus.
   readonly run: (kind: string, show?: () => void) => Promise<void>;
+  // Starts a program that devaim starts by itself, such as the agent once the setup ends: the keyboard focus stays where it
+  // is, and what the screen shows stays above. Ignored while a program starts or runs.
+  readonly start: (kind: string) => Promise<void>;
   // Stops the program, clears the screen and starts the program again, as Restart does.
   readonly restart: () => Promise<void>;
   // What the user types, and the new size of the screen, which reach the program while it runs.
@@ -85,14 +88,12 @@ export function useTerminalSession(
     void stop();
   });
 
-  return { kind, state, status, run, restart, input, resize };
+  return { kind, state, status, run, start, restart, input, resize };
 
   async function run(next: string, show?: () => void): Promise<void> {
     if (kind.value !== next) {
       if (!(await stopBeforeStart())) return;
-      kind.value = next;
-      sessionId = buildSessionId(projectId, next);
-      status.value = null;
+      choose(next);
     }
     show?.();
     // The screen of the kind is drawn on the next tick.
@@ -101,11 +102,26 @@ export function useTerminalSession(
     await restart();
   }
 
+  async function start(next: string): Promise<void> {
+    if (state.value === 'starting' || state.value === 'running') return;
+    state.value = 'starting';
+    choose(next);
+    // The screen can be drawn with this start: its size comes on the next tick.
+    await nextTick();
+    await launch();
+  }
+
+  function choose(next: string): void {
+    kind.value = next;
+    sessionId = buildSessionId(projectId, next);
+    status.value = null;
+  }
+
   async function restart(): Promise<void> {
     state.value = 'starting';
     if (!(await stopBeforeStart())) return;
     screen.value?.reset();
-    await start();
+    await launch();
   }
 
   // Gives false when the program that runs cannot stop. The bar of the screen then says why, unless another program started
@@ -133,7 +149,7 @@ export function useTerminalSession(
     await terminals.stopTerminal(stopped);
   }
 
-  async function start(): Promise<void> {
+  async function launch(): Promise<void> {
     // Nothing starts once the screen went, such as during the stop of the last kind.
     if (isGone() || kind.value === null || sessionId === null) return;
     const attempt = (starts += 1);

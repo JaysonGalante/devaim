@@ -11,7 +11,10 @@ export interface FocusableControl {
 export interface TerminalViewHandle {
   write(data: string): void;
   reset(): void;
+  // Draws the terminal first when the screen has just been shown for the first time.
   focus(): void;
+  // Whether the keyboard focus is in the terminal, or in the bar under it.
+  hasFocus(): boolean;
   readSize(): TerminalSize | null;
 }
 
