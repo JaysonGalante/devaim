@@ -1,21 +1,22 @@
 import type { AssignedIssues, AssignedItem, AssignedSource, Issue } from '#shared/contract';
 import { filterByQuery } from '#shared/filter-by-query.ts';
-import { type MessageKey, type Text, rawText, text } from '#shared/i18n/text.ts';
-import { type IssueReference, readIssueReference } from '#shared/issue-reference.ts';
-import { type TypeSuggestion, suggestTypeFromLabels } from './suggested-type.ts';
+import { type MessageKey, type Text, joinTexts, rawText, text } from '#shared/i18n/text.ts';
+import { type IssueReference, isAddress, readIssueReference } from '#shared/issue-reference.ts';
+import { type ToldType, suggestTypeFromLabels } from './suggested-type.ts';
 
 // An issue or a card assigned to the user, with where it comes from and the type of project that its labels suggest.
 export interface AssignedWork {
   readonly item: AssignedItem;
   readonly origin: string;
-  readonly suggestion: TypeSuggestion | null;
+  readonly suggestedType: ToldType | null;
 }
 
 // A row that starts a project: an issue or a card assigned to the user, the one that the user names, or a title alone.
-// The title is empty while the user has typed nothing.
+// The reference is null for the address of something else: the main process says what to give. The title is empty while
+// the user has typed nothing.
 export type WorkRow =
   | ({ readonly kind: 'assigned'; readonly id: string } & AssignedWork)
-  | { readonly kind: 'reference'; readonly id: 'reference'; readonly value: string; readonly reference: IssueReference }
+  | { readonly kind: 'reference'; readonly id: 'reference'; readonly value: string; readonly reference: IssueReference | null }
   | { readonly kind: 'title'; readonly id: 'title'; readonly title: string };
 
 // What shows over the rows, about what is assigned to the user. isConnectable: an account is not connected yet.
@@ -50,31 +51,39 @@ export function listWorkRows(typed: string, assigned: readonly AssignedWork[]): 
   const isFound = named.length > 0 && !(reference?.source === 'github' && reference.repo === null);
   return [
     ...named.map(toRow),
-    ...(reference && !isFound ? [{ kind: 'reference', id: 'reference', value: typed.trim(), reference } as const] : []),
+    ...((reference || isAddress(typed)) && !isFound
+      ? [{ kind: 'reference', id: 'reference', value: typed.trim(), reference } as const]
+      : []),
     ...matching.map(toRow),
     { kind: 'title', id: 'title', title: typed.trim() },
   ];
 }
 
 export function describeAssigned({ github, trello }: AssignedIssues): AssignedNotice {
-  const sources: ReadonlyArray<readonly [name: string, source: AssignedSource]> = [
-    ['GitHub', github],
-    ['Trello', trello],
-  ];
-  const isNotConnected = ({ error }: AssignedSource) => error !== null && NOT_CONNECTED.has(error.key);
-  const failures = sources.flatMap(([name, source]) =>
-    source.error && !isNotConnected(source)
-      ? [text('projects.newProject.assignedFailed', { source: rawText(name), error: source.error })]
-      : [],
-  );
-  const isEmpty = sources.every(([, { items }]) => items.length === 0);
-  if (!isEmpty || failures.length > 0) return { hint: null, isConnectable: false, failures };
-  const isConnectable = sources.some(([, source]) => isNotConnected(source));
-  return {
-    hint: text(isConnectable ? 'projects.newProject.notConnected' : 'projects.newProject.nothingAssigned'),
-    isConnectable,
-    failures,
-  };
+  const failures = [describeFailure('GitHub', github), describeFailure('Trello', trello)].filter((failure) => failure !== null);
+  if (github.items.length > 0 || trello.items.length > 0) {
+    // Some users have no Trello account, and need no reminder. Issues of GitHub that are missing, they would look for.
+    const isGithubMissing = isNotConnected(github);
+    return { hint: isGithubMissing ? text('projects.newProject.githubMissing') : null, isConnectable: isGithubMissing, failures };
+  }
+  if (failures.length > 0) return { hint: null, isConnectable: false, failures };
+  const missing = [isNotConnected(github) && 'GitHub', isNotConnected(trello) && 'Trello'].filter((name) => name !== false);
+  return { hint: describeNothing(missing), isConnectable: missing.length > 0, failures };
+}
+
+function describeNothing([first, second]: readonly string[]): Text {
+  if (first === undefined) return text('projects.newProject.nothingAssigned');
+  if (second === undefined) return text('projects.newProject.accountMissing', { account: rawText(first) });
+  return text('projects.newProject.notConnected');
+}
+
+function isNotConnected({ error }: AssignedSource): boolean {
+  return error !== null && NOT_CONNECTED.has(error.key);
+}
+
+function describeFailure(name: string, source: AssignedSource): Text | null {
+  if (!source.error || isNotConnected(source)) return null;
+  return text('projects.newProject.assignedFailed', { source: rawText(name), error: source.error });
 }
 
 // What tells an issue from another one. A title alone has no key.
@@ -82,8 +91,20 @@ export function identifyIssue({ source, key, title }: Pick<Issue, 'source' | 'ke
   return source === 'none' ? `title:${title}` : key;
 }
 
+// Where an issue comes from, in a few words. Null for a title alone.
+export function describeWorkSource({ source, number }: Pick<Issue, 'source' | 'number'>): Text | null {
+  if (source === 'none') return null;
+  return source === 'github' ? rawText(`GitHub #${String(number)}`) : text('shared.format.trelloCard');
+}
+
+// The issue on one line, such as "GitHub #101 · CSV import".
+export function describeWork(issue: Pick<Issue, 'source' | 'number' | 'title'>): Text {
+  const source = describeWorkSource(issue);
+  return source ? joinTexts([source, issue.title], ' · ') : rawText(issue.title);
+}
+
 function describeAssignedItem(item: AssignedItem, origin: string): AssignedWork {
-  return { item, origin, suggestion: suggestTypeFromLabels(item.labels) };
+  return { item, origin, suggestedType: suggestTypeFromLabels(item.labels)?.type ?? null };
 }
 
 function toRow(work: AssignedWork): WorkRow {

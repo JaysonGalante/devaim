@@ -15,7 +15,7 @@ const issue = toIssue(project.issue);
 const { repositoryOptions, repositoryId, repository, branch, branchProblem, suggestionError, isReady } = useBranchChoice({
   getIssue: () => issue,
   getType: () => project.type,
-  chooseInitialId: (choices) => chooseDestinationId(project, choices),
+  getDefaultId: (choices) => chooseDestinationId(project, choices),
 });
 const { isSaving, error, failures, save } = useMoveProject(project.id, {
   onMoved: (result) => {

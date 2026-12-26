@@ -98,12 +98,13 @@
   min-width: 0;
 }
 
+// Grey while the type is not known.
 .type-marker {
   flex: none;
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--type-color);
+  background: var(--type-color, var(--text-muted));
 }
 
 .type-bug {

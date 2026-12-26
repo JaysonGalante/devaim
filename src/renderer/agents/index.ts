@@ -37,6 +37,7 @@ export {
   chooseModel,
   describeModelChoices,
   describeModelWarning,
+  describeSelection,
   isSelectionUnavailable,
   normalizeVariant,
 } from './domain/model-choices.ts';
