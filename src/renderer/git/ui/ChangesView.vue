@@ -6,7 +6,7 @@ import UncommittedChanges from './UncommittedChanges.vue';
 // isShown tells whether the user sees it: the files are read again and again only then.
 const { projectId, isShown } = defineProps<{ projectId: string; isShown: boolean }>();
 
-const { branches, worktreePath, files, filesFailure, chosenFile, chooseFile, diff, diffFailure, isWaiting, refresh } = useChanges(
+const { branches, worktreePath, files, filesFailure, readAt, chosenFile, chooseFile, diff, diffFailure, isWaiting, refresh } = useChanges(
   projectId,
   () => isShown,
 );
@@ -18,6 +18,7 @@ const { branches, worktreePath, files, filesFailure, chosenFile, chooseFile, dif
     :branches="branches"
     :files="files"
     :files-failure="filesFailure"
+    :read-at="readAt"
     :chosen-file="chosenFile"
     :diff="diff"
     :diff-failure="diffFailure"

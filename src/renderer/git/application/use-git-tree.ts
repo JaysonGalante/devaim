@@ -11,6 +11,8 @@ export interface GitTreeOfProject {
   // The tree, as last read. Undefined until read once.
   readonly tree: Readonly<Ref<GitTree | undefined>>;
   readonly isReading: Readonly<Ref<boolean>>;
+  // When the tree was last read, in milliseconds. 0 until read once.
+  readonly readAt: Readonly<Ref<number>>;
   // Why the last Remove failed, until the next one or Refresh, else why the last read failed, until one works. failures
   // counts both, so that a screen reader says each one, even in the same words.
   readonly error: Readonly<Ref<unknown>>;
@@ -36,7 +38,7 @@ export function useGitTree(projectId: string): GitTreeOfProject {
     throw new Error('The git, projects and desktop gateways are not provided: createRendererApp() provides them.');
   const queryClient = useQueryClient();
   const treeQuery = gitTreeQuery(git, projectId);
-  const { data: tree, isFetching, error: readError, errorUpdateCount, refetch } = useQuery(treeQuery);
+  const { data: tree, dataUpdatedAt, isFetching, error: readError, errorUpdateCount, refetch } = useQuery(treeQuery);
   const removalError = shallowRef<unknown>(null);
   const removalFailures = shallowRef(0);
   const removingWorktrees = shallowRef<ReadonlySet<string>>(new Set());
@@ -56,6 +58,7 @@ export function useGitTree(projectId: string): GitTreeOfProject {
   return {
     tree,
     isReading: isFetching,
+    readAt: dataUpdatedAt,
     error: computed(() => removalError.value ?? readError.value),
     failures: computed(() => removalFailures.value + errorUpdateCount.value),
     removingWorktrees,

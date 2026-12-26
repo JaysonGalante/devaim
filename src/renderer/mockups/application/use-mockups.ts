@@ -25,8 +25,10 @@ export interface MockupsOfProject {
   // Why the last read failed, null once one works, and how many failed so far.
   readonly error: Readonly<Ref<unknown>>;
   readonly failures: Readonly<Ref<number>>;
-  // Whether the mockups of the link are read again for the user.
-  readonly isRefreshing: Readonly<Ref<boolean>>;
+  // When the mockups of the link were last read, in milliseconds. 0 until read once for that link.
+  readonly readAt: Readonly<Ref<number>>;
+  // Whether the user waits for a read: the first one, or Refresh. Not that of the links as the tab shows again.
+  readonly isReading: Readonly<Ref<boolean>>;
   // Reads the links again, then the mockups of the link on screen.
   readonly refresh: () => Promise<void>;
   readonly openInFigma: (frame: FigmaFrame) => void;
@@ -41,7 +43,8 @@ export function useMockups(projectId: string, isShown: () => boolean): MockupsOf
   if (!mockups || !desktop) throw new Error('The mockups and desktop gateways are not provided: createRendererApp() provides them.');
   const link = shallowRef<FigmaLink | null>(null);
   const linkName = computed(() => (link.value ? nameLink(link.value) : null));
-  const refreshedLinkName = shallowRef<string | null>(null);
+  // What Refresh reads, while it does. Its link is null while the project has none.
+  const refreshed = shallowRef<{ readonly linkName: string | null } | null>(null);
   const chosenFrameId = shallowRef<string | null>(null);
 
   const linksRead = useQuery(computed(() => ({ ...figmaLinksQuery(mockups, projectId), enabled: isShown(), gcTime: 0, shallow: true })));
@@ -71,6 +74,8 @@ export function useMockups(projectId: string, isShown: () => boolean): MockupsOf
     link.value = next;
   }
 
+  const isLoading = computed(() => linksRead.isLoading.value || mockupsRead.isLoading.value);
+  const isRefreshing = computed(() => refreshed.value !== null && refreshed.value.linkName === linkName.value);
   const frame = computed(() => {
     const frames = mockupsRead.data.value?.frames ?? [];
     return frames.find(({ id }) => id === chosenFrameId.value) ?? frames[0];
@@ -85,19 +90,20 @@ export function useMockups(projectId: string, isShown: () => boolean): MockupsOf
     showFrame: ({ id }) => {
       chosenFrameId.value = id;
     },
-    isLoading: computed(() => linksRead.isLoading.value || mockupsRead.isLoading.value),
+    isLoading,
     error: computed(() => linksRead.error.value ?? mockupsRead.error.value),
     failures: computed(() => linksRead.errorUpdateCount.value + mockupsRead.errorUpdateCount.value),
-    isRefreshing: computed(() => refreshedLinkName.value !== null && refreshedLinkName.value === linkName.value),
+    readAt: mockupsRead.dataUpdatedAt,
+    isReading: computed(() => isLoading.value || isRefreshing.value),
     refresh: async () => {
-      const refreshed = linkName.value;
-      refreshedLinkName.value = refreshed;
+      const refresh = { linkName: linkName.value };
+      refreshed.value = refresh;
       // Figma can give a new mockup before the one on screen.
       if (frame.value) chosenFrameId.value = frame.value.id;
       await linksRead.refetch();
       // Another link can take its place meanwhile: it reads its mockups by itself.
-      if (refreshed !== null && linkName.value === refreshed) await mockupsRead.refetch();
-      if (refreshedLinkName.value === refreshed) refreshedLinkName.value = null;
+      if (refresh.linkName !== null && linkName.value === refresh.linkName) await mockupsRead.refetch();
+      if (refreshed.value === refresh) refreshed.value = null;
     },
     openInFigma: ({ url }) => {
       void desktop.openExternal(url);

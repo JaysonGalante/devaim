@@ -63,19 +63,19 @@ describe('Settings → History', () => {
 
   it('reads the sessions once each time the section is shown, and when the user asks to refresh', async () => {
     const { devaim, sessionsPath, countSessionReads } = await launchWithSessions([buildSession(RELEASE_SESSION, 2 * HOUR_MS)]);
-    const texts = [RELEASE_SESSION.title, NEW_SESSION.title, LATER_SESSION.title, '2 hours ago', 'just now'];
+    const texts = [RELEASE_SESSION.title, NEW_SESSION.title, LATER_SESSION.title, '2 hours ago', '1 hour ago'];
     await openHistory(devaim);
     await devaim.page.getByText(RELEASE_SESSION.title, { exact: true }).waitFor();
     const readsOnFirstShow = countSessionReads();
 
-    addSession(sessionsPath, buildSession(NEW_SESSION, 0));
+    addSession(sessionsPath, buildSession(NEW_SESSION, HOUR_MS));
     await chooseSection(devaim, devaim.t('settings.appearance.title'));
     await chooseSection(devaim, devaim.t('settings.history.title'));
     await devaim.page.getByText(NEW_SESSION.title, { exact: true }).waitFor();
     const shownAgain = await countShownTexts(devaim, texts);
     const readsOnShowAgain = countSessionReads();
-    addSession(sessionsPath, buildSession(LATER_SESSION, 0));
-    await devaim.page.getByRole('button', { name: devaim.t('common.refresh'), exact: true }).click();
+    addSession(sessionsPath, buildSession(LATER_SESSION, HOUR_MS));
+    await devaim.page.getByRole('button', { name: devaim.t('common.refresh') }).click();
     await devaim.page.getByText(LATER_SESSION.title, { exact: true }).waitFor();
     const shownAfterRefresh = await countShownTexts(devaim, texts);
 
@@ -85,13 +85,13 @@ describe('Settings → History', () => {
         readsOnFirstShow: 1,
         readsOnShowAgain: 2,
         readsOnRefresh: 3,
-        shownAgain: { [RELEASE_SESSION.title]: 1, [NEW_SESSION.title]: 1, '2 hours ago': 1, 'just now': 1 },
+        shownAgain: { [RELEASE_SESSION.title]: 1, [NEW_SESSION.title]: 1, '2 hours ago': 1, '1 hour ago': 1 },
         shownAfterRefresh: {
           [RELEASE_SESSION.title]: 1,
           [NEW_SESSION.title]: 1,
           [LATER_SESSION.title]: 1,
           '2 hours ago': 1,
-          'just now': 2,
+          '1 hour ago': 2,
         },
       },
     );
@@ -165,7 +165,7 @@ describe('Settings → History, when a deletion fails', () => {
       texts: await countShownTexts(devaim, texts),
       isDeleteFocused: await findDeleteButton(devaim).evaluate((button) => button === document.activeElement),
     };
-    await devaim.page.getByRole('button', { name: devaim.t('common.refresh'), exact: true }).click();
+    await devaim.page.getByRole('button', { name: devaim.t('common.refresh') }).click();
     await alert.waitFor({ state: 'hidden' });
 
     assert.deepEqual(

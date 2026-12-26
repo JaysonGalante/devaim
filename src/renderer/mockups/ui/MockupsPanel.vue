@@ -1,7 +1,14 @@
 <script setup lang="ts">
 import { computed, shallowRef, useTemplateRef } from 'vue';
 import { AppText, useText } from '#renderer/shared/i18n/index.ts';
-import { BaseButton, BaseEmptyState, BaseErrorMessage, BaseSelect, BaseStatusMessage, BaseToolbar } from '#renderer/shared/ui/index.ts';
+import {
+  BaseEmptyState,
+  BaseErrorMessage,
+  BaseRefreshButton,
+  BaseSelect,
+  BaseStatusMessage,
+  BaseToolbar,
+} from '#renderer/shared/ui/index.ts';
 import type { FigmaFrame, FigmaLink, FigmaMockups } from '#shared/contract';
 import { text } from '#shared/i18n/text.ts';
 import { nameLink } from '../domain/mockups.ts';
@@ -11,7 +18,7 @@ import type { MockupsPanelHandle } from './handles.ts';
 
 // The mockups of a Figma file, one at a time, beside the list of them all. The files show only when there is a choice. When
 // a read fails, what was last read stays, with the reason above it.
-const { links, link, mockups, frame, isLoading, error, failures, isRefreshing } = defineProps<{
+const { links, link, mockups, frame, isLoading, error, failures, readAt, isReading } = defineProps<{
   links: readonly FigmaLink[] | undefined;
   link: FigmaLink | null;
   mockups: FigmaMockups | undefined;
@@ -19,7 +26,8 @@ const { links, link, mockups, frame, isLoading, error, failures, isRefreshing } 
   isLoading: boolean;
   error: unknown;
   failures: number;
-  isRefreshing: boolean;
+  readAt: number;
+  isReading: boolean;
 }>();
 const emit = defineEmits<{
   chooseLink: [link: FigmaLink];
@@ -76,7 +84,7 @@ defineExpose({ focus } satisfies MockupsPanelHandle);
     <BaseToolbar :title="text('dri.mockups.title')">
       <BaseSelect v-if="files.length > 1" v-model="file" :options="files" :label="text('dri.mockups.fileLabel')" />
       <BaseStatusMessage class="mockup-position" :message="position" />
-      <BaseButton :label="text('common.refresh')" variant="quiet" :is-busy="isRefreshing" @click="emit('refresh')" />
+      <BaseRefreshButton :read-at="readAt" :is-reading="isReading" @click="emit('refresh')" />
     </BaseToolbar>
     <BaseErrorMessage :key="failures" :error="error" />
     <div class="mockups-body">

@@ -101,7 +101,7 @@ export const scenario: ReviewScenario = {
         await expectFocusRing(devaim);
         await capture('4-tab-reaches-the-open-tab', devaim.page.getByRole('tablist', { name: 'Documents' }));
         await devaim.page.keyboard.press('Tab');
-        await expectFocusOn(devaim, 'Refresh', () => document.activeElement?.textContent === 'Refresh');
+        await expectFocusOn(devaim, 'Refresh', () => document.activeElement?.ariaLabel?.startsWith('Refresh') === true);
         await devaim.page.keyboard.press('Shift+Tab');
         await expectFocusOn(devaim, 'the Git tree tab', () => document.activeElement?.textContent === 'Git tree');
       },

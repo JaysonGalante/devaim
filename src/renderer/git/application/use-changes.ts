@@ -20,6 +20,8 @@ export interface ChangesOfProject {
   // The files, as last read. Undefined until read once for the worktree.
   readonly files: Readonly<Ref<readonly ChangedFile[] | undefined>>;
   readonly filesFailure: Readonly<Ref<ReadFailure>>;
+  // When the files were last read, in milliseconds. 0 until read once for the worktree.
+  readonly readAt: Readonly<Ref<number>>;
   // The file the user chose, while it is among the files.
   readonly chosenFile: Readonly<Ref<ChangedFile | undefined>>;
   readonly chooseFile: (file: ChangedFile) => void;
@@ -105,6 +107,7 @@ export function useChanges(projectId: string, isShown: () => boolean): ChangesOf
     worktreePath,
     files: filesRead.data,
     filesFailure,
+    readAt: filesRead.dataUpdatedAt,
     chosenFile,
     chooseFile: (file) => {
       if (file !== chosenFile.value) chosen.value = file;

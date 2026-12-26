@@ -227,6 +227,33 @@ describe('Git tree, kept in place', () => {
     );
   });
 
+  it('turns the arrow of Refresh while it reads, and draws three dots in its place with reduced motion', async () => {
+    const devaim = await launchWithProject();
+    await devaim.page.emulateMedia({ reducedMotion: 'no-preference' });
+    await openGitTree(devaim);
+    await findPanel(devaim).getByText('just now').waitFor();
+    const atRest = await readRefreshIcons(devaim);
+    const release = await holdMainProcessCalls(devaim.app, 'fetchGitTree');
+
+    await findRefresh(devaim).click();
+    await findPanel(devaim).getByText('Reading…').waitFor();
+    const whileRead = await readRefreshIcons(devaim);
+    await devaim.page.emulateMedia({ reducedMotion: 'reduce' });
+    const withReducedMotion = await readRefreshIcons(devaim);
+    await release();
+    await findPanel(devaim).getByText('just now').waitFor();
+
+    assert.deepEqual(
+      { atRest, whileRead, withReducedMotion, onceRead: await readRefreshIcons(devaim) },
+      {
+        atRest: { turns: [], icons: 1, dots: 0 },
+        whileRead: { turns: [Infinity], icons: 1, dots: 0 },
+        withReducedMotion: { turns: [], icons: 1, dots: 3 },
+        onceRead: { turns: [], icons: 1, dots: 0 },
+      },
+    );
+  });
+
   it('keeps the focus when the agent adds a branch, and shows it', async () => {
     const devaim = await launchWithProject();
     await openGitTree(devaim);
@@ -360,6 +387,15 @@ function findPanel(devaim: DevaimSession): Locator {
 
 function findRefresh(devaim: DevaimSession): Locator {
   return findPanel(devaim).getByRole('button', { name: 'Refresh' });
+}
+
+// How often each icon of Refresh turns, the icons it shows, and their dots.
+function readRefreshIcons(devaim: DevaimSession): Promise<{ turns: unknown[]; icons: number; dots: number }> {
+  return findRefresh(devaim).evaluate((button) => ({
+    turns: button.getAnimations({ subtree: true }).map((animation) => animation.effect?.getTiming().iterations),
+    icons: [...button.querySelectorAll('svg')].filter((icon) => icon.checkVisibility()).length,
+    dots: [...button.querySelectorAll('circle')].filter((dot) => dot.checkVisibility()).length,
+  }));
 }
 
 function findAlert(devaim: DevaimSession): Locator {

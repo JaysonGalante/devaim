@@ -8,10 +8,11 @@ import { deleteSession, sessionHistoryQuery } from './queries.ts';
 export interface SessionHistory {
   // The sessions OpenCode kept for the repository, newest first, as last read. Undefined until the first read answers.
   readonly sessions: Readonly<Ref<readonly SessionSummary[] | undefined>>;
+  readonly isReading: Readonly<Ref<boolean>>;
   // Why the last read failed, until a read succeeds.
   readonly readError: Readonly<Ref<Error | null>>;
-  // When the sessions were last read, so that a screen draws "2 hours ago" again after each read, even when the
-  // sessions did not change.
+  // When the sessions were last read, in milliseconds, and 0 until then. A screen draws "2 hours ago" again after each
+  // read, even when the sessions did not change.
   readonly readAt: Readonly<Ref<number>>;
   // Why the last deletion failed, until the sessions are read again after it, or the user deletes another session.
   readonly deleteError: Readonly<Ref<Error | null>>;
@@ -26,7 +27,7 @@ export function useSessionHistory(): SessionHistory {
   if (!agents) throw new Error('The agents gateway is not provided: createRendererApp() provides it.');
   const queryClient = useQueryClient();
   const historyQuery = sessionHistoryQuery(agents);
-  const { data, error: readError, dataUpdatedAt, refetch } = useQuery(historyQuery);
+  const { data, isFetching, error: readError, dataUpdatedAt, refetch } = useQuery(historyQuery);
   // The reads of the sessions that ended since the last deletion failed. A deletion that fails reads the sessions
   // again before it fails (runChange), so its error shows until the next read. The cache tells each read as it ends:
   // what useQuery gives arrives later, and two reads can end in the same millisecond.
@@ -47,6 +48,7 @@ export function useSessionHistory(): SessionHistory {
 
   return {
     sessions: data,
+    isReading: isFetching,
     readError,
     readAt: dataUpdatedAt,
     deleteError: computed(() => (readsSinceFailure.value === 0 ? deletionError.value : null)),
