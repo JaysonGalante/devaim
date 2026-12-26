@@ -54,3 +54,64 @@
   background: var(--bg-hover);
   color: var(--text-muted);
 }
+
+// A pill that opens the panel which changes its value, drawn by BaseDisclosurePill. A quiet one reads as a link.
+.disclosure-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 0;
+  min-height: var(--control-height-sm);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+}
+
+.disclosure-pill:hover,
+.disclosure-pill[aria-expanded='true'] {
+  background: var(--bg-hover);
+}
+
+.disclosure-pill > .icon {
+  color: var(--text-muted);
+}
+
+.disclosure-pill-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.disclosure-pill > .disclosure-chevron {
+  width: 12px;
+  height: 12px;
+  transform: rotate(90deg);
+  transition: transform var(--duration-fast);
+}
+
+.disclosure-pill[aria-expanded='true'] > .disclosure-chevron {
+  transform: rotate(-90deg);
+}
+
+.disclosure-pill.is-quiet {
+  border-color: transparent;
+  background: transparent;
+  color: var(--link);
+}
+
+.disclosure-pill.is-quiet:hover {
+  color: var(--link-hover);
+}
+
+.disclosure-pill.has-problem {
+  border-color: var(--warning);
+}
+
+.disclosure-pill.has-problem > .icon:first-child {
+  color: var(--warning);
+}

@@ -5,6 +5,18 @@ const FOLDER = 'M1.75 4.25c0-.83.67-1.5 1.5-1.5h2.9l1.5 1.5h5.1c.83 0 1.5.67 1.5
 
 export const ICONS = {
   chevron: [{ line: 'M6 4l4 4-4 4' }],
+  'arrow-left': [{ line: 'M13 8H3M7 4L3 8l4 4' }],
+  'arrow-right': [{ line: 'M3 8h10M9 4l4 4-4 4' }],
+  enter: [{ line: 'M13 3.5V8a1.5 1.5 0 0 1-1.5 1.5H3M6 6.5l-3 3 3 3' }],
+  close: [{ line: 'M4 4l8 8M12 4l-8 8' }],
+  warning: [{ line: 'M8 2.5L14.25 13.25H1.75zM8 6.5v3' }, { dot: [8, 11.4, 0.8] }],
+  branch: [
+    { line: 'M4.5 5.5v5M11.5 5.5v.75A2.75 2.75 0 0 1 8.75 9H7.25A2.75 2.75 0 0 0 4.5 11' },
+    { dot: [4.5, 3.75, 1.75] },
+    { dot: [4.5, 12.25, 1.75] },
+    { dot: [11.5, 3.75, 1.75] },
+  ],
+  sparkle: [{ line: 'M8 2l1.5 4.5L14 8l-4.5 1.5L8 14l-1.5-4.5L2 8l4.5-1.5z' }],
   folder: [{ line: FOLDER }],
   'folder-plus': [{ line: FOLDER }, { line: 'M8 7v4M6 9h4' }],
   plus: [{ line: 'M8 3v10M3 8h10' }],
