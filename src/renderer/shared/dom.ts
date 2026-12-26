@@ -105,28 +105,6 @@ export function buildCard(
   );
 }
 
-export function buildViewHeader({
-  title,
-  description,
-  actions = [],
-}: {
-  title: Child;
-  description?: Child;
-  actions?: Child[];
-}): HTMLElement {
-  return h(
-    'header',
-    { class: 'workspace-header' },
-    h(
-      'div',
-      { class: 'workspace-heading' },
-      h('h1', { class: 'workspace-title' }, title),
-      description ? h('p', { class: 'muted' }, description) : null,
-    ),
-    h('div', { class: 'workspace-actions' }, actions),
-  );
-}
-
 export function buildSwitch({
   id,
   label,

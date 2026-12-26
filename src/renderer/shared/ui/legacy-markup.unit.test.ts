@@ -23,12 +23,11 @@ import BaseSubsectionHeader from './layout/BaseSubsectionHeader.vue';
 import BaseSwitch from './forms/BaseSwitch.vue';
 import BaseTabs from './layout/BaseTabs.vue';
 import BaseToolbar from './layout/BaseToolbar.vue';
-import BaseViewHeader from './layout/BaseViewHeader.vue';
 import BaseWarningText from './messages/BaseWarningText.vue';
 import type { ButtonSize, ButtonVariant } from './actions/buttons.ts';
 import type { ViewPart } from './layout/layouts.ts';
 import type { Tone } from './messages/tones.ts';
-import { buildButton, buildCard, buildErrorText, buildPill, buildSwitch, buildToolbar, buildViewHeader, h } from '../dom.ts';
+import { buildButton, buildCard, buildErrorText, buildPill, buildSwitch, buildToolbar, h } from '../dom.ts';
 import { createSplitPanes } from '../split-panes.ts';
 import { createTabGroup } from '../tab-group.ts';
 import { connectWindowData } from '../window-data.ts';
@@ -355,25 +354,6 @@ describe('the layout components draw the markup of the legacy builders', () => {
       {},
       {
         default: () => vueH(BaseButton, { label: text('common.close'), variant: 'quiet' }),
-      },
-    );
-
-    expect(describeMarkup(vue)).toEqual(describeMarkup(legacy));
-  });
-
-  it('BaseViewHeader: the view header of buildViewHeader()', () => {
-    const legacy = buildViewHeader({
-      title: text('common.scheduledTasks'),
-      description: text('scheduling.tasks.description'),
-      actions: [buildButton(text('scheduling.tasks.newTask'), () => undefined, { variant: 'primary', size: 'regular' })],
-    });
-
-    const vue = drawComponent(
-      BaseViewHeader,
-      { title: text('common.scheduledTasks'), description: text('scheduling.tasks.description') },
-      {},
-      {
-        actions: () => vueH(BaseButton, { label: text('scheduling.tasks.newTask'), variant: 'primary', size: 'regular' }),
       },
     );
 

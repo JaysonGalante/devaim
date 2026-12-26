@@ -76,7 +76,7 @@ describe('BaseTabs', () => {
     });
   });
 
-  it('reports each time a tab shows, and whether the keyboard kept the focus on its tab', async () => {
+  it('reports each tab that the user selects, and whether a key kept the focus on it, but not what the screen selects', async () => {
     const { selected, shows } = renderTabs('agent');
 
     await userEvent.click(screen.getByRole('tab', { name: 'Review' }));
@@ -86,12 +86,47 @@ describe('BaseTabs', () => {
     await nextTick();
 
     expect(shows.mock.calls).toEqual([
-      ['agent', { isFocusKept: false }],
       ['review', { isFocusKept: false }],
       ['review', { isFocusKept: false }],
       ['changes', { isFocusKept: true }],
-      ['agent', { isFocusKept: false }],
     ]);
+  });
+
+  it('moves the focus with the tab that the screen selects, unless it is elsewhere', async () => {
+    const { selected } = renderTabs('review');
+    const focused: Array<string | null> = [];
+    const select = async (tabId: TabId, from: HTMLElement) => {
+      from.focus();
+      selected.value = tabId;
+      await nextTick();
+      focused.push(document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.textContent ?? null);
+    };
+
+    await select('changes', screen.getByRole('tab', { name: 'Review' }));
+    selected.value = 'review';
+    await nextTick();
+    await select('agent', screen.getByRole('textbox', { name: 'Comment' }));
+
+    expect(focused).toEqual(['Changes', 'Comment']);
+  });
+
+  it('reports nothing when a key stays on the selected tab, and keeps the focus there', async () => {
+    const { shows } = renderTabs('changes');
+    screen.getByRole('tab', { name: 'Changes' }).focus();
+
+    await userEvent.keyboard('{End}');
+
+    expect({ shows: shows.mock.calls, focused: document.activeElement?.textContent }).toEqual({ shows: [], focused: 'Changes' });
+  });
+
+  it('creates every panel at once when it is eager, and shows the one of the selected tab', () => {
+    renderTabs('agent', 'en', { isEager: true });
+
+    expect({
+      panels: screen.getAllByRole('tabpanel', { hidden: true }).map((panel) => panel.textContent),
+      shown: screen.getByRole('tabpanel').textContent,
+      controlled: screen.getAllByRole('tab').every((tab) => document.getElementById(tab.getAttribute('aria-controls') ?? '') !== null),
+    }).toEqual({ panels: ['Agent panel', 'Review panel', 'Changes panel'], shown: 'Agent panel', controlled: true });
   });
 
   it('lets the Tab key reach the selected tab only, then the panel', async () => {
@@ -144,7 +179,7 @@ describe('BaseTabs', () => {
   });
 });
 
-function renderTabs(initial: TabId, language: Language = 'en') {
+function renderTabs(initial: TabId, language: Language = 'en', { isEager }: { isEager?: boolean } = {}) {
   const selected = ref<TabId>(initial);
   const shows = vi.fn();
   const Tabs = defineComponent(
@@ -154,6 +189,7 @@ function renderTabs(initial: TabId, language: Language = 'en') {
         {
           tabs: TABS,
           label: text('projects.workspace.terminals'),
+          isEager,
           modelValue: selected.value,
           'onUpdate:modelValue': (value: TabId) => (selected.value = value),
           onShow: shows,

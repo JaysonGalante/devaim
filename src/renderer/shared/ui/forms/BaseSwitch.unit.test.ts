@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, useTemplateRef } from 'vue';
 import { text } from '#shared/i18n/text.ts';
 import { listAxeViolations, renderComponent } from '#test-support/render-component.ts';
+import BaseInlineField from './BaseInlineField.vue';
 import BaseSwitch from './BaseSwitch.vue';
 import type { SwitchHandle } from './fields.ts';
 
@@ -89,6 +90,23 @@ describe('BaseSwitch', () => {
       await userEvent.click(screen.getByRole('switch', { name: 'Use Ollama' }));
 
       expect(onUpdate).toHaveBeenLastCalledWith(to);
+    });
+
+    it('takes its name from the inline field that holds it, whose label turns it', async () => {
+      const onUpdate = vi.fn();
+      const { container } = renderComponent(BaseInlineField, {
+        props: { label: 'Auto mode' },
+        slots: { default: () => h(BaseSwitch, { label: 'Auto mode', isAlone: true, modelValue: false, 'onUpdate:modelValue': onUpdate }) },
+      });
+
+      await userEvent.click(screen.getByText('Auto mode'));
+
+      expect({
+        isNamed: screen.getByRole('switch', { name: 'Auto mode' }).hasAttribute('aria-label'),
+        isLabelled: container.querySelector('label')?.htmlFor === screen.getByRole('switch').id,
+        updates: onUpdate.mock.calls,
+        violations: await listAxeViolations(container),
+      }).toEqual({ isNamed: false, isLabelled: true, updates: [[true]], violations: [] });
     });
 
     it('cannot be pressed when disabled', async () => {
