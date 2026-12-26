@@ -26,6 +26,7 @@ export { default as BaseRadioGroup } from './forms/BaseRadioGroup.vue';
 export { default as BaseRefreshButton } from './actions/BaseRefreshButton.vue';
 export { default as BaseSectionHeader } from './layout/BaseSectionHeader.vue';
 export { default as BaseSectionedLayout } from './layout/BaseSectionedLayout.vue';
+export { default as BaseSegmentedControl } from './forms/BaseSegmentedControl.vue';
 export { default as BaseSelect } from './forms/BaseSelect.vue';
 export { default as BaseSplitPanes } from './layout/BaseSplitPanes.vue';
 export { default as BaseStatusMessage } from './messages/BaseStatusMessage.vue';

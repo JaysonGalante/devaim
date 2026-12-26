@@ -198,6 +198,7 @@ describe('the stylesheets of the window', () => {
       '.button.refresh-button.is-turning { color: var(--accent-hover) }',
       '.folder-row.contains-selection .folder-name { color: var(--accent-hover) }',
       '.refresh-button:hover:not(:disabled, [aria-disabled=true]) { color: var(--accent-hover) }',
+      '.segment:has(:checked) { color: var(--accent-hover) }',
     ]);
   });
 
