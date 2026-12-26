@@ -18,6 +18,7 @@ export interface ConfluencePages {
   readonly copyState: Readonly<Ref<CopyState | null>>;
   // Whether the last copy failed.
   readonly hasSyncFailed: Readonly<Ref<boolean>>;
+  readonly isSyncing: Readonly<Ref<boolean>>;
   // Whether one of the actions below runs. The others do nothing meanwhile.
   readonly isBusy: Readonly<Ref<boolean>>;
   // Links the root page of the project, then copies it.
@@ -133,6 +134,7 @@ export function useConfluencePages(projectId: string, isShown: () => boolean): C
       }),
     ),
     hasSyncFailed: computed(() => syncError.value !== null),
+    isSyncing,
     isBusy,
     link: (address) => runAlone(() => linkPage(address)),
     linkError,

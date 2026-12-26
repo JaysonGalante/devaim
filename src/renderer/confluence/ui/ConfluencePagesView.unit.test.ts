@@ -10,7 +10,7 @@ import { answerWhenTold } from '#test-support/answers.ts';
 import { createFakeDevaim } from '#test-support/fake-devaim.ts';
 import { generatePageNode } from '#test-support/generators/page-node.ts';
 import { generateProject } from '#test-support/generators/project.ts';
-import { describeMarkup } from '#test-support/markup.ts';
+import { REFRESH_BUTTON_PLACE, cloneWithRefreshButtonPlace, describeMarkup } from '#test-support/markup.ts';
 import { listAxeViolations } from '#test-support/render-component.ts';
 import { createScreenApp } from '#test-support/screen-app.ts';
 import { ConfluencePagesView, confluenceTreeQuery } from '../index.ts';
@@ -177,10 +177,10 @@ describe('the Confluence pages of a project', () => {
     const { host } = await openPages({ copies: { '101': '# Rights\n\nMine.\n' } });
 
     // The markup of the old window, from devaim 0.9.0, but for the title, the element of the state, and the scroll box.
-    expect(describeMarkup(host)).toEqual(
+    expect(describeMarkup(cloneWithRefreshButtonPlace(host))).toEqual(
       describeHtml(
         '<section class="card"><div class="card-header"><h2 class="card-title" tabindex="-1">Confluence pages</h2>' +
-          '<p class="muted" role="status">Synced just now</p><button class="button button-quiet button-small" type="button">Sync now</button></div>' +
+          `<p class="muted" role="status">Synced just now</p>${REFRESH_BUTTON_PLACE}</div>` +
           '<p class="field-hint">You and the agent can edit the copied pages. devaim pushes a page to Confluence only when you click “Push to Confluence” and confirm.</p>' +
           '<p class="form-error" role="alert" hidden=""></p>' +
           '<div class="page-browser"><nav class="page-tree" aria-label="Confluence pages"><ul class="page-tree-list">' +
@@ -454,6 +454,32 @@ describe('the sync of the Confluence pages', () => {
       isSyncOff: 'true',
       actions: ['Edit', 'Open in Confluence'],
       text: 'Spec\nThe goal.\n',
+    });
+  });
+});
+
+describe('Sync now', () => {
+  it.each([
+    { action: 'Sync now', isTurning: true },
+    { action: 'Push to Confluence', isTurning: false },
+    { action: 'Discard local changes', isTurning: false },
+  ])('waits while $action runs, and turns its arrow only while the pages are copied', async ({ action, isTurning }) => {
+    await openPages({
+      copies: { '102': AGENT_LIMIT },
+      calls: {
+        syncConfluence: answerWhenTold<[string], ConfluenceTree | null>().call,
+        pushConfluencePage: answerWhenTold<[string, string], ConfluenceTree | null>().call,
+        discardConfluenceChanges: answerWhenTold<[string, string], ConfluenceTree | null>().call,
+      },
+    });
+    await click(findPage('Limit'));
+
+    await click(findButton(action));
+
+    const syncNow = findButton('Sync now');
+    expect({ isUnavailable: syncNow.getAttribute('aria-disabled'), isTurning: syncNow.classList.contains('is-turning') }).toEqual({
+      isUnavailable: 'true',
+      isTurning,
     });
   });
 });

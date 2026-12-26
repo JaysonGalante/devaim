@@ -148,20 +148,18 @@ describe('AboutView', () => {
       expect(screen.getByText('devaim is up to date.')).toBeTruthy();
     });
 
+    const isUnavailable = () => screen.getByRole('button', { name: 'Check now' }).getAttribute('aria-disabled') === 'true';
     await userEvent.click(screen.getByRole('button', { name: 'Check now' }));
     await vi.waitFor(() => {
       expect(screen.getByText('Checking for updates…')).toBeTruthy();
     });
-    const whileChecking = screen.getByRole<HTMLButtonElement>('button', { name: 'Check now' }).disabled;
+    const whileChecking = isUnavailable();
     answers[0]?.resolve(AVAILABLE);
 
     await vi.waitFor(() => {
       expect(screen.getByText('devaim 0.7.0 is out.')).toBeTruthy();
     });
-    expect({ whileChecking, after: screen.getByRole<HTMLButtonElement>('button', { name: 'Check now' }).disabled }).toEqual({
-      whileChecking: true,
-      after: false,
-    });
+    expect({ whileChecking, after: isUnavailable() }).toEqual({ whileChecking: true, after: false });
   });
 
   it('downloads the installer, saying its size while it runs, then what to do next', async () => {

@@ -6,7 +6,7 @@ import type { DevaimApi, InvokeApi } from '#shared/contract';
 import { answerWhenTold } from '#test-support/answers.ts';
 import { createFakeDevaim } from '#test-support/fake-devaim.ts';
 import { generateProject } from '#test-support/generators/project.ts';
-import { describeMarkup } from '#test-support/markup.ts';
+import { REFRESH_BUTTON_PLACE, cloneWithRefreshButtonPlace, describeMarkup } from '#test-support/markup.ts';
 import { listAxeViolations } from '#test-support/render-component.ts';
 import { createScreenApp } from '#test-support/screen-app.ts';
 import { DecisionsView, IssueView, projectsQuery } from '../index.ts';
@@ -62,7 +62,7 @@ describe('the Issue and Decisions tabs', () => {
     {
       tab: 'issue',
       title: 'Issue',
-      actions: '<button class="button button-quiet button-small" type="button">Refresh from source</button>',
+      actions: REFRESH_BUTTON_PLACE,
       none: 'The issue was not saved.',
     },
     {
@@ -73,10 +73,12 @@ describe('the Issue and Decisions tabs', () => {
     },
   ] as const)('draw $tab as the old window did, with a place for an error', async ({ tab, title, actions, none }) => {
     const { host, writeAsAgent } = await drawTab(tab);
-    const empty = describeMarkup(host);
+    const describeTab = () =>
+      describeMarkup(cloneWithRefreshButtonPlace(host), (name, value) => (name === 'src' ? value.replace(/\d+$/, 'now') : value));
+    const empty = describeTab();
 
     await writeAsAgent('# Notes\n\n![Screen](shots/a.png)\n');
-    const drawn = describeMarkup(host, (name, value) => (name === 'src' ? value.replace(/\d+$/, 'now') : value));
+    const drawn = describeTab();
 
     // The markup of the old window, from devaim 0.8.0. The place of the error, the class of the paragraph and the version
     // of the image are new.
@@ -134,7 +136,11 @@ describe('the Issue and Decisions tabs', () => {
 
     await userEvent.click(button);
     await userEvent.click(button);
-    const whileRefreshed = { refreshes: refreshes.answers.length, isBusy: button.getAttribute('aria-disabled') };
+    const whileRefreshed = {
+      refreshes: refreshes.answers.length,
+      isBusy: button.getAttribute('aria-disabled'),
+      isTurning: button.classList.contains('is-turning'),
+    };
     refreshes.answers[0]?.reject(new Error('HTTP 404'));
     await settle();
     const onceFailed = { reason: screen.getByRole('alert').textContent, title: screen.getByRole('heading').textContent };
@@ -148,7 +154,7 @@ describe('the Issue and Decisions tabs', () => {
       reason: screen.queryByRole('alert')?.textContent,
       title: screen.getByRole('heading').textContent,
     }).toEqual({
-      whileRefreshed: { refreshes: 1, isBusy: 'true' },
+      whileRefreshed: { refreshes: 1, isBusy: 'true', isTurning: true },
       onceFailed: { reason: 'HTTP 404', title: 'Before' },
       reason: undefined,
       title: 'After',

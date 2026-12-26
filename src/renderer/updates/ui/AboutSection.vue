@@ -7,6 +7,7 @@ import {
   BaseFormActions,
   BaseHint,
   BaseLinkButton,
+  BaseRefreshButton,
   BaseStatusMessage,
   BaseSwitch,
 } from '#renderer/shared/ui/index.ts';
@@ -19,7 +20,7 @@ import type { InstallerDownload } from '../domain/installer-download.ts';
 // Settings → About: the version of devaim, the switch of the automatic check and why its last change was not saved,
 // and the Updates card: the outcome of the last check and when it ran, and, when it found a newer release, its notes,
 // the download of its installer and a link to its page. Until the state is read, the card says only why the read
-// failed, and Check now does not wait for the check it starts.
+// failed.
 const { state, readError, readAt, isChecking, checkError, download, automaticCheckError } = defineProps<{
   state: UpdateState | undefined;
   readError: Error | null;
@@ -89,7 +90,7 @@ function describeCheck(lastCheck: UpdateCheck | null): Text {
     <BaseStatusMessage :message="automaticCheckError && describeError(automaticCheckError)" is-small />
     <BaseCard :title="text('settings.about.updates')">
       <template #actions>
-        <BaseButton :label="text('settings.about.checkNow')" :disabled="state !== undefined && isChecking" @click="emit('checkNow')" />
+        <BaseRefreshButton :label="text('settings.about.checkNow')" :is-reading="isChecking" @click="emit('checkNow')" />
       </template>
       <BaseStatusMessage :message="summary" is-strong :is-error="isSummaryError" />
       <BaseHint :message="checkedAt" />
