@@ -4,6 +4,10 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Added
+
+- You can add images to a Confluence page in the editor of devaim. **Push to Confluence** sends them, with their caption.
+
 ### Changed
 
 - The agent of your project starts sooner when you open devaim. devaim keeps the list of models from the last time, and reads it again in the background.
@@ -35,7 +39,10 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 - A double click on **Push to Confluence** pushes the page once. It asked twice, then showed an error.
 - A long Confluence page and a long list of pages each scroll on their own, inside the card.
 - When the first copy of the Confluence page of a project fails, you can link another page.
-- When you add an image file to a Confluence page, the editor says that it cannot do it yet. Before, the push sent an address that worked nowhere.
+- **Push to Confluence** also sends the PNG, JPEG, GIF and WebP images that the agent adds to a page, or draws again. Before, an added image became a broken link, and the next sync deleted its file.
+- The images of a Confluence page keep their size, their alignment, their caption and their description after a push.
+- Before a push, devaim counts only the elements that it really removes. It counted the images that stay, too.
+- **Push to Confluence** no longer changes a code block that shows the HTML of an image.
 - The first change in a Confluence page no longer rewrites the rest of its file.
 - When devaim cannot read a Confluence page, or the list of pages, the card says why.
 - In the Confluence pages, a click no longer loses the keyboard focus. After a push or a discard, it goes to **Edit**. The keyboard also scrolls the page.
