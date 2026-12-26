@@ -171,6 +171,13 @@ The changes of a project work this way (`useChanges()`):
 - The diff is read again after each read of the changes that works. It is not read on its own, as its file can be gone by then. The diff of a commit never changes, so it is read once.
 - `useChangesChoice()` holds what the user chose: the view, the commit and the file. Its `place` changes each time they go elsewhere, and the diff then starts afresh.
 - When the agent stages, commits or amends, the place stays. The file, the commit, the diff and the scroll stay with it.
+- `useReviewComments()` holds the comments of the user for the agent, those being written included. They are kept for each project on this computer (`ReviewCommentStore`), until the agent has them or the project is deleted.
+- A comment keeps its line, the three lines on each side, and which one it was among the lines alike. `createLineFinder()` finds the line again in any diff of the file. Half of the lines around it that have words must be the same, or one of them when no other line has its text. Otherwise, or when nothing tells several lines apart, the comment says that its line is gone.
+- Each comment belongs to one file of **Whole branch**, where it counts, and shows even once its line is gone (`findCommentHomes()`).
+- While the user writes in a comment, it belongs to the file on screen (`findPlace()`). The focus and each key keep the two together. Once saved, it belongs to the file and the change where it was written, under the name that the file has then.
+- What a comment is on stays on screen in the view where it belongs (`listViewComments()`). It can be a file that the agent committed, one that nothing changes any more, or a commit that a squash took away. A comment follows its commit through an amend or a rebase (`followCommits()`).
+- In `DiffGrid`, the comments come after all the lines in the page. The CSS `order` shows each under its line. So an editor never moves in the page, and keeps its focus, its caret and an accent being typed. `reading-flow` gives that order to the Tab key and to screen readers.
+- `useCommentSending()` sends the comments in one message with `sendToAgent()`. It forgets only what the agent took: a comment changed meanwhile stays. With several branches, the message names the worktree, as the agent can run in any of them.
 - The view is kept for each project on this computer (`ChangesViewStore`), until the project is deleted. Until the user chooses one, it follows the branch.
 - The reason of a failed read stays above what was last read. It is drawn anew, so that a screen reader says it, only for a new reason or after **Refresh**.
 

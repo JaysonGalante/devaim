@@ -161,7 +161,7 @@ devaim saves the last list of models in `model-catalog.json`, in its user data f
 
 ## The messages to the agent
 
-Some buttons send a message to the agent of a project, such as **Implement this fix**. devaim never types it in the terminal of the agent. The Enter key would answer the permission that the agent may ask for, and the message would be lost.
+Some buttons send a message to the agent of a project, such as **Implement this fix** or **Send 2 comments to the agent**. devaim never types it in the terminal of the agent. The Enter key would answer the permission that the agent may ask for, and the message would be lost.
 
 1. When an agent starts, devaim empties the inbox of its project, a folder of its user data. The agent gets the path in `DEVAIM_AGENT_INBOX`.
 2. `sendToAgent()` writes the message there, as a file (`src/main/agents/infrastructure/agent-inbox.ts`).
