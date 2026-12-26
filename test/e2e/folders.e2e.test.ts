@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { after, describe, it } from 'node:test';
+import type { Locator } from 'playwright';
 import type { ProjectFolder } from '#shared/contract';
 import { runGit } from '#test-support/temporary.ts';
 import { readAccessibleDescription } from './support/accessibility-tree.ts';
@@ -28,6 +29,13 @@ import {
 const ISSUE_TITLE = 'CSV import ignores the row limit';
 const OTHER_ISSUE_TITLE = 'Weekly reminders by team lead';
 const SPIKE_TITLE = 'Spike on the cache layer';
+// The folds of the three folders of a test: whether each toggle is expanded, then whether it shows.
+const ALL_FOLDED = [
+  { name: 'Boards squad', isExpanded: 'false', isVisible: true },
+  { name: 'Bugs', isExpanded: 'false', isVisible: false },
+  { name: 'Imports', isExpanded: 'false', isVisible: true },
+];
+const ALL_UNFOLDED = ALL_FOLDED.map(({ name }) => ({ name, isExpanded: 'true', isVisible: true }));
 
 describe('project folders', () => {
   it('rings the menu item that the keyboard reaches', async () => {
@@ -206,7 +214,102 @@ describe('project folders', () => {
     const doneGroup = findSidebarFolderGroup(devaim, 'Done');
     await doneGroup.getByRole('button', { name: new RegExp(`^${ISSUE_TITLE}`) }).waitFor();
   });
+
+  it('moves a project into a folder, then out of every folder, when the user drags it', async () => {
+    const devaim = await launchDevaim();
+    after(() => devaim.close());
+    await createFolder(devaim, { name: 'Done' });
+    await startNewProject(devaim);
+    await createProjectFromTitle(devaim, { title: SPIKE_TITLE });
+    const folderId = findSavedFolderId(devaim, 'Done');
+    const projectInFolder = findSidebarFolderGroup(devaim, 'Done').getByRole('button', { name: new RegExp(`^${SPIKE_TITLE}`) });
+
+    await findSidebarProject(devaim, SPIKE_TITLE).dragTo(findSidebarFolder(devaim, 'Done'));
+    await projectInFolder.waitFor();
+    const folderIdInside = devaim.fetchProjectByTitle(SPIKE_TITLE).folderId;
+    await dragBelowTheProjects(devaim, SPIKE_TITLE);
+    await projectInFolder.waitFor({ state: 'detached' });
+
+    assert.deepEqual([folderIdInside, devaim.fetchProjectByTitle(SPIKE_TITLE).folderId], [folderId, null]);
+  });
+
+  it('renames a folder, and sorts the folders by their new names', async () => {
+    const devaim = await launchDevaim();
+    after(() => devaim.close());
+    await createFolder(devaim, { name: 'Boards squad' });
+    await createFolder(devaim, { name: 'Imports' });
+
+    await openRowMenu(devaim, 'Boards squad', 'projects.sidebar.rename');
+    const dialog = devaim.page.getByRole('dialog', { name: 'Rename folder' });
+    const nameBefore = await dialog.getByLabel('Name').inputValue();
+    await dialog.getByLabel('Name').fill('Reviews');
+    await dialog.getByRole('button', { name: 'Rename' }).click();
+
+    await findSidebarFolder(devaim, 'Reviews').waitFor();
+    assert.equal(nameBefore, 'Boards squad');
+    assert.deepEqual(await listFolderNames(devaim), ['Imports', 'Reviews']);
+  });
+
+  it('folds and unfolds all the folders at once, and keeps them folded after a restart', async () => {
+    const devaim = await launchDevaim();
+    after(() => devaim.close());
+    await createFolder(devaim, { name: 'Boards squad' });
+    await createFolder(devaim, { name: 'Bugs', parentName: 'Boards squad' });
+    await createFolder(devaim, { name: 'Imports' });
+    const readFolds = () => Promise.all(['Boards squad', 'Bugs', 'Imports'].map((name) => readFold(devaim, name)));
+
+    await devaim.page.getByRole('button', { name: 'Collapse all folders' }).click();
+    const folded = await readFolds();
+    await devaim.restart();
+    const foldedAfterRestart = await readFolds();
+    await devaim.page.getByRole('button', { name: 'Expand all folders' }).click();
+    const unfolded = await readFolds();
+
+    assert.deepEqual(
+      { folded, foldedAfterRestart, unfolded },
+      { folded: ALL_FOLDED, foldedAfterRestart: ALL_FOLDED, unfolded: ALL_UNFOLDED },
+    );
+  });
+
+  it('marks the open project, then the open view, as the current one', async () => {
+    const devaim = await launchDevaim();
+    after(() => devaim.close());
+    await startNewProject(devaim);
+    await createProjectFromTitle(devaim, { title: SPIKE_TITLE });
+    const project = findSidebarProject(devaim, SPIKE_TITLE);
+    const scheduledTasks = devaim.page.getByRole('button', { name: 'Scheduled tasks', exact: true });
+    const isCurrent = async (button: Locator) => (await button.getAttribute('aria-current')) === 'page';
+    const readCurrent = async () => ({ project: await isCurrent(project), scheduledTasks: await isCurrent(scheduledTasks) });
+
+    const onProject = await readCurrent();
+    await scheduledTasks.click();
+    const onScheduledTasks = await readCurrent();
+
+    assert.deepEqual(
+      { onProject, onScheduledTasks },
+      { onProject: { project: true, scheduledTasks: false }, onScheduledTasks: { project: false, scheduledTasks: true } },
+    );
+  });
 });
+
+// Drops the project on the empty part of the list, under its last row, which is outside every folder.
+async function dragBelowTheProjects(devaim: DevaimSession, title: string): Promise<void> {
+  const list = devaim.page.getByRole('navigation', { name: 'Projects' });
+  const { width, height } = (await list.boundingBox())!;
+  await findSidebarProject(devaim, title).dragTo(list, { targetPosition: { x: width / 2, y: height - 20 } });
+}
+
+async function readFold(devaim: DevaimSession, name: string) {
+  const toggle = devaim.page
+    .getByRole('navigation', { name: 'Projects' })
+    .getByRole('button', { name: new RegExp(`^${name}`), includeHidden: true });
+  return { name, isExpanded: await toggle.getAttribute('aria-expanded'), isVisible: await toggle.isVisible() };
+}
+
+async function listFolderNames({ page }: DevaimSession): Promise<string[]> {
+  const toggles = page.getByRole('navigation', { name: 'Projects' }).getByRole('button', { expanded: true });
+  return (await toggles.allInnerTexts()).map((name) => name.split('\n')[0] ?? '');
+}
 
 function findSavedFolderId({ rootPath }: DevaimSession, name: string): string {
   const folders = JSON.parse(fs.readFileSync(path.join(rootPath, 'user-data', 'folders.json'), 'utf8')) as ProjectFolder[];
