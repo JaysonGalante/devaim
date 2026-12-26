@@ -33,15 +33,6 @@ export interface ReviewLaunchDependencies extends AgentConfigDependencies, Skill
   devaimFiles: Pick<DevaimFileStore, 'buildPath' | 'write'>;
 }
 
-export async function buildReviewLaunch(
-  dependencies: AgentConfigDependencies & SkillFinderDependencies,
-  project: Project,
-  reviewId: string,
-): Promise<TerminalLaunch> {
-  const prompt = resolveReviewPrompt(dependencies, project, reviewId);
-  return buildOpencodeLaunch(dependencies, project, { pluginUrls: [], sessionArgs: ['--prompt', prompt] });
-}
-
 export async function prepareAgentLaunch(
   dependencies: AgentConfigDependencies & { agentInbox: Pick<AgentInbox, 'open'> },
   project: Project,
