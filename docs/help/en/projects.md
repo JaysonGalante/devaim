@@ -59,6 +59,8 @@ The **Issue** tab shows `.devaim/issue.md`, which the agent reads first:
 
 The **Changes** tab lists the files changed and not committed yet. Click a file to see its diff. When the project tracks extra branches created by the agent, a **Branch** picker lets you inspect changes in each worktree.
 
+The arrow at the top right reads the files again. The time beside it, such as "2 min. ago", says when devaim last read them. **Git tree**, **Mockups** and **Settings → History** have the same arrow.
+
 ## Move a project
 
 **Move** in the project header moves the project to a new branch of any configured repository:
