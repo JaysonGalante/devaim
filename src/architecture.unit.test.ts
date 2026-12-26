@@ -323,7 +323,10 @@ describe('renderer DDD boundaries', () => {
   it('give the old shell the views of app/ only: its index.ts passes nothing else on', () => {
     const exports = listModuleReferences(APP_VIEWS).map(({ statement }) => statement);
 
-    assert.deepEqual(exports, ["export { default as SettingsView } from './SettingsView.vue';"]);
+    assert.deepEqual(exports, [
+      "export { default as AppSidebar } from './AppSidebar.vue';",
+      "export { default as SettingsView } from './SettingsView.vue';",
+    ]);
   });
 
   it('keep the window and Vue out of the shared code and the preload, so that nothing passes them on to the window', () => {

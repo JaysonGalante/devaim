@@ -59,6 +59,13 @@
   text-transform: uppercase;
 }
 
+// Why the last drop failed, in line with the title over it.
+.sidebar > .form-error {
+  margin: 0;
+  padding: 0 var(--space-3-5) var(--space-2-5);
+  overflow-wrap: anywhere;
+}
+
 .project-list {
   flex: 1;
   overflow-y: auto;
@@ -168,7 +175,7 @@
   min-height: 0;
 }
 
-// The element that holds a view, or the bell of the sidebar, moved to Vue: each lays itself out in the host, as the old
+// The element that holds a view, or the sidebar, moved to Vue: each lays itself out in the host, as the old
 // ones do.
 .island-view {
   display: contents;

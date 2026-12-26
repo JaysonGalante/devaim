@@ -2,10 +2,10 @@ import { DriDashboardView } from '#renderer/dri/index.ts';
 import { ChangesView, GitTreeView } from '#renderer/git/index.ts';
 import { InvestigationDashboardView } from '#renderer/investigations/index.ts';
 import { MockupsView } from '#renderer/mockups/index.ts';
-import { DecisionsView, InvestigationView, IssueView, updateProject } from '#renderer/projects/index.ts';
+import { DecisionsView, InvestigationView, IssueView, describeIssueReference, updateProject } from '#renderer/projects/index.ts';
 import { ReviewsView } from '#renderer/reviews/index.ts';
 import { buildButton, h, setChildren, setText } from '#renderer/shared/dom.ts';
-import { formatError, formatIssueReference } from '#renderer/shared/format.ts';
+import { formatError } from '#renderer/shared/format.ts';
 import { createIslandPanel } from '#renderer/shared/island-panel.ts';
 import { loadModelsInto } from '#renderer/shared/model-catalog.ts';
 import { createModelPicker } from '#renderer/shared/model-picker.ts';
@@ -172,10 +172,10 @@ export function createProjectWorkspace(
             ? h(
                 'button',
                 { class: 'link-button', type: 'button', onClick: () => data.desktop.openExternal(project.issue.url) },
-                formatIssueReference(project.issue),
+                describeIssueReference(project.issue),
                 ' ↗',
               )
-            : h('span', {}, formatIssueReference(project.issue)),
+            : h('span', {}, describeIssueReference(project.issue)),
           h('span', { class: 'mono' }, project.branch),
           h(
             'button',

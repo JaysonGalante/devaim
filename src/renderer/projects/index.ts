@@ -8,9 +8,7 @@ export { useProject } from './application/use-project.ts';
 export { useProjectTypes } from './application/use-project-types.ts';
 export {
   type ProjectData,
-  createFolder,
   createProject,
-  deleteFolder,
   deleteProject,
   devaimFileQuery,
   findDevaimFile,
@@ -21,10 +19,11 @@ export {
   projectTypesQuery,
   projectsQuery,
   removeTrackedBranch,
-  updateFolder,
   updateProject,
   wasProjectDeleted,
 } from './application/queries.ts';
+export { describeIssueReference } from './domain/issue-reference.ts';
+export { listFolderOptions } from './domain/project-tree.ts';
 export { default as AgentStatusMessages } from './ui/AgentStatusMessages.vue';
 export { default as DecisionsView } from './ui/DecisionsView.vue';
 export { default as DocumentEditorView } from './ui/DocumentEditorView.vue';

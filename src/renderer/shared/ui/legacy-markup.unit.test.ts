@@ -1,4 +1,3 @@
-import { userEvent } from '@testing-library/user-event';
 import { screen } from '@testing-library/vue';
 import { describe, expect, it } from 'vitest';
 import { type Component, defineComponent, nextTick, h as vueH } from 'vue';
@@ -16,10 +15,7 @@ import BaseDialog from './overlays/BaseDialog.vue';
 import BaseErrorMessage from './messages/BaseErrorMessage.vue';
 import BaseErrorText from './messages/BaseErrorText.vue';
 import BaseHint from './messages/BaseHint.vue';
-import BaseIcon from './layout/BaseIcon.vue';
-import BaseIconButton from './actions/BaseIconButton.vue';
 import BaseLinkButton from './actions/BaseLinkButton.vue';
-import BaseMenu from './overlays/BaseMenu.vue';
 import BasePill from './messages/BasePill.vue';
 import BasePillButton from './actions/BasePillButton.vue';
 import BaseSectionHeader from './layout/BaseSectionHeader.vue';
@@ -32,13 +28,9 @@ import BaseToolbar from './layout/BaseToolbar.vue';
 import BaseViewHeader from './layout/BaseViewHeader.vue';
 import BaseWarningText from './messages/BaseWarningText.vue';
 import type { ButtonSize, ButtonVariant } from './actions/buttons.ts';
-import { ICONS, type IconName } from './icons.ts';
 import type { ViewPart } from './layout/layouts.ts';
-import type { MenuItem } from './overlays/overlays.ts';
 import type { Tone } from './messages/tones.ts';
 import { buildButton, buildCard, buildErrorText, buildPill, buildSwitch, buildToolbar, buildViewHeader, h } from '../dom.ts';
-import { buildIcon } from '../icons.ts';
-import { buildMenuButton, openMenu } from '../menu.ts';
 import { openModal } from '../modal.ts';
 import { createSplitPanes } from '../split-panes.ts';
 import { createTabGroup } from '../tab-group.ts';
@@ -79,26 +71,6 @@ describe('the Base components draw the markup of the legacy builders', () => {
     const legacy = h('button', { class: 'pill pill-button', type: 'button' }, 'qwen3-coder:30b');
 
     const vue = drawComponent(BasePillButton, { label: 'qwen3-coder:30b' });
-
-    expect(describeMarkup(vue)).toEqual(describeMarkup(legacy));
-  });
-
-  it.each(Object.keys(ICONS) as IconName[])('BaseIcon: the %s icon of buildIcon()', (name) => {
-    const legacy = buildIcon(name);
-
-    const vue = drawComponent(BaseIcon, { name });
-
-    expect(describeMarkup(vue)).toEqual(describeMarkup(legacy));
-  });
-
-  it('BaseIconButton: the icon buttons of the sidebar', () => {
-    const legacy = h(
-      'button',
-      { class: 'icon-button', type: 'button', title: text('common.newProject'), 'aria-label': text('common.newProject') },
-      buildIcon('plus'),
-    );
-
-    const vue = drawComponent(BaseIconButton, { icon: 'plus', label: text('common.newProject') });
 
     expect(describeMarkup(vue)).toEqual(describeMarkup(legacy));
   });
@@ -538,36 +510,6 @@ describe('the Base components draw the look of the legacy builders, with the acc
     const vue = drawComponent(ImportRows, {});
 
     expect(describeMarkup(vue, withoutWiring)).toEqual(describeMarkup(legacy, withoutWiring));
-  });
-
-  const MENU_LABEL = text('projects.sidebar.actionsLabel', { name: 'Releases' });
-  const MENU_ITEMS: Array<MenuItem<'rename' | 'delete'>> = [
-    { id: 'rename', label: text('projects.sidebar.rename') },
-    { id: 'delete', label: text('projects.sidebar.deleteFolder'), isDanger: true },
-  ];
-  const LEGACY_MENU_ITEMS = MENU_ITEMS.map(({ label, isDanger }) => ({ label, isDanger, onSelect: () => undefined }));
-  const withoutIds = (name: string, value: string) => (['id', 'aria-controls', 'aria-labelledby'].includes(name) ? null : value);
-
-  it.each([false, true])('BaseMenu: the row menu button of buildMenuButton(), with an id; disabled: %s', (disabled) => {
-    const legacy = buildMenuButton(MENU_LABEL, disabled, LEGACY_MENU_ITEMS);
-
-    const vue = drawComponent(BaseMenu, { label: MENU_LABEL, items: MENU_ITEMS }, disabled ? { disabled } : {});
-
-    expect(describeMarkup(vue, withoutIds)).toEqual(describeMarkup(legacy, withoutIds));
-  });
-
-  it('BaseMenu: the menu of openMenu(), named by its button', async () => {
-    const anchor = document.body.appendChild(buildMenuButton(MENU_LABEL, false, LEGACY_MENU_ITEMS));
-    openMenu(anchor, LEGACY_MENU_ITEMS);
-    const legacy = screen.getByRole('menu');
-    const legacyMarkup = describeMarkup(legacy, withoutIds);
-    legacy.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    anchor.remove();
-
-    await userEvent.click(drawComponent(BaseMenu, { label: MENU_LABEL, items: MENU_ITEMS }));
-
-    const vue = screen.getByRole('menu', { name: 'Actions for Releases' });
-    expect(describeMarkup(vue, withoutIds)).toEqual(legacyMarkup);
   });
 
   it.each([
