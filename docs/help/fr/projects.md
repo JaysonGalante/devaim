@@ -11,9 +11,23 @@
 
 Un projet libre peut aussi partir d'un titre seulement, sans ticket ni carte.
 
+## Le type suggéré
+
+**Nouveau projet** suggère un type d'après le ticket, et dit pourquoi. Vous pouvez en choisir un autre.
+
+| Ce que le ticket contient                                           | Type suggéré                    |
+| ------------------------------------------------------------------- | ------------------------------- |
+| Le type de ticket `Bug`, ou le label `bug`                          | Investigation de bug            |
+| Le type de ticket `Feature`, ou le label `feature` ou `enhancement` | Développement de fonctionnalité |
+| Seulement un titre                                                  | Projet libre                    |
+
+- Le type du ticket l'emporte sur les labels. Sans type de ticket, des labels qui indiquent deux types n'en suggèrent aucun.
+- Rien dans un ticket n'indique un projet DRI : choisissez-le vous-même.
+- La liste des tickets suit les labels seulement. devaim lit le type du ticket une fois que vous l'avez choisi.
+
 ## Dépôt
 
-Chaque projet appartient à l'un des dépôts configurés dans **Paramètres → Dépôts**. La fenêtre **Nouveau projet** sélectionne le dépôt par défaut. Lorsque vous chargez le lien d'un ticket GitHub, devaim sélectionne le dépôt dont le remote `origin` correspond à son `owner/repo` et propose une branche basée sur la branche de base de ce dépôt. Les références courtes (`#95`) sont lues depuis le dépôt sélectionné. Si aucun dépôt configuré ne correspond au lien, devaim conserve le dépôt choisi, indique de quel `owner/repo` vient le ticket et propose un lien vers **Paramètres → Dépôts** ; vous pouvez quand même créer le projet.
+Chaque projet appartient à l'un des dépôts configurés dans **Paramètres → Dépôts**. La fenêtre **Nouveau projet** sélectionne le dépôt par défaut. Lorsque vous donnez le lien d'un ticket GitHub, devaim sélectionne le dépôt dont le remote `origin` correspond à son `owner/repo` et propose une branche basée sur la branche de base de ce dépôt. Les références courtes (`#95`) sont lues depuis le dépôt sélectionné, sauf si un ticket qui vous est assigné a ce numéro. Si aucun dépôt configuré ne correspond au lien, devaim conserve le dépôt choisi, indique de quel `owner/repo` vient le ticket et propose un lien vers **Paramètres → Dépôts** ; vous pouvez quand même créer le projet.
 
 ## Dossiers
 
@@ -26,7 +40,7 @@ Les dossiers regroupent vos projets dans la barre latérale, par exemple par squ
 1. Cliquez sur le bouton **dossier** à côté de **Projets** et nommez le dossier, par exemple `Squad Tableaux`.
 2. Survolez le dossier et cliquez sur **⋯**. Choisissez **Nouveau sous-dossier** pour ajouter un dossier à l'intérieur, par exemple `Bugs`.
 3. Pour déplacer un projet, faites-le glisser sur un dossier. Vous pouvez aussi cliquer sur son **⋯**, choisir **Déplacer vers…**, puis sélectionner le dossier.
-4. Pour créer un projet directement dans un dossier, cliquez sur le **⋯** du dossier, puis sur **Nouveau projet ici**. La fenêtre **Nouveau projet** a aussi un champ **Dossier**.
+4. Pour créer un projet directement dans un dossier, cliquez sur le **⋯** du dossier, puis sur **Nouveau projet ici**. La fenêtre **Nouveau projet** a aussi un champ **Dossier**, sous **Plus**.
 
 ![Le menu d'un dossier](../images/fr/folder-menu.png)
 

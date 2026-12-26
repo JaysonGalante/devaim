@@ -2,11 +2,11 @@
 
 ## Walkthrough: from a title to the work
 
-1. **Create the project.** In **New project**, pick an issue or a card. You can also choose **A title only** and type a title. Then choose **Free project**.
+1. **Create the project.** In **New project**, type a title and press Enter. You can also pick an issue or a card, then choose **Free project**.
 2. **Say what you want.** In the **Agent** tab, the agent reads the issue, when there is one, and the code, then asks you what you want, one question at a time.
 3. **Follow the work.** The **Changes** tab shows the files the agent changes. The **Git tree** tab shows your pull requests and the commits of the branch.
 
-![The New project dialog, started from a title only: only Free project can be chosen](../images/en/free-project.png)
+![The second step of the New project dialog, from a title only: only Free project can be chosen](../images/en/free-project.png)
 
 ## Issue
 
