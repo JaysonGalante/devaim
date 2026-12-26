@@ -1,6 +1,5 @@
 import logoUrl from '#renderer/assets/logo.svg';
 import { HelpView } from '#renderer/help/index.ts';
-import { openMoveProjectDialog } from '#renderer/projects/move-project-dialog.ts';
 import { openNewProjectDialog } from '#renderer/projects/new-project-dialog.ts';
 import { type ProjectWorkspace, createProjectWorkspace } from '#renderer/projects/project-workspace.ts';
 import * as projectData from '#renderer/projects/index.ts';
@@ -11,7 +10,8 @@ import { createIslandView } from '#renderer/shared/island-view.ts';
 import { readStoredValue, storeValue } from '#renderer/shared/local-preferences.ts';
 import { fetchModels } from '#renderer/shared/model-catalog.ts';
 import { mountIsland, windowData } from '#renderer/shared/window-data.ts';
-import type { NotificationTarget, Project, ProjectFolder, Settings } from '#shared/contract';
+import { MoveProjectView } from '#renderer/workspaces/index.ts';
+import type { MoveProjectResult, NotificationTarget, Project, ProjectFolder, Settings } from '#shared/contract';
 import { joinTexts, text } from '#shared/i18n/text.ts';
 import { AppSidebar, SettingsView } from './index.ts';
 import type { IslandProps, ViewShow } from './islands.ts';
@@ -108,7 +108,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
     if (!project) return null;
     const workspace = createProjectWorkspace(project, {
       projectTypes,
-      onMove: moveProject,
+      onMove: askToMoveProject,
       onDelete: deleteProject,
     });
     workspaceHost.append(workspace.element);
@@ -135,11 +135,20 @@ export async function startApp(root: HTMLElement): Promise<void> {
     select(project.id);
   }
 
-  async function moveProject(projectId: string): Promise<void> {
+  function askToMoveProject(projectId: string): void {
     const project = getProjects().find((candidate) => candidate.id === projectId);
     if (!project) return;
-    const result = await openMoveProjectDialog({ project, settings: getSettings() });
-    if (!result) return;
+    const dialog = mountIsland(h('div'), MoveProjectView, {
+      project,
+      onClose: () => dialog.unmount(),
+      onMoved: (result) => {
+        dialog.unmount();
+        void reopenMovedProject(projectId, result);
+      },
+    });
+  }
+
+  async function reopenMovedProject(projectId: string, result: MoveProjectResult): Promise<void> {
     await closeWorkspace(projectId);
     select(projectId);
     const notices = [result.cleanup.reason, ...(result.keptExtraReasons ?? [])].filter((notice) => notice !== null && notice !== undefined);

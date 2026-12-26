@@ -18,6 +18,7 @@ export {
   type SettingsFormRules,
   useSettingsForm,
 } from './application/use-settings-form.ts';
+export { formatRepositoryName } from './domain/repositories.ts';
 export { default as AccountsView } from './ui/AccountsView.vue';
 export { default as AppearanceView } from './ui/AppearanceView.vue';
 export { default as NotificationsView } from './ui/NotificationsView.vue';
