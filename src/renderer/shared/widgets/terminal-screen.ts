@@ -14,7 +14,6 @@ export interface TerminalSize {
 
 export interface TerminalScreen {
   terminal: Terminal;
-  open(): void;
   // Opens the terminal and fits it to its screen, unless the screen has no size.
   fit(): void;
   // The columns and rows that its screen can show, even before the terminal takes them.
@@ -59,7 +58,7 @@ export function createTerminalScreen({
   let isOpened = false;
   let isInSight = true;
 
-  return { terminal, open, fit, readSize, dispose };
+  return { terminal, fit, readSize, dispose };
 
   function open(): void {
     if (isOpened) return;

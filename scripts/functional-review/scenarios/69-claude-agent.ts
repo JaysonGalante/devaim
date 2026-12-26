@@ -149,7 +149,7 @@ export const scenario: ReviewScenario = {
         await devaim.page.getByRole('dialog').getByRole('combobox', { name: 'Effort' }).selectOption('high');
         await chooseProjectType(devaim, { workTitle: FEATURE_ISSUE_TITLE, typeLabel: 'domain.projectTypes.feature.label' });
         await confirmNewProject(devaim);
-        const agent = devaim.page.locator('.agent-tab .xterm');
+        const agent = devaim.page.locator('[id$="-panel-agent"] .xterm');
         await expectTerminalLines(agent, [MODEL_LINE, CLAUDE_PATH_LINE]);
         await capture('6-agent', agent);
       },

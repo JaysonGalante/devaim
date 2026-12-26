@@ -7,7 +7,7 @@ import { openSettingsSection } from '#e2e-support/settings-steps.ts';
 import type { ReviewScenario } from '../review-kit.ts';
 
 const FEATURE_ISSUE_TITLE = 'Bulk archive of board cards';
-const AGENT_INPUT = '.agent-tab .xterm-helper-textarea';
+const AGENT_INPUT = '[id$="-panel-agent"] .xterm-helper-textarea';
 const LEAVE_HINT = 'Press Ctrl+Tab or Ctrl+Shift+Tab to leave the terminal.';
 
 export const scenario: ReviewScenario = {
@@ -84,8 +84,8 @@ export const scenario: ReviewScenario = {
       isIssueTest: true,
       async run({ devaim, capture }) {
         await focusAgentTerminal(devaim);
-        const hint = devaim.page.locator('.agent-tab').getByText(LEAVE_HINT);
-        const rows = devaim.page.locator('.agent-tab .xterm-rows > div');
+        const hint = devaim.page.locator('[id$="-panel-agent"]').getByText(LEAVE_HINT);
+        const rows = devaim.page.locator('[id$="-panel-agent"] .xterm-rows > div');
         const rowCount = await rows.count();
         if (!(await hint.isVisible())) throw new Error('The line is hidden while the terminal has the focus.');
         const isBelowTheRows = await hint.evaluate(
@@ -94,7 +94,7 @@ export const scenario: ReviewScenario = {
             (line.closest('.terminal-panel')?.querySelector('.xterm-screen')?.getBoundingClientRect().bottom ?? Infinity),
         );
         if (!isBelowTheRows) throw new Error('The line covers the last line of the terminal.');
-        await capture('3-hint-under-the-agent-terminal', devaim.page.locator('.agent-tab'));
+        await capture('3-hint-under-the-agent-terminal', devaim.page.locator('[id$="-panel-agent"]'));
         await devaim.page.keyboard.press('Control+Tab');
         if (await hint.isVisible()) throw new Error('The line stays once the focus left the terminal.');
         if ((await rows.count()) !== rowCount) throw new Error('The terminal changed its number of rows.');
@@ -112,11 +112,11 @@ export const scenario: ReviewScenario = {
         await devaim.page.keyboard.type('right');
         await devaim.page.keyboard.press('Enter');
         await devaim.page
-          .locator('.agent-tab .xterm-rows')
+          .locator('[id$="-panel-agent"] .xterm-rows')
           .getByText(/^> left\s+right$/)
           .waitFor();
-        await expectFocusOn(devaim, 'the Agent terminal', () => Boolean(document.activeElement?.closest('.agent-tab .xterm')));
-        await capture('4-tab-reaches-the-agent', devaim.page.locator('.agent-tab .xterm'));
+        await expectFocusOn(devaim, 'the Agent terminal', () => Boolean(document.activeElement?.closest('[id$="-panel-agent"] .xterm')));
+        await capture('4-tab-reaches-the-agent', devaim.page.locator('[id$="-panel-agent"] .xterm'));
       },
     },
     {
@@ -130,7 +130,7 @@ export const scenario: ReviewScenario = {
         await devaim.page.locator(AGENT_INPUT).focus();
         await devaim.page.keyboard.type('y');
         await devaim.page.keyboard.press('Enter');
-        const echoedLine = devaim.page.locator('.agent-tab .xterm-rows > div').filter({ hasText: /^> x/ });
+        const echoedLine = devaim.page.locator('[id$="-panel-agent"] .xterm-rows > div').filter({ hasText: /^> x/ });
         await echoedLine.waitFor();
         const text = await echoedLine.textContent();
         if (text !== '> xy') throw new Error(`The agent printed "${text}".`);
@@ -146,8 +146,8 @@ export const scenario: ReviewScenario = {
         await devaim.page.keyboard.type('esc');
         await devaim.page.keyboard.press('Escape');
         await devaim.page.keyboard.press('Enter');
-        await devaim.page.locator('.agent-tab .xterm-rows').getByText('esc^[', { exact: true }).waitFor();
-        await expectFocusOn(devaim, 'the Agent terminal', () => Boolean(document.activeElement?.closest('.agent-tab .xterm')));
+        await devaim.page.locator('[id$="-panel-agent"] .xterm-rows').getByText('esc^[', { exact: true }).waitFor();
+        await expectFocusOn(devaim, 'the Agent terminal', () => Boolean(document.activeElement?.closest('[id$="-panel-agent"] .xterm')));
       },
     },
     {
@@ -157,7 +157,7 @@ export const scenario: ReviewScenario = {
       isIssueTest: true,
       async run({ devaim }) {
         await devaim.page.getByRole('tab', { name: 'Shell' }).click();
-        await devaim.page.locator('.terminal-panel.tab-panel:not([hidden]) .xterm-helper-textarea').focus();
+        await devaim.page.locator('.tab-panel:not([hidden]) > .terminal-panel .xterm-helper-textarea').focus();
         await devaim.page.keyboard.press('Control+Shift+Tab');
         await expectFocusOn(devaim, 'the Shell tab', () => document.activeElement?.textContent === 'Shell');
         await expectFocusRing(devaim);
@@ -257,7 +257,7 @@ export const scenario: ReviewScenario = {
 async function focusAgentTerminal(devaim: DevaimSession): Promise<void> {
   await findSidebarProject(devaim, FEATURE_ISSUE_TITLE).click();
   await devaim.page.getByRole('tab', { name: 'Agent' }).click();
-  await devaim.page.locator('.agent-tab .xterm').getByText('Looking at the code paths that send the invitations…').waitFor();
+  await devaim.page.locator('[id$="-panel-agent"] .xterm').getByText('Looking at the code paths that send the invitations…').waitFor();
   await devaim.page.locator(AGENT_INPUT).focus();
 }
 

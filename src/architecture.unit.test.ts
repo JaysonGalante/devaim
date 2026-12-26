@@ -52,12 +52,7 @@ const WINDOW_DATA_ALIAS =
 const CACHE_CALL = /\bqueryClient\s*(?:\?\.|\.)\s*([\w$]+)/g;
 // What the old window calls on a gateway itself, which keeps nothing in the cache: a call that returns nothing to keep,
 // or an event. Every other read or change goes through the queries of its context, which keep the cache.
-const DIRECT_GATEWAY_CALLS = [
-  ...['projects.onProjectUpdated', 'projects.revealProject'],
-  ...['terminals.stopTerminal', 'terminals.writeTerminal', 'terminals.resizeTerminal'],
-  ...['terminals.onTerminalData', 'terminals.onTerminalExit'],
-  ...['desktop.openExternal', 'desktop.appLanguage', 'desktop.platform'],
-];
+const DIRECT_GATEWAY_CALLS = ['desktop.appLanguage', 'desktop.platform'];
 // Vue and its packages, and what of them makes an app or mounts a component outside one.
 const VUE_PACKAGES = ['vue', '@vue'];
 const VUE_APP_NAMES = [

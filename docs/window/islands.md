@@ -2,7 +2,7 @@
 
 **Scope:** how a screen moved to Vue shows inside the old window, until the shell moves to Vue at the end of Step 4 of #133. This page goes with the islands.
 
-**Source of truth:** `src/renderer/app/islands.ts`, `src/renderer/shared/window-data.ts`, `src/renderer/shared/island-panel.ts`, `src/renderer/shared/island-view.ts`, `src/renderer/app/SettingsView.vue`, `src/renderer/main.ts`, `src/architecture.unit.test.ts`. When they disagree with this page, they win.
+**Source of truth:** `src/renderer/app/islands.ts`, `src/renderer/shared/window-data.ts`, `src/renderer/shared/island-view.ts`, `src/renderer/app/SettingsView.vue`, `src/renderer/main.ts`, `src/architecture.unit.test.ts`. When they disagree with this page, they win.
 
 ## Rules
 

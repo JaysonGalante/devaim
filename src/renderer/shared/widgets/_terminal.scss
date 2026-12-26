@@ -1,5 +1,5 @@
 // A terminal: its screen, the hint that tells how to leave it, shown while it has the focus, and the bar that tells
-// that its program stopped. Drawn by TerminalView, and by the screens not moved to Vue yet.
+// that its program stopped. Drawn by TerminalView.
 .terminal-panel {
   display: flex;
   flex: 1;

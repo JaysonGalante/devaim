@@ -95,7 +95,7 @@ export const scenario: ReviewScenario = {
       async run({ devaim, capture }) {
         await chooseProjectType(devaim, { workTitle: FEATURE_ISSUE_TITLE, typeLabel: 'domain.projectTypes.feature.label' });
         await confirmNewProject(devaim);
-        const agent = devaim.page.locator('.agent-tab .xterm');
+        const agent = devaim.page.locator('[id$="-panel-agent"] .xterm');
         await expectTerminalLines(agent, [
           'Runs on a private server (--standalone)',
           'Opens a new session',
@@ -116,7 +116,7 @@ export const scenario: ReviewScenario = {
         recordAgentSession(devaim, OPENCODE_1_SESSION_ID);
         await devaim.restart();
         await findSidebarProject(devaim, FEATURE_ISSUE_TITLE).click();
-        const agent = devaim.page.locator('.agent-tab .xterm');
+        const agent = devaim.page.locator('[id$="-panel-agent"] .xterm');
         await expectTerminalLines(agent, [
           'Runs on a private server (--standalone)',
           `Opens session ${OPENCODE_1_SESSION_ID}`,
@@ -140,7 +140,7 @@ export const scenario: ReviewScenario = {
         await header.getByRole('combobox', { name: 'Model' }).selectOption('openai/gpt-5');
         await header.getByRole('combobox', { name: 'Effort' }).selectOption('high');
         await devaim.page.getByRole('button', { name: 'Restart agent' }).click();
-        const agent = devaim.page.locator('.agent-tab .xterm');
+        const agent = devaim.page.locator('[id$="-panel-agent"] .xterm');
         await expectTerminalLines(agent, [`Opens session ${OPENCODE_1_SESSION_ID}`, 'Model: openai/gpt-5#high']);
         assertRecordedCall([
           'POST',
