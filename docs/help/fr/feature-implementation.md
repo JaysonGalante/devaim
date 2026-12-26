@@ -35,7 +35,7 @@ L'onglet **Revue** lance une revue par skill de revue des projets de fonctionnal
 | Revue à froid                      | La pull request, avec un regard neuf                              |
 | Chasse aux régressions d'interface | Les régressions que la branche peut provoquer sur d'autres écrans |
 
-Cliquez sur **Lancer**, suivez la session, puis ouvrez le **Rapport**. **Relancer** démarre une nouvelle session. Si la dernière est encore en cours, devaim demande avant de l'arrêter. Une revue a besoin de son skill. Choisissez les skills des projets de fonctionnalité dans **Paramètres → Skills**.
+Cliquez sur **Lancer**, suivez la session, puis ouvrez le **Rapport**. Une revue est **Terminée** quand son agent et ses sous-agents ont fini. Sa session reste ouverte : écrivez-y pour continuer, et la revue repart. **Relancer** démarre une nouvelle session. Si l'agent travaille encore, devaim demande avant de l'arrêter. Une revue a besoin de son skill. Choisissez les skills des projets de fonctionnalité dans **Paramètres → Skills**.
 
 Pour qu'une revue puisse utiliser un navigateur, ajoutez d'abord un connecteur de navigateur : voir **Paramètres → Connecteurs**.
 

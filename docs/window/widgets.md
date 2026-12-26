@@ -41,7 +41,7 @@ A screen shows a terminal or Markdown with the components of `src/renderer/share
 ## Terminals of a screen
 
 - A screen that runs a program of the window, such as a sign-in, shows it under its content with `InlineTerminalView` from `terminals/index.ts`, hidden until the screen calls `run(kind, steps)` through its `InlineTerminalHandle`. It starts the session of the main process once its terminal is drawn, at its size, and gives the terminal the focus. It shows the output of its own launch only, stops the program of another kind before it runs one, in a terminal of its own, and reports each end of a program with `exit`, such as for the screen to read again what a sign-in changed (`terminals/application/use-terminal-session.ts`). The terminals context imports no other context, so that a screen of any context can show a terminal; starting the terminal of an agent or of a review, which marks agents data stale, is `startTerminal()` of `agents/index.ts`.
-- A screen that keeps its terminal in view takes `useTerminalSession()` from `terminals/index.ts`, with `TerminalView`. It gives the project of the program, and what starts it. `state` tells whether the program starts, runs or ended. The sessions of the reviews work this way (`reviews/application/use-review-session.ts`).
+- A screen that keeps its terminal in view takes `useTerminalSession()` from `terminals/index.ts`, with `TerminalView`. It gives the project of the program, and what starts it. `state` tells whether the program starts, runs or ended. The sessions of the reviews work this way (`reviews/application/use-review-session.ts`). Their state also follows [the activity of the review](../architecture.md#the-activity-of-a-review).
 
 ## Styles
 
