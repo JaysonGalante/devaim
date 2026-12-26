@@ -1,56 +1,120 @@
 <script setup lang="ts">
-import { computed, onBeforeUpdate, onUpdated, useTemplateRef } from 'vue';
+import { computed, useId, useTemplateRef } from 'vue';
 import { useText } from '#renderer/shared/i18n/index.ts';
+import { BaseSubsectionHeader } from '#renderer/shared/ui/index.ts';
 import type { ChangedFile } from '#shared/contract';
 import { text } from '#shared/i18n/text.ts';
 import { describeFileStatus, listFileRows } from '../domain/changes.ts';
+import type { FileChoice, FileGroup } from '../domain/changes-views.ts';
+import FilePath from './FilePath.vue';
+import LineCounts from './LineCounts.vue';
+import { useKeptFocus } from './use-kept-focus.ts';
 
-// The files changed in a worktree, each with the letter of git for what changed. A path too long shows its end, as its box
-// is written from right to left. The bdi keeps the order of the path itself: else, a dot that starts it would end it.
-const { files, chosenFile } = defineProps<{ files: readonly ChangedFile[]; chosenFile: ChangedFile | undefined }>();
-const emit = defineEmits<{ choose: [file: ChangedFile] }>();
+// The files that changed, in groups, each with the letter of git for what changed and its lines added and removed.
+const { groups, chosen } = defineProps<{ groups: readonly FileGroup[]; chosen: FileChoice | undefined }>();
+const emit = defineEmits<{ choose: [file: FileChoice] }>();
 
 const render = useText();
+const id = useId();
 const list = useTemplateRef<HTMLElement>('list');
-const rows = computed(() => listFileRows(files).map((row) => ({ ...row, status: render(describeFileStatus(row.file)) })));
+const shownGroups = computed(() =>
+  groups.map((group) => ({
+    ...group,
+    titleId: `${id}-${group.scope.kind}`,
+    rows: listFileRows(group.files).map((row) => ({ ...row, status: render(describeFileStatus(row.file)) })),
+  })),
+);
 
-// The file with the focus can leave the list, such as once the agent commits it. The keyboard then goes on from the next
-// file still listed, from the last one, or from the list once it is empty. The paths are those from the focus on.
-let pathsFromFocus: string[] | null = null;
+useKeptFocus(list);
 
-function listButtons(): HTMLElement[] {
-  return [...(list.value?.querySelectorAll<HTMLElement>('button') ?? [])];
+function isChosen(file: ChangedFile, { scope }: FileGroup): boolean {
+  return file === chosen?.file && scope === chosen.scope;
 }
-
-onBeforeUpdate(() => {
-  const buttons = listButtons();
-  const index = buttons.findIndex((button) => button === document.activeElement);
-  pathsFromFocus = index === -1 ? null : buttons.slice(index).map((button) => button.title);
-});
-onUpdated(() => {
-  if (!pathsFromFocus || document.activeElement !== document.body) return;
-  const buttons = listButtons();
-  const buttonsByPath = new Map(buttons.map((button) => [button.title, button]));
-  const nextPath = pathsFromFocus.find((path) => buttonsByPath.has(path)) ?? '';
-  (buttonsByPath.get(nextPath) ?? buttons.at(-1) ?? list.value)?.focus({ preventScroll: true });
-});
 </script>
 
 <template>
-  <ul ref="list" class="file-list" tabindex="-1" :aria-label="render(text('projects.changes.filesLabel'))">
-    <li v-for="{ key, file, status } in rows" :key="key">
-      <button
-        type="button"
-        :class="['file-item', { 'is-selected': file === chosenFile }]"
-        :title="file.path"
-        :aria-current="file === chosenFile || undefined"
-        @click="emit('choose', file)"
-      >
-        <span :class="['file-status', `status-${file.status}`]" role="img" :aria-label="status" :title="status">{{ file.status }}</span>
-        <span class="file-path"
-          ><bdi dir="ltr">{{ file.path }}</bdi></span
-        >
-      </button>
-    </li>
-  </ul>
+  <div ref="list" class="file-groups" role="group" tabindex="-1" :aria-label="render(text('projects.changes.filesLabel'))">
+    <section v-for="group in shownGroups" :key="group.titleId">
+      <BaseSubsectionHeader
+        class="group-header"
+        :title="group.title"
+        :title-id="group.titleId"
+        :title-level="2"
+        :count="group.files.length"
+      />
+      <ul class="file-list" :aria-labelledby="group.titleId">
+        <li v-for="{ key, file, status } in group.rows" :key="key">
+          <button
+            type="button"
+            :class="['file-item', { 'is-selected': isChosen(file, group) }]"
+            :title="file.path"
+            :data-item="file.path"
+            :aria-current="isChosen(file, group) || undefined"
+            @click="emit('choose', { file, scope: group.scope })"
+          >
+            <span :class="['file-status', `status-${file.status}`]" role="img" :aria-label="status" :title="status">{{ file.status }}</span>
+            <FilePath class="path" :path="file.path" />
+            <LineCounts v-if="file.lines" :lines="file.lines" />
+          </button>
+        </li>
+      </ul>
+    </section>
+  </div>
 </template>
+
+<style scoped lang="scss">
+@use './list-item' as *;
+
+.file-groups {
+  overflow-y: auto;
+}
+
+.file-groups:focus-visible {
+  outline-offset: var(--focus-ring-offset-inset);
+}
+
+.group-header {
+  padding: var(--space-2-5) var(--space-3) var(--space-1);
+}
+
+.file-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.file-item {
+  @include list-item;
+
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--target-size-min);
+  padding: var(--space-1) var(--space-3);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-sm);
+}
+
+.path {
+  flex: 1;
+}
+
+.file-status {
+  flex: none;
+  width: 2ch;
+  font-weight: var(--font-weight-bold);
+}
+
+.status-M {
+  color: var(--warning);
+}
+
+.status-A,
+.status-U {
+  color: var(--success);
+}
+
+.status-D {
+  color: var(--danger);
+}
+</style>

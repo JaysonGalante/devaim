@@ -17,7 +17,9 @@ import { DESKTOP_GATEWAY, type DesktopGateway, WINDOW_PREFERENCES } from './desk
 import { createDesktopGateway } from './desktop/infrastructure/desktop-gateway.ts';
 import { createWindowPreferences } from './desktop/infrastructure/window-preferences.ts';
 import { connectGit } from './git/application/queries.ts';
+import { CHANGES_VIEW_STORE } from './git/application/ports.ts';
 import { GIT_GATEWAY, type GitGateway } from './git/index.ts';
+import { createChangesViewStore } from './git/infrastructure/changes-view-store.ts';
 import { createGitGateway } from './git/infrastructure/git-gateway.ts';
 import { ISSUE_GATEWAY, type IssueGateway } from './issues/index.ts';
 import { createIssueGateway } from './issues/infrastructure/issue-gateway.ts';
@@ -32,7 +34,7 @@ import { createMockupGateway } from './mockups/infrastructure/mockup-gateway.ts'
 import { connectNotifications } from './notifications/application/queries.ts';
 import { NOTIFICATION_GATEWAY, type NotificationGateway } from './notifications/index.ts';
 import { createNotificationGateway } from './notifications/infrastructure/notification-gateway.ts';
-import { connectProjects, forgetTextsOfDeletedProjects } from './projects/application/queries.ts';
+import { connectProjects, forgetDeletedProjects } from './projects/application/queries.ts';
 import { UNSAVED_TEXT_STORE } from './projects/application/ports.ts';
 import { PROJECT_GATEWAY, type ProjectGateway } from './projects/index.ts';
 import { createProjectGateway } from './projects/infrastructure/project-gateway.ts';
@@ -141,11 +143,12 @@ export function createRendererApp(options: RendererAppOptions = {}): RendererApp
   const router = createAppRouter(options.history);
   const data: WindowData = { queryClient: options.queryClient ?? createQueryClient(), ...(options.gateways ?? createGateways()) };
   const unsavedTexts = createUnsavedTextStore();
+  const changesViews = createChangesViewStore();
   const islands = createIslands();
   const disconnects = [
     connectSettings(data),
     connectProjects(data),
-    forgetTextsOfDeletedProjects(data, unsavedTexts),
+    forgetDeletedProjects(data, [unsavedTexts, changesViews]),
     connectAgents(data),
     connectReviews(data),
     connectGit(data),
@@ -170,6 +173,7 @@ export function createRendererApp(options: RendererAppOptions = {}): RendererApp
   app.provide(AGENT_GATEWAY, data.agents);
   app.provide(REVIEW_GATEWAY, data.reviews);
   app.provide(GIT_GATEWAY, data.git);
+  app.provide(CHANGES_VIEW_STORE, changesViews);
   app.provide(CONFLUENCE_GATEWAY, data.confluence);
   app.provide(MOCKUP_GATEWAY, data.mockups);
   app.provide(TERMINAL_GATEWAY, data.terminals);

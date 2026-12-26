@@ -45,11 +45,6 @@ function findFolderName(folderPath: string): string {
   return folderPath.split(/[/\\]/).findLast((part) => part !== '') ?? folderPath;
 }
 
-export function describeFileCount(count: number): Text {
-  if (count === 0) return text('projects.changes.noChange');
-  return count === 1 ? text('projects.changes.changedFile') : text('projects.changes.changedFiles', { count });
-}
-
 // What changed in a file, or the letter that git gives when devaim has no word for it.
 export function describeFileStatus({ status }: ChangedFile): Text | string {
   return STATUS_LABELS[status] ?? status;
@@ -64,10 +59,4 @@ export function listFileRows(files: readonly ChangedFile[]): ChangedFileRow[] {
     listedPaths.add(file.path);
     return { key, file };
   });
-}
-
-// The file the user chose, as the last read lists it: what changed in it can differ since, such as once it is staged.
-export function findChosenFile(files: readonly ChangedFile[], chosen: ChangedFile): ChangedFile | undefined {
-  const samePath = files.filter((file) => file.path === chosen.path);
-  return samePath.find((file) => file.isUntracked === chosen.isUntracked) ?? samePath[0];
 }

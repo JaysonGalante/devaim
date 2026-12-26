@@ -103,7 +103,7 @@ const CONTRAST_RULES: Array<{ foregrounds: Color[]; backgrounds: Color[]; minimu
 const THEMES_FILE = 'src/renderer/shared/ui/themes.scss';
 const TOKEN_FILES = new Set([THEMES_FILE, 'src/renderer/shared/ui/tokens.scss']);
 // The screen styles still written with raw sizes, and how many raw values: each area moved onto the tokens lowers its count (#110).
-const LEGACY_RAW_SIZE_COUNTS = new Map([['src/renderer/styles.scss', 247]]);
+const LEGACY_RAW_SIZE_COUNTS = new Map([['src/renderer/styles.scss', 242]]);
 const RAW_COLOR = /#[\da-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(/i;
 const RAW_LENGTH = /(?<![\w.#-])-?(?:\d+\.?\d*|\.\d+)(?:[a-z]+|%)(?![\w-])/gi;
 const RAW_NUMBER = /(?<![\w.#-])-?(?:\d+\.?\d*|\.\d+)(?:[a-z]+|%)?/gi;
@@ -199,6 +199,16 @@ describe('the stylesheets of the window', () => {
       '.folder-row.contains-selection .folder-name { color: var(--accent-hover) }',
       '.refresh-button:hover:not(:disabled, [aria-disabled=true]) { color: var(--accent-hover) }',
       '.segment:has(:checked) { color: var(--accent-hover) }',
+    ]);
+  });
+
+  // CONTRAST_RULES checks the text over these tints.
+  it('tint the lines that a diff adds and removes lightly, so that their text stays readable', () => {
+    expect(listRules(({ file, property }) => file.endsWith('/FileDiff.vue') && property === 'background')).toEqual([
+      '.diff-file { background: var(--bg-elevated) }',
+      '.file-diff { background: var(--bg-input) }',
+      '.is-added { background: color-mix(in srgb, var(--success) 14%, transparent) }',
+      '.is-removed { background: color-mix(in srgb, var(--danger) 14%, transparent) }',
     ]);
   });
 

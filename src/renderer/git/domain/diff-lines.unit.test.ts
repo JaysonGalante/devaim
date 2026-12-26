@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { text } from '#shared/i18n/text.ts';
-import { type DiffLineKind, describeLineSign, describeLinesLeft, findLineSign, parseDiff } from './diff-lines.ts';
+import { type DiffLineKind, countNumberDigits, describeLineSign, describeLinesLeft, findLineSign, parseDiff } from './diff-lines.ts';
 
 // Each line as its kind, its number before and after the change, then its text.
 const listLines = (diff: string) =>
@@ -106,6 +106,17 @@ describe('parseDiff', () => {
       last: shown - 1,
       left,
     });
+  });
+});
+
+describe('countNumberDigits', () => {
+  it.each([
+    { hunk: '@@ -8 +8 @@\n-old\n+new', digits: 1 },
+    { hunk: '@@ -99,2 +9 @@\n-one\n-two', digits: 3 },
+    { hunk: '@@ -9 +1000 @@\n+new', digits: 4 },
+    { hunk: 'old mode 100644', digits: 1 },
+  ])('counts those of the highest number, before or after the change: $digits', ({ hunk, digits }) => {
+    expect(countNumberDigits(parseDiff(hunk).lines)).toBe(digits);
   });
 });
 

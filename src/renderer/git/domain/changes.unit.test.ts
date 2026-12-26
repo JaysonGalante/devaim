@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { text } from '#shared/i18n/text.ts';
 import { generateChangedFile } from '#test-support/generators/changed-file.ts';
 import { generateProject } from '#test-support/generators/project.ts';
-import { describeFileCount, describeFileStatus, findChosenFile, listBranchOptions, listFileRows } from './changes.ts';
+import { describeFileStatus, listBranchOptions, listFileRows } from './changes.ts';
 
 const track = (branch: string, worktreePath: string) => ({ branch, worktreePath, repositoryId: 'default', isAgentActive: false });
 
@@ -39,14 +39,6 @@ describe('listBranchOptions', () => {
 
 describe('the list of files', () => {
   it.each([
-    { count: 0, expected: text('projects.changes.noChange') },
-    { count: 1, expected: text('projects.changes.changedFile') },
-    { count: 2, expected: text('projects.changes.changedFiles', { count: 2 }) },
-  ])('says how many files changed: $count', ({ count, expected }) => {
-    expect(describeFileCount(count)).toEqual(expected);
-  });
-
-  it.each([
     { status: 'M', expected: text('projects.changes.modified') },
     { status: 'A', expected: text('projects.changes.added') },
     { status: 'D', expected: text('projects.changes.deleted') },
@@ -76,28 +68,5 @@ describe('the list of files', () => {
       firstKeys: ['one.ts', 'two.ts'],
       keys: 3,
     });
-  });
-});
-
-describe('findChosenFile', () => {
-  const deleted = generateChangedFile({ path: 'one.ts', status: 'D' });
-  const created = generateChangedFile({ path: 'one.ts', status: 'U', isUntracked: true });
-  const other = generateChangedFile({ path: 'two.ts' });
-
-  it('finds the file chosen among two of the same path', () => {
-    expect([findChosenFile([other, deleted, created], { ...created }), findChosenFile([other, created, deleted], { ...deleted })]).toEqual([
-      created,
-      deleted,
-    ]);
-  });
-
-  it('follows a file whose change is another one since', () => {
-    const added = generateChangedFile({ path: 'one.ts', status: 'A' });
-
-    expect(findChosenFile([other, added], created)).toBe(added);
-  });
-
-  it('finds nothing once the file is not changed any more', () => {
-    expect(findChosenFile([other], created)).toBeUndefined();
   });
 });

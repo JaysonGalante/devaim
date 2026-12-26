@@ -2,18 +2,22 @@
 import { computed, onBeforeUpdate, onUpdated, shallowRef, useTemplateRef } from 'vue';
 import { AppText, useText } from '#renderer/shared/i18n/index.ts';
 import { BaseErrorMessage } from '#renderer/shared/ui/index.ts';
-import { text } from '#shared/i18n/text.ts';
+import { type Text, text } from '#shared/i18n/text.ts';
 import type { ReadFailure } from '../domain/changes.ts';
-import { type DiffLine, describeLineSign, describeLinesLeft, findLineSign, parseDiff } from '../domain/diff-lines.ts';
+import { type DiffLine, countNumberDigits, describeLineSign, describeLinesLeft, findLineSign, parseDiff } from '../domain/diff-lines.ts';
+import FilePath from './FilePath.vue';
 
 // The diff of the file chosen, a grid whose rows are its lines. The arrow keys, Page Up, Page Down, Home and End move
 // between the lines. Only the lines that a new read changes are drawn again, so the text selected in the others stays
 // selected. Its screen draws it anew for another file, which then starts at its top.
-const { path, diff, failure, isClean } = defineProps<{
+const { path, commit, diff, failure, message } = defineProps<{
   path: string | undefined;
+  // The short hash of the commit whose change shows. Undefined for the change of the whole branch, or one not committed yet.
+  commit: string | undefined;
   diff: string | undefined;
   failure: ReadFailure;
-  isClean: boolean;
+  // What to say while no file is chosen.
+  message: Text | null;
 }>();
 
 // How far Page Up and Page Down move when the height of the lines is not known.
@@ -36,6 +40,7 @@ const lines = computed<readonly DiffLine[]>(() => {
   if (shown.left === 0) return shown.lines;
   return [...shown.lines, { kind: 'meta', text: render(describeLinesLeft(shown.left)), oldNumber: null, newNumber: null }];
 });
+const numberWidth = computed(() => `${String(countNumberDigits(lines.value) + 2)}ch`);
 // The line that the Tab key goes to: the last one with the focus.
 const lastFocused = shallowRef(0);
 const current = computed(() => Math.min(lastFocused.value, lines.value.length - 1));
@@ -75,8 +80,9 @@ onUpdated(() => {
 
 <template>
   <div ref="root" class="file-diff" tabindex="-1">
-    <p v-if="path !== undefined" class="diff-path" :title="path">
-      <bdi dir="ltr">{{ path }}</bdi>
+    <p v-if="path !== undefined" class="diff-file">
+      <FilePath :path="path" :title="path" />
+      <span v-if="commit">{{ ` · ${commit}` }}</span>
     </p>
     <BaseErrorMessage :key="failure.count" :error="failure.error" />
     <div
@@ -86,7 +92,7 @@ onUpdated(() => {
       role="grid"
       :aria-label="render(text('projects.changes.diffLabel', { file: path }))"
     >
-      <div class="diff-lines" role="rowgroup">
+      <div class="diff-lines" role="rowgroup" :style="{ '--diff-number-width': numberWidth }">
         <div
           v-for="(line, index) in lines"
           :key="index"
@@ -107,7 +113,7 @@ onUpdated(() => {
       </div>
     </div>
     <p v-else-if="path !== undefined && diff !== undefined" class="diff-message"><AppText :text="text('projects.changes.noLine')" /></p>
-    <p v-else-if="isClean" class="diff-message"><AppText :text="text('projects.changes.clean')" /></p>
+    <p v-else-if="path === undefined && message" class="diff-message"><AppText :text="message" /></p>
   </div>
 </template>
 
@@ -124,21 +130,17 @@ onUpdated(() => {
   outline-offset: var(--focus-ring-offset-inset);
 }
 
-// A path too long shows its end, as in the list of files.
-.diff-path {
+.diff-file {
+  display: flex;
   flex: none;
   margin: 0;
   padding: var(--space-1-5) var(--space-3);
-  overflow: hidden;
   border-bottom: 1px solid var(--border);
   background: var(--bg-elevated);
   color: var(--text-muted);
-  direction: rtl;
   font-family: var(--font-mono);
   font-size: var(--font-size-sm);
-  text-align: left;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: pre;
 }
 
 // Why the diff could not be read, in its box and its font.
@@ -188,7 +190,7 @@ onUpdated(() => {
 }
 
 .diff-number {
-  width: 5ch;
+  width: var(--diff-number-width);
   text-align: right;
 }
 

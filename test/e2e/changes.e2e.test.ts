@@ -15,7 +15,8 @@ import { waitForFocus, waitUntil } from './support/wait-until.ts';
 const ISSUE = { number: 103, title: 'Bulk archive of board cards' };
 // A little more than the time between two reads of the files.
 const READ_INTERVAL_MS = 5500;
-const LONG_TEXT = Array.from({ length: 200 }, (_, index) => `const line${index} = ${index};`).join('\n');
+const LONG_TEXT = Array.from({ length: 200 }, (_, index) => `const line${index} = ${index};\n`).join('');
+const LONG_DIFF = `@@ -0,0 +1,200 @@\n${LONG_TEXT.replaceAll(/^(?=.)/gm, '+')}`;
 
 describe('Changes', () => {
   it('reads the files as the tab shows, then again and again, but not while it is hidden', async () => {
@@ -63,32 +64,24 @@ describe('Changes', () => {
     fs.writeFileSync(path.join(worktreePath, 'old.ts'), 'export const isOld = true;\n');
     commit(worktreePath, 'old.ts');
     await openChanges(devaim);
-    await findDiff(devaim).getByText('The working tree is clean.').waitFor();
-    const summaryBefore = await findPanel(devaim).getByText('No change', { exact: true }).isVisible();
+    await chooseView(devaim, 'Uncommitted');
+    await findPanel(devaim).getByText('The working tree is clean.').waitFor();
 
     fs.appendFileSync(path.join(worktreePath, 'old.ts'), '// A line of the agent\n');
     fs.writeFileSync(path.join(worktreePath, 'new.ts'), 'export const isNew = true;\n');
     await findRefresh(devaim).click();
     await findFile(devaim, 'old.ts').click();
-    await findDiff(devaim).getByText('+// A line of the agent').waitFor();
-    const diffOfOld = await findDiff(devaim).textContent();
+    await findDiff(devaim).getByText('// A line of the agent').waitFor();
+    const linesOfOld = await listLines(devaim);
     await findFile(devaim, 'new.ts').click();
-    await findDiff(devaim).getByText('+export const isNew = true;').waitFor();
+    await findDiff(devaim).getByText('export const isNew = true;').waitFor();
 
     assert.deepEqual(
+      { linesOfOld, files: await listFiles(devaim), linesOfNew: await listLines(devaim) },
       {
-        summaryBefore,
-        summary: await findPanel(devaim).getByText('2 changed files', { exact: true }).isVisible(),
-        files: await listFiles(devaim),
-        hasOldHeader: diffOfOld?.startsWith('diff --git a/old.ts b/old.ts\n'),
-        hasOldLine: (await findDiff(devaim).textContent())?.includes('A line of the agent'),
-      },
-      {
-        summaryBefore: true,
-        summary: true,
+        linesOfOld: ['||| @@ -1 +1,2 @@', '1|1|| export const isOld = true;', '|2|+| // A line of the agent'],
         files: ['M Modified old.ts', 'U New new.ts'],
-        hasOldHeader: true,
-        hasOldLine: false,
+        linesOfNew: ['||| @@ -0,0 +1 @@', '|1|+| export const isNew = true;'],
       },
     );
   });
@@ -118,21 +111,22 @@ describe('Changes', () => {
     const { worktreePath } = devaim.fetchProject(ISSUE.number);
     for (const name of ['kept.ts', 'one.ts']) fs.writeFileSync(path.join(worktreePath, name), 'first\n');
     await openChanges(devaim);
+    // The view that shows by itself follows the branch, and the one the user chose stays.
+    await chooseView(devaim, 'Whole branch');
+    await chooseView(devaim, 'Uncommitted');
     await findFile(devaim, 'one.ts').click();
-    await findDiff(devaim).getByText('+first').waitFor();
+    await findDiff(devaim).getByText('first').waitFor();
 
     commit(worktreePath, 'one.ts');
     await findRefresh(devaim).click();
     await findFile(devaim, 'one.ts').waitFor({ state: 'detached' });
-    const onceCommitted = await findDiff(devaim).textContent();
+    await findDiff(devaim).waitFor({ state: 'detached' });
+    const hasMessage = await findPanel(devaim).getByText('Choose a file to see its diff.').isVisible();
     fs.writeFileSync(path.join(worktreePath, 'one.ts'), 'second\n');
     await findRefresh(devaim).click();
-    await findDiff(devaim).getByText('+second').waitFor();
+    await findDiff(devaim).getByText('second').waitFor();
 
-    assert.deepEqual(
-      { onceCommitted, files: await listFiles(devaim) },
-      { onceCommitted: '', files: ['M Modified one.ts', 'U New kept.ts'] },
-    );
+    assert.deepEqual({ hasMessage, files: await listFiles(devaim) }, { hasMessage: true, files: ['M Modified one.ts', 'U New kept.ts'] });
   });
 
   it('stays where the user is in the diff when the agent stages the file', async () => {
@@ -141,14 +135,14 @@ describe('Changes', () => {
     fs.writeFileSync(path.join(worktreePath, 'long.ts'), LONG_TEXT);
     await openChanges(devaim);
     await findFile(devaim, 'long.ts').click();
-    await findDiff(devaim).getByText('+const line0 = 0;').waitFor();
+    await findDiff(devaim).getByText('const line0 = 0;').waitFor();
     await findDiff(devaim).evaluate((diff) => {
       diff.scrollTop = 600;
     });
 
     runGit(worktreePath, 'add', 'long.ts');
     await findRefresh(devaim).click();
-    await findDiff(devaim).getByText('diff --git a/long.ts b/long.ts').waitFor();
+    await findDiff(devaim).getByText('new file mode 100644').waitFor();
 
     assert.deepEqual(
       { files: await listFiles(devaim), scrollTop: await findDiff(devaim).evaluate((diff) => diff.scrollTop) },
@@ -159,12 +153,12 @@ describe('Changes', () => {
   it('cuts a long diff, and says how much is left', async () => {
     const devaim = await launchWithProject();
     await openChanges(devaim, [generateChangedFile({ path: 'long.ts' })]);
-    await answerEachRead(devaim, 'fetchDiff', { value: Array.from({ length: 4500 }, (_, index) => `+line ${index + 1}`).join('\n') });
+    await answerEachRead(devaim, 'fetchDiff', { value: buildAddedLines(4500) });
 
     await findFile(devaim, 'long.ts').click();
-    await findDiff(devaim).getByText('+line 4000', { exact: true }).waitFor();
+    await findDiff(devaim).getByText('line 3999', { exact: true }).waitFor();
 
-    assert.equal((await findDiff(devaim).textContent())?.split('\n').slice(3999).join('|'), '+line 4000|… 500 more lines');
+    assert.deepEqual((await listLines(devaim)).slice(3999), ['|3999|+| line 3999', '||| … 501 more lines']);
   });
 
   it('shows the files of the branch picked, and tells branches of the same name by their folder', async () => {
@@ -183,7 +177,7 @@ describe('Changes', () => {
 
     await picker.selectOption(side);
     await findFile(devaim, 'side.ts').click();
-    await findDiff(devaim).getByText('+export const side = 1;').waitFor();
+    await findDiff(devaim).getByText('export const side = 1;').waitFor();
 
     assert.deepEqual(
       { branches: await picker.locator('option').allTextContents(), files: await listFiles(devaim) },
@@ -216,7 +210,7 @@ describe('Changes', () => {
   it('reads nothing for the place that a project left, once moved', async () => {
     const devaim = await launchWithProject();
     await openChanges(devaim);
-    await findDiff(devaim).getByText('The working tree is clean.').waitFor();
+    await findPanel(devaim).getByText('The working tree is clean.').waitFor();
     await answerNextConfirmation(devaim.app, true);
     await devaim.page.getByRole('main').getByRole('button', { name: 'Move', exact: true }).click();
     const dialog = devaim.page.getByRole('dialog');
@@ -243,17 +237,161 @@ describe('Changes', () => {
   });
 });
 
+describe('Changes, the whole branch and its commits', () => {
+  it('goes from the files not committed yet to those of the branch as the agent commits, and keeps the file and its diff', async () => {
+    const devaim = await launchWithProject();
+    const { worktreePath } = devaim.fetchProject(ISSUE.number);
+    for (const name of ['done.ts', 'draft.ts']) fs.writeFileSync(path.join(worktreePath, name), `${name}\n`);
+    await openChanges(devaim);
+    const file = findFile(devaim, 'done.ts');
+    await file.click();
+    await findDiff(devaim).getByText('done.ts').waitFor();
+    const before = { view: await readView(devaim), groups: await listGroups(devaim) };
+
+    // The tab reads by itself, so the focus stays on the file.
+    commit(worktreePath, 'done.ts');
+    await findPanel(devaim).getByRole('heading', { name: 'Committed 1', exact: true }).waitFor();
+    await findDiff(devaim).getByText('new file mode 100644').waitFor();
+
+    assert.deepEqual(
+      {
+        before,
+        after: { view: await readView(devaim), groups: await listGroups(devaim) },
+        isStillChosen: await file.getAttribute('aria-current'),
+        hasFocus: await waitForFocus(file),
+      },
+      {
+        before: { view: 'Uncommitted', groups: ['Not committed 2: done.ts, draft.ts'] },
+        after: { view: 'Whole branch', groups: ['Not committed 1: draft.ts', 'Committed 1: done.ts +1'] },
+        isStillChosen: 'true',
+        hasFocus: true,
+      },
+    );
+  });
+
+  it('shows the files and the diff of one commit, and keeps the view once the window opens again', async () => {
+    const devaim = await launchWithProject();
+    const { worktreePath } = devaim.fetchProject(ISSUE.number);
+    fs.writeFileSync(path.join(worktreePath, 'one.ts'), 'first\n');
+    commit(worktreePath, 'one.ts', 'feat: the first one');
+    fs.writeFileSync(path.join(worktreePath, 'one.ts'), 'first\nsecond\n');
+    commit(worktreePath, 'one.ts', 'feat: the second one');
+    await openChanges(devaim);
+    await chooseView(devaim, 'By commit');
+
+    await findCommits(devaim)
+      .getByRole('button', { name: /the second one/ })
+      .click();
+    await findDiff(devaim).getByText('second').waitFor();
+    const shown = { groups: await listGroups(devaim), lines: await listLines(devaim) };
+    const commits = await findCommits(devaim).getByRole('button').allInnerTexts();
+    await devaim.page.reload();
+    await findSidebarProject(devaim, ISSUE.title).click();
+    await openChanges(devaim);
+    await findCommits(devaim).waitFor();
+
+    assert.deepEqual(
+      {
+        commits: commits.map((text) => /feat: the \w+ one\s+Agent · just now ·\s+\+1$/.test(text)),
+        groups: shown.groups.map((group) => group.replace(/in \w{7,}/, 'in <hash>')),
+        lines: shown.lines,
+        view: await readView(devaim),
+      },
+      {
+        commits: [true, true],
+        groups: ['Files in <hash> 1: one.ts +1'],
+        lines: ['||| @@ -1 +1,2 @@', '1|1|| first', '|2|+| second'],
+        view: 'By commit',
+      },
+    );
+  });
+
+  it('goes from view to view with the arrow keys', async () => {
+    const devaim = await launchWithProject();
+    await openChanges(devaim, []);
+    await findPanel(devaim).getByText('The working tree is clean.').waitFor();
+    await findPanel(devaim).getByRole('radio', { name: 'Uncommitted' }).focus();
+
+    await devaim.page.keyboard.press('ArrowRight');
+    await findPanel(devaim).getByText('This branch changes nothing yet.').waitFor();
+
+    assert.deepEqual(
+      { view: await readView(devaim), hasFocus: await waitForFocus(findPanel(devaim).getByRole('radio', { name: 'Whole branch' })) },
+      { view: 'Whole branch', hasFocus: true },
+    );
+  });
+});
+
+describe('Changes, the lines of a diff', () => {
+  it('move under the keyboard, one by one at the edge of the view, and by a page', async () => {
+    const devaim = await launchWithProject();
+    await openChanges(devaim, [generateChangedFile({ path: 'long.ts' })]);
+    await answerEachRead(devaim, 'fetchDiff', { value: LONG_DIFF });
+    await findFile(devaim, 'long.ts').click();
+    await findDiff(devaim).getByText('const line0 = 0;').waitFor();
+    const readScroll = () => findDiff(devaim).evaluate((diff) => Math.round(diff.scrollTop));
+    const readFocused = () => devaim.page.evaluate(() => document.activeElement?.lastElementChild?.textContent?.trim());
+    const rowHeight = await findDiff(devaim)
+      .getByRole('row')
+      .first()
+      .evaluate((row) => row.getBoundingClientRect().height);
+    const pageLines = await findDiff(devaim).evaluate((diff, height) => Math.floor(diff.clientHeight / height), rowHeight);
+
+    await devaim.page.keyboard.press('Tab');
+    const first = await readFocused();
+    for (let line = 1; line < pageLines; line += 1) await devaim.page.keyboard.press('ArrowDown');
+    const atTheEdge = await readScroll();
+    await devaim.page.keyboard.press('ArrowDown');
+    await devaim.page.keyboard.press('ArrowDown');
+    const pastTheEdge = await readScroll();
+    await devaim.page.keyboard.press('End');
+    const last = await readFocused();
+    await devaim.page.keyboard.press('PageUp');
+    const pageBefore = await readFocused();
+    await devaim.page.keyboard.press('Home');
+
+    assert.deepEqual(
+      { first, atTheEdge, isMovedByALine: pastTheEdge > 0 && pastTheEdge <= 2 * rowHeight, last, pageBefore, top: await readScroll() },
+      {
+        first: '@@ -0,0 +1,200 @@',
+        atTheEdge: 0,
+        isMovedByALine: true,
+        last: 'const line199 = 199;',
+        pageBefore: `const line${200 - pageLines} = ${200 - pageLines};`,
+        top: 0,
+      },
+    );
+  });
+
+  it('are copied as the code they are, without their numbers and signs', async () => {
+    const devaim = await launchWithProject();
+    await openChanges(devaim, [generateChangedFile({ path: 'one.ts' })]);
+    await answerEachRead(devaim, 'fetchDiff', { value: '@@ -7,3 +7,4 @@\n function run() {\n-  stop();\n+  start();\n+\n }\n' });
+    await findFile(devaim, 'one.ts').click();
+    await findDiff(devaim).getByText('start();').waitFor();
+
+    const copied = await findDiff(devaim).evaluate((diff) => {
+      const rows = diff.querySelectorAll('[role="row"]');
+      const [from, to] = [rows[1], rows[rows.length - 1]];
+      if (from && to) document.getSelection()?.setBaseAndExtent(from, 0, to, to.childNodes.length);
+      return String(document.getSelection());
+    });
+
+    assert.equal(copied.trimEnd(), 'function run() {\n  stop();\n  start();\n\n}');
+  });
+});
+
 describe('Changes, kept in place', () => {
   it('keeps the focus on the file chosen with the keyboard, and when the next read lists it elsewhere', async () => {
     const devaim = await launchWithProject();
     const [one, two] = [generateChangedFile({ path: 'one.ts' }), generateChangedFile({ path: 'two.ts' })];
     await openChanges(devaim, [one, two]);
-    await answerEachRead(devaim, 'fetchDiff', { value: '+a line' });
+    await answerEachRead(devaim, 'fetchDiff', { value: buildAddedLines(1) });
     const file = findFile(devaim, 'two.ts');
     await file.focus();
 
     await devaim.page.keyboard.press('Enter');
-    await findDiff(devaim).getByText('+a line').waitFor();
+    await findDiff(devaim).getByText('line 1').waitFor();
     const isFocusedOnceChosen = await waitForFocus(file);
     await answerEachRead(devaim, 'fetchChanges', listing([two, generateChangedFile({ path: 'new.ts' }), one]));
     await waitForNextRead(devaim);
@@ -269,7 +407,7 @@ describe('Changes, kept in place', () => {
     fs.writeFileSync(path.join(devaim.fetchProject(ISSUE.number).worktreePath, 'long.ts'), LONG_TEXT);
     await openChanges(devaim);
     await findFile(devaim, 'long.ts').click();
-    const line = findDiff(devaim).getByText('+const line40 = 40;');
+    const line = findDiff(devaim).getByText('const line40 = 40;');
     await line.waitFor();
     await findDiff(devaim).evaluate((diff) => {
       diff.scrollTop = 600;
@@ -280,7 +418,7 @@ describe('Changes, kept in place', () => {
 
     assert.deepEqual(
       { selected: await readSelection(devaim), scrollTop: await findDiff(devaim).evaluate((diff) => diff.scrollTop) },
-      { selected: '+const line40 = 40;', scrollTop: 600 },
+      { selected: 'const line40 = 40;', scrollTop: 600 },
     );
   });
 
@@ -288,9 +426,9 @@ describe('Changes, kept in place', () => {
     const devaim = await launchWithProject();
     const files = [generateChangedFile({ path: 'one.ts' })];
     await openChanges(devaim, files);
-    await answerEachRead(devaim, 'fetchDiff', { value: '+a line' });
+    await answerEachRead(devaim, 'fetchDiff', { value: buildAddedLines(1) });
     await findFile(devaim, 'one.ts').click();
-    await findDiff(devaim).getByText('+a line').waitFor();
+    await findDiff(devaim).getByText('line 1').waitFor();
     const reason = 'fatal: not a git repository\n\tgit config --global --add safe.directory /repo';
     await answerEachRead(devaim, 'fetchChanges', { error: reason });
 
@@ -305,7 +443,7 @@ describe('Changes, kept in place', () => {
       lines: (await findAlert(devaim).innerText()).split('\n').length,
       said: await findAlert(devaim).getAttribute('data-said'),
       files: await listFiles(devaim),
-      diff: await findDiff(devaim).textContent(),
+      diff: await listLines(devaim),
     };
     await answerEachRead(devaim, 'fetchChanges', listing(files));
     await findAlert(devaim).waitFor({ state: 'hidden' });
@@ -313,7 +451,7 @@ describe('Changes, kept in place', () => {
     assert.deepEqual(
       { onceFailed, files: await listFiles(devaim) },
       {
-        onceFailed: { reasons: 1, lines: 2, said: 'once', files: ['M Modified one.ts'], diff: '+a line\n' },
+        onceFailed: { reasons: 1, lines: 2, said: 'once', files: ['M Modified one.ts'], diff: ['||| @@ -0,0 +1,1 @@', '|1|+| line 1'] },
         files: ['M Modified one.ts'],
       },
     );
@@ -322,22 +460,25 @@ describe('Changes, kept in place', () => {
   it('shows nothing of the file before while it reads the diff of the next one, then starts at its top', async () => {
     const devaim = await launchWithProject();
     await openChanges(devaim, [generateChangedFile({ path: 'one.ts' }), generateChangedFile({ path: 'two.ts' })]);
-    await answerEachRead(devaim, 'fetchDiff', { value: LONG_TEXT });
+    await answerEachRead(devaim, 'fetchDiff', { value: LONG_DIFF });
     await findFile(devaim, 'one.ts').click();
     await findDiff(devaim).getByText('const line0 = 0;').waitFor();
     await findDiff(devaim).evaluate((diff) => {
       diff.scrollTop = 600;
     });
-    await answerEachRead(devaim, 'fetchDiff', { value: LONG_TEXT.replaceAll('line', 'other') });
+    await answerEachRead(devaim, 'fetchDiff', { value: LONG_DIFF.replaceAll('line', 'other') });
     const release = await holdMainProcessCalls(devaim.app, 'fetchDiff');
 
     await findFile(devaim, 'two.ts').click();
-    await waitUntil(async () => (await findDiff(devaim).textContent()) === '');
-    const whileRead = await findDiff(devaim).textContent();
+    await findPanel(devaim).getByText('two.ts', { exact: true }).nth(1).waitFor();
+    const isShownWhileRead = await findDiff(devaim).isVisible();
     await release();
     await findDiff(devaim).getByText('const other0 = 0;').waitFor();
 
-    assert.deepEqual({ whileRead, scrollTop: await findDiff(devaim).evaluate((diff) => diff.scrollTop) }, { whileRead: '', scrollTop: 0 });
+    assert.deepEqual(
+      { isShownWhileRead, scrollTop: await findDiff(devaim).evaluate((diff) => diff.scrollTop) },
+      { isShownWhileRead: false, scrollTop: 0 },
+    );
   });
 
   it('shows no file of the branch before while it reads those of the branch picked', async () => {
@@ -374,35 +515,27 @@ describe('Changes, kept in place', () => {
     const devaim = await launchWithProject();
     await openChanges(devaim, [generateChangedFile({ path: 'query.sql' }), generateChangedFile({ path: 'full.ts' })]);
     const header = 'diff --git a/query.sql b/query.sql\nindex 1a2b3c4..5d6e7f8 100644\n--- a/query.sql\n+++ b/query.sql';
-    const full = `${Array.from({ length: 4000 }, (_, index) => `+line ${index + 1}`).join('\n')}\n`;
-    await answerEachRead(devaim, 'fetchDiff', { value: `${header}\n@@ -1,2 +1,2 @@\n--- an old comment\n+++ a new sum\n` });
+    await answerEachRead(devaim, 'fetchDiff', { value: `${header}\n@@ -1,2 +1,2 @@\n kept\n--- an old comment\n+++ a new sum\n` });
     const colorOf = (line: string) =>
       findDiff(devaim)
-        .getByText(line, { exact: true })
-        .evaluate((element) => getComputedStyle(element).color);
+        .getByRole('row')
+        .filter({ hasText: line })
+        .evaluate((row) => getComputedStyle(row).backgroundColor);
 
     await findFile(devaim, 'query.sql').click();
-    await findDiff(devaim).getByText('+++ a new sum').waitFor();
-    const [headerColor, removedColor, addedColor] = [
-      await colorOf('--- a/query.sql'),
-      await colorOf('--- an old comment'),
-      await colorOf('+++ a new sum'),
-    ];
-    await answerEachRead(devaim, 'fetchDiff', { value: full });
+    await findDiff(devaim).getByText('++ a new sum').waitFor();
+    const colors = [await colorOf('kept'), await colorOf('-- an old comment'), await colorOf('++ a new sum')];
+    await answerEachRead(devaim, 'fetchDiff', { value: buildAddedLines(3999) });
     await findFile(devaim, 'full.ts').click();
-    await findDiff(devaim).getByText('+line 4000').waitFor();
+    await findDiff(devaim).getByText('line 3999').waitFor();
     const isCutWhenFull = await findDiff(devaim).getByText('more line').isVisible();
-    await answerEachRead(devaim, 'fetchDiff', { value: `${full}+line 4001\n` });
+    await answerEachRead(devaim, 'fetchDiff', { value: buildAddedLines(4000) });
     await findRefresh(devaim).click();
     await findDiff(devaim).getByText('more line').waitFor();
 
     assert.deepEqual(
-      {
-        hasThreeColors: new Set([headerColor, removedColor, addedColor]).size,
-        isCutWhenFull,
-        left: await findDiff(devaim).getByText('more line').textContent(),
-      },
-      { hasThreeColors: 3, isCutWhenFull: false, left: '… 1 more line' },
+      { colors: new Set(colors).size, isCutWhenFull, left: (await listLines(devaim)).at(-1) },
+      { colors: 3, isCutWhenFull: false, left: '||| … 1 more line' },
     );
   });
 
@@ -488,17 +621,72 @@ function findAlert(devaim: DevaimSession): Locator {
 }
 
 function findDiff(devaim: DevaimSession): Locator {
-  return findPanel(devaim).getByLabel('Diff', { exact: true });
+  return findPanel(devaim).getByRole('grid', { name: /^Diff of/ });
+}
+
+// Each line of the diff on screen: its numbers before and after the change, its sign, then its text.
+function listLines(devaim: DevaimSession): Promise<string[]> {
+  return findDiff(devaim)
+    .getByRole('row')
+    .evaluateAll((rows) =>
+      rows.map((row) => {
+        const [before, after, sign, text] = [...row.children].map((cell) => cell.textContent.replace(/\n$/, ''));
+        return `${before}|${after}|${sign}| ${text}`;
+      }),
+    );
+}
+
+// The diff of a new file with this many lines.
+function buildAddedLines(count: number): string {
+  return `@@ -0,0 +1,${count} @@\n${Array.from({ length: count }, (_, index) => `+line ${index + 1}\n`).join('')}`;
+}
+
+async function chooseView(devaim: DevaimSession, name: string): Promise<void> {
+  await findPanel(devaim).getByRole('radio', { name }).click();
+}
+
+function readView(devaim: DevaimSession): Promise<string> {
+  return findPanel(devaim)
+    .getByRole('radio', { checked: true })
+    .evaluate((radio) => radio.parentElement?.textContent.trim() ?? '');
+}
+
+function findCommits(devaim: DevaimSession): Locator {
+  return findPanel(devaim).getByRole('list', { name: /^Commits/ });
+}
+
+function findFiles(devaim: DevaimSession): Locator {
+  return findPanel(devaim).getByRole('group', { name: 'Changed files' });
+}
+
+// Each group of files as its title, its count and its files, with the lines that git counts.
+function listGroups(devaim: DevaimSession): Promise<string[]> {
+  return findFiles(devaim)
+    .getByRole('list')
+    .evaluateAll((lists) =>
+      lists.map((list) => {
+        const title = document.getElementById(list.getAttribute('aria-labelledby') ?? '');
+        const files = [...list.querySelectorAll('button')].map((button) =>
+          [...button.children]
+            .slice(1)
+            .map((part) => part.textContent.trim())
+            .join(' '),
+        );
+        return `${[...(title?.childNodes ?? [])]
+          .map((part) => part.textContent?.trim())
+          .filter(Boolean)
+          .join(' ')}: ${files.join(', ')}`;
+      }),
+    );
 }
 
 function findFile(devaim: DevaimSession, filePath: string): Locator {
-  return findPanel(devaim).getByRole('list', { name: 'Changed files' }).getByTitle(filePath, { exact: true });
+  return findFiles(devaim).getByTitle(filePath, { exact: true });
 }
 
 // Each file of the list: its letter, what the letter means, then its path.
 function listFiles(devaim: DevaimSession): Promise<string[]> {
-  return findPanel(devaim)
-    .getByRole('list', { name: 'Changed files' })
+  return findFiles(devaim)
     .getByRole('button')
     .evaluateAll((buttons) =>
       buttons.map((button) => {
@@ -518,7 +706,7 @@ function readPlaceOfEnds(
   filePath: string,
 ): Promise<{ isInOrder: boolean; isStartShown: boolean; isEndShown: boolean }> {
   return findFile(devaim, filePath).evaluate((button) => {
-    const box = button.lastElementChild;
+    const box = button.children[1];
     const words = box && document.createTreeWalker(box, NodeFilter.SHOW_TEXT).nextNode();
     if (!box || !words?.textContent) throw new Error('The file shows no path.');
     const placeOf = (index: number) => {
@@ -533,9 +721,9 @@ function readPlaceOfEnds(
   });
 }
 
-function commit(worktreePath: string, filePath: string): void {
+function commit(worktreePath: string, filePath: string, subject = filePath): void {
   runGit(worktreePath, 'add', filePath);
-  runGit(worktreePath, '-c', 'user.name=Agent', '-c', 'user.email=agent@example.com', 'commit', '--no-verify', '-m', filePath);
+  runGit(worktreePath, '-c', 'user.name=Agent', '-c', 'user.email=agent@example.com', 'commit', '--no-verify', '-m', subject);
 }
 
 function addWorktree(devaim: DevaimSession, name: string): string {

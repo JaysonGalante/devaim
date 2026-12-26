@@ -2,6 +2,7 @@ import { userEvent } from '@testing-library/user-event';
 import { screen, within } from '@testing-library/vue';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Language } from '#shared/i18n/languages.ts';
+import { type Text, text } from '#shared/i18n/text.ts';
 import { listAxeViolations, renderComponent } from '#test-support/render-component.ts';
 import type { ReadFailure } from '../domain/changes.ts';
 import FileDiff from './FileDiff.vue';
@@ -9,12 +10,13 @@ import FileDiff from './FileDiff.vue';
 const DIFF = 'diff --git a/one.ts b/one.ts\n--- a/one.ts\n+++ b/one.ts\n@@ -8,3 +8,3 @@\n kept\n-old\n+new\n';
 interface DiffProps {
   path: string | undefined;
+  commit: string | undefined;
   diff: string | undefined;
   failure: ReadFailure;
-  isClean: boolean;
+  message: Text | null;
 }
 
-const PROPS: DiffProps = { path: 'src/one.ts', diff: DIFF, failure: { error: null, count: 0 }, isClean: false };
+const PROPS: DiffProps = { path: 'src/one.ts', commit: undefined, diff: DIFF, failure: { error: null, count: 0 }, message: null };
 const LINE_HEIGHT = 18;
 
 let scrollIntoView = vi.fn();
@@ -51,6 +53,18 @@ describe('FileDiff', () => {
     });
   });
 
+  it('says which commit it is the change of, above the lines', () => {
+    const { container } = drawDiff({ commit: '3f2a1c9' });
+
+    expect(container.querySelector('.diff-file')?.textContent).toBe('src/one.ts · 3f2a1c9');
+  });
+
+  it('gives the numbers no more room than they need', () => {
+    const { container } = drawDiff({ diff: '@@ -98,2 +100,3 @@\n kept\n-old\n+new\n' });
+
+    expect(container.querySelector<HTMLElement>('.diff-lines')?.style.getPropertyValue('--diff-number-width')).toBe('5ch');
+  });
+
   it('has no accessibility issue, with a line of each kind and an error', async () => {
     const { container } = drawDiff({
       diff: `${DIFF}\\ No newline at end of file\n`,
@@ -66,10 +80,10 @@ describe('FileDiff', () => {
     { language: 'en', what: 'a file whose diff is being read', props: { diff: undefined }, expected: '' },
     { language: 'en', what: 'no file chosen', props: { path: undefined, diff: undefined }, expected: '' },
     {
-      language: 'en',
-      what: 'nothing changed',
-      props: { path: undefined, diff: undefined, isClean: true },
-      expected: 'The working tree is clean.',
+      language: 'fr',
+      what: 'no file chosen, for the reason of its screen',
+      props: { path: undefined, diff: undefined, message: text('projects.changes.clean') },
+      expected: 'Le répertoire de travail est propre.',
     },
   ] as const)('says what it can of $what, in $language', ({ language, props, expected }) => {
     const { container } = drawDiff(props, language);

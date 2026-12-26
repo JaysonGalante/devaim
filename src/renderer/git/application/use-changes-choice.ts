@@ -1,0 +1,100 @@
+import { type Ref, type WritableComputedRef, computed, inject, shallowRef, watch } from 'vue';
+import type { BranchChanges, BranchCommit } from '#shared/contract';
+import {
+  type ChangesViewId,
+  type FileChoice,
+  type FileGroup,
+  findChosenCommit,
+  findChosenFile,
+  findDefaultView,
+  listFileGroups,
+} from '../domain/changes-views.ts';
+import { CHANGES_VIEW_STORE } from './ports.ts';
+
+export interface ChangesChoice {
+  // The view the user chose for the project, or else the one that the branch calls for. Null until its changes are read.
+  readonly view: WritableComputedRef<ChangesViewId | null>;
+  // The commit the user chose, while the branch has it.
+  readonly commit: Readonly<Ref<BranchCommit | undefined>>;
+  readonly chooseCommit: (commit: BranchCommit) => void;
+  // The files that the view lists.
+  readonly groups: Readonly<Ref<readonly FileGroup[]>>;
+  // The file the user chose, while it is listed. A commit shows its first file until then.
+  readonly file: Readonly<Ref<FileChoice | undefined>>;
+  readonly chooseFile: (file: FileChoice) => void;
+  // Another number each time the user goes elsewhere: to a branch, a view, a commit or a file. It stays when a read changes
+  // what is there, such as when the agent stages or commits the file.
+  readonly place: Readonly<Ref<number>>;
+}
+
+// What the user looks at in the changes of a worktree. The view is kept for the project, on this computer.
+export function useChangesChoice(
+  projectId: string,
+  changes: Readonly<Ref<BranchChanges | undefined>>,
+  worktreePath: Readonly<Ref<string>>,
+): ChangesChoice {
+  const views = inject(CHANGES_VIEW_STORE);
+  if (!views) throw new Error('The store of the views is not provided: createRendererApp() provides it.');
+  const chosenView = shallowRef(views.read(projectId));
+  const defaultView = shallowRef<ChangesViewId | null>(null);
+  const chosenCommit = shallowRef<BranchCommit | null>(null);
+  const chosenFile = shallowRef<FileChoice | null>(null);
+  const place = shallowRef(0);
+
+  // The view stays while another branch is read.
+  watch(
+    changes,
+    (nextChanges) => {
+      if (nextChanges) defaultView.value = findDefaultView(nextChanges);
+    },
+    { immediate: true, flush: 'sync' },
+  );
+  watch(worktreePath, () => {
+    chosenCommit.value = null;
+    chosenFile.value = null;
+    place.value += 1;
+  });
+
+  const view = computed({
+    get: () => chosenView.value ?? defaultView.value,
+    set: (nextView) => {
+      if (nextView === null) return;
+      chosenView.value = nextView;
+      views.write(projectId, nextView);
+      place.value += 1;
+    },
+  });
+  const commit = computed(() => {
+    const commits = changes.value?.committed?.commits;
+    return commits && chosenCommit.value ? findChosenCommit(commits, chosenCommit.value) : undefined;
+  });
+  const groups = computed(() => (changes.value && view.value ? listFileGroups(view.value, changes.value, commit.value) : []));
+  const file = computed(() => {
+    const listed = chosenFile.value ? findChosenFile(groups.value, chosenFile.value) : undefined;
+    return listed ?? (view.value === 'commits' ? findFirstFile(groups.value) : undefined);
+  });
+
+  return {
+    view,
+    commit,
+    groups,
+    file,
+    place,
+    chooseCommit: (nextCommit) => {
+      if (nextCommit === commit.value) return;
+      chosenCommit.value = nextCommit;
+      place.value += 1;
+    },
+    chooseFile: (nextFile) => {
+      // The first file of a commit shows before it is chosen: a click on it moves nothing, but the next view keeps it.
+      const isShown = nextFile.file === file.value?.file && nextFile.scope === file.value.scope;
+      chosenFile.value = nextFile;
+      if (!isShown) place.value += 1;
+    },
+  };
+}
+
+function findFirstFile([group]: readonly FileGroup[]): FileChoice | undefined {
+  const file = group?.files[0];
+  return group && file ? { file, scope: group.scope } : undefined;
+}

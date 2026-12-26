@@ -10,13 +10,14 @@ import { generateBranchChanges } from '#test-support/generators/branch-changes.t
 import { generateChangedFile } from '#test-support/generators/changed-file.ts';
 import { generateProject } from '#test-support/generators/project.ts';
 import { changeSettingsExcept, generateAccounts, generateRepository, generateSettings } from '#test-support/generators/settings.ts';
+import type { FileChoice } from '../domain/changes-views.ts';
 import type { GitGateway } from './ports.ts';
-import { type DiffChoice, changesQuery, connectGit, diffQuery, gitTreeQuery } from './queries.ts';
+import { changesQuery, connectGit, diffQuery, gitTreeQuery } from './queries.ts';
 
 const OWN_WORKTREE = '/worktrees/shop';
 const BRANCH_WORKTREE = '/worktrees/shop-api';
 const OTHER_WORKTREE = '/worktrees/other';
-const file: DiffChoice = { file: generateChangedFile({ path: 'src/cart.ts' }), scope: { kind: 'uncommitted' } };
+const file: FileChoice = { file: generateChangedFile({ path: 'src/cart.ts' }), scope: { kind: 'uncommitted' } };
 
 function setUpGit(calls: Parameters<typeof createFakeDevaim>[0] = {}) {
   const devaim = createFakeDevaim(calls);

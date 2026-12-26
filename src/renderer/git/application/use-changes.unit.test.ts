@@ -4,11 +4,11 @@ import { projectsQuery } from '#renderer/projects/index.ts';
 import type { BranchChanges, ChangedFile, DiffScope, Project } from '#shared/contract';
 import { answerWhenTold } from '#test-support/answers.ts';
 import { createFakeDevaim } from '#test-support/fake-devaim.ts';
-import { generateBranchChanges } from '#test-support/generators/branch-changes.ts';
+import { generateBranchChanges, generateBranchCommit } from '#test-support/generators/branch-changes.ts';
 import { generateChangedFile } from '#test-support/generators/changed-file.ts';
 import { generateProject } from '#test-support/generators/project.ts';
 import { createScreenApp } from '#test-support/screen-app.ts';
-import { useChanges } from './use-changes.ts';
+import { type ChangesOfProject, useChanges } from './use-changes.ts';
 
 const OWN = '/worktrees/own';
 const SIDE = '/worktrees/side';
@@ -21,12 +21,20 @@ const ALONE: Project = { ...PROJECT, branches: [] };
 const ONE = generateChangedFile({ path: 'one.ts' });
 const TWO = generateChangedFile({ path: 'two.ts' });
 const UNCOMMITTED: DiffScope = { kind: 'uncommitted' };
+const COMMIT = generateBranchCommit({ files: [ONE, TWO] });
 const NOTHING_FAILED = { error: null, count: 0 };
 
 // Vue Query answers through timers, and tells its reads apart by their time: the clock is the one of the test.
 beforeEach(() => {
+  localStorage.clear();
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
 });
+
+const readFiles = ({ changes }: ChangesOfProject) => changes.value?.uncommitted;
+
+function chooseFile({ choice }: ChangesOfProject, file: ChangedFile): void {
+  choice.chooseFile({ file, scope: UNCOMMITTED });
+}
 
 async function settle(): Promise<void> {
   await vi.advanceTimersByTimeAsync(1);
@@ -50,9 +58,13 @@ async function setUpChanges({ isShownFirst = true, project = PROJECT }: { isShow
   const isShown = shallowRef(isShownFirst);
   const changes = await app.mountComposable(() => useChanges(project.id, () => isShown.value));
   await settle();
+  const answerChanges = async (index: number, answer: BranchChanges) => {
+    reads.answers[index]?.resolve(answer);
+    await settle();
+  };
   const answerFiles = async (index: number, files: ChangedFile[] | Error) => {
     if (files instanceof Error) reads.answers[index]?.reject(files);
-    else reads.answers[index]?.resolve(generateBranchChanges({ uncommitted: files }));
+    else await answerChanges(index, generateBranchChanges({ uncommitted: files }));
     await settle();
   };
   const answerDiff = async (index: number, diff: string | Error) => {
@@ -64,14 +76,14 @@ async function setUpChanges({ isShownFirst = true, project = PROJECT }: { isShow
     queryClient.setQueryData(projectsKey, projects);
     await settle();
   };
-  return { app, devaim, changes, isShown, reads, diffs, answerFiles, answerDiff, writeProjects };
+  return { app, devaim, changes, isShown, reads, diffs, answerChanges, answerFiles, answerDiff, writeProjects };
 }
 
 // The same, with ONE and TWO read, and the diff of ONE shown.
 async function setUpDiff() {
   const setUp = await setUpChanges();
   await setUp.answerFiles(0, [ONE, TWO]);
-  setUp.changes.chooseFile(ONE);
+  chooseFile(setUp.changes, ONE);
   await settle();
   await setUp.answerDiff(0, '+first');
   return setUp;
@@ -99,7 +111,7 @@ describe('the files that changed', () => {
     isShown.value = true;
     await settle();
 
-    expect({ whileHidden, onShow, before5Seconds, after5Seconds, onceHidden, onNextShow: count(), files: changes.files.value }).toEqual({
+    expect({ whileHidden, onShow, before5Seconds, after5Seconds, onceHidden, onNextShow: count(), files: readFiles(changes) }).toEqual({
       whileHidden: 0,
       onShow: 1,
       before5Seconds: 1,
@@ -125,14 +137,14 @@ describe('the files that changed', () => {
     const { changes, reads, answerFiles } = await setUpChanges();
 
     await wait(12);
-    const whileFirst = { reads: reads.answers.length, files: changes.files.value };
+    const whileFirst = { reads: reads.answers.length, files: readFiles(changes) };
     await answerFiles(0, [ONE]);
-    const onceRead = changes.files.value;
+    const onceRead = readFiles(changes);
     await wait(17.5);
     const whileSecond = reads.answers.length;
     await answerFiles(1, [TWO]);
 
-    expect({ whileFirst, onceRead, whileSecond, files: changes.files.value }).toEqual({
+    expect({ whileFirst, onceRead, whileSecond, files: readFiles(changes) }).toEqual({
       whileFirst: { reads: 1, files: undefined },
       onceRead: [ONE],
       whileSecond: 2,
@@ -151,7 +163,7 @@ describe('the files that changed', () => {
     const isWaitingOnceOld = changes.isWaiting.value;
     await answerFiles(2, [TWO]);
 
-    expect({ reads: reads.answers.length, isWaitingOnceOld, isWaiting: changes.isWaiting.value, files: changes.files.value }).toEqual({
+    expect({ reads: reads.answers.length, isWaitingOnceOld, isWaiting: changes.isWaiting.value, files: readFiles(changes) }).toEqual({
       reads: 3,
       isWaitingOnceOld: true,
       isWaiting: false,
@@ -261,16 +273,16 @@ describe('the branches', () => {
   it('show their own files, read afresh each time, and nothing of the branch before meanwhile', async () => {
     const { changes, reads, answerFiles } = await setUpChanges();
     await answerFiles(0, [ONE]);
-    changes.chooseFile(ONE);
+    chooseFile(changes, ONE);
 
     changes.worktreePath.value = SIDE;
     await settle();
-    const whileSide = { files: changes.files.value, chosen: changes.chosenFile.value };
+    const whileSide = { files: readFiles(changes), chosen: changes.choice.file.value?.file };
     await answerFiles(1, [ONE, TWO]);
-    const side = { files: changes.files.value, chosen: changes.chosenFile.value };
+    const side = { files: readFiles(changes), chosen: changes.choice.file.value?.file };
     changes.worktreePath.value = OWN;
     await settle();
-    const whileOwn = changes.files.value;
+    const whileOwn = readFiles(changes);
 
     expect({ whileSide, side, whileOwn, calls: reads.call.mock.calls }).toEqual({
       whileSide: { files: undefined, chosen: undefined },
@@ -292,7 +304,7 @@ describe('the branches', () => {
     await answerFiles(1, [TWO]);
     await answerFiles(0, [ONE]);
 
-    expect(changes.files.value).toEqual([TWO]);
+    expect(readFiles(changes)).toEqual([TWO]);
   });
 
   it('go back to the one of the project when the one shown leaves the list, and stay there if it comes back', async () => {
@@ -318,7 +330,7 @@ describe('the branches', () => {
     changes.worktreePath.value = SIDE;
     await settle();
     await answerFiles(1, [ONE]);
-    changes.chooseFile(ONE);
+    chooseFile(changes, ONE);
     await settle();
     await answerDiff(0, '+first');
 
@@ -326,9 +338,9 @@ describe('the branches', () => {
 
     expect({
       shown: changes.worktreePath.value,
-      files: changes.files.value,
+      files: readFiles(changes),
       diff: changes.diff.value,
-      chosen: changes.chosenFile.value,
+      chosen: changes.choice.file.value?.file,
       reads: reads.answers.length,
     }).toEqual({ shown: SIDE, files: [ONE], diff: '+first', chosen: ONE, reads: 2 });
   });
@@ -421,7 +433,7 @@ describe('the diff of the file chosen', () => {
   it('stays when the file is chosen again', async () => {
     const { changes, diffs } = await setUpDiff();
 
-    changes.chooseFile(changes.chosenFile.value ?? TWO);
+    changes.choice.chooseFile(changes.choice.file.value ?? { file: TWO, scope: UNCOMMITTED });
     await settle();
 
     expect({ diff: changes.diff.value, reads: diffs.answers.length }).toEqual({ diff: '+first', reads: 1 });
@@ -430,19 +442,82 @@ describe('the diff of the file chosen', () => {
   it('shows nothing of the file before while it is read, nor when that one comes late', async () => {
     const { changes, answerDiff } = await setUpDiff();
 
-    changes.chooseFile(TWO);
+    chooseFile(changes, TWO);
     await settle();
     const whileRead = changes.diff.value;
-    changes.chooseFile(ONE);
+    chooseFile(changes, ONE);
     await settle();
     const onceBack = changes.diff.value;
     await answerDiff(1, '+of two');
 
-    expect({ whileRead, onceBack, onceLate: changes.diff.value, chosen: changes.chosenFile.value }).toEqual({
+    expect({ whileRead, onceBack, onceLate: changes.diff.value, chosen: changes.choice.file.value?.file }).toEqual({
       whileRead: undefined,
       onceBack: undefined,
       onceLate: undefined,
       chosen: ONE,
+    });
+  });
+
+  it('is read as that of the whole branch once the agent commits the file, and stays meanwhile, even in a view just opened', async () => {
+    const { changes, diffs, answerChanges, answerDiff } = await setUpDiff();
+    changes.choice.view.value = 'branch';
+    await settle();
+    const inOtherView = changes.diff.value;
+    await wait(5.1);
+
+    await answerChanges(1, generateBranchChanges({ committed: { files: [ONE], commits: [COMMIT], hasOlderCommits: false } }));
+    const whileRead = changes.diff.value;
+    await answerDiff(1, '+committed');
+
+    expect({ inOtherView, whileRead, diff: changes.diff.value, scopes: diffs.call.mock.calls.map(([, , scope]) => scope.kind) }).toEqual({
+      inOtherView: '+first',
+      whileRead: '+first',
+      diff: '+committed',
+      scopes: ['uncommitted', 'committed'],
+    });
+  });
+
+  it('is read once for a commit, which never changes, and again only when it could not be', async () => {
+    const { changes, diffs, answerChanges, answerDiff } = await setUpChanges();
+    const answer = generateBranchChanges({ committed: { files: [ONE], commits: [COMMIT], hasOlderCommits: false } });
+    await answerChanges(0, answer);
+    changes.choice.view.value = 'commits';
+    changes.choice.chooseCommit(COMMIT);
+    await settle();
+    await answerDiff(0, new Error('fatal'));
+    await wait(5.1);
+    await answerChanges(1, answer);
+    await answerDiff(1, '+of the commit');
+    const onceRead = { reads: diffs.answers.length, diff: changes.diff.value, failure: changes.diffFailure.value.error };
+
+    await wait(5.1);
+    await answerChanges(2, answer);
+
+    expect({ onceRead, reads: diffs.answers.length, call: diffs.call.mock.lastCall }).toEqual({
+      onceRead: { reads: 2, diff: '+of the commit', failure: null },
+      reads: 2,
+      call: [PROJECT.id, ONE, { kind: 'commit', hash: COMMIT.hash }, OWN],
+    });
+  });
+
+  it('is never that of the file before when an amend takes the file out of the commit, even when it cannot be read', async () => {
+    const { changes, answerChanges, answerDiff } = await setUpChanges();
+    const answerCommit = (index: number, ...files: ChangedFile[]) =>
+      answerChanges(index, generateBranchChanges({ committed: { files, commits: [{ ...COMMIT, files }], hasOlderCommits: false } }));
+    await answerCommit(0, ONE, TWO);
+    changes.choice.view.value = 'commits';
+    changes.choice.chooseCommit(changes.changes.value?.committed?.commits[0] ?? COMMIT);
+    await settle();
+    await answerDiff(0, '+of one');
+    await wait(5.1);
+
+    await answerCommit(1, TWO);
+    const whileRead = { path: changes.choice.file.value?.file.path, diff: changes.diff.value };
+    await answerDiff(1, new Error('fatal'));
+
+    expect({ whileRead, onceFailed: changes.diff.value }).toEqual({
+      whileRead: { path: 'two.ts', diff: undefined },
+      onceFailed: undefined,
     });
   });
 
@@ -451,11 +526,11 @@ describe('the diff of the file chosen', () => {
     await wait(5.1);
 
     await answerFiles(1, [TWO]);
-    const onceGone = { diff: changes.diff.value, chosen: changes.chosenFile.value, reads: diffs.answers.length };
+    const onceGone = { diff: changes.diff.value, chosen: changes.choice.file.value?.file, reads: diffs.answers.length };
     await wait(5.1);
     await answerFiles(2, [ONE, TWO]);
 
-    expect({ onceGone, chosen: changes.chosenFile.value, reads: diffs.answers.length }).toEqual({
+    expect({ onceGone, chosen: changes.choice.file.value?.file, reads: diffs.answers.length }).toEqual({
       onceGone: { diff: undefined, chosen: undefined, reads: 1 },
       chosen: ONE,
       reads: 2,
@@ -466,7 +541,7 @@ describe('the diff of the file chosen', () => {
     const created = generateChangedFile({ path: 'one.ts', status: 'U', isUntracked: true });
     const { changes, diffs, answerFiles, answerDiff } = await setUpChanges();
     await answerFiles(0, [created]);
-    changes.chooseFile(created);
+    chooseFile(changes, created);
     await settle();
     await answerDiff(0, '+as new');
     const added = { ...created, status: 'A', isUntracked: false };
@@ -497,7 +572,7 @@ describe('why a read fails', () => {
 
   it('shows with the files and the diff last read, once for the same reason, until a read works', async () => {
     const { changes, diffs, answerFiles } = await setUpDiff();
-    const read = () => ({ files: changes.files.value, diff: changes.diff.value, ...changes.filesFailure.value });
+    const read = () => ({ files: readFiles(changes), diff: changes.diff.value, ...changes.changesFailure.value });
     await wait(5.1);
 
     await answerFiles(1, failure);
@@ -525,14 +600,14 @@ describe('why a read fails', () => {
   it('is said again when Refresh fails for the same reason, and only then', async () => {
     const { changes, answerFiles } = await setUpChanges();
     await answerFiles(0, failure);
-    const counts = [changes.filesFailure.value.count];
+    const counts = [changes.changesFailure.value.count];
 
     for (const index of [1, 2]) {
       if (index === 1) void changes.refresh();
       else await wait(5.1);
       await settle();
       await answerFiles(index, sameFailure);
-      counts.push(changes.filesFailure.value.count);
+      counts.push(changes.changesFailure.value.count);
     }
 
     expect(counts).toEqual([1, 2, 2]);
@@ -543,10 +618,10 @@ describe('why a read fails', () => {
     await answerFiles(0, failure);
 
     await wait(5.1);
-    const whileTried = changes.filesFailure.value;
+    const whileTried = changes.changesFailure.value;
     await answerFiles(1, [ONE]);
 
-    expect({ whileTried, onceWorks: changes.filesFailure.value }).toEqual({
+    expect({ whileTried, onceWorks: changes.changesFailure.value }).toEqual({
       whileTried: { error: failure, count: 1 },
       onceWorks: { error: null, count: 1 },
     });
@@ -594,16 +669,29 @@ describe('why a read fails', () => {
     expect({ whileRead, onceWorks: changes.diffFailure.value.error }).toEqual({ whileRead: failure, onceWorks: null });
   });
 
+  it('stays in another view that shows the same diff, which is not read at once', async () => {
+    const { changes, answerFiles, answerDiff } = await setUpChanges();
+    await answerFiles(0, [ONE]);
+    chooseFile(changes, ONE);
+    await settle();
+    await answerDiff(0, failure);
+
+    changes.choice.view.value = 'branch';
+    await settle();
+
+    expect(changes.diffFailure.value.error).toBe(failure);
+  });
+
   it('goes when the other file of the same path is chosen', async () => {
     const deleted = generateChangedFile({ path: 'one.ts', status: 'D' });
     const created = generateChangedFile({ path: 'one.ts', status: 'U', isUntracked: true });
     const { changes, answerFiles, answerDiff } = await setUpChanges();
     await answerFiles(0, [deleted, created]);
-    changes.chooseFile(deleted);
+    chooseFile(changes, deleted);
     await settle();
     await answerDiff(0, failure);
 
-    changes.chooseFile(created);
+    chooseFile(changes, created);
     await settle();
 
     expect(changes.diffFailure.value.error).toBeNull();
@@ -616,7 +704,7 @@ describe('why a read fails', () => {
     changes.worktreePath.value = SIDE;
     await settle();
 
-    expect(changes.filesFailure.value).toEqual({ error: null, count: 1 });
+    expect(changes.changesFailure.value).toEqual({ error: null, count: 1 });
   });
 
   it('shows for a diff too, with the one last read, until another file is chosen', async () => {
@@ -630,10 +718,10 @@ describe('why a read fails', () => {
     await answerFiles(2, [ONE, TWO]);
     await answerDiff(2, sameFailure);
     const onceFailedAgain = { diff: changes.diff.value, ...changes.diffFailure.value };
-    changes.chooseFile(TWO);
+    chooseFile(changes, TWO);
     await settle();
 
-    expect({ onceFailed, onceFailedAgain, onceChosen: changes.diffFailure.value, files: changes.filesFailure.value }).toEqual({
+    expect({ onceFailed, onceFailedAgain, onceChosen: changes.diffFailure.value, files: changes.changesFailure.value }).toEqual({
       onceFailed: { diff: '+first', error: failure, count: 1 },
       onceFailedAgain: { diff: '+first', error: failure, count: 1 },
       onceChosen: { error: null, count: 1 },

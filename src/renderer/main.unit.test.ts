@@ -31,11 +31,12 @@ import { SKILL_GATEWAY, coreSkillsQuery } from './skills/index.ts';
 import { TERMINAL_GATEWAY } from './terminals/index.ts';
 import { UPDATE_GATEWAY, updateStateQuery } from './updates/index.ts';
 
-// The wiring of the store of unsaved texts, which only the app knows.
-describe('the texts kept on this computer', () => {
-  it('are forgotten once their project leaves the list, and not while the list is first read', () => {
+// The wiring of the stores of this computer, which only the app knows.
+describe('what this computer keeps for each project', () => {
+  it('is forgotten once the project leaves the list, and not while the list is first read', () => {
     localStorage.setItem('unsavedText:deleted/investigation.md', '{}');
     localStorage.setItem('unsavedText:kept/investigation.md', '{}');
+    for (const projectId of ['deleted', 'kept']) localStorage.setItem(`changesView:${projectId}`, 'commits');
     const { data, unmount } = mountWithFakeDevaim();
     const { queryKey } = projectsQuery(data.projects);
     const [kept, deleted] = [generateProject({ id: 'kept' }), generateProject({ id: 'deleted' })];
@@ -49,8 +50,11 @@ describe('the texts kept on this computer', () => {
     localStorage.clear();
 
     expect({ onceRead, onceDeleted }).toEqual({
-      onceRead: ['unsavedText:deleted/investigation.md', 'unsavedText:kept/investigation.md'],
-      onceDeleted: ['unsavedText:kept/investigation.md'],
+      onceRead: [
+        ...['changesView:deleted', 'changesView:kept'],
+        ...['unsavedText:deleted/investigation.md', 'unsavedText:kept/investigation.md'],
+      ],
+      onceDeleted: ['changesView:kept', 'unsavedText:kept/investigation.md'],
     });
   });
 });

@@ -425,7 +425,6 @@
 
 .connector-list,
 .check-list,
-.file-list,
 .page-tree-list,
 .page-tree-list ul,
 .stack-tree,
@@ -555,13 +554,6 @@
   min-height: 0;
 }
 
-.changes-body {
-  display: grid;
-  flex: 1;
-  grid-template-columns: minmax(180px, 0.4fr) minmax(0, 1fr);
-  min-height: 0;
-}
-
 // Why the files or a document could not be read, above them. A reason of git can hold several lines, such as a command to
 // copy.
 .changes-panel > .form-error,
@@ -570,60 +562,6 @@
 .mockups-panel > .form-error {
   margin: var(--space-2) var(--space-3);
   white-space: pre-wrap;
-}
-
-.file-list {
-  overflow-y: auto;
-  border-right: 1px solid var(--border);
-}
-
-.file-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  padding: 5px 10px;
-  border: 0;
-  background: none;
-  color: var(--text);
-  font: 12px var(--font-mono);
-  text-align: left;
-  cursor: pointer;
-}
-
-.file-item:hover {
-  background: var(--bg-hover);
-}
-
-.file-item.is-selected {
-  background: var(--accent-soft);
-}
-
-.file-path {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  direction: rtl;
-  text-align: left;
-}
-
-.file-status {
-  flex: none;
-  width: 14px;
-  font-weight: 700;
-}
-
-.status-M {
-  color: var(--warning);
-}
-
-.status-A,
-.status-U {
-  color: var(--success);
-}
-
-.status-D {
-  color: var(--danger);
 }
 
 .graph-view,

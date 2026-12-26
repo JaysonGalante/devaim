@@ -62,6 +62,12 @@ function readHunkLine(line: string, next: { oldNumber: number; newNumber: number
   }
 }
 
+// How many digits the longest number of the lines has, so that their columns take no more room.
+export function countNumberDigits(lines: readonly DiffLine[]): number {
+  const highest = lines.reduce((number, line) => Math.max(number, line.oldNumber ?? 0, line.newNumber ?? 0), 0);
+  return String(highest).length;
+}
+
 export function findLineSign(kind: DiffLineKind): string {
   return LINE_SIGNS[kind] ?? '';
 }

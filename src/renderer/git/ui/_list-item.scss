@@ -1,0 +1,22 @@
+// An item of the lists of the Changes tab, such as a file or a commit: a button as wide as its list.
+@mixin list-item {
+  width: 100%;
+  border: 0;
+  background: none;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--bg-hover);
+  }
+
+  &.is-selected {
+    background: var(--accent-soft);
+    box-shadow: inset var(--border-width-thick) 0 0 var(--accent);
+  }
+
+  &:focus-visible {
+    outline-offset: var(--focus-ring-offset-inset);
+  }
+}

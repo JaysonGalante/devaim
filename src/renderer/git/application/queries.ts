@@ -2,14 +2,9 @@ import { type QueryClient, type QueryKey, queryOptions } from '@tanstack/vue-que
 import { type ProjectGateway, projectsQuery } from '#renderer/projects/index.ts';
 import { type SettingsGateway, accountsQuery, settingsQuery } from '#renderer/settings/index.ts';
 import { isSame, watchData } from '#renderer/shared/cache/index.ts';
-import type { ChangedFile, DiffScope, Project, Settings } from '#shared/contract';
+import type { Project, Settings } from '#shared/contract';
+import type { FileChoice } from '../domain/changes-views.ts';
 import type { GitGateway } from './ports.ts';
-
-// A file, and which of its changes the diff shows.
-export interface DiffChoice {
-  readonly file: ChangedFile;
-  readonly scope: DiffScope;
-}
 
 // What connectGit() watches: the git data of a project depends on the project, the repositories and the GitHub account.
 export interface GitSources {
@@ -30,7 +25,7 @@ function buildChangesKey(projectId: string, worktreePath?: string) {
 }
 
 // Only what tells a diff from another one: the letter of the file and its count of lines change with the diff itself.
-function buildDiffKey(projectId: string, { file, scope }: DiffChoice, worktreePath?: string) {
+function buildDiffKey(projectId: string, { file, scope }: FileChoice, worktreePath?: string) {
   const { path, previousPath = null, isUntracked } = file;
   return [...DIFF_KEY, projectId, worktreePath ?? null, scope, { path, previousPath, isUntracked }] as const;
 }
@@ -48,7 +43,7 @@ export function changesQuery(git: GitGateway, projectId: string, worktreePath?: 
   return queryOptions({ queryKey: buildChangesKey(projectId, worktreePath), queryFn: () => git.fetchChanges(projectId, worktreePath) });
 }
 
-export function diffQuery(git: GitGateway, projectId: string, choice: DiffChoice, worktreePath?: string) {
+export function diffQuery(git: GitGateway, projectId: string, choice: FileChoice, worktreePath?: string) {
   return queryOptions({
     queryKey: buildDiffKey(projectId, choice, worktreePath),
     queryFn: () => git.fetchDiff(projectId, choice.file, choice.scope, worktreePath),
