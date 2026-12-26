@@ -11,9 +11,23 @@
 
 A free project can also start from a title only, with no issue or card.
 
+## The suggested kind
+
+**New project** suggests a kind from the issue, and says why. You can choose another one.
+
+| What the issue has                                                | Suggested kind         |
+| ----------------------------------------------------------------- | ---------------------- |
+| The issue type `Bug`, or the label `bug`                          | Bug investigation      |
+| The issue type `Feature`, or the label `feature` or `enhancement` | Feature implementation |
+| Only a title                                                      | Free project           |
+
+- The issue type wins over the labels. Without an issue type, labels that tell two kinds suggest none.
+- Nothing in an issue tells a DRI project: choose it yourself.
+- The list of issues goes by the labels only. devaim reads the issue type once you pick the issue.
+
 ## Repository
 
-Each project belongs to one of the repositories configured in **Settings → Repositories**. The **New project** dialog defaults to the default repository. When you fetch a GitHub issue link, devaim selects the repository whose `origin` remote matches its `owner/repo` and suggests the branch from that repository's base branch. Short references (`#95`) read from the selected repository. If no configured repository matches the link, devaim keeps the selected repository, explains which `owner/repo` the issue comes from, and links to **Settings → Repositories**; you can still create the project.
+Each project belongs to one of the repositories configured in **Settings → Repositories**. The **New project** dialog defaults to the default repository. When you give a GitHub issue link, devaim selects the repository whose `origin` remote matches its `owner/repo` and suggests the branch from that repository's base branch. Short references (`#95`) read from the selected repository, unless an issue assigned to you has this number. If no configured repository matches the link, devaim keeps the selected repository, explains which `owner/repo` the issue comes from, and links to **Settings → Repositories**; you can still create the project.
 
 ## Folders
 
@@ -26,7 +40,7 @@ Folders group your projects in the sidebar, for example by squad, by epic or by 
 1. Click the **folder** button next to **Projects** and name the folder, for example `Boards squad`.
 2. Point at the folder and click **⋯**. Choose **New subfolder** to add a folder inside it, for example `Bugs`.
 3. To move a project, drag it onto a folder. You can also click its **⋯**, choose **Move to…**, then pick the folder.
-4. To start a project directly in a folder, click the **⋯** of the folder, then **New project here**. The **New project** dialog also has a **Folder** field.
+4. To start a project directly in a folder, click the **⋯** of the folder, then **New project here**. The **New project** dialog also has a **Folder** field, under **More**.
 
 ![The menu of a folder](../images/en/folder-menu.png)
 

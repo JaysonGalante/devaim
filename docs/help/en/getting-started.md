@@ -14,12 +14,15 @@ devaim turns a GitHub issue or a Trello card into a **project**: a git worktree 
 ## Walkthrough: create your first project
 
 1. Click **+** next to **Projects**, or **New project** in the middle of the window.
-2. Under **Assigned to you**, click an issue or a card. You can also paste a GitHub URL, `#12345` or a Trello card URL, then click **Fetch**. For a free project, you can choose **A title only** and type a title instead.
-3. Check the preview: the title, the labels and the start of the description.
-4. Choose the kind of project: **Bug investigation**, **DRI project**, **Feature implementation** or **Free project**.
-5. Check the model, the effort and the branch, then click **Create project**.
+2. Under **Assigned to you**, click an issue or a card. You can also paste the link of a GitHub issue or a Trello card, or type `#12345`, then press Enter. To start a free project without an issue, type a title.
+3. Choose the kind of project. devaim suggests one when the type or the labels of the issue tell it, and says why.
+4. Check the repository, the branch and the agent, under the kinds of project. Click one to change it. Then click **Create project**.
 
-![The New project dialog, with the issues assigned to you and the kinds of project](../images/en/new-project.png)
+![The first step of the New project dialog: a field, and the issues assigned to you](../images/en/new-project.png)
+
+![The second step: the kinds of project, then the repository, the branch and the agent](../images/en/new-project-type.png)
+
+To go faster, press Ctrl+Enter in the first step, or ⌘+Enter on macOS. devaim then creates the project at once, with the kind that it suggests. When something is left to decide, such as the kind, it shows the second step.
 
 devaim creates the worktree from `origin/<base branch>`, runs the setup command in the **Setup** tab, then starts the agent in the **Agent** tab.
 
