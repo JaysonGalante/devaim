@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 import { buildProjectConfigContent, fetchProjectConnectors } from '#main/agents/application/agent-config.ts';
-import { buildReviewLaunch } from '#main/agents/application/agent-launch.ts';
+import { prepareReviewLaunch } from '#main/agents/application/agent-launch.ts';
 import { fetchGitTree } from '#main/git/application/fetch-git-tree.ts';
 import { addRepository } from '#main/settings/application/manage-repositories.ts';
 import type { Project, ProjectFolder, ScheduledTask } from '#shared/contract';
@@ -138,7 +138,12 @@ describe('multi-repository projects', () => {
     const writtenLines: string[][] = [];
     const agentDeps = {
       settings: dependencies.settings,
-      opencode: { binaryPath: 'opencode', environment: () => ({}), fetchMcpServers: async () => ({}) } as never,
+      opencode: {
+        binaryPath: 'opencode',
+        environment: () => ({}),
+        fetchMcpServers: async () => ({}),
+        createSession: async () => 'ses_review',
+      } as never,
       claude: {
         readMcpServers(paths: { repoPath: string; worktreePath: string }) {
           readMcpPaths.push(paths);
@@ -158,17 +163,20 @@ describe('multi-repository projects', () => {
       agentPluginUrls: ['file:///plugin.js'],
     };
     await fetchProjectConnectors(agentDeps, project);
-    await buildProjectConfigContent(agentDeps, project, { hasAgentPlugins: true });
+    await buildProjectConfigContent(agentDeps, project, { pluginUrls: [] });
     assert.equal(readMcpPaths[0]?.repoPath, path.join(directory, 'devaim'));
     assert.equal(writtenLines.length, 1);
 
-    const reviewLaunch = await buildReviewLaunch(
+    const { launch: reviewLaunch } = await prepareReviewLaunch(
       {
         ...agentDeps,
         ...createTestSkillFinder(directory, { bundledSkillNames: ['fresh-review'] }),
+        reviewPluginUrl: 'file:///review-plugin.js',
+        devaimFiles: createDevaimFileStore(),
       },
       project,
       'fresh-review',
+      null,
     );
     const promptIndex = reviewLaunch.args.indexOf('--prompt');
     assert.match(reviewLaunch.args[promptIndex + 1] ?? '', /origin\/main/);

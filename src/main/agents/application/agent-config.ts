@@ -47,7 +47,7 @@ export async function fetchProjectConnectors(
 export async function buildProjectConfigContent(
   dependencies: AgentConfigDependencies,
   project: Project,
-  { hasAgentPlugins }: { hasAgentPlugins: boolean },
+  { pluginUrls }: { pluginUrls: string[] },
 ): Promise<string> {
   const [connectors, providerSelection] = await Promise.all([
     fetchProjectConnectors(dependencies, project),
@@ -59,7 +59,7 @@ export async function buildProjectConfigContent(
       variant: project.variant,
       connectors,
       instructionsPath: writeAgentInstructions(dependencies),
-      pluginUrls: hasAgentPlugins ? dependencies.agentPluginUrls : [],
+      pluginUrls,
       providerSelection,
     }),
   );

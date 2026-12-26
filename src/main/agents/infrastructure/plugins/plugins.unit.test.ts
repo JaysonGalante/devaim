@@ -18,7 +18,10 @@ describe('the plugins of the agent', () => {
         .map((load) => `${name}: ${load}`),
     );
 
-    assert.deepEqual({ files, otherLoads }, { files: ['agent-event-plugin.ts', 'agent-message-plugin.ts'], otherLoads: [] });
+    assert.deepEqual(
+      { files, otherLoads },
+      { files: ['agent-event-plugin.ts', 'agent-message-plugin.ts', 'review-activity-plugin.ts'], otherLoads: [] },
+    );
   });
 });
 

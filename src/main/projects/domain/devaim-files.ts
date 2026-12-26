@@ -18,7 +18,7 @@ export const WATCHED_FILES = [
   AGENT_EVENT_FILE,
   AGENT_LOCATION_FILE,
 ];
-const WATCHED_PATTERNS = [new RegExp(`^reviews/${SKILL_NAME_PATTERN}\\.md$`), /^confluence\/pages\/\d+\.md$/];
+const WATCHED_PATTERNS = [new RegExp(`^reviews/${SKILL_NAME_PATTERN}\\.(?:md|activity\\.json)$`), /^confluence\/pages\/\d+\.md$/];
 const EDITABLE_FILES = ['investigation.md', `reviews/${FUNCTIONAL_REVIEW_ID}.md`];
 const EDITABLE_PATTERNS = [/^confluence\/pages\/\d+\.md$/];
 

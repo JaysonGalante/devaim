@@ -121,14 +121,26 @@ async function openTab({
       devaim.emit('terminalExit', { sessionId, launchId: launch, exitCode: 0 });
       await settle();
     },
+    // The agent of a review starts or ends its work. The terminal of the review stays open.
+    tellActivity: async (review: ReviewSummary, isWorking: boolean) => {
+      devaim.emit('devaimFileChanged', { projectId: PROJECT.id, ...describeActivity(review, isWorking) });
+      await settle();
+    },
   };
 }
+
+type Tab = Awaited<ReturnType<typeof openTab>>;
 
 // Lets what was answered reach the screen.
 async function settle(): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, 20));
   await nextTick();
 }
+
+const describeActivity = ({ id }: ReviewSummary, isWorking: boolean) => ({
+  fileName: `reviews/${id}.activity.json`,
+  content: JSON.stringify({ isWorking }),
+});
 
 const findRow = (name: string) => {
   const row = screen.getByRole('heading', { name }).closest('article');
@@ -381,7 +393,7 @@ describe('the session of a review', () => {
 
     expect({ reports: document.querySelectorAll('.review-viewer .doc-panel').length, reads: devaim.readDevaimFile.mock.calls }).toEqual({
       reports: 0,
-      reads: [],
+      reads: [[PROJECT.id, describeActivity(FRESH, true).fileName]],
     });
   });
 
@@ -432,6 +444,104 @@ describe('the session of a review', () => {
     });
   });
 
+  it('is finished once its agent is, with its terminal still open, and runs once the user writes to the agent again', async () => {
+    const { devaim, tellActivity } = await openTab();
+    await click('Run: Functional review');
+    await click('Run: Fresh review');
+
+    await tellActivity(FRESH, false);
+    const onceDone = {
+      ...describeRow('Fresh review'),
+      isColored: isPillColored('Fresh review'),
+      other: readState('Functional review'),
+      hasRestart: screen.queryByRole('button', { name: 'Restart' }) !== null,
+    };
+    await userEvent.keyboard('y');
+    await tellActivity(FRESH, true);
+
+    expect({
+      onceDone,
+      typed: devaim.writeTerminal.mock.calls,
+      onceWrittenTo: readState('Fresh review'),
+      stops: devaim.stopTerminal.mock.calls,
+    }).toEqual({
+      onceDone: {
+        state: 'Finished',
+        buttons: ['Run again', 'Session', 'Report'],
+        isColored: false,
+        other: 'Running',
+        hasRestart: false,
+      },
+      typed: [[FRESH_SESSION, 'y']],
+      onceWrittenTo: 'Running',
+      stops: [],
+    });
+  });
+
+  it('runs again without a question once its agent finished, and never shows the end of the last run', async () => {
+    const nextRead = Promise.withResolvers<undefined>();
+    let file = describeActivity(FRESH, true).content;
+    // Reads the file at once, as the main process does, and gives it once the test says so.
+    const readFile = async (whenTold?: Promise<undefined>) => {
+      const content = file;
+      await whenTold;
+      return content;
+    };
+    const readDevaimFile = vi
+      .fn<InvokeApi['readDevaimFile']>()
+      .mockImplementationOnce(() => readFile())
+      .mockImplementationOnce(() => readFile(nextRead.promise));
+    const startTerminal: InvokeApi['startTerminal'] = () => {
+      file = describeActivity(FRESH, true).content;
+      return Promise.resolve({ sessionId: FRESH_SESSION, launchId: 1, replay: '' });
+    };
+    const { devaim, tellActivity } = await openTab({ calls: { readDevaimFile, startTerminal } });
+    await click('Run: Fresh review');
+    file = describeActivity(FRESH, false).content;
+    await tellActivity(FRESH, false);
+
+    await click('Run again: Fresh review');
+    const whileRead = readState('Fresh review');
+    nextRead.resolve(undefined);
+    await settle();
+
+    expect({
+      isAsked: screen.queryByRole('dialog') !== null,
+      stops: devaim.stopTerminal.mock.calls,
+      starts: devaim.startTerminal.mock.calls.length,
+      whileRead,
+      onceRead: readState('Fresh review'),
+    }).toEqual({ isAsked: false, stops: [[FRESH_SESSION]], starts: 2, whileRead: 'Running', onceRead: 'Running' });
+  });
+
+  it('was not run when it cannot start again, although its agent finished the last time', async () => {
+    const startTerminal = vi
+      .fn<InvokeApi['startTerminal']>()
+      .mockResolvedValueOnce({ sessionId: FRESH_SESSION, launchId: 1, replay: '' })
+      .mockRejectedValueOnce(new Error('The model is off'));
+    const { tellActivity } = await openTab({ calls: { startTerminal } });
+    await click('Run: Fresh review');
+    await tellActivity(FRESH, false);
+
+    await click('Run again: Fresh review');
+
+    expect(readState('Fresh review')).toBe('Not run');
+  });
+
+  it('runs from Restart on, even while the end of its last run is all that its file says', async () => {
+    const starts = answerWhenTold<[TerminalStartRequest], TerminalStartResult>();
+    const { endSession, tellActivity } = await openTab({ calls: { startTerminal: starts.call } });
+    await click('Run: Fresh review');
+    starts.answers[0]?.resolve({ sessionId: FRESH_SESSION, launchId: 1, replay: '' });
+    await settle();
+    await tellActivity(FRESH, false);
+    await endSession(FRESH_SESSION, 1);
+
+    await click('Restart');
+
+    expect({ starts: starts.answers.length, state: readState('Fresh review') }).toEqual({ starts: 2, state: 'Running' });
+  });
+
   it('runs again without a question once it ended', async () => {
     const { devaim, endSession } = await openTab();
     await click('Run: Fresh review');
@@ -449,7 +559,10 @@ describe('the session of a review', () => {
     {
       language: 'en',
       names: { run: 'Run: Fresh review', again: 'Run again: Fresh review', dialog: 'Run Fresh review again?', confirm: 'Run again' },
-      lines: ['Its session still runs. devaim stops it, then starts a new one.', 'The stopped session stays in Settings → History.'],
+      lines: [
+        'Its agent still works. devaim stops its session, then starts a new one.',
+        'The stopped session stays in Settings → History.',
+      ],
     },
     {
       language: 'fr',
@@ -460,7 +573,7 @@ describe('the session of a review', () => {
         confirm: 'Relancer',
       },
       lines: [
-        "Sa session est encore en cours. devaim l'arrête, puis en démarre une nouvelle.",
+        'Son agent travaille encore. devaim arrête sa session, puis en démarre une nouvelle.',
         'La session arrêtée reste dans Paramètres → Historique.',
       ],
     },
@@ -517,12 +630,15 @@ describe('the session of a review', () => {
     });
   });
 
-  it('takes the question with it when it ends meanwhile', async () => {
-    const { endSession } = await openTab();
+  it.each([
+    { end: 'its program', act: ({ endSession }: Tab) => endSession(FRESH_SESSION, 1) },
+    { end: 'the work of its agent', act: ({ tellActivity }: Tab) => tellActivity(FRESH, false) },
+  ])('takes the question with it when $end ends meanwhile', async ({ act }) => {
+    const tab = await openTab();
     await click('Run: Fresh review');
     await click('Run again: Fresh review');
 
-    await endSession(FRESH_SESSION, 1);
+    await act(tab);
 
     expect({
       isAsked: screen.queryByRole('dialog') !== null,

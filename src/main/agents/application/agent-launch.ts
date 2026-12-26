@@ -1,11 +1,13 @@
+import type { DevaimFileStore } from '#main/projects/application/ports.ts';
 import { AGENT_FIRST_PROMPT } from '#main/projects/domain/project-brief.ts';
 import { findProjectRepository } from '#main/settings/domain/repositories.ts';
 import { type SkillFinderDependencies, findProjectSkills } from '#main/skills/application/find-core-skills.ts';
 import type { ModelInfo, Project, ReviewSummary } from '#shared/contract';
 import { UserFacingError } from '#shared/errors.ts';
+import { type ReviewActivity, buildReviewActivityFile } from '#shared/review-activity.ts';
 import { findModelInfo, isVariantOffered } from '../domain/model-catalog.ts';
 import { buildOpencodeArgs } from '../domain/opencode-command.ts';
-import { buildReview, buildReviewPrompt } from '../domain/reviews.ts';
+import { REVIEW_ACTIVITY_VARIABLE, buildReview, buildReviewPrompt } from '../domain/reviews.ts';
 import { buildSessionModel } from '../domain/session-model.ts';
 import { type AgentConfigDependencies, buildProjectConfigContent } from './agent-config.ts';
 import { fetchModelCatalogForCheck, findTurnedOffSwitchNow } from './model-catalog.ts';
@@ -25,13 +27,10 @@ export interface PreparedOpencodeLaunch {
   createdAgentSessionId: string | null;
 }
 
-export async function buildReviewLaunch(
-  dependencies: AgentConfigDependencies & SkillFinderDependencies,
-  project: Project,
-  reviewId: string,
-): Promise<TerminalLaunch> {
-  const prompt = resolveReviewPrompt(dependencies, project, reviewId);
-  return buildOpencodeLaunch(dependencies, project, { hasAgentPlugins: false, sessionArgs: ['--prompt', prompt] });
+export interface ReviewLaunchDependencies extends AgentConfigDependencies, SkillFinderDependencies {
+  // The plugin that tells devaim whether a review works.
+  reviewPluginUrl: string;
+  devaimFiles: Pick<DevaimFileStore, 'buildPath' | 'write'>;
 }
 
 export async function prepareAgentLaunch(
@@ -51,12 +50,15 @@ async function prepareSessionLaunch(
 ): Promise<PreparedOpencodeLaunch> {
   if (project.agentSessionId) {
     const [launch] = await Promise.all([
-      buildOpencodeLaunch(dependencies, project, { hasAgentPlugins: true, sessionArgs: ['--session', project.agentSessionId] }),
+      buildOpencodeLaunch(dependencies, project, {
+        pluginUrls: dependencies.agentPluginUrls,
+        sessionArgs: ['--session', project.agentSessionId],
+      }),
       alignResumedSessionModel(dependencies, project, models),
     ]);
     return { launch, createdSessionId: null, createdAgentSessionId: null };
   }
-  const configContent = await buildProjectConfigContent(dependencies, project, { hasAgentPlugins: true });
+  const configContent = await buildProjectConfigContent(dependencies, project, { pluginUrls: dependencies.agentPluginUrls });
   const createdSessionId = await dependencies.opencode.createSession(project.worktreePath, buildSessionModel(project, models ?? []));
   return {
     launch: buildOpencodeLaunchWithConfig(dependencies, project, configContent, [
@@ -71,19 +73,29 @@ async function prepareSessionLaunch(
 }
 
 export async function prepareReviewLaunch(
-  dependencies: AgentConfigDependencies & SkillFinderDependencies,
+  dependencies: ReviewLaunchDependencies,
   project: Project,
   reviewId: string,
   models: ModelInfo[] | null,
 ): Promise<PreparedOpencodeLaunch> {
   const prompt = resolveReviewPrompt(dependencies, project, reviewId);
-  const configContent = await buildProjectConfigContent(dependencies, project, { hasAgentPlugins: false });
+  const configContent = await buildProjectConfigContent(dependencies, project, { pluginUrls: [dependencies.reviewPluginUrl] });
+  const activityEnv = openReviewActivity(dependencies, project, reviewId);
   const createdSessionId = await dependencies.opencode.createSession(project.worktreePath, buildSessionModel(project, models ?? []));
-  return {
-    launch: buildOpencodeLaunchWithConfig(dependencies, project, configContent, ['--session', createdSessionId, '--prompt', prompt]),
-    createdSessionId,
-    createdAgentSessionId: null,
-  };
+  const launch = buildOpencodeLaunchWithConfig(dependencies, project, configContent, ['--session', createdSessionId, '--prompt', prompt]);
+  return { launch: { ...launch, env: { ...launch.env, ...activityEnv } }, createdSessionId, createdAgentSessionId: null };
+}
+
+// Says that the review works from its start on, whatever its last run left, and gives the variable that its plugin needs to
+// find the file.
+function openReviewActivity(
+  { devaimFiles }: Pick<ReviewLaunchDependencies, 'devaimFiles'>,
+  project: Project,
+  reviewId: string,
+): Record<string, string> {
+  const file = buildReviewActivityFile(reviewId);
+  devaimFiles.write(project, file, JSON.stringify({ isWorking: true } satisfies ReviewActivity));
+  return { [REVIEW_ACTIVITY_VARIABLE]: devaimFiles.buildPath(project, file) };
 }
 
 export async function assertModelCanBeUsed(
@@ -132,9 +144,9 @@ function resolveReviewPrompt(dependencies: AgentConfigDependencies & SkillFinder
 async function buildOpencodeLaunch(
   dependencies: AgentConfigDependencies,
   project: Project,
-  { hasAgentPlugins, sessionArgs }: { hasAgentPlugins: boolean; sessionArgs: string[] },
+  { pluginUrls, sessionArgs }: { pluginUrls: string[]; sessionArgs: string[] },
 ): Promise<TerminalLaunch> {
-  const configContent = await buildProjectConfigContent(dependencies, project, { hasAgentPlugins });
+  const configContent = await buildProjectConfigContent(dependencies, project, { pluginUrls });
   return buildOpencodeLaunchWithConfig(dependencies, project, configContent, sessionArgs);
 }
 

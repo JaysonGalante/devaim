@@ -1,6 +1,7 @@
 import type { ReviewSummary } from '#shared/contract';
 
-// Where the session of a review stands. A review that could not start is not started.
+// Where the session of a review stands. A review that could not start is not started. One whose agent finished has ended,
+// even while its terminal is still open: it runs again once the user writes to the agent.
 export type SessionState = 'not-started' | 'starting' | 'running' | 'ended';
 
 // A review that the user ran since the project opened, with its session.

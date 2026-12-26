@@ -3,6 +3,9 @@ import { renderEnglish } from '#shared/i18n/render-text.ts';
 import { type MessageKey, type Text, rawText, text } from '#shared/i18n/text.ts';
 import { FUNCTIONAL_REVIEW_ID } from '#shared/review-report.ts';
 
+// The variable that gives a review the path of its activity file (src/shared/review-activity.ts).
+export const REVIEW_ACTIVITY_VARIABLE = 'DEVAIM_REVIEW_ACTIVITY_FILE';
+
 export interface Review {
   id: string;
   label: Text;

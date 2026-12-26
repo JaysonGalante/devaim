@@ -550,7 +550,7 @@
   "review.report.publishing": "Publication…",
   "review.report.update": "Mettre à jour le commentaire",
   "review.runAgain.history": "La session arrêtée reste dans Paramètres → Historique.",
-  "review.runAgain.stops": "Sa session est encore en cours. devaim l'arrête, puis en démarre une nouvelle.",
+  "review.runAgain.stops": "Son agent travaille encore. devaim arrête sa session, puis en démarre une nouvelle.",
   "review.runAgain.title": "Relancer {review}\u00a0?",
   "scheduling.log.stoppedByDeletion": "Exécution arrêtée pour supprimer le projet.",
   "scheduling.log.stoppedByMove": "Exécution arrêtée pour déplacer le projet.",

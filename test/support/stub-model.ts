@@ -23,17 +23,24 @@ export interface StubModel {
 }
 
 // A model on this computer that OpenCode talks to, so that a test sends nothing anywhere. It answers "Done." to each
-// message, but for those of toolCalls.
-export async function startStubModel({ toolCalls }: { toolCalls: ToolCall[] }): Promise<StubModel> {
+// message, but for those of toolCalls. waitToAnswer holds its answer to a text of the user, such as while a test looks.
+export async function startStubModel({
+  toolCalls,
+  waitToAnswer = async () => {},
+}: {
+  toolCalls: ToolCall[];
+  waitToAnswer?: (text: string) => Promise<void>;
+}): Promise<StubModel> {
   const userTexts: string[] = [];
   const server = http.createServer((request, response) => {
     let body = '';
     request.on('data', (chunk: Buffer) => (body += chunk.toString()));
-    request.on('end', () => {
+    request.on('end', async () => {
       const { messages = [] } = JSON.parse(body || '{}') as ChatRequest;
       const last = messages.at(-1);
       const text = last?.role === 'user' ? readText(last.content) : null;
       if (text !== null) userTexts.push(text);
+      if (text !== null) await waitToAnswer(text);
       const call = toolCalls.find((one) => one.text === text);
       response.writeHead(200, { 'content-type': 'text/event-stream' });
       response.end(

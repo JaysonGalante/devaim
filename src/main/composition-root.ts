@@ -43,6 +43,7 @@ import { createPtySessions } from './terminals/infrastructure/pty-sessions.ts';
 import { writeOpencodePlugin } from './agents/infrastructure/opencode-plugin.ts';
 import agentEventPlugin from './agents/infrastructure/plugins/agent-event-plugin.ts?raw';
 import agentMessagePlugin from './agents/infrastructure/plugins/agent-message-plugin.ts?raw';
+import reviewActivityPlugin from './agents/infrastructure/plugins/review-activity-plugin.ts?raw';
 import { notifyUserOfFileChange } from './notifications/application/notify-user.ts';
 import { createDesktopNotifier } from './notifications/infrastructure/desktop-notifier.ts';
 import { createBundledSkills } from './skills/infrastructure/bundled-skills.ts';
@@ -174,6 +175,7 @@ export function createDependencies({
       writeOpencodePlugin(userDataPath('opencode-plugins', 'devaim-agent-events'), agentEventPlugin),
       writeOpencodePlugin(userDataPath('opencode-plugins', 'devaim-agent-messages'), agentMessagePlugin),
     ],
+    reviewPluginUrl: writeOpencodePlugin(userDataPath('opencode-plugins', 'devaim-review-activity'), reviewActivityPlugin),
     agentInbox: createAgentInbox({ directory: () => userDataPath('agent-inbox') }),
     projects,
     folders: createJsonCollection<ProjectFolder>({

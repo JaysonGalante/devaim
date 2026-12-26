@@ -26,6 +26,8 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 
 - **Implement this fix** no longer approves a command that the agent asks permission for. The permission stays for you to answer, and the agent then reads your choice.
 - When the agent does not take the fix that you chose, the dashboard says so.
+- A review says **Finished** once its agent and its sub-agents are done. It said **Running** until you quit OpenCode in its session. The session stays open, and the review runs again when you write in it.
+- **Run again** asks first only while the agent of the review works. It asked almost each time.
 - On Linux, a press on **Alt** alone in a terminal does nothing. It took the next letter that you typed.
 - **Settings → Model providers** no longer lists the account of an MCP server, such as Datadog, as a model provider.
 - In **Settings → Model providers**, screen readers name the provider of each card and of each button. Many buttons shared a name, such as **Sign in**.

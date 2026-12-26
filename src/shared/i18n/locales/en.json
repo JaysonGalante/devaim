@@ -550,7 +550,7 @@
   "review.report.publishing": "Publishing…",
   "review.report.update": "Update the comment",
   "review.runAgain.history": "The stopped session stays in Settings → History.",
-  "review.runAgain.stops": "Its session still runs. devaim stops it, then starts a new one.",
+  "review.runAgain.stops": "Its agent still works. devaim stops its session, then starts a new one.",
   "review.runAgain.title": "Run {review} again?",
   "scheduling.log.stoppedByDeletion": "Stopped to delete the project.",
   "scheduling.log.stoppedByMove": "Stopped to move the project.",
