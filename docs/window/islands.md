@@ -162,10 +162,14 @@ A panel of the old window tells its screen whether the user sees it: `createIsla
 
 The changes of a project work this way (`useChanges()`):
 
-- Nothing tells what the agent changes, so the files are read again 5 seconds after each read, while the tab shows. A hidden tab reads nothing.
+- Nothing tells what the agent changes, so the changes are read again 5 seconds after each read, while the tab shows. A hidden tab reads nothing.
+- One read gives the three views: the files not committed yet, those that the commits of the branch change, and the commits. So a file that the agent commits goes from one list to the other in one step.
 - The next read waits for the one that runs, so a slow git still shows its files.
-- The diff is read again after each read of the files that works. It is not read on its own, as its file can be gone by then.
-- The diff stays while the agent stages its file. It goes when the user chooses another file, or when the file leaves the list.
+- These reads write nothing in the index of git (`git-changes.ts`). Its lock would make a commit of the agent fail.
+- The diff is read again after each read of the changes that works. It is not read on its own, as its file can be gone by then. The diff of a commit never changes, so it is read once.
+- `useChangesChoice()` holds what the user chose: the view, the commit and the file. Its `place` changes each time they go elsewhere, and the diff then starts afresh.
+- When the agent stages, commits or amends, the place stays. The file, the commit, the diff and the scroll stay with it.
+- The view is kept for each project on this computer (`ChangesViewStore`), until the project is deleted. Until the user chooses one, it follows the branch.
 - The reason of a failed read stays above what was last read. It is drawn anew, so that a screen reader says it, only for a new reason or after **Refresh**.
 
 Other rules of the reads on show:

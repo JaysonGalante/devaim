@@ -14,7 +14,7 @@ When the project starts from an issue or a card, the **Issue** tab shows it. **R
 
 ## Changes
 
-The **Changes** tab lists the files changed and not committed yet. Click a file to see its diff.
+The **Changes** tab shows what changed: the files not committed yet, the whole branch, or one commit. Click a file to see its diff.
 
 ## Git tree
 

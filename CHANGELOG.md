@@ -7,6 +7,9 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 ### Added
 
 - You can add images to a Confluence page in the editor of devaim. **Push to Confluence** sends them, with their caption.
+- **Changes** has three views: **Uncommitted**, **Whole branch** and **By commit**. The work of the agent no longer leaves the tab once it is committed.
+- In **Changes**, each file and each commit shows how many lines it adds and removes.
+- In **Changes**, the diff shows the number of each line. The arrow keys move from line to line, and screen readers say which lines are added or removed.
 
 ### Changed
 
@@ -54,6 +57,9 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 - In the Confluence pages, a click no longer loses the keyboard focus. After a push or a discard, it goes to **Edit**. The keyboard also scrolls the page.
 - When the agent changes the page while devaim asks you to confirm, **Push to Confluence** and **Discard local changes** change nothing. The card says why.
 - In **Settings → About**, **Check now** keeps the keyboard focus while it checks. The focus went back to the top of the window.
+- A commit of the agent could fail when devaim read the changes at the same moment. It no longer does.
+- In **Changes**, the diff of a new file no longer ends with an empty line that the file does not have.
+- In **Changes**, a renamed file shows what changed in it. The whole file showed as new.
 
 ## [0.9.0] - 2026-12-25
 
