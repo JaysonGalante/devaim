@@ -1,7 +1,6 @@
-import type { AgentEvent } from '#main/agents/domain/agent-event.ts';
 import type { AppNotification, Project, ScheduledTask } from '#shared/contract';
 import { UnreachableCaseError } from '#shared/errors.ts';
-import { text } from '#shared/i18n/text.ts';
+import { type Text, text } from '#shared/i18n/text.ts';
 
 export type NotificationDraft = Omit<AppNotification, 'id' | 'createdAt' | 'isRead'>;
 
@@ -68,21 +67,21 @@ export function buildInvestigationDoneNotificationDraft(project: Project): Notif
   };
 }
 
-export function buildAgentEventNotificationDraft(project: Project, event: AgentEvent): NotificationDraft {
-  const target = { kind: 'project', projectId: project.id } as const;
-  if (event.type === 'error') {
-    return {
-      target,
-      kind: 'error',
-      title: text('notifications.agentError.title'),
-      body: text('notifications.agentError.body', { title: project.issue.title, message: event.message }),
-    };
-  }
+export function buildAgentDoneNotificationDraft(project: Project): NotificationDraft {
   return {
-    target,
+    target: { kind: 'project', projectId: project.id },
     kind: 'agent-done',
     title: text('notifications.agentDone.title'),
     body: text('notifications.agentDone.body', { title: project.issue.title }),
+  };
+}
+
+export function buildAgentErrorNotificationDraft(project: Project, message: Text | string): NotificationDraft {
+  return {
+    target: { kind: 'project', projectId: project.id },
+    kind: 'error',
+    title: text('notifications.agentError.title'),
+    body: text('notifications.agentError.body', { title: project.issue.title, message }),
   };
 }
 

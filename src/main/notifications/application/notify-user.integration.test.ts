@@ -7,7 +7,7 @@ import { generateProject } from '#test-support/generators/project.ts';
 import { itParam } from '#test-support/it-param.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
 import { buildInvestigationDoneNotificationDraft } from '../domain/notification.ts';
-import { createNotification, notifyUser, notifyUserOfFileChange } from './notify-user.ts';
+import { createNotification, notifyUser, notifyUserOfFileChange, notifyUserOfTurn } from './notify-user.ts';
 
 function setUpNotifications({ mutedNotificationKinds = [] as NotificationKind[], isWindowFocused = false } = {}) {
   const directory = createTemporaryDirectory();
@@ -171,6 +171,37 @@ describe('notifyUserOfFileChange', () => {
       change: { projectId: 'deleted-project', fileName: 'investigation-status.json', content: '{"status":"done"}' },
       previousContent: null,
     });
+
+    assert.deepEqual(dependencies.notifications.fetchAll(), []);
+  });
+});
+
+describe('notifyUserOfTurn', () => {
+  itParam(
+    'gives ${value.kinds} for a turn that ${value.outcome}',
+    [
+      { outcome: 'succeeded', kinds: ['agent-done'] },
+      { outcome: 'failed', kinds: ['error'] },
+      { outcome: 'stopped', kinds: [] },
+    ] as const,
+    ({ outcome, kinds }) => {
+      const { dependencies } = setUpNotifications();
+      const project = generateProject();
+      dependencies.projects.insert(project);
+
+      notifyUserOfTurn(dependencies, project.id, { outcome, reason: 'Quota exceeded' });
+
+      assert.deepEqual(
+        dependencies.notifications.fetchAll().map(({ kind }) => kind),
+        kinds,
+      );
+    },
+  );
+
+  it('stays quiet when the project was deleted', () => {
+    const { dependencies } = setUpNotifications();
+
+    notifyUserOfTurn(dependencies, 'deleted-project', { outcome: 'succeeded', reason: '' });
 
     assert.deepEqual(dependencies.notifications.fetchAll(), []);
   });
