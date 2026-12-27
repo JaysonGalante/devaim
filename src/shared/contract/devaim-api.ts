@@ -181,6 +181,8 @@ export interface InvokeApi {
 export interface SendApi {
   writeTerminal(sessionId: string, data: string): void;
   resizeTerminal(sessionId: string, cols: number, rows: number): void;
+  // An error that no screen caught. info says what the window did, such as a render function.
+  logWindowError(info: string, description: string): void;
 }
 
 export interface DevaimEvents {
@@ -326,7 +328,7 @@ const INVOKE_METHOD_SET: Record<keyof InvokeApi, true> = {
   checkForUpdate: true,
   downloadUpdate: true,
 };
-const SEND_METHOD_SET: Record<keyof SendApi, true> = { writeTerminal: true, resizeTerminal: true };
+const SEND_METHOD_SET: Record<keyof SendApi, true> = { writeTerminal: true, resizeTerminal: true, logWindowError: true };
 const EVENT_SET: Record<keyof DevaimEvents, true> = {
   terminalData: true,
   terminalExit: true,

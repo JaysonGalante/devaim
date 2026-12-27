@@ -88,6 +88,31 @@ describe('The log', () => {
     );
   });
 
+  it('keeps the errors that no screen of the window caught, with their stack, and not what the window prints', async () => {
+    const devaim = await launchDevaim();
+    after(() => devaim.close());
+
+    await devaim.page.evaluate(() => {
+      console.error('The text of a formula');
+      setTimeout(() => {
+        throw new Error('A listener failed');
+      });
+      setTimeout(() => void window.devaim.updateFolder('unknown', { name: 'The words of the user' }));
+    });
+    await devaim.page.getByRole('alert').filter({ hasText: 'No folder with id unknown.' }).waitFor();
+
+    const log = readLog(devaim);
+    const errors = log.filter(({ message }) => message.startsWith('The window failed')).map(({ level, message }) => `${level}: ${message}`);
+    assert.deepEqual(errors, [
+      'error: The window failed (error): Error: A listener failed',
+      'error: The window failed (unhandledrejection): Error: No folder with id unknown.',
+    ]);
+    assert.deepEqual(
+      log.filter(({ message }) => /formula|words of the user/.test(message)),
+      [],
+    );
+  });
+
   it('does not freeze devaim once the terminal that started it is closed', async () => {
     const devaim = await launchDevaim();
     after(() => devaim.close());

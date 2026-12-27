@@ -237,6 +237,7 @@ devaim keeps its errors and its warnings in `logs/devaim.log`, in its user data 
 - **What it holds.** Each start with the version of devaim and the system, each end, and each `console.warn()` and `console.error()` of the main process. `console.debug()` stays out of it.
 - **A call that fails answers its error.** `registerIpc()` never rejects, and the preload throws the error in the window. Electron prints each handler that rejects, with the parameters of its error.
 - **The calls of the window that fail.** The log keeps the name of the call and the error, never the arguments. It leaves out each `UserFacingError`: devaim foresees it, so it is no fault.
+- **The errors of the window.** Those that no screen caught, through `logWindowError()`. Never log the console of the window: KaTeX prints the text of a formula there.
 - **How to add to it.** Call `console.warn()` with a sentence, then the error. An error gives its stack and its causes. An object gives only its type, as it can hold a document.
 - **No secret.** Each entry goes through `src/main/diagnostics/domain/remove-secrets.ts`. It removes a secret that devaim read by its value, and the others by their shape. When you add a service with a key, add the shape of its key there. When a new key never goes through the encryption of the settings, give it to `secrets.remember()`.
 - **What can stay.** What a command says, with the names of folders, branches and repositories. A folder name holds some words of the issue title. The home folder becomes `~`.

@@ -1,6 +1,6 @@
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
-import { UserFacingError } from '#shared/errors.ts';
-import { type AppErrorRecord, createErrorHandler, listenToWindowErrors } from './error-handler.ts';
+import { UserFacingError, describeError, encodeErrorMessage } from '#shared/errors.ts';
+import { type AppErrorRecord, createErrorHandler, listenToWindowErrors, logUnexpectedError } from './error-handler.ts';
 
 const USER_FACING = new UserFacingError('errors.unexpected', { message: 'boom' });
 const UNEXPECTED = new Error('network down');
@@ -17,6 +17,34 @@ describe('createErrorHandler', () => {
 
     expect(reported).toEqual([{ text: { key: 'errors.unexpected', params: { message } }, info: 'setup function', cause: error }]);
     expect(log).toHaveBeenCalledWith('[devaim:vue] setup function', error);
+  });
+});
+
+describe('logUnexpectedError', () => {
+  const log = (cause: unknown) => {
+    const logWindowError = vi.fn();
+    logUnexpectedError({ logWindowError }, { text: describeError(cause), info: 'render function', cause });
+    return logWindowError.mock.calls;
+  };
+
+  it('gives the log an error that devaim does not foresee, with its stack', () => {
+    const calls = log(UNEXPECTED);
+
+    expect(calls).toEqual([['render function', UNEXPECTED.stack]]);
+  });
+
+  it.each([
+    { from: 'the window', error: new UserFacingError('errors.trello.notConfigured') },
+    {
+      from: 'the main process',
+      error: new Error(
+        `Error invoking remote method 'fetchIssuePreview': Error: ${encodeErrorMessage(new UserFacingError('errors.trello.notConfigured'))}`,
+      ),
+    },
+  ])('gives it nothing of an error that devaim foresees, which comes from $from', ({ error }) => {
+    const calls = log(error);
+
+    expect(calls).toEqual([]);
   });
 });
 

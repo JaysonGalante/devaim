@@ -56,6 +56,7 @@ Promise.all([app.whenReady(), waitForStartRelease()]).then(() => {
     sendHandlers: {
       writeTerminal: (sessionId, data) => dependencies.terminals.write(sessionId, data),
       resizeTerminal: (sessionId, cols, rows) => dependencies.terminals.resize(sessionId, cols, rows),
+      logWindowError: (info, description) => log.write('error', `The window failed (${info}):`, description),
     },
     fetchAppLanguage: () => dependencies.settings.fetchAppLanguage(),
     onFailedCall: (method, error) => logFailedCall(log, method, error),

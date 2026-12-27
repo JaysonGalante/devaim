@@ -25,6 +25,7 @@ function openWindow({ language = 'en' }: { language?: Language } = {}) {
     loadApp,
     listModels: () => Promise.resolve(generateModelList()),
     listNotifications: () => Promise.resolve([]),
+    logWindowError: () => {},
   });
   devaim.appLanguage = language;
   const target = document.createElement('div');

@@ -101,7 +101,7 @@ describe('mountRendererApp', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const target = document.createElement('div');
     document.body.appendChild(target);
-    const devaim = createFakeDevaim();
+    const devaim = createFakeDevaim({ logWindowError: () => {} });
     devaim.appLanguage = 'fr';
 
     const { app, pinia, router, data } = mountRendererApp(target, {
@@ -124,6 +124,7 @@ describe('mountRendererApp', () => {
       });
       expect(reported).toHaveLength(1);
       expect(useUncaughtErrors(pinia).last).toEqual({ key: 'errors.unexpected', params: { message: 'test' } });
+      expect(devaim.logWindowError.mock.calls).toEqual([['mount', expect.stringContaining('errors.unexpected')]]);
       expect(app.runWithContext(() => useText())(text('common.cancel'))).toBe('Annuler');
     } finally {
       app.unmount();
@@ -132,7 +133,8 @@ describe('mountRendererApp', () => {
   });
 
   it('hears the errors that Vue does not see, until the app is unmounted', () => {
-    const { pinia, unmount } = mountWithFakeDevaim();
+    const devaim = createFakeDevaim({ logWindowError: () => {} });
+    const { pinia, unmount } = mountWithFakeDevaim(devaim);
     const fail = (message: string) => window.dispatchEvent(Object.assign(new Event('unhandledrejection'), { reason: new Error(message) }));
 
     fail('No browser');
@@ -141,6 +143,7 @@ describe('mountRendererApp', () => {
 
     const { last, count } = useUncaughtErrors(pinia);
     expect({ last, count }).toEqual({ last: { key: 'errors.unexpected', params: { message: 'No browser' } }, count: 1 });
+    expect(devaim.logWindowError.mock.calls).toEqual([['unhandledrejection', expect.stringMatching(/^Error: No browser\n/)]]);
   });
 
   it('gives the components the gateway of each context', () => {
