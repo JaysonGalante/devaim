@@ -1,0 +1,114 @@
+import { describe, expect, it } from 'vitest';
+import type { AgentStep } from '#shared/contract';
+import {
+  generateAgentStep,
+  generateAgentText,
+  generateAgentThought,
+  generateToolCall,
+  generateUserMessage,
+} from '#test-support/generators/conversation.ts';
+import { type TimelineItem, buildTimeline } from './timeline.ts';
+
+describe('buildTimeline()', () => {
+  it('puts the answers of the model in a row in one turn of the agent, up to the next message', () => {
+    const [question, next] = [generateUserMessage(), generateUserMessage()];
+    const [first, second, last] = [generateAnswer(), generateAnswer(), generateAnswer()];
+
+    const items = buildTimeline([question, first, second, next, last]);
+
+    expect(items.map(describeItem)).toEqual([question.text, `${readText(first)} | ${readText(second)}`, next.text, readText(last)]);
+  });
+
+  it('starts another turn when the user changes the model, the effort or the agent', () => {
+    const step = generateAgentStep({ parts: [generateAgentText()] });
+    const others = [{ model: 'openai/gpt-5' }, { variant: 'high' }, { agentName: 'plan' }].map((changes) =>
+      generateAgentStep({ ...changes, parts: [generateAgentText()] }),
+    );
+
+    const items = buildTimeline([step, ...others]);
+
+    expect(items.map((item) => item.kind === 'agent-turn' && [item.agentName, item.model, item.variant])).toEqual([
+      ['build', step.model, null],
+      ['build', 'openai/gpt-5', null],
+      ['build', step.model, 'high'],
+      ['plan', step.model, null],
+    ]);
+  });
+
+  it('folds the calls in a row to one block, even from one answer of the model to the next', () => {
+    const [text, thought] = [generateAgentText(), generateAgentThought()];
+    const calls = [generateToolCall(), generateToolCall(), generateToolCall()] as const;
+    const lastCall = generateToolCall();
+    const first = generateAgentStep({ parts: [text, calls[0], calls[1]] });
+    const last = generateAgentStep({ parts: [thought, lastCall] });
+
+    const [turn] = buildTimeline([first, generateAgentStep({ parts: [calls[2]] }), last]);
+
+    expect(turn?.kind === 'agent-turn' && turn.blocks).toEqual([
+      { ...text, id: `${first.id}:${text.id}` },
+      { kind: 'tool-calls', id: `${first.id}:${calls[0].id}`, calls },
+      { ...thought, id: `${last.id}:${thought.id}` },
+      { kind: 'tool-calls', id: `${last.id}:${lastCall.id}`, calls: [lastCall] },
+    ]);
+  });
+
+  it('gives each block an id of its own, as two answers name their texts the same', () => {
+    const steps = [1, 2].map(() => generateAgentStep({ parts: [generateAgentText({ id: 'text-0' })] }));
+
+    const [turn] = buildTimeline(steps);
+
+    const ids = turn?.kind === 'agent-turn' ? turn.blocks.map(({ id }) => id) : [];
+    expect(new Set(ids).size).toBe(2);
+  });
+
+  it('leaves out the texts that hold nothing, and the turn of a model that has said nothing yet', () => {
+    const steps = [
+      generateAgentStep(),
+      generateAgentStep({ parts: [generateAgentText({ text: ' \n' }), generateAgentThought({ text: '' })] }),
+    ];
+
+    const items = buildTimeline(steps);
+
+    expect(items).toEqual([]);
+  });
+
+  it('says why an answer broke off, after what the model wrote of it', () => {
+    const step = generateAgentStep({ parts: [generateAgentText()], failure: 'The connection was lost.' });
+
+    const [turn] = buildTimeline([step]);
+
+    expect(turn?.kind === 'agent-turn' && turn.blocks.at(-1)).toEqual({
+      kind: 'broken-answer',
+      id: `${step.id}:failure`,
+      reason: 'The connection was lost.',
+    });
+  });
+
+  it('keeps the end of a run and a summary at their place, and ends the turn there', () => {
+    const entries = [
+      generateAnswer(),
+      { kind: 'stopped-run', id: 'run-1' } as const,
+      { kind: 'summary', id: 'summary-1' } as const,
+      { kind: 'failed-run', id: 'run-2', reason: 'Quota exceeded' } as const,
+      generateAnswer(),
+    ];
+
+    const items = buildTimeline(entries);
+
+    expect(items.map(({ kind }) => kind)).toEqual(['agent-turn', 'stopped-run', 'summary', 'failed-run', 'agent-turn']);
+  });
+});
+
+function generateAnswer(): AgentStep {
+  return generateAgentStep({ parts: [generateAgentText()] });
+}
+
+function describeItem(item: TimelineItem): string {
+  if (item.kind === 'user-message') return item.text;
+  if (item.kind !== 'agent-turn') return item.kind;
+  return item.blocks.map((block) => (block.kind === 'text' ? block.text : block.kind)).join(' | ');
+}
+
+function readText({ parts }: AgentStep): string {
+  return parts.map((part) => (part.kind === 'text' ? part.text : part.kind)).join(' | ');
+}

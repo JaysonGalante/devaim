@@ -1,0 +1,96 @@
+import type {
+  AgentStep,
+  AgentText,
+  AgentThought,
+  ConversationEntry,
+  ConversationSummary,
+  FailedRun,
+  StoppedRun,
+  ToolCall,
+  UserMessage,
+} from '#shared/contract';
+import { UnreachableCaseError } from '#shared/errors.ts';
+
+// What the Agent tab shows of a conversation, from the oldest to the latest.
+export type TimelineItem = UserMessage | AgentTurn | StoppedRun | FailedRun | ConversationSummary;
+
+// What the agent said and did in a row, on one model. It holds several answers of the model, one after each call of a tool.
+export interface AgentTurn extends Pick<AgentStep, 'agentName' | 'model' | 'variant'> {
+  readonly kind: 'agent-turn';
+  readonly id: string;
+  readonly blocks: readonly TurnBlock[];
+}
+
+export type TurnBlock = AgentText | AgentThought | ToolCallGroup | BrokenAnswer;
+
+// The calls in a row, which fold to one line.
+export interface ToolCallGroup {
+  readonly kind: 'tool-calls';
+  readonly id: string;
+  readonly calls: readonly ToolCall[];
+}
+
+// An answer that broke off, such as on a lost connection.
+export interface BrokenAnswer {
+  readonly kind: 'broken-answer';
+  readonly id: string;
+  readonly reason: string;
+}
+
+export function buildTimeline(entries: readonly ConversationEntry[]): TimelineItem[] {
+  const items: TimelineItem[] = [];
+  let steps: AgentStep[] = [];
+  const endTurn = () => {
+    const turn = buildTurn(steps);
+    if (turn) items.push(turn);
+    steps = [];
+  };
+  for (const entry of entries) {
+    if (entry.kind === 'agent-step') {
+      if (!isSameTurn(steps.at(-1), entry)) endTurn();
+      steps.push(entry);
+    } else {
+      endTurn();
+      items.push(entry);
+    }
+  }
+  endTurn();
+  return items;
+}
+
+function isSameTurn(last: AgentStep | undefined, next: AgentStep): boolean {
+  return !last || (last.agentName === next.agentName && last.model === next.model && last.variant === next.variant);
+}
+
+// Null while the model has said nothing yet.
+function buildTurn(steps: readonly AgentStep[]): AgentTurn | null {
+  const [first] = steps;
+  const blocks = steps.flatMap(listBlocks).reduce(groupToolCalls, []);
+  if (!first || blocks.length === 0) return null;
+  const { id, agentName, model, variant } = first;
+  return { kind: 'agent-turn', id, agentName, model, variant, blocks };
+}
+
+// The ids of the texts and the thoughts are those of their step, so the blocks of a turn take the id of the step too.
+function listBlocks({ id: stepId, parts, failure }: AgentStep): TurnBlock[] {
+  const blocks = parts.flatMap((part): TurnBlock[] => {
+    const id = `${stepId}:${part.id}`;
+    switch (part.kind) {
+      case 'text':
+      case 'thought':
+        // OpenCode begins some of them, and writes nothing in them.
+        return part.text.trim() === '' ? [] : [{ ...part, id }];
+      case 'tool-call':
+        return [{ kind: 'tool-calls', id, calls: [part] }];
+      default:
+        throw new UnreachableCaseError(part);
+    }
+  });
+  return failure === null ? blocks : [...blocks, { kind: 'broken-answer', id: `${stepId}:failure`, reason: failure }];
+}
+
+function groupToolCalls(blocks: TurnBlock[], block: TurnBlock): TurnBlock[] {
+  const last = blocks.at(-1);
+  if (last?.kind !== 'tool-calls' || block.kind !== 'tool-calls') return [...blocks, block];
+  return [...blocks.slice(0, -1), { ...last, calls: [...last.calls, ...block.calls] }];
+}
