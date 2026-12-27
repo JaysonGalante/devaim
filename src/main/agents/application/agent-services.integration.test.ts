@@ -2,7 +2,13 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { Project } from '#shared/contract';
 import { rawText } from '#shared/i18n/text.ts';
-import { createScriptedConfirmation, createTestCollection, createTestModelCatalogStore, createTestSettings } from '#test-support/fakes.ts';
+import {
+  createClosedConversations,
+  createScriptedConfirmation,
+  createTestCollection,
+  createTestModelCatalogStore,
+  createTestSettings,
+} from '#test-support/fakes.ts';
 import { generateOllamaModel } from '#test-support/generators/ollama-model.ts';
 import { generateProject } from '#test-support/generators/project.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
@@ -10,7 +16,7 @@ import { deleteLocalModel, deleteSession, listSessionHistory } from './agent-ser
 import { fetchModelCatalog } from './model-catalog.ts';
 import type { OpencodeSession } from './ports.ts';
 
-type ServiceDependencies = Parameters<typeof listSessionHistory>[0];
+type ServiceDependencies = Parameters<typeof deleteSession>[0];
 
 function setUpHistory(sessions: OpencodeSession[]) {
   const directory = createTemporaryDirectory();
@@ -18,6 +24,7 @@ function setUpHistory(sessions: OpencodeSession[]) {
     settings: createTestSettings(directory, { repoPath: directory }),
     projects: createTestCollection<Project>(directory, 'project'),
     confirmation: createScriptedConfirmation(),
+    openConversations: createClosedConversations(),
     // OpenCode gives the last sessions, as many as asked.
     opencode: { listSessions: async (_directory: string, count: number) => sessions.slice(0, count) },
   } as unknown as ServiceDependencies;
@@ -52,6 +59,26 @@ describe('listSessionHistory', () => {
 });
 
 describe('deleteSession', () => {
+  it('ends the agent of the project that has the session, then deletes the session', async () => {
+    const openConversations = createClosedConversations();
+    const deleted: { sessionId: string; endedAgents: string[] }[] = [];
+    const dependencies = {
+      ...setUpHistory([]),
+      openConversations,
+      opencode: {
+        deleteSession: async (sessionId: string) => void deleted.push({ sessionId, endedAgents: [...openConversations.endedProjectIds] }),
+      },
+    } as unknown as ServiceDependencies;
+    const project = generateProject({ agentSessionId: 'ses_main' });
+    dependencies.projects.insert(project);
+    dependencies.projects.insert(generateProject({ agentSessionId: 'ses_other' }));
+
+    await deleteSession(dependencies, 'ses_main', rawText('Fix the invite'));
+
+    assert.deepEqual(deleted, [{ sessionId: 'ses_main', endedAgents: [project.id] }]);
+    assert.equal(dependencies.projects.fetch(project.id).agentSessionId, null);
+  });
+
   it('keeps the session of a project when OpenCode cannot delete it', async () => {
     const dependencies = {
       ...setUpHistory([]),

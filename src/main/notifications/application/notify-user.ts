@@ -3,10 +3,12 @@ import { AGENT_EVENT_FILE, isMainAgentEvent, parseAgentEvent } from '#main/agent
 import type { ProjectRepository } from '#main/projects/application/ports.ts';
 import { INVESTIGATION_STATUS_FILE, isInvestigationDone } from '#main/projects/domain/investigation-status.ts';
 import type { SettingsStore } from '#main/settings/application/ports.ts';
-import { type AppNotification, type DevaimEvents, type DevaimFileChange, NOTIFICATION_LIMIT } from '#shared/contract';
+import { type AppNotification, type DevaimEvents, type DevaimFileChange, type EndedTurn, NOTIFICATION_LIMIT } from '#shared/contract';
+import type { Text } from '#shared/i18n/text.ts';
 import {
   type NotificationDraft,
-  buildAgentEventNotificationDraft,
+  buildAgentDoneNotificationDraft,
+  buildAgentErrorNotificationDraft,
   buildInvestigationDoneNotificationDraft,
   buildNotification,
 } from '../domain/notification.ts';
@@ -46,7 +48,23 @@ export function notifyUserOfFileChange(
   if (change.fileName === AGENT_EVENT_FILE) {
     const event = parseAgentEvent(change.content);
     // A turn that the user stopped is no news to them.
-    if (event && (event.type === 'idle' || event.type === 'error') && isMainAgentEvent(event, project.agentSessionId))
-      notifyUser(dependencies, buildAgentEventNotificationDraft(project, event));
+    if (!event || !isMainAgentEvent(event, project.agentSessionId)) return;
+    if (event.type === 'idle') notifyUser(dependencies, buildAgentDoneNotificationDraft(project));
+    if (event.type === 'error') notifyUser(dependencies, buildAgentErrorNotificationDraft(project, event.message));
   }
+}
+
+// The end of a turn that devaim follows in the conversation of the project.
+export function notifyUserOfTurn(
+  dependencies: NotificationDependencies & { projects: ProjectRepository },
+  projectId: string,
+  { outcome, reason }: { outcome: EndedTurn['outcome']; reason: Text | string },
+): void {
+  // A turn that the user stopped is no news to them.
+  if (outcome === 'stopped' || !dependencies.projects.has(projectId)) return;
+  const project = dependencies.projects.fetch(projectId);
+  notifyUser(
+    dependencies,
+    outcome === 'failed' ? buildAgentErrorNotificationDraft(project, reason) : buildAgentDoneNotificationDraft(project),
+  );
 }

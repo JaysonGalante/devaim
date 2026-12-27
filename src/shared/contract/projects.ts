@@ -34,6 +34,8 @@ export interface Project {
   disabledConnectors: string[];
   confluencePageId: string | null;
   agentSessionId: string | null;
+  // How the last turn of its agent ended. Missing before the first one, and for an agent that ran in a terminal.
+  lastTurn?: EndedTurn;
   chosenFixId: string | null;
   status: ProjectStatus;
   folderId: string | null;

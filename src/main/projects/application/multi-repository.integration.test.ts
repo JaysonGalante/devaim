@@ -7,6 +7,7 @@ import { fetchGitTree } from '#main/git/application/fetch-git-tree.ts';
 import { addRepository } from '#main/settings/application/manage-repositories.ts';
 import type { Project, ProjectFolder, ScheduledTask } from '#shared/contract';
 import {
+  createClosedConversations,
   createRecordingTerminals,
   createRecordingWatcher,
   createScriptedConfirmation,
@@ -219,6 +220,7 @@ function setUpTwoRepositories(directory: string) {
     system: createTestSystem(),
     confirmation: createScriptedConfirmation([true]),
     terminals: createRecordingTerminals(),
+    openConversations: createClosedConversations(),
     taskProcesses: { stop: async () => {} },
     ...createTestSkillFinder(directory),
     worktrees: {

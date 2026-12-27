@@ -13,6 +13,7 @@ import { UserFacingError } from '#shared/errors.ts';
 import { useFakeBinaries } from '#test-support/fake-binaries.ts';
 import { SAMPLE_PNG, VALID_TOKEN, startFakeServices } from '#test-support/fake-services.ts';
 import {
+  createClosedConversations,
   createFakeProgramRunner,
   createRecordingTerminals,
   createRecordingWatcher,
@@ -76,6 +77,7 @@ async function setUpProjects(confirmationAnswers: boolean[] = []) {
       ),
       confirmation: createScriptedConfirmation(confirmationAnswers),
       terminals: createRecordingTerminals(),
+      openConversations: createClosedConversations(),
       tasks: createTestCollection<ScheduledTask>(root, 'task'),
       taskProcesses: createFakeProgramRunner('exec sleep 60'),
       ...createTestSkillFinder(root),
@@ -447,7 +449,7 @@ describe('deleteProject', () => {
     assert.deepEqual(dependencies.projects.fetchAll(), [project]);
   });
 
-  it('deletes the worktree, stops its terminals and keeps the branch', async () => {
+  it('deletes the worktree, stops its agent and its terminals, and keeps the branch', async () => {
     const { dependencies, repoPath } = await setUpProjects([true]);
     const project = await createProject(dependencies, generateProjectDraft());
 
@@ -458,6 +460,7 @@ describe('deleteProject', () => {
     assert.match(runGit(repoPath, 'branch', '--list', project.branch), new RegExp(project.branch));
     assert.deepEqual(dependencies.projects.fetchAll(), []);
     assert.deepEqual(dependencies.terminals.stoppedPrefixes, [`${project.id}:`]);
+    assert.deepEqual(dependencies.openConversations.endedProjectIds, [project.id]);
     assert.equal(dependencies.devaimWatcher.watchedProjectIds.has(project.id), false);
   });
 

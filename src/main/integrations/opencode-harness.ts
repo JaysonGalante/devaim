@@ -1,9 +1,11 @@
 import { randomUUID } from 'node:crypto';
+import { setTimeout } from 'node:timers/promises';
 import type { OpenCodeEvent, SessionMessageInfo } from '@opencode/client';
 import type { AgentHandlers, AgentHarness, RunningAgent } from '#main/conversations/application/ports.ts';
 import { DEVAIM_TERMINAL_OWNER_ENV, endOwnedProcesses } from '#main/shared/infrastructure/process-groups.ts';
 import { waitAtMost } from '#main/shared/infrastructure/wait-at-most.ts';
 import type { Conversation, ConversationChange } from '#shared/contract';
+import { UserFacingError } from '#shared/errors.ts';
 import {
   CONVERSATION_EVENT_TYPES,
   describeConversationEvent,
@@ -12,12 +14,23 @@ import {
 } from './opencode-conversation.ts';
 import type { OpencodeDatabaseGate } from './opencode-database-gate.ts';
 import { type OpencodeServerApi, REQUEST_TIMEOUT_MS, startOpencodeServerSession } from './opencode-server.ts';
-import { WORK_EVENT_TYPES, createWorkFollower } from './opencode-work.ts';
+import {
+  type PendingRequest,
+  REQUEST_EVENT_TYPES,
+  type RequestFollower,
+  buildFormAnswer,
+  createRequestFollower,
+  describePermissionAnswer,
+} from './opencode-requests.ts';
+import { WORK_EVENT_TYPES, type WorkFollower, createWorkFollower } from './opencode-work.ts';
 
+const MOVE_EVENT_TYPES = ['session.moved'] as const;
 // The most that OpenCode gives in one answer.
 const PAGE_SIZE = 200;
 // A server that ends takes a few milliseconds. devaim kills one that hangs.
 const CLOSE_TIMEOUT_MS = 1_500;
+const STOP_TIMEOUT_MS = 10_000;
+const STOP_CHECK_MS = 20;
 
 interface AgentServer {
   api: OpencodeServerApi;
@@ -32,19 +45,22 @@ export function createOpencodeHarness({
   environment,
   databaseGate,
   eventsTimeoutMs = REQUEST_TIMEOUT_MS,
+  stopTimeoutMs = STOP_TIMEOUT_MS,
 }: {
   binaryPath: string;
   environment: () => Record<string, string>;
   databaseGate: OpencodeDatabaseGate;
   // How long devaim waits for OpenCode to start to send its events.
   eventsTimeoutMs?: number;
+  // How long the agent has to stop.
+  stopTimeoutMs?: number;
 }): AgentHarness {
   return {
     async start({ directory, sessionId, configContent }, handlers) {
       const env = { ...environment(), OPENCODE_CONFIG_CONTENT: configContent };
       const server = await startAgentServer({ binaryPath, cwd: directory, env, databaseGate });
       try {
-        return await runAgent(server, { sessionId, eventsTimeoutMs }, handlers);
+        return await runAgent(server, { sessionId, eventsTimeoutMs, stopTimeoutMs }, handlers);
       } catch (error) {
         await server.end();
         throw error;
@@ -68,28 +84,55 @@ async function startAgentServer(options: Parameters<typeof startOpencodeServerSe
 
 async function runAgent(
   { api, end }: AgentServer,
-  { sessionId, eventsTimeoutMs }: { sessionId: string; eventsTimeoutMs: number },
-  { onChange, onEnd }: AgentHandlers,
+  { sessionId, eventsTimeoutMs, stopTimeoutMs }: { sessionId: string; eventsTimeoutMs: number; stopTimeoutMs: number },
+  { onChange, onMove, onEnd }: AgentHandlers,
 ): Promise<RunningAgent> {
   const events = await openEvents(api, eventsTimeoutMs);
   const conversation = await readConversation(api, sessionId);
   let isClosed = false;
+  const tell = (change: ConversationChange) => {
+    if (!isClosed) onChange(change);
+  };
+  const requests = createRequestFollower();
+  const work = createWorkFollower((isWorking) => tell({ kind: 'work-changed', isWorking }));
   // The events end with the server. When they end alone, devaim ends the server, as it could not follow the agent any more.
-  const handleEnd = async (reason: string) => {
+  const handleEnd = async (reason: unknown) => {
     if (isClosed) return;
-    console.warn(`The OpenCode server of the session ${sessionId} ended: ${reason}`);
+    console.warn(`The OpenCode server of the session ${sessionId} ended:`, reason);
     await end();
     // devaim can close the agent meanwhile.
-    if (!isClosed) onEnd();
+    if (isClosed) return;
+    isClosed = true;
+    onEnd();
   };
-  void followConversation(events, sessionId, onChange).then(
-    () => handleEnd('it sends no more events'),
-    (error: unknown) => handleEnd((error as Error).message),
-  );
+  const move = (directory: string) => {
+    if (!isClosed) onMove(directory);
+  };
+  const handle = createEventHandler(sessionId, { requests, work }, { onChange: tell, onMove: move });
+  void followEvents(events, handle).then(() => handleEnd('it sends no more events'), handleEnd);
   return {
     conversation,
     async send(text) {
-      await api.session.prompt({ sessionID: sessionId, text });
+      await work.start(sessionId, () => api.session.prompt({ sessionID: sessionId, text }));
+    },
+    async switchModel(model) {
+      await api.session.switchModel({ sessionID: sessionId, model });
+    },
+    async takeBack(messageId) {
+      await api.session.inbox.cancel({ sessionID: sessionId, inboxID: messageId });
+    },
+    stop: () => stopWork(api, work, { sessionId, timeoutMs: stopTimeoutMs }),
+    async answerPermission(requestId, answer) {
+      const { sessionId: sessionID } = findRequest(requests, requestId);
+      const reply = () => api.permission.reply({ sessionID, requestID: requestId, ...describePermissionAnswer(answer) });
+      if (answer.kind === 'denied' && answer.reason === null) await refuse(api, work, sessionID, reply);
+      else await reply();
+    },
+    async answerQuestions(requestId, answers) {
+      const { sessionId: sessionID, fields } = findRequest(requests, requestId);
+      const form = { sessionID, formID: requestId };
+      if (answers) await api.session.form.reply({ ...form, answer: buildFormAnswer(fields, answers) });
+      else await refuse(api, work, sessionID, () => api.session.form.cancel(form));
     },
     close() {
       isClosed = true;
@@ -101,8 +144,8 @@ async function runAgent(
 // The events from now on. OpenCode first tells that it sends them, and only that has a time limit.
 async function openEvents(api: OpencodeServerApi, timeoutMs: number): Promise<AsyncIterator<OpenCodeEvent>> {
   const subscription = new AbortController();
-  const timer = setTimeout(() => subscription.abort(), timeoutMs);
-  const types = [...CONVERSATION_EVENT_TYPES, ...WORK_EVENT_TYPES];
+  const timer = globalThis.setTimeout(() => subscription.abort(), timeoutMs);
+  const types = [...CONVERSATION_EVENT_TYPES, ...REQUEST_EVENT_TYPES, ...WORK_EVENT_TYPES, ...MOVE_EVENT_TYPES];
   const events = api.event.subscribe({ types, signal: subscription.signal })[Symbol.asyncIterator]();
   try {
     const { done } = await events.next();
@@ -113,23 +156,63 @@ async function openEvents(api: OpencodeServerApi, timeoutMs: number): Promise<As
   }
 }
 
-async function followConversation(
-  events: AsyncIterator<OpenCodeEvent>,
+async function followEvents(events: AsyncIterator<OpenCodeEvent>, handle: (event: OpenCodeEvent) => void): Promise<void> {
+  for (let next = await events.next(); !next.done; next = await events.next()) handle(next.value);
+}
+
+// Tells what each event changes. The messages are those of the agent alone. Its work and its requests are those of its
+// sub-agents too.
+function createEventHandler(
   sessionId: string,
-  onChange: (change: ConversationChange) => void,
-): Promise<void> {
-  const followWork = createWorkFollower();
-  for (let next = await events.next(); !next.done; next = await events.next()) {
-    const event = next.value;
+  { requests, work }: { requests: RequestFollower; work: WorkFollower },
+  { onChange, onMove }: Pick<AgentHandlers, 'onChange' | 'onMove'>,
+): (event: OpenCodeEvent) => void {
+  return (event) => {
     if (isOneOf(CONVERSATION_EVENT_TYPES, event) && event.data.sessionID === sessionId) {
       const change = describeConversationEvent(event);
       if (change) onChange(change);
     }
-    if (isOneOf(WORK_EVENT_TYPES, event)) {
-      const change = followWork(event);
-      if (change) onChange(change);
-    }
+    if (isOneOf([...REQUEST_EVENT_TYPES, ...WORK_EVENT_TYPES], event)) requests.follow(event).forEach(onChange);
+    if (isOneOf(WORK_EVENT_TYPES, event)) work.follow(event);
+    if (isOneOf(MOVE_EVENT_TYPES, event) && event.data.sessionID === sessionId) onMove(event.data.location.directory);
+    // The user writes the other messages, and starts the agent.
+    if (event.type === 'session.inbox.enqueued' && event.data.item.type === 'synthetic') work.expectStart(event.data.sessionID);
+  };
+}
+
+// Stops the sub-agents first. An agent that waited for them starts again, as OpenCode tells it that they stopped: devaim then
+// stops it too. One that works meanwhile stops last, so that nothing starts it again.
+async function stopWork(
+  api: OpencodeServerApi,
+  work: WorkFollower,
+  { sessionId, timeoutMs }: { sessionId: string; timeoutMs: number },
+): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  while (work.isWorking()) {
+    if (Date.now() > deadline) throw new UserFacingError('errors.agents.notStopped');
+    const working = work.listWorkingSessions();
+    const subAgents = working.filter((id) => id !== sessionId);
+    await Promise.all((subAgents.length > 0 ? subAgents : working).map((sessionID) => api.session.interrupt({ sessionID })));
+    await setTimeout(STOP_CHECK_MS);
   }
+}
+
+// A refusal stops the session that asked. When a message of the user waits there, devaim starts the session again to read it:
+// the agent has not stopped in between.
+async function refuse(api: OpencodeServerApi, work: WorkFollower, sessionID: string, reply: () => Promise<void>): Promise<void> {
+  await work.bridge(async () => {
+    await reply();
+    if (listWaitingMessages(await api.session.inbox.list({ sessionID })).length === 0) return;
+    const started = work.waitForStart(sessionID);
+    await api.session.interrupt({ sessionID, resume: true });
+    await started;
+  });
+}
+
+function findRequest(requests: RequestFollower, requestId: string): PendingRequest {
+  const request = requests.find(requestId);
+  if (!request) throw new UserFacingError('errors.agents.requestClosed');
+  return request;
 }
 
 async function readConversation(api: OpencodeServerApi, sessionID: string): Promise<Conversation> {
@@ -138,7 +221,8 @@ async function readConversation(api: OpencodeServerApi, sessionID: string): Prom
   return {
     entries: messages.flatMap((message) => describeSessionMessage(message) ?? []),
     waitingMessages: listWaitingMessages(inbox),
-    // The server has just started, so nothing runs in it.
+    // The server has just started, so nothing runs in it, and nothing waits for the user.
+    requests: [],
     isWorking: false,
   };
 }

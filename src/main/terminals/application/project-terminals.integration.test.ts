@@ -19,6 +19,7 @@ import {
 } from '#shared/contract';
 import { UserFacingError } from '#shared/errors.ts';
 import {
+  createClosedConversations,
   createScriptedConfirmation,
   createTestCollection,
   createTestModelCatalogStore,
@@ -29,11 +30,12 @@ import {
 import { generateOllamaModel } from '#test-support/generators/ollama-model.ts';
 import { generateProject } from '#test-support/generators/project.ts';
 import { itParam } from '#test-support/it-param.ts';
+import { createIdleAgent, createIdleConversation } from '#test-support/running-agent.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
 import { createTestOpencode } from '#test-support/test-opencode.ts';
 import { createPtySessions } from '../infrastructure/pty-sessions.ts';
 import type { TerminalSessions } from './ports.ts';
-import { sendToAgent, startTerminal, stopProjectTerminals } from './project-terminals.ts';
+import { sendToAgent, startTerminal, stopProjectPrograms } from './project-terminals.ts';
 
 type TerminalDependencies = Parameters<typeof startTerminal>[0];
 type PtySessions = ReturnType<typeof createPtySessions>;
@@ -68,7 +70,8 @@ describe('startTerminal', () => {
       },
       {
         action: 'the deletion of the project',
-        stopSetup: (terminals: PtySessions, projectId: string) => stopProjectTerminals({ terminals }, [projectId]),
+        stopSetup: (terminals: PtySessions, projectId: string) =>
+          stopProjectPrograms({ terminals, openConversations: createClosedConversations() }, [projectId]),
       },
     ],
     async ({ stopSetup }) => {
@@ -726,19 +729,21 @@ describe('startTerminal', () => {
   });
 });
 
-describe('stopProjectTerminals', () => {
-  it('waits for the terminals of the project to end, so that none outlives its worktree', async () => {
-    let haveTerminalsEnded = false;
-    const terminals = {
-      async stopWithPrefix() {
-        await setTimeout(TERMINALS_END_MS);
-        haveTerminalsEnded = true;
-      },
+describe('stopProjectPrograms', () => {
+  it('waits for the agent and the terminals of the project to end, so that none outlives its worktree', async () => {
+    const ended: string[] = [];
+    const end = async (name: string) => {
+      await setTimeout(TERMINALS_END_MS);
+      ended.push(name);
+    };
+    const dependencies = {
+      terminals: { stopWithPrefix: (prefix: string) => end(`terminals of ${prefix}`) },
+      openConversations: { close: (projectIds: string[]) => end(`agents of ${projectIds.join()}`) },
     };
 
-    await stopProjectTerminals({ terminals }, ['project-1']);
+    await stopProjectPrograms(dependencies, ['project-1']);
 
-    assert.equal(haveTerminalsEnded, true);
+    assert.deepEqual(ended.sort(), ['agents of project-1', 'terminals of project-1:']);
   });
 });
 
@@ -760,6 +765,17 @@ describe('sendToAgent', () => {
       );
     },
   );
+
+  it('gives the message to the agent of an open conversation', async () => {
+    const { dependencies, project, sent } = setUpAgent({ runningKinds: ['shell'] });
+    const heard: string[] = [];
+    const agent = createIdleAgent({ send: async (text) => void heard.push(text) });
+    const opened = createIdleConversation(agent);
+
+    await sendToAgent({ ...dependencies, openConversations: { find: async () => opened } }, project.id, 'Fix the count.');
+
+    assert.deepEqual({ heard, sent }, { heard: ['Fix the count.'], sent: [] });
+  });
 
   it('asks to start the agent when only the shell of the project runs', async () => {
     const { dependencies, project, sent } = setUpAgent({ runningKinds: ['shell'] });
@@ -784,6 +800,7 @@ function setUpAgent({ runningKinds, agentSessionId = 'ses_main' }: { runningKind
       write: (_sessionId: string, data: string) => written.push(data) > 0,
     },
     agentInbox: { send: async (projectId: string, message: unknown) => void sent.push({ projectId, message }) },
+    openConversations: createClosedConversations(),
   };
   return { dependencies, project, sent, written };
 }
@@ -802,6 +819,7 @@ function setUpSetupTerminal(setupCommand: string) {
     desktopNotifier: { isWindowFocused: () => false, show: () => {} },
     system: createTestSystem({ userShell: '/bin/sh' }),
     devaimFiles: { read: () => null },
+    openConversations: createClosedConversations(),
     opencode: { binaryPath: OPENCODE_BINARY },
     terminals,
     notify: (event: string, payload: { data?: string }) => {
@@ -895,6 +913,7 @@ function setUpTerminals({ bundledSkillNames }: { bundledSkillNames?: string[] } 
     memoryFiles: { indexPath: () => path.join(directory, 'memories', 'MEMORY.md') },
     agentPluginUrls: ['file:///plugins/devaim-agent-events'],
     reviewPluginUrl: 'file:///plugins/devaim-activity',
+    openConversations: createClosedConversations(),
     devaimFiles: {
       buildPath: (project: Project, file: string) => path.join(project.worktreePath, '.devaim', file),
       write: (_project: Project, file: string, content: string) => void writtenFiles.push({ file, content }),

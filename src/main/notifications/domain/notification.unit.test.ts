@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { TaskRunStatus } from '#shared/contract';
+import { text } from '#shared/i18n/text.ts';
 import { generateProject } from '#test-support/generators/project.ts';
 import { generateScheduledTask } from '#test-support/generators/scheduled-task.ts';
 import { itParam } from '#test-support/it-param.ts';
-import { buildAgentEventNotificationDraft, buildScheduledRunNotificationDraft } from './notification.ts';
+import { buildAgentErrorNotificationDraft, buildScheduledRunNotificationDraft } from './notification.ts';
 
 describe('buildScheduledRunNotificationDraft', () => {
   itParam(
@@ -66,27 +67,17 @@ describe('buildScheduledRunNotificationDraft', () => {
   });
 });
 
-describe('buildAgentEventNotificationDraft', () => {
-  itParam(
-    'notifies an agent ${value.type} event as ${value.kind}',
-    [
-      { type: 'idle', kind: 'agent-done', titleKey: 'notifications.agentDone.title' },
-      { type: 'error', kind: 'error', titleKey: 'notifications.agentError.title' },
-    ] as const,
-    ({ type, kind, titleKey }) => {
-      const project = generateProject();
+describe('buildAgentErrorNotificationDraft', () => {
+  it('targets the project, and says why its agent stopped', () => {
+    const project = generateProject();
 
-      const draft = buildAgentEventNotificationDraft(project, {
-        type,
-        at: '2026-12-13T10:00:00.000Z',
-        sessionId: null,
-        message: 'Rate limited',
-      });
+    const draft = buildAgentErrorNotificationDraft(project, 'Rate limited');
 
-      assert.deepEqual(
-        { kind: draft.kind, titleKey: draft.title.key, target: draft.target },
-        { kind, titleKey, target: { kind: 'project', projectId: project.id } },
-      );
-    },
-  );
+    assert.deepEqual(draft, {
+      target: { kind: 'project', projectId: project.id },
+      kind: 'error',
+      title: text('notifications.agentError.title'),
+      body: text('notifications.agentError.body', { title: project.issue.title, message: 'Rate limited' }),
+    });
+  });
 });

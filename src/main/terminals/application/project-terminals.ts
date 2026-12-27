@@ -11,6 +11,8 @@ import {
 } from '#main/agents/application/agent-launch.ts';
 import type { AgentInbox, ClaudeCodeGateway } from '#main/agents/application/ports.ts';
 import { buildOpencodeArgs } from '#main/agents/domain/opencode-command.ts';
+import { sendMessage } from '#main/conversations/application/act-on-conversation.ts';
+import type { OpenConversations } from '#main/conversations/application/open-conversations.ts';
 import { type NotificationDependencies, notifyUser } from '#main/notifications/application/notify-user.ts';
 import { buildSetupFailedNotificationDraft } from '#main/notifications/domain/notification.ts';
 import type { ProjectRepository } from '#main/projects/application/ports.ts';
@@ -30,6 +32,7 @@ interface TerminalDependencies extends AgentLaunchDependencies, ReviewLaunchDepe
   projects: ProjectRepository;
   terminals: TerminalSessions;
   devaimFiles: AgentLaunchDependencies['devaimFiles'] & ActivityDependencies['devaimFiles'];
+  openConversations: ActivityDependencies['openConversations'];
   notify: Notify;
   claude: AgentConfigDependencies['claude'] & Pick<ClaudeCodeGateway, 'findExecutable' | 'installerUrl'>;
 }
@@ -57,25 +60,31 @@ export async function startTerminal(dependencies: TerminalDependencies, request:
   }
 }
 
-// Never types the message in the terminal of the agent: the Enter key would answer a permission that the agent asks for.
-export async function sendToAgent(
-  {
-    projects,
-    terminals,
-    agentInbox,
-  }: { projects: Pick<ProjectRepository, 'fetch'>; terminals: Pick<TerminalSessions, 'isRunning'>; agentInbox: Pick<AgentInbox, 'send'> },
-  projectId: string,
-  message: string,
-): Promise<void> {
+interface SendingDependencies {
+  projects: Pick<ProjectRepository, 'fetch'>;
+  terminals: Pick<TerminalSessions, 'isRunning'>;
+  agentInbox: Pick<AgentInbox, 'send'>;
+  openConversations: Pick<OpenConversations, 'find'>;
+}
+
+// Gives a message of devaim to the agent of the project, in its conversation or in its terminal. It never types the message in the
+// terminal: the Enter key would answer a permission that the agent asks for.
+export async function sendToAgent(dependencies: SendingDependencies, projectId: string, message: string): Promise<void> {
+  const { projects, terminals, agentInbox, openConversations } = dependencies;
+  if (openConversations.find(projectId)) return sendMessage(dependencies, projectId, message);
   if (!terminals.isRunning(buildSessionId(projectId, 'agent'))) throw new UserFacingError('errors.terminals.agentNotRunning');
   await agentInbox.send(projectId, { sessionId: projects.fetch(projectId).agentSessionId, text: message });
 }
 
-export async function stopProjectTerminals(
-  { terminals }: { terminals: Pick<TerminalSessions, 'stopWithPrefix'> },
+// Ends the agents of the projects, and all that runs in their terminals.
+export async function stopProjectPrograms(
+  {
+    terminals,
+    openConversations,
+  }: { terminals: Pick<TerminalSessions, 'stopWithPrefix'>; openConversations: Pick<OpenConversations, 'close'> },
   projectIds: string[],
 ): Promise<void> {
-  await Promise.all(projectIds.map((projectId) => terminals.stopWithPrefix(`${projectId}:`)));
+  await Promise.all([openConversations.close(projectIds), ...projectIds.map((projectId) => terminals.stopWithPrefix(`${projectId}:`))]);
 }
 
 async function launchTerminal(

@@ -15,7 +15,7 @@ import {
 import type { Confirmation } from '#main/shared/infrastructure/confirmation-dialog.ts';
 import type { SystemGateway } from '#main/shared/infrastructure/system.ts';
 import type { SkillFinderDependencies } from '#main/skills/application/find-core-skills.ts';
-import { stopProjectTerminals } from '#main/terminals/application/project-terminals.ts';
+import { stopProjectPrograms } from '#main/terminals/application/project-terminals.ts';
 import type { DevaimEvents, Issue, IssuePreview, Project, ProjectChanges, ProjectDraft, ProjectType } from '#shared/contract';
 import { UserFacingError } from '#shared/errors.ts';
 import { rawText, text } from '#shared/i18n/text.ts';
@@ -34,6 +34,7 @@ import type {
   ProjectRepository,
   ProjectTaskProcesses,
   ProjectTasks,
+  ProjectConversations,
   ProjectTerminals,
   WorktreeGateway,
 } from './ports.ts';
@@ -52,6 +53,7 @@ interface ProjectDependencies extends SkillFinderDependencies {
   trello: TrelloCardGateway;
   confirmation: Confirmation;
   terminals: ProjectTerminals;
+  openConversations: ProjectConversations;
   tasks: ProjectTasks;
   taskProcesses: ProjectTaskProcesses;
 }
@@ -220,7 +222,7 @@ export async function deleteProject(dependencies: ProjectDependencies, projectId
     if (!isLossConfirmed) return false;
   }
 
-  await Promise.all([stopProjectTerminals(dependencies, [projectId]), stopTasksOnProjectDeletion(dependencies, [projectId])]);
+  await Promise.all([stopProjectPrograms(dependencies, [projectId]), stopTasksOnProjectDeletion(dependencies, [projectId])]);
   await offerExtraBranchesCleanup(dependencies, project);
   await deleteStoppedProject(dependencies, project, { isForced });
   return true;

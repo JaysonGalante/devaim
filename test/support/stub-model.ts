@@ -83,7 +83,7 @@ export async function startStubModel({
     name: 'Stub',
     package: 'aisdk:@ai-sdk/openai-compatible',
     settings: { baseURL, apiKey: 'none' },
-    models: { model: { name: 'Stub model' } },
+    models: { model: { name: 'Stub model' }, other: { name: 'Other stub model' } },
   };
   return { config: { model: 'stub/model', providers: { stub: provider } }, environment: { OPENCODE_DISABLE_FREE_MODELS: '1' }, userTexts };
 }

@@ -4,8 +4,9 @@ import path from 'node:path';
 import { after, describe, it } from 'node:test';
 import { setTimeout } from 'node:timers/promises';
 import type { RunningAgent } from '#main/conversations/application/ports.ts';
-import type { Conversation, ConversationChange, ConversationEntry } from '#shared/contract';
+import type { AgentRequest, Conversation, ConversationChange, ConversationEntry } from '#shared/contract';
 import { applyConversationChange } from '#shared/conversation-changes.ts';
+import { UserFacingError } from '#shared/errors.ts';
 import { itParam } from '#test-support/it-param.ts';
 import { BUNDLED_OPENCODE, buildHomeVariables } from '#test-support/opencode-api-spec.ts';
 import { OPENCODE_PROGRAMS } from '#test-support/opencode-home.ts';
@@ -25,12 +26,49 @@ const SUB_AGENT_PROMPT = 'Ask a sub-agent.';
 const SUB_AGENT_TASK = 'Count the invitations.';
 const RETRIED_PROMPT = 'Answer at the second try.';
 const REFUSED_PROMPT = 'Never answer.';
+// The fake OpenCode asks when it reads these words. The bundled one asks as its model calls a tool.
+const PERMISSION_PROMPT = 'Ask for a permission.';
+const QUESTION_PROMPT = 'Ask a question.';
+const SUB_AGENT_PERMISSION_PROMPT = 'Ask a sub-agent to run a command.';
+const SUB_AGENT_COMMAND_TASK = 'Run the command.';
+const LONG_PROMPT = 'Take your time.';
 const LEAVE_PROMPT = 'Leave a program running.';
+const MOVE_PROMPT = 'Go to the other worktree.';
+const SUB_AGENT_MOVE_PROMPT = 'Send a sub-agent to the other worktree.';
+const SUB_AGENT_MOVE_TASK = 'Work in the other worktree.';
+const OTHER_WORKTREE = 'other-worktree';
 const PID_FILE = 'left.pid';
 // More than devaim takes to hear of a crash, and to end what it left.
 const LATE_END_MS = 500;
+// More than OpenCode takes to start an agent again after the end of its sub-agent.
+const LATE_START_MS = 300;
+// Less than devaim waits for an agent that it expects to start.
+const START_WAIT_MS = 4_500;
+
+const MOVE_CALL = { tool: 'execute', input: { code: `return tools.opencode.session.move({ directory: '../${OTHER_WORKTREE}' });` } };
+const ASKED_COMMAND = { tool: 'shell', input: { command: 'printf asked', description: 'Say it' } };
+const QUESTION = {
+  question: 'Which total do you mean?',
+  header: 'Total',
+  options: [
+    { label: 'Sent', description: 'The invitations sent' },
+    { label: 'Accepted', description: 'The invitations accepted' },
+  ],
+};
+const ASKING_CONFIG = { permissions: [{ action: 'shell', resource: 'printf *', effect: 'ask' }] };
 
 const TOOL_CALLS: ToolCall[] = [
+  { text: MOVE_PROMPT, ...MOVE_CALL },
+  { text: `You are a subagent spawned by another session.\n${SUB_AGENT_MOVE_TASK}`, ...MOVE_CALL },
+  { text: SUB_AGENT_MOVE_PROMPT, tool: 'subagent', input: { description: 'Move', prompt: SUB_AGENT_MOVE_TASK, agent: 'general' } },
+  { text: PERMISSION_PROMPT, ...ASKED_COMMAND },
+  { text: `You are a subagent spawned by another session.\n${SUB_AGENT_COMMAND_TASK}`, ...ASKED_COMMAND },
+  { text: QUESTION_PROMPT, tool: 'question', input: { questions: [QUESTION] } },
+  {
+    text: SUB_AGENT_PERMISSION_PROMPT,
+    tool: 'subagent',
+    input: { description: 'Run', prompt: SUB_AGENT_COMMAND_TASK, agent: 'general' },
+  },
   { text: READ_PROMPT, tool: 'read', input: { path: 'count.ts' } },
   { text: UNKNOWN_TOOL_PROMPT, tool: 'count', input: { path: 'count.ts' } },
   { text: SUB_AGENT_PROMPT, tool: 'subagent', input: { description: 'Count', prompt: SUB_AGENT_TASK, agent: 'general' } },
@@ -62,7 +100,7 @@ describe('the agent of a project', () => {
 
       const second = await start();
 
-      assert.deepEqual(whenNew, { entries: [], waitingMessages: [], isWorking: false });
+      assert.deepEqual(whenNew, { entries: [], waitingMessages: [], requests: [], isWorking: false });
       assert.deepEqual(summarize(first.conversation()), ['user: Say hello.', 'build: Done.', 'user: Say it again.', 'build: Done.']);
       assert.deepEqual(second.agent.conversation, first.conversation());
     },
@@ -152,9 +190,298 @@ describe('the agent of a project', () => {
     await waitUntil('the agent is done', () => !running.conversation().isWorking);
 
     assert.equal(isWorkingWithSubAgent, true);
-    // Its work goes on until the sub-agent ends. It then reads the answer.
-    assert.deepEqual(running.workChanges, [true, false, true, false]);
+    // It has not stopped in between, although no session works for a few milliseconds.
+    assert.deepEqual(running.workChanges, [true, false]);
     assert.deepEqual(summarize(running.conversation()), [`user: ${SUB_AGENT_PROMPT}`, 'build: ', 'build: Done.', 'build: Done.']);
+  });
+
+  for (const { name, binaryPath } of OPENCODE_PROGRAMS) {
+    itParam(
+      `asks the user, then \${value.title}, in ${name}`,
+      [
+        {
+          title: 'goes on once a permission is given',
+          prompt: PERMISSION_PROMPT,
+          answer: (agent: RunningAgent, id: string) => agent.answerPermission(id, { kind: 'once' }),
+          last: 'build: Done.',
+        },
+        {
+          title: 'stops once a permission is denied',
+          prompt: PERMISSION_PROMPT,
+          answer: (agent: RunningAgent, id: string) => agent.answerPermission(id, { kind: 'denied', reason: null }),
+          last: 'stopped-run',
+        },
+        {
+          title: 'goes on once a permission is denied with a reason',
+          prompt: PERMISSION_PROMPT,
+          answer: (agent: RunningAgent, id: string) => agent.answerPermission(id, { kind: 'denied', reason: 'Use another command.' }),
+          last: 'build: Done.',
+        },
+        {
+          title: 'goes on once a question is answered',
+          prompt: QUESTION_PROMPT,
+          answer: (agent: RunningAgent, id: string) => agent.answerQuestions(id, { q0: ['My own words'] }),
+          last: 'build: Done.',
+        },
+        {
+          title: 'stops once a question is dismissed',
+          prompt: QUESTION_PROMPT,
+          answer: (agent: RunningAgent, id: string) => agent.answerQuestions(id, null),
+          last: 'stopped-run',
+        },
+      ],
+      async ({ prompt, answer, last }) => {
+        const { start } = await setUp(binaryPath);
+        const running = await start();
+        const request = await askUser(running, prompt);
+        const answeredAt = performance.now();
+
+        await answer(running.agent, request.id);
+        await waitUntil('the agent is done', () => !running.conversation().isWorking);
+
+        const isLate = performance.now() - answeredAt > START_WAIT_MS;
+        assert.deepEqual(
+          { kind: request.kind, requests: running.conversation().requests, last: summarize(running.conversation()).at(-1), isLate },
+          { kind: prompt === QUESTION_PROMPT ? 'question' : 'permission', requests: [], last, isLate: false },
+        );
+        await assert.rejects(() => answer(running.agent, request.id), new UserFacingError('errors.agents.requestClosed'));
+      },
+      TEST_OPTIONS,
+    );
+  }
+
+  itParam(
+    'stops when the user says so, and goes on with the next message, in ${value.name}',
+    OPENCODE_PROGRAMS,
+    async ({ binaryPath }) => {
+      const { start } = await setUp(binaryPath, { waitToAnswer: waitForeverOn(LONG_PROMPT) });
+      const running = await start();
+      await running.agent.send(LONG_PROMPT);
+      await waitUntil('the agent has read the message', () => running.conversation().entries.length > 0);
+
+      await running.agent.stop();
+      const whenStopped = running.conversation();
+      await say(running, 'Say hello.');
+
+      assert.deepEqual(
+        { isWorking: whenStopped.isWorking, last: whenStopped.entries.at(-1)?.kind },
+        { isWorking: false, last: 'stopped-run' },
+      );
+      assert.equal(summarize(running.conversation()).at(-1), 'build: Done.');
+      assert.equal(countStops(running.conversation()), 1);
+    },
+    TEST_OPTIONS,
+  );
+
+  itParam(
+    'no longer asks once the user stops it, in ${value.name}',
+    OPENCODE_PROGRAMS,
+    async ({ binaryPath }) => {
+      const { start } = await setUp(binaryPath);
+      const running = await start();
+      await askUser(running, PERMISSION_PROMPT);
+
+      await running.agent.stop();
+
+      assert.deepEqual(
+        { requests: running.conversation().requests, stops: countStops(running.conversation()) },
+        { requests: [], stops: 1 },
+      );
+    },
+    TEST_OPTIONS,
+  );
+
+  it('takes its next step on another model of the same provider, without a restart', TEST_OPTIONS, async () => {
+    const { start } = await setUp(BUNDLED_PROGRAM.binaryPath);
+    const running = await start();
+    await say(running, 'Say hello.');
+
+    await running.agent.switchModel({ providerID: 'stub', id: 'other' });
+    await say(running, 'Say it again.');
+
+    const models = running.conversation().entries.flatMap((entry) => (entry.kind === 'agent-step' ? [entry.model] : []));
+    assert.deepEqual({ models, ends: running.countEnds() }, { models: ['stub/model', 'stub/other'], ends: 0 });
+  });
+
+  it('tells the user when it does not stop', TEST_OPTIONS, async () => {
+    const { start, variables } = await setUp(FAKE_PROGRAM.binaryPath, { stopTimeoutMs: 200 });
+    variables.DEVAIM_FAKE_OPENCODE_IGNORES_STOP = '1';
+    const running = await start();
+    await running.agent.send(LONG_PROMPT);
+    await waitUntil('the agent writes', () => running.conversation().entries.length === 2);
+
+    await assert.rejects(() => running.agent.stop(), new UserFacingError('errors.agents.notStopped'));
+  });
+
+  it('tells the folder that the agent moves to, and goes on there', TEST_OPTIONS, async () => {
+    const { start, home } = await setUp(BUNDLED_PROGRAM.binaryPath);
+    const otherWorktree = path.join(home, OTHER_WORKTREE);
+    fs.mkdirSync(otherWorktree);
+    const running = await start();
+
+    await say(running, MOVE_PROMPT);
+    await say(running, 'Say hello.');
+
+    assert.deepEqual(
+      { directories: running.directories, last: summarize(running.conversation()).at(-1) },
+      { directories: [otherWorktree], last: 'build: Done.' },
+    );
+  });
+
+  it('stays in its folder when its sub-agent moves to another one', TEST_OPTIONS, async () => {
+    const { start, home, model } = await setUp(BUNDLED_PROGRAM.binaryPath);
+    fs.mkdirSync(path.join(home, OTHER_WORKTREE));
+    const running = await start();
+
+    await say(running, SUB_AGENT_MOVE_PROMPT);
+
+    const hasSubAgentRun = model.userTexts.some((text) => text.endsWith(SUB_AGENT_MOVE_TASK));
+    assert.deepEqual({ hasSubAgentRun, directories: running.directories }, { hasSubAgentRun: true, directories: [] });
+  });
+
+  it('does nothing when the user stops an agent that rests', TEST_OPTIONS, async () => {
+    const { start } = await setUp(FAKE_PROGRAM.binaryPath);
+    const running = await start();
+    await say(running, 'Say hello.');
+    const before = running.conversation();
+
+    await running.agent.stop();
+
+    assert.equal(running.conversation(), before);
+  });
+
+  itParam(
+    'stops with its sub-agent, ${value.title}, and does not start again',
+    [
+      { title: 'which it waits for', isAgentWorking: false },
+      { title: 'while both work', isAgentWorking: true },
+    ],
+    async ({ isAgentWorking }) => {
+      // The model does not answer the agent that OpenCode starts again either.
+      const waitToAnswer = waitForeverOn(SUB_AGENT_TASK, LONG_PROMPT, 'background-result');
+      const { start, model } = await setUp(BUNDLED_PROGRAM.binaryPath, { waitToAnswer });
+      const running = await start();
+      await running.agent.send(SUB_AGENT_PROMPT);
+      await waitUntil('the agent has answered', () => summarize(running.conversation()).includes('build: Done.'));
+      await waitUntil('the sub-agent works', () => model.userTexts.some((text) => text.includes(SUB_AGENT_TASK)));
+      if (isAgentWorking) {
+        await running.agent.send(LONG_PROMPT);
+        await waitUntil('the agent works too', () => model.userTexts.includes(LONG_PROMPT));
+      }
+
+      await running.agent.stop();
+      const whenStopped = running.conversation();
+      await setTimeout(LATE_START_MS);
+
+      assert.equal(running.conversation(), whenStopped);
+      assert.deepEqual(
+        { isWorking: whenStopped.isWorking, workChanges: running.workChanges, stops: countStops(whenStopped) },
+        { isWorking: false, workChanges: [true, false], stops: 1 },
+      );
+    },
+    TEST_OPTIONS,
+  );
+
+  itParam(
+    'gives back a message that it has not read, in ${value.name}',
+    OPENCODE_PROGRAMS,
+    async ({ binaryPath }) => {
+      const { start } = await setUp(binaryPath);
+      const running = await start();
+      const request = await askUser(running, PERMISSION_PROMPT);
+      await running.agent.send('Forget me.');
+      await waitUntil('the message waits', () => running.conversation().waitingMessages.length === 1);
+
+      await running.agent.takeBack(running.conversation().waitingMessages[0]?.id ?? '');
+      await running.agent.answerPermission(request.id, { kind: 'once' });
+      await waitUntil('the agent is done', () => !running.conversation().isWorking);
+
+      assert.deepEqual(running.conversation().waitingMessages, []);
+      assert.equal(summarize(running.conversation()).includes('user: Forget me.'), false);
+    },
+    TEST_OPTIONS,
+  );
+
+  for (const { name, binaryPath } of OPENCODE_PROGRAMS) {
+    itParam(
+      `reads the message that waits once the user \${value.title}, in ${name}`,
+      [
+        {
+          title: 'denies a permission',
+          prompt: PERMISSION_PROMPT,
+          refuse: (agent: RunningAgent, id: string) => agent.answerPermission(id, { kind: 'denied', reason: null }),
+        },
+        {
+          title: 'dismisses a question',
+          prompt: QUESTION_PROMPT,
+          refuse: (agent: RunningAgent, id: string) => agent.answerQuestions(id, null),
+        },
+      ],
+      async ({ prompt, refuse }) => {
+        const { start } = await setUp(binaryPath);
+        const running = await start();
+        const request = await askUser(running, prompt);
+        await running.agent.send('Do this instead.');
+        await waitUntil('the message waits', () => running.conversation().waitingMessages.length === 1);
+
+        await refuse(running.agent, request.id);
+        await waitUntil('the agent is done', () => !running.conversation().isWorking);
+
+        assert.deepEqual(summarize(running.conversation()).slice(-3), ['stopped-run', 'user: Do this instead.', 'build: Done.']);
+      },
+      TEST_OPTIONS,
+    );
+  }
+
+  it('is not stopped by a denial with a reason, even with a message that waits', TEST_OPTIONS, async () => {
+    const { start } = await setUp(BUNDLED_PROGRAM.binaryPath);
+    const running = await start();
+    const request = await askUser(running, PERMISSION_PROMPT);
+    await running.agent.send('Do this instead.');
+    await waitUntil('the message waits', () => running.conversation().waitingMessages.length === 1);
+
+    await running.agent.answerPermission(request.id, { kind: 'denied', reason: 'Use another command.' });
+    await waitUntil('the agent is done', () => !running.conversation().isWorking);
+
+    assert.deepEqual(
+      { stops: countStops(running.conversation()), end: summarize(running.conversation()).slice(-2) },
+      { stops: 0, end: ['user: Do this instead.', 'build: Done.'] },
+    );
+  });
+
+  it('gives the model the words of the user, as the answer and as the reason of a denial', TEST_OPTIONS, async () => {
+    const { start } = await setUp(BUNDLED_PROGRAM.binaryPath);
+    const running = await start();
+    const question = await askUser(running, QUESTION_PROMPT);
+    await running.agent.answerQuestions(question.id, { q0: ['Both of them'] });
+    await waitUntil('the agent is done', () => !running.conversation().isWorking);
+    const permission = await askUser(running, PERMISSION_PROMPT);
+    await running.agent.answerPermission(permission.id, { kind: 'denied', reason: 'Use another command.' });
+    await waitUntil('the agent is done', () => !running.conversation().isWorking);
+
+    const outputs = running
+      .conversation()
+      .entries.flatMap((entry) =>
+        entry.kind === 'agent-step' ? entry.parts.flatMap((part) => (part.kind === 'tool-call' ? [part.output] : [])) : [],
+      );
+
+    assert.equal(outputs.length, 2);
+    assert.match(outputs[0] ?? '', /Both of them/);
+    assert.equal(outputs[1], 'Use another command.');
+  });
+
+  it('asks for its sub-agent, which goes on once the user has answered', TEST_OPTIONS, async () => {
+    const { start } = await setUp(BUNDLED_PROGRAM.binaryPath);
+    const running = await start();
+    const request = await askUser(running, SUB_AGENT_PERMISSION_PROMPT);
+
+    await running.agent.answerPermission(request.id, { kind: 'once' });
+    await waitUntil('the agent has read what its sub-agent did', () => summarize(running.conversation()).length === 4);
+
+    assert.deepEqual(
+      { resources: request.kind === 'permission' && request.resources, requests: running.conversation().requests },
+      { resources: ['printf asked'], requests: [] },
+    );
   });
 
   it('reads a conversation of more messages than OpenCode gives at once', TEST_OPTIONS, async () => {
@@ -171,16 +498,21 @@ describe('the agent of a project', () => {
     );
   });
 
-  it('tells that it ended by itself, once', TEST_OPTIONS, async () => {
+  it('tells that it ended by itself, once, and nothing after that', TEST_OPTIONS, async () => {
     const { start, sessionId, variables } = await setUp(FAKE_PROGRAM.binaryPath);
-    variables.DEVAIM_FAKE_OPENCODE_CRASHING_ROUTE = `POST /api/session/${sessionId}/prompt`;
+    variables.DEVAIM_FAKE_OPENCODE_CRASHING_ROUTE = `POST /api/session/${sessionId}/interrupt`;
     const running = await start();
+    const request = await askUser(running, PERMISSION_PROMPT);
+    await running.agent.send('Do this instead.');
 
-    await assert.rejects(() => running.agent.send('Say hello.'));
+    // devaim starts the agent again for the message that waits, and OpenCode crashes.
+    await assert.rejects(() => running.agent.answerPermission(request.id, { kind: 'denied', reason: null }));
     await waitUntil('devaim hears of the end', () => running.countEnds() > 0);
+    const workChanges = [...running.workChanges];
+    await setTimeout(LATE_END_MS);
     await running.agent.close();
 
-    assert.equal(running.countEnds(), 1);
+    assert.deepEqual({ ends: running.countEnds(), workChanges: running.workChanges }, { ends: 1, workChanges });
   });
 
   it('says nothing of its end once devaim closes it, even right after a crash', TEST_OPTIONS, async () => {
@@ -200,7 +532,8 @@ describe('the agent of a project', () => {
     variables.DEVAIM_FAKE_OPENCODE_LOSES_EVENTS = '1';
     const running = await start();
 
-    await running.agent.send('Say hello.');
+    // The server can end before it answers.
+    await running.agent.send('Say hello.').catch(() => {});
     await waitUntil('devaim hears of the end', () => running.countEnds() > 0);
 
     await assert.rejects(() => running.agent.send('Say it again.'), { message: 'fetch failed' });
@@ -262,28 +595,30 @@ interface StartedAgent {
   conversation(): Conversation;
   // What devaim was told of its work, in order.
   workChanges: boolean[];
+  directories: string[];
   countEnds(): number;
 }
 
 // A project with a session, in a home of its own, on a model that calls a tool when a prompt says so.
 async function setUp(
   binaryPath: string,
-  { waitToAnswer, eventsTimeoutMs }: { waitToAnswer?: (text: string) => Promise<void>; eventsTimeoutMs?: number } = {},
+  { waitToAnswer, ...timeouts }: { waitToAnswer?: (text: string) => Promise<void>; eventsTimeoutMs?: number; stopTimeoutMs?: number } = {},
 ) {
   const home = createTemporaryDirectory();
   const worktree = path.join(home, 'worktree');
   fs.mkdirSync(worktree);
   fs.writeFileSync(path.join(worktree, 'count.ts'), 'export const count = 1;\n');
   const model = await startStubModel({ toolCalls: TOOL_CALLS, refusals: REFUSALS, waitToAnswer });
-  const configContent = JSON.stringify(model.config);
+  const configContent = JSON.stringify({ ...model.config, ...ASKING_CONFIG });
   const variables: Record<string, string> = { ...buildHomeVariables(home), ...model.environment };
   const environment = () => variables;
   const opencode = createTestOpencode({ binaryPath, homedir: home, environment, fetchInitialConfigContent: async () => configContent });
   const sessionId = await opencode.createSession(worktree, null);
-  const harness = createOpencodeHarness({ binaryPath, environment, databaseGate: createOpencodeDatabaseGate(), eventsTimeoutMs });
+  const harness = createOpencodeHarness({ binaryPath, environment, databaseGate: createOpencodeDatabaseGate(), ...timeouts });
   const start = async (launch: { sessionId?: string } = {}): Promise<StartedAgent> => {
     let conversation: Conversation | null = null;
     let endCount = 0;
+    const directories: string[] = [];
     const workChanges: boolean[] = [];
     const onChange = (change: ConversationChange) => {
       assert.ok(conversation, 'No change comes before the conversation.');
@@ -292,11 +627,11 @@ async function setUp(
     };
     const agent = await harness.start(
       { directory: worktree, sessionId, configContent, ...launch },
-      { onChange, onEnd: () => (endCount += 1) },
+      { onChange, onMove: (directory) => void directories.push(directory), onEnd: () => (endCount += 1) },
     );
     after(() => agent.close());
     conversation = agent.conversation;
-    return { agent, conversation: () => conversation ?? agent.conversation, workChanges, countEnds: () => endCount };
+    return { agent, conversation: () => conversation ?? agent.conversation, workChanges, directories, countEnds: () => endCount };
   };
   return { start, home, worktree, sessionId, model, variables };
 }
@@ -306,6 +641,24 @@ async function say({ agent, conversation }: StartedAgent, text: string): Promise
   const { length } = conversation().entries;
   await agent.send(text);
   await waitUntil(`the agent answers "${text}"`, () => conversation().entries.length > length + 1 && !conversation().isWorking);
+}
+
+// Sends a message that has the agent ask something, and gives what it asks.
+async function askUser({ agent, conversation }: StartedAgent, text: string): Promise<AgentRequest> {
+  await agent.send(text);
+  await waitUntil('the agent asks', () => conversation().requests.length > 0);
+  const [request] = conversation().requests;
+  assert.ok(request);
+  return request;
+}
+
+// The model never answers a message with one of these texts.
+function waitForeverOn(...texts: string[]): (text: string) => Promise<void> {
+  return (text) => (texts.some((one) => text.includes(one)) ? new Promise(() => {}) : Promise.resolve());
+}
+
+function countStops({ entries }: Conversation): number {
+  return entries.filter(({ kind }) => kind === 'stopped-run').length;
 }
 
 function summarize({ entries }: Conversation): string[] {

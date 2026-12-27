@@ -1,4 +1,6 @@
-import type { Conversation, ConversationChange } from '#shared/contract';
+import type { SessionModel } from '#main/agents/domain/session-model.ts';
+import type { Conversation, ConversationChange, EndedTurn, NumberedChange, PermissionAnswer, QuestionAnswers } from '#shared/contract';
+import type { Text } from '#shared/i18n/text.ts';
 
 // A program that runs the agents of the projects, such as OpenCode.
 export interface AgentHarness {
@@ -14,6 +16,8 @@ export interface AgentLaunch {
 
 export interface AgentHandlers {
   onChange(change: ConversationChange): void;
+  // The agent goes on in another folder, such as another worktree.
+  onMove(directory: string): void;
   // The agent ended by itself, such as after a crash. close() does not call it.
   onEnd(): void;
 }
@@ -21,8 +25,32 @@ export interface AgentHandlers {
 export interface RunningAgent {
   // What the session holds when the agent starts.
   conversation: Conversation;
-  // Resolves once the agent has the message, which it reads at its next step.
+  // Resolves once the agent has the message, which it reads at its next step. The agent works from the call on.
   send(text: string): Promise<void>;
+  // From the next step on. The model is one of the provider that the config of the agent allows.
+  switchModel(model: SessionModel): Promise<void>;
+  // Takes back a message that the agent has not read.
+  takeBack(messageId: string): Promise<void>;
+  // Resolves once the agent and its sub-agents have stopped. The messages that wait stay. What starts meanwhile stops too.
+  stop(): Promise<void>;
+  // Answers what the agent asks, or one of its sub-agents. It fails once the request is closed. An agent that stops on a denial
+  // still reads the messages that wait.
+  answerPermission(requestId: string, answer: PermissionAnswer): Promise<void>;
+  // Null when the user dismisses the questions, which stops the agent.
+  answerQuestions(requestId: string, answers: QuestionAnswers | null): Promise<void>;
   // Ends the agent, and the programs that it left running.
   close(): Promise<void>;
+}
+
+// Hears what happens in the conversations.
+export interface ConversationListener {
+  onChange(projectId: string, change: NumberedChange): void;
+  // The agent began to work, to wait for the user or to rest.
+  onActivityChange(projectId: string): void;
+  // The agent ended its turn. The reason is the one of a turn that failed.
+  onTurnEnd(projectId: string, turn: EndedTurn, reason: Text | string): void;
+  // The agent goes on in another folder.
+  onMove(projectId: string, directory: string): void;
+  // The conversation closed: its agent ended by itself, or devaim ended it. The next opening starts the agent again.
+  onEnd(projectId: string): void;
 }

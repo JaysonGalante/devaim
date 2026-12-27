@@ -20,6 +20,7 @@ import type {
   SessionSummary,
   VertexStatus,
 } from './agents.ts';
+import type { NumberedChange, OpenedConversation, PermissionAnswer, QuestionAnswers } from './conversations.ts';
 import type { BranchChanges, ChangedFile, ChangesPlace, DiffScope, GitTree, ProjectBranch, RepositoryPullRequests } from './git.ts';
 import type { ImportItemId, ImportResult, ImportScan } from './imports.ts';
 import type { AssignedIssues, Issue, IssuePreview } from './issues.ts';
@@ -119,6 +120,15 @@ export interface InvokeApi {
   stopTerminal(sessionId: string): Promise<void>;
   sendToAgent(projectId: string, message: string): Promise<void>;
 
+  // Starts the agent of the project, unless it runs. The changes then come with conversationChanged.
+  openConversation(projectId: string): Promise<OpenedConversation>;
+  sendMessage(projectId: string, text: string): Promise<void>;
+  takeBackMessage(projectId: string, messageId: string): Promise<void>;
+  stopAgent(projectId: string): Promise<void>;
+  answerPermission(projectId: string, requestId: string, answer: PermissionAnswer): Promise<void>;
+  // Null when the user dismisses the questions.
+  answerQuestions(projectId: string, requestId: string, answers: QuestionAnswers | null): Promise<void>;
+
   listTasks(): Promise<TaskView[]>;
   createTask(fields: TaskFields): Promise<TaskView>;
   updateTask(taskId: string, changes: Partial<TaskFields>): Promise<TaskView>;
@@ -189,6 +199,10 @@ export interface SendApi {
 export interface DevaimEvents {
   terminalData: TerminalDataEvent;
   terminalExit: TerminalExitEvent;
+  // In the order of their numbers.
+  conversationChanged: { projectId: string; changes: NumberedChange[] };
+  // The conversation closed: its agent ended by itself, or devaim ended it. Opening it again starts the agent.
+  conversationEnded: { projectId: string };
   projectUpdated: Project;
   projectActivityChanged: { projectId: string; activity: ProjectActivity };
   devaimFileChanged: DevaimFileChange;
@@ -273,6 +287,12 @@ const INVOKE_METHOD_SET: Record<keyof InvokeApi, true> = {
   startTerminal: true,
   stopTerminal: true,
   sendToAgent: true,
+  openConversation: true,
+  sendMessage: true,
+  takeBackMessage: true,
+  stopAgent: true,
+  answerPermission: true,
+  answerQuestions: true,
   listTasks: true,
   createTask: true,
   updateTask: true,
@@ -334,6 +354,8 @@ const SEND_METHOD_SET: Record<keyof SendApi, true> = { writeTerminal: true, resi
 const EVENT_SET: Record<keyof DevaimEvents, true> = {
   terminalData: true,
   terminalExit: true,
+  conversationChanged: true,
+  conversationEnded: true,
   projectUpdated: true,
   projectActivityChanged: true,
   devaimFileChanged: true,

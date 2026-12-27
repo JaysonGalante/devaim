@@ -5,8 +5,22 @@ export interface Conversation {
   entries: ConversationEntry[];
   // What the user sent and the agent has not read yet, in the same order.
   waitingMessages: UserMessage[];
+  // What the agent asks the user, or one of its sub-agents, in the same order. Each one stops until the user answers.
+  requests: AgentRequest[];
   // Whether the agent works, or one of its sub-agents.
   isWorking: boolean;
+}
+
+// What the window gets when it opens a conversation. A change with this number or a lower one is in it already.
+export interface OpenedConversation {
+  conversation: Conversation;
+  changeNumber: number;
+}
+
+// The numbers of the changes only go up, from one start of an agent to the next too.
+export interface NumberedChange {
+  changeNumber: number;
+  change: ConversationChange;
 }
 
 export type ConversationEntry = UserMessage | AgentStep | StoppedRun | FailedRun | ConversationSummary;
@@ -79,6 +93,46 @@ export interface ConversationSummary {
   id: string;
 }
 
+export type AgentRequest = PermissionRequest | QuestionRequest;
+
+export interface PermissionRequest {
+  kind: 'permission';
+  id: string;
+  // What the agent wants to do, such as "shell" or "edit", and on what, such as a command or a path.
+  action: string;
+  resources: string[];
+  // What an answer for always allows from then on, in the whole repository, such as "npx vitest *". Empty when it cannot.
+  allowedForAlways: string[];
+}
+
+export interface QuestionRequest {
+  kind: 'question';
+  id: string;
+  questions: AgentQuestion[];
+}
+
+export interface AgentQuestion {
+  id: string;
+  title: string;
+  text: string;
+  options: QuestionOption[];
+  canChooseSeveral: boolean;
+  // Whether the user can answer in their own words too.
+  takesOwnWords: boolean;
+}
+
+export interface QuestionOption {
+  value: string;
+  label: string;
+  description: string;
+}
+
+// A denial stops who asks: the agent, or its sub-agent alone, and the agent then goes on. With a reason, who asks goes on and reads it.
+export type PermissionAnswer = { kind: 'once' } | { kind: 'always' } | { kind: 'denied'; reason: string | null };
+
+// What the user chose or wrote for each question, by its id.
+export type QuestionAnswers = Record<string, string[]>;
+
 export type ConversationChange =
   // An entry comes last. It takes the place of the one with its id, as a step that starts again has the same.
   | { kind: 'entry-added'; entry: ConversationEntry }
@@ -93,4 +147,7 @@ export type ConversationChange =
   | { kind: 'message-sent'; message: UserMessage }
   | { kind: 'message-read'; messageId: string }
   | { kind: 'message-taken-back'; messageId: string }
+  | { kind: 'request-asked'; request: AgentRequest }
+  // The user answered it, or the agent stopped meanwhile.
+  | { kind: 'request-closed'; requestId: string }
   | { kind: 'work-changed'; isWorking: boolean };

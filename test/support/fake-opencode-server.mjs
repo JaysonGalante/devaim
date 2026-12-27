@@ -4,11 +4,13 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import { setTimeout } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { createFakeAgent } from './fake-opencode-agent.mjs';
 
 const FIXTURES_DIRECTORY = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures');
 const PLUGINS_DELAY_MS = Number(process.env.DEVAIM_FAKE_OPENCODE_PLUGINS_DELAY_MS ?? 300);
+const SLOW_ROUTE_MS = 400;
 const LATE_MODELS_DELAY_MS = 700;
 const DEFAULT_SESSION_COUNT = 50;
 const CLAUDE_AGENT_ID = 'claude-agent';
@@ -30,7 +32,9 @@ let claudeConnectedAt = null;
 let claudeProblem;
 
 const SESSION_ROUTE = /^(GET|POST|DELETE) \/api\/session\/([^/]+)(\/(?:model|move))?$/;
-const CONVERSATION_ROUTE = /^(GET|POST) \/api\/session\/([^/]+)\/(message|inbox|prompt)$/;
+const CONVERSATION_ROUTE = /^(GET|POST) \/api\/session\/([^/]+)\/(message|inbox|prompt|interrupt)$/;
+const INBOX_ROUTE = /^DELETE \/api\/session\/([^/]+)\/inbox\/([^/]+)$/;
+const REQUEST_ROUTE = /^(POST|DELETE) \/api\/session\/([^/]+)\/(permission|form)\/([^/]+?)(\/reply)?$/;
 const CREDENTIAL_ROUTE = /^DELETE \/api\/credential\/([^/]+)$/;
 const INTEGRATION_ROUTE = /^(GET|POST|DELETE) \/api\/integration\/([^/]+)(?:\/connect\/(key|oauth)(?:\/([^/]+)(\/complete)?)?)?$/;
 const POLLED_ROUTES = new Set(['GET /api/plugin', 'GET /api/model', `GET /api/integration/${CLAUDE_AGENT_ID}`]);
@@ -59,13 +63,15 @@ const ROUTES = {
 const server = http.createServer((request, response) => {
   let body = '';
   request.on('data', (chunk) => (body += chunk));
-  request.on('end', () => {
+  request.on('end', async () => {
     const { pathname, searchParams } = new URL(request.url ?? '/', 'http://127.0.0.1');
     const route = `${request.method} ${pathname}`;
     const location = { directory: path.resolve(searchParams.get('location[directory]') ?? process.cwd()) };
     recordRequest(route, body);
     if (route === process.env.DEVAIM_FAKE_OPENCODE_CRASHING_ROUTE) process.exit(1);
     if (route === process.env.DEVAIM_FAKE_OPENCODE_STALLED_ROUTE) return;
+    // As the first message to a server that has just started.
+    if (route === process.env.DEVAIM_FAKE_OPENCODE_SLOW_ROUTE) await setTimeout(SLOW_ROUTE_MS);
     if (route === process.env.DEVAIM_FAKE_OPENCODE_STALLED_BODY_ROUTE) {
       response.writeHead(200, JSON_HEADERS).write('[');
       return;
@@ -81,7 +87,7 @@ const server = http.createServer((request, response) => {
     const answer =
       route in ROUTES
         ? ROUTES[route]({ location, body, query: searchParams })
-        : answerRouteWithParameters(route, body, location, searchParams);
+        : await answerRouteWithParameters(route, body, location, searchParams);
     if (request.headers.authorization !== AUTHORIZATION) response.writeHead(401).end();
     else if (answer === undefined) response.writeHead(404).end();
     else if (answer === null) response.writeHead(204).end();
@@ -93,7 +99,14 @@ server.listen(0, '127.0.0.1', () => process.stdout.write(`${JSON.stringify({ url
 if (!process.env.DEVAIM_FAKE_OPENCODE_IGNORES_CLOSE) process.stdin.on('end', () => process.exit(0)).resume();
 
 function answerRouteWithParameters(route, body, location, query) {
-  for (const answerRoute of [answerSessionRoute, answerConversationRoute, answerCredentialRoute, answerIntegrationRoute]) {
+  for (const answerRoute of [
+    answerSessionRoute,
+    answerConversationRoute,
+    answerInboxRoute,
+    answerRequestRoute,
+    answerCredentialRoute,
+    answerIntegrationRoute,
+  ]) {
     const answer = answerRoute(route, body, location, query);
     if (answer !== undefined) return answer;
   }
@@ -306,11 +319,42 @@ function answerSessionRoute(route, body) {
 
 function answerConversationRoute(route, body, _location, query) {
   const [, method, rawSessionId, subject] = route.match(CONVERSATION_ROUTE) ?? [];
-  if (!rawSessionId || (method === 'POST') !== (subject === 'prompt')) return undefined;
+  if (!rawSessionId || (method === 'POST') !== ['prompt', 'interrupt'].includes(subject)) return undefined;
   const sessionId = decodeURIComponent(rawSessionId);
   if (!readSessions().some(({ id }) => id === sessionId)) return sessionNotFound(sessionId);
   if (subject === 'prompt') return agent.prompt(sessionId, JSON.parse(body));
+  if (subject === 'interrupt') return agent.interrupt(sessionId, { resume: query.get('resume') === 'true' });
   return subject === 'inbox' ? agent.listInbox(sessionId) : agent.listMessages(sessionId, query);
+}
+
+// OpenCode 2.5.1 answers the same for a message that the agent has read
+function answerInboxRoute(route) {
+  const [, rawSessionId, rawMessageId] = route.match(INBOX_ROUTE) ?? [];
+  if (!rawSessionId) return undefined;
+  const sessionId = decodeURIComponent(rawSessionId);
+  if (!readSessions().some(({ id }) => id === sessionId)) return sessionNotFound(sessionId);
+  agent.cancelMessage(sessionId, decodeURIComponent(rawMessageId));
+  return null;
+}
+
+function answerRequestRoute(route, body) {
+  const [, method, rawSessionId, subject, rawRequestId, replySuffix] = route.match(REQUEST_ROUTE) ?? [];
+  if (!rawSessionId || (method === 'POST') !== Boolean(replySuffix) || (subject === 'permission' && method === 'DELETE')) return undefined;
+  const [sessionId, requestId] = [rawSessionId, rawRequestId].map(decodeURIComponent);
+  if (!readSessions().some(({ id }) => id === sessionId)) return sessionNotFound(sessionId);
+  if (subject === 'permission') {
+    return agent.replyToPermission(sessionId, requestId, JSON.parse(body)) ? null : requestNotFound('Permission', { requestID: requestId });
+  }
+  const isClosed = method === 'POST' ? agent.replyToForm(sessionId, requestId, JSON.parse(body)) : agent.cancelForm(sessionId, requestId);
+  return isClosed ? null : requestNotFound('Form', { id: requestId });
+}
+
+function requestNotFound(subject, ids) {
+  return new ErrorAnswer(404, {
+    _tag: `${subject}NotFoundError`,
+    ...ids,
+    message: `${subject} request not found: ${Object.values(ids)[0]}`,
+  });
 }
 
 // The model of the config, for a session that has none of its own
