@@ -1,21 +1,13 @@
 export { AGENT_GATEWAY, type AgentGateway } from './application/ports.ts';
 export {
-  type AgentData,
-  type AgentSources,
-  claudeSubscriptionQuery,
-  connectAgents,
-  deleteOllamaModel,
   markConnectorsStale,
   markModelsStale,
   markReviewsStale,
   markSessionHistoryStale,
   mcpServersQuery,
-  modelProvidersQuery,
   modelsQuery,
-  ollamaStatusQuery,
   prepareModels,
   projectConnectorsQuery,
-  pullOllamaModel,
   readConnectorsAgain,
   readModelProvidersAgain,
   readOllamaStatusAgain,
@@ -24,7 +16,6 @@ export {
   reviewsQuery,
   sessionHistoryQuery,
   startTerminal,
-  vertexStatusQuery,
 } from './application/queries.ts';
 export { useModelList } from './application/use-model-list.ts';
 export { useModelRefresh } from './application/use-model-refresh.ts';

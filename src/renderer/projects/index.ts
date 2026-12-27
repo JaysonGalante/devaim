@@ -9,7 +9,6 @@ export { useRevealFolder } from './application/collapsed-folders.ts';
 export { useProject, useProjectIds } from './application/use-project.ts';
 export { useProjectTypes } from './application/use-project-types.ts';
 export {
-  type ProjectData,
   createProject,
   deleteProject,
   devaimFileQuery,

@@ -1,13 +1,10 @@
 export { SETTINGS_GATEWAY, type SettingsGateway } from './application/ports.ts';
 export {
-  type SettingsData,
   accountsQuery,
-  logOutOfClaudeCode,
   markSettingsStale,
   readAccountsAgain,
   refreshSettings,
   settingsQuery,
-  updateSettings,
   writeSettings,
 } from './application/queries.ts';
 export { useSetting } from './application/use-setting.ts';
