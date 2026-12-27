@@ -35,6 +35,7 @@
 | State local to one component       | `ref` / `reactive` or `defineModel`           | Dialog form fields, hover, open menu                       |
 | Text of the user not saved yet     | A port of its context (`UnsavedTextStore`)    | The investigation or a report, until its file holds it     |
 | Comments that wait for the agent   | A port of its context (`ReviewCommentStore`)  | The comments on the changes, until the agent has them      |
+| When the user saw each project     | A port of its context (`SeenProjectStore`)    | An ended turn is news until the user opens the project     |
 | What the window remembers          | A port, `WindowPreferences` of `desktop/`     | Folded folders                                             |
 | Navigation state                   | Vue Router, through `useNavigation()`         | Active project, settings section, help page                |
 

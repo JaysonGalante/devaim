@@ -35,6 +35,8 @@ import { createMockupGateway } from './mockups/infrastructure/mockup-gateway.ts'
 import { connectNotifications } from './notifications/application/queries.ts';
 import { NOTIFICATION_GATEWAY, type NotificationGateway } from './notifications/index.ts';
 import { createNotificationGateway } from './notifications/infrastructure/notification-gateway.ts';
+import { SEEN_PROJECT_STORE } from './overview/application/ports.ts';
+import { createSeenProjectStore } from './overview/infrastructure/seen-project-store.ts';
 import { connectProjects, forgetDeletedProjects } from './projects/application/queries.ts';
 import { UNSAVED_TEXT_STORE } from './projects/application/ports.ts';
 import { PROJECT_GATEWAY, type ProjectGateway } from './projects/index.ts';
@@ -145,10 +147,11 @@ export function createRendererApp(options: RendererAppOptions = {}): RendererApp
   const unsavedTexts = createUnsavedTextStore();
   const changesChoices = createChangesChoiceStore();
   const reviewComments = createReviewCommentStore();
+  const seenProjects = createSeenProjectStore();
   const disconnects = [
     connectSettings(data),
     connectProjects(data),
-    forgetDeletedProjects(data, [unsavedTexts, changesChoices, reviewComments]),
+    forgetDeletedProjects(data, [unsavedTexts, changesChoices, reviewComments, seenProjects]),
     connectAgents(data),
     connectReviews(data),
     connectGit(data),
@@ -174,6 +177,7 @@ export function createRendererApp(options: RendererAppOptions = {}): RendererApp
   app.provide(GIT_GATEWAY, data.git);
   app.provide(CHANGES_CHOICE_STORE, changesChoices);
   app.provide(REVIEW_COMMENT_STORE, reviewComments);
+  app.provide(SEEN_PROJECT_STORE, seenProjects);
   app.provide(CONFLUENCE_GATEWAY, data.confluence);
   app.provide(MOCKUP_GATEWAY, data.mockups);
   app.provide(TERMINAL_GATEWAY, data.terminals);

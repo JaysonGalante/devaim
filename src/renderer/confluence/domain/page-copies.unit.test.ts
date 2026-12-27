@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { ConfluenceTree } from '#shared/contract';
+import type { ConfluenceTree, PageLocalState } from '#shared/contract';
 import { type Text, rawText, text } from '#shared/i18n/text.ts';
 import { generatePageNode } from '#test-support/generators/page-node.ts';
-import { buildPageFileName, describeCopy, findPageId, isCopyOld } from './page-copies.ts';
+import { buildPageFileName, describeCopy, findPageId, hasLocalChanges, isCopyOld } from './page-copies.ts';
 
 const COPIED_AT = '2026-12-25T10:00:00.000Z';
 const TREE: ConfluenceTree = {
@@ -28,6 +28,27 @@ describe('the file of the copy of a page', () => {
       expect(findPageId(fileName)).toBeNull();
     },
   );
+});
+
+describe('hasLocalChanges', () => {
+  const treeOf = (localState: PageLocalState | undefined): ConfluenceTree => ({
+    syncedAt: COPIED_AT,
+    root: generatePageNode({ children: [generatePageNode({ children: [generatePageNode({ localState })] })] }),
+  });
+
+  it.each([
+    { localState: 'synced', expected: false },
+    { localState: undefined, expected: false },
+    { localState: 'changed', expected: true },
+    { localState: 'conflict', expected: true },
+    { localState: 'left', expected: true },
+  ] as const)('gives $expected for a page under others that is $localState', ({ localState, expected }) => {
+    expect(hasLocalChanges(treeOf(localState))).toBe(expected);
+  });
+
+  it('sees a change of the root page too', () => {
+    expect(hasLocalChanges({ syncedAt: COPIED_AT, root: generatePageNode({ localState: 'changed' }) })).toBe(true);
+  });
 });
 
 describe('isCopyOld', () => {
