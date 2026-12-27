@@ -33,4 +33,4 @@ The images you add go in `.devaim/investigation/`, so that the agent can open th
 
 ## Good to know
 
-The agent never posts on GitHub or Trello by itself: you review everything first.
+The agent never posts on GitHub or Trello by itself: you review everything first. It opens a pull request once you ask it to, in **Changes**.

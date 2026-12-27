@@ -86,7 +86,7 @@ You can comment on a line for the agent, in any view:
 
 1. Move the pointer over the line and click **+**, or press **Enter** on the line.
 2. Write your comment, then click **Add the comment** or press **Ctrl+Enter**. On a Mac, press **Command+Enter**.
-3. Click **Send 2 comments to the agent**, above the views. The agent gets all the comments in one message. It changes the code and commits. It pushes only if the branch has a pull request.
+3. Click **Send 2 comments to the agent**, above the views. The agent gets all the comments in one message. It changes the code and commits. It pushes only if the branch has an open pull request.
 
 What happens to your comments:
 
@@ -97,11 +97,19 @@ What happens to your comments:
 - When the project has several branches, the button sends the comments of the branch that you see.
 - When you move the project to another branch, the comments on the old one no longer show.
 
+Above the views, a card shows the pull request of the branch, with its CI and its review. **Open on GitHub** opens it in your browser.
+
+- When the branch has changes and no pull request, click **Ask the agent to open the pull request**. The agent commits what is left, pushes the branch and opens it. The card shows it within a minute.
+- Once the pull request is merged or closed, its lines take no new comment. The files that are not committed yet still do. You can still send the comments that you wrote before.
+- When the branch then gets a new commit, the button is back for a new pull request. Every line takes comments again.
+- A DRI project has no such button. When its branch has a pull request, the card shows it.
+- The card needs the GitHub CLI, signed in, and a repository on GitHub. When devaim cannot read GitHub, the reason shows above the card.
+
 The tab opens on **Whole branch** once the branch has commits, and on **Uncommitted** until then. When you choose a view, devaim keeps it for the project.
 
 When the project tracks extra branches created by the agent, a **Branch** picker lets you inspect the changes in each worktree.
 
-The arrow at the top right reads the changes again. The time beside it, such as "2 min. ago", says when devaim last read them. **Git tree**, **Mockups** and **Settings → History** have the same arrow.
+While the tab shows, devaim reads the files every 5 seconds, and GitHub every minute. The arrow at the top right reads both at once. The time beside it, such as "2 min. ago", says when devaim last read GitHub. **Git tree**, **Mockups** and **Settings → History** have the same arrow.
 
 ## Move a project
 

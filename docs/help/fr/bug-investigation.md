@@ -33,4 +33,4 @@ Les images que vous ajoutez vont dans `.devaim/investigation/`, pour que l'agent
 
 ## Bon à savoir
 
-L'agent ne publie jamais rien sur GitHub ou Trello de lui-même : vous relisez tout d'abord.
+L'agent ne publie jamais rien sur GitHub ou Trello de lui-même : vous relisez tout d'abord. Il ouvre une pull request quand vous le lui demandez, dans **Modifications**.
