@@ -20,6 +20,7 @@ export function createAppRouter(history: RouterHistory = createWebHashHistory())
     routes: [
       { path: '/', name: 'welcome', component: DrawnByShell },
       { path: '/projects/:projectId', name: 'project', component: DrawnByShell },
+      { path: '/overview', name: 'overview', component: DrawnByShell },
       { path: '/tasks', name: 'tasks', component: DrawnByShell },
       { path: '/settings/:section?', name: 'settings', component: DrawnByShell },
       { path: '/help/:section?', name: 'help', component: DrawnByShell },

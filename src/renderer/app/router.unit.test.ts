@@ -8,6 +8,7 @@ describe('the routes of the window', () => {
     { show: { selection: null, section: null, place: null, takesFocus: false }, path: '/' },
     { show: { selection: 'project-1', section: null, place: null, takesFocus: false }, path: '/projects/project-1' },
     { show: { selection: 'a/b?c', section: null, place: null, takesFocus: false }, path: '/projects/a%2Fb%3Fc' },
+    { show: { selection: 'overview', section: null, place: null, takesFocus: false }, path: '/overview' },
     { show: { selection: 'tasks', section: null, place: null, takesFocus: false }, path: '/tasks' },
     { show: { selection: 'settings', section: null, place: null, takesFocus: false }, path: '/settings' },
     { show: { selection: 'settings', section: 'agents', place: null, takesFocus: false }, path: '/settings/agents' },

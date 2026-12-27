@@ -631,6 +631,8 @@
   "projects.sidebar.newFolder": "Nouveau dossier",
   "projects.sidebar.newProjectHere": "Nouveau projet ici",
   "projects.sidebar.newSubfolder": "Nouveau sous-dossier",
+  "projects.sidebar.overviewAttention": "Vue d'ensemble, {count} projets demandent votre attention",
+  "projects.sidebar.overviewAttentionOne": "Vue d'ensemble, 1 projet demande votre attention",
   "projects.sidebar.projectCount": "{count} projets",
   "projects.sidebar.projects": "Projets",
   "projects.sidebar.rename": "Renommer",

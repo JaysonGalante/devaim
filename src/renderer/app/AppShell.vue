@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { nextTick, shallowRef, useTemplateRef, watch } from 'vue';
 import { HelpView } from '#renderer/help/index.ts';
+import { OverviewView, useAttentionCount, useLiveStatuses, useSeenProject } from '#renderer/overview/index.ts';
 import { useProjectIds } from '#renderer/projects/index.ts';
 import { ScheduledTasksView } from '#renderer/scheduling/index.ts';
 import { NewProjectView, type NextScreen, ProjectWorkspaceView } from '#renderer/workspaces/index.ts';
@@ -17,9 +18,14 @@ import WelcomeScreen from './WelcomeScreen.vue';
 // project opens over them.
 const navigation = useNavigation();
 const projectIds = useProjectIds();
+// Followed whatever the window shows, for the count of the sidebar.
+const liveStatuses = useLiveStatuses();
+const attentionCount = useAttentionCount(liveStatuses);
 // While the dialog is open, the folder that its project goes in, null being outside every folder.
 const newProject = shallowRef<{ readonly folderId: string | null } | null>(null);
 const main = useTemplateRef<HTMLElement>('main');
+
+useSeenProject(() => (isView(navigation.current.selection) ? null : navigation.current.selection));
 
 // The user deleted the open project, with its button or with its folder: the latest one takes its place.
 watch(projectIds, (ids) => {
@@ -75,6 +81,7 @@ function giveFocusOnceDialogCloses(): void {
 <template>
   <AppSidebar
     :selection="navigation.current.selection"
+    :attention-count="attentionCount"
     @select="navigation.show($event)"
     @create-project="newProject = { folderId: $event }"
     @open-notification="openNotification"
@@ -82,6 +89,13 @@ function giveFocusOnceDialogCloses(): void {
   <main ref="main" class="workspace-host" tabindex="-1">
     <KeptScreen :selection="null" :current="navigation.current">
       <WelcomeScreen @create-project="newProject = { folderId: null }" />
+    </KeptScreen>
+    <KeptScreen selection="overview" :current="navigation.current">
+      <OverviewView
+        :live-statuses="liveStatuses"
+        @open-project="(projectId, place) => navigation.show(projectId, { place })"
+        @create-project="newProject = { folderId: null }"
+      />
     </KeptScreen>
     <KeptScreen v-slot="{ lastShow }" selection="tasks" :current="navigation.current">
       <ScheduledTasksView :last-show="lastShow" />
