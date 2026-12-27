@@ -95,22 +95,26 @@ describe('createWorkFollower', () => {
 
     const sending = work.start('ses_agent', async () => {});
     const toldAtOnce = [...told];
+    await sending;
     wait(PAUSE_MS);
     work.follow(buildEvent(STARTED));
-    await sending;
+    await setImmediate();
     work.follow(buildEvent(SUCCEEDED));
     wait(PAUSE_MS);
 
     assert.deepEqual({ toldAtOnce, told }, { toldAtOnce: [true], told: [true, false] });
   });
 
-  it('waits for one start when devaim sends two messages at once', async (context) => {
-    const { work } = setUp(context);
+  it('expects one start after two messages that devaim sends at once', async (context) => {
+    const { work, told, wait } = setUp(context);
 
-    const sending = Promise.all([work.start('ses_agent', async () => {}), work.start('ses_agent', async () => {})]);
+    await Promise.all([work.start('ses_agent', async () => {}), work.start('ses_agent', async () => {})]);
     work.follow(buildEvent(STARTED));
+    await setImmediate();
+    work.follow(buildEvent(SUCCEEDED));
+    wait(PAUSE_MS);
 
-    await assert.doesNotReject(sending);
+    assert.deepEqual(told, [true, false]);
   });
 
   it('does not wait for another start when the agent works already', async (context) => {

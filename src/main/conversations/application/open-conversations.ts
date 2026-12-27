@@ -55,8 +55,11 @@ export function createOpenConversations({ onEnd }: Pick<ConversationListener, 'o
 
   const closeOne = async (projectId: string): Promise<void> => {
     const isOpen = conversations.has(projectId);
-    await endOne(projectId);
-    if (isOpen) onEnd(projectId);
+    try {
+      await endOne(projectId);
+    } finally {
+      if (isOpen) onEnd(projectId);
+    }
   };
 
   // The last agent of the project may still be ending. devaim can close the conversation meanwhile: its agent then never starts.

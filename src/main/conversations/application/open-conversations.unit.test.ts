@@ -78,6 +78,15 @@ describe('createOpenConversations', () => {
     assert.deepEqual({ endedEarly, ended }, { endedEarly: [], ended: [PROJECT_ID] });
   });
 
+  it('tells that a conversation closed even when its agent fails to end', async () => {
+    const { conversations, ended } = setUpConversations();
+    await conversations.open(PROJECT_ID, async () => buildOpenConversation(Promise.reject(new Error('It hangs.'))));
+
+    await assert.rejects(() => conversations.close([PROJECT_ID]), { message: 'It hangs.' });
+
+    assert.deepEqual(ended, [PROJECT_ID]);
+  });
+
   it('knows nothing more of what an agent did once it has ended by itself', async () => {
     const { conversations, ended } = setUpConversations();
     await conversations.open(PROJECT_ID, async () => buildOpenConversation(Promise.resolve()));

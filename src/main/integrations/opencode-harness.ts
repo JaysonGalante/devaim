@@ -98,7 +98,9 @@ async function runAgent(
     console.warn(`The OpenCode server of the session ${sessionId} ended: ${reason}`);
     await end();
     // devaim can close the agent meanwhile.
-    if (!isClosed) onEnd();
+    if (isClosed) return;
+    isClosed = true;
+    onEnd();
   };
   const handle = createEventHandler(sessionId, { requests, work }, { onChange: tell, onMove });
   void followEvents(events, handle).then(

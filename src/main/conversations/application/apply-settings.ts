@@ -14,7 +14,8 @@ export async function applyAgentSettings(dependencies: ConversationDependencies,
   if (!opened) return;
   if (project.isAutoMode && !before.isAutoMode) {
     const permissions = opened.read().conversation.requests.filter(({ kind }) => kind === 'permission');
-    await Promise.all(permissions.map(({ id }) => opened.agent.answerPermission(id, { kind: 'once' })));
+    // The user answers what devaim could not. One can have an answer already.
+    await Promise.allSettled(permissions.map(({ id }) => opened.agent.answerPermission(id, { kind: 'once' })));
   }
   if (isRestartNeeded(before, project)) opened.restartOnceIdle();
   else if (project.model !== before.model || project.variant !== before.variant) {

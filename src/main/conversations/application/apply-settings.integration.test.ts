@@ -2,8 +2,11 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { ModelInfo, Project } from '#shared/contract';
 import { OPUS, setUpConversations, summarizeEntries } from '#test-support/conversations.ts';
+import { generateConversation, generatePermissionRequest } from '#test-support/generators/conversation.ts';
 import { generateModelInfo } from '#test-support/generators/model-list.ts';
+import { generateProject } from '#test-support/generators/project.ts';
 import { itParam } from '#test-support/it-param.ts';
+import { createIdleAgent } from '#test-support/running-agent.ts';
 import { waitUntil } from '#test-support/wait-until.ts';
 import { sendMessage, stopAgent } from './act-on-conversation.ts';
 import { applyAgentSettings } from './apply-settings.ts';
@@ -105,6 +108,19 @@ describe('applyAgentSettings', () => {
       'Ask for a permission.',
       'Done.',
     ]);
+  });
+
+  it('applies the other settings when what waited has an answer already', async () => {
+    let restartCount = 0;
+    const agent = createIdleAgent({ answerPermission: () => Promise.reject(new Error('The agent no longer asks per_1.')) });
+    const conversation = generateConversation({ isWorking: true, requests: [generatePermissionRequest()] });
+    const opened = { agent, read: () => ({ conversation, changeNumber: 1 }), restartOnceIdle: () => void (restartCount += 1) };
+    const dependencies = { openConversations: { find: async () => opened } } as unknown as Parameters<typeof applyAgentSettings>[0];
+    const before = generateProject({ model: OPUS.id, isAutoMode: false });
+
+    await applyAgentSettings(dependencies, before, { ...before, model: GPT.id, isAutoMode: true });
+
+    assert.equal(restartCount, 1);
   });
 
   it('starts no agent for a project whose conversation is closed', TEST_OPTIONS, async () => {

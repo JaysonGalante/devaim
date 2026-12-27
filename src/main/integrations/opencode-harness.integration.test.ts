@@ -451,16 +451,18 @@ describe('the agent of a project', () => {
     );
   });
 
-  it('tells that it ended by itself, once', TEST_OPTIONS, async () => {
+  it('tells that it ended by itself, once, and nothing after that', TEST_OPTIONS, async () => {
     const { start, sessionId, variables } = await setUp(FAKE_PROGRAM.binaryPath);
     variables.DEVAIM_FAKE_OPENCODE_CRASHING_ROUTE = `POST /api/session/${sessionId}/prompt`;
     const running = await start();
 
     await assert.rejects(() => running.agent.send('Say hello.'));
     await waitUntil('devaim hears of the end', () => running.countEnds() > 0);
+    const workChanges = [...running.workChanges];
+    await setTimeout(LATE_END_MS);
     await running.agent.close();
 
-    assert.equal(running.countEnds(), 1);
+    assert.deepEqual({ ends: running.countEnds(), workChanges: running.workChanges }, { ends: 1, workChanges });
   });
 
   it('says nothing of its end once devaim closes it, even right after a crash', TEST_OPTIONS, async () => {
