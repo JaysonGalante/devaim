@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import type { Project } from '#shared/contract';
+import type { ConversationActivity } from '#main/conversations/domain/conversation-activity.ts';
+import type { EndedTurn, Project } from '#shared/contract';
 import { createTestCollection } from '#test-support/fakes.ts';
 import { generateProject } from '#test-support/generators/project.ts';
 import { itParam } from '#test-support/it-param.ts';
@@ -34,6 +35,33 @@ describe('fetchProjectActivities', () => {
       'agent-quit': { kind: 'idle', lastTurn: { endedAt: SINCE, outcome: 'succeeded' } },
       'sub-agent-ended': { kind: 'idle', lastTurn: null },
       agent: { kind: 'idle', lastTurn: null },
+    });
+  });
+
+  it('gives what the agent of a conversation does, and its last turn once it rests or is gone', () => {
+    const resting = { workingSince: null, waitingSince: null };
+    const lastTurn = { endedAt: '2026-01-05T11:00:00.000Z', outcome: 'failed' } as const;
+    const { dependencies } = setUpActivities([
+      { id: 'works', conversation: { ...resting, workingSince: SINCE } },
+      { id: 'waits', conversation: { workingSince: '2026-01-05T09:00:00.000Z', waitingSince: SINCE } },
+      { id: 'rests', conversation: resting, lastTurn, files: { 'agent-event.json': TURN_ENDED } },
+      {
+        id: 'its-review-works',
+        conversation: resting,
+        running: ['review:fresh-review'],
+        files: { 'reviews/fresh-review.activity.json': WORKING },
+      },
+      { id: 'closed', lastTurn, files: { 'agent-event.json': TURN_ENDED } },
+    ]);
+
+    const activities = fetchProjectActivities(dependencies);
+
+    assert.deepEqual(activities, {
+      works: { kind: 'working', since: SINCE, reviewId: null },
+      waits: { kind: 'waiting-for-user', since: SINCE, reviewId: null },
+      rests: { kind: 'idle', lastTurn },
+      'its-review-works': { kind: 'working', since: SINCE, reviewId: 'fresh-review' },
+      closed: { kind: 'idle', lastTurn },
     });
   });
 
@@ -93,16 +121,27 @@ describe('tellProjectActivity', () => {
   });
 });
 
-// Projects with the kinds of their terminals that run, and the files of their .devaim folder.
-function setUpActivities(entries: ReadonlyArray<{ id: string; running: string[]; files: Record<string, string> }>) {
+interface ActivityEntry {
+  id: string;
+  // The kinds of its terminals that run.
+  running?: string[];
+  // Those of its .devaim folder.
+  files?: Record<string, string>;
+  // What the agent of its open conversation does.
+  conversation?: ConversationActivity;
+  lastTurn?: EndedTurn;
+}
+
+function setUpActivities(entries: readonly ActivityEntry[]) {
   const projects = createTestCollection<Project>(createTemporaryDirectory(), 'project');
-  for (const { id } of entries) projects.insert(generateProject({ id, agentSessionId: 'ses_main' }));
-  const sessionIds = entries.flatMap(({ id, running }) => running.map((kind) => `${id}:${kind}`));
+  for (const { id, lastTurn } of entries) projects.insert(generateProject({ id, agentSessionId: 'ses_main', lastTurn }));
+  const sessionIds = entries.flatMap(({ id, running = [] }) => running.map((kind) => `${id}:${kind}`));
   const told: unknown[] = [];
   const dependencies = {
     projects,
     terminals: { listRunning: (prefix: string) => sessionIds.filter((sessionId) => sessionId.startsWith(prefix)) },
-    devaimFiles: { read: ({ id }: Project, fileName: string) => entries.find((entry) => entry.id === id)?.files[fileName] ?? null },
+    devaimFiles: { read: ({ id }: Project, fileName: string) => entries.find((entry) => entry.id === id)?.files?.[fileName] ?? null },
+    openConversations: { readActivity: (projectId: string) => entries.find(({ id }) => id === projectId)?.conversation ?? null },
     notify: (event: string, payload: unknown) => void told.push([event, payload]),
   };
   return { dependencies, told };

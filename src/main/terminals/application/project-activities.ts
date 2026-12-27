@@ -1,9 +1,11 @@
 import { AGENT_EVENT_FILE, parseAgentEvent } from '#main/agents/domain/agent-event.ts';
+import type { OpenConversations } from '#main/conversations/application/open-conversations.ts';
+import type { ConversationActivity } from '#main/conversations/domain/conversation-activity.ts';
 import type { NotificationDependencies } from '#main/notifications/application/notify-user.ts';
 import type { DevaimFileStore, ProjectRepository } from '#main/projects/application/ports.ts';
-import { AGENT_ACTIVITY_FILE, buildReviewActivityFile, isActivityFile } from '#shared/agent-activity.ts';
+import { AGENT_ACTIVITY_FILE, buildReviewActivityFile, isActivityFile, parseAgentActivity } from '#shared/agent-activity.ts';
 import { type DevaimFileChange, type Project, type ProjectActivity, buildSessionId } from '#shared/contract';
-import { type RunningAgent, describeProjectActivity } from '../domain/project-activity.ts';
+import { type RunningAgent, describeEventTurn, describeProjectActivity, findLatestTurn } from '../domain/project-activity.ts';
 import { parseTerminalKind } from '../domain/terminal-kinds.ts';
 import type { TerminalSessions } from './ports.ts';
 
@@ -11,6 +13,7 @@ export interface ActivityDependencies {
   projects: Pick<ProjectRepository, 'fetch' | 'fetchAll' | 'has'>;
   terminals: Pick<TerminalSessions, 'listRunning'>;
   devaimFiles: Pick<DevaimFileStore, 'read'>;
+  openConversations: Pick<OpenConversations, 'readActivity'>;
 }
 
 type TellingDependencies = ActivityDependencies & Pick<NotificationDependencies, 'notify'>;
@@ -38,18 +41,27 @@ export function tellActivityOfFileChange(
 }
 
 function readProjectActivity(dependencies: ActivityDependencies, project: Project): ProjectActivity {
-  return describeProjectActivity(listRunningAgents(dependencies, project), {
-    lastEvent: parseAgentEvent(readFile(dependencies, project, AGENT_EVENT_FILE)),
-    agentSessionId: project.agentSessionId,
-  });
+  const conversation = dependencies.openConversations.readActivity(project.id);
+  const agents = [...(conversation ? [describeConversationAgent(conversation)] : []), ...listTerminalAgents(dependencies, project)];
+  const lastEvent = parseAgentEvent(readFile(dependencies, project, AGENT_EVENT_FILE));
+  return describeProjectActivity(agents, findLatestTurn(project.lastTurn ?? null, describeEventTurn(lastEvent, project.agentSessionId)));
 }
 
-// The terminals of a project also run its shell and its setup, which are no agents.
-function listRunningAgents(dependencies: ActivityDependencies, project: Project): RunningAgent[] {
+function describeConversationAgent({ workingSince, waitingSince }: ConversationActivity): RunningAgent {
+  return {
+    reviewId: null,
+    isWorking: workingSince !== null,
+    isWaitingForUser: waitingSince !== null,
+    since: waitingSince ?? workingSince,
+  };
+}
+
+// The agents that run in a terminal. The terminals of a project also run its shell and its setup, which are no agents.
+function listTerminalAgents(dependencies: ActivityDependencies, project: Project): RunningAgent[] {
   const prefix = buildSessionId(project.id, '');
   const buildAgent = (reviewId: string | null, activityFile: string): RunningAgent => ({
     reviewId,
-    activityContent: readFile(dependencies, project, activityFile),
+    ...parseAgentActivity(readFile(dependencies, project, activityFile)),
   });
   return dependencies.terminals.listRunning(prefix).flatMap((sessionId) => {
     const target = parseTerminalKind(sessionId.slice(prefix.length));

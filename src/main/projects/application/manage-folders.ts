@@ -3,13 +3,13 @@ import { stopTasksOnProjectDeletion } from '#main/scheduling/application/schedul
 import type { SettingsStore } from '#main/settings/application/ports.ts';
 import { findProjectRepository } from '#main/settings/domain/repositories.ts';
 import type { Confirmation, ConfirmationRequest } from '#main/shared/infrastructure/confirmation-dialog.ts';
-import { stopProjectTerminals } from '#main/terminals/application/project-terminals.ts';
+import { stopProjectPrograms } from '#main/terminals/application/project-terminals.ts';
 import type { FolderChanges, FolderDeletion, FolderDraft, Project, ProjectDeletionFailure, ProjectFolder } from '#shared/contract';
 import { UserFacingError, describeError } from '#shared/errors.ts';
 import { type Text, type TranslatableText, joinTexts, rawText, text } from '#shared/i18n/text.ts';
 import { assertFolderMove, buildFolder, buildFolderName, listFolderIdsDeepestFirst } from '../domain/project-folder.ts';
 import { type StoppedProjectDeletionDependencies, deleteStoppedProject } from './delete-stopped-project.ts';
-import type { FolderRepository, ProjectTaskProcesses, ProjectTasks, ProjectTerminals } from './ports.ts';
+import type { FolderRepository, ProjectTaskProcesses, ProjectTasks, ProjectConversations, ProjectTerminals } from './ports.ts';
 
 const MAX_LISTED_PROJECTS = 10;
 
@@ -17,6 +17,7 @@ interface FolderDependencies extends StoppedProjectDeletionDependencies {
   folders: FolderRepository;
   settings: Pick<SettingsStore, 'fetch'>;
   terminals: ProjectTerminals;
+  openConversations: ProjectConversations;
   tasks: ProjectTasks;
   taskProcesses: ProjectTaskProcesses;
   confirmation: Confirmation;
@@ -191,7 +192,7 @@ function describeUncommittedProject({ name, uncommittedCount }: ProjectInside): 
 async function deleteProjectsInside(dependencies: FolderDependencies, projectsInside: ProjectInside[]): Promise<ProjectDeletionFailure[]> {
   if (projectsInside.length === 0) return [];
   const projectIds = projectsInside.map(({ project }) => project.id);
-  await Promise.all([stopProjectTerminals(dependencies, projectIds), stopTasksOnProjectDeletion(dependencies, projectIds)]);
+  await Promise.all([stopProjectPrograms(dependencies, projectIds), stopTasksOnProjectDeletion(dependencies, projectIds)]);
   const failures: ProjectDeletionFailure[] = [];
   for (const { project, name, uncommittedCount, isUntracked } of projectsInside) {
     const isForced = uncommittedCount > 0 || isUntracked;

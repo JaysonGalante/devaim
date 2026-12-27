@@ -4,14 +4,21 @@ import type { SettingsStore } from '#main/settings/application/ports.ts';
 import { findProjectRepository, findRepositoryById, resolveProjectRepositoryId } from '#main/settings/domain/repositories.ts';
 import type { Confirmation } from '#main/shared/infrastructure/confirmation-dialog.ts';
 import type { SystemGateway } from '#main/shared/infrastructure/system.ts';
-import { stopProjectTerminals } from '#main/terminals/application/project-terminals.ts';
+import { stopProjectPrograms } from '#main/terminals/application/project-terminals.ts';
 import type { MoveProjectDraft, MoveProjectResult, OldWorktreeCleanup, Project } from '#shared/contract';
 import { UserFacingError, describeError } from '#shared/errors.ts';
 import { text } from '#shared/i18n/text.ts';
 import { buildWorktreeName } from '../domain/branch-name.ts';
 import { PROJECT_TYPES } from '../domain/project-types.ts';
 import { BRANCHES_FILE, normalizePath, removeBranchFromFileContent } from '../domain/tracked-branches.ts';
-import type { DevaimFileStore, DevaimFileWatcher, ProjectRepository, ProjectTerminals, WorktreeGateway } from './ports.ts';
+import type {
+  DevaimFileStore,
+  DevaimFileWatcher,
+  ProjectRepository,
+  ProjectConversations,
+  ProjectTerminals,
+  WorktreeGateway,
+} from './ports.ts';
 import { offerExtraBranchesCleanup } from './tracked-branches.ts';
 import { type WorktreeSafetyGateway, evaluateWorktreeSafety } from './worktree-safety.ts';
 
@@ -31,6 +38,7 @@ export interface MoveProjectDependencies {
   opencode: Pick<OpencodeGateway, 'moveSession'>;
   confirmation: Confirmation;
   terminals: ProjectTerminals;
+  openConversations: ProjectConversations;
   runSetupCommand(request: { command: string; cwd: string }): Promise<void>;
   writeBrief(project: Project): void;
   stopRunningTasks(projectId: string): Promise<string[]>;
@@ -112,7 +120,7 @@ export async function moveProject(
     };
     dependencies.writeBrief(nextProject);
 
-    const [stoppedTasks] = await Promise.all([dependencies.stopRunningTasks(projectId), stopProjectTerminals(dependencies, [projectId])]);
+    const [stoppedTasks] = await Promise.all([dependencies.stopRunningTasks(projectId), stopProjectPrograms(dependencies, [projectId])]);
     runningTaskIds = stoppedTasks;
     if (project.agentSessionId) {
       await dependencies.opencode.moveSession(project.agentSessionId, newWorktreePath);

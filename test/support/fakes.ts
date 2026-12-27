@@ -94,6 +94,19 @@ export function createRecordingTerminals() {
   };
 }
 
+// No conversation is open. It keeps the projects whose agents devaim ends.
+export function createClosedConversations() {
+  const endedProjectIds: string[] = [];
+  return {
+    endedProjectIds,
+    find: () => undefined,
+    readActivity: () => null,
+    async close(projectIds: string[]): Promise<void> {
+      endedProjectIds.push(...projectIds);
+    },
+  };
+}
+
 export function createFakeProgramRunner(script: string) {
   const logDirectory = createTemporaryDirectory();
   const taskProcesses = createTaskProcessRunner({

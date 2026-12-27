@@ -1,5 +1,6 @@
 import type { TaskProcessRunner, TaskRepository } from '#main/scheduling/application/scheduled-tasks.ts';
 import type { Collection } from '#main/shared/infrastructure/json-collection.ts';
+import type { OpenConversations } from '#main/conversations/application/open-conversations.ts';
 import type { TerminalSessions } from '#main/terminals/application/ports.ts';
 import type { Project, ProjectFolder } from '#shared/contract';
 
@@ -43,6 +44,8 @@ export interface WorktreeGateway {
 }
 
 export type ProjectTerminals = Pick<TerminalSessions, 'stopWithPrefix'>;
+
+export type ProjectConversations = Pick<OpenConversations, 'close'>;
 
 export type ProjectTasks = Pick<TaskRepository, 'fetchAll'>;
 

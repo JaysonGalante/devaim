@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe } from 'node:test';
 import type { AgentEvent } from '#main/agents/domain/agent-event.ts';
 import { itParam } from '#test-support/it-param.ts';
-import { type RunningAgent, describeProjectActivity } from './project-activity.ts';
+import { type RunningAgent, describeEventTurn, describeProjectActivity, findLatestTurn } from './project-activity.ts';
 
 const ENDED_AT = '2026-01-05T09:00:00.000Z';
 const TURN_ENDED: AgentEvent = { type: 'idle', at: ENDED_AT, sessionId: 'ses_main', message: '' };
@@ -13,9 +13,11 @@ const RESTING = { isWorking: false, isWaitingForUser: false };
 
 const buildAgent = (reviewId: string | null, state: typeof WORKING, since: string): RunningAgent => ({
   reviewId,
-  activityContent: JSON.stringify({ ...state, since: `2026-01-05T${since}:00.000Z` }),
+  ...state,
+  since: `2026-01-05T${since}:00.000Z`,
 });
-const IDLE = { kind: 'idle', lastTurn: { endedAt: ENDED_AT, outcome: 'succeeded' } };
+const LAST_TURN = { endedAt: ENDED_AT, outcome: 'succeeded' } as const;
+const IDLE = { kind: 'idle', lastTurn: LAST_TURN };
 
 describe('describeProjectActivity', () => {
   itParam(
@@ -40,36 +42,55 @@ describe('describeProjectActivity', () => {
       { label: 'no agent that runs', agents: [], expected: IDLE },
     ],
     ({ agents, expected }) => {
-      const activity = describeProjectActivity(agents, { lastEvent: TURN_ENDED, agentSessionId: 'ses_main' });
+      const activity = describeProjectActivity(agents, LAST_TURN);
 
       assert.deepEqual(activity, expected);
     },
   );
+});
 
+describe('describeEventTurn', () => {
   itParam(
-    'gives ${value.expected} for an agent that rests, after ${value.label}',
+    'gives ${value.expected} after ${value.label}',
     [
-      { label: 'no turn', lastEvent: null, expected: { kind: 'idle', lastTurn: null } },
+      { label: 'no turn', lastEvent: null, expected: null },
+      { label: 'a turn that went well', lastEvent: TURN_ENDED, expected: LAST_TURN },
       {
         label: 'a turn that failed',
         lastEvent: { ...TURN_ENDED, type: 'error' as const, message: 'Quota exceeded' },
-        expected: { kind: 'idle', lastTurn: { endedAt: ENDED_AT, outcome: 'failed' } },
+        expected: { endedAt: ENDED_AT, outcome: 'failed' },
       },
       {
         label: 'a turn that the user stopped',
         lastEvent: { ...TURN_ENDED, type: 'stopped' as const },
-        expected: { kind: 'idle', lastTurn: { endedAt: ENDED_AT, outcome: 'stopped' } },
+        expected: { endedAt: ENDED_AT, outcome: 'stopped' },
       },
-      {
-        label: 'the turn of a sub-agent',
-        lastEvent: { ...TURN_ENDED, sessionId: 'ses_sub' },
-        expected: { kind: 'idle', lastTurn: null },
-      },
+      { label: 'the turn of a sub-agent', lastEvent: { ...TURN_ENDED, sessionId: 'ses_sub' }, expected: null },
     ],
     ({ lastEvent, expected }) => {
-      const activity = describeProjectActivity([], { lastEvent, agentSessionId: 'ses_main' });
+      const turn = describeEventTurn(lastEvent, 'ses_main');
 
-      assert.deepEqual(activity, expected);
+      assert.deepEqual(turn, expected);
+    },
+  );
+});
+
+describe('findLatestTurn', () => {
+  const EARLIER_TURN = { endedAt: '2026-01-04T23:00:00.000Z', outcome: 'failed' } as const;
+
+  itParam(
+    'gives the last of ${value.label}',
+    [
+      { label: 'two, the first being later', one: LAST_TURN, other: EARLIER_TURN, expected: LAST_TURN },
+      { label: 'two, the second being later', one: EARLIER_TURN, other: LAST_TURN, expected: LAST_TURN },
+      { label: 'the first only', one: EARLIER_TURN, other: null, expected: EARLIER_TURN },
+      { label: 'the second only', one: null, other: EARLIER_TURN, expected: EARLIER_TURN },
+      { label: 'none', one: null, other: null, expected: null },
+    ],
+    ({ one, other, expected }) => {
+      const turn = findLatestTurn(one, other);
+
+      assert.deepEqual(turn, expected);
     },
   );
 });

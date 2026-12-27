@@ -6,6 +6,7 @@ import { resolveOpencodeConfigDirectory } from './agents/domain/opencode-config-
 import { createAgentInbox } from './agents/infrastructure/agent-inbox.ts';
 import { createAgentInstructionsFile } from './agents/infrastructure/agent-instructions-file.ts';
 import { createModelCatalogStore } from './agents/infrastructure/model-catalog-store.ts';
+import { createOpenConversations } from './conversations/application/open-conversations.ts';
 import { createConfluenceMirror } from './confluence/infrastructure/confluence-mirror.ts';
 import { createLog } from './diagnostics/application/log.ts';
 import { type SecretRemover, createSecretRemover, listSecretVariables } from './diagnostics/domain/remove-secrets.ts';
@@ -45,7 +46,7 @@ import { createConfirmationDialog } from './shared/infrastructure/confirmation-d
 import { openExternalUrl } from './shared/infrastructure/external-url.ts';
 import { createJsonCollection } from './shared/infrastructure/json-collection.ts';
 import { createSystemGateway } from './shared/infrastructure/system.ts';
-import { tellActivityOfFileChange } from './terminals/application/project-activities.ts';
+import { tellActivityOfFileChange, tellProjectActivity } from './terminals/application/project-activities.ts';
 import { createPtySessions } from './terminals/infrastructure/pty-sessions.ts';
 import { writeOpencodePlugin } from './agents/infrastructure/opencode-plugin.ts';
 import agentEventPlugin from './agents/infrastructure/plugins/agent-event-plugin.ts?raw';
@@ -123,6 +124,8 @@ export function createDependencies({
     insertPosition: 'first',
   });
   const git = createGitCli();
+  const openConversations = createOpenConversations({ onEnd: (projectId) => tellProjectActivity(activityDependencies, projectId) });
+  const activityDependencies = { projects, terminals, devaimFiles, openConversations, notify };
   const github = createGithubCli();
   const trello = createTrelloClient(
     () => ({ apiKey: secrets.remember(settings.fetch().trelloApiKey), token: settings.fetchSecret('trelloToken') }),
@@ -164,13 +167,14 @@ export function createDependencies({
     figma,
     claude,
     opencode,
+    openConversations,
     devaimFiles,
     reportImages: createReportImageFiles(devaimFiles),
     devaimWatcher: createDevaimFileWatcher(
       devaimFiles,
       (change, { previousContent }) => {
         notify('devaimFileChanged', change);
-        tellActivityOfFileChange({ projects, terminals, devaimFiles, notify }, change);
+        tellActivityOfFileChange(activityDependencies, change);
         notifyUserOfFileChange({ ...notificationDependencies, projects }, { change, previousContent });
         void handleDevaimFileTrackedBranches({ settings, projects, devaimFiles, worktrees: git, system, notify }, change).catch(() => {});
       },

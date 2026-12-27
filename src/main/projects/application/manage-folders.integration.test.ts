@@ -7,7 +7,13 @@ import { createGitCli } from '#main/integrations/git-cli.ts';
 import type { Project, ProjectFolder, ScheduledTask } from '#shared/contract';
 import { UserFacingError } from '#shared/errors.ts';
 import { createTextRenderer } from '#shared/i18n/render-text.ts';
-import { createRecordingWatcher, createScriptedConfirmation, createTestCollection, createTestSettings } from '#test-support/fakes.ts';
+import {
+  createClosedConversations,
+  createRecordingWatcher,
+  createScriptedConfirmation,
+  createTestCollection,
+  createTestSettings,
+} from '#test-support/fakes.ts';
 import { generateProject } from '#test-support/generators/project.ts';
 import { generateScheduledTask } from '#test-support/generators/scheduled-task.ts';
 import { itParam } from '#test-support/it-param.ts';
@@ -41,6 +47,7 @@ function setUpFolderDeletion(confirmationAnswers: boolean[] = []) {
           events.push(`stop ${prefix}`);
         },
       },
+      openConversations: createClosedConversations(),
       tasks: createTestCollection<ScheduledTask>(root, 'task'),
       taskProcesses: {
         async stop(taskId: string): Promise<void> {
@@ -193,7 +200,12 @@ describe('deleteFolder', () => {
 
     await deleteFolder(setup.dependencies, paths.id);
 
-    assert.deepEqual(setup.events.slice(0, 3).sort(), [...boardsProjects, bugProject].map((project) => `stop ${project.id}:`).sort());
+    const projectIds = [...boardsProjects, bugProject].map(({ id }) => id).sort();
+    assert.deepEqual(
+      setup.events.slice(0, 3).sort(),
+      projectIds.map((id) => `stop ${id}:`),
+    );
+    assert.deepEqual(setup.dependencies.openConversations.endedProjectIds.sort(), projectIds);
   });
 
   it('stops the scheduled runs of the projects inside, and only those, before it deletes a worktree', async () => {

@@ -89,6 +89,7 @@ function start(): void {
     dependencies.devaimWatcher.unwatchAll();
     Promise.allSettled([
       dependencies.terminals.close(),
+      dependencies.openConversations.closeAll(),
       dependencies.providerSignInSessions.closeAll(),
       stopTasksOnQuit(dependencies, taskScheduler),
     ])

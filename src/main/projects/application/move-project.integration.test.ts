@@ -7,6 +7,7 @@ import { addRepository } from '#main/settings/application/manage-repositories.ts
 import type { Project } from '#shared/contract';
 import { UserFacingError } from '#shared/errors.ts';
 import {
+  createClosedConversations,
   createRecordingTerminals,
   createRecordingWatcher,
   createScriptedConfirmation,
@@ -35,7 +36,8 @@ describe('moveProject', () => {
     assert.equal(rewrittenBriefs.length, 1);
     assert.equal(rewrittenBriefs[0]?.branch, 'main-101-moved');
     assert.equal(fs.readFileSync(path.join(result.project.worktreePath, '.devaim', 'brief.md'), 'utf8'), '# Brief');
-    assert.deepEqual(movedSessions, [{ sessionId: 'ses_123', directory: result.project.worktreePath }]);
+    // The agent has ended by then: two programs never run the same session.
+    assert.deepEqual(movedSessions, [{ sessionId: 'ses_123', directory: result.project.worktreePath, endedAgents: [project.id] }]);
     assert.deepEqual(terminals.stoppedPrefixes, [`${project.id}:`]);
     assert.deepEqual(restartedTasks, ['task-1']);
     assert.equal(result.cleanup.status, 'deleted');
@@ -175,11 +177,12 @@ async function setUpMoveScenario({
   });
   projects.insert(project);
 
-  const movedSessions: Array<{ sessionId: string; directory: string }> = [];
+  const movedSessions: Array<{ sessionId: string; directory: string; endedAgents: string[] }> = [];
   const setupCommands: Array<{ command: string; cwd: string }> = [];
   const rewrittenBriefs: Project[] = [];
   const restartedTasks: string[] = [];
   const terminals = createRecordingTerminals();
+  const openConversations = createClosedConversations();
   const dependencies = {
     settings,
     projects,
@@ -190,11 +193,12 @@ async function setUpMoveScenario({
     opencode: {
       async moveSession(sessionId: string, directory: string) {
         if (failMoveSession) throw new Error('session move failed');
-        movedSessions.push({ sessionId, directory });
+        movedSessions.push({ sessionId, directory, endedAgents: [...openConversations.endedProjectIds] });
       },
     },
     confirmation: createScriptedConfirmation([confirmDeleteOld]),
     terminals,
+    openConversations,
     async runSetupCommand(request: { command: string; cwd: string }) {
       if (failSetup) throw new Error('setup failed');
       setupCommands.push(request);
