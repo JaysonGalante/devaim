@@ -358,7 +358,7 @@ function listRules(isListed: (declaration: StylesheetDeclaration) => boolean): s
 }
 
 function describeDeclaration({ file, line, property, value }: StylesheetDeclaration): string {
-  return `${file}:${line} ${property}: ${value}`;
+  return `${file}:${String(line)} ${property}: ${value}`;
 }
 
 function tokens(...names: string[]): Color[] {
@@ -378,18 +378,18 @@ function token(name: string): Color {
 }
 
 function tint(name: string, percent: number): Color {
-  return { ...mix(token(name), percent, TRANSPARENT), label: `${name} ${percent}%` };
+  return { ...mix(token(name), percent, TRANSPARENT), label: `${name} ${String(percent)}%` };
 }
 
 function mix(first: Color, percent: number, second: Color): Color {
   return {
-    label: `mix(${first.label} ${percent}%, ${second.label})`,
+    label: `mix(${first.label} ${String(percent)}%, ${second.label})`,
     resolve(palette) {
       const share = percent / 100;
       const [firstColor, secondColor] = [first.resolve(palette), second.resolve(palette)];
       const alpha = firstColor[3] * share + secondColor[3] * (1 - share);
-      const mixChannel = (index: number) =>
-        alpha === 0 ? 0 : (firstColor[index]! * firstColor[3] * share + secondColor[index]! * secondColor[3] * (1 - share)) / alpha;
+      const mixChannel = (index: 0 | 1 | 2) =>
+        alpha === 0 ? 0 : (firstColor[index] * firstColor[3] * share + secondColor[index] * secondColor[3] * (1 - share)) / alpha;
       return [mixChannel(0), mixChannel(1), mixChannel(2), alpha];
     },
   };
@@ -400,7 +400,7 @@ function over(layer: Color, base: Color): Color {
     label: `${layer.label} over ${base.label}`,
     resolve(palette) {
       const [layerColor, baseColor] = [layer.resolve(palette), base.resolve(palette)];
-      const blendChannel = (index: number) => layerColor[index]! * layerColor[3] + baseColor[index]! * (1 - layerColor[3]);
+      const blendChannel = (index: 0 | 1 | 2) => layerColor[index] * layerColor[3] + baseColor[index] * (1 - layerColor[3]);
       return [blendChannel(0), blendChannel(1), blendChannel(2), baseColor[3]];
     },
   };
@@ -409,7 +409,7 @@ function over(layer: Color, base: Color): Color {
 function parseColor(value: string): Rgba {
   const hex = /^#([\da-f]{3}|[\da-f]{6})$/i.exec(value)?.[1];
   if (hex) {
-    const digits = hex.length === 3 ? [...hex].map((digit) => digit + digit) : (hex.match(/../g) ?? []);
+    const digits = (hex.length === 3 ? hex.replace(/./g, '$&$&') : hex).match(/../g) ?? [];
     const [red = 0, green = 0, blue = 0] = digits.map((pair) => parseInt(pair, 16));
     return [red, green, blue, 1];
   }
