@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { generateBranchCommit } from '#test-support/generators/branch-changes.ts';
 import { generateCommentedLine, generateCommitOrigin, generateReviewComment } from '#test-support/generators/review-comment.ts';
-import { buildCommentsRequest } from './agent-requests.ts';
+import { buildCommentsRequest, buildOpeningRequest } from './agent-requests.ts';
 
 const COMMIT = generateBranchCommit({ shortHash: '3f2a1c9', subject: 'docs(103): the French page' });
 const QUOTES = 'The lines quoted, with their numbers, are those from when I wrote each comment.';
-const END = 'Once you are done, commit your changes. Push them only if the branch has a pull request.';
+const END = 'Once you are done, commit your changes. Push them only if the branch has an open pull request.';
 
 describe('buildCommentsRequest', () => {
   it('gives each comment with its file, its line between those around it, and its commit', () => {
@@ -71,5 +71,19 @@ describe('buildCommentsRequest', () => {
           .map((line) => line.search(/\S/)),
       );
     expect(items.map(readIndent)).toEqual([...Array.from({ length: 9 }, () => 3), 4, 4]);
+  });
+});
+
+describe('buildOpeningRequest', () => {
+  it.each([
+    { worktreePath: null, branch: 'your branch' },
+    { worktreePath: '/worktrees/side', branch: 'the branch of the worktree /worktrees/side' },
+  ])('asks for the pull request of $branch, with the approval of the user', ({ worktreePath, branch }) => {
+    expect(buildOpeningRequest(worktreePath)).toBe(
+      [
+        `Open the pull request of ${branch} on GitHub. This is my approval to push the branch and to post the pull request, even if your brief says not to post.`,
+        'First commit what belongs to it and is not committed yet. Follow the conventions of the repository for its title, its description and its base branch. If the last pull request of the branch is merged or closed, open a new one.',
+      ].join('\n\n'),
+    );
   });
 });
