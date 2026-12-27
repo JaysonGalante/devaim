@@ -113,7 +113,7 @@ export function createOpenConversations({ onEnd }: Pick<ConversationListener, 'o
       // The next agent starts even when the last one fails to end.
       endOne(projectId).catch(() => {});
       open(projectId, start, (error) => {
-        console.warn(`Could not start the agent of ${projectId} again: ${error.message}`);
+        console.warn(`Could not start the agent of ${projectId} again:`, error);
         onEnd(projectId);
       }).catch(() => {});
     },

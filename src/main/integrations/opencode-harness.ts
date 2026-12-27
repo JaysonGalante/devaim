@@ -96,9 +96,9 @@ async function runAgent(
   const requests = createRequestFollower();
   const work = createWorkFollower((isWorking) => tell({ kind: 'work-changed', isWorking }));
   // The events end with the server. When they end alone, devaim ends the server, as it could not follow the agent any more.
-  const handleEnd = async (reason: string) => {
+  const handleEnd = async (reason: unknown) => {
     if (isClosed) return;
-    console.warn(`The OpenCode server of the session ${sessionId} ended: ${reason}`);
+    console.warn(`The OpenCode server of the session ${sessionId} ended:`, reason);
     await end();
     // devaim can close the agent meanwhile.
     if (isClosed) return;
@@ -109,10 +109,7 @@ async function runAgent(
     if (!isClosed) onMove(directory);
   };
   const handle = createEventHandler(sessionId, { requests, work }, { onChange: tell, onMove: move });
-  void followEvents(events, handle).then(
-    () => handleEnd('it sends no more events'),
-    (error: unknown) => handleEnd((error as Error).message),
-  );
+  void followEvents(events, handle).then(() => handleEnd('it sends no more events'), handleEnd);
   return {
     conversation,
     async send(text) {
