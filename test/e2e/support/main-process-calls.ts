@@ -36,12 +36,7 @@ export async function answerMainProcessCalls(
       const call = handlers.get(name);
       if (!call) throw new Error(`No ${name} handler in the main process.`);
       const left = [...queued];
-      handlers.set(name, async (...parameters) => {
-        const answer = left.shift();
-        if (!answer) return call(...parameters);
-        if ('error' in answer) throw new Error(answer.error);
-        return answer.value;
-      });
+      handlers.set(name, async (...parameters) => left.shift() ?? call(...parameters));
     },
     { name: method, queued: answers },
   );

@@ -4,6 +4,7 @@ import {
   type DevaimApi,
   EVENT_NAMES,
   INVOKE_METHODS,
+  type InvokeAnswer,
   SEND_METHODS,
   buildEventSubscriberName,
 } from '#shared/contract';
@@ -22,7 +23,7 @@ const api: Record<string, unknown> = {
 };
 
 for (const method of INVOKE_METHODS) {
-  api[method] = (...args: unknown[]) => ipcRenderer.invoke(method, args);
+  api[method] = (...args: unknown[]) => invoke(method, args);
 }
 for (const method of SEND_METHODS) {
   api[method] = (...args: unknown[]) => ipcRenderer.send(method, args);
@@ -36,3 +37,9 @@ for (const event of EVENT_NAMES) {
 }
 
 contextBridge.exposeInMainWorld('devaim', api);
+
+async function invoke(method: string, args: unknown[]): Promise<unknown> {
+  const answer = (await ipcRenderer.invoke(method, args)) as InvokeAnswer;
+  if ('error' in answer) throw new Error(answer.error);
+  return answer.value;
+}

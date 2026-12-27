@@ -206,6 +206,10 @@ export type EventApi = {
 
 export type DevaimApi = InvokeApi & SendApi & EventApi & { appLanguage: Language; platform: string };
 
+// What the main process answers to a call. A failure is an answer too: Electron prints each handler that rejects, with all
+// that its error holds, such as the key in an MCP server.
+export type InvokeAnswer = { value: unknown } | { error: string };
+
 export type InvokeHandlers = {
   [Method in keyof InvokeApi]: (
     ...args: Parameters<InvokeApi[Method]>
