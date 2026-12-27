@@ -4,6 +4,7 @@ import type { BranchPullRequest, Project, ProjectActivity } from '#shared/contra
 export interface BranchFacts {
   // Its open pull request, or else the last one. Null without one.
   readonly pullRequest: BranchPullRequest | null;
+  readonly worktreePath: string | null;
   // Its own commits, without those of the branches that it is stacked on.
   readonly commitCount: number;
 }
@@ -34,12 +35,19 @@ export type LiveStatus =
   | { readonly kind: 'waiting-for-user'; readonly since: string | null; readonly reviewId: string | null }
   | { readonly kind: 'working'; readonly since: string | null; readonly task: 'review' | 'investigation' | null }
   | { readonly kind: 'agent-failed' | 'agent-finished'; readonly endedAt: string }
-  | { readonly kind: 'checks-failed' | 'changes-requested' | 'in-review' | 'merged'; readonly pullRequest: BranchPullRequest }
+  // worktreePath is the one of the branch.
+  | {
+      readonly kind: 'checks-failed' | 'changes-requested';
+      readonly pullRequest: BranchPullRequest;
+      readonly worktreePath: string | null;
+    }
+  | { readonly kind: 'in-review'; readonly pullRequest: BranchPullRequest }
   | { readonly kind: 'fix-to-pick'; readonly confidence: number | null }
   | { readonly kind: 'open-questions'; readonly count: number }
-  | { readonly kind: 'pages-copied'; readonly haveLocalChanges: boolean }
-  // Since the last turn of the agent ended. Null when devaim knows of none.
-  | { readonly kind: 'idle'; readonly since: string | null };
+  // idleSince is when the last turn of the agent ended. Null when devaim knows of none.
+  | { readonly kind: 'merged'; readonly pullRequest: BranchPullRequest; readonly idleSince: string | null }
+  | { readonly kind: 'pages-copied'; readonly haveLocalChanges: boolean; readonly idleSince: string | null }
+  | { readonly kind: 'idle'; readonly idleSince: string | null };
 
 // The projects that need the attention of the user, those whose agent works, and the others.
 export type StatusGroup = 'attention' | 'working' | 'ready';
@@ -88,10 +96,10 @@ function findRunningStatus({ project, activity, investigation }: ProjectFacts): 
 }
 
 // A branch that has commits and no pull request still has work to do.
-function findMergedStatus({ branches }: ProjectFacts): LiveStatus | null {
+function findMergedStatus({ activity, branches }: ProjectFacts): LiveStatus | null {
   const isOver = branches.every(({ pullRequest, commitCount }) => (pullRequest ? pullRequest.state === 'merged' : commitCount === 0));
-  const [pullRequest] = listPullRequests(branches, 'merged');
-  return isOver && pullRequest ? { kind: 'merged', pullRequest } : null;
+  const [merged] = listPullRequests(branches, 'merged');
+  return isOver && merged ? { kind: 'merged', pullRequest: merged.pullRequest, idleSince: findIdleSince(activity) } : null;
 }
 
 // What waits for the user once no agent works, the most urgent first.
@@ -101,10 +109,10 @@ function findPendingStatus(facts: ProjectFacts): LiveStatus | null {
   const newTurn = activity?.kind === 'idle' && !isLastTurnSeen ? activity.lastTurn : null;
   if (newTurn?.outcome === 'failed') return { kind: 'agent-failed', endedAt: newTurn.endedAt };
   const open = listPullRequests(branches, 'open');
-  const failed = open.find(({ checks }) => checks === 'failed');
-  if (failed) return { kind: 'checks-failed', pullRequest: failed };
-  const refused = open.find(({ reviewDecision }) => reviewDecision === 'CHANGES_REQUESTED');
-  if (refused) return { kind: 'changes-requested', pullRequest: refused };
+  const failed = open.find(({ pullRequest }) => pullRequest.checks === 'failed');
+  if (failed) return { kind: 'checks-failed', ...failed };
+  const refused = open.find(({ pullRequest }) => pullRequest.reviewDecision === 'CHANGES_REQUESTED');
+  if (refused) return { kind: 'changes-requested', ...refused };
   // The user can also choose a fix in a message to the agent. The pull request then tells it.
   const isFixToPick = project.type === 'bug' && project.chosenFixId === null && !hasHadPullRequest && investigation?.isDone;
   if (isFixToPick) return { kind: 'fix-to-pick', confidence: investigation.confidence };
@@ -113,12 +121,19 @@ function findPendingStatus(facts: ProjectFacts): LiveStatus | null {
 }
 
 function findReadyStatus({ activity, branches, pages }: ProjectFacts): LiveStatus {
-  const [pullRequest] = listPullRequests(branches, 'open');
-  if (pullRequest) return { kind: 'in-review', pullRequest };
-  if (pages) return { kind: 'pages-copied', haveLocalChanges: pages.haveLocalChanges };
-  return { kind: 'idle', since: activity?.kind === 'idle' ? (activity.lastTurn?.endedAt ?? null) : null };
+  const [open] = listPullRequests(branches, 'open');
+  if (open) return { kind: 'in-review', pullRequest: open.pullRequest };
+  const idleSince = findIdleSince(activity);
+  return pages ? { kind: 'pages-copied', haveLocalChanges: pages.haveLocalChanges, idleSince } : { kind: 'idle', idleSince };
 }
 
-function listPullRequests(branches: readonly BranchFacts[], state: BranchPullRequest['state']): BranchPullRequest[] {
-  return branches.flatMap(({ pullRequest }) => (pullRequest?.state === state ? [pullRequest] : []));
+function findIdleSince(activity: ProjectActivity | null): string | null {
+  return activity?.kind === 'idle' ? (activity.lastTurn?.endedAt ?? null) : null;
+}
+
+function listPullRequests(
+  branches: readonly BranchFacts[],
+  state: BranchPullRequest['state'],
+): Array<{ pullRequest: BranchPullRequest; worktreePath: string | null }> {
+  return branches.flatMap(({ pullRequest, worktreePath }) => (pullRequest?.state === state ? [{ pullRequest, worktreePath }] : []));
 }

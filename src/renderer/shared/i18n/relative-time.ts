@@ -25,6 +25,15 @@ export function formatRelativeTime(isoDate: string, language: Language, now = Da
   return seconds >= CLOCK_SKEW_SECONDS ? text('shared.format.lessThanMinute') : text('shared.format.justNow');
 }
 
+// How long something has gone on since a date, in the language, in whole minutes, hours or days: "2 min", "1 hr". Null under a
+// minute, which says nothing yet.
+export function formatDuration(isoDate: string, language: Language, now = Date.now()): Text | null {
+  const seconds = (now - new Date(isoDate).getTime()) / 1000;
+  const [unit, unitSeconds] = RELATIVE_TIME_UNITS.find(([, size]) => seconds >= size) ?? [];
+  if (!unit || !unitSeconds) return null;
+  return rawText(new Intl.NumberFormat(language, { style: 'unit', unit, unitDisplay: 'short' }).format(Math.floor(seconds / unitSeconds)));
+}
+
 function findRelativeTimeFormat(language: Language, style: RelativeTimeStyle): Intl.RelativeTimeFormat {
   const key = `${language} ${style}`;
   const known = relativeTimeFormats.get(key);

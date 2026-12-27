@@ -6,7 +6,7 @@ export function generateProjectFacts(overrides: Partial<ProjectFacts> = {}): Pro
     project: { type: 'feature', status: 'ready', chosenFixId: null },
     activity: { kind: 'idle', lastTurn: null },
     isLastTurnSeen: false,
-    branches: [{ pullRequest: null, commitCount: 0 }],
+    branches: [{ pullRequest: null, worktreePath: '/worktrees/own', commitCount: 0 }],
     hasHadPullRequest: false,
     investigation: null,
     openQuestionCount: 0,

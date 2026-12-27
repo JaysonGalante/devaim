@@ -13,8 +13,9 @@ const CLOSED = generateBranchPullRequest({ state: 'closed' });
 
 const project = (fields: Partial<ProjectFacts['project']>) => ({ project: { ...generateProjectFacts().project, ...fields } });
 const turn = (outcome: EndedTurn['outcome']) => ({ activity: { kind: 'idle', lastTurn: { endedAt: SINCE, outcome } } }) as const;
+const buildWorktree = (index: number) => `/worktrees/${String(index)}`;
 const pullRequests = (...listed: Array<BranchPullRequest | null>) => ({
-  branches: listed.map((pullRequest) => ({ pullRequest, commitCount: 1 })),
+  branches: listed.map((pullRequest, index) => ({ pullRequest, worktreePath: buildWorktree(index), commitCount: 1 })),
   hasHadPullRequest: listed.some((pullRequest) => pullRequest !== null),
 });
 const WAITING = { activity: { kind: 'waiting-for-user', since: SINCE, reviewId: null } } as const;
@@ -38,19 +39,21 @@ describe('findLiveStatus', () => {
     },
     { facts: WORKING, status: { kind: 'working', since: SINCE, task: null } },
     { facts: turn('failed'), status: { kind: 'agent-failed', endedAt: SINCE } },
-    { facts: pullRequests(CHECKS_FAILED), status: { kind: 'checks-failed', pullRequest: CHECKS_FAILED } },
-    { facts: pullRequests(REFUSED), status: { kind: 'changes-requested', pullRequest: REFUSED } },
+    { facts: pullRequests(CHECKS_FAILED), status: { kind: 'checks-failed', pullRequest: CHECKS_FAILED, worktreePath: buildWorktree(0) } },
+    { facts: pullRequests(REFUSED), status: { kind: 'changes-requested', pullRequest: REFUSED, worktreePath: buildWorktree(0) } },
     { facts: { ...project({ type: 'bug' }), ...DONE }, status: { kind: 'fix-to-pick', confidence: 92 } },
     { facts: { ...project({ type: 'dri' }), ...QUESTIONS }, status: { kind: 'open-questions', count: 2 } },
     { facts: turn('succeeded'), status: { kind: 'agent-finished', endedAt: SINCE } },
     { facts: pullRequests(APPROVED), status: { kind: 'in-review', pullRequest: APPROVED } },
-    { facts: { pages: { haveLocalChanges: true } }, status: { kind: 'pages-copied', haveLocalChanges: true } },
-    { facts: turn('stopped'), status: { kind: 'idle', since: SINCE } },
-    { facts: { ...turn('succeeded'), isLastTurnSeen: true }, status: { kind: 'idle', since: SINCE } },
-    { facts: { ...turn('failed'), isLastTurnSeen: true }, status: { kind: 'idle', since: SINCE } },
-    { facts: { activity: null }, status: { kind: 'idle', since: null } },
-    { facts: pullRequests(CLOSED), status: { kind: 'idle', since: null } },
-    { facts: pullRequests(MERGED), status: { kind: 'merged', pullRequest: MERGED } },
+    { facts: { pages: { haveLocalChanges: true } }, status: { kind: 'pages-copied', haveLocalChanges: true, idleSince: null } },
+    { facts: turn('stopped'), status: { kind: 'idle', idleSince: SINCE } },
+    { facts: { ...turn('succeeded'), isLastTurnSeen: true }, status: { kind: 'idle', idleSince: SINCE } },
+    { facts: { ...turn('failed'), isLastTurnSeen: true }, status: { kind: 'idle', idleSince: SINCE } },
+    { facts: { ...PAGES, ...turn('stopped') }, status: { kind: 'pages-copied', haveLocalChanges: false, idleSince: SINCE } },
+    { facts: { ...pullRequests(MERGED), ...turn('succeeded') }, status: { kind: 'merged', pullRequest: MERGED, idleSince: SINCE } },
+    { facts: { activity: null }, status: { kind: 'idle', idleSince: null } },
+    { facts: pullRequests(CLOSED), status: { kind: 'idle', idleSince: null } },
+    { facts: pullRequests(MERGED), status: { kind: 'merged', pullRequest: MERGED, idleSince: null } },
   ])('gives $status.kind, with what tells it', ({ facts, status }) => {
     expect(statusOf(facts)).toEqual(status);
   });
@@ -108,14 +111,14 @@ describe('findLiveStatus', () => {
 });
 
 describe('findLiveStatus, of a project with several branches', () => {
-  it('gives the most urgent pull request, whatever its branch', () => {
+  it('gives the most urgent pull request, with the worktree of its branch', () => {
     expect([
       statusOf(pullRequests(APPROVED, REFUSED, CHECKS_FAILED)),
       statusOf(pullRequests(APPROVED, REFUSED)),
       statusOf(pullRequests(APPROVED, generateBranchPullRequest())),
     ]).toEqual([
-      { kind: 'checks-failed', pullRequest: CHECKS_FAILED },
-      { kind: 'changes-requested', pullRequest: REFUSED },
+      { kind: 'checks-failed', pullRequest: CHECKS_FAILED, worktreePath: buildWorktree(2) },
+      { kind: 'changes-requested', pullRequest: REFUSED, worktreePath: buildWorktree(1) },
       { kind: 'in-review', pullRequest: APPROVED },
     ]);
   });
@@ -127,7 +130,7 @@ describe('findLiveStatus, of a project with several branches', () => {
     { what: 'another one is in review', branches: [MERGED, APPROVED], commitCount: 1, kind: 'in-review' },
     { what: 'another one was closed', branches: [MERGED, CLOSED], commitCount: 1, kind: 'idle' },
   ])('is $kind when $what', ({ branches, commitCount, kind }) => {
-    expect(kindOf({ branches: branches.map((pullRequest) => ({ pullRequest, commitCount })) })).toBe(kind);
+    expect(kindOf({ branches: branches.map((pullRequest) => ({ pullRequest, worktreePath: null, commitCount })) })).toBe(kind);
   });
 });
 
@@ -136,17 +139,17 @@ describe('the groups', () => {
     'setup-failed': { kind: 'setup-failed' },
     'waiting-for-user': { kind: 'waiting-for-user', since: null, reviewId: null },
     'agent-failed': { kind: 'agent-failed', endedAt: SINCE },
-    'checks-failed': { kind: 'checks-failed', pullRequest: CHECKS_FAILED },
-    'changes-requested': { kind: 'changes-requested', pullRequest: REFUSED },
+    'checks-failed': { kind: 'checks-failed', pullRequest: CHECKS_FAILED, worktreePath: null },
+    'changes-requested': { kind: 'changes-requested', pullRequest: REFUSED, worktreePath: null },
     'fix-to-pick': { kind: 'fix-to-pick', confidence: null },
     'open-questions': { kind: 'open-questions', count: 1 },
     'agent-finished': { kind: 'agent-finished', endedAt: SINCE },
     working: { kind: 'working', since: null, task: null },
     'setting-up': { kind: 'setting-up' },
     'in-review': { kind: 'in-review', pullRequest: APPROVED },
-    'pages-copied': { kind: 'pages-copied', haveLocalChanges: false },
-    idle: { kind: 'idle', since: null },
-    merged: { kind: 'merged', pullRequest: MERGED },
+    'pages-copied': { kind: 'pages-copied', haveLocalChanges: false, idleSince: null },
+    idle: { kind: 'idle', idleSince: null },
+    merged: { kind: 'merged', pullRequest: MERGED, idleSince: null },
   };
   const kindsOf = (group: string) => Object.values(statuses).flatMap((status) => (findGroup(status) === group ? [status.kind] : []));
 

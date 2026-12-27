@@ -80,7 +80,7 @@ export function describeMainState(pullRequest: BranchPullRequest): StateLabel | 
 
 export const DRAFT: StateLabel = { label: text('feature.gitTree.draft'), tone: 'neutral' };
 
-function describeChecks(checks: CheckState | null): StateLabel | null {
+export function describeChecks(checks: CheckState | null): StateLabel | null {
   switch (checks) {
     case 'failed':
       return { label: text('projects.changes.checksFailed'), tone: 'danger' };
