@@ -2,8 +2,8 @@ import { userEvent } from '@testing-library/user-event';
 import { screen } from '@testing-library/vue';
 import { describe, expect, it, vi } from 'vitest';
 import { text } from '#shared/i18n/text.ts';
+import { findShownIcon } from '#test-support/icons.ts';
 import { listAxeViolations, renderComponent } from '#test-support/render-component.ts';
-import { ICONS } from '../icons.ts';
 import BaseDisclosurePill from './BaseDisclosurePill.vue';
 
 const PROPS = { label: 'dev-101', ariaLabel: { raw: 'Branch: dev-101' }, icon: 'branch', panelId: 'panel', isOpen: false } as const;
@@ -35,12 +35,12 @@ describe('BaseDisclosurePill', () => {
   it('is described by its problem, in the window language, even while its panel is closed', async () => {
     const problem = text('errors.projects.baseBranch', { branch: 'dev' });
     const view = renderComponent(BaseDisclosurePill, { props: PROPS }, { language: 'fr' });
-    const readIcon = () => view.container.querySelector('path')?.getAttribute('d');
+    const readIcon = () => findShownIcon(view.container);
     const before = { problem: screen.queryByRole('button', { description: /./ }), icon: readIcon() };
 
     await view.rerender({ problem });
 
-    expect({ before, icon: readIcon() }).toEqual({ before: { problem: null, icon: ICONS.branch[0].line }, icon: ICONS.warning[0].line });
+    expect({ before, icon: readIcon() }).toEqual({ before: { problem: null, icon: 'branch' }, icon: 'warning' });
     expect(screen.getByRole('button', { name: 'Branch: dev-101', description: 'Choisissez une autre branche que dev.' })).toBeDefined();
   });
 

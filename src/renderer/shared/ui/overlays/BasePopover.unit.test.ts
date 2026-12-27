@@ -32,7 +32,7 @@ describe('BasePopover', () => {
   ])('shows a count of $count on its button as $shown, for the eyes only', ({ count, shown }) => {
     const { button } = renderPopover({ count });
 
-    const counter = [...button().querySelectorAll('[aria-hidden="true"]')].find((element) => !element.classList.contains('icon'));
+    const counter = [...button().querySelectorAll('[aria-hidden="true"]')].find((element) => !element.closest('.icon'));
 
     expect(counter?.textContent ?? null).toBe(shown);
   });

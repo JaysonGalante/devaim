@@ -246,10 +246,10 @@ describe('Git tree, kept in place', () => {
     assert.deepEqual(
       { atRest, whileRead, withReducedMotion, onceRead: await readRefreshIcons(devaim) },
       {
-        atRest: { turns: [], icons: 1, dots: 0 },
-        whileRead: { turns: [Infinity], icons: 1, dots: 0 },
-        withReducedMotion: { turns: [], icons: 1, dots: 3 },
-        onceRead: { turns: [], icons: 1, dots: 0 },
+        atRest: { turns: [], shown: ['arrow'] },
+        whileRead: { turns: [Infinity], shown: ['arrow'] },
+        withReducedMotion: { turns: [], shown: ['dots'] },
+        onceRead: { turns: [], shown: ['arrow'] },
       },
     );
   });
@@ -389,12 +389,11 @@ function findRefresh(devaim: DevaimSession): Locator {
   return findPanel(devaim).getByRole('button', { name: 'Refresh' });
 }
 
-// How often each icon of Refresh turns, the icons it shows, and their dots.
-function readRefreshIcons(devaim: DevaimSession): Promise<{ turns: unknown[]; icons: number; dots: number }> {
+// How often each icon of Refresh turns, and which one it shows: the arrow comes first in the page, then the dots.
+function readRefreshIcons(devaim: DevaimSession): Promise<{ turns: unknown[]; shown: string[] }> {
   return findRefresh(devaim).evaluate((button) => ({
     turns: button.getAnimations({ subtree: true }).map((animation) => animation.effect?.getTiming().iterations),
-    icons: [...button.querySelectorAll('svg')].filter((icon) => icon.checkVisibility()).length,
-    dots: [...button.querySelectorAll('circle')].filter((dot) => dot.checkVisibility()).length,
+    shown: [...button.querySelectorAll('svg')].flatMap((icon, index) => (icon.checkVisibility() ? [index === 0 ? 'arrow' : 'dots'] : [])),
   }));
 }
 
