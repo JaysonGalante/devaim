@@ -13,7 +13,7 @@ export async function applyAgentSettings(dependencies: ConversationDependencies,
   const opened = await dependencies.openConversations.find(project.id);
   if (!opened) return;
   if (project.isAutoMode && !before.isAutoMode) {
-    const permissions = opened.read().requests.filter(({ kind }) => kind === 'permission');
+    const permissions = opened.read().conversation.requests.filter(({ kind }) => kind === 'permission');
     await Promise.all(permissions.map(({ id }) => opened.agent.answerPermission(id, { kind: 'once' })));
   }
   if (isRestartNeeded(before, project)) opened.restartOnceIdle();

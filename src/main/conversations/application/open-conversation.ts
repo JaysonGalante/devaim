@@ -2,29 +2,24 @@ import type { AgentConfigDependencies } from '#main/agents/application/agent-con
 import { type AgentSession, assertModelCanBeUsed, prepareAgentSession } from '#main/agents/application/agent-launch.ts';
 import type { ProjectRepository } from '#main/projects/application/ports.ts';
 import { AGENT_FIRST_PROMPT } from '#main/projects/domain/project-brief.ts';
-import type { Conversation, ConversationChange, DevaimEvents, Project } from '#shared/contract';
+import type { Conversation, DevaimEvents, EndedTurn, OpenedConversation, Project } from '#shared/contract';
 import { EMPTY_CONVERSATION, applyConversationChange } from '#shared/conversation-changes.ts';
+import { type Text, text } from '#shared/i18n/text.ts';
+import { RESTING_ACTIVITY, describeEndedTurn, followActivity } from '../domain/conversation-activity.ts';
 import { createAutoMode } from './auto-mode.ts';
 import type { OpenConversation, OpenConversations } from './open-conversations.ts';
-import type { AgentHarness } from './ports.ts';
+import type { AgentHarness, ConversationListener } from './ports.ts';
 
 export interface ConversationDependencies extends AgentConfigDependencies {
   projects: ProjectRepository;
   harness: AgentHarness;
   openConversations: OpenConversations;
-  // Hears what happens in the conversations.
   conversationListener: ConversationListener;
   notify(event: 'projectUpdated', project: DevaimEvents['projectUpdated']): void;
 }
 
-export interface ConversationListener {
-  onChange(projectId: string, change: ConversationChange): void;
-  // The agent ended by itself. The next opening starts it again.
-  onEnd(projectId: string): void;
-}
-
 // Gives the conversation of a project with its agent, which starts unless it runs already.
-export async function openConversation(dependencies: ConversationDependencies, projectId: string): Promise<Conversation> {
+export async function openConversation(dependencies: ConversationDependencies, projectId: string): Promise<OpenedConversation> {
   const { read } = await dependencies.openConversations.open(projectId, () => startConversation(dependencies, projectId));
   return read();
 }
@@ -64,19 +59,20 @@ async function startAgent(
 ): Promise<OpenConversation> {
   const { projects, harness, openConversations, conversationListener } = dependencies;
   assertProjectStayed(projects.fetch(project.id), project);
-  let conversation = EMPTY_CONVERSATION;
+  let opened: OpenedConversation = { conversation: EMPTY_CONVERSATION, changeNumber: openConversations.numberChange() };
   let isRestartDue = false;
   const restartIfDue = () => {
-    if (!isRestartDue || conversation.isWorking) return;
+    if (!isRestartDue || opened.conversation.isWorking) return;
     isRestartDue = false;
-    void restartAgent(dependencies, project.id);
+    openConversations.restart(project.id, () => startConversation(dependencies, project.id));
   };
   const autoMode = createAutoMode({
     isOn: () => projects.fetch(project.id).isAutoMode,
     allow: (requestId) => agent.answerPermission(requestId, { kind: 'once' }),
     show(change) {
-      conversation = applyConversationChange(conversation, change);
-      conversationListener.onChange(project.id, change);
+      opened = { conversation: applyConversationChange(opened.conversation, change), changeNumber: openConversations.numberChange() };
+      conversationListener.onChange(project.id, { change, changeNumber: opened.changeNumber });
+      followConversation(dependencies, project.id, opened.conversation);
       restartIfDue();
     },
   });
@@ -84,16 +80,21 @@ async function startAgent(
     { directory: project.worktreePath, sessionId, configContent },
     {
       onChange: autoMode.follow,
+      onMove: (directory) => conversationListener.onMove(project.id, directory),
       onEnd() {
+        if (opened.conversation.isWorking) {
+          const turn: EndedTurn = { endedAt: new Date().toISOString(), outcome: 'failed' };
+          endTurn(dependencies, project.id, turn, text('notifications.agentError.ended'));
+        }
         openConversations.forget(project.id);
-        conversationListener.onEnd(project.id);
       },
     },
   );
-  conversation = agent.conversation;
+  opened = { ...opened, conversation: agent.conversation };
+  openConversations.keepActivity(project.id, RESTING_ACTIVITY);
   return {
     agent,
-    read: () => conversation,
+    read: () => opened,
     restartOnceIdle() {
       isRestartDue = true;
       restartIfDue();
@@ -101,14 +102,32 @@ async function startAgent(
   };
 }
 
-async function restartAgent(dependencies: ConversationDependencies, projectId: string): Promise<void> {
+// Tells when the agent begins to do something else.
+function followConversation(dependencies: ConversationDependencies, projectId: string, conversation: Conversation): void {
   const { openConversations, conversationListener } = dependencies;
-  try {
-    await openConversations.reopen(projectId, () => startConversation(dependencies, projectId));
-  } catch (error) {
-    console.warn(`Could not start the agent of ${projectId} again: ${(error as Error).message}`);
-    conversationListener.onEnd(projectId);
+  const activity = openConversations.readActivity(projectId);
+  // devaim has just closed the conversation.
+  if (!activity) return;
+  const now = new Date().toISOString();
+  const next = followActivity(activity, conversation, now);
+  if (next === activity) return;
+  openConversations.keepActivity(projectId, next);
+  if (activity.workingSince !== null && next.workingSince === null) {
+    const last = conversation.entries.at(-1);
+    endTurn(dependencies, projectId, describeEndedTurn(last, now), last?.kind === 'failed-run' ? last.reason : '');
   }
+  conversationListener.onActivityChange(projectId);
+}
+
+// The project keeps its last turn, which the user may not have seen when devaim quits.
+function endTurn(
+  { projects, conversationListener }: ConversationDependencies,
+  projectId: string,
+  lastTurn: EndedTurn,
+  reason: Text | string,
+): void {
+  projects.update(projectId, { lastTurn });
+  conversationListener.onTurnEnd(projectId, lastTurn, reason);
 }
 
 // The user can move the project while devaim prepares its agent, which would then run in the old folder.

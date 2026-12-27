@@ -60,7 +60,7 @@ describe('applyAgentSettings', () => {
       await change(changes);
       // It waits for the new agent.
       await sendMessage(dependencies, project.id, 'Say hello.');
-      const conversation = await openConversation(dependencies, project.id);
+      const { conversation } = await openConversation(dependencies, project.id);
 
       const { policies = [] } = JSON.parse(launches[1]?.configContent ?? '{}') as { policies?: { effect: string; resource: string }[] };
       assert.deepEqual(

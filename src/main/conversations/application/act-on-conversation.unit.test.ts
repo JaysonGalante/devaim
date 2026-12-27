@@ -65,6 +65,8 @@ function setUp() {
     answerQuestions: keep('answerQuestions'),
   });
   const find: OpenConversations['find'] = (projectId) =>
-    projectId === PROJECT_ID ? Promise.resolve({ agent, read: () => agent.conversation, restartOnceIdle: () => {} }) : undefined;
+    projectId === PROJECT_ID
+      ? Promise.resolve({ agent, read: () => ({ conversation: agent.conversation, changeNumber: 1 }), restartOnceIdle: () => {} })
+      : undefined;
   return { dependencies: { openConversations: { find } }, calls };
 }

@@ -5,8 +5,9 @@ import { createOpenConversations } from '#main/conversations/application/open-co
 import type { AgentHandlers, AgentLaunch } from '#main/conversations/application/ports.ts';
 import { createOpencodeDatabaseGate } from '#main/integrations/opencode-database-gate.ts';
 import { createOpencodeHarness } from '#main/integrations/opencode-harness.ts';
-import type { Conversation, ConversationChange, ModelInfo, Project } from '#shared/contract';
+import type { Conversation, EndedTurn, ModelInfo, NumberedChange, Project } from '#shared/contract';
 import { EMPTY_CONVERSATION, applyConversationChange } from '#shared/conversation-changes.ts';
+import type { Text } from '#shared/i18n/text.ts';
 import { FAKE_OPENCODE } from './fake-binaries.ts';
 import { createTestCollection, createTestModelCatalogStore, createTestSettings, createTestSystem } from './fakes.ts';
 import { generateModelInfo } from './generators/model-list.ts';
@@ -71,7 +72,7 @@ export function setUpConversations(overrides: Partial<Project> = {}, models: Mod
         };
       },
     },
-    openConversations: createOpenConversations(),
+    openConversations: createOpenConversations(listener),
     conversationListener: listener,
     notify: (_event: string, { agentSessionId }: Project) => void updates.push(agentSessionId),
   } as unknown as ConversationDependencies;
@@ -103,17 +104,26 @@ export function setUpConversations(overrides: Partial<Project> = {}, models: Mod
 // Follows the conversation of a new project from its changes alone.
 function createListener() {
   const ended: string[] = [];
+  const changeNumbers: number[] = [];
+  const turns: { outcome: EndedTurn['outcome']; reason: Text | string }[] = [];
+  const directories: string[] = [];
   let conversation = EMPTY_CONVERSATION;
-  let changeCount = 0;
+  let activityCount = 0;
   return {
     ended,
     conversation: () => conversation,
-    countChanges: () => changeCount,
+    changeNumbers,
+    turns,
+    directories,
+    countActivityChanges: () => activityCount,
     waitForAnswer: () => waitUntil('the agent answers', () => conversation.entries.length === 2 && !conversation.isWorking),
-    onChange(_projectId: string, change: ConversationChange) {
+    onChange(_projectId: string, { change, changeNumber }: NumberedChange) {
       conversation = applyConversationChange(conversation, change);
-      changeCount += 1;
+      changeNumbers.push(changeNumber);
     },
+    onActivityChange: () => void (activityCount += 1),
+    onTurnEnd: (_projectId: string, { outcome }: EndedTurn, reason: Text | string) => void turns.push({ outcome, reason }),
+    onMove: (_projectId: string, directory: string) => void directories.push(directory),
     onEnd: (projectId: string) => void ended.push(projectId),
   };
 }

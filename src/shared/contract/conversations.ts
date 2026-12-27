@@ -11,6 +11,18 @@ export interface Conversation {
   isWorking: boolean;
 }
 
+// What the window gets when it opens a conversation. A change with this number or a lower one is in it already.
+export interface OpenedConversation {
+  conversation: Conversation;
+  changeNumber: number;
+}
+
+// The numbers of the changes only go up, from one start of an agent to the next too.
+export interface NumberedChange {
+  changeNumber: number;
+  change: ConversationChange;
+}
+
 export type ConversationEntry = UserMessage | AgentStep | StoppedRun | FailedRun | ConversationSummary;
 
 export interface UserMessage {

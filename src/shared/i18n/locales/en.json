@@ -333,6 +333,7 @@
   "notifications.agentDone.body": "\"{title}\" waits for you.",
   "notifications.agentDone.title": "Agent finished",
   "notifications.agentError.body": "{title}: {message}",
+  "notifications.agentError.ended": "OpenCode stopped by itself. Open the project to go on.",
   "notifications.agentError.title": "Agent stopped on an error",
   "notifications.center.clear": "Clear",
   "notifications.center.empty": "No notification yet.",

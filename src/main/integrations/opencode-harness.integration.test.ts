@@ -32,6 +32,8 @@ const SUB_AGENT_PERMISSION_PROMPT = 'Ask a sub-agent to run a command.';
 const SUB_AGENT_COMMAND_TASK = 'Run the command.';
 const LONG_PROMPT = 'Take your time.';
 const LEAVE_PROMPT = 'Leave a program running.';
+const MOVE_PROMPT = 'Go to the other worktree.';
+const OTHER_WORKTREE = 'other-worktree';
 const PID_FILE = 'left.pid';
 // More than devaim takes to hear of a crash, and to end what it left.
 const LATE_END_MS = 500;
@@ -50,6 +52,7 @@ const QUESTION = {
 const ASKING_CONFIG = { permissions: [{ action: 'shell', resource: 'printf *', effect: 'ask' }] };
 
 const TOOL_CALLS: ToolCall[] = [
+  { text: MOVE_PROMPT, tool: 'execute', input: { code: `return tools.opencode.session.move({ directory: '../${OTHER_WORKTREE}' });` } },
   { text: PERMISSION_PROMPT, ...ASKED_COMMAND },
   { text: `You are a subagent spawned by another session.\n${SUB_AGENT_COMMAND_TASK}`, ...ASKED_COMMAND },
   { text: QUESTION_PROMPT, tool: 'question', input: { questions: [QUESTION] } },
@@ -290,6 +293,21 @@ describe('the agent of a project', () => {
     assert.deepEqual({ models, ends: running.countEnds() }, { models: ['stub/model', 'stub/other'], ends: 0 });
   });
 
+  it('tells the folder that the agent moves to, and goes on there', TEST_OPTIONS, async () => {
+    const { start, home } = await setUp(BUNDLED_PROGRAM.binaryPath);
+    const otherWorktree = path.join(home, OTHER_WORKTREE);
+    fs.mkdirSync(otherWorktree);
+    const running = await start();
+
+    await say(running, MOVE_PROMPT);
+    await say(running, 'Say hello.');
+
+    assert.deepEqual(
+      { directories: running.directories, last: summarize(running.conversation()).at(-1) },
+      { directories: [otherWorktree], last: 'build: Done.' },
+    );
+  });
+
   it('does nothing when the user stops an agent that rests', TEST_OPTIONS, async () => {
     const { start } = await setUp(FAKE_PROGRAM.binaryPath);
     const running = await start();
@@ -525,6 +543,7 @@ interface StartedAgent {
   conversation(): Conversation;
   // What devaim was told of its work, in order.
   workChanges: boolean[];
+  directories: string[];
   countEnds(): number;
 }
 
@@ -547,6 +566,7 @@ async function setUp(
   const start = async (launch: { sessionId?: string } = {}): Promise<StartedAgent> => {
     let conversation: Conversation | null = null;
     let endCount = 0;
+    const directories: string[] = [];
     const workChanges: boolean[] = [];
     const onChange = (change: ConversationChange) => {
       assert.ok(conversation, 'No change comes before the conversation.');
@@ -555,11 +575,11 @@ async function setUp(
     };
     const agent = await harness.start(
       { directory: worktree, sessionId, configContent, ...launch },
-      { onChange, onEnd: () => (endCount += 1) },
+      { onChange, onMove: (directory) => void directories.push(directory), onEnd: () => (endCount += 1) },
     );
     after(() => agent.close());
     conversation = agent.conversation;
-    return { agent, conversation: () => conversation ?? agent.conversation, workChanges, countEnds: () => endCount };
+    return { agent, conversation: () => conversation ?? agent.conversation, workChanges, directories, countEnds: () => endCount };
   };
   return { start, home, worktree, sessionId, model, variables };
 }

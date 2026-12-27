@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { UserFacingError } from '#shared/errors.ts';
+import { text } from '#shared/i18n/text.ts';
 import { OPUS, setUpConversations, summarizeEntries } from '#test-support/conversations.ts';
 import { generateProject } from '#test-support/generators/project.ts';
 import { itParam } from '#test-support/it-param.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
 import { waitUntil } from '#test-support/wait-until.ts';
+import { RESTING_ACTIVITY } from '../domain/conversation-activity.ts';
+import { sendMessage } from './act-on-conversation.ts';
 import { type ConversationDependencies, openConversation } from './open-conversation.ts';
 
 const BRIEF_PROMPT = 'Read .devaim/brief.md and follow it.';
@@ -44,16 +47,16 @@ describe('openConversation', () => {
     await openConversation(dependencies, project.id);
     await listener.waitForAnswer();
     await dependencies.openConversations.close([project.id]);
-    const changeCount = listener.countChanges();
+    const changeCount = listener.changeNumbers.length;
 
     const second = await openConversation(dependencies, project.id);
 
-    assert.deepEqual(summarizeEntries(second), [BRIEF_PROMPT, 'Done.']);
+    assert.deepEqual(summarizeEntries(second.conversation), [BRIEF_PROMPT, 'Done.']);
     assert.deepEqual(
       {
         launchCount: launches.length,
         isSameSession: launches[0]?.sessionId === launches[1]?.sessionId,
-        changeCount: listener.countChanges(),
+        changeCount: listener.changeNumbers.length,
       },
       { launchCount: 2, isSameSession: true, changeCount },
     );
@@ -66,7 +69,10 @@ describe('openConversation', () => {
 
     const later = await openConversation(dependencies, project.id);
 
-    assert.deepEqual({ later: summarizeEntries(later), launchCount: launches.length }, { later: [BRIEF_PROMPT, 'Done.'], launchCount: 1 });
+    assert.deepEqual(
+      { later: summarizeEntries(later.conversation), launchCount: launches.length },
+      { later: [BRIEF_PROMPT, 'Done.'], launchCount: 1 },
+    );
   });
 
   it('forgets the session of an agent that could not start, so that the next one gets the brief', TEST_OPTIONS, async () => {
@@ -156,11 +162,51 @@ describe('openConversation', () => {
     assert.deepEqual({ launches, updates }, { launches: [], updates: [] });
   });
 
-  it('tells that the agent ended by itself, and starts it again at the next opening', TEST_OPTIONS, async () => {
+  it('tells what the agent does, and keeps how its turn ended with the project', TEST_OPTIONS, async () => {
+    const { dependencies, project, listener } = setUpConversations();
+
+    await openConversation(dependencies, project.id);
+    const whileItWorks = dependencies.openConversations.readActivity(project.id);
+    await listener.waitForAnswer();
+
+    const { lastTurn } = dependencies.projects.fetch(project.id);
+    assert.ok(whileItWorks?.workingSince);
+    assert.deepEqual(
+      {
+        activity: dependencies.openConversations.readActivity(project.id),
+        activityChanges: listener.countActivityChanges(),
+        turns: listener.turns,
+        lastOutcome: lastTurn?.outcome,
+      },
+      { activity: RESTING_ACTIVITY, activityChanges: 2, turns: [{ outcome: 'succeeded', reason: '' }], lastOutcome: 'succeeded' },
+    );
+  });
+
+  it('numbers the changes from one agent to the next, after the number of the conversation that the window has', TEST_OPTIONS, async () => {
+    const { dependencies, project, listener } = setUpConversations();
+    await openConversation(dependencies, project.id);
+    await listener.waitForAnswer();
+    await dependencies.openConversations.close([project.id]);
+    const numbersBefore = [...listener.changeNumbers];
+
+    const { changeNumber } = await openConversation(dependencies, project.id);
+    await sendMessage(dependencies, project.id, 'Say hello.');
+    await waitUntil('the agent answers', () => listener.turns.length === 2);
+
+    const numbersAfter = listener.changeNumbers.slice(numbersBefore.length);
+    assert.deepEqual(
+      listener.changeNumbers,
+      listener.changeNumbers.toSorted((one, other) => one - other),
+    );
+    assert.ok(Math.max(...numbersBefore) < changeNumber && changeNumber < Math.min(...numbersAfter));
+  });
+
+  it('tells that the agent ended by itself in the middle of its turn, and starts it again at the next opening', TEST_OPTIONS, async () => {
     const { dependencies, project, launches, listener, variables } = setUpConversations();
     await openConversation(dependencies, project.id);
     await listener.waitForAnswer();
     await dependencies.openConversations.close([project.id]);
+    listener.ended.length = 0;
     const { agentSessionId } = dependencies.projects.fetch(project.id);
     variables.DEVAIM_FAKE_OPENCODE_CRASHING_ROUTE = `POST /api/session/${agentSessionId}/prompt`;
     const { agent } = await openAgent(dependencies, project.id);
@@ -170,8 +216,18 @@ describe('openConversation', () => {
     const again = await openConversation(dependencies, project.id);
 
     assert.deepEqual(
-      { ended: listener.ended, launchCount: launches.length, again: summarizeEntries(again) },
-      { ended: [project.id], launchCount: 3, again: [BRIEF_PROMPT, 'Done.'] },
+      {
+        ended: listener.ended,
+        lastTurn: listener.turns.at(-1),
+        launchCount: launches.length,
+        again: summarizeEntries(again.conversation),
+      },
+      {
+        ended: [project.id],
+        lastTurn: { outcome: 'failed', reason: text('notifications.agentError.ended') },
+        launchCount: 3,
+        again: [BRIEF_PROMPT, 'Done.'],
+      },
     );
   });
 });

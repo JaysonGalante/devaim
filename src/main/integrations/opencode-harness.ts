@@ -24,6 +24,7 @@ import {
 } from './opencode-requests.ts';
 import { WORK_EVENT_TYPES, type WorkFollower, createWorkFollower } from './opencode-work.ts';
 
+const MOVE_EVENT_TYPES = ['session.moved'] as const;
 // The most that OpenCode gives in one answer.
 const PAGE_SIZE = 200;
 // A server that ends takes a few milliseconds. devaim kills one that hangs.
@@ -81,7 +82,7 @@ async function startAgentServer(options: Parameters<typeof startOpencodeServerSe
 async function runAgent(
   { api, end }: AgentServer,
   { sessionId, eventsTimeoutMs }: { sessionId: string; eventsTimeoutMs: number },
-  { onChange, onEnd }: AgentHandlers,
+  { onChange, onMove, onEnd }: AgentHandlers,
 ): Promise<RunningAgent> {
   const events = await openEvents(api, eventsTimeoutMs);
   const conversation = await readConversation(api, sessionId);
@@ -99,7 +100,8 @@ async function runAgent(
     // devaim can close the agent meanwhile.
     if (!isClosed) onEnd();
   };
-  void followEvents(events, createEventHandler(sessionId, { requests, work }, tell)).then(
+  const handle = createEventHandler(sessionId, { requests, work }, { onChange: tell, onMove });
+  void followEvents(events, handle).then(
     () => handleEnd('it sends no more events'),
     (error: unknown) => handleEnd((error as Error).message),
   );
@@ -138,7 +140,7 @@ async function runAgent(
 async function openEvents(api: OpencodeServerApi, timeoutMs: number): Promise<AsyncIterator<OpenCodeEvent>> {
   const subscription = new AbortController();
   const timer = globalThis.setTimeout(() => subscription.abort(), timeoutMs);
-  const types = [...CONVERSATION_EVENT_TYPES, ...REQUEST_EVENT_TYPES, ...WORK_EVENT_TYPES];
+  const types = [...CONVERSATION_EVENT_TYPES, ...REQUEST_EVENT_TYPES, ...WORK_EVENT_TYPES, ...MOVE_EVENT_TYPES];
   const events = api.event.subscribe({ types, signal: subscription.signal })[Symbol.asyncIterator]();
   try {
     const { done } = await events.next();
@@ -158,7 +160,7 @@ async function followEvents(events: AsyncIterator<OpenCodeEvent>, handle: (event
 function createEventHandler(
   sessionId: string,
   { requests, work }: { requests: RequestFollower; work: WorkFollower },
-  onChange: (change: ConversationChange) => void,
+  { onChange, onMove }: Pick<AgentHandlers, 'onChange' | 'onMove'>,
 ): (event: OpenCodeEvent) => void {
   return (event) => {
     if (isOneOf(CONVERSATION_EVENT_TYPES, event) && event.data.sessionID === sessionId) {
@@ -167,6 +169,7 @@ function createEventHandler(
     }
     if (isOneOf([...REQUEST_EVENT_TYPES, ...WORK_EVENT_TYPES], event)) requests.follow(event).forEach(onChange);
     if (isOneOf(WORK_EVENT_TYPES, event)) work.follow(event);
+    if (isOneOf(MOVE_EVENT_TYPES, event) && event.data.sessionID === sessionId) onMove(event.data.location.directory);
     // The user writes the other messages, and starts the agent.
     if (event.type === 'session.inbox.enqueued' && event.data.item.type === 'synthetic') work.expectStart(event.data.sessionID);
   };
