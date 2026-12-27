@@ -65,6 +65,7 @@
   "common.scheduledTasks": "Scheduled tasks",
   "common.settings": "Settings",
   "common.tryAgain": "Try again",
+  "diagnostics.startFailure.hint": "The log has the details: {folder}",
   "domain.connectors.az.description": "CI builds and their logs",
   "domain.connectors.curl.description": "Datadog API, image downloads and other web calls",
   "domain.connectors.fromClaudeCodeConfig": "Claude Code config",

@@ -65,6 +65,7 @@
   "common.scheduledTasks": "Tâches planifiées",
   "common.settings": "Paramètres",
   "common.tryAgain": "Réessayer",
+  "diagnostics.startFailure.hint": "Le journal contient les détails\u00a0: {folder}",
   "domain.connectors.az.description": "Builds de CI et leurs journaux",
   "domain.connectors.curl.description": "API Datadog, téléchargement d'images et autres appels web",
   "domain.connectors.fromClaudeCodeConfig": "Configuration Claude Code",

@@ -1,11 +1,13 @@
 import path from 'node:path';
 import { BrowserWindow, app, shell } from 'electron';
+import { type Language, resolveLanguage } from '#shared/i18n/languages.ts';
 import { migrateLegacyModelIds } from './agents/application/legacy-model-ids.ts';
 import { clearStaleVariants } from './agents/application/stale-variants.ts';
 import { createAppSettings, createDependencies, createDiagnostics } from './composition-root.ts';
 import { logConsole } from './diagnostics/application/log-console.ts';
 import { logFailedCall } from './diagnostics/application/log-failed-call.ts';
 import { END_LINE, type RunningSystem, describeStart } from './diagnostics/domain/describe-start.ts';
+import { showStartFailure } from './diagnostics/infrastructure/start-failure-box.ts';
 import { buildInvokeHandlers } from './interface/invoke-handlers.ts';
 import { registerIpc } from './interface/register-ipc.ts';
 import { migrateLegacyClaudeMemories } from './memories/application/migrate-claude-memories.ts';
@@ -33,9 +35,14 @@ for (const output of [process.stdout, process.stderr]) output.on('error', () => 
 logConsole(log, console);
 log.write('info', describeStart(describeSystem()));
 app.on('quit', () => log.write('info', END_LINE));
+process.on('unhandledRejection', (reason) => console.error('A promise failed, and nothing waited for it:', reason));
 if (process.env.DEVAIM_KEEP_PATH !== '1') loadLoginShellPath();
 
-Promise.all([app.whenReady(), waitForStartRelease()]).then(() => {
+Promise.all([app.whenReady(), waitForStartRelease()]).then(start).catch(stopAfterFailedStart);
+
+app.on('window-all-closed', () => app.quit());
+
+function start(): void {
   if (!app.isPackaged) app.dock?.setIcon(path.join(app.getAppPath(), 'build', 'icon.png'));
   const settings = createAppSettings(secrets);
   applyThemeSource(settings.fetchTheme());
@@ -87,9 +94,22 @@ Promise.all([app.whenReady(), waitForStartRelease()]).then(() => {
   });
   if (rendererEntry.kind === 'url') window.loadURL(rendererEntry.url);
   else window.loadFile(rendererEntry.filePath);
-});
+}
 
-app.on('window-all-closed', () => app.quit());
+function stopAfterFailedStart(error: unknown): void {
+  console.error('devaim could not start:', error);
+  showStartFailure(error, { language: fetchStartLanguage(), logFolder });
+  app.exit(1);
+}
+
+// The settings can be what keeps devaim from starting.
+function fetchStartLanguage(): Language {
+  try {
+    return createAppSettings(secrets).fetchAppLanguage();
+  } catch {
+    return resolveLanguage(app.getLocale());
+  }
+}
 
 function describeSystem(): RunningSystem {
   return {

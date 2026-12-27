@@ -242,7 +242,9 @@ devaim keeps its errors and its warnings in `logs/devaim.log`, in its user data 
 - **No secret.** Each entry goes through `src/main/diagnostics/domain/remove-secrets.ts`. It removes a secret that devaim read by its value, and the others by their shape. When you add a service with a key, add the shape of its key there. When a new key never goes through the encryption of the settings, give it to `secrets.remember()`.
 - **What can stay.** What a command says, with the names of folders, branches and repositories. A folder name holds some words of the issue title. The home folder becomes `~`.
 - **Its size.** 1 MB, and one older file, `devaim.old.log`.
-- **A crash.** Each line is written at once. A start without an end before it tells of a crash that no JavaScript sees, or of a kill.
+- **A promise that fails with nothing waiting.** It is only logged.
+- **An error during the start.** devaim says why, then stops, as nothing works yet.
+- **A crash that no JavaScript sees.** The log then has a start without an end before it. A kill looks the same.
 - **No crash dump.** devaim does not start the `crashReporter` of Electron: its files hold the memory of the process, so also the keys.
 
 ## Wordings in JSON locales, behind one i18n brick
