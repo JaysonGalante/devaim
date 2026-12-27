@@ -189,6 +189,32 @@ const SCENARIOS: Record<ApiCall, Scenario> = {
     },
     saw: { waiting: ['Wait for me.'], missing: 'SessionNotFoundError' },
   },
+  'session.form.reply': {
+    run: async (api) => {
+      const { sessionID, id: formID } = await askUser(api, 'Ask a question.', 'form.created');
+      const reply = { sessionID, formID, answer: { q0: 'Sent' } };
+      return { answered: await readFailure(api.session.form.reply(reply)), again: await readFailure(api.session.form.reply(reply)) };
+    },
+    saw: { answered: null, again: 'FormNotFoundError' },
+  },
+  'session.form.cancel': {
+    run: async (api) => {
+      const { sessionID, id: formID } = await askUser(api, 'Ask a question.', 'form.created');
+      return {
+        cancelled: await readFailure(api.session.form.cancel({ sessionID, formID })),
+        again: await readFailure(api.session.form.cancel({ sessionID, formID })),
+      };
+    },
+    saw: { cancelled: null, again: 'FormNotFoundError' },
+  },
+  'permission.reply': {
+    run: async (api) => {
+      const { sessionID, id: requestID } = await askUser(api, 'Ask for a permission.', 'permission.asked');
+      const reply = { sessionID, requestID, decision: 'reject', message: 'Use another command.' } as const;
+      return { answered: await readFailure(api.permission.reply(reply)), again: await readFailure(api.permission.reply(reply)) };
+    },
+    saw: { answered: null, again: 'PermissionNotFoundError' },
+  },
   'message.list': {
     run: async (api) => {
       const { id } = await api.session.create();
@@ -666,6 +692,26 @@ async function runPrompts(api: OpencodeServerApi, sessionID: string, texts: stri
   }
   stream.abort();
   return types;
+}
+
+// Has the agent ask the user, and gives what it asks with its session.
+async function askUser(
+  api: OpencodeServerApi,
+  text: string,
+  type: 'permission.asked' | 'form.created',
+): Promise<{ id: string; sessionID: string }> {
+  const { id: sessionID } = await api.session.create();
+  const stream = new AbortController();
+  try {
+    for await (const event of api.event.subscribe({ signal: stream.signal })) {
+      if (event.type === 'server.connected') await api.session.prompt({ sessionID, text });
+      if (event.type !== type) continue;
+      return { id: event.type === 'form.created' ? event.data.form.id : event.data.id, sessionID };
+    }
+  } finally {
+    stream.abort();
+  }
+  throw new Error('The agent asked nothing.');
 }
 
 // The tag of the error that OpenCode answered, such as 'SessionNotFoundError', or null when the call worked.

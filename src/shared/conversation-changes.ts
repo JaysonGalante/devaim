@@ -1,7 +1,7 @@
 import type { AgentStep, AgentStepPart, Conversation, ConversationChange } from './contract/index.ts';
 import { UnreachableCaseError } from './errors.ts';
 
-export const EMPTY_CONVERSATION: Conversation = { entries: [], waitingMessages: [], isWorking: false };
+export const EMPTY_CONVERSATION: Conversation = { entries: [], waitingMessages: [], requests: [], isWorking: false };
 
 // The conversation once something changed in it. The main process and the window both follow a conversation this way. What
 // does not change stays the same object, so the window draws only the rest. A change of what is not there changes nothing.
@@ -29,6 +29,10 @@ export function applyConversationChange(conversation: Conversation, change: Conv
       return readMessage(conversation, change.messageId);
     case 'message-taken-back':
       return { ...conversation, waitingMessages: conversation.waitingMessages.filter(({ id }) => id !== change.messageId) };
+    case 'request-asked':
+      return { ...conversation, requests: [...conversation.requests, change.request] };
+    case 'request-closed':
+      return { ...conversation, requests: conversation.requests.filter(({ id }) => id !== change.requestId) };
     case 'work-changed':
       return { ...conversation, isWorking: change.isWorking };
     default:

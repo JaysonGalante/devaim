@@ -88,5 +88,7 @@ function buildOpenConversation(end: Promise<void>): OpenConversation {
   // A failure is handled once devaim closes the agent.
   end.catch(() => {});
   const conversation = generateConversation();
-  return { agent: { conversation, send: async () => {}, close: () => end }, read: () => conversation };
+  const doNothing = async () => {};
+  const agent = { conversation, send: doNothing, answerPermission: doNothing, answerQuestions: doNothing, close: () => end };
+  return { agent, read: () => conversation };
 }

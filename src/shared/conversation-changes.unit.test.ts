@@ -5,6 +5,8 @@ import {
   generateAgentText,
   generateAgentThought,
   generateConversation,
+  generatePermissionRequest,
+  generateQuestionRequest,
   generateToolCall,
   generateUserMessage,
 } from '#test-support/generators/conversation.ts';
@@ -132,6 +134,20 @@ describe('applyConversationChange', () => {
     const changed = applyConversationChange(conversation, { kind: 'message-taken-back', messageId: first.id });
 
     assert.deepEqual(changed, generateConversation({ waitingMessages: [second] }));
+  });
+
+  it('has what the agent asks until each one is closed', () => {
+    const [first, second, third] = [generatePermissionRequest(), generateQuestionRequest(), generatePermissionRequest()];
+    const changes: ConversationChange[] = [
+      { kind: 'request-asked', request: first },
+      { kind: 'request-asked', request: second },
+      { kind: 'request-asked', request: third },
+      { kind: 'request-closed', requestId: second.id },
+    ];
+
+    const changed = changes.reduce(applyConversationChange, generateConversation());
+
+    assert.deepEqual(changed, generateConversation({ requests: [first, third] }));
   });
 
   itParam('tells that the agent works: ${value}', [true, false], (isWorking) => {

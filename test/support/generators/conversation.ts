@@ -1,8 +1,17 @@
-import type { AgentStep, AgentText, AgentThought, Conversation, ToolCall, UserMessage } from '#shared/contract';
+import type {
+  AgentStep,
+  AgentText,
+  AgentThought,
+  Conversation,
+  PermissionRequest,
+  QuestionRequest,
+  ToolCall,
+  UserMessage,
+} from '#shared/contract';
 import { generateNumber } from './sequence.ts';
 
 export function generateConversation(overrides: Partial<Conversation> = {}): Conversation {
-  return { entries: [], waitingMessages: [], isWorking: false, ...overrides };
+  return { entries: [], waitingMessages: [], requests: [], isWorking: false, ...overrides };
 }
 
 export function generateUserMessage(overrides: Partial<UserMessage> = {}): UserMessage {
@@ -55,6 +64,42 @@ export function generateToolCall(overrides: Partial<ToolCall> = {}): ToolCall {
     status: 'running',
     input: { path: `src/count-${number}.ts` },
     output: '',
+    ...overrides,
+  };
+}
+
+// The agent asks to run the tests of a file.
+export function generatePermissionRequest(overrides: Partial<PermissionRequest> = {}): PermissionRequest {
+  const number = generateNumber();
+  return {
+    kind: 'permission',
+    id: `permission-${number}`,
+    action: 'shell',
+    resources: [`npx vitest run src/count-${number}.ts`],
+    allowedForAlways: ['npx vitest *'],
+    ...overrides,
+  };
+}
+
+// The agent asks one question, with two options.
+export function generateQuestionRequest(overrides: Partial<QuestionRequest> = {}): QuestionRequest {
+  const number = generateNumber();
+  return {
+    kind: 'question',
+    id: `question-${number}`,
+    questions: [
+      {
+        id: 'q0',
+        title: 'Total',
+        text: `Which total do you mean in file ${number}?`,
+        options: [
+          { value: 'Sent', label: 'Sent', description: 'The invitations sent' },
+          { value: 'Accepted', label: 'Accepted', description: 'The invitations accepted' },
+        ],
+        canChooseSeveral: false,
+        takesOwnWords: true,
+      },
+    ],
     ...overrides,
   };
 }

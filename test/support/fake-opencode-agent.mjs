@@ -8,11 +8,30 @@ const ANSWER = ['Do', 'ne.'];
 const TOKENS = { input: 1000, output: 50, reasoning: 0, cache: { read: 0, write: 0 } };
 const STREAM_HEADERS = { 'content-type': 'text/event-stream', 'cache-control': 'no-cache, no-transform' };
 
+// The words of a message that have the agent ask the user before it answers.
+const PERMISSION_WORDS = 'Ask for a permission';
+const QUESTION_WORDS = 'Ask a question';
+const QUESTION_FIELDS = [
+  {
+    key: 'q0',
+    title: 'Total',
+    description: 'Which total do you mean?',
+    type: 'string',
+    options: [
+      { value: 'Sent', label: 'Sent', description: 'The invitations sent' },
+      { value: 'Accepted', label: 'Accepted', description: 'The invitations accepted' },
+    ],
+    custom: true,
+  },
+];
+
 // The agent of the fake OpenCode. It answers "Done." to each message, with the events and the messages of OpenCode 2.5.1.
 export function createFakeAgent({ readSession, messagesPath, model }) {
   const followers = new Set();
   const inboxes = new Map();
   const runningSessions = new Set();
+  // What waits for the user, by id: its session, and what goes on with whether the agent does.
+  const requests = new Map();
   let idCount = 0;
   let sequence = 0;
 
@@ -33,16 +52,48 @@ export function createFakeAgent({ readSession, messagesPath, model }) {
   const run = async (sessionID) => {
     runningSessions.add(sessionID);
     send('session.execution.started', { sessionID });
-    while (openInbox(sessionID).length > 0) {
+    let outcome = 'succeeded';
+    while (outcome === 'succeeded' && openInbox(sessionID).length > 0) {
+      const texts = openInbox(sessionID).map(({ payload }) => payload.text);
       for (const { id, time, payload } of openInbox(sessionID).splice(0)) {
         saveMessage(sessionID, { id, time, ...payload, type: 'user' });
         send('session.inbox.delivered', { sessionID, inboxID: id });
       }
-      await answer(sessionID);
+      if (await askUser(sessionID, texts.join(' '))) await answer(sessionID);
+      else outcome = 'interrupted';
     }
     runningSessions.delete(sessionID);
-    const created = send('session.execution.succeeded', { sessionID });
-    saveMessage(sessionID, { id: createId('msg'), time: { created }, type: 'idle', outcome: 'succeeded' });
+    const reason = outcome === 'interrupted' && { reason: 'user' };
+    const created = send(`session.execution.${outcome}`, { sessionID, ...reason });
+    saveMessage(sessionID, { id: createId('msg'), time: { created }, type: 'idle', outcome });
+  };
+
+  // Gives whether the agent goes on once the user has answered.
+  const askUser = (sessionID, text) => {
+    const { promise, resolve } = Promise.withResolvers();
+    if (text.includes(PERMISSION_WORDS)) {
+      const id = createId('per');
+      requests.set(id, { sessionID, resolve });
+      send('permission.asked', { id, sessionID, action: 'shell', resources: ['npm test'], save: ['npm *'] }, { isDurable: false });
+      return promise;
+    }
+    if (text.includes(QUESTION_WORDS)) {
+      const id = createId('frm');
+      requests.set(id, { sessionID, resolve });
+      send('form.created', { form: { id, sessionID, title: 'Questions', fields: QUESTION_FIELDS } }, { isDurable: false });
+      return promise;
+    }
+    return true;
+  };
+
+  // Gives false when nothing with this id waits in the session.
+  const closeRequest = (sessionID, id, goesOn, type, data) => {
+    const request = requests.get(id);
+    if (request?.sessionID !== sessionID) return false;
+    requests.delete(id);
+    send(type, { sessionID, ...data }, { isDurable: false });
+    request.resolve(goesOn);
+    return true;
   };
 
   const answer = async (sessionID) => {
@@ -98,6 +149,12 @@ export function createFakeAgent({ readSession, messagesPath, model }) {
       if (!runningSessions.has(sessionID)) setImmediate(() => void run(sessionID));
       return { data: message };
     },
+
+    // As in OpenCode 2.5.1, a refusal stops the agent, unless it has a reason that the agent can read.
+    replyToPermission: (sessionID, requestID, { decision, message }) =>
+      closeRequest(sessionID, requestID, decision !== 'reject' || Boolean(message), 'permission.replied', { requestID, reply: decision }),
+    replyToForm: (sessionID, id, { answer }) => closeRequest(sessionID, id, true, 'form.replied', { id, answer }),
+    cancelForm: (sessionID, id) => closeRequest(sessionID, id, false, 'form.cancelled', { id }),
 
     listInbox: (sessionID) => ({ data: openInbox(sessionID) }),
 

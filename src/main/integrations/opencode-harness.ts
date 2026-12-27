@@ -12,6 +12,14 @@ import {
 } from './opencode-conversation.ts';
 import type { OpencodeDatabaseGate } from './opencode-database-gate.ts';
 import { type OpencodeServerApi, REQUEST_TIMEOUT_MS, startOpencodeServerSession } from './opencode-server.ts';
+import {
+  type PendingRequest,
+  REQUEST_EVENT_TYPES,
+  type RequestFollower,
+  buildFormAnswer,
+  createRequestFollower,
+  describePermissionAnswer,
+} from './opencode-requests.ts';
 import { WORK_EVENT_TYPES, createWorkFollower } from './opencode-work.ts';
 
 // The most that OpenCode gives in one answer.
@@ -73,6 +81,7 @@ async function runAgent(
 ): Promise<RunningAgent> {
   const events = await openEvents(api, eventsTimeoutMs);
   const conversation = await readConversation(api, sessionId);
+  const requests = createRequestFollower();
   let isClosed = false;
   // The events end with the server. When they end alone, devaim ends the server, as it could not follow the agent any more.
   const handleEnd = async (reason: string) => {
@@ -82,7 +91,7 @@ async function runAgent(
     // devaim can close the agent meanwhile.
     if (!isClosed) onEnd();
   };
-  void followConversation(events, sessionId, onChange).then(
+  void followConversation(events, createChangeDescriber(sessionId, requests), onChange).then(
     () => handleEnd('it sends no more events'),
     (error: unknown) => handleEnd((error as Error).message),
   );
@@ -90,6 +99,15 @@ async function runAgent(
     conversation,
     async send(text) {
       await api.session.prompt({ sessionID: sessionId, text });
+    },
+    async answerPermission(requestId, answer) {
+      const { sessionId: sessionID } = findRequest(requests, requestId);
+      await api.permission.reply({ sessionID, requestID: requestId, ...describePermissionAnswer(answer) });
+    },
+    async answerQuestions(requestId, answers) {
+      const { sessionId: sessionID, fields } = findRequest(requests, requestId);
+      if (answers) await api.session.form.reply({ sessionID, formID: requestId, answer: buildFormAnswer(fields, answers) });
+      else await api.session.form.cancel({ sessionID, formID: requestId });
     },
     close() {
       isClosed = true;
@@ -102,7 +120,7 @@ async function runAgent(
 async function openEvents(api: OpencodeServerApi, timeoutMs: number): Promise<AsyncIterator<OpenCodeEvent>> {
   const subscription = new AbortController();
   const timer = setTimeout(() => subscription.abort(), timeoutMs);
-  const types = [...CONVERSATION_EVENT_TYPES, ...WORK_EVENT_TYPES];
+  const types = [...CONVERSATION_EVENT_TYPES, ...REQUEST_EVENT_TYPES, ...WORK_EVENT_TYPES];
   const events = api.event.subscribe({ types, signal: subscription.signal })[Symbol.asyncIterator]();
   try {
     const { done } = await events.next();
@@ -115,21 +133,30 @@ async function openEvents(api: OpencodeServerApi, timeoutMs: number): Promise<As
 
 async function followConversation(
   events: AsyncIterator<OpenCodeEvent>,
-  sessionId: string,
+  describeChanges: (event: OpenCodeEvent) => ConversationChange[],
   onChange: (change: ConversationChange) => void,
 ): Promise<void> {
+  for (let next = await events.next(); !next.done; next = await events.next()) describeChanges(next.value).forEach(onChange);
+}
+
+// Tells what each event changes. The messages are those of the agent alone. Its work and its requests are those of its
+// sub-agents too.
+function createChangeDescriber(sessionId: string, requests: RequestFollower): (event: OpenCodeEvent) => ConversationChange[] {
   const followWork = createWorkFollower();
-  for (let next = await events.next(); !next.done; next = await events.next()) {
-    const event = next.value;
-    if (isOneOf(CONVERSATION_EVENT_TYPES, event) && event.data.sessionID === sessionId) {
-      const change = describeConversationEvent(event);
-      if (change) onChange(change);
-    }
-    if (isOneOf(WORK_EVENT_TYPES, event)) {
-      const change = followWork(event);
-      if (change) onChange(change);
-    }
-  }
+  return (event) => {
+    const isOfAgent = isOneOf(CONVERSATION_EVENT_TYPES, event) && event.data.sessionID === sessionId;
+    return [
+      isOfAgent ? describeConversationEvent(event) : null,
+      ...(isOneOf([...REQUEST_EVENT_TYPES, ...WORK_EVENT_TYPES], event) ? requests.follow(event) : []),
+      isOneOf(WORK_EVENT_TYPES, event) ? followWork(event) : null,
+    ].filter((change) => change !== null);
+  };
+}
+
+function findRequest(requests: RequestFollower, requestId: string): PendingRequest {
+  const request = requests.find(requestId);
+  if (!request) throw new Error(`The agent no longer asks ${requestId}.`);
+  return request;
 }
 
 async function readConversation(api: OpencodeServerApi, sessionID: string): Promise<Conversation> {
@@ -138,7 +165,8 @@ async function readConversation(api: OpencodeServerApi, sessionID: string): Prom
   return {
     entries: messages.flatMap((message) => describeSessionMessage(message) ?? []),
     waitingMessages: listWaitingMessages(inbox),
-    // The server has just started, so nothing runs in it.
+    // The server has just started, so nothing runs in it, and nothing waits for the user.
+    requests: [],
     isWorking: false,
   };
 }

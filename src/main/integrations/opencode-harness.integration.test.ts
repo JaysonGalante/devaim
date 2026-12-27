@@ -4,7 +4,7 @@ import path from 'node:path';
 import { after, describe, it } from 'node:test';
 import { setTimeout } from 'node:timers/promises';
 import type { RunningAgent } from '#main/conversations/application/ports.ts';
-import type { Conversation, ConversationChange, ConversationEntry } from '#shared/contract';
+import type { AgentRequest, Conversation, ConversationChange, ConversationEntry } from '#shared/contract';
 import { applyConversationChange } from '#shared/conversation-changes.ts';
 import { itParam } from '#test-support/it-param.ts';
 import { BUNDLED_OPENCODE, buildHomeVariables } from '#test-support/opencode-api-spec.ts';
@@ -25,12 +25,36 @@ const SUB_AGENT_PROMPT = 'Ask a sub-agent.';
 const SUB_AGENT_TASK = 'Count the invitations.';
 const RETRIED_PROMPT = 'Answer at the second try.';
 const REFUSED_PROMPT = 'Never answer.';
+// The fake OpenCode asks when it reads these words. The bundled one asks as its model calls a tool.
+const PERMISSION_PROMPT = 'Ask for a permission.';
+const QUESTION_PROMPT = 'Ask a question.';
+const SUB_AGENT_PERMISSION_PROMPT = 'Ask a sub-agent to run a command.';
+const SUB_AGENT_COMMAND_TASK = 'Run the command.';
 const LEAVE_PROMPT = 'Leave a program running.';
 const PID_FILE = 'left.pid';
 // More than devaim takes to hear of a crash, and to end what it left.
 const LATE_END_MS = 500;
 
+const ASKED_COMMAND = { tool: 'shell', input: { command: 'printf asked', description: 'Say it' } };
+const QUESTION = {
+  question: 'Which total do you mean?',
+  header: 'Total',
+  options: [
+    { label: 'Sent', description: 'The invitations sent' },
+    { label: 'Accepted', description: 'The invitations accepted' },
+  ],
+};
+const ASKING_CONFIG = { permissions: [{ action: 'shell', resource: 'printf *', effect: 'ask' }] };
+
 const TOOL_CALLS: ToolCall[] = [
+  { text: PERMISSION_PROMPT, ...ASKED_COMMAND },
+  { text: `You are a subagent spawned by another session.\n${SUB_AGENT_COMMAND_TASK}`, ...ASKED_COMMAND },
+  { text: QUESTION_PROMPT, tool: 'question', input: { questions: [QUESTION] } },
+  {
+    text: SUB_AGENT_PERMISSION_PROMPT,
+    tool: 'subagent',
+    input: { description: 'Run', prompt: SUB_AGENT_COMMAND_TASK, agent: 'general' },
+  },
   { text: READ_PROMPT, tool: 'read', input: { path: 'count.ts' } },
   { text: UNKNOWN_TOOL_PROMPT, tool: 'count', input: { path: 'count.ts' } },
   { text: SUB_AGENT_PROMPT, tool: 'subagent', input: { description: 'Count', prompt: SUB_AGENT_TASK, agent: 'general' } },
@@ -62,7 +86,7 @@ describe('the agent of a project', () => {
 
       const second = await start();
 
-      assert.deepEqual(whenNew, { entries: [], waitingMessages: [], isWorking: false });
+      assert.deepEqual(whenNew, { entries: [], waitingMessages: [], requests: [], isWorking: false });
       assert.deepEqual(summarize(first.conversation()), ['user: Say hello.', 'build: Done.', 'user: Say it again.', 'build: Done.']);
       assert.deepEqual(second.agent.conversation, first.conversation());
     },
@@ -155,6 +179,94 @@ describe('the agent of a project', () => {
     // Its work goes on until the sub-agent ends. It then reads the answer.
     assert.deepEqual(running.workChanges, [true, false, true, false]);
     assert.deepEqual(summarize(running.conversation()), [`user: ${SUB_AGENT_PROMPT}`, 'build: ', 'build: Done.', 'build: Done.']);
+  });
+
+  for (const { name, binaryPath } of OPENCODE_PROGRAMS) {
+    itParam(
+      `asks the user, then \${value.title}, in ${name}`,
+      [
+        {
+          title: 'goes on once a permission is given',
+          prompt: PERMISSION_PROMPT,
+          answer: (agent: RunningAgent, id: string) => agent.answerPermission(id, { kind: 'once' }),
+          last: 'build: Done.',
+        },
+        {
+          title: 'stops once a permission is denied',
+          prompt: PERMISSION_PROMPT,
+          answer: (agent: RunningAgent, id: string) => agent.answerPermission(id, { kind: 'denied', reason: null }),
+          last: 'stopped-run',
+        },
+        {
+          title: 'goes on once a permission is denied with a reason',
+          prompt: PERMISSION_PROMPT,
+          answer: (agent: RunningAgent, id: string) => agent.answerPermission(id, { kind: 'denied', reason: 'Use another command.' }),
+          last: 'build: Done.',
+        },
+        {
+          title: 'goes on once a question is answered',
+          prompt: QUESTION_PROMPT,
+          answer: (agent: RunningAgent, id: string) => agent.answerQuestions(id, { q0: ['My own words'] }),
+          last: 'build: Done.',
+        },
+        {
+          title: 'stops once a question is dismissed',
+          prompt: QUESTION_PROMPT,
+          answer: (agent: RunningAgent, id: string) => agent.answerQuestions(id, null),
+          last: 'stopped-run',
+        },
+      ],
+      async ({ prompt, answer, last }) => {
+        const { start } = await setUp(binaryPath);
+        const running = await start();
+        const request = await askUser(running, prompt);
+
+        await answer(running.agent, request.id);
+        await waitUntil('the agent is done', () => !running.conversation().isWorking);
+
+        assert.deepEqual(
+          { kind: request.kind, requests: running.conversation().requests, last: summarize(running.conversation()).at(-1) },
+          { kind: prompt === QUESTION_PROMPT ? 'question' : 'permission', requests: [], last },
+        );
+        await assert.rejects(() => answer(running.agent, request.id), { message: `The agent no longer asks ${request.id}.` });
+      },
+      TEST_OPTIONS,
+    );
+  }
+
+  it('gives the model the words of the user, as the answer and as the reason of a denial', TEST_OPTIONS, async () => {
+    const { start } = await setUp(BUNDLED_PROGRAM.binaryPath);
+    const running = await start();
+    const question = await askUser(running, QUESTION_PROMPT);
+    await running.agent.answerQuestions(question.id, { q0: ['Both of them'] });
+    await waitUntil('the agent is done', () => !running.conversation().isWorking);
+    const permission = await askUser(running, PERMISSION_PROMPT);
+    await running.agent.answerPermission(permission.id, { kind: 'denied', reason: 'Use another command.' });
+    await waitUntil('the agent is done', () => !running.conversation().isWorking);
+
+    const outputs = running
+      .conversation()
+      .entries.flatMap((entry) =>
+        entry.kind === 'agent-step' ? entry.parts.flatMap((part) => (part.kind === 'tool-call' ? [part.output] : [])) : [],
+      );
+
+    assert.equal(outputs.length, 2);
+    assert.match(outputs[0] ?? '', /Both of them/);
+    assert.equal(outputs[1], 'Use another command.');
+  });
+
+  it('asks for its sub-agent, which goes on once the user has answered', TEST_OPTIONS, async () => {
+    const { start } = await setUp(BUNDLED_PROGRAM.binaryPath);
+    const running = await start();
+    const request = await askUser(running, SUB_AGENT_PERMISSION_PROMPT);
+
+    await running.agent.answerPermission(request.id, { kind: 'once' });
+    await waitUntil('the agent has read what its sub-agent did', () => summarize(running.conversation()).length === 4);
+
+    assert.deepEqual(
+      { resources: request.kind === 'permission' && request.resources, requests: running.conversation().requests },
+      { resources: ['printf asked'], requests: [] },
+    );
   });
 
   it('reads a conversation of more messages than OpenCode gives at once', TEST_OPTIONS, async () => {
@@ -275,7 +387,7 @@ async function setUp(
   fs.mkdirSync(worktree);
   fs.writeFileSync(path.join(worktree, 'count.ts'), 'export const count = 1;\n');
   const model = await startStubModel({ toolCalls: TOOL_CALLS, refusals: REFUSALS, waitToAnswer });
-  const configContent = JSON.stringify(model.config);
+  const configContent = JSON.stringify({ ...model.config, ...ASKING_CONFIG });
   const variables: Record<string, string> = { ...buildHomeVariables(home), ...model.environment };
   const environment = () => variables;
   const opencode = createTestOpencode({ binaryPath, homedir: home, environment, fetchInitialConfigContent: async () => configContent });
@@ -306,6 +418,15 @@ async function say({ agent, conversation }: StartedAgent, text: string): Promise
   const { length } = conversation().entries;
   await agent.send(text);
   await waitUntil(`the agent answers "${text}"`, () => conversation().entries.length > length + 1 && !conversation().isWorking);
+}
+
+// Sends a message that has the agent ask something, and gives what it asks.
+async function askUser({ agent, conversation }: StartedAgent, text: string): Promise<AgentRequest> {
+  await agent.send(text);
+  await waitUntil('the agent asks', () => conversation().requests.length > 0);
+  const [request] = conversation().requests;
+  assert.ok(request);
+  return request;
 }
 
 function summarize({ entries }: Conversation): string[] {

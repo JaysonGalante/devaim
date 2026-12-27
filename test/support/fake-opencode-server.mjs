@@ -31,6 +31,7 @@ let claudeProblem;
 
 const SESSION_ROUTE = /^(GET|POST|DELETE) \/api\/session\/([^/]+)(\/(?:model|move))?$/;
 const CONVERSATION_ROUTE = /^(GET|POST) \/api\/session\/([^/]+)\/(message|inbox|prompt)$/;
+const REQUEST_ROUTE = /^(POST|DELETE) \/api\/session\/([^/]+)\/(permission|form)\/([^/]+?)(\/reply)?$/;
 const CREDENTIAL_ROUTE = /^DELETE \/api\/credential\/([^/]+)$/;
 const INTEGRATION_ROUTE = /^(GET|POST|DELETE) \/api\/integration\/([^/]+)(?:\/connect\/(key|oauth)(?:\/([^/]+)(\/complete)?)?)?$/;
 const POLLED_ROUTES = new Set(['GET /api/plugin', 'GET /api/model', `GET /api/integration/${CLAUDE_AGENT_ID}`]);
@@ -93,7 +94,13 @@ server.listen(0, '127.0.0.1', () => process.stdout.write(`${JSON.stringify({ url
 if (!process.env.DEVAIM_FAKE_OPENCODE_IGNORES_CLOSE) process.stdin.on('end', () => process.exit(0)).resume();
 
 function answerRouteWithParameters(route, body, location, query) {
-  for (const answerRoute of [answerSessionRoute, answerConversationRoute, answerCredentialRoute, answerIntegrationRoute]) {
+  for (const answerRoute of [
+    answerSessionRoute,
+    answerConversationRoute,
+    answerRequestRoute,
+    answerCredentialRoute,
+    answerIntegrationRoute,
+  ]) {
     const answer = answerRoute(route, body, location, query);
     if (answer !== undefined) return answer;
   }
@@ -311,6 +318,26 @@ function answerConversationRoute(route, body, _location, query) {
   if (!readSessions().some(({ id }) => id === sessionId)) return sessionNotFound(sessionId);
   if (subject === 'prompt') return agent.prompt(sessionId, JSON.parse(body));
   return subject === 'inbox' ? agent.listInbox(sessionId) : agent.listMessages(sessionId, query);
+}
+
+function answerRequestRoute(route, body) {
+  const [, method, rawSessionId, subject, rawRequestId, replySuffix] = route.match(REQUEST_ROUTE) ?? [];
+  if (!rawSessionId || (method === 'POST') !== Boolean(replySuffix) || (subject === 'permission' && method === 'DELETE')) return undefined;
+  const [sessionId, requestId] = [rawSessionId, rawRequestId].map(decodeURIComponent);
+  if (!readSessions().some(({ id }) => id === sessionId)) return sessionNotFound(sessionId);
+  if (subject === 'permission') {
+    return agent.replyToPermission(sessionId, requestId, JSON.parse(body)) ? null : requestNotFound('Permission', { requestID: requestId });
+  }
+  const isClosed = method === 'POST' ? agent.replyToForm(sessionId, requestId, JSON.parse(body)) : agent.cancelForm(sessionId, requestId);
+  return isClosed ? null : requestNotFound('Form', { id: requestId });
+}
+
+function requestNotFound(subject, ids) {
+  return new ErrorAnswer(404, {
+    _tag: `${subject}NotFoundError`,
+    ...ids,
+    message: `${subject} request not found: ${Object.values(ids)[0]}`,
+  });
 }
 
 // The model of the config, for a session that has none of its own
