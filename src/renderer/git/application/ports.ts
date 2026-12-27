@@ -9,6 +9,7 @@ export const GIT_METHODS = [
   'fetchChanges',
   'fetchDiff',
   'fetchPullRequests',
+  'fetchRepositoryPullRequests',
   'fetchGitTree',
 ] as const;
 

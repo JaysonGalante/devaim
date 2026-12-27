@@ -43,6 +43,7 @@ import { syncConfluence } from '#main/confluence/application/sync-confluence.ts'
 import { fetchGitTree } from '#main/git/application/fetch-git-tree.ts';
 import { countUncommittedFiles, fetchProjectBranches } from '#main/git/application/fetch-branches.ts';
 import { fetchPullRequests } from '#main/git/application/fetch-pull-requests.ts';
+import { fetchRepositoryPullRequests } from '#main/git/application/fetch-repository-pull-requests.ts';
 import { fetchProjectChanges, fetchProjectDiff } from '#main/git/application/project-changes.ts';
 import { fetchAssignedIssues } from '#main/issues/application/fetch-issue.ts';
 import { createMemory, deleteMemory, listMemories, readMemory, writeMemory } from '#main/memories/application/manage-memories.ts';
@@ -201,6 +202,7 @@ export function buildInvokeHandlers(dependencies: Dependencies): InvokeHandlers 
     fetchChanges: (projectId, place) => fetchProjectChanges(dependencies, fetchProject(projectId), place),
     fetchDiff: (projectId, file, scope, place) => fetchProjectDiff(dependencies, fetchProject(projectId), { file, scope, place }),
     fetchPullRequests: (projectId) => fetchPullRequests(dependencies, fetchProject(projectId)),
+    fetchRepositoryPullRequests: (repositoryId) => fetchRepositoryPullRequests(dependencies, repositoryId),
     fetchGitTree: (projectId) => fetchGitTree(dependencies, fetchProject(projectId)),
 
     syncConfluence: (projectId) => syncConfluence(dependencies, projectId),
