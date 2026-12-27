@@ -13,6 +13,13 @@ export interface ToolCall {
   input: object;
 }
 
+// How many times the model refuses to answer when the text of the user is this one, and with which HTTP status.
+export interface Refusal {
+  text: string;
+  status: number;
+  count: number;
+}
+
 export interface StubModel {
   // What the config of OpenCode needs to use the model, as `stub/model`.
   config: { model: string; providers: Record<string, unknown> };
@@ -26,12 +33,15 @@ export interface StubModel {
 // message, but for those of toolCalls. waitToAnswer holds its answer to a text of the user, such as while a test looks.
 export async function startStubModel({
   toolCalls,
+  refusals = [],
   waitToAnswer = async () => {},
 }: {
   toolCalls: ToolCall[];
+  refusals?: Refusal[];
   waitToAnswer?: (text: string) => Promise<void>;
 }): Promise<StubModel> {
   const userTexts: string[] = [];
+  const refusalsLeft = refusals.map((refusal) => ({ ...refusal }));
   const server = http.createServer((request, response) => {
     let body = '';
     request.on('data', (chunk: Buffer) => (body += chunk.toString()));
@@ -41,6 +51,12 @@ export async function startStubModel({
       const text = last?.role === 'user' ? readText(last.content) : null;
       if (text !== null) userTexts.push(text);
       if (text !== null) await waitToAnswer(text);
+      const refusal = refusalsLeft.find((one) => one.text === text && one.count > 0);
+      if (refusal) {
+        refusal.count -= 1;
+        response.writeHead(refusal.status, { 'content-type': 'application/json' }).end(JSON.stringify({ error: { message: 'Refused.' } }));
+        return;
+      }
       const call = toolCalls.find((one) => one.text === text);
       response.writeHead(200, { 'content-type': 'text/event-stream' });
       response.end(

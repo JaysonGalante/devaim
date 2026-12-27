@@ -88,6 +88,7 @@ export function createFakeAgent({ readSession, messagesPath, model }) {
     },
 
     prompt(sessionID, { text }) {
+      if (process.env.DEVAIM_FAKE_OPENCODE_LOSES_EVENTS) for (const response of followers) response.end();
       const item = { type: 'user', payload: { text }, delivery: 'steer' };
       const id = createId('msg');
       const created = send('session.inbox.enqueued', { sessionID, inboxID: id, item });
