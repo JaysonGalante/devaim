@@ -56,7 +56,7 @@ async function setUpEditor({
   const typed = shallowRef<string | null>(null);
   const loaded: string[] = [];
   const seen: { editor?: DocumentEditor; render?: ReturnType<typeof useText> } = {};
-  const { island } = await app.mountScreen(
+  const { mounted } = await app.mountScreen(
     defineComponent(() => {
       const editor = useDocumentEditor(PROJECT.id, FILE, {
         isShown: () => isShown.value,
@@ -97,7 +97,7 @@ async function setUpEditor({
       await settle();
     },
     close: async () => {
-      island.unmount();
+      mounted.unmount();
       await settle();
     },
   };

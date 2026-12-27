@@ -90,10 +90,10 @@ async function drawSettings({
     'onUpdate:section': (sectionId: string) => {
       picked.push(sectionId);
       current = sectionId;
-      island.update(buildProps());
+      mounted.update(buildProps());
     },
   });
-  const { host, island } = await app.mountScreen(SettingsView, buildProps());
+  const { host, mounted } = await app.mountScreen(SettingsView, buildProps());
   const waitForReads = () =>
     vi.waitFor(() => {
       expect(app.data.queryClient.isFetching()).toBe(0);
@@ -105,7 +105,7 @@ async function drawSettings({
     show: async (sectionId, options = { isNavigationFocused: false }) => {
       current = sectionId ?? current;
       lastShow = options;
-      island.update(buildProps());
+      mounted.update(buildProps());
       await nextTick();
       await waitForReads();
     },

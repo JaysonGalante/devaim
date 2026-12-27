@@ -17,10 +17,10 @@ it('shows what the agent says of the feature over the Confluence pages, once the
   });
   const app = createScreenApp({ devaim });
   app.data.queryClient.setQueryData(projectsQuery(devaim).queryKey, [project]);
-  const { host, island } = await app.mountScreen(DriDashboardView, { projectId: project.id, isShown: false });
+  const { host, mounted } = await app.mountScreen(DriDashboardView, { projectId: project.id, isShown: false });
   const readsWhileHidden = devaim.readDevaimFile.mock.calls.length + devaim.readConfluenceTree.mock.calls.length;
 
-  island.update({ projectId: project.id, isShown: true });
+  mounted.update({ projectId: project.id, isShown: true });
   await vi.waitFor(() => screen.getByText('Remind the late members.'));
   await vi.waitFor(() => screen.getByRole('button', { name: 'Spec' }));
 

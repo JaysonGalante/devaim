@@ -19,7 +19,7 @@ const READ_FAILURE = new Error('EACCES: permission denied, scandir');
 async function setUp(calls: Partial<InvokeApi>) {
   const app = createScreenApp({ devaim: createFakeDevaim({ listMemories: () => Promise.resolve(LIST), ...calls }) });
   let memories: ReturnType<typeof useMemories> | undefined;
-  const { island } = await app.mountScreen(
+  const { mounted } = await app.mountScreen(
     defineComponent(() => {
       memories = useMemories();
       return () => null;
@@ -27,7 +27,7 @@ async function setUp(calls: Partial<InvokeApi>) {
     {},
   );
   if (!memories) throw new Error('The screen did not call useMemories().');
-  return { app, island, memories };
+  return { app, mounted, memories };
 }
 
 async function setUpWithList(calls: Partial<InvokeApi>) {

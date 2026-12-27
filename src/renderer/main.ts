@@ -1,6 +1,6 @@
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query';
 import { type Pinia, createPinia } from 'pinia';
-import { type App as VueApp, createApp } from 'vue';
+import { type Component, type App as VueApp, createApp } from 'vue';
 import type { Router, RouterHistory } from 'vue-router';
 import type { DevaimApi } from '#shared/contract';
 import { connectAgents } from './agents/application/queries.ts';
@@ -83,6 +83,8 @@ export interface Gateways {
 export type WindowData = Gateways & { readonly queryClient: QueryClient };
 
 export interface RendererAppOptions {
+  // What the app draws: the window, or one screen of it in a test.
+  readonly root?: Component;
   readonly history?: RouterHistory;
   readonly queryClient?: QueryClient;
   readonly gateways?: Gateways;
@@ -140,7 +142,7 @@ export function createQueryClient(): QueryClient {
 }
 
 export function createRendererApp(options: RendererAppOptions = {}): RendererAppInstance {
-  const app = createApp(App);
+  const app = createApp(options.root ?? App);
   const pinia = createPinia();
   const router = createAppRouter(options.history);
   const data: WindowData = { queryClient: options.queryClient ?? createQueryClient(), ...(options.gateways ?? createGateways()) };

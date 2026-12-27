@@ -227,10 +227,10 @@ describe('useNotificationCenter()', () => {
       useNotificationCenter({ onOpened: ({ id }) => opened.push(id) });
       return () => null;
     });
-    const { island } = await app.mountScreen(Screen, {});
+    const { mounted } = await app.mountScreen(Screen, {});
 
     devaim.emit('notificationOpened', READ);
-    island.unmount();
+    mounted.unmount();
     await nextTick();
     devaim.emit('notificationOpened', UNREAD);
 

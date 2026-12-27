@@ -341,7 +341,7 @@ describe('useImport', () => {
       unsubscribes.push(unsubscribe);
       return unsubscribe;
     });
-    const { island } = await app.mountScreen(
+    const { mounted } = await app.mountScreen(
       defineComponent(() => {
         useImport();
         return () => null;
@@ -350,7 +350,7 @@ describe('useImport', () => {
     );
     const whileShown = unsubscribes.map((unsubscribe) => unsubscribe.mock.calls.length);
 
-    island.unmount();
+    mounted.unmount();
     await nextTick();
 
     expect({ whileShown, afterUnmount: unsubscribes.map((unsubscribe) => unsubscribe.mock.calls.length) }).toEqual({

@@ -63,9 +63,9 @@ async function drawSidebar({
     onCreateProject: asked.createProject,
     onProjectsDeleted: asked.projectsDeleted,
   };
-  const { host, island } = await app.mountScreen(ProjectSidebarView, props);
+  const { host, mounted } = await app.mountScreen(ProjectSidebarView, props);
   const update = async (changes: object) => {
-    island.update({ ...props, ...changes });
+    mounted.update({ ...props, ...changes });
     await nextTick();
   };
   return { devaim, asked, host, update };

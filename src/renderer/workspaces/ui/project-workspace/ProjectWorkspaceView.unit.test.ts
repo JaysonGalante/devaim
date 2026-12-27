@@ -125,11 +125,11 @@ async function openWorkspace({
   queryClient.setQueryData(modelsQuery(devaim).queryKey, MODELS);
   const onDeleted = vi.fn();
   let props = { projectId: project.id, isShown, lastShow: {}, onDeleted };
-  const { host, island } = await app.mountScreen(ProjectWorkspaceView, props);
+  const { host, mounted } = await app.mountScreen(ProjectWorkspaceView, props);
   await settle();
   const update = async (next: Partial<typeof props>) => {
     props = { ...props, ...next };
-    island.update(props);
+    mounted.update(props);
     await settle();
   };
   return {

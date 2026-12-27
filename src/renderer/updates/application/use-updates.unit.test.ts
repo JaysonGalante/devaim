@@ -383,7 +383,7 @@ describe('useUpdates', () => {
         unsubscribe();
       };
     });
-    const { island } = await app.mountScreen(
+    const { mounted } = await app.mountScreen(
       defineComponent(() => {
         useUpdates();
         return () => null;
@@ -392,7 +392,7 @@ describe('useUpdates', () => {
     );
     const whileShown = [...isUnsubscribed];
 
-    island.unmount();
+    mounted.unmount();
     await nextTick();
 
     expect({ whileShown, afterwards: isUnsubscribed }).toEqual({ whileShown: [false], afterwards: [true] });

@@ -57,7 +57,7 @@ async function startSignIn(calls: Partial<InvokeApi>) {
   const app = createScreenApp({ devaim: createFakeDevaim({ cancelProviderOAuthSignIn: () => Promise.resolve(), ...calls }) });
   const onConnected = vi.fn();
   let signIn: ProviderSignIn | undefined;
-  const { island } = await app.mountScreen(
+  const { mounted } = await app.mountScreen(
     defineComponent(() => {
       signIn = useProviderSignIn(CHATGPT, { onConnected });
       return () => null;
@@ -71,7 +71,7 @@ async function startSignIn(calls: Partial<InvokeApi>) {
     onConnected,
     // The screen unmounts on the next tick, which ends the scope of the composable.
     close: async () => {
-      island.unmount();
+      mounted.unmount();
       await nextTick();
     },
   };

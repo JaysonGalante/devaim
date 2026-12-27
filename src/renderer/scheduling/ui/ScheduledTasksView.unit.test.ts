@@ -68,7 +68,7 @@ async function drawTasks({
   });
   const app = createScreenApp({ devaim, language });
   app.data.queryClient.setQueryData(projectsQuery(devaim).queryKey, [PROJECT]);
-  const { host, island } = await app.mountScreen(ScheduledTasksView, { lastShow: {} });
+  const { host, mounted } = await app.mountScreen(ScheduledTasksView, { lastShow: {} });
   const settle = async () => {
     await vi.waitFor(() => {
       expect(app.data.queryClient.isFetching()).toBe(0);
@@ -76,7 +76,7 @@ async function drawTasks({
     await nextTick();
   };
   await settle();
-  return { host, island, devaim, settle };
+  return { host, mounted, devaim, settle };
 }
 
 function findCard(name: string): HTMLElement {
@@ -215,10 +215,10 @@ describe('the scheduled tasks', () => {
   });
 
   it('reads the tasks once as it mounts, then again each time the shell shows it', async () => {
-    const { island, devaim, settle } = await drawTasks();
+    const { mounted, devaim, settle } = await drawTasks();
     const readsOnMount = devaim.listTasks.mock.calls.length;
 
-    island.update({ lastShow: {} });
+    mounted.update({ lastShow: {} });
     await nextTick();
     await settle();
 

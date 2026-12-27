@@ -28,7 +28,7 @@ async function openDashboard({
   language = 'en',
 }: { status?: object | null; calls?: Partial<InvokeApi>; language?: Language } = {}) {
   const devaim = createFakeDevaim({ readDevaimFile: () => Promise.resolve(status && JSON.stringify(status)), ...calls });
-  const { host, island } = await createScreenApp({ devaim, language }).mountScreen(DriStatusView, {
+  const { host, mounted } = await createScreenApp({ devaim, language }).mountScreen(DriStatusView, {
     projectId: 'project-1',
     isShown: true,
   });
@@ -45,7 +45,7 @@ async function openDashboard({
     // The user goes to another tab, then comes back.
     showAgain: async () => {
       for (const isShown of [false, true]) {
-        island.update({ projectId: 'project-1', isShown });
+        mounted.update({ projectId: 'project-1', isShown });
         await settle();
       }
     },

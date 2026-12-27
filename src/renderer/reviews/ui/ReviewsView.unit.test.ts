@@ -97,21 +97,21 @@ async function openTab({
   const app = createScreenApp({ devaim, language });
   app.data.queryClient.setQueryData(projectsQuery(devaim).queryKey, [PROJECT]);
   let lastShow: { isFocusKept?: boolean } = {};
-  const { host, island } = await app.mountScreen(ReviewsView, { projectId: PROJECT.id, isShown: true, lastShow });
+  const { host, mounted } = await app.mountScreen(ReviewsView, { projectId: PROJECT.id, isShown: true, lastShow });
   await settle();
   const show = async (options: { isFocusKept?: boolean } = {}) => {
     lastShow = options;
-    island.update({ projectId: PROJECT.id, isShown: true, lastShow });
+    mounted.update({ projectId: PROJECT.id, isShown: true, lastShow });
     await settle();
   };
   return {
     app,
     host,
     devaim,
-    island,
+    mounted,
     // The user goes to another tab, then comes back.
     showAgain: async (options?: { isFocusKept?: boolean }) => {
-      island.update({ projectId: PROJECT.id, isShown: false, lastShow });
+      mounted.update({ projectId: PROJECT.id, isShown: false, lastShow });
       await settle();
       await show(options);
     },
@@ -772,11 +772,11 @@ describe('the session of a review', () => {
   });
 
   it('stops when the project closes', async () => {
-    const { devaim, island } = await openTab();
+    const { devaim, mounted } = await openTab();
     await click('Run: Functional review');
     await click('Run: Fresh review');
 
-    island.unmount();
+    mounted.unmount();
     await settle();
 
     expect(devaim.stopTerminal.mock.calls).toEqual([[FUNCTIONAL_SESSION], [FRESH_SESSION]]);

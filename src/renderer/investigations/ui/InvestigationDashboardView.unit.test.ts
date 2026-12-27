@@ -60,7 +60,7 @@ async function openDashboard({
   const app = createScreenApp({ devaim, language });
   app.data.queryClient.setQueryData(projectsQuery(devaim).queryKey, [generateProject({ chosenFixId: 'batch' }), project]);
   const onAgentSettingsChange = vi.fn();
-  const { host, island } = await app.mountScreen(InvestigationDashboardView, {
+  const { host, mounted } = await app.mountScreen(InvestigationDashboardView, {
     projectId: project.id,
     isShown: true,
     onAgentSettingsChange,
@@ -80,7 +80,7 @@ async function openDashboard({
     // The user goes to another tab, then comes back.
     showAgain: async () => {
       for (const isShown of [false, true]) {
-        island.update({ projectId: project.id, isShown, onAgentSettingsChange });
+        mounted.update({ projectId: project.id, isShown, onAgentSettingsChange });
         await settle();
       }
     },

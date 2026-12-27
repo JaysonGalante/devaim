@@ -397,7 +397,7 @@ describe('useLocalModels', () => {
   it('stops listening to the progress of the downloads once its screen goes', async () => {
     const devaim = createFakeDevaim({ fetchOllamaStatus: () => Promise.resolve(RUNNING) });
     const app = createScreenApp({ devaim });
-    const { island } = await app.mountScreen(
+    const { mounted } = await app.mountScreen(
       defineComponent(() => {
         useLocalModels();
         return () => null;
@@ -406,7 +406,7 @@ describe('useLocalModels', () => {
     );
     const listening = devaim.countListeners('ollamaPullProgress');
 
-    island.unmount();
+    mounted.unmount();
     await nextTick();
 
     expect({ listening, after: devaim.countListeners('ollamaPullProgress') }).toEqual({ listening: 1, after: 0 });

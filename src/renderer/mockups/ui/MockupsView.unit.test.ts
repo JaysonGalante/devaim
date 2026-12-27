@@ -45,23 +45,23 @@ async function openTab({
   });
   const app = createScreenApp({ devaim });
   app.data.queryClient.setQueryData(settingsQuery(devaim).queryKey, generateSettings());
-  const { host, island } = await app.mountScreen(MockupsView, { projectId: PROJECT_ID, isShown: true, lastShow });
+  const { host, mounted } = await app.mountScreen(MockupsView, { projectId: PROJECT_ID, isShown: true, lastShow });
   await settle();
   let hasToken = false;
   let shown = lastShow;
   const show = async (options: { isFocusKept?: boolean } = {}) => {
     shown = options;
-    island.update({ projectId: PROJECT_ID, isShown: true, lastShow: shown });
+    mounted.update({ projectId: PROJECT_ID, isShown: true, lastShow: shown });
     await settle();
   };
   const hide = async () => {
-    island.update({ projectId: PROJECT_ID, isShown: false, lastShow: shown });
+    mounted.update({ projectId: PROJECT_ID, isShown: false, lastShow: shown });
     await settle();
   };
   return {
     app,
     host,
-    island,
+    mounted,
     devaim,
     show,
     hide,
@@ -720,9 +720,9 @@ describe('what the Mockups tab reads', () => {
   });
 
   it('starts afresh for a tab opened again, which shows no link of before', async () => {
-    const { app, island, devaim } = await openTab();
+    const { app, mounted, devaim } = await openTab();
     devaim.listFigmaLinks.mockImplementation(answerWhenTold<[string], FigmaLink[]>().call);
-    island.unmount();
+    mounted.unmount();
     await settle();
 
     await app.mountScreen(MockupsView, { projectId: PROJECT_ID, isShown: true, lastShow: {} });

@@ -155,12 +155,12 @@ describe('useReportPublication', () => {
         seen.publication = useReportPublication(PROJECT.id, () => true);
         return () => null;
       });
-      const { island } = await app.mountScreen(screen, {});
+      const { mounted } = await app.mountScreen(screen, {});
       if (!seen.publication) throw new Error('The screen is not mounted.');
       return {
         ...seen.publication,
         close: () => {
-          island.unmount();
+          mounted.unmount();
         },
       };
     };

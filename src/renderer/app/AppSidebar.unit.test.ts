@@ -39,11 +39,11 @@ async function drawSidebar({ selection = null, language = 'en' }: { selection?: 
     onProjectsDeleted: asked.projectsDeleted,
     onOpenNotification: asked.openNotification,
   };
-  const { host, island } = await app.mountScreen(AppSidebar, props);
+  const { host, mounted } = await app.mountScreen(AppSidebar, props);
   await vi.waitFor(() => {
     expect(app.data.queryClient.isFetching()).toBe(0);
   });
-  return { asked, host, island, props };
+  return { asked, host, mounted, props };
 }
 
 function listCurrent(): Array<string | undefined> {
@@ -77,9 +77,9 @@ describe('the sidebar of the window', () => {
   });
 
   it('follows what the shell shows', async () => {
-    const { island, props } = await drawSidebar({ selection: 'tasks' });
+    const { mounted, props } = await drawSidebar({ selection: 'tasks' });
 
-    island.update({ ...props, selection: PROJECT.id });
+    mounted.update({ ...props, selection: PROJECT.id });
     await nextTick();
 
     expect(listCurrent()).toEqual([expect.stringMatching(/^CSV import/)]);

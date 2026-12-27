@@ -424,10 +424,10 @@ function setUpSignIns(language: Language) {
       if (!isShown) return;
       isShown = false;
       report();
-      island.unmount();
+      mounted.unmount();
     };
     opener.focus();
-    const { island } = await app.mountScreen(ProviderSignInView, {
+    const { mounted } = await app.mountScreen(ProviderSignInView, {
       provider,
       onConnected: () => {
         end(onConnected);

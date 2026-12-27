@@ -42,7 +42,7 @@ async function setUpSession(
   const onExit = vi.fn<(kind: string, exitCode: number) => void>();
   const screenRef = shallowRef<SessionScreen | null>(screen);
   let session: ReturnType<typeof useTerminalSession> | undefined;
-  const { island } = await app.mountScreen(
+  const { mounted } = await app.mountScreen(
     defineComponent(() => {
       session = useTerminalSession(screenRef, { ...options, onExit });
       return () => null;
@@ -50,7 +50,7 @@ async function setUpSession(
     {},
   );
   if (!session) throw new Error('The screen did not call useTerminalSession().');
-  return { devaim, island, session, steps, onExit, screenRef };
+  return { devaim, mounted, session, steps, onExit, screenRef };
 }
 
 function sendOutput(devaim: FakeDevaim, sessionId: string, launchId: number, data: string): void {
@@ -628,11 +628,11 @@ describe('useTerminalSession', () => {
   });
 
   it('stops the program and stops listening to the terminals when its screen goes', async () => {
-    const { session, devaim, island } = await setUpSession({ startTerminal: () => Promise.resolve(started(CLAUDE, 1)) });
+    const { session, devaim, mounted } = await setUpSession({ startTerminal: () => Promise.resolve(started(CLAUDE, 1)) });
     await session.run('claude-login');
     const whileShown = { data: devaim.countListeners('terminalData'), exits: devaim.countListeners('terminalExit') };
 
-    island.unmount();
+    mounted.unmount();
     await nextTick();
 
     expect({
@@ -644,11 +644,11 @@ describe('useTerminalSession', () => {
 
   it('stops a program that started after its screen went', async () => {
     const { call: startTerminal, answers } = answerWhenTold<[TerminalStartRequest], TerminalStartResult>();
-    const { session, devaim, island } = await setUpSession({ startTerminal });
+    const { session, devaim, mounted } = await setUpSession({ startTerminal });
     const running = session.run('claude-login');
     await vi.waitUntil(() => answers.length === 1);
 
-    island.unmount();
+    mounted.unmount();
     await nextTick();
     answers[0]?.resolve(started(CLAUDE, 1));
     await running;
@@ -658,12 +658,12 @@ describe('useTerminalSession', () => {
 
   it('starts nothing when its screen goes while the program of the last kind stops', async () => {
     const { call: stopTerminal, answers: stops } = answerWhenTold<[string], undefined>();
-    const { session, devaim, island } = await setUpSession({ startTerminal: () => Promise.resolve(started(CLAUDE, 1)), stopTerminal });
+    const { session, devaim, mounted } = await setUpSession({ startTerminal: () => Promise.resolve(started(CLAUDE, 1)), stopTerminal });
     await session.run('claude-login');
     const running = session.run('gh-login');
     await vi.waitUntil(() => stops.length === 1);
 
-    island.unmount();
+    mounted.unmount();
     await nextTick();
     stops[0]?.resolve(undefined);
     await running;
@@ -672,11 +672,11 @@ describe('useTerminalSession', () => {
   });
 
   it('stops nothing when its screen goes after the program ended', async () => {
-    const { session, devaim, island } = await setUpSession({ startTerminal: () => Promise.resolve(started(CLAUDE, 1)) });
+    const { session, devaim, mounted } = await setUpSession({ startTerminal: () => Promise.resolve(started(CLAUDE, 1)) });
     await session.run('claude-login');
     sendExit(devaim, CLAUDE, 1, 0);
 
-    island.unmount();
+    mounted.unmount();
     await nextTick();
 
     expect(devaim.stopTerminal).not.toHaveBeenCalled();

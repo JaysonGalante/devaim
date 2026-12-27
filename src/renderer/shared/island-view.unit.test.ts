@@ -2,8 +2,10 @@ import { userEvent } from '@testing-library/user-event';
 import { within } from '@testing-library/vue';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { type PropType, defineComponent, h, nextTick, ref } from 'vue';
+import { createMemoryHistory } from 'vue-router';
 import type { ViewShow } from '#renderer/app/islands.ts';
-import { createScreenApp } from '#test-support/screen-app.ts';
+import { createGateways, mountRendererApp } from '#renderer/main.ts';
+import { createFakeDevaim } from '#test-support/fake-devaim.ts';
 import { createIslandView } from './island-view.ts';
 import { connectIslands } from './window-data.ts';
 
@@ -46,8 +48,20 @@ afterEach(() => {
   localStorage.clear();
 });
 
+// The app that draws the islands, as the window does.
+function openWindow() {
+  const target = document.createElement('div');
+  document.body.append(target);
+  const instance = mountRendererApp(target, { history: createMemoryHistory(), gateways: createGateways(createFakeDevaim()) });
+  onTestFinished(() => {
+    instance.app.unmount();
+    target.remove();
+  });
+  return instance;
+}
+
 function createView() {
-  const { islands } = createScreenApp();
+  const { islands } = openWindow();
   const mount = vi.fn(islands.mount);
   connectIslands(mount as typeof islands.mount);
   const view = createIslandView(DemoView, { storageKey: STORAGE_KEY, props: (state) => ({ ...state, title: 'Demo' }) });
@@ -90,7 +104,7 @@ describe('createIslandView', () => {
   });
 
   it('shows a view that is not split into sections, and stores nothing for it', async () => {
-    const { islands } = createScreenApp();
+    const { islands } = openWindow();
     connectIslands(islands.mount);
     const view = createIslandView(DemoView, { props: (state) => ({ ...state, title: 'Demo' }) });
     onTestFinished(() => {

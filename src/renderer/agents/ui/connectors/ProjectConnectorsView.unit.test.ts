@@ -46,7 +46,7 @@ async function showConnectors({
   const app = createScreenApp({ devaim, language });
   app.data.queryClient.setQueryData(projectsQuery(devaim).queryKey, [generateProject({ disabledConnectors: ['cli:curl'] }), project]);
   const onChange = vi.fn();
-  const { host, island } = await app.mountScreen(ProjectConnectorsView, { projectId: project.id, isShown: true, onChange });
+  const { host, mounted } = await app.mountScreen(ProjectConnectorsView, { projectId: project.id, isShown: true, onChange });
   await settle();
   return {
     host,
@@ -56,16 +56,16 @@ async function showConnectors({
     onChange,
     // The project moves, and its tab opens again.
     openAgain: async () => {
-      island.unmount();
+      mounted.unmount();
       await settle();
       await app.mountScreen(ProjectConnectorsView, { projectId: project.id, isShown: true, onChange });
       await settle();
     },
     // The user goes to another tab, then comes back.
     showAgain: async () => {
-      island.update({ projectId: project.id, isShown: false, onChange });
+      mounted.update({ projectId: project.id, isShown: false, onChange });
       await settle();
-      island.update({ projectId: project.id, isShown: true, onChange });
+      mounted.update({ projectId: project.id, isShown: true, onChange });
       await settle();
     },
   };
