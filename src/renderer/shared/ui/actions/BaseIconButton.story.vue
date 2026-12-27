@@ -8,12 +8,20 @@ import type { ButtonSize, IconButtonVariant } from './buttons.ts';
 const ICON_NAMES = markRaw(Object.keys(ICONS) as IconName[]);
 const VARIANTS = markRaw<IconButtonVariant[]>(['default', 'primary', 'danger']);
 const SIZES = markRaw<ButtonSize[]>(['regular', 'small']);
-const state = reactive<{ icon: IconName; label: string; variant: IconButtonVariant; size: ButtonSize; isBusy: boolean }>({
+const state = reactive<{
+  icon: IconName;
+  label: string;
+  variant: IconButtonVariant;
+  size: ButtonSize;
+  isBusy: boolean;
+  isCurrent: boolean;
+}>({
   icon: 'plus',
   label: 'New project',
   variant: 'default',
   size: 'regular',
   isBusy: false,
+  isCurrent: false,
 });
 </script>
 
@@ -26,6 +34,7 @@ const state = reactive<{ icon: IconName; label: string; variant: IconButtonVaria
         :variant="state.variant"
         :size="state.size"
         :is-busy="state.isBusy"
+        :is-current="state.isCurrent"
         @click="logEvent('click', $event)"
       />
       <template #controls>
@@ -34,6 +43,7 @@ const state = reactive<{ icon: IconName; label: string; variant: IconButtonVaria
         <HstSelect v-model="state.variant" title="variant" :options="VARIANTS" />
         <HstSelect v-model="state.size" title="size" :options="SIZES" />
         <HstCheckbox v-model="state.isBusy" title="isBusy" />
+        <HstCheckbox v-model="state.isCurrent" title="isCurrent" />
       </template>
     </Variant>
     <Variant title="Variants">
@@ -43,6 +53,12 @@ const state = reactive<{ icon: IconName; label: string; variant: IconButtonVaria
     </Variant>
     <Variant title="Busy">
       <BaseIconButton icon="trash" label="Delete" variant="danger" is-busy />
+    </Variant>
+    <Variant title="Current">
+      <div class="story-row">
+        <BaseIconButton icon="folder" label="Projects" is-current />
+        <BaseIconButton icon="bell" label="Notifications" />
+      </div>
     </Variant>
     <Variant title="Every icon">
       <div class="story-row">

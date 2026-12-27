@@ -94,6 +94,9 @@ const CONTRAST_RULES: Array<{ foregrounds: Color[]; backgrounds: Color[]; minimu
   { foregrounds: tokens('--terminal-black', '--terminal-white'), backgrounds: tokens('--bg'), minimum: TEXT_CONTRAST, palettes: ['light'] },
   { foregrounds: tokens('--accent'), backgrounds: [...SURFACES, ...SELECTED_ROWS, ...INFO_BANNERS], minimum: NON_TEXT_CONTRAST },
   { foregrounds: tokens('--focus-ring-color'), backgrounds: [...SURFACES, ...SELECTED_ROWS], minimum: NON_TEXT_CONTRAST },
+  // The icon button of the view on screen: its icon, and its border against the border of the buttons beside it.
+  { foregrounds: tokens('--text-strong'), backgrounds: SELECTED_ROWS, minimum: TEXT_CONTRAST },
+  { foregrounds: tokens('--accent'), backgrounds: tokens('--border-strong'), minimum: NON_TEXT_CONTRAST },
   { foregrounds: tokens('--border-input'), backgrounds: tokens('--bg', '--bg-elevated'), minimum: NON_TEXT_CONTRAST },
   {
     foregrounds: tokens(...TYPE_COLORS),
@@ -355,6 +358,17 @@ describe('the stylesheets of the window', () => {
       '.icon-button-primary:hover:not([aria-disabled=true]) { background: var(--accent-hover) }',
       '.icon-button:hover:not([aria-disabled=true]) { background: var(--bg-hover) }',
       '.icon-button[aria-disabled=true] { opacity: 0.5 }',
+    ]);
+  });
+
+  it('mark the icon button of the view on screen with a border too, also under the pointer, as its tint alone is too light', () => {
+    const looks = listRules(
+      ({ selector, property }) => selector.startsWith('.icon-button.is-selected') && ['border-color', 'background'].includes(property),
+    );
+
+    expect(looks).toEqual([
+      '.icon-button.is-selected, .icon-button.is-selected:hover:not([aria-disabled=true]) { background: var(--accent-soft) }',
+      '.icon-button.is-selected, .icon-button.is-selected:hover:not([aria-disabled=true]) { border-color: var(--accent) }',
     ]);
   });
 

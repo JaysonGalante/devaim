@@ -14,6 +14,7 @@ const {
   variant = 'default',
   size = 'regular',
   isBusy,
+  isCurrent,
 } = defineProps<{
   icon: IconName;
   label: Text | string;
@@ -21,6 +22,8 @@ const {
   size?: ButtonSize;
   // While the action it started runs, as for BaseButton: it keeps its focus, says it is unavailable, and ignores clicks.
   isBusy?: boolean;
+  // It opens what is on screen, such as the button of the view that the window shows.
+  isCurrent?: boolean;
 }>();
 const emit = defineEmits<{ click: [event: MouseEvent] }>();
 
@@ -41,9 +44,15 @@ defineExpose({
 <template>
   <button
     ref="button"
-    :class="['icon-button', variant !== 'default' && `icon-button-${variant}`, size === 'small' && 'icon-button-small']"
+    :class="[
+      'icon-button',
+      variant !== 'default' && `icon-button-${variant}`,
+      size === 'small' && 'icon-button-small',
+      isCurrent && 'is-selected',
+    ]"
     type="button"
     :aria-disabled="isBusy || undefined"
+    :aria-current="isCurrent ? 'page' : undefined"
     :aria-label="render(label)"
     :title="render(label)"
     @click="onClick"

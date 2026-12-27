@@ -60,6 +60,21 @@ describe('BaseIconButton', () => {
     });
   });
 
+  it('says that it opens what is on screen, for the eyes and for screen readers', async () => {
+    const props = { icon: 'bell', label: text('common.settings') } as const;
+    const view = renderComponent(BaseIconButton, { props: { ...props, isCurrent: true } });
+    const button = screen.getByRole('button', { name: 'Settings' });
+    const read = () => ({ current: button.getAttribute('aria-current'), look: button.className });
+
+    const onScreen = read();
+    await view.rerender({ ...props, isCurrent: false });
+
+    expect({ onScreen, elsewhere: read() }).toEqual({
+      onScreen: { current: 'page', look: 'icon-button is-selected' },
+      elsewhere: { current: null, look: 'icon-button' },
+    });
+  });
+
   it('passes the attributes of a popup button, such as aria-expanded, to the button', () => {
     renderComponent(BaseIconButton, {
       props: { icon: 'bell', label: text('common.notifications') },
