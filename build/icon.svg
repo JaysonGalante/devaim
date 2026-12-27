@@ -1,9 +1,47 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-  <g transform="translate(100 100) scale(0.8046875)">
-    <rect width="1024" height="1024" rx="232" fill="#18191d"/>
-    <path d="M512 150V262M512 762V874M150 512H262M762 512H874" fill="none" stroke="#4ac994" stroke-width="44" stroke-linecap="round"/>
-    <circle cx="512" cy="512" r="300" fill="none" stroke="#4ac994" stroke-width="44"/>
-    <path d="M414 424L504 512L414 600" fill="none" stroke="#f4f6f5" stroke-width="52" stroke-linecap="round" stroke-linejoin="round"/>
-    <rect x="534" y="578" width="96" height="48" rx="14" fill="#4ac994"/>
+<!-- The tile takes 824 of the 1024 px of icon.png, as macOS asks: the viewBox gives it the margin. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-32.31 -32.31 576.62 576.62">
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#202624"/>
+      <stop offset="1" stop-color="#151918"/>
+    </linearGradient>
+    <linearGradient id="tile-edge" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#b8f2d8" stop-opacity="0.16"/>
+      <stop offset="0.5" stop-color="#ffffff" stop-opacity="0.03"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0.22"/>
+    </linearGradient>
+    <linearGradient id="outer-disc" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#283d35"/>
+      <stop offset="1" stop-color="#1e2f29"/>
+    </linearGradient>
+    <linearGradient id="green-disc" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#48c692"/>
+      <stop offset="1" stop-color="#2e9b6f"/>
+    </linearGradient>
+    <linearGradient id="chevron" x1="0" y1="190" x2="0" y2="322" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#faf8f3"/>
+      <stop offset="1" stop-color="#eae6dc"/>
+    </linearGradient>
+    <linearGradient id="dot" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#76e8b8"/>
+      <stop offset="1" stop-color="#4ac994"/>
+    </linearGradient>
+    <filter id="disc-shadow" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="4" stdDeviation="5" flood-color="#000000" flood-opacity="0.2"/>
+    </filter>
+    <filter id="mark-shadow" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0b1f17" flood-opacity="0.26"/>
+    </filter>
+  </defs>
+  <rect x="24" y="24" width="464" height="464" rx="108" fill="url(#tile)"/>
+  <rect x="25.5" y="25.5" width="461" height="461" rx="106.5" fill="none" stroke="url(#tile-edge)" stroke-width="2.5"/>
+  <circle cx="256" cy="256" r="168" fill="url(#outer-disc)" filter="url(#disc-shadow)"/>
+  <circle cx="256" cy="256" r="167" fill="none" stroke="#8adbb9" stroke-opacity="0.1" stroke-width="2"/>
+  <circle cx="256" cy="256" r="122" fill="url(#green-disc)" filter="url(#disc-shadow)"/>
+  <circle cx="256" cy="256" r="121" fill="none" stroke="#ffffff" stroke-opacity="0.14" stroke-width="2"/>
+  <circle cx="256" cy="256" r="78" fill="#17221e"/>
+  <g filter="url(#mark-shadow)">
+    <path d="M196 196L256 256L196 316" fill="none" stroke="url(#chevron)" stroke-width="32" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="304" cy="256" r="23" fill="url(#dot)"/>
   </g>
 </svg>
