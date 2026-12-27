@@ -20,7 +20,7 @@ interface KeptEvents {
 
 describe('the conversation of a project', () => {
   it('goes on through the calls and the events of the window, and ends with devaim', async () => {
-    const { devaim, project } = await launchWithProjects();
+    const { devaim, project } = await launchWithProject();
     const { readConversation, readEvents } = await openConversation(devaim, project.id);
 
     await waitUntil(async () => describeEntries(await readConversation()).length === 2 && !(await readConversation()).isWorking);
@@ -68,11 +68,10 @@ describe('the conversation of a project', () => {
   });
 });
 
-// devaim opens the first project, whose agent runs in its terminal. The conversation is the one of the other.
-async function launchWithProjects() {
-  const [shown, project] = [1, 2].map(() => generateProject({ worktreePath: createTemporaryDirectory(), model: null }));
-  assert.ok(project);
-  const devaim = await launchDevaim({ userDataFiles: { 'projects.json': [shown, project] } });
+// devaim opens on the Overview, so the agent of the project does not run in its terminal.
+async function launchWithProject() {
+  const project = generateProject({ worktreePath: createTemporaryDirectory(), model: null });
+  const devaim = await launchDevaim({ userDataFiles: { 'projects.json': [project] } });
   after(() => devaim.close());
   return { devaim, project };
 }
