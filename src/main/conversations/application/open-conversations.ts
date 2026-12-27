@@ -5,6 +5,8 @@ export interface OpenConversation {
   readonly agent: RunningAgent;
   // The conversation as it is now: it changes with each event of the agent.
   readonly read: () => Conversation;
+  // Starts the agent again once it rests, for what it reads only when it starts. The conversation goes on.
+  readonly restartOnceIdle: () => void;
 }
 
 // The conversations whose agents run, one at most for each project.
@@ -13,6 +15,8 @@ export interface OpenConversations {
   open(projectId: string, start: () => Promise<OpenConversation>): Promise<OpenConversation>;
   // The conversation that is open or about to be.
   find(projectId: string): Promise<OpenConversation> | undefined;
+  // Opens it again at once: what comes meanwhile waits for the new agent.
+  reopen(projectId: string, start: () => Promise<OpenConversation>): Promise<OpenConversation>;
   // Forgets a conversation whose agent ended by itself.
   forget(projectId: string): void;
   // Resolves once the agents of the projects have ended, with the ones about to start.
@@ -49,21 +53,29 @@ export function createOpenConversations(): OpenConversations {
     return opening;
   };
 
+  const open = (projectId: string, start: () => Promise<OpenConversation>): Promise<OpenConversation> => {
+    const opened = conversations.get(projectId);
+    if (opened) return opened;
+    if (isClosed) return Promise.reject(new Error(`devaim is quitting: the agent of ${projectId} does not start.`));
+    const opening = startInTurn(projectId, start);
+    conversations.set(projectId, opening);
+    // The next opening tries again.
+    opening.catch(() => {
+      if (conversations.get(projectId) === opening) conversations.delete(projectId);
+    });
+    return opening;
+  };
+
   return {
-    open(projectId, start) {
-      const opened = conversations.get(projectId);
-      if (opened) return opened;
-      if (isClosed) return Promise.reject(new Error(`devaim is quitting: the agent of ${projectId} does not start.`));
-      const opening = startInTurn(projectId, start);
-      conversations.set(projectId, opening);
-      // The next opening tries again.
-      opening.catch(() => {
-        if (conversations.get(projectId) === opening) conversations.delete(projectId);
-      });
-      return opening;
-    },
+    open,
 
     find: (projectId) => conversations.get(projectId),
+
+    reopen(projectId, start) {
+      // The next agent starts even when the last one fails to end.
+      closeOne(projectId).catch(() => {});
+      return open(projectId, start);
+    },
 
     forget: (projectId) => void conversations.delete(projectId),
 

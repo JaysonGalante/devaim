@@ -40,6 +40,19 @@ describe('createOpenConversations', () => {
     assert.equal(opened, next);
   });
 
+  it('gives the next agent, once it has started, to what comes while devaim opens a conversation again', async () => {
+    const lastEnd = Promise.withResolvers<void>();
+    const conversations = createOpenConversations();
+    const [last, next] = [buildOpenConversation(lastEnd.promise), buildOpenConversation(Promise.resolve())];
+    await conversations.open(PROJECT_ID, async () => last);
+
+    const reopening = conversations.reopen(PROJECT_ID, async () => next);
+    const found = conversations.find(PROJECT_ID);
+    lastEnd.resolve();
+
+    assert.deepEqual([await reopening, await found], [next, next]);
+  });
+
   it('finds no conversation once it is closed', async () => {
     const conversations = createOpenConversations();
     await conversations.open(PROJECT_ID, async () => buildOpenConversation(Promise.resolve()));
@@ -97,5 +110,5 @@ function buildOpenConversation(end: Promise<void>): OpenConversation {
   // A failure is handled once devaim closes the agent.
   end.catch(() => {});
   const agent = createIdleAgent({ close: () => end });
-  return { agent, read: () => agent.conversation };
+  return { agent, read: () => agent.conversation, restartOnceIdle: () => {} };
 }

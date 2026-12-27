@@ -1,31 +1,19 @@
 import assert from 'node:assert/strict';
-import path from 'node:path';
-import { after, describe, it } from 'node:test';
-import { createOpencodeDatabaseGate } from '#main/integrations/opencode-database-gate.ts';
-import { createOpencodeHarness } from '#main/integrations/opencode-harness.ts';
-import type { Conversation, ConversationChange, ModelInfo, Project } from '#shared/contract';
+import { describe, it } from 'node:test';
 import { UserFacingError } from '#shared/errors.ts';
-import { EMPTY_CONVERSATION, applyConversationChange } from '#shared/conversation-changes.ts';
-import { FAKE_OPENCODE } from '#test-support/fake-binaries.ts';
-import { createTestCollection, createTestModelCatalogStore, createTestSettings, createTestSystem } from '#test-support/fakes.ts';
-import { generateModelInfo } from '#test-support/generators/model-list.ts';
+import { OPUS, setUpConversations, summarizeEntries } from '#test-support/conversations.ts';
 import { generateProject } from '#test-support/generators/project.ts';
 import { itParam } from '#test-support/it-param.ts';
-import { buildHomeVariables } from '#test-support/opencode-api-spec.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
-import { createTestOpencode } from '#test-support/test-opencode.ts';
 import { waitUntil } from '#test-support/wait-until.ts';
 import { type ConversationDependencies, openConversation } from './open-conversation.ts';
-import { createOpenConversations } from './open-conversations.ts';
-import type { AgentHandlers, AgentLaunch } from './ports.ts';
 
 const BRIEF_PROMPT = 'Read .devaim/brief.md and follow it.';
-const OPUS = generateModelInfo({ id: 'anthropic/claude-opus-5-5', providerId: 'anthropic', variants: ['high'] });
 const TEST_OPTIONS = { timeout: 30_000 };
 
 describe('openConversation', () => {
   it('starts the agent of a new project on its worktree and its model, and gives it the brief', TEST_OPTIONS, async () => {
-    const { dependencies, project, launches, updates, listener } = setUp({ model: OPUS.id, variant: 'high' });
+    const { dependencies, project, launches, updates, listener } = setUpConversations({ model: OPUS.id, variant: 'high' });
 
     await openConversation(dependencies, project.id);
     await listener.waitForAnswer();
@@ -34,7 +22,7 @@ describe('openConversation', () => {
     const session = await readSession(dependencies, agentSessionId);
     const [launch] = launches;
     const config = JSON.parse(launch?.configContent ?? '{}') as { model: string; policies: unknown[]; plugins?: string[] };
-    assert.deepEqual(summarize(listener.conversation()), [BRIEF_PROMPT, 'Done.']);
+    assert.deepEqual(summarizeEntries(listener.conversation()), [BRIEF_PROMPT, 'Done.']);
     assert.deepEqual(
       { launchCount: launches.length, directory: launch?.directory, isSessionSaved: launch?.sessionId === agentSessionId },
       { launchCount: 1, directory: project.worktreePath, isSessionSaved: true },
@@ -52,7 +40,7 @@ describe('openConversation', () => {
   });
 
   it('gives what was said before to an agent that starts again, and sends it nothing', TEST_OPTIONS, async () => {
-    const { dependencies, project, launches, listener } = setUp();
+    const { dependencies, project, launches, listener } = setUpConversations();
     await openConversation(dependencies, project.id);
     await listener.waitForAnswer();
     await dependencies.openConversations.close([project.id]);
@@ -60,7 +48,7 @@ describe('openConversation', () => {
 
     const second = await openConversation(dependencies, project.id);
 
-    assert.deepEqual(summarize(second), [BRIEF_PROMPT, 'Done.']);
+    assert.deepEqual(summarizeEntries(second), [BRIEF_PROMPT, 'Done.']);
     assert.deepEqual(
       {
         launchCount: launches.length,
@@ -72,17 +60,17 @@ describe('openConversation', () => {
   });
 
   it('gives the conversation as it is now while the agent runs, without another agent', TEST_OPTIONS, async () => {
-    const { dependencies, project, launches, listener } = setUp();
+    const { dependencies, project, launches, listener } = setUpConversations();
     await Promise.all([openConversation(dependencies, project.id), openConversation(dependencies, project.id)]);
     await listener.waitForAnswer();
 
     const later = await openConversation(dependencies, project.id);
 
-    assert.deepEqual({ later: summarize(later), launchCount: launches.length }, { later: [BRIEF_PROMPT, 'Done.'], launchCount: 1 });
+    assert.deepEqual({ later: summarizeEntries(later), launchCount: launches.length }, { later: [BRIEF_PROMPT, 'Done.'], launchCount: 1 });
   });
 
   it('forgets the session of an agent that could not start, so that the next one gets the brief', TEST_OPTIONS, async () => {
-    const { dependencies, project, variables, updates, deletedSessions, listener } = setUp();
+    const { dependencies, project, variables, updates, deletedSessions, listener } = setUpConversations();
     variables.DEVAIM_FAKE_OPENCODE_FAILING_ROUTE = 'GET /api/event';
 
     await assert.rejects(() => openConversation(dependencies, project.id));
@@ -93,14 +81,14 @@ describe('openConversation', () => {
 
     const [firstSession, , secondSession] = updates;
     assert.deepEqual(
-      { saved, updates, deletedSessions, conversation: summarize(listener.conversation()) },
+      { saved, updates, deletedSessions, conversation: summarizeEntries(listener.conversation()) },
       { saved: null, updates: [firstSession, null, secondSession], deletedSessions: [firstSession], conversation: [BRIEF_PROMPT, 'Done.'] },
     );
     assert.notEqual(secondSession, firstSession);
   });
 
   it('leaves no agent running that did not get the brief', TEST_OPTIONS, async () => {
-    const { dependencies, project, launches, countRunning, refuseMessages } = setUp();
+    const { dependencies, project, launches, countRunning, refuseMessages } = setUpConversations();
     refuseMessages();
 
     const act = () => openConversation(dependencies, project.id);
@@ -119,7 +107,7 @@ describe('openConversation', () => {
       { title: 'its next agent', hasSession: true },
     ],
     async ({ hasSession }) => {
-      const { dependencies, project, launches, deletedSessions, runDuring } = setUp();
+      const { dependencies, project, launches, deletedSessions, runDuring } = setUpConversations();
       const sessionId = hasSession ? await dependencies.opencode.createSession(project.worktreePath, null) : null;
       dependencies.projects.update(project.id, { agentSessionId: sessionId });
       runDuring(hasSession ? 'updateSessionModel' : 'createSession', () => {
@@ -138,7 +126,7 @@ describe('openConversation', () => {
   );
 
   it('leaves the session that a project got meanwhile, and deletes its own', TEST_OPTIONS, async () => {
-    const { dependencies, project, launches, deletedSessions, runDuring } = setUp();
+    const { dependencies, project, launches, deletedSessions, runDuring } = setUpConversations();
     runDuring('createSession', () => void dependencies.projects.update(project.id, { agentSessionId: 'ses_other' }));
 
     const act = () => openConversation(dependencies, project.id);
@@ -151,7 +139,7 @@ describe('openConversation', () => {
   });
 
   it('deletes the session of a project that the user deleted meanwhile', TEST_OPTIONS, async () => {
-    const { dependencies, project, launches, deletedSessions, runDuring } = setUp();
+    const { dependencies, project, launches, deletedSessions, runDuring } = setUpConversations();
     runDuring('createSession', () => dependencies.projects.remove(project.id));
 
     await assert.rejects(() => openConversation(dependencies, project.id));
@@ -160,7 +148,7 @@ describe('openConversation', () => {
   });
 
   it('starts no agent on a model that is not there, and creates no session', TEST_OPTIONS, async () => {
-    const { dependencies, project, launches, updates } = setUp({ model: 'anthropic/claude-gone' });
+    const { dependencies, project, launches, updates } = setUpConversations({ model: 'anthropic/claude-gone' });
 
     const act = () => openConversation(dependencies, project.id);
 
@@ -169,7 +157,7 @@ describe('openConversation', () => {
   });
 
   it('tells that the agent ended by itself, and starts it again at the next opening', TEST_OPTIONS, async () => {
-    const { dependencies, project, launches, listener, variables } = setUp();
+    const { dependencies, project, launches, listener, variables } = setUpConversations();
     await openConversation(dependencies, project.id);
     await listener.waitForAnswer();
     await dependencies.openConversations.close([project.id]);
@@ -182,7 +170,7 @@ describe('openConversation', () => {
     const again = await openConversation(dependencies, project.id);
 
     assert.deepEqual(
-      { ended: listener.ended, launchCount: launches.length, again: summarize(again) },
+      { ended: listener.ended, launchCount: launches.length, again: summarizeEntries(again) },
       { ended: [project.id], launchCount: 3, again: [BRIEF_PROMPT, 'Done.'] },
     );
   });
@@ -190,7 +178,7 @@ describe('openConversation', () => {
 
 describe('createOpenConversations', () => {
   it('waits for an agent about to start, then ends it', TEST_OPTIONS, async () => {
-    const { dependencies, project, countRunning } = setUp();
+    const { dependencies, project, countRunning } = setUpConversations();
     const opening = openConversation(dependencies, project.id);
 
     await dependencies.openConversations.close([project.id]);
@@ -200,7 +188,7 @@ describe('createOpenConversations', () => {
   });
 
   it('waits for an agent that is ending when devaim quits', TEST_OPTIONS, async () => {
-    const { dependencies, project, countRunning } = setUp();
+    const { dependencies, project, countRunning } = setUpConversations();
     await openConversation(dependencies, project.id);
     void dependencies.openConversations.close([project.id]);
 
@@ -210,7 +198,7 @@ describe('createOpenConversations', () => {
   });
 
   it('ends every agent when devaim quits, and starts no other one', TEST_OPTIONS, async () => {
-    const { dependencies, project, countRunning } = setUp();
+    const { dependencies, project, countRunning } = setUpConversations();
     const other = generateProject({ worktreePath: createTemporaryDirectory() });
     dependencies.projects.insert(other);
     await Promise.all([openConversation(dependencies, project.id), openConversation(dependencies, other.id)]);
@@ -225,105 +213,6 @@ describe('createOpenConversations', () => {
   });
 });
 
-function setUp(overrides: Partial<Project> = {}, models: ModelInfo[] = [OPUS]) {
-  const home = createTemporaryDirectory();
-  const project = generateProject({ worktreePath: createTemporaryDirectory(), ...overrides });
-  const projects = createTestCollection<Project>(home, 'project');
-  projects.insert(project);
-  const variables: Record<string, string> = buildHomeVariables(home);
-  const environment = () => variables;
-  const deletedSessions: string[] = [];
-  const updates: Array<string | null> = [];
-  const launches: AgentLaunch[] = [];
-  let runningCount = 0;
-  let areMessagesRefused = false;
-  const opencode = createTestOpencode({ homedir: home, environment });
-  const harness = createOpencodeHarness({ binaryPath: FAKE_OPENCODE, environment, databaseGate: createOpencodeDatabaseGate() });
-  const listener = createListener();
-  const dependencies = {
-    projects,
-    settings: createTestSettings(home),
-    opencode: {
-      ...opencode,
-      listModels: async () => models,
-      async deleteSession(sessionId: string) {
-        deletedSessions.push(sessionId);
-        await opencode.deleteSession(sessionId);
-      },
-    },
-    claude: { readMcpServers: () => ({}) },
-    localModels: { isRunning: async () => false },
-    savedModelCatalog: createTestModelCatalogStore(),
-    agentInstructions: { write: () => null },
-    memoryFiles: { indexPath: () => path.join(home, 'MEMORY.md') },
-    system: createTestSystem({ isCommandInstalled: () => false }),
-    // Those of the agent in its terminal, which this one must not get.
-    agentPluginUrls: ['file:///plugins/devaim-agent-events'],
-    harness: {
-      async start(launch: AgentLaunch, handlers: AgentHandlers) {
-        launches.push(launch);
-        const agent = await harness.start(launch, handlers);
-        runningCount += 1;
-        return {
-          ...agent,
-          async send(text: string) {
-            if (areMessagesRefused) throw new Error('The agent refused the message.');
-            await agent.send(text);
-          },
-          async close() {
-            await agent.close();
-            runningCount -= 1;
-          },
-        };
-      },
-    },
-    openConversations: createOpenConversations(),
-    conversationListener: listener,
-    notify: (_event: string, { agentSessionId }: Project) => void updates.push(agentSessionId),
-  } as unknown as ConversationDependencies;
-  after(() => dependencies.openConversations.closeAll());
-  // Runs something else just before devaim makes this call to OpenCode.
-  const runDuring = (call: 'createSession' | 'updateSessionModel', run: () => void) => {
-    const makeCall = dependencies.opencode[call] as (...args: unknown[]) => Promise<unknown>;
-    Object.assign(dependencies.opencode, {
-      [call]: async (...args: unknown[]) => {
-        run();
-        return makeCall(...args);
-      },
-    });
-  };
-  return {
-    dependencies,
-    project,
-    variables,
-    launches,
-    updates,
-    deletedSessions,
-    listener,
-    runDuring,
-    countRunning: () => runningCount,
-    refuseMessages: () => void (areMessagesRefused = true),
-  };
-}
-
-// Follows the conversation of a new project from its changes alone.
-function createListener() {
-  const ended: string[] = [];
-  let conversation = EMPTY_CONVERSATION;
-  let changeCount = 0;
-  return {
-    ended,
-    conversation: () => conversation,
-    countChanges: () => changeCount,
-    waitForAnswer: () => waitUntil('the agent answers', () => conversation.entries.length === 2 && !conversation.isWorking),
-    onChange(_projectId: string, change: ConversationChange) {
-      conversation = applyConversationChange(conversation, change);
-      changeCount += 1;
-    },
-    onEnd: (projectId: string) => void ended.push(projectId),
-  };
-}
-
 // The agent of a conversation that is open, or about to be.
 async function openAgent(dependencies: ConversationDependencies, projectId: string) {
   await openConversation(dependencies, projectId);
@@ -337,12 +226,4 @@ async function readSession(dependencies: ConversationDependencies, sessionId: st
     return null;
   });
   return model;
-}
-
-function summarize({ entries }: Conversation): string[] {
-  return entries.map((entry) => {
-    if (entry.kind === 'user-message') return entry.text;
-    if (entry.kind !== 'agent-step') return entry.kind;
-    return entry.parts.map((part) => (part.kind === 'text' ? part.text : part.kind)).join(' ');
-  });
 }

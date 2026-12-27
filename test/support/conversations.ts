@@ -1,0 +1,128 @@
+import path from 'node:path';
+import { after } from 'node:test';
+import type { ConversationDependencies } from '#main/conversations/application/open-conversation.ts';
+import { createOpenConversations } from '#main/conversations/application/open-conversations.ts';
+import type { AgentHandlers, AgentLaunch } from '#main/conversations/application/ports.ts';
+import { createOpencodeDatabaseGate } from '#main/integrations/opencode-database-gate.ts';
+import { createOpencodeHarness } from '#main/integrations/opencode-harness.ts';
+import type { Conversation, ConversationChange, ModelInfo, Project } from '#shared/contract';
+import { EMPTY_CONVERSATION, applyConversationChange } from '#shared/conversation-changes.ts';
+import { FAKE_OPENCODE } from './fake-binaries.ts';
+import { createTestCollection, createTestModelCatalogStore, createTestSettings, createTestSystem } from './fakes.ts';
+import { generateModelInfo } from './generators/model-list.ts';
+import { generateProject } from './generators/project.ts';
+import { buildHomeVariables } from './opencode-api-spec.ts';
+import { createTemporaryDirectory } from './temporary.ts';
+import { createTestOpencode } from './test-opencode.ts';
+import { waitUntil } from './wait-until.ts';
+
+export const OPUS = generateModelInfo({ id: 'anthropic/claude-opus-5-5', providerId: 'anthropic', variants: ['high'] });
+
+// Projects whose agents run in the fake OpenCode, with what a test needs to see of them.
+export function setUpConversations(overrides: Partial<Project> = {}, models: ModelInfo[] = [OPUS]) {
+  const home = createTemporaryDirectory();
+  const project = generateProject({ worktreePath: createTemporaryDirectory(), ...overrides });
+  const projects = createTestCollection<Project>(home, 'project');
+  projects.insert(project);
+  const variables: Record<string, string> = buildHomeVariables(home);
+  const environment = () => variables;
+  const deletedSessions: string[] = [];
+  const updates: Array<string | null> = [];
+  const launches: AgentLaunch[] = [];
+  let runningCount = 0;
+  let areMessagesRefused = false;
+  const opencode = createTestOpencode({ homedir: home, environment });
+  const harness = createOpencodeHarness({ binaryPath: FAKE_OPENCODE, environment, databaseGate: createOpencodeDatabaseGate() });
+  const listener = createListener();
+  const dependencies = {
+    projects,
+    settings: createTestSettings(home),
+    opencode: {
+      ...opencode,
+      listModels: async () => models,
+      async deleteSession(sessionId: string) {
+        deletedSessions.push(sessionId);
+        await opencode.deleteSession(sessionId);
+      },
+    },
+    claude: { readMcpServers: () => ({}) },
+    localModels: { isRunning: async () => false },
+    savedModelCatalog: createTestModelCatalogStore(),
+    agentInstructions: { write: () => null },
+    memoryFiles: { indexPath: () => path.join(home, 'MEMORY.md') },
+    system: createTestSystem({ isCommandInstalled: () => false }),
+    // Those of the agent in its terminal, which this one must not get.
+    agentPluginUrls: ['file:///plugins/devaim-agent-events'],
+    harness: {
+      async start(launch: AgentLaunch, handlers: AgentHandlers) {
+        launches.push(launch);
+        const agent = await harness.start(launch, handlers);
+        runningCount += 1;
+        return {
+          ...agent,
+          async send(text: string) {
+            if (areMessagesRefused) throw new Error('The agent refused the message.');
+            await agent.send(text);
+          },
+          async close() {
+            await agent.close();
+            runningCount -= 1;
+          },
+        };
+      },
+    },
+    openConversations: createOpenConversations(),
+    conversationListener: listener,
+    notify: (_event: string, { agentSessionId }: Project) => void updates.push(agentSessionId),
+  } as unknown as ConversationDependencies;
+  after(() => dependencies.openConversations.closeAll());
+  // Runs something else just before devaim makes this call to OpenCode.
+  const runDuring = (call: 'createSession' | 'updateSessionModel', run: () => void) => {
+    const makeCall = dependencies.opencode[call] as (...args: unknown[]) => Promise<unknown>;
+    Object.assign(dependencies.opencode, {
+      [call]: async (...args: unknown[]) => {
+        run();
+        return makeCall(...args);
+      },
+    });
+  };
+  return {
+    dependencies,
+    project,
+    variables,
+    launches,
+    updates,
+    deletedSessions,
+    listener,
+    runDuring,
+    countRunning: () => runningCount,
+    refuseMessages: () => void (areMessagesRefused = true),
+  };
+}
+
+// Follows the conversation of a new project from its changes alone.
+function createListener() {
+  const ended: string[] = [];
+  let conversation = EMPTY_CONVERSATION;
+  let changeCount = 0;
+  return {
+    ended,
+    conversation: () => conversation,
+    countChanges: () => changeCount,
+    waitForAnswer: () => waitUntil('the agent answers', () => conversation.entries.length === 2 && !conversation.isWorking),
+    onChange(_projectId: string, change: ConversationChange) {
+      conversation = applyConversationChange(conversation, change);
+      changeCount += 1;
+    },
+    onEnd: (projectId: string) => void ended.push(projectId),
+  };
+}
+
+// What the user and the agent said, one line for each entry.
+export function summarizeEntries({ entries }: Conversation): string[] {
+  return entries.map((entry) => {
+    if (entry.kind === 'user-message') return entry.text;
+    if (entry.kind !== 'agent-step') return entry.kind;
+    return entry.parts.map((part) => (part.kind === 'text' ? part.text : part.kind)).join(' ');
+  });
+}

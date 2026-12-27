@@ -4,6 +4,7 @@ import type { ProjectRepository } from '#main/projects/application/ports.ts';
 import { AGENT_FIRST_PROMPT } from '#main/projects/domain/project-brief.ts';
 import type { Conversation, ConversationChange, DevaimEvents, Project } from '#shared/contract';
 import { EMPTY_CONVERSATION, applyConversationChange } from '#shared/conversation-changes.ts';
+import { createAutoMode } from './auto-mode.ts';
 import type { OpenConversation, OpenConversations } from './open-conversations.ts';
 import type { AgentHarness } from './ports.ts';
 
@@ -57,19 +58,32 @@ async function startNewConversation(
 }
 
 async function startAgent(
-  { projects, harness, openConversations, conversationListener }: ConversationDependencies,
+  dependencies: ConversationDependencies,
   project: Project,
   { sessionId, configContent }: AgentSession,
 ): Promise<OpenConversation> {
+  const { projects, harness, openConversations, conversationListener } = dependencies;
   assertProjectStayed(projects.fetch(project.id), project);
   let conversation = EMPTY_CONVERSATION;
+  let isRestartDue = false;
+  const restartIfDue = () => {
+    if (!isRestartDue || conversation.isWorking) return;
+    isRestartDue = false;
+    void restartAgent(dependencies, project.id);
+  };
+  const autoMode = createAutoMode({
+    isOn: () => projects.fetch(project.id).isAutoMode,
+    allow: (requestId) => agent.answerPermission(requestId, { kind: 'once' }),
+    show(change) {
+      conversation = applyConversationChange(conversation, change);
+      conversationListener.onChange(project.id, change);
+      restartIfDue();
+    },
+  });
   const agent = await harness.start(
     { directory: project.worktreePath, sessionId, configContent },
     {
-      onChange(change) {
-        conversation = applyConversationChange(conversation, change);
-        conversationListener.onChange(project.id, change);
-      },
+      onChange: autoMode.follow,
       onEnd() {
         openConversations.forget(project.id);
         conversationListener.onEnd(project.id);
@@ -77,7 +91,24 @@ async function startAgent(
     },
   );
   conversation = agent.conversation;
-  return { agent, read: () => conversation };
+  return {
+    agent,
+    read: () => conversation,
+    restartOnceIdle() {
+      isRestartDue = true;
+      restartIfDue();
+    },
+  };
+}
+
+async function restartAgent(dependencies: ConversationDependencies, projectId: string): Promise<void> {
+  const { openConversations, conversationListener } = dependencies;
+  try {
+    await openConversations.reopen(projectId, () => startConversation(dependencies, projectId));
+  } catch (error) {
+    console.warn(`Could not start the agent of ${projectId} again: ${(error as Error).message}`);
+    conversationListener.onEnd(projectId);
+  }
 }
 
 // The user can move the project while devaim prepares its agent, which would then run in the old folder.
