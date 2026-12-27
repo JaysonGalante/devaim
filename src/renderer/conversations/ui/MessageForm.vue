@@ -54,7 +54,9 @@ defineExpose({
         variant="danger-quiet"
         :is-busy="isStopping"
         @click="emit('stop')"
-      />
+      >
+        <template #before><BaseIcon name="stop" /></template>
+      </BaseButton>
       <BaseButton :label="text('conversations.message.send')" variant="primary" type="submit" :is-busy="isSending || draft.trim() === ''">
         <template #before><BaseIcon name="send" /></template>
       </BaseButton>

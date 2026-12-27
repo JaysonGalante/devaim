@@ -24,6 +24,7 @@ import refresh from '#renderer/assets/icons/refresh.svg?component';
 import search from '#renderer/assets/icons/search.svg?component';
 import send from '#renderer/assets/icons/send.svg?component';
 import sparkle from '#renderer/assets/icons/sparkle.svg?component';
+import stop from '#renderer/assets/icons/stop.svg?component';
 import trash from '#renderer/assets/icons/trash.svg?component';
 import warning from '#renderer/assets/icons/warning.svg?component';
 
@@ -48,6 +49,7 @@ export const ICONS = {
   plus,
   search,
   send,
+  stop,
   comment,
   bell,
   home,
