@@ -133,6 +133,8 @@ export interface InvokeApi {
   openConversation(projectId: string): Promise<OpenedConversation>;
   // Ends the agent, whatever it does, and starts it again on the same conversation.
   restartAgent(projectId: string): Promise<OpenedConversation>;
+  // Leaves the conversation of the project for a new one, whose agent reads the brief. OpenCode keeps the last one.
+  startNewConversation(projectId: string): Promise<OpenedConversation>;
   sendMessage(projectId: string, text: string): Promise<void>;
   takeBackMessage(projectId: string, messageId: string): Promise<void>;
   stopAgent(projectId: string): Promise<void>;
@@ -300,6 +302,7 @@ const INVOKE_METHOD_SET: Record<keyof InvokeApi, true> = {
   sendToAgent: true,
   openConversation: true,
   restartAgent: true,
+  startNewConversation: true,
   sendMessage: true,
   takeBackMessage: true,
   stopAgent: true,

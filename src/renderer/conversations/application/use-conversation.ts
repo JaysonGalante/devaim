@@ -4,7 +4,7 @@ import { trackAgentStart } from '#renderer/agents/index.ts';
 import type { Conversation, NumberedChange, OpenedConversation as Opening } from '#shared/contract';
 import { applyConversationChange } from '#shared/conversation-changes.ts';
 import { describeError } from '#shared/errors.ts';
-import type { Text } from '#shared/i18n/text.ts';
+import type { TranslatableText } from '#shared/i18n/text.ts';
 import type { AgentState } from '../domain/agent-start.ts';
 import { injectConversations } from './inject-conversations.ts';
 
@@ -13,11 +13,13 @@ export interface OpenedConversation {
   readonly conversation: Readonly<Ref<Conversation | null>>;
   readonly state: Readonly<Ref<AgentState>>;
   // Why the agent could not start.
-  readonly error: Readonly<Ref<Text | null>>;
+  readonly error: Readonly<Ref<TranslatableText | null>>;
   // Starts the agent, unless it starts or runs already. The conversation goes on where it was.
   readonly open: () => Promise<void>;
   // Ends the agent, whatever it does, and starts it again.
   readonly restart: () => Promise<void>;
+  // Leaves the conversation for a new one.
+  readonly startNew: () => Promise<void>;
 }
 
 interface EarlyEvents {
@@ -32,7 +34,7 @@ export function useConversation(projectId: string): OpenedConversation {
   const queryClient = useQueryClient();
   const conversation = shallowRef<Conversation | null>(null);
   const state = shallowRef<AgentState>('not-started');
-  const error = shallowRef<Text | null>(null);
+  const error = shallowRef<TranslatableText | null>(null);
   let lastNumber = 0;
   // What came before the answer to the opening.
   let early: EarlyEvents = { changes: [], hasEnded: false };
@@ -60,6 +62,7 @@ export function useConversation(projectId: string): OpenedConversation {
       if (state.value !== 'running') await start(() => conversations.openConversation(projectId));
     },
     restart: () => start(() => conversations.restartAgent(projectId)),
+    startNew: () => start(() => conversations.startNewConversation(projectId)),
   };
 
   async function start(ask: () => Promise<Opening>): Promise<void> {

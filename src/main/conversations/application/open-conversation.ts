@@ -30,21 +30,27 @@ export async function restartAgent(dependencies: ConversationDependencies, proje
   return openConversation(dependencies, projectId);
 }
 
+// Leaves the conversation of the project for a new one. OpenCode keeps the last one, unless it is what is gone.
+export async function startNewConversation(dependencies: ConversationDependencies, projectId: string): Promise<OpenedConversation> {
+  const { projects, notify, openConversations } = dependencies;
+  openConversations.restart(projectId, () => {
+    notify('projectUpdated', projects.update(projectId, { agentSessionId: null }));
+    return startConversation(dependencies, projectId);
+  });
+  return openConversation(dependencies, projectId);
+}
+
 async function startConversation(dependencies: ConversationDependencies, projectId: string): Promise<OpenConversation> {
   const fetchProject = () => dependencies.projects.fetch(projectId);
   const models = await assertModelCanBeUsed(dependencies, fetchProject);
   const project = fetchProject();
   const session = await prepareAgentSession(dependencies, project, models, { pluginUrls: [] });
-  return session.isNew ? startNewConversation(dependencies, project, session) : startAgent(dependencies, project, session);
+  return session.isNew ? startOnBrief(dependencies, project, session) : startAgent(dependencies, project, session);
 }
 
 // The first message has the agent read the brief of the project. A session that does not get it is no use: the next opening
 // makes another one.
-async function startNewConversation(
-  dependencies: ConversationDependencies,
-  project: Project,
-  session: AgentSession,
-): Promise<OpenConversation> {
+async function startOnBrief(dependencies: ConversationDependencies, project: Project, session: AgentSession): Promise<OpenConversation> {
   let opened: OpenConversation | null = null;
   try {
     saveAgentSession(dependencies, project, session.sessionId);

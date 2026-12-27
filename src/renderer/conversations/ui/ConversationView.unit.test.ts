@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 import { modelsQuery } from '#renderer/agents/index.ts';
 import type { Conversation, ConversationChange, InvokeApi, Project } from '#shared/contract';
+import { UserFacingError } from '#shared/errors.ts';
 import type { Language } from '#shared/i18n/languages.ts';
 import { answerWhenTold } from '#test-support/answers.ts';
 import { createFakeDevaim } from '#test-support/fake-devaim.ts';
@@ -489,6 +490,32 @@ describe('ConversationView', () => {
         alerts: ['OpenCode did not start.'],
         after: [],
         starts: 2,
+      });
+    });
+
+    it('offers a new conversation in place of one that is gone', async () => {
+      const said = generateUserMessage({ text: 'Read the brief.' });
+      const { devaim, project } = await openTab({
+        calls: {
+          openConversation: () => Promise.reject(new UserFacingError('errors.agents.conversationGone')),
+          startNewConversation: () => Promise.resolve({ conversation: generateConversation({ entries: [said] }), changeNumber: 1 }),
+        },
+      });
+      const before = { alerts: listAlerts(), start: screen.queryByRole('button', { name: 'Start the agent' }) };
+
+      await userEvent.click(findButton('New conversation'));
+      await settle();
+
+      expect({
+        before,
+        after: listAlerts(),
+        calls: devaim.startNewConversation.mock.calls,
+        isSaid: screen.queryByText('Read the brief.') !== null,
+      }).toEqual({
+        before: { alerts: ['OpenCode no longer has this conversation.'], start: null },
+        after: [],
+        calls: [[project.id]],
+        isSaid: true,
       });
     });
 

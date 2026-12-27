@@ -34,7 +34,7 @@ const desktop = inject(DESKTOP_GATEWAY);
 const region = useTemplateRef<HTMLElement>('region');
 const form = useTemplateRef<MessageFormHandle>('form');
 const opened = useConversation(project.id);
-const { conversation, state, error: startError, open, restart } = opened;
+const { conversation, state, error: startError, open, restart, startNew } = opened;
 const { draft, isSending, isStopping, answeredId, error, failures, send, stop, takeBack, answerPermission, answerQuestions } =
   useConversationActions(project.id, opened);
 useAgentStart(() => project, opened, {
@@ -136,7 +136,9 @@ defineExpose({
       </div>
       <div v-if="startError" class="start-failure">
         <BaseErrorMessage :error="startError" />
-        <BaseButton :label="text('conversations.tab.start')" @click="open" />
+        <!-- The agent cannot start on a conversation that is gone. -->
+        <BaseButton v-if="startError.key === 'errors.agents.conversationGone'" :label="text('conversations.tab.new')" @click="startNew" />
+        <BaseButton v-else :label="text('conversations.tab.start')" @click="open" />
       </div>
     </div>
     <BaseErrorMessage class="action-failure" :error="error" :announcement="failures" />

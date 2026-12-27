@@ -583,7 +583,7 @@ describe('the agent of a project', () => {
 
       const act = () => start({ sessionId: 'ses_gone' });
 
-      await assert.rejects(act, { message: /OpenCode answered 404 .*Session not found: ses_gone/ });
+      await assert.rejects(act, new UserFacingError('errors.agents.conversationGone'));
     },
     TEST_OPTIONS,
   );

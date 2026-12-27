@@ -31,6 +31,8 @@ Read the log before you share it:
 
 **The agent cannot open a browser.** Add a browser connector in **Settings → Connectors**, then click **Restart the agent** in the **Agent** tab. The first start downloads the connector, so it takes a minute.
 
+**The Agent tab says that OpenCode no longer has this conversation.** It was deleted outside devaim, such as in OpenCode. Click **New conversation**: the agent reads the brief of the project again.
+
 **A project is missing from the sidebar.** It may be in a folded folder. Click the button with the two arrows next to **Projects** to unfold all the folders.
 
 **The agent does not see my memories.** Turn on **Share my memories with the agents** in **Settings → Memories**, then click **Restart the agent** in the **Agent** tab.

@@ -14,6 +14,7 @@ import {
 } from '@opencode/client';
 import type { ExternalLoginResult } from '#main/agents/application/ports.ts';
 import { waitAtMost } from '#main/shared/infrastructure/wait-at-most.ts';
+import { UserFacingError } from '#shared/errors.ts';
 import type { OpencodeDatabaseGate } from './opencode-database-gate.ts';
 
 export const READY_TIMEOUT_MS = 30_000;
@@ -32,6 +33,11 @@ const EVENTS_PATH = '/api/event';
 const NULL_BODY_STATUSES = new Set([204, 205]);
 
 type OpencodeClient = ReturnType<typeof OpenCode.make>;
+
+interface ErrorBody {
+  tag: unknown;
+  message: string;
+}
 
 // What the model list needs of the API: the plugins, which load the models, then the models.
 export interface ModelListApi {
@@ -194,7 +200,7 @@ async function fetchWithinTime(input: RequestInfo | URL, init?: RequestInit): Pr
     const timeLimit = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
     const response = await fetch(input, { ...init, signal: init?.signal ? AbortSignal.any([init.signal, timeLimit]) : timeLimit });
     const body = await response.text();
-    if (!response.ok) throw new Error(`OpenCode answered ${response.status} for ${apiPath}: ${readErrorMessage(body)}`);
+    if (!response.ok) throw describeFailure(response.status, apiPath, readErrorBody(body));
     return new Response(NULL_BODY_STATUSES.has(response.status) ? null : body, response);
   } catch (error) {
     if ((error as Error).name !== 'TimeoutError') throw error;
@@ -202,13 +208,19 @@ async function fetchWithinTime(input: RequestInfo | URL, init?: RequestInit): Pr
   }
 }
 
-// OpenCode answers an error as JSON, with a sentence that says what went wrong. Any other answer stays as it is.
-function readErrorMessage(body: string): string {
+// The user can delete a session outside devaim, such as in OpenCode.
+function describeFailure(status: number, apiPath: string, { tag, message }: ErrorBody): Error {
+  if (tag === 'SessionNotFoundError') return new UserFacingError('errors.agents.conversationGone');
+  return new Error(`OpenCode answered ${status} for ${apiPath}: ${message}`);
+}
+
+// OpenCode answers an error as JSON, with its kind and a sentence that says what went wrong. Any other answer stays as it is.
+function readErrorBody(body: string): ErrorBody {
   try {
-    const { message } = JSON.parse(body) as { message?: unknown };
-    return typeof message === 'string' ? message : body;
+    const { _tag: tag, message } = JSON.parse(body) as { _tag?: unknown; message?: unknown };
+    return { tag, message: typeof message === 'string' ? message : body };
   } catch {
-    return body;
+    return { tag: null, message: body };
   }
 }
 
