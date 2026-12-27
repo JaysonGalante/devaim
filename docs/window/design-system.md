@@ -84,7 +84,7 @@ A screen builds its recurring patterns from the `Base*` components of `src/rende
 
 ## Icons
 
-Each icon of the window is an SVG file of `src/renderer/assets/icons/`. The logo of the welcome is beside this folder.
+Each icon of the window is an SVG file of `src/renderer/assets/icons/`. The logo of devaim is beside this folder ([The logo](#the-logo)).
 
 - **To replace an icon**, replace its file and keep its name. No code changes.
 - **To add an icon**, add its file, then its name in `icons.ts`. `BaseIcon`, `BaseIconButton` and the other components with an `icon` then take that name.
@@ -97,6 +97,19 @@ Each icon of the window is an SVG file of `src/renderer/assets/icons/`. The logo
 - It holds shapes only, without an `id`, a `style` or a `color`, and without a `class` on a shape. A `<title>` would show as a second tooltip.
 
 `scripts/svg-icon-plugin.ts` makes a component of a file imported with `?component`.
+
+## The logo
+
+The logo of devaim has two drawings, of the same mark. When you change one, change the other.
+
+| Drawing  | File                           | Where it shows                                                  |
+| -------- | ------------------------------ | --------------------------------------------------------------- |
+| Detailed | `build/icon.svg`               | The icon of the app, the README, the docs site and the explorer |
+| Flat     | `src/renderer/assets/logo.svg` | The welcome of the window                                       |
+
+- After a change of `build/icon.svg`, run `npm run build:icon`, and commit the `build/icon.png` that it draws. No test compares the two files.
+- The detailed drawing has gradients and shadows, which blur in a small place. Its tile takes 824 of 1024 px, with a margin around it, as the icons of macOS do.
+- The flat drawing has no margin, and larger shapes in plain colors. It stays sharp at 16 px. `scripts/icon-files.unit.test.ts` refuses a gradient, a filter or an `id` in it.
 
 ## Styles
 
