@@ -1,4 +1,4 @@
-import { type Ref, nextTick, onMounted, shallowRef, watch } from 'vue';
+import { type Ref, nextTick, onMounted, onScopeDispose, shallowRef, watch } from 'vue';
 
 // How far from the end still counts as the end, in pixels: a scroll rarely stops on it.
 const END_MARGIN = 24;
@@ -10,7 +10,8 @@ export interface EndInView {
   readonly goToEnd: () => void;
 }
 
-// Keeps the end of a region in view while its content grows, unless the user went up to read.
+// Keeps the end of a region in view while its content grows, or while the region itself changes, unless the user went up to read:
+// its tab shows again, or the message under it takes more lines.
 export function useEndInView(region: Readonly<Ref<HTMLElement | null>>, getContent: () => unknown): EndInView {
   const isAtEnd = shallowRef(true);
 
@@ -18,7 +19,14 @@ export function useEndInView(region: Readonly<Ref<HTMLElement | null>>, getConte
     if (isAtEnd.value && region.value) region.value.scrollTop = region.value.scrollHeight;
   }
 
-  onMounted(showEnd);
+  const resizes = new ResizeObserver(showEnd);
+  onMounted(() => {
+    showEnd();
+    if (region.value) resizes.observe(region.value);
+  });
+  onScopeDispose(() => {
+    resizes.disconnect();
+  });
   // What a widget draws, such as Markdown, comes after the update of the region.
   watch(getContent, () => nextTick(showEnd), { flush: 'post' });
 

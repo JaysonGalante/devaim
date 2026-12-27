@@ -101,7 +101,6 @@
   "conversations.tab.new": "Nouvelle conversation",
   "conversations.tab.resting": "L'agent a fini.",
   "conversations.tab.start": "Démarrer l'agent",
-  "conversations.tab.startFailed": "L'agent n'a pas pu démarrer.",
   "conversations.tab.starting": "L'agent démarre…",
   "conversations.tab.stoppedRun": "Vous avez arrêté l'agent.",
   "conversations.tab.summary": "La conversation était longue. À partir d'ici, l'agent travaille avec un résumé de ce qui précède.",

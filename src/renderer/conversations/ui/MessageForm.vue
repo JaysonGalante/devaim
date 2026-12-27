@@ -27,7 +27,8 @@ function onKeydown(event: KeyboardEvent): void {
   if (event.isComposing) return;
   if (event.key === 'Enter' && !event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey) {
     event.preventDefault();
-    send();
+    // An Enter held on a button of a card goes on in the field, which gets the focus back.
+    if (!event.repeat) send();
   }
   if (event.key === 'Escape' && isWorking) emit('stop');
 }

@@ -76,6 +76,7 @@ L'onglet **Ticket** affiche `.devaim/issue.md`, que l'agent lit en premier :
 - **Envoyez pendant qu'il travaille** : le message attend sous la conversation, et l'agent le lit à sa prochaine étape. **Annuler** le reprend.
 - **Arrêter**, ou **Échap** dans le champ, arrête l'agent et ses sous-agents.
 - **Les lignes en vert s'ouvrent.** Elles montrent ce que l'agent a pensé, quels outils il a utilisés, sur quoi, et ce qu'ils ont donné.
+- **Une image de l'agent s'affiche comme un lien.** La charger pourrait envoyer au dehors ce que l'agent a lu.
 - **Quand l'agent demande une permission**, une carte montre la commande ou le fichier. **Autoriser une fois** et **Refuser** valent pour cette fois. **Toujours autoriser** vaut pour tout le dépôt. **Refuser et dire pourquoi** laisse l'agent continuer autrement.
 - **Quand l'agent pose une question**, choisissez une réponse, ou écrivez la vôtre. **Ignorer** arrête l'agent.
 - **Redémarrer l'agent**, la flèche sous le champ, le relance sur la même conversation. Utilisez-la après un changement dans les **Paramètres**, ou quand **Arrêter** ne marche pas.

@@ -576,6 +576,31 @@ describe('ProjectWorkspaceView', () => {
       });
     });
 
+    it('gives the focus to the message for the agent when the user starts it without the setup', async () => {
+      await openWorkspace({ changes: { status: 'setup-failed' } });
+
+      await userEvent.click(screen.getByRole('button', { name: 'Start the agent anyway' }));
+      await settle();
+
+      expect(document.activeElement).toBe(findAgentMessage());
+    });
+
+    it('keeps the conversation, with the message that the user writes, while they run the setup again', async () => {
+      const { change, listStarts } = await openWorkspace();
+      await userEvent.type(findAgentMessage(), 'Not finished');
+
+      await change({ status: 'setting-up' });
+      await change({ status: 'setup-failed' });
+
+      expect({
+        message: (findAgentMessage() as HTMLTextAreaElement).value,
+        agentStarts: listStarts().filter((kind) => kind === 'agent').length,
+      }).toEqual({
+        message: 'Not finished',
+        agentStarts: 1,
+      });
+    });
+
     it('keeps the focus on Start the agent anyway, busy, and says why when the project cannot be saved', async () => {
       const { call: updateProject, answers } = answerWhenTold<[string, ProjectChanges], Project>();
       const { listStarts } = await openWorkspace({ changes: { status: 'setup-failed' }, calls: { updateProject } });

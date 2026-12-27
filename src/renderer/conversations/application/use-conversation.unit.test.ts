@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { sessionHistoryQuery } from '#renderer/agents/index.ts';
 import type { Conversation, ConversationChange, InvokeApi, NumberedChange, OpenedConversation } from '#shared/contract';
 import { text } from '#shared/i18n/text.ts';
 import { createFakeDevaim } from '#test-support/fake-devaim.ts';
@@ -106,6 +107,36 @@ describe('useConversation()', () => {
     expect(state().state).toBe('not-started');
   });
 
+  it('works no more and asks nothing once a restart failed, as the last agent has ended', async () => {
+    const { opened, state, answer, devaim } = await setUp();
+    devaim.restartAgent.mockRejectedValue(new Error('OpenCode did not start.'));
+    const opening = opened.open();
+    answer(generateConversation({ entries: [FIRST], isWorking: true, requests: [generatePermissionRequest()] }), 1);
+    await opening;
+
+    await opened.restart();
+
+    expect({ ...state(), isWorking: opened.conversation.value?.isWorking, requests: opened.conversation.value?.requests }).toEqual({
+      state: 'not-started',
+      texts: [FIRST.text],
+      error: text('errors.unexpected', { message: 'OpenCode did not start.' }),
+      isWorking: false,
+      requests: [],
+    });
+  });
+
+  it('marks the history of the sessions as out of date, as a start can add one', async () => {
+    const { opened, answer, app, devaim } = await setUp();
+    const { queryKey } = sessionHistoryQuery(devaim);
+    app.data.queryClient.setQueryData(queryKey, []);
+    const opening = opened.open();
+
+    answer(generateConversation(), 1);
+    await opening;
+
+    expect(app.data.queryClient.getQueryState(queryKey)?.isInvalidated).toBe(true);
+  });
+
   it('asks for one start only, while the agent starts and while it runs', async () => {
     const { opened, answer, devaim } = await setUp();
     const openings = [opened.open(), opened.open()];
@@ -126,10 +157,14 @@ function addMessage(changeNumber: number, message: typeof FIRST): NumberedChange
 // The conversation of a project whose start is answered when the test says so, unless it gives the answers.
 async function setUp(openConversation?: InvokeApi['openConversation']) {
   const answered = Promise.withResolvers<OpenedConversation>();
-  const devaim = createFakeDevaim({ openConversation: openConversation ?? (() => answered.promise) });
+  const devaim = createFakeDevaim({
+    openConversation: openConversation ?? (() => answered.promise),
+    restartAgent: () => answered.promise,
+  });
   const app = createScreenApp({ devaim });
   const opened = await app.mountComposable(() => useConversation(PROJECT_ID));
   return {
+    app,
     devaim,
     opened,
     answer: (conversation: Conversation, changeNumber: number) => {

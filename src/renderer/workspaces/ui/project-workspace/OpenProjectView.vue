@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, useId, useTemplateRef, watch } from 'vue';
+import { computed, onMounted, shallowRef, useId, useTemplateRef, watch } from 'vue';
 import { describeModelWarning, describeSelection, useModelList } from '#renderer/agents/index.ts';
 import { ConversationView, type MessageFormHandle } from '#renderer/conversations/index.ts';
 import { describeIssueReference, useProjectTypes } from '#renderer/projects/index.ts';
@@ -41,6 +41,14 @@ const modelList = useModelList();
 const split = useWorkspaceSplit();
 const { error, failures, dismiss, attempt } = useLastFailure();
 const canStart = computed(() => isShown && !isMoving);
+// The agent goes on while the user runs the setup again.
+const hasBeenReady = shallowRef(project.status === 'ready');
+watch(
+  () => project.status,
+  (status) => {
+    hasBeenReady.value ||= status === 'ready';
+  },
+);
 const { tabs, activeTab, sessions, isSetupFailed, showAgentStart, run, show } = useProjectTerminals(() => project, {
   findScreen: (tabId) => terminalTabs.value?.findScreen(tabId) ?? null,
   findMessage: () => conversation.value,
@@ -124,7 +132,7 @@ function dismissError(): void {
           @restart="run"
         >
           <template #agent>
-            <BaseEmptyState v-if="project.status !== 'ready'" :message="text('projects.workspace.waitingForSetup')" />
+            <BaseEmptyState v-if="!hasBeenReady" :message="text('projects.workspace.waitingForSetup')" />
             <ConversationView v-else ref="conversation" :project="project" :can-start="canStart" @start="showAgentStart" />
           </template>
         </WorkspaceTerminals>

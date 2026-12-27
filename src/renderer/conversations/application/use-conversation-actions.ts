@@ -1,4 +1,4 @@
-import { type Ref, shallowRef } from 'vue';
+import { type Ref, shallowRef, watch } from 'vue';
 import type { PermissionAnswer, QuestionAnswers } from '#shared/contract';
 import { injectConversations } from './inject-conversations.ts';
 import type { OpenedConversation } from './use-conversation.ts';
@@ -22,7 +22,7 @@ export interface ConversationActions {
 }
 
 // What the user does in the conversation of a project. The conversation shows the outcome, as a change of the main process.
-export function useConversationActions(projectId: string, { state, open }: OpenedConversation): ConversationActions {
+export function useConversationActions(projectId: string, { state, startCount, open }: OpenedConversation): ConversationActions {
   const conversations = injectConversations();
   const draft = shallowRef('');
   const isSending = shallowRef(false);
@@ -31,11 +31,18 @@ export function useConversationActions(projectId: string, { state, open }: Opene
   const error = shallowRef<unknown>(null);
   const failures = shallowRef(0);
 
+  watch(startCount, () => {
+    error.value = null;
+  });
+
   async function attempt(action: () => Promise<void>): Promise<void> {
     error.value = null;
+    const agent = startCount.value;
     try {
       await action();
     } catch (failure) {
+      // Such as a stop that the last agent never answered, before the user started it again.
+      if (agent !== startCount.value) return;
       error.value = failure;
       failures.value += 1;
     }
@@ -57,14 +64,15 @@ export function useConversationActions(projectId: string, { state, open }: Opene
     send: async (message) => {
       if (isSending.value) return;
       isSending.value = true;
-      await attempt(async () => {
-        await open();
-        // The conversation says why the agent could not start.
-        if (state.value !== 'running') return;
-        await conversations.sendMessage(projectId, message);
-        // The user can have written more meanwhile.
-        if (draft.value.trim() === message) draft.value = '';
-      });
+      await open();
+      // Otherwise, the conversation says why the agent could not start.
+      if (state.value === 'running') {
+        await attempt(async () => {
+          await conversations.sendMessage(projectId, message);
+          // The user can have written more meanwhile.
+          if (draft.value.trim() === message) draft.value = '';
+        });
+      }
       isSending.value = false;
     },
     stop: async () => {

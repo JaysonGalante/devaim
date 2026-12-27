@@ -1,6 +1,6 @@
 import { userEvent } from '@testing-library/user-event';
 import { screen, within } from '@testing-library/vue';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 import { modelsQuery } from '#renderer/agents/index.ts';
 import type { Conversation, ConversationChange, InvokeApi, Project } from '#shared/contract';
@@ -197,6 +197,35 @@ describe('ConversationView', () => {
       ).toEqual([true, true, true, true]);
     });
 
+    it('puts the headings of the agent under those of the window, and gives a link in place of an image', async () => {
+      const parts = [generateAgentText({ text: '# Result\n\n![Chart](https://example.com/chart.png)' })];
+      await openTab({ conversation: { entries: [generateAgentStep({ parts })] } });
+
+      expect({
+        heading: screen.getByRole('heading', { name: 'Result' }).tagName,
+        image: screen.queryByRole('img'),
+        link: screen.getByRole('link', { name: 'Chart' }).getAttribute('href'),
+      }).toEqual({ heading: 'H3', image: null, link: 'https://example.com/chart.png' });
+    });
+
+    it('leaves a line of a tool where it is once the user has reached it, open, as the next calls come', async () => {
+      const [call, next] = [generateToolCall({ toolName: 'read', output: 'const count = 1;' }), generateToolCall({ toolName: 'read' })];
+      const step = generateAgentStep({ parts: [call] });
+      const { tell } = await openTab({ conversation: { entries: [step], isWorking: true } });
+      const line = screen.getByText('Read a file').closest('summary') as HTMLElement;
+      line.focus();
+      await userEvent.click(line);
+      await settle();
+
+      await tell({ kind: 'part-added', stepId: step.id, part: next });
+
+      expect({
+        output: screen.queryByText('const count = 1;') !== null,
+        lines: screen.getAllByText('Read a file').length,
+        focused: document.activeElement,
+      }).toEqual({ output: true, lines: 2, focused: line });
+    });
+
     it('opens a link of the agent in the browser', async () => {
       const step = generateAgentStep({ parts: [generateAgentText({ text: 'See [the rules](https://example.com/rules).' })] });
       const { devaim } = await openTab({ conversation: { entries: [step] } });
@@ -279,6 +308,39 @@ describe('ConversationView', () => {
       await settle();
 
       expect(devaim.sendMessage).not.toHaveBeenCalled();
+    });
+
+    it('goes once the agent has started, when the user sends it before', async () => {
+      const { call: openConversation, answers } = answerWhenTold<[string], { conversation: Conversation; changeNumber: number }>();
+      const { devaim, project } = await openTab({ calls: { openConversation } });
+
+      await userEvent.type(findField(), 'Go on.{Enter}');
+      await settle();
+      const whileStarting = devaim.sendMessage.mock.calls.length;
+      answers[0]?.resolve({ conversation: generateConversation(), changeNumber: 1 });
+      await settle();
+
+      expect({ whileStarting, starts: answers.length, sent: devaim.sendMessage.mock.calls, field: findField().value }).toEqual({
+        whileStarting: 0,
+        starts: 1,
+        sent: [[project.id, 'Go on.']],
+        field: '',
+      });
+    });
+
+    it.each([
+      { what: 'held, such as on the button that gave it the keyboard back', keys: { repeat: true } },
+      { what: 'pressed with Ctrl', keys: { ctrlKey: true } },
+      { what: 'pressed with Alt', keys: { altKey: true } },
+      { what: 'pressed with Meta', keys: { metaKey: true } },
+    ])('does not go with an Enter $what', async ({ keys }) => {
+      const { devaim } = await openTab();
+      await userEvent.type(findField(), 'Not finished');
+
+      findField().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true, ...keys }));
+      await settle();
+
+      expect({ sent: devaim.sendMessage.mock.calls, field: findField().value }).toEqual({ sent: [], field: 'Not finished' });
     });
 
     it('waits under the conversation until the agent reads it, and the user can take it back', async () => {
@@ -594,7 +656,7 @@ describe('ConversationView', () => {
       const { devaim, project } = await openTab({ conversation: { isWorking: true }, calls: { restartAgent } });
 
       await userEvent.dblClick(findButton('Restart the agent'));
-      const whileStarting = readStatus();
+      const whileStarting = [readStatus(), findButton('Restart the agent').getAttribute('aria-disabled')];
       answers[0]?.resolve({ conversation: generateConversation({ entries: [said] }), changeNumber: 9 });
       await settle();
 
@@ -604,7 +666,31 @@ describe('ConversationView', () => {
         after: readStatus(),
         stop: screen.queryByRole('button', { name: 'Stop' }),
         isSaid: screen.queryByText('Fix the count.') !== null,
-      }).toEqual({ whileStarting: 'The agent starts…', calls: [[project.id]], after: '', stop: null, isSaid: true });
+      }).toEqual({ whileStarting: ['The agent starts…', 'true'], calls: [[project.id]], after: '', stop: null, isSaid: true });
+    });
+
+    it('forgets what went wrong with the last agent once the user starts it again', async () => {
+      const { call: stopAgent, answers } = answerWhenTold<[string], undefined>();
+      const { tell } = await openTab({
+        conversation: { isWorking: true },
+        calls: { stopAgent, restartAgent: () => Promise.resolve({ conversation: generateConversation(), changeNumber: 9 }) },
+      });
+      await userEvent.click(findButton('Stop'));
+      answers[0]?.reject(new UserFacingError('errors.agents.notStopped'));
+      await settle();
+      const alerts = [listAlerts()];
+      await userEvent.click(findButton('Stop'));
+
+      await userEvent.click(findButton('Restart the agent'));
+      await settle();
+      alerts.push(listAlerts());
+      // The stop of the last agent fails as its program ends.
+      answers[1]?.reject(new Error('fetch failed'));
+      await settle();
+      alerts.push(listAlerts());
+      await tell({ kind: 'work-changed', isWorking: true });
+
+      expect(alerts).toEqual([['The agent did not stop. Press Stop again, or restart the agent.'], [], []]);
     });
 
     it('starts an agent that ended with the next message', async () => {
@@ -686,6 +772,56 @@ describe('ConversationView', () => {
     function measure(region: HTMLElement): void {
       Object.defineProperties(region, { scrollHeight: { value: 1000 }, clientHeight: { value: 100 } });
     }
+
+    const resizes: Array<() => void> = [];
+
+    beforeEach(() => {
+      resizes.length = 0;
+      // happy-dom never reports a change of size: the tests report it, as the browser would.
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          constructor(callback: () => void) {
+            resizes.push(callback);
+          }
+          observe(): void {}
+          disconnect(): void {}
+        },
+      );
+    });
+
+    it.each([
+      { from: 'near the end', scrollTop: 880, expected: 1000 },
+      { from: 'higher', scrollTop: 870, expected: 870 },
+    ])('comes back in view with its tab, or as the message takes more lines, for a user who was $from', async ({ scrollTop, expected }) => {
+      await openTab();
+      const region = readRegion();
+      measure(region);
+      region.scrollTop = scrollTop;
+      region.dispatchEvent(new Event('scroll'));
+
+      for (const report of resizes) report();
+
+      expect(region.scrollTop).toBe(expected);
+    });
+
+    it('shows why the agent could not start for a message', async () => {
+      const { call: openConversation, answers } = answerWhenTold<[string], { conversation: Conversation; changeNumber: number }>();
+      const { end } = await openTab({ calls: { openConversation } });
+      answers[0]?.resolve({ conversation: generateConversation(), changeNumber: 1 });
+      await settle();
+      await end();
+      const region = readRegion();
+      measure(region);
+      await userEvent.type(findField(), 'Go on.{Enter}');
+      // The error comes under what shows.
+      region.scrollTop = 0;
+
+      answers[1]?.reject(new Error('OpenCode did not start.'));
+      await settle();
+
+      expect({ place: region.scrollTop, alerts: listAlerts() }).toEqual({ place: 1000, alerts: ['OpenCode did not start.'] });
+    });
 
     it('stays in view as the agent writes, unless the user went up to read, until they send a message', async () => {
       const { tell } = await openTab();

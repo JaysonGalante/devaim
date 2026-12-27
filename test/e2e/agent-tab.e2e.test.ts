@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { after, describe, it } from 'node:test';
 import type { Locator } from 'playwright';
 import { generateProject } from '#test-support/generators/project.ts';
@@ -70,6 +72,42 @@ describe('the Agent tab', () => {
     ]);
   });
 
+  it('loads no image of the agent, whose address could carry what the user has', async () => {
+    const requests: string[] = [];
+    const server = http.createServer((request, response) => {
+      requests.push(request.url ?? '');
+      response.writeHead(404).end();
+    });
+    after(() => server.close());
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const { devaim, agent } = await openProject({ DEVAIM_FAKE_OPENCODE_LAUNCH: `![Chart](${url}/chart.png?secret=1)` });
+
+    await sendToAgent(devaim.page, 'Describe the launch.');
+    await agent.getByRole('link', { name: 'Chart' }).waitFor();
+    await devaim.page.waitForTimeout(500);
+
+    assert.deepEqual(requests, []);
+  });
+
+  it('is at the end when the user comes back to it, after the agent finished behind another tab', async () => {
+    const { devaim, agent } = await openProject();
+    await waitForAnswers(agent, 1);
+    const region = agent.getByRole('region', { name: 'Conversation with the agent' });
+
+    await sendToAgent(devaim.page, 'Take your time.');
+    await agent.getByRole('button', { name: 'Stop' }).waitFor();
+    await devaim.page.getByRole('tab', { name: 'Shell' }).click();
+    // The panel of a hidden tab has no role.
+    await devaim.page.getByText('The agent is done.').waitFor({ state: 'attached', timeout: 30_000 });
+    await devaim.page.getByRole('tab', { name: 'Agent' }).click();
+    await waitUntil(async () => region.evaluate((element) => element.scrollHeight > element.clientHeight));
+    await devaim.page.waitForTimeout(300);
+
+    const distance = await region.evaluate((element) => element.scrollHeight - element.scrollTop - element.clientHeight);
+    assert.ok(distance < 30, `${distance} px from the end`);
+  });
+
   it('keeps the end in view while the agent writes, but not once the user went up to read', async () => {
     const { devaim, agent } = await openProject();
     await waitForAnswers(agent, 1);
@@ -92,9 +130,9 @@ describe('the Agent tab', () => {
 });
 
 // devaim on a project that is ready, whose agent has started.
-async function openProject() {
+async function openProject(environment: Record<string, string> = {}) {
   const project = generateProject({ worktreePath: createTemporaryDirectory(), model: null });
-  const devaim: DevaimSession = await launchDevaim({ userDataFiles: { 'projects.json': [project] } });
+  const devaim: DevaimSession = await launchDevaim({ environment, userDataFiles: { 'projects.json': [project] } });
   after(() => devaim.close());
   await findSidebarProject(devaim, project.issue.title).click();
   return { devaim, project, agent: await waitForAgent(devaim.page) };

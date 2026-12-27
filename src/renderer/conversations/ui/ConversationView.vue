@@ -43,7 +43,6 @@ useAgentStart(() => project, opened, {
     emit('start');
   },
 });
-const { follow, goToEnd } = useEndInView(region, () => conversation.value);
 
 const target = computed(() => (project.issue.source === 'github' ? describeIssueReference(project.issue) : project.issue.title));
 const items = computed((last?: TimelineItem[]) => buildTimeline(conversation.value?.entries ?? [], last));
@@ -72,6 +71,8 @@ const status = computed((): Text | null => {
   // The conversation says by itself that the user stopped the agent, or that it failed.
   return hasWorked.value && items.value.at(-1)?.kind === 'agent-turn' ? text('conversations.tab.resting') : null;
 });
+// The state of the agent, and why it could not start, come under what was said.
+const { follow, goToEnd } = useEndInView(region, () => [conversation.value, status.value, startError.value]);
 const isTurning = computed(() => state.value === 'starting' || (isWorking.value && requests.value.length === 0));
 
 // The user wants to see the answer, even when they read higher.
@@ -174,6 +175,11 @@ defineExpose({
   overflow-y: auto;
   // Its size comes from the panel. Otherwise the browser measures the whole conversation again at each word of the agent.
   contain: strict;
+}
+
+// The edge of the window would cut its ring.
+.conversation-scroll:focus-visible {
+  outline-offset: var(--focus-ring-offset-inset);
 }
 
 // The end of the conversation stays in view by useEndInView().

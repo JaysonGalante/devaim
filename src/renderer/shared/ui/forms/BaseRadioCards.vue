@@ -58,18 +58,18 @@ defineExpose({
           :name="id"
           :value="option.value"
           :disabled="option.disabled"
-          :aria-labelledby="`${id}-${option.value}-label`"
-          :aria-describedby="`${option.badge ? `${id}-${option.value}-badge ` : ''}${id}-${option.value}-description`"
+          :aria-labelledby="`${id}-${index}-label`"
+          :aria-describedby="`${option.badge ? `${id}-${index}-badge ` : ''}${id}-${index}-description`"
           :aria-keyshortcuts="String(index + 1)"
         />
         <span class="radio-card-corner"
           ><slot name="marker" :value="option.value" /><kbd aria-hidden="true">{{ index + 1 }}</kbd></span
         >
         <span class="radio-card-title">
-          <span :id="`${id}-${option.value}-label`"><AppText :text="option.label" /></span>
-          <span v-if="option.badge" :id="`${id}-${option.value}-badge`" class="radio-card-badge"><AppText :text="option.badge" /></span>
+          <span :id="`${id}-${index}-label`"><AppText :text="option.label" /></span>
+          <span v-if="option.badge" :id="`${id}-${index}-badge`" class="radio-card-badge"><AppText :text="option.badge" /></span>
         </span>
-        <span :id="`${id}-${option.value}-description`" class="radio-card-description"><AppText :text="option.description" /></span>
+        <span :id="`${id}-${index}-description`" class="radio-card-description"><AppText :text="option.description" /></span>
       </label>
     </div>
   </BaseFieldset>

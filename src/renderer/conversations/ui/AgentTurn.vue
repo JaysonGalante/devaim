@@ -31,7 +31,13 @@ function describeThought({ startedAt, endedAt }: AgentThought): Text {
       <span class="muted">{{ signature }}</span>
     </header>
     <template v-for="block in turn.blocks" :key="block.id">
-      <MarkdownView v-if="block.kind === 'text'" :markdown="block.text" :heading-offset="2" @open-link="emit('openLink', $event)" />
+      <MarkdownView
+        v-if="block.kind === 'text'"
+        :markdown="block.text"
+        :heading-offset="2"
+        are-images-links
+        @open-link="emit('openLink', $event)"
+      />
       <BaseDisclosure v-else-if="block.kind === 'thought'">
         <template #summary><AppText :text="describeThought(block)" /></template>
         <p class="thought-text muted">{{ block.text }}</p>

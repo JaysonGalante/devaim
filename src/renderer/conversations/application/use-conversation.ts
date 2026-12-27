@@ -14,7 +14,9 @@ export interface OpenedConversation {
   readonly state: Readonly<Ref<AgentState>>;
   // Why the agent could not start.
   readonly error: Readonly<Ref<TranslatableText | null>>;
-  // Starts the agent, unless it starts or runs already. The conversation goes on where it was.
+  // How many times an agent started, or tried to. What the user asked of the last one no longer matters.
+  readonly startCount: Readonly<Ref<number>>;
+  // Starts the agent, unless it runs already. The conversation goes on where it was. A start in progress is shared.
   readonly open: () => Promise<void>;
   // Ends the agent, whatever it does, and starts it again.
   readonly restart: () => Promise<void>;
@@ -35,6 +37,8 @@ export function useConversation(projectId: string): OpenedConversation {
   const conversation = shallowRef<Conversation | null>(null);
   const state = shallowRef<AgentState>('not-started');
   const error = shallowRef<TranslatableText | null>(null);
+  const startCount = shallowRef(0);
+  let starting: Promise<void> | null = null;
   // The last change that the answer to the opening holds.
   let openedNumber = 0;
   // What came before the answer to the opening.
@@ -59,6 +63,7 @@ export function useConversation(projectId: string): OpenedConversation {
     conversation,
     state,
     error,
+    startCount,
     open: async () => {
       if (state.value !== 'running') await start(() => conversations.openConversation(projectId));
     },
@@ -66,9 +71,16 @@ export function useConversation(projectId: string): OpenedConversation {
     startNew: () => start(() => conversations.startNewConversation(projectId)),
   };
 
-  async function start(ask: () => Promise<Opening>): Promise<void> {
-    if (state.value === 'starting') return;
+  function start(ask: () => Promise<Opening>): Promise<void> {
+    starting ??= startAgent(ask).finally(() => {
+      starting = null;
+    });
+    return starting;
+  }
+
+  async function startAgent(ask: () => Promise<Opening>): Promise<void> {
     state.value = 'starting';
+    startCount.value += 1;
     error.value = null;
     early = { changes: [], hasEnded: false };
     try {
@@ -81,6 +93,8 @@ export function useConversation(projectId: string): OpenedConversation {
     } catch (failure) {
       state.value = 'not-started';
       error.value = describeError(failure);
+      // A restart has ended the last agent.
+      rest();
     }
   }
 
@@ -90,9 +104,13 @@ export function useConversation(projectId: string): OpenedConversation {
     conversation.value = next.reduce((current, { change }) => applyConversationChange(current, change), conversation.value);
   }
 
-  // An agent that has ended works no more, and asks nothing.
   function end(): void {
     state.value = 'ended';
+    rest();
+  }
+
+  // An agent that has ended works no more, and asks nothing.
+  function rest(): void {
     if (conversation.value) conversation.value = { ...conversation.value, isWorking: false, requests: [] };
   }
 }

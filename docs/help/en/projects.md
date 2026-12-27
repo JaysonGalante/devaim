@@ -76,6 +76,7 @@ The **Issue** tab shows `.devaim/issue.md`, which the agent reads first:
 - **Send while it works**: the message waits under the conversation, and the agent reads it at its next step. **Cancel** takes it back.
 - **Stop**, or **Escape** in the field, stops the agent and its sub-agents.
 - **The lines in green open.** They show what the agent thought, which tools it used, on what, and what they gave.
+- **An image of the agent shows as a link.** To load one could send out what the agent has read.
 - **When the agent asks for a permission**, a card shows the command or the file. **Allow once** and **Deny** are for this time. **Always allow** holds for the whole repository. **Deny and say why** lets the agent go on another way.
 - **When the agent asks a question**, choose an answer, or write your own. **Dismiss** stops the agent.
 - **Restart the agent**, the arrow under the field, starts it again on the same conversation. Use it after a change in **Settings**, or when **Stop** does not work.

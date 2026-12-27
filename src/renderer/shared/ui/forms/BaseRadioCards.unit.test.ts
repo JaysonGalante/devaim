@@ -42,6 +42,18 @@ const findCard = (name: string) => screen.getByRole<HTMLInputElement>('radio', {
 const listChecked = () => screen.getAllByRole<HTMLInputElement>('radio').map(({ checked }) => checked);
 
 describe('BaseRadioCards', () => {
+  it('describes a card whose value has spaces, such as an answer to the agent', () => {
+    renderComponent(BaseRadioCards, {
+      props: {
+        modelValue: null,
+        legend: 'Which count?',
+        options: [{ value: 'Keep the old one', label: 'Keep the old one', description: 'No change' }],
+      },
+    });
+
+    expect(screen.getByRole('radio', { name: 'Keep the old one', description: 'No change' })).toBeDefined();
+  });
+
   it('names each card by its label, and describes it by its badge and its description', async () => {
     const { view } = renderCards();
 
