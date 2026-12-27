@@ -245,6 +245,7 @@ devaim keeps its errors and its warnings in `logs/devaim.log`, in its user data 
 - **An error that nothing caught.** Each line is written at once, so the error is in the file first. Then devaim asks the user: restart it, or keep working. It asks once for each run. The agents go on until the answer.
 - **A promise that fails with nothing waiting.** It is only logged.
 - **An error during the start.** devaim says why, then stops, as nothing works yet.
+- **The end of the page.** When the process of the page ends, the log says why, and devaim offers to reload the window. `notify()` sends nothing to a page that ended: Electron would log each event.
 - **A crash that no JavaScript sees.** The log then has a start without an end before it. A kill looks the same.
 - **No crash dump.** devaim does not start the `crashReporter` of Electron: its files hold the memory of the process, so also the keys.
 

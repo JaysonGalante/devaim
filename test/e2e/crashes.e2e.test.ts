@@ -8,7 +8,14 @@ import { itParam } from '#test-support/it-param.ts';
 import { resolveLanguage } from '#shared/i18n/languages.ts';
 import { createTextRenderer } from '#shared/i18n/render-text.ts';
 import { text } from '#shared/i18n/text.ts';
-import { type DevaimSession, answerNextConfirmation, launchDevaim, listShownConfirmations, readErrorBox } from './support/launch-devaim.ts';
+import {
+  type DevaimSession,
+  answerNextConfirmation,
+  holdNextConfirmation,
+  launchDevaim,
+  listShownConfirmations,
+  readErrorBox,
+} from './support/launch-devaim.ts';
 import { readLog } from './support/read-log.ts';
 import { waitUntil } from './support/wait-until.ts';
 
@@ -88,6 +95,58 @@ describe('A promise that fails with nothing waiting in the main process', () => 
 
     assert.deepEqual(listErrors(devaim, 'A promise failed'), ['A promise failed, and nothing waited for it: Error: nobody waits']);
     assert.deepEqual(await listShownConfirmations(devaim.app), []);
+  });
+});
+
+describe('The end of the page', () => {
+  it('is in the log with its reason, and a reload shows the window again', async () => {
+    const devaim = await launchDevaim();
+    after(() => devaim.close());
+    await answerNextConfirmation(devaim.app, false);
+    const before = await readPage(devaim.app);
+
+    await killPage(devaim.app);
+    await waitUntil(async () => (await listShownConfirmations(devaim.app)).length > 0);
+    await waitUntil(async () => (await readPage(devaim.app)) === before);
+
+    assert.equal(await readPage(devaim.app), before);
+    assert.deepEqual(await listShownConfirmations(devaim.app), [
+      {
+        message: devaim.t('diagnostics.deadPage.title'),
+        detail: devaim.t('diagnostics.deadPage.hint'),
+        buttons: [devaim.t('diagnostics.deadPage.quit'), devaim.t('diagnostics.deadPage.reload')],
+      },
+    ]);
+    assert.deepEqual(listErrors(devaim, 'The page'), ['The page of the window ended: killed, with the code 9.']);
+  });
+
+  it('writes nothing for the events that the page can no longer get', async () => {
+    const devaim = await launchDevaim();
+    after(() => devaim.close());
+    // The dialog stays open, so nothing reloads the page.
+    await holdNextConfirmation(devaim.app);
+
+    await killPage(devaim.app);
+    await waitUntil(() => listErrors(devaim, 'The page').length > 0);
+    // It tells the page what it found.
+    const checked = await devaim.app.evaluate(async ({ ipcMain }) => {
+      const { _invokeHandlers: handlers } = ipcMain as unknown as { _invokeHandlers: Map<string, (...args: unknown[]) => unknown> };
+      return Boolean(await handlers.get('checkForUpdate')?.({}, []));
+    });
+
+    assert.deepEqual(
+      { checked, errors: listErrors(devaim, '') },
+      { checked: true, errors: ['The page of the window ended: killed, with the code 9.'] },
+    );
+  });
+
+  it('does not happen when devaim quits', async () => {
+    const devaim = await launchDevaim();
+    after(() => devaim.close());
+
+    await devaim.restart();
+
+    assert.deepEqual(listErrors(devaim, ''), []);
   });
 });
 
@@ -177,6 +236,21 @@ function throwInMainProcess(app: ElectronApplication, message: string): Promise<
       }),
     message,
   );
+}
+
+function killPage(app: ElectronApplication): Promise<void> {
+  return app.evaluate(({ BrowserWindow }) => {
+    process.kill(BrowserWindow.getAllWindows()[0]!.webContents.getOSProcessId(), 'SIGKILL');
+  });
+}
+
+// Playwright cannot use a page whose process ended, even once it is loaded again: the main process reads it.
+function readPage(app: ElectronApplication): Promise<string | null> {
+  return app.evaluate(async ({ BrowserWindow }) => {
+    const { webContents } = BrowserWindow.getAllWindows()[0]!;
+    if (webContents.isCrashed() || webContents.isLoading()) return null;
+    return (await webContents.executeJavaScript('document.body.innerText')) as string;
+  });
 }
 
 function listErrors(devaim: DevaimSession, start: string): string[] {

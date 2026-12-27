@@ -5,6 +5,7 @@ import { type Language, resolveLanguage } from '#shared/i18n/languages.ts';
 import { migrateLegacyModelIds } from './agents/application/legacy-model-ids.ts';
 import { clearStaleVariants } from './agents/application/stale-variants.ts';
 import { createAppSettings, createDependencies, createDiagnostics } from './composition-root.ts';
+import { createDeadPageHandler } from './diagnostics/application/dead-page.ts';
 import { logConsole } from './diagnostics/application/log-console.ts';
 import { logFailedCall } from './diagnostics/application/log-failed-call.ts';
 import { createUncaughtErrorHandler } from './diagnostics/application/uncaught-error.ts';
@@ -74,7 +75,10 @@ function start(): void {
     fetchAppLanguage: () => dependencies.settings.fetchAppLanguage(),
     onFailedCall: (method, error) => logFailedCall(log, method, error),
   });
-  onUncaughtError = createUncaughtErrorHandler({ confirmation: dependencies.confirmation, restart: restartDevaim });
+  const { confirmation } = dependencies;
+  onUncaughtError = createUncaughtErrorHandler({ confirmation, restart: restartDevaim });
+  const onDeadPage = createDeadPageHandler({ confirmation, reload: () => window.webContents.reload(), quit: () => app.quit() });
+  window.webContents.on('render-process-gone', (_event, details) => onDeadPage(details));
   const taskScheduler = startTaskScheduler(dependencies);
   startCoreSkillSync(dependencies);
   window.webContents.once('did-finish-load', () => startUpdateCheck(dependencies));
