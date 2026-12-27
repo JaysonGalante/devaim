@@ -4,15 +4,8 @@ import ProjectConnectors from './ProjectConnectors.vue';
 
 // The connectors of a project, on the dashboard of its investigation. isShown tells whether the user sees it.
 const { projectId, isShown } = defineProps<{ projectId: string; isShown: boolean }>();
-// change tells that the user turned a connector on or off, once it is saved. The agent takes it when it restarts.
-const emit = defineEmits<{ change: [] }>();
 
-const { connectors, readError, readFailures, changeError, setEnabled } = useProjectConnectors(projectId, {
-  isShown: () => isShown,
-  onSaved: () => {
-    emit('change');
-  },
-});
+const { connectors, readError, readFailures, changeError, setEnabled } = useProjectConnectors(projectId, { isShown: () => isShown });
 </script>
 
 <template>

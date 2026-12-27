@@ -3,8 +3,11 @@ import { type Text, text } from '#shared/i18n/text.ts';
 
 export type DocumentTabId = 'dashboard' | 'investigation' | 'mockups' | 'issue' | 'decisions' | 'git-tree' | 'review' | 'changes';
 
-// Each is also the kind of the program that its terminal runs.
-export type TerminalTabId = 'agent' | 'shell' | 'setup';
+// A program that runs in a terminal of the project. Each is also the kind of its terminal.
+export type ProgramTabId = 'shell' | 'setup';
+
+// The tabs beside the documents: the conversation with the agent, and the terminals.
+export type TerminalTabId = 'agent' | ProgramTabId;
 
 // Where a project can open: one of its documents or of its terminals, and what this opens, if the window asks for something: a review
 // by its id, or a branch of the changes by its worktree.

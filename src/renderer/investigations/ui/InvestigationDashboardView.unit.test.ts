@@ -59,11 +59,9 @@ async function openDashboard({
   });
   const app = createScreenApp({ devaim, language });
   app.data.queryClient.setQueryData(projectsQuery(devaim).queryKey, [generateProject({ chosenFixId: 'batch' }), project]);
-  const onAgentSettingsChange = vi.fn();
   const { host, mounted } = await app.mountScreen(InvestigationDashboardView, {
     projectId: project.id,
     isShown: true,
-    onAgentSettingsChange,
   });
   await settle();
   const writeFile = async (content: string | null) => {
@@ -74,13 +72,12 @@ async function openDashboard({
     host,
     devaim,
     project,
-    onAgentSettingsChange,
     writeFile,
     write: (changes: object) => writeFile(JSON.stringify({ ...STATUS, ...changes })),
     // The user goes to another tab, then comes back.
     showAgain: async () => {
       for (const isShown of [false, true]) {
-        mounted.update({ projectId: project.id, isShown, onAgentSettingsChange });
+        mounted.update({ projectId: project.id, isShown });
         await settle();
       }
     },
@@ -253,14 +250,6 @@ describe('the dashboard of an investigation', () => {
       alerts: ['EACCES'],
       titles: ['Connectors'],
     });
-  });
-
-  it('tells the workspace that a connector changed, which the agent takes when it restarts', async () => {
-    const { onAgentSettingsChange } = await openDashboard();
-
-    await click(screen.getByRole('switch', { name: 'GitHub CLI' }));
-
-    expect(onAgentSettingsChange).toHaveBeenCalledTimes(1);
   });
 
   it('keeps the buttons, the texts and the focus of the fixes when the agent adds one before them', async () => {

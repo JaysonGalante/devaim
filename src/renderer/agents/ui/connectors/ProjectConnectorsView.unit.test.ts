@@ -45,27 +45,25 @@ async function showConnectors({
   const devaim = createFakeDevaim({ listConnectors: () => Promise.resolve(connectors), updateProject: save, ...calls });
   const app = createScreenApp({ devaim, language });
   app.data.queryClient.setQueryData(projectsQuery(devaim).queryKey, [generateProject({ disabledConnectors: ['cli:curl'] }), project]);
-  const onChange = vi.fn();
-  const { host, mounted } = await app.mountScreen(ProjectConnectorsView, { projectId: project.id, isShown: true, onChange });
+  const { host, mounted } = await app.mountScreen(ProjectConnectorsView, { projectId: project.id, isShown: true });
   await settle();
   return {
     host,
     devaim,
     project,
     save,
-    onChange,
     // The project moves, and its tab opens again.
     openAgain: async () => {
       mounted.unmount();
       await settle();
-      await app.mountScreen(ProjectConnectorsView, { projectId: project.id, isShown: true, onChange });
+      await app.mountScreen(ProjectConnectorsView, { projectId: project.id, isShown: true });
       await settle();
     },
     // The user goes to another tab, then comes back.
     showAgain: async () => {
-      mounted.update({ projectId: project.id, isShown: false, onChange });
+      mounted.update({ projectId: project.id, isShown: false });
       await settle();
-      mounted.update({ projectId: project.id, isShown: true, onChange });
+      mounted.update({ projectId: project.id, isShown: true });
       await settle();
     },
   };
@@ -133,7 +131,7 @@ describe('the connectors of a project', () => {
   });
 
   it('are saved at once, keep those that are not listed now, and are not listed again', async () => {
-    const { devaim, project, onChange } = await showConnectors({ disabledConnectors: ['mcp:opencode:gone'] });
+    const { devaim, project } = await showConnectors({ disabledConnectors: ['mcp:opencode:gone'] });
     const seen = [];
 
     for (const name of ['GitHub CLI', 'sentry', 'GitHub CLI']) {
@@ -141,31 +139,30 @@ describe('the connectors of a project', () => {
       seen.push(listOn());
     }
 
-    expect({ seen, saved: listSaved(devaim), changes: onChange.mock.calls.length, reads: devaim.listConnectors.mock.calls }).toEqual({
+    expect({ seen, saved: listSaved(devaim), reads: devaim.listConnectors.mock.calls }).toEqual({
       seen: [['sentry', 'curl'], ['curl'], ['GitHub CLI', 'curl']],
       saved: [
         ['mcp:opencode:gone', 'cli:gh'],
         ['mcp:opencode:gone', 'cli:gh', 'mcp:opencode:sentry'],
         ['mcp:opencode:gone', 'mcp:opencode:sentry'],
       ],
-      changes: 3,
       reads: [[project.id]],
     });
   });
 
   it('are both saved when the user turns off a second one before the first is saved', async () => {
     const saves = answerWhenTold<Parameters<InvokeApi['updateProject']>, Project>();
-    const { devaim, project, onChange } = await showConnectors({ calls: { updateProject: saves.call } });
+    const { devaim, project } = await showConnectors({ calls: { updateProject: saves.call } });
 
     await turn('GitHub CLI');
     await turn('curl');
-    const whileSaved = { on: listOn(), changes: onChange.mock.calls.length };
+    const whileSaved = { on: listOn() };
     saves.answers[0]?.resolve({ ...project, disabledConnectors: ['cli:gh'] });
     saves.answers[1]?.resolve({ ...project, disabledConnectors: ['cli:gh', 'cli:curl'] });
     await settle();
 
     expect({ whileSaved, saved: listSaved(devaim), on: listOn() }).toEqual({
-      whileSaved: { on: ['sentry'], changes: 0 },
+      whileSaved: { on: ['sentry'] },
       saved: [['cli:gh'], ['cli:gh', 'cli:curl']],
       on: ['sentry'],
     });
@@ -173,7 +170,7 @@ describe('the connectors of a project', () => {
 
   it('go back to what is saved when a change fails, and say why in view until the next change', async () => {
     const save = vi.fn<InvokeApi['updateProject']>().mockRejectedValueOnce(new Error('Disk full'));
-    const { devaim, onChange, save: saveInProject } = await showConnectors({ calls: { updateProject: save } });
+    const { devaim, save: saveInProject } = await showConnectors({ calls: { updateProject: save } });
     save.mockImplementation(saveInProject);
 
     await turn('sentry');
@@ -181,12 +178,11 @@ describe('the connectors of a project', () => {
       on: listOn(),
       alert: screen.getByRole('alert').textContent,
       isInView: scrollIntoView.mock.contexts.at(-1) === screen.getByRole('alert'),
-      changes: onChange.mock.calls.length,
     };
     await turn('sentry');
 
     expect({ onceFailed, on: listOn(), alert: screen.queryByRole('alert'), saved: listSaved(devaim) }).toEqual({
-      onceFailed: { on: ['GitHub CLI', 'sentry', 'curl'], alert: 'Disk full', isInView: true, changes: 0 },
+      onceFailed: { on: ['GitHub CLI', 'sentry', 'curl'], alert: 'Disk full', isInView: true },
       on: ['GitHub CLI', 'curl'],
       alert: null,
       saved: [['mcp:opencode:sentry'], ['mcp:opencode:sentry']],

@@ -257,19 +257,20 @@
   outline-offset: var(--focus-ring-offset-inset);
 }
 
-// A line that unfolds to its details, drawn by BaseDisclosure. The arrow points down while they show.
+// A line that unfolds to its details, drawn by BaseDisclosure. It is green, as what the user can click. The arrow points down
+// while the details show.
 .disclosure-summary {
   display: flex;
   align-items: center;
   gap: var(--space-1-5);
   min-height: var(--target-size-min);
+  color: var(--accent-hover);
   cursor: pointer;
   list-style: none;
 }
 
 .disclosure-mark {
   flex: none;
-  color: var(--text-muted);
   transition: transform var(--duration-fast) var(--easing-standard);
 }
 

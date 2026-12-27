@@ -1,7 +1,7 @@
 import type { ToolCall } from '#shared/contract';
 import { type Text, joinTexts, text } from '#shared/i18n/text.ts';
 
-type ToolFamily = 'read' | 'searched' | 'edited' | 'wrote' | 'ran' | 'web' | 'asked' | 'skill' | 'used';
+type ToolFamily = 'read' | 'searched' | 'edited' | 'wrote' | 'ran' | 'web' | 'asked' | 'question' | 'skill' | 'used';
 
 // What each tool does, by its name. Those of the MCP servers have names of their own.
 const FAMILIES = new Map<string, ToolFamily>([
@@ -14,6 +14,7 @@ const FAMILIES = new Map<string, ToolFamily>([
   ['webfetch', 'web'],
   ['websearch', 'web'],
   ['subagent', 'asked'],
+  ['question', 'question'],
   ['skill', 'skill'],
 ]);
 // What the call is about, in the input of the tools: the first one that is there.

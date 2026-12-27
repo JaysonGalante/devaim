@@ -5,7 +5,6 @@ import { type Text, text } from '#shared/i18n/text.ts';
 
 // What the user has to know or to do about a project, above its documents and its terminals.
 defineProps<{
-  isRestartOffered: boolean;
   isSetupFailed: boolean;
   isSkippingSetup: boolean;
   // What became of the old folder, once the project moved.
@@ -14,15 +13,10 @@ defineProps<{
   error: unknown;
   failures: number;
 }>();
-const emit = defineEmits<{ restartAgent: []; retrySetup: []; skipSetup: []; closeNotice: []; dismissError: [] }>();
+const emit = defineEmits<{ retrySetup: []; skipSetup: []; closeNotice: []; dismissError: [] }>();
 </script>
 
 <template>
-  <BaseBanner :message="isRestartOffered ? text('projects.workspace.restartHint') : null">
-    <template #actions>
-      <BaseButton :label="text('projects.workspace.restartAgent')" variant="primary" @click="emit('restartAgent')" />
-    </template>
-  </BaseBanner>
   <BaseBanner :message="isSetupFailed ? text('projects.workspace.setupFailed') : null" tone="danger">
     <template #actions>
       <BaseButton :label="text('projects.workspace.retrySetup')" @click="emit('retrySetup')" />

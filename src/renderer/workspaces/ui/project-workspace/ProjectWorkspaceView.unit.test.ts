@@ -12,6 +12,7 @@ import { text } from '#shared/i18n/text.ts';
 import { answerWhenTold } from '#test-support/answers.ts';
 import { findBranchPicker, pickBranch } from '#test-support/branch-picker.ts';
 import { createFakeDevaim } from '#test-support/fake-devaim.ts';
+import { generateAgentStep, generateAgentText, generateConversation } from '#test-support/generators/conversation.ts';
 import { generateConnector } from '#test-support/generators/connectors.ts';
 import { generateModelInfo, generateModelList } from '#test-support/generators/model-list.ts';
 import { generateProject, generateProjectTypeLabels } from '#test-support/generators/project.ts';
@@ -39,7 +40,6 @@ vi.mock('@xterm/addon-fit', () => ({
 }));
 
 const TITLE = 'CSV import ignores the row limit';
-const RESTART_HINT = 'The agent settings changed. Restart the agent to apply them: the conversation continues.';
 const SETUP_FAILED = 'The setup failed. Read the Setup tab, then retry.';
 const DEFAULT_MODEL_NOTE = /^With “OpenCode default”, OpenCode picks the model/;
 const MODELS = generateModelList({
@@ -48,7 +48,7 @@ const MODELS = generateModelList({
     generateModelInfo({ id: 'openai/gpt-5-mini', name: 'GPT-5 mini', providerId: 'openai', variants: [] }),
   ],
 });
-type Terminals = 'Agent' | 'Shell' | 'Setup';
+type Terminals = 'Shell' | 'Setup';
 
 let resizeCallbacks: Array<() => void> = [];
 
@@ -107,9 +107,16 @@ async function openWorkspace({
     ...changes,
   });
   let launchId = 0;
+  const starts: string[] = [];
   const devaim = createFakeDevaim({
-    startTerminal: ({ projectId, kind }) =>
-      Promise.resolve({ sessionId: `${projectId ?? ''}:${kind}`, launchId: (launchId += 1), replay: '' }),
+    startTerminal: ({ projectId, kind }) => {
+      starts.push(kind);
+      return Promise.resolve({ sessionId: `${projectId ?? ''}:${kind}`, launchId: (launchId += 1), replay: '' });
+    },
+    openConversation: () => {
+      starts.push('agent');
+      return Promise.resolve({ conversation: generateConversation(), changeNumber: 1 });
+    },
     stopTerminal: () => Promise.resolve(),
     writeTerminal: () => undefined,
     resizeTerminal: () => undefined,
@@ -167,7 +174,7 @@ async function openWorkspace({
       queryClient.setQueryData(projectsKey, []);
       await settle();
     },
-    listStarts: () => devaim.startTerminal.mock.calls.map(([{ kind }]) => kind),
+    listStarts: () => [...starts],
     // Another project of the same window, on the same data.
     openAnother: async () => {
       const { host: otherHost } = await app.mountScreen(ProjectWorkspaceView, props);
@@ -183,6 +190,7 @@ async function settle(): Promise<void> {
   await nextTick();
 }
 
+const findAgentMessage = () => screen.getByRole('textbox', { name: 'Message the agent' });
 const findTerminalInput = (name: Terminals) =>
   within(screen.getByRole('tabpanel', { name })).getByRole('textbox', { name: 'Terminal input' });
 const findTitle = () => screen.getByRole('heading', { level: 1, name: TITLE });
@@ -413,43 +421,43 @@ describe('ProjectWorkspaceView', () => {
   });
 
   describe('terminals', () => {
-    it('gives the focus to the terminal of the agent as the project shows, each time, and starts it once', async () => {
+    it('gives the focus to the message for the agent as the project shows, each time, and starts the agent once', async () => {
       const { show, hide, listStarts } = await openWorkspace();
-      const focused = [document.activeElement === findTerminalInput('Agent')];
+      const focused = [document.activeElement === findAgentMessage()];
       screen.getByRole('button', { name: 'Move' }).focus();
 
       // The user clicks the open project in the sidebar, then leaves it and comes back.
       await show();
-      focused.push(document.activeElement === findTerminalInput('Agent'));
+      focused.push(document.activeElement === findAgentMessage());
       await hide();
       await show();
-      focused.push(document.activeElement === findTerminalInput('Agent'));
+      focused.push(document.activeElement === findAgentMessage());
 
       expect({ focused, starts: listStarts() }).toEqual({ focused: [true, true, true], starts: ['agent'] });
     });
 
     it('sends what the user types to the program of the terminal, and its end shows under it', async () => {
-      const { devaim, end, project } = await openWorkspace();
+      const { devaim, end, project } = await openWorkspace({ tab: 'shell' });
 
-      await userEvent.type(findTerminalInput('Agent'), 'y');
-      await end('agent', 2);
+      await userEvent.type(findTerminalInput('Shell'), 'y');
+      await end('shell', 2);
 
       expect({
         typed: devaim.writeTerminal.mock.calls,
-        ended: within(screen.getByRole('tabpanel', { name: 'Agent' })).getByRole('status').textContent,
-      }).toEqual({ typed: [[`${project.id}:agent`, 'y']], ended: 'The process ended with code 2.' });
+        ended: within(screen.getByRole('tabpanel', { name: 'Shell' })).getByRole('status').textContent,
+      }).toEqual({ typed: [[`${project.id}:shell`, 'y']], ended: 'The process ended with code 2.' });
     });
 
     it('tells the program the new size of its terminal', async () => {
-      const { devaim, project } = await openWorkspace();
+      const { devaim, project } = await openWorkspace({ tab: 'shell' });
 
       fitSize.cols = 90;
       for (const report of resizeCallbacks) report();
 
-      expect(devaim.resizeTerminal.mock.calls).toEqual([[`${project.id}:agent`, 90, 40]]);
+      expect(devaim.resizeTerminal.mock.calls).toEqual([[`${project.id}:shell`, 90, 40]]);
     });
 
-    it('starts a program again from the bar under it, which says how it ended in its own tab only', async () => {
+    it('starts a program again from the bar under it, which says how it ended', async () => {
       const { end, listStarts } = await openWorkspace();
       await userEvent.click(screen.getByRole('tab', { name: 'Shell' }));
       await settle();
@@ -461,32 +469,28 @@ describe('ProjectWorkspaceView', () => {
       await userEvent.click(within(screen.getByRole('tabpanel', { name: 'Shell' })).getByRole('button', { name: 'Restart' }));
       await settle();
       const focused = document.activeElement === findTerminalInput('Shell');
-      await userEvent.click(screen.getByRole('tab', { name: 'Agent' }));
 
-      expect({ isInShell, shellStatus, focused, agentStatus: readStatus('Agent'), starts: listStarts() }).toEqual({
+      expect({ isInShell, shellStatus, focused, starts: listStarts() }).toEqual({
         isInShell: true,
         shellStatus: 'The process ended with code 3.',
         focused: true,
-        agentStatus: '',
         starts: ['agent', 'shell', 'shell'],
       });
     });
 
-    it('keeps what the agent prints while the user is in the shell, where the setup left them', async () => {
+    it('keeps what the agent says while the user is in the shell, where the setup left them', async () => {
       const { devaim, change, end, project } = await openWorkspace({ changes: { status: 'setting-up' } });
       await userEvent.click(screen.getByRole('tab', { name: 'Shell' }));
       await settle();
       await end('setup', 0, 1);
       await change({ status: 'ready' });
 
-      devaim.emit('terminalData', { sessionId: `${project.id}:agent`, launchId: 3, data: 'Reading the brief' });
+      const entry = generateAgentStep({ parts: [generateAgentText({ text: 'Reading the brief' })] });
+      devaim.emit('conversationChanged', { projectId: project.id, changes: [{ changeNumber: 2, change: { kind: 'entry-added', entry } }] });
       const selected = readSelected('Terminals');
       await userEvent.click(screen.getByRole('tab', { name: 'Agent' }));
 
-      await vi.waitFor(() => {
-        expect(screen.getByRole('tabpanel', { name: 'Agent' }).textContent).toContain('Reading the brief');
-      });
-      expect(selected).toBe('Shell');
+      expect({ selected, isSaid: screen.queryByText('Reading the brief') !== null }).toEqual({ selected: 'Shell', isSaid: true });
     });
 
     it('waits for the setup, which it runs, then starts the agent without taking the focus from a document', async () => {
@@ -523,43 +527,18 @@ describe('ProjectWorkspaceView', () => {
       });
     });
 
-    it('offers to restart the agent once a setting is saved, which gives the focus to its terminal', async () => {
-      const { listStarts } = await openWorkspace();
+    it('saves a setting without another start: the main process gives it to the agent that runs', async () => {
+      const { listStarts, devaim, project } = await openWorkspace({ changes: { type: 'bug' } });
+
       await userEvent.click(screen.getByRole('switch', { name: 'Auto mode' }));
-      await settle();
-      const isOffered = screen.queryByText(RESTART_HINT) !== null;
-
-      await userEvent.click(screen.getByRole('button', { name: 'Restart agent' }));
-      await settle();
-
-      expect({
-        isOffered,
-        isStillOffered: screen.queryByText(RESTART_HINT) !== null,
-        starts: listStarts(),
-        focused: document.activeElement,
-      }).toEqual({ isOffered: true, isStillOffered: false, starts: ['agent', 'agent'], focused: findTerminalInput('Agent') });
-    });
-
-    it('offers to restart the agent even when the setting is saved once the user left the project', async () => {
-      const { call: updateProject, answers } = answerWhenTold<[string, ProjectChanges], Project>();
-      const { hide, show, project } = await openWorkspace({ calls: { updateProject } });
-      await userEvent.click(screen.getByRole('switch', { name: 'Auto mode' }));
-      await hide();
-
-      answers[0]?.resolve({ ...project, isAutoMode: true });
-      await settle();
-      await show();
-
-      expect(screen.queryByText(RESTART_HINT)).not.toBeNull();
-    });
-
-    it('offers to restart the agent of a bug once a connector is saved in its dashboard', async () => {
-      await openWorkspace({ changes: { type: 'bug' } });
-
       await userEvent.click(await screen.findByRole('switch', { name: 'GitHub CLI' }));
       await settle();
 
-      expect(screen.queryByText(RESTART_HINT)).not.toBeNull();
+      expect({ starts: listStarts(), saved: devaim.updateProject.mock.calls.map(([, changes]) => Object.keys(changes)) }).toEqual({
+        starts: ['agent'],
+        saved: [['isAutoMode'], ['disabledConnectors']],
+      });
+      expect(devaim.updateProject.mock.calls.every(([projectId]) => projectId === project.id)).toBe(true);
     });
 
     it('runs a setup that failed again, or skips it: the agent then takes the focus', async () => {
@@ -588,7 +567,7 @@ describe('ProjectWorkspaceView', () => {
         retried: true,
         starts: ['setup', 'agent'],
         changes: [[project.id, { status: 'ready' }]],
-        focused: findTerminalInput('Agent'),
+        focused: findAgentMessage(),
       });
     });
 
@@ -661,22 +640,26 @@ describe('ProjectWorkspaceView', () => {
       expect({ isInReview, reads: devaim.listReviews.mock.calls.length - reads, focusPath }).toEqual({
         isInReview: true,
         reads: 1,
-        focusPath: [findTerminalInput('Agent')],
+        focusPath: [findAgentMessage()],
       });
     });
   });
 
   describe('tab that the window asks for', () => {
+    const describeFocus = (element: Element | null) =>
+      element?.closest('[role="tab"]')?.textContent ??
+      element?.getAttribute('aria-label') ??
+      (element instanceof HTMLTextAreaElement ? element.labels[0]?.textContent.trim() : null);
     const readTabs = () => ({
       document: readSelected('Documents'),
       terminal: readSelected('Terminals'),
-      focused: document.activeElement?.closest('[role="tab"]')?.textContent ?? document.activeElement?.getAttribute('aria-label'),
+      focused: describeFocus(document.activeElement),
     });
 
     it.each<{ tab: ProjectPlace['tab']; type: Project['type']; status?: Project['status']; expected: ReturnType<typeof readTabs> }>([
       { tab: 'changes', type: 'feature', expected: { document: 'Changes', terminal: 'Agent', focused: 'Changes' } },
       { tab: 'dashboard', type: 'bug', expected: { document: 'Dashboard', terminal: 'Agent', focused: 'Dashboard' } },
-      { tab: 'agent', type: 'bug', expected: { document: 'Dashboard', terminal: 'Agent', focused: 'Terminal input' } },
+      { tab: 'agent', type: 'bug', expected: { document: 'Dashboard', terminal: 'Agent', focused: 'Message the agent' } },
       {
         ...{ tab: 'setup', type: 'free', status: 'setup-failed' },
         expected: { document: 'Issue', terminal: 'Setup', focused: 'Terminal input' },
@@ -700,8 +683,8 @@ describe('ProjectWorkspaceView', () => {
 
       expect(shown).toEqual([
         { document: 'Changes', terminal: 'Shell', focused: 'Changes' },
-        { document: 'Changes', terminal: 'Agent', focused: 'Terminal input' },
-        { document: 'Changes', terminal: 'Agent', focused: 'Terminal input' },
+        { document: 'Changes', terminal: 'Agent', focused: 'Message the agent' },
+        { document: 'Changes', terminal: 'Agent', focused: 'Message the agent' },
       ]);
     });
 
@@ -712,7 +695,7 @@ describe('ProjectWorkspaceView', () => {
 
       await show(tab);
 
-      expect(readTabs()).toEqual({ document: 'Decisions', terminal: 'Agent', focused: 'Terminal input' });
+      expect(readTabs()).toEqual({ document: 'Decisions', terminal: 'Agent', focused: 'Message the agent' });
     });
 
     it('opens the review that waits for the user, which they can answer at once, over the one opened last', async () => {
@@ -811,11 +794,13 @@ describe('ProjectWorkspaceView', () => {
       };
     }
 
-    it('opens the project again at its new place, with its first document, another agent, and why the old folder was kept', async () => {
-      const { confirm, finish, end, devaim } = await openMove(text('projects.moveProject.keptUncommittedOne'));
+    it('opens the project again at its new place, with its first document, another start of its agent, and why the old folder was kept', async () => {
+      const { confirm, finish, listStarts, devaim, project } = await openMove(text('projects.moveProject.keptUncommittedOne'));
       await confirm();
-      // The main process stops the terminals before it moves the project.
-      await end('agent', 0);
+      // The main process ends the agent before it moves the project. The window waits for the new place.
+      devaim.emit('conversationEnded', { projectId: project.id });
+      await settle();
+      const startsWhileMoving = listStarts();
 
       await finish();
 
@@ -824,17 +809,17 @@ describe('ProjectWorkspaceView', () => {
         dialog: screen.queryByRole('dialog'),
         branch: screen.getByText('main-101-moved').className,
         document: readSelected('Documents'),
-        starts: devaim.startTerminal.mock.calls.length,
-        stops: devaim.stopTerminal.mock.calls.length,
+        startsWhileMoving,
+        starts: listStarts(),
         focused: document.activeElement,
         role: notice.closest('[role]')?.getAttribute('role'),
       }).toEqual({
         dialog: null,
         branch: 'mono',
         document: 'Dashboard',
-        starts: 2,
-        stops: 0,
-        focused: findTerminalInput('Agent'),
+        startsWhileMoving: ['agent'],
+        starts: ['agent', 'agent'],
+        focused: findAgentMessage(),
         role: 'status',
       });
 
@@ -856,7 +841,7 @@ describe('ProjectWorkspaceView', () => {
       await confirm();
       await finish();
 
-      const atFirst = [readSelected('Documents'), document.activeElement === findTerminalInput('Agent')];
+      const atFirst = [readSelected('Documents'), document.activeElement === findAgentMessage()];
       await show('changes');
 
       expect({ atFirst, asked: readSelected('Documents') }).toEqual({ atFirst: ['Dashboard', true], asked: 'Changes' });

@@ -16,6 +16,7 @@ export {
   reviewsQuery,
   sessionHistoryQuery,
   startTerminal,
+  trackAgentStart,
 } from './application/queries.ts';
 export { useModelList } from './application/use-model-list.ts';
 export { useModelRefresh } from './application/use-model-refresh.ts';

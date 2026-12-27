@@ -17,6 +17,7 @@ describe('describeToolCalls()', () => {
         text('conversations.tool.ran'),
       ],
     },
+    { calls: callTools('question'), parts: [text('conversations.tool.question')] },
     { calls: callTools('trello_get_card'), parts: [text('conversations.tool.used', { tool: 'trello_get_card' })] },
     { calls: callTools('trello_get_card', 'execute'), parts: [text('conversations.tool.usedMany', { count: 2 })] },
   ])('counts what the agent did, in the order that it began ($parts.length kinds)', ({ calls, parts }) => {
