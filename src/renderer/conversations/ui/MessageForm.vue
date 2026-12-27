@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useTemplateRef } from 'vue';
-import { BaseButton, BaseField, BaseTextarea, type TextareaHandle } from '#renderer/shared/ui/index.ts';
+import { BaseButton, BaseField, BaseIcon, BaseTextarea, type TextareaHandle } from '#renderer/shared/ui/index.ts';
 import { text } from '#shared/i18n/text.ts';
 import type { MessageFormHandle } from './handles.ts';
 
@@ -55,7 +55,9 @@ defineExpose({
         :is-busy="isStopping"
         @click="emit('stop')"
       />
-      <BaseButton :label="text('conversations.message.send')" variant="primary" type="submit" :is-busy="isSending || draft.trim() === ''" />
+      <BaseButton :label="text('conversations.message.send')" variant="primary" type="submit" :is-busy="isSending || draft.trim() === ''">
+        <template #before><BaseIcon name="send" /></template>
+      </BaseButton>
     </div>
   </form>
 </template>
