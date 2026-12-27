@@ -14,10 +14,12 @@ export function registerIpc({
   invokeHandlers,
   sendHandlers,
   fetchAppLanguage,
+  onFailedCall,
 }: {
   invokeHandlers: InvokeHandlers;
   sendHandlers: SendHandlers;
   fetchAppLanguage: () => Language;
+  onFailedCall: (method: string, error: unknown) => void;
 }): void {
   for (const method of INVOKE_METHODS) {
     const handler = invokeHandlers[method] as (...args: unknown[]) => unknown;
@@ -25,6 +27,7 @@ export function registerIpc({
       try {
         return { value: await handler(...args) };
       } catch (error) {
+        onFailedCall(method, error);
         return { error: encodeErrorMessage(error) };
       }
     });

@@ -4,6 +4,7 @@ import { migrateLegacyModelIds } from './agents/application/legacy-model-ids.ts'
 import { clearStaleVariants } from './agents/application/stale-variants.ts';
 import { createAppSettings, createDependencies, createDiagnostics } from './composition-root.ts';
 import { logConsole } from './diagnostics/application/log-console.ts';
+import { logFailedCall } from './diagnostics/application/log-failed-call.ts';
 import { END_LINE, type RunningSystem, describeStart } from './diagnostics/domain/describe-start.ts';
 import { buildInvokeHandlers } from './interface/invoke-handlers.ts';
 import { registerIpc } from './interface/register-ipc.ts';
@@ -57,6 +58,7 @@ Promise.all([app.whenReady(), waitForStartRelease()]).then(() => {
       resizeTerminal: (sessionId, cols, rows) => dependencies.terminals.resize(sessionId, cols, rows),
     },
     fetchAppLanguage: () => dependencies.settings.fetchAppLanguage(),
+    onFailedCall: (method, error) => logFailedCall(log, method, error),
   });
   const taskScheduler = startTaskScheduler(dependencies);
   startCoreSkillSync(dependencies);
