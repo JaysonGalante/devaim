@@ -1,44 +1,61 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { UserFacingError } from '#shared/errors.ts';
-import { type AppErrorRecord, createErrorHandler } from './error-handler.ts';
+import { type AppErrorRecord, createErrorHandler, listenToWindowErrors } from './error-handler.ts';
+
+const USER_FACING = new UserFacingError('errors.unexpected', { message: 'boom' });
+const UNEXPECTED = new Error('network down');
 
 describe('createErrorHandler', () => {
-  it('decodes a UserFacingError into translatable text and logs it', () => {
+  it.each([
+    { error: USER_FACING, message: 'boom' },
+    { error: UNEXPECTED, message: 'network down' },
+  ])('reports an error that Vue caught in the words of the user, and logs it: $message', ({ error, message }) => {
     const reported: AppErrorRecord[] = [];
-    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const handler = createErrorHandler((record) => {
-      reported.push(record);
-    });
-    const failure = new UserFacingError('errors.unexpected', { message: 'boom' });
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
 
-    handler(failure, null, 'setup function');
+    createErrorHandler((record) => reported.push(record))(error, null, 'setup function');
 
-    expect(reported).toEqual([
-      {
-        text: { key: 'errors.unexpected', params: { message: 'boom' } },
-        info: 'setup function',
-        cause: failure,
-      },
-    ]);
-    expect(errorSpy).toHaveBeenCalledWith('[devaim:vue] setup function', failure);
+    expect(reported).toEqual([{ text: { key: 'errors.unexpected', params: { message } }, info: 'setup function', cause: error }]);
+    expect(log).toHaveBeenCalledWith('[devaim:vue] setup function', error);
+  });
+});
+
+describe('listenToWindowErrors', () => {
+  function listen() {
+    const reported: AppErrorRecord[] = [];
+    const stop = listenToWindowErrors((record) => reported.push(record));
+    onTestFinished(stop);
+    return { reported, stop };
+  }
+
+  const send = (type: string, details: object) => window.dispatchEvent(Object.assign(new Event(type), details));
+
+  it.each([
+    { type: 'unhandledrejection', details: { reason: UNEXPECTED } },
+    { type: 'error', details: { error: UNEXPECTED } },
+  ])('reports what fails outside Vue: $type', ({ type, details }) => {
+    const { reported } = listen();
+
+    send(type, details);
+
+    expect(reported).toEqual([{ text: { key: 'errors.unexpected', params: { message: 'network down' } }, info: type, cause: UNEXPECTED }]);
   });
 
-  it('wraps an unexpected Error into errors.unexpected', () => {
-    const reported: AppErrorRecord[] = [];
-    vi.spyOn(console, 'error').mockImplementation(() => {});
-    const handler = createErrorHandler((record) => {
-      reported.push(record);
-    });
-    const failure = new Error('network down');
+  it('says nothing of a warning of the browser, which holds no error', () => {
+    const { reported } = listen();
 
-    handler(failure, null, 'render function');
+    send('error', { error: null, message: 'ResizeObserver loop completed with undelivered notifications.' });
 
-    expect(reported).toEqual([
-      {
-        text: { key: 'errors.unexpected', params: { message: 'network down' } },
-        info: 'render function',
-        cause: failure,
-      },
-    ]);
+    expect(reported).toEqual([]);
+  });
+
+  it('stops when told', () => {
+    const { reported, stop } = listen();
+
+    stop();
+    send('unhandledrejection', { reason: UNEXPECTED });
+    send('error', { error: UNEXPECTED });
+
+    expect(reported).toEqual([]);
   });
 });

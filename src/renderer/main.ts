@@ -7,9 +7,10 @@ import { connectAgents } from './agents/application/queries.ts';
 import { AGENT_GATEWAY, type AgentGateway } from './agents/index.ts';
 import { createAgentGateway } from './agents/infrastructure/agent-gateway.ts';
 import App from './app/App.vue';
-import { type AppErrorListener, createErrorHandler } from './app/error-handler.ts';
+import { type AppErrorListener, createErrorHandler, listenToWindowErrors } from './app/error-handler.ts';
 import { ISLANDS, type Islands, createIslands } from './app/islands.ts';
 import { createAppRouter } from './app/router.ts';
+import { useUncaughtErrors } from './app/uncaught-errors.ts';
 import { connectConfluence } from './confluence/application/queries.ts';
 import { CONFLUENCE_GATEWAY, type ConfluenceGateway } from './confluence/index.ts';
 import { createConfluenceGateway } from './confluence/infrastructure/confluence-gateway.ts';
@@ -163,7 +164,6 @@ export function createRendererApp(options: RendererAppOptions = {}): RendererApp
     connectUpdates(data),
   ];
 
-  app.config.errorHandler = createErrorHandler(options.onError);
   app.use(createI18n(data.desktop.appLanguage));
   app.use(pinia);
   app.use(router);
@@ -189,7 +189,15 @@ export function createRendererApp(options: RendererAppOptions = {}): RendererApp
   app.provide(DESKTOP_GATEWAY, data.desktop);
   app.provide(WINDOW_PREFERENCES, createWindowPreferences());
   app.provide(ISLANDS, islands);
+  const uncaughtErrors = useUncaughtErrors(pinia);
+  const report: AppErrorListener = (record) => {
+    uncaughtErrors.report(record.text);
+    options.onError?.(record);
+  };
+  app.config.errorHandler = createErrorHandler(report);
+  const stopListening = listenToWindowErrors(report);
   app.onUnmount(() => {
+    stopListening();
     for (const disconnect of disconnects) disconnect();
   });
 

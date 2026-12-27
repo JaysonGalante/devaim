@@ -13,6 +13,7 @@ import { generateSettings } from '#test-support/generators/settings.ts';
 import { AGENT_GATEWAY, modelsQuery, projectConnectorsQuery, reviewsQuery, sessionHistoryQuery } from './agents/index.ts';
 import type { AppErrorRecord } from './app/error-handler.ts';
 import { ISLANDS } from './app/islands.ts';
+import { useUncaughtErrors } from './app/uncaught-errors.ts';
 import { CONFLUENCE_GATEWAY, confluenceTreeQuery } from './confluence/index.ts';
 import { DESKTOP_GATEWAY } from './desktop/index.ts';
 import { GIT_GATEWAY, changesQuery, diffQuery, gitTreeQuery } from './git/index.ts';
@@ -111,18 +112,30 @@ describe('mountRendererApp', () => {
       app.config.errorHandler?.(new UserFacingError('errors.unexpected', { message: 'test' }), null, 'mount');
 
       expect(target.innerHTML).toBe('<!---->');
-      expect(pinia.state.value).toEqual({});
       expect(router.currentRoute.value.name).toBe('welcome');
       expect(data.queryClient.getDefaultOptions()).toMatchObject({
         queries: { networkMode: 'always', retry: false, refetchOnWindowFocus: false, refetchOnReconnect: false },
         mutations: { networkMode: 'always' },
       });
       expect(reported).toHaveLength(1);
+      expect(useUncaughtErrors(pinia).last).toEqual({ key: 'errors.unexpected', params: { message: 'test' } });
       expect(app.runWithContext(() => useText())(text('common.cancel'))).toBe('Annuler');
     } finally {
       app.unmount();
       target.remove();
     }
+  });
+
+  it('hears the errors that Vue does not see, until the app is unmounted', () => {
+    const { pinia, unmount } = mountWithFakeDevaim();
+    const fail = (message: string) => window.dispatchEvent(Object.assign(new Event('unhandledrejection'), { reason: new Error(message) }));
+
+    fail('No browser');
+    unmount();
+    fail('Too late');
+
+    const { last, count } = useUncaughtErrors(pinia);
+    expect({ last, count }).toEqual({ last: { key: 'errors.unexpected', params: { message: 'No browser' } }, count: 1 });
   });
 
   it('gives the components the gateway of each context, the same the old window uses', () => {

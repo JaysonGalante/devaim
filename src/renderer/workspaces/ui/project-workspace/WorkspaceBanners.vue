@@ -36,7 +36,7 @@ const emit = defineEmits<{ restartAgent: []; retrySetup: []; skipSetup: []; clos
   </BaseBanner>
   <BaseBanner :key="failures" :message="error === null ? null : describeError(error)" tone="danger">
     <template #actions>
-      <BaseButton :label="text('projects.workspace.dismiss')" variant="quiet" @click="emit('dismissError')" />
+      <BaseButton :label="text('common.dismiss')" variant="quiet" @click="emit('dismissError')" />
     </template>
   </BaseBanner>
 </template>
