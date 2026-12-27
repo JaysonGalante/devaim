@@ -343,7 +343,11 @@ describe('ConversationView', () => {
   });
 
   describe('a permission', () => {
-    const request = generatePermissionRequest({ resources: ['npm test'], allowedForAlways: ['npm test *'] });
+    const request = generatePermissionRequest({
+      resources: ['npm test', 'tee log'],
+      input: { command: 'npm test | tee log' },
+      allowedForAlways: ['npm test *'],
+    });
 
     it('never takes the keyboard: an Enter typed in the message sends it, and allows nothing', async () => {
       const { devaim, tell } = await openTab({ conversation: { isWorking: true } });
@@ -363,7 +367,7 @@ describe('ConversationView', () => {
     ] as const)('is answered by $button, then the keyboard goes back to the message', async ({ button, answer }) => {
       const { devaim, project, tell } = await openTab({ conversation: { isWorking: true, requests: [request] } });
       const card = screen.getByRole('heading', { name: 'The agent asks to run a command' }).closest('section') as HTMLElement;
-      const asked = [within(card).queryByText('npm test'), within(card).queryByText(/whole repository: npm test \*/)].every(
+      const asked = [within(card).queryByText('npm test | tee log'), within(card).queryByText(/whole repository: npm test \*/)].every(
         (shown) => shown !== null,
       );
 
