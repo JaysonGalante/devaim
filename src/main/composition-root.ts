@@ -64,8 +64,9 @@ export type Dependencies = ReturnType<typeof createDependencies>;
 export function createDiagnostics() {
   const secrets = createSecretRemover({ homedir: os.homedir() });
   for (const value of listSecretVariables(process.env)) secrets.remember(value);
-  const file = createLogFile({ directory: path.join(app.getPath('userData'), 'logs') });
-  return { secrets, log: createLog({ file, secrets, now: () => new Date() }) };
+  const logFolder = path.join(app.getPath('userData'), 'logs');
+  const file = createLogFile({ directory: logFolder });
+  return { secrets, logFolder, log: createLog({ file, secrets, now: () => new Date() }) };
 }
 
 // Each secret that devaim saves or reads goes through the encryption, where the log learns what it must never hold.
@@ -86,11 +87,13 @@ export function createDependencies({
   window,
   settings,
   secrets,
+  logFolder,
   opencodeBinaryPath,
 }: {
   window: BrowserWindow;
   settings: SettingsStore;
   secrets: Pick<SecretRemover, 'remember'>;
+  logFolder: string;
   opencodeBinaryPath: string;
 }) {
   const userDataPath = (...segments: string[]) => path.join(app.getPath('userData'), ...segments);
@@ -146,6 +149,7 @@ export function createDependencies({
     system,
     settings,
     secrets,
+    logFolder,
     windowTheme: createWindowTheme(window, process.platform),
     notify,
     git,

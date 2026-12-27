@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { after, describe, it } from 'node:test';
 import type { Locator } from 'playwright';
 import { LANGUAGES } from '#shared/i18n/languages.ts';
 import type { MessageKey } from '#shared/i18n/text.ts';
 import { itParam } from '#test-support/it-param.ts';
-import { type DevaimSession, launchDevaim, listOpenedUrls } from './support/launch-devaim.ts';
+import { type DevaimSession, launchDevaim, listOpenedPaths, listOpenedUrls } from './support/launch-devaim.ts';
 import { openSettingsSection } from './support/settings-steps.ts';
 import { waitForFocus, waitUntil } from './support/wait-until.ts';
 
@@ -139,6 +141,25 @@ describe('Help', () => {
       { opened: await listOpenedUrls(devaim.app), isPageShown: await page.isVisible() },
       { opened: ['https://github.com/JaysonGalante/devaim/releases/latest'], isPageShown: true },
     );
+  });
+
+  it('opens the folder of the log, or says that devaim could not write it', async () => {
+    const devaim = await launchDevaim();
+    after(() => devaim.close());
+    const logFolder = path.join(devaim.rootPath, 'user-data', 'logs');
+    await openView(devaim, 'app.help.title');
+    const button = devaim.page.getByRole('button', { name: devaim.t('app.help.openLogFolder'), exact: true });
+
+    await button.click();
+    await waitUntil(async () => (await listOpenedPaths(devaim.app)).length > 0);
+    fs.rmSync(logFolder, { recursive: true });
+    await button.click();
+    await devaim.page
+      .getByRole('alert')
+      .filter({ hasText: devaim.t('errors.log.folderGone', { folder: logFolder }) })
+      .waitFor();
+
+    assert.deepEqual(await listOpenedPaths(devaim.app), [logFolder]);
   });
 });
 

@@ -3,7 +3,7 @@ import type { DevaimApi } from '#shared/contract';
 
 // What the desktop gives the window: the browser, to open a link in, the log of devaim, and the language of the app and
 // the platform it runs on, which the window reads when it opens. None keeps anything in the cache.
-export const DESKTOP_METHODS = ['openExternal', 'logWindowError'] as const;
+export const DESKTOP_METHODS = ['openExternal', 'openLogFolder', 'logWindowError'] as const;
 export const DESKTOP_VALUES = ['appLanguage', 'platform'] as const;
 
 export type DesktopGateway = Pick<DevaimApi, (typeof DESKTOP_METHODS)[number] | (typeof DESKTOP_VALUES)[number]>;

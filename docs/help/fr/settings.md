@@ -190,5 +190,6 @@ devaim lit ses versions avec la CLI GitHub : la vérification a donc besoin de 
 ## Où sont vos données
 
 - Paramètres, projets, dossiers et mémoires : `~/Library/Application Support/devaim/` sous macOS, `~/.config/devaim/` sous Linux (les mémoires sont dans le sous-dossier `memories/`).
+- Le journal des erreurs : le sous-dossier `logs/` du même dossier. **Aide → Ouvrir le dossier du journal** l'affiche.
 - Jetons : chiffrés avec le trousseau du système (le trousseau macOS, ou GNOME Keyring ou KWallet sous Linux).
 - Chaque projet : le dossier `.devaim/` de son worktree.
