@@ -29,7 +29,7 @@ export function describeError(error: unknown): TranslatableText {
 
 export function encodeErrorMessage(error: unknown): string {
   if (error instanceof UserFacingError) return `${USER_FACING_PREFIX}${JSON.stringify(error.text)}`;
-  return error instanceof Error ? error.message : String(error);
+  return error instanceof Error ? error.message || error.name : String(error);
 }
 
 export function decodeErrorMessage(message: string): TranslatableText {

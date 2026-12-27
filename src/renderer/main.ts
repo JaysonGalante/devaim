@@ -7,7 +7,7 @@ import { connectAgents } from './agents/application/queries.ts';
 import { AGENT_GATEWAY, type AgentGateway } from './agents/index.ts';
 import { createAgentGateway } from './agents/infrastructure/agent-gateway.ts';
 import App from './app/App.vue';
-import { type AppErrorListener, createErrorHandler, listenToWindowErrors } from './app/error-handler.ts';
+import { type AppErrorListener, createErrorHandler, listenToWindowErrors, logUnexpectedError } from './app/error-handler.ts';
 import { createAppRouter } from './app/router.ts';
 import { useUncaughtErrors } from './app/uncaught-errors.ts';
 import { connectConfluence } from './confluence/application/queries.ts';
@@ -193,6 +193,7 @@ export function createRendererApp(options: RendererAppOptions = {}): RendererApp
   const report: AppErrorListener = (record) => {
     uncaughtErrors.report(record.text);
     options.onError?.(record);
+    logUnexpectedError(data.desktop, record);
   };
   app.config.errorHandler = createErrorHandler(report);
   const stopListening = listenToWindowErrors(report);

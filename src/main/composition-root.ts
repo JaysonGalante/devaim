@@ -7,6 +7,9 @@ import { createAgentInbox } from './agents/infrastructure/agent-inbox.ts';
 import { createAgentInstructionsFile } from './agents/infrastructure/agent-instructions-file.ts';
 import { createModelCatalogStore } from './agents/infrastructure/model-catalog-store.ts';
 import { createConfluenceMirror } from './confluence/infrastructure/confluence-mirror.ts';
+import { createLog } from './diagnostics/application/log.ts';
+import { type SecretRemover, createSecretRemover, listSecretVariables } from './diagnostics/domain/remove-secrets.ts';
+import { createLogFile } from './diagnostics/infrastructure/log-file.ts';
 import { CLAUDE_INSTALLER_URL, createClaudeCli, createClaudeExecutableFinder } from './integrations/claude-cli.ts';
 import { createConfluenceClient } from './integrations/confluence-client.ts';
 import { FIGMA_API_URL, createFigmaClient } from './integrations/figma-client.ts';
@@ -58,15 +61,23 @@ import { createUpdateCheckStore } from './updates/infrastructure/update-check-st
 
 export type Dependencies = ReturnType<typeof createDependencies>;
 
-export function createAppSettings() {
+export function createDiagnostics() {
+  const secrets = createSecretRemover({ homedir: os.homedir() });
+  for (const value of listSecretVariables(process.env)) secrets.remember(value);
+  const file = createLogFile({ directory: path.join(app.getPath('userData'), 'logs') });
+  return { secrets, log: createLog({ file, secrets, now: () => new Date() }) };
+}
+
+// Each secret that devaim saves or reads goes through the encryption, where the log learns what it must never hold.
+export function createAppSettings(secrets: Pick<SecretRemover, 'remember'>) {
   return createSettingsStore({
     platform: process.platform,
     filePath: () => path.join(app.getPath('userData'), 'settings.json'),
     environment: { homedir: os.homedir(), locale: app.getLocale(), variables: process.env },
     encryption: {
       isAvailable: () => safeStorage.isEncryptionAvailable(),
-      encrypt: (value) => safeStorage.encryptString(value).toString('base64'),
-      decrypt: (encrypted) => safeStorage.decryptString(Buffer.from(encrypted, 'base64')),
+      encrypt: (value) => safeStorage.encryptString(secrets.remember(value)).toString('base64'),
+      decrypt: (encrypted) => secrets.remember(safeStorage.decryptString(Buffer.from(encrypted, 'base64'))),
     },
   });
 }
@@ -74,10 +85,12 @@ export function createAppSettings() {
 export function createDependencies({
   window,
   settings,
+  secrets,
   opencodeBinaryPath,
 }: {
   window: BrowserWindow;
   settings: SettingsStore;
+  secrets: Pick<SecretRemover, 'remember'>;
   opencodeBinaryPath: string;
 }) {
   const userDataPath = (...segments: string[]) => path.join(app.getPath('userData'), ...segments);
@@ -108,7 +121,7 @@ export function createDependencies({
   const git = createGitCli();
   const github = createGithubCli();
   const trello = createTrelloClient(
-    () => ({ apiKey: settings.fetch().trelloApiKey, token: settings.fetchSecret('trelloToken') }),
+    () => ({ apiKey: secrets.remember(settings.fetch().trelloApiKey), token: settings.fetchSecret('trelloToken') }),
     process.env.DEVAIM_TRELLO_API_URL || TRELLO_API_URL,
   );
   const figma = createFigmaClient(() => settings.fetchSecret('figmaToken'), process.env.DEVAIM_FIGMA_API_URL || FIGMA_API_URL);
@@ -132,6 +145,7 @@ export function createDependencies({
   return {
     system,
     settings,
+    secrets,
     windowTheme: createWindowTheme(window, process.platform),
     notify,
     git,

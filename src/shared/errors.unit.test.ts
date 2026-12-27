@@ -36,6 +36,12 @@ describe('describeError', () => {
         error: new Error('boom'),
         expected: { key: 'errors.unexpected', params: { message: 'boom' } },
       },
+      {
+        // As when each address of a server refuses the connection.
+        label: 'an error without a message with its name',
+        error: new AggregateError([]),
+        expected: { key: 'errors.unexpected', params: { message: 'AggregateError' } },
+      },
       { label: 'a thrown value that is no error', error: 'boom', expected: { key: 'errors.unexpected', params: { message: 'boom' } } },
     ],
     ({ error, expected }) => {

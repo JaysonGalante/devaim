@@ -1,4 +1,6 @@
 import type { ComponentPublicInstance } from 'vue';
+import type { DesktopGateway } from '#renderer/desktop/index.ts';
+import { describeForLog } from '#shared/describe-for-log.ts';
 import { describeError } from '#shared/errors.ts';
 import type { TranslatableText } from '#shared/i18n/text.ts';
 
@@ -17,6 +19,15 @@ export function createErrorHandler(
     onError({ text: describeError(error), info, cause: error });
     console.error(`[devaim:vue] ${info}`, error);
   };
+}
+
+// The log keeps the errors that devaim does not foresee. The others, such as a missing key, are no fault. The console of the
+// window is not logged: some widgets print the text of a document there.
+export function logUnexpectedError(
+  { logWindowError }: Pick<DesktopGateway, 'logWindowError'>,
+  { text, info, cause }: AppErrorRecord,
+): void {
+  if (text.key === 'errors.unexpected') logWindowError(info, describeForLog(cause));
 }
 
 // The errors that Vue does not see: a promise that fails with nothing waiting for it, such as a link that the browser

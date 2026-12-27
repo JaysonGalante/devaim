@@ -181,6 +181,8 @@ export interface InvokeApi {
 export interface SendApi {
   writeTerminal(sessionId: string, data: string): void;
   resizeTerminal(sessionId: string, cols: number, rows: number): void;
+  // An error that no screen caught. info says what the window did, such as a render function.
+  logWindowError(info: string, description: string): void;
 }
 
 export interface DevaimEvents {
@@ -205,6 +207,10 @@ export type EventApi = {
 };
 
 export type DevaimApi = InvokeApi & SendApi & EventApi & { appLanguage: Language; platform: string };
+
+// What the main process answers to a call. A failure is an answer too: Electron prints each handler that rejects, with all
+// that its error holds, such as the key in an MCP server.
+export type InvokeAnswer = { value: unknown } | { error: string };
 
 export type InvokeHandlers = {
   [Method in keyof InvokeApi]: (
@@ -322,7 +328,7 @@ const INVOKE_METHOD_SET: Record<keyof InvokeApi, true> = {
   checkForUpdate: true,
   downloadUpdate: true,
 };
-const SEND_METHOD_SET: Record<keyof SendApi, true> = { writeTerminal: true, resizeTerminal: true };
+const SEND_METHOD_SET: Record<keyof SendApi, true> = { writeTerminal: true, resizeTerminal: true, logWindowError: true };
 const EVENT_SET: Record<keyof DevaimEvents, true> = {
   terminalData: true,
   terminalExit: true,
