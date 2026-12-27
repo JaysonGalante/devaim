@@ -21,7 +21,7 @@ export function usePopover(
     button,
     panel,
   }: { root: Readonly<Ref<HTMLElement | null>>; button: Readonly<Ref<HTMLElement | null>>; panel: Readonly<Ref<HTMLElement | null>> },
-  { hasButtonWidth = false, opened, closed }: { hasButtonWidth?: boolean; opened: () => void; closed: () => void },
+  { hasButtonWidth = false, opened, closed }: { hasButtonWidth?: boolean; opened: () => void; closed?: () => void },
 ): Popover {
   const isOpen = ref(false);
 
@@ -42,7 +42,7 @@ export function usePopover(
     if (!isOpen.value) return;
     isOpen.value = false;
     stopClosingOnOutsidePointer();
-    closed();
+    closed?.();
   }
 
   function close(): void {
