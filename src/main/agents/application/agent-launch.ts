@@ -4,10 +4,11 @@ import { findProjectRepository } from '#main/settings/domain/repositories.ts';
 import { type SkillFinderDependencies, findProjectSkills } from '#main/skills/application/find-core-skills.ts';
 import type { ModelInfo, Project, ReviewSummary } from '#shared/contract';
 import { UserFacingError } from '#shared/errors.ts';
-import { type ReviewActivity, buildReviewActivityFile } from '#shared/review-activity.ts';
+import { type AgentActivity, buildReviewActivityFile } from '#shared/agent-activity.ts';
+import { ACTIVITY_FILE_VARIABLE } from '../domain/agent-event.ts';
 import { findModelInfo, isVariantOffered } from '../domain/model-catalog.ts';
 import { buildOpencodeArgs } from '../domain/opencode-command.ts';
-import { REVIEW_ACTIVITY_VARIABLE, buildReview, buildReviewPrompt } from '../domain/reviews.ts';
+import { buildReview, buildReviewPrompt } from '../domain/reviews.ts';
 import { buildSessionModel } from '../domain/session-model.ts';
 import { type AgentConfigDependencies, buildProjectConfigContent } from './agent-config.ts';
 import { fetchModelCatalogForCheck, findTurnedOffSwitchNow } from './model-catalog.ts';
@@ -94,8 +95,8 @@ function openReviewActivity(
   reviewId: string,
 ): Record<string, string> {
   const file = buildReviewActivityFile(reviewId);
-  devaimFiles.write(project, file, JSON.stringify({ isWorking: true } satisfies ReviewActivity));
-  return { [REVIEW_ACTIVITY_VARIABLE]: devaimFiles.buildPath(project, file) };
+  devaimFiles.write(project, file, JSON.stringify({ isWorking: true } satisfies AgentActivity));
+  return { [ACTIVITY_FILE_VARIABLE]: devaimFiles.buildPath(project, file) };
 }
 
 export async function assertModelCanBeUsed(

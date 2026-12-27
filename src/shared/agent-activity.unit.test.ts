@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { describe } from 'node:test';
 import { itParam } from '#test-support/it-param.ts';
-import { isReviewWorking } from './review-activity.ts';
+import { isAgentWorking } from './agent-activity.ts';
 
-describe('isReviewWorking', () => {
+describe('isAgentWorking', () => {
   itParam(
     'is ${value.expected} for ${value.label}',
     [
@@ -15,7 +15,7 @@ describe('isReviewWorking', () => {
       { label: 'a file that says nothing of it', content: '{}', expected: true },
     ],
     ({ content, expected }) => {
-      const isWorking = isReviewWorking(content);
+      const isWorking = isAgentWorking(content);
 
       assert.equal(isWorking, expected);
     },

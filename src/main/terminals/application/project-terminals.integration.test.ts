@@ -382,7 +382,7 @@ describe('startTerminal', () => {
         expected: {
           inbox: undefined,
           activityFile: '/worktrees/main/.devaim/reviews/fresh-review.activity.json',
-          plugins: ['file:///plugins/devaim-review-activity'],
+          plugins: ['file:///plugins/devaim-activity'],
           written: [{ file: 'reviews/fresh-review.activity.json', content: '{"isWorking":true}' }],
         },
       },
@@ -397,7 +397,7 @@ describe('startTerminal', () => {
       const env = launches[0]?.env;
       const { plugins } = JSON.parse(env?.OPENCODE_CONFIG_CONTENT ?? '{}') as { plugins?: string[] };
       assert.deepEqual(
-        { inbox: env?.DEVAIM_AGENT_INBOX, activityFile: env?.DEVAIM_REVIEW_ACTIVITY_FILE, plugins, written: writtenFiles },
+        { inbox: env?.DEVAIM_AGENT_INBOX, activityFile: env?.DEVAIM_ACTIVITY_FILE, plugins, written: writtenFiles },
         expected,
       );
     },
@@ -821,7 +821,7 @@ function setUpTerminals({ bundledSkillNames }: { bundledSkillNames?: string[] } 
     agentInstructions: { write: () => null },
     memoryFiles: { indexPath: () => path.join(directory, 'memories', 'MEMORY.md') },
     agentPluginUrls: ['file:///plugins/devaim-agent-events'],
-    reviewPluginUrl: 'file:///plugins/devaim-review-activity',
+    reviewPluginUrl: 'file:///plugins/devaim-activity',
     devaimFiles: {
       buildPath: (project: Project, file: string) => path.join(project.worktreePath, '.devaim', file),
       write: (_project: Project, file: string, content: string) => void writtenFiles.push({ file, content }),

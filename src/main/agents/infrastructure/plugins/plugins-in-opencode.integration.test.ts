@@ -9,10 +9,9 @@ import { BUNDLED_OPENCODE, buildHomeVariables } from '#test-support/opencode-api
 import { startStubModel } from '#test-support/stub-model.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
 import { createTestOpencode } from '#test-support/test-opencode.ts';
-import { isReviewWorking } from '#shared/review-activity.ts';
-import { parseAgentEvent } from '../../domain/agent-event.ts';
+import { isAgentWorking } from '#shared/agent-activity.ts';
+import { ACTIVITY_FILE_VARIABLE, parseAgentEvent } from '../../domain/agent-event.ts';
 import { buildOpencodeArgs } from '../../domain/opencode-command.ts';
-import { REVIEW_ACTIVITY_VARIABLE } from '../../domain/reviews.ts';
 import { createAgentInbox } from '../agent-inbox.ts';
 import { writeOpencodePlugin } from '../opencode-plugin.ts';
 
@@ -162,9 +161,7 @@ async function startAgent({
   const inbox = createAgentInbox({ directory: () => path.join(home, 'inboxes') });
   const config = {
     ...model.config,
-    plugins: ['agent-event-plugin', 'agent-message-plugin', 'review-activity-plugin'].map((name) =>
-      shipPlugin(name, path.join(home, name)),
-    ),
+    plugins: ['agent-event-plugin', 'agent-message-plugin', 'activity-plugin'].map((name) => shipPlugin(name, path.join(home, name))),
     permissions: [{ action: 'shell', resource: '*', effect: 'ask' }],
   };
   const env = { ...buildHomeVariables(home), ...model.environment, OPENCODE_CONFIG_CONTENT: JSON.stringify(config) };
@@ -182,7 +179,7 @@ async function startAgent({
       command: BUNDLED_OPENCODE,
       args: buildOpencodeArgs([worktreePath, '--session', sessionId, '--prompt', firstPrompt]),
       cwd: worktreePath,
-      env: { ...env, ...inbox.open(PROJECT_ID), [REVIEW_ACTIVITY_VARIABLE]: activityFile },
+      env: { ...env, ...inbox.open(PROJECT_ID), [ACTIVITY_FILE_VARIABLE]: activityFile },
       cols: 120,
       rows: 40,
     },
@@ -194,7 +191,7 @@ async function startAgent({
   };
   const eventFile = path.join(worktreePath, '.devaim', 'agent-event.json');
   const readEvent = () => (fs.existsSync(eventFile) ? parseAgentEvent(fs.readFileSync(eventFile, 'utf8')) : null);
-  const isWorking = () => isReviewWorking(fs.readFileSync(activityFile, 'utf8'));
+  const isWorking = () => isAgentWorking(fs.readFileSync(activityFile, 'utf8'));
   return { inbox, sessionId, createSession, ranFile, model, terminal, readEvent, isWorking };
 }
 

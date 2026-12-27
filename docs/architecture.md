@@ -182,11 +182,11 @@ Some buttons send a message to the agent of a project, such as **Implement this 
 
 devaim adds plugins to the OpenCode of each agent and of each review. They are in `src/main/agents/infrastructure/plugins/`:
 
-| Plugin                      | Runs in                | What it does                                                           |
-| --------------------------- | ---------------------- | ---------------------------------------------------------------------- |
-| `agent-event-plugin.ts`     | The agent of a project | It writes in `.devaim/` when the agent ends its turn, fails or moves   |
-| `agent-message-plugin.ts`   | The agent of a project | It takes the messages of devaim ([above](#the-messages-to-the-agent))  |
-| `review-activity-plugin.ts` | Each review            | It tells whether the review works ([below](#the-activity-of-a-review)) |
+| Plugin                    | Runs in                | What it does                                                           |
+| ------------------------- | ---------------------- | ---------------------------------------------------------------------- |
+| `agent-event-plugin.ts`   | The agent of a project | It writes in `.devaim/` when the agent ends its turn, fails or moves   |
+| `agent-message-plugin.ts` | The agent of a project | It takes the messages of devaim ([above](#the-messages-to-the-agent))  |
+| `activity-plugin.ts`      | Each review            | It tells whether the review works ([below](#the-activity-of-a-review)) |
 
 - **Shipped as they are.** OpenCode reads TypeScript. `src/main/composition-root.ts` takes the source of each file with `?raw`, and `writeOpencodePlugin()` writes it in the user data of devaim. No step compiles it.
 - **Alone.** OpenCode runs a copy of the file, out of devaim. So a plugin imports only Node modules. It can import any type, as OpenCode drops the types. `plugins.unit.test.ts` checks it.
@@ -195,7 +195,7 @@ devaim adds plugins to the OpenCode of each agent and of each review. They are i
 
 ### The activity of a review
 
-OpenCode stays open after the last answer of a review. So the end of its terminal does not tell that the review is done. The plugin tells it, in `.devaim/reviews/<id>.activity.json`, which devaim watches (`src/shared/review-activity.ts`).
+OpenCode stays open after the last answer of a review. So the end of its terminal does not tell that the review is done. The plugin tells it, in `.devaim/reviews/<id>.activity.json`, which devaim watches (`src/shared/agent-activity.ts`).
 
 - **Any session counts.** Sub-agents run in the background: OpenCode ends the turn of the review while they work. So a review works as long as one session of its OpenCode does.
 - **A new file for each start.** devaim writes that the review works before OpenCode starts. The end of the last run never shows.

@@ -3,7 +3,7 @@ import { type Ref, computed, inject } from 'vue';
 import { startTerminal } from '#renderer/agents/index.ts';
 import { PROJECT_GATEWAY, devaimFileQuery } from '#renderer/projects/index.ts';
 import { type SessionScreen, TERMINAL_GATEWAY, type TerminalSession, useTerminalSession } from '#renderer/terminals/index.ts';
-import { buildReviewActivityFile, isReviewWorking } from '#shared/review-activity.ts';
+import { buildReviewActivityFile, isAgentWorking } from '#shared/agent-activity.ts';
 import type { SessionState } from '../domain/review-list.ts';
 
 export type SessionOfReview = Omit<TerminalSession, 'kind' | 'state' | 'run' | 'start'> & {
@@ -40,6 +40,6 @@ export function useReviewSession(projectId: string, reviewId: string, screen: Re
       return result;
     },
   });
-  const state = computed(() => (terminalState.value === 'running' && !isReviewWorking(activity.value) ? 'ended' : terminalState.value));
+  const state = computed(() => (terminalState.value === 'running' && !isAgentWorking(activity.value) ? 'ended' : terminalState.value));
   return { state, status, run: () => run(`review:${reviewId}`), restart, input, resize };
 }

@@ -2,11 +2,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, it } from 'node:test';
-import { type ReviewActivity, isReviewWorking } from '#shared/review-activity.ts';
+import { type AgentActivity, isAgentWorking } from '#shared/agent-activity.ts';
 import { itParam } from '#test-support/it-param.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
-import { REVIEW_ACTIVITY_VARIABLE } from '../../domain/reviews.ts';
-import plugin from './review-activity-plugin.ts';
+import { ACTIVITY_FILE_VARIABLE } from '../../domain/agent-event.ts';
+import plugin from './activity-plugin.ts';
 
 type Plugin = typeof plugin;
 
@@ -19,9 +19,9 @@ const buildEvent = (end: string, sessionID: string): OpencodeEvent => ({ type: `
 const [REVIEW_STARTS, REVIEW_SUCCEEDS] = [buildEvent('started', 'ses_review'), buildEvent('succeeded', 'ses_review')];
 const [SUB_AGENT_STARTS, SUB_AGENT_SUCCEEDS] = [buildEvent('started', 'ses_sub'), buildEvent('succeeded', 'ses_sub')];
 
-describe('the plugin that tells whether a review works', () => {
+describe('the plugin that tells whether an agent works', () => {
   it('has the id that OpenCode loads it by', () => {
-    assert.equal(plugin.id, 'devaim.review-activity');
+    assert.equal(plugin.id, 'devaim.activity');
   });
 
   itParam(
@@ -55,7 +55,7 @@ describe('the plugin that tells whether a review works', () => {
 
       await runPlugin(plugin, file, events);
 
-      assert.equal(isReviewWorking(fs.readFileSync(file, 'utf8')), isWorking);
+      assert.equal(isAgentWorking(fs.readFileSync(file, 'utf8')), isWorking);
     },
   );
 
@@ -65,10 +65,10 @@ describe('the plugin that tells whether a review works', () => {
     await runPlugin(first, file, [REVIEW_STARTS, SUB_AGENT_STARTS]);
 
     await runPlugin(second, file, [REVIEW_SUCCEEDS]);
-    const whileSubAgentWorks = isReviewWorking(fs.readFileSync(file, 'utf8'));
+    const whileSubAgentWorks = isAgentWorking(fs.readFileSync(file, 'utf8'));
     await runPlugin(second, file, [SUB_AGENT_SUCCEEDS]);
 
-    assert.deepEqual([whileSubAgentWorks, isReviewWorking(fs.readFileSync(file, 'utf8'))], [true, false]);
+    assert.deepEqual([whileSubAgentWorks, isAgentWorking(fs.readFileSync(file, 'utf8'))], [true, false]);
   });
 
   it('owns its file as soon as OpenCode loads it, before the review can run another OpenCode', async () => {
@@ -102,7 +102,7 @@ describe('the plugin that tells whether a review works', () => {
   );
 });
 
-function writeActivityFile(activity: ReviewActivity): string {
+function writeActivityFile(activity: AgentActivity): string {
   const file = path.join(createTemporaryDirectory(), 'fresh-review.activity.json');
   fs.writeFileSync(file, JSON.stringify(activity));
   return file;
@@ -110,7 +110,7 @@ function writeActivityFile(activity: ReviewActivity): string {
 
 // OpenCode loads a copy of the module for each folder that it opens.
 async function loadCopy(copy: number): Promise<Plugin> {
-  return ((await import(new URL(`./review-activity-plugin.ts?copy=${copy}`, import.meta.url).href)) as { default: Plugin }).default;
+  return ((await import(new URL(`./activity-plugin.ts?copy=${copy}`, import.meta.url).href)) as { default: Plugin }).default;
 }
 
 // Runs the plugin on a stand-in for OpenCode until it has read the events, and gives how many times it asked for them.
@@ -125,9 +125,9 @@ async function runPlugin(copy: Plugin, file: string | undefined, events: Opencod
       allRead.resolve();
     }
   }
-  if (file !== undefined) process.env[REVIEW_ACTIVITY_VARIABLE] = file;
+  if (file !== undefined) process.env[ACTIVITY_FILE_VARIABLE] = file;
   const cleanUp = copy.setup({ event: { subscribe } } as unknown as Parameters<Plugin['setup']>[0]);
-  delete process.env[REVIEW_ACTIVITY_VARIABLE];
+  delete process.env[ACTIVITY_FILE_VARIABLE];
   if (subscriptions > 0) await allRead.promise;
   cleanUp();
   return subscriptions;
