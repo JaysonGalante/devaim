@@ -9,7 +9,14 @@ import { fetchModelCatalog } from '#main/agents/application/model-catalog.ts';
 import { clearStaleVariants } from '#main/agents/application/stale-variants.ts';
 import type { SessionModel } from '#main/agents/domain/session-model.ts';
 import { AGENT_FIRST_PROMPT } from '#main/projects/domain/project-brief.ts';
-import { type AppNotification, type Project, type ScheduledTask, buildSessionId } from '#shared/contract';
+import {
+  type AppNotification,
+  type DevaimEvents,
+  type Project,
+  type ProjectActivity,
+  type ScheduledTask,
+  buildSessionId,
+} from '#shared/contract';
 import { UserFacingError } from '#shared/errors.ts';
 import {
   createScriptedConfirmation,
@@ -25,6 +32,7 @@ import { itParam } from '#test-support/it-param.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
 import { createTestOpencode } from '#test-support/test-opencode.ts';
 import { createPtySessions } from '../infrastructure/pty-sessions.ts';
+import type { TerminalSessions } from './ports.ts';
 import { sendToAgent, startTerminal, stopProjectTerminals } from './project-terminals.ts';
 
 type TerminalDependencies = Parameters<typeof startTerminal>[0];
@@ -39,13 +47,15 @@ const OPENCODE_BINARY = '/app/node_modules/@opencode/cli-darwin-arm64/bin/openco
 const CLAUDE_EXECUTABLE = '/Users/demo/.local/bin/claude';
 const CLAUDE_INSTALLER_URL = 'http://127.0.0.1:4000/claude/install.sh';
 
-// What the agent of the project project-main gets.
-const AGENT_LAUNCH = {
+const ISO_DATE = /\d{4}-\d\d-\d\dT[\d:.]+Z/;
+
+// What the agent of the project project-main gets. It works from its first start on, as it reads its brief.
+const buildAgentLaunch = ({ isWorking }: { isWorking: boolean }) => ({
   inbox: '/inboxes/project-main',
-  activityFile: undefined,
+  activityFile: '/worktrees/main/.devaim/agent-activity.json',
   plugins: ['file:///plugins/devaim-agent-events'],
-  written: [],
-};
+  written: [{ file: 'agent-activity.json', content: `{"isWorking":${isWorking},"isWaitingForUser":false,"since":"now"}` }],
+});
 
 describe('startTerminal', () => {
   itParam(
@@ -365,16 +375,35 @@ describe('startTerminal', () => {
     );
   });
 
+  it('leaves no session behind when devaim cannot write in the folder of the project', async () => {
+    const { dependencies, createdSessions, launches } = setUpTerminals();
+    const project = generateProject({ agentSessionId: null });
+    dependencies.projects.insert(project);
+    dependencies.devaimFiles.write = () => {
+      throw new Error('EACCES: permission denied');
+    };
+
+    const act = () => startTerminal(dependencies, { projectId: project.id, kind: 'agent', cols: 80, rows: 24 });
+
+    await assert.rejects(act, new Error('EACCES: permission denied'));
+    assert.deepEqual({ createdSessions, launches }, { createdSessions: [], launches: [] });
+  });
+
   itParam(
     'gives ${value.label}',
     [
       {
-        label: 'the agent the inbox of its project and the plugins of the agent',
+        label: 'the agent the inbox of its project and the plugins of the agent, with a file that says that it waits for a message',
         kind: 'agent',
         agentSessionId: 'ses_main',
-        expected: AGENT_LAUNCH,
+        expected: buildAgentLaunch({ isWorking: false }),
       },
-      { label: 'the agent the same on its first start', kind: 'agent', agentSessionId: null, expected: AGENT_LAUNCH },
+      {
+        label: 'the agent the same on its first start, with a file that says that it works',
+        kind: 'agent',
+        agentSessionId: null,
+        expected: buildAgentLaunch({ isWorking: true }),
+      },
       {
         label: 'a review the plugin of the reviews only, with a file that says that it works',
         kind: 'review:fresh-review',
@@ -382,8 +411,8 @@ describe('startTerminal', () => {
         expected: {
           inbox: undefined,
           activityFile: '/worktrees/main/.devaim/reviews/fresh-review.activity.json',
-          plugins: ['file:///plugins/devaim-review-activity'],
-          written: [{ file: 'reviews/fresh-review.activity.json', content: '{"isWorking":true}' }],
+          plugins: ['file:///plugins/devaim-activity'],
+          written: [{ file: 'reviews/fresh-review.activity.json', content: '{"isWorking":true,"isWaitingForUser":false,"since":"now"}' }],
         },
       },
     ],
@@ -396,9 +425,49 @@ describe('startTerminal', () => {
 
       const env = launches[0]?.env;
       const { plugins } = JSON.parse(env?.OPENCODE_CONFIG_CONTENT ?? '{}') as { plugins?: string[] };
+      const written = writtenFiles.map(({ file, content }) => ({ file, content: content.replace(ISO_DATE, 'now') }));
+      assert.deepEqual({ inbox: env?.DEVAIM_AGENT_INBOX, activityFile: env?.DEVAIM_ACTIVITY_FILE, plugins, written }, expected);
+    },
+  );
+
+  it('keeps the session of an agent that runs, when the window cannot be told', async () => {
+    const { dependencies, deletedSessions } = setUpTerminals();
+    const project = generateProject({ agentSessionId: null });
+    dependencies.projects.insert(project);
+    const { notify } = dependencies;
+    dependencies.notify = (event, payload) => {
+      if (event === 'projectActivityChanged') throw new Error('The window is gone');
+      notify(event, payload);
+    };
+
+    await startTerminal(dependencies, { projectId: project.id, kind: 'agent', cols: 80, rows: 24 }).catch(() => {});
+
+    assert.deepEqual(
+      { deletedSessions, agentSessionId: dependencies.projects.fetch(project.id).agentSessionId },
+      { deletedSessions: [], agentSessionId: 'ses_created_1' },
+    );
+  });
+
+  itParam(
+    'tells the window that ${value.label} works once it runs, then that nothing does once it ended',
+    [
+      { label: 'the agent', kind: 'agent', reviewId: null },
+      { label: 'a review', kind: 'review:fresh-review', reviewId: 'fresh-review' },
+    ],
+    async ({ kind, reviewId }) => {
+      const { dependencies, activities, endSession } = setUpTerminals({ bundledSkillNames: ['fresh-review'] });
+      const project = generateProject();
+      dependencies.projects.insert(project);
+
+      await startTerminal(dependencies, { projectId: project.id, kind, cols: 80, rows: 24 });
+      endSession(buildSessionId(project.id, kind));
+
       assert.deepEqual(
-        { inbox: env?.DEVAIM_AGENT_INBOX, activityFile: env?.DEVAIM_REVIEW_ACTIVITY_FILE, plugins, written: writtenFiles },
-        expected,
+        activities.map((activity) => (activity.kind === 'idle' ? activity : { kind: activity.kind, reviewId: activity.reviewId })),
+        [
+          { kind: 'working', reviewId },
+          { kind: 'idle', lastTurn: null },
+        ],
       );
     },
   );
@@ -732,6 +801,7 @@ function setUpSetupTerminal(setupCommand: string) {
     notifications: createTestCollection<AppNotification>(directory, 'notification'),
     desktopNotifier: { isWindowFocused: () => false, show: () => {} },
     system: createTestSystem({ userShell: '/bin/sh' }),
+    devaimFiles: { read: () => null },
     opencode: { binaryPath: OPENCODE_BINARY },
     terminals,
     notify: (event: string, payload: { data?: string }) => {
@@ -772,17 +842,20 @@ function setUpTerminals({ bundledSkillNames }: { bundledSkillNames?: string[] } 
   const updatedProjects: Project[] = [];
   const events: string[] = [];
   const writtenFiles: Array<{ file: string; content: string }> = [];
-  const runningSessions = new Set<string>();
+  const runningSessions = new Map<string, Parameters<TerminalSessions['start']>[2]>();
+  const activities: ProjectActivity[] = [];
   const dependencies = {
     ...createTestSkillFinder(directory, { bundledSkillNames }),
     settings: createTestSettings(directory, { repoPath: directory }),
     projects: createTestCollection<Project>(directory, 'project'),
     notifications: createTestCollection<AppNotification>(directory, 'notification'),
     desktopNotifier: { isWindowFocused: () => false, show: () => {} },
-    notify: (event: string, payload: Project) => {
+    notify: <Event extends keyof DevaimEvents>(event: Event, payload: DevaimEvents[Event]) => {
+      if (event === 'projectActivityChanged') activities.push((payload as DevaimEvents['projectActivityChanged']).activity);
       if (event === 'projectUpdated') {
-        updatedProjects.push(payload);
-        events.push(`projectUpdated:${payload.agentSessionId ?? 'null'}`);
+        const project = payload as Project;
+        updatedProjects.push(project);
+        events.push(`projectUpdated:${project.agentSessionId ?? 'null'}`);
       }
     },
     system: createTestSystem({ isCommandInstalled: () => false }),
@@ -821,24 +894,34 @@ function setUpTerminals({ bundledSkillNames }: { bundledSkillNames?: string[] } 
     agentInstructions: { write: () => null },
     memoryFiles: { indexPath: () => path.join(directory, 'memories', 'MEMORY.md') },
     agentPluginUrls: ['file:///plugins/devaim-agent-events'],
-    reviewPluginUrl: 'file:///plugins/devaim-review-activity',
+    reviewPluginUrl: 'file:///plugins/devaim-activity',
     devaimFiles: {
       buildPath: (project: Project, file: string) => path.join(project.worktreePath, '.devaim', file),
       write: (_project: Project, file: string, content: string) => void writtenFiles.push({ file, content }),
+      read: (_project: Project, file: string) => writtenFiles.findLast((written) => written.file === file)?.content ?? null,
     },
     agentInbox: { open: (projectId: string) => ({ DEVAIM_AGENT_INBOX: `/inboxes/${projectId}` }) },
     terminals: {
       isRunning: (sessionId: string) => runningSessions.has(sessionId),
+      listRunning: (prefix: string) => [...runningSessions.keys()].filter((sessionId) => sessionId.startsWith(prefix)),
       attach: () => ({ launchId: 1, replay: '' }),
-      start: (sessionId: string, launch: TerminalLaunch) => {
+      start: (sessionId: string, launch: TerminalLaunch, handlers: Parameters<TerminalSessions['start']>[2]) => {
         events.push('terminalStart');
-        runningSessions.add(sessionId);
+        runningSessions.set(sessionId, handlers);
         launches.push(launch);
         return { launchId: 1, replay: '' };
       },
     },
   } as unknown as TerminalDependencies;
-  return { dependencies, launches, alignedSessionIds, createdSessions, deletedSessions, updatedProjects, events, writtenFiles };
+  const endSession = (sessionId: string) => {
+    const handlers = runningSessions.get(sessionId);
+    runningSessions.delete(sessionId);
+    handlers?.onExit(1, { exitCode: 0, isStoppedByDevaim: false });
+  };
+  return {
+    ...{ dependencies, launches, alignedSessionIds, createdSessions, deletedSessions, updatedProjects, events, writtenFiles },
+    ...{ activities, endSession },
+  };
 }
 
 function setUpTerminalsOnNewDatabase() {

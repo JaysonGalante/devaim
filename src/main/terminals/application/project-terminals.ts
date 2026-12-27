@@ -1,6 +1,7 @@
 import os from 'node:os';
 import type { AgentConfigDependencies } from '#main/agents/application/agent-config.ts';
 import {
+  type AgentLaunchDependencies,
   type PreparedOpencodeLaunch,
   type ReviewLaunchDependencies,
   type TerminalLaunch,
@@ -19,15 +20,16 @@ import { UserFacingError } from '#shared/errors.ts';
 import { buildClaudeInstallCommand, buildInstallCommand } from '../domain/install-commands.ts';
 import { type GlobalTerminalKind, type TerminalTarget, parseTerminalKind } from '../domain/terminal-kinds.ts';
 import type { TerminalSessions } from './ports.ts';
+import { type ActivityDependencies, tellProjectActivity } from './project-activities.ts';
 
 const inFlightStarts = new WeakMap<TerminalSessions, Map<string, Promise<TerminalStartResult>>>();
 
 export type Notify = <Event extends keyof DevaimEvents>(event: Event, payload: DevaimEvents[Event]) => void;
 
-interface TerminalDependencies extends ReviewLaunchDependencies, NotificationDependencies {
+interface TerminalDependencies extends AgentLaunchDependencies, ReviewLaunchDependencies, NotificationDependencies {
   projects: ProjectRepository;
   terminals: TerminalSessions;
-  agentInbox: Pick<AgentInbox, 'open'>;
+  devaimFiles: AgentLaunchDependencies['devaimFiles'] & ActivityDependencies['devaimFiles'];
   notify: Notify;
   claude: AgentConfigDependencies['claude'] & Pick<ClaudeCodeGateway, 'findExecutable' | 'installerUrl'>;
 }
@@ -46,7 +48,9 @@ export async function startTerminal(dependencies: TerminalDependencies, request:
     const starting = launchTerminal(dependencies, request, sessionId, attach);
     starts.set(sessionId, starting);
     try {
-      return await starting;
+      const started = await starting;
+      if (request.projectId) tellProjectActivity(dependencies, request.projectId);
+      return started;
     } finally {
       if (starts.get(sessionId) === starting) starts.delete(sessionId);
     }
@@ -112,6 +116,7 @@ async function launchTerminal(
         onExit: (launchId, { exitCode, isStoppedByDevaim }) => {
           dependencies.notify('terminalExit', { sessionId, launchId, exitCode });
           if (project && kind === 'setup' && !isStoppedByDevaim) finishSetup(dependencies, project.id, exitCode);
+          if (project) tellProjectActivity(dependencies, project.id);
         },
       },
     );

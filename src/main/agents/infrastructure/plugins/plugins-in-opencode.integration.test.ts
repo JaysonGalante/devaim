@@ -9,10 +9,9 @@ import { BUNDLED_OPENCODE, buildHomeVariables } from '#test-support/opencode-api
 import { startStubModel } from '#test-support/stub-model.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
 import { createTestOpencode } from '#test-support/test-opencode.ts';
-import { isReviewWorking } from '#shared/review-activity.ts';
-import { parseAgentEvent } from '../../domain/agent-event.ts';
+import type { AgentActivity } from '#shared/agent-activity.ts';
+import { ACTIVITY_FILE_VARIABLE, parseAgentEvent } from '../../domain/agent-event.ts';
 import { buildOpencodeArgs } from '../../domain/opencode-command.ts';
-import { REVIEW_ACTIVITY_VARIABLE } from '../../domain/reviews.ts';
 import { createAgentInbox } from '../agent-inbox.ts';
 import { writeOpencodePlugin } from '../opencode-plugin.ts';
 
@@ -22,6 +21,9 @@ const QUESTION_PROMPT = 'Ask me.';
 const QUESTION = 'Which total do you mean?';
 const SUB_AGENT_PROMPT = 'Ask a sub-agent.';
 const SUB_AGENT_TASK = 'Count the invitations.';
+const SUB_AGENT_COMMAND_PROMPT = 'Have a sub-agent run the command.';
+// OpenCode writes it before the prompt of each sub-agent.
+const SUB_AGENT_PREFACE = 'You are a subagent spawned by another session.\n';
 // It ends as a file that OpenCode suggests while the user types. Typed in the terminal, the Enter key would pick the file.
 const MESSAGE = 'Fix the count.\n\n1. src/count.ts, line 3: use the total\n2. See @src';
 const PERMISSION = 'Allow once';
@@ -97,23 +99,23 @@ describe('the messages of devaim, in the bundled OpenCode', () => {
   });
 });
 
-describe('the activity of a review, in the bundled OpenCode', () => {
-  it('goes on while a sub-agent works, although the review itself has ended its turn', { timeout: TEST_TIMEOUT_MS }, async () => {
+describe('the activity of an agent, in the bundled OpenCode', () => {
+  it('goes on while a sub-agent works, although the agent itself has ended its turn', { timeout: TEST_TIMEOUT_MS }, async () => {
     const subAgent = Promise.withResolvers<void>();
     const { sessionId, model, readEvent, isWorking } = await startAgent({
       firstPrompt: SUB_AGENT_PROMPT,
       waitToAnswer: async (text) => (text.includes(SUB_AGENT_TASK) ? subAgent.promise : undefined),
     });
     await waitUntil('the sub-agent works', () => model.userTexts.some((text) => text.includes(SUB_AGENT_TASK)));
-    await waitUntil('the review ends its turn', () => readEvent()?.sessionId === sessionId);
+    await waitUntil('the agent ends its turn', () => readEvent()?.sessionId === sessionId);
     await setTimeout(SEVERAL_WRITES_MS);
 
     const isWorkingWithSubAgent = isWorking();
     subAgent.resolve();
-    await waitUntil('the review reads the answer of the sub-agent', () =>
+    await waitUntil('the agent reads the answer of the sub-agent', () =>
       model.userTexts.some((text) => text.includes('background-result')),
     );
-    await waitUntil('the review is done', () => !isWorking());
+    await waitUntil('the agent is done', () => !isWorking());
 
     assert.equal(isWorkingWithSubAgent, true);
   });
@@ -124,21 +126,52 @@ describe('the activity of a review, in the bundled OpenCode', () => {
       firstPrompt: 'Say hello.',
       waitToAnswer: async (text) => (text === 'Go on.' ? answer.promise : undefined),
     });
-    await waitUntil('the review is done', () => !isWorking());
+    await waitUntil('the agent is done', () => !isWorking());
 
     terminal.press('Go on.');
     await setTimeout(SEVERAL_WRITES_MS);
     terminal.press(ENTER_KEY);
     await waitUntil('the message arrives', () => model.userTexts.includes('Go on.'));
 
-    await waitUntil('the review works again', isWorking);
+    await waitUntil('the agent works again', isWorking);
     answer.resolve();
-    await waitUntil('the review is done again', () => !isWorking());
+    await waitUntil('the agent is done again', () => !isWorking());
   });
+
+  itParam(
+    'says that it waits for the user, until the user ${value.label}',
+    [
+      { label: 'allows the command', firstPrompt: COMMAND_PROMPT, asked: PERMISSION, key: ENTER_KEY, end: 'idle' },
+      { label: 'refuses the command', firstPrompt: COMMAND_PROMPT, asked: PERMISSION, key: ESCAPE_KEY, end: 'stopped' },
+      { label: 'answers the question', firstPrompt: QUESTION_PROMPT, asked: QUESTION, key: ENTER_KEY, end: 'idle' },
+      { label: 'dismisses the question', firstPrompt: QUESTION_PROMPT, asked: QUESTION, key: ESCAPE_KEY, end: 'stopped' },
+      {
+        label: 'allows the command of a sub-agent',
+        firstPrompt: SUB_AGENT_COMMAND_PROMPT,
+        asked: PERMISSION,
+        key: ENTER_KEY,
+        end: 'idle',
+      },
+    ],
+    async ({ firstPrompt, asked, key, end }) => {
+      const { sessionId, terminal, isWorking, isWaitingForUser, readEvent } = await startAgent({ firstPrompt });
+      await terminal.waitFor(asked);
+      await waitUntil('the agent waits for the user', isWaitingForUser);
+      const isWorkingWhileItWaits = isWorking();
+
+      terminal.press(key);
+
+      await waitUntil('the agent waits no more', () => !isWaitingForUser());
+      await waitUntil('the agent is done', () => !isWorking());
+      await waitUntil('the plugin writes how the turn ended', () => readEvent()?.sessionId === sessionId && readEvent()?.type === end);
+      assert.equal(isWorkingWhileItWaits, true);
+    },
+    { timeout: TEST_TIMEOUT_MS },
+  );
 });
 
 // The agent of a project as devaim starts it, on a model that runs a command, asks a question or starts a sub-agent when a
-// prompt says so. It has the plugin of the reviews too, so that a test compares what the plugins say.
+// prompt says so.
 async function startAgent({
   firstPrompt = COMMAND_PROMPT,
   waitToAnswer,
@@ -151,20 +184,21 @@ async function startAgent({
     { label: 'Sent', description: 'The invitations sent' },
     { label: 'Accepted', description: 'The invitations accepted' },
   ];
+  const runCommand = { tool: 'shell', input: { command: `touch ${ranFile}`, description: 'Run a command' } };
   const model = await startStubModel({
     toolCalls: [
-      { text: COMMAND_PROMPT, tool: 'shell', input: { command: `touch ${ranFile}`, description: 'Run a command' } },
+      { text: COMMAND_PROMPT, ...runCommand },
+      { text: `${SUB_AGENT_PREFACE}${COMMAND_PROMPT}`, ...runCommand },
       { text: QUESTION_PROMPT, tool: 'question', input: { questions: [{ question: QUESTION, header: 'Total', options }] } },
       { text: SUB_AGENT_PROMPT, tool: 'subagent', input: { description: 'Count', prompt: SUB_AGENT_TASK, agent: 'general' } },
+      { text: SUB_AGENT_COMMAND_PROMPT, tool: 'subagent', input: { description: 'Run', prompt: COMMAND_PROMPT, agent: 'general' } },
     ],
     waitToAnswer,
   });
   const inbox = createAgentInbox({ directory: () => path.join(home, 'inboxes') });
   const config = {
     ...model.config,
-    plugins: ['agent-event-plugin', 'agent-message-plugin', 'review-activity-plugin'].map((name) =>
-      shipPlugin(name, path.join(home, name)),
-    ),
+    plugins: ['agent-event-plugin', 'agent-message-plugin', 'activity-plugin'].map((name) => shipPlugin(name, path.join(home, name))),
     permissions: [{ action: 'shell', resource: '*', effect: 'ask' }],
   };
   const env = { ...buildHomeVariables(home), ...model.environment, OPENCODE_CONFIG_CONTENT: JSON.stringify(config) };
@@ -172,7 +206,8 @@ async function startAgent({
   const createSession = () => opencode.createSession(worktreePath, null);
   const sessionId = await createSession();
   const activityFile = path.join(home, 'activity.json');
-  fs.writeFileSync(activityFile, JSON.stringify({ isWorking: true }));
+  const activity: AgentActivity = { isWorking: true, isWaitingForUser: false, since: new Date().toISOString() };
+  fs.writeFileSync(activityFile, JSON.stringify(activity));
   const terminals = createPtySessions();
   after(() => terminals.close());
   let output = '';
@@ -182,7 +217,7 @@ async function startAgent({
       command: BUNDLED_OPENCODE,
       args: buildOpencodeArgs([worktreePath, '--session', sessionId, '--prompt', firstPrompt]),
       cwd: worktreePath,
-      env: { ...env, ...inbox.open(PROJECT_ID), [REVIEW_ACTIVITY_VARIABLE]: activityFile },
+      env: { ...env, ...inbox.open(PROJECT_ID), [ACTIVITY_FILE_VARIABLE]: activityFile },
       cols: 120,
       rows: 40,
     },
@@ -194,8 +229,12 @@ async function startAgent({
   };
   const eventFile = path.join(worktreePath, '.devaim', 'agent-event.json');
   const readEvent = () => (fs.existsSync(eventFile) ? parseAgentEvent(fs.readFileSync(eventFile, 'utf8')) : null);
-  const isWorking = () => isReviewWorking(fs.readFileSync(activityFile, 'utf8'));
-  return { inbox, sessionId, createSession, ranFile, model, terminal, readEvent, isWorking };
+  const readActivity = () => JSON.parse(fs.readFileSync(activityFile, 'utf8')) as AgentActivity;
+  return {
+    ...{ inbox, sessionId, createSession, ranFile, model, terminal, readEvent },
+    isWorking: () => readActivity().isWorking,
+    isWaitingForUser: () => readActivity().isWaitingForUser,
+  };
 }
 
 // Writes the file of a plugin where OpenCode loads it, as devaim does.

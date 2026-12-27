@@ -31,6 +31,21 @@ describe('createPtySessions', () => {
     assert.throws(act, { message: 'devaim is quitting: the terminal project:shell does not start.' });
   });
 
+  it('lists the terminals that run, by the start of their id', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const terminals = createPtySessions();
+    after(() => terminals.close());
+    for (const sessionId of ['one:shell', 'two:agent', 'one:agent', 'one:setup']) {
+      terminals.start(sessionId, SLEEP_LAUNCH, IGNORED_EVENTS);
+    }
+
+    const hasEnded = Promise.withResolvers<void>();
+    terminals.start('one:review:fresh-review', SHORT_LAUNCH, { ...IGNORED_EVENTS, onExit: () => hasEnded.resolve() });
+
+    await Promise.all([terminals.stop('one:setup'), hasEnded.promise]);
+
+    assert.deepEqual(terminals.listRunning('one:'), ['one:shell', 'one:agent']);
+  });
+
   itParam(
     'ends a terminal and every process it started, soon after the grace, when ${value.ignoringProcess} ignores SIGHUP',
     HANGUP_PROOF_TERMINALS,

@@ -45,7 +45,8 @@ export function notifyUserOfFileChange(
   }
   if (change.fileName === AGENT_EVENT_FILE) {
     const event = parseAgentEvent(change.content);
-    if (event && event.type !== 'moved' && isMainAgentEvent(event, project.agentSessionId))
+    // A turn that the user stopped is no news to them.
+    if (event && (event.type === 'idle' || event.type === 'error') && isMainAgentEvent(event, project.agentSessionId))
       notifyUser(dependencies, buildAgentEventNotificationDraft(project, event));
   }
 }

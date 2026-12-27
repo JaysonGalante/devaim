@@ -20,7 +20,7 @@ describe('the plugins of the agent', () => {
 
     assert.deepEqual(
       { files, otherLoads },
-      { files: ['agent-event-plugin.ts', 'agent-message-plugin.ts', 'review-activity-plugin.ts'], otherLoads: [] },
+      { files: ['activity-plugin.ts', 'agent-event-plugin.ts', 'agent-message-plugin.ts'], otherLoads: [] },
     );
   });
 });
