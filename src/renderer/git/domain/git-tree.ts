@@ -1,12 +1,6 @@
-import type { GitTreeGroup, PullRequest, StackNode } from '#shared/contract';
+import type { GitTreeGroup, StackNode } from '#shared/contract';
 import { type Text, text } from '#shared/i18n/text.ts';
-
-export type BranchTone = 'neutral' | 'accent' | 'success' | 'warning' | 'danger';
-
-export interface BranchState {
-  readonly label: Text;
-  readonly tone: BranchTone;
-}
+import { DRAFT, type StateLabel, describeReviewDecision } from './pull-requests.ts';
 
 // A line of the graph that git draws: the edges on its left, then the commit it shows, if any. The decoration names the
 // branches on the commit, and keeps the space before it.
@@ -18,22 +12,15 @@ export interface GraphLine {
 const COMMIT_LINE = /^([^0-9a-f]*?)([0-9a-f]{7,40})( \([^)]*\))?(.*)$/;
 
 // The states of a branch, in the order its line shows them. Where the agent works is told only when there is a choice.
-export function describeBranchStates(node: StackNode, { hasSeveralBranches }: { hasSeveralBranches: boolean }): BranchState[] {
+export function describeBranchStates(node: StackNode, { hasSeveralBranches }: { hasSeveralBranches: boolean }): StateLabel[] {
   const decision = describeReviewDecision(node.pullRequest?.reviewDecision);
   return [
-    ...(node.pullRequest?.isDraft ? [{ label: text('feature.gitTree.draft'), tone: 'neutral' } as const] : []),
+    ...(node.pullRequest?.isDraft ? [DRAFT] : []),
     ...(decision ? [decision] : []),
     ...(node.isCurrent ? [{ label: text('feature.gitTree.thisProject'), tone: 'accent' } as const] : []),
     ...(node.isAgentActive && hasSeveralBranches ? [{ label: text('feature.gitTree.agentHere'), tone: 'success' } as const] : []),
     ...(node.isGone ? [{ label: text('feature.gitTree.worktreeGone'), tone: 'warning' } as const] : []),
   ];
-}
-
-function describeReviewDecision(decision: PullRequest['reviewDecision'] | undefined): BranchState | null {
-  if (decision === 'APPROVED') return { label: text('feature.gitTree.approved'), tone: 'success' };
-  if (decision === 'CHANGES_REQUESTED') return { label: text('feature.gitTree.changesRequested'), tone: 'danger' };
-  if (decision === 'REVIEW_REQUIRED') return { label: text('feature.gitTree.reviewRequired'), tone: 'warning' };
-  return null;
 }
 
 // The worktree to take off the list of the project, or null for a branch that stays on it. A branch can leave the list
