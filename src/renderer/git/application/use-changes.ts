@@ -7,8 +7,8 @@ import { GIT_GATEWAY } from './ports.ts';
 import { changesQuery } from './queries.ts';
 import { type ChangesChoice, useChangesChoice } from './use-changes-choice.ts';
 import { type ChosenDiff, useChosenDiff } from './use-chosen-diff.ts';
-import { useReadFailure } from './use-read-failure.ts';
 import { type ReviewComments, useReviewComments } from './use-review-comments.ts';
+import { type WaitedRead, useWaitedRead } from './use-waited-read.ts';
 
 // How long after a read the changes are read again while the tab shows, as nothing tells what the agent changes.
 const READ_INTERVAL_MS = 5000;
@@ -26,10 +26,8 @@ export interface ChangesOfProject {
   readonly choice: ChangesChoice;
   readonly diff: ChosenDiff['diff'];
   readonly diffFailure: ChosenDiff['failure'];
-  // Whether the user waits for the changes: the first read, that of another branch, or Refresh. Not the reads between, nor
-  // those that try a first read again.
-  readonly isWaiting: Readonly<Ref<boolean>>;
-  readonly refresh: () => Promise<void>;
+  readonly isWaiting: WaitedRead['isWaiting'];
+  readonly refresh: WaitedRead['refresh'];
 }
 
 // What changed in a worktree of a project, and the diff of one file. The changes are read again and again, but only while
@@ -78,12 +76,7 @@ export function useChanges(projectId: string, isShown: () => boolean): ChangesOf
     isDiffOutdated = false;
   });
 
-  // The worktree that Refresh reads: another one can show before that read ends.
-  const refreshedWorktree = shallowRef<string | null>(null);
-  const { failure: changesFailure, sayAgain: sayChangesFailureAgain } = useReadFailure(changesRead, worktreePath);
-  const isFirstRead = computed(
-    () => changesRead.isFetching.value && changesRead.data.value === undefined && changesFailure.value.error === null,
-  );
+  const { failure: changesFailure, isWaiting, refresh } = useWaitedRead(changesRead, worktreePath);
 
   return {
     branches,
@@ -95,15 +88,11 @@ export function useChanges(projectId: string, isShown: () => boolean): ChangesOf
     choice,
     diff,
     diffFailure,
-    isWaiting: computed(() => refreshedWorktree.value === worktreePath.value || isFirstRead.value),
-    refresh: async () => {
-      const refreshed = worktreePath.value;
-      refreshedWorktree.value = refreshed;
+    isWaiting,
+    refresh: () => {
       isDiffOutdated = true;
-      sayChangesFailureAgain();
       sayDiffFailureAgain();
-      await changesRead.refetch();
-      if (refreshedWorktree.value === refreshed) refreshedWorktree.value = null;
+      return refresh();
     },
   };
 }
