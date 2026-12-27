@@ -8,18 +8,15 @@ import { parse as parseVueFile } from 'vue/compiler-sfc';
 
 const REPO_DIRECTORY = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SOURCE_FOLDERS = ['src', 'test', 'scripts'];
-// A statement of a file that reaches another module. loads tells whether it loads the module when the code runs: an
-// import type, an export type and a type that names a module load nothing. isComputed tells that the code computes the
-// module, as import(`./${name}.ts`) does, so that no test can tell which one it is.
+// A statement of a file that reaches another module. isComputed tells that the code computes the module, as
+// import(`./${name}.ts`) does, so that no test can tell which one it is.
 interface ModuleReference {
   readonly specifier: string;
   readonly statement: string;
-  readonly loads: boolean;
   readonly isComputed: boolean;
 }
 
 const MODULE_REFERENCES = new Map<string, ModuleReference[]>();
-const VUE_APP_REFERENCES = new Map<string, string[]>();
 const I18N_BRICK = 'src/shared/i18n/';
 const LOCALE_FOLDER = 'src/shared/i18n/locales/';
 const TEXT_RENDERER_MODULES = ['src/shared/i18n/render-text.ts'];
@@ -37,19 +34,6 @@ const TEXT_RENDERERS: Record<string, string> = {
 
 const RENDERER_DOMAIN_FORBIDDEN_PACKAGES = ['vue', 'vue-router', 'pinia', '@tanstack/vue-query'];
 const RENDERER_PRESENTATIONAL_FORBIDDEN_PACKAGES = ['pinia', '@tanstack/vue-query'];
-// What the old window takes from the window data, windowData() or the data it gave, and what it calls on it, or the
-// query it builds with it, whose key it reads when `).queryKey` follows (QUERY_KEY_READ).
-const WINDOW_DATA_ACCESS =
-  /(?:\b(\w+Query)\(\s*)?(?:\bwindowData\(\)|(?<![\w.$/'"`-])data)\s*(?:\?\.|\.)\s*([\w$]+)(?:\s*(?:\?\.|\.)\s*([\w$]+))?/g;
-const QUERY_KEY_READ = /^[^()]*\)\s*\.\s*queryKey\b/;
-// The window data under another name, a part of it under its own name, or a part read with brackets.
-const WINDOW_DATA_ALIAS =
-  /\b(?:const|let|var)\s+(\{[^}]*\}|[\w$]+)\s*=\s*(?:windowData\(\)|data)(?![\w$(.?\s])|(?:\bwindowData\(\)|(?<![\w.$/'"`-])data)\s*(?:\?\.)?\s*\[/g;
-// What the old window calls on the cache itself.
-const CACHE_CALL = /\bqueryClient\s*(?:\?\.|\.)\s*([\w$]+)/g;
-// What the old window calls on a gateway itself, which keeps nothing in the cache: a call that returns nothing to keep,
-// or an event. Every other read or change goes through the queries of its context, which keep the cache.
-const DIRECT_GATEWAY_CALLS = ['desktop.appLanguage', 'desktop.platform'];
 // Vue and its packages, and what of them makes an app or mounts a component outside one.
 const VUE_PACKAGES = ['vue', '@vue'];
 const VUE_APP_NAMES = [
@@ -66,14 +50,6 @@ const TEST_PACKAGES = [
   'axe-core',
   'playwright',
   '@playwright',
-];
-// The public API of a context, the only file of it the old window imports.
-const CONTEXT_API = /^src\/renderer\/(?!shared\/|app\/)[a-z-]+\/index\.ts$/;
-// The public API of shared/ui, shared/widgets and shared/i18n: Vue components the old window does not mount as islands.
-const SHARED_COMPONENT_APIS = [
-  'src/renderer/shared/ui/index.ts',
-  'src/renderer/shared/widgets/index.ts',
-  'src/renderer/shared/i18n/index.ts',
 ];
 // What the app takes from outside src/: the help as Markdown, and the images.
 const NON_CODE_FILE = /\.(?:md|png|svg|jpe?g|gif|webp)$/;
@@ -223,12 +199,12 @@ describe('renderer DDD boundaries', () => {
     assert.deepEqual(violations, []);
   });
 
-  it('keep cross-context imports between migrated renderer contexts behind each context index.ts, and out of app/, which puts them together', () => {
+  it('keep cross-context imports between renderer contexts behind each context index.ts, and out of app/, which puts them together', () => {
     const imports = listImports();
 
     const violations = imports.filter(({ file, specifier }) => {
       if (isTest(file)) return false;
-      const sourceContext = findMigratedRendererContext(file);
+      const sourceContext = findRendererContext(file);
       if (!sourceContext) return false;
       const resolved = resolveImport(file, specifier);
       const targetMatch = /^src\/renderer\/([a-z-]+)\/(.+)$/.exec(resolved);
@@ -264,46 +240,12 @@ describe('renderer DDD boundaries', () => {
     assert.deepEqual(violations, []);
   });
 
-  it('let the old window reach the gateways through the window data only: it takes from main.ts what starts the app and the type of the data', () => {
-    const references = listSourceFiles('src/renderer')
-      .filter(isOldWindowFile)
-      .flatMap((file) =>
-        listModuleReferences(file)
-          .filter(({ specifier }) => resolveImport(file, specifier) === 'src/renderer/main.ts')
-          .map(({ statement }) => `${file}: ${statement}`),
-      );
-
-    assert.deepEqual(references, ["src/renderer/index.ts: import { createRendererApp } from './main.ts';"]);
-  });
-
   it('mount one Vue app, in main.ts', () => {
     const appCreations = listSourceFiles('src/renderer')
       .filter((file) => !isTest(file) && file !== 'src/renderer/main.ts')
       .flatMap(listVueAppReferences);
 
     assert.deepEqual(appCreations, []);
-  });
-
-  it('let the old window take a screen moved to Vue, or anything else of a context, from the index.ts of the context only, through any file', () => {
-    const isForbidden = (file: string): boolean =>
-      file.endsWith('.vue') ||
-      (findMigratedRendererContext(file) !== null && !CONTEXT_API.test(file)) ||
-      SHARED_COMPONENT_APIS.includes(file) ||
-      (file !== 'src/renderer/main.ts' && listVueAppReferences(file).length > 0);
-    const isEnd = (file: string): boolean => CONTEXT_API.test(file) || file === 'src/renderer/main.ts' || isForbidden(file);
-    const shortestChains = new Map<string, string[]>();
-
-    for (const start of listSourceFiles('src/renderer').filter(isOldWindowFile)) {
-      for (const { file, chain } of listLoadedFiles(start, isEnd)) {
-        const known = shortestChains.get(file);
-        if (isForbidden(file) && (!known || chain.length < known.length)) shortestChains.set(file, chain);
-      }
-    }
-
-    assert.deepEqual(
-      [...shortestChains.values()].map((chain) => chain.join(' → ')),
-      [],
-    );
   });
 
   it('keep the window and Vue out of the shared code and the preload, so that nothing passes them on to the window', () => {
@@ -317,63 +259,12 @@ describe('renderer DDD boundaries', () => {
     assert.deepEqual(windowImports, []);
   });
 
-  it('let the old window call a gateway itself only for what keeps nothing in the cache', () => {
-    const calls = new Set(
-      listSourceFiles('src/renderer')
-        .filter(isOldWindowFile)
-        .flatMap((file) => [...readFile(file).matchAll(WINDOW_DATA_ACCESS)])
-        .filter((access) => !isQueryKeyRead(access) && !(access[2] === 'queryClient' && access[3] === 'getQueryData'))
-        .map(([, , gateway, method]) => (method ? `${gateway}.${method}` : `${gateway}, passed on`)),
-    );
-
-    assert.deepEqual([...calls].sort(), [...DIRECT_GATEWAY_CALLS].sort());
-  });
-
-  it('let the old window name the window data only data, and take nothing else from it but the cache', () => {
-    const violations = listSourceFiles('src/renderer')
-      .filter(isOldWindowFile)
-      .flatMap((file) => [...readFile(file).matchAll(WINDOW_DATA_ALIAS)].map(([alias]) => ({ file, alias: alias.replace(/\s+/g, ' ') })))
-      .filter(({ alias }) => !/^const data = windowData\(\)$|^const \{ queryClient \} = (?:data|windowData\(\))$/.test(alias));
-
-    assert.deepEqual(violations, []);
-  });
-
-  it('let the old window only read the cache itself, and change it through the queries of each context', () => {
-    const calls = new Set(
-      listSourceFiles('src/renderer')
-        .filter(isOldWindowFile)
-        .flatMap((file) => [...readFile(file).matchAll(CACHE_CALL)].map(([, method]) => method)),
-    );
-
-    assert.deepEqual([...calls], []);
-  });
-
   it('have the cache read data again through the functions of shared/cache only, which know about a first read still running', () => {
     const violations = listSourceFiles('src/renderer').filter(
       (file) =>
         !isTest(file) &&
         !file.startsWith('src/renderer/shared/cache/') &&
         /\b(?:invalidate|refetch|reset)Queries\b|\.invalidate\(/.test(readFile(file)),
-    );
-
-    assert.deepEqual(violations, []);
-  });
-
-  it('keep the types of the window data and of the gateways out of the old window, so that none of its functions takes them', () => {
-    const contextTypes = listSourceFiles('src/renderer')
-      .filter((file) => /^src\/renderer\/(?!shared\/|app\/)[a-z-]+\/index\.ts$/.test(file))
-      .flatMap((file) => [...readFile(file).matchAll(/\btype\s+([A-Z]\w*(?:Data|Gateway|Sources))\b/g)].map(([, name]) => name));
-    const windowDataTypes = new RegExp(`\\b(?:WindowData|Gateways|${contextTypes.join('|')})\\b|\\btypeof\\s+windowData\\b`);
-
-    const violations = listSourceFiles('src/renderer').filter((file) => isOldWindowFile(file) && windowDataTypes.test(readFile(file)));
-
-    assert.ok(contextTypes.includes('ConfluenceGateway') && contextTypes.includes('AgentData'), contextTypes.join());
-    assert.deepEqual(violations, []);
-  });
-
-  it('keep the cache helpers out of the old window, which ESLint does not check', () => {
-    const violations = listImports().filter(
-      ({ file, specifier }) => isOldWindowFile(file) && resolveImport(file, specifier).startsWith('src/renderer/shared/cache/'),
     );
 
     assert.deepEqual(violations, []);
@@ -468,21 +359,13 @@ function listImports(): Array<{ file: string; specifier: string }> {
 }
 
 // Where a file names devaim, the API the preload gives the window, under any form: window.devaim, self.devaim,
-// { devaim } = window, a variable or a parameter named devaim, or the key 'devaim' (Reflect.get(window, 'devaim')). The
-// word as the text of an element that the h() of shared/dom.ts builds, h('h1', {}, 'devaim'), is the name of the app.
+// { devaim } = window, a variable or a parameter named devaim, or the key 'devaim' (Reflect.get(window, 'devaim')).
 function listDevaimNames(file: string): string[] {
   const source = parseScript(file);
-  const importsElementBuilder = listModuleReferences(file).some(
-    ({ specifier, statement }) =>
-      resolveImport(file, specifier) === 'src/renderer/shared/dom.ts' && /^import\s*\{[^}]*(?<![\w$]\s*as\s*)\bh\b[^}]*\}/.test(statement),
-  );
   const names: string[] = [];
   const visit = (node: ts.Node): void => {
     const isName = ts.isIdentifier(node) && node.text === 'devaim';
-    const isKey =
-      (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) &&
-      node.text === 'devaim' &&
-      !(importsElementBuilder && isTextOfElement(node));
+    const isKey = ts.isStringLiteralLike(node) && node.text === 'devaim';
     if (isName || isKey) names.push(`${file}:${source.getLineAndCharacterOfPosition(node.getStart()).line + 1} ${node.parent.getText()}`);
     ts.forEachChild(node, visit);
   };
@@ -490,32 +373,10 @@ function listDevaimNames(file: string): string[] {
   return names;
 }
 
-// The files of the repository that a file loads when it runs, each with the shortest chain of imports that reaches it:
-// its imports, and theirs in turn, whatever folder they are in, up to the files where isEnd stops the walk. A reference
-// that loads nothing, such as an import type, is not followed.
-function listLoadedFiles(start: string, isEnd: (file: string) => boolean): Array<{ file: string; chain: string[] }> {
-  const seen = new Set([start]);
-  const loaded: Array<{ file: string; chain: string[] }> = [];
-  const queue = [{ file: start, chain: [start] }];
-  for (let next = queue.shift(); next; next = queue.shift()) {
-    for (const { specifier, loads } of listModuleReferences(next.file)) {
-      const file = resolveImport(next.file, specifier);
-      if (!loads || seen.has(file) || !/\.(?:ts|vue)$/.test(file) || !fs.existsSync(path.join(REPO_DIRECTORY, file))) continue;
-      seen.add(file);
-      const chain = [...next.chain, file];
-      loaded.push({ file, chain });
-      if (!isEnd(file)) queue.push({ file, chain });
-    }
-  }
-  return loaded;
-}
-
 // What a file takes from Vue to make an app or mount a component outside one, read from its syntax tree, so a name
 // written with an escape counts: a name of VUE_APP_NAMES imported or passed on, under any local name, the whole package
 // under a namespace or with export *, or import() of it. A type does not count.
 function listVueAppReferences(file: string): string[] {
-  const cached = VUE_APP_REFERENCES.get(file);
-  if (cached) return cached;
   const source = parseScript(file);
   const references: string[] = [];
   const isVue = (specifier: ts.Node | undefined): boolean =>
@@ -536,21 +397,7 @@ function listVueAppReferences(file: string): string[] {
     ts.forEachChild(node, visit);
   };
   visit(source);
-  VUE_APP_REFERENCES.set(file, references);
   return references;
-}
-
-// The text of an element the old window builds: h('h1', {}, 'devaim'), a tag first.
-function isTextOfElement(node: ts.Node): boolean {
-  const call = node.parent;
-  return (
-    ts.isCallExpression(call) &&
-    ts.isIdentifier(call.expression) &&
-    call.expression.text === 'h' &&
-    call.arguments[0] !== node &&
-    call.arguments[0] !== undefined &&
-    ts.isStringLiteral(call.arguments[0])
-  );
 }
 
 // Each statement of a file that reaches another module, with the module it names: an import, an export from it, an
@@ -572,15 +419,9 @@ function listModuleReferences(file: string): ModuleReference[] {
             : undefined;
     if (specifier) {
       const isNamed = ts.isStringLiteralLike(specifier);
-      const loads = ts.isImportDeclaration(node)
-        ? node.importClause?.phaseModifier !== ts.SyntaxKind.TypeKeyword
-        : ts.isExportDeclaration(node)
-          ? !node.isTypeOnly
-          : !ts.isImportTypeNode(node);
       references.push({
         specifier: isNamed ? specifier.text : specifier.getText(),
         statement: node.getText(),
-        loads,
         isComputed: !isNamed,
       });
     }
@@ -609,7 +450,7 @@ function listVueScriptSources(file: string): ModuleReference[] {
   if (!file.endsWith('.vue')) return [];
   const { script, scriptSetup } = readVueFile(file);
   return [script?.src, scriptSetup?.src].flatMap((specifier) =>
-    specifier === undefined ? [] : [{ specifier, statement: `<script src="${specifier}">`, loads: true, isComputed: false }],
+    specifier === undefined ? [] : [{ specifier, statement: `<script src="${specifier}">`, isComputed: false }],
   );
 }
 
@@ -672,29 +513,8 @@ function isRendererLayer(file: string, layer: 'domain' | 'application' | 'infras
   return new RegExp(`^src/renderer/(?!shared/|app/)[a-z-]+/${layer}/`).test(file);
 }
 
-function findMigratedRendererContext(file: string): string | null {
-  const match = /^src\/renderer\/(?!shared\/|app\/)([a-z-]+)\/(?:(?:domain|application|infrastructure|ui)\/|index\.ts$)/.exec(file);
-  return match?.[1] ?? null;
-}
-
-// A gateway passed to a function ending in Query, whose key is read: `projectsQuery(data.projects).queryKey`.
-function isQueryKeyRead(access: RegExpExecArray | RegExpMatchArray): boolean {
-  const [text, query, , method] = access;
-  return Boolean(query && !method && QUERY_KEY_READ.test(access.input?.slice((access.index ?? 0) + text.length) ?? ''));
-}
-
-// A file of the window not moved to Vue yet, or that may be: every .ts file of the window outside the layers and the
-// index.ts of the contexts, app/, main.ts, and shared/ui, widgets, i18n and cache. Only index.ts is left.
-function isOldWindowFile(file: string): boolean {
-  return (
-    file.startsWith('src/renderer/') &&
-    file.endsWith('.ts') &&
-    !isTest(file) &&
-    file !== 'src/renderer/main.ts' &&
-    !file.startsWith('src/renderer/app/') &&
-    findMigratedRendererContext(file) === null &&
-    !/^src\/renderer\/shared\/(?:ui|widgets|i18n|cache)\//.test(file)
-  );
+function findRendererContext(file: string): string | null {
+  return /^src\/renderer\/(?!shared\/|app\/)([a-z-]+)\//.exec(file)?.[1] ?? null;
 }
 
 function isPresentationalVueComponent(file: string): boolean {
