@@ -6,6 +6,7 @@ import {
   listInlineCustomProperties,
   listWindowCssFiles,
   listWindowStylesheetDeclarations,
+  readRendererScripts,
 } from '#test-support/window-stylesheets.ts';
 import { TURN_MS } from './shared/ui/actions/use-whole-turn.ts';
 
@@ -104,8 +105,22 @@ const CONTRAST_RULES: Array<{ foregrounds: Color[]; backgrounds: Color[]; minimu
 
 const THEMES_FILE = 'src/renderer/shared/ui/themes.scss';
 const TOKEN_FILES = new Set([THEMES_FILE, 'src/renderer/shared/ui/tokens.scss']);
-// The screen styles still written with raw sizes, and how many raw values: each area moved onto the tokens lowers its count (#110).
-const LEGACY_RAW_SIZE_COUNTS = new Map([['src/renderer/styles.scss', 223]]);
+// The styles still written with raw sizes, and how many raw values: each area moved onto the tokens lowers its count
+// (#110).
+const RAW_SIZE_COUNTS = new Map([['src/renderer/styles.scss', 222]]);
+// The classes that a library gives what it draws in a widget.
+const LIBRARY_CLASS = /^(?:ProseMirror|cm-|crepe|milkdown|xterm)/;
+// The classes that a component builds from a value, by what builds them, as the code never writes their names.
+const BUILT_CLASSES = new Map([
+  ['`button-${', ['button-danger-quiet', 'button-primary', 'button-quiet']],
+  ['`dialog-${', ['dialog-narrow', 'dialog-steps', 'dialog-wide']],
+  ['`${item.kind}-row`', ['folder-row']],
+  ['`is-${', ['is-hunk', 'is-meta']],
+  ['`kind-${', ['kind-cli']],
+  ['`status-${', ['status-A', 'status-D', 'status-M', 'status-U']],
+  ['`tone-${', ['tone-danger', 'tone-neutral', 'tone-warning']],
+  ['`type-${', ['type-bug', 'type-dri', 'type-feature', 'type-free']],
+]);
 const RAW_COLOR = /#[\da-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(/i;
 const RAW_LENGTH = /(?<![\w.#-])-?(?:\d+\.?\d*|\.\d+)(?:[a-z]+|%)(?![\w-])/gi;
 const RAW_NUMBER = /(?<![\w.#-])-?(?:\d+\.?\d*|\.\d+)(?:[a-z]+|%)?/gi;
@@ -175,20 +190,20 @@ describe('the stylesheets of the window', () => {
   });
 
   it('take their type, space, radii, shadows, layers, focus rings and durations from the tokens', () => {
-    const rawSizes = DECLARATIONS.filter(({ file }) => !TOKEN_FILES.has(file) && !LEGACY_RAW_SIZE_COUNTS.has(file)).filter(
+    const rawSizes = DECLARATIONS.filter(({ file }) => !TOKEN_FILES.has(file) && !RAW_SIZE_COUNTS.has(file)).filter(
       (declaration) => findRawSizes(declaration).length > 0,
     );
 
     expect(rawSizes.map(describeDeclaration)).toEqual([]);
   });
 
-  it('keep the raw sizes of the screens not moved onto the tokens yet at their known count, never more', () => {
-    const counts = [...LEGACY_RAW_SIZE_COUNTS.keys()].map((file) => [
+  it('keep the raw sizes of the styles not moved onto the tokens yet at their known count, never more', () => {
+    const counts = [...RAW_SIZE_COUNTS.keys()].map((file) => [
       file,
       DECLARATIONS.filter((declaration) => declaration.file === file).flatMap(findRawSizes).length,
     ]);
 
-    expect(Object.fromEntries(counts)).toEqual(Object.fromEntries(LEGACY_RAW_SIZE_COUNTS));
+    expect(Object.fromEntries(counts)).toEqual(Object.fromEntries(RAW_SIZE_COUNTS));
   });
 
   it('keep the sky blue for the links, the information and the focus', () => {
@@ -308,6 +323,22 @@ describe('the stylesheets of the window', () => {
       '.button.refresh-button.is-turning { opacity: 1 }',
       '.refresh-button.button-quiet { color: var(--text-muted) }',
     ]);
+  });
+
+  // A class is a word of the code here: a dead one that has the name of something else, such as card, goes unseen.
+  it('style only the classes that the window draws, so that the styles of a component go with it', () => {
+    const code = readRendererScripts();
+    const words = new Set(code.match(/(?<![\w-])[a-z][\w-]*/gi));
+    const classes = new Set(
+      DECLARATIONS.flatMap(({ selector }) => [...selector.matchAll(/\.([a-z][\w-]*)/gi)].map(([, name = '']) => name)),
+    );
+
+    const unwritten = [...classes].filter((name) => !words.has(name) && !LIBRARY_CLASS.test(name));
+
+    expect({ unwritten: unwritten.sort(), unbuilt: [...BUILT_CLASSES.keys()].filter((builder) => !code.includes(builder)) }).toEqual({
+      unwritten: [...BUILT_CLASSES.values()].flat(),
+      unbuilt: [],
+    });
   });
 
   it('use only the custom properties that a stylesheet or the window code sets', () => {
