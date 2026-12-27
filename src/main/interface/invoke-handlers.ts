@@ -87,6 +87,7 @@ import { addRepository, removeRepository, setDefaultRepository, updateRepository
 import { fetchSettings } from '#main/settings/application/fetch-settings.ts';
 import { updateSettings } from '#main/settings/application/update-settings.ts';
 import { openExternalUrl } from '#main/shared/infrastructure/external-url.ts';
+import { openFolder } from '#main/shared/infrastructure/open-folder.ts';
 import {
   addCoreSkill,
   listCoreSkills,
@@ -104,6 +105,7 @@ import type { InvokeHandlers } from '#shared/contract';
 export function buildInvokeHandlers(dependencies: Dependencies): InvokeHandlers {
   const { settings, secrets, projects, folders, devaimFiles, devaimWatcher, git, terminals, localModels, notify } = dependencies;
   const fetchProject = (projectId: string) => projects.fetch(projectId);
+  const folderOpener = { system: dependencies.system, openPath: (folder: string) => shell.openPath(folder) };
 
   return {
     loadApp() {
@@ -182,7 +184,7 @@ export function buildInvokeHandlers(dependencies: Dependencies): InvokeHandlers 
     createFolder: (draft) => createFolder(dependencies, draft),
     updateFolder: (folderId, changes) => updateFolder(dependencies, folderId, changes),
     deleteFolder: (folderId) => deleteFolder(dependencies, folderId),
-    revealProject: (projectId) => openProjectFolder({ ...dependencies, openPath: (folder) => shell.openPath(folder) }, projectId),
+    revealProject: (projectId) => openProjectFolder({ projects, ...folderOpener }, projectId),
     listConnectors: async (projectId) => (await fetchProjectConnectors(dependencies, fetchProject(projectId))).map(buildConnectorSummary),
     listReviews: (projectId) => listReviews(dependencies, fetchProject(projectId)),
     fetchFunctionalReviewPublication: (projectId) => fetchFunctionalReviewPublication(dependencies, fetchProject(projectId)),
@@ -269,5 +271,6 @@ export function buildInvokeHandlers(dependencies: Dependencies): InvokeHandlers 
     applyImport: (itemIds) => applyImport(dependencies, itemIds),
 
     openExternal: (url) => openExternalUrl(url),
+    openLogFolder: () => openFolder(folderOpener, dependencies.logFolder, 'errors.log.folderGone'),
   };
 }

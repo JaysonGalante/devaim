@@ -27,7 +27,7 @@ const isHeadless = process.env.DEVAIM_HEADLESS === '1';
 app.setName('devaim');
 if (isHeadless) app.dock?.hide();
 if (process.env.DEVAIM_USER_DATA) app.setPath('userData', process.env.DEVAIM_USER_DATA);
-const { log, secrets } = createDiagnostics();
+const { log, secrets, logFolder } = createDiagnostics();
 // The terminal that started devaim can close. A write to it then fails, and to say so would fail again, without end.
 for (const output of [process.stdout, process.stderr]) output.on('error', () => {});
 logConsole(log, console);
@@ -40,7 +40,7 @@ Promise.all([app.whenReady(), waitForStartRelease()]).then(() => {
   const settings = createAppSettings(secrets);
   applyThemeSource(settings.fetchTheme());
   const window = createMainWindow();
-  const dependencies = createDependencies({ window, settings, secrets, opencodeBinaryPath: resolveOpencodeBinary() });
+  const dependencies = createDependencies({ window, settings, secrets, logFolder, opencodeBinaryPath: resolveOpencodeBinary() });
   copyShippedSkills(dependencies.bundledSkills);
   migrateLegacyModelIds(dependencies);
   migrateLegacyClaudeMemories(dependencies);

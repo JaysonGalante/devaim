@@ -246,6 +246,7 @@
   "errors.links.notWebLink": "Seuls les liens web s'ouvrent hors de l'application.",
   "errors.localModels.alreadyDownloading": "{name} est déjà en cours de téléchargement.",
   "errors.localModels.invalidName": "Nom de modèle invalide\u00a0: {name}.",
+  "errors.log.folderGone": "Le dossier du journal, {folder}, n'existe pas\u00a0: devaim n'a pas pu y écrire son journal.",
   "errors.memories.invalidName": "Le nom doit être en kebab-case, ex.\u00a0: run-types-sync.",
   "errors.memories.invalidType": "Le type doit être l'un des suivants\u00a0: {types}.",
   "errors.memories.missingDescription": "Ajoutez une description d'une ligne.",
