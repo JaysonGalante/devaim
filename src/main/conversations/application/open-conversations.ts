@@ -11,6 +11,8 @@ export interface OpenConversation {
 export interface OpenConversations {
   // Gives the conversation of the project that is open or about to be, or else opens it, once its last agent has ended.
   open(projectId: string, start: () => Promise<OpenConversation>): Promise<OpenConversation>;
+  // The conversation that is open or about to be.
+  find(projectId: string): Promise<OpenConversation> | undefined;
   // Forgets a conversation whose agent ended by itself.
   forget(projectId: string): void;
   // Resolves once the agents of the projects have ended, with the ones about to start.
@@ -60,6 +62,8 @@ export function createOpenConversations(): OpenConversations {
       });
       return opening;
     },
+
+    find: (projectId) => conversations.get(projectId),
 
     forget: (projectId) => void conversations.delete(projectId),
 

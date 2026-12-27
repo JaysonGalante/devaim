@@ -40,6 +40,15 @@ describe('createOpenConversations', () => {
     assert.equal(opened, next);
   });
 
+  it('finds no conversation once it is closed', async () => {
+    const conversations = createOpenConversations();
+    await conversations.open(PROJECT_ID, async () => buildOpenConversation(Promise.resolve()));
+
+    await conversations.close([PROJECT_ID]);
+
+    assert.equal(conversations.find(PROJECT_ID), undefined);
+  });
+
   itParam(
     'never starts an agent that still waited when devaim ${value.title}',
     [
