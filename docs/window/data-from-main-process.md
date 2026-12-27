@@ -41,6 +41,7 @@ Each context reaches the main process through one port, and keeps what it reads 
 - What the main process keeps and announces (the settings, the projects, the folders and the project types) is seeded by `loadApp` when the window starts. It never goes stale and is never collected: only its events and the results of its changes update it, and a change that fails after it may have changed it marks it stale.
 - What the agents of each project do is kept the same way, by `projectActivityChanged`. The window reads it once, when a screen first asks for it (`projectActivitiesQuery()`).
 - Any other read is made again each time it is asked for. `prepareModels()` lists the models as the window opens, so that the first screen that shows them does not wait. Nothing is read again on focus or on reconnect, a failed read is not tried again, and no read waits for the computer to be online: the main process answers without the network.
+- The pull requests of all the projects have a light read of their own, `repositoryPullRequestsQuery()`, one for each repository. For 10 branches, it takes 1 point of the 5,000 that GitHub gives an hour. `pullRequestsQuery()` takes 7, as it also reads the stack of a project, for its **Changes** tab. Never read that one for every project: the agents use the same points.
 
 ## Changes, and events that carry the whole data
 

@@ -13,11 +13,13 @@ export function listCurrentBranches(
   project: Project,
   settings: Pick<Settings, 'repositories' | 'defaultRepositoryId'>,
 ): Promise<ProjectBranchEntry[]> {
+  return nameCurrentBranches(git, listAllProjectBranches(project, settings));
+}
+
+// The same branches, such as those of several projects, each under the name that its worktree has now.
+export function nameCurrentBranches(git: CurrentBranchGateway, entries: readonly ProjectBranchEntry[]): Promise<ProjectBranchEntry[]> {
   return Promise.all(
-    listAllProjectBranches(project, settings).map(async (entry) => ({
-      ...entry,
-      branch: (await git.fetchCurrentBranch(entry.worktreePath)) ?? entry.branch,
-    })),
+    entries.map(async (entry) => ({ ...entry, branch: (await git.fetchCurrentBranch(entry.worktreePath)) ?? entry.branch })),
   );
 }
 

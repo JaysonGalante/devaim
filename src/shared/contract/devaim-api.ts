@@ -101,6 +101,9 @@ export interface InvokeApi {
   fetchDiff(projectId: string, file: ChangedFile, scope: DiffScope, place?: ChangesPlace): Promise<string>;
   // Without the repositories that are not on GitHub. None when this computer has no GitHub CLI.
   fetchPullRequests(projectId: string): Promise<RepositoryPullRequests[]>;
+  // The last ones only, of the branches that every project has in the repository. Null when it is not on GitHub, or when this
+  // computer has no GitHub CLI.
+  fetchRepositoryPullRequests(repositoryId: string): Promise<RepositoryPullRequests | null>;
   fetchGitTree(projectId: string): Promise<GitTree>;
 
   syncConfluence(projectId: string): Promise<ConfluenceTree | null>;
@@ -251,6 +254,7 @@ const INVOKE_METHOD_SET: Record<keyof InvokeApi, true> = {
   fetchChanges: true,
   fetchDiff: true,
   fetchPullRequests: true,
+  fetchRepositoryPullRequests: true,
   fetchGitTree: true,
   syncConfluence: true,
   readConfluenceTree: true,

@@ -23,6 +23,11 @@ export interface ProjectPullRequestGateway {
   findPullRequests(branches: BranchesOnGithub): Promise<FoundPullRequests>;
 }
 
+export interface LastPullRequestGateway {
+  // The last ones of each branch only, in any state: a light read, for many branches again and again.
+  findLastPullRequests(branches: BranchesOnGithub): Promise<BranchPullRequest[]>;
+}
+
 export interface PullRequestsDependencies {
   settings: Pick<SettingsStore, 'fetch'>;
   git: CurrentBranchGateway;
@@ -43,21 +48,30 @@ export async function fetchPullRequests(dependencies: PullRequestsDependencies, 
   const read = await Promise.all(
     repositoryIds.map((repositoryId) => {
       const names = branches.filter((entry) => entry.repositoryId === repositoryId).map(({ branch }) => branch);
-      return fetchRepositoryPullRequests(dependencies, repositoryId, [...new Set(names)]);
+      return fetchStackPullRequests(dependencies, repositoryId, [...new Set(names)]);
     }),
   );
   return read.filter((repository) => repository !== null);
 }
 
+// The name of a repository on GitHub, with those that its branches can be on. Null when it is not there.
+export async function locateOnGithub(
+  github: Pick<PullRequestsDependencies['github'], 'fetchRepoName' | 'listRemoteRepos'>,
+  repositoryPath: string,
+): Promise<Pick<BranchesOnGithub, 'repo' | 'headRepos'> | null> {
+  const repo = await github.fetchRepoName(repositoryPath);
+  return repo === null ? null : { repo, headRepos: await github.listRemoteRepos(repositoryPath) };
+}
+
 // Null when the repository is not on GitHub.
-async function fetchRepositoryPullRequests(
+async function fetchStackPullRequests(
   { settings, github, githubPullRequests }: PullRequestsDependencies,
   repositoryId: string,
   branches: string[],
 ): Promise<RepositoryPullRequests | null> {
-  const { path: repoPath, baseBranch } = findRepository(settings.fetch(), repositoryId);
-  const repo = await github.fetchRepoName(repoPath);
-  if (repo === null) return null;
-  const found = await githubPullRequests.findPullRequests({ repo, headRepos: await github.listRemoteRepos(repoPath), branches });
+  const { path: repositoryPath, baseBranch } = findRepository(settings.fetch(), repositoryId);
+  const place = await locateOnGithub(github, repositoryPath);
+  if (place === null) return null;
+  const found = await githubPullRequests.findPullRequests({ ...place, branches });
   return { repositoryId, pullRequests: listProjectPullRequests(found, { branches, baseBranch }) };
 }
