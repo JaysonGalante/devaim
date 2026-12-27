@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useAnotherPullRequest } from '../application/use-another-pull-request.ts';
 import { useChanges } from '../application/use-changes.ts';
 import { useCommentSending } from '../application/use-comment-sending.ts';
@@ -18,7 +18,13 @@ import SendDialog from './SendDialog.vue';
 
 // The Changes tab of a project, whose workspace mounts it the first time the tab shows, and keeps it until it closes.
 // isShown tells whether the user sees it: the changes are read again and again only then.
-const { projectId, isShown } = defineProps<{ projectId: string; isShown: boolean }>();
+// lastShow is a new object each time that the tab shows. Its item is the worktree of the branch to show, when the window asks for
+// one, such as the one whose CI failed. It becomes the branch chosen, as if the user had picked it.
+const { projectId, isShown, lastShow } = defineProps<{
+  projectId: string;
+  isShown: boolean;
+  lastShow?: { readonly item?: string | null } | null;
+}>();
 
 const branches = useProjectBranches(projectId, () => isShown);
 const { entries, chosen, chosenKey, hasSeveral, github } = branches;
@@ -44,6 +50,14 @@ const uncommittedCounts = useUncommittedCounts(projectId, () => isShown && isPic
 const openCount = computed(() => review.comments.value.filter((comment) => isWritten(comment) && !isReady(comment)).length);
 const isOutside = computed(() => chosen.value?.worktreePath === null);
 const stackPlace = computed(() => (hasSeveral.value && chosen.value ? describeStackPlace(chosen.value, entries.value) : null));
+
+watch(
+  () => lastShow,
+  (show) => {
+    if (show?.item) chosenKey.value = show.item;
+  },
+  { immediate: true },
+);
 
 function refresh(): void {
   void refreshChanges();

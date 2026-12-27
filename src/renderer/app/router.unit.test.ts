@@ -5,16 +5,24 @@ import type { ScreenShow } from './selection.ts';
 
 describe('the routes of the window', () => {
   it.each<{ show: ScreenShow; path: string }>([
-    { show: { selection: null, section: null, takesFocus: false }, path: '/' },
-    { show: { selection: 'project-1', section: null, takesFocus: false }, path: '/projects/project-1' },
-    { show: { selection: 'a/b?c', section: null, takesFocus: false }, path: '/projects/a%2Fb%3Fc' },
-    { show: { selection: 'tasks', section: null, takesFocus: false }, path: '/tasks' },
-    { show: { selection: 'settings', section: null, takesFocus: false }, path: '/settings' },
-    { show: { selection: 'settings', section: 'agents', takesFocus: false }, path: '/settings/agents' },
-    { show: { selection: 'settings', section: 'agents', takesFocus: true }, path: '/settings/agents?focus=screen' },
-    { show: { selection: 'project-1', section: null, takesFocus: true }, path: '/projects/project-1?focus=screen' },
-    { show: { selection: null, section: null, takesFocus: true }, path: '/?focus=screen' },
-    { show: { selection: 'help', section: 'free-project', takesFocus: false }, path: '/help/free-project' },
+    { show: { selection: null, section: null, place: null, takesFocus: false }, path: '/' },
+    { show: { selection: 'project-1', section: null, place: null, takesFocus: false }, path: '/projects/project-1' },
+    { show: { selection: 'a/b?c', section: null, place: null, takesFocus: false }, path: '/projects/a%2Fb%3Fc' },
+    { show: { selection: 'tasks', section: null, place: null, takesFocus: false }, path: '/tasks' },
+    { show: { selection: 'settings', section: null, place: null, takesFocus: false }, path: '/settings' },
+    { show: { selection: 'settings', section: 'agents', place: null, takesFocus: false }, path: '/settings/agents' },
+    { show: { selection: 'settings', section: 'agents', place: null, takesFocus: true }, path: '/settings/agents?focus=screen' },
+    { show: { selection: 'project-1', section: null, place: null, takesFocus: true }, path: '/projects/project-1?focus=screen' },
+    { show: { selection: null, section: null, place: null, takesFocus: true }, path: '/?focus=screen' },
+    {
+      show: { selection: 'project-1', section: null, place: { tab: 'changes', item: null }, takesFocus: false },
+      path: '/projects/project-1?tab=changes',
+    },
+    {
+      show: { selection: 'project-1', section: null, place: { tab: 'review', item: 'fresh-review' }, takesFocus: true },
+      path: '/projects/project-1?focus=screen&tab=review&item=fresh-review',
+    },
+    { show: { selection: 'help', section: 'free-project', place: null, takesFocus: false }, path: '/help/free-project' },
   ])('give $path its own screen, both ways', async ({ show, path }) => {
     const router = createAppRouter(createMemoryHistory());
 

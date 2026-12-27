@@ -4,7 +4,7 @@ import { renderComponent } from '#test-support/render-component.ts';
 import KeptScreen from './KeptScreen.vue';
 import type { ScreenShow, Selection } from './selection.ts';
 
-const show = (selection: Selection): ScreenShow => ({ selection, section: null, takesFocus: false });
+const show = (selection: Selection): ScreenShow => ({ selection, section: null, place: null, takesFocus: false });
 
 // A screen with a field, which writes down each show that it gets.
 function drawScreen(current: ScreenShow) {

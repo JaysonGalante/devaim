@@ -2,6 +2,7 @@ import { defineStore } from 'pinia';
 import { computed, inject } from 'vue';
 import { useRouter } from 'vue-router';
 import { WINDOW_PREFERENCES } from '#renderer/desktop/index.ts';
+import type { ProjectPlace } from '#renderer/workspaces/index.ts';
 import { readShow, toLocation } from './router.ts';
 import { type Selection, type ViewName, chooseFirstSelection } from './selection.ts';
 
@@ -11,6 +12,8 @@ const SECTION_KEYS: Partial<Record<ViewName, string>> = { settings: 'settingsSec
 export interface ShowOptions {
   // The section to show. By default, the one that the view showed last.
   readonly section?: string;
+  // Where a project opens. By default, as the user left it.
+  readonly place?: ProjectPlace | null;
   readonly takesFocus?: boolean;
 }
 
@@ -24,10 +27,10 @@ export const useNavigation = defineStore('navigation', () => {
   const current = computed(() => readShow(router.currentRoute.value));
 
   // Each route replaces the last one, so that the window has no history. Showing the same screen again is a new show too.
-  async function show(selection: Selection, { section, takesFocus = false }: ShowOptions = {}): Promise<void> {
+  async function show(selection: Selection, { section, place = null, takesFocus = false }: ShowOptions = {}): Promise<void> {
     if (section !== undefined) keepSection(selection, section);
     preferences?.write(SELECTION_KEY, selection);
-    const location = toLocation({ selection, section: sections.get(selection) ?? null, takesFocus });
+    const location = toLocation({ selection, section: sections.get(selection) ?? null, place, takesFocus });
     await router.replace({ ...location, force: true });
   }
 

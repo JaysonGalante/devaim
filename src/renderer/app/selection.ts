@@ -11,11 +11,19 @@ export interface ViewShow {
   readonly takesFocus: boolean;
 }
 
+// A tab of a project, a document or a terminal, and what it opens there, if the show asks for something.
+export interface ScreenPlace {
+  readonly tab: string;
+  readonly item: string | null;
+}
+
 // What the window shows, and how.
 export interface ScreenShow extends ViewShow {
   readonly selection: Selection;
   // The section of a view split into sections. Null for the first one, and for the other screens.
   readonly section: string | null;
+  // Where a project opens. Null as the user left it.
+  readonly place: ScreenPlace | null;
 }
 
 export function isView(selection: Selection): selection is ViewName {

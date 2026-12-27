@@ -30,7 +30,7 @@ describe('useNavigation', () => {
 
     await navigation.show(selection);
 
-    expect(navigation.current).toEqual({ ...expected, takesFocus: false });
+    expect(navigation.current).toEqual({ ...expected, place: null, takesFocus: false });
     expect(readKept()).toEqual(kept);
   });
 
@@ -81,10 +81,21 @@ describe('useNavigation', () => {
 
     expect(new Set([first, second, third]).size).toBe(3);
     expect([first, second, third]).toEqual([
-      { selection: 'settings', section: 'agents', takesFocus: true },
-      { selection: 'settings', section: 'agents', takesFocus: false },
-      { selection: 'settings', section: 'agents', takesFocus: true },
+      { selection: 'settings', section: 'agents', place: null, takesFocus: true },
+      { selection: 'settings', section: 'agents', place: null, takesFocus: false },
+      { selection: 'settings', section: 'agents', place: null, takesFocus: true },
     ]);
+  });
+
+  it('opens a project on a tab once, when told, and as the user left it the next time', async () => {
+    const { navigation } = await openWindow();
+
+    const place = { tab: 'changes', item: '/worktrees/api' } as const;
+    await navigation.show('older', { place });
+    const told = navigation.current.place;
+    await navigation.show('older');
+
+    expect({ told, next: navigation.current.place, kept: readKept() }).toEqual({ told: place, next: null, kept: { selection: 'older' } });
   });
 
   it('leaves nothing to go back to', async () => {

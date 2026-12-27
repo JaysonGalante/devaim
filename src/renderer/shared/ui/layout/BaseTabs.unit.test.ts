@@ -1,12 +1,12 @@
 import { userEvent } from '@testing-library/user-event';
 import { screen } from '@testing-library/vue';
 import { describe, expect, it, vi } from 'vitest';
-import { defineComponent, h, nextTick, ref } from 'vue';
+import { defineComponent, h, nextTick, ref, shallowRef } from 'vue';
 import type { Language } from '#shared/i18n/languages.ts';
 import { text } from '#shared/i18n/text.ts';
 import { listAxeViolations, renderComponent } from '#test-support/render-component.ts';
 import BaseTabs from './BaseTabs.vue';
-import type { ViewPart } from './layouts.ts';
+import type { TabsHandle, ViewPart } from './layouts.ts';
 
 type TabId = 'agent' | 'review' | 'changes';
 
@@ -110,6 +110,20 @@ describe('BaseTabs', () => {
     expect(focused).toEqual(['Changes', 'Comment']);
   });
 
+  it('gives the focus to the selected tab when the screen asks for it, but not from what is in its panel', async () => {
+    const { handle } = renderTabs('review');
+    const focused: Array<string | null | undefined> = [];
+    const readFocus = () => document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.textContent;
+
+    handle()?.takeFocus();
+    focused.push(readFocus());
+    await userEvent.tab();
+    handle()?.takeFocus();
+    focused.push(readFocus());
+
+    expect(focused).toEqual(['Review', 'Comment']);
+  });
+
   it('reports nothing when a key stays on the selected tab, and keeps the focus there', async () => {
     const { shows } = renderTabs('changes');
     screen.getByRole('tab', { name: 'Changes' }).focus();
@@ -182,11 +196,13 @@ describe('BaseTabs', () => {
 function renderTabs(initial: TabId, language: Language = 'en', { isEager }: { isEager?: boolean } = {}) {
   const selected = ref<TabId>(initial);
   const shows = vi.fn();
+  const handle = shallowRef<TabsHandle | null>(null);
   const Tabs = defineComponent(
     () => () =>
       h(
         BaseTabs<TabId>,
         {
+          ref: handle,
           tabs: TABS,
           label: text('projects.workspace.terminals'),
           isEager,
@@ -202,5 +218,5 @@ function renderTabs(initial: TabId, language: Language = 'en', { isEager }: { is
       ),
   );
   renderComponent(Tabs, {}, { language });
-  return { selected, shows };
+  return { selected, shows, handle: () => handle.value };
 }

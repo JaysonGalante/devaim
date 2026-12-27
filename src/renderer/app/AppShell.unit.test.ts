@@ -211,7 +211,7 @@ describe('AppShell', () => {
     await userEvent.click(within(findMain()).getByRole('button', { name: 'Free project' }));
     await settle();
 
-    expect(navigation.current).toEqual({ selection: 'help', section: 'free-project', takesFocus: false });
+    expect(navigation.current).toEqual({ selection: 'help', section: 'free-project', place: null, takesFocus: false });
     expect(within(findMain()).getByRole('button', { current: 'page' }).textContent).toBe('Free project');
   });
 
@@ -291,10 +291,10 @@ describe('AppShell', () => {
     });
 
     it.each<{ next: NextScreen; expected: object }>([
-      { next: { kind: 'project', projectId: 'oldest' }, expected: { selection: 'oldest', section: null, takesFocus: false } },
+      { next: { kind: 'project', projectId: 'oldest' }, expected: { selection: 'oldest', section: null, place: null, takesFocus: false } },
       {
         next: { kind: 'settings', sectionId: 'accounts' },
-        expected: { selection: 'settings', section: 'accounts', takesFocus: true },
+        expected: { selection: 'settings', section: 'accounts', place: null, takesFocus: true },
       },
     ])('then shows what it says: $next.kind', async ({ next, expected }) => {
       const { navigation } = await openShell({ first: 'latest' });
@@ -318,7 +318,7 @@ describe('AppShell', () => {
 
       await clickNotification(target);
 
-      expect(navigation.current).toEqual({ ...expected, takesFocus: false });
+      expect(navigation.current).toEqual({ ...expected, place: null, takesFocus: false });
     });
 
     // A dialog over the window, which closes later.

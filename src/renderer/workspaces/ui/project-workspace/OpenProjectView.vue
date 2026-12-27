@@ -10,6 +10,7 @@ import { useProjectActions } from '../../application/use-project-actions.ts';
 import { useProjectSettings } from '../../application/use-project-settings.ts';
 import { useProjectTerminals } from '../../application/use-project-terminals.ts';
 import { useWorkspaceSplit } from '../../application/workspace-split.ts';
+import { type ProjectShow, findAskedTab, listDocumentTabs } from '../../domain/workspace-tabs.ts';
 import ModelPanelView from '../ModelPanelView.vue';
 import type { WorkspaceTerminalsHandle } from './handles.ts';
 import ProjectDocumentsView from './ProjectDocumentsView.vue';
@@ -21,8 +22,9 @@ import WorkspaceTerminals from './WorkspaceTerminals.vue';
 const { project, isShown, lastShow, isMoving, notice } = defineProps<{
   project: Project;
   isShown: boolean;
-  // The last time that the project was shown, a new object each time. The open terminal then takes the focus.
-  lastShow: object;
+  // The last time that the project was shown, a new object each time. The tab that it asks for takes the focus, or else the open
+  // terminal.
+  lastShow: ProjectShow;
   // While the user moves the project, devaim starts nothing in the folder that it leaves.
   isMoving: boolean;
   notice: Text | null;
@@ -48,11 +50,12 @@ const statuses = computed(() => ({
   setup: sessions.setup.status.value,
 }));
 
-onMounted(showOpenTerminal);
-watch(() => lastShow, showOpenTerminal, { flush: 'post' });
+onMounted(showTerminal);
+watch(() => lastShow, showTerminal, { flush: 'post' });
 
-function showOpenTerminal(): void {
-  void show(activeTab.value, { isFocusKept: false });
+function showTerminal(): void {
+  const isDocumentAsked = findAskedTab(listDocumentTabs(project), lastShow) !== null;
+  void show(findAskedTab(tabs, lastShow) ?? activeTab.value, { isFocusKept: isDocumentAsked });
 }
 
 // The banner goes with the button that had the focus.
