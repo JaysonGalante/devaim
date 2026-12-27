@@ -25,6 +25,10 @@ const SELECTED_ROWS = tokens('--bg', '--bg-sidebar', '--bg-elevated').map((surfa
 const PILL_SURFACES = [token('--bg'), token('--bg-elevated'), ...SELECTED_ROWS];
 const INFO_BANNERS = tokens('--bg', '--bg-elevated').map((surface) => over(tint('--link', 14), surface));
 const WARNING_BOXES = tokens('--bg', '--bg-elevated').map((surface) => over(tint('--warning', 10), surface));
+// The rows of the Overview that need the user, at rest and under the pointer, in the tone of their pill.
+const TINTED_ROWS = ['--warning', '--danger'].flatMap((tone) =>
+  [7, 11].map((percent) => ({ tone, row: over(tint(tone, percent), token('--bg-elevated')) })),
+);
 const TONES = ['--success', '--warning', '--danger', '--link', '--type-bug', '--type-dri', '--type-feature', '--type-free'];
 const TYPE_COLORS = ['--type-bug', '--type-dri', '--type-feature', '--type-free'];
 const TERMINAL_COLORS = ['red', 'green', 'yellow', 'blue', 'magenta', 'cyan'].flatMap((color) => [
@@ -67,6 +71,21 @@ const CONTRAST_RULES: Array<{ foregrounds: Color[]; backgrounds: Color[]; minimu
     foregrounds: tokens('--text', '--link', '--link-hover'),
     backgrounds: INFO_BANNERS,
     minimum: TEXT_CONTRAST,
+  },
+  {
+    foregrounds: tokens('--text-strong', '--text-muted'),
+    backgrounds: TINTED_ROWS.map(({ row }) => row),
+    minimum: TEXT_CONTRAST,
+  },
+  ...TINTED_ROWS.map(({ tone, row }) => ({
+    foregrounds: [mix(token(tone), 60, token('--text-strong'))],
+    backgrounds: [over(tint(tone, 18), row)],
+    minimum: TEXT_CONTRAST,
+  })),
+  {
+    foregrounds: tokens('--focus-ring-color', ...TYPE_COLORS),
+    backgrounds: TINTED_ROWS.map(({ row }) => row),
+    minimum: NON_TEXT_CONTRAST,
   },
   // The type that the labels of an issue suggest, on the row that the keyboard or the pointer is on.
   ...['--type-bug', '--type-feature'].map((type) => ({
@@ -119,6 +138,7 @@ const BUILT_CLASSES = new Map([
   ['`button-${', ['button-danger-quiet', 'button-primary', 'button-quiet']],
   ['`dialog-${', ['dialog-narrow', 'dialog-steps', 'dialog-wide']],
   ['`${item.kind}-row`', ['folder-row']],
+  ['`group-${', ['group-attention', 'group-ready', 'group-working']],
   ['`icon-button-${', ['icon-button-danger', 'icon-button-primary']],
   ['`is-${', ['is-hunk', 'is-meta']],
   ['`kind-${', ['kind-cli']],
@@ -314,6 +334,12 @@ describe('the stylesheets of the window', () => {
   it('count in red what waits behind the bell, and in its tone what waits behind another icon button', () => {
     expect(listRules(({ selector, property }) => selector === '.corner-count' && property === 'background')).toEqual([
       '.corner-count { background: var(--tone, var(--danger)) }',
+    ]);
+  });
+
+  it('make the links of the Overview as easy to click as its buttons, over a row that opens something else', () => {
+    expect(listRules(({ selector, property }) => selector === 'a.action' && property === 'min-height')).toEqual([
+      'a.action { min-height: var(--target-size-min) }',
     ]);
   });
 

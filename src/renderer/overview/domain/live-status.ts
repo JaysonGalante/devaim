@@ -75,6 +75,11 @@ export function findGroup({ kind }: LiveStatus): StatusGroup {
   return GROUPS[kind];
 }
 
+// The pull request that a status is about, if any.
+export function findPullRequest(status: LiveStatus): BranchPullRequest | null {
+  return 'pullRequest' in status ? status.pullRequest : null;
+}
+
 // What comes first is what the user acts on first. Two projects of the same kind keep their order.
 export function sortByUrgency<Item extends { readonly status: LiveStatus }>(items: readonly Item[]): Item[] {
   return items.toSorted((one, other) => KINDS.indexOf(one.status.kind) - KINDS.indexOf(other.status.kind));

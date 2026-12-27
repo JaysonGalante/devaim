@@ -5,13 +5,7 @@ import type { Language } from '#shared/i18n/languages.ts';
 import { type Text, joinTexts, text } from '#shared/i18n/text.ts';
 import { describeStatus } from '../domain/describe-status.ts';
 import type { LiveStatus } from '../domain/live-status.ts';
-
-export interface RowWords {
-  // Where the project stands, with the time that matters: how long its agent has worked, or how long ago it ended.
-  readonly pill: Text;
-  // What follows the pill of a project that asks for nothing. Null when there is nothing more to say.
-  readonly detail: Text | null;
-}
+import type { RowWords } from '../domain/overview-row.ts';
 
 // The words of a row of the Overview, in the language, at this moment.
 export function describeRow(status: LiveStatus, language: Language, now: number): RowWords {
