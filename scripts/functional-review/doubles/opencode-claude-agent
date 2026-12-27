@@ -12,7 +12,11 @@ describe_launch() {
   if [ -n "$ANTHROPIC_API_KEY" ]; then echo 'ANTHROPIC_API_KEY that Claude Code inherits: set'; else echo 'ANTHROPIC_API_KEY that Claude Code inherits: none'; fi
 }
 case "$1" in
-  serve | api | session | auth | mcp) exec "$(dirname "$0")/../../../test/support/bin/opencode" "$@" ;;
+  serve)
+    # What the agent of a project answers to "Describe the launch."
+    DEVAIM_FAKE_OPENCODE_LAUNCH="$(describe_launch)" exec "$(dirname "$0")/../../../test/support/bin/opencode" "$@"
+    ;;
+  api | session | auth | mcp) exec "$(dirname "$0")/../../../test/support/bin/opencode" "$@" ;;
   run) describe_launch "$@" ;;
   *)
     describe_launch "$@"

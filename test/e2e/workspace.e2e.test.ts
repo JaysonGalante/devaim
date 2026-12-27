@@ -522,11 +522,11 @@ function findTerminalInput(workspace: Locator, name: TerminalName): Locator {
 }
 
 function listTerminalTabs(workspace: Locator): Promise<string[]> {
-  return workspace.getByRole('tablist', { name: 'Terminals' }).getByRole('tab').allInnerTexts();
+  return workspace.getByRole('tablist', { name: 'Agent and terminals' }).getByRole('tab').allInnerTexts();
 }
 
 function readSelectedTerminal(workspace: Locator): Promise<string | null> {
-  return workspace.getByRole('tablist', { name: 'Terminals' }).getByRole('tab', { selected: true }).textContent();
+  return workspace.getByRole('tablist', { name: 'Agent and terminals' }).getByRole('tab', { selected: true }).textContent();
 }
 
 function listAlerts(workspace: Locator): Promise<string[]> {

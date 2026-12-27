@@ -9,6 +9,8 @@ import {
   findSidebarProject,
   openNewProjectModels,
   openProjectModels,
+  sendToAgent,
+  waitForAgent,
 } from '#e2e-support/project-steps.ts';
 import { openSettingsSection } from '#e2e-support/settings-steps.ts';
 import { generateProject } from '#test-support/generators/project.ts';
@@ -151,15 +153,14 @@ export const scenario: ReviewScenario = {
         const workspace = devaim.page.locator('.project-workspace:visible');
         const pillWithWarning = workspace.getByRole('button', { name: /^Agent: /, description: TURNED_OFF_MESSAGE });
         await pillWithWarning.waitFor();
-        await workspace.locator('.terminal-status').getByText(`Could not start: ${OPUS.id} is turned off. Pick another model.`).waitFor();
+        await workspace.getByRole('alert').getByText(`${OPUS.id} is turned off. Pick another model.`).waitFor();
         const models = await openProjectModels(workspace);
         await workspace.getByText(TURNED_OFF_MESSAGE, { exact: true }).filter({ visible: true }).waitFor();
         await capture('4-project-message', workspace);
         await models.selectOption(GPT.id);
-        await expectTerminalLines(workspace.locator('[id$="-panel-agent"] .xterm'), [
-          `Model: ${GPT.id}#high`,
-          'Providers denied: anthropic',
-        ]);
+        await waitForAgent(workspace);
+        await sendToAgent(workspace, 'Describe the launch.');
+        await expectLines(workspace, [`Model: ${GPT.id}#high`, 'Providers denied: anthropic']);
         if ((await pillWithWarning.count()) > 0) throw new Error('The header still says the model is off.');
         await capture('4-agent-started', workspace);
       },
@@ -176,15 +177,15 @@ export const scenario: ReviewScenario = {
         await modelSelect.selectOption(GPT.id);
         await chooseProjectType(devaim, { workTitle: FEATURE_ISSUE_TITLE, typeLabel: 'domain.projectTypes.feature.label' });
         await confirmNewProject(devaim);
-        await expectTerminalLines(devaim.page.locator('.project-workspace:visible [id$="-panel-agent"] .xterm'), [
-          'Providers denied: anthropic',
-        ]);
+        const agent = await waitForAgent(devaim.page.locator('.project-workspace:visible'));
+        await sendToAgent(devaim.page.locator('.project-workspace:visible'), 'Describe the launch.');
+        await expectLines(agent, ['Providers denied: anthropic']);
         await devaim.page.getByRole('tab', { name: 'Review' }).click();
         await devaim.page
           .locator('.review-row', { hasText: 'Functional review' })
           .getByRole('button', { name: /^Run(:|$)/ })
           .click();
-        await expectTerminalLines(devaim.page.locator('.review-viewer .xterm'), ['Providers denied: anthropic']);
+        await expectLines(devaim.page.locator('.review-viewer .xterm'), ['Providers denied: anthropic']);
         await capture('5-review', devaim.page.locator('.review-viewer'));
         writeScheduledTasks(devaim, [MONDAY_RELEASE, WEEKLY_CLEANUP, FREE_MODEL_CHECK]);
         await openScheduledTasks(devaim);
@@ -328,8 +329,8 @@ async function expectEnabled(button: Locator, isEnabled: boolean): Promise<void>
   if ((await button.isEnabled()) !== isEnabled) throw new Error(`${await button.textContent()} is ${isEnabled ? 'dimmed' : 'usable'}.`);
 }
 
-async function expectTerminalLines(terminal: Locator, lines: string[]): Promise<void> {
-  for (const line of lines) await terminal.getByText(line, { exact: true }).first().waitFor();
+async function expectLines(place: Locator, lines: string[]): Promise<void> {
+  for (const line of lines) await place.getByText(line, { exact: true }).first().waitFor();
 }
 
 async function runWithClipboardText(devaim: DevaimSession, text: string, run: () => Promise<void>): Promise<void> {

@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Locator, Page } from 'playwright';
 import { type DevaimSession, answerNextConfirmation } from '#e2e-support/launch-devaim.ts';
-import { chooseProjectType, confirmNewProject, openNewProjectModels } from '#e2e-support/project-steps.ts';
+import { chooseProjectType, confirmNewProject, openNewProjectModels, sendToAgent, waitForAgent } from '#e2e-support/project-steps.ts';
 import { openSettingsSection } from '#e2e-support/settings-steps.ts';
 import { createUnmanagedTemporaryDirectory } from '#test-support/temporary.ts';
 import type { ReviewScenario } from '../review-kit.ts';
@@ -141,7 +141,7 @@ export const scenario: ReviewScenario = {
     },
     {
       name: 'The agent runs on the Claude model, with the path of claude',
-      steps: 'Choose the **High** effort and **Feature implementation**, create the project, then read the **Agent** tab.',
+      steps: 'Choose the **High** effort and **Feature implementation**, create the project, then ask its agent to describe its launch.',
       expected:
         'The agent gets `claude-agent/opus#high`, and OpenCode gets `~/.local/bin/claude` in `OPENCODE_CLAUDE_PATH`, although `~/.local/bin` is not on the PATH of the app.',
       isIssueTest: true,
@@ -149,8 +149,9 @@ export const scenario: ReviewScenario = {
         await devaim.page.getByRole('dialog').getByRole('combobox', { name: 'Effort' }).selectOption('high');
         await chooseProjectType(devaim, { workTitle: FEATURE_ISSUE_TITLE, typeLabel: 'domain.projectTypes.feature.label' });
         await confirmNewProject(devaim);
-        const agent = devaim.page.locator('[id$="-panel-agent"] .xterm');
-        await expectTerminalLines(agent, [MODEL_LINE, CLAUDE_PATH_LINE]);
+        const agent = await waitForAgent(devaim.page);
+        await sendToAgent(devaim.page, 'Describe the launch.');
+        await expectLines(agent, [MODEL_LINE, CLAUDE_PATH_LINE]);
         await capture('6-agent', agent);
       },
     },
@@ -166,7 +167,7 @@ export const scenario: ReviewScenario = {
           .getByRole('button', { name: /^Run(:|$)/ })
           .click();
         const session = devaim.page.locator('.review-viewer .xterm');
-        await expectTerminalLines(session, [MODEL_LINE, CLAUDE_PATH_LINE]);
+        await expectLines(session, [MODEL_LINE, CLAUDE_PATH_LINE]);
         await capture('7-review', devaim.page.locator('.review-viewer'));
       },
     },
@@ -318,8 +319,8 @@ async function expectAbove(upper: Locator, lower: Locator): Promise<void> {
   if (!upperBox || !lowerBox || upperBox.y >= lowerBox.y) throw new Error('The Claude subscription card is not above the Claude API card.');
 }
 
-async function expectTerminalLines(terminal: Locator, lines: string[]): Promise<void> {
-  for (const line of lines) await terminal.getByText(line, { exact: true }).first().waitFor();
+async function expectLines(place: Locator, lines: string[]): Promise<void> {
+  for (const line of lines) await place.getByText(line, { exact: true }).first().waitFor();
 }
 
 async function runWithClipboardText(devaim: DevaimSession, text: string, run: () => Promise<void>): Promise<void> {

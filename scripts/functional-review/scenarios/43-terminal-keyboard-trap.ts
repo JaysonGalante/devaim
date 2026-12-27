@@ -7,50 +7,50 @@ import { openSettingsSection } from '#e2e-support/settings-steps.ts';
 import type { ReviewScenario } from '../review-kit.ts';
 
 const FEATURE_ISSUE_TITLE = 'Bulk archive of board cards';
-const AGENT_INPUT = '[id$="-panel-agent"] .xterm-helper-textarea';
+const SHELL_INPUT = '[id$="-panel-shell"] .xterm-helper-textarea';
 const LEAVE_HINT = 'Press Ctrl+Tab or Ctrl+Shift+Tab to leave the terminal.';
 
 export const scenario: ReviewScenario = {
   issue: 43,
   title: 'Keyboard users cannot leave a terminal',
   setup: [
-    'devaim starts on demo data. A feature implementation is created from the issue #103, so it has the Agent and Shell terminals and four reviews.',
-    'The agent is the test double: it prints each line it reads, so the review sees what reaches the program.',
+    'devaim starts on demo data. A feature implementation is created from the issue #103, so it has a Shell terminal and four reviews.',
+    'The shell runs `cat`, which prints each line it reads, so the review sees what reaches the program.',
     'The keys are pressed with the Playwright keyboard, as a user would, with the focus in the terminal input.',
   ],
   notes: ['The input of each terminal is named "Terminal input" by xterm.js, in English even when devaim is in French.'],
   launch: {},
   accessibility: {
-    label: 'a feature project with its Agent terminal',
-    open: focusAgentTerminal,
+    label: 'a feature project with its Shell terminal',
+    open: focusShellTerminal,
     selector: '.project-workspace:not([hidden])',
   },
   cases: [
     {
-      name: 'Ctrl+Tab leaves the Agent terminal for the next control',
-      steps: 'Create a feature project from the issue #103. With the focus in the **Agent** terminal, press Ctrl+Tab.',
+      name: 'Ctrl+Tab leaves the Shell terminal for the next control',
+      steps: 'Create a feature project from the issue #103. With the focus in the **Shell** terminal, press Ctrl+Tab.',
       expected:
-        'The focus leaves the terminal. The Agent terminal is the last control of the window, so the focus goes back to the top, on the bell, as Tab does at the end of the window. The bell shows its focus ring.',
+        'The focus leaves the terminal. The Shell terminal is the last control of the window, so the focus goes back to the top, on the bell, as Tab does at the end of the window. The bell shows its focus ring.',
       isIssueTest: true,
       async run({ devaim, capture }) {
         await startNewProject(devaim);
         await createProjectFromAssignedIssue(devaim, { issueTitle: FEATURE_ISSUE_TITLE, typeLabel: 'domain.projectTypes.feature.label' });
-        await focusAgentTerminal(devaim);
+        await focusShellTerminal(devaim);
         await devaim.page.keyboard.press('Control+Tab');
         await expectFocusOn(devaim, 'the bell', () => document.activeElement?.getAttribute('aria-label') === 'Notifications');
         await expectFocusRing(devaim);
-        await capture('1-agent-terminal-left-for-the-bell');
+        await capture('1-shell-terminal-left-for-the-bell');
       },
     },
     {
-      name: 'Ctrl+Shift+Tab leaves the Agent terminal for the previous control',
-      steps: 'Move the focus back to the **Agent** terminal and press Ctrl+Shift+Tab.',
-      expected: 'The focus goes to the **Agent** tab, the tab of the terminal. Its focus ring shows whole, not cut by the tab strip.',
+      name: 'Ctrl+Shift+Tab leaves the Shell terminal for the previous control',
+      steps: 'Move the focus back to the **Shell** terminal and press Ctrl+Shift+Tab.',
+      expected: 'The focus goes to the **Shell** tab, the tab of the terminal. Its focus ring shows whole, not cut by the tab strip.',
       isIssueTest: true,
       async run({ devaim, capture }) {
-        await focusAgentTerminal(devaim);
+        await focusShellTerminal(devaim);
         await devaim.page.keyboard.press('Control+Shift+Tab');
-        await expectFocusOn(devaim, 'the Agent tab', () => document.activeElement?.textContent === 'Agent');
+        await expectFocusOn(devaim, 'the Shell tab', () => document.activeElement?.textContent === 'Shell');
         await expectFocusRing(devaim);
         const isRingInsideTheStrip = await devaim.page.evaluate(() => {
           const tab = document.activeElement as HTMLElement;
@@ -61,31 +61,31 @@ export const scenario: ReviewScenario = {
           const stripTop = strip.getBoundingClientRect().top + strip.clientTop;
           return tabBox.top - reach >= stripTop && tabBox.bottom + reach <= stripTop + strip.clientHeight;
         });
-        if (!isRingInsideTheStrip) throw new Error('The tab strip cuts the focus ring of the Agent tab.');
-        await capture('2-agent-terminal-left-for-the-agent-tab', devaim.page.getByRole('tablist', { name: 'Terminals' }));
+        if (!isRingInsideTheStrip) throw new Error('The tab strip cuts the focus ring of the Shell tab.');
+        await capture('2-shell-terminal-left-for-the-shell-tab', devaim.page.getByRole('tablist', { name: 'Agent and terminals' }));
       },
     },
     {
       name: 'The terminal tells screen readers how to leave it',
-      steps: 'Read the accessibility tree of the **Agent** terminal input, as a screen reader does.',
+      steps: 'Read the accessibility tree of the **Shell** terminal input, as a screen reader does.',
       expected: 'The input "Terminal input" has the description "Press Ctrl+Tab or Ctrl+Shift+Tab to leave the terminal."',
       isIssueTest: true,
       async run({ devaim }) {
         const description = await readAccessibleDescription(
-          devaim.page.getByRole('tabpanel', { name: 'Agent' }).getByRole('textbox', { name: 'Terminal input' }),
+          devaim.page.getByRole('tabpanel', { name: 'Shell' }).getByRole('textbox', { name: 'Terminal input' }),
         );
         if (description !== LEAVE_HINT) throw new Error(`The description is ${description}.`);
       },
     },
     {
       name: 'A line under the terminal shows the keys while it has the focus',
-      steps: 'With the focus in the **Agent** terminal, look under its last line. Then press Ctrl+Tab.',
+      steps: 'With the focus in the **Shell** terminal, look under its last line. Then press Ctrl+Tab.',
       expected: `A muted line says "${LEAVE_HINT}" under the last line, without covering it. It disappears once the focus leaves, and the terminal keeps its number of rows.`,
       isIssueTest: true,
       async run({ devaim, capture }) {
-        await focusAgentTerminal(devaim);
-        const hint = devaim.page.locator('[id$="-panel-agent"]').getByText(LEAVE_HINT);
-        const rows = devaim.page.locator('[id$="-panel-agent"] .xterm-rows > div');
+        await focusShellTerminal(devaim);
+        const hint = devaim.page.locator('[id$="-panel-shell"]').getByText(LEAVE_HINT);
+        const rows = devaim.page.locator('[id$="-panel-shell"] .xterm-rows > div');
         const rowCount = await rows.count();
         if (!(await hint.isVisible())) throw new Error('The line is hidden while the terminal has the focus.');
         const isBelowTheRows = await hint.evaluate(
@@ -94,7 +94,7 @@ export const scenario: ReviewScenario = {
             (line.closest('.terminal-panel')?.querySelector('.xterm-screen')?.getBoundingClientRect().bottom ?? Infinity),
         );
         if (!isBelowTheRows) throw new Error('The line covers the last line of the terminal.');
-        await capture('3-hint-under-the-agent-terminal', devaim.page.locator('[id$="-panel-agent"]'));
+        await capture('3-hint-under-the-shell-terminal', devaim.page.locator('[id$="-panel-shell"]'));
         await devaim.page.keyboard.press('Control+Tab');
         if (await hint.isVisible()) throw new Error('The line stays once the focus left the terminal.');
         if ((await rows.count()) !== rowCount) throw new Error('The terminal changed its number of rows.');
@@ -102,65 +102,59 @@ export const scenario: ReviewScenario = {
     },
     {
       name: 'Tab still reaches the program',
-      steps: 'In the **Agent** terminal, type `left`, press Tab, type `right`, then press Enter.',
-      expected: 'The agent prints `> left`, a tab and `right`, and the focus stays in the terminal.',
+      steps: 'In the **Shell** terminal, type `left`, press Tab, type `right`, then press Enter.',
+      expected: 'The program prints `left`, a tab and `right`, and the focus stays in the terminal.',
       isIssueTest: true,
       async run({ devaim, capture }) {
-        await focusAgentTerminal(devaim);
+        await focusShellTerminal(devaim);
         await devaim.page.keyboard.type('left');
         await devaim.page.keyboard.press('Tab');
         await devaim.page.keyboard.type('right');
         await devaim.page.keyboard.press('Enter');
         await devaim.page
-          .locator('[id$="-panel-agent"] .xterm-rows')
-          .getByText(/^> left\s+right$/)
+          .locator('[id$="-panel-shell"] .xterm-rows')
+          .getByText(/^left\s+right\s*$/)
+          .last()
           .waitFor();
-        await expectFocusOn(devaim, 'the Agent terminal', () => Boolean(document.activeElement?.closest('[id$="-panel-agent"] .xterm')));
-        await capture('4-tab-reaches-the-agent', devaim.page.locator('[id$="-panel-agent"] .xterm'));
+        await expectFocusOn(devaim, 'the Shell terminal', () => Boolean(document.activeElement?.closest('[id$="-panel-shell"] .xterm')));
+        await capture('4-tab-reaches-the-program', devaim.page.locator('[id$="-panel-shell"] .xterm'));
       },
     },
     {
       name: 'Ctrl+Tab does not reach the program',
-      steps: 'In the **Agent** terminal, type `x`, press Ctrl+Tab, move the focus back to the terminal, type `y`, then press Enter.',
-      expected: 'The agent prints exactly `> xy`: Ctrl+Tab sent nothing to the program.',
+      steps: 'In the **Shell** terminal, type `x`, press Ctrl+Tab, move the focus back to the terminal, type `y`, then press Enter.',
+      expected: 'The program prints exactly `xy`: Ctrl+Tab sent nothing to it.',
       async run({ devaim }) {
-        await focusAgentTerminal(devaim);
+        await focusShellTerminal(devaim);
         await devaim.page.keyboard.type('x');
         await devaim.page.keyboard.press('Control+Tab');
-        await devaim.page.locator(AGENT_INPUT).focus();
+        await devaim.page.locator(SHELL_INPUT).focus();
         await devaim.page.keyboard.type('y');
         await devaim.page.keyboard.press('Enter');
-        const echoedLine = devaim.page.locator('[id$="-panel-agent"] .xterm-rows > div').filter({ hasText: /^> x/ });
-        await echoedLine.waitFor();
-        const text = await echoedLine.textContent();
-        if (text !== '> xy') throw new Error(`The agent printed "${text}".`);
+        // The terminal shows what the user types, then the program prints it again.
+        await devaim.page
+          .locator('[id$="-panel-shell"] .xterm-rows')
+          .getByText(/^xy\s*$/)
+          .nth(1)
+          .waitFor();
       },
     },
     {
       name: 'Escape still reaches the program',
-      steps: 'In the **Agent** terminal, type `esc`, press Escape, then press Enter.',
+      steps: 'In the **Shell** terminal, type `esc`, press Escape, then press Enter.',
       expected:
-        'The terminal echoes `esc^[`: the Escape key went to the program, which the OpenCode interface needs. The focus stays in the terminal.',
+        'The terminal echoes `esc^[`: the Escape key went to the program, which the interface of a program such as OpenCode needs. The focus stays in the terminal.',
       async run({ devaim }) {
-        await focusAgentTerminal(devaim);
+        await focusShellTerminal(devaim);
         await devaim.page.keyboard.type('esc');
         await devaim.page.keyboard.press('Escape');
         await devaim.page.keyboard.press('Enter');
-        await devaim.page.locator('[id$="-panel-agent"] .xterm-rows').getByText('esc^[', { exact: true }).waitFor();
-        await expectFocusOn(devaim, 'the Agent terminal', () => Boolean(document.activeElement?.closest('[id$="-panel-agent"] .xterm')));
-      },
-    },
-    {
-      name: 'Ctrl+Shift+Tab leaves the Shell terminal',
-      steps: 'Open the **Shell** tab. With the focus in the shell, press Ctrl+Shift+Tab.',
-      expected: 'The focus goes to the **Shell** tab, with its focus ring.',
-      isIssueTest: true,
-      async run({ devaim }) {
-        await devaim.page.getByRole('tab', { name: 'Shell' }).click();
-        await devaim.page.locator('.tab-panel:not([hidden]) > .terminal-panel .xterm-helper-textarea').focus();
-        await devaim.page.keyboard.press('Control+Shift+Tab');
-        await expectFocusOn(devaim, 'the Shell tab', () => document.activeElement?.textContent === 'Shell');
-        await expectFocusRing(devaim);
+        await devaim.page
+          .locator('[id$="-panel-shell"] .xterm-rows')
+          .getByText(/^esc\^\[/)
+          .last()
+          .waitFor();
+        await expectFocusOn(devaim, 'the Shell terminal', () => Boolean(document.activeElement?.closest('[id$="-panel-shell"] .xterm')));
       },
     },
     {
@@ -254,11 +248,18 @@ export const scenario: ReviewScenario = {
   ],
 };
 
-async function focusAgentTerminal(devaim: DevaimSession): Promise<void> {
+async function focusShellTerminal(devaim: DevaimSession): Promise<void> {
   await findSidebarProject(devaim, FEATURE_ISSUE_TITLE).click();
-  await devaim.page.getByRole('tab', { name: 'Agent' }).click();
-  await devaim.page.locator('[id$="-panel-agent"] .xterm').getByText('Looking at the code paths that send the invitations…').waitFor();
-  await devaim.page.locator(AGENT_INPUT).focus();
+  await devaim.page.getByRole('tab', { name: 'Shell' }).click();
+  await devaim.page.locator('[id$="-panel-shell"] .xterm-rows').getByText(/\S/).first().waitFor();
+  await devaim.page.locator(SHELL_INPUT).focus();
+  if (await devaim.page.locator('[id$="-panel-shell"] .xterm-rows').getByText('cat starts').first().isVisible()) return;
+  await devaim.page.keyboard.type('echo cat starts; cat');
+  await devaim.page.keyboard.press('Enter');
+  await devaim.page
+    .locator('[id$="-panel-shell"] .xterm-rows')
+    .getByText(/^cat starts\s*$/)
+    .waitFor();
 }
 
 async function expectFocusRing(devaim: DevaimSession): Promise<void> {

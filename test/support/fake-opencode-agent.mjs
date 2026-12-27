@@ -37,7 +37,9 @@ const QUESTION_FIELDS = [
 function chooseWords(text) {
   if (text.includes(LONG_WORDS)) return LONG_ANSWER;
   if (!text.includes(LAUNCH_WORDS)) return ANSWER;
-  return [`Claude Code: ${process.env.OPENCODE_CLAUDE_PATH?.replace(process.env.HOME ?? '', '~') ?? 'none'}`];
+  const claudePath = process.env.OPENCODE_CLAUDE_PATH?.replace(process.env.HOME ?? '', '~') ?? 'none';
+  // The functional review says more of the launch.
+  return [process.env.DEVAIM_FAKE_OPENCODE_LAUNCH?.replaceAll('\n', '\n\n') ?? `Claude Code: ${claudePath}`];
 }
 
 // The agent of the fake OpenCode. It answers "Done." to each message, with the events and the messages of OpenCode 2.5.1.

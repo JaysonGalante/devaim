@@ -1,10 +1,13 @@
 #!/bin/bash
+describe_launch() {
+  printf 'Vertex project: %s, region: %s\n' "${GOOGLE_VERTEX_PROJECT:-none}" "${GOOGLE_VERTEX_LOCATION:-none}"
+  node -e 'console.log(`Claude API key: ${JSON.parse(process.env.OPENCODE_CONFIG_CONTENT ?? "{}").providers?.anthropic?.settings?.apiKey ? "received" : "none"}`)'
+  if [ -n "$OPENROUTER_API_KEY" ]; then echo "OpenRouter key: received"; else echo "OpenRouter key: none"; fi
+}
 case "$1" in
-  serve | api | session | auth | mcp | run) exec "$(dirname "$0")/../../../test/support/bin/opencode" "$@" ;;
-  *)
-    printf 'Vertex project: %s, region: %s\n' "${GOOGLE_VERTEX_PROJECT:-none}" "${GOOGLE_VERTEX_LOCATION:-none}"
-    node -e 'console.log(`Claude API key: ${JSON.parse(process.env.OPENCODE_CONFIG_CONTENT ?? "{}").providers?.anthropic?.settings?.apiKey ? "received" : "none"}`)'
-    if [ -n "$OPENROUTER_API_KEY" ]; then echo "OpenRouter key: received"; else echo "OpenRouter key: none"; fi
-    while IFS= read -r line; do :; done
+  serve)
+    # What the agent of a project answers to "Describe the launch."
+    DEVAIM_FAKE_OPENCODE_LAUNCH="$(describe_launch)" exec "$(dirname "$0")/../../../test/support/bin/opencode" "$@"
     ;;
+  *) exec "$(dirname "$0")/../../../test/support/bin/opencode" "$@" ;;
 esac

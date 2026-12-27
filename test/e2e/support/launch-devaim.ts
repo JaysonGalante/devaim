@@ -99,6 +99,8 @@ export async function launchDevaim({
       confluenceSiteUrl: services.confluenceUrl,
       confluenceEmail: 'demo@example.com',
       theme: 'dark',
+      // devaim tells it only while its window is behind another one, which a test cannot know.
+      mutedNotificationKinds: ['agent-done'],
       ...settings,
     }),
   );

@@ -2,12 +2,16 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Page } from 'playwright';
 import type { DevaimSession } from '#e2e-support/launch-devaim.ts';
-import { createProjectFromAssignedIssue, startNewProject } from '#e2e-support/project-steps.ts';
-import type { Project } from '#shared/contract';
+import {
+  createProjectFromAssignedIssue,
+  findSidebarProject,
+  sendToAgent,
+  startNewProject,
+  waitForAgent,
+} from '#e2e-support/project-steps.ts';
 import type { ReviewScenario } from '../review-kit.ts';
 
 const BUG_ISSUE = { number: 101, title: 'CSV import ignores the row limit' };
-const MAIN_SESSION_ID = 'ses_main';
 const SCHEDULER_CHECK_TIMEOUT_MS = 45 * 1000;
 
 export const scenario: ReviewScenario = {
@@ -15,13 +19,11 @@ export const scenario: ReviewScenario = {
   title: 'Notify the user when work ends or fails',
   setup: [
     'devaim starts on demo data, with the setup command `exit 1`, so every project setup fails.',
-    'The agent is the test double: the review writes the `.devaim` files that the real agent and the OpenCode plugin write.',
+    'The agent is the test double: it answers each message, and the review writes the `.devaim` files that the real agent writes.',
     'The window is told it is not in front for the desktop cases. The macOS notifications are recorded instead of shown.',
   ],
-  notes: [
-    'The plugin itself (an error followed by an idle event, the atomic write) is covered by its integration test, not by this review.',
-  ],
-  launch: { settings: { setupCommand: 'exit 1' } },
+  notes: [],
+  launch: { settings: { setupCommand: 'exit 1', mutedNotificationKinds: [] } },
   accessibility: { label: 'the notification list', open: openNotificationList, selector: '.popover' },
   cases: [
     {
@@ -54,18 +56,19 @@ export const scenario: ReviewScenario = {
     },
     {
       name: 'Agent finished: only when devaim is not in front',
-      steps: 'With devaim in front, the main agent writes an idle event. Then with devaim behind another app, it writes another one.',
+      steps:
+        'Click **Start the agent anyway**. With devaim in front, the agent answers. Then with devaim behind another app, it answers again.',
       expected:
         'Nothing while devaim is in front. Behind another app: a macOS notification **Agent finished** and a new entry in the bell.',
       isIssueTest: true,
       async run({ devaim }) {
-        recordMainSession(devaim);
         await setWindowInFront(devaim, true);
-        writeDevaimFile(devaim, 'agent-event.json', { type: 'idle', at: new Date().toISOString(), sessionId: MAIN_SESSION_ID });
-        await devaim.page.waitForTimeout(1000);
+        await devaim.page.getByRole('button', { name: 'Start the agent anyway' }).click();
+        const agent = await waitForAgent(devaim.page);
+        await agent.getByText('Done.', { exact: true }).waitFor();
         await findBell(devaim.page, 0).waitFor();
         await setWindowInFront(devaim, false);
-        writeDevaimFile(devaim, 'agent-event.json', { type: 'idle', at: new Date().toISOString(), sessionId: MAIN_SESSION_ID });
+        await sendToAgent(devaim.page, 'Say it again.');
         await findBell(devaim.page, 1).waitFor();
         await expectDesktopTitles(devaim, ['Agent finished']);
       },
@@ -85,19 +88,12 @@ export const scenario: ReviewScenario = {
       },
     },
     {
-      name: 'A subagent stays quiet, an agent error notifies',
-      steps: 'A subagent writes an idle event, then the main agent writes an error.',
+      name: 'An agent error notifies',
+      steps: 'The agent stops on an error.',
       expected: 'Only **Agent stopped on an error** is added, with the provider message.',
       isIssueTest: true,
       async run({ devaim }) {
-        writeDevaimFile(devaim, 'agent-event.json', { type: 'idle', at: new Date().toISOString(), sessionId: 'ses_subagent' });
-        await devaim.page.waitForTimeout(1000);
-        writeDevaimFile(devaim, 'agent-event.json', {
-          type: 'error',
-          at: new Date().toISOString(),
-          sessionId: MAIN_SESSION_ID,
-          message: 'Quota exceeded for the model',
-        });
+        await sendToAgent(devaim.page, 'Fail now.');
         await findBell(devaim.page, 2).waitFor();
         await expectNotificationTitles(devaim, ['Agent stopped on an error', 'Agent finished', 'Investigation done', 'Setup failed']);
         await expectDesktopTitles(devaim, ['Agent finished', 'Agent stopped on an error']);
@@ -131,7 +127,7 @@ export const scenario: ReviewScenario = {
     },
     {
       name: 'A kind turned off in Settings stays silent',
-      steps: 'In **Settings → Notifications**, turn off **Errors**. The main agent writes another error.',
+      steps: 'In **Settings → Notifications**, turn off **Errors**. The agent stops on another error.',
       expected: 'The four switches are in separate cards. No notification is added.',
       isIssueTest: true,
       async run({ devaim, capture }) {
@@ -140,12 +136,8 @@ export const scenario: ReviewScenario = {
         await devaim.page.getByRole('switch', { name: 'Errors' }).click();
         await capture('3-notification-settings', devaim.page.locator('.settings-section:visible'));
         const countBefore = await countStoredNotifications(devaim);
-        writeDevaimFile(devaim, 'agent-event.json', {
-          type: 'error',
-          at: new Date().toISOString(),
-          sessionId: MAIN_SESSION_ID,
-          message: 'Quota',
-        });
+        await findSidebarProject(devaim, BUG_ISSUE.title).click();
+        await sendToAgent(devaim.page, 'Fail now.');
         await devaim.page.waitForTimeout(1000);
         const countAfter = await countStoredNotifications(devaim);
         if (countAfter !== countBefore) throw new Error(`A muted error added a notification: ${countBefore} became ${countAfter}.`);
@@ -187,15 +179,6 @@ function findBell(page: Page, unreadCount: number) {
 function writeDevaimFile(devaim: DevaimSession, fileName: string, content: unknown): void {
   const { worktreePath } = devaim.fetchProject(BUG_ISSUE.number);
   fs.writeFileSync(path.join(worktreePath, '.devaim', fileName), JSON.stringify(content));
-}
-
-function recordMainSession(devaim: DevaimSession): void {
-  const projectsPath = path.join(devaim.rootPath, 'user-data', 'projects.json');
-  const projects = JSON.parse(fs.readFileSync(projectsPath, 'utf8')) as Project[];
-  const recordedProjects = projects.map((project) =>
-    project.issue.number === BUG_ISSUE.number ? { ...project, agentSessionId: MAIN_SESSION_ID } : project,
-  );
-  fs.writeFileSync(projectsPath, JSON.stringify(recordedProjects));
 }
 
 function writeMissedTask(devaim: DevaimSession): void {

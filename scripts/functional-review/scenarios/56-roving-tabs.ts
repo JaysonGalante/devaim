@@ -1,11 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { DevaimSession } from '#e2e-support/launch-devaim.ts';
-import { createProjectFromAssignedIssue, findSidebarProject, startNewProject } from '#e2e-support/project-steps.ts';
+import { createProjectFromAssignedIssue, findSidebarProject, startNewProject, waitForAgent } from '#e2e-support/project-steps.ts';
 import type { ReviewScenario } from '../review-kit.ts';
 
 const FEATURE_ISSUE_TITLE = 'Bulk archive of board cards';
-const AGENT_INPUT = '[id$="-panel-agent"] .xterm-helper-textarea';
 const SHOWN_TERMINAL_INPUT = '.tab-panel:not([hidden]) > .terminal-panel .xterm-helper-textarea';
 
 export const scenario: ReviewScenario = {
@@ -39,37 +38,26 @@ export const scenario: ReviewScenario = {
         await devaim.page.keyboard.press('Control+Shift+Tab');
         await expectFocusOn(devaim, 'the Shell tab', () => document.activeElement?.textContent === 'Shell');
         await expectFocusRing(devaim);
-        await capture('1-shell-terminal-left-for-the-shell-tab', devaim.page.getByRole('tablist', { name: 'Terminals' }));
-      },
-    },
-    {
-      name: 'Ctrl+Shift+Tab leaves the Agent terminal for the Agent tab',
-      steps: 'Click **Start the agent anyway**. With the focus in the **Agent** terminal, press Ctrl+Shift+Tab.',
-      expected: 'The focus goes to the **Agent** tab, with its focus ring, not to **Setup**, the last tab of the strip.',
-      isIssueTest: true,
-      async run({ devaim, capture }) {
-        await devaim.page.getByRole('button', { name: 'Start the agent anyway' }).click();
-        await focusAgentTerminal(devaim);
-        await devaim.page.keyboard.press('Control+Shift+Tab');
-        await expectFocusOn(devaim, 'the Agent tab', () => document.activeElement?.textContent === 'Agent');
-        await expectFocusRing(devaim);
-        await capture('2-agent-terminal-left-for-the-agent-tab', devaim.page.getByRole('tablist', { name: 'Terminals' }));
+        await capture('1-shell-terminal-left-for-the-shell-tab', devaim.page.getByRole('tablist', { name: 'Agent and terminals' }));
       },
     },
     {
       name: 'The arrow keys move between the tabs and wrap around',
-      steps: 'With the focus on the **Agent** tab, press Left, Right, then Right again.',
+      steps: 'Click **Start the agent anyway**. With the focus on the **Agent** tab, press Left, Right, then Right again.',
       expected:
         'The focus goes to **Setup** (Left wraps around to the last tab), back to **Agent** (Right wraps around to the first tab), then to **Shell**. Each tab reached opens its panel and keeps the focus: no terminal takes it on the way.',
       isIssueTest: true,
       async run({ devaim, capture }) {
+        await devaim.page.getByRole('button', { name: 'Start the agent anyway' }).click();
+        await waitForAgent(devaim.page);
+        await devaim.page.getByRole('tab', { name: 'Agent', exact: true }).focus();
         await recordFocusPath(devaim);
         for (const key of ['ArrowLeft', 'ArrowRight', 'ArrowRight']) await devaim.page.keyboard.press(key);
         const focusPath = await readFocusPath(devaim);
         if (focusPath.join(', ') !== 'Setup, Agent, Shell') throw new Error(`The focus went to ${focusPath.join(', ')}.`);
         await expectSelectedTab(devaim, 'Shell');
         await expectFocusRing(devaim);
-        await capture('3-arrow-keys-reach-the-shell-tab', devaim.page.getByRole('tablist', { name: 'Terminals' }));
+        await capture('3-arrow-keys-reach-the-shell-tab', devaim.page.getByRole('tablist', { name: 'Agent and terminals' }));
       },
     },
     {
@@ -206,15 +194,11 @@ export const scenario: ReviewScenario = {
       name: 'An end-to-end test covers both',
       steps: 'Read `test/e2e/terminals.e2e.test.ts` and `test/e2e/tab-strips.e2e.test.ts`.',
       expected:
-        'They press Ctrl+Shift+Tab in the Agent terminal, the Shell terminal and a review session and check the tab or the review reached, and press the arrow keys, Home and End on a tab strip. The end-to-end suite below runs them.',
+        'They press Ctrl+Shift+Tab in the Shell terminal and a review session and check the tab or the review reached, and press the arrow keys, Home and End on a tab strip. The end-to-end suite below runs them.',
       isIssueTest: true,
       async run() {
         const terminalsTest = fs.readFileSync(path.join(process.cwd(), 'test', 'e2e', 'terminals.e2e.test.ts'), 'utf8');
-        for (const expectation of [
-          "name: 'Agent', review: null",
-          "name: 'Shell', review: null",
-          "name: 'Session', review: 'Functional review'",
-        ])
+        for (const expectation of ["name: 'Shell', review: null", "name: 'Session', review: 'Functional review'"])
           if (!terminalsTest.includes(expectation)) throw new Error(`The end-to-end test of the terminals has no ${expectation}.`);
         const tabStripsTest = fs.readFileSync(path.join(process.cwd(), 'test', 'e2e', 'tab-strips.e2e.test.ts'), 'utf8');
         for (const key of ["'ArrowRight'", "'ArrowLeft'", "'Home'", "'End'"])
@@ -227,11 +211,6 @@ export const scenario: ReviewScenario = {
 async function openFeatureProject(devaim: DevaimSession): Promise<void> {
   await findSidebarProject(devaim, FEATURE_ISSUE_TITLE).click();
   await devaim.page.getByRole('tab', { name: 'Agent', exact: true }).click();
-}
-
-async function focusAgentTerminal(devaim: DevaimSession): Promise<void> {
-  await devaim.page.locator('[id$="-panel-agent"] .xterm').getByText('Looking at the code paths that send the invitations…').waitFor();
-  await devaim.page.locator(AGENT_INPUT).focus();
 }
 
 async function recordFocusPath(devaim: DevaimSession): Promise<void> {
@@ -250,7 +229,10 @@ function readFocusPath(devaim: DevaimSession): Promise<string[]> {
 }
 
 async function expectSelectedTab(devaim: DevaimSession, label: string): Promise<void> {
-  const selectedTab = await devaim.page.getByRole('tablist', { name: 'Terminals' }).locator('[aria-selected="true"]').textContent();
+  const selectedTab = await devaim.page
+    .getByRole('tablist', { name: 'Agent and terminals' })
+    .locator('[aria-selected="true"]')
+    .textContent();
   const isPanelShown = await devaim.page.getByRole('tabpanel', { name: label, exact: true }).isVisible();
   if (selectedTab !== label || !isPanelShown) throw new Error(`The selected tab is ${selectedTab}, and the ${label} panel is hidden.`);
 }
