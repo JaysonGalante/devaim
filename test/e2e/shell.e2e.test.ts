@@ -314,10 +314,13 @@ function listHeadings({ page }: DevaimSession): Promise<string[]> {
   return page.getByRole('heading', { level: 1 }).filter({ visible: true }).allInnerTexts();
 }
 
-// The rows and the links that the sidebar marks as the ones shown, by the first line of their names.
-async function listCurrent({ page }: DevaimSession): Promise<string[]> {
-  const names = await page.getByRole('complementary').locator('[aria-current="page"]').allInnerTexts();
-  return names.map((name) => name.split('\n')[0] ?? '');
+// The projects and the views that the sidebar marks as the ones shown: an icon by its name, a project by the first line of
+// its text.
+function listCurrent({ page }: DevaimSession): Promise<string[]> {
+  return page
+    .getByRole('complementary')
+    .locator('[aria-current="page"]')
+    .evaluateAll((buttons) => buttons.map((button) => button.ariaLabel ?? (button as HTMLElement).innerText.split('\n')[0] ?? ''));
 }
 
 async function listAlerts({ page }: DevaimSession): Promise<string[]> {

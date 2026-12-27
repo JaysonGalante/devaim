@@ -4,6 +4,7 @@ import arrowRight from '#renderer/assets/icons/arrow-right.svg?component';
 import bell from '#renderer/assets/icons/bell.svg?component';
 import branch from '#renderer/assets/icons/branch.svg?component';
 import chevron from '#renderer/assets/icons/chevron.svg?component';
+import clock from '#renderer/assets/icons/clock.svg?component';
 import close from '#renderer/assets/icons/close.svg?component';
 import collapseAll from '#renderer/assets/icons/collapse-all.svg?component';
 import comment from '#renderer/assets/icons/comment.svg?component';
@@ -12,6 +13,8 @@ import expandAll from '#renderer/assets/icons/expand-all.svg?component';
 import folder from '#renderer/assets/icons/folder.svg?component';
 import folderMove from '#renderer/assets/icons/folder-move.svg?component';
 import folderPlus from '#renderer/assets/icons/folder-plus.svg?component';
+import gear from '#renderer/assets/icons/gear.svg?component';
+import help from '#renderer/assets/icons/help.svg?component';
 import more from '#renderer/assets/icons/more.svg?component';
 import plus from '#renderer/assets/icons/plus.svg?component';
 import refresh from '#renderer/assets/icons/refresh.svg?component';
@@ -39,6 +42,9 @@ export const ICONS = {
   search,
   comment,
   bell,
+  clock,
+  gear,
+  help,
   refresh,
   more,
   'collapse-all': collapseAll,

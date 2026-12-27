@@ -110,7 +110,7 @@ const THEMES_FILE = 'src/renderer/shared/ui/themes.scss';
 const TOKEN_FILES = new Set([THEMES_FILE, 'src/renderer/shared/ui/tokens.scss']);
 // The styles still written with raw sizes, and how many raw values: each area moved onto the tokens lowers its count
 // (#110).
-const RAW_SIZE_COUNTS = new Map([['src/renderer/styles.scss', 222]]);
+const RAW_SIZE_COUNTS = new Map([['src/renderer/styles.scss', 219]]);
 // The classes that a library gives what it draws in a widget.
 const LIBRARY_CLASS = /^(?:ProseMirror|cm-|crepe|milkdown|xterm)/;
 // The classes that a component builds from a value, by what builds them, as the code never writes their names.

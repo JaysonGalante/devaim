@@ -145,29 +145,9 @@
 
 .sidebar-footer {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 8px;
+  gap: var(--space-1-5);
+  padding: var(--space-2-5) var(--space-3-5);
   border-top: 1px solid var(--border);
-}
-
-.sidebar-nav-item {
-  padding: 8px;
-  border: 0;
-  border-radius: var(--radius-md);
-  background: none;
-  color: var(--text);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.sidebar-nav-item:hover {
-  background: var(--bg-hover);
-}
-
-.sidebar-nav-item.is-selected {
-  background: var(--accent-soft);
 }
 
 // The last error that no screen shows, over the screen, beside the window buttons. A long one scrolls: Dismiss and the

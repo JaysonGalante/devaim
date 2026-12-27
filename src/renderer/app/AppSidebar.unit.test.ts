@@ -9,6 +9,7 @@ import { generateIssue } from '#test-support/generators/issue.ts';
 import { generateNotification } from '#test-support/generators/notification.ts';
 import { generateProject, generateProjectTypeLabels } from '#test-support/generators/project.ts';
 import { generateProjectFolder } from '#test-support/generators/project-folder.ts';
+import { findShownIcon } from '#test-support/icons.ts';
 import { listAxeViolations } from '#test-support/render-component.ts';
 import { createScreenApp } from '#test-support/screen-app.ts';
 import AppSidebar from './AppSidebar.vue';
@@ -45,20 +46,26 @@ async function drawSidebar({ selection = null, language = 'en' }: { selection?: 
 }
 
 function listCurrent(): Array<string | undefined> {
-  return screen.queryAllByRole('button', { current: 'page' }).map((button) => button.textContent.replace(/\s+/g, ' ').trim());
+  return screen
+    .queryAllByRole('button', { current: 'page' })
+    .map((button) => button.getAttribute('aria-label') ?? button.textContent.replace(/\s+/g, ' ').trim());
 }
 
 describe('the sidebar of the window', () => {
-  it.each<{ language: Language; links: string[]; bell: RegExp }>([
-    { language: 'en', links: ['Scheduled tasks', 'Settings', 'Help'], bell: /^Notifications/ },
-    { language: 'fr', links: ['Tâches planifiées', 'Paramètres', 'Aide'], bell: /^Notifications/ },
-  ])('has the bell before its buttons, and the links to the views under the projects ($language)', async ({ language, links, bell }) => {
+  it.each<{ language: Language; views: [string, string, string]; bell: RegExp }>([
+    { language: 'en', views: ['Scheduled tasks', 'Settings', 'Help'], bell: /^Notifications/ },
+    { language: 'fr', views: ['Tâches planifiées', 'Paramètres', 'Aide'], bell: /^Notifications/ },
+  ])('has the bell before its buttons, and the icons of the views under the projects ($language)', async ({ language, views, bell }) => {
     const { host } = await drawSidebar({ language });
 
     const buttons = within(host).getAllByRole('button');
 
     expect(buttons[0]?.getAttribute('aria-label')).toMatch(bell);
-    expect(buttons.slice(-3).map((button) => button.textContent.trim())).toEqual(links);
+    expect(buttons.slice(-3).map((button) => [findShownIcon(button), button.getAttribute('aria-label'), button.title])).toEqual([
+      ['clock', views[0], views[0]],
+      ['gear', views[1], views[1]],
+      ['help', views[2], views[2]],
+    ]);
   });
 
   it.each<{ selection: Selection; current: string[] }>([

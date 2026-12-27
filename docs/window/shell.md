@@ -162,7 +162,7 @@ The Mockups tab shows the frames of one Figma link of the project, one by one (`
 
 ## The sidebar
 
-`AppSidebar` in `app/` puts the bell of the notifications and the links to the views around the projects, through the slots of `ProjectSidebarView`. The projects are in their folders (`projects/ui/sidebar/`):
+`AppSidebar` in `app/` puts the bell of the notifications and the buttons of the views around the projects, through the slots of `ProjectSidebarView`. The projects are in their folders (`projects/ui/sidebar/`):
 
 - It follows the cache, so a project or a folder shows as soon as it is saved, wherever the change comes from.
 - Each row stays in the page while its data changes. So the keyboard focus, an open menu and a drag go on.
