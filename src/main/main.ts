@@ -2,7 +2,9 @@ import path from 'node:path';
 import { BrowserWindow, app, shell } from 'electron';
 import { migrateLegacyModelIds } from './agents/application/legacy-model-ids.ts';
 import { clearStaleVariants } from './agents/application/stale-variants.ts';
-import { createAppSettings, createDependencies } from './composition-root.ts';
+import { createAppSettings, createDependencies, createDiagnostics } from './composition-root.ts';
+import { logConsole } from './diagnostics/application/log-console.ts';
+import { END_LINE, type RunningSystem, describeStart } from './diagnostics/domain/describe-start.ts';
 import { buildInvokeHandlers } from './interface/invoke-handlers.ts';
 import { registerIpc } from './interface/register-ipc.ts';
 import { migrateLegacyClaudeMemories } from './memories/application/migrate-claude-memories.ts';
@@ -24,14 +26,20 @@ const isHeadless = process.env.DEVAIM_HEADLESS === '1';
 app.setName('devaim');
 if (isHeadless) app.dock?.hide();
 if (process.env.DEVAIM_USER_DATA) app.setPath('userData', process.env.DEVAIM_USER_DATA);
+const { log, secrets } = createDiagnostics();
+// The terminal that started devaim can close. A write to it then fails, and to say so would fail again, without end.
+for (const output of [process.stdout, process.stderr]) output.on('error', () => {});
+logConsole(log, console);
+log.write('info', describeStart(describeSystem()));
+app.on('quit', () => log.write('info', END_LINE));
 if (process.env.DEVAIM_KEEP_PATH !== '1') loadLoginShellPath();
 
 Promise.all([app.whenReady(), waitForStartRelease()]).then(() => {
   if (!app.isPackaged) app.dock?.setIcon(path.join(app.getAppPath(), 'build', 'icon.png'));
-  const settings = createAppSettings();
+  const settings = createAppSettings(secrets);
   applyThemeSource(settings.fetchTheme());
   const window = createMainWindow();
-  const dependencies = createDependencies({ window, settings, opencodeBinaryPath: resolveOpencodeBinary() });
+  const dependencies = createDependencies({ window, settings, secrets, opencodeBinaryPath: resolveOpencodeBinary() });
   copyShippedSkills(dependencies.bundledSkills);
   migrateLegacyModelIds(dependencies);
   migrateLegacyClaudeMemories(dependencies);
@@ -79,6 +87,17 @@ Promise.all([app.whenReady(), waitForStartRelease()]).then(() => {
 });
 
 app.on('window-all-closed', () => app.quit());
+
+function describeSystem(): RunningSystem {
+  return {
+    version: app.getVersion(),
+    isPackaged: app.isPackaged,
+    platform: process.platform,
+    systemVersion: process.getSystemVersion(),
+    arch: process.arch,
+    electronVersion: process.versions.electron,
+  };
+}
 
 function waitForStartRelease(): Promise<void> {
   if (process.env.DEVAIM_HOLD_START !== '1') return Promise.resolve();

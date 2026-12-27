@@ -16,6 +16,7 @@
 - Make a new call to OpenCode through the helper server. Never start a server for one call ([The helper server of OpenCode](#the-helper-server-of-opencode)).
 - Give a message to the agent of a project with `sendToAgent()`. Never type it in its terminal ([The messages to the agent](#the-messages-to-the-agent)).
 - In a plugin of the agent, import only Node modules and types ([The plugins of the agent](#the-plugins-of-the-agent)).
+- Never give the log a text of the user, or what a call sends or gets ([The log](#the-log)).
 - Keep `@opencode/client` in `devDependencies`. electron-vite bundles the part that the main process uses, 86 KB. In `dependencies`, the app would also ship its packages: 46 MB, mostly `effect`.
 
 ## Example
@@ -73,9 +74,9 @@ src/
     contract/          the typed IPC contract: one interface per call, event and payload
     i18n/              the translate function and the English and French JSON locales, keyed by area
   main/                the Electron main process
-    <context>/         agents, confluence, conversations, git, issues, memories, migration,
-                       mockups, notifications, projects, reviews, scheduling, settings, skills,
-                       terminals, updates, and shared (the adapters every context uses)
+    <context>/         agents, confluence, conversations, diagnostics (the log), git, issues,
+                       memories, migration, mockups, notifications, projects, reviews, scheduling,
+                       settings, skills, terminals, updates, and shared (the adapters every context uses)
       domain/          pure rules, no I/O
       application/     use cases and the ports they need
       infrastructure/  the adapters of the ports: files, keychain, pty
@@ -228,6 +229,19 @@ OpenCode stays open after the last answer of an agent. So the end of its termina
 - **Commands in the background do not count.** A review can start the app this way, and would never end. A review that waits for such a command shows as finished, then as running again.
 
 The main process puts the files of a project together, with the terminals that run (`src/main/terminals/application/project-activities.ts`). It tells the window whether the agents of the project work, wait for the user or rest, with `projectActivityChanged`. An agent that does not run never works, whatever its file says.
+
+## The log
+
+devaim keeps its errors and its warnings in `logs/devaim.log`, in its user data folder. The code is in `src/main/diagnostics/`. Nothing leaves the computer: the user chooses what to share.
+
+- **What it holds.** Each start with the version of devaim and the system, each end, and each `console.warn()` and `console.error()` of the main process. `console.debug()` stays out of it.
+- **A call that fails answers its error.** `registerIpc()` never rejects, and the preload throws the error in the window. Electron prints each handler that rejects, with the parameters of its error.
+- **How to add to it.** Call `console.warn()` with a sentence, then the error. An error gives its stack and its causes. An object gives only its type, as it can hold a document.
+- **No secret.** Each entry goes through `src/main/diagnostics/domain/remove-secrets.ts`. It removes a secret that devaim read by its value, and the others by their shape. When you add a service with a key, add the shape of its key there. When a new key never goes through the encryption of the settings, give it to `secrets.remember()`.
+- **What can stay.** What a command says, with the names of folders, branches and repositories. A folder name holds some words of the issue title. The home folder becomes `~`.
+- **Its size.** 1 MB, and one older file, `devaim.old.log`.
+- **A crash.** Each line is written at once. A start without an end before it tells of a crash that no JavaScript sees, or of a kill.
+- **No crash dump.** devaim does not start the `crashReporter` of Electron: its files hold the memory of the process, so also the keys.
 
 ## Wordings in JSON locales, behind one i18n brick
 

@@ -102,7 +102,7 @@ import { resolveProjectRepositoryId } from '#main/settings/domain/repositories.t
 import type { InvokeHandlers } from '#shared/contract';
 
 export function buildInvokeHandlers(dependencies: Dependencies): InvokeHandlers {
-  const { settings, projects, folders, devaimFiles, devaimWatcher, git, terminals, localModels, notify } = dependencies;
+  const { settings, secrets, projects, folders, devaimFiles, devaimWatcher, git, terminals, localModels, notify } = dependencies;
   const fetchProject = (projectId: string) => projects.fetch(projectId);
 
   return {
@@ -239,10 +239,13 @@ export function buildInvokeHandlers(dependencies: Dependencies): InvokeHandlers 
     saveProviderKey: (providerId, key) => saveProviderKey(dependencies, providerId, key),
     saveProviderKeyFromClipboard: (providerId) => saveProviderKeyFromClipboard(dependencies, providerId),
     fetchProviderSignInMethods: (providerId) => fetchProviderSignInMethods(dependencies, providerId),
-    connectProviderWithApiKey: (providerId, key, answers) => connectProviderWithApiKey(dependencies, { providerId, key, answers }),
+    // OpenCode keeps this key and this code, so they never go through the encryption of the settings.
+    connectProviderWithApiKey: (providerId, key, answers) =>
+      connectProviderWithApiKey(dependencies, { providerId, key: secrets.remember(key), answers }),
     startProviderOAuthSignIn: (providerId, methodId, answers) => startProviderOAuthSignIn(dependencies, { providerId, methodId, answers }),
     pollProviderOAuthSignIn: (attemptId) => pollProviderOAuthSignIn(dependencies, attemptId),
-    completeProviderOAuthSignIn: (attemptId, code) => completeProviderOAuthSignIn(dependencies, { attemptId, code }),
+    completeProviderOAuthSignIn: (attemptId, code) =>
+      completeProviderOAuthSignIn(dependencies, { attemptId, code: secrets.remember(code) }),
     cancelProviderOAuthSignIn: (attemptId) => cancelProviderOAuthSignIn(dependencies, attemptId),
     signInToOpenRouter: () => signInToOpenRouter(dependencies),
     fetchOllamaStatus: () => fetchLocalModelStatus(dependencies),
