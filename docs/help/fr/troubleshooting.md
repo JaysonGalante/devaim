@@ -1,5 +1,12 @@
 # Dépannage
 
+**devaim se ferme tout seul, ou ne marche plus.** devaim écrit les erreurs qu'il n'a pas prévues dans un journal sur votre ordinateur, et ne l'envoie jamais. Pour le lire, cliquez sur **Ouvrir le dossier du journal** en haut de l'**Aide**, dans devaim. `devaim.log` contient les dernières erreurs, et `devaim.old.log` les précédentes.
+
+Lisez le journal avant de le partager :
+
+- devaim retire les clés, les jetons et les mots de passe qu'il reconnaît. Votre dossier personnel devient `~`.
+- Les messages de git, de GitHub et d'OpenCode restent. Ils peuvent nommer vos dossiers, vos branches et vos dépôts, avec des mots du titre de vos tickets.
+
 **L'agent utilise un modèle gratuit que je n'ai pas choisi.** Vous avez activé **Modèles gratuits d'OpenCode** dans **Paramètres → Fournisseurs de modèles**, et OpenCode se rabat sur un modèle gratuit quand le modèle choisi n'est pas disponible, ou quand aucun fournisseur n'est connecté. Désactivez-les, ou connectez un fournisseur, puis choisissez le modèle dans l'en-tête du projet et redémarrez l'agent.
 
 **Vertex AI répond « permission denied ».** Votre compte doit avoir le rôle Utilisateur Vertex AI sur le projet, et le modèle doit être activé dans Model Garden. Demandez à votre admin Google Cloud.

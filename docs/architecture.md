@@ -232,7 +232,7 @@ The main process puts the files of a project together, with the terminals that r
 
 ## The log
 
-devaim keeps its errors and its warnings in `logs/devaim.log`, in its user data folder. The code is in `src/main/diagnostics/`. Nothing leaves the computer: the user chooses what to share.
+devaim keeps its errors and its warnings in `logs/devaim.log`, in its user data folder. The code is in `src/main/diagnostics/`. Nothing leaves the computer: the user opens its folder from **Help**, and chooses what to share.
 
 - **What it holds.** Each start with the version of devaim and the system, each end, and each `console.warn()` and `console.error()` of the main process. `console.debug()` stays out of it.
 - **A call that fails answers its error.** `registerIpc()` never rejects, and the preload throws the error in the window. Electron prints each handler that rejects, with the parameters of its error.

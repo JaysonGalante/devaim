@@ -1,5 +1,12 @@
 # Troubleshooting
 
+**devaim closes by itself, or stops working.** devaim writes the errors that it did not expect in a log on your computer, and never sends it. To read it, click **Open the log folder** at the top of **Help**, in devaim. `devaim.log` has the last errors, and `devaim.old.log` those before them.
+
+Read the log before you share it:
+
+- devaim removes the keys, the tokens and the passwords that it recognizes. Your home folder becomes `~`.
+- The messages of git, GitHub and OpenCode stay. They can name your folders, branches and repositories, with words from the titles of your issues.
+
 **The agent uses a free model I did not choose.** You turned **OpenCode free models** on in **Settings → Model providers**, and OpenCode falls back to a free model when the chosen one is not available, or when no provider is connected. Turn them off, or connect a provider, then pick the model in the project header and restart the agent.
 
 **Vertex AI answers "permission denied".** Your account needs the Vertex AI User role on the project, and the model must be turned on in Model Garden. Ask your Google Cloud admin.

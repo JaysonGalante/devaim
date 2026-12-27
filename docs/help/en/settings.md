@@ -190,5 +190,6 @@ devaim reads its releases with the GitHub CLI, so the check needs `gh`, signed i
 ## Where your data lives
 
 - Settings, projects, folders and memories: `~/Library/Application Support/devaim/` on macOS, `~/.config/devaim/` on Linux (memories live in the `memories/` subfolder).
+- The log of the errors: the `logs/` subfolder of the same folder. **Help → Open the log folder** shows it.
 - Tokens: encrypted with the system keychain (the macOS keychain, or GNOME Keyring or KWallet on Linux).
 - Each project: the `.devaim/` folder of its worktree.
