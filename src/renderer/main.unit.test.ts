@@ -112,7 +112,7 @@ describe('mountRendererApp', () => {
 
       expect(target.innerHTML).toBe('<!---->');
       expect(pinia.state.value).toEqual({});
-      expect(router.currentRoute.value.name).toBe('root');
+      expect(router.currentRoute.value.name).toBe('welcome');
       expect(data.queryClient.getDefaultOptions()).toMatchObject({
         queries: { networkMode: 'always', retry: false, refetchOnWindowFocus: false, refetchOnReconnect: false },
         mutations: { networkMode: 'always' },
