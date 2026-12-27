@@ -189,6 +189,33 @@ const SCENARIOS: Record<ApiCall, Scenario> = {
     },
     saw: { waiting: ['Wait for me.'], missing: 'SessionNotFoundError' },
   },
+  'session.inbox.cancel': {
+    run: async (api) => {
+      const { id } = await api.session.create();
+      await runPrompts(api, id, ['Say hello.', 'Wait for me.'], 'session.step.started');
+      const [waiting] = await api.session.inbox.list({ sessionID: id });
+      await api.session.inbox.cancel({ sessionID: id, inboxID: waiting?.id ?? '' });
+      return {
+        waiting: (await api.session.inbox.list({ sessionID: id })).length,
+        again: await readFailure(api.session.inbox.cancel({ sessionID: id, inboxID: waiting?.id ?? '' })),
+        missing: await readFailure(api.session.inbox.cancel({ sessionID: MISSING_SESSION, inboxID: 'msg_1' })),
+      };
+    },
+    saw: { waiting: 0, again: null, missing: 'SessionNotFoundError' },
+  },
+  'session.interrupt': {
+    run: async (api) => {
+      const { id } = await api.session.create();
+      const types = await runPrompts(api, id, ['Take your time.', 'Wait for me.'], 'session.text.delta');
+      const stopped = await api.session.interrupt({ sessionID: id });
+      const again = await api.session.interrupt({ sessionID: id });
+      const waiting = (await api.session.inbox.list({ sessionID: id })).length;
+      await api.session.interrupt({ sessionID: id, resume: true });
+      const missing = await readFailure(api.session.interrupt({ sessionID: MISSING_SESSION }));
+      return { hasStarted: types.includes('session.step.started'), stopped, again, waiting, missing };
+    },
+    saw: { hasStarted: true, stopped: { interrupted: true }, again: { interrupted: false }, waiting: 1, missing: 'SessionNotFoundError' },
+  },
   'session.form.reply': {
     run: async (api) => {
       const { sessionID, id: formID } = await askUser(api, 'Ask a question.', 'form.created');

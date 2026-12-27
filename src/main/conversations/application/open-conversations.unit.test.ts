@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { setImmediate } from 'node:timers/promises';
-import { generateConversation } from '#test-support/generators/conversation.ts';
 import { itParam } from '#test-support/it-param.ts';
+import { createIdleAgent } from '#test-support/running-agent.ts';
 import { type OpenConversation, type OpenConversations, createOpenConversations } from './open-conversations.ts';
 
 const PROJECT_ID = 'project-1';
@@ -87,8 +87,6 @@ describe('createOpenConversations', () => {
 function buildOpenConversation(end: Promise<void>): OpenConversation {
   // A failure is handled once devaim closes the agent.
   end.catch(() => {});
-  const conversation = generateConversation();
-  const doNothing = async () => {};
-  const agent = { conversation, send: doNothing, answerPermission: doNothing, answerQuestions: doNothing, close: () => end };
-  return { agent, read: () => conversation };
+  const agent = createIdleAgent({ close: () => end });
+  return { agent, read: () => agent.conversation };
 }

@@ -6,11 +6,15 @@ import { setTimeout } from 'node:timers/promises';
 const STEP_MS = 20;
 const ANSWER = ['Do', 'ne.'];
 const TOKENS = { input: 1000, output: 50, reasoning: 0, cache: { read: 0, write: 0 } };
+const STOPPED_ERROR = { type: 'aborted', message: 'Step interrupted' };
 const STREAM_HEADERS = { 'content-type': 'text/event-stream', 'cache-control': 'no-cache, no-transform' };
 
 // The words of a message that have the agent ask the user before it answers.
 const PERMISSION_WORDS = 'Ask for a permission';
 const QUESTION_WORDS = 'Ask a question';
+// The words of a message that have the agent write a long answer, so that a test can stop it.
+const LONG_WORDS = 'Take your time';
+const LONG_ANSWER = Array.from({ length: 500 }, (_, index) => `word ${index} `);
 const QUESTION_FIELDS = [
   {
     key: 'q0',
@@ -29,7 +33,8 @@ const QUESTION_FIELDS = [
 export function createFakeAgent({ readSession, messagesPath, model }) {
   const followers = new Set();
   const inboxes = new Map();
-  const runningSessions = new Set();
+  // The sessions that work, with whether the user stopped them.
+  const runs = new Map();
   // What waits for the user, by id: its session, and what goes on with whether the agent does.
   const requests = new Map();
   let idCount = 0;
@@ -50,7 +55,8 @@ export function createFakeAgent({ readSession, messagesPath, model }) {
 
   // The agent reads all that waits before each step, and works until nothing waits.
   const run = async (sessionID) => {
-    runningSessions.add(sessionID);
+    const current = { isStopped: false };
+    runs.set(sessionID, current);
     send('session.execution.started', { sessionID });
     let outcome = 'succeeded';
     while (outcome === 'succeeded' && openInbox(sessionID).length > 0) {
@@ -59,10 +65,12 @@ export function createFakeAgent({ readSession, messagesPath, model }) {
         saveMessage(sessionID, { id, time, ...payload, type: 'user' });
         send('session.inbox.delivered', { sessionID, inboxID: id });
       }
-      if (await askUser(sessionID, texts.join(' '))) await answer(sessionID);
-      else outcome = 'interrupted';
+      const text = texts.join(' ');
+      const goesOn = (await askUser(sessionID, text)) && !current.isStopped;
+      if (goesOn) await answer(sessionID, current, text.includes(LONG_WORDS) ? LONG_ANSWER : ANSWER);
+      if (!goesOn || current.isStopped) outcome = 'interrupted';
     }
-    runningSessions.delete(sessionID);
+    runs.delete(sessionID);
     const reason = outcome === 'interrupted' && { reason: 'user' };
     const created = send(`session.execution.${outcome}`, { sessionID, ...reason });
     saveMessage(sessionID, { id: createId('msg'), time: { created }, type: 'idle', outcome });
@@ -96,27 +104,32 @@ export function createFakeAgent({ readSession, messagesPath, model }) {
     return true;
   };
 
-  const answer = async (sessionID) => {
+  const answer = async (sessionID, current, words) => {
     const step = { sessionID, assistantMessageID: createId('msg') };
     const used = { agent: 'build', model: readSession(sessionID)?.model ?? model };
     const created = send('session.step.started', { ...step, ...used, started: Date.now() });
     send('session.text.started', { ...step, ordinal: 0 });
-    for (const delta of ANSWER) {
+    let text = '';
+    for (const delta of words) {
       await setTimeout(STEP_MS);
+      if (current.isStopped) break;
+      text += delta;
       send('session.text.delta', { ...step, ordinal: 0, delta }, { isDurable: false });
     }
-    const text = ANSWER.join('');
     send('session.text.ended', { ...step, ordinal: 0, text });
-    const completed = send('session.step.ended', { ...step, finish: 'stop', cost: 0, tokens: TOKENS });
+    const completed = current.isStopped
+      ? send('session.step.failed', { ...step, error: STOPPED_ERROR })
+      : send('session.step.ended', { ...step, finish: 'stop', cost: 0, tokens: TOKENS });
     saveMessage(sessionID, {
       id: step.assistantMessageID,
       time: { created, completed },
       type: 'assistant',
       ...used,
       content: [{ type: 'text', text }],
-      finish: 'stop',
+      finish: current.isStopped ? 'error' : 'stop',
       cost: 0,
       tokens: TOKENS,
+      ...(current.isStopped && { error: STOPPED_ERROR }),
     });
   };
 
@@ -146,7 +159,7 @@ export function createFakeAgent({ readSession, messagesPath, model }) {
       const message = { id, sessionID, time: { created }, ...item };
       openInbox(sessionID).push(message);
       // OpenCode answers the call before the agent starts
-      if (!runningSessions.has(sessionID)) setImmediate(() => void run(sessionID));
+      if (!runs.has(sessionID)) setImmediate(() => void run(sessionID));
       return { data: message };
     },
 
@@ -155,6 +168,30 @@ export function createFakeAgent({ readSession, messagesPath, model }) {
       closeRequest(sessionID, requestID, decision !== 'reject' || Boolean(message), 'permission.replied', { requestID, reply: decision }),
     replyToForm: (sessionID, id, { answer }) => closeRequest(sessionID, id, true, 'form.replied', { id, answer }),
     cancelForm: (sessionID, id) => closeRequest(sessionID, id, false, 'form.cancelled', { id }),
+
+    // As in OpenCode 2.5.1, a stop drops the permission that waits without an event, and cancels a question with one.
+    async interrupt(sessionID, { resume }) {
+      const current = runs.get(sessionID);
+      if (current) {
+        current.isStopped = true;
+        for (const [id, request] of [...requests].filter(([, one]) => one.sessionID === sessionID)) {
+          if (id.startsWith('frm')) closeRequest(sessionID, id, false, 'form.cancelled', { id });
+          requests.delete(id);
+          request.resolve(false);
+        }
+        while (runs.has(sessionID)) await setTimeout(1);
+      }
+      if (resume && openInbox(sessionID).length > 0) setImmediate(() => void run(sessionID));
+      return { interrupted: Boolean(current) };
+    },
+
+    cancelMessage(sessionID, inboxID) {
+      const inbox = openInbox(sessionID);
+      const index = inbox.findIndex(({ id }) => id === inboxID);
+      if (index < 0) return;
+      inbox.splice(index, 1);
+      send('session.inbox.cancelled', { sessionID, inboxID });
+    },
 
     listInbox: (sessionID) => ({ data: openInbox(sessionID) }),
 

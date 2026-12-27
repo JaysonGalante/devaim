@@ -45,8 +45,8 @@ export interface OpencodeServerApi extends ModelListApi {
   config: Pick<ConfigApi, 'get'>;
   location: Pick<OpencodeClient['location'], 'get'>;
   debug: { location: Pick<OpencodeClient['debug']['location'], 'evict'> };
-  session: Pick<SessionApi, 'list' | 'create' | 'get' | 'switchModel' | 'move' | 'remove' | 'prompt'> & {
-    inbox: Pick<SessionApi['inbox'], 'list'>;
+  session: Pick<SessionApi, 'list' | 'create' | 'get' | 'switchModel' | 'move' | 'remove' | 'prompt' | 'interrupt'> & {
+    inbox: Pick<SessionApi['inbox'], 'list' | 'cancel'>;
     form: Pick<SessionApi['form'], 'reply' | 'cancel'>;
   };
   permission: Pick<OpencodeClient['permission'], 'reply'>;
