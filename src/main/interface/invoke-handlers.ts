@@ -40,6 +40,15 @@ import type { Dependencies } from '#main/composition-root.ts';
 import { discardConfluenceChanges, pushConfluencePage, readConfluenceTree } from '#main/confluence/application/confluence-pages.ts';
 import { createPageImage } from '#main/confluence/application/create-page-image.ts';
 import { syncConfluence } from '#main/confluence/application/sync-confluence.ts';
+import {
+  answerPermission,
+  answerQuestions,
+  sendMessage,
+  stopAgent,
+  takeBackMessage,
+} from '#main/conversations/application/act-on-conversation.ts';
+import { applyAgentSettings } from '#main/conversations/application/apply-settings.ts';
+import { openConversation } from '#main/conversations/application/open-conversation.ts';
 import { fetchGitTree } from '#main/git/application/fetch-git-tree.ts';
 import { countUncommittedFiles, fetchProjectBranches } from '#main/git/application/fetch-branches.ts';
 import { fetchPullRequests } from '#main/git/application/fetch-pull-requests.ts';
@@ -165,7 +174,12 @@ export function buildInvokeHandlers(dependencies: Dependencies): InvokeHandlers 
         projectId,
         draft,
       ),
-    updateProject: (projectId, changes) => updateProject(dependencies, projectId, changes),
+    async updateProject(projectId, changes) {
+      const before = fetchProject(projectId);
+      const project = updateProject(dependencies, projectId, changes);
+      await applyAgentSettings(dependencies, before, project);
+      return project;
+    },
     refreshIssue: (projectId) => refreshIssueContext(dependencies, projectId),
     deleteProject: (projectId) => deleteProject(dependencies, projectId),
     fetchProjectActivities: () => fetchProjectActivities(dependencies),
@@ -221,6 +235,13 @@ export function buildInvokeHandlers(dependencies: Dependencies): InvokeHandlers 
     startTerminal: (request) => startTerminal(dependencies, request),
     stopTerminal: (sessionId) => terminals.stop(sessionId),
     sendToAgent: (projectId, message) => sendToAgent(dependencies, projectId, message),
+
+    openConversation: (projectId) => openConversation(dependencies, projectId),
+    sendMessage: (projectId, message) => sendMessage(dependencies, projectId, message),
+    takeBackMessage: (projectId, messageId) => takeBackMessage(dependencies, projectId, messageId),
+    stopAgent: (projectId) => stopAgent(dependencies, projectId),
+    answerPermission: (projectId, requestId, answer) => answerPermission(dependencies, projectId, { requestId, answer }),
+    answerQuestions: (projectId, requestId, answers) => answerQuestions(dependencies, projectId, { requestId, answers }),
 
     listTasks: () => listTasks(dependencies),
     createTask: (fields) => createTask(dependencies, fields),

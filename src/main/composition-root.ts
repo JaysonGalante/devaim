@@ -7,6 +7,7 @@ import { createAgentInbox } from './agents/infrastructure/agent-inbox.ts';
 import { createAgentInstructionsFile } from './agents/infrastructure/agent-instructions-file.ts';
 import { createModelCatalogStore } from './agents/infrastructure/model-catalog-store.ts';
 import { createOpenConversations } from './conversations/application/open-conversations.ts';
+import { createConversationListener } from './conversations/application/tell-conversations.ts';
 import { createConfluenceMirror } from './confluence/infrastructure/confluence-mirror.ts';
 import { createLog } from './diagnostics/application/log.ts';
 import { type SecretRemover, createSecretRemover, listSecretVariables } from './diagnostics/domain/remove-secrets.ts';
@@ -30,6 +31,8 @@ import { createGithubPullRequests } from './integrations/github-pull-requests.ts
 import { OLLAMA_URL, createOllamaClient } from './integrations/ollama-client.ts';
 import { logOpencodeCalls } from './integrations/opencode-call-log.ts';
 import { createOpencodeCli } from './integrations/opencode-cli.ts';
+import { createOpencodeDatabaseGate } from './integrations/opencode-database-gate.ts';
+import { createOpencodeHarness } from './integrations/opencode-harness.ts';
 import { TRELLO_API_URL, createTrelloClient } from './integrations/trello-client.ts';
 import { createMemoryFileStore } from './memories/infrastructure/memory-file-store.ts';
 import { createClaudeCodeSource } from './migration/infrastructure/claude-code-source.ts';
@@ -46,7 +49,7 @@ import { createConfirmationDialog } from './shared/infrastructure/confirmation-d
 import { openExternalUrl } from './shared/infrastructure/external-url.ts';
 import { createJsonCollection } from './shared/infrastructure/json-collection.ts';
 import { createSystemGateway } from './shared/infrastructure/system.ts';
-import { tellActivityOfFileChange, tellProjectActivity } from './terminals/application/project-activities.ts';
+import { tellActivityOfFileChange } from './terminals/application/project-activities.ts';
 import { createPtySessions } from './terminals/infrastructure/pty-sessions.ts';
 import { writeOpencodePlugin } from './agents/infrastructure/opencode-plugin.ts';
 import agentEventPlugin from './agents/infrastructure/plugins/agent-event-plugin.ts?raw';
@@ -124,8 +127,14 @@ export function createDependencies({
     insertPosition: 'first',
   });
   const git = createGitCli();
-  const openConversations = createOpenConversations({ onEnd: (projectId) => tellProjectActivity(activityDependencies, projectId) });
+  const openConversations = createOpenConversations({ onEnd: (projectId) => conversationListener.onEnd(projectId) });
   const activityDependencies = { projects, terminals, devaimFiles, openConversations, notify };
+  const conversationListener = createConversationListener({
+    ...notificationDependencies,
+    ...activityDependencies,
+    worktrees: git,
+    system,
+  });
   const github = createGithubCli();
   const trello = createTrelloClient(
     () => ({ apiKey: secrets.remember(settings.fetch().trelloApiKey), token: settings.fetchSecret('trelloToken') }),
@@ -139,8 +148,10 @@ export function createDependencies({
   });
   const providerEnvironment = () => fetchProviderEnvironment({ settings, claude });
   const localModels = createOllamaClient({ baseUrl: process.env.DEVAIM_OLLAMA_URL || OLLAMA_URL });
+  const databaseGate = createOpencodeDatabaseGate();
   const opencode = logOpencodeCalls(
     createOpencodeCli({
+      databaseGate,
       binaryPath: opencodeBinaryPath,
       homedir: system.homedir,
       environment: providerEnvironment,
@@ -167,7 +178,9 @@ export function createDependencies({
     figma,
     claude,
     opencode,
+    harness: createOpencodeHarness({ binaryPath: opencodeBinaryPath, environment: providerEnvironment, databaseGate }),
     openConversations,
+    conversationListener,
     devaimFiles,
     reportImages: createReportImageFiles(devaimFiles),
     devaimWatcher: createDevaimFileWatcher(

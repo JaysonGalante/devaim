@@ -5,7 +5,7 @@ import { parseProviderAccounts } from '#main/agents/domain/model-providers.ts';
 import { parseMcpServerEntries, parseMcpServers } from '#main/agents/domain/opencode-mcp-servers.ts';
 import { parseProviderSignInMethods } from '#main/agents/domain/provider-sign-in.ts';
 import type { ProviderOAuthStatus } from '#shared/contract';
-import { createOpencodeDatabaseGate } from './opencode-database-gate.ts';
+import { type OpencodeDatabaseGate, createOpencodeDatabaseGate } from './opencode-database-gate.ts';
 import { createOpencodeHelperServer } from './opencode-helper-server.ts';
 import { connectExternalLogin, fetchSettledModelList, startOpencodeServerSession, waitForPlugins } from './opencode-server.ts';
 import { createSharedReads } from './shared-reads.ts';
@@ -15,13 +15,15 @@ export function createOpencodeCli({
   homedir,
   environment,
   fetchInitialConfigContent,
+  databaseGate = createOpencodeDatabaseGate(),
 }: {
   binaryPath: string;
   homedir: string;
   environment: () => Record<string, string>;
   fetchInitialConfigContent: () => Promise<string>;
+  // Shared with the servers of the agents, which use the same database.
+  databaseGate?: OpencodeDatabaseGate;
 }): OpencodeGateway {
-  const databaseGate = createOpencodeDatabaseGate();
   const helper = createOpencodeHelperServer({
     environment,
     fetchInitialConfigContent,
