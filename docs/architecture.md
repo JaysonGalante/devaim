@@ -182,24 +182,25 @@ Some buttons send a message to the agent of a project, such as **Implement this 
 
 devaim adds plugins to the OpenCode of each agent and of each review. They are in `src/main/agents/infrastructure/plugins/`:
 
-| Plugin                    | Runs in                | What it does                                                           |
-| ------------------------- | ---------------------- | ---------------------------------------------------------------------- |
-| `agent-event-plugin.ts`   | The agent of a project | It writes in `.devaim/` when the agent ends its turn, fails or moves   |
-| `agent-message-plugin.ts` | The agent of a project | It takes the messages of devaim ([above](#the-messages-to-the-agent))  |
-| `activity-plugin.ts`      | Each review            | It tells whether the review works ([below](#the-activity-of-a-review)) |
+| Plugin                    | Runs in                             | What it does                                                          |
+| ------------------------- | ----------------------------------- | --------------------------------------------------------------------- |
+| `agent-event-plugin.ts`   | The agent of a project              | It writes in `.devaim/` when the agent ends its turn, fails or moves  |
+| `agent-message-plugin.ts` | The agent of a project              | It takes the messages of devaim ([above](#the-messages-to-the-agent)) |
+| `activity-plugin.ts`      | The agent of a project, each review | It tells whether the agent works ([below](#the-activity-of-an-agent)) |
 
 - **Shipped as they are.** OpenCode reads TypeScript. `src/main/composition-root.ts` takes the source of each file with `?raw`, and `writeOpencodePlugin()` writes it in the user data of devaim. No step compiles it.
 - **Alone.** OpenCode runs a copy of the file, out of devaim. So a plugin imports only Node modules. It can import any type, as OpenCode drops the types. `plugins.unit.test.ts` checks it.
 - **Typed by OpenCode.** The events and the calls take their types from `@opencode/client`. When a new version of OpenCode renames an event, the typecheck fails.
 - **Tested in OpenCode.** `plugins-in-opencode.integration.test.ts` runs them in the bundled OpenCode.
 
-### The activity of a review
+### The activity of an agent
 
-OpenCode stays open after the last answer of a review. So the end of its terminal does not tell that the review is done. The plugin tells it, in `.devaim/reviews/<id>.activity.json`, which devaim watches (`src/shared/agent-activity.ts`).
+OpenCode stays open after the last answer of an agent. So the end of its terminal does not tell that the agent is done. The plugin tells it, in a file that devaim watches (`src/shared/agent-activity.ts`). The file is `.devaim/agent-activity.json` for the agent of a project, and `.devaim/reviews/<id>.activity.json` for a review.
 
-- **Any session counts.** Sub-agents run in the background: OpenCode ends the turn of the review while they work. So a review works as long as one session of its OpenCode does.
-- **A new file for each start.** devaim writes that the review works before OpenCode starts. The end of the last run never shows.
-- **One owner.** An OpenCode that the review runs in its shell gets the same variables. The first process that finds the file owns it, and the others leave it alone.
+- **Any session counts.** Sub-agents run in the background: OpenCode ends the turn of the agent while they work. So an agent works as long as one session of its OpenCode does.
+- **An agent that waits still works.** The file also says when a permission or a question waits for the user. Those of the sub-agents count too.
+- **A new file for each start.** devaim writes it before OpenCode starts, so the end of the last run never shows. A review works from its start on, and so does a new agent, which reads its brief. An agent that goes on with its session waits for a message.
+- **One owner.** An OpenCode that the agent runs in its shell gets the same variables. The first process that finds the file owns it, and the others leave it alone.
 - **No event of the project.** A review never writes `agent-event.json`. It would tell the user that the agent of the project has finished.
 - **Commands in the background do not count.** A review can start the app this way, and would never end. A review that waits for such a command shows as finished, then as running again.
 

@@ -4,7 +4,7 @@ import { findProjectRepository } from '#main/settings/domain/repositories.ts';
 import { type SkillFinderDependencies, findProjectSkills } from '#main/skills/application/find-core-skills.ts';
 import type { ModelInfo, Project, ReviewSummary } from '#shared/contract';
 import { UserFacingError } from '#shared/errors.ts';
-import { type AgentActivity, buildReviewActivityFile } from '#shared/agent-activity.ts';
+import { AGENT_ACTIVITY_FILE, type AgentActivity, buildReviewActivityFile } from '#shared/agent-activity.ts';
 import { ACTIVITY_FILE_VARIABLE } from '../domain/agent-event.ts';
 import { findModelInfo, isVariantOffered } from '../domain/model-catalog.ts';
 import { buildOpencodeArgs } from '../domain/opencode-command.ts';
@@ -28,19 +28,29 @@ export interface PreparedOpencodeLaunch {
   createdAgentSessionId: string | null;
 }
 
-export interface ReviewLaunchDependencies extends AgentConfigDependencies, SkillFinderDependencies {
-  // The plugin that tells devaim whether a review works.
-  reviewPluginUrl: string;
+interface ActivityFileDependencies {
   devaimFiles: Pick<DevaimFileStore, 'buildPath' | 'write'>;
 }
 
+export interface AgentLaunchDependencies extends AgentConfigDependencies, ActivityFileDependencies {
+  agentInbox: Pick<AgentInbox, 'open'>;
+}
+
+export interface ReviewLaunchDependencies extends AgentConfigDependencies, SkillFinderDependencies, ActivityFileDependencies {
+  // The plugin that tells devaim whether a review works.
+  reviewPluginUrl: string;
+}
+
 export async function prepareAgentLaunch(
-  dependencies: AgentConfigDependencies & { agentInbox: Pick<AgentInbox, 'open'> },
+  dependencies: AgentLaunchDependencies,
   project: Project,
   models: ModelInfo[] | null,
 ): Promise<PreparedOpencodeLaunch> {
+  // A new agent reads its brief at once. One that goes on with its session waits for the user. The file comes before the session:
+  // when devaim cannot write it, no session stays behind.
+  const activityEnv = openActivity(dependencies, project, AGENT_ACTIVITY_FILE, { isWorking: project.agentSessionId === null });
   const prepared = await prepareSessionLaunch(dependencies, project, models);
-  const env = { ...prepared.launch.env, ...dependencies.agentInbox.open(project.id) };
+  const env = { ...prepared.launch.env, ...dependencies.agentInbox.open(project.id), ...activityEnv };
   return { ...prepared, launch: { ...prepared.launch, env } };
 }
 
@@ -81,21 +91,21 @@ export async function prepareReviewLaunch(
 ): Promise<PreparedOpencodeLaunch> {
   const prompt = resolveReviewPrompt(dependencies, project, reviewId);
   const configContent = await buildProjectConfigContent(dependencies, project, { pluginUrls: [dependencies.reviewPluginUrl] });
-  const activityEnv = openReviewActivity(dependencies, project, reviewId);
+  const activityEnv = openActivity(dependencies, project, buildReviewActivityFile(reviewId), { isWorking: true });
   const createdSessionId = await dependencies.opencode.createSession(project.worktreePath, buildSessionModel(project, models ?? []));
   const launch = buildOpencodeLaunchWithConfig(dependencies, project, configContent, ['--session', createdSessionId, '--prompt', prompt]);
   return { launch: { ...launch, env: { ...launch.env, ...activityEnv } }, createdSessionId, createdAgentSessionId: null };
 }
 
-// Says that the review works from its start on, whatever its last run left, and gives the variable that its plugin needs to
+// Says whether the agent works from its start on, whatever its last run left, and gives the variable that its plugin needs to
 // find the file.
-function openReviewActivity(
-  { devaimFiles }: Pick<ReviewLaunchDependencies, 'devaimFiles'>,
+function openActivity(
+  { devaimFiles }: ActivityFileDependencies,
   project: Project,
-  reviewId: string,
+  file: string,
+  { isWorking }: Pick<AgentActivity, 'isWorking'>,
 ): Record<string, string> {
-  const file = buildReviewActivityFile(reviewId);
-  const activity: AgentActivity = { isWorking: true, isWaitingForUser: false, since: new Date().toISOString() };
+  const activity: AgentActivity = { isWorking, isWaitingForUser: false, since: new Date().toISOString() };
   devaimFiles.write(project, file, JSON.stringify(activity));
   return { [ACTIVITY_FILE_VARIABLE]: devaimFiles.buildPath(project, file) };
 }

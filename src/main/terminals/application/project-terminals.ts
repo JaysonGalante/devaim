@@ -1,6 +1,7 @@
 import os from 'node:os';
 import type { AgentConfigDependencies } from '#main/agents/application/agent-config.ts';
 import {
+  type AgentLaunchDependencies,
   type PreparedOpencodeLaunch,
   type ReviewLaunchDependencies,
   type TerminalLaunch,
@@ -24,10 +25,9 @@ const inFlightStarts = new WeakMap<TerminalSessions, Map<string, Promise<Termina
 
 export type Notify = <Event extends keyof DevaimEvents>(event: Event, payload: DevaimEvents[Event]) => void;
 
-interface TerminalDependencies extends ReviewLaunchDependencies, NotificationDependencies {
+interface TerminalDependencies extends AgentLaunchDependencies, ReviewLaunchDependencies, NotificationDependencies {
   projects: ProjectRepository;
   terminals: TerminalSessions;
-  agentInbox: Pick<AgentInbox, 'open'>;
   notify: Notify;
   claude: AgentConfigDependencies['claude'] & Pick<ClaudeCodeGateway, 'findExecutable' | 'installerUrl'>;
 }

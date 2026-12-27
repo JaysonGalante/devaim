@@ -86,6 +86,7 @@ export function createDependencies({
     if (!window.isDestroyed()) window.webContents.send(event, payload);
   };
   const devaimFiles = createDevaimFileStore();
+  const activityPluginUrl = writeOpencodePlugin(userDataPath('opencode-plugins', 'devaim-activity'), activityPlugin);
   const notifications = createJsonCollection<AppNotification>({
     filePath: () => userDataPath('notifications.json'),
     itemLabel: 'notification',
@@ -179,8 +180,9 @@ export function createDependencies({
     agentPluginUrls: [
       writeOpencodePlugin(userDataPath('opencode-plugins', 'devaim-agent-events'), agentEventPlugin),
       writeOpencodePlugin(userDataPath('opencode-plugins', 'devaim-agent-messages'), agentMessagePlugin),
+      activityPluginUrl,
     ],
-    reviewPluginUrl: writeOpencodePlugin(userDataPath('opencode-plugins', 'devaim-activity'), activityPlugin),
+    reviewPluginUrl: activityPluginUrl,
     agentInbox: createAgentInbox({ directory: () => userDataPath('agent-inbox') }),
     projects,
     folders: createJsonCollection<ProjectFolder>({

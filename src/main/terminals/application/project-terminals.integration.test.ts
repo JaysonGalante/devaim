@@ -41,13 +41,13 @@ const CLAUDE_INSTALLER_URL = 'http://127.0.0.1:4000/claude/install.sh';
 
 const ISO_DATE = /\d{4}-\d\d-\d\dT[\d:.]+Z/;
 
-// What the agent of the project project-main gets.
-const AGENT_LAUNCH = {
+// What the agent of the project project-main gets. It works from its first start on, as it reads its brief.
+const buildAgentLaunch = ({ isWorking }: { isWorking: boolean }) => ({
   inbox: '/inboxes/project-main',
-  activityFile: undefined,
+  activityFile: '/worktrees/main/.devaim/agent-activity.json',
   plugins: ['file:///plugins/devaim-agent-events'],
-  written: [],
-};
+  written: [{ file: 'agent-activity.json', content: `{"isWorking":${isWorking},"isWaitingForUser":false,"since":"now"}` }],
+});
 
 describe('startTerminal', () => {
   itParam(
@@ -367,16 +367,35 @@ describe('startTerminal', () => {
     );
   });
 
+  it('leaves no session behind when devaim cannot write in the folder of the project', async () => {
+    const { dependencies, createdSessions, launches } = setUpTerminals();
+    const project = generateProject({ agentSessionId: null });
+    dependencies.projects.insert(project);
+    dependencies.devaimFiles.write = () => {
+      throw new Error('EACCES: permission denied');
+    };
+
+    const act = () => startTerminal(dependencies, { projectId: project.id, kind: 'agent', cols: 80, rows: 24 });
+
+    await assert.rejects(act, new Error('EACCES: permission denied'));
+    assert.deepEqual({ createdSessions, launches }, { createdSessions: [], launches: [] });
+  });
+
   itParam(
     'gives ${value.label}',
     [
       {
-        label: 'the agent the inbox of its project and the plugins of the agent',
+        label: 'the agent the inbox of its project and the plugins of the agent, with a file that says that it waits for a message',
         kind: 'agent',
         agentSessionId: 'ses_main',
-        expected: AGENT_LAUNCH,
+        expected: buildAgentLaunch({ isWorking: false }),
       },
-      { label: 'the agent the same on its first start', kind: 'agent', agentSessionId: null, expected: AGENT_LAUNCH },
+      {
+        label: 'the agent the same on its first start, with a file that says that it works',
+        kind: 'agent',
+        agentSessionId: null,
+        expected: buildAgentLaunch({ isWorking: true }),
+      },
       {
         label: 'a review the plugin of the reviews only, with a file that says that it works',
         kind: 'review:fresh-review',
