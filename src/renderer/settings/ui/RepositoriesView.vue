@@ -7,11 +7,11 @@ import type { RepositoryFormState } from '../domain/repositories.ts';
 import type { RepositoriesSectionHandle } from './handles.ts';
 import RepositoriesSection from './RepositoriesSection.vue';
 
-// Settings → Repositories, live from the settings. The focus goes where the old section put it once each change ends:
-// to Add repository after an add or a removal, and to the Edit of the repository after its edit, a default set or a
-// refused change. A form that closes gives it back to the button that showed it, or to Add repository when that
-// repository is gone. A save that ends after the user went to another form moves no focus. The section stays mounted
-// while another one shows, so a form, what it holds and the last outcome stay, as the user approved.
+// Settings → Repositories, live from the settings. The focus moves once each change ends: to Add repository after an
+// add or a removal, and to the Edit of the repository after its edit, a default set or a refused change. A form that
+// closes gives it back to the button that showed it, or to Add repository when that repository is gone. A save that
+// ends after the user went to another form moves no focus. The section stays mounted while another one shows, so a
+// form, what it holds and the last outcome stay, as the user approved.
 const {
   repositories,
   defaultRepositoryId,

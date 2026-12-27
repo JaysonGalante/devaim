@@ -5,7 +5,7 @@ import { type Text, text } from '#shared/i18n/text.ts';
 
 // The switch that turns a model provider on or off, such as Ollama in Settings → Local models, named "Use <provider>".
 // It cannot be pressed while its change is saved, which takes the focus from it: it takes the focus back once the save
-// ends, saved or not, as the old switch did.
+// ends, saved or not.
 const { provider, isSaving } = defineProps<{ provider: Text | string; isSaving: boolean }>();
 const isOn = defineModel<boolean>({ required: true });
 

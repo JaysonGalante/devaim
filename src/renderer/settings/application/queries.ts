@@ -72,7 +72,7 @@ function changesAccounts(previous: Settings | undefined, updated: Settings, { se
 }
 
 // The changes of the repositories write the settings they return. One that fails reads the settings again before it
-// rethrows, the rule of the Vue screens after a failed change: Settings → Repositories then shows what the settings
+// rethrows, the rule of every screen after a failed change: Settings → Repositories then shows what the settings
 // file holds, such as a repository removed outside devaim.
 export function addRepository({ queryClient, settings }: SettingsData, draft: RepositoryDraft): Promise<Settings> {
   return changeRepositories(queryClient, () => settings.addRepository(draft));

@@ -35,8 +35,8 @@ export function useImport(): Import {
   const { data, isFetching, error: scanError, dataUpdatedAt, refetch } = useQuery(scanQuery);
   const results = shallowRef<readonly ImportResult[] | null>(null);
   const importError = shallowRef<Error | null>(null);
-  // A scan forgets the last import as it starts, as the old section did: the cache tells each read as it starts,
-  // whoever asked for it, such as the settings view showing the section.
+  // A scan forgets the last import as it starts: the cache tells each read as it starts, whoever asked for it, such as
+  // the settings view showing the section.
   const queryHash = hashKey(scanQuery.queryKey);
   onScopeDispose(
     queryClient.getQueryCache().subscribe((event) => {

@@ -119,9 +119,8 @@ export function createGateways(devaim?: DevaimApi): Gateways {
   };
 }
 
-// The window reads the main process at the same moments as it always has: nothing is read again on focus or on
-// reconnect, and a failed read is not tried again. The main process answers without the network, so no read or change
-// waits for the computer to be online.
+// Nothing is read again on focus or on reconnect, and a failed read is not tried again. The main process answers without
+// the network, so no read or change waits for the computer to be online.
 export function createQueryClient(): QueryClient {
   return new QueryClient({
     defaultOptions: {

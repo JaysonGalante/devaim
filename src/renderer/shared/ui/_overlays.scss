@@ -1,5 +1,5 @@
-// Dialogs, menus and popovers, drawn by BaseDialog, BaseMenu and BasePopover, and by the screens not moved to Vue yet.
-// Loaded last among the patterns, before styles.scss.
+// Dialogs, menus and popovers, drawn by BaseDialog, BaseMenu and BasePopover. Loaded last among the patterns, before
+// styles.scss.
 // A dialog opens in the top layer of the browser, over a backdrop. Its footer of buttons stays in view at the bottom
 // while its content scrolls. It keeps its clicks over a header that drags the window.
 .dialog {

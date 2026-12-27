@@ -24,9 +24,9 @@ import RepositoryForm from './RepositoryForm.vue';
 
 // Settings → Repositories: the repositories available to new projects, each in a card named by its name, the default
 // one marked, with the form that adds one on top, or the form that edits one in place of its card. One line tells how
-// the last change ended: what it did, or why it failed, which scrolls into view, as in the old section. Each outcome
-// writes the status again, and draws the error afresh, so that a screen reader says even the same words again. The
-// buttons of the repositories wait while a default is set or a repository removed.
+// the last change ended: what it did, or why it failed, which scrolls into view. Each outcome writes the status again,
+// and draws the error afresh, so that a screen reader says even the same words again. The buttons of the repositories
+// wait while a default is set or a repository removed.
 const { repositories, defaultRepositoryId, form, outcome, outcomeCount } = defineProps<{
   repositories: readonly Repository[];
   defaultRepositoryId: string;
@@ -62,7 +62,7 @@ function keepEditButton(repositoryId: string, handle: unknown): void {
   else editButtons.set(repositoryId, handle as ButtonHandle);
 }
 
-// A failure scrolls its error into view, above the cards, as the old section did.
+// A failure scrolls its error into view, above the cards.
 watch(
   () => outcomeCount,
   async () => {

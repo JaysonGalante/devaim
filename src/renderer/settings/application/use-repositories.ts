@@ -40,7 +40,7 @@ const NO_FORM: RepositoryFormState = { kind: 'none' };
 // or one a project uses: the outcome says why, and the settings are read again. The changes are called as they are,
 // with the state of the screen kept here: one outcome tells how the last change ended, whatever its kind; the saves
 // are followed form by form, while useMutation() follows its last call only; and Set as default and Remove are
-// ignored while one of them runs from the click on, as the old section did.
+// ignored while one of them runs from the click on.
 export function useRepositories(): Repositories {
   const settings = inject(SETTINGS_GATEWAY);
   if (!settings) throw new Error('The settings gateway is not provided: createRendererApp() provides it.');

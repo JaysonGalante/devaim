@@ -4,10 +4,10 @@ import { BaseButton, BaseDialog, BaseErrorMessage, BaseField, BaseTextInput, typ
 import type { ModelProvider } from '#shared/contract';
 import { text } from '#shared/i18n/text.ts';
 
-// The dialog that takes the key of a provider, open while the screen draws it, with the focus in its field, as in the
-// old dialog, and why the last save failed under it. Get a key shows when the provider has a page that gives one. Save
-// key stays busy while isSaving, with the focus, as the user approved. save, openKeyPage and close report its buttons;
-// close also reports Escape.
+// The dialog that takes the key of a provider, open while the screen draws it, with the focus in its field, and why the
+// last save failed under it. Get a key shows when the provider has a page that gives one. Save key stays busy while
+// isSaving, with the focus, as the user approved. save, openKeyPage and close report its buttons; close also reports
+// Escape.
 const { provider, error, failures, isSaving } = defineProps<{
   provider: ModelProvider;
   error: unknown;

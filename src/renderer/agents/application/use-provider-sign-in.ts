@@ -43,13 +43,13 @@ export interface ProviderSignIn {
   readonly copyCode: () => Promise<void>;
 }
 
-// The sign-in to a provider in a dialog of Settings → Model providers, step by step, as the old dialog made it. It
-// reads the sign-in methods as it starts. A key, or the answers of a form, connect the provider at once; a sign-in in
-// the browser starts, then waits, asking OpenCode every 250 ms whether the browser signed in, unless the user pastes
-// the code the page gives. Each step forgets why the one before failed, except Try again, which says why it is offered.
-// A late answer of a step the user left changes nothing; a sign-in that starts after the user left is cancelled.
-// onConnected runs once the provider is connected; the change wrote the providers. The sign-in ends with the scope of
-// its dialog: OpenCode forgets the attempt it waits for.
+// The sign-in to a provider in a dialog of Settings → Model providers, step by step. It reads the sign-in methods as it
+// starts. A key, or the answers of a form, connect the provider at once; a sign-in in the browser starts, then waits,
+// asking OpenCode every 250 ms whether the browser signed in, unless the user pastes the code the page gives. Each step
+// forgets why the one before failed, except Try again, which says why it is offered. A late answer of a step the user
+// left changes nothing; a sign-in that starts after the user left is cancelled. onConnected runs once the provider is
+// connected; the change wrote the providers. The sign-in ends with the scope of its dialog: OpenCode forgets the
+// attempt it waits for.
 export function useProviderSignIn(provider: ModelProvider, { onConnected }: { onConnected: () => void }): ProviderSignIn {
   const agents = inject(AGENT_GATEWAY);
   const desktop = inject(DESKTOP_GATEWAY);

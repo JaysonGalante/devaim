@@ -14,7 +14,7 @@ const { fields, savedTokens, status } = defineProps<{
 const emit = defineEmits<{ save: [] }>();
 const values = defineModel<Readonly<Record<string, string>>>('values', { required: true });
 
-// As the old form drew them: an empty placeholder on a token field the settings do not hold.
+// An empty placeholder on a token field the settings do not hold.
 function describePlaceholder(field: AccountField): Text | string | undefined {
   if (!field.isToken) return field.placeholder;
   return savedTokens.has(field.name) ? text('settings.form.savedPlaceholder') : '';

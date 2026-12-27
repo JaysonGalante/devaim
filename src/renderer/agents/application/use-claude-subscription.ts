@@ -29,11 +29,10 @@ export interface ClaudeSubscription {
 }
 
 // The Claude plan of Settings → Model providers, which the settings view reads again each time it shows the section,
-// and its connection to the agents, as the old card made it. Connect says that it connects, then that it is connected.
-// The card follows a connection the main process already runs, as when the user comes back to the section, as if the
-// user pressed Connect. Disconnect asks the main process, which asks the user to confirm. onChanged runs once the
-// agents are connected or disconnected, such as to give the focus to the card and to tell the screens of the old
-// window, which list the models apart from the cache.
+// and its connection to the agents. Connect says that it connects, then that it is connected. The card follows a
+// connection the main process already runs, as when the user comes back to the section, as if the user pressed Connect.
+// Disconnect asks the main process, which asks the user to confirm. onChanged runs once the agents are connected or
+// disconnected, such as to give the focus to the card.
 export function useClaudeSubscription({ onChanged }: { onChanged: () => void }): ClaudeSubscription {
   const agents = inject(AGENT_GATEWAY);
   if (!agents) throw new Error('The agents gateway is not provided: createRendererApp() provides it.');
@@ -54,9 +53,8 @@ export function useClaudeSubscription({ onChanged }: { onChanged: () => void }):
   const status = shallowRef<Text | null>(null);
   const statusCount = shallowRef(0);
 
-  // A change that fails reads the plan again before it ends: the reason shows until the next read ends, as the old
-  // card was drawn again only by the next read. A connection or a disconnection that works writes the plan, which is no
-  // read.
+  // A change that fails reads the plan again before it ends: the reason shows until the next read ends. A connection or
+  // a disconnection that works writes the plan, which is no read.
   const queryHash = hashKey(query.queryKey);
   onScopeDispose(
     queryClient.getQueryCache().subscribe((event) => {

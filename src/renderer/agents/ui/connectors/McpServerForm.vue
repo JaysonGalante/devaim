@@ -53,7 +53,7 @@ onMounted(() => {
   if (props.isFocusedOnShow) inputs.name.value?.focus();
 });
 
-// Each refusal gives the focus to the field refused, as the old form did.
+// Each refusal gives the focus to the field refused.
 watch(
   () => props.state.failures,
   () => {

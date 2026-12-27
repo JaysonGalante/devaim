@@ -343,7 +343,7 @@ describe('Settings → Memories', () => {
     );
   });
 
-  // #183, case 2: the old section read the settings from the cache, which a failed import only marks stale. Settings
+  // #183, case 2: a failed import only marks the settings stale, and Memories must not show those of before. Settings
   // opens straight on Import, so that no screen shown before, such as Accounts, reads the settings again on that mark.
   it('shows the memories shared after an import from Claude Code that fails once it imported them', async () => {
     const devaim = await launchDevaim();

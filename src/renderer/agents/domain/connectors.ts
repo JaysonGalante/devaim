@@ -73,9 +73,8 @@ export function isEditableServer(servers: readonly McpServerSummary[], name: str
   return servers.some((server) => server.name === name && server.isEditable);
 }
 
-// Where the focus goes once an MCP server is deleted, as in the old section: to the first button of the server that
-// takes its place, or of the last one when it was the last, or to the list when that server has no button or the list
-// is empty.
+// Where the focus goes once an MCP server is deleted: to the first button of the server that takes its place, or of the
+// last one when it was the last, or to the list when that server has no button or the list is empty.
 export function chooseFocusAfterDeletion(
   servers: readonly McpServerSummary[],
   deletedIndex: number,

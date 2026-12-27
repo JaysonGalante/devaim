@@ -5,8 +5,7 @@ import { type MessageKey, type Text, text } from '#shared/i18n/text.ts';
 // The sources a user adds a skill from. devaim's own skills come with the app: no one adds them.
 export type AddedSkillSourceKind = Exclude<SkillSource['kind'], 'app'>;
 
-// What the form that adds a skill to a project type holds. Usage stays "As a review" for the types that do not ask,
-// as the old section sent it.
+// What the form that adds a skill to a project type holds. Usage stays "As a review" for the types that do not ask.
 export interface SkillFormValues {
   readonly name: string;
   readonly sourceKind: AddedSkillSourceKind;
@@ -135,7 +134,7 @@ export function describeFolderField({ name, sourceKind }: Pick<SkillFormValues, 
   return { placeholder: folder, hint: text('settings.skills.folderDefaultHint', { folder }) };
 }
 
-// The skill the form asks to add, as the old section sent it: the name trimmed, the rest as typed.
+// The skill the form asks to add: the name trimmed, the rest as typed.
 export function toCoreSkillDraft(projectType: ProjectType, values: SkillFormValues): CoreSkillDraft {
   return { projectType, name: values.name.trim(), source: toSource(values), usage: values.usage };
 }

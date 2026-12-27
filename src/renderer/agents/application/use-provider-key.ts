@@ -16,9 +16,9 @@ export interface ProviderKey {
   readonly openKeyPage: () => void;
 }
 
-// The key of a provider, which the user types in a dialog of Settings → Model providers, as the old dialog took it. The
-// main process keeps it in the keychain of the system, and refuses a key that cannot be one. onSaved runs once the key
-// is saved; the change wrote the providers. A save that ends after the dialog closed changes nothing more.
+// The key of a provider, which the user types in a dialog of Settings → Model providers. The main process keeps it in
+// the keychain of the system, and refuses a key that cannot be one. onSaved runs once the key is saved; the change
+// wrote the providers. A save that ends after the dialog closed changes nothing more.
 export function useProviderKey(provider: ModelProvider, { onSaved }: { onSaved: () => void }): ProviderKey {
   const agents = inject(AGENT_GATEWAY);
   const desktop = inject(DESKTOP_GATEWAY);
@@ -57,7 +57,7 @@ export function useProviderKey(provider: ModelProvider, { onSaved }: { onSaved: 
         isSaving.value = false;
       }
     },
-    // The main process opens web pages only. A failure says nothing, as in the old dialog.
+    // The main process opens web pages only. A failure says nothing.
     openKeyPage: () => {
       if (provider.keyPageUrl) void desktop.openExternal(provider.keyPageUrl);
     },

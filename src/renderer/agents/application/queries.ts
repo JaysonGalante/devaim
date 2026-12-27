@@ -385,8 +385,8 @@ function markProvidersStale(queryClient: QueryClient): Promise<void> {
 
 // Writes the answer of a change, once the read of the same data that runs, if any, is cancelled: that read started
 // before the answer, and would write older data over it, such as a provider still signed in, or the Claude plan still
-// connecting, which Settings → Model providers would connect again. The answer wins, as the last call of the old
-// section did. The cancel reverts the read at once; awaiting it lets the cancelled read settle before the write.
+// connecting, which Settings → Model providers would connect again. The answer wins. The cancel reverts the read at
+// once; awaiting it lets the cancelled read settle before the write.
 async function writeOverReads<Data>(queryClient: QueryClient, queryKey: DataTag<QueryKey, Data, unknown>, answer: Data): Promise<Data> {
   await queryClient.cancelQueries({ queryKey, exact: true });
   return write(queryClient, queryKey, answer);

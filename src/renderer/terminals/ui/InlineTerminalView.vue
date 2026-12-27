@@ -23,7 +23,7 @@ const { kind, status, run, restart, input, resize } = useTerminalSession(screen,
 });
 
 defineExpose({
-  // The steps change once the program of the last kind has stopped, as the old inline terminal did; it hid empty ones.
+  // The steps change once the program of the last kind has stopped.
   run: async (programKind, programSteps) => {
     await run(programKind, () => {
       steps.value = programSteps === undefined || programSteps === '' ? null : programSteps;

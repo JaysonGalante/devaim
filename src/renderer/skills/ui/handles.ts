@@ -1,7 +1,6 @@
 import type { ProjectType } from '#shared/contract';
 
-// What the view of Settings → Skills asks of its section once a change ends, to put the focus where the old section
-// put it.
+// What the view of Settings → Skills asks of its section once a change ends, to move the focus.
 export interface SkillsSectionHandle {
   // Gives the focus to the switch of a built-in skill.
   focusSwitch(skillId: string): void;

@@ -32,7 +32,7 @@ export interface ProviderPill {
 }
 
 // What the switch of a provider shows, and whether its card shows it on. While its change is saved, the card shows the
-// provider as before, as the old card was drawn again only once the save ended, and the switch shows the change.
+// provider as before, and the switch shows the change.
 export interface ProviderSwitchState {
   readonly isOn: boolean;
   readonly shownIsOn: boolean;
@@ -199,7 +199,7 @@ export function describeClaudeSteps(setup: ClaudeSubscriptionSetup): ClaudeStep[
 }
 
 // Whether the card follows a connection the main process runs, as if the user pressed Connect: only while Connect is
-// offered, as the old card did, which pressed the button it drew.
+// offered.
 export function isConnectionToFollow(setup: ClaudeSubscriptionSetup): boolean {
   return setup.isConnecting && setup.steps.some((step) => step.kind === 'connect' && step.isActionOffered);
 }
