@@ -21,6 +21,8 @@ export interface BranchCommit {
   author: string;
   // When the author wrote it: a rebase and an amend keep this date.
   authoredAt: string;
+  // When it was written as it is now: an amend, a rebase and a cherry-pick change this date.
+  committedAt: string;
   files: ChangedFile[];
 }
 

@@ -8,6 +8,7 @@ export function generateBranchCommit(overrides: Partial<BranchCommit> = {}): Bra
     subject: `feat: commit ${generateNumber()}`,
     author: 'Agent',
     authoredAt: '2026-01-05T10:00:00Z',
+    committedAt: overrides.authoredAt ?? '2026-01-05T10:00:00Z',
     files: [],
     ...overrides,
     hash,
