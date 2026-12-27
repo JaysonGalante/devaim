@@ -38,11 +38,11 @@ const state = reactive<{ icon: IconName; label: string; variant: IconButtonVaria
     </Variant>
     <Variant title="Variants">
       <div class="story-row">
-        <BaseIconButton v-for="variant in VARIANTS" :key="variant" icon="close" :label="variant" :variant="variant" />
+        <BaseIconButton v-for="variant in VARIANTS" :key="variant" icon="trash" :label="variant" :variant="variant" />
       </div>
     </Variant>
     <Variant title="Busy">
-      <BaseIconButton icon="close" label="Close" variant="danger" is-busy />
+      <BaseIconButton icon="trash" label="Delete" variant="danger" is-busy />
     </Variant>
     <Variant title="Every icon">
       <div class="story-row">
