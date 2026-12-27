@@ -94,6 +94,9 @@ const CONTRAST_RULES: Array<{ foregrounds: Color[]; backgrounds: Color[]; minimu
   { foregrounds: tokens('--terminal-black', '--terminal-white'), backgrounds: tokens('--bg'), minimum: TEXT_CONTRAST, palettes: ['light'] },
   { foregrounds: tokens('--accent'), backgrounds: [...SURFACES, ...SELECTED_ROWS, ...INFO_BANNERS], minimum: NON_TEXT_CONTRAST },
   { foregrounds: tokens('--focus-ring-color'), backgrounds: [...SURFACES, ...SELECTED_ROWS], minimum: NON_TEXT_CONTRAST },
+  // The icon button of the view on screen: its icon, and its border against the border of the buttons beside it.
+  { foregrounds: tokens('--text-strong'), backgrounds: SELECTED_ROWS, minimum: TEXT_CONTRAST },
+  { foregrounds: tokens('--accent'), backgrounds: tokens('--border-strong'), minimum: NON_TEXT_CONTRAST },
   { foregrounds: tokens('--border-input'), backgrounds: tokens('--bg', '--bg-elevated'), minimum: NON_TEXT_CONTRAST },
   {
     foregrounds: tokens(...TYPE_COLORS),
@@ -107,7 +110,7 @@ const THEMES_FILE = 'src/renderer/shared/ui/themes.scss';
 const TOKEN_FILES = new Set([THEMES_FILE, 'src/renderer/shared/ui/tokens.scss']);
 // The styles still written with raw sizes, and how many raw values: each area moved onto the tokens lowers its count
 // (#110).
-const RAW_SIZE_COUNTS = new Map([['src/renderer/styles.scss', 222]]);
+const RAW_SIZE_COUNTS = new Map([['src/renderer/styles.scss', 219]]);
 // The classes that a library gives what it draws in a widget.
 const LIBRARY_CLASS = /^(?:ProseMirror|cm-|crepe|milkdown|xterm)/;
 // The classes that a component builds from a value, by what builds them, as the code never writes their names.
@@ -115,6 +118,7 @@ const BUILT_CLASSES = new Map([
   ['`button-${', ['button-danger-quiet', 'button-primary', 'button-quiet']],
   ['`dialog-${', ['dialog-narrow', 'dialog-steps', 'dialog-wide']],
   ['`${item.kind}-row`', ['folder-row']],
+  ['`icon-button-${', ['icon-button-danger', 'icon-button-primary']],
   ['`is-${', ['is-hunk', 'is-meta']],
   ['`kind-${', ['kind-cli']],
   ['`status-${', ['status-A', 'status-D', 'status-M', 'status-U']],
@@ -339,6 +343,33 @@ describe('the stylesheets of the window', () => {
       unwritten: [...BUILT_CLASSES.values()].flat(),
       unbuilt: [],
     });
+  });
+
+  it('draw an icon button that deletes in red, and leave one that is busy faded, also under the pointer', () => {
+    const looks = listRules(
+      ({ selector, property }) =>
+        /^\.icon-button(?:-danger|-primary:|:|\[)/.test(selector) && ['background', 'color', 'opacity'].includes(property),
+    );
+
+    expect(looks).toEqual([
+      '.icon-button-danger { color: var(--danger) }',
+      '.icon-button-danger:hover:not([aria-disabled=true]) { background: color-mix(in srgb, var(--danger) 12%, transparent) }',
+      '.icon-button-danger:hover:not([aria-disabled=true]) { color: color-mix(in srgb, var(--danger) 60%, var(--text-strong)) }',
+      '.icon-button-primary:hover:not([aria-disabled=true]) { background: var(--accent-hover) }',
+      '.icon-button:hover:not([aria-disabled=true]) { background: var(--bg-hover) }',
+      '.icon-button[aria-disabled=true] { opacity: 0.5 }',
+    ]);
+  });
+
+  it('mark the icon button of the view on screen with a border too, also under the pointer, as its tint alone is too light', () => {
+    const looks = listRules(
+      ({ selector, property }) => selector.startsWith('.icon-button.is-selected') && ['border-color', 'background'].includes(property),
+    );
+
+    expect(looks).toEqual([
+      '.icon-button.is-selected, .icon-button.is-selected:hover:not([aria-disabled=true]) { background: var(--accent-soft) }',
+      '.icon-button.is-selected, .icon-button.is-selected:hover:not([aria-disabled=true]) { border-color: var(--accent) }',
+    ]);
   });
 
   it('use only the custom properties that a stylesheet or the window code sets', () => {

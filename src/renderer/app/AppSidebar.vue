@@ -2,13 +2,13 @@
 import { computed } from 'vue';
 import { NotificationCenterView } from '#renderer/notifications/index.ts';
 import { ProjectSidebarView } from '#renderer/projects/index.ts';
-import { AppText } from '#renderer/shared/i18n/index.ts';
+import { BaseIconButton, type IconName } from '#renderer/shared/ui/index.ts';
 import type { NotificationTarget } from '#shared/contract';
 import { text } from '#shared/i18n/text.ts';
 import { type Selection, type ViewName, isView } from './selection.ts';
 
-// The sidebar of the window: the projects, with the bell of the notifications over them, and the links to the views under
-// them. It asks the shell to show something else, or to open the dialog of a new project.
+// The sidebar of the window: the projects, with the bell of the notifications over them, and the buttons of the views
+// under them. It asks the shell to show something else, or to open the dialog of a new project.
 const { selection } = defineProps<{ selection: Selection }>();
 const emit = defineEmits<{
   select: [selection: Selection];
@@ -17,10 +17,10 @@ const emit = defineEmits<{
 }>();
 
 const VIEWS = [
-  { name: 'tasks', label: text('common.scheduledTasks') },
-  { name: 'settings', label: text('common.settings') },
-  { name: 'help', label: text('projects.sidebar.help') },
-] as const satisfies ReadonlyArray<{ name: ViewName; label: unknown }>;
+  { name: 'tasks', icon: 'clock', label: text('common.scheduledTasks') },
+  { name: 'settings', icon: 'gear', label: text('common.settings') },
+  { name: 'help', icon: 'help', label: text('projects.sidebar.help') },
+] as const satisfies ReadonlyArray<{ name: ViewName; icon: IconName; label: unknown }>;
 
 const selectedProjectId = computed(() => (isView(selection) ? null : selection));
 </script>
@@ -34,16 +34,14 @@ const selectedProjectId = computed(() => (isView(selection) ? null : selection))
     <template #headerActions><NotificationCenterView @open="emit('openNotification', $event)" /></template>
     <template #footer>
       <div class="sidebar-footer">
-        <button
-          v-for="{ name, label } in VIEWS"
+        <BaseIconButton
+          v-for="{ name, icon, label } in VIEWS"
           :key="name"
-          :class="['sidebar-nav-item', { 'is-selected': name === selection }]"
-          type="button"
-          :aria-current="name === selection ? 'page' : undefined"
+          :icon="icon"
+          :label="label"
+          :is-current="name === selection"
           @click="emit('select', name)"
-        >
-          <AppText :text="label" />
-        </button>
+        />
       </div>
     </template>
   </ProjectSidebarView>

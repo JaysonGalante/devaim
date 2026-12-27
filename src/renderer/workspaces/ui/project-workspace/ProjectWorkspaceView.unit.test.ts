@@ -16,6 +16,7 @@ import { generateModelInfo, generateModelList } from '#test-support/generators/m
 import { generateProject, generateProjectTypeLabels } from '#test-support/generators/project.ts';
 import { generateReview } from '#test-support/generators/review.ts';
 import { generateSettings } from '#test-support/generators/settings.ts';
+import { findShownIcon } from '#test-support/icons.ts';
 import { listAxeViolations } from '#test-support/render-component.ts';
 import { createScreenApp } from '#test-support/screen-app.ts';
 import { ProjectWorkspaceView } from '../../index.ts';
@@ -196,6 +197,23 @@ describe('ProjectWorkspaceView', () => {
         autoMode: expect.stringMatching(/sans demander/) as string,
         documents: 'Tableau de bordInvestigationTicketModifications',
       });
+    });
+
+    it.each<{ language: Language; move: string; remove: string }>([
+      { language: 'en', move: 'Move', remove: 'Delete' },
+      { language: 'fr', move: 'Déplacer', remove: 'Supprimer' },
+    ])('ends with an icon to move the project and a red one to delete it, each with its tooltip ($language)', async (words) => {
+      const { language, move, remove } = words;
+      await openWorkspace({ language });
+
+      const header = within(findTitle().closest('header') as HTMLElement);
+      const buttons = header.getAllByRole('button').slice(-2);
+
+      expect(buttons).toEqual([header.getByRole('button', { name: move }), header.getByRole('button', { name: remove })]);
+      expect(buttons.map((button) => [findShownIcon(button), button.title, button.className])).toEqual([
+        ['folder-move', move, 'icon-button'],
+        ['trash', remove, 'icon-button icon-button-danger'],
+      ]);
     });
 
     it('has no link to the issue of a project made from a title', async () => {

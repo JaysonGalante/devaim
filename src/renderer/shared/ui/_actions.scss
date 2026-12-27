@@ -75,8 +75,13 @@
   -webkit-app-region: no-drag;
 }
 
-.icon-button:hover {
+.icon-button:hover:not([aria-disabled='true']) {
   background: var(--bg-hover);
+}
+
+.icon-button[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: default;
 }
 
 .icon-button-small {
@@ -91,8 +96,25 @@
   color: var(--on-accent);
 }
 
-.icon-button-primary:hover {
+.icon-button-primary:hover:not([aria-disabled='true']) {
   background: var(--accent-hover);
+}
+
+.icon-button-danger {
+  color: var(--danger);
+}
+
+.icon-button-danger:hover:not([aria-disabled='true']) {
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+  color: color-mix(in srgb, var(--danger) 60%, var(--text-strong));
+}
+
+// The button of what is on screen. Its border tells it: the tint alone is too close to a button at rest.
+.icon-button.is-selected,
+.icon-button.is-selected:hover:not([aria-disabled='true']) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--text-strong);
 }
 
 // A button that reads as a link, inside a sentence or a row of facts.

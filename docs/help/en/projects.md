@@ -125,7 +125,7 @@ While the tab shows, devaim reads the files every 5 seconds, and GitHub every mi
 
 ## Move a project
 
-**Move** in the project header moves the project to a new branch of any configured repository:
+**Move** is the folder with an arrow in the project header. It moves the project to a new branch of any configured repository:
 
 - devaim suggests a branch from the project, refuses the base branch or a branch used by another project, creates the new worktree, copies `.devaim/` into it, moves the agent's OpenCode session so the conversation stays intact, and restarts the terminals, setup command and running scheduled tasks in the new folder.
 - Once moved, devaim offers to delete the old worktree and its branch (and any extra tracked worktrees/branches) if they have no uncommitted change and no commit missing from the remote. Otherwise it keeps them and explains why.
@@ -133,4 +133,4 @@ While the tab shows, devaim reads the files every 5 seconds, and GitHub every mi
 
 ## Delete a project
 
-**Delete** stops the agent, the terminals and the scheduled tasks running in the project, offers to delete any clean, pushed extra worktrees and branches tracked by the project, then removes the project's worktree folder. The main branch stays in the repository. If the worktree has changes that are not committed, devaim lists them and asks again.
+**Delete** is the red trash can in the project header. It stops the agent, the terminals and the scheduled tasks running in the project, offers to delete any clean, pushed extra worktrees and branches tracked by the project, then removes the project's worktree folder. The main branch stays in the repository. If the worktree has changes that are not committed, devaim lists them and asks again.
