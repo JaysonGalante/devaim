@@ -101,7 +101,7 @@ const KNOWN_LONG_SENTENCES = new Map([
   ['docs/window/design-system.md', { count: 7, extraWords: 91 }],
   ['docs/window/widgets.md', { count: 6, extraWords: 51 }],
   ['docs/workflows/add-a-screen.md', { count: 10, extraWords: 237 }],
-  ['docs/workflows/add-a-wording.md', { count: 3, extraWords: 18 }],
+  ['docs/workflows/add-a-wording.md', { count: 2, extraWords: 12 }],
   ['docs/workflows/git-flow-and-releases.md', { count: 3, extraWords: 31 }],
 ]);
 // The docs for the people and the agents who change devaim; the help is for the users of the app.

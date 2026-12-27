@@ -9,6 +9,7 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 - **Overview**, the house at the bottom of the sidebar, shows all your projects by what you have to do with them. It has three groups: **Needs your attention**, **Agent working** and **Ready / In review**. They follow the agents, the CI and the reviews by themselves.
 - Each project that needs you has one button, such as **Pick a fix** or **Review failure**. It opens the project on the right tab. **Open PR** opens the pull request of the others.
 - The number on the **Overview** button says how many projects need your attention, whatever you look at.
+- devaim keeps a log of its errors on your computer, and never sends it. **Help** has a button that opens its folder. When devaim itself fails, it says so and offers to restart. When its window stops working, devaim offers to reload it, and your agents go on.
 
 ### Changed
 

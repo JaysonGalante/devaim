@@ -42,6 +42,11 @@ const INHERITED_VARIABLES = [
   'ELECTRON_ENABLE_LOGGING',
 ];
 
+interface RestartOptions {
+  findFirstScreen?: (page: Page) => Locator;
+  beforeStart?: (app: ElectronApplication) => Promise<void>;
+}
+
 export interface DevaimSession {
   app: ElectronApplication;
   page: Page;
@@ -53,7 +58,8 @@ export interface DevaimSession {
   fetchProjectByTitle(title: string): Project;
   listRecordedGhCalls(): RecordedGhCall[];
   // findFirstScreen gives what shows once devaim started, when it is not the sidebar, such as why it could not start.
-  restart(options?: { findFirstScreen?: (page: Page) => Locator }): Promise<{ hasQuitInTime: boolean }>;
+  // beforeStart runs once the main process is there, and before devaim starts.
+  restart(options?: RestartOptions): Promise<{ hasQuitInTime: boolean }>;
   close(options?: { timeoutMs?: number }): Promise<{ hasQuitInTime: boolean }>;
 }
 
@@ -157,9 +163,9 @@ export async function launchDevaim({
       return project;
     },
     listRecordedGhCalls: () => readRecordedGhCalls(ghRecordPath),
-    async restart({ findFirstScreen } = {}) {
+    async restart({ findFirstScreen, beforeStart } = {}) {
       const { hasQuitInTime } = await closeApp(session.app);
-      Object.assign(session, await startApp({ root, language, environmentVariables, pathDirectories, findFirstScreen }));
+      Object.assign(session, await startApp({ root, language, environmentVariables, pathDirectories, findFirstScreen, beforeStart }));
       return { hasQuitInTime };
     },
     close(options) {
@@ -226,12 +232,12 @@ async function startApp({
   environmentVariables,
   pathDirectories,
   findFirstScreen = (page) => page.getByRole('navigation', { name: createTextRenderer(language)(text('projects.sidebar.projects')) }),
-}: {
+  beforeStart,
+}: RestartOptions & {
   root: string;
   language: Language;
   environmentVariables: Record<string, string>;
   pathDirectories: string[];
-  findFirstScreen?: (page: Page) => Locator;
 }): Promise<{ app: ElectronApplication; page: Page }> {
   const packagedExecutable = process.env.DEVAIM_E2E_EXECUTABLE;
   const app = await electron.launch({
@@ -241,8 +247,17 @@ async function startApp({
     colorScheme: null,
     env: { ...environmentVariables, DEVAIM_HOLD_START: '1' },
   });
+  app.once('close', () => endedApps.add(app));
+  const appProcess = app.process();
   try {
     await assertIsolatedPath(app, pathDirectories);
+    // It waits for a click, which no test can give, and devaim ends right after: readErrorBox() reads it.
+    await app.evaluate(({ app: electronApp, dialog }) => {
+      const { writeFileSync } = process.getBuiltinModule('node:fs');
+      dialog.showErrorBox = (title, content) =>
+        writeFileSync(`${electronApp.getPath('userData')}/error-box.json`, JSON.stringify({ title, content }));
+    });
+    await beforeStart?.(app);
     await app.evaluate(
       ({ app: electronApp, BrowserWindow }) =>
         new Promise<void>((resolve) => {
@@ -294,7 +309,7 @@ async function startApp({
     return { app, page };
   } catch (error) {
     await closeApp(app).catch(() => {});
-    throw error;
+    throw Object.assign(error as Error, { exitCode: appProcess.exitCode });
   }
 }
 
@@ -304,12 +319,21 @@ async function assertIsolatedPath(app: ElectronApplication, allowedDirectories: 
     throw new Error(`devaim would run tools from outside the fakes: its PATH holds ${foreignDirectories.join(', ')}.`);
 }
 
+// The apps that quit by themselves, such as on a failed start: Playwright no longer gives their process.
+const endedApps = new WeakSet<ElectronApplication>();
+
 async function closeApp(app: ElectronApplication, timeoutMs = CLOSE_TIMEOUT_MS) {
+  if (endedApps.has(app)) return { hasQuitInTime: true };
   const appProcess = app.process();
   await Promise.race([app.close(), new Promise((resolve) => setTimeout(resolve, timeoutMs))]);
   const hasQuitInTime = appProcess.exitCode !== null || appProcess.signalCode !== null;
   if (!hasQuitInTime) await killProcessTree(appProcess);
   return { hasQuitInTime };
+}
+
+// The last box that devaim showed without a window, such as why it could not start.
+export function readErrorBox({ rootPath }: Pick<DevaimSession, 'rootPath'>): { title: string; content: string } {
+  return JSON.parse(fs.readFileSync(path.join(rootPath, 'user-data', 'error-box.json'), 'utf8')) as { title: string; content: string };
 }
 
 export function listOpenedPaths(app: ElectronApplication): Promise<string[]> {

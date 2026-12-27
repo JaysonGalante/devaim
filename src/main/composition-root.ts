@@ -100,7 +100,8 @@ export function createDependencies({
   const system = createSystemGateway();
   const fetchLanguage = () => settings.fetchAppLanguage();
   const notify = <Event extends keyof DevaimEvents>(event: Event, payload: DevaimEvents[Event]) => {
-    if (!window.isDestroyed()) window.webContents.send(event, payload);
+    // Electron writes an error for each event sent to a page that ended, which would push the reason out of the log.
+    if (!window.isDestroyed() && !window.webContents.isCrashed()) window.webContents.send(event, payload);
   };
   const devaimFiles = createDevaimFileStore();
   const terminals = createPtySessions();
