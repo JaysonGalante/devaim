@@ -9,6 +9,7 @@ import type {
   MoveProjectDraft,
   MoveProjectResult,
   Project,
+  ProjectActivity,
   ProjectChanges,
   ProjectDraft,
   ProjectFolder,
@@ -24,7 +25,8 @@ export interface ProjectData {
 const PROJECTS_KEY = ['projects', 'list'] as const;
 const FOLDERS_KEY = ['projects', 'folders'] as const;
 const PROJECT_TYPES_KEY = ['projects', 'types'] as const;
-const KEPT_KEYS = [PROJECTS_KEY, FOLDERS_KEY, PROJECT_TYPES_KEY];
+const ACTIVITIES_KEY = ['projects', 'activities'] as const;
+const KEPT_KEYS = [PROJECTS_KEY, FOLDERS_KEY, PROJECT_TYPES_KEY, ACTIVITIES_KEY];
 // The projects this window deleted, for each cache: an event the main process sent before it deleted one must not
 // bring it back. State of the window, not data of the main process, so it stays out of the cache.
 const deletedProjectIds = new WeakMap<QueryClient, Set<string>>();
@@ -47,6 +49,12 @@ export function foldersQuery(projects: ProjectGateway) {
 
 export function projectTypesQuery(projects: ProjectGateway) {
   return queryOptions({ queryKey: PROJECT_TYPES_KEY, queryFn: () => projects.fetchProjectTypes() });
+}
+
+// What the agents of each project do, by the id of the project: read once, then kept by projectActivityChanged. A project
+// created since has none until one of its terminals starts.
+export function projectActivitiesQuery(projects: ProjectGateway) {
+  return queryOptions({ queryKey: ACTIVITIES_KEY, queryFn: () => projects.fetchProjectActivities() });
 }
 
 // A file of the .devaim folder of a project: read again each time it is asked for, and written by devaimFileChanged.
@@ -78,12 +86,18 @@ export async function markDevaimFilesStale(
   });
 }
 
-// Writes the projects and the files that the events of the main process carry, until the returned function is called.
+// Writes the projects, what their agents do and the files that the events of the main process carry, until the returned function is called.
 export function connectProjects({ queryClient, projects }: ProjectData): () => void {
   for (const key of KEPT_KEYS) queryClient.setQueryDefaults(key, { staleTime: Infinity, gcTime: Infinity });
   const stops = [
     projects.onProjectUpdated((project) => {
       if (!wasProjectDeleted(queryClient, project.id)) changeProjects(queryClient, (list) => upsertProject(list, project));
+    }),
+    projects.onProjectActivityChanged(({ projectId, activity }) => {
+      queryClient.setQueryData<Record<string, ProjectActivity>>(
+        ACTIVITIES_KEY,
+        (activities) => activities && { ...activities, [projectId]: activity },
+      );
     }),
     projects.onDevaimFileChanged(({ projectId, fileName, content }) => {
       queryClient.setQueryData<string | null>(buildDevaimFileKey(projectId, fileName), content);

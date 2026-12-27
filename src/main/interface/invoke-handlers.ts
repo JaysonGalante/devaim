@@ -43,6 +43,7 @@ import { syncConfluence } from '#main/confluence/application/sync-confluence.ts'
 import { fetchGitTree } from '#main/git/application/fetch-git-tree.ts';
 import { countUncommittedFiles, fetchProjectBranches } from '#main/git/application/fetch-branches.ts';
 import { fetchPullRequests } from '#main/git/application/fetch-pull-requests.ts';
+import { fetchRepositoryPullRequests } from '#main/git/application/fetch-repository-pull-requests.ts';
 import { fetchProjectChanges, fetchProjectDiff } from '#main/git/application/project-changes.ts';
 import { fetchAssignedIssues } from '#main/issues/application/fetch-issue.ts';
 import { createMemory, deleteMemory, listMemories, readMemory, writeMemory } from '#main/memories/application/manage-memories.ts';
@@ -93,6 +94,7 @@ import {
   setCoreSkillEnabled,
   syncCoreSkills,
 } from '#main/skills/application/manage-core-skills.ts';
+import { fetchProjectActivities } from '#main/terminals/application/project-activities.ts';
 import { sendToAgent, startTerminal } from '#main/terminals/application/project-terminals.ts';
 import { checkForUpdate, fetchUpdateState } from '#main/updates/application/check-for-update.ts';
 import { downloadUpdate } from '#main/updates/application/download-update.ts';
@@ -164,6 +166,7 @@ export function buildInvokeHandlers(dependencies: Dependencies): InvokeHandlers 
     updateProject: (projectId, changes) => updateProject(dependencies, projectId, changes),
     refreshIssue: (projectId) => refreshIssueContext(dependencies, projectId),
     deleteProject: (projectId) => deleteProject(dependencies, projectId),
+    fetchProjectActivities: () => fetchProjectActivities(dependencies),
     removeTrackedBranch: (projectId, worktreePath) => removeTrackedBranch(dependencies, projectId, worktreePath),
     listNotifications: () => listNotifications(dependencies),
     markNotificationsRead: () => markNotificationsRead(dependencies),
@@ -201,6 +204,7 @@ export function buildInvokeHandlers(dependencies: Dependencies): InvokeHandlers 
     fetchChanges: (projectId, place) => fetchProjectChanges(dependencies, fetchProject(projectId), place),
     fetchDiff: (projectId, file, scope, place) => fetchProjectDiff(dependencies, fetchProject(projectId), { file, scope, place }),
     fetchPullRequests: (projectId) => fetchPullRequests(dependencies, fetchProject(projectId)),
+    fetchRepositoryPullRequests: (repositoryId) => fetchRepositoryPullRequests(dependencies, repositoryId),
     fetchGitTree: (projectId) => fetchGitTree(dependencies, fetchProject(projectId)),
 
     syncConfluence: (projectId) => syncConfluence(dependencies, projectId),

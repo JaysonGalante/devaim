@@ -75,6 +75,13 @@ export async function openNewProjectModels(devaim: DevaimSession, workTitle = 'L
   return dialog.getByRole('combobox', { name: devaim.t('shared.modelPicker.model') });
 }
 
+// Opens the panel of the model and the effort of a project, in its header, and gives the list of its models. A press outside the
+// panel closes it.
+export async function openProjectModels(workspace: Locator): Promise<Locator> {
+  await workspace.getByRole('button', { name: /^Agent: / }).click();
+  return workspace.getByRole('combobox', { name: 'Model' });
+}
+
 export async function startAgentAndHangupProofShell(devaim: DevaimSession): Promise<void> {
   const shellRows = await startAgentAndShell(devaim);
   await devaim.page.keyboard.type("trap '' HUP; printf 'hangup %s\\n' ignored; sleep 60");

@@ -18,6 +18,7 @@ const UNCOMMITTED_COUNTS_KEY = ['git', 'uncommitted-counts'] as const;
 const CHANGES_KEY = ['git', 'changes'] as const;
 const DIFF_KEY = ['git', 'diff'] as const;
 const PULL_REQUESTS_KEY = ['git', 'pull-requests'] as const;
+const REPOSITORY_PULL_REQUESTS_KEY = ['git', 'repository-pull-requests'] as const;
 const TREE_KEY = ['git', 'tree'] as const;
 // The repositories give the base branch that the branches are compared with, and the GitHub repository of the pull requests.
 const REPOSITORY_FIELDS: ReadonlyArray<keyof Settings> = ['repositories', 'defaultRepositoryId'];
@@ -82,6 +83,15 @@ export function pullRequestsQuery(git: GitGateway, projectId: string) {
   return queryOptions({ queryKey: buildPullRequestsKey(projectId), queryFn: () => git.fetchPullRequests(projectId) });
 }
 
+// The last pull requests of the branches that every project has in a repository. Null when it is not on GitHub, or without the
+// GitHub CLI.
+export function repositoryPullRequestsQuery(git: GitGateway, repositoryId: string) {
+  return queryOptions({
+    queryKey: [...REPOSITORY_PULL_REQUESTS_KEY, repositoryId] as const,
+    queryFn: () => git.fetchRepositoryPullRequests(repositoryId),
+  });
+}
+
 // The branches of the project, their pull requests on GitHub and the commits between them.
 export function gitTreeQuery(git: GitGateway, projectId: string) {
   return queryOptions({ queryKey: buildTreeKey(projectId), queryFn: () => git.fetchGitTree(projectId) });
@@ -93,11 +103,11 @@ export function connectGit({ queryClient, settings, projects }: GitSources): () 
   const stops = [
     watchData(queryClient, settingsQuery(settings).queryKey, (previous, next) =>
       REPOSITORY_FIELDS.some((field) => !isSame(previous[field], next[field]))
-        ? [TREE_KEY, BRANCHES_KEY, PULL_REQUESTS_KEY, CHANGES_KEY, DIFF_KEY]
+        ? [TREE_KEY, BRANCHES_KEY, PULL_REQUESTS_KEY, REPOSITORY_PULL_REQUESTS_KEY, CHANGES_KEY, DIFF_KEY]
         : [],
     ),
     watchData(queryClient, accountsQuery(settings).queryKey, (previous, next) =>
-      isSame(previous.github, next.github) ? [] : [TREE_KEY, PULL_REQUESTS_KEY],
+      isSame(previous.github, next.github) ? [] : [TREE_KEY, PULL_REQUESTS_KEY, REPOSITORY_PULL_REQUESTS_KEY],
     ),
     watchData(queryClient, projectsQuery(projects).queryKey, findProjectsDependents),
   ];
@@ -110,21 +120,39 @@ export function connectGit({ queryClient, settings, projects }: GitSources): () 
 // project. The main process reads the changes of the worktree of the project when none is given, and of a folder only
 // while it is the worktree of the project or of a branch it tracks. It compares them with the base branch of the
 // repository. So a moved worktree, a folder that left or joined the list, and another repository change the changes.
+// The pull requests of a repository are those of every project there, so a new project changes them too.
 function findProjectsDependents(previous: Project[], next: Project[]): QueryKey[] {
-  return next.flatMap((project) => {
-    const before = previous.find((candidate) => candidate.id === project.id);
+  const findBefore = ({ id }: Project) => previous.find((candidate) => candidate.id === id);
+  const haveBranchesChanged = next.some((project) => {
+    const before = findBefore(project);
+    return !before || hasTreeChanged(before, project);
+  });
+  const ofProjects = next.flatMap((project) => {
+    const before = findBefore(project);
     if (!before) return [];
-    const hasOwnChanged = before.worktreePath !== project.worktreePath || before.repositoryId !== project.repositoryId;
-    const changedWorktrees = [...(hasOwnChanged ? [null] : []), ...listChangedWorktrees(listWorktrees(before), listWorktrees(project))];
-    const hasTreeChanged = hasOwnChanged || before.branch !== project.branch || !isSame(before.branches ?? [], project.branches ?? []);
+    const changedWorktrees = [
+      ...(hasOwnWorktreeChanged(before, project) ? [null] : []),
+      ...listChangedWorktrees(listWorktrees(before), listWorktrees(project)),
+    ];
     return [
       ...changedWorktrees.flatMap((worktreePath) => [
         [...CHANGES_KEY, project.id, worktreePath],
         [...DIFF_KEY, project.id, worktreePath],
       ]),
-      ...(hasTreeChanged ? [buildTreeKey(project.id), buildBranchesKey(project.id), buildPullRequestsKey(project.id)] : []),
+      ...(hasTreeChanged(before, project)
+        ? [buildTreeKey(project.id), buildBranchesKey(project.id), buildPullRequestsKey(project.id)]
+        : []),
     ];
   });
+  return [...ofProjects, ...(haveBranchesChanged ? [REPOSITORY_PULL_REQUESTS_KEY] : [])];
+}
+
+function hasOwnWorktreeChanged(before: Project, after: Project): boolean {
+  return before.worktreePath !== after.worktreePath || before.repositoryId !== after.repositoryId;
+}
+
+function hasTreeChanged(before: Project, after: Project): boolean {
+  return hasOwnWorktreeChanged(before, after) || before.branch !== after.branch || !isSame(before.branches ?? [], after.branches ?? []);
 }
 
 // The repository of each worktree of a project: an empty text stands for the default one.

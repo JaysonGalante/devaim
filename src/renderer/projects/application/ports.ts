@@ -17,10 +17,12 @@ export const PROJECT_METHODS = [
   'updateFolder',
   'deleteFolder',
   'revealProject',
+  'fetchProjectActivities',
   'readDevaimFile',
   'writeDevaimFile',
   'createInvestigationImage',
   'onProjectUpdated',
+  'onProjectActivityChanged',
   'onDevaimFileChanged',
 ] as const;
 

@@ -209,6 +209,20 @@ describe('BasePopover', () => {
     expect(reports).toEqual(['opened, focus on the panel']);
   });
 
+  it('closes when its screen hides, as when a notification opens another one', async () => {
+    const { button, reports } = renderPopover();
+    await userEvent.click(button());
+    const panel = screen.getByRole('dialog');
+    // Chromium takes the focus from what hides, and gives it none, which happy-dom does not.
+    vi.spyOn(panel, 'focus').mockReturnValue(undefined);
+
+    panel.blur();
+    await nextTick();
+    await nextTick();
+
+    expect({ panel: isPanelOpen(), reports }).toEqual({ panel: false, reports: ['opened, focus on the panel', 'closed'] });
+  });
+
   it('reports nothing, and leaves the focus alone, when its button loses it while it is closed', async () => {
     const { button, reports } = renderPopover();
     const outside = addOutsideButton();

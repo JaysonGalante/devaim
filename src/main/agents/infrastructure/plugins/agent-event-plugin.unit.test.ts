@@ -25,6 +25,11 @@ describe('describeEvent', () => {
         expected: { fileName: 'agent-event.json', event: { type: 'error', sessionId: 'ses_main', message: 'provider.auth' } },
       },
       {
+        label: 'that the user stopped the agent',
+        event: { type: 'session.execution.interrupted', data: { sessionID: 'ses_main', reason: 'user' } },
+        expected: { fileName: 'agent-event.json', event: { type: 'stopped', sessionId: 'ses_main' } },
+      },
+      {
         label: 'the folder that the agent moved to, in a file of its own',
         event: { type: 'session.moved', data: { sessionID: 'ses_main', location: { directory: '/wt/other' } } },
         expected: { fileName: 'agent-location.json', event: { type: 'moved', sessionId: 'ses_main', directory: '/wt/other' } },

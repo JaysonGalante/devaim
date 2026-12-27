@@ -12,6 +12,7 @@ import {
   createProjectFromAssignedIssue,
   findSidebarProject,
   openNewProjectModels,
+  openProjectModels,
   startNewProject,
 } from './support/project-steps.ts';
 import { isProcessAlive } from './support/process-tree.ts';
@@ -82,8 +83,10 @@ describe('OpenCode 2', () => {
     await findSidebarProject(devaim, 'Bulk archive of board cards').click();
     await devaim.page.getByRole('tabpanel', { name: 'Agent' }).getByText('Looking at the code paths that send the invitations…').waitFor();
     const workspace = devaim.page.getByRole('region', { name: 'Bulk archive of board cards' });
-    await workspace.getByRole('combobox', { name: 'Model' }).selectOption('openai/gpt-5');
+    await (await openProjectModels(workspace)).selectOption('openai/gpt-5');
     await workspace.getByRole('combobox', { name: 'Effort' }).selectOption('high');
+    // In a small window, the panel is over the banner.
+    await devaim.page.keyboard.press('Escape');
 
     await devaim.page.getByRole('button', { name: 'Restart agent' }).click();
 
@@ -198,7 +201,9 @@ describe('OpenCode 2', () => {
 
     await findSidebarProject(devaim, project.issue.title).click();
 
-    const effortSelect = devaim.page.getByRole('region', { name: project.issue.title }).getByRole('combobox', { name: 'Effort' });
+    const workspace = devaim.page.getByRole('region', { name: project.issue.title });
+    await openProjectModels(workspace);
+    const effortSelect = workspace.getByRole('combobox', { name: 'Effort' });
     await devaim.page.waitForFunction((select) => (select as HTMLSelectElement | null)?.value === '', await effortSelect.elementHandle());
     assert.equal(devaim.fetchProjectByTitle(project.issue.title).variant, null);
   });

@@ -17,6 +17,11 @@ describe('parseAgentEvent', () => {
         content: '{"type":"error","at":"t1","message":"Quota exceeded"}',
         expected: { type: 'error', at: 't1', sessionId: null, message: 'Quota exceeded' },
       },
+      {
+        label: 'a turn that the user stopped',
+        content: '{"type":"stopped","at":"t1","sessionId":"ses_main"}',
+        expected: { type: 'stopped', at: 't1', sessionId: 'ses_main', message: '' },
+      },
       { label: 'an unknown event as nothing', content: '{"type":"busy","at":"t1"}', expected: null },
       { label: 'a broken file as nothing', content: '{"type":', expected: null },
     ],

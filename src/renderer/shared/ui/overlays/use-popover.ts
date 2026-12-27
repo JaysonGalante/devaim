@@ -14,14 +14,14 @@ export interface Popover {
 // A panel that a button opens over the window, and that leaves the window in reach. root holds both. The panel takes the focus,
 // then opened tells the component, which may give it to a control of the panel. A second click on the button, Escape, a pointer
 // pressed outside and the focus leaving close it, then closed tells the component. The panel takes the focus of a control of it
-// that goes, such as a button that removes itself, and stays open.
+// that goes, such as a button that removes itself, and stays open. It closes when its screen hides.
 export function usePopover(
   {
     root,
     button,
     panel,
   }: { root: Readonly<Ref<HTMLElement | null>>; button: Readonly<Ref<HTMLElement | null>>; panel: Readonly<Ref<HTMLElement | null>> },
-  { hasButtonWidth = false, opened, closed }: { hasButtonWidth?: boolean; opened: () => void; closed: () => void },
+  { hasButtonWidth = false, opened, closed }: { hasButtonWidth?: boolean; opened: () => void; closed?: () => void },
 ): Popover {
   const isOpen = ref(false);
 
@@ -42,7 +42,7 @@ export function usePopover(
     if (!isOpen.value) return;
     isOpen.value = false;
     stopClosingOnOutsidePointer();
-    closed();
+    closed?.();
   }
 
   function close(): void {
@@ -53,7 +53,10 @@ export function usePopover(
 
   async function takeLostFocus(): Promise<void> {
     await nextTick();
-    if (document.activeElement === document.body) panel.value?.focus();
+    if (document.activeElement !== document.body) return;
+    panel.value?.focus();
+    // A panel out of sight, such as once a notification opened another screen, takes no focus.
+    if (document.activeElement === document.body) hide();
   }
 
   function closeOnOutsidePointer(event: PointerEvent): void {

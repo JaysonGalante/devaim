@@ -61,7 +61,7 @@ export function createPtySessions(): TerminalSessions & { close(): Promise<void>
   };
 
   const stopWithPrefix = async (prefix: string) => {
-    const activeIds = [...sessions.keys()].filter((sessionId) => sessionId.startsWith(prefix));
+    const activeIds = listRunning(prefix);
     const inFlight = [...endingsBySession.entries()]
       .filter(([sessionId]) => sessionId.startsWith(prefix))
       .flatMap(([, promises]) => [...promises]);
@@ -78,6 +78,10 @@ export function createPtySessions(): TerminalSessions & { close(): Promise<void>
       }
     }
   };
+
+  function listRunning(prefix: string): string[] {
+    return [...sessions.keys()].filter((sessionId) => sessionId.startsWith(prefix));
+  }
 
   function takeExitedLeaderIds(predicate: (sessionId: string) => boolean): number[] {
     const collected: number[] = [];
@@ -140,6 +144,8 @@ export function createPtySessions(): TerminalSessions & { close(): Promise<void>
     },
 
     isRunning: (sessionId) => sessions.has(sessionId),
+
+    listRunning,
 
     write(sessionId, data) {
       const session = sessions.get(sessionId);

@@ -141,6 +141,11 @@ describe('notifyUserOfFileChange', () => {
         content: '{"type":"idle","at":"t2","sessionId":"ses_child"}',
         expectedTitleKeys: [],
       },
+      {
+        label: 'stays quiet on a turn that the user stopped',
+        content: '{"type":"stopped","at":"t2","sessionId":"ses_main"}',
+        expectedTitleKeys: [],
+      },
     ],
     ({ content, expectedTitleKeys }) => {
       const { dependencies } = setUpNotifications();

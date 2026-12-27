@@ -144,7 +144,6 @@ onMounted(() => {
     </div>
     <div v-if="isOpen('agent')" :id="toPanelId('agent')" class="default-panel">
       <slot name="modelPicker" />
-      <BaseHint :message="text('projects.newProject.defaultModelWarning')" />
     </div>
     <div v-if="isOpen('more')" :id="toPanelId('more')" class="default-panel">
       <BaseField :label="text('common.folder')">

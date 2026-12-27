@@ -5,6 +5,7 @@ import {
   BaseIconButton,
   BaseInlineField,
   BaseLinkButton,
+  BasePillPopover,
   BaseSwitch,
   BaseViewHeader,
   type TitleHandle,
@@ -12,14 +13,17 @@ import {
 import type { Project } from '#shared/contract';
 import { type Text, joinTexts, text } from '#shared/i18n/text.ts';
 
-// What a project is about, where it lives, and what its agent runs with. The modelPicker slot holds the model and the
-// effort. focusTitle() of its template ref gives the focus to the title.
+// What a project is about, where it lives, and what its agent runs with. A pill shows the model and the effort, and opens the
+// panel that changes them, which the modelPicker slot draws. focusTitle() of its template ref gives the focus to the title.
 defineProps<{
   project: Project;
   titleId: string;
   typeLabel: Text;
   // What tells the issue from another, such as its number.
   issueReference: Text;
+  agentLabel: Text;
+  // Why the model cannot run.
+  agentWarning: Text | null;
   isDeleting: boolean;
 }>();
 const emit = defineEmits<{ openIssue: []; openFolder: []; move: []; delete: [] }>();
@@ -44,7 +48,15 @@ defineExpose({ focusTitle: () => header.value?.focusTitle() } satisfies TitleHan
       <BaseLinkButton :label="text('projects.workspace.openFolder')" @click="emit('openFolder')" />
     </template>
     <template #actions>
-      <slot name="modelPicker" />
+      <BasePillPopover
+        icon="sparkle"
+        :label="agentLabel"
+        :aria-label="text('projects.newProject.agentPill', { agent: agentLabel })"
+        :panel-label="text('projects.workspace.agentPanelLabel')"
+        :problem="agentWarning"
+      >
+        <slot name="modelPicker" />
+      </BasePillPopover>
       <BaseInlineField :label="text('projects.workspace.autoMode')" :title="render(text('projects.workspace.autoModeHint'))">
         <BaseSwitch v-model="isAutoMode" :label="text('projects.workspace.autoMode')" is-alone />
       </BaseInlineField>
