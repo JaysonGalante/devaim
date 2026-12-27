@@ -1,3 +1,4 @@
+import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { BrowserWindow, app, shell } from 'electron';
 import { type Language, resolveLanguage } from '#shared/i18n/languages.ts';
@@ -6,6 +7,7 @@ import { clearStaleVariants } from './agents/application/stale-variants.ts';
 import { createAppSettings, createDependencies, createDiagnostics } from './composition-root.ts';
 import { logConsole } from './diagnostics/application/log-console.ts';
 import { logFailedCall } from './diagnostics/application/log-failed-call.ts';
+import { createUncaughtErrorHandler } from './diagnostics/application/uncaught-error.ts';
 import { END_LINE, type RunningSystem, describeStart } from './diagnostics/domain/describe-start.ts';
 import { showStartFailure } from './diagnostics/infrastructure/start-failure-box.ts';
 import { buildInvokeHandlers } from './interface/invoke-handlers.ts';
@@ -17,6 +19,7 @@ import { applyThemeSource, computeWindowBackgroundColor } from './settings/infra
 import type { BundledSkills } from './skills/application/ports.ts';
 import { startCoreSkillSync } from './skills/application/sync-core-skills.ts';
 import { buildPreloadPath, buildRendererEntry } from './shared/infrastructure/app-entry-paths.ts';
+import { findOwnAppImage } from './shared/infrastructure/app-image.ts';
 import { isWebUrl } from './shared/infrastructure/external-url.ts';
 import { buildOpencodeBinaryPath } from './shared/infrastructure/opencode-binary-path.ts';
 import { loadLoginShellPath } from './shared/infrastructure/system.ts';
@@ -36,6 +39,9 @@ logConsole(log, console);
 log.write('info', describeStart(describeSystem()));
 app.on('quit', () => log.write('info', END_LINE));
 process.on('unhandledRejection', (reason) => console.error('A promise failed, and nothing waited for it:', reason));
+// Until devaim has started, nothing works yet, and there is no window to ask in.
+let onUncaughtError: (error: unknown) => unknown = stopAfterFailedStart;
+process.on('uncaughtException', (error) => onUncaughtError(error));
 if (process.env.DEVAIM_KEEP_PATH !== '1') loadLoginShellPath();
 
 Promise.all([app.whenReady(), waitForStartRelease()]).then(start).catch(stopAfterFailedStart);
@@ -68,6 +74,7 @@ function start(): void {
     fetchAppLanguage: () => dependencies.settings.fetchAppLanguage(),
     onFailedCall: (method, error) => logFailedCall(log, method, error),
   });
+  onUncaughtError = createUncaughtErrorHandler({ confirmation: dependencies.confirmation, restart: restartDevaim });
   const taskScheduler = startTaskScheduler(dependencies);
   startCoreSkillSync(dependencies);
   window.webContents.once('did-finish-load', () => startUpdateCheck(dependencies));
@@ -109,6 +116,15 @@ function fetchStartLanguage(): Language {
   } catch {
     return resolveLanguage(app.getLocale());
   }
+}
+
+// Quits as the user does, so the agents and the tasks end first. The relaunch of Electron starts nothing from an AppImage:
+// its file starts once this devaim has ended.
+function restartDevaim(): void {
+  const appImagePath = findOwnAppImage(process.env, process.execPath);
+  if (appImagePath) app.once('quit', () => spawn(appImagePath, process.argv.slice(1), { detached: true, stdio: 'ignore' }).unref());
+  else app.relaunch();
+  app.quit();
 }
 
 function describeSystem(): RunningSystem {
