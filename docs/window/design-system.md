@@ -107,7 +107,8 @@ The logo of devaim has two drawings, of the same mark. When you change one, chan
 | Detailed | `build/icon.svg`               | The icon of the app, the README and the home of the docs site                          |
 | Flat     | `src/renderer/assets/logo.svg` | The welcome of the window, the explorer, and the menu and browser tab of the docs site |
 
-- After a change of `build/icon.svg`, run `npm run build:icon`, and commit the `build/icon.png` that it draws. No test compares the two files.
+- After a change of a drawing, run `npm run build:icon`, and commit the PNG files that it draws. No test compares them with the drawings.
+- `build/icon.png` is the icon of macOS, and `build/icons/` holds the sizes of Linux. Those of 16 to 32 px use the flat drawing.
 - The detailed drawing has gradients and shadows, which blur in a small place. Its tile takes 824 of 1024 px, with a margin around it, as the icons of macOS do.
 - The flat drawing has no margin, and larger shapes in plain colors. It stays sharp at 16 px. `scripts/icon-files.unit.test.ts` refuses a gradient, a filter or an `id` in it.
 

@@ -164,7 +164,7 @@
         }
       ],
       "category": "Development",
-      "icon": "build/icon.png",
+      "icon": "build/icons",
       "executableName": "devaim",
       "maintainer": "Jayson Galante <galante.jayson@gmail.com>",
       "synopsis": "Every ticket, right on target."
