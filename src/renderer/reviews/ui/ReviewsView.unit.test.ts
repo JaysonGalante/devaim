@@ -476,6 +476,17 @@ describe('the session of a review', () => {
     });
   });
 
+  it('goes on while it waits for the user to allow a command', async () => {
+    const { devaim } = await openTab();
+    await click('Run: Fresh review');
+    const { fileName } = describeActivity(FRESH, true);
+
+    devaim.emit('devaimFileChanged', { projectId: PROJECT.id, fileName, content: '{"isWorking":true,"isWaitingForUser":true}' });
+    await settle();
+
+    expect(readState('Fresh review')).toBe('Running');
+  });
+
   it('runs again without a question once its agent finished, and never shows the end of the last run', async () => {
     const nextRead = Promise.withResolvers<undefined>();
     let file = describeActivity(FRESH, true).content;

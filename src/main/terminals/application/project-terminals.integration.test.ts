@@ -39,6 +39,8 @@ const OPENCODE_BINARY = '/app/node_modules/@opencode/cli-darwin-arm64/bin/openco
 const CLAUDE_EXECUTABLE = '/Users/demo/.local/bin/claude';
 const CLAUDE_INSTALLER_URL = 'http://127.0.0.1:4000/claude/install.sh';
 
+const ISO_DATE = /\d{4}-\d\d-\d\dT[\d:.]+Z/;
+
 // What the agent of the project project-main gets.
 const AGENT_LAUNCH = {
   inbox: '/inboxes/project-main',
@@ -383,7 +385,7 @@ describe('startTerminal', () => {
           inbox: undefined,
           activityFile: '/worktrees/main/.devaim/reviews/fresh-review.activity.json',
           plugins: ['file:///plugins/devaim-activity'],
-          written: [{ file: 'reviews/fresh-review.activity.json', content: '{"isWorking":true}' }],
+          written: [{ file: 'reviews/fresh-review.activity.json', content: '{"isWorking":true,"isWaitingForUser":false,"since":"now"}' }],
         },
       },
     ],
@@ -396,10 +398,8 @@ describe('startTerminal', () => {
 
       const env = launches[0]?.env;
       const { plugins } = JSON.parse(env?.OPENCODE_CONFIG_CONTENT ?? '{}') as { plugins?: string[] };
-      assert.deepEqual(
-        { inbox: env?.DEVAIM_AGENT_INBOX, activityFile: env?.DEVAIM_ACTIVITY_FILE, plugins, written: writtenFiles },
-        expected,
-      );
+      const written = writtenFiles.map(({ file, content }) => ({ file, content: content.replace(ISO_DATE, 'now') }));
+      assert.deepEqual({ inbox: env?.DEVAIM_AGENT_INBOX, activityFile: env?.DEVAIM_ACTIVITY_FILE, plugins, written }, expected);
     },
   );
 

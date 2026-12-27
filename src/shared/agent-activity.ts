@@ -5,6 +5,11 @@ import { parseStatusFile } from './status-file.ts';
 export interface AgentActivity {
   // Whether the agent works, or one of its sub-agents.
   readonly isWorking: boolean;
+  // Whether one of them waits for the user, who must allow a command or answer a question. Its turn goes on meanwhile, so it
+  // also works.
+  readonly isWaitingForUser: boolean;
+  // When it began to work, to wait or to rest, as an ISO date. The work goes on from its start after an answer of the user.
+  readonly since: string;
   // The process of OpenCode that writes the file, once there is one.
   readonly owner?: number;
 }

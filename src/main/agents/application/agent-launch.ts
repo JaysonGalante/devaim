@@ -95,7 +95,8 @@ function openReviewActivity(
   reviewId: string,
 ): Record<string, string> {
   const file = buildReviewActivityFile(reviewId);
-  devaimFiles.write(project, file, JSON.stringify({ isWorking: true } satisfies AgentActivity));
+  const activity: AgentActivity = { isWorking: true, isWaitingForUser: false, since: new Date().toISOString() };
+  devaimFiles.write(project, file, JSON.stringify(activity));
   return { [ACTIVITY_FILE_VARIABLE]: devaimFiles.buildPath(project, file) };
 }
 
