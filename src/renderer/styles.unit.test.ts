@@ -80,7 +80,8 @@ const CONTRAST_RULES: Array<{ foregrounds: Color[]; backgrounds: Color[]; minimu
     backgrounds: [over(tint(tone, 14), token('--bg-input'))],
     minimum: TEXT_CONTRAST,
   })),
-  { foregrounds: tokens('--bg'), backgrounds: tokens('--danger'), minimum: TEXT_CONTRAST },
+  // The counts on the corner of the icon buttons.
+  { foregrounds: tokens('--bg'), backgrounds: tokens('--danger', '--warning'), minimum: TEXT_CONTRAST },
   { foregrounds: tokens('--on-accent'), backgrounds: tokens('--accent', '--accent-hover'), minimum: TEXT_CONTRAST },
   { foregrounds: tokens(...TERMINAL_COLORS), backgrounds: tokens('--bg'), minimum: TEXT_CONTRAST },
   { foregrounds: tokens('--text'), backgrounds: [over(token('--terminal-selection'), token('--bg'))], minimum: TEXT_CONTRAST },
@@ -122,7 +123,7 @@ const BUILT_CLASSES = new Map([
   ['`is-${', ['is-hunk', 'is-meta']],
   ['`kind-${', ['kind-cli']],
   ['`status-${', ['status-A', 'status-D', 'status-M', 'status-U']],
-  ['`tone-${', ['tone-danger', 'tone-neutral', 'tone-warning']],
+  ['`tone-${', ['tone-danger', 'tone-neutral']],
   ['`type-${', ['type-bug', 'type-dri', 'type-feature', 'type-free']],
 ]);
 const RAW_COLOR = /#[\da-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(/i;
@@ -308,6 +309,12 @@ describe('the stylesheets of the window', () => {
     const durations = DECLARATIONS.filter(({ property }) => property === '--duration-turn').map(({ value }) => value);
 
     expect([...new Set(durations)]).toEqual([`${String(TURN_MS)}ms`, '0s']);
+  });
+
+  it('count in red what waits behind the bell, and in its tone what waits behind another icon button', () => {
+    expect(listRules(({ selector, property }) => selector === '.corner-count' && property === 'background')).toEqual([
+      '.corner-count { background: var(--tone, var(--danger)) }',
+    ]);
   });
 
   it('give a red button in the warning box the red that its contrast was checked with', () => {

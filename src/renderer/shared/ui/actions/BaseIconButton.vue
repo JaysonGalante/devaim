@@ -7,7 +7,8 @@ import type { IconName } from '../icons.ts';
 import type { ButtonHandle, ButtonSize, IconButtonVariant } from './buttons.ts';
 
 // The label names the button for screen readers, and shows as its tooltip: the icon alone says nothing. focus()
-// of its template ref gives it the focus. A small one is for a dense row, such as a line of a diff.
+// of its template ref gives it the focus. A small one is for a dense row, such as a line of a diff. The count shows on its
+// corner, in amber, unless it is 0. It is for the eyes only: the label says it too.
 const {
   icon,
   label,
@@ -15,6 +16,7 @@ const {
   size = 'regular',
   isBusy,
   isCurrent,
+  count = 0,
 } = defineProps<{
   icon: IconName;
   label: Text | string;
@@ -24,6 +26,8 @@ const {
   isBusy?: boolean;
   // It opens what is on screen, such as the button of the view that the window shows.
   isCurrent?: boolean;
+  // How many things wait for the user in what it opens.
+  count?: number;
 }>();
 const emit = defineEmits<{ click: [event: MouseEvent] }>();
 
@@ -58,5 +62,6 @@ defineExpose({
     @click="onClick"
   >
     <BaseIcon :name="icon" />
+    <span v-if="count > 0" class="corner-count tone-warning" aria-hidden="true">{{ count }}</span>
   </button>
 </template>

@@ -75,6 +75,19 @@ describe('BaseIconButton', () => {
     });
   });
 
+  it.each([
+    { count: 12, shown: '12' },
+    { count: 0, shown: '' },
+    { count: undefined, shown: '' },
+  ])('shows a count of $count on its corner as "$shown", for the eyes only', ({ count, shown }) => {
+    renderComponent(BaseIconButton, { props: { icon: 'home', label: text('common.settings'), count } });
+
+    const button = screen.getByRole('button', { name: 'Settings' });
+
+    expect(button.textContent).toBe(shown);
+    expect(button.querySelector('.corner-count')?.getAttribute('aria-hidden') ?? null).toBe(shown === '' ? null : 'true');
+  });
+
   it('passes the attributes of a popup button, such as aria-expanded, to the button', () => {
     renderComponent(BaseIconButton, {
       props: { icon: 'bell', label: text('common.notifications') },

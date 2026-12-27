@@ -15,6 +15,7 @@ const state = reactive<{
   size: ButtonSize;
   isBusy: boolean;
   isCurrent: boolean;
+  count: number;
 }>({
   icon: 'plus',
   label: 'New project',
@@ -22,6 +23,7 @@ const state = reactive<{
   size: 'regular',
   isBusy: false,
   isCurrent: false,
+  count: 0,
 });
 </script>
 
@@ -35,6 +37,7 @@ const state = reactive<{
         :size="state.size"
         :is-busy="state.isBusy"
         :is-current="state.isCurrent"
+        :count="state.count"
         @click="logEvent('click', $event)"
       />
       <template #controls>
@@ -44,6 +47,7 @@ const state = reactive<{
         <HstSelect v-model="state.size" title="size" :options="SIZES" />
         <HstCheckbox v-model="state.isBusy" title="isBusy" />
         <HstCheckbox v-model="state.isCurrent" title="isCurrent" />
+        <HstNumber v-model="state.count" title="count" />
       </template>
     </Variant>
     <Variant title="Variants">
@@ -59,6 +63,9 @@ const state = reactive<{
         <BaseIconButton icon="folder" label="Projects" is-current />
         <BaseIconButton icon="bell" label="Notifications" />
       </div>
+    </Variant>
+    <Variant title="Count">
+      <BaseIconButton icon="home" label="Overview, 3 projects need your attention" :count="3" />
     </Variant>
     <Variant title="Every icon">
       <div class="story-row">

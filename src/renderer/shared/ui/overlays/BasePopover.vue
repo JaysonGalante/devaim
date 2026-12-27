@@ -44,7 +44,7 @@ defineExpose({ close } satisfies PopoverHandle);
   <div ref="root" class="popover-root" @focusout="followFocus" @keydown="closeOnEscape">
     <button
       ref="button"
-      class="icon-button popover-button"
+      class="icon-button"
       type="button"
       :title="render(label)"
       :aria-label="render(label)"
@@ -53,7 +53,7 @@ defineExpose({ close } satisfies PopoverHandle);
       @click="toggle"
     >
       <BaseIcon :name="icon" />
-      <span v-if="count > 0" class="popover-count" aria-hidden="true">{{ count }}</span>
+      <span v-if="count > 0" class="corner-count" aria-hidden="true">{{ count }}</span>
     </button>
     <!-- Focusable, so that a press on its title or between its controls leaves the focus in it, and it stays open. -->
     <div v-if="isOpen" ref="panel" class="popover" role="dialog" :aria-labelledby="titleId" tabindex="-1">
