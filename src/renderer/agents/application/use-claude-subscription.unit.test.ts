@@ -220,7 +220,7 @@ describe('useClaudeSubscription', () => {
     });
   });
 
-  it('follows no connection while Connect is not offered, as the old card, which pressed the button it drew', async () => {
+  it('follows no connection while Connect is not offered', async () => {
     const signedOut = generateClaudeSubscription({
       isConnecting: true,
       plan: null,

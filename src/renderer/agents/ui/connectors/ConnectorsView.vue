@@ -10,12 +10,12 @@ import ConnectorsSection from './ConnectorsSection.vue';
 import type { ConnectorsSectionHandle } from './handles.ts';
 
 // Settings → Connectors, live from the cache, which the settings view reads again each time it shows the section. The
-// focus goes where the old section put it once each change ends: to Edit once the form that edits a server closes or
-// saves, to Delete once a deletion is kept or fails, and to the first button of the server in the place of the one
-// deleted. A failed save whose form a read closed gives it to the list, as the user chose. The form that adds a server
-// empties once it added one. Log in signs in to a server in the terminal under the servers; once the sign-in ends, the
-// servers are read again. The section stays mounted while another one shows, so an open form, what it holds and the
-// last outcome stay, as the user approved.
+// focus moves once each change ends: to Edit once the form that edits a server closes or saves, to Delete once a
+// deletion is kept or fails, and to the first button of the server in the place of the one deleted. A failed save whose
+// form a read closed gives it to the list, as the user chose. The form that adds a server empties once it added one.
+// Log in signs in to a server in the terminal under the servers; once the sign-in ends, the servers are read again. The
+// section stays mounted while another one shows, so an open form, what it holds and the last outcome stay, as the user
+// approved.
 const {
   servers,
   serversReadError,

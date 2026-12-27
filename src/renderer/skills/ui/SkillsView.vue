@@ -7,10 +7,10 @@ import type { SkillsSectionHandle } from './handles.ts';
 import SkillsSection from './SkillsSection.vue';
 
 // Settings → Skills, live from the core skills, which the settings view reads again each time it shows the section.
-// The focus goes where the old section put it once each change ends: back to a switch once its change is saved, and,
-// as the user approved, once it fails too; after a removal, to the row that takes its place, else to the last row, else
-// to "Add a skill", and so too, as the user approved, after a removal that fails as the skill is already gone; after an
-// add, to the Name of its form, emptied. A read draws no list again: the focus stays where
+// The focus moves once each change ends: back to a switch once its change is saved, and, as the user approved, once it
+// fails too; after a removal, to the row that takes its place, else to the last row, else to "Add a skill", and so too,
+// as the user approved, after a removal that fails as the skill is already gone; after an add, to the Name of its form,
+// emptied. A read draws no list again: the focus stays where
 // it is, as the user approved. The section stays mounted while another one shows: the forms keep what they hold.
 const {
   skills,

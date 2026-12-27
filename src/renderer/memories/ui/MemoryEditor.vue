@@ -19,9 +19,9 @@ import NewMemoryForm from './NewMemoryForm.vue';
 // The editor of Settings → Memories: what to do while no memory is open, the memory open under its file name, with its
 // content to edit, Save, Delete and a status line, why a memory could not be opened, or the form of a new memory. The
 // status line says when the memory changed, as it was when it opened, until a save or a deletion ends. Each memory
-// opened draws its text and its status line afresh, as the old section did: the text starts with no undo history,
-// and a screen reader hears a new status only when a save or a deletion ends, each time, even in the same words. A memory
-// that cannot be opened says why again each time the user opens it.
+// opened draws its text and its status line afresh: the text starts with no undo history, and a screen reader hears a
+// new status only when a save or a deletion ends, each time, even in the same words. A memory that cannot be opened
+// says why again each time the user opens it.
 const { editor, isSaving, isDeleting, isCreating } = defineProps<{
   editor: MemoryEditorState;
   isSaving: boolean;

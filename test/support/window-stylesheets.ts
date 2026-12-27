@@ -15,6 +15,7 @@ export interface StylesheetDeclaration {
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const RENDERER_FOLDER = 'src/renderer';
 const VUE_STYLE_BLOCK = /<style\b([^>]*)>([\s\S]*?)<\/style>/g;
+const COMMENT = /<!--[\s\S]*?-->|\/\*[\s\S]*?\*\/|(?<![:\w])\/\/.*$/gm;
 const INLINE_CUSTOM_PROPERTY = /setProperty\(\s*['"`](--[\w-]+)|['"](--[\w-]+)['"]\s*:/g;
 
 export function listWindowCssFiles(): string[] {
@@ -45,11 +46,12 @@ export function listWindowStylesheetDeclarations(): StylesheetDeclaration[] {
 }
 
 export function listInlineCustomProperties(): string[] {
-  const code = listRendererFiles()
-    .filter((file) => /\.(?:ts|vue)$/.test(file) && !file.endsWith('.test.ts'))
-    .map((file) => fs.readFileSync(path.join(ROOT, file), 'utf8'))
-    .join('\n');
-  return [...new Set([...code.matchAll(INLINE_CUSTOM_PROPERTY)].map((match) => match[1] ?? match[2] ?? ''))].sort();
+  return [...new Set([...readRendererCode().matchAll(INLINE_CUSTOM_PROPERTY)].map((match) => match[1] ?? match[2] ?? ''))].sort();
+}
+
+// The code of the window, without its comments and its styles.
+export function readRendererScripts(): string {
+  return readRendererCode().replace(VUE_STYLE_BLOCK, '').replace(COMMENT, '');
 }
 
 function readDeclarations(file: string, { css, sourceMap }: CompileResult, lineOffset: number): StylesheetDeclaration[] {
@@ -67,6 +69,13 @@ function readDeclarations(file: string, { css, sourceMap }: CompileResult, lineO
     });
   });
   return declarations;
+}
+
+function readRendererCode(): string {
+  return listRendererFiles()
+    .filter((file) => /\.(?:ts|vue)$/.test(file) && !file.endsWith('.test.ts'))
+    .map((file) => fs.readFileSync(path.join(ROOT, file), 'utf8'))
+    .join('\n');
 }
 
 function listRendererFiles(): string[] {

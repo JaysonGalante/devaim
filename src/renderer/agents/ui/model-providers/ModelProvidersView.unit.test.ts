@@ -145,15 +145,15 @@ const SETTINGS = generateSettings({
   vertexLocation: 'us-east5',
 });
 
-// What a card area shows: "Loading…" until its first read, why its last read failed, or what it read.
-type OldArea<Data> = 'loading' | { readonly error: unknown } | Data;
+// What a card area shows: "Loading…" until its first read, why its first read failed, or what it read.
+type ExpectedArea<Data> = 'loading' | { readonly error: unknown } | Data;
 
-interface OldState {
+interface ExpectedState {
   readonly freeModels?: boolean;
   readonly freeModelsError?: unknown;
-  readonly vertex?: OldArea<VertexStatus>;
-  readonly claude?: OldArea<ClaudeSubscriptionSetup>;
-  readonly providers?: OldArea<ModelProviderList>;
+  readonly vertex?: ExpectedArea<VertexStatus>;
+  readonly claude?: ExpectedArea<ClaudeSubscriptionSetup>;
+  readonly providers?: ExpectedArea<ModelProviderList>;
   readonly turnedOff?: readonly string[];
   // The providers whose switch saves.
   readonly saving?: readonly string[];
@@ -167,16 +167,15 @@ interface OldState {
   // What the card of the Claude plan shows of its last change: a connection that runs, or why a change failed.
   readonly claudeChange?: { readonly isConnecting?: boolean; readonly error?: unknown };
   readonly isWaitingForOpenRouter?: boolean;
+  readonly isSavingVertex?: boolean;
 }
 
-// The state of the old section once each card is read.
-const LOADED: OldState = { vertex: VERTEX_SIGNED_OUT, claude: CLAUDE_INSTALL, providers: LIST };
+// The state of the section once each card is read.
+const LOADED: ExpectedState = { vertex: VERTEX_SIGNED_OUT, claude: CLAUDE_INSTALL, providers: LIST };
 
-// The markup of the old section (settings/providers-section.ts, claude-subscription-card.ts and provider-switch.ts,
-// deleted when the section moved to Vue), written from the old code and checked against the old section rendered in
-// each state of the capture, in English and French. A hidden alert or hint kept its last text, which no one sees or
-// hears: the builder draws it empty.
-function buildOldSection(
+// The markup of the section in each state of this file. Connect, the sign-in to OpenRouter and the Save of Vertex AI keep
+// the focus while they run, unavailable rather than disabled.
+function buildExpectedSection(
   language: Language,
   {
     freeModels = false,
@@ -186,31 +185,51 @@ function buildOldSection(
     providers = 'loading',
     turnedOff = ['mistral'],
     saving = [],
+    readErrors = {},
     errors = {},
+    status = null,
     claudeStatus = null,
     claudeChange = {},
     isWaitingForOpenRouter = false,
-  }: OldState,
+    isSavingVertex = false,
+  }: ExpectedState,
 ): HTMLElement {
   const render = createTextRenderer(language);
   const t = (key: MessageKey, params?: TranslationParams) => render(text(key, params));
   const say = (error: unknown) => render(isText(error) ? error : describeError(error));
   const disabled = (isDisabled: boolean): Record<string, string> => (isDisabled ? { disabled: '' } : {});
   const isOn = (providerId: string) => !turnedOff.includes(providerId);
-  const alert = (error: unknown) =>
-    error === null || error === undefined
-      ? element('p', { class: 'form-error', role: 'alert', hidden: '' })
-      : element('p', { class: 'form-error', role: 'alert' }, say(error));
+  const alert = (error?: unknown, id?: string) => {
+    const hasError = error !== null && error !== undefined;
+    return element(
+      'p',
+      { ...(id === undefined ? {} : { id }), class: 'form-error', role: 'alert', ...(hasError ? {} : { hidden: '' }) },
+      hasError ? say(error) : null,
+    );
+  };
   const pill = (label: string, tone: string) => element('span', { class: `pill tone-${tone}` }, label);
   const off = (providerId: string) => (isOn(providerId) ? null : pill(t('settings.providers.off'), 'neutral'));
+  // A button of the card of a provider, which its name tells too.
   const button = (
-    label: string,
-    { variant, type = 'button', isDisabled = false }: { variant?: string; type?: string; isDisabled?: boolean } = {},
+    label: MessageKey,
+    name: MessageKey,
+    provider: string,
+    {
+      variant,
+      type = 'button',
+      isDisabled = false,
+      isRunning = false,
+    }: { variant?: string; type?: string; isDisabled?: boolean; isRunning?: boolean } = {},
   ) =>
     element(
       'button',
-      { class: variant ? `button button-${variant} button-small` : 'button button-small', type, ...disabled(isDisabled) },
-      label,
+      {
+        class: variant ? `button button-${variant} button-small` : 'button button-small',
+        type,
+        'aria-label': t(name, { provider }),
+        ...(isRunning ? { 'aria-disabled': 'true' } : disabled(isDisabled)),
+      },
+      t(label),
     );
   const providerSwitch = (providerId: string, label: string) =>
     element('input', {
@@ -218,7 +237,6 @@ function buildOldSection(
       type: 'checkbox',
       role: 'switch',
       'aria-label': t('settings.providers.useProvider', { provider: label }),
-      'data-focus-key': `provider-switch-${providerId}`,
       ...disabled(saving.includes(providerId)),
     });
   const step = (isDone: boolean, title: string, doneKey: MessageKey, ...actions: Array<HTMLElement | null>) =>
@@ -233,11 +251,19 @@ function buildOldSection(
       ),
       ...actions,
     );
-  const area = <Data>(shown: OldArea<Data>, draw: (data: Data) => HTMLElement[], attributes: Record<string, string> = {}) => {
-    if (shown === 'loading')
-      return element('div', { ...attributes, 'aria-busy': 'true' }, element('p', { class: 'muted' }, t('shared.blocks.loading')));
-    if (typeof shown === 'object' && shown !== null && 'error' in shown) return element('div', attributes, alert(shown.error));
-    return element('div', attributes, ...draw(shown));
+  // Why the last read failed shows above the cards, which stay once read.
+  const area = <Data>(
+    shown: ExpectedArea<Data>,
+    readError: Error | undefined,
+    draw: (data: Data) => HTMLElement[],
+    attributes: Record<string, string> = {},
+  ) => {
+    if (shown === 'loading') {
+      const loading = element('p', { class: 'muted' }, t('shared.blocks.loading'));
+      return [alert(readError), element('div', { ...attributes, 'aria-busy': 'true' }, loading)];
+    }
+    if (typeof shown === 'object' && shown !== null && 'error' in shown) return [alert(shown.error)];
+    return [alert(readError), element('div', attributes, ...draw(shown))];
   };
   const terminal = () =>
     element(
@@ -248,21 +274,30 @@ function buildOldSection(
     );
   const field = (id: string, label: string, attributes: Record<string, string>) =>
     element(
-      'label',
+      'div',
       { class: 'field' },
-      element('span', { class: 'field-label' }, label),
-      element('input', { id, class: 'input mono', type: 'text', autocomplete: 'off', spellcheck: 'false', ...attributes }),
+      element('label', { class: 'field-label', for: id }, label),
+      element('input', {
+        id,
+        class: 'input mono',
+        type: 'text',
+        autocomplete: 'off',
+        spellcheck: 'false',
+        'aria-describedby': 'vertex-role',
+        ...attributes,
+      }),
+      alert(undefined, `${id}-error`),
     );
   const vertexCard = (status: VertexStatus) => {
     const on = isOn('google-vertex');
     const isConnected = status.isSignedIn && status.projectId !== '';
     return element(
-      'section',
-      { class: 'card' },
+      'article',
+      { class: 'card', 'aria-labelledby': 'vertex-title' },
       element(
         'div',
         { class: 'card-header' },
-        element('h3', { class: 'card-title' }, 'Vertex AI'),
+        element('h3', { id: 'vertex-title', class: 'card-title' }, 'Vertex AI'),
         isConnected ? pill(t('common.connected'), 'success') : on ? pill(t('settings.providers.recommended'), 'accent') : null,
         off('google-vertex'),
         providerSwitch('google-vertex', 'Vertex AI'),
@@ -275,14 +310,18 @@ function buildOldSection(
           status.isGcloudInstalled,
           t('settings.providers.installGoogleCloudCli'),
           'settings.providers.done',
-          status.isGcloudInstalled ? null : button(t('settings.providers.install'), { isDisabled: !on }),
+          status.isGcloudInstalled
+            ? null
+            : button('settings.providers.install', 'settings.providers.installLabel', 'Vertex AI', { isDisabled: !on }),
         ),
         step(
           status.isSignedIn,
           t('settings.providers.googleSignInTitle'),
           'settings.providers.done',
           status.isGcloudInstalled
-            ? button(t(status.isSignedIn ? 'settings.providers.signInAgain' : 'settings.providers.signInWithGoogle'), { isDisabled: !on })
+            ? status.isSignedIn
+              ? button('settings.providers.signInAgain', 'settings.providers.signInAgainLabel', 'Vertex AI', { isDisabled: !on })
+              : button('settings.providers.signInWithGoogle', 'settings.providers.signInWithGoogleLabel', 'Vertex AI', { isDisabled: !on })
             : null,
         ),
         step(
@@ -291,18 +330,25 @@ function buildOldSection(
           'settings.providers.done',
           element(
             'form',
-            { class: 'vertex-form' },
+            { class: 'vertex-form', 'aria-label': t('settings.providers.chooseProject') },
             field('vertex-project', t('settings.providers.projectId'), { placeholder: 'my-company-ai', ...disabled(!on) }),
             field('vertex-location', t('settings.providers.region'), disabled(!on)),
-            button(t('common.save'), { type: 'submit', isDisabled: !on }),
+            button('common.save', 'settings.providers.saveProjectLabel', 'Vertex AI', {
+              type: 'submit',
+              isDisabled: !on,
+              isRunning: isSavingVertex,
+            }),
           ),
         ),
       ),
-      element('p', { class: 'field-hint' }, t('settings.providers.vertexRoleHint')),
+      element('p', { id: 'vertex-role', class: 'field-hint' }, t('settings.providers.vertexRoleHint')),
     );
   };
   const claudeCard = (setup: ClaudeSubscriptionSetup) => {
     const on = isOn('claude-agent');
+    const label = t('domain.providers.claudeAgent.label');
+    const signIn = () =>
+      button('settings.claudeSubscription.signIn', 'settings.claudeSubscription.signInLabel', label, { isDisabled: !on });
     const { isConnecting = false, error = setup.connectProblem } = claudeChange;
     const stepTitle = { install: 'installStep', 'sign-in': 'signInStep', connect: 'connectStep' } as const;
     const stepActions = (
@@ -311,10 +357,7 @@ function buildOldSection(
       isOffered: boolean,
     ): Array<HTMLElement | null> => {
       if (kind === 'sign-in' && setup.isSignedInWithoutPlan)
-        return [
-          element('span', { class: 'muted' }, t('settings.claudeSubscription.noPlan')),
-          button(t('settings.claudeSubscription.signIn'), { isDisabled: !on }),
-        ];
+        return [element('span', { class: 'muted' }, t('settings.claudeSubscription.noPlan')), signIn()];
       if (kind === 'sign-in' && isDone && setup.plan)
         return [
           element(
@@ -324,21 +367,22 @@ function buildOldSection(
           ),
         ];
       if (!isOffered) return [];
-      if (kind === 'install') return [button(t('settings.claudeSubscription.install'), { isDisabled: !on })];
-      if (kind === 'sign-in') return [button(t('settings.claudeSubscription.signIn'), { isDisabled: !on })];
+      if (kind === 'install')
+        return [button('settings.claudeSubscription.install', 'settings.claudeSubscription.installLabel', label, { isDisabled: !on })];
+      if (kind === 'sign-in') return [signIn()];
       return [
-        button(t(isConnecting ? 'settings.claudeSubscription.connecting' : 'settings.claudeSubscription.connect'), {
-          isDisabled: !on || isConnecting,
-        }),
+        isConnecting
+          ? button('settings.claudeSubscription.connecting', 'settings.claudeSubscription.connectingLabel', label, { isRunning: true })
+          : button('settings.claudeSubscription.connect', 'settings.claudeSubscription.connectLabel', label, { isDisabled: !on }),
       ];
     };
     return element(
       'article',
-      { class: 'card' },
+      { class: 'card', 'aria-labelledby': 'claude-title' },
       element(
         'div',
         { class: 'card-header' },
-        element('h3', { class: 'card-title', tabindex: '-1' }, t('domain.providers.claudeAgent.label')),
+        element('h3', { id: 'claude-title', class: 'card-title', tabindex: '-1' }, label),
         element('span', { class: 'muted' }, 'Anthropic'),
         setup.state === 'connected'
           ? pill(t('common.connected'), 'success')
@@ -346,7 +390,7 @@ function buildOldSection(
             ? pill(t('settings.claudeSubscription.signedOut'), 'warning')
             : pill(t('common.notConnected'), 'neutral'),
         off('claude-agent'),
-        providerSwitch('claude-agent', t('domain.providers.claudeAgent.label')),
+        providerSwitch('claude-agent', label),
       ),
       element('p', { class: 'field-hint' }, t('settings.claudeSubscription.description')),
       setup.planOverridingVariable
@@ -380,43 +424,49 @@ function buildOldSection(
         element('button', { class: 'link-button', type: 'button' }, t('settings.claudeSubscription.logOutInAccounts')),
       ),
       setup.canDisconnect && !setup.isConnecting
-        ? element('div', { class: 'card-actions' }, button(t('settings.claudeSubscription.disconnect'), { variant: 'quiet' }))
+        ? element(
+            'div',
+            { class: 'card-actions' },
+            button('settings.claudeSubscription.disconnect', 'settings.claudeSubscription.disconnectLabel', label, { variant: 'quiet' }),
+          )
         : null,
     );
   };
   const providerCard = (provider: ModelProvider) => {
     const on = isOn(provider.id);
+    const { label } = provider;
+    const signInAgain = () => button('settings.providers.signInAgain', 'settings.providers.signInAgainLabel', label, { isDisabled: !on });
     const connectButtons = (): Array<HTMLElement | null> => {
-      if (provider.connectMethod === 'browser-sign-in')
-        return [button(t(provider.connection ? 'settings.providers.signInAgain' : 'settings.providers.signIn'), { isDisabled: !on })];
-      if (provider.connectMethod === 'openrouter-sign-in')
-        return [
-          button(
-            isWaitingForOpenRouter
-              ? t('settings.providers.waitingForBrowser')
-              : t(provider.connection ? 'settings.providers.signInAgain' : 'settings.providers.signInWithOpenRouter'),
-            { isDisabled: !on || isWaitingForOpenRouter },
-          ),
-        ];
+      if (provider.connectMethod === 'browser-sign-in') {
+        if (provider.connection) return [signInAgain()];
+        return [button('settings.providers.signIn', 'settings.providers.signInLabel', label, { isDisabled: !on })];
+      }
+      if (provider.connectMethod === 'openrouter-sign-in') {
+        if (isWaitingForOpenRouter)
+          return [button('settings.providers.waitingForBrowser', 'settings.providers.waitingForBrowserLabel', label, { isRunning: true })];
+        if (provider.connection) return [signInAgain()];
+        // Its label names the provider already.
+        return [button('settings.providers.signInWithOpenRouter', 'settings.providers.signInWithOpenRouter', label, { isDisabled: !on })];
+      }
       if (provider.connectMethod === 'api-key')
         return [
-          button(t('settings.providers.enterKey'), { isDisabled: !on }),
-          provider.keyPageUrl ? button(t('settings.providers.getKey'), { variant: 'quiet', isDisabled: !on }) : null,
-          button(t('settings.providers.pasteKey'), { variant: 'quiet', isDisabled: !on }),
+          button('settings.providers.enterKey', 'settings.providers.enterKeyLabel', label, { isDisabled: !on }),
+          provider.keyPageUrl
+            ? button('settings.providers.getKey', 'settings.providers.getKeyLabel', label, { variant: 'quiet', isDisabled: !on })
+            : null,
+          button('settings.providers.pasteKey', 'settings.providers.pasteKeyLabel', label, { variant: 'quiet', isDisabled: !on }),
         ];
       return [];
     };
     return element(
       'article',
-      { class: 'card provider-card' },
+      { class: 'card provider-card', 'aria-labelledby': `${provider.id}-title` },
       element(
         'div',
         { class: 'card-header' },
-        element('h3', { class: 'card-title' }, provider.label),
-        provider.company && provider.company !== provider.label
-          ? element('span', { class: 'muted provider-company' }, provider.company)
-          : null,
-        providerSwitch(provider.id, provider.label),
+        element('h3', { id: `${provider.id}-title`, class: 'card-title', tabindex: '-1' }, label),
+        provider.company && provider.company !== label ? element('span', { class: 'muted provider-company' }, provider.company) : null,
+        providerSwitch(provider.id, label),
       ),
       element(
         'div',
@@ -429,8 +479,11 @@ function buildOldSection(
         'div',
         { class: 'card-actions' },
         ...connectButtons(),
-        provider.canLogOut ? button(t('settings.providers.disconnect'), { variant: 'quiet' }) : null,
+        provider.canLogOut
+          ? button('settings.providers.disconnect', 'settings.providers.disconnectLabel', label, { variant: 'quiet' })
+          : null,
       ),
+      alert(errors[provider.id]),
     );
   };
   const shownWarning = typeof providers === 'object' && 'providers' in providers ? providers.warning : null;
@@ -446,29 +499,38 @@ function buildOldSection(
         'label',
         { for: 'free-models', class: 'connector-text' },
         element('span', { class: 'connector-name' }, t('settings.providers.freeModels')),
-        element('span', { class: 'muted' }, t('settings.providers.freeModelsHint')),
+        element('span', { id: 'free-models-hint', class: 'muted', 'aria-hidden': 'true' }, t('settings.providers.freeModelsHint')),
       ),
-      element('input', { id: 'free-models', class: 'switch', type: 'checkbox', role: 'switch' }),
+      element('input', {
+        id: 'free-models',
+        class: 'switch',
+        type: 'checkbox',
+        role: 'switch',
+        'aria-describedby': 'free-models-hint',
+      }),
     ),
     alert(freeModelsError),
-    area(vertex, (status) => [vertexCard(status)]),
+    ...area(vertex, readErrors.vertex, (setup) => [vertexCard(setup)]),
     alert(errors['google-vertex']),
     terminal(),
-    area(claude, (setup) => [claudeCard(setup)]),
+    ...area(claude, readErrors.claude, (setup) => [claudeCard(setup)]),
     alert(errors['claude-agent']),
     element('p', { class: 'visually-hidden', role: 'status' }, claudeStatus === null ? '' : render(claudeStatus)),
     terminal(),
-    element('h3', { class: 'settings-subtitle' }, t('settings.providers.otherProviders')),
-    alert(null),
-    shownWarning === null
-      ? element('p', { class: 'banner banner-inline', role: 'status', hidden: '' })
-      : element('p', { class: 'banner banner-inline', role: 'status' }, render(shownWarning)),
-    area(
+    element('h3', { class: 'settings-subtitle', tabindex: '-1' }, t('settings.providers.otherProviders')),
+    element(
+      'div',
+      { class: 'banner-region', role: 'status' },
+      shownWarning === null ? null : element('div', { class: 'banner banner-inline' }, element('span', {}, render(shownWarning))),
+    ),
+    ...area(
       providers,
+      readErrors.providers,
       (list) =>
         list.providers.filter(({ connectMethod }) => connectMethod !== 'google-cloud' && connectMethod !== 'claude-code').map(providerCard),
       { class: 'provider-grid' },
     ),
+    element('p', { class: 'visually-hidden', role: 'status' }, status === null ? '' : render(status)),
   );
 }
 
@@ -479,9 +541,8 @@ function element(tag: string, attributes: Record<string, string> = {}, ...childr
   return created;
 }
 
-// The ids of the old section were fixed, those of Vue are generated: the tests by name check that each names what it
-// should. Vue writes the classes a component is given after or before its own: the order changes nothing. A text split
-// in two nodes reads as one.
+// Vue generates the ids: the tests by name check that each names what it should. Vue writes the classes a component is
+// given after or before its own: the order changes nothing. A text split in two nodes reads as one.
 function describeSection(section: Element): Markup | null {
   const merged = section.cloneNode(true);
   merged.normalize();
@@ -491,147 +552,8 @@ function describeSection(section: Element): Markup | null {
   });
 }
 
-// What the Vue section changes that no one sees: the switches lost the key the old window found them again by; the
-// fields of BaseField are a div with their label, and each holds a hidden error line after its control.
-function withInvisibleChanges(section: HTMLElement): HTMLElement {
-  const changed = section.cloneNode(true) as HTMLElement;
-  for (const providerSwitch of changed.querySelectorAll('[data-focus-key]')) providerSwitch.removeAttribute('data-focus-key');
-  for (const field of changed.querySelectorAll('label.field')) {
-    const label = field.querySelector('span.field-label');
-    const control = field.querySelector('input');
-    if (!label || !control) continue;
-    field.replaceWith(
-      element(
-        'div',
-        { class: 'field' },
-        element('label', { class: 'field-label', for: control.id }, ...label.childNodes),
-        control,
-        element('p', { id: 'error', class: 'form-error', role: 'alert', hidden: '' }),
-      ),
-    );
-  }
-  return changed;
-}
-
-// What the user approved: the switch of the free models is named by its label, and described by its hint; Connect,
-// the sign-in to OpenRouter and the Save of Vertex AI keep the focus while they run, unavailable rather than disabled;
-// the warning of the providers is a BaseBanner, whose live region stays in the page.
-function withApprovedChanges(section: HTMLElement, { isSavingVertex = false }: { isSavingVertex?: boolean } = {}): HTMLElement {
-  const changed = section.cloneNode(true) as HTMLElement;
-  const hint = changed.querySelector('.switch-row .connector-text > .muted');
-  hint?.setAttribute('id', 'hint');
-  hint?.setAttribute('aria-hidden', 'true');
-  changed.querySelector('.switch-row > input')?.setAttribute('aria-describedby', 'hint');
-  const busy = [...changed.querySelectorAll('.setup-step > button, .provider-card .card-actions > button')].filter((button) =>
-    ['Connecting…', 'Connexion…', 'Waiting for your browser…', 'En attente de votre navigateur…'].includes(button.textContent),
-  );
-  for (const button of busy) {
-    button.removeAttribute('disabled');
-    button.setAttribute('aria-disabled', 'true');
-  }
-  if (isSavingVertex) changed.querySelector('.vertex-form > button')?.setAttribute('aria-disabled', 'true');
-  const warning = changed.querySelector('p.banner[role="status"]');
-  warning?.replaceWith(
-    warning.hasAttribute('hidden')
-      ? element('div', { class: 'banner-region', role: 'status' })
-      : element(
-          'div',
-          { class: 'banner-region', role: 'status' },
-          element('div', { class: 'banner banner-inline' }, element('span', {}, ...warning.childNodes)),
-        ),
-  );
-  return changed;
-}
-
-// What #219 changed for screen readers: the cards are articles named by their provider, their buttons name it too, and
-// the form of Vertex AI has a name, and fields described by the role that the account needs.
-function withNames(section: HTMLElement, language: Language): HTMLElement {
-  const changed = section.cloneNode(true) as HTMLElement;
-  const render = createTextRenderer(language);
-  for (const card of changed.querySelectorAll('.card:has(.card-header)')) {
-    const provider = card.querySelector('h3')?.textContent ?? '';
-    for (const button of card.querySelectorAll('.setup-step button, .card-actions > button')) {
-      const key = findNameKey(button.textContent, provider, render);
-      button.setAttribute('aria-label', render(text(key, { provider })));
-    }
-    card.querySelector('h3')?.setAttribute('id', 'title');
-    const article = element('article', { class: card.className, 'aria-labelledby': 'title' }, ...card.childNodes);
-    article.querySelector('form')?.setAttribute('aria-label', render(text('settings.providers.chooseProject')));
-    for (const input of article.querySelectorAll('.vertex-form input')) input.setAttribute('aria-describedby', 'role');
-    if (provider === 'Vertex AI') article.lastElementChild?.setAttribute('id', 'role');
-    card.replaceWith(article);
-  }
-  return changed;
-}
-
-// What #219 changed under Other providers, as the user approved: why a change failed shows in the card of its provider,
-// no longer above the cards, and a hidden status line says each change that worked. The titles can take the focus that
-// Disconnect loses.
-function withOutcomes(section: HTMLElement, { errors = {}, status = null }: OldState, language: Language): HTMLElement {
-  const changed = section.cloneNode(true) as HTMLElement;
-  const render = createTextRenderer(language);
-  const subtitle = changed.querySelector('.settings-subtitle');
-  subtitle?.setAttribute('tabindex', '-1');
-  subtitle?.nextElementSibling?.remove();
-  changed.append(element('p', { class: 'visually-hidden', role: 'status' }, status === null ? '' : render(status)));
-  for (const card of changed.querySelectorAll('.provider-card')) {
-    const title = card.querySelector('h3');
-    title?.setAttribute('tabindex', '-1');
-    const error = errors[PROVIDERS.find(({ label }) => label === title?.textContent)?.id ?? ''];
-    const alert = element('p', { class: 'form-error', role: 'alert' });
-    if (error === undefined) alert.setAttribute('hidden', '');
-    else alert.append(render(isText(error) ? error : describeError(error)));
-    card.append(alert);
-  }
-  return changed;
-}
-
-// What #219 changed when a read fails, as the user approved: the reason shows above the cards, which stay once read.
-function withReadErrors(section: HTMLElement, { readErrors = {} }: OldState): HTMLElement {
-  const changed = section.cloneNode(true) as HTMLElement;
-  const areas = changed.querySelectorAll(':scope > div:not(.card, .inline-terminal-block, .banner-region)');
-  for (const [index, error] of [readErrors.vertex, readErrors.claude, readErrors.providers].entries()) {
-    const area = areas[index];
-    const reason = area?.firstElementChild;
-    if (reason?.matches('[role="alert"]')) area?.replaceWith(reason);
-    else if (error) area?.before(element('p', { class: 'form-error', role: 'alert' }, error.message));
-    else area?.before(element('p', { class: 'form-error', role: 'alert', hidden: '' }));
-  }
-  return changed;
-}
-
-// The name of a button, by its label, in a card. The label of the first sign-in to OpenRouter names it already.
-function findNameKey(label: string, provider: string, render: (value: Text) => string): MessageKey {
-  const isClaudePlan = provider === render(text('domain.providers.claudeAgent.label'));
-  const keys: Array<[MessageKey, MessageKey]> = isClaudePlan
-    ? [
-        ['settings.claudeSubscription.install', 'settings.claudeSubscription.installLabel'],
-        ['settings.claudeSubscription.signIn', 'settings.claudeSubscription.signInLabel'],
-        ['settings.claudeSubscription.connect', 'settings.claudeSubscription.connectLabel'],
-        ['settings.claudeSubscription.connecting', 'settings.claudeSubscription.connectingLabel'],
-        ['settings.claudeSubscription.disconnect', 'settings.claudeSubscription.disconnectLabel'],
-      ]
-    : [
-        ['settings.providers.install', 'settings.providers.installLabel'],
-        ['settings.providers.signInWithGoogle', 'settings.providers.signInWithGoogleLabel'],
-        ['common.save', 'settings.providers.saveProjectLabel'],
-        ['settings.providers.signIn', 'settings.providers.signInLabel'],
-        ['settings.providers.signInAgain', 'settings.providers.signInAgainLabel'],
-        ['settings.providers.signInWithOpenRouter', 'settings.providers.signInWithOpenRouter'],
-        ['settings.providers.waitingForBrowser', 'settings.providers.waitingForBrowserLabel'],
-        ['settings.providers.enterKey', 'settings.providers.enterKeyLabel'],
-        ['settings.providers.getKey', 'settings.providers.getKeyLabel'],
-        ['settings.providers.pasteKey', 'settings.providers.pasteKeyLabel'],
-        ['settings.providers.disconnect', 'settings.providers.disconnectLabel'],
-      ];
-  const found = keys.find(([labelKey]) => render(text(labelKey)) === label);
-  if (!found) throw new Error(`No name for ${label}.`);
-  return found[1];
-}
-
-function describeOld(state: OldState, { language = 'en', isSavingVertex }: { language?: Language; isSavingVertex?: boolean } = {}) {
-  const old = withApprovedChanges(withInvisibleChanges(buildOldSection(language, state)), { isSavingVertex });
-  return describeSection(withReadErrors(withOutcomes(withNames(old, language), state, language), state));
+function describeExpected(state: ExpectedState, language: Language = 'en') {
+  return describeSection(buildExpectedSection(language, state));
 }
 
 beforeEach(() => {
@@ -725,36 +647,33 @@ async function waitForFocus(find: () => Element): Promise<boolean> {
 }
 
 describe('ModelProvidersView', () => {
-  it.each<Language>(['en', 'fr'])(
-    'draws "Loading…" in each card until its first read, then the markup of the old section, in %s',
-    async (language) => {
-      const vertex = answerWhenTold<[], VertexStatus>();
-      const claude = answerWhenTold<[], ClaudeSubscriptionSetup>();
-      const providers = answerWhenTold<[], ModelProviderList>();
-      const { section } = await drawProviders(
-        { fetchVertexStatus: vertex.call, fetchClaudeSubscription: claude.call, listModelProviders: providers.call },
-        { language, isRead: false },
-      );
-      await vi.waitFor(() => {
-        expect(providers.answers).toHaveLength(1);
-      });
-      const reading = describeSection(section());
+  it.each<Language>(['en', 'fr'])('draws "Loading…" in each card until its first read, then its markup, in %s', async (language) => {
+    const vertex = answerWhenTold<[], VertexStatus>();
+    const claude = answerWhenTold<[], ClaudeSubscriptionSetup>();
+    const providers = answerWhenTold<[], ModelProviderList>();
+    const { section } = await drawProviders(
+      { fetchVertexStatus: vertex.call, fetchClaudeSubscription: claude.call, listModelProviders: providers.call },
+      { language, isRead: false },
+    );
+    await vi.waitFor(() => {
+      expect(providers.answers).toHaveLength(1);
+    });
+    const reading = describeSection(section());
 
-      vertex.answers[0]?.resolve(VERTEX_SIGNED_OUT);
-      claude.answers[0]?.resolve(CLAUDE_INSTALL);
-      providers.answers[0]?.resolve(LIST);
-      await vi.waitFor(() => {
-        expect(section().querySelectorAll('[aria-busy]')).toHaveLength(0);
-      });
+    vertex.answers[0]?.resolve(VERTEX_SIGNED_OUT);
+    claude.answers[0]?.resolve(CLAUDE_INSTALL);
+    providers.answers[0]?.resolve(LIST);
+    await vi.waitFor(() => {
+      expect(section().querySelectorAll('[aria-busy]')).toHaveLength(0);
+    });
 
-      expect({ reading, read: describeSection(section()) }).toEqual({
-        reading: describeOld({}, { language }),
-        read: describeOld({ vertex: VERTEX_SIGNED_OUT, claude: CLAUDE_INSTALL, providers: LIST }, { language }),
-      });
-    },
-  );
+    expect({ reading, read: describeSection(section()) }).toEqual({
+      reading: describeExpected({}, language),
+      read: describeExpected({ vertex: VERTEX_SIGNED_OUT, claude: CLAUDE_INSTALL, providers: LIST }, language),
+    });
+  });
 
-  it.each<{ label: string; calls: Partial<InvokeApi>; turnedOff?: readonly string[]; state: OldState }>([
+  it.each<{ label: string; calls: Partial<InvokeApi>; turnedOff?: readonly string[]; state: ExpectedState }>([
     {
       label: 'with Vertex AI connected, Claude Code signed in without a plan, and no Mistral key',
       calls: { fetchVertexStatus: () => Promise.resolve(VERTEX_CONNECTED), fetchClaudeSubscription: () => Promise.resolve(CLAUDE_NO_PLAN) },
@@ -815,12 +734,12 @@ describe('ModelProvidersView', () => {
         providers: { error: new Error('opencode crashed') },
       },
     },
-  ])('draws the markup of the old section $label', async ({ calls, turnedOff, state }) => {
+  ])('draws its markup $label', async ({ calls, turnedOff, state }) => {
     const { section } = await drawProviders(calls, {
       settings: turnedOff === undefined ? SETTINGS : { ...SETTINGS, disabledProviderIds: [...turnedOff] },
     });
 
-    expect(describeSection(section())).toEqual(describeOld(state));
+    expect(describeSection(section())).toEqual(describeExpected(state));
   });
 });
 
@@ -886,8 +805,8 @@ describe('ModelProvidersView: the switches', () => {
       sent: call.mock.calls,
       isOn: findSwitch('OpenCode free models').checked,
     }).toEqual({
-      whileSaved: { markup: describeOld({ ...LOADED, freeModels: true }) },
-      markup: describeOld({ ...LOADED, freeModels: true }),
+      whileSaved: { markup: describeExpected({ ...LOADED, freeModels: true }) },
+      markup: describeExpected({ ...LOADED, freeModels: true }),
       sent: [[{ areFreeModelsEnabled: true }]],
       isOn: true,
     });
@@ -907,7 +826,7 @@ describe('ModelProvidersView: the switches', () => {
     });
 
     expect({ first, isOn: freeModels.checked }).toEqual({
-      first: { markup: describeOld({ ...LOADED, freeModelsError: failure }), isOn: false, isFocused: true },
+      first: { markup: describeExpected({ ...LOADED, freeModelsError: failure }), isOn: false, isFocused: true },
       isOn: false,
     });
   });
@@ -937,9 +856,9 @@ describe('ModelProvidersView: the switches', () => {
         markup: describeSection(section()),
         sent: call.mock.calls,
       }).toEqual({
-        whileSaved: describeOld({ ...LOADED, saving: [providerId] }),
+        whileSaved: describeExpected({ ...LOADED, saving: [providerId] }),
         isFocused: true,
-        markup: describeOld({ ...LOADED, turnedOff: ['mistral', providerId] }),
+        markup: describeExpected({ ...LOADED, turnedOff: ['mistral', providerId] }),
         sent: [[providerId, false]],
       });
     },
@@ -999,7 +918,7 @@ describe('ModelProvidersView: the switches', () => {
       }).toEqual({
         isFocused: true,
         isOn: true,
-        markup: describeOld({ ...LOADED, errors: { [providerId]: failure } }),
+        markup: describeExpected({ ...LOADED, errors: { [providerId]: failure } }),
         scrolledTo: [screen.getByRole('alert')],
       });
     },
@@ -1023,7 +942,7 @@ describe('ModelProvidersView: the other providers', () => {
       markup: describeSection(section()),
       isFocused: document.activeElement === paste(),
     }).toEqual({
-      markup: describeOld({ ...LOADED, providers: LIST_NO_CHATGPT, errors: { anthropic: failure } }),
+      markup: describeExpected({ ...LOADED, providers: LIST_NO_CHATGPT, errors: { anthropic: failure } }),
       isFocused: true,
     });
   });
@@ -1052,8 +971,8 @@ describe('ModelProvidersView: the other providers', () => {
       isFocused: document.activeElement === button(),
       label: button().textContent,
     }).toEqual({
-      whileSigningIn: { markup: describeOld({ ...LOADED, isWaitingForOpenRouter: true }), isFocused: true, calls: 1 },
-      markup: describeOld({
+      whileSigningIn: { markup: describeExpected({ ...LOADED, isWaitingForOpenRouter: true }), isFocused: true, calls: 1 },
+      markup: describeExpected({
         ...LOADED,
         providers: LIST_OPENROUTER,
         status: text('settings.providers.connectedStatus', { provider: 'OpenRouter' }),
@@ -1106,7 +1025,7 @@ describe('ModelProvidersView: the other providers', () => {
       calls: devaim.logOutOfProvider.mock.calls,
     }).toEqual({
       isTitleFocused: true,
-      markup: describeOld({
+      markup: describeExpected({
         ...LOADED,
         providers: LIST_NO_CHATGPT,
         status: text('settings.providers.disconnectedStatus', { provider: 'ChatGPT' }),
@@ -1361,7 +1280,7 @@ describe('ModelProvidersView: Vertex AI', () => {
       alerts: screen.queryAllByRole('alert').length,
       said: screen.queryByText('The Vertex AI project is saved.')?.role,
     }).toEqual({
-      whileSaved: { markup: describeOld(LOADED, { isSavingVertex: true }), isFocused: true },
+      whileSaved: { markup: describeExpected({ ...LOADED, isSavingVertex: true }), isFocused: true },
       isBusy: null,
       alerts: 0,
       said: 'status',
@@ -1397,7 +1316,7 @@ describe('ModelProvidersView: Vertex AI', () => {
     await screen.findByRole('alert');
 
     expect({ first, alertsWhileSaved }).toEqual({
-      first: { markup: describeOld({ ...LOADED, errors: { 'google-vertex': failure } }), projectId: 'acme-ai', isFocused: true },
+      first: { markup: describeExpected({ ...LOADED, errors: { 'google-vertex': failure } }), projectId: 'acme-ai', isFocused: true },
       alertsWhileSaved: 0,
     });
   });
@@ -1477,7 +1396,7 @@ describe('ModelProvidersView: the Claude plan', () => {
       markup: describeSection(section()),
     }).toEqual({
       whileConnecting: {
-        markup: describeOld({
+        markup: describeExpected({
           ...LOADED,
           claude: CLAUDE_CONNECT,
           claudeChange: { isConnecting: true },
@@ -1487,7 +1406,7 @@ describe('ModelProvidersView: the Claude plan', () => {
         calls: 1,
       },
       isTitleFocused: true,
-      markup: describeOld({ ...LOADED, claude: CLAUDE_CONNECTED, claudeStatus: text('common.connected') }),
+      markup: describeExpected({ ...LOADED, claude: CLAUDE_CONNECTED, claudeStatus: text('common.connected') }),
     });
   });
 
@@ -1507,10 +1426,10 @@ describe('ModelProvidersView: the Claude plan', () => {
 
     expect({ failed, read: describeSection(section()) }).toEqual({
       failed: {
-        markup: describeOld({ ...LOADED, claude: CLAUDE_PROBLEM, claudeChange: { error: failure }, claudeStatus: null }),
+        markup: describeExpected({ ...LOADED, claude: CLAUDE_PROBLEM, claudeChange: { error: failure }, claudeStatus: null }),
         isFocused: true,
       },
-      read: describeOld({ ...LOADED, claude: CLAUDE_PROBLEM }),
+      read: describeExpected({ ...LOADED, claude: CLAUDE_PROBLEM }),
     });
   });
 
@@ -1549,7 +1468,7 @@ describe('ModelProvidersView: the Claude plan', () => {
       whileConnecting,
       isTitleFocused: await waitForFocus(() => screen.getByRole('heading', { level: 3, name: 'Claude subscription' })),
     }).toEqual({
-      whileConnecting: describeOld({
+      whileConnecting: describeExpected({
         ...LOADED,
         claude: CLAUDE_CONNECTING,
         claudeChange: { isConnecting: true },
@@ -1572,7 +1491,7 @@ describe('ModelProvidersView: the Claude plan', () => {
       markup: describeSection(section()),
     }).toEqual({
       isTitleFocused: true,
-      markup: describeOld({ ...LOADED, claude: CLAUDE_CONNECT, claudeStatus: text('settings.providers.disconnected') }),
+      markup: describeExpected({ ...LOADED, claude: CLAUDE_CONNECT, claudeStatus: text('settings.providers.disconnected') }),
     });
   });
 
@@ -1608,7 +1527,7 @@ describe('ModelProvidersView: the Claude plan', () => {
     });
 
     expect({ ...first }).toEqual({
-      markup: describeOld({ ...LOADED, claude: CLAUDE_CONNECTED, claudeChange: { error: failure } }),
+      markup: describeExpected({ ...LOADED, claude: CLAUDE_CONNECTED, claudeChange: { error: failure } }),
       isFocused: true,
     });
   });
@@ -1687,8 +1606,8 @@ describe('ModelProvidersView: the reads', () => {
     });
 
     expect({ whileRead, markup: describeSection(section()), isFocused: document.activeElement === paste() }).toEqual({
-      whileRead: { markup: describeOld(LOADED), isFocused: true },
-      markup: describeOld({ ...LOADED, vertex: VERTEX_CONNECTED, providers: LIST_NO_CHATGPT }),
+      whileRead: { markup: describeExpected(LOADED), isFocused: true },
+      markup: describeExpected({ ...LOADED, vertex: VERTEX_CONNECTED, providers: LIST_NO_CHATGPT }),
       isFocused: true,
     });
   });
@@ -1713,8 +1632,8 @@ describe('ModelProvidersView: the reads', () => {
       await nextTick();
 
       expect({ failed, read: describeSection(section()), isFocused: document.activeElement === focused }).toEqual({
-        failed: describeOld({ ...LOADED, [area]: answer, readErrors: { [area]: failure } }),
-        read: describeOld({ ...LOADED, [area]: answer }),
+        failed: describeExpected({ ...LOADED, [area]: answer, readErrors: { [area]: failure } }),
+        read: describeExpected({ ...LOADED, [area]: answer }),
         isFocused: true,
       });
     },

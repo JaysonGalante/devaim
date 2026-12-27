@@ -139,11 +139,9 @@ afterEach(() => {
 });
 
 describe('the mockups of a file', () => {
-  it('are drawn as the old window did, with a place for an error', async () => {
+  it('draw their markup, with a place for an error', async () => {
     const { host } = await openTab();
 
-    // The markup of the old window, from devaim 0.8.0. The place of the error, the level of the headings, the element of
-    // the position and the role of the box are new.
     const list =
       '<nav class="mockup-thumbnails" aria-label="Mockup pages"><p class="mockup-file">Reminders</p><section class="mockup-page"><h2 class="mockup-page-title">Reminder flow</h2>' +
       '<button class="mockup-thumbnail is-selected" type="button" aria-current="true"><img src="https://figma.example.com/1:1.png" alt="" loading="lazy"><span class="mockup-thumbnail-name">Team list</span></button>' +

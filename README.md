@@ -59,7 +59,7 @@ npm run dev          # opens the app with hot reload of the window, preload relo
 npm start            # builds the production bundle, then opens the app
 npm run build        # builds the main process, preload and window into out/
 npm run typecheck    # strict TypeScript + Vue templates (vue-tsc --noEmit)
-npm run lint         # ESLint for Vue, strict TypeScript, and renderer DDD boundaries
+npm run lint         # ESLint on the window: Vue, strict TypeScript and the boundaries of its contexts
 npm test             # Node unit/integration tests and Vitest renderer tests
 npm run test:e2e     # end-to-end tests in Electron, on demo data, with hidden windows
 DEVAIM_E2E_HEADED=1 npm run test:e2e   # the same, with the windows shown

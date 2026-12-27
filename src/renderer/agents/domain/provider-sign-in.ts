@@ -1,14 +1,14 @@
 import type { ProviderOAuthAttempt, ProviderSignInFormField, ProviderSignInMethod } from '#shared/contract';
 
 // What the user answered in the form of a sign-in method, by the key of each field. A field the form hides keeps its
-// answer, which goes with the others, as in the old dialog.
+// answer, which goes with the others.
 export type SignInAnswers = Readonly<Record<string, string>>;
 
-// The step a sign-in to a provider shows, one after the other, as in the old dialog. It reads the sign-in methods
-// first: a read that failed offers to read them again, and a provider without one says so. With several methods, the
-// user chooses one; a method with a form, or a key, shows its form, whose Cancel goes back to the methods when there
-// are several. A sign-in in the browser starts, then waits for the browser, which may give a code to paste; a sign-in
-// that failed, or could not start, offers to try again.
+// The step a sign-in to a provider shows, one after the other. It reads the sign-in methods first: a read that failed
+// offers to read them again, and a provider without one says so. With several methods, the user chooses one; a method
+// with a form, or a key, shows its form, whose Cancel goes back to the methods when there are several. A sign-in in the
+// browser starts, then waits for the browser, which may give a code to paste; a sign-in that failed, or could not
+// start, offers to try again.
 export type SignInStep =
   | { readonly kind: 'reading' }
   | { readonly kind: 'unread' }

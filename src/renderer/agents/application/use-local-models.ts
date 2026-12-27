@@ -12,7 +12,7 @@ export type DownloadOutcome = 'unnamed' | 'refused' | 'alreadyDownloading' | 'ca
 
 export interface LocalModels {
   // The status of Ollama as last read: whether it is installed and running, and the models on this computer. Undefined
-  // until the first read answers; a read that fails keeps what the last one read, as the old section did.
+  // until the first read answers; a read that fails keeps what the last one read.
   readonly status: Readonly<Ref<OllamaStatus | undefined>>;
   readonly downloads: Readonly<Ref<readonly Download[]>>;
   // Why the last download asked for did not start or failed, or why the last deletion failed: a text or a thrown error,

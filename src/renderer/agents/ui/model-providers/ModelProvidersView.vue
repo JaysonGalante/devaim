@@ -16,11 +16,10 @@ import ProviderSignInView from './ProviderSignInView.vue';
 
 // Settings → Model providers, live from the settings, Vertex AI, the Claude plan and the providers, which the settings
 // view reads again each time it shows the section. The terminals run the installs and the sign-ins of the Google Cloud
-// CLI and of Claude Code; each end of a program reads everything again, as the old section did. Sign in and Enter key
-// open the dialogs that sign in to a provider or take its key, which write the providers they change: a sign-in reads
-// everything again, as the old section did. openAccounts reports the link to Settings → Accounts. The focus stays where it
-// is through the reads, as the user approved, and goes to the title of the Claude plan once the agents are connected or
-// disconnected, as the old section did.
+// CLI and of Claude Code; each end of a program reads everything again. Sign in and Enter key open the dialogs that
+// sign in to a provider or take its key, which write the providers they change: a sign-in reads everything again.
+// openAccounts reports the link to Settings → Accounts. The focus stays where it is through the reads, as the user
+// approved, and goes to the title of the Claude plan once the agents are connected or disconnected.
 const emit = defineEmits<{ openAccounts: [] }>();
 
 const refreshModels = useModelRefresh();

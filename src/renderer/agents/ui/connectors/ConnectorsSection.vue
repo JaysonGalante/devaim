@@ -27,8 +27,8 @@ import RecommendedConnectorsCard from './RecommendedConnectorsCard.vue';
 // a card, or in the form that edits it, in place of its card. While one form edits a server, or a server is deleted,
 // the buttons of the servers wait. One line above the servers tells how the last save or deletion ended. The servers
 // and the recommended connectors stay while they are read again, their area busy, as the user approved; a read that
-// failed shows its error in their place, as in the old section, drawn afresh at each failure, so that a screen reader
-// says it even in the same words. The terminal slot ends the section, for the sign-ins.
+// failed shows its error in their place, drawn afresh at each failure, so that a screen reader says it even in the same
+// words. The terminal slot ends the section, for the sign-ins.
 const {
   servers,
   serversReadError,

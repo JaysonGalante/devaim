@@ -24,8 +24,8 @@ export function useAccounts(): Accounts {
   const queryClient = useQueryClient();
   const query = accountsQuery(settings);
   const { data: accounts, error: readError } = useQuery(query);
-  // A log-out that fails shows why until the next read ends, as the old section did: a read, not a write, as a log-out
-  // that succeeds writes the accounts it returns.
+  // A log-out that fails shows why until the next read ends: a read, not a write, as a log-out that succeeds writes the
+  // accounts it returns.
   const logOutError = shallowRef<Error | null>(null);
   const queryHash = hashKey(query.queryKey);
   onScopeDispose(
@@ -37,8 +37,8 @@ export function useAccounts(): Accounts {
   );
   const { mutate, isPending: isLoggingOut } = useMutation<AccountsSummary>({
     mutationFn: () => logOutOfClaudeCode({ queryClient, settings }),
-    // A read that started before the log-out would answer with the accounts before it: the log-out drops it, as the
-    // old section showed the answer of its last call only. So the next read to end starts after the log-out.
+    // A read that started before the log-out would answer with the accounts before it: the log-out drops it. So the
+    // next read to end starts after the log-out.
     onMutate: async () => {
       logOutError.value = null;
       await queryClient.cancelQueries({ queryKey: query.queryKey, exact: true });

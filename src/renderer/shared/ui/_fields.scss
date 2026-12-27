@@ -1,5 +1,5 @@
 // Form fields, drawn by BaseField, BaseFieldset, BaseInlineField, the controls, BaseCheckbox, BaseRadioGroup and
-// BaseSwitch, and by the screens not moved to Vue yet. Loaded last among the patterns, before styles.scss.
+// BaseSwitch.
 // A field stacks its label, its control, its hint and its error. A fieldset groups radios or checkboxes under a legend.
 .field {
   display: flex;
@@ -199,8 +199,8 @@ input[type='checkbox'] {
   gap: var(--space-2-5);
 }
 
-// A switch with its text, in a card. .card comes later, in styles.scss, until the cards move here: the row names it to
-// win over its column. A card turned into the warning box keeps the text of its hint readable.
+// A switch with its text, in a card. .card comes later, in _layouts.scss: the row names it to win over its column. A card
+// turned into the warning box keeps the text of its hint readable.
 .switch-row,
 .card.switch-row {
   flex-direction: row;

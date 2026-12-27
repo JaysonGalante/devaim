@@ -69,7 +69,7 @@ const isAnsweredOpen = () => findAnswered().closest('details')?.open;
 const readAlerts = () => screen.queryAllByRole('alert').map((alert) => alert.textContent);
 
 describe('the status of a DRI project', () => {
-  it('is drawn as the old window did, with a place for each message and the state of each spec', async () => {
+  it('draws its markup, with a place for each message and the state of each spec', async () => {
     const { host } = await openDashboard();
 
     const template = document.createElement('div');

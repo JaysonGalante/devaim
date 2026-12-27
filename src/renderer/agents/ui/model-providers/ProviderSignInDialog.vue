@@ -10,10 +10,10 @@ import SignInForm from './SignInForm.vue';
 import SignInWaitStep from './SignInWaitStep.vue';
 
 // The dialog that signs in to a provider, open while the screen draws it: the step of the sign-in shown, why the last
-// one failed above its buttons, as the user approved, and the buttons of the step. Each step takes the focus where the
-// old dialog gave it as it shows. Save key, Continue and Complete sign-in stay busy while isSending, with the focus, as
-// the user approved. Cancel of the form of a method reports back when there are several methods, close otherwise, as
-// Close and Escape do. focusField() gives the focus to a field of the form.
+// one failed above its buttons, as the user approved, and the buttons of the step. Each step takes the focus as it
+// shows. Save key, Continue and Complete sign-in stay busy while isSending, with the focus, as the user approved.
+// Cancel of the form of a method reports back when there are several methods, close otherwise, as Close and Escape do.
+// focusField() gives the focus to a field of the form.
 const { provider, step, answers, error, failures, isSending, isCopied } = defineProps<{
   provider: ModelProvider;
   step: SignInStep;

@@ -116,7 +116,7 @@ function describeHtml(html: string) {
 }
 
 describe('the dashboard of an investigation', () => {
-  it('is drawn as the old window did, with a place for each reason and the names of the buttons', async () => {
+  it('draws its markup, with a place for each reason and the names of the buttons', async () => {
     const { host } = await openDashboard({ status: { ...STATUS, fixes: [COUNT, LAST] }, chosenFixId: 'last' });
 
     const alert = '<p class="form-error" role="alert" hidden></p>';

@@ -49,7 +49,7 @@ describe('useLocalModels', () => {
     expect(first).toEqual({ status: undefined, downloads: [], error: null, failures: 0, announcement: null, announcements: 0 });
   });
 
-  it('keeps the status it read when a read fails, as the old section did', async () => {
+  it('keeps the status it read when a read fails', async () => {
     const fetchOllamaStatus = vi.fn().mockResolvedValueOnce(RUNNING).mockRejectedValue(new Error('Ollama answered 500'));
     const { devaim, localModels } = await setUp({ fetchOllamaStatus });
 

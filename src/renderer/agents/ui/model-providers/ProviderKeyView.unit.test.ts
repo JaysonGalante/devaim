@@ -29,11 +29,9 @@ function element(tag: string, attributes: Record<string, string> = {}, ...childr
   return created;
 }
 
-// The markup of the old key dialog (settings/provider-sign-in-modal.ts, deleted when the dialogs moved to Vue), written
-// from the old code and checked against the old dialog drawn in each state of a capture, in English and French: a form
-// named by a copy of its title, the field of the key, the alert, then Get a key when the provider has a page that gives
-// one, Cancel and Save key, disabled while it saves.
-function buildOldKeyDialog(
+// The markup of the dialog: a form named by its title, the field of the key, the alert, then Get a key when the provider
+// has a page that gives one, Cancel and Save key, which keeps the focus while it saves, unavailable rather than disabled.
+function buildKeyDialog(
   language: Language,
   provider: string,
   { hasKeyPage = true, isSaving = false, error }: { hasKeyPage?: boolean; isSaving?: boolean; error?: string } = {},
@@ -41,19 +39,23 @@ function buildOldKeyDialog(
   const render = createTextRenderer(language);
   const t = (key: MessageKey) => render(text(key));
   const title = render(text('settings.providers.enterKeyTitle', { provider }));
-  const button = (label: string, variant: string, isSubmit = false, isDisabled = false) =>
+  const alert = (error?: string) =>
+    element('p', { class: 'form-error', role: 'alert', ...(error === undefined ? { hidden: '' } : {}) }, error ?? '');
+  const fieldError = alert();
+  fieldError.id = 'provider-api-key-error';
+  const button = (label: string, variant: string, isSubmit = false, isUnavailable = false) =>
     element(
       'button',
-      { class: `button button-${variant}`, type: isSubmit ? 'submit' : 'button', ...(isDisabled ? { disabled: '' } : {}) },
+      { class: `button button-${variant}`, type: isSubmit ? 'submit' : 'button', ...(isUnavailable ? { 'aria-disabled': 'true' } : {}) },
       label,
     );
   return element(
     'dialog',
-    { class: 'dialog dialog-narrow', 'aria-label': title, open: '' },
+    { class: 'dialog dialog-narrow', 'aria-labelledby': 'dialog-title', open: '' },
     element(
       'form',
       { class: 'dialog-form' },
-      element('h2', { class: 'dialog-title' }, title),
+      element('h2', { id: 'dialog-title', class: 'dialog-title' }, title),
       element(
         'div',
         { class: 'field' },
@@ -67,10 +69,9 @@ function buildOldKeyDialog(
           required: '',
           placeholder: t('settings.providers.apiKeyPlaceholder'),
         }),
+        fieldError,
       ),
-      error === undefined
-        ? element('p', { class: 'form-error', role: 'alert', hidden: '' })
-        : element('p', { class: 'form-error', role: 'alert' }, error),
+      alert(error),
       element(
         'div',
         { class: 'dialog-footer' },
@@ -82,30 +83,7 @@ function buildOldKeyDialog(
   );
 }
 
-// What the user approved: Save key keeps the focus while it saves, unavailable rather than disabled.
-function withApprovedChanges(dialog: HTMLElement): HTMLElement {
-  const changed = dialog.cloneNode(true) as HTMLElement;
-  for (const button of changed.querySelectorAll('button[type="submit"][disabled]')) {
-    button.removeAttribute('disabled');
-    button.setAttribute('aria-disabled', 'true');
-  }
-  return changed;
-}
-
-// What no one sees: the dialog is named by its title, not by a copy; the field of BaseField holds a hidden error line
-// after its control.
-function withInvisibleChanges(dialog: HTMLElement): HTMLElement {
-  const changed = dialog.cloneNode(true) as HTMLElement;
-  changed.removeAttribute('aria-label');
-  changed.setAttribute('aria-labelledby', 'title');
-  changed.querySelector('h2')?.setAttribute('id', 'title');
-  for (const field of changed.querySelectorAll('.field'))
-    field.append(element('p', { id: 'error', class: 'form-error', role: 'alert', hidden: '' }));
-  return changed;
-}
-
-// The ids of the old dialog were fixed, those of Vue are generated. Vue writes the classes a component is given after or
-// before its own: the order changes nothing.
+// Vue generates the ids. Vue writes the classes a component is given after or before its own: the order changes nothing.
 function describeDialog(dialog: Element): Markup | null {
   const merged = dialog.cloneNode(true);
   merged.normalize();
@@ -175,27 +153,27 @@ function setUpKeys(language: Language) {
   };
   const dialog = () => screen.getByRole('dialog');
   const click = (name: string) => userEvent.click(within(dialog()).getByRole('button', { name }));
-  const expectOld = (old: HTMLElement, focus: string) => {
+  const expectDialog = (expected: HTMLElement, focus: string) => {
     expect({ markup: describeDialog(dialog()), focus: describeFocus() }).toEqual({
-      markup: describeDialog(withApprovedChanges(withInvisibleChanges(old))),
+      markup: describeDialog(expected),
       focus,
     });
   };
-  return { devaim, t, open, click, expectOld, saveKey };
+  return { devaim, t, open, click, expectDialog, saveKey };
 }
 
 describe.each<Language>(['en', 'fr'])('ProviderKeyView in %s', (language) => {
-  it('draws the field of the key as the old dialog did, with the focus in it, then saves the key and reports it saved', async () => {
-    const { devaim, t, open, click, expectOld, saveKey } = setUpKeys(language);
+  it('draws the field of the key, with the focus in it, then saves the key and reports it saved', async () => {
+    const { devaim, t, open, click, expectDialog, saveKey } = setUpKeys(language);
     const { onSaved, onClose } = await open(CLAUDE_API);
-    expectOld(buildOldKeyDialog(language, 'Claude API'), `field ${t('settings.providers.apiKeyLabel')}`);
+    expectDialog(buildKeyDialog(language, 'Claude API'), `field ${t('settings.providers.apiKeyLabel')}`);
 
     await userEvent.type(screen.getByLabelText(t('settings.providers.apiKeyLabel')), 'short');
     await click(t('settings.providers.saveKey'));
-    expectOld(buildOldKeyDialog(language, 'Claude API', { isSaving: true }), t('settings.providers.saveKey'));
+    expectDialog(buildKeyDialog(language, 'Claude API', { isSaving: true }), t('settings.providers.saveKey'));
     saveKey.answers[0]?.reject(new UserFacingError('errors.providers.invalidKey'));
     await settle();
-    expectOld(buildOldKeyDialog(language, 'Claude API', { error: t('errors.providers.invalidKey') }), t('settings.providers.saveKey'));
+    expectDialog(buildKeyDialog(language, 'Claude API', { error: t('errors.providers.invalidKey') }), t('settings.providers.saveKey'));
     await click(t('settings.providers.getKey'));
     await userEvent.clear(screen.getByLabelText(t('settings.providers.apiKeyLabel')));
     await userEvent.type(screen.getByLabelText(t('settings.providers.apiKeyLabel')), 'sk-ant-1');
@@ -223,10 +201,10 @@ describe.each<Language>(['en', 'fr'])('ProviderKeyView in %s', (language) => {
     });
   });
 
-  it('draws no Get a key for a provider without a page that gives one, as the old dialog did, and closes on Cancel', async () => {
-    const { t, open, click, expectOld } = setUpKeys(language);
+  it('draws no Get a key for a provider without a page that gives one, and closes on Cancel', async () => {
+    const { t, open, click, expectDialog } = setUpKeys(language);
     const { onSaved, onClose } = await open(MISTRAL);
-    expectOld(buildOldKeyDialog(language, 'Mistral', { hasKeyPage: false }), `field ${t('settings.providers.apiKeyLabel')}`);
+    expectDialog(buildKeyDialog(language, 'Mistral', { hasKeyPage: false }), `field ${t('settings.providers.apiKeyLabel')}`);
 
     await click(t('common.cancel'));
 

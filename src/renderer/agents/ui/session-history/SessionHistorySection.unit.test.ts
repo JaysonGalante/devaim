@@ -3,7 +3,7 @@ import { screen } from '@testing-library/vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SessionSummary } from '#shared/contract';
 import { generateSessionSummary } from '#test-support/generators/session-summary.ts';
-import { REFRESH_BUTTON_PLACE, cloneWithRefreshButtonPlace, describeMarkup } from '#test-support/markup.ts';
+import { REFRESH_BUTTON_PLACE, cloneWithRefreshButtonPlace, describeMarkup, parseElement } from '#test-support/markup.ts';
 import { listAxeViolations, renderComponent } from '#test-support/render-component.ts';
 import SessionHistorySection from './SessionHistorySection.vue';
 
@@ -25,18 +25,18 @@ const UNTITLED = generateSessionSummary({
 const SESSIONS = [RELEASE, UNTITLED];
 const READ = { isReading: false, readError: null, readAt: NOW, deleteError: null };
 
-// The markup the old section drew (settings/history-section.ts, deleted when the section moved to Vue), around what its
-// list held. The look of the section comes from its classes.
-function drawOldSection(listContent: string): string {
+// The markup of the section, around what its list holds. Its look comes from its classes. The alert says why the last
+// deletion failed, above the sessions: it stays in the page, hidden while there is nothing to say.
+function writeSection(listContent: string): string {
   return [
     '<div class="settings-section"><div class="card-header"><h2 class="settings-section-title">History</h2>',
     `${REFRESH_BUTTON_PLACE}</div>`,
     '<p class="muted">The agent sessions OpenCode kept for this repository, newest first. Deleting a session deletes its conversation.</p>',
     '<input class="input" type="search" placeholder="Search the sessions" aria-label="Search the sessions">',
-    `<div class="history-list">${listContent}</div></div>`,
+    `<p class="form-error" role="alert" hidden=""></p><div class="history-list">${listContent}</div></div>`,
   ].join('');
 }
-const OLD_ROWS = [
+const ROWS = [
   { title: 'Scheduled: Monday release', place: 'Project: CSV import ignores the row limit', time: '2 hours ago' },
   { title: 'Untitled session', place: '/Users/demo/code/billing', time: '3 days ago' },
 ]
@@ -47,16 +47,7 @@ const OLD_ROWS = [
   )
   .join('');
 
-// The change the user approved: why the last deletion failed shows above the sessions, in an alert that stays in the
-// page, hidden while there is none. The search field has an id from Vue, which nothing points to.
-function withApprovedChanges(section: Element): Element {
-  const alert = document.createElement('p');
-  alert.className = 'form-error';
-  alert.setAttribute('role', 'alert');
-  alert.setAttribute('hidden', '');
-  section.querySelector('.history-list')?.before(alert);
-  return section;
-}
+// The search field has an id from Vue, which nothing points to.
 const withoutGeneratedIds = (name: string, value: string) => (name === 'id' ? null : value);
 
 function readRows(container: Element): string[][] {
@@ -206,7 +197,7 @@ describe('SessionHistorySection', () => {
   });
 
   it.each([
-    { state: 'sessions', sessions: SESSIONS, readError: null, listContent: OLD_ROWS },
+    { state: 'sessions', sessions: SESSIONS, readError: null, listContent: ROWS },
     { state: 'loading', sessions: undefined, readError: null, listContent: '<p class="muted">Loading the history…</p>' },
     { state: 'empty', sessions: [], readError: null, listContent: '<p class="muted">No session found.</p>' },
     {
@@ -215,20 +206,15 @@ describe('SessionHistorySection', () => {
       readError: new Error('opencode is missing'),
       listContent: '<p class="form-error" role="alert">opencode is missing</p>',
     },
-  ])(
-    'draws the markup of the old section, with the change the user approved, so it keeps its look: $state',
-    ({ sessions, readError, listContent }) => {
-      const { container } = renderComponent(SessionHistorySection, { props: { ...READ, sessions, readError } });
-      const old = document.createElement('template');
-      old.innerHTML = drawOldSection(listContent);
-      const [section, legacy] = [container.firstElementChild, old.content.firstElementChild];
-      if (!section || !legacy) throw new Error('A section drew nothing.');
+  ])('draws its markup, so it keeps its look: $state', ({ sessions, readError, listContent }) => {
+    const { container } = renderComponent(SessionHistorySection, { props: { ...READ, sessions, readError } });
 
-      expect(describeMarkup(cloneWithRefreshButtonPlace(section), withoutGeneratedIds)).toEqual(
-        describeMarkup(withApprovedChanges(legacy), withoutGeneratedIds),
-      );
-    },
-  );
+    const section = cloneWithRefreshButtonPlace(container).firstElementChild;
+
+    expect(describeMarkup(section, withoutGeneratedIds)).toEqual(
+      describeMarkup(parseElement(writeSection(listContent)), withoutGeneratedIds),
+    );
+  });
 
   it('has no accessibility violations', async () => {
     const { container } = renderComponent(SessionHistorySection, {

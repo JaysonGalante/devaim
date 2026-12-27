@@ -1,5 +1,4 @@
-// Text and messages, drawn by BaseBanner, BaseStatusMessage, BaseErrorMessage, BaseEmptyState and BaseAsyncContent,
-// and by the screens not moved to Vue yet.
+// Text and messages, drawn by BaseBanner, BaseStatusMessage, BaseErrorMessage, BaseEmptyState and BaseAsyncContent.
 .muted {
   color: var(--text-muted);
 }
@@ -80,8 +79,8 @@
   white-space: nowrap;
 }
 
-// Code, paths and branch names. It comes after the other patterns and before _fields.scss, as it did in styles.scss:
-// .input resets the font, so an .input.mono keeps the font of the window.
+// Code, paths and branch names. It comes after the other patterns and before _fields.scss: .input resets the font, so
+// an .input.mono keeps the font of the window.
 .mono {
   font-family: var(--font-mono);
   font-size: var(--font-size-sm);

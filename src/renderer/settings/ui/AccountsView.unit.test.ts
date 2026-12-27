@@ -145,22 +145,22 @@ async function typeAndSave(label: string, value: string): Promise<void> {
   await userEvent.click(within(findForm(label)).getByRole('button', { name: 'Save' }));
 }
 
-// The markup of the old section (settings/accounts-section.ts and settings/settings-form.ts, deleted when the section
-// moved to Vue), written from the old code and checked against the old section rendered in each state of this file.
-interface OldState {
+// The markup of the section in each state of this file.
+interface ExpectedState {
   readonly content: 'loading' | { readonly error: string } | { readonly accounts: AccountsSummary; readonly settings: Settings };
   readonly statuses?: Partial<Record<'figma' | 'trello' | 'confluence', string>>;
-  // The old form said every token of a form was saved once a save of the form succeeded.
-  readonly tokensSaidSaved?: ReadonlyArray<'figmaToken' | 'trelloToken' | 'confluenceApiToken'>;
+  // The log-out of Claude runs: Log out keeps the focus, and does nothing.
+  readonly isLoggingOut?: boolean;
 }
 
-function buildOldSection(language: Language, { content, statuses = {}, tokensSaidSaved = [] }: OldState): HTMLElement {
+function buildExpectedSection(language: Language, { content, statuses = {}, isLoggingOut = false }: ExpectedState): HTMLElement {
   const render = createTextRenderer(language);
   const t = (key: MessageKey, params?: TranslationParams) => render(text(key, params));
+  const hiddenAlert = (id?: string) => element('p', { ...(id !== undefined && { id }), class: 'form-error', role: 'alert', hidden: '' });
   const cards = element('div', { class: 'settings-cards', ...(content === 'loading' && { 'aria-busy': 'true' }) });
-  if (content === 'loading') cards.append(element('p', { class: 'muted' }, t('settings.accounts.loading')));
+  if (content === 'loading') cards.append(hiddenAlert(), element('p', { class: 'muted' }, t('settings.accounts.loading')));
   else if ('error' in content) cards.append(element('p', { class: 'form-error', role: 'alert' }, content.error));
-  else cards.append(...buildOldCards(content.accounts, content.settings));
+  else cards.append(hiddenAlert(), ...buildCards(content.accounts, content.settings));
   return element(
     'div',
     { class: 'settings-section' },
@@ -175,10 +175,7 @@ function buildOldSection(language: Language, { content, statuses = {}, tokensSai
     ),
   );
 
-  function buildOldCards(
-    { claudeCode, github, googleCloud, trello, confluence, figma }: AccountsSummary,
-    settings: Settings,
-  ): HTMLElement[] {
+  function buildCards({ claudeCode, github, googleCloud, trello, confluence, figma }: AccountsSummary, settings: Settings): HTMLElement[] {
     const claudeDetails = [
       claudeCode.email,
       claudeCode.organization,
@@ -263,8 +260,7 @@ function buildOldSection(language: Language, { content, statuses = {}, tokensSai
         'form',
         { class: 'settings-form' },
         ...fields.map(({ name, label, token, placeholder }) => {
-          const isSaid =
-            token && (settings.savedSecrets[name as keyof Settings['savedSecrets']] || tokensSaidSaved.includes(name as never));
+          const isSaved = token && settings.savedSecrets[name as keyof Settings['savedSecrets']];
           return element(
             'div',
             { class: 'field' },
@@ -273,9 +269,10 @@ function buildOldSection(language: Language, { content, statuses = {}, tokensSai
               id: `setting-${name}`,
               class: 'input',
               type: token ? 'password' : 'text',
-              ...(token && { autocomplete: 'off', placeholder: isSaid ? t('settings.form.savedPlaceholder') : '' }),
+              ...(token && { autocomplete: 'off', placeholder: isSaved ? t('settings.form.savedPlaceholder') : '' }),
               ...(placeholder !== undefined && { placeholder }),
             }),
+            hiddenAlert(`setting-${name}-error`),
           );
         }),
         element(
@@ -312,7 +309,13 @@ function buildOldSection(language: Language, { content, statuses = {}, tokensSai
       element('span', { class: `pill tone-${isConnected ? 'success' : 'neutral'}` }, status),
     );
     if (button === 'logOut')
-      header.append(element('button', { class: 'button button-quiet button-small', type: 'button' }, t('settings.accounts.logOut')));
+      header.append(
+        element(
+          'button',
+          { class: 'button button-quiet button-small', type: 'button', ...(isLoggingOut && { 'aria-disabled': 'true' }) },
+          t('settings.accounts.logOut'),
+        ),
+      );
     if (button === 'logIn')
       header.append(element('button', { class: 'button button-small', type: 'button' }, t('settings.accounts.logIn')));
     return element(
@@ -333,22 +336,13 @@ function element(tag: string, attributes: Record<string, string> = {}, ...childr
   return created;
 }
 
-// What the Vue section adds that no one sees: the hidden line of the error of the accounts, while there is none, and the
-// hidden line of the error of each field, which BaseField draws.
-function withInvisibleChanges(section: HTMLElement): HTMLElement {
-  const changed = section.cloneNode(true) as HTMLElement;
-  const cards = changed.querySelector('.settings-cards');
-  if (cards && !cards.querySelector(':scope > .form-error'))
-    cards.prepend(element('p', { class: 'form-error', role: 'alert', hidden: '' }));
-  for (const input of changed.querySelectorAll('.field > input'))
-    input.after(element('p', { id: 'error', class: 'form-error', role: 'alert', hidden: '' }));
-  return changed;
-}
-
-// The ids of the old fields were fixed, those of Vue are generated: a field still names its input, as the tests by
-// label check.
+// Vue generates the ids: a field names its input, as the tests by label check.
 function describeSection(section: Element): Markup | null {
   return describeMarkup(section, (name, value) => (name === 'id' || name === 'for' ? '(id)' : value));
+}
+
+function describeExpected(state: ExpectedState, language: Language = 'en') {
+  return describeSection(buildExpectedSection(language, state));
 }
 
 describe('AccountsView', () => {
@@ -358,48 +352,44 @@ describe('AccountsView', () => {
     { label: 'no tool installed', accounts: MISSING, settings: EMPTY },
     { label: 'Claude Code signed in without details', accounts: NO_DETAILS, settings: FILLED },
     { label: 'Claude Code signed in with its plan only', accounts: PLAN_ONLY, settings: FILLED },
-  ])('draws the markup of the old section, with the invisible changes, for $label', async ({ accounts, settings }) => {
+  ])('draws its markup for $label', async ({ accounts, settings }) => {
     const { section } = await drawAccounts({ fetchAccounts: () => Promise.resolve(accounts) }, { settings });
 
     await screen.findByRole('heading', { name: 'Confluence' });
 
-    expect(describeSection(section())).toEqual(
-      describeSection(withInvisibleChanges(buildOldSection('en', { content: { accounts, settings } }))),
-    );
+    expect(describeSection(section())).toEqual(describeExpected({ content: { accounts, settings } }));
   });
 
-  it('draws the markup of the old section in French', async () => {
+  it('draws its markup in French', async () => {
     const { section } = await drawAccounts({ fetchAccounts: () => Promise.resolve(CONNECTED) }, { language: 'fr' });
 
     await screen.findByRole('heading', { name: 'Confluence' });
 
-    expect(describeSection(section())).toEqual(
-      describeSection(withInvisibleChanges(buildOldSection('fr', { content: { accounts: CONNECTED, settings: FILLED } }))),
-    );
+    expect(describeSection(section())).toEqual(describeExpected({ content: { accounts: CONNECTED, settings: FILLED } }, 'fr'));
   });
 
-  it('says the accounts load, busy, until the main process answers, as the old section', async () => {
+  it('says the accounts load, busy, until the main process answers', async () => {
     const { call: fetchAccounts, answers } = answerWhenTold<[], AccountsSummary>();
     const { section } = await drawAccounts({ fetchAccounts });
 
     const loading = describeSection(section());
     answers[0]?.resolve(CONNECTED);
 
-    expect(loading).toEqual(describeSection(withInvisibleChanges(buildOldSection('en', { content: 'loading' }))));
+    expect(loading).toEqual(describeExpected({ content: 'loading' }));
     await screen.findByRole('heading', { name: 'Confluence' });
   });
 
-  it('says why the accounts could not be read, in place of the cards, as the old section', async () => {
+  it('says why the accounts could not be read, in place of the cards', async () => {
     const { section } = await drawAccounts({ fetchAccounts: () => Promise.reject(KEYCHAIN) });
 
     await screen.findByRole('alert');
 
     expect(describeSection(section())).toEqual(
-      describeSection(buildOldSection('en', { content: { error: 'The system keychain is not available: secrets cannot be saved.' } })),
+      describeExpected({ content: { error: 'The system keychain is not available: secrets cannot be saved.' } }),
     );
   });
 
-  it('says it saves, then that it saved, under the form it saves, with the changes the user approved', async () => {
+  it('says it saves, then that it saved, under the form it saves', async () => {
     const { call: updateSettings, answers } = answerWhenTold<[SettingsChanges], Settings>();
     const { section } = await drawAccounts({ fetchAccounts: () => Promise.resolve(NOTHING), updateSettings }, { settings: EMPTY });
     await screen.findByRole('heading', { name: 'Confluence' });
@@ -410,16 +400,18 @@ describe('AccountsView', () => {
     answers[0]?.resolve({ ...EMPTY, trelloApiKey: 'new-key' });
     await within(findForm('Trello API key')).findByText('Saved.');
 
-    const old = (state: OldState) => describeSection(withInvisibleChanges(buildOldSection('en', state)));
     expect({
       saving,
       saved: describeSection(section()),
       shown: screen.getByLabelText<HTMLInputElement>('Trello API key').value,
     }).toEqual({
-      saving: old({ content: { accounts: NOTHING, settings: EMPTY }, statuses: { trello: 'Saving…' } }),
-      // Approved: the token field says a token is saved only once the settings hold one. And the field shows the key
-      // as saved, without the spaces around it.
-      saved: old({ content: { accounts: NOTHING, settings: { ...EMPTY, trelloApiKey: 'new-key' } }, statuses: { trello: 'Saved.' } }),
+      saving: describeExpected({ content: { accounts: NOTHING, settings: EMPTY }, statuses: { trello: 'Saving…' } }),
+      // The token field says that a token is saved only once the settings hold one. The field shows the key as saved,
+      // without the spaces around it.
+      saved: describeExpected({
+        content: { accounts: NOTHING, settings: { ...EMPTY, trelloApiKey: 'new-key' } },
+        statuses: { trello: 'Saved.' },
+      }),
       shown: 'new-key',
     });
     expect(updateSettings.mock.calls).toEqual([[{ trelloApiKey: 'new-key' }]]);
@@ -439,15 +431,10 @@ describe('AccountsView', () => {
       markup: describeSection(section()),
       value: screen.getByLabelText<HTMLInputElement>('Figma personal access token').value,
     }).toEqual({
-      markup: describeSection(
-        withInvisibleChanges(
-          buildOldSection('en', {
-            content: { accounts: NOTHING, settings: EMPTY },
-            statuses: { figma: 'Saved.' },
-            tokensSaidSaved: ['figmaToken'],
-          }),
-        ),
-      ),
+      markup: describeExpected({
+        content: { accounts: NOTHING, settings: { ...EMPTY, savedSecrets: { ...EMPTY.savedSecrets, figmaToken: true } } },
+        statuses: { figma: 'Saved.' },
+      }),
       value: '',
     });
     expect(devaim.updateSettings.mock.calls).toEqual([[{ secrets: { figmaToken: 'figd_token' } }]]);
@@ -464,14 +451,10 @@ describe('AccountsView', () => {
 
     await within(findForm('Confluence email')).findByText('The system keychain is not available: secrets cannot be saved.');
     expect({ markup: describeSection(section()), value: screen.getByLabelText<HTMLInputElement>('Confluence email').value }).toEqual({
-      markup: describeSection(
-        withInvisibleChanges(
-          buildOldSection('en', {
-            content: { accounts: NOTHING, settings: EMPTY },
-            statuses: { confluence: 'The system keychain is not available: secrets cannot be saved.' },
-          }),
-        ),
-      ),
+      markup: describeExpected({
+        content: { accounts: NOTHING, settings: EMPTY },
+        statuses: { confluence: 'The system keychain is not available: secrets cannot be saved.' },
+      }),
       value: 'me@acme.dev',
     });
     expect(devaim.updateSettings.mock.calls).toEqual([[{ confluenceSiteUrl: '', confluenceEmail: 'me@acme.dev' }]]);
@@ -500,16 +483,14 @@ describe('AccountsView', () => {
     answers[0]?.resolve(LOGGED_OUT);
     await screen.findByRole('button', { name: 'Log in' });
 
-    const busyOld = withInvisibleChanges(buildOldSection('en', { content: { accounts: CONNECTED, settings: FILLED } }));
-    busyOld.querySelector('.button-quiet')?.setAttribute('aria-disabled', 'true');
     expect({ loggingOut, isFocused, loggedOut: describeSection(section()) }).toEqual({
-      loggingOut: describeSection(busyOld),
+      loggingOut: describeExpected({ content: { accounts: CONNECTED, settings: FILLED }, isLoggingOut: true }),
       isFocused: true,
-      loggedOut: describeSection(withInvisibleChanges(buildOldSection('en', { content: { accounts: LOGGED_OUT, settings: FILLED } }))),
+      loggedOut: describeExpected({ content: { accounts: LOGGED_OUT, settings: FILLED } }),
     });
   });
 
-  it('says why the log-out failed in place of the cards, as the old section', async () => {
+  it('says why the log-out failed in place of the cards', async () => {
     const { section } = await drawAccounts({
       fetchAccounts: () => Promise.resolve(CONNECTED),
       logOutOfClaudeCode: () => Promise.reject(new Error('claude crashed')),
@@ -519,7 +500,7 @@ describe('AccountsView', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Log out' }));
 
     await screen.findByRole('alert');
-    expect(describeSection(section())).toEqual(describeSection(buildOldSection('en', { content: { error: 'claude crashed' } })));
+    expect(describeSection(section())).toEqual(describeExpected({ content: { error: 'claude crashed' } }));
   });
 
   it('keeps the cards and what the user typed while it reads the accounts again, as the user approved', async () => {

@@ -192,7 +192,7 @@ export function useModelProviders(): ModelProviders {
         () => signInToOpenRouter(data),
         () => describeConnected(provider),
       ),
-    // The main process opens web addresses only. A failure says nothing, as in the old section.
+    // The main process opens web addresses only. A failure says nothing.
     openKeyPage: (provider) => {
       if (provider.keyPageUrl) void desktop.openExternal(provider.keyPageUrl);
     },

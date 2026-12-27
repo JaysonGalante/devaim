@@ -67,10 +67,10 @@ export interface Connectors {
 }
 
 // The MCP servers and the recommended connectors of Settings → Connectors, which the settings view reads again each
-// time it shows the section, and their changes, as the old section made them. The changes are called as they are, with
-// the state of the screen kept here: an add, a save and a deletion can run at once, while useMutation() follows its
-// last call only. The main process refuses a draft it cannot read, such as a web address without https://: the form
-// says why, on the field. A change that fails reads the servers and the recommended connectors again.
+// time it shows the section, and their changes. The changes are called as they are, with the state of the screen kept
+// here: an add, a save and a deletion can run at once, while useMutation() follows its last call only. The main process
+// refuses a draft it cannot read, such as a web address without https://: the form says why, on the field. A change
+// that fails reads the servers and the recommended connectors again.
 export function useConnectors(): Connectors {
   const agents = inject(AGENT_GATEWAY);
   if (!agents) throw new Error('The agents gateway is not provided: createRendererApp() provides it.');
@@ -102,8 +102,7 @@ export function useConnectors(): Connectors {
   let lastFormId = 0;
 
   // An add that fails reads the recommended connectors again before it ends: the reason shows until the next read
-  // ends, as the old section showed it in place of the connectors until it read them again. An add that works writes
-  // them, which is no read.
+  // ends. An add that works writes them, which is no read.
   const recommendedHash = hashKey(recommendedQuery.queryKey);
   onScopeDispose(
     queryClient.getQueryCache().subscribe((event) => {

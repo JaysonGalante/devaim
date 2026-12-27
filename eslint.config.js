@@ -6,16 +6,6 @@ import globals from 'globals';
 import tseslint from 'typescript-eslint';
 import vueParser from 'vue-eslint-parser';
 
-// Pre-migration plain-TS renderer files removed screen by screen in steps 4–5 of #133.
-const LEGACY_RENDERER_FILES = [
-  'src/renderer/index.ts',
-  'src/renderer/styles.unit.test.ts',
-  'src/renderer/app/app-shell.ts',
-  'src/renderer/app/project-sidebar.ts',
-  'src/renderer/projects/*.ts',
-  'src/renderer/shared/*.ts',
-];
-
 const ALL_RENDERER_AND_SHARED_ELEMENTS = [
   'renderer-app',
   'shared-ui',
@@ -160,6 +150,23 @@ const SHARED_WIDGET_CLASSES = [
 // with its sanitiser.
 const THIRD_PARTY_WIDGET_PACKAGES = ['@xterm/*', '@milkdown/*', '@codemirror/*', 'marked', 'dompurify'];
 
+const PRELOAD_API = ['window', 'globalThis'].map((object) => ({
+  object,
+  property: 'devaim',
+  message: 'Only src/renderer/<context>/infrastructure/ may access window.devaim.',
+}));
+
+// What builds the page by hand, on any object: document, or the ownerDocument of an element.
+const HTML_PROPERTIES = ['innerHTML', 'outerHTML'];
+const HAND_BUILT_DOM_MESSAGE = 'Vue draws the page: only src/renderer/shared/widgets/ builds a part of it by hand.';
+const HAND_BUILT_DOM_NAMES = [
+  ...['createElement', 'createElementNS', 'createTextNode', 'createDocumentFragment', 'insertAdjacentHTML'],
+  ...HTML_PROPERTIES,
+];
+const HAND_BUILT_DOM = HAND_BUILT_DOM_NAMES.map((property) => ({ property, message: HAND_BUILT_DOM_MESSAGE }));
+// { innerHTML: … }, given to h() or to v-bind.
+const HTML_IN_OBJECT = ['name', 'value'].map((key) => `ObjectExpression > Property[key.${key}=/^\\.?(?:${HTML_PROPERTIES.join('|')})$/]`);
+
 export default tseslint.config(
   {
     ignores: [
@@ -180,8 +187,6 @@ export default tseslint.config(
       'scripts/**',
       'site/**',
       'test/**',
-      ...LEGACY_RENDERER_FILES,
-      '!src/renderer/*/index.ts',
     ],
   },
 
@@ -402,9 +407,11 @@ export default tseslint.config(
         { type: 'shared-core', pattern: 'src/shared', partialMatch: false },
       ],
       'boundaries/files': [
+        // index.ts only loads the styles, and mounts the app that main.ts creates.
+        { pattern: 'src/renderer/index.ts', category: 'renderer-entry' },
         { pattern: 'src/renderer/main.ts', category: 'renderer-root' },
-        // app/ puts the contexts together: its index.ts, for the old shell, is no context they may import.
-        { pattern: 'src/renderer/!(app)/index.ts', capture: ['context'], category: 'context-api' },
+        { pattern: 'src/renderer/shared/**/*.scss', category: 'shared-styles' },
+        { pattern: 'src/renderer/*/index.ts', capture: ['context'], category: 'context-api' },
         { pattern: 'src/renderer/shared/i18n/index.ts', category: 'shared-i18n-api' },
         { pattern: 'src/renderer/shared/cache/index.ts', category: 'shared-cache-api' },
         { pattern: 'src/renderer/shared/ui/index.ts', category: 'shared-ui-api' },
@@ -434,6 +441,10 @@ export default tseslint.config(
                   { file: { categories: ['renderer-root', 'context-api', 'context-view'] } },
                 ],
               },
+            },
+            {
+              from: { file: { categories: 'renderer-entry' } },
+              allow: { to: { file: { categories: ['renderer-root', 'shared-styles'] } } },
             },
             {
               from: { file: { categories: 'renderer-root' } },
@@ -601,15 +612,18 @@ export default tseslint.config(
             importThroughIndex('shared-cache', 'shared-cache-api', 'cache'),
             importThroughIndex('shared-ui', 'shared-ui-api', 'ui'),
             importThroughIndex('shared-widgets', 'shared-widgets-api', 'widgets'),
-            {
-              from: {
+            ...[
+              {
                 element: { types: RENDERER_ELEMENTS.filter((type) => type !== 'shared-widgets') },
                 file: { categories: { noneOf: ['test'] } },
               },
+              { file: { categories: 'renderer-root' } },
+            ].map((from) => ({
+              from,
               disallow: { to: { module: { origin: 'external', source: THIRD_PARTY_WIDGET_PACKAGES } } },
               message:
                 'Only src/renderer/shared/widgets/ wraps xterm, Milkdown, CodeMirror, marked and DOMPurify: use TerminalView, MarkdownView or MarkdownEditor.',
-            },
+            })),
             {
               from: {
                 element: { types: RENDERER_ELEMENTS.filter((type) => type !== 'shared-i18n') },
@@ -626,30 +640,22 @@ export default tseslint.config(
           ],
         },
       ],
-      'no-restricted-properties': [
+      'no-restricted-properties': ['error', ...PRELOAD_API, ...HAND_BUILT_DOM],
+      'no-restricted-syntax': ['error', ...HTML_IN_OBJECT.map((selector) => ({ selector, message: HAND_BUILT_DOM_MESSAGE }))],
+    },
+  },
+
+  // The same in a template, where :innerHTML does what v-html does.
+  {
+    files: ['src/renderer/**/*.vue'],
+    rules: {
+      'vue/no-restricted-syntax': [
         'error',
-        {
-          object: 'window',
-          property: 'devaim',
-          message: 'Only src/renderer/<context>/infrastructure/ may access window.devaim.',
-        },
-        {
-          object: 'globalThis',
-          property: 'devaim',
-          message: 'Only src/renderer/<context>/infrastructure/ may access window.devaim.',
-        },
-        {
-          object: 'document',
-          property: 'createElement',
-          message: 'Do not build DOM nodes by hand outside src/renderer/shared/widgets/.',
-        },
-      ],
-      'no-restricted-syntax': [
-        'error',
-        {
-          selector: 'MemberExpression[property.name="innerHTML"]',
-          message: 'Do not use innerHTML outside src/renderer/shared/widgets/.',
-        },
+        ...[
+          'VAttribute[directive=true][key.name.name="bind"][key.argument.rawName=/^(?:inner|outer)-?html$/i]',
+          ...HTML_IN_OBJECT.map((selector) => `VAttribute ${selector}`),
+          `VElement MemberExpression[property.name=/^(?:${HAND_BUILT_DOM_NAMES.join('|')})$/]`,
+        ].map((selector) => ({ selector, message: HAND_BUILT_DOM_MESSAGE })),
       ],
     },
   },
@@ -657,33 +663,14 @@ export default tseslint.config(
   {
     files: ['src/renderer/*/infrastructure/**/*.ts'],
     rules: {
-      'no-restricted-properties': [
-        'error',
-        {
-          object: 'document',
-          property: 'createElement',
-          message: 'Do not build DOM nodes by hand outside src/renderer/shared/widgets/.',
-        },
-      ],
+      'no-restricted-properties': ['error', ...HAND_BUILT_DOM],
     },
   },
 
   {
     files: ['src/renderer/shared/widgets/**/*.{ts,vue}'],
     rules: {
-      'no-restricted-properties': [
-        'error',
-        {
-          object: 'window',
-          property: 'devaim',
-          message: 'Only src/renderer/<context>/infrastructure/ may access window.devaim.',
-        },
-        {
-          object: 'globalThis',
-          property: 'devaim',
-          message: 'Only src/renderer/<context>/infrastructure/ may access window.devaim.',
-        },
-      ],
+      'no-restricted-properties': ['error', ...PRELOAD_API],
       'no-restricted-syntax': 'off',
     },
   },

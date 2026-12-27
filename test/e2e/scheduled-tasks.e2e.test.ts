@@ -474,7 +474,7 @@ describe('scheduled tasks', () => {
     const isLogButtonFocused = await waitForFocus(findButton(devaim, 'Weekly digest', 'Log'));
     await findButton(devaim, 'Weekly digest', 'Resume').click();
     await findButton(devaim, 'Weekly digest', 'Pause').waitFor();
-    // The old screen read the log again, then opened it: a change after it leaves it the time to.
+    // Leaves the log the time to open by itself, which it must not do.
     await findButton(devaim, 'Weekly digest', 'Pause').click();
     await findButton(devaim, 'Weekly digest', 'Resume').waitFor();
     const isShownAfterChanges = await findLog(devaim).isVisible();

@@ -162,61 +162,81 @@ async function waitForFocus(find: () => Element): Promise<boolean> {
   return document.activeElement === find();
 }
 
-// The markup of the old section (settings/connectors-section.ts, deleted when the section moved to Vue), written from
-// the old code and checked against the old section rendered in each state of this file, in English and French.
-interface OldForm {
-  // Once a save of the form started, the old form wrote on each field whether it was invalid, and its description,
-  // even empty.
-  readonly isSubmitted?: boolean;
+// The markup of the section in each state of this file.
+interface ExpectedForm {
   readonly invalid?: 'name' | 'target';
   readonly error?: Text | string;
   readonly status?: Text;
   readonly isSaving?: boolean;
 }
 
-interface OldState {
+interface ExpectedState {
   readonly recommended?: readonly RecommendedConnectorSummary[] | 'loading' | { readonly error: string };
   readonly servers?: readonly McpServerSummary[] | 'loading' | { readonly error: string };
-  readonly addForm?: OldForm;
-  readonly editing?: { readonly name: string } & OldForm;
+  readonly addForm?: ExpectedForm;
+  readonly editing?: { readonly name: string } & ExpectedForm;
   readonly listError?: string;
   readonly listStatus?: Text;
   // While a server is deleted, the buttons of every card wait.
   readonly isBusy?: boolean;
+  // While the servers or the recommended connectors are read again, what they show stays, their area busy.
+  readonly isReadingServers?: boolean;
+  readonly isReadingRecommended?: boolean;
+  // While the recommended connector at that place is added: its Add keeps the focus, busy, the others wait, and their
+  // area is busy.
+  readonly addingRecommended?: number;
+  // Why the last add of a recommended connector failed, above them, which stay.
+  readonly recommendedFailure?: string;
 }
 
-function buildOldSection(
+function buildExpectedSection(
   language: Language,
-  { recommended = RECOMMENDED, servers = SERVERS, addForm = {}, editing, listError, listStatus, isBusy = false }: OldState,
+  {
+    recommended = RECOMMENDED,
+    servers = SERVERS,
+    addForm = {},
+    editing,
+    listError,
+    listStatus,
+    isBusy = false,
+    isReadingServers = false,
+    isReadingRecommended = false,
+    addingRecommended,
+    recommendedFailure,
+  }: ExpectedState,
 ): HTMLElement {
   const render = createTextRenderer(language);
   const t = (key: MessageKey, params?: TranslationParams) => render(text(key, params));
   const say = (message: Text | string) => (typeof message === 'string' ? message : render(message));
   const disabled = (isDisabled: boolean): Record<string, string> => (isDisabled ? { disabled: '' } : {});
+  const unavailable = (isUnavailable: boolean): Record<string, string> => (isUnavailable ? { 'aria-disabled': 'true' } : {});
+  const alert = (error?: Text | string, id?: string) =>
+    element(
+      'p',
+      { ...(id === undefined ? {} : { id }), class: 'form-error', role: 'alert', ...(error === undefined ? { hidden: '' } : {}) },
+      error === undefined ? null : say(error),
+    );
   const button = (label: string, variant = '', attributes: Record<string, string> = {}) =>
     element('button', { class: `button${variant} button-small`, type: 'button', ...attributes }, label);
   const form = (
     prefix: string,
-    { isSubmitted = false, invalid, error, status, isSaving = false }: OldForm,
+    { invalid, error, status, isSaving = false }: ExpectedForm,
     { label, submit, variant, hasStatus }: { label?: string; submit: string; variant: string; hasStatus: boolean },
   ) => {
     const errorId = `${prefix}-error`;
     const hintId = `${prefix}-target-hint`;
-    const checked = (field: 'name' | 'target', hintIds: string[]): Record<string, string> =>
-      isSubmitted
-        ? { 'aria-invalid': String(invalid === field), 'aria-describedby': [...hintIds, ...(invalid === field ? [errorId] : [])].join(' ') }
-        : hintIds.length > 0
-          ? { 'aria-describedby': hintIds.join(' ') }
-          : {};
-    const input = (field: 'name' | 'target', hintIds: string[]) =>
-      element('input', {
+    const input = (field: 'name' | 'target', hintIds: string[]) => {
+      const describedBy = invalid === field ? [...hintIds, errorId] : hintIds;
+      return element('input', {
         id: `${prefix}-${field}`,
         class: 'input mono',
         type: 'text',
         autocomplete: 'off',
         spellcheck: 'false',
-        ...checked(field, hintIds),
+        ...(invalid === field ? { 'aria-invalid': 'true' } : {}),
+        ...(describedBy.length > 0 ? { 'aria-describedby': describedBy.join(' ') } : {}),
       });
+    };
     return element(
       'form',
       { class: 'settings-form', ...(label === undefined ? {} : { 'aria-label': label }) },
@@ -225,22 +245,22 @@ function buildOldSection(
         { class: 'field' },
         element('label', { class: 'field-label', for: `${prefix}-name` }, t('common.name')),
         input('name', []),
+        alert(undefined, `${prefix}-name-error`),
       ),
       element(
         'div',
         { class: 'field' },
         element('label', { class: 'field-label', for: `${prefix}-target` }, t('settings.connectors.target')),
         input('target', [hintId]),
+        alert(undefined, `${prefix}-target-error`),
         element('p', { id: hintId, class: 'field-hint' }, t('settings.connectors.targetHint')),
       ),
-      error === undefined
-        ? element('p', { id: errorId, class: 'form-error', role: 'alert', hidden: '' })
-        : element('p', { id: errorId, class: 'form-error', role: 'alert' }, say(error)),
+      alert(error, errorId),
       hasStatus ? element('p', { class: 'field-hint', role: 'status' }, status === undefined ? null : say(status)) : null,
       element(
         'div',
         { class: 'form-actions' },
-        element('button', { class: `button${variant} button-small`, type: 'submit', ...disabled(isSaving) }, submit),
+        element('button', { class: `button${variant} button-small`, type: 'submit', ...unavailable(isSaving) }, submit),
         label === undefined ? null : button(t('common.cancel'), ' button-quiet'),
       ),
     );
@@ -253,14 +273,12 @@ function buildOldSection(
         ? button(t('common.edit'), '', {
             'aria-label': t('settings.connectors.editLabel', { name: server.name }),
             ...disabled(isWaiting),
-            'data-connector-edit': server.name,
           })
         : null,
       server.isEditable
         ? button(t('common.delete'), ' button-danger-quiet', {
             'aria-label': t('settings.connectors.deleteLabel', { name: server.name }),
             ...disabled(isWaiting),
-            'data-connector-delete': server.name,
           })
         : null,
     ].filter((child) => child !== null);
@@ -296,7 +314,7 @@ function buildOldSection(
       source === null ? null : element('p', { class: 'field-hint' }, source),
     );
   };
-  const editCard = (server: McpServerSummary, state: OldForm) => {
+  const editCard = (server: McpServerSummary, state: ExpectedForm) => {
     const title = t('settings.connectors.editServerTitle', { name: server.name });
     return element(
       'article',
@@ -306,9 +324,9 @@ function buildOldSection(
     );
   };
   const recommendedContent = () => {
-    if (recommended === 'loading') return element('p', { class: 'muted' }, t('shared.blocks.loading'));
-    if ('error' in recommended) return element('p', { class: 'form-error', role: 'alert' }, recommended.error);
-    return element(
+    if (recommended === 'loading') return [element('p', { class: 'muted' }, t('shared.blocks.loading'))];
+    if ('error' in recommended) return [alert(recommended.error)];
+    const card = element(
       'section',
       { class: 'card' },
       element('div', { class: 'card-header' }, element('h3', { class: 'card-title' }, t('settings.connectors.recommendedTitle'))),
@@ -316,7 +334,7 @@ function buildOldSection(
       element(
         'ul',
         { class: 'connector-list' },
-        ...recommended.map((connector) =>
+        ...recommended.map((connector, index) =>
           element(
             'li',
             { class: 'connector' },
@@ -328,15 +346,20 @@ function buildOldSection(
             ),
             connector.isAdded
               ? element('span', { class: 'pill tone-success' }, t('settings.connectors.added'))
-              : button(t('settings.connectors.add')),
+              : button(
+                  t('settings.connectors.add'),
+                  '',
+                  addingRecommended === undefined ? {} : index === addingRecommended ? unavailable(true) : disabled(true),
+                ),
           ),
         ),
       ),
     );
+    return [alert(recommendedFailure), card];
   };
   const listContent = () => {
     if (servers === 'loading') return [element('p', { class: 'muted' }, t('settings.connectors.loading'))];
-    if ('error' in servers) return [element('p', { class: 'form-error', role: 'alert' }, servers.error)];
+    if ('error' in servers) return [alert(servers.error)];
     if (servers.length === 0) return [element('p', { class: 'muted' }, t('settings.connectors.empty'))];
     return servers.map((server) => (editing?.name === server.name ? editCard(server, editing) : card(server)));
   };
@@ -345,16 +368,18 @@ function buildOldSection(
     { class: 'settings-section' },
     element('div', { class: 'card-header' }, element('h2', { class: 'settings-section-title' }, t('common.connectors'))),
     element('p', { class: 'muted' }, t('settings.connectors.description')),
-    element('div', recommended === 'loading' ? { 'aria-busy': 'true' } : {}, recommendedContent()),
+    element(
+      'div',
+      recommended === 'loading' || isReadingRecommended || addingRecommended !== undefined ? { 'aria-busy': 'true' } : {},
+      ...recommendedContent(),
+    ),
     element(
       'section',
       { class: 'card' },
       element('div', { class: 'card-header' }, element('h3', { class: 'card-title' }, t('settings.connectors.addServerTitle'))),
       form('mcp-server', addForm, { submit: t('settings.connectors.addServer'), variant: '', hasStatus: true }),
     ),
-    listError === undefined
-      ? element('p', { class: 'form-error', role: 'alert', hidden: '' })
-      : element('p', { class: 'form-error', role: 'alert' }, listError),
+    alert(listError),
     element('p', { class: 'field-hint', role: 'status' }, listStatus === undefined ? null : render(listStatus)),
     element(
       'section',
@@ -362,7 +387,7 @@ function buildOldSection(
         class: 'connector-table',
         tabindex: '-1',
         'aria-label': t('settings.connectors.listLabel'),
-        ...(servers === 'loading' ? { 'aria-busy': 'true' } : {}),
+        ...(servers === 'loading' || isReadingServers ? { 'aria-busy': 'true' } : {}),
       },
       ...listContent(),
     ),
@@ -382,10 +407,9 @@ function element(tag: string, attributes: Record<string, string> = {}, ...childr
   return created;
 }
 
-// The ids of the old section were fixed, those of Vue are generated: each id becomes its place among the ids of the
-// section, and each reference the place of the id it names, so that which text names or describes a field, and in
-// which order, is compared. Vue writes the classes a component is given after or before its own: the order changes
-// nothing.
+// Vue generates the ids: each id becomes its place among the ids of the section, and each reference the place of the id
+// it names, so that which text names or describes a field, and in which order, is compared. Vue writes the classes a
+// component is given after or before its own: the order changes nothing.
 const ID_REFERENCES = new Set(['for', 'aria-labelledby', 'aria-describedby']);
 
 function describeSection(section: Element): Markup | null {
@@ -409,103 +433,42 @@ const DOCS = generateMcpServer({ name: 'docs', target: 'https://docs.example/mcp
 const SAVED = text('settings.connectors.serverSaved', { name: 'sentry' });
 const DELETED = text('settings.connectors.serverDeleted', { name: 'last' });
 const AFTER_DELETION = [SENTRY, REPO, ELSEWHERE, CLAUDE];
-const ADDED_FORM: OldForm = { isSubmitted: true, status: text('settings.connectors.serverAdded', { name: 'docs' }) };
+const ADDED_FORM: ExpectedForm = { status: text('settings.connectors.serverAdded', { name: 'docs' }) };
 const CHROME_ADDED = generateRecommendedConnectors({ isChromeAdded: true });
 
-// The states of the old section that the tests of this file draw, by the name a capture of the old section gave them. The
-// builder drew each of them as the old section did, in English and French, before the old section was deleted.
-const OLD_STATES = {
+// The states of the section that the tests of this file draw.
+const STATES = {
   loading: { recommended: 'loading', servers: 'loading' },
   readFailed: { recommended: { error: 'The recommended connectors are unknown.' }, servers: { error: 'OpenCode did not answer.' } },
   empty: { servers: [] },
   list: {},
   editing: { editing: { name: 'sentry' } },
-  editSaving: { editing: { name: 'sentry', isSubmitted: true, isSaving: true } },
-  editRefused: { editing: { name: 'sentry', isSubmitted: true, invalid: 'name', error: NAME_TAKEN } },
-  editFailed: { editing: { name: 'sentry', isSubmitted: true, error: 'The disk is full.' } },
+  editSaving: { editing: { name: 'sentry', isSaving: true } },
+  editRefused: { editing: { name: 'sentry', invalid: 'name', error: NAME_TAKEN } },
+  editFailed: { editing: { name: 'sentry', error: 'The disk is full.' } },
   editCancelled: {},
   saved: { listStatus: SAVED },
   deleting: { isBusy: true },
   deleteKept: {},
   deleteFailed: { listError: 'The disk is full.' },
   deleted: { servers: AFTER_DELETION, listStatus: DELETED },
-  adding: { servers: AFTER_DELETION, listStatus: DELETED, addForm: { isSubmitted: true, isSaving: true } },
-  addRefused: { servers: AFTER_DELETION, listStatus: DELETED, addForm: { isSubmitted: true, invalid: 'target', error: BARE_HOST } },
+  adding: { servers: AFTER_DELETION, listStatus: DELETED, addForm: { isSaving: true } },
+  addRefused: { servers: AFTER_DELETION, listStatus: DELETED, addForm: { invalid: 'target', error: BARE_HOST } },
   added: { servers: [...AFTER_DELETION, DOCS], addForm: ADDED_FORM },
-} satisfies Record<string, OldState>;
+} satisfies Record<string, ExpectedState>;
 
-// What the Vue section changes that no one sees: the fields of BaseField each hold a hidden error line, between the
-// field and its hint, and leave out whether they are invalid until they are, as an empty description; the recommended
-// connectors hold a hidden error line above them; the data attributes the old section found its buttons again by are
-// gone.
-function withInvisibleChanges(section: HTMLElement): HTMLElement {
-  const changed = section.cloneNode(true) as HTMLElement;
-  for (const button of changed.querySelectorAll('button')) {
-    button.removeAttribute('data-connector-edit');
-    button.removeAttribute('data-connector-delete');
-  }
-  for (const [index, input] of [...changed.querySelectorAll('input')].entries()) {
-    if (input.getAttribute('aria-invalid') === 'false') input.removeAttribute('aria-invalid');
-    if (input.getAttribute('aria-describedby') === '') input.removeAttribute('aria-describedby');
-    input.after(element('p', { id: `field-error-${String(index)}`, class: 'form-error', role: 'alert', hidden: '' }));
-  }
-  changed.children[2]?.querySelector(':scope > section.card')?.before(element('p', { class: 'form-error', role: 'alert', hidden: '' }));
-  return changed;
-}
-
-interface Approved {
-  // While the servers or the recommended connectors are read again, what they show stays, their area busy.
-  readonly isReadingServers?: boolean;
-  readonly isReadingRecommended?: boolean;
-  // While the recommended connector at that place is added: its Add keeps the focus, busy, the others wait, and their
-  // area is busy.
-  readonly addingRecommended?: number;
-  // Why the last add of a recommended connector failed, above them, which stay.
-  readonly recommendedFailure?: string;
-}
-
-// What the user approved: the button of a form keeps the focus while it saves, unavailable rather than disabled; the
-// servers and the recommended connectors stay while they are read again or one is added, busy; why an add of a
-// recommended connector failed shows above them.
-function withApprovedChanges(
-  section: HTMLElement,
-  { isReadingServers, isReadingRecommended, addingRecommended, recommendedFailure }: Approved = {},
-): HTMLElement {
-  const changed = section.cloneNode(true) as HTMLElement;
-  for (const submit of changed.querySelectorAll('form button[type="submit"][disabled]')) {
-    submit.removeAttribute('disabled');
-    submit.setAttribute('aria-disabled', 'true');
-  }
-  const recommended = changed.children[2] as HTMLElement;
-  if (isReadingServers) changed.querySelector('.connector-table')?.setAttribute('aria-busy', 'true');
-  if (isReadingRecommended || addingRecommended !== undefined) recommended.setAttribute('aria-busy', 'true');
-  if (addingRecommended !== undefined) {
-    for (const [index, item] of [...recommended.querySelectorAll('li')].entries()) {
-      const add = item.querySelector('button');
-      if (index === addingRecommended) add?.setAttribute('aria-disabled', 'true');
-      else add?.setAttribute('disabled', '');
-    }
-  }
-  if (recommendedFailure !== undefined) {
-    const alert = recommended.querySelector(':scope > p.form-error');
-    alert?.removeAttribute('hidden');
-    alert?.append(recommendedFailure);
-  }
-  return changed;
-}
-
-function describeOld(state: OldState, approved: Approved = {}, language: Language = 'en') {
-  return describeSection(withApprovedChanges(withInvisibleChanges(buildOldSection(language, state)), approved));
+function describeExpected(state: ExpectedState, meanwhile: ExpectedState = {}, language: Language = 'en') {
+  return describeSection(buildExpectedSection(language, { ...state, ...meanwhile }));
 }
 
 describe('ConnectorsView', () => {
-  describe('draws the markup of the old section', () => {
+  describe('draws its markup', () => {
     it.each(['en', 'fr'] as const)('while it reads the servers and the recommended connectors, busy, in %s', async (language) => {
       const servers = answerWhenTold<[], McpServerSummary[]>();
       const recommended = answerWhenTold<[], RecommendedConnectorSummary[]>();
       const { section } = await drawConnectors({ listMcpServers: servers.call, listRecommendedConnectors: recommended.call }, { language });
 
-      expect(describeSection(section())).toEqual(describeOld(OLD_STATES.loading, {}, language));
+      expect(describeSection(section())).toEqual(describeExpected(STATES.loading, {}, language));
     });
 
     it.each(['en', 'fr'] as const)('with why each read failed in its place, in %s', async (language) => {
@@ -517,13 +480,13 @@ describe('ConnectorsView', () => {
         { language },
       );
 
-      expect(describeSection(section())).toEqual(describeOld(OLD_STATES.readFailed, {}, language));
+      expect(describeSection(section())).toEqual(describeExpected(STATES.readFailed, {}, language));
     });
 
     it('with no server yet', async () => {
       const { section } = await drawRead({ listMcpServers: () => Promise.resolve([]) });
 
-      expect(describeSection(section())).toEqual(describeOld(OLD_STATES.empty));
+      expect(describeSection(section())).toEqual(describeExpected(STATES.empty));
     });
 
     it.each(['en', 'fr'] as const)(
@@ -532,7 +495,7 @@ describe('ConnectorsView', () => {
         const { section } = await drawRead({}, { language });
 
         expect({ markup: describeSection(section()), isFocusOnPage: document.activeElement === document.body }).toEqual({
-          markup: describeOld(OLD_STATES.list, {}, language),
+          markup: describeExpected(STATES.list, {}, language),
           isFocusOnPage: true,
         });
       },
@@ -547,7 +510,7 @@ describe('ConnectorsView', () => {
       expect(screen.queryByRole('heading', { name: 'last' })).toBeNull();
     });
 
-    expect(describeSection(section())).toEqual(describeOld({ servers: AFTER_DELETION }));
+    expect(describeSection(section())).toEqual(describeExpected({ servers: AFTER_DELETION }));
   });
 
   describe('the form that edits a server', () => {
@@ -560,7 +523,7 @@ describe('ConnectorsView', () => {
         markup: describeSection(section()),
         isNameFocused: document.activeElement === findField(form, 'Name'),
         values: [findField(form, 'Name').value, findField(form, 'URL or command').value],
-      }).toEqual({ markup: describeOld(OLD_STATES.editing), isNameFocused: true, values: ['sentry', 'https://mcp.sentry.dev/mcp'] });
+      }).toEqual({ markup: describeExpected(STATES.editing), isNameFocused: true, values: ['sentry', 'https://mcp.sentry.dev/mcp'] });
     });
 
     it('shows the URL or the command as the config writes it, which the card shortens', async () => {
@@ -574,7 +537,7 @@ describe('ConnectorsView', () => {
     it.each([
       { way: 'Cancel', close: (form: HTMLFormElement) => userEvent.click(within(form).getByRole('button', { name: 'Cancel' })) },
       { way: 'Escape', close: (form: HTMLFormElement) => userEvent.type(findField(form, 'URL or command'), '{Escape}') },
-    ])('closes on $way, the focus back on Edit, as the old section', async ({ close }) => {
+    ])('closes on $way, the focus back on Edit', async ({ close }) => {
       const updateMcpServer = vi.fn();
       const { section } = await drawRead({ updateMcpServer });
       const form = await openEditForm('sentry');
@@ -586,7 +549,7 @@ describe('ConnectorsView', () => {
         markup: describeSection(section()),
         isEditFocused: await waitForFocus(() => findButton('Edit sentry')),
         saves: updateMcpServer.mock.calls.length,
-      }).toEqual({ markup: describeOld(OLD_STATES.editCancelled), isEditFocused: true, saves: 0 });
+      }).toEqual({ markup: describeExpected(STATES.editCancelled), isEditFocused: true, saves: 0 });
     });
 
     it('says why the main process refused a field, on the field, which takes the focus, and keeps what the user typed', async () => {
@@ -614,7 +577,7 @@ describe('ConnectorsView', () => {
         values: [findField(form, 'Name').value, findField(form, 'URL or command').value],
         saved: updateMcpServer.mock.calls,
       }).toEqual({
-        markup: describeOld(OLD_STATES.editRefused),
+        markup: describeExpected(STATES.editRefused),
         isNameFocused: true,
         onFocus: ['true'],
         isTargetInvalid: false,
@@ -642,8 +605,8 @@ describe('ConnectorsView', () => {
       });
 
       expect({ saving, failed }).toEqual({
-        saving: { markup: describeOld(OLD_STATES.editSaving), isSaveFocused: true },
-        failed: { markup: describeOld(OLD_STATES.editFailed), isSaveFocused: true },
+        saving: { markup: describeExpected(STATES.editSaving), isSaveFocused: true },
+        failed: { markup: describeExpected(STATES.editFailed), isSaveFocused: true },
       });
     });
 
@@ -674,7 +637,7 @@ describe('ConnectorsView', () => {
       });
     });
 
-    it('draws the old section once saved under the same name', async () => {
+    it('draws the section once saved under the same name', async () => {
       const { section } = await drawRead({ updateMcpServer: vi.fn().mockResolvedValue(null) });
       const form = await openEditForm('sentry');
       await fill(form, { target: 'https://mcp.sentry.dev/mcp/v2' });
@@ -683,7 +646,7 @@ describe('ConnectorsView', () => {
 
       expect({ isEditFocused: await waitForFocus(() => findButton('Edit sentry')), markup: describeSection(section()) }).toEqual({
         isEditFocused: true,
-        markup: describeOld(OLD_STATES.saved),
+        markup: describeExpected(STATES.saved),
       });
     });
 
@@ -727,7 +690,7 @@ describe('ConnectorsView', () => {
         values: [findField(form, 'Name').value, findField(form, 'URL or command').value],
         isFocused: form.contains(document.activeElement),
       }).toEqual({
-        markup: describeOld(OLD_STATES.editing, { isReadingServers: true, isReadingRecommended: true }),
+        markup: describeExpected(STATES.editing, { isReadingServers: true, isReadingRecommended: true }),
         values: ['sentry', 'https://sentry.acme.dev/mcp'],
         isFocused: true,
       });
@@ -753,9 +716,9 @@ describe('ConnectorsView', () => {
         isDeleteFocused: await waitForFocus(() => findButton('Delete last')),
         markup: describeSection(section()),
       }).toEqual({
-        deleting: describeOld(OLD_STATES.deleting),
+        deleting: describeExpected(STATES.deleting),
         isDeleteFocused: true,
-        markup: describeOld(OLD_STATES.deleteKept),
+        markup: describeExpected(STATES.deleteKept),
       });
     });
 
@@ -800,7 +763,7 @@ describe('ConnectorsView', () => {
       update.answers[0]?.reject(new Error('The disk is full.'));
 
       await within(section()).findByRole('alert');
-      expect(describeSection(section())).toEqual(describeOld({ listError: 'The disk is full.' }));
+      expect(describeSection(section())).toEqual(describeExpected({ listError: 'The disk is full.' }));
     });
 
     it('says why the deletion failed above the servers, in a new alert each time, and gives the focus back to Delete', async () => {
@@ -819,7 +782,7 @@ describe('ConnectorsView', () => {
         expect(within(section()).getByRole('alert')).not.toBe(alert);
       });
 
-      expect(failed).toEqual({ markup: describeOld(OLD_STATES.deleteFailed), isDeleteFocused: true });
+      expect(failed).toEqual({ markup: describeExpected(STATES.deleteFailed), isDeleteFocused: true });
     });
 
     it.each([
@@ -847,7 +810,7 @@ describe('ConnectorsView', () => {
       expect({
         isLogInFocused: await waitForFocus(() => within(findCard('repo-tool')).getByRole('button', { name: 'Log in' })),
         markup: describeSection(section()),
-      }).toEqual({ isLogInFocused: true, markup: describeOld(OLD_STATES.deleted) });
+      }).toEqual({ isLogInFocused: true, markup: describeExpected(STATES.deleted) });
     });
 
     it('gives the focus to the list once the last server is deleted', async () => {
@@ -885,8 +848,8 @@ describe('ConnectorsView', () => {
         isTargetFocused: await waitForFocus(() => target),
         calls: add.call.mock.calls,
       }).toEqual({
-        adding: { markup: describeOld(OLD_STATES.adding), isAddFocused: true },
-        markup: describeOld(OLD_STATES.addRefused),
+        adding: { markup: describeExpected(STATES.adding), isAddFocused: true },
+        markup: describeExpected(STATES.addRefused),
         isTargetFocused: true,
         calls: [[{ name: 'docs', target: 'docs.example/mcp' }]],
       });
@@ -919,11 +882,11 @@ describe('ConnectorsView', () => {
         values: [findField(findAddForm(), 'Name').value, findField(findAddForm(), 'URL or command').value],
       }).toEqual({
         failed: {
-          markup: describeOld({ servers: AFTER_DELETION, addForm: { isSubmitted: true, error: 'The disk is full.' } }),
+          markup: describeExpected({ servers: AFTER_DELETION, addForm: { error: 'The disk is full.' } }),
           values: ['docs', 'https://docs.example/mcp'],
           isAddFocused: true,
         },
-        markup: describeOld(OLD_STATES.added),
+        markup: describeExpected(STATES.added),
         values: ['', ''],
       });
     });
@@ -964,7 +927,7 @@ describe('ConnectorsView', () => {
       });
       expect({ adding, calls: add.call.mock.calls }).toEqual({
         adding: {
-          markup: describeOld({ recommended: generateRecommendedConnectors({ isPlaywrightAdded: false }) }, { addingRecommended: 1 }),
+          markup: describeExpected({ recommended: generateRecommendedConnectors({ isPlaywrightAdded: false }) }, { addingRecommended: 1 }),
           isFocused: true,
         },
         calls: [['chrome-devtools']],
@@ -985,8 +948,8 @@ describe('ConnectorsView', () => {
       await readConnectorsAgain(app.data.queryClient);
 
       expect({ failed, read: describeSection(section()) }).toEqual({
-        failed: describeOld(OLD_STATES.list, { recommendedFailure: 'The OpenCode config is read-only.' }),
-        read: describeOld(OLD_STATES.list),
+        failed: describeExpected(STATES.list, { recommendedFailure: 'The OpenCode config is read-only.' }),
+        read: describeExpected(STATES.list),
       });
     });
   });
@@ -1010,12 +973,12 @@ describe('ConnectorsView', () => {
     await reading;
 
     expect({ whileReading, read: describeSection(section()) }).toEqual({
-      whileReading: describeOld(OLD_STATES.list, { isReadingServers: true, isReadingRecommended: true }),
-      read: describeOld({ recommended: CHROME_ADDED, servers: AFTER_DELETION }),
+      whileReading: describeExpected(STATES.list, { isReadingServers: true, isReadingRecommended: true }),
+      read: describeExpected({ recommended: CHROME_ADDED, servers: AFTER_DELETION }),
     });
   });
 
-  it('shows why a read again failed in place of the servers and the recommended connectors, until a read works, as the old section', async () => {
+  it('shows why a read again failed in place of the servers and the recommended connectors, until a read works', async () => {
     const listMcpServers = vi
       .fn()
       .mockResolvedValueOnce(SERVERS)
@@ -1033,8 +996,8 @@ describe('ConnectorsView', () => {
     await readConnectorsAgain(app.data.queryClient);
 
     expect({ failed, read: describeSection(section()) }).toEqual({
-      failed: describeOld(OLD_STATES.readFailed),
-      read: describeOld(OLD_STATES.list),
+      failed: describeExpected(STATES.readFailed),
+      read: describeExpected(STATES.list),
     });
   });
 
@@ -1081,7 +1044,7 @@ describe('ConnectorsView', () => {
         calls: () => ({ listRecommendedConnectors: vi.fn().mockResolvedValueOnce(RECOMMENDED).mockRejectedValue(new Error('Unknown.')) }),
         error: 'Unknown.',
       },
-    ])('say again why $name could not be read when the next read fails the same way, as the old section', async ({ calls, error }) => {
+    ])('say again why $name could not be read when the next read fails the same way', async ({ calls, error }) => {
       const { app } = await drawRead(calls());
       await readConnectorsAgain(app.data.queryClient);
       const first = screen.getByText(error);
@@ -1118,7 +1081,7 @@ describe('ConnectorsView', () => {
       recommended.answers[0]?.resolve(RECOMMENDED);
       await reading;
 
-      expect(whileReading).toEqual(describeOld(OLD_STATES.readFailed, { isReadingServers: true, isReadingRecommended: true }));
+      expect(whileReading).toEqual(describeExpected(STATES.readFailed, { isReadingServers: true, isReadingRecommended: true }));
     });
 
     it('keep the Edit form open, and what the user typed, when only the recommended connectors cannot be read', async () => {
@@ -1132,7 +1095,7 @@ describe('ConnectorsView', () => {
       expect(findField(screen.getByRole('form', { name: 'Edit sentry' }), 'Name').value).toBe('sentry-prod');
     });
 
-    it('keep the focus on the list when a read of the servers fails, as the old section', async () => {
+    it('keep the focus on the list when a read of the servers fails', async () => {
       const listMcpServers = vi
         .fn()
         .mockResolvedValueOnce([SENTRY])
@@ -1163,7 +1126,7 @@ describe('ConnectorsView', () => {
       await readConnectorsAgain(app.data.queryClient);
 
       expect({ markup: describeSection(section()), isNameFocused: document.activeElement === name }).toEqual({
-        markup: describeOld(OLD_STATES.list),
+        markup: describeExpected(STATES.list),
         isNameFocused: true,
       });
     });
@@ -1186,8 +1149,8 @@ describe('ConnectorsView', () => {
       await readConnectorsAgain(app.data.queryClient);
 
       expect({ failed, read: describeSection(section()) }).toEqual({
-        failed: describeOld({ servers: { error: 'OpenCode did not answer.' }, listError: 'The disk is full.' }),
-        read: describeOld({ listError: 'The disk is full.' }),
+        failed: describeExpected({ servers: { error: 'OpenCode did not answer.' }, listError: 'The disk is full.' }),
+        read: describeExpected({ listError: 'The disk is full.' }),
       });
     });
   });
@@ -1232,7 +1195,7 @@ describe('ConnectorsView', () => {
     });
   });
 
-  it('keeps which server the last add added through an Edit, a save and a deletion, as the old section', async () => {
+  it('keeps which server the last add added through an Edit, a save and a deletion', async () => {
     await drawRead({
       addMcpServer: vi.fn().mockResolvedValue(null),
       updateMcpServer: vi.fn().mockResolvedValue(null),

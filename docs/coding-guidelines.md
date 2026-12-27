@@ -7,11 +7,11 @@
 ## Rules
 
 - Never keep data of the main process in a Pinia store: it lives in the Vue Query cache, and the store holds IDs and UI state ([Where state lives](#where-state-lives)).
-- In the Vue code of the window, never write words in a template, nor in its `title`, `aria-label`, `placeholder`, `label` or `alt`: pass a text key ([Conventions of the Vue code](#conventions-of-the-vue-code)).
+- In the window, never write words in a template, nor in its `title`, `aria-label`, `placeholder`, `label` or `alt`: pass a text key ([Conventions of the Vue code](#conventions-of-the-vue-code)).
 - Never name the function that `useText()` returns `renderText`: the architecture test reads that name as text rendering outside the brick.
 - Never import Pinia, Vue Query, `application/` or a port in a presentational component: its `*View.vue` wires them.
-- In the Vue code, never use `document.createElement`, `innerHTML` or `v-html` outside `src/renderer/shared/widgets/`.
-- In the Vue code, never catch an error silently: it flows through `UserFacingError` to the error handler of the app or to the error state of its query.
+- In the window, never build the page by hand outside `src/renderer/shared/widgets/`, with `createElement()`, `innerHTML` or `v-html`: lint refuses it ([Conventions of the Vue code](#conventions-of-the-vue-code)).
+- In the window, never catch an error silently: it flows through `UserFacingError` to the error handler of the app or to the error state of its query.
 - End a switch over every value of a union with `default: throw new UnreachableCaseError(value);` ([A switch over every value of a union](#a-switch-over-every-value-of-a-union)).
 
 ## Example
@@ -48,7 +48,7 @@ Pinia stores never duplicate server state: they hold IDs and UI state, expose `r
 - **Folders of `ui/`**: the `ui/` folder of a context stays flat up to about 10 components. Beyond that, each feature gets a subfolder, such as `agents/ui/connectors/`. What several features, or another context, use stays at the root. Do not group by kind, such as `dialogs/`: one screen would be in several folders. `shared/ui` holds no screen, so it follows the groups of [its explorer](window/design-system.md#the-explorer).
 - **Side effects and errors**: only `infrastructure/` touches `window.devaim`; `connect<Context>()` in `application/queries.ts` writes the events of the main process to the cache through the port, until the app unmounts; every other subscription and timer cleans up in `onScopeDispose`; errors flow through `UserFacingError` into the global `app.config.errorHandler` and Vue Query error states without silent catches.
 - **Wordings**: a template passes text keys, never words. `<AppText :text="text('the.key')" />` shows a text; it renders no element, so attributes go on its parent. For an attribute such as `aria-label`, call `const render = useText()` in the script and bind `:aria-label="render(text('the.key'))"` (not `renderText`: the architecture test reads that name as text rendering outside the brick). Data, such as a brand name, is `rawText('GitHub')`. A date or a size is drawn in the window language from `useLanguage()`: `formatRelativeTime(isoDate, language)` gives "2 hours ago" and `formatFileSize(bytes, language)` "206 MB". `useRelativeTime()` keeps such a date right as time goes by. `vue/no-bare-strings-in-template` refuses letters in the content of a template, in its text attributes (`title`, `aria-label`, `placeholder`, `label`, `alt`…) and in the `text` of `<AppText>`. Symbols such as ✓ or → stay allowed.
-- **No hand-built DOM**: no `document.createElement`, `innerHTML`, or `v-html` outside `src/renderer/shared/widgets/` (where third-party widgets like xterm and Milkdown live and sanitize Markdown with DOMPurify).
+- **No hand-built DOM**: Vue draws the page. Only `src/renderer/shared/widgets/`, which wraps xterm and Milkdown and sanitizes Markdown with DOMPurify, builds a part of it by hand. Elsewhere, lint refuses `createElement()`, `createElementNS()`, `createTextNode()`, `createDocumentFragment()`, `insertAdjacentHTML()`, `innerHTML` and `outerHTML`, on any object, in a script or a template. It refuses `v-html`, `:innerHTML` and `h('p', { innerHTML })` too. The tests may use them all.
 - **Styles and accessibility**: use design-token CSS variables inside `<style scoped>` (no global selectors outside `shared/ui`); every interactive element needs a semantic role and accessible name, verified with Testing Library queries by role and `axe-core`.
 
 ## A switch over every value of a union

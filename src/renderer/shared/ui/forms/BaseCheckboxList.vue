@@ -11,8 +11,7 @@ defineSlots<{ after?(props: { option: CheckboxOption<Value> }): unknown }>();
 const checked = defineModel<readonly Value[]>({ required: true });
 
 const id = useId();
-// Each option with whether it is checked, for v-model, which sets the checkbox as the other controls of shared/ui do:
-// a :checked binding would also write the checked attribute, which the old screens never drew.
+// Each option with whether it is checked, for v-model, which sets the checkbox as the other controls of shared/ui do.
 const rows = computed(() =>
   options.map((option) => ({
     option,

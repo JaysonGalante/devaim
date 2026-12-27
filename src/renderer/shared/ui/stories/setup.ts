@@ -1,6 +1,6 @@
 // What each story of the explorer gets: the styles of the window, in the order of src/renderer/index.ts, and the i18n
-// plugin, in English. styles.scss still holds patterns of the screens not moved to Vue, such as .connector-list.
-// stories.scss lets the theme switch of the explorer choose the palette.
+// plugin, in English. styles.scss holds the styles of a few components too, such as .connector-list. stories.scss lets
+// the theme switch of the explorer choose the palette.
 import { defineSetupVue3 } from '@histoire/plugin-vue';
 import { defineComponent, h } from 'vue';
 import { createI18n } from '../../i18n/index.ts';

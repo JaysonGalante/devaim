@@ -15,11 +15,11 @@ import {
 } from '../domain/core-skills.ts';
 import type { CoreSkillFormHandle } from './handles.ts';
 
-// The form that adds a skill to a project type, folded under "Add a skill" at the bottom of its card, as the old
-// section drew it. It shows the fields of the source chosen: the repository and the branch for GitHub, no folder for a
-// plugin; the others stay hidden with what they hold. The folder shows the folder of the name typed. Only feature
-// projects ask what the skill is used for. The button stays focused while it adds, as the user approved, and the error
-// says why the main process refused the skill, drawn afresh at each failure, so that a screen reader says it again.
+// The form that adds a skill to a project type, folded under "Add a skill" at the bottom of its card. It shows the
+// fields of the source chosen: the repository and the branch for GitHub, no folder for a plugin; the others stay hidden
+// with what they hold. The folder shows the folder of the name typed. Only feature projects ask what the skill is used
+// for. The button stays focused while it adds, as the user approved, and the error says why the main process refused
+// the skill, drawn afresh at each failure, so that a screen reader says it again.
 const { projectType, typeLabel, isAdding, error, failures } = defineProps<{
   projectType: ProjectType;
   typeLabel: Text | string;

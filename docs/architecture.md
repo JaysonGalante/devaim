@@ -10,7 +10,7 @@
 - Never leave a context with a relative import: use its alias. Inside a context, stay relative ([Imports by alias](#imports-by-alias)).
 - Never import `#shared/contract/<file>`, which does not resolve: import `#shared/contract`.
 - Never import the `infrastructure/` of another context: only the composition roots, `src/main/composition-root.ts` and `src/renderer/main.ts`, wire them.
-- In the window, import a migrated context only through its `index.ts`, and point dependencies inward: `ui` → `application` → `domain`.
+- In the window, import another context only through its `index.ts`, and point dependencies inward: `ui` → `application` → `domain`.
 - Never write words in code: a text is a key of the locales ([Wordings](#wordings-in-json-locales-behind-one-i18n-brick)).
 - Add folders to `skills/`; never rename or move one: older releases still sync some of them from GitHub ([Skills of devaim](skills.md)).
 - Make a new call to OpenCode through the helper server. Never start a server for one call ([The helper server of OpenCode](#the-helper-server-of-opencode)).
@@ -84,9 +84,11 @@ src/
     interface/         maps each IPC call to its use case
     composition-root.ts
   preload/             exposes the contract to the window, generated from its method lists
-  renderer/            the window, in Vue 3 (Composition API) with DDD (#133)
+  renderer/            the window, in Vue 3 (Composition API) with DDD
+    index.ts           loads the styles, and mounts the app that main.ts creates
     main.ts            composition root: creates the Vue app, installs Router, Vue Query, Pinia and the texts
                        in the language of the app, and wires each context port to its adapter
+    styles.scss        the styles of the shell and of the screens
     app/               App.vue, the start, the routes, the shell (AppShell), the errors that no screen shows, and
                        SettingsView and AppSidebar, which put the screens of several contexts together: no context
                        imports app/

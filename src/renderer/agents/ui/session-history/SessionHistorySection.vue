@@ -22,8 +22,8 @@ const emit = defineEmits<{ refresh: []; delete: [session: SessionSummary] }>();
 const query = ref('');
 const render = useText();
 const language = useLanguage();
-// "2 hours ago" counts from when the sessions were last read or searched, as the old section drew them: a read that
-// gives the same sessions draws the times again.
+// "2 hours ago" counts from when the sessions were last read or searched: a read that gives the same sessions draws the
+// times again.
 const drawnAt = ref(Date.now());
 watch([() => readAt, query], () => {
   drawnAt.value = Date.now();

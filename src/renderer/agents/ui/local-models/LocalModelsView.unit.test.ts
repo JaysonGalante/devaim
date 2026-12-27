@@ -96,10 +96,8 @@ function emitProgress(devaim: FakeDevaim, name: string, status: string, complete
   devaim.emit('ollamaPullProgress', { name, status, completed, total });
 }
 
-// The markup of the old section (settings/local-models-section.ts, deleted when the section moved to Vue), written from
-// the old code and checked against the old section rendered in each state of this file. The old alerts kept their last
-// text while hidden, which no one sees or hears: the builder draws them empty.
-interface OldDownload {
+// The markup of the section in each state of this file.
+interface ExpectedDownload {
   readonly name: string;
   readonly status: string;
   readonly isRunning: boolean;
@@ -107,26 +105,28 @@ interface OldDownload {
   readonly width?: number;
 }
 
-interface OldState {
+interface ExpectedState {
   // The status of Ollama, undefined before the first read.
   readonly status?: OllamaStatus;
   readonly isOff?: boolean;
   readonly switchError?: string;
   readonly downloadError?: string;
   readonly announcement?: string;
-  readonly downloads?: readonly OldDownload[];
+  readonly downloads?: readonly ExpectedDownload[];
 }
 
-function buildOldSection(
+function buildExpectedSection(
   language: Language,
-  { status, isOff = false, switchError, downloadError, announcement = '', downloads = [] }: OldState,
+  { status, isOff = false, switchError, downloadError, announcement = '', downloads = [] }: ExpectedState,
 ): HTMLElement {
   const render = createTextRenderer(language);
   const t = (key: MessageKey, params?: TranslationParams) => render(text(key, params));
-  const alert = (message: string | undefined) =>
-    message === undefined
-      ? element('p', { class: 'form-error', role: 'alert', hidden: '' })
-      : element('p', { class: 'form-error', role: 'alert' }, message);
+  const alert = (message?: string, id?: string) =>
+    element(
+      'p',
+      { ...(id === undefined ? {} : { id }), class: 'form-error', role: 'alert', ...(message === undefined ? { hidden: '' } : {}) },
+      message ?? null,
+    );
   const card = (title: string, ...children: Array<Node | null>) =>
     element(
       'section',
@@ -165,7 +165,6 @@ function buildOldSection(
           type: 'checkbox',
           role: 'switch',
           'aria-label': t('settings.providers.useProvider', { provider: 'Ollama' }),
-          'data-focus-key': 'provider-switch-ollama',
         }),
       ),
       element(
@@ -190,20 +189,25 @@ function buildOldSection(
       t('settings.localModels.downloadTitle'),
       element(
         'form',
-        { class: 'field' },
-        element('label', { class: 'field-label', for: 'ollama-model' }, t('settings.localModels.modelToDownload')),
+        {},
         element(
           'div',
-          { class: 'input-row' },
-          element('input', {
-            id: 'ollama-model',
-            class: 'input',
-            type: 'text',
-            placeholder: 'qwen3-coder:30b',
-            autocomplete: 'off',
-            spellcheck: 'false',
-          }),
-          element('button', { class: 'button button-primary', type: 'submit' }, t('settings.localModels.download')),
+          { class: 'field' },
+          element('label', { class: 'field-label', for: 'ollama-model' }, t('settings.localModels.modelToDownload')),
+          element(
+            'div',
+            { class: 'input-row' },
+            element('input', {
+              id: 'ollama-model',
+              class: 'input',
+              type: 'text',
+              placeholder: 'qwen3-coder:30b',
+              autocomplete: 'off',
+              spellcheck: 'false',
+            }),
+            element('button', { class: 'button button-primary', type: 'submit' }, t('settings.localModels.download')),
+          ),
+          alert(undefined, 'ollama-model-error'),
         ),
       ),
       element(
@@ -298,24 +302,8 @@ function element(tag: string, attributes: Record<string, string> = {}, ...childr
   return created;
 }
 
-// What the Vue section changes that no one sees: the form holds the field of BaseField, with its hidden error line,
-// rather than being the field itself, which keeps the same box; the switch no longer carries the key the old one found
-// itself again by after its card was drawn afresh; the ids are generated.
-function withInvisibleChanges(section: HTMLElement): HTMLElement {
-  const changed = section.cloneNode(true) as HTMLElement;
-  const form = changed.querySelector('form.field');
-  if (form) {
-    form.removeAttribute('class');
-    const field = element('div', { class: 'field' }, ...form.childNodes);
-    field.append(element('p', { id: 'error', class: 'form-error', role: 'alert', hidden: '' }));
-    form.replaceChildren(field);
-  }
-  changed.querySelector('input.switch')?.removeAttribute('data-focus-key');
-  return changed;
-}
-
-// The ids of the old field were fixed, those of Vue are generated: the field still names its control, as the tests by
-// label check. Vue writes the classes a component is given after or before its own: the order changes nothing.
+// Vue generates the ids: the field names its control, as the tests by label check. Vue writes the classes a component
+// is given after or before its own: the order changes nothing.
 function describeSection(section: Element): Markup | null {
   return describeMarkup(section, (name, value) => {
     if (name === 'id' || name === 'for') return '(id)';
@@ -323,14 +311,14 @@ function describeSection(section: Element): Markup | null {
   });
 }
 
-function describeOld(state: OldState, language: Language = 'en') {
-  return describeSection(withInvisibleChanges(buildOldSection(language, state)));
+function describeExpected(state: ExpectedState, language: Language = 'en') {
+  return describeSection(buildExpectedSection(language, state));
 }
 
-const done: OldDownload = { name: 'qwen3:4b', status: 'downloaded · 100%', isRunning: false, valueNow: 100, width: 100 };
+const done: ExpectedDownload = { name: 'qwen3:4b', status: 'downloaded · 100%', isRunning: false, valueNow: 100, width: 100 };
 
 describe('LocalModelsView', () => {
-  it('draws the markup of the old section before Ollama is read, then with Ollama running and its models', async () => {
+  it('draws its markup before Ollama is read, then with Ollama running and its models', async () => {
     const { call, answers } = answerWhenTold<[], OllamaStatus>();
     const { section } = await drawLocalModels({ fetchOllamaStatus: call });
     const before = describeSection(section());
@@ -339,8 +327,8 @@ describe('LocalModelsView', () => {
     await screen.findByRole('heading', { name: 'Ollama' });
 
     expect({ before, running: describeSection(section()), isOn: findSwitch().checked }).toEqual({
-      before: describeOld({}),
-      running: describeOld({ status: RUNNING }),
+      before: describeExpected({}),
+      running: describeExpected({ status: RUNNING }),
       isOn: true,
     });
   });
@@ -353,16 +341,16 @@ describe('LocalModelsView', () => {
     { label: 'running and turned off', status: RUNNING, settings: OFF },
     { label: 'stopped and turned off', status: STOPPED, settings: OFF },
     { label: 'not installed and turned off', status: MISSING, settings: OFF },
-  ])('draws the markup of the old section with Ollama $label', async ({ status, settings }) => {
+  ])('draws its markup with Ollama $label', async ({ status, settings }) => {
     const { section } = await drawLocalModelsRead({ fetchOllamaStatus: () => Promise.resolve(status) }, { settings });
 
     expect({ markup: describeSection(section()), isOn: findSwitch().checked }).toEqual({
-      markup: describeOld({ status, isOff: settings === OFF }),
+      markup: describeExpected({ status, isOff: settings === OFF }),
       isOn: settings === ON,
     });
   });
 
-  it('draws the markup of the old section in French, with a download in progress', async () => {
+  it('draws its markup in French, with a download in progress', async () => {
     const french = createTextRenderer('fr');
     const { call, answers } = answerWhenTold<[string], PullResult>();
     const { devaim, section } = await drawLocalModels({ pullOllamaModel: call }, { language: 'fr' });
@@ -377,7 +365,7 @@ describe('LocalModelsView', () => {
     await nextTick();
 
     expect(describeSection(section())).toEqual(
-      describeOld(
+      describeExpected(
         {
           status: RUNNING,
           announcement: french(text('settings.localModels.downloading', { name: 'qwen3:4b' })),
@@ -388,7 +376,7 @@ describe('LocalModelsView', () => {
     );
   });
 
-  it('downloads a model as the old section, starting, with its progress, then done', async () => {
+  it('downloads a model, starting, with its progress, then done', async () => {
     const { call, answers } = answerWhenTold<[string], PullResult>();
     const { devaim, section } = await drawLocalModelsRead({ pullOllamaModel: call });
 
@@ -415,28 +403,28 @@ describe('LocalModelsView', () => {
       reads: devaim.fetchOllamaStatus.mock.calls.length,
       pulls: call.mock.calls,
     }).toEqual({
-      starting: describeOld({
+      starting: describeExpected({
         status: RUNNING,
         announcement: downloading,
         downloads: [{ name: 'qwen3:4b', status: 'starting', isRunning: true }],
       }),
-      progress: describeOld({
+      progress: describeExpected({
         status: RUNNING,
         announcement: downloading,
         downloads: [{ name: 'qwen3:4b', status: 'pulling layer · 40%', isRunning: true, valueNow: 40, width: 40 }],
       }),
-      noTotal: describeOld({
+      noTotal: describeExpected({
         status: RUNNING,
         announcement: downloading,
         downloads: [{ name: 'qwen3:4b', status: 'verifying sha256 digest', isRunning: true, width: 40 }],
       }),
-      done: describeOld({ status: RUNNING, announcement: 'qwen3:4b is downloaded.', downloads: [done] }),
+      done: describeExpected({ status: RUNNING, announcement: 'qwen3:4b is downloaded.', downloads: [done] }),
       reads: 2,
       pulls: [['qwen3:4b']],
     });
   });
 
-  it('refuses a model already downloading, says so, and moves the focus to its Cancel, as the old section', async () => {
+  it('refuses a model already downloading, says so, and moves the focus to its Cancel', async () => {
     const { call, answers } = answerWhenTold<[string], PullResult>();
     const { devaim, section } = await drawLocalModelsRead({ pullOllamaModel: call });
     await askDownload('qwen3:4b');
@@ -449,7 +437,7 @@ describe('LocalModelsView', () => {
 
     await screen.findByText('qwen3:4b is already downloading.');
     expect({ markup: describeSection(section()), focused: document.activeElement, pulls: call.mock.calls.length }).toEqual({
-      markup: describeOld({
+      markup: describeExpected({
         status: RUNNING,
         downloadError: 'qwen3:4b is already downloading.',
         announcement: 'Downloading qwen3:4b…',
@@ -460,7 +448,7 @@ describe('LocalModelsView', () => {
     });
   });
 
-  it('cancels a download, takes it away, says it is cancelled, and gives the focus to the field, as the old section', async () => {
+  it('cancels a download, takes it away, says it is cancelled, and gives the focus to the field', async () => {
     const { call, answers } = answerWhenTold<[string], PullResult>();
     const { devaim, section } = await drawLocalModelsRead({ pullOllamaModel: call });
     await askDownload('qwen3:4b');
@@ -480,7 +468,7 @@ describe('LocalModelsView', () => {
       focused: document.activeElement,
       cancels: devaim.cancelOllamaPull.mock.calls,
     }).toEqual({
-      markup: describeOld({ status: RUNNING, announcement: 'The download of qwen3:4b is cancelled.' }),
+      markup: describeExpected({ status: RUNNING, announcement: 'The download of qwen3:4b is cancelled.' }),
       focused: findField(),
       cancels: [['qwen3:4b']],
     });
@@ -561,7 +549,7 @@ describe('LocalModelsView', () => {
     expect(document.activeElement).toBe(find());
   });
 
-  it('says why a download failed and takes it away, the status line still on its start, as the old section', async () => {
+  it('says why a download failed and takes it away, the status line still on its start', async () => {
     const { section } = await drawLocalModelsRead({
       pullOllamaModel: () => Promise.reject(new Error('pull model manifest: file does not exist')),
     });
@@ -570,7 +558,7 @@ describe('LocalModelsView', () => {
 
     await screen.findByText('pull model manifest: file does not exist');
     expect({ markup: describeSection(section()), focused: document.activeElement }).toEqual({
-      markup: describeOld({
+      markup: describeExpected({
         status: RUNNING,
         downloadError: 'pull model manifest: file does not exist',
         announcement: 'Downloading missing-model…',
@@ -582,7 +570,7 @@ describe('LocalModelsView', () => {
   it.each([
     { label: 'stopped', status: STOPPED },
     { label: 'not installed', status: MISSING },
-  ])('refuses a download while Ollama is $label, and says to start it first, as the old section', async ({ status }) => {
+  ])('refuses a download while Ollama is $label, and says to start it first', async ({ status }) => {
     const pullOllamaModel = vi.fn<InvokeApi['pullOllamaModel']>();
     const { section } = await drawLocalModelsRead({ fetchOllamaStatus: () => Promise.resolve(status), pullOllamaModel });
 
@@ -590,13 +578,13 @@ describe('LocalModelsView', () => {
 
     await screen.findByText('Start Ollama first.');
     expect({ markup: describeSection(section()), pulls: pullOllamaModel.mock.calls, focused: document.activeElement }).toEqual({
-      markup: describeOld({ status, downloadError: 'Start Ollama first.' }),
+      markup: describeExpected({ status, downloadError: 'Start Ollama first.' }),
       pulls: [],
       focused: screen.getByRole('button', { name: 'Download' }),
     });
   });
 
-  it('refuses a download before Ollama is read, as the old section', async () => {
+  it('refuses a download before Ollama is read', async () => {
     const { call: fetchOllamaStatus } = answerWhenTold<[], OllamaStatus>();
     const pullOllamaModel = vi.fn<InvokeApi['pullOllamaModel']>();
     const { section } = await drawLocalModels({ fetchOllamaStatus, pullOllamaModel });
@@ -605,7 +593,7 @@ describe('LocalModelsView', () => {
 
     await screen.findByText('Start Ollama first.');
     expect({ markup: describeSection(section()), pulls: pullOllamaModel.mock.calls }).toEqual({
-      markup: describeOld({ downloadError: 'Start Ollama first.' }),
+      markup: describeExpected({ downloadError: 'Start Ollama first.' }),
       pulls: [],
     });
   });
@@ -640,7 +628,7 @@ describe('LocalModelsView', () => {
     });
   });
 
-  it('asks nothing for a field of blanks, and keeps the error it shows, as the old section', async () => {
+  it('asks nothing for a field of blanks, and keeps the error it shows', async () => {
     const pullOllamaModel = vi.fn<InvokeApi['pullOllamaModel']>();
     await drawLocalModelsRead({ fetchOllamaStatus: () => Promise.resolve(STOPPED), pullOllamaModel });
     await askDownload('qwen3:4b');
@@ -651,7 +639,7 @@ describe('LocalModelsView', () => {
     expect({ isShown: alert.isConnected && !alert.hidden, pulls: pullOllamaModel.mock.calls }).toEqual({ isShown: true, pulls: [] });
   });
 
-  it('says each error again in an alert drawn afresh, even in the same words, as the old section wrote it again', async () => {
+  it('says each error again in an alert drawn afresh, even in the same words', async () => {
     await drawLocalModelsRead({ fetchOllamaStatus: () => Promise.resolve(STOPPED) });
     await askDownload('qwen3:4b');
     const first = await screen.findByRole('alert', { name: '' });
@@ -665,7 +653,7 @@ describe('LocalModelsView', () => {
     });
   });
 
-  it('says each new status of the downloads again, even in the same words, as the old section wrote it again', async () => {
+  it('says each new status of the downloads again, even in the same words', async () => {
     const { section } = await drawLocalModelsRead({ pullOllamaModel: () => Promise.resolve('cancelled') });
     const findStatus = () => section().querySelector('.visually-hidden[role="status"]');
     await askDownload('qwen3:4b');
@@ -726,10 +714,10 @@ describe('LocalModelsView', () => {
       deletions: deleteOllamaModel.mock.calls,
       reads: devaim.fetchOllamaStatus.mock.calls.length,
       isFocusKept: document.activeElement === llama,
-    }).toEqual({ markup: describeOld({ status: RUNNING }), deletions: [['llama3.2:3b']], reads: 1, isFocusKept: true });
+    }).toEqual({ markup: describeExpected({ status: RUNNING }), deletions: [['llama3.2:3b']], reads: 1, isFocusKept: true });
   });
 
-  it('says why a deletion failed, as the old section, and shows the models read again, as every Vue screen after a failed change', async () => {
+  it('says why a deletion failed, and shows the models read again, as every screen after a failed change', async () => {
     const fetchOllamaStatus = vi
       .fn<() => Promise<OllamaStatus>>()
       .mockResolvedValueOnce(RUNNING)
@@ -748,12 +736,12 @@ describe('LocalModelsView', () => {
       markup: describeSection(section()),
       isFocusLost: focused === document.body || !focused?.isConnected,
     }).toEqual({
-      markup: describeOld({ status: { ...RUNNING, models: [LLAMA] }, downloadError: failure.message }),
+      markup: describeExpected({ status: { ...RUNNING, models: [LLAMA] }, downloadError: failure.message }),
       isFocusLost: true,
     });
   });
 
-  it('keeps the error of a download once a deletion is done, as the old section', async () => {
+  it('keeps the error of a download once a deletion is done', async () => {
     const { section } = await drawLocalModelsRead({
       pullOllamaModel: () => Promise.reject(new Error('pull model manifest: file does not exist')),
       deleteOllamaModel: () => Promise.resolve(true),
@@ -765,7 +753,7 @@ describe('LocalModelsView', () => {
 
     await vi.waitFor(() => {
       expect(describeSection(section())).toEqual(
-        describeOld({
+        describeExpected({
           status: RUNNING,
           downloadError: 'pull model manifest: file does not exist',
           announcement: 'Downloading missing-model…',
@@ -781,10 +769,10 @@ describe('LocalModelsView', () => {
     await readOllamaStatusAgain(app.data.queryClient);
 
     await screen.findByText('Not running');
-    expect(describeSection(section())).toEqual(describeOld({ status: STOPPED }));
+    expect(describeSection(section())).toEqual(describeExpected({ status: STOPPED }));
   });
 
-  it('keeps what it shows when a read of the status fails, as the old section', async () => {
+  it('keeps what it shows when a read of the status fails', async () => {
     const fetchOllamaStatus = vi
       .fn<() => Promise<OllamaStatus>>()
       .mockResolvedValueOnce(RUNNING)
@@ -795,7 +783,7 @@ describe('LocalModelsView', () => {
 
     expect({ reads: fetchOllamaStatus.mock.calls.length, markup: describeSection(section()) }).toEqual({
       reads: 2,
-      markup: describeOld({ status: RUNNING }),
+      markup: describeExpected({ status: RUNNING }),
     });
   });
 });
@@ -827,13 +815,13 @@ describe('the switch of LocalModelsView', () => {
       calls: call.mock.calls,
     }).toEqual({
       whileSaved: { isOn: false, disabled: true, off: null },
-      markup: describeOld({ status: RUNNING, isOff: true }),
+      markup: describeExpected({ status: RUNNING, isOff: true }),
       isOn: false,
       calls: [['ollama', false]],
     });
   });
 
-  it('turns the switch back, says why, and gives it the focus back when it cannot be saved, as the old section', async () => {
+  it('turns the switch back, says why, and gives it the focus back when it cannot be saved', async () => {
     const { section } = await drawLocalModelsRead({
       setProviderEnabled: () => Promise.reject(new Error('EACCES: permission denied')),
       fetchSettings: () => Promise.resolve(ON),
@@ -846,7 +834,7 @@ describe('the switch of LocalModelsView', () => {
       expect(document.activeElement).toBe(findSwitch());
     });
     expect({ markup: describeSection(section()), isOn: findSwitch().checked }).toEqual({
-      markup: describeOld({ status: RUNNING, switchError: 'EACCES: permission denied' }),
+      markup: describeExpected({ status: RUNNING, switchError: 'EACCES: permission denied' }),
       isOn: true,
     });
   });
@@ -873,7 +861,7 @@ describe('the switch of LocalModelsView', () => {
 
     await screen.findByText('Off');
     expect({ markup: describeSection(section()), isOn: findSwitch().checked }).toEqual({
-      markup: describeOld({ status: STOPPED, isOff: true }),
+      markup: describeExpected({ status: STOPPED, isOff: true }),
       isOn: false,
     });
   });

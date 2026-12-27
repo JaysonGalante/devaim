@@ -1,6 +1,6 @@
 # devaim: instructions for coding agents
 
-devaim is an Electron desktop app in TypeScript: a main process, a preload, and a window that moves screen by screen from hand-built DOM to Vue 3 (#133). This file holds only what holds everywhere. Find the docs of your task in [docs/index.md](docs/index.md), and read them before you change code.
+devaim is an Electron desktop app in TypeScript: a main process, a preload, and a window in Vue 3. This file holds only what holds everywhere. Find the docs of your task in [docs/index.md](docs/index.md), and read them before you change code.
 
 ## Commands
 
@@ -9,7 +9,7 @@ Node 26. `npm install` also installs the git hook that refuses a push to `main`.
 | Command             | What it checks                                                                                                                                  |
 | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
 | `npm run typecheck` | Strict TypeScript and the Vue templates (`vue-tsc --noEmit`)                                                                                    |
-| `npm run lint`      | ESLint, on the code of the window moved to Vue, with its boundaries                                                                             |
+| `npm run lint`      | ESLint, on the code of the window, with its boundaries                                                                                          |
 | `npm run format`    | Prettier, Markdown included                                                                                                                     |
 | `npm test`          | The unit and the integration tests, with the architecture test                                                                                  |
 | `npm run test:e2e`  | The app in Electron, on a demo repository and fakes, in about 5 minutes. Pull requests do not run it; **Publish release** runs it on the `.deb` |

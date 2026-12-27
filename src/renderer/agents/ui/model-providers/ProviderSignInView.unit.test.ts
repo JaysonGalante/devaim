@@ -90,19 +90,20 @@ const DEVICE_ATTEMPT: ProviderOAuthAttempt = {
   expiresAt: 0,
 };
 
-interface OldButton {
+interface ExpectedButton {
   readonly label: string;
   readonly variant?: 'primary' | 'quiet';
   readonly isSmall?: boolean;
   readonly isSubmit?: boolean;
-  readonly isDisabled?: boolean;
+  // Keeps the focus, and does nothing.
+  readonly isUnavailable?: boolean;
 }
 
-interface OldStep {
+interface ExpectedStep {
   // What the step shows above its buttons, or the fields of the form of a method, which holds its buttons.
   readonly content?: readonly HTMLElement[];
   readonly fields?: readonly HTMLElement[];
-  readonly buttons: readonly OldButton[];
+  readonly buttons: readonly ExpectedButton[];
   // What the alert under the step says; hidden and empty when undefined.
   readonly error?: string;
 }
@@ -118,44 +119,47 @@ function flag(name: string, isSet: boolean | undefined): Record<string, string> 
   return isSet ? { [name]: '' } : {};
 }
 
-// The markup of the old sign-in dialog (settings/provider-sign-in-modal.ts, deleted when the dialogs moved to Vue),
-// written from the old code and checked against the old dialog drawn in each state of a capture, in English and
-// French: a dialog named by a copy of its title, each step drawn with its buttons, then the alert under the step.
-function describeOldStates(language: Language) {
+// The markup of the dialog at each step: its title, which names it, what the step shows, the alert, then the buttons of
+// the step. A button that sends keeps the focus while it sends, unavailable rather than disabled.
+function describeStates(language: Language) {
   const render = createTextRenderer(language);
   const t = (key: MessageKey, params?: TranslationParams) => render(text(key, params));
-  const button = ({ label, variant, isSmall, isSubmit, isDisabled }: OldButton) =>
+  const button = ({ label, variant, isSmall, isSubmit, isUnavailable }: ExpectedButton) =>
     element(
       'button',
       {
         class: ['button', variant && `button-${variant}`, isSmall && 'button-small'].filter(Boolean).join(' '),
         type: isSubmit ? 'submit' : 'button',
-        ...flag('disabled', isDisabled),
+        ...(isUnavailable ? { 'aria-disabled': 'true' } : {}),
       },
       label,
     );
-  const dialog = (provider: string, { content = [], fields, buttons, error }: OldStep) => {
+  const hiddenAlert = (id?: string) =>
+    element('p', { ...(id === undefined ? {} : { id }), class: 'form-error', role: 'alert', hidden: '' });
+  const dialog = (provider: string, { content = [], fields, buttons, error }: ExpectedStep) => {
     const title = t('settings.providers.signInTitle', { provider });
-    const footer = element('div', { class: 'dialog-footer' }, ...buttons.map(button));
-    const step = fields
-      ? element(
-          'div',
-          { class: 'provider-signin-step' },
-          element('form', { class: 'provider-signin-step' }, element('div', { class: 'provider-signin-fields' }, ...fields), footer),
-        )
-      : element('div', { class: 'provider-signin-step' }, ...content, footer);
-    const alert =
-      error === undefined
-        ? element('p', { class: 'form-error', role: 'alert', hidden: '' })
-        : element('p', { class: 'form-error', role: 'alert' }, error);
+    const shown = fields ? [element('div', { class: 'provider-signin-fields' }, ...fields)] : content;
     return element(
       'dialog',
-      { class: 'dialog dialog-narrow', 'aria-label': title, open: '' },
-      element('div', { class: 'dialog-form' }, element('h2', { class: 'dialog-title' }, title), step, alert),
+      { class: 'dialog dialog-narrow', 'aria-labelledby': 'dialog-title', open: '' },
+      element(
+        fields ? 'form' : 'div',
+        { class: 'dialog-form' },
+        element('h2', { id: 'dialog-title', class: 'dialog-title' }, title),
+        shown.length > 0 ? element('div', { class: 'provider-signin-step' }, ...shown) : null,
+        error === undefined ? hiddenAlert() : element('p', { class: 'form-error', role: 'alert' }, error),
+        element('div', { class: 'dialog-footer' }, ...buttons.map(button)),
+      ),
     );
   };
   const field = (id: string, label: string, control: HTMLElement, isHidden = false) =>
-    element('div', { class: 'field', ...flag('hidden', isHidden) }, element('label', { class: 'field-label', for: id }, label), control);
+    element(
+      'div',
+      { class: 'field', ...flag('hidden', isHidden) },
+      element('label', { class: 'field-label', for: id }, label),
+      control,
+      hiddenAlert(`${id}-error`),
+    );
   const input = (id: string, { mono = false, type = 'text', placeholder = '', isRequired = true, isDisabled = false } = {}) =>
     element('input', {
       id,
@@ -168,7 +172,7 @@ function describeOldStates(language: Language) {
       ...flag('disabled', isDisabled),
     });
   const select = (id: string, options: ReadonlyArray<[string, string]>) =>
-    element('select', { id, class: 'input' }, ...options.map(([value, label]) => element('option', { value }, label)));
+    element('select', { id, class: 'select' }, ...options.map(([value, label]) => element('option', { value }, label)));
   const keyField = () =>
     field(
       'provider-signin-api-key',
@@ -189,8 +193,9 @@ function describeOldStates(language: Language) {
           'div',
           { class: 'input-row' },
           input('provider-oauth-code', { mono: true, placeholder: t('settings.providers.authCodePlaceholder') }),
-          button({ label: t('settings.providers.completeSignIn'), variant: 'primary', isSubmit: true, isDisabled: isSending }),
+          button({ label: t('settings.providers.completeSignIn'), variant: 'primary', isSubmit: true, isUnavailable: isSending }),
         ),
+        hiddenAlert('provider-oauth-code-error'),
       ),
     );
   const deviceCode = (isCopied: boolean) =>
@@ -222,8 +227,8 @@ function describeOldStates(language: Language) {
   const cancel = { label: t('common.cancel'), variant: 'quiet' } as const;
   const tryAgain = { label: t('common.tryAgain'), variant: 'primary' } as const;
   const openPage = { label: t('settings.providers.openSignInPage') };
-  const saveKey = (isDisabled = false) =>
-    ({ label: t('settings.providers.saveKey'), variant: 'primary', isSubmit: true, isDisabled }) as const;
+  const saveKey = (isUnavailable = false) =>
+    ({ label: t('settings.providers.saveKey'), variant: 'primary', isSubmit: true, isUnavailable }) as const;
   const continueButton = { label: t('settings.providers.continue'), variant: 'primary', isSubmit: true } as const;
   const reading = () =>
     dialog('ChatGPT', { content: [status(t('settings.providers.loadingSignIn', { provider: 'ChatGPT' }))], buttons: [cancel] });
@@ -311,49 +316,10 @@ function describeOldStates(language: Language) {
   };
 }
 
-type OldStateName = keyof ReturnType<typeof describeOldStates>['states'];
+type StateName = keyof ReturnType<typeof describeStates>['states'];
 
-// What the user approved: why a step failed shows above the buttons of the dialog, which follow the step instead of
-// closing it; the buttons that send keep the focus while they send, unavailable rather than disabled.
-function withApprovedChanges(dialog: HTMLElement): HTMLElement {
-  const changed = dialog.cloneNode(true) as HTMLElement;
-  const form = changed.firstElementChild as HTMLElement;
-  const step = form.querySelector(':scope > .provider-signin-step');
-  const alert = form.querySelector(':scope > p.form-error');
-  const footer = form.querySelector('.dialog-footer');
-  if (!step || !alert || !footer) throw new Error('Not the old sign-in dialog.');
-  const inner = step.querySelector(':scope > form.provider-signin-step');
-  let root = form;
-  if (inner) {
-    inner.replaceWith(...[...inner.childNodes].filter((child) => child !== footer));
-    root = element('form', { class: 'dialog-form' }, ...form.childNodes);
-    form.replaceWith(root);
-  }
-  footer.remove();
-  if (step.childNodes.length === 0) step.remove();
-  root.append(alert, footer);
-  for (const button of changed.querySelectorAll('button[type="submit"][disabled]')) {
-    button.removeAttribute('disabled');
-    button.setAttribute('aria-disabled', 'true');
-  }
-  return changed;
-}
-
-// What no one sees: the dialog is named by its title, not by a copy; each field of BaseField holds a hidden error line
-// after its control; the select has the class of a select, whose rule is that of an input.
-function withInvisibleChanges(dialog: HTMLElement): HTMLElement {
-  const changed = dialog.cloneNode(true) as HTMLElement;
-  changed.removeAttribute('aria-label');
-  changed.setAttribute('aria-labelledby', 'title');
-  changed.querySelector('h2')?.setAttribute('id', 'title');
-  for (const field of changed.querySelectorAll('.field'))
-    field.append(element('p', { id: 'error', class: 'form-error', role: 'alert', hidden: '' }));
-  for (const select of changed.querySelectorAll('select.input')) select.setAttribute('class', 'select');
-  return changed;
-}
-
-// The ids of the old dialog were fixed, those of Vue are generated: the tests by name check that each names what it
-// should. Vue writes the classes a component is given after or before its own: the order changes nothing.
+// Vue generates the ids: the tests by name check that each names what it should. Vue writes the classes a component is
+// given after or before its own: the order changes nothing.
 function describeDialog(dialog: Element): Markup | null {
   const merged = dialog.cloneNode(true);
   merged.normalize();
@@ -412,7 +378,7 @@ function setUpSignIns(language: Language) {
   onTestFinished(() => {
     opener.remove();
   });
-  const { t, states } = describeOldStates(language);
+  const { t, states } = describeStates(language);
   // As Settings → Model providers does: the dialog shows until it reports the provider connected or the user closed it.
   // Chromium reports the close of a dialog the screen stopped drawing once it is gone, too late for it to report
   // anything; happy-dom reports it at once, which the screen ignores.
@@ -442,9 +408,9 @@ function setUpSignIns(language: Language) {
   const dialog = () => screen.getByRole('dialog');
   const click = (name: string) => userEvent.click(within(dialog()).getByRole('button', { name }));
   const field = (name: string) => within(dialog()).getByLabelText<HTMLInputElement & HTMLSelectElement>(name);
-  const expectState = (name: OldStateName, focus: string) => {
+  const expectState = (name: StateName, focus: string) => {
     expect({ markup: describeDialog(dialog()), focus: describeFocus() }).toEqual({
-      markup: describeDialog(withApprovedChanges(withInvisibleChanges(states[name]()))),
+      markup: describeDialog(states[name]()),
       focus,
     });
   };
@@ -452,7 +418,7 @@ function setUpSignIns(language: Language) {
 }
 
 describe.each<Language>(['en', 'fr'])('ProviderSignInView in %s', (language) => {
-  it('draws each step of a sign-in with several methods as the old dialog did, with the focus where it gave it', async () => {
+  it('draws each step of a sign-in with several methods, with the focus where the user goes on', async () => {
     const { devaim, t, open, click, field, expectState, methods, connect, start, poll, complete } = setUpSignIns(language);
     const { onConnected, onClose } = await open(CHATGPT);
     expectState('loading', 'Opener');
@@ -545,7 +511,7 @@ describe.each<Language>(['en', 'fr'])('ProviderSignInView in %s', (language) => 
     });
   });
 
-  it('draws a method with a form, then its device code, as the old dialog did, and cancels the sign-in on Cancel', async () => {
+  it('draws a method with a form, then its device code, and cancels the sign-in on Cancel', async () => {
     const { devaim, t, open, click, field, expectState, methods, start, poll, openExternal } = setUpSignIns(language);
     const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
     onTestFinished(() => {
@@ -605,7 +571,7 @@ describe.each<Language>(['en', 'fr'])('ProviderSignInView in %s', (language) => 
     });
   });
 
-  it('draws a key method with fields as the old dialog did, and sends their answers with the key', async () => {
+  it('draws a key method with fields, and sends their answers with the key', async () => {
     const { devaim, t, open, click, field, expectState, methods, connect } = setUpSignIns(language);
     const { onConnected } = await open(AZURE);
     methods.answers[0]?.resolve(AZURE_METHODS);
@@ -624,7 +590,7 @@ describe.each<Language>(['en', 'fr'])('ProviderSignInView in %s', (language) => 
     });
   });
 
-  it('says that the provider has no sign-in method as the old dialog did, and closes on Close', async () => {
+  it('says that the provider has no sign-in method, and closes on Close', async () => {
     const { t, open, click, expectState, methods } = setUpSignIns(language);
     const { onClose } = await open(CHATGPT);
     methods.answers[0]?.resolve([]);
@@ -636,7 +602,7 @@ describe.each<Language>(['en', 'fr'])('ProviderSignInView in %s', (language) => 
     expect({ closed: onClose.mock.calls.length, focus: describeFocus() }).toEqual({ closed: 1, focus: 'Opener' });
   });
 
-  it('waits for the browser with its only method as the old dialog did, and cancels the sign-in when the browser closes the dialog on Escape', async () => {
+  it('waits for the browser with its only method, and cancels the sign-in when the browser closes the dialog on Escape', async () => {
     const { devaim, t, open, expectState, methods, start } = setUpSignIns(language);
     const { onClose } = await open(CHATGPT);
     methods.answers[0]?.resolve(CHATGPT_METHODS.slice(0, 1));
@@ -659,7 +625,7 @@ describe.each<Language>(['en', 'fr'])('ProviderSignInView in %s', (language) => 
 });
 
 describe('ProviderSignInView', () => {
-  it('gives the focus to Cancel while it waits for a browser it cannot open again, as the old dialog did', async () => {
+  it('gives the focus to Cancel while it waits for a browser it cannot open again', async () => {
     const { t, open, expectState, methods, start } = setUpSignIns('en');
     await open(CHATGPT);
     methods.answers[0]?.resolve(CHATGPT_METHODS.slice(0, 1));

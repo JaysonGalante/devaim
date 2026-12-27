@@ -41,7 +41,7 @@ const options = computed(
 );
 const countsById = computed(() => new Map((scan?.items ?? []).map((item): [ImportItemId, number] => [item.id, item.count])));
 const checked = shallowRef<readonly ImportItemId[]>([]);
-// Each scan checks again the items found, as the old section drew them afresh.
+// Each scan checks again the items found.
 watch(
   () => scannedAt,
   () => {

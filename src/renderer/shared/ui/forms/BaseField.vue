@@ -7,9 +7,9 @@ import { FIELD_CONTEXT } from './field-control.ts';
 
 // A label, the one control of the default slot, its error and its hint. The control is named by the label, described
 // by the error then the hint, and marked invalid while there is an error: a validation text or a thrown error.
-// The error is an alert, as in the legacy forms. For a value checked as the user types, isErrorPolite makes it wait
-// for a pause, instead of interrupting the screen reader at each key. A muted label is for a small form inside something
-// else, such as a comment in a diff.
+// The error is an alert. For a value checked as the user types, isErrorPolite makes it wait for a pause, instead of
+// interrupting the screen reader at each key. A muted label is for a small form inside something else, such as a
+// comment in a diff.
 const {
   label,
   hint,

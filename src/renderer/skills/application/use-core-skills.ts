@@ -35,10 +35,10 @@ export interface CoreSkills {
 }
 
 // The core skills of Settings → Skills, which the settings view reads again each time it shows the section, and the
-// changes the user makes there, as the old section made them: one status line for Sync now, and for the switches,
-// the removals and the reads that fail; the switches followed skill by skill, and the adds project type by project
-// type, while useMutation() follows its last call only. A read or a change that ends well leaves the status line as
-// it was. A change that fails reads the skills again, the rule of every screen.
+// changes the user makes there: one status line for Sync now, and for the switches, the removals and the reads that
+// fail; the switches followed skill by skill, and the adds project type by project type, while useMutation() follows
+// its last call only. A read or a change that ends well leaves the status line as it was. A change that fails reads the
+// skills again, the rule of every screen.
 export function useCoreSkills(): CoreSkills {
   const skills = inject(SKILL_GATEWAY);
   const projects = inject(PROJECT_GATEWAY);

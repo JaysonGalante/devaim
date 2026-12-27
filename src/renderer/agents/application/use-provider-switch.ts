@@ -7,8 +7,8 @@ import { setProviderEnabled } from './queries.ts';
 
 export interface ProviderSwitch {
   // Whether the provider is on, as the settings hold it, such as for the Off pill of its card. While a change is saved,
-  // the provider stays as it was before, as the old card was drawn again only once the save ended: the settings are
-  // written before the models are listed again. Undefined until the settings are read.
+  // the provider stays as it was before: the settings are written before the models are listed again. Undefined until
+  // the settings are read.
   readonly isOn: Readonly<Ref<boolean | undefined>>;
   // What the switch shows: the change while it is saved, then what the settings hold, which also puts it back when the
   // save fails.

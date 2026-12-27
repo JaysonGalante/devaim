@@ -6,6 +6,7 @@ import {
   listInlineCustomProperties,
   listWindowCssFiles,
   listWindowStylesheetDeclarations,
+  readRendererScripts,
 } from '#test-support/window-stylesheets.ts';
 import { TURN_MS } from './shared/ui/actions/use-whole-turn.ts';
 
@@ -104,8 +105,22 @@ const CONTRAST_RULES: Array<{ foregrounds: Color[]; backgrounds: Color[]; minimu
 
 const THEMES_FILE = 'src/renderer/shared/ui/themes.scss';
 const TOKEN_FILES = new Set([THEMES_FILE, 'src/renderer/shared/ui/tokens.scss']);
-// The screen styles still written with raw sizes, and how many raw values: each area moved onto the tokens lowers its count (#110).
-const LEGACY_RAW_SIZE_COUNTS = new Map([['src/renderer/styles.scss', 223]]);
+// The styles still written with raw sizes, and how many raw values: each area moved onto the tokens lowers its count
+// (#110).
+const RAW_SIZE_COUNTS = new Map([['src/renderer/styles.scss', 222]]);
+// The classes that a library gives what it draws in a widget.
+const LIBRARY_CLASS = /^(?:ProseMirror|cm-|crepe|milkdown|xterm)/;
+// The classes that a component builds from a value, by what builds them, as the code never writes their names.
+const BUILT_CLASSES = new Map([
+  ['`button-${', ['button-danger-quiet', 'button-primary', 'button-quiet']],
+  ['`dialog-${', ['dialog-narrow', 'dialog-steps', 'dialog-wide']],
+  ['`${item.kind}-row`', ['folder-row']],
+  ['`is-${', ['is-hunk', 'is-meta']],
+  ['`kind-${', ['kind-cli']],
+  ['`status-${', ['status-A', 'status-D', 'status-M', 'status-U']],
+  ['`tone-${', ['tone-danger', 'tone-neutral', 'tone-warning']],
+  ['`type-${', ['type-bug', 'type-dri', 'type-feature', 'type-free']],
+]);
 const RAW_COLOR = /#[\da-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(/i;
 const RAW_LENGTH = /(?<![\w.#-])-?(?:\d+\.?\d*|\.\d+)(?:[a-z]+|%)(?![\w-])/gi;
 const RAW_NUMBER = /(?<![\w.#-])-?(?:\d+\.?\d*|\.\d+)(?:[a-z]+|%)?/gi;
@@ -175,20 +190,20 @@ describe('the stylesheets of the window', () => {
   });
 
   it('take their type, space, radii, shadows, layers, focus rings and durations from the tokens', () => {
-    const rawSizes = DECLARATIONS.filter(({ file }) => !TOKEN_FILES.has(file) && !LEGACY_RAW_SIZE_COUNTS.has(file)).filter(
+    const rawSizes = DECLARATIONS.filter(({ file }) => !TOKEN_FILES.has(file) && !RAW_SIZE_COUNTS.has(file)).filter(
       (declaration) => findRawSizes(declaration).length > 0,
     );
 
     expect(rawSizes.map(describeDeclaration)).toEqual([]);
   });
 
-  it('keep the raw sizes of the screens not moved onto the tokens yet at their known count, never more', () => {
-    const counts = [...LEGACY_RAW_SIZE_COUNTS.keys()].map((file) => [
+  it('keep the raw sizes of the styles not moved onto the tokens yet at their known count, never more', () => {
+    const counts = [...RAW_SIZE_COUNTS.keys()].map((file) => [
       file,
       DECLARATIONS.filter((declaration) => declaration.file === file).flatMap(findRawSizes).length,
     ]);
 
-    expect(Object.fromEntries(counts)).toEqual(Object.fromEntries(LEGACY_RAW_SIZE_COUNTS));
+    expect(Object.fromEntries(counts)).toEqual(Object.fromEntries(RAW_SIZE_COUNTS));
   });
 
   it('keep the sky blue for the links, the information and the focus', () => {
@@ -310,6 +325,22 @@ describe('the stylesheets of the window', () => {
     ]);
   });
 
+  // A class is a word of the code here: a dead one that has the name of something else, such as card, goes unseen.
+  it('style only the classes that the window draws, so that the styles of a component go with it', () => {
+    const code = readRendererScripts();
+    const words = new Set(code.match(/(?<![\w-])[a-z][\w-]*/gi));
+    const classes = new Set(
+      DECLARATIONS.flatMap(({ selector }) => [...selector.matchAll(/\.([a-z][\w-]*)/gi)].map(([, name = '']) => name)),
+    );
+
+    const unwritten = [...classes].filter((name) => !words.has(name) && !LIBRARY_CLASS.test(name));
+
+    expect({ unwritten: unwritten.sort(), unbuilt: [...BUILT_CLASSES.keys()].filter((builder) => !code.includes(builder)) }).toEqual({
+      unwritten: [...BUILT_CLASSES.values()].flat(),
+      unbuilt: [],
+    });
+  });
+
   it('use only the custom properties that a stylesheet or the window code sets', () => {
     const known = new Set([...DECLARATIONS.map(({ property }) => property), ...listInlineCustomProperties()]);
 
@@ -358,7 +389,7 @@ function listRules(isListed: (declaration: StylesheetDeclaration) => boolean): s
 }
 
 function describeDeclaration({ file, line, property, value }: StylesheetDeclaration): string {
-  return `${file}:${line} ${property}: ${value}`;
+  return `${file}:${String(line)} ${property}: ${value}`;
 }
 
 function tokens(...names: string[]): Color[] {
@@ -378,18 +409,18 @@ function token(name: string): Color {
 }
 
 function tint(name: string, percent: number): Color {
-  return { ...mix(token(name), percent, TRANSPARENT), label: `${name} ${percent}%` };
+  return { ...mix(token(name), percent, TRANSPARENT), label: `${name} ${String(percent)}%` };
 }
 
 function mix(first: Color, percent: number, second: Color): Color {
   return {
-    label: `mix(${first.label} ${percent}%, ${second.label})`,
+    label: `mix(${first.label} ${String(percent)}%, ${second.label})`,
     resolve(palette) {
       const share = percent / 100;
       const [firstColor, secondColor] = [first.resolve(palette), second.resolve(palette)];
       const alpha = firstColor[3] * share + secondColor[3] * (1 - share);
-      const mixChannel = (index: number) =>
-        alpha === 0 ? 0 : (firstColor[index]! * firstColor[3] * share + secondColor[index]! * secondColor[3] * (1 - share)) / alpha;
+      const mixChannel = (index: 0 | 1 | 2) =>
+        alpha === 0 ? 0 : (firstColor[index] * firstColor[3] * share + secondColor[index] * secondColor[3] * (1 - share)) / alpha;
       return [mixChannel(0), mixChannel(1), mixChannel(2), alpha];
     },
   };
@@ -400,7 +431,7 @@ function over(layer: Color, base: Color): Color {
     label: `${layer.label} over ${base.label}`,
     resolve(palette) {
       const [layerColor, baseColor] = [layer.resolve(palette), base.resolve(palette)];
-      const blendChannel = (index: number) => layerColor[index]! * layerColor[3] + baseColor[index]! * (1 - layerColor[3]);
+      const blendChannel = (index: 0 | 1 | 2) => layerColor[index] * layerColor[3] + baseColor[index] * (1 - layerColor[3]);
       return [blendChannel(0), blendChannel(1), blendChannel(2), baseColor[3]];
     },
   };
@@ -409,7 +440,7 @@ function over(layer: Color, base: Color): Color {
 function parseColor(value: string): Rgba {
   const hex = /^#([\da-f]{3}|[\da-f]{6})$/i.exec(value)?.[1];
   if (hex) {
-    const digits = hex.length === 3 ? [...hex].map((digit) => digit + digit) : (hex.match(/../g) ?? []);
+    const digits = (hex.length === 3 ? hex.replace(/./g, '$&$&') : hex).match(/../g) ?? [];
     const [red = 0, green = 0, blue = 0] = digits.map((pair) => parseInt(pair, 16));
     return [red, green, blue, 1];
   }

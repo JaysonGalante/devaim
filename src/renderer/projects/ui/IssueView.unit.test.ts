@@ -71,7 +71,7 @@ describe('the Issue and Decisions tabs', () => {
       actions: '',
       none: 'No decision yet. The agent grills you on the open points before it plans, and writes each decision here.',
     },
-  ] as const)('draw $tab as the old window did, with a place for an error', async ({ tab, title, actions, none }) => {
+  ] as const)('draw the markup of $tab, with a place for an error', async ({ tab, title, actions, none }) => {
     const { host, writeAsAgent } = await drawTab(tab);
     const describeTab = () =>
       describeMarkup(cloneWithRefreshButtonPlace(host), (name, value) => (name === 'src' ? value.replace(/\d+$/, 'now') : value));
@@ -80,8 +80,6 @@ describe('the Issue and Decisions tabs', () => {
     await writeAsAgent('# Notes\n\n![Screen](shots/a.png)\n');
     const drawn = describeTab();
 
-    // The markup of the old window, from devaim 0.8.0. The place of the error, the class of the paragraph and the version
-    // of the image are new.
     const buildTab = (page: string) =>
       `<div class="doc-panel"><div class="panel-toolbar"><span class="panel-toolbar-title">${title}</span><div class="toolbar-actions">${actions}</div></div>` +
       `<p class="form-error" role="alert" hidden></p><div class="doc-scroll"><div class="doc-page">${page}</div></div></div>`;

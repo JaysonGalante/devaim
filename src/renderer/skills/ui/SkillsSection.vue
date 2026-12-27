@@ -35,8 +35,8 @@ import type { CoreSkillFormHandle, SkillsSectionHandle } from './handles.ts';
 // skill turns on and off with its switch, which waits while it saves; an added skill has its Remove. Each row says
 // where the skill comes from, why it is not found, and the last check of a skill from GitHub, timed from when the
 // skills were read. One status line says how Sync now went, or why Sync now, a switch, a removal or a read failed (an
-// add says why in its form), and says each message again, even in the same words. The lists stay empty until the skills are read, as in the old section. Sync now stays
-// focused while it checks, as the user approved.
+// add says why in its form), and says each message again, even in the same words. The lists stay empty until the skills
+// are read. Sync now stays focused while it checks, as the user approved.
 const { projectTypes, skills, readAt, status, statusCount, switching, addOutcomes } = defineProps<{
   projectTypes: ProjectTypeLabels;
   skills: readonly CoreSkillView[] | undefined;

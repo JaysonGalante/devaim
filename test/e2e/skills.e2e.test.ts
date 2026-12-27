@@ -275,8 +275,8 @@ describe('core skills', () => {
     const releaseSave = await holdMainProcessCalls(devaim.app, 'setCoreSkillEnabled');
     try {
       await toggle.click();
-      // The switch waits while it saves, which takes the focus from it, as in the old section. Chromium moves the
-      // focus once it draws a frame, which the hidden window of the tests may not do during a quick save.
+      // The switch waits while it saves, which takes the focus from it. Chromium moves the focus once it draws a frame,
+      // which the hidden window of the tests may not do during a quick save.
       await devaim.page.waitForFunction(() => document.activeElement === document.body, undefined, { polling: 100 });
       await releaseSave();
       await devaim.page
