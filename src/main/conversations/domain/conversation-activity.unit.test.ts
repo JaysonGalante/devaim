@@ -25,6 +25,15 @@ describe('followActivity', () => {
     ]);
   });
 
+  it('tells since when the agent asks, even when it asks before devaim hears that it works', () => {
+    const activities = follow([
+      [generateConversation({ requests: [generatePermissionRequest()] }), '10:00'],
+      [WAITING, '10:01'],
+    ]);
+
+    assert.deepEqual(activities.at(-1), { workingSince: '10:01', waitingSince: '10:00' });
+  });
+
   itParam(
     'stays the same while the agent goes on ${value.title}',
     [

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { AppNotification, NotificationKind, Project } from '#shared/contract';
+import { text } from '#shared/i18n/text.ts';
 import { createTestCollection, createTestSettings } from '#test-support/fakes.ts';
 import { generateNotification, generateNotificationDraft } from '#test-support/generators/notification.ts';
 import { generateProject } from '#test-support/generators/project.ts';
@@ -197,6 +198,17 @@ describe('notifyUserOfTurn', () => {
       );
     },
   );
+
+  it('says why the turn failed', () => {
+    const { dependencies } = setUpNotifications();
+    const project = generateProject();
+    dependencies.projects.insert(project);
+
+    notifyUserOfTurn(dependencies, project.id, { outcome: 'failed', reason: 'Quota exceeded' });
+
+    const [notification] = dependencies.notifications.fetchAll();
+    assert.deepEqual(notification?.body, text('notifications.agentError.body', { title: project.issue.title, message: 'Quota exceeded' }));
+  });
 
   it('stays quiet when the project was deleted', () => {
     const { dependencies } = setUpNotifications();

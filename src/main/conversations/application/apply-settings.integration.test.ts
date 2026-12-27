@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { ModelInfo, Project } from '#shared/contract';
+import { UserFacingError } from '#shared/errors.ts';
 import { OPUS, setUpConversations, summarizeEntries } from '#test-support/conversations.ts';
 import { generateConversation, generatePermissionRequest } from '#test-support/generators/conversation.ts';
 import { generateModelInfo } from '#test-support/generators/model-list.ts';
 import { generateProject } from '#test-support/generators/project.ts';
 import { itParam } from '#test-support/it-param.ts';
-import { createIdleAgent } from '#test-support/running-agent.ts';
+import { createIdleAgent, createIdleConversation } from '#test-support/running-agent.ts';
 import { waitUntil } from '#test-support/wait-until.ts';
 import { sendMessage, stopAgent } from './act-on-conversation.ts';
 import { applyAgentSettings } from './apply-settings.ts';
@@ -14,7 +15,8 @@ import { openConversation } from './open-conversation.ts';
 
 const SONNET = generateModelInfo({ id: 'anthropic/claude-sonnet-5-6', providerId: 'anthropic', variants: ['low', 'high'] });
 const GPT = generateModelInfo({ id: 'openai/gpt-5', providerId: 'openai', variants: [] });
-const MODELS: ModelInfo[] = [OPUS, SONNET, GPT];
+const GPT_MINI = generateModelInfo({ id: 'openai/gpt-5-mini', providerId: 'openai', variants: ['low'] });
+const MODELS: ModelInfo[] = [OPUS, SONNET, GPT, GPT_MINI];
 const BRIEF_PROMPT = 'Read .devaim/brief.md and follow it.';
 const TEST_OPTIONS = { timeout: 30_000 };
 
@@ -84,16 +86,17 @@ describe('applyAgentSettings', () => {
     await sendMessage(dependencies, project.id, 'Take your time.');
     await waitUntil('the agent writes', () => listener.conversation().entries.length === 4);
 
+    const opened = dependencies.openConversations.find(project.id);
     await change({ model: GPT.id, variant: null });
-    const launchesWhileWorking = launches.length;
+    const isSameAgent = dependencies.openConversations.find(project.id) === opened;
     await stopAgent(dependencies, project.id);
     await waitUntil('the agent starts again', () => launches.length === 2);
 
-    assert.equal(launchesWhileWorking, 1);
+    assert.equal(isSameAgent, true);
   });
 
-  it('allows what already waits once the user turns the auto mode on', TEST_OPTIONS, async () => {
-    const { dependencies, project, listener, change } = await openProject();
+  it('allows what already waits once the user turns the auto mode on, then each request, never for good', TEST_OPTIONS, async () => {
+    const { dependencies, project, listener, permissionAnswers, change } = await openProject();
     await sendMessage(dependencies, project.id, 'Ask for a permission.');
     await waitUntil('the agent asks', () => listener.conversation().requests.length === 1);
 
@@ -102,6 +105,7 @@ describe('applyAgentSettings', () => {
     await sendMessage(dependencies, project.id, 'Ask for a permission.');
     await waitUntil('the agent is done again', () => !listener.conversation().isWorking);
 
+    assert.deepEqual(permissionAnswers, [{ kind: 'once' }, { kind: 'once' }]);
     assert.deepEqual(summarizeEntries(listener.conversation()).slice(2), [
       'Ask for a permission.',
       'Done.',
@@ -110,18 +114,68 @@ describe('applyAgentSettings', () => {
     ]);
   });
 
+  it('leaves the model to the next agent once one is due, as the one that runs has another provider', TEST_OPTIONS, async () => {
+    const { dependencies, project, launches, listener, switchedModels, change } = await openProject();
+    await sendMessage(dependencies, project.id, 'Take your time.');
+    await waitUntil('the agent writes', () => listener.conversation().entries.length === 4);
+
+    await change({ model: GPT.id, variant: null });
+    await change({ model: GPT_MINI.id, variant: 'low' });
+    await stopAgent(dependencies, project.id);
+    await waitUntil('the agent starts again', () => launches.length === 2);
+
+    const { model } = JSON.parse(launches[1]?.configContent ?? '{}') as { model?: string };
+    assert.deepEqual({ switchedModels, model }, { switchedModels: [], model: 'openai/gpt-5-mini#low' });
+  });
+
+  it('refuses a model of the same provider that is not there', TEST_OPTIONS, async () => {
+    const { switchedModels, change } = await openProject();
+
+    await assert.rejects(
+      () => change({ model: 'anthropic/claude-gone', variant: null }),
+      new UserFacingError('errors.agents.modelUnavailable', { model: 'anthropic/claude-gone' }),
+    );
+
+    assert.deepEqual(switchedModels, []);
+  });
+
   it('applies the other settings when what waited has an answer already', async () => {
     let restartCount = 0;
-    const agent = createIdleAgent({ answerPermission: () => Promise.reject(new Error('The agent no longer asks per_1.')) });
-    const conversation = generateConversation({ isWorking: true, requests: [generatePermissionRequest()] });
-    const opened = { agent, read: () => ({ conversation, changeNumber: 1 }), restartOnceIdle: () => void (restartCount += 1) };
-    const dependencies = { openConversations: { find: async () => opened } } as unknown as Parameters<typeof applyAgentSettings>[0];
+    const agent = createIdleAgent({
+      conversation: generateConversation({ isWorking: true, requests: [generatePermissionRequest()] }),
+      answerPermission: () => Promise.reject(new Error('The agent no longer asks.')),
+    });
+    const opened = createIdleConversation(agent, { restartOnceIdle: () => void (restartCount += 1) });
     const before = generateProject({ model: OPUS.id, isAutoMode: false });
 
-    await applyAgentSettings(dependencies, before, { ...before, model: GPT.id, isAutoMode: true });
+    await applyAgentSettings(
+      buildDependencies(async () => opened),
+      before,
+      { ...before, model: GPT.id, isAutoMode: true },
+    );
 
     assert.equal(restartCount, 1);
   });
+
+  itParam(
+    'lets the user change ${value.title} while an agent cannot start',
+    [
+      { title: 'the folder of the project', changes: { folderId: 'folder-1' }, searchCount: 0 },
+      { title: 'its model', changes: { model: GPT.id }, searchCount: 1 },
+    ],
+    async ({ changes, searchCount }) => {
+      let count = 0;
+      const dependencies = buildDependencies(() => {
+        count += 1;
+        return Promise.reject(new Error('OpenCode did not start.'));
+      });
+      const before = generateProject({ model: OPUS.id });
+
+      await applyAgentSettings(dependencies, before, { ...before, ...changes });
+
+      assert.equal(count, searchCount);
+    },
+  );
 
   it('starts no agent for a project whose conversation is closed', TEST_OPTIONS, async () => {
     const { dependencies, project, launches } = setUpConversations({ model: OPUS.id }, MODELS);
@@ -141,6 +195,12 @@ describe('applyAgentSettings', () => {
     assert.deepEqual(listener.ended, [project.id]);
   });
 });
+
+type Dependencies = Parameters<typeof applyAgentSettings>[0];
+
+function buildDependencies(find: Dependencies['openConversations']['find']): Dependencies {
+  return { openConversations: { find } } as unknown as Dependencies;
+}
 
 // A project whose agent has read its brief, on Opus with a high effort.
 async function openProject() {

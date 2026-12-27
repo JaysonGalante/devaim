@@ -193,7 +193,7 @@ The agent of a project still runs in a terminal. The Agent tab of [#180](https:/
 
 - **Send.** The agent reads the message at its next step. Until then, the message waits, and the user can take it back.
 - **Stop.** devaim stops the sub-agents first, then the agent. OpenCode starts an agent again when its sub-agent stops, so devaim stops it once more. A message that waits stays, and goes with the next one.
-- **Refuse.** A refusal without a reason stops the agent. When a message waits, the agent goes on and reads it, as [in a terminal](#the-messages-to-the-agent).
+- **Refuse.** A refusal without a reason stops the agent. When a sub-agent asked, it stops only the sub-agent, and the agent goes on. When a message waits, the agent goes on and reads it, as [in a terminal](#the-messages-to-the-agent).
 - **Auto mode.** devaim answers each permission by itself (`auto-mode.ts`). It never adds a rule that allows everything: such a rule lifts the denial of a connector turned off. The questions stay for the user.
 - **Change a setting.** Another model or effort of the same provider holds from the next step on. OpenCode reads the provider and the connectors only when it starts. So the agent starts again once it rests, and what the user sends meanwhile waits for it (`apply-settings.ts`).
 
@@ -201,7 +201,7 @@ The agent of a project still runs in a terminal. The Agent tab of [#180](https:/
 
 `openConversation()` gives the whole conversation, with the number of its last change. Then `conversationChanged` brings the changes, together, once for each frame. Each one has a number, which only goes up. A change can come before the answer of the call. The window keeps it, then drops those that are in the conversation already.
 
-OpenCode can send its events late, such as in its first second. So devaim never decides that an agent stopped on a time alone. When it knows that a session is about to start, it waits for that start (`opencode-work.ts`).
+OpenCode can send its events late, such as in its first second. So when devaim knows that a session is about to start, it waits for that start, for 5 seconds at most (`opencode-work.ts`). It does not tell that the agent rests in between.
 
 ## The messages to the agent
 

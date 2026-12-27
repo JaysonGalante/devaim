@@ -6,6 +6,7 @@ import { setTimeout } from 'node:timers/promises';
 import type { RunningAgent } from '#main/conversations/application/ports.ts';
 import type { AgentRequest, Conversation, ConversationChange, ConversationEntry } from '#shared/contract';
 import { applyConversationChange } from '#shared/conversation-changes.ts';
+import { UserFacingError } from '#shared/errors.ts';
 import { itParam } from '#test-support/it-param.ts';
 import { BUNDLED_OPENCODE, buildHomeVariables } from '#test-support/opencode-api-spec.ts';
 import { OPENCODE_PROGRAMS } from '#test-support/opencode-home.ts';
@@ -33,13 +34,21 @@ const SUB_AGENT_COMMAND_TASK = 'Run the command.';
 const LONG_PROMPT = 'Take your time.';
 const LEAVE_PROMPT = 'Leave a program running.';
 const MOVE_PROMPT = 'Go to the other worktree.';
+const SUB_AGENT_MOVE_PROMPT = 'Send a sub-agent to the other worktree.';
+const SUB_AGENT_MOVE_TASK = 'Work in the other worktree.';
 const OTHER_WORKTREE = 'other-worktree';
 const PID_FILE = 'left.pid';
 // More than devaim takes to hear of a crash, and to end what it left.
 const LATE_END_MS = 500;
 // More than OpenCode takes to start an agent again after the end of its sub-agent.
 const LATE_START_MS = 300;
+const SLOW_ANSWER_MS = 600;
+// What the user takes at least from one button to the next.
+const CLICK_MS = 50;
+// Less than devaim waits for an agent that it expects to start.
+const START_WAIT_MS = 4_500;
 
+const MOVE_CALL = { tool: 'execute', input: { code: `return tools.opencode.session.move({ directory: '../${OTHER_WORKTREE}' });` } };
 const ASKED_COMMAND = { tool: 'shell', input: { command: 'printf asked', description: 'Say it' } };
 const QUESTION = {
   question: 'Which total do you mean?',
@@ -52,7 +61,9 @@ const QUESTION = {
 const ASKING_CONFIG = { permissions: [{ action: 'shell', resource: 'printf *', effect: 'ask' }] };
 
 const TOOL_CALLS: ToolCall[] = [
-  { text: MOVE_PROMPT, tool: 'execute', input: { code: `return tools.opencode.session.move({ directory: '../${OTHER_WORKTREE}' });` } },
+  { text: MOVE_PROMPT, ...MOVE_CALL },
+  { text: `You are a subagent spawned by another session.\n${SUB_AGENT_MOVE_TASK}`, ...MOVE_CALL },
+  { text: SUB_AGENT_MOVE_PROMPT, tool: 'subagent', input: { description: 'Move', prompt: SUB_AGENT_MOVE_TASK, agent: 'general' } },
   { text: PERMISSION_PROMPT, ...ASKED_COMMAND },
   { text: `You are a subagent spawned by another session.\n${SUB_AGENT_COMMAND_TASK}`, ...ASKED_COMMAND },
   { text: QUESTION_PROMPT, tool: 'question', input: { questions: [QUESTION] } },
@@ -226,15 +237,17 @@ describe('the agent of a project', () => {
         const { start } = await setUp(binaryPath);
         const running = await start();
         const request = await askUser(running, prompt);
+        const answeredAt = performance.now();
 
         await answer(running.agent, request.id);
         await waitUntil('the agent is done', () => !running.conversation().isWorking);
 
+        const isLate = performance.now() - answeredAt > START_WAIT_MS;
         assert.deepEqual(
-          { kind: request.kind, requests: running.conversation().requests, last: summarize(running.conversation()).at(-1) },
-          { kind: prompt === QUESTION_PROMPT ? 'question' : 'permission', requests: [], last },
+          { kind: request.kind, requests: running.conversation().requests, last: summarize(running.conversation()).at(-1), isLate },
+          { kind: prompt === QUESTION_PROMPT ? 'question' : 'permission', requests: [], last, isLate: false },
         );
-        await assert.rejects(() => answer(running.agent, request.id), { message: `The agent no longer asks ${request.id}.` });
+        await assert.rejects(() => answer(running.agent, request.id), new UserFacingError('errors.agents.requestClosed'));
       },
       TEST_OPTIONS,
     );
@@ -293,6 +306,32 @@ describe('the agent of a project', () => {
     assert.deepEqual({ models, ends: running.countEnds() }, { models: ['stub/model', 'stub/other'], ends: 0 });
   });
 
+  it('answers a message sent while it stops', TEST_OPTIONS, async () => {
+    // The answer to the second message takes longer than the stop.
+    const waitToAnswer = (text: string) => (text.includes(LONG_PROMPT) ? new Promise<void>(() => {}) : setTimeout(SLOW_ANSWER_MS));
+    const { start } = await setUp(BUNDLED_PROGRAM.binaryPath, { waitToAnswer });
+    const running = await start();
+    await running.agent.send(LONG_PROMPT);
+    await waitUntil('the agent has the message', () => running.conversation().entries.length > 0);
+
+    const stopping = running.agent.stop();
+    await setTimeout(CLICK_MS);
+    await Promise.all([stopping, running.agent.send('Do this instead.')]);
+    await waitUntil('the agent is done', () => !running.conversation().isWorking);
+
+    assert.deepEqual(summarize(running.conversation()).slice(-3), ['stopped-run', 'user: Do this instead.', 'build: Done.']);
+  });
+
+  it('tells the user when it does not stop', TEST_OPTIONS, async () => {
+    const { start, variables } = await setUp(FAKE_PROGRAM.binaryPath, { stopTimeoutMs: 200 });
+    variables.DEVAIM_FAKE_OPENCODE_IGNORES_STOP = '1';
+    const running = await start();
+    await running.agent.send(LONG_PROMPT);
+    await waitUntil('the agent writes', () => running.conversation().entries.length === 2);
+
+    await assert.rejects(() => running.agent.stop(), new UserFacingError('errors.agents.notStopped'));
+  });
+
   it('tells the folder that the agent moves to, and goes on there', TEST_OPTIONS, async () => {
     const { start, home } = await setUp(BUNDLED_PROGRAM.binaryPath);
     const otherWorktree = path.join(home, OTHER_WORKTREE);
@@ -306,6 +345,17 @@ describe('the agent of a project', () => {
       { directories: running.directories, last: summarize(running.conversation()).at(-1) },
       { directories: [otherWorktree], last: 'build: Done.' },
     );
+  });
+
+  it('stays in its folder when its sub-agent moves to another one', TEST_OPTIONS, async () => {
+    const { start, home, model } = await setUp(BUNDLED_PROGRAM.binaryPath);
+    fs.mkdirSync(path.join(home, OTHER_WORKTREE));
+    const running = await start();
+
+    await say(running, SUB_AGENT_MOVE_PROMPT);
+
+    const hasSubAgentRun = model.userTexts.some((text) => text.endsWith(SUB_AGENT_MOVE_TASK));
+    assert.deepEqual({ hasSubAgentRun, directories: running.directories }, { hasSubAgentRun: true, directories: [] });
   });
 
   it('does nothing when the user stops an agent that rests', TEST_OPTIONS, async () => {
@@ -402,6 +452,22 @@ describe('the agent of a project', () => {
     );
   }
 
+  it('is not stopped by a denial with a reason, even with a message that waits', TEST_OPTIONS, async () => {
+    const { start } = await setUp(BUNDLED_PROGRAM.binaryPath);
+    const running = await start();
+    const request = await askUser(running, PERMISSION_PROMPT);
+    await running.agent.send('Do this instead.');
+    await waitUntil('the message waits', () => running.conversation().waitingMessages.length === 1);
+
+    await running.agent.answerPermission(request.id, { kind: 'denied', reason: 'Use another command.' });
+    await waitUntil('the agent is done', () => !running.conversation().isWorking);
+
+    assert.deepEqual(
+      { stops: countStops(running.conversation()), end: summarize(running.conversation()).slice(-2) },
+      { stops: 0, end: ['user: Do this instead.', 'build: Done.'] },
+    );
+  });
+
   it('gives the model the words of the user, as the answer and as the reason of a denial', TEST_OPTIONS, async () => {
     const { start } = await setUp(BUNDLED_PROGRAM.binaryPath);
     const running = await start();
@@ -453,10 +519,13 @@ describe('the agent of a project', () => {
 
   it('tells that it ended by itself, once, and nothing after that', TEST_OPTIONS, async () => {
     const { start, sessionId, variables } = await setUp(FAKE_PROGRAM.binaryPath);
-    variables.DEVAIM_FAKE_OPENCODE_CRASHING_ROUTE = `POST /api/session/${sessionId}/prompt`;
+    variables.DEVAIM_FAKE_OPENCODE_CRASHING_ROUTE = `POST /api/session/${sessionId}/interrupt`;
     const running = await start();
+    const request = await askUser(running, PERMISSION_PROMPT);
+    await running.agent.send('Do this instead.');
 
-    await assert.rejects(() => running.agent.send('Say hello.'));
+    // devaim starts the agent again for the message that waits, and OpenCode crashes.
+    await assert.rejects(() => running.agent.answerPermission(request.id, { kind: 'denied', reason: null }));
     await waitUntil('devaim hears of the end', () => running.countEnds() > 0);
     const workChanges = [...running.workChanges];
     await setTimeout(LATE_END_MS);
@@ -552,7 +621,7 @@ interface StartedAgent {
 // A project with a session, in a home of its own, on a model that calls a tool when a prompt says so.
 async function setUp(
   binaryPath: string,
-  { waitToAnswer, eventsTimeoutMs }: { waitToAnswer?: (text: string) => Promise<void>; eventsTimeoutMs?: number } = {},
+  { waitToAnswer, ...timeouts }: { waitToAnswer?: (text: string) => Promise<void>; eventsTimeoutMs?: number; stopTimeoutMs?: number } = {},
 ) {
   const home = createTemporaryDirectory();
   const worktree = path.join(home, 'worktree');
@@ -564,7 +633,7 @@ async function setUp(
   const environment = () => variables;
   const opencode = createTestOpencode({ binaryPath, homedir: home, environment, fetchInitialConfigContent: async () => configContent });
   const sessionId = await opencode.createSession(worktree, null);
-  const harness = createOpencodeHarness({ binaryPath, environment, databaseGate: createOpencodeDatabaseGate(), eventsTimeoutMs });
+  const harness = createOpencodeHarness({ binaryPath, environment, databaseGate: createOpencodeDatabaseGate(), ...timeouts });
   const start = async (launch: { sessionId?: string } = {}): Promise<StartedAgent> => {
     let conversation: Conversation | null = null;
     let endCount = 0;

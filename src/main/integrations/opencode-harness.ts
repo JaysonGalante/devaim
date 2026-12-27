@@ -45,19 +45,22 @@ export function createOpencodeHarness({
   environment,
   databaseGate,
   eventsTimeoutMs = REQUEST_TIMEOUT_MS,
+  stopTimeoutMs = STOP_TIMEOUT_MS,
 }: {
   binaryPath: string;
   environment: () => Record<string, string>;
   databaseGate: OpencodeDatabaseGate;
   // How long devaim waits for OpenCode to start to send its events.
   eventsTimeoutMs?: number;
+  // How long the agent has to stop.
+  stopTimeoutMs?: number;
 }): AgentHarness {
   return {
     async start({ directory, sessionId, configContent }, handlers) {
       const env = { ...environment(), OPENCODE_CONFIG_CONTENT: configContent };
       const server = await startAgentServer({ binaryPath, cwd: directory, env, databaseGate });
       try {
-        return await runAgent(server, { sessionId, eventsTimeoutMs }, handlers);
+        return await runAgent(server, { sessionId, eventsTimeoutMs, stopTimeoutMs }, handlers);
       } catch (error) {
         await server.end();
         throw error;
@@ -81,7 +84,7 @@ async function startAgentServer(options: Parameters<typeof startOpencodeServerSe
 
 async function runAgent(
   { api, end }: AgentServer,
-  { sessionId, eventsTimeoutMs }: { sessionId: string; eventsTimeoutMs: number },
+  { sessionId, eventsTimeoutMs, stopTimeoutMs }: { sessionId: string; eventsTimeoutMs: number; stopTimeoutMs: number },
   { onChange, onMove, onEnd }: AgentHandlers,
 ): Promise<RunningAgent> {
   const events = await openEvents(api, eventsTimeoutMs);
@@ -102,7 +105,11 @@ async function runAgent(
     isClosed = true;
     onEnd();
   };
-  const handle = createEventHandler(sessionId, { requests, work }, { onChange: tell, onMove });
+  const move = (directory: string) => {
+    if (!isClosed) onMove(directory);
+  };
+  let stopping = Promise.resolve();
+  const handle = createEventHandler(sessionId, { requests, work }, { onChange: tell, onMove: move });
   void followEvents(events, handle).then(
     () => handleEnd('it sends no more events'),
     (error: unknown) => handleEnd((error as Error).message),
@@ -110,6 +117,8 @@ async function runAgent(
   return {
     conversation,
     async send(text) {
+      // The stop would stop what comes with this message too.
+      await stopping.catch(() => {});
       await work.start(sessionId, () => api.session.prompt({ sessionID: sessionId, text }));
     },
     async switchModel(model) {
@@ -118,7 +127,7 @@ async function runAgent(
     async takeBack(messageId) {
       await api.session.inbox.cancel({ sessionID: sessionId, inboxID: messageId });
     },
-    stop: () => stopWork(api, work, sessionId),
+    stop: () => (stopping = stopWork(api, work, { sessionId, timeoutMs: stopTimeoutMs })),
     async answerPermission(requestId, answer) {
       const { sessionId: sessionID } = findRequest(requests, requestId);
       const reply = () => api.permission.reply({ sessionID, requestID: requestId, ...describePermissionAnswer(answer) });
@@ -179,8 +188,12 @@ function createEventHandler(
 
 // Stops the sub-agents first. An agent that waited for them starts again, as OpenCode tells it that they stopped: devaim then
 // stops it too. One that works meanwhile stops last, so that nothing starts it again.
-async function stopWork(api: OpencodeServerApi, work: WorkFollower, sessionId: string): Promise<void> {
-  const deadline = Date.now() + STOP_TIMEOUT_MS;
+async function stopWork(
+  api: OpencodeServerApi,
+  work: WorkFollower,
+  { sessionId, timeoutMs }: { sessionId: string; timeoutMs: number },
+): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
   while (work.isWorking()) {
     if (Date.now() > deadline) throw new UserFacingError('errors.agents.notStopped');
     const working = work.listWorkingSessions();
@@ -204,7 +217,7 @@ async function refuse(api: OpencodeServerApi, work: WorkFollower, sessionID: str
 
 function findRequest(requests: RequestFollower, requestId: string): PendingRequest {
   const request = requests.find(requestId);
-  if (!request) throw new Error(`The agent no longer asks ${requestId}.`);
+  if (!request) throw new UserFacingError('errors.agents.requestClosed');
   return request;
 }
 

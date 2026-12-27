@@ -1,7 +1,8 @@
 import type { ConversationChange } from '#shared/contract';
 
-// Allows what the agent of a project asks for, while its auto mode is on. OpenCode never asks for what the config of the project
-// denies, such as the command of a connector turned off: it refuses that by itself. The questions stay for the user.
+// Allows what the agent of a project asks for, while its auto mode is on. OpenCode refuses by itself what the config of the project
+// denies, such as the command of a connector turned off, and does not ask. It knows a command by its first words only, so it can ask
+// for one that runs another, such as "sh -c". The questions stay for the user.
 export function createAutoMode({
   isOn,
   allow,

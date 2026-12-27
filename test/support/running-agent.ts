@@ -1,3 +1,4 @@
+import type { OpenConversation } from '#main/conversations/application/open-conversations.ts';
 import type { RunningAgent } from '#main/conversations/application/ports.ts';
 import { generateConversation } from './generators/conversation.ts';
 
@@ -13,6 +14,17 @@ export function createIdleAgent(overrides: Partial<RunningAgent> = {}): RunningA
     answerPermission: doNothing,
     answerQuestions: doNothing,
     close: doNothing,
+    ...overrides,
+  };
+}
+
+// The conversation of such an agent, which is open.
+export function createIdleConversation(agent: RunningAgent, overrides: Partial<OpenConversation> = {}): OpenConversation {
+  return {
+    agent,
+    read: () => ({ conversation: agent.conversation, changeNumber: 1 }),
+    restartOnceIdle: () => {},
+    isRestartDue: () => false,
     ...overrides,
   };
 }

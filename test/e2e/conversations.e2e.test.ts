@@ -29,8 +29,13 @@ describe('the conversation of a project', () => {
     const [request] = (await readConversation()).requests;
     await call(devaim, 'answerPermission', project.id, request?.id ?? '', { kind: 'once' });
     await waitUntil(async () => !(await readConversation()).isWorking);
+    await call(devaim, 'sendMessage', project.id, 'Ask for a permission.');
+    await waitUntil(async () => (await readConversation()).requests.length === 1);
+    // The auto mode allows what waits.
+    await call(devaim, 'updateProject', project.id, { isAutoMode: true });
+    await waitUntil(async () => !(await readConversation()).isWorking);
     await call(devaim, 'sendMessage', project.id, 'Take your time.');
-    await waitUntil(async () => describeEntries(await readConversation()).length === 6);
+    await waitUntil(async () => describeEntries(await readConversation()).length === 8);
     await call(devaim, 'stopAgent', project.id);
     await waitUntil(async () => !(await readConversation()).isWorking);
     const entries = describeEntries(await readConversation());
@@ -44,11 +49,18 @@ describe('the conversation of a project', () => {
       'agent-step',
       'Ask for a permission.',
       'agent-step',
+      'Ask for a permission.',
+      'agent-step',
       'Take your time.',
       'agent-step',
       'stopped-run',
     ]);
-    assert.deepEqual(activities, ['working', 'idle', 'working', 'waiting-for-user', 'working', 'idle', 'working', 'idle']);
+    assert.deepEqual(activities, [
+      ...['working', 'idle'],
+      ...['working', 'waiting-for-user', 'working', 'idle'],
+      ...['working', 'waiting-for-user', 'working', 'idle'],
+      ...['working', 'idle'],
+    ]);
     assert.deepEqual({ count: agentProcessIds.length, left: agentProcessIds.filter(isProcessAlive) }, { count: 1, left: [] });
     const savedActivities = await call(devaim, 'fetchProjectActivities');
     const saved = savedActivities[project.id];

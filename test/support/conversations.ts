@@ -1,11 +1,12 @@
 import path from 'node:path';
 import { after } from 'node:test';
+import type { SessionModel } from '#main/agents/domain/session-model.ts';
 import type { ConversationDependencies } from '#main/conversations/application/open-conversation.ts';
 import { createOpenConversations } from '#main/conversations/application/open-conversations.ts';
 import type { AgentHandlers, AgentLaunch } from '#main/conversations/application/ports.ts';
 import { createOpencodeDatabaseGate } from '#main/integrations/opencode-database-gate.ts';
 import { createOpencodeHarness } from '#main/integrations/opencode-harness.ts';
-import type { Conversation, EndedTurn, ModelInfo, NumberedChange, Project } from '#shared/contract';
+import type { Conversation, EndedTurn, ModelInfo, NumberedChange, PermissionAnswer, Project } from '#shared/contract';
 import { EMPTY_CONVERSATION, applyConversationChange } from '#shared/conversation-changes.ts';
 import type { Text } from '#shared/i18n/text.ts';
 import { FAKE_OPENCODE } from './fake-binaries.ts';
@@ -30,6 +31,8 @@ export function setUpConversations(overrides: Partial<Project> = {}, models: Mod
   const deletedSessions: string[] = [];
   const updates: Array<string | null> = [];
   const launches: AgentLaunch[] = [];
+  const permissionAnswers: PermissionAnswer[] = [];
+  const switchedModels: string[] = [];
   let runningCount = 0;
   let areMessagesRefused = false;
   const opencode = createTestOpencode({ homedir: home, environment });
@@ -65,6 +68,14 @@ export function setUpConversations(overrides: Partial<Project> = {}, models: Mod
             if (areMessagesRefused) throw new Error('The agent refused the message.');
             await agent.send(text);
           },
+          async switchModel(model: SessionModel) {
+            switchedModels.push(model.id);
+            await agent.switchModel(model);
+          },
+          async answerPermission(requestId: string, answer: PermissionAnswer) {
+            permissionAnswers.push(answer);
+            await agent.answerPermission(requestId, answer);
+          },
           async close() {
             await agent.close();
             runningCount -= 1;
@@ -92,6 +103,8 @@ export function setUpConversations(overrides: Partial<Project> = {}, models: Mod
     project,
     variables,
     launches,
+    permissionAnswers,
+    switchedModels,
     updates,
     deletedSessions,
     listener,

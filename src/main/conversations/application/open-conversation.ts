@@ -95,6 +95,7 @@ async function startAgent(
   return {
     agent,
     read: () => opened,
+    isRestartDue: () => isRestartDue,
     restartOnceIdle() {
       isRestartDue = true;
       restartIfDue();

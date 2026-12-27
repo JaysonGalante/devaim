@@ -3,6 +3,7 @@ import { buildSessionModel } from '#main/agents/domain/session-model.ts';
 import type { Project } from '#shared/contract';
 import { findModelProviderId } from '#shared/turned-off-models.ts';
 import type { ConversationDependencies } from './open-conversation.ts';
+import type { OpenConversation } from './open-conversations.ts';
 
 type AgentSettings = Pick<Project, 'model' | 'variant' | 'isAutoMode' | 'disabledConnectors'>;
 
@@ -10,25 +11,38 @@ type AgentSettings = Pick<Project, 'model' | 'variant' | 'isAutoMode' | 'disable
 // hold at once. The provider and the connectors are in the config, which the agent reads only when it starts: it starts again
 // once it rests, and the conversation goes on.
 export async function applyAgentSettings(dependencies: ConversationDependencies, before: AgentSettings, project: Project): Promise<void> {
-  const opened = await dependencies.openConversations.find(project.id);
+  const isAllowing = project.isAutoMode && !before.isAutoMode;
+  const isRestartNeeded =
+    findProvider(before) !== findProvider(project) || listConnectorIds(before).join() !== listConnectorIds(project).join();
+  const isModelChanged = project.model !== before.model || project.variant !== before.variant;
+  if (!isAllowing && !isRestartNeeded && !isModelChanged) return;
+  // The user hears of an agent that cannot start where they opened it.
+  const opened = await dependencies.openConversations.find(project.id)?.catch(() => null);
   if (!opened) return;
-  if (project.isAutoMode && !before.isAutoMode) {
-    const permissions = opened.read().conversation.requests.filter(({ kind }) => kind === 'permission');
-    // The user answers what devaim could not. One can have an answer already.
-    await Promise.allSettled(permissions.map(({ id }) => opened.agent.answerPermission(id, { kind: 'once' })));
-  }
-  if (isRestartNeeded(before, project)) opened.restartOnceIdle();
-  else if (project.model !== before.model || project.variant !== before.variant) {
-    const models = await assertModelCanBeUsed(dependencies, project);
-    const model = buildSessionModel(project, models ?? []);
-    if (model) await opened.agent.switchModel(model);
-  }
+  if (isAllowing) await allowWaitingPermissions(opened);
+  if (isRestartNeeded) opened.restartOnceIdle();
+  // The next agent starts on the latest model. The one that runs cannot use it: its config allows one provider.
+  else if (isModelChanged && !opened.isRestartDue()) await switchModel(dependencies, opened, project.id);
 }
 
-function isRestartNeeded(before: AgentSettings, after: AgentSettings): boolean {
-  const findProvider = ({ model }: AgentSettings) => (model === null ? null : findModelProviderId(model));
-  return (
-    findProvider(before) !== findProvider(after) ||
-    [...before.disabledConnectors].sort().join() !== [...after.disabledConnectors].sort().join()
-  );
+async function allowWaitingPermissions({ agent, read }: OpenConversation): Promise<void> {
+  const permissions = read().conversation.requests.filter(({ kind }) => kind === 'permission');
+  // The user answers what devaim could not. One can have an answer already.
+  await Promise.allSettled(permissions.map(({ id }) => agent.answerPermission(id, { kind: 'once' })));
+}
+
+// The user can change the model again while devaim checks it: the last one holds.
+async function switchModel(dependencies: ConversationDependencies, { agent }: OpenConversation, projectId: string): Promise<void> {
+  const fetchProject = () => dependencies.projects.fetch(projectId);
+  const models = await assertModelCanBeUsed(dependencies, fetchProject);
+  const model = buildSessionModel(fetchProject(), models ?? []);
+  if (model) await agent.switchModel(model);
+}
+
+function findProvider({ model }: AgentSettings): string | null {
+  return model === null ? null : findModelProviderId(model);
+}
+
+function listConnectorIds({ disabledConnectors }: AgentSettings): string[] {
+  return [...disabledConnectors].sort();
 }

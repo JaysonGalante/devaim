@@ -25,7 +25,7 @@ export interface AgentHandlers {
 export interface RunningAgent {
   // What the session holds when the agent starts.
   conversation: Conversation;
-  // Resolves once the agent has the message, which it reads at its next step. The agent works from the call on.
+  // Resolves once the agent has the message, which it reads at its next step. The agent works from then on.
   send(text: string): Promise<void>;
   // From the next step on. The model is one of the provider that the config of the agent allows.
   switchModel(model: SessionModel): Promise<void>;

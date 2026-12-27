@@ -30,7 +30,7 @@ import {
 import { generateOllamaModel } from '#test-support/generators/ollama-model.ts';
 import { generateProject } from '#test-support/generators/project.ts';
 import { itParam } from '#test-support/it-param.ts';
-import { createIdleAgent } from '#test-support/running-agent.ts';
+import { createIdleAgent, createIdleConversation } from '#test-support/running-agent.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
 import { createTestOpencode } from '#test-support/test-opencode.ts';
 import { createPtySessions } from '../infrastructure/pty-sessions.ts';
@@ -770,7 +770,7 @@ describe('sendToAgent', () => {
     const { dependencies, project, sent } = setUpAgent({ runningKinds: ['shell'] });
     const heard: string[] = [];
     const agent = createIdleAgent({ send: async (text) => void heard.push(text) });
-    const opened = { agent, read: () => ({ conversation: agent.conversation, changeNumber: 1 }), restartOnceIdle: () => {} };
+    const opened = createIdleConversation(agent);
 
     await sendToAgent({ ...dependencies, openConversations: { find: async () => opened } }, project.id, 'Fix the count.');
 

@@ -12,6 +12,9 @@ const STREAM_HEADERS = { 'content-type': 'text/event-stream', 'cache-control': '
 // The words of a message that have the agent ask the user before it answers.
 const PERMISSION_WORDS = 'Ask for a permission';
 const QUESTION_WORDS = 'Ask a question';
+// The words of a message that have the run of the agent fail.
+const FAILURE_WORDS = 'Fail now';
+const FAILURE = { type: 'provider', message: 'Quota exceeded' };
 // The words of a message that have the agent write a long answer, so that a test can stop it.
 const LONG_WORDS = 'Take your time';
 const LONG_ANSWER = Array.from({ length: 500 }, (_, index) => `word ${index} `);
@@ -66,14 +69,19 @@ export function createFakeAgent({ readSession, messagesPath, model }) {
         send('session.inbox.delivered', { sessionID, inboxID: id });
       }
       const text = texts.join(' ');
+      if (text.includes(FAILURE_WORDS)) {
+        outcome = 'failed';
+        break;
+      }
       const goesOn = (await askUser(sessionID, text)) && !current.isStopped;
       if (goesOn) await answer(sessionID, current, text.includes(LONG_WORDS) ? LONG_ANSWER : ANSWER);
       if (!goesOn || current.isStopped) outcome = 'interrupted';
     }
     runs.delete(sessionID);
     const reason = outcome === 'interrupted' && { reason: 'user' };
-    const created = send(`session.execution.${outcome}`, { sessionID, ...reason });
-    saveMessage(sessionID, { id: createId('msg'), time: { created }, type: 'idle', outcome });
+    const error = outcome === 'failed' && { error: FAILURE };
+    const created = send(`session.execution.${outcome}`, { sessionID, ...reason, ...error });
+    saveMessage(sessionID, { id: createId('msg'), time: { created }, type: 'idle', outcome, ...error });
   };
 
   // Gives whether the agent goes on once the user has answered.
@@ -172,6 +180,7 @@ export function createFakeAgent({ readSession, messagesPath, model }) {
     // As in OpenCode 2.5.1, a stop drops the permission that waits without an event, and cancels a question with one.
     async interrupt(sessionID, { resume }) {
       const current = runs.get(sessionID);
+      if (process.env.DEVAIM_FAKE_OPENCODE_IGNORES_STOP) return { interrupted: true };
       if (current) {
         current.isStopped = true;
         for (const [id, request] of [...requests].filter(([, one]) => one.sessionID === sessionID)) {

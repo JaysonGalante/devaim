@@ -23,7 +23,7 @@ export interface WorkFollower {
   listWorkingSessions(): string[];
   // Tells no stop before this ends, such as while devaim starts again an agent that has just stopped.
   bridge(restart: () => Promise<void>): Promise<void>;
-  // Sends something that has the session work, and resolves once it is sent. The agent works from now on, although OpenCode tells
+  // Sends something that has the session work, and resolves once it is sent. The agent works from then on, although OpenCode tells
   // it a little later.
   start(sessionId: string, send: () => Promise<unknown>): Promise<void>;
   // OpenCode is about to start the session by itself, such as an agent that reads the answer of its sub-agent.
@@ -93,9 +93,8 @@ export function createWorkFollower(onChange: (isWorking: boolean) => void): Work
         await send();
         return;
       }
-      tell(true);
       const started = waitForStart(sessionId);
-      const sending = send();
+      const sending = send().then(() => tell(true));
       bridge(async () => {
         await sending;
         await started;

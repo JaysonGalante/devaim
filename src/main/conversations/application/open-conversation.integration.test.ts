@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { setTimeout } from 'node:timers/promises';
 import { UserFacingError } from '#shared/errors.ts';
 import { text } from '#shared/i18n/text.ts';
 import { OPUS, setUpConversations, summarizeEntries } from '#test-support/conversations.ts';
@@ -13,6 +14,8 @@ import { type ConversationDependencies, openConversation } from './open-conversa
 
 const BRIEF_PROMPT = 'Read .devaim/brief.md and follow it.';
 const TEST_OPTIONS = { timeout: 30_000 };
+// More than devaim waits before it tells that an agent rests.
+const LATE_CHANGE_MS = 400;
 
 describe('openConversation', () => {
   it('starts the agent of a new project on its worktree and its model, and gives it the brief', TEST_OPTIONS, async () => {
@@ -201,6 +204,32 @@ describe('openConversation', () => {
     assert.ok(Math.max(...numbersBefore) < changeNumber && changeNumber < Math.min(...numbersAfter));
   });
 
+  it('tells why a turn failed', TEST_OPTIONS, async () => {
+    const { dependencies, project, listener } = setUpConversations();
+    await openConversation(dependencies, project.id);
+    await listener.waitForAnswer();
+
+    await sendMessage(dependencies, project.id, 'Fail now.');
+    await waitUntil('the turn ends', () => listener.turns.length === 2);
+
+    assert.deepEqual(listener.turns.at(-1), { outcome: 'failed', reason: 'Quota exceeded' });
+  });
+
+  it('tells no turn for a message that OpenCode refuses', TEST_OPTIONS, async () => {
+    const { dependencies, project, listener, variables } = setUpConversations();
+    await openConversation(dependencies, project.id);
+    await listener.waitForAnswer();
+    await dependencies.openConversations.close([project.id]);
+    variables.DEVAIM_FAKE_OPENCODE_FAILING_ROUTE = `POST /api/session/${dependencies.projects.fetch(project.id).agentSessionId}/prompt`;
+    await openConversation(dependencies, project.id);
+    const [turnCount, changeCount] = [listener.turns.length, listener.changeNumbers.length];
+
+    await assert.rejects(() => sendMessage(dependencies, project.id, 'Say hello.'));
+    await setTimeout(LATE_CHANGE_MS);
+
+    assert.deepEqual({ turnCount: listener.turns.length, changeCount: listener.changeNumbers.length }, { turnCount, changeCount });
+  });
+
   it('tells that the agent ended by itself in the middle of its turn, and starts it again at the next opening', TEST_OPTIONS, async () => {
     const { dependencies, project, launches, listener, variables } = setUpConversations();
     await openConversation(dependencies, project.id);
@@ -208,10 +237,12 @@ describe('openConversation', () => {
     await dependencies.openConversations.close([project.id]);
     listener.ended.length = 0;
     const { agentSessionId } = dependencies.projects.fetch(project.id);
-    variables.DEVAIM_FAKE_OPENCODE_CRASHING_ROUTE = `POST /api/session/${agentSessionId}/prompt`;
+    variables.DEVAIM_FAKE_OPENCODE_CRASHING_ROUTE = `POST /api/session/${agentSessionId}/interrupt`;
     const { agent } = await openAgent(dependencies, project.id);
+    await agent.send('Take your time.');
+    await waitUntil('the agent writes', () => listener.conversation().entries.length === 4);
 
-    await assert.rejects(() => agent.send('Say hello.'));
+    await assert.rejects(() => agent.stop());
     await waitUntil('devaim hears of the end', () => listener.ended.length > 0);
     const again = await openConversation(dependencies, project.id);
 
@@ -226,21 +257,24 @@ describe('openConversation', () => {
         ended: [project.id],
         lastTurn: { outcome: 'failed', reason: text('notifications.agentError.ended') },
         launchCount: 3,
-        again: [BRIEF_PROMPT, 'Done.'],
+        again: [BRIEF_PROMPT, 'Done.', 'Take your time.'],
       },
     );
   });
 });
 
 describe('createOpenConversations', () => {
-  it('waits for an agent about to start, then ends it', TEST_OPTIONS, async () => {
+  it('waits for an agent about to start, then ends it, and knows nothing more of what it did', TEST_OPTIONS, async () => {
     const { dependencies, project, countRunning } = setUpConversations();
     const opening = openConversation(dependencies, project.id);
 
     await dependencies.openConversations.close([project.id]);
 
     await opening;
-    assert.equal(countRunning(), 0);
+    assert.deepEqual(
+      { running: countRunning(), activity: dependencies.openConversations.readActivity(project.id) },
+      { running: 0, activity: null },
+    );
   });
 
   it('waits for an agent that is ending when devaim quits', TEST_OPTIONS, async () => {

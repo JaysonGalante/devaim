@@ -8,6 +8,7 @@ export interface OpenConversation {
   readonly read: () => OpenedConversation;
   // Starts the agent again once it rests, for what it reads only when it starts. The conversation goes on.
   readonly restartOnceIdle: () => void;
+  readonly isRestartDue: () => boolean;
 }
 
 // The conversations whose agents run, one at most for each project.
@@ -48,7 +49,11 @@ export function createOpenConversations({ onEnd }: Pick<ConversationListener, 'o
     const opening = conversations.get(projectId);
     if (!opening) return endings.get(projectId) ?? Promise.resolve();
     remove(projectId);
-    const ending = endAgent(opening).finally(() => void endings.delete(projectId));
+    const ending = endAgent(opening).finally(() => {
+      endings.delete(projectId);
+      // The agent may have worked as it started.
+      activities.delete(projectId);
+    });
     endings.set(projectId, ending);
     return ending;
   };

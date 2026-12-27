@@ -90,11 +90,13 @@ describe('createWorkFollower', () => {
     assert.deepEqual(told, [true, false]);
   });
 
-  it('works from the moment that devaim sends a message, before OpenCode tells it', async (context) => {
+  it('works once OpenCode has the message of devaim, before OpenCode tells it', async (context) => {
     const { work, told, wait } = setUp(context);
+    const sent = Promise.withResolvers<void>();
 
-    const sending = work.start('ses_agent', async () => {});
-    const toldAtOnce = [...told];
+    const sending = work.start('ses_agent', () => sent.promise);
+    const toldBefore = [...told];
+    sent.resolve();
     await sending;
     wait(PAUSE_MS);
     work.follow(buildEvent(STARTED));
@@ -102,7 +104,7 @@ describe('createWorkFollower', () => {
     work.follow(buildEvent(SUCCEEDED));
     wait(PAUSE_MS);
 
-    assert.deepEqual({ toldAtOnce, told }, { toldAtOnce: [true], told: [true, false] });
+    assert.deepEqual({ toldBefore, told }, { toldBefore: [], told: [true, false] });
   });
 
   it('expects one start after two messages that devaim sends at once', async (context) => {
@@ -127,14 +129,14 @@ describe('createWorkFollower', () => {
     assert.equal(hasSent, true);
   });
 
-  it('stops working when the message could not be sent', async (context) => {
+  it('never works for a message that could not be sent', async (context) => {
     const { work, told, wait } = setUp(context);
 
     const sending = work.start('ses_agent', () => Promise.reject(new Error('Refused.')));
 
     await assert.rejects(sending, { message: 'Refused.' });
     wait(PAUSE_MS);
-    assert.deepEqual(told, [true, false]);
+    assert.deepEqual(told, []);
   });
 
   it('waits until the session itself starts', async (context) => {

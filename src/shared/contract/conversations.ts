@@ -127,7 +127,7 @@ export interface QuestionOption {
   description: string;
 }
 
-// A denial stops the agent. With a reason, the agent goes on and reads it.
+// A denial stops who asks: the agent, or its sub-agent alone, and the agent then goes on. With a reason, who asks goes on and reads it.
 export type PermissionAnswer = { kind: 'once' } | { kind: 'always' } | { kind: 'denied'; reason: string | null };
 
 // What the user chose or wrote for each question, by its id.

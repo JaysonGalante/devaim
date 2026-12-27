@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe } from 'node:test';
 import { UserFacingError } from '#shared/errors.ts';
 import { itParam } from '#test-support/it-param.ts';
-import { createIdleAgent } from '#test-support/running-agent.ts';
+import { createIdleAgent, createIdleConversation } from '#test-support/running-agent.ts';
 import { answerPermission, answerQuestions, sendMessage, stopAgent, takeBackMessage } from './act-on-conversation.ts';
 import type { OpenConversations } from './open-conversations.ts';
 import type { RunningAgent } from './ports.ts';
@@ -65,8 +65,6 @@ function setUp() {
     answerQuestions: keep('answerQuestions'),
   });
   const find: OpenConversations['find'] = (projectId) =>
-    projectId === PROJECT_ID
-      ? Promise.resolve({ agent, read: () => ({ conversation: agent.conversation, changeNumber: 1 }), restartOnceIdle: () => {} })
-      : undefined;
+    projectId === PROJECT_ID ? Promise.resolve(createIdleConversation(agent)) : undefined;
   return { dependencies: { openConversations: { find } }, calls };
 }

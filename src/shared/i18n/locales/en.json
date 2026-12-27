@@ -201,6 +201,7 @@
   "errors.agents.modelUnavailable": "{model} is not available. Pick another model.",
   "errors.agents.noSessionOpen": "The agent has no open session. Write in the Agent tab first.",
   "errors.agents.notStopped": "The agent did not stop. Press Stop again, or restart devaim.",
+  "errors.agents.requestClosed": "The agent no longer waits for this answer.",
   "errors.agents.skillNotFound": "The {skill} skill was not found on this machine.",
   "errors.agents.variantUnavailable": "{model} does not offer the {variant} effort. Pick another effort or model.",
   "errors.claudeSubscription.claudeCodeMissing": "OpenCode did not find Claude Code. Click Install under Claude subscription, then Connect. OpenCode said: {problem}",
