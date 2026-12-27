@@ -10,7 +10,7 @@
 - Every item has an issue. Open one before you add an item.
 - When an issue closes, remove its row.
 
-Last update: 2026-12-21.
+Last update: 2026-12-27.
 
 ## Overview
 
@@ -75,6 +75,7 @@ This phase grows devaim from one agent per ticket to several agents and machines
 | [#157](https://github.com/JaysonGalante/devaim/issues/157)                                                                                                                                                                                 | Run a project on two models and keep the best run                   | Multi-run and Fusion  |
 | [#155](https://github.com/JaysonGalante/devaim/issues/155)                                                                                                                                                                                 | Show every project on a Board, by state                             |                       |
 | [#214](https://github.com/JaysonGalante/devaim/issues/214)                                                                                                                                                                                 | Sync the Board with the GitHub project of a repository              |                       |
+| [#342](https://github.com/JaysonGalante/devaim/issues/342)                                                                                                                                                                                 | Support several code hosts, starting with GitLab                    |                       |
 | [#158](https://github.com/JaysonGalante/devaim/issues/158)                                                                                                                                                                                 | Choose where the agent runs: this computer, a container or a server | Remote machines, SSH  |
 | [#231](https://github.com/JaysonGalante/devaim/issues/231)                                                                                                                                                                                 | Show the running app next to the agent, and point at an element     | Preview               |
 | [#232](https://github.com/JaysonGalante/devaim/issues/232)                                                                                                                                                                                 | A lead agent that gives each PR of the stack to its own agent       | Lead and Squads       |
@@ -88,6 +89,5 @@ devaim stays a desktop app built around tickets. These OpenChamber features do n
 
 - Web, VS Code and mobile apps. Phone notifications ([#159](https://github.com/JaysonGalante/devaim/issues/159)) cover the mobile need.
 - An encrypted relay, tunnels and LAN access to the window. [#158](https://github.com/JaysonGalante/devaim/issues/158) moves the agent, not the window.
-- GitLab. GitHub and Trello stay the only sources until someone asks for GitLab.
 - An extensions SDK and custom themes. The design system ([#110](https://github.com/JaysonGalante/devaim/issues/110)) comes first.
 - Voice dictation.
