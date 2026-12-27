@@ -40,6 +40,20 @@ export interface Project {
   createdAt: string;
 }
 
+// What the agents of a project do: its own, and those of its reviews.
+export type ProjectActivity =
+  // Since when, as an ISO date, and in which review. reviewId is null for the agent of the project.
+  | { kind: 'working' | 'waiting-for-user'; since: string | null; reviewId: string | null }
+  // The last turn of the agent of the project, null when devaim knows of none.
+  | { kind: 'idle'; lastTurn: EndedTurn | null };
+
+export interface EndedTurn {
+  // As an ISO date.
+  endedAt: string;
+  // A turn is stopped by the user, with Escape or by refusing a permission or a question, or cut by OpenCode.
+  outcome: 'succeeded' | 'failed' | 'stopped';
+}
+
 export interface ProjectTypeLabel {
   label: MessageKey;
   description: MessageKey;

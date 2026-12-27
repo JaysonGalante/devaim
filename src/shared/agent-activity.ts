@@ -1,4 +1,4 @@
-import { parseStatusFile } from './status-file.ts';
+import { parseStatusFile, toStatusDate } from './status-file.ts';
 
 // What a file of the .devaim folder holds while the OpenCode of an agent is open: that of a project, or that of a review, whose
 // file is next to its report. devaim writes it when the agent starts, then a plugin of devaim does, inside OpenCode.
@@ -22,6 +22,9 @@ export function buildReviewActivityFile(reviewId: string): string {
 }
 
 // An agent works until its file says otherwise: the plugin may not have written yet, or not run at all.
-export function isAgentWorking(activityContent: string | null | undefined): boolean {
-  return parseStatusFile(activityContent ?? '')?.isWorking !== false;
+export function parseAgentActivity(
+  content: string | null | undefined,
+): Pick<AgentActivity, 'isWorking' | 'isWaitingForUser'> & { readonly since: string | null } {
+  const file = parseStatusFile(content ?? '');
+  return { isWorking: file?.isWorking !== false, isWaitingForUser: file?.isWaitingForUser === true, since: toStatusDate(file?.since) };
 }

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, it, mock } from 'node:test';
-import { type AgentActivity, isAgentWorking } from '#shared/agent-activity.ts';
+import type { AgentActivity } from '#shared/agent-activity.ts';
 import { itParam } from '#test-support/it-param.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
 import { ACTIVITY_FILE_VARIABLE } from '../../domain/agent-event.ts';
@@ -60,7 +60,7 @@ describe('the plugin that tells whether an agent works', () => {
 
       await runPlugin(plugin, file, events);
 
-      assert.equal(isAgentWorking(fs.readFileSync(file, 'utf8')), isWorking);
+      assert.equal(readActivity(file).isWorking, isWorking);
     },
   );
 
@@ -200,10 +200,10 @@ describe('the plugin that tells whether an agent works', () => {
     await runPlugin(first, file, [REVIEW_STARTS, SUB_AGENT_STARTS]);
 
     await runPlugin(second, file, [REVIEW_SUCCEEDS]);
-    const whileSubAgentWorks = isAgentWorking(fs.readFileSync(file, 'utf8'));
+    const whileSubAgentWorks = readActivity(file).isWorking;
     await runPlugin(second, file, [SUB_AGENT_SUCCEEDS]);
 
-    assert.deepEqual([whileSubAgentWorks, isAgentWorking(fs.readFileSync(file, 'utf8'))], [true, false]);
+    assert.deepEqual([whileSubAgentWorks, readActivity(file).isWorking], [true, false]);
   });
 
   it('owns its file as soon as OpenCode loads it, before the review can run another OpenCode', async () => {

@@ -1,23 +1,44 @@
 import assert from 'node:assert/strict';
 import { describe } from 'node:test';
 import { itParam } from '#test-support/it-param.ts';
-import { isAgentWorking } from './agent-activity.ts';
+import { parseAgentActivity } from './agent-activity.ts';
 
-describe('isAgentWorking', () => {
+const SINCE = '2026-01-05T10:00:00.000Z';
+const WORKING = { isWorking: true, isWaitingForUser: false, since: null };
+
+describe('parseAgentActivity', () => {
   itParam(
-    'is ${value.expected} for ${value.label}',
+    'reads ${value.label}',
     [
-      { label: 'a review whose agent works', content: '{"isWorking":true,"owner":42}', expected: true },
-      { label: 'a review whose agent has finished', content: '{"isWorking":false,"owner":42}', expected: false },
-      { label: 'a file not read yet', content: undefined, expected: true },
-      { label: 'a file that does not exist', content: null, expected: true },
-      { label: 'a file that cannot be read', content: '{"isWorking":', expected: true },
-      { label: 'a file that says nothing of it', content: '{}', expected: true },
+      {
+        label: 'an agent that works',
+        content: `{"isWorking":true,"isWaitingForUser":false,"since":"${SINCE}","owner":42}`,
+        expected: { ...WORKING, since: SINCE },
+      },
+      {
+        label: 'an agent that waits for the user',
+        content: `{"isWorking":true,"isWaitingForUser":true,"since":"${SINCE}"}`,
+        expected: { isWorking: true, isWaitingForUser: true, since: SINCE },
+      },
+      {
+        label: 'an agent that has finished',
+        content: `{"isWorking":false,"isWaitingForUser":false,"since":"${SINCE}"}`,
+        expected: { isWorking: false, isWaitingForUser: false, since: SINCE },
+      },
+      {
+        label: 'fields of another kind as if they were missing',
+        content: '{"isWorking":"no","isWaitingForUser":"yes","since":"soon"}',
+        expected: WORKING,
+      },
+      { label: 'a file not read yet as an agent that works', content: undefined, expected: WORKING },
+      { label: 'a file that does not exist as an agent that works', content: null, expected: WORKING },
+      { label: 'a file that cannot be read as an agent that works', content: '{"isWorking":', expected: WORKING },
+      { label: 'a file that says nothing of it as an agent that works', content: '{}', expected: WORKING },
     ],
     ({ content, expected }) => {
-      const isWorking = isAgentWorking(content);
+      const activity = parseAgentActivity(content);
 
-      assert.equal(isWorking, expected);
+      assert.deepEqual(activity, expected);
     },
   );
 });
