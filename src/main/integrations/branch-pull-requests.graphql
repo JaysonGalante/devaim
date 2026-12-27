@@ -1,0 +1,44 @@
+# The pull requests of a branch, in any state, the newest first: those on its repository, and those on the repository that it is
+# a fork of. github-pull-requests.ts asks for it.
+query BranchPullRequests($owner: String!, $name: String!, $branch: String!, $limit: Int!, $hasChecks: Boolean!) {
+  repository(owner: $owner, name: $name) {
+    nameWithOwner
+    ...BranchPullRequests
+    parent {
+      ...BranchPullRequests
+    }
+  }
+}
+
+fragment BranchPullRequests on Repository {
+  pullRequests(headRefName: $branch, first: $limit, orderBy: { field: CREATED_AT, direction: DESC }) {
+    nodes {
+      number
+      title
+      url
+      state
+      isDraft
+      headRefName
+      baseRefName
+      headRefOid
+      createdAt
+      closedAt
+      # Tells the branch from those of the same name in other forks.
+      headRepository {
+        nameWithOwner
+      }
+      # Empty while the repository requires no review: the last reviews then tell.
+      reviewDecision
+      latestOpinionatedReviews(first: 20, writersOnly: true) {
+        nodes {
+          state
+        }
+      }
+      # All the checks together, as the page of the pull request shows them. Asked with the state of each check, GitHub would
+      # also count the runs that a newer one replaced.
+      statusCheckRollup @include(if: $hasChecks) {
+        state
+      }
+    }
+  }
+}

@@ -74,6 +74,19 @@ export function listAllProjectBranches(
   ];
 }
 
+// Finds the branch of a worktree among those of the project, and no other: the window must not read any folder.
+export function findProjectBranch(
+  project: Project,
+  settings: Pick<Settings, 'repositories' | 'defaultRepositoryId'>,
+  worktreePath = project.worktreePath,
+): ProjectBranchEntry {
+  const branch = listAllProjectBranches(project, settings).find(
+    (candidate) => normalizePath(candidate.worktreePath) === normalizePath(worktreePath),
+  );
+  if (!branch) throw new Error(`The folder ${worktreePath} does not belong to this project.`);
+  return branch;
+}
+
 export function mergeTrackedBranches(existing: TrackedBranch[], incoming: TrackedBranch[], primaryWorktreePath: string): TrackedBranch[] {
   const primaryKey = normalizePath(primaryWorktreePath);
   const byWorktree = new Map<string, TrackedBranch>();

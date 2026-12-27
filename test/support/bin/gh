@@ -49,6 +49,12 @@ case "$1 $2" in
     ' "$fixtures/assigned.json" "$@" ;;
   "auth token") echo "gho_fake_token_of_$4" ;;
   "pr list") cat "$fixtures/pull-requests.json" ;;
+  "api graphql")
+    # DEVAIM_FAKE_GH_PULL_REQUESTS is a file that takes the place of the fixture. GitHub answers DEVAIM_FAKE_GH_PULL_REQUESTS_ERROR,
+    # never answers with DEVAIM_FAKE_GH_PULL_REQUESTS_HANG, and refuses DEVAIM_FAKE_GH_REFUSED_FIELD to the token.
+    if [ -n "$DEVAIM_FAKE_GH_PULL_REQUESTS_HANG" ]; then exec sleep 60; fi
+    if [ -n "$DEVAIM_FAKE_GH_PULL_REQUESTS_ERROR" ]; then echo "$DEVAIM_FAKE_GH_PULL_REQUESTS_ERROR" >&2; exit 1; fi
+    node "$repo_root/test/support/fake-gh-graphql.ts" "${DEVAIM_FAKE_GH_PULL_REQUESTS:-$fixtures/pull-requests.json}" "$@" ;;
   "api user") echo "demo-user" ;;
   "api repos/acme/skills/commits?"* | "api repos/acme/linked-skills/commits?"*)
     echo "${DEVAIM_FAKE_SKILL_COMMIT:-0a1b2c3d4e5f60718293a4b5c6d7e8f901234567}" ;;

@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 import { useFakeBinaries } from '#test-support/fake-binaries.ts';
 import { SAMPLE_PNG } from '#test-support/fake-services.ts';
 import { itParam } from '#test-support/it-param.ts';
+import { createDemoRepository, createTemporaryDirectory, runGit } from '#test-support/temporary.ts';
 import { createGithubCli } from './github-cli.ts';
 
 useFakeBinaries();
@@ -122,5 +123,22 @@ describe('downloadImage', () => {
     const act = () => createGithubCli({ fetchUrl }).downloadImage(ATTACHMENT_URL);
 
     await assert.rejects(act, error);
+  });
+});
+
+describe('listRemoteRepos', () => {
+  it('gives the GitHub repository of each remote, once', async () => {
+    const { repoPath } = createDemoRepository(createTemporaryDirectory());
+    runGit(repoPath, 'remote', 'set-url', 'origin', 'git@github.com:acme/demo.git');
+    runGit(repoPath, 'remote', 'add', 'fork', 'https://github.com/someone/demo');
+    runGit(repoPath, 'remote', 'add', 'mirror', '/srv/mirror.git');
+
+    const repos = await createGithubCli().listRemoteRepos(repoPath);
+
+    assert.deepEqual(repos.sort(), ['acme/demo', 'someone/demo']);
+  });
+
+  it('gives none outside a repository', async () => {
+    assert.deepEqual(await createGithubCli().listRemoteRepos(createTemporaryDirectory()), []);
   });
 });

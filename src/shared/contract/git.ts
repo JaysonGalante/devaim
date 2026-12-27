@@ -53,6 +53,20 @@ export interface PullRequest {
   reviewDecision: 'APPROVED' | 'CHANGES_REQUESTED' | 'REVIEW_REQUIRED' | '' | null;
 }
 
+// How the checks of a pull request go, all together.
+export type CheckState = 'failed' | 'running' | 'passed';
+
+// A pull request of a branch, in any state.
+export interface BranchPullRequest extends PullRequest {
+  state: 'open' | 'merged' | 'closed';
+  // Null when it has no check.
+  checks: CheckState | null;
+  // The last commit that it holds.
+  headHash: string;
+  // When it was merged or closed. Null while it is open.
+  closedAt: string | null;
+}
+
 export interface StackNode {
   branch: string;
   pullRequest: PullRequest | null;

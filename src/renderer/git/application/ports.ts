@@ -3,7 +3,7 @@ import type { DevaimApi } from '#shared/contract';
 import type { ChangesViewId } from '../domain/changes-views.ts';
 import type { ReviewComment } from '../domain/review-comments.ts';
 
-export const GIT_METHODS = ['fetchChanges', 'fetchDiff', 'fetchGitTree'] as const;
+export const GIT_METHODS = ['fetchChanges', 'fetchDiff', 'fetchPullRequests', 'fetchGitTree'] as const;
 
 export type GitGateway = Pick<DevaimApi, (typeof GIT_METHODS)[number]>;
 

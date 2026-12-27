@@ -41,6 +41,7 @@ import { discardConfluenceChanges, pushConfluencePage, readConfluenceTree } from
 import { createPageImage } from '#main/confluence/application/create-page-image.ts';
 import { syncConfluence } from '#main/confluence/application/sync-confluence.ts';
 import { fetchGitTree } from '#main/git/application/fetch-git-tree.ts';
+import { fetchPullRequests } from '#main/git/application/fetch-pull-requests.ts';
 import { fetchProjectChanges, fetchProjectDiff } from '#main/git/application/project-changes.ts';
 import { fetchAssignedIssues } from '#main/issues/application/fetch-issue.ts';
 import { createMemory, deleteMemory, listMemories, readMemory, writeMemory } from '#main/memories/application/manage-memories.ts';
@@ -197,6 +198,7 @@ export function buildInvokeHandlers(dependencies: Dependencies): InvokeHandlers 
     fetchChanges: (projectId, worktreePath) => fetchProjectChanges(dependencies, fetchProject(projectId), worktreePath),
     fetchDiff: (projectId, file, scope, worktreePath) =>
       fetchProjectDiff(dependencies, fetchProject(projectId), { file, scope, worktreePath }),
+    fetchPullRequests: (projectId, worktreePath) => fetchPullRequests(dependencies, fetchProject(projectId), worktreePath),
     fetchGitTree: (projectId) => fetchGitTree(dependencies, fetchProject(projectId)),
 
     syncConfluence: (projectId) => syncConfluence(dependencies, projectId),

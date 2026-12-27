@@ -18,8 +18,10 @@ import { createGoogleCloudCli } from './integrations/google-cloud-cli.ts';
 import { OPENROUTER_URL, createOpenRouterSignIn } from './integrations/openrouter-sign-in.ts';
 import { createGitChanges } from './integrations/git-changes.ts';
 import { createGitCli } from './integrations/git-cli.ts';
+import branchPullRequestsQuery from './integrations/branch-pull-requests.graphql?raw';
 import { createGithubCli } from './integrations/github-cli.ts';
 import { createGithubPublisher } from './integrations/github-publisher.ts';
+import { createGithubPullRequests } from './integrations/github-pull-requests.ts';
 import { OLLAMA_URL, createOllamaClient } from './integrations/ollama-client.ts';
 import { logOpencodeCalls } from './integrations/opencode-call-log.ts';
 import { createOpencodeCli } from './integrations/opencode-cli.ts';
@@ -132,6 +134,7 @@ export function createDependencies({
     gitChanges: createGitChanges(),
     worktrees: git,
     github,
+    githubPullRequests: createGithubPullRequests({ query: branchPullRequestsQuery }),
     githubPublisher: createGithubPublisher(),
     trello,
     figma,

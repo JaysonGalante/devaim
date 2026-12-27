@@ -183,6 +183,12 @@ export function createGitCli({ runGit: git = runGitCommand }: GitCliOptions = {}
       await git(repoPath, ['branch', '-D', branch]);
     },
 
+    // The branch that a worktree is on. Null when it is on none, such as in the middle of a rebase, or when it is gone.
+    async fetchCurrentBranch(worktreePath: string): Promise<string | null> {
+      const branch = await git(worktreePath, ['branch', '--show-current']).catch(() => '');
+      return branch.trim() || null;
+    },
+
     async fetchWorktreeBranch(worktreePath: string): Promise<string | null> {
       if (!fs.existsSync(worktreePath)) return null;
       try {
