@@ -4,6 +4,7 @@ import readline from 'node:readline';
 import {
   ClientError,
   type ConfigApi,
+  type EventApi,
   type IntegrationApi,
   type ModelApi,
   type ModelInfo as OpencodeModelInfo,
@@ -27,6 +28,7 @@ const PROVIDER_MODELS_POLL_MS = 500;
 const STOP_GRACE_MS = 3_000;
 const ERROR_OUTPUT_TIMEOUT_MS = 1_000;
 const MAX_ERROR_OUTPUT_CHARS = 2_000;
+const EVENTS_PATH = '/api/event';
 const NULL_BODY_STATUSES = new Set([204, 205]);
 
 type OpencodeClient = ReturnType<typeof OpenCode.make>;
@@ -37,13 +39,17 @@ export interface ModelListApi {
   model: Pick<ModelApi, 'list'>;
 }
 
-// The calls of the client that devaim makes. Each answers JSON at once, as fetchWithinTime expects: a call that
-// streams its answer, such as the events, needs another fetch before it joins this list.
+// The calls of the client that devaim makes. Each answers JSON at once, as fetchWithinTime expects, but for the events: they
+// come for as long as the server runs.
 export interface OpencodeServerApi extends ModelListApi {
   config: Pick<ConfigApi, 'get'>;
   location: Pick<OpencodeClient['location'], 'get'>;
   debug: { location: Pick<OpencodeClient['debug']['location'], 'evict'> };
-  session: Pick<SessionApi, 'list' | 'create' | 'get' | 'switchModel' | 'move' | 'remove'>;
+  session: Pick<SessionApi, 'list' | 'create' | 'get' | 'switchModel' | 'move' | 'remove' | 'prompt'> & {
+    inbox: Pick<SessionApi['inbox'], 'list'>;
+  };
+  message: Pick<OpencodeClient['message'], 'list'>;
+  event: Pick<EventApi, 'subscribe'>;
   credential: Pick<OpencodeClient['credential'], 'remove'>;
   integration: Pick<IntegrationApi, 'list' | 'get'> & {
     connect: Pick<IntegrationApi['connect'], 'key' | 'external'>;
@@ -168,15 +174,19 @@ function buildServerApi(url: string, password: string): OpencodeServerApi {
   const client = OpenCode.make({
     baseUrl: url,
     headers: { authorization: `Basic ${Buffer.from(`opencode:${password}`).toString('base64')}` },
-    fetch: fetchWithinTime,
+    fetch: (input, init) => (readUrl(input).pathname === EVENTS_PATH ? fetch(input, init) : fetchWithinTime(input, init)),
   });
   return rejectWithOwnErrors(client);
 }
 
-// Every call devaim makes answers JSON at once, so the time limit covers the whole answer, read here. An answer other
+function readUrl(input: RequestInfo | URL): URL {
+  return new URL(input instanceof Request ? input.url : input);
+}
+
+// Every other call devaim makes answers JSON at once, so the time limit covers the whole answer, read here. An answer other
 // than a success fails with its status and what OpenCode says of it.
 async function fetchWithinTime(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
-  const url = new URL(input instanceof Request ? input.url : input);
+  const url = readUrl(input);
   const apiPath = `${url.pathname}${url.search}`;
   try {
     const timeLimit = AbortSignal.timeout(REQUEST_TIMEOUT_MS);

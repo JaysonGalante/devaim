@@ -5,6 +5,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createFakeAgent } from './fake-opencode-agent.mjs';
 
 const FIXTURES_DIRECTORY = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures');
 const PLUGINS_DELAY_MS = Number(process.env.DEVAIM_FAKE_OPENCODE_PLUGINS_DELAY_MS ?? 300);
@@ -29,11 +30,17 @@ let claudeConnectedAt = null;
 let claudeProblem;
 
 const SESSION_ROUTE = /^(GET|POST|DELETE) \/api\/session\/([^/]+)(\/(?:model|move))?$/;
+const CONVERSATION_ROUTE = /^(GET|POST) \/api\/session\/([^/]+)\/(message|inbox|prompt)$/;
 const CREDENTIAL_ROUTE = /^DELETE \/api\/credential\/([^/]+)$/;
 const INTEGRATION_ROUTE = /^(GET|POST|DELETE) \/api\/integration\/([^/]+)(?:\/connect\/(key|oauth)(?:\/([^/]+)(\/complete)?)?)?$/;
 const POLLED_ROUTES = new Set(['GET /api/plugin', 'GET /api/model', `GET /api/integration/${CLAUDE_AGENT_ID}`]);
 const oauthAttempts = new Map();
 let oauthAttemptSequence = 0;
+const agent = createFakeAgent({
+  readSession: (sessionId) => readSessions().find(({ id }) => id === sessionId),
+  messagesPath: path.join(path.dirname(findSessionsPath()), 'fake-messages.json'),
+  model: readConfiguredModel(),
+});
 
 const ROUTES = {
   'GET /api/plugin': ({ location }) => ({ location, data: hasWaited(PLUGINS_DELAY_MS) ? PLUGINS : [] }),
@@ -67,8 +74,14 @@ const server = http.createServer((request, response) => {
       response.writeHead(500, JSON_HEADERS).end(JSON.stringify(FAILURE));
       return;
     }
+    if (route === 'GET /api/event' && request.headers.authorization === AUTHORIZATION) {
+      agent.follow(response);
+      return;
+    }
     const answer =
-      route in ROUTES ? ROUTES[route]({ location, body, query: searchParams }) : answerRouteWithParameters(route, body, location);
+      route in ROUTES
+        ? ROUTES[route]({ location, body, query: searchParams })
+        : answerRouteWithParameters(route, body, location, searchParams);
     if (request.headers.authorization !== AUTHORIZATION) response.writeHead(401).end();
     else if (answer === undefined) response.writeHead(404).end();
     else if (answer === null) response.writeHead(204).end();
@@ -79,9 +92,9 @@ const server = http.createServer((request, response) => {
 server.listen(0, '127.0.0.1', () => process.stdout.write(`${JSON.stringify({ url: `http://127.0.0.1:${server.address().port}` })}\n`));
 if (!process.env.DEVAIM_FAKE_OPENCODE_IGNORES_CLOSE) process.stdin.on('end', () => process.exit(0)).resume();
 
-function answerRouteWithParameters(route, body, location) {
-  for (const answerRoute of [answerSessionRoute, answerCredentialRoute, answerIntegrationRoute]) {
-    const answer = answerRoute(route, body, location);
+function answerRouteWithParameters(route, body, location, query) {
+  for (const answerRoute of [answerSessionRoute, answerConversationRoute, answerCredentialRoute, answerIntegrationRoute]) {
+    const answer = answerRoute(route, body, location, query);
     if (answer !== undefined) return answer;
   }
   return undefined;
@@ -289,6 +302,21 @@ function answerSessionRoute(route, body) {
     loadFolder(directory);
   }
   return writeSessions(sessions);
+}
+
+function answerConversationRoute(route, body, _location, query) {
+  const [, method, rawSessionId, subject] = route.match(CONVERSATION_ROUTE) ?? [];
+  if (!rawSessionId || (method === 'POST') !== (subject === 'prompt')) return undefined;
+  const sessionId = decodeURIComponent(rawSessionId);
+  if (!readSessions().some(({ id }) => id === sessionId)) return sessionNotFound(sessionId);
+  if (subject === 'prompt') return agent.prompt(sessionId, JSON.parse(body));
+  return subject === 'inbox' ? agent.listInbox(sessionId) : agent.listMessages(sessionId, query);
+}
+
+// The model of the config, for a session that has none of its own
+function readConfiguredModel() {
+  const [providerID, ...id] = (JSON.parse(process.env.OPENCODE_CONFIG_CONTENT || '{}').model ?? 'fake/model').split('#')[0].split('/');
+  return { providerID, id: id.join('/') };
 }
 
 // OpenCode 2.5.1 deletes the sessions of its sub-agents too, and those of theirs

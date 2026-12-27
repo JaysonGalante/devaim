@@ -14,6 +14,8 @@ const START_TIMEOUT_MS = 30_000;
 const SPEC_TIMEOUT_MS = 10_000;
 const HTTP_METHODS = new Set(['get', 'post', 'put', 'patch', 'delete']);
 const SPEC_ID = 'opencode';
+const EVENT_STREAM = 'text/event-stream';
+const EVENT_LINE = /^data: (.*)$/gm;
 
 export interface OpencodeExchange {
   method: string;
@@ -32,7 +34,7 @@ export interface RunningOpencodeServer {
 
 interface OpenApiSpec {
   paths: Record<string, Record<string, unknown>>;
-  components: Record<string, unknown>;
+  components: { schemas: Record<string, object> };
 }
 
 interface Operation {
@@ -120,7 +122,7 @@ export async function readOpencodeApiSpec(binaryPath: string): Promise<OpenApiSp
 }
 
 // A fetch for the client that keeps each request with its answer. settle() waits for the calls still in flight, so a
-// call that nobody awaited is recorded too.
+// call that nobody awaited is recorded too. The events are recorded as they come, and nothing waits for their end.
 export function recordOpencodeExchanges(): { fetch: typeof fetch; exchanges: OpencodeExchange[]; settle(): Promise<void> } {
   const exchanges: OpencodeExchange[] = [];
   const inFlight = new Set<Promise<unknown>>();
@@ -133,8 +135,11 @@ export function recordOpencodeExchanges(): { fetch: typeof fetch; exchanges: Ope
       exchanges.push({ method, url, requestBody, status: 0, contentType: null, responseBody: String(error) });
       throw error;
     });
-    const responseBody = await response.clone().text();
-    exchanges.push({ method, url, requestBody, status: response.status, contentType: response.headers.get('content-type'), responseBody });
+    const { status, headers } = response;
+    const recorded = { method, url, requestBody, status, contentType: headers.get('content-type'), responseBody: '' };
+    if (recorded.contentType === EVENT_STREAM) void recordEvents(response.clone(), recorded);
+    else recorded.responseBody = await response.clone().text();
+    exchanges.push(recorded);
     return response;
   };
   const recordingFetch: typeof fetch = (input, init) => {
@@ -143,6 +148,14 @@ export function recordOpencodeExchanges(): { fetch: typeof fetch; exchanges: Ope
     return answer;
   };
   return { fetch: recordingFetch, exchanges, settle: async () => void (await Promise.all(inFlight)) };
+}
+
+async function recordEvents(response: Response, recorded: OpencodeExchange): Promise<void> {
+  try {
+    for await (const chunk of response.body?.pipeThrough(new TextDecoderStream()) ?? []) recorded.responseBody += chunk;
+  } catch {
+    // The test ended the stream, or its server.
+  }
 }
 
 // Lists what breaks the spec in an exchange: its route, path parameters, query names, request body, status and answer.
@@ -156,6 +169,12 @@ export function createOpencodeSpecChecker(spec: OpenApiSpec): (exchange: Opencod
     return validator(value) ? [] : (validator.errors ?? []).map((error) => describeError(label, error));
   };
   const operations = listOperations(spec);
+  // The spec describes each event under its type, but for the first one of a stream.
+  const validateEvent = (data: string): string[] => {
+    const event = JSON.parse(data) as { type: string };
+    const schema = spec.components.schemas[event.type] ?? spec.components.schemas[`V2Event.${event.type}`];
+    return schema ? validate(`event ${event.type}`, schema, event) : [`event ${event.type} is not in the spec`];
+  };
 
   return ({ method, url, requestBody, status, contentType, responseBody }) => {
     const { pathname, searchParams } = new URL(url);
@@ -181,6 +200,9 @@ export function createOpencodeSpecChecker(spec: OpenApiSpec): (exchange: Opencod
     if (status === 0) return [...problems, `no answer: ${responseBody}`];
     const answer = operation.responses[String(status)];
     if (!answer) return [...problems, `status ${status} is not in the spec, which has ${Object.keys(operation.responses).join(', ')}`];
+    if (answer.content?.[EVENT_STREAM]) {
+      return [...problems, ...[...responseBody.matchAll(EVENT_LINE)].flatMap(([, data]) => validateEvent(data ?? ''))];
+    }
     const answerSchema = answer.content?.['application/json']?.schema;
     if (!answerSchema) return responseBody ? [...problems, `answer ${status} has a body, the spec has none`] : problems;
     if (!contentType?.startsWith('application/json'))

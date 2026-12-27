@@ -4,7 +4,7 @@ import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import { before, describe, it } from 'node:test';
-import { OpenCode } from '@opencode/client';
+import { OpenCode, type OpenCodeEvent } from '@opencode/client';
 import { parseMcpServers } from '#main/agents/domain/opencode-mcp-servers.ts';
 import { FAKE_OPENCODE } from '#test-support/fake-binaries.ts';
 import { createFakeClaudeCode } from '#test-support/fake-claude-code.ts';
@@ -169,6 +169,59 @@ const SCENARIOS: Record<ApiCall, Scenario> = {
       };
     },
     saw: { removed: 'SessionNotFoundError', again: 'SessionNotFoundError' },
+  },
+  'session.prompt': {
+    run: async (api) => {
+      const { id } = await api.session.create();
+      const { type, payload, delivery } = await api.session.prompt({ sessionID: id, text: 'Say hello.' });
+      const missing = await readFailure(api.session.prompt({ sessionID: MISSING_SESSION, text: 'Say hello.' }));
+      return { type, text: 'text' in payload && payload.text, delivery, missing };
+    },
+    saw: { type: 'user', text: 'Say hello.', delivery: 'steer', missing: 'SessionNotFoundError' },
+  },
+  'session.inbox.list': {
+    run: async (api) => {
+      const { id } = await api.session.create();
+      await runPrompts(api, id, ['Say hello.', 'Wait for me.'], 'session.step.started');
+      const waiting = await api.session.inbox.list({ sessionID: id });
+      const missing = await readFailure(api.session.inbox.list({ sessionID: MISSING_SESSION }));
+      return { waiting: waiting.map((item) => item.type === 'user' && item.payload.text), missing };
+    },
+    saw: { waiting: ['Wait for me.'], missing: 'SessionNotFoundError' },
+  },
+  'message.list': {
+    run: async (api) => {
+      const { id } = await api.session.create();
+      await runPrompts(api, id, ['Say hello.'], 'session.execution.succeeded');
+      const first = await api.message.list({ sessionID: id, order: 'asc', limit: 2 });
+      const second = await api.message.list({ sessionID: id, limit: 2, cursor: first.cursor.next ?? '' });
+      const afterLast = await api.message.list({ sessionID: id, limit: 2, cursor: second.cursor.next ?? '' });
+      const latest = await api.message.list({ sessionID: id, order: 'desc', limit: 1 });
+      return {
+        pages: [first, second, afterLast, latest].map(({ data }) => data.map(({ type }) => type)),
+        missing: await readFailure(api.message.list({ sessionID: MISSING_SESSION })),
+      };
+    },
+    saw: { pages: [['user', 'assistant'], ['idle'], [], ['idle']], missing: 'SessionNotFoundError' },
+  },
+  'event.subscribe': {
+    run: async (api) => {
+      const { id } = await api.session.create();
+      return runPrompts(api, id, ['Say hello.'], 'session.execution.succeeded');
+    },
+    saw: [
+      'server.connected',
+      'session.inbox.enqueued',
+      'session.execution.started',
+      'session.inbox.delivered',
+      'session.step.started',
+      'session.text.started',
+      'session.text.delta',
+      'session.text.delta',
+      'session.text.ended',
+      'session.step.ended',
+      'session.execution.succeeded',
+    ],
   },
   'credential.remove': {
     run: async (api) => {
@@ -491,6 +544,24 @@ describe('createOpencodeSpecChecker', () => {
         problems: [],
       },
       {
+        title: 'an event that lacks a field, among events that follow the spec',
+        exchange: generateOpencodeExchange({
+          url: 'http://127.0.0.1:4096/api/event',
+          contentType: 'text/event-stream',
+          responseBody: [
+            'data: {"id":"evt_1","type":"server.connected","data":{"stream":"stream-1"}}',
+            ': heartbeat',
+            'data: {"id":"evt_2","created":1798370761870,"type":"session.text.delta","data":{"sessionID":"ses_1","ordinal":0,"delta":"Do"}}',
+            'data: {"id":"evt_3","created":1798370761870,"type":"session.text.written","data":{}}',
+            '',
+          ].join('\n\n'),
+        }),
+        problems: [
+          "event session.text.delta/data must have required property 'assistantMessageID'",
+          'event session.text.written is not in the spec',
+        ],
+      },
+      {
         title: 'a route that the spec does not have',
         exchange: generateOpencodeExchange({ url: 'http://127.0.0.1:4096/api/plugins' }),
         problems: ['GET /api/plugins is not in the spec'],
@@ -582,6 +653,19 @@ async function startLateServer(answer: unknown): Promise<{ url: string; close():
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const { port } = server.address() as AddressInfo;
   return { url: `http://127.0.0.1:${port}`, close: () => server.close() };
+}
+
+// Sends the messages to the agent, and gives the types of the events until the one asked for.
+async function runPrompts(api: OpencodeServerApi, sessionID: string, texts: string[], lastType: OpenCodeEvent['type']): Promise<string[]> {
+  const stream = new AbortController();
+  const types: string[] = [];
+  for await (const { type } of api.event.subscribe({ signal: stream.signal })) {
+    types.push(type);
+    if (type === 'server.connected') for (const text of texts) await api.session.prompt({ sessionID, text });
+    if (type === lastType) break;
+  }
+  stream.abort();
+  return types;
 }
 
 // The tag of the error that OpenCode answered, such as 'SessionNotFoundError', or null when the call worked.
