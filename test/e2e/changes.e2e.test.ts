@@ -946,6 +946,73 @@ describe('Changes, the pull request', () => {
 });
 
 describe('Changes, a stack of pull requests', () => {
+  it('shows the files of the one chosen only, whose comments go with an update of those above, once confirmed', async () => {
+    const { devaim, github, own, screen, help } = await launchWithStack();
+    await openChanges(devaim);
+    const first = await readCard(devaim);
+
+    await findPicker(devaim).click();
+    await waitForFocus(findPanel(devaim).getByRole('combobox'));
+    const listed = await findBranch(devaim, /./).allInnerTexts();
+    await devaim.page.keyboard.press('ArrowDown');
+    await devaim.page.keyboard.press('Enter');
+    await findFile(devaim, 'screen.ts').click();
+    const second = { card: await readCard(devaim), files: await listFiles(devaim) };
+    await addComment(devaim, 'drawScreen();', 'Say what it draws.');
+    await findPanel(devaim).getByRole('button', { name: 'Send 1 comment to the agent' }).click();
+    const dialog = devaim.page.getByRole('dialog', { name: 'Send 1 comment on #204 to the agent?' });
+    const updated = await dialog.getByRole('listitem').allInnerTexts();
+    await dialog.getByRole('button', { name: 'Send and update 2 branches' }).click();
+    await findPanel(devaim).getByText('1 comment sent to the agent.').waitFor();
+    await findAgentOutput(devaim).getByText(`Merge \`dev-screen\` into \`dev-help\`, in the worktree ${help}.`).first().waitFor();
+
+    // devaim opens on the branch chosen last.
+    github.answer([]);
+    await devaim.page.reload();
+    await findSidebarProject(devaim, ISSUE.title).click();
+    await openChanges(devaim);
+    await findFile(devaim, 'screen.ts').waitFor();
+
+    assert.deepEqual(
+      { first, listed: listed.map(joinWords), second, updated: updated.map(joinWords), screen: path.basename(screen) },
+      {
+        first: '1 of 2 · base dev · #204 is stacked on it CI passed Approved Open on GitHub',
+        listed: ['#201 The API Approved', '#204 The screen Draft'],
+        second: { card: '2 of 2 · base #201 · dev-help is stacked on it Draft CI passed Open on GitHub', files: ['A Added screen.ts'] },
+        updated: ['No pull request yet dev-help'],
+        screen: 'screen',
+      },
+    );
+  });
+
+  it('shows a pull request outside the project as GitHub has it, and warns before its comments go', async () => {
+    const { devaim, github, own } = await launchWithStack();
+    const headRefOid = pushFromElsewhere(devaim, { branch: 'dev-mobile', file: 'mobile.ts', content: 'openApp();\n' });
+    github.answer([
+      { number: 201, title: 'The API', headRefName: own },
+      { number: 209, title: 'The mobile app', headRefName: 'dev-mobile', baseRefName: own, headRefOid },
+    ]);
+    await openChanges(devaim);
+
+    await pickBranch(devaim, '209');
+    await findFile(devaim, 'mobile.ts').click();
+    await findPanel(devaim)
+      .getByText(/^This pull request is outside this project/)
+      .waitFor();
+    const files = await listFiles(devaim);
+    await addComment(devaim, 'openApp();', 'Which one?');
+    await findPanel(devaim).getByRole('button', { name: 'Send 1 comment to the agent' }).click();
+    const dialog = devaim.page.getByRole('dialog', { name: 'Send 1 comment on #209 to the agent?' });
+    await dialog.getByText(/^#209 is outside this project: it is not part of the work done here/).waitFor();
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    const isKept = await findPanel(devaim).getByRole('button', { name: 'Send 1 comment to the agent' }).isVisible();
+    await findPanel(devaim).getByRole('button', { name: 'Send 1 comment to the agent' }).click();
+    await dialog.getByRole('button', { name: 'Send anyway' }).click();
+    await findAgentOutput(devaim).getByText('`dev-mobile` (pull request #209), which has no worktree').first().waitFor();
+
+    assert.deepEqual({ files, isKept }, { files: ['A Added mobile.ts'], isKept: true });
+  });
+
   it('moves nothing on screen when GitHub answers, nor a line of the open dropdown', async () => {
     const { devaim } = await launchWithStack();
     const release = await holdMainProcessCalls(devaim.app, 'fetchPullRequests');
@@ -1014,6 +1081,21 @@ async function launchWithStack() {
   return { devaim, github, own, screen, help };
 }
 
+// A commit that another computer pushed on a branch, which this one does not have.
+function pushFromElsewhere(devaim: DevaimSession, { branch, file, content }: { branch: string; file: string; content: string }): string {
+  const { worktreePath } = devaim.fetchProject(ISSUE.number);
+  runGit(worktreePath, 'push', '-q', 'origin', 'HEAD');
+  const elsewhere = path.join(createTemporaryDirectory(), 'elsewhere');
+  const start = runGit(worktreePath, 'branch', '--show-current').trim();
+  runGit(worktreePath, 'clone', '-q', '-b', start, runGit(worktreePath, 'remote', 'get-url', 'origin').trim(), elsewhere);
+  fs.writeFileSync(path.join(elsewhere, file), content);
+  commit(elsewhere, file);
+  runGit(elsewhere, 'push', '-q', 'origin', `HEAD:${branch}`);
+  return runGit(elsewhere, 'rev-parse', 'HEAD').trim();
+}
+
+const joinWords = (words: string) => words.replaceAll(/\s+/g, ' ').trim();
+const readCard = async (devaim: DevaimSession) => joinWords(await findCard(devaim).innerText());
 const readTop = (element: Locator) => element.evaluate((node) => Math.round(node.getBoundingClientRect().top));
 
 // GitHub, which has no pull request until answer() gives some, each open and passed by its CI unless told otherwise.

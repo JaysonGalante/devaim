@@ -12,15 +12,28 @@ export interface RequestedBranch {
 }
 
 // What devaim asks the agent once the user sends comments, in English in every language of the app. branch is the one they are
-// on, when the project has several.
-export function buildCommentsRequest(comments: readonly ReviewComment[], branch: RequestedBranch | null): string {
+// on, when the project has several. The branches of stacked are stacked on it, each after the one that it is based on.
+export function buildCommentsRequest(
+  comments: readonly ReviewComment[],
+  branch: RequestedBranch | null,
+  stacked: ReadonlyArray<{ branch: RequestedBranch; base: string }> = [],
+): string {
   const subject = comments.length === 1 ? 'this review comment' : `these ${String(comments.length)} review comments`;
   const where = branch === null ? 'your changes' : `the changes of ${describeBranch(branch)}`;
   return [
     `Address ${subject} on ${where}. The lines quoted, with their numbers, are those from when I wrote each comment.`,
     ...comments.map((comment, index) => describeItem(`${String(index + 1)}. `, describeComment(comment))),
     'Once you are done, commit your changes. Push them only if the branch has an open pull request.',
+    ...(stacked.length > 0 ? describeUpdates(stacked) : []),
   ].join('\n\n');
+}
+
+function describeUpdates(stacked: ReadonlyArray<{ branch: RequestedBranch; base: string }>): string[] {
+  return [
+    'Then update the branches stacked on it, in this order, so that each one has your new commits:',
+    stacked.map(({ branch, base }, index) => `${String(index + 1)}. Merge \`${base}\` into ${describeBranch(branch)}.`).join('\n'),
+    'Update them with merge commits only: never rebase, amend or force-push them. Solve the conflicts, and check that each branch still works. Push each one that has an open pull request.',
+  ];
 }
 
 // What devaim asks the agent once the user wants the pull request of the branch. The brief of a project tells the agent not to
@@ -35,6 +48,14 @@ export function buildOpeningRequest(branch: RequestedBranch | null, base: Reques
   return [
     `Open the pull request of ${subject} on GitHub${place}. This is my approval to push the branch and to post the pull request, even if your brief says not to post.`,
     `First commit what belongs to it and is not committed yet. ${conventions} If the last pull request of the branch is merged or closed, open a new one.`,
+  ].join('\n\n');
+}
+
+// What devaim asks the agent once the user wants the next pull request of the project, on top of the last one of its stack.
+export function buildAnotherRequest(top: RequestedBranch): string {
+  return [
+    `Open another pull request of this project on GitHub, on top of ${describeName(top)}. This is my approval to push its branch and to post it, even if your brief says not to post.`,
+    `Do the next part of the work in a new branch that starts from \`${top.name}\`, in a worktree of its own. Its base branch is \`${top.name}\`. Follow the conventions of the repository for its name, its commits, its title and its description. If nothing is left to do, or if you do not know what comes next, ask me before you start.`,
   ].join('\n\n');
 }
 

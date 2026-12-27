@@ -16,6 +16,7 @@ const NOTHING = {
   isAsking: false,
   isAnswered: false,
   askingFailure: NO_FAILURE,
+  anotherFailure: NO_FAILURE,
   readyCount: 0,
   openCount: 0,
   sentCount: 0,
@@ -77,6 +78,16 @@ describe('ReviewBar', () => {
       what: 'an agent that did not take the request, once the pull request shows',
       props: { offer: OPENED, askingFailure: FAILURE },
       expected: { isShown: true },
+    },
+    {
+      what: 'an agent that did not take the request for another pull request',
+      props: { offer: OPENED, anotherFailure: FAILURE },
+      expected: { error: 'The agent is busy', isShown: true },
+    },
+    {
+      what: 'the same without a pull request to show',
+      props: { anotherFailure: FAILURE },
+      expected: { error: 'The agent is busy', isShown: true },
     },
     { what: 'a comment sent', props: { sentCount: 1 }, expected: { said: '1 comment sent to the agent.', isShown: true } },
     { what: 'comments sent', props: { sentCount: 3 }, expected: { said: '3 comments sent to the agent.', isShown: true } },
@@ -146,6 +157,7 @@ describe('ReviewBar', () => {
   it.each([
     { what: 'of the comments', before: { readyCount: 1, failure: FAILURE }, after: { failure: { ...FAILURE, count: 2 } } },
     { what: 'of the request', before: { offer: MISSING, askingFailure: FAILURE }, after: { askingFailure: { ...FAILURE, count: 2 } } },
+    { what: 'of the request for another one', before: { anotherFailure: FAILURE }, after: { anotherFailure: { ...FAILURE, count: 2 } } },
     { what: 'of GitHub', before: { offerFailure: FAILURE }, after: { offerFailure: { ...FAILURE, count: 2 } } },
   ])('says a failure $what again in the same words', async ({ before, after }) => {
     const view = drawBar(before);

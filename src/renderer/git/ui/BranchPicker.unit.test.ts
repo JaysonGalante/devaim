@@ -25,6 +25,7 @@ const HELP = generateBranchEntry({ name: 'dev-103-help', commitCount: 2 });
 const SPIKE = generateBranchEntry({ name: 'dev-103-spike' });
 const ENTRIES = [API, SCREEN, HELP, SPIKE, DONE];
 const FAILED: BranchEntry = { ...SCREEN, pullRequest: generateBranchPullRequest({ number: 204, title: 'The screen', checks: 'failed' }) };
+const NO_FAILURE = { error: null as unknown, count: 0 };
 
 beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, 'scrollIntoView').mockReturnValue(undefined);
@@ -40,6 +41,9 @@ function drawPicker(props: Partial<InstanceType<typeof BranchPicker>['$props']> 
         hasPullRequests: true,
         commentCounts: new Map(),
         uncommittedCounts: {},
+        top: SCREEN,
+        isAsked: false,
+        askingFailure: NO_FAILURE,
         ...props,
       },
     },
@@ -187,6 +191,32 @@ describe('BranchPicker', () => {
       },
       nextTime: ['Pull requests 3 *', 'Branches without a pull request 2'],
     });
+  });
+
+  it('asks the agent for another pull request on top of the stack, and says so without closing', async () => {
+    const view = drawPicker();
+    await open();
+
+    await userEvent.click(screen.getByRole('button', { name: '+ Ask the agent for another pull request on top of #204' }));
+    const asked = view.emitted().ask?.length;
+    await view.rerender({ isAsked: true });
+
+    expect({
+      asked,
+      said: screen.getAllByRole('status').map((status) => status.textContent),
+      again: screen.getByRole('button', { name: 'Ask again' }).textContent.trim(),
+      hasFocus: document.activeElement === screen.getByRole('button', { name: 'Ask again' }),
+    }).toEqual({ asked: 1, said: ['', 'You asked the agent for another pull request.'], again: 'Ask again', hasFocus: true });
+  });
+
+  it('says why the agent did not take the request, and asks for none when there is nothing to build on', async () => {
+    const view = drawPicker({ askingFailure: { error: new Error('The agent is busy'), count: 1 } });
+    await open();
+    const reason = screen.getByText('The agent is busy').tagName;
+
+    await view.rerender({ top: null });
+
+    expect({ reason, hasButton: screen.queryByRole('button', { name: /another/ }) !== null }).toEqual({ reason: 'P', hasButton: false });
   });
 
   it('has no accessibility issue, closed or open', async () => {

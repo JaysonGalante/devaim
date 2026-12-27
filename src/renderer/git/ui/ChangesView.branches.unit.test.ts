@@ -11,6 +11,7 @@ import { generateChangedFile } from '#test-support/generators/changed-file.ts';
 import { generateProject } from '#test-support/generators/project.ts';
 import { generateBranchPullRequest } from '#test-support/generators/pull-request.ts';
 import { createScreenApp } from '#test-support/screen-app.ts';
+import { buildAnotherRequest } from '../domain/agent-requests.ts';
 import { ChangesView } from '../index.ts';
 
 const API = '/worktrees/api';
@@ -97,7 +98,12 @@ async function addComment(words: string): Promise<void> {
   await settle();
 }
 
+const send = async (name: string) => {
+  await userEvent.click(screen.getByRole('button', { name }));
+  await settle();
+};
 const readCard = () => screen.getByRole('group', { name: 'Pull request' }).textContent.replaceAll(/\s+/g, ' ').trim();
+const readDialog = () => screen.queryByRole('dialog', { name: /^Send/ })?.textContent.replaceAll(/\s+/g, ' ').trim() ?? null;
 
 describe('the branches, in Changes', () => {
   it('show the one of the project first, then the one chosen, compared with the branch below it', async () => {
@@ -152,6 +158,56 @@ describe('the branches, in Changes', () => {
       elsewhere: 'Pull request or branch, #204 The screen, 1 other needs your attention',
     });
   });
+
+  it('can be asked to the agent once more, on top of the stack', async () => {
+    const { devaim } = await drawChanges();
+    await userEvent.click(findBranchPicker());
+
+    await send('+ Ask the agent for another pull request on top of #204');
+
+    expect({
+      sent: devaim.sendToAgent.mock.calls,
+      said: screen.getByText('You asked the agent for another pull request.').tagName,
+    }).toEqual({
+      sent: [[PROJECT.id, buildAnotherRequest({ name: 'dev-103-screen', worktreePath: SCREEN, number: 204 })]],
+      said: 'P',
+    });
+  });
+});
+
+describe('the comments on a branch', () => {
+  it('go with an update of those stacked on it, once the user agrees', async () => {
+    const { devaim } = await drawChanges();
+    await addComment('Name them.');
+
+    await send('Send 1 comment to the agent');
+    const asked = { dialog: readDialog(), sent: devaim.sendToAgent.mock.calls.length };
+    await send('Cancel');
+    const cancelled = { dialog: readDialog(), sent: devaim.sendToAgent.mock.calls.length };
+    await send('Send 1 comment to the agent');
+    await send('Send and update 3 branches');
+
+    const message = devaim.sendToAgent.mock.lastCall?.[1] ?? '';
+    expect({ asked, cancelled, updates: message.split('\n').filter((line) => /^\d\. Merge/.test(line)), after: readDialog() }).toEqual({
+      asked: { dialog: expect.stringContaining('#204 The screen') as string, sent: 0 },
+      cancelled: { dialog: null, sent: 0 },
+      updates: [
+        `1. Merge \`dev-103-api\` into \`dev-103-screen\` (pull request #204), in the worktree ${SCREEN}.`,
+        `2. Merge \`dev-103-screen\` into \`dev-103-help\`, in the worktree ${HELP}.`,
+      ],
+      after: null,
+    });
+  });
+
+  it('go at once when nothing is stacked on it', async () => {
+    const { devaim } = await drawChanges();
+    await pickBranch('dev-103-help');
+    await addComment('Name them.');
+
+    await send('Send 1 comment to the agent');
+
+    expect({ dialog: readDialog(), sent: devaim.sendToAgent.mock.calls.length }).toEqual({ dialog: null, sent: 1 });
+  });
 });
 
 describe('a pull request outside the project, in Changes', () => {
@@ -175,6 +231,57 @@ describe('a pull request outside the project, in Changes', () => {
         stackedOn: { name: 'dev-103-screen' },
       },
       uncommitted: 'There is no worktree here, so nothing can be uncommitted.',
+    });
+  });
+
+  it('keeps what the user writes there once its branch has a worktree, then is one of the project', async () => {
+    const { devaim, writeProject } = await drawChanges({ pullRequests });
+    await pickBranch('#209');
+    await addComment('Name them.');
+    screen.getByText('Name them.').closest<HTMLElement>('[data-line]')?.focus();
+    await userEvent.click(screen.getByRole('button', { name: /^Edit the comment/ }));
+    await userEvent.keyboard(' All');
+    const editor = document.activeElement;
+    const app = { branch: OUTSIDE.headRefName, worktreePath: '/worktrees/app', repositoryId: 'default', isAgentActive: false };
+
+    await writeProject({ ...PROJECT, branches: [...(PROJECT.branches ?? []), app] });
+    const isKept = document.activeElement === editor;
+    await userEvent.keyboard(' of them.{Control>}{Enter}{/Control}');
+    await settle();
+    await pickBranch('dev-103-help');
+    await pickBranch('#209');
+    await send('Send 1 comment to the agent');
+
+    const [, message] = devaim.sendToAgent.mock.lastCall ?? [];
+    expect({ isKept, isOutside: screen.queryByText(/outside this project/) !== null, message: message?.split('. ')[0] }).toEqual({
+      isKept: true,
+      isOutside: false,
+      message: 'Address this review comment on the changes of `dev-103-app` (pull request #209), in the worktree /worktrees/app',
+    });
+    expect(message).toContain('Name them. All of them.');
+  });
+
+  it('gets the comments only once the user confirms that it is not part of their work', async () => {
+    const { devaim } = await drawChanges({ pullRequests });
+    await pickBranch('#209');
+    await addComment('Name them.');
+
+    await send('Send 1 comment to the agent');
+    const asked = { dialog: readDialog(), sent: devaim.sendToAgent.mock.calls.length };
+    await send('Cancel');
+    const isKept = screen.queryByRole('button', { name: 'Send 1 comment to the agent' }) !== null;
+    await send('Send 1 comment to the agent');
+    await send('Send anyway');
+
+    expect({ asked, isKept, sent: devaim.sendToAgent.mock.calls.map(([, message]) => message.split('. ')[0]) }).toEqual({
+      asked: {
+        dialog: expect.stringContaining('#209 is outside this project: it is not part of the work done here.') as string,
+        sent: 0,
+      },
+      isKept: true,
+      sent: [
+        'Address this review comment on the changes of `dev-103-app` (pull request #209), which has no worktree on this computer: create one for it',
+      ],
     });
   });
 });

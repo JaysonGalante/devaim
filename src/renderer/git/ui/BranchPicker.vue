@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef, watch } from 'vue';
-import { BaseSearchPicker } from '#renderer/shared/ui/index.ts';
+import { BaseErrorText, BaseLinkButton, BaseSearchPicker, BaseStatusMessage } from '#renderer/shared/ui/index.ts';
+import { describeError } from '#shared/errors.ts';
 import { joinTexts, rawText, text } from '#shared/i18n/text.ts';
+import type { ReadFailure } from '../domain/changes.ts';
 import {
   type BranchTab,
   countBranchesToSee,
@@ -17,7 +19,7 @@ import BranchLine from './BranchLine.vue';
 // The branch whose changes show, and the dropdown that chooses another one: the pull requests of the project, and its branches
 // without one, each in its tab. While it is open, no line moves: a branch that gets its pull request goes to the other tab once the
 // dropdown closes. Until GitHub is read, the branches are in one list.
-const { entries, chosen, hasPullRequests, commentCounts, uncommittedCounts } = defineProps<{
+const { entries, chosen, hasPullRequests, commentCounts, uncommittedCounts, top, isAsked, askingFailure } = defineProps<{
   entries: readonly BranchEntry[];
   chosen: BranchEntry;
   // Whether GitHub told which branches have a pull request. Not when no repository of the project is there.
@@ -25,9 +27,15 @@ const { entries, chosen, hasPullRequests, commentCounts, uncommittedCounts } = d
   // By the key of the branch, and by worktree.
   commentCounts: ReadonlyMap<string, number>;
   uncommittedCounts: Readonly<Record<string, number>>;
+  // The branch that another pull request goes on top of, or null when the user cannot ask for one.
+  top: BranchEntry | null;
+  // Whether the agent has the request for it, and why it did not take it: the bar under the dropdown tells that to screen readers.
+  isAsked: boolean;
+  askingFailure: ReadFailure;
 }>();
 const emit = defineEmits<{
   choose: [key: string];
+  ask: [];
   opened: [];
   closed: [];
 }>();
@@ -126,6 +134,18 @@ function choose(id: string): void {
       <template #option="{ option }">
         <BranchLine :class="['branch-option', { 'is-chosen': option.id === chosen.id }]" :entry="option" :facts="describeFacts(option)" />
       </template>
+      <template v-if="top" #footer>
+        <BaseErrorText v-if="askingFailure.error !== null" :message="describeError(askingFailure.error)" />
+        <div class="another">
+          <BaseStatusMessage :message="isAsked ? text('projects.changes.anotherAsked') : null" />
+          <BaseLinkButton
+            :label="
+              isAsked ? text('projects.changes.pullRequestAskAgain') : text('projects.changes.anotherAsk', { branch: nameEntry(top) })
+            "
+            @click="emit('ask')"
+          />
+        </div>
+      </template>
     </BaseSearchPicker>
   </div>
 </template>
@@ -143,6 +163,17 @@ function choose(id: string): void {
 .branch-picker:has(+ .review-bar.is-shown) {
   padding-bottom: var(--space-1);
   border-bottom-color: transparent;
+}
+
+.another {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+}
+
+// While it says nothing, the status stays in the page for the screen readers, without a gap beside it.
+.another > p:empty {
+  position: absolute;
 }
 
 .chosen-branch,

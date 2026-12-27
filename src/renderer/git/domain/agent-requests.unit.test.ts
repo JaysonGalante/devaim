@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { generateBranchCommit } from '#test-support/generators/branch-changes.ts';
 import { generateCommentedLine, generateCommitOrigin, generateReviewComment } from '#test-support/generators/review-comment.ts';
-import { type RequestedBranch, buildCommentsRequest, buildOpeningRequest } from './agent-requests.ts';
+import { type RequestedBranch, buildAnotherRequest, buildCommentsRequest, buildOpeningRequest } from './agent-requests.ts';
 
 const COMMIT = generateBranchCommit({ shortHash: '3f2a1c9', subject: 'docs(103): the French page' });
 const QUOTES = 'The lines quoted, with their numbers, are those from when I wrote each comment.';
@@ -53,6 +53,25 @@ describe('buildCommentsRequest', () => {
     expect(first).toBe(`Address this review comment on the changes of ${where}. ${QUOTES}`);
   });
 
+  it('asks to update the branches stacked on it, each from the one below, without writing commits again', () => {
+    const request = buildCommentsRequest([generateReviewComment()], SIDE, [
+      { branch: SCREEN, base: 'dev-1-side' },
+      { branch: OUTSIDE, base: 'dev-1-screen' },
+    ]);
+
+    expect(request.slice(request.indexOf(END))).toBe(
+      [
+        END,
+        'Then update the branches stacked on it, in this order, so that each one has your new commits:',
+        [
+          '1. Merge `dev-1-side` into `dev-1-screen` (pull request #204), in the worktree /worktrees/screen.',
+          '2. Merge `dev-1-screen` into `dev-1-mobile` (pull request #209), which has no worktree on this computer: create one for it.',
+        ].join('\n'),
+        'Update them with merge commits only: never rebase, amend or force-push them. Solve the conflicts, and check that each branch still works. Push each one that has an open pull request.',
+      ].join('\n\n'),
+    );
+  });
+
   it('quotes the start of a very long line only', () => {
     const line = generateCommentedLine({ text: 'x'.repeat(5000), number: 1, after: ['y'.repeat(5000)] });
 
@@ -101,6 +120,17 @@ describe('buildOpeningRequest', () => {
       [
         `Open the pull request of \`dev-1-side\` on GitHub, from the worktree /worktrees/side. ${APPROVAL}`,
         'First commit what belongs to it and is not committed yet. Its base branch is `dev-1-screen` (pull request #204), as it is stacked on it. Follow the conventions of the repository for its title and its description. If the last pull request of the branch is merged or closed, open a new one.',
+      ].join('\n\n'),
+    );
+  });
+});
+
+describe('buildAnotherRequest', () => {
+  it('asks for the next pull request of the stack, with the approval of the user', () => {
+    expect(buildAnotherRequest(SCREEN)).toBe(
+      [
+        'Open another pull request of this project on GitHub, on top of `dev-1-screen` (pull request #204). This is my approval to push its branch and to post it, even if your brief says not to post.',
+        'Do the next part of the work in a new branch that starts from `dev-1-screen`, in a worktree of its own. Its base branch is `dev-1-screen`. Follow the conventions of the repository for its name, its commits, its title and its description. If nothing is left to do, or if you do not know what comes next, ask me before you start.',
       ].join('\n\n'),
     );
   });
