@@ -12,7 +12,16 @@ import { generateProject } from '#test-support/generators/project.ts';
 import { changeSettingsExcept, generateAccounts, generateRepository, generateSettings } from '#test-support/generators/settings.ts';
 import type { FileChoice } from '../domain/changes-views.ts';
 import type { GitGateway } from './ports.ts';
-import { branchesQuery, changesQuery, connectGit, diffQuery, gitTreeQuery, pullRequestsQuery, uncommittedCountsQuery } from './queries.ts';
+import {
+  branchesQuery,
+  changesQuery,
+  connectGit,
+  diffQuery,
+  gitTreeQuery,
+  pullRequestsQuery,
+  repositoryPullRequestsQuery,
+  uncommittedCountsQuery,
+} from './queries.ts';
 
 const OWN_WORKTREE = '/worktrees/shop';
 const BRANCH_WORKTREE = '/worktrees/shop-api';
@@ -49,6 +58,8 @@ function seedEveryKey(
     branchesTwo: branchesQuery(devaim, 'project-2').queryKey,
     pullRequestsTwo: pullRequestsQuery(devaim, 'project-2').queryKey,
     treeTwo: gitTreeQuery(devaim, 'project-2').queryKey,
+    repositoryOne: repositoryPullRequestsQuery(devaim, 'repository-1').queryKey,
+    repositoryTwo: repositoryPullRequestsQuery(devaim, 'repository-2').queryKey,
     agentReviews: reviewsQuery(devaim, 'project-1').queryKey,
     settings: settingsQuery(devaim).queryKey,
     accounts: accountsQuery(devaim).queryKey,
@@ -114,6 +125,12 @@ const READS = [
     args: ['project-1'],
   },
   {
+    read: 'repositoryPullRequestsQuery',
+    method: 'fetchRepositoryPullRequests',
+    options: (git: GitGateway) => repositoryPullRequestsQuery(git, 'repository-1'),
+    args: ['repository-1'],
+  },
+  {
     read: 'gitTreeQuery',
     method: 'fetchGitTree',
     options: (git: GitGateway) => gitTreeQuery(git, 'project-1'),
@@ -130,6 +147,14 @@ describe('the git data of a project', () => {
 
     expect(read).toEqual([{ answer: 'first' }, { answer: 'second' }]);
     expect(answer.mock.calls).toEqual([args, args]);
+  });
+
+  it('keeps apart the pull requests of each repository', () => {
+    const { devaim } = setUpGit();
+
+    const keys = ['shop', 'api'].map((repositoryId) => hashKey(repositoryPullRequestsQuery(devaim, repositoryId).queryKey));
+
+    expect(new Set(keys).size).toBe(2);
   });
 
   it('keeps apart what it reads for each project and each worktree', async () => {
@@ -193,8 +218,10 @@ describe('the git data that the projects, the repositories and the GitHub accoun
   ];
   const [first, second] = projects as [Project, Project];
   const BRANCH_CHANGES = ['changesOneBranch', 'changesOneStacked', 'diffOneBranch'];
-  const EVERY_ON_GITHUB = ['pullRequestsOne', 'pullRequestsTwo', 'treeOne', 'treeTwo'];
-  const EVERY_BRANCH_OF_ONE = ['branchesOne', 'pullRequestsOne', 'treeOne'];
+  const EVERY_REPOSITORY = ['repositoryOne', 'repositoryTwo'];
+  const EVERY_ON_GITHUB = ['pullRequestsOne', 'pullRequestsTwo', ...EVERY_REPOSITORY, 'treeOne', 'treeTwo'];
+  // The pull requests of a repository are those of every project there.
+  const EVERY_BRANCH_OF_ONE = ['branchesOne', 'pullRequestsOne', ...EVERY_REPOSITORY, 'treeOne'];
   const EVERY_GIT_KEY = [
     ...['branchesOne', 'branchesTwo'],
     ...['changesOne', 'changesOneBranch', 'changesOneOwn', 'changesOneStacked', 'changesTwo', 'changesTwoOther'],
@@ -278,7 +305,7 @@ describe('the git data that the projects, the repositories and the GitHub accoun
     {
       change: 'branch tracked, whose folder the main process refused before',
       after: [first, { ...second, branches: [{ ...branch, worktreePath: OTHER_WORKTREE }] }],
-      stale: ['branchesTwo', 'changesTwoOther', 'diffTwoOther', 'pullRequestsTwo', 'treeTwo'],
+      stale: ['branchesTwo', 'changesTwoOther', 'diffTwoOther', 'pullRequestsTwo', ...EVERY_REPOSITORY, 'treeTwo'],
     },
     { change: 'branch untracked', after: [{ ...first, branches: [] }, second], stale: [...BRANCH_CHANGES, ...EVERY_BRANCH_OF_ONE] },
     {
@@ -304,7 +331,7 @@ describe('the git data that the projects, the repositories and the GitHub accoun
     },
     { change: 'issue renamed', after: [{ ...first, issue: { ...first.issue, title: 'Another title' } }, second], stale: [] },
     { change: 'status changed', after: [{ ...first, status: 'setup-failed' as const }, second], stale: [] },
-    { change: 'project added', before: [first], after: [second, first], stale: [] },
+    { change: 'project added', before: [first], after: [second, first], stale: EVERY_REPOSITORY },
     { change: 'project deleted', after: [second], stale: [] },
   ])('marks stale the git data of the project whose worktrees, branches or repository changed: $change', ({ before, after, stale }) => {
     const { devaim, queryClient, keys, disconnect } = setUpWatcher(before);

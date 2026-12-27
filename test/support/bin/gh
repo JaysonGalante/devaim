@@ -52,6 +52,8 @@ case "$1 $2" in
   "api graphql")
     # DEVAIM_FAKE_GH_PULL_REQUESTS is a file that takes the place of the fixture. GitHub answers DEVAIM_FAKE_GH_PULL_REQUESTS_ERROR,
     # never answers with DEVAIM_FAKE_GH_PULL_REQUESTS_HANG, and refuses DEVAIM_FAKE_GH_REFUSED_FIELD to the token.
+    # DEVAIM_FAKE_GH_QUERY_RECORD is a file of its own for these calls, as devaim reads the pull requests again and again.
+    DEVAIM_FAKE_GH_RECORD="$DEVAIM_FAKE_GH_QUERY_RECORD" record_call "$@"
     if [ -n "$DEVAIM_FAKE_GH_PULL_REQUESTS_HANG" ]; then exec sleep 60; fi
     if [ -n "$DEVAIM_FAKE_GH_PULL_REQUESTS_ERROR" ]; then echo "$DEVAIM_FAKE_GH_PULL_REQUESTS_ERROR" >&2; exit 1; fi
     node "$repo_root/test/support/fake-gh-graphql.ts" "${DEVAIM_FAKE_GH_PULL_REQUESTS:-$fixtures/pull-requests.json}" "$@" ;;
