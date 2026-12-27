@@ -10,6 +10,7 @@ import { pickBranch } from '#test-support/branch-picker.ts';
 import { createFakeDevaim } from '#test-support/fake-devaim.ts';
 import { generateBranchChanges, generateBranchCommit } from '#test-support/generators/branch-changes.ts';
 import { generateChangedFile } from '#test-support/generators/changed-file.ts';
+import { generateDiffOfFile } from '#test-support/generators/diff-of-file.ts';
 import { generateProject } from '#test-support/generators/project.ts';
 import { listAxeViolations } from '#test-support/render-component.ts';
 import { createScreenApp } from '#test-support/screen-app.ts';
@@ -25,7 +26,8 @@ const WITH_SIDE: Project = {
 };
 const FILES = ['one.ts', 'two.ts', 'three.ts', 'four.ts'].map((path) => generateChangedFile({ path }));
 const listed = (files: ChangedFile[]) => generateBranchChanges({ uncommitted: files });
-const DIFF = 'diff --git a/one.ts b/one.ts\n@@ -1 +1 @@\n-old\n+new\n';
+const HUNKS = 'diff --git a/one.ts b/one.ts\n@@ -1 +1 @@\n-old\n+new\n';
+const DIFF = generateDiffOfFile(HUNKS);
 
 // Mounts the tab, shown, on a main process that answers FILES, each with DIFF, or the calls given.
 async function drawChanges({
@@ -204,7 +206,10 @@ describe('ChangesView', () => {
   });
 
   it('starts the diff at its top when another file is chosen, and keeps the scroll when the same one changes', async () => {
-    const diffs = vi.fn().mockResolvedValueOnce(DIFF).mockResolvedValue(`${DIFF}+another\n`);
+    const diffs = vi
+      .fn()
+      .mockResolvedValueOnce(DIFF)
+      .mockResolvedValue(generateDiffOfFile(`${HUNKS}+another\n`));
     await drawChanges({ calls: { fetchDiff: diffs } });
     await userEvent.click(findFile('one.ts'));
     await settle();

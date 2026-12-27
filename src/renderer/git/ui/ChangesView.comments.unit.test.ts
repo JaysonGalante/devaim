@@ -8,6 +8,7 @@ import { pickBranch } from '#test-support/branch-picker.ts';
 import { createFakeDevaim } from '#test-support/fake-devaim.ts';
 import { generateBranchChanges, generateBranchCommit } from '#test-support/generators/branch-changes.ts';
 import { generateChangedFile } from '#test-support/generators/changed-file.ts';
+import { generateDiffOfFile } from '#test-support/generators/diff-of-file.ts';
 import { generateProject } from '#test-support/generators/project.ts';
 import { listAxeViolations } from '#test-support/render-component.ts';
 import { createScreenApp } from '#test-support/screen-app.ts';
@@ -27,7 +28,8 @@ const CHANGES = generateBranchChanges({
   uncommitted: [DRAFT],
   committed: { files: [DONE], commits: [COMMIT], hasOlderCommits: false },
 });
-const DIFF = '@@ -1,2 +1,3 @@\n start();\n+check(cards);\n end();\n';
+const HUNKS = '@@ -1,2 +1,3 @@\n start();\n+check(cards);\n end();\n';
+const DIFF = generateDiffOfFile(HUNKS);
 
 beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, 'scrollIntoView').mockReturnValue(undefined);
@@ -318,16 +320,16 @@ const withCommits = (files: ChangedFile[], ...commits: BranchCommit[]) =>
   generateBranchChanges({ uncommitted: [DRAFT], committed: { files, commits, hasOlderCommits: false } });
 
 describe('a comment being written', () => {
-  const answerThen = (next: BranchChanges, nextDiff: string) => ({
+  const answerThen = (next: BranchChanges, nextHunks: string) => ({
     fetchChanges: vi.fn().mockResolvedValueOnce(CHANGES).mockResolvedValue(next),
-    fetchDiff: vi.fn().mockResolvedValueOnce(DIFF).mockResolvedValue(nextDiff),
+    fetchDiff: vi.fn().mockResolvedValueOnce(DIFF).mockResolvedValue(generateDiffOfFile(nextHunks)),
   });
 
   it.each([
     {
       what: 'commits the file',
       next: generateBranchChanges({ committed: { files: [DONE, { ...DRAFT }], commits: [COMMIT], hasOlderCommits: false } }),
-      nextDiff: `@@ -0,0 +1 @@\n+first();\n${DIFF.slice(DIFF.indexOf('\n') + 1)}`,
+      nextDiff: `@@ -0,0 +1 @@\n+first();\n${HUNKS.slice(HUNKS.indexOf('\n') + 1)}`,
       counts: ['Committed2: done.ts -, draft.ts 1 comment'],
       hasGone: false,
     },
@@ -344,7 +346,7 @@ describe('a comment being written', () => {
         uncommitted: [generateChangedFile({ path: 'renamed.ts', status: 'R', previousPath: 'draft.ts' })],
         committed: CHANGES.committed,
       }),
-      nextDiff: `rename from draft.ts\nrename to renamed.ts\n${DIFF}`,
+      nextDiff: `rename from draft.ts\nrename to renamed.ts\n${HUNKS}`,
       counts: ['Not committed1: renamed.ts 1 comment', 'Committed1: done.ts -'],
       hasGone: false,
       path: 'renamed.ts',
@@ -403,7 +405,7 @@ describe('a comment being written', () => {
   ])('takes a key after each thing the agent does, when it $what, in $view', async ({ view, states }) => {
     const fetchChanges = vi.fn().mockResolvedValueOnce(CHANGES);
     for (const state of states) fetchChanges.mockResolvedValueOnce(state);
-    const diffs = vi.fn().mockResolvedValueOnce(DIFF).mockResolvedValue('@@ -1 +1 @@\n-start();\n+other();\n');
+    const diffs = vi.fn().mockResolvedValueOnce(DIFF).mockResolvedValue(generateDiffOfFile('@@ -1 +1 @@\n-start();\n+other();\n'));
     await drawChanges({ fetchChanges, fetchDiff: diffs });
     await chooseView(view);
     await chooseFile('draft.ts');
@@ -512,7 +514,7 @@ describe('a comment being written', () => {
       expected: { path: 'done.ts · 7909fec', files: ['draft.ts', 'done.ts'], title: 'Your comment for the agent · line 2 of 7909fec' },
     },
   ])('stays in its editor, with the focus, in By commit, when the agent $what', async ({ next, expected }) => {
-    const { host } = await drawChanges(answerThen(next, DIFF));
+    const { host } = await drawChanges(answerThen(next, HUNKS));
     await chooseView('By commit');
     await userEvent.click(screen.getByRole('button', { name: /docs: the page/ }));
     await settle();
@@ -537,7 +539,7 @@ describe('a comment being written', () => {
   it('stays on screen when the agent adds a file before the one that a commit shows first', async () => {
     const amended = { ...COMMIT, files: [generateChangedFile({ path: 'about.ts' }), { ...DONE }] };
     const next = generateBranchChanges({ committed: { files: amended.files, commits: [amended], hasOlderCommits: false } });
-    const { host } = await drawChanges(answerThen(next, DIFF));
+    const { host } = await drawChanges(answerThen(next, HUNKS));
     await chooseView('By commit');
     await userEvent.click(screen.getByRole('button', { name: /docs: the page/ }));
     await settle();
@@ -596,7 +598,7 @@ describe('the diff of a file that nothing changes any more', () => {
   it('says so under its comments, and leaves the keyboard on the diff once they are deleted', async () => {
     const calls = {
       fetchChanges: vi.fn().mockResolvedValueOnce(CHANGES).mockResolvedValue(generateBranchChanges()),
-      fetchDiff: vi.fn().mockResolvedValueOnce(DIFF).mockResolvedValue(''),
+      fetchDiff: vi.fn().mockResolvedValueOnce(DIFF).mockResolvedValue(generateDiffOfFile('')),
     };
     const { host } = await drawChanges(calls);
     await chooseFile('draft.ts');

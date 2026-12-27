@@ -2,6 +2,7 @@
 import { computed, shallowRef, useTemplateRef } from 'vue';
 import { AppText, useText } from '#renderer/shared/i18n/index.ts';
 import { BaseErrorMessage, BaseStatusMessage } from '#renderer/shared/ui/index.ts';
+import type { DiffOfFile } from '#shared/contract';
 import { type Text, text } from '#shared/i18n/text.ts';
 import type { ReadFailure } from '../domain/changes.ts';
 import type { FileComment } from '../domain/commented-files.ts';
@@ -17,7 +18,7 @@ const { path, commit, diff, failure, message, comments, canComment } = definePro
   path: string | undefined;
   // The short hash of the commit whose change shows. Undefined for the change of the whole branch, or one not committed yet.
   commit: string | undefined;
-  diff: string | undefined;
+  diff: DiffOfFile | undefined;
   failure: ReadFailure;
   // What to say while no file is chosen.
   message: Text | null;
@@ -31,7 +32,7 @@ const render = useText();
 const root = useTemplateRef<HTMLElement>('root');
 const lines = computed<readonly DiffLine[]>(() => {
   if (diff === undefined) return [];
-  const shown = parseDiff(diff);
+  const shown = parseDiff(diff.hunks);
   if (shown.left === 0) return shown.lines;
   return [...shown.lines, { kind: 'meta', text: render(describeLinesLeft(shown.left)), oldNumber: null, newNumber: null }];
 });

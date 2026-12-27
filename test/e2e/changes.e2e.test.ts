@@ -6,6 +6,7 @@ import type { Locator } from 'playwright';
 import type { BranchChanges, ChangedFile } from '#shared/contract';
 import { generateBranchChanges } from '#test-support/generators/branch-changes.ts';
 import { generateChangedFile } from '#test-support/generators/changed-file.ts';
+import { generateDiffOfFile } from '#test-support/generators/diff-of-file.ts';
 import { createTemporaryDirectory, runGit } from '#test-support/temporary.ts';
 import { type DevaimSession, answerNextConfirmation, launchDevaim, listOpenedUrls } from './support/launch-devaim.ts';
 import { answerMainProcessCalls, countMainProcessCalls, holdMainProcessCalls } from './support/main-process-calls.ts';
@@ -154,7 +155,7 @@ describe('Changes', () => {
   it('cuts a long diff, and says how much is left', async () => {
     const devaim = await launchWithProject();
     await openChanges(devaim, [generateChangedFile({ path: 'long.ts' })]);
-    await answerEachRead(devaim, 'fetchDiff', { value: buildAddedLines(4500) });
+    await answerEachRead(devaim, 'fetchDiff', { value: generateDiffOfFile(buildAddedLines(4500)) });
 
     await findFile(devaim, 'long.ts').click();
     await findDiff(devaim).getByText('line 3999', { exact: true }).waitFor();
@@ -329,7 +330,7 @@ describe('Changes, the lines of a diff', () => {
   it('move under the keyboard, one by one at the edge of the view, and by a page', async () => {
     const devaim = await launchWithProject();
     await openChanges(devaim, [generateChangedFile({ path: 'long.ts' })]);
-    await answerEachRead(devaim, 'fetchDiff', { value: LONG_DIFF });
+    await answerEachRead(devaim, 'fetchDiff', { value: generateDiffOfFile(LONG_DIFF) });
     await findFile(devaim, 'long.ts').click();
     await findDiff(devaim).getByText('const line0 = 0;').waitFor();
     const readScroll = () => findDiff(devaim).evaluate((diff) => Math.round(diff.scrollTop));
@@ -369,7 +370,9 @@ describe('Changes, the lines of a diff', () => {
   it('are copied as the code they are, without their numbers and signs', async () => {
     const devaim = await launchWithProject();
     await openChanges(devaim, [generateChangedFile({ path: 'one.ts' })]);
-    await answerEachRead(devaim, 'fetchDiff', { value: '@@ -7,3 +7,4 @@\n function run() {\n-  stop();\n+  start();\n+\n }\n' });
+    await answerEachRead(devaim, 'fetchDiff', {
+      value: generateDiffOfFile('@@ -7,3 +7,4 @@\n function run() {\n-  stop();\n+  start();\n+\n }\n'),
+    });
     await findFile(devaim, 'one.ts').click();
     await findDiff(devaim).getByText('start();').waitFor();
 
@@ -389,7 +392,7 @@ describe('Changes, kept in place', () => {
     const devaim = await launchWithProject();
     const [one, two] = [generateChangedFile({ path: 'one.ts' }), generateChangedFile({ path: 'two.ts' })];
     await openChanges(devaim, [one, two]);
-    await answerEachRead(devaim, 'fetchDiff', { value: buildAddedLines(1) });
+    await answerEachRead(devaim, 'fetchDiff', { value: generateDiffOfFile(buildAddedLines(1)) });
     const file = findFile(devaim, 'two.ts');
     await file.focus();
 
@@ -429,7 +432,7 @@ describe('Changes, kept in place', () => {
     const devaim = await launchWithProject();
     const files = [generateChangedFile({ path: 'one.ts' })];
     await openChanges(devaim, files);
-    await answerEachRead(devaim, 'fetchDiff', { value: buildAddedLines(1) });
+    await answerEachRead(devaim, 'fetchDiff', { value: generateDiffOfFile(buildAddedLines(1)) });
     await findFile(devaim, 'one.ts').click();
     await findDiff(devaim).getByText('line 1').waitFor();
     const reason = 'fatal: not a git repository\n\tgit config --global --add safe.directory /repo';
@@ -463,13 +466,13 @@ describe('Changes, kept in place', () => {
   it('shows nothing of the file before while it reads the diff of the next one, then starts at its top', async () => {
     const devaim = await launchWithProject();
     await openChanges(devaim, [generateChangedFile({ path: 'one.ts' }), generateChangedFile({ path: 'two.ts' })]);
-    await answerEachRead(devaim, 'fetchDiff', { value: LONG_DIFF });
+    await answerEachRead(devaim, 'fetchDiff', { value: generateDiffOfFile(LONG_DIFF) });
     await findFile(devaim, 'one.ts').click();
     await findDiff(devaim).getByText('const line0 = 0;').waitFor();
     await findDiff(devaim).evaluate((diff) => {
       diff.scrollTop = 600;
     });
-    await answerEachRead(devaim, 'fetchDiff', { value: LONG_DIFF.replaceAll('line', 'other') });
+    await answerEachRead(devaim, 'fetchDiff', { value: generateDiffOfFile(LONG_DIFF.replaceAll('line', 'other')) });
     const release = await holdMainProcessCalls(devaim.app, 'fetchDiff');
 
     await findFile(devaim, 'two.ts').click();
@@ -518,7 +521,9 @@ describe('Changes, kept in place', () => {
     const devaim = await launchWithProject();
     await openChanges(devaim, [generateChangedFile({ path: 'query.sql' }), generateChangedFile({ path: 'full.ts' })]);
     const header = 'diff --git a/query.sql b/query.sql\nindex 1a2b3c4..5d6e7f8 100644\n--- a/query.sql\n+++ b/query.sql';
-    await answerEachRead(devaim, 'fetchDiff', { value: `${header}\n@@ -1,2 +1,2 @@\n kept\n--- an old comment\n+++ a new sum\n` });
+    await answerEachRead(devaim, 'fetchDiff', {
+      value: generateDiffOfFile(`${header}\n@@ -1,2 +1,2 @@\n kept\n--- an old comment\n+++ a new sum\n`),
+    });
     const colorOf = (line: string) =>
       findDiff(devaim)
         .getByRole('row')
@@ -528,11 +533,11 @@ describe('Changes, kept in place', () => {
     await findFile(devaim, 'query.sql').click();
     await findDiff(devaim).getByText('++ a new sum').waitFor();
     const colors = [await colorOf('kept'), await colorOf('-- an old comment'), await colorOf('++ a new sum')];
-    await answerEachRead(devaim, 'fetchDiff', { value: buildAddedLines(3999) });
+    await answerEachRead(devaim, 'fetchDiff', { value: generateDiffOfFile(buildAddedLines(3999)) });
     await findFile(devaim, 'full.ts').click();
     await findDiff(devaim).getByText('line 3999').waitFor();
     const isCutWhenFull = await findDiff(devaim).getByText('more line').isVisible();
-    await answerEachRead(devaim, 'fetchDiff', { value: buildAddedLines(4000) });
+    await answerEachRead(devaim, 'fetchDiff', { value: generateDiffOfFile(buildAddedLines(4000)) });
     await findRefresh(devaim).click();
     await findDiff(devaim).getByText('more line').waitFor();
 
@@ -721,7 +726,7 @@ describe('Changes, the comments for the agent', () => {
   it('stay at the same height on screen while the agent writes above them, then takes their line away', async () => {
     const devaim = await launchWithProject();
     await openChanges(devaim, [generateChangedFile({ path: 'long.ts' })]);
-    await answerEachRead(devaim, 'fetchDiff', { value: LONG_DIFF });
+    await answerEachRead(devaim, 'fetchDiff', { value: generateDiffOfFile(LONG_DIFF) });
     await findFile(devaim, 'long.ts').click();
     await findLine(devaim, 'const line60 = 60;').click();
     await devaim.page.keyboard.press('Enter');
@@ -730,10 +735,12 @@ describe('Changes, the comments for the agent', () => {
     const before = await readTop();
 
     const more = Array.from({ length: 40 }, (_, index) => `+more(${index});\n`).join('');
-    await answerEachRead(devaim, 'fetchDiff', { value: LONG_DIFF.replace('+const line0 = 0;\n', `${more}+const line0 = 0;\n`) });
+    await answerEachRead(devaim, 'fetchDiff', {
+      value: generateDiffOfFile(LONG_DIFF.replace('+const line0 = 0;\n', `${more}+const line0 = 0;\n`)),
+    });
     await findDiff(devaim).getByText('more(39);').waitFor();
     const onceMoved = await readTop();
-    await answerEachRead(devaim, 'fetchDiff', { value: LONG_DIFF.replaceAll('line', 'other') });
+    await answerEachRead(devaim, 'fetchDiff', { value: generateDiffOfFile(LONG_DIFF.replaceAll('line', 'other')) });
     await findDiff(devaim).getByText('const other0 = 0;').waitFor();
     const { y: viewTop, height } = (await findDiff(devaim).boundingBox()) ?? { y: 0, height: 0 };
     const onceGone = await readTop();
@@ -747,7 +754,7 @@ describe('Changes, the comments for the agent', () => {
   it('take no room from the lines, and keep their words in their card, in a narrow window too', async () => {
     const devaim = await launchWithProject();
     await openChanges(devaim, [generateChangedFile({ path: 'one.ts' })]);
-    await answerEachRead(devaim, 'fetchDiff', { value: buildAddedLines(9) });
+    await answerEachRead(devaim, 'fetchDiff', { value: generateDiffOfFile(buildAddedLines(9)) });
     await findFile(devaim, 'one.ts').click();
     const readLine = (words: string) =>
       findLine(devaim, words).evaluate((line) => {
@@ -808,7 +815,7 @@ describe('Changes, the comments for the agent', () => {
   it('are where their lines are for the Tab key, a screen reader and the mouse, and never in what the user copies', async () => {
     const devaim = await launchWithProject();
     await openChanges(devaim, [generateChangedFile({ path: 'long.ts' })]);
-    await answerEachRead(devaim, 'fetchDiff', { value: `${LONG_DIFF.trimEnd()} // ${'wide '.repeat(80)}\n` });
+    await answerEachRead(devaim, 'fetchDiff', { value: generateDiffOfFile(`${LONG_DIFF.trimEnd()} // ${'wide '.repeat(80)}\n`) });
     await findFile(devaim, 'long.ts').click();
     await findLine(devaim, 'const line5 = 5;').hover();
     await findPanel(devaim).getByRole('button', { name: 'Comment on this line' }).click();
@@ -858,7 +865,7 @@ describe('Changes, the comments for the agent', () => {
   it('stay when the agent does not take them, and the bar says why', async () => {
     const devaim = await launchWithProject(createGithubAnswer().environment);
     await openChanges(devaim, [generateChangedFile({ path: 'one.ts' })]);
-    await answerEachRead(devaim, 'fetchDiff', { value: buildAddedLines(3) });
+    await answerEachRead(devaim, 'fetchDiff', { value: generateDiffOfFile(buildAddedLines(3)) });
     await findFile(devaim, 'one.ts').click();
     await addComment(devaim, 'line 2', 'Name it.');
     await answerMainProcessCalls(devaim.app, 'sendToAgent', [{ error: 'The agent is busy' }]);

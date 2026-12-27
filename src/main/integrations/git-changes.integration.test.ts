@@ -357,7 +357,7 @@ describe('the changes of a stacked branch', () => {
     writeFiles(upper, { 'lower.ts': 'lower\nand upper\n' });
     commit(upper, 'feat: both');
 
-    const diff = await changes.fetchDiff(upper, generateChangedFile({ path: 'lower.ts' }), COMMITTED, ON_LOWER);
+    const { hunks: diff } = await changes.fetchDiff(upper, generateChangedFile({ path: 'lower.ts' }), COMMITTED, ON_LOWER);
 
     assert.equal(readHunks(diff), '@@ -1 +1,2 @@\n lower\n+and upper\n');
   });
@@ -394,8 +394,13 @@ describe('the changes of a pull request outside the project', () => {
     const compared = { baseBranch: 'dev', stackedOn: { name: 'dev-feature' }, headHash };
 
     const read = await changes.fetchChanges(repoPath, compared);
-    const diff = await changes.fetchDiff(repoPath, generateChangedFile({ path: 'outside.ts' }), COMMITTED, compared);
-    const uncommittedDiff = await changes.fetchDiff(repoPath, generateChangedFile({ path: 'src/invite.ts' }), UNCOMMITTED, compared);
+    const { hunks: diff } = await changes.fetchDiff(repoPath, generateChangedFile({ path: 'outside.ts' }), COMMITTED, compared);
+    const { hunks: uncommittedDiff } = await changes.fetchDiff(
+      repoPath,
+      generateChangedFile({ path: 'src/invite.ts' }),
+      UNCOMMITTED,
+      compared,
+    );
 
     assert.deepEqual(
       {
@@ -514,7 +519,7 @@ describe('the diff of a file', () => {
     const second = commit(worktreePath, 'feat: c');
     writeFiles(worktreePath, { 'one.ts': 'a\nb\nc\nd\n' });
     const file = generateChangedFile({ path: 'one.ts' });
-    const readDiff = async (scope: DiffScope) => readHunks(await changes.fetchDiff(worktreePath, file, scope, ON_DEV));
+    const readDiff = async (scope: DiffScope) => readHunks((await changes.fetchDiff(worktreePath, file, scope, ON_DEV)).hunks);
 
     const diffs = {
       uncommitted: await readDiff(UNCOMMITTED),
@@ -545,7 +550,7 @@ describe('the diff of a file', () => {
 
       const { uncommitted, committed } = await changes.fetchChanges(worktreePath, ON_DEV);
       const file = (isCommitted ? committed?.files : uncommitted)?.[0] ?? generateChangedFile();
-      const diff = await changes.fetchDiff(worktreePath, file, isCommitted ? COMMITTED : UNCOMMITTED, ON_DEV);
+      const { hunks: diff } = await changes.fetchDiff(worktreePath, file, isCommitted ? COMMITTED : UNCOMMITTED, ON_DEV);
 
       assert.deepEqual(
         { file, isRename: diff.includes('rename from before.ts\nrename to après.ts\n'), hunks: readHunks(diff) },
@@ -573,7 +578,7 @@ describe('the diff of a file', () => {
     const { repoPath, worktreePath, changes } = await createBranch();
     const root = runGit(repoPath, 'rev-list', '--max-parents=0', 'HEAD').trim();
 
-    const diff = await changes.fetchDiff(
+    const { hunks: diff } = await changes.fetchDiff(
       worktreePath,
       generateChangedFile({ path: 'src/invite.ts' }),
       { kind: 'commit', hash: root },
@@ -587,7 +592,12 @@ describe('the diff of a file', () => {
     const { worktreePath, changes } = await createBranch();
     fs.symlinkSync('../elsewhere', path.join(worktreePath, 'link'));
 
-    const diff = await changes.fetchDiff(worktreePath, generateChangedFile({ path: 'link', isUntracked: true }), UNCOMMITTED, ON_DEV);
+    const { hunks: diff } = await changes.fetchDiff(
+      worktreePath,
+      generateChangedFile({ path: 'link', isUntracked: true }),
+      UNCOMMITTED,
+      ON_DEV,
+    );
 
     assert.equal(diff, '@@ -0,0 +1 @@\n+../elsewhere\n\\ No newline at end of file\n');
   });
@@ -596,9 +606,51 @@ describe('the diff of a file', () => {
     const { worktreePath, changes } = await createBranch({ files: { 'app/[id].ts': '1\n', 'app/i.ts': '1\n' } });
     writeFiles(worktreePath, { 'app/[id].ts': '2\n', 'app/i.ts': '3\n' });
 
-    const diff = await changes.fetchDiff(worktreePath, generateChangedFile({ path: 'app/[id].ts' }), UNCOMMITTED, ON_DEV);
+    const { hunks: diff } = await changes.fetchDiff(worktreePath, generateChangedFile({ path: 'app/[id].ts' }), UNCOMMITTED, ON_DEV);
 
     assert.equal(diff.match(/^diff --git/gm)?.length, 1);
+  });
+
+  it('comes with the whole file around it, before and after the change, for each group', async () => {
+    const before = Array.from({ length: 40 }, (_, index) => `line ${index}\n`);
+    const { worktreePath, changes } = await createBranch({ files: { 'one.ts': before.join('') } });
+    const after = before.with(20, 'line 20, changed\n');
+    writeFiles(worktreePath, { 'one.ts': after.join('') });
+    const file = generateChangedFile({ path: 'one.ts' });
+    const uncommitted = await changes.fetchDiff(worktreePath, file, UNCOMMITTED, ON_DEV);
+    const hash = commit(worktreePath, 'feat: change a line');
+
+    const diffs = [
+      uncommitted,
+      await changes.fetchDiff(worktreePath, file, COMMITTED, ON_DEV),
+      await changes.fetchDiff(worktreePath, file, { kind: 'commit', hash }, ON_DEV),
+    ];
+
+    const whole = ['@@ -1,40 +1,40 @@\n', ...before.map((line) => ` ${line}`).with(20, '-line 20\n+line 20, changed\n')].join('');
+    const around = [17, 18, 19].map((index) => ` line ${index}\n`).join('');
+    for (const { hunks, wholeFile } of diffs) {
+      assert.equal(readHunks(wholeFile ?? ''), whole);
+      assert.equal(readHunks(hunks).startsWith(`@@ -18,7 +18,7 @@ line 16\n${around}-line 20\n+line 20, changed\n`), true);
+    }
+  });
+
+  it('comes without the whole file when it is longer than 1 MB, and still shows', async () => {
+    const lines = Array.from({ length: 1100 }, (_, index) => `${index} ${'x'.repeat(1000)}\n`);
+    const { worktreePath, changes } = await createBranch({ files: { 'long.ts': lines.join('') } });
+    writeFiles(worktreePath, { 'long.ts': lines.with(0, 'short\n').join('') });
+
+    const { hunks, wholeFile } = await changes.fetchDiff(worktreePath, generateChangedFile({ path: 'long.ts' }), UNCOMMITTED, ON_DEV);
+
+    assert.deepEqual({ wholeFile, hasChange: hunks.includes('\n+short\n') }, { wholeFile: null, hasChange: true });
+  });
+
+  it('of a file that git does not track yet is the whole file already', async () => {
+    const { worktreePath, changes } = await createBranch();
+    writeFiles(worktreePath, { 'new.ts': 'a\nb\n' });
+
+    const diff = await changes.fetchDiff(worktreePath, generateChangedFile({ path: 'new.ts', isUntracked: true }), UNCOMMITTED, ON_DEV);
+
+    assert.deepEqual(diff, { hunks: '@@ -0,0 +1,2 @@\n+a\n+b\n', wholeFile: '@@ -0,0 +1,2 @@\n+a\n+b\n' });
   });
 
   it('is the one of git, whatever the settings of git on this computer', async () => {
@@ -614,11 +666,11 @@ describe('the diff of a file', () => {
       runGit(repoPath, 'config', name, value);
     }
     writeFiles(worktreePath, { 'one.ts': 'a\nb\n' });
-    const uncommitted = await changes.fetchDiff(worktreePath, generateChangedFile({ path: 'one.ts' }), UNCOMMITTED, ON_DEV);
+    const { hunks: uncommitted } = await changes.fetchDiff(worktreePath, generateChangedFile({ path: 'one.ts' }), UNCOMMITTED, ON_DEV);
     commit(worktreePath, 'feat: b');
 
     const { committed } = await changes.fetchChanges(worktreePath, ON_DEV);
-    const inBranch = await changes.fetchDiff(worktreePath, generateChangedFile({ path: 'one.ts' }), COMMITTED, ON_DEV);
+    const { hunks: inBranch } = await changes.fetchDiff(worktreePath, generateChangedFile({ path: 'one.ts' }), COMMITTED, ON_DEV);
 
     const hunks = '@@ -1 +1,2 @@\n a\n+b\n';
     assert.deepEqual(
@@ -631,8 +683,10 @@ describe('the diff of a file', () => {
     const { worktreePath, changes } = await createBranch();
     const long = Array.from({ length: 30_000 }, (_, index) => `line ${index}\n`).join('');
     writeFiles(worktreePath, { 'short.ts': 'a\nb', 'long.ts': long, 'minified.ts': 'x'.repeat(300 * 1024) });
-    const readNew = (filePath: string) =>
-      changes.fetchDiff(worktreePath, generateChangedFile({ path: filePath, status: 'U', isUntracked: true }), UNCOMMITTED, ON_DEV);
+    const readNew = async (filePath: string) => {
+      const file = generateChangedFile({ path: filePath, status: 'U', isUntracked: true });
+      return (await changes.fetchDiff(worktreePath, file, UNCOMMITTED, ON_DEV)).hunks;
+    };
 
     const [short, cut, oneLine] = [await readNew('short.ts'), await readNew('long.ts'), await readNew('minified.ts')];
 

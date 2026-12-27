@@ -9,6 +9,7 @@ import { pickBranch } from '#test-support/branch-picker.ts';
 import { createFakeDevaim } from '#test-support/fake-devaim.ts';
 import { generateBranchChanges, generateBranchCommit, generateProjectBranch } from '#test-support/generators/branch-changes.ts';
 import { generateChangedFile } from '#test-support/generators/changed-file.ts';
+import { generateDiffOfFile } from '#test-support/generators/diff-of-file.ts';
 import { generateProject } from '#test-support/generators/project.ts';
 import { generateBranchPullRequest } from '#test-support/generators/pull-request.ts';
 import { createScreenApp } from '#test-support/screen-app.ts';
@@ -25,7 +26,7 @@ const CHANGES = generateBranchChanges({
 });
 const OPEN = generateBranchPullRequest({ headRefName: 'dev-1', number: 201, title: 'feat: archive', checks: 'passed' });
 const MERGED: BranchPullRequest = { ...OPEN, state: 'merged', headHash: COMMIT.hash, closedAt: '2026-01-06T10:00:00Z' };
-const DIFF = '@@ -1,2 +1,3 @@\n start();\n+check(cards);\n end();\n';
+const DIFF = generateDiffOfFile('@@ -1,2 +1,3 @@\n start();\n+check(cards);\n end();\n');
 
 beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, 'scrollIntoView').mockReturnValue(undefined);

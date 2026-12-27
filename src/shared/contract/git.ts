@@ -72,6 +72,15 @@ export interface ChangesPlace {
 // Which change of a file a diff shows: the one not committed yet, that of all the commits of the branch, or of one of them.
 export type DiffScope = { kind: 'uncommitted' } | { kind: 'committed' } | { kind: 'commit'; hash: string };
 
+// The change of a file, as git writes a diff.
+export interface DiffOfFile {
+  // The parts that changed, with 3 lines around each.
+  hunks: string;
+  // The same change with every line of the file around it. A line alone does not tell its colors: it can be in a comment, or in the
+  // script of a page. Null when the file is too long for them.
+  wholeFile: string | null;
+}
+
 export interface PullRequest {
   number: number;
   title: string;

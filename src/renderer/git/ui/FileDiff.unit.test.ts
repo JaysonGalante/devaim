@@ -1,18 +1,21 @@
 import { userEvent } from '@testing-library/user-event';
 import { screen, within } from '@testing-library/vue';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { DiffOfFile } from '#shared/contract';
 import type { Language } from '#shared/i18n/languages.ts';
 import { type Text, text } from '#shared/i18n/text.ts';
+import { generateDiffOfFile } from '#test-support/generators/diff-of-file.ts';
 import { listAxeViolations, renderComponent } from '#test-support/render-component.ts';
 import type { ReadFailure } from '../domain/changes.ts';
 import type { FileComment } from '../domain/commented-files.ts';
 import FileDiff from './FileDiff.vue';
 
-const DIFF = 'diff --git a/one.ts b/one.ts\n--- a/one.ts\n+++ b/one.ts\n@@ -8,3 +8,3 @@\n kept\n-old\n+new\n';
+const HUNKS = 'diff --git a/one.ts b/one.ts\n--- a/one.ts\n+++ b/one.ts\n@@ -8,3 +8,3 @@\n kept\n-old\n+new\n';
+const DIFF = generateDiffOfFile(HUNKS);
 interface DiffProps {
   path: string | undefined;
   commit: string | undefined;
-  diff: string | undefined;
+  diff: DiffOfFile | undefined;
   failure: ReadFailure;
   message: Text | null;
   comments: readonly FileComment[];
@@ -42,7 +45,7 @@ function drawDiff(props: Partial<DiffProps> = {}, language: Language = 'en') {
 }
 
 const findRows = () => screen.getAllByRole('row');
-const buildAddedLines = (count: number) => `@@ -0,0 +1,${String(count)} @@\n${'+a line\n'.repeat(count)}`;
+const buildAddedLines = (count: number) => generateDiffOfFile(`@@ -0,0 +1,${String(count)} @@\n${'+a line\n'.repeat(count)}`);
 
 // The line with the focus, by its place in the diff.
 const findFocused = () => findRows().findIndex((row) => row === document.activeElement);
@@ -73,14 +76,14 @@ describe('FileDiff', () => {
   });
 
   it('gives the numbers no more room than they need', () => {
-    const { container } = drawDiff({ diff: '@@ -98,2 +100,3 @@\n kept\n-old\n+new\n' });
+    const { container } = drawDiff({ diff: generateDiffOfFile('@@ -98,2 +100,3 @@\n kept\n-old\n+new\n') });
 
     expect(container.querySelector<HTMLElement>('.diff-lines')?.style.getPropertyValue('--diff-number-width')).toBe('5ch');
   });
 
   it('has no accessibility issue, with a line of each kind and an error', async () => {
     const { container } = drawDiff({
-      diff: `${DIFF}\\ No newline at end of file\n`,
+      diff: generateDiffOfFile(`${HUNKS}\\ No newline at end of file\n`),
       failure: { error: new Error('EACCES'), count: 1 },
     });
 
@@ -88,8 +91,8 @@ describe('FileDiff', () => {
   });
 
   it.each([
-    { language: 'en', what: 'a diff without a line', props: { diff: '' }, expected: 'No line to show.' },
-    { language: 'fr', what: 'a diff without a line', props: { diff: '' }, expected: 'Aucune ligne à afficher.' },
+    { language: 'en', what: 'a diff without a line', props: { diff: generateDiffOfFile('') }, expected: 'No line to show.' },
+    { language: 'fr', what: 'a diff without a line', props: { diff: generateDiffOfFile('') }, expected: 'Aucune ligne à afficher.' },
     { language: 'en', what: 'a file whose diff is being read', props: { diff: undefined }, expected: '' },
     { language: 'en', what: 'no file chosen', props: { path: undefined, diff: undefined }, expected: '' },
     {
@@ -112,10 +115,10 @@ describe('FileDiff', () => {
   });
 
   it('draws again only the lines that a new read changes', async () => {
-    const drawn = drawDiff({ diff: '@@ -0,0 +1,3 @@\n+one\n+two\n+three\n' });
+    const drawn = drawDiff({ diff: generateDiffOfFile('@@ -0,0 +1,3 @@\n+one\n+two\n+three\n') });
     const texts = findRows().map((row) => row.lastElementChild?.firstChild);
 
-    await drawn.rerender({ diff: '@@ -0,0 +1,3 @@\n+one\n+2\n+three\n+four\n' });
+    await drawn.rerender({ diff: generateDiffOfFile('@@ -0,0 +1,3 @@\n+one\n+2\n+three\n+four\n') });
 
     expect({ kept: texts.map((node) => node?.isConnected), rows: findRows().length }).toEqual({
       kept: [true, true, false, true],
@@ -196,7 +199,7 @@ describe('the keyboard in a diff', () => {
 
     await drawn.rerender({ diff: buildAddedLines(3) });
     const onceShorter = findFocused();
-    await drawn.rerender({ diff: '' });
+    await drawn.rerender({ diff: generateDiffOfFile('') });
 
     expect({ onceShorter, onceEmpty: document.activeElement === drawn.container.querySelector('.file-diff') }).toEqual({
       onceShorter: 3,
