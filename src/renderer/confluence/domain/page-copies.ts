@@ -1,4 +1,4 @@
-import type { ConfluenceTree } from '#shared/contract';
+import type { ConfluenceTree, PageNode } from '#shared/contract';
 import { describeError } from '#shared/errors.ts';
 import { type Text, text } from '#shared/i18n/text.ts';
 import { findPageNode } from '#shared/page-tree.ts';
@@ -21,6 +21,12 @@ export function findPageId(fileName: string): string | null {
 // Whether the pages are to copy again as their screen opens: never copied yet, or a while ago.
 export function isCopyOld(tree: ConfluenceTree | null, now: number): boolean {
   return tree === null || now - new Date(tree.syncedAt).getTime() > COPY_LIFETIME_MS;
+}
+
+// Whether a page has changes that the user or the agent made here, and that Confluence does not have.
+export function hasLocalChanges({ root }: ConfluenceTree): boolean {
+  const isChanged = ({ localState, children }: PageNode): boolean => (localState ?? 'synced') !== 'synced' || children.some(isChanged);
+  return isChanged(root);
 }
 
 // How the copy goes, next to its title.
