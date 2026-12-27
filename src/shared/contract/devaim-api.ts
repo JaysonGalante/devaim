@@ -20,7 +20,7 @@ import type {
   SessionSummary,
   VertexStatus,
 } from './agents.ts';
-import type { BranchChanges, BranchPullRequest, ChangedFile, DiffScope, GitTree, ProjectBranch } from './git.ts';
+import type { BranchChanges, ChangedFile, ChangesPlace, DiffScope, GitTree, ProjectBranch, RepositoryPullRequests } from './git.ts';
 import type { ImportItemId, ImportResult, ImportScan } from './imports.ts';
 import type { AssignedIssues, Issue, IssuePreview } from './issues.ts';
 import type { ConfluenceTree, FigmaLink, FigmaMockups, MemoryList, NewMemory } from './knowledge.ts';
@@ -94,10 +94,10 @@ export interface InvokeApi {
   fetchBranches(projectId: string): Promise<ProjectBranch[]>;
   // How many files are not committed yet in each worktree of the project, by its path.
   countUncommittedFiles(projectId: string): Promise<Record<string, number>>;
-  fetchChanges(projectId: string, worktreePath?: string): Promise<BranchChanges>;
-  fetchDiff(projectId: string, file: ChangedFile, scope: DiffScope, worktreePath?: string): Promise<string>;
-  // Null when the repository is not on GitHub, or when this computer has no GitHub CLI.
-  fetchPullRequests(projectId: string, worktreePath?: string): Promise<BranchPullRequest[] | null>;
+  fetchChanges(projectId: string, place?: ChangesPlace): Promise<BranchChanges>;
+  fetchDiff(projectId: string, file: ChangedFile, scope: DiffScope, place?: ChangesPlace): Promise<string>;
+  // Without the repositories that are not on GitHub. None when this computer has no GitHub CLI.
+  fetchPullRequests(projectId: string): Promise<RepositoryPullRequests[]>;
   fetchGitTree(projectId: string): Promise<GitTree>;
 
   syncConfluence(projectId: string): Promise<ConfluenceTree | null>;

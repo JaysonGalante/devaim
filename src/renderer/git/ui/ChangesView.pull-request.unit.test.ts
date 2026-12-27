@@ -3,10 +3,11 @@ import { screen, within } from '@testing-library/vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 import { projectsQuery } from '#renderer/projects/index.ts';
-import type { BranchPullRequest, InvokeApi } from '#shared/contract';
+import type { BranchPullRequest, InvokeApi, RepositoryPullRequests } from '#shared/contract';
 import { answerWhenTold } from '#test-support/answers.ts';
+import { pickBranch } from '#test-support/branch-picker.ts';
 import { createFakeDevaim } from '#test-support/fake-devaim.ts';
-import { generateBranchChanges, generateBranchCommit } from '#test-support/generators/branch-changes.ts';
+import { generateBranchChanges, generateBranchCommit, generateProjectBranch } from '#test-support/generators/branch-changes.ts';
 import { generateChangedFile } from '#test-support/generators/changed-file.ts';
 import { generateProject } from '#test-support/generators/project.ts';
 import { generateBranchPullRequest } from '#test-support/generators/pull-request.ts';
@@ -14,7 +15,7 @@ import { createScreenApp } from '#test-support/screen-app.ts';
 import { buildOpeningRequest } from '../domain/agent-requests.ts';
 import { ChangesView } from '../index.ts';
 
-const PROJECT = generateProject({ type: 'feature', branches: [] });
+const PROJECT = generateProject({ type: 'feature', branch: 'dev-1', repositoryId: 'default', branches: [] });
 const DRAFT = generateChangedFile({ path: 'draft.ts' });
 const DONE = generateChangedFile({ path: 'done.ts', status: 'A' });
 const COMMIT = generateBranchCommit({ files: [DONE] });
@@ -22,7 +23,7 @@ const CHANGES = generateBranchChanges({
   uncommitted: [DRAFT],
   committed: { files: [DONE], commits: [COMMIT], hasOlderCommits: false },
 });
-const OPEN = generateBranchPullRequest({ number: 201, title: 'feat: archive', checks: 'passed' });
+const OPEN = generateBranchPullRequest({ headRefName: 'dev-1', number: 201, title: 'feat: archive', checks: 'passed' });
 const MERGED: BranchPullRequest = { ...OPEN, state: 'merged', headHash: COMMIT.hash, closedAt: '2026-01-06T10:00:00Z' };
 const DIFF = '@@ -1,2 +1,3 @@\n start();\n+check(cards);\n end();\n';
 
@@ -35,6 +36,8 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+const onGithub = (...pullRequests: BranchPullRequest[]): RepositoryPullRequests[] => [{ repositoryId: 'default', pullRequests }];
+
 async function settle(): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, 5));
   await nextTick();
@@ -43,6 +46,8 @@ async function settle(): Promise<void> {
 // Mounts the tab, shown, on a branch that has a file not committed yet and a commit, each with DIFF.
 async function drawChanges(calls: Partial<InvokeApi>, project = PROJECT) {
   const devaim = createFakeDevaim({
+    fetchBranches: () =>
+      Promise.resolve([generateProjectBranch({ worktreePath: PROJECT.worktreePath, name: PROJECT.branch, commits: [COMMIT] })]),
     fetchChanges: () => Promise.resolve(CHANGES),
     fetchDiff: () => Promise.resolve(DIFF),
     sendToAgent: () => Promise.resolve(),
@@ -70,7 +75,7 @@ async function readCanComment(path: string): Promise<boolean> {
 
 describe('the pull request, in Changes', () => {
   it('shows above the files, opens on GitHub, and is read again with them on Refresh', async () => {
-    const reads = vi.fn().mockResolvedValueOnce([OPEN]).mockResolvedValue([MERGED]);
+    const reads = vi.fn().mockResolvedValueOnce(onGithub(OPEN)).mockResolvedValue(onGithub(MERGED));
     const { devaim } = await drawChanges({ fetchPullRequests: reads });
     const first = readCard();
     await userEvent.click(screen.getByRole('button', { name: 'Open on GitHub' }));
@@ -93,7 +98,7 @@ describe('the pull request, in Changes', () => {
 
   it('gives its time to Refresh, which waits for GitHub, while the files show', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
-    const { call, answers } = answerWhenTold<[string, string?], BranchPullRequest[] | null>();
+    const { call, answers } = answerWhenTold<[string], RepositoryPullRequests[]>();
     await drawChanges({ fetchPullRequests: call });
     const readState = () => ({
       refresh: findRefresh().getAttribute('aria-label'),
@@ -104,7 +109,7 @@ describe('the pull request, in Changes', () => {
 
     const whileRead = readState();
     vi.advanceTimersByTime(3 * 60 * 1000);
-    answers[0]?.resolve([OPEN]);
+    answers[0]?.resolve(onGithub(OPEN));
     await settle();
     const onceRead = readState();
 
@@ -118,7 +123,7 @@ describe('the pull request, in Changes', () => {
     { what: 'open', pullRequest: OPEN, expected: { committed: true, uncommitted: true } },
     { what: 'merged', pullRequest: MERGED, expected: { committed: false, uncommitted: true } },
   ])('takes comments on its lines while it is open only: $what', async ({ pullRequest, expected }) => {
-    await drawChanges({ fetchPullRequests: () => Promise.resolve([pullRequest]) });
+    await drawChanges({ fetchPullRequests: () => Promise.resolve(onGithub(pullRequest)) });
 
     const answers = { committed: await readCanComment('done.ts'), uncommitted: await readCanComment('draft.ts') };
 
@@ -126,7 +131,7 @@ describe('the pull request, in Changes', () => {
   });
 
   it('is asked to the agent when there is none', async () => {
-    const { devaim } = await drawChanges({ fetchPullRequests: () => Promise.resolve([]) });
+    const { devaim } = await drawChanges({ fetchPullRequests: () => Promise.resolve(onGithub()) });
     const before = readCard();
 
     await userEvent.click(screen.getByRole('button', { name: 'Ask the agent to open the pull request' }));
@@ -141,7 +146,7 @@ describe('the pull request, in Changes', () => {
 
   it('is asked once, however often the user clicks while the agent takes the request', async () => {
     const { call, answers } = answerWhenTold<[string, string], undefined>();
-    await drawChanges({ fetchPullRequests: () => Promise.resolve([]), sendToAgent: call });
+    await drawChanges({ fetchPullRequests: () => Promise.resolve(onGithub()), sendToAgent: call });
     const button = screen.getByRole('button', { name: 'Ask the agent to open the pull request' });
 
     await userEvent.click(button);
@@ -157,7 +162,10 @@ describe('the pull request, in Changes', () => {
   });
 
   it('says why the agent did not take the request, which can be sent again', async () => {
-    await drawChanges({ fetchPullRequests: () => Promise.resolve([]), sendToAgent: () => Promise.reject(new Error('The agent is busy')) });
+    await drawChanges({
+      fetchPullRequests: () => Promise.resolve(onGithub()),
+      sendToAgent: () => Promise.reject(new Error('The agent is busy')),
+    });
 
     await userEvent.click(screen.getByRole('button', { name: 'Ask the agent to open the pull request' }));
     await settle();
@@ -169,7 +177,7 @@ describe('the pull request, in Changes', () => {
   });
 
   it('tells a screen reader once the agent opened it', async () => {
-    const reads = vi.fn().mockResolvedValueOnce([]).mockResolvedValue([OPEN]);
+    const reads = vi.fn().mockResolvedValueOnce(onGithub()).mockResolvedValue(onGithub(OPEN));
     await drawChanges({ fetchPullRequests: reads });
     await userEvent.click(screen.getByRole('button', { name: 'Ask the agent to open the pull request' }));
     await settle();
@@ -183,15 +191,13 @@ describe('the pull request, in Changes', () => {
   it('stays asked when the user looks at another branch, even over an older one that is merged', async () => {
     const side = { branch: 'dev-1-side', worktreePath: '/worktrees/side', repositoryId: 'default', isAgentActive: false };
     const goneOn = { ...MERGED, headHash: 'f'.repeat(40), closedAt: '2026-01-01T10:00:00Z' };
-    const { devaim } = await drawChanges({ fetchPullRequests: () => Promise.resolve([goneOn]) }, { ...PROJECT, branches: [side] });
+    const { devaim } = await drawChanges({ fetchPullRequests: () => Promise.resolve(onGithub(goneOn)) }, { ...PROJECT, branches: [side] });
     await userEvent.click(screen.getByRole('button', { name: 'Ask the agent to open the pull request' }));
     await settle();
 
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Branch' }), 'dev-1-side');
-    await settle();
+    await pickBranch('dev-1-side');
     const onSide = readCard();
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Branch' }), PROJECT.branch);
-    await settle();
+    await pickBranch(PROJECT.branch);
 
     expect({ onSide, onTheWayBack: readCard(), sent: devaim.sendToAgent.mock.calls.length }).toEqual({
       onSide: 'No pull request yetAsk the agent to open the pull request',

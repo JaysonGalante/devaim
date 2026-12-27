@@ -3,6 +3,7 @@ import { screen } from '@testing-library/vue';
 import { describe, expect, it } from 'vitest';
 import type { BranchPullRequest } from '#shared/contract';
 import type { Language } from '#shared/i18n/languages.ts';
+import { type Text, rawText } from '#shared/i18n/text.ts';
 import { generateBranchPullRequest } from '#test-support/generators/pull-request.ts';
 import { listAxeViolations, renderComponent } from '#test-support/render-component.ts';
 import type { PullRequestOffer } from '../domain/pull-requests.ts';
@@ -16,10 +17,14 @@ const buildOffer = (pullRequest: Partial<BranchPullRequest>): PullRequestOffer =
 });
 
 function drawCard(
-  props: { offer: PullRequestOffer; isAsked?: boolean; isAsking?: boolean; isAnswered?: boolean },
+  props: { offer: PullRequestOffer; place?: Text; isAsked?: boolean; isAsking?: boolean; isAnswered?: boolean },
   language: Language = 'en',
 ) {
-  return renderComponent(PullRequestCard, { props: { isAsked: false, isAsking: false, isAnswered: false, ...props } }, { language });
+  return renderComponent(
+    PullRequestCard,
+    { props: { place: null, isAsked: false, isAsking: false, isAnswered: false, ...props } },
+    { language },
+  );
 }
 
 // What the live regions of the card say.
@@ -49,6 +54,18 @@ describe('PullRequestCard', () => {
     drawCard({ offer: buildOffer(pullRequest) }, language);
 
     expect(readCard()).toBe(expected);
+  });
+
+  it('says where it is in its stack in place of its title, which the dropdown above has', () => {
+    drawCard({ offer: buildOffer({ checks: 'passed' }), place: rawText('1 of 3 · base dev') });
+
+    expect(readCard()).toBe('1 of 3 · base devCI passedOpen on GitHub');
+  });
+
+  it('says what a branch without one is on top of', () => {
+    drawCard({ offer: MISSING, place: rawText('on top of #207') });
+
+    expect(readCard()).toBe('No pull request yet · on top of #207Ask the agent to open the pull request');
   });
 
   it('says that it is read, without a word from a screen reader, as Refresh says it', () => {

@@ -1,4 +1,4 @@
-import type { PullRequest, PullRequestStack, StackNode } from '#shared/contract';
+import type { BranchPullRequest, PullRequest, PullRequestStack, StackNode } from '#shared/contract';
 
 interface StackContext {
   pullRequests: PullRequest[];
@@ -107,4 +107,27 @@ function buildStackNode(branch: string, context: StackContext): StackNode {
     isCurrent: branch === context.currentBranch,
     children,
   };
+}
+
+// The pull requests of these branches, then those of mine that are in a stack with them, at any height. One on the base branch
+// of the repository is stacked on nothing.
+export function listProjectPullRequests(
+  { ofBranches, mine }: { ofBranches: readonly BranchPullRequest[]; mine: readonly BranchPullRequest[] },
+  { branches, baseBranch }: { branches: readonly string[]; baseBranch: string },
+): BranchPullRequest[] {
+  const listed = [...ofBranches];
+  const heads = new Set(branches);
+  const bases = new Set(ofBranches.filter(({ state }) => state === 'open').map(({ baseRefName }) => baseRefName));
+  for (const branch of [heads, bases]) branch.delete(baseBranch);
+  let left = mine.filter(({ url }) => !ofBranches.some((pullRequest) => pullRequest.url === url));
+  for (;;) {
+    const found = left.filter(({ headRefName, baseRefName }) => heads.has(baseRefName) || bases.has(headRefName));
+    if (found.length === 0) return listed;
+    listed.push(...found);
+    left = left.filter((pullRequest) => !found.includes(pullRequest));
+    for (const { headRefName, baseRefName } of found) {
+      heads.add(headRefName);
+      if (baseRefName !== baseBranch) bases.add(baseRefName);
+    }
+  }
 }

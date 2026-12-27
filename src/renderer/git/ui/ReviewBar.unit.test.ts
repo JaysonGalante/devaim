@@ -10,6 +10,7 @@ import ReviewBar from './ReviewBar.vue';
 const NO_FAILURE = { error: null as unknown, count: 0 };
 const NOTHING = {
   offer: null as PullRequestOffer | null,
+  place: null,
   offerFailure: NO_FAILURE,
   isAsked: false,
   isAsking: false,

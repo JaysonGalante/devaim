@@ -11,7 +11,7 @@ import { createGithubPullRequests } from './github-pull-requests.ts';
 
 useFakeBinaries();
 
-const query = fs.readFileSync(path.join(import.meta.dirname, 'branch-pull-requests.graphql'), 'utf8');
+const query = fs.readFileSync(path.join(import.meta.dirname, 'project-pull-requests.graphql'), 'utf8');
 const ANSWERED = {
   number: 7,
   title: 'feat: archive',
@@ -28,25 +28,33 @@ const ANSWERED = {
   latestOpinionatedReviews: { nodes: [] as Array<{ state: string; isWriter?: boolean }> },
   statusCheckRollup: { state: 'SUCCESS' } as { state: string } | null,
   isInParent: false,
+  isMine: true,
+  inRepository: undefined as string | undefined,
 };
 
-// Has GitHub answer these pull requests, then reads those of dev-1.
-function readPullRequests(pullRequests: Array<Partial<typeof ANSWERED>>, headRepos = ['acme/demo']) {
+// Has GitHub answer these pull requests, then reads those of the branches.
+function findPullRequests(
+  pullRequests: Array<Partial<typeof ANSWERED>>,
+  { headRepos = ['acme/demo'], branches = ['dev-1'] }: { headRepos?: string[]; branches?: string[] } = {},
+) {
   const filePath = path.join(createTemporaryDirectory(), 'pull-requests.json');
   fs.writeFileSync(filePath, JSON.stringify(pullRequests.map((pullRequest) => ({ ...ANSWERED, ...pullRequest }))));
   useFakeGhVariables({ DEVAIM_FAKE_GH_PULL_REQUESTS: filePath });
-  return createGithubPullRequests({ query }).listBranchPullRequests({ repo: 'acme/demo', headRepos, branch: 'dev-1' });
+  return createGithubPullRequests({ query }).findPullRequests({ repo: 'acme/demo', headRepos, branches });
 }
 
-describe('the pull requests of a branch', () => {
+const readPullRequests = async (...parameters: Parameters<typeof findPullRequests>) => (await findPullRequests(...parameters)).ofBranches;
+const listNumbers = (pullRequests: ReadonlyArray<{ number: number }>) => pullRequests.map(({ number }) => number);
+
+describe('the pull requests of the branches of a project', () => {
   it('come with their checks and their last commit', async () => {
-    const pullRequests = await createGithubPullRequests({ query }).listBranchPullRequests({
+    const { ofBranches } = await createGithubPullRequests({ query }).findPullRequests({
       repo: 'acme/demo',
       headRepos: [],
-      branch: 'dev-103-bulk-archive-board-cards',
+      branches: ['dev-103-bulk-archive-board-cards'],
     });
 
-    assert.deepEqual(pullRequests, [
+    assert.deepEqual(ofBranches, [
       {
         number: 201,
         title: 'Bulk archive: domain and API',
@@ -152,7 +160,7 @@ describe('the pull requests of a branch', () => {
   it('are found on a fork that is another remote, whatever the case of its name', async () => {
     const onFork = { headRepository: { nameWithOwner: 'Someone/demo' } };
 
-    const pullRequests = await readPullRequests([{ number: 9, ...onFork }], ['acme/demo', 'someone/Demo']);
+    const pullRequests = await readPullRequests([{ number: 9, ...onFork }], { headRepos: ['acme/demo', 'someone/Demo'] });
 
     assert.deepEqual(
       pullRequests.map(({ number }) => number),
@@ -169,6 +177,41 @@ describe('the pull requests of a branch', () => {
     const pullRequests = await readPullRequests(many);
 
     assert.deepEqual({ newest: pullRequests[0]?.number, count: pullRequests.length }, { newest: 40, count: 30 });
+  });
+
+  it('come for each branch, however many there are, the newest first', async () => {
+    const branches = Array.from({ length: 23 }, (_, index) => `dev-${String(index + 1)}`);
+    const answered = branches.map((headRefName, index) => ({
+      number: index + 1,
+      headRefName,
+      createdAt: new Date(Date.UTC(2026, 0, (index % 10) + 1)).toISOString(),
+    }));
+
+    const pullRequests = await readPullRequests(answered, { branches });
+
+    const inEachRead = [
+      listNumbers(pullRequests.slice(0, 10)),
+      listNumbers(pullRequests.slice(10, 20)),
+      listNumbers(pullRequests.slice(20)),
+    ];
+    assert.deepEqual(inEachRead, [
+      [10, 9, 8, 7, 6, 5, 4, 3, 2, 1],
+      [20, 19, 18, 17, 16, 15, 14, 13, 12, 11],
+      [23, 22, 21],
+    ]);
+  });
+
+  it('come with those that the user has open in the repository, or in the one that it is a fork of', async () => {
+    const { mine } = await findPullRequests([
+      { number: 1, headRefName: 'dev-2' },
+      { number: 2, headRefName: 'dev-3', isInParent: true, createdAt: '2026-01-06T10:00:00Z' },
+      { number: 3, headRefName: 'dev-4', state: 'MERGED' },
+      { number: 4, headRefName: 'dev-5', isMine: false },
+      { number: 5, headRefName: 'dev-6', inRepository: 'acme/other' },
+      { number: 6, headRefName: 'dev-7', headRepository: { nameWithOwner: 'someone/demo' } },
+    ]);
+
+    assert.deepEqual(listNumbers(mine), [2, 1]);
   });
 
   it('come without their checks when the token cannot read those', async () => {
@@ -221,10 +264,10 @@ describe('GitHub that cannot be read', () => {
     ],
     async ({ variables, expected }) => {
       Object.assign(process.env, variables);
-      const reading = createGithubPullRequests({ query, timeoutMs: 1000 }).listBranchPullRequests({
+      const reading = createGithubPullRequests({ query, timeoutMs: 1000 }).findPullRequests({
         repo: 'acme/demo',
         headRepos: [],
-        branch: 'dev-103-bulk-archive-board-cards',
+        branches: ['dev-103-bulk-archive-board-cards'],
       });
 
       const error = await reading.then(

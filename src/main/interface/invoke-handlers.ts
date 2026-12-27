@@ -198,10 +198,9 @@ export function buildInvokeHandlers(dependencies: Dependencies): InvokeHandlers 
 
     fetchBranches: (projectId) => fetchProjectBranches(dependencies, fetchProject(projectId)),
     countUncommittedFiles: (projectId) => countUncommittedFiles(dependencies, fetchProject(projectId)),
-    fetchChanges: (projectId, worktreePath) => fetchProjectChanges(dependencies, fetchProject(projectId), worktreePath),
-    fetchDiff: (projectId, file, scope, worktreePath) =>
-      fetchProjectDiff(dependencies, fetchProject(projectId), { file, scope, worktreePath }),
-    fetchPullRequests: (projectId, worktreePath) => fetchPullRequests(dependencies, fetchProject(projectId), worktreePath),
+    fetchChanges: (projectId, place) => fetchProjectChanges(dependencies, fetchProject(projectId), place),
+    fetchDiff: (projectId, file, scope, place) => fetchProjectDiff(dependencies, fetchProject(projectId), { file, scope, place }),
+    fetchPullRequests: (projectId) => fetchPullRequests(dependencies, fetchProject(projectId)),
     fetchGitTree: (projectId) => fetchGitTree(dependencies, fetchProject(projectId)),
 
     syncConfluence: (projectId) => syncConfluence(dependencies, projectId),

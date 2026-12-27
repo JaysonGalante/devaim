@@ -1,23 +1,22 @@
 import { useQuery } from '@tanstack/vue-query';
-import { type Ref, type WritableComputedRef, computed, inject, shallowRef, watch } from 'vue';
-import { PROJECT_GATEWAY, projectsQuery } from '#renderer/projects/index.ts';
+import { type Ref, computed, inject, shallowRef, watch } from 'vue';
 import type { BranchChanges } from '#shared/contract';
-import { type BranchOption, type ReadFailure, listBranchOptions } from '../domain/changes.ts';
+import type { ReadFailure } from '../domain/changes.ts';
 import { GIT_GATEWAY } from './ports.ts';
 import { changesQuery } from './queries.ts';
 import { type ChangesChoice, useChangesChoice } from './use-changes-choice.ts';
 import { type ChosenDiff, useChosenDiff } from './use-chosen-diff.ts';
+import type { BranchesOfProject } from './use-project-branches.ts';
 import { type ReviewComments, useReviewComments } from './use-review-comments.ts';
 import { type WaitedRead, useWaitedRead } from './use-waited-read.ts';
 
 // How long after a read the changes are read again while the tab shows, as nothing tells what the agent changes.
 const READ_INTERVAL_MS = 5000;
+// How long after a pull request outside the project could not be read: it comes from GitHub.
+const RETRY_INTERVAL_MS = 60_000;
 
 export interface ChangesOfProject {
-  readonly branches: Readonly<Ref<readonly BranchOption[]>>;
-  // The worktree whose changes show: the one of the project, until the user picks another one of branches.
-  readonly worktreePath: WritableComputedRef<string>;
-  // The changes, as last read. Undefined until read once for the worktree.
+  // The changes, as last read. Undefined until read once for the branch.
   readonly changes: Readonly<Ref<BranchChanges | undefined>>;
   readonly changesFailure: Readonly<Ref<ReadFailure>>;
   readonly comments: ReviewComments;
@@ -28,44 +27,48 @@ export interface ChangesOfProject {
   readonly refresh: WaitedRead['refresh'];
 }
 
-// What changed in a worktree of a project, and the diff of one file. The changes are read again and again, but only while
+// What changed in the branch that the user looks at, and the diff of one file. The changes are read again and again, but only while
 // isShown() holds. The next read waits for the one that runs, however slow git is.
-export function useChanges(projectId: string, isShown: () => boolean): ChangesOfProject {
+export function useChanges(
+  projectId: string,
+  { chosen, chosenKey, entries, place }: Pick<BranchesOfProject, 'chosen' | 'chosenKey' | 'entries' | 'place'>,
+  isShown: () => boolean,
+): ChangesOfProject {
   const git = inject(GIT_GATEWAY);
-  const projects = inject(PROJECT_GATEWAY);
-  if (!git || !projects) throw new Error('The git and projects gateways are not provided: createRendererApp() provides them.');
-  const { data: allProjects } = useQuery(projectsQuery(projects));
-  const project = computed(() => allProjects.value?.find((candidate) => candidate.id === projectId));
-  const branches = computed(() => (project.value ? listBranchOptions(project.value) : []));
+  if (!git) throw new Error('The git gateway is not provided: createRendererApp() provides it.');
 
-  const pickedWorktree = shallowRef<string | null>(null);
-  const worktreePath = computed({
-    get: () => pickedWorktree.value ?? project.value?.worktreePath ?? '',
-    set: (nextWorktree) => {
-      pickedWorktree.value = nextWorktree;
-    },
-  });
-  watch(branches, (options) => {
-    if (!options.some(({ value }) => value === pickedWorktree.value)) pickedWorktree.value = null;
-  });
-
-  // Neither the changes nor a diff outlives its worktree, its file or the tab: another one never shows them first.
+  // Neither the changes nor a diff outlives its branch, its file or the tab: another one never shows them first.
   const changesRead = useQuery(
     computed(() => ({
-      ...changesQuery(git, projectId, worktreePath.value),
-      enabled: isShown() && project.value !== undefined,
-      refetchInterval: READ_INTERVAL_MS,
+      ...changesQuery(git, projectId, place.value ?? undefined),
+      enabled: isShown() && place.value !== null,
+      // The commits of a pull request outside the project stay the same: GitHub gives another last one once they change.
+      refetchInterval: ({ state }: { state: { error: unknown } }) =>
+        place.value?.outside ? state.error !== null && RETRY_INTERVAL_MS : READ_INTERVAL_MS,
       refetchIntervalInBackground: true,
       gcTime: 0,
       shallow: true,
     })),
   );
-  const comments = useReviewComments(projectId, worktreePath);
+  // The changes stay while they are read again to be compared with another branch, such as once the pull request below is merged,
+  // even when that fails: an editor stays open.
+  const last = shallowRef<{ key: string; changes: BranchChanges }>();
+  // Once the query follows the branch: before that, it still has the changes of the one before.
+  watch(
+    [changesRead.data, chosenKey],
+    () => {
+      if (changesRead.data.value) last.value = { key: chosenKey.value, changes: changesRead.data.value };
+    },
+    { flush: 'post' },
+  );
+  const lastChanges = computed(() => (last.value?.key === chosenKey.value ? last.value.changes : undefined));
+  const changes = computed(() => changesRead.data.value ?? lastChanges.value);
+  const comments = useReviewComments(projectId, { chosen, entries });
   watch(changesRead.data, (nextChanges) => {
     if (nextChanges?.committed) comments.follow(nextChanges.committed.commits);
   });
-  const choice = useChangesChoice(projectId, changesRead.data, worktreePath, comments.comments);
-  const { diff, failure: diffFailure, readAgain, sayFailureAgain: sayDiffFailureAgain } = useChosenDiff(projectId, choice, worktreePath);
+  const choice = useChangesChoice(projectId, changes, chosenKey, comments.comments);
+  const { diff, failure: diffFailure, readAgain, sayFailureAgain: sayDiffFailureAgain } = useChosenDiff(projectId, choice, place);
   // The diff is read again after each read of the changes that works, never on its own: the file may be gone by then. A diff
   // read before Refresh may be older than the click, so Refresh starts another one.
   let isDiffOutdated = false;
@@ -74,12 +77,10 @@ export function useChanges(projectId: string, isShown: () => boolean): ChangesOf
     isDiffOutdated = false;
   });
 
-  const { failure: changesFailure, isWaiting, refresh } = useWaitedRead(changesRead, worktreePath);
+  const { failure: changesFailure, isWaiting, refresh } = useWaitedRead({ ...changesRead, data: changes }, chosenKey);
 
   return {
-    branches,
-    worktreePath,
-    changes: changesRead.data,
+    changes,
     changesFailure,
     comments,
     choice,

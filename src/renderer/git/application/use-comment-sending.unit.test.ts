@@ -1,10 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
-import { nextTick, shallowRef } from 'vue';
+import { computed, nextTick, shallowRef } from 'vue';
 import { answerWhenTold } from '#test-support/answers.ts';
 import { createFakeDevaim } from '#test-support/fake-devaim.ts';
+import { generateProjectBranch } from '#test-support/generators/branch-changes.ts';
+import { generateProject } from '#test-support/generators/project.ts';
 import { generateReviewComment } from '#test-support/generators/review-comment.ts';
 import { createScreenApp } from '#test-support/screen-app.ts';
 import { buildCommentsRequest } from '../domain/agent-requests.ts';
+import { listBranchEntries } from '../domain/project-branches.ts';
 import type { ReviewComment } from '../domain/review-comments.ts';
 import { useCommentSending } from './use-comment-sending.ts';
 
@@ -25,16 +28,29 @@ async function setUpSending() {
   const forget = vi.fn((taken: readonly ReviewComment[]) => {
     comments.value = comments.value.filter((comment) => !taken.includes(comment));
   });
-  const [worktreePath, branches, place] = [shallowRef(OWN), shallowRef([{ value: OWN, label: 'dev-1' }]), shallowRef(1)];
+  const project = generateProject({
+    branch: 'dev-1',
+    worktreePath: OWN,
+    branches: [{ branch: 'dev-1-side', worktreePath: SIDE, repositoryId: 'default', isAgentActive: false }],
+  });
+  const branches = [
+    generateProjectBranch({ worktreePath: OWN, name: 'dev-1' }),
+    generateProjectBranch({ worktreePath: SIDE, name: 'dev-1-side', stackedOn: OWN }),
+  ];
+  const entries = shallowRef(listBranchEntries({ project, branches, pullRequests: undefined }));
+  const [chosenKey, hasSeveral, place] = [shallowRef(OWN), shallowRef(false), shallowRef(1)];
+  const chosen = computed(() => entries.value.find(({ key }) => key === chosenKey.value));
   const app = createScreenApp({ devaim: createFakeDevaim({ sendToAgent: call }) });
-  const sending = await app.mountComposable(() => useCommentSending('project-1', { comments, forget }, { worktreePath, branches, place }));
+  const sending = await app.mountComposable(() =>
+    useCommentSending('project-1', { comments, forget }, { branches: { chosen, chosenKey, hasSeveral }, place }),
+  );
   const readState = () => ({
     ready: sending.ready.value.length,
     isSending: sending.isSending.value,
     error: sending.failure.value.error,
     sent: sending.sentCount.value,
   });
-  return { sending, call, answers, forget, comments, worktreePath, branches, place, readState };
+  return { sending, call, answers, forget, comments, chosenKey, hasSeveral, place, readState };
 }
 
 describe('useCommentSending', () => {
@@ -76,27 +92,30 @@ describe('useCommentSending', () => {
     });
   });
 
-  it.each([OWN, SIDE])('names the worktree %s when the project has several, as the agent can be in any of them', async (shown) => {
-    const { sending, call, worktreePath, branches } = await setUpSending();
-    branches.value = [...branches.value, { value: SIDE, label: 'dev-1-side' }];
-    worktreePath.value = shown;
+  it.each([
+    { name: 'dev-1', worktreePath: OWN },
+    { name: 'dev-1-side', worktreePath: SIDE },
+  ])('names the branch $name when the project has several, as the agent can be in any of them', async (shown) => {
+    const { sending, call, chosenKey, hasSeveral } = await setUpSending();
+    hasSeveral.value = true;
+    chosenKey.value = shown.worktreePath;
 
     sending.send();
     await settle();
 
-    expect(call.mock.lastCall?.[1]).toBe(buildCommentsRequest(READY, shown));
+    expect(call.mock.lastCall?.[1]).toBe(buildCommentsRequest(READY, { ...shown, number: null }));
   });
 
-  it('says why it failed in the worktree of the comments only', async () => {
-    const { sending, answers, worktreePath, readState } = await setUpSending();
-    worktreePath.value = SIDE;
+  it('says why it failed on the branch of the comments only', async () => {
+    const { sending, answers, chosenKey, readState } = await setUpSending();
+    chosenKey.value = SIDE;
     sending.send();
     await settle();
     answers[0]?.reject(new Error('Busy'));
     await settle();
     const inSide = readState().error;
 
-    worktreePath.value = OWN;
+    chosenKey.value = OWN;
 
     expect({ inSide, inOwn: readState().error }).toEqual({ inSide: new Error('Busy'), inOwn: null });
   });

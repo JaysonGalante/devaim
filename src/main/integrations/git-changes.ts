@@ -1,19 +1,23 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import type { ChangesGateway } from '#main/git/application/project-changes.ts';
+import type { ChangesGateway, ComparedCommits } from '#main/git/application/project-changes.ts';
 import { COMMIT_LIST_FORMAT, parseCommitList } from '#main/git/domain/commit-list.ts';
 import { parseFileChanges } from '#main/git/domain/file-changes.ts';
-import { buildNewFileDiff, parseGitStatus } from '#main/git/domain/git-status.ts';
+import { buildNewFileDiff } from '#main/git/domain/git-status.ts';
 import type { ChangedFile, CommittedChanges, DiffScope } from '#shared/contract';
 import { UnreachableCaseError, UserFacingError } from '#shared/errors.ts';
-import { type RunGit, runGitCommand } from './git-command.ts';
+import type { RunGit } from './git-command.ts';
+import {
+  assertCommitHash,
+  createReadingGit,
+  fetchMissingCommit,
+  findBranchStart,
+  findStackStart,
+  listUncommittedFiles,
+} from './git-reads.ts';
 
 const MAX_NEW_FILE_PREVIEW_BYTES = 200 * 1024;
 const MAX_COMMITS = 300;
-// These reads write nothing in the index of git: its lock would make a commit of the agent fail. A path is no pattern, and
-// a diff writes it as it is, accents included.
-const GLOBAL_OPTIONS = ['--no-optional-locks', '--literal-pathspecs', '-c', 'diff.autoRefreshIndex=false', '-c', 'core.quotePath=false'];
-const COMMIT_HASH = /^[0-9a-f]{40,64}$/;
 // The settings of git on this computer, such as a tool that draws the diffs, do not change what devaim reads. The lines are
 // those of the file.
 const FILE_LIST_OPTIONS = ['--raw', '--numstat', '-z', '--find-renames'];
@@ -21,44 +25,58 @@ const DIFF_OPTIONS = ['--patch', '--unified=3', '--find-renames', '--submodule=s
 const TREE_DIFF = ['diff-tree', '-r', '--root', '--no-commit-id'];
 
 // Reads what changed in a worktree, again and again while the agent works there.
-export function createGitChanges({ runGit = runGitCommand }: { runGit?: RunGit } = {}): ChangesGateway {
-  const git: RunGit = (cwd, args) => runGit(cwd, [...GLOBAL_OPTIONS, ...args]);
+export function createGitChanges({ runGit }: { runGit?: RunGit } = {}): ChangesGateway {
+  const git = createReadingGit(runGit);
 
   return {
-    async fetchChanges(worktreePath, baseBranch) {
-      const [uncommitted, committed] = await Promise.all([
-        fetchUncommittedChanges(git, worktreePath),
-        fetchCommittedChanges(git, worktreePath, baseBranch),
+    async fetchChanges(folder, compared) {
+      const head = await findHead(git, folder, compared);
+      const start = findStart(git, folder, compared);
+      const [{ baseBranch }, uncommitted, committed] = await Promise.all([
+        start,
+        // What is not committed yet in the folder of the repository has nothing to do with a pull request read there.
+        compared.headHash === undefined ? fetchUncommittedChanges(git, folder) : [],
+        start.then(({ commit }) => (commit === null ? null : fetchCommittedChanges(git, folder, { start: commit, head }))),
       ]);
       return { baseBranch, uncommitted, committed };
     },
 
-    async fetchDiff(worktreePath, file, scope, baseBranch) {
-      if (file.isUntracked) return readNewFileDiff(worktreePath, file.path);
-      const revisions = await listRevisions(git, worktreePath, scope, baseBranch);
-      return git(worktreePath, [...revisions, ...DIFF_OPTIONS, '--', ...listPaths(file)]);
+    async fetchDiff(folder, file, scope, compared) {
+      if (file.isUntracked) return readNewFileDiff(folder, file.path);
+      if (scope.kind === 'uncommitted' && compared.headHash !== undefined) return '';
+      const revisions = await listRevisions(git, folder, scope, compared);
+      return git(folder, [...revisions, ...DIFF_OPTIONS, '--', ...listPaths(file)]);
     },
   };
 }
 
+// The last commit of the branch. That of a pull request can be on GitHub only.
+async function findHead(git: RunGit, folder: string, { headHash }: ComparedCommits): Promise<string> {
+  if (headHash === undefined) return 'HEAD';
+  await fetchMissingCommit(git, folder, headHash);
+  return headHash;
+}
+
 async function fetchUncommittedChanges(git: RunGit, worktreePath: string): Promise<ChangedFile[]> {
   const [status, changes] = await Promise.all([
-    git(worktreePath, ['status', '--porcelain=v1', '-z', '--untracked-files=all', '--find-renames']),
+    listUncommittedFiles(git, worktreePath),
     // Only for the lines of each file. It fails on a branch that has no commit at all: its files still show.
     git(worktreePath, ['diff', ...FILE_LIST_OPTIONS, 'HEAD']).catch(() => ''),
   ]);
   const linesByPath = new Map(parseFileChanges(changes).map((file) => [file.path, file.lines]));
-  return parseGitStatus(status).map((file) => {
+  return status.map((file) => {
     const lines = file.isUntracked ? undefined : linesByPath.get(file.path);
     return lines ? { ...file, lines } : file;
   });
 }
 
-async function fetchCommittedChanges(git: RunGit, worktreePath: string, baseBranch: string): Promise<CommittedChanges | null> {
-  const start = await findBranchStart(git, worktreePath, baseBranch);
-  if (start === null) return null;
+async function fetchCommittedChanges(
+  git: RunGit,
+  worktreePath: string,
+  { start, head }: { start: string; head: string },
+): Promise<CommittedChanges> {
   const [files, log] = await Promise.all([
-    git(worktreePath, [...TREE_DIFF, ...FILE_LIST_OPTIONS, start, 'HEAD']),
+    git(worktreePath, [...TREE_DIFF, ...FILE_LIST_OPTIONS, start, head]),
     git(worktreePath, [
       'log',
       '--no-merges',
@@ -66,7 +84,7 @@ async function fetchCommittedChanges(git: RunGit, worktreePath: string, baseBran
       `--max-count=${MAX_COMMITS + 1}`,
       COMMIT_LIST_FORMAT,
       ...FILE_LIST_OPTIONS,
-      `${start}..HEAD`,
+      `${start}..${head}`,
     ]),
   ]);
   const newestFirst = parseCommitList(log);
@@ -77,28 +95,33 @@ async function fetchCommittedChanges(git: RunGit, worktreePath: string, baseBran
   };
 }
 
-// The last commit that the branch shares with its base branch. The one of origin comes first, as devaim starts its
-// branches there. Null when git knows neither, or when they share nothing.
-async function findBranchStart(git: RunGit, worktreePath: string, baseBranch: string): Promise<string | null> {
-  for (const base of [`refs/remotes/origin/${baseBranch}`, `refs/heads/${baseBranch}`]) {
-    const start = await git(worktreePath, ['merge-base', base, 'HEAD']).catch(() => '');
-    if (start) return start.trim();
+// Where the commits of the branch start, and the branch that it starts from. The one below it in its stack can be on GitHub only.
+async function findStart(
+  git: RunGit,
+  folder: string,
+  { baseBranch, stackedOn, headHash }: ComparedCommits,
+): Promise<{ baseBranch: string; commit: string | null }> {
+  // Only for a pull request that git had to get too: a branch of the project never waits for GitHub.
+  if (headHash !== undefined && stackedOn?.headHash !== undefined) {
+    await fetchMissingCommit(git, folder, stackedOn.headHash).catch(() => undefined);
   }
-  return null;
+  const commit = stackedOn ? await findStackStart(git, folder, stackedOn, headHash) : null;
+  if (stackedOn && commit !== null) return { baseBranch: stackedOn.name, commit };
+  return { baseBranch, commit: await findBranchStart(git, folder, baseBranch, headHash) };
 }
 
 // The command that compares what a diff shows, without its options.
-async function listRevisions(git: RunGit, worktreePath: string, scope: DiffScope, baseBranch: string): Promise<string[]> {
+async function listRevisions(git: RunGit, worktreePath: string, scope: DiffScope, compared: ComparedCommits): Promise<string[]> {
   switch (scope.kind) {
     case 'uncommitted':
       return ['diff', 'HEAD'];
     case 'committed': {
-      const start = await findBranchStart(git, worktreePath, baseBranch);
-      if (start === null) throw new UserFacingError('errors.git.branchStartNotFound', { branch: baseBranch });
-      return [...TREE_DIFF, start, 'HEAD'];
+      const { baseBranch, commit } = await findStart(git, worktreePath, compared);
+      if (commit === null) throw new UserFacingError('errors.git.branchStartNotFound', { branch: baseBranch });
+      return [...TREE_DIFF, commit, compared.headHash ?? 'HEAD'];
     }
     case 'commit':
-      if (!COMMIT_HASH.test(scope.hash)) throw new Error(`${scope.hash} is not the hash of a commit.`);
+      assertCommitHash(scope.hash);
       return [...TREE_DIFF, scope.hash];
     default:
       throw new UnreachableCaseError(scope);

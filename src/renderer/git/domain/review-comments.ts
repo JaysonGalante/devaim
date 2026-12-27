@@ -19,6 +19,7 @@ export interface CommentPlace {
 // A comment of the user for the agent, on a line of a diff, with the place where it was written.
 export interface ReviewComment extends CommentPlace {
   readonly id: string;
+  // The key of its branch: its worktree, or the address of a pull request outside the project.
   readonly worktreePath: string;
   readonly line: CommentedLine;
   // Empty until the user adds the comment.

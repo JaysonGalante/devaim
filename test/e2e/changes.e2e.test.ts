@@ -173,16 +173,18 @@ describe('Changes', () => {
       { branch: 'dev-twice', worktreePath: '/worktrees/one' },
       { branch: 'dev-twice', worktreePath: '/worktrees/two/' },
     ]);
-    const picker = findPicker(devaim);
-    await picker.waitFor();
-
-    await picker.selectOption(side);
+    await findPicker(devaim).click();
+    await findPanel(devaim)
+      .getByRole('tab', { name: /^Branches/ })
+      .click();
+    const branches = await findBranch(devaim, /./).evaluateAll((lines) => lines.map((line) => line.querySelector('[title]')?.textContent));
+    await findBranch(devaim, 'dev-side').click();
     await findFile(devaim, 'side.ts').click();
     await findDiff(devaim).getByText('export const side = 1;').waitFor();
 
     assert.deepEqual(
-      { branches: await picker.locator('option').allTextContents(), files: await listFiles(devaim) },
-      { branches: [branch, 'dev-side', 'dev-twice (one)', 'dev-twice (two)'], files: ['U New side.ts'] },
+      { branches, files: await listFiles(devaim) },
+      { branches: ['dev-side', 'dev-twice (one)', 'dev-twice (two)'], files: ['U New side.ts'] },
     );
   });
 
@@ -192,7 +194,7 @@ describe('Changes', () => {
     fs.writeFileSync(path.join(worktreePath, 'own.ts'), 'own\n');
     await openChanges(devaim);
     writeBranches(devaim, [{ branch: 'dev-gone', worktreePath: '/worktrees/gone' }]);
-    await findPicker(devaim).selectOption('/worktrees/gone');
+    await pickBranch(devaim, 'dev-gone');
     await findAlert(devaim).waitFor();
     const reason = await findAlert(devaim).textContent();
 
@@ -491,7 +493,7 @@ describe('Changes, kept in place', () => {
     await answerEachRead(devaim, 'fetchChanges', listing([generateChangedFile({ path: 'side.ts' })]));
     const release = await holdMainProcessCalls(devaim.app, 'fetchChanges');
 
-    await findPicker(devaim).selectOption('/worktrees/side');
+    await pickBranch(devaim, 'dev-side');
     await waitUntil(async () => (await listFiles(devaim)).length === 0);
     const whileRead = await listFiles(devaim);
     await release();
@@ -562,7 +564,7 @@ describe('Changes, kept in place', () => {
 
 describe('Changes, the comments for the agent', () => {
   it('go to the agent in one message, with their lines, and are kept until then', async () => {
-    const devaim = await launchWithProject();
+    const devaim = await launchWithProject(createGithubAnswer().environment);
     const { worktreePath } = devaim.fetchProject(ISSUE.number);
     fs.writeFileSync(path.join(worktreePath, 'archive.ts'), 'open();\ncheck(cards);\narchive(cards);\n');
     commit(worktreePath, 'archive.ts', 'feat: archive the cards');
@@ -854,7 +856,7 @@ describe('Changes, the comments for the agent', () => {
   });
 
   it('stay when the agent does not take them, and the bar says why', async () => {
-    const devaim = await launchWithProject();
+    const devaim = await launchWithProject(createGithubAnswer().environment);
     await openChanges(devaim, [generateChangedFile({ path: 'one.ts' })]);
     await answerEachRead(devaim, 'fetchDiff', { value: buildAddedLines(3) });
     await findFile(devaim, 'one.ts').click();
@@ -943,12 +945,86 @@ describe('Changes, the pull request', () => {
   });
 });
 
+describe('Changes, a stack of pull requests', () => {
+  it('moves nothing on screen when GitHub answers, nor a line of the open dropdown', async () => {
+    const { devaim } = await launchWithStack();
+    const release = await holdMainProcessCalls(devaim.app, 'fetchPullRequests');
+    const readPlaces = async () => ({
+      views: await readTop(findPanel(devaim).getByRole('radiogroup')),
+      lines: await Promise.all(['201', 'screen', 'help'].map((_, index) => readTop(findBranch(devaim, /./).nth(index)))),
+    });
+    await devaim.page.getByRole('tab', { name: 'Changes' }).click();
+    await findPicker(devaim).click();
+    await findBranch(devaim, 'dev-screen').waitFor();
+    const whileRead = await readPlaces();
+
+    await release();
+    await findBranch(devaim, '#204').waitFor();
+    const onceRead = await readPlaces();
+    await devaim.page.keyboard.press('Escape');
+    await findPicker(devaim).click();
+
+    assert.deepEqual(
+      { onceRead, tabs: await findPanel(devaim).getByRole('dialog').getByRole('tab').count() },
+      { onceRead: whileRead, tabs: 2 },
+    );
+  });
+
+  it('is shut by the keyboard with the focus on its button, and leaves the window in reach', async () => {
+    const { devaim } = await launchWithStack();
+    await openChanges(devaim);
+    await findPicker(devaim).focus();
+    await devaim.page.keyboard.press('ArrowDown');
+    await waitForFocus(findPanel(devaim).getByRole('combobox'));
+
+    await devaim.page.keyboard.press('Escape');
+    await waitForFocus(findPicker(devaim));
+    await devaim.page.keyboard.press('Enter');
+    await waitForFocus(findPanel(devaim).getByRole('combobox'));
+    const { height = 0 } = (await findPanel(devaim).boundingBox()) ?? {};
+    await findPanel(devaim).click({ position: { x: 20, y: height - 20 } });
+
+    assert.equal(await findPanel(devaim).getByRole('dialog').count(), 0);
+  });
+});
+
+// A project whose branch has a pull request, with two branches stacked on it: the screen, which has one too, and the help.
+async function launchWithStack() {
+  const github = createGithubAnswer();
+  const devaim = await launchWithProject(github.environment);
+  const { worktreePath, branch: own } = devaim.fetchProject(ISSUE.number);
+  const addFile = (folder: string, name: string, content: string) => {
+    fs.writeFileSync(path.join(folder, name), content);
+    commit(folder, name);
+  };
+  addFile(worktreePath, 'api.ts', 'answer();\n');
+  const screen = addWorktree(devaim, 'screen', own);
+  addFile(screen, 'screen.ts', 'drawScreen();\n');
+  const help = addWorktree(devaim, 'help', 'dev-screen');
+  addFile(help, 'help.md', 'Help\n');
+  writeBranches(devaim, [
+    { branch: 'dev-screen', worktreePath: screen },
+    { branch: 'dev-help', worktreePath: help },
+  ]);
+  await waitUntil(() => Promise.resolve(devaim.fetchProject(ISSUE.number).branches?.length === 2));
+  github.answer([
+    { number: 201, title: 'The API', headRefName: own },
+    { number: 204, title: 'The screen', headRefName: 'dev-screen', baseRefName: own, isDraft: true, reviewDecision: null },
+  ]);
+  return { devaim, github, own, screen, help };
+}
+
+const readTop = (element: Locator) => element.evaluate((node) => Math.round(node.getBoundingClientRect().top));
+
 // GitHub, which has no pull request until answer() gives some, each open and passed by its CI unless told otherwise.
 function createGithubAnswer() {
   const filePath = path.join(createTemporaryDirectory(), 'pull-requests.json');
   const [pullRequest] = JSON.parse(fs.readFileSync(PULL_REQUESTS_FIXTURE, 'utf8')) as object[];
-  const answer = (pullRequests: object[]) => {
-    fs.writeFileSync(filePath, JSON.stringify(pullRequests.map((changes) => ({ ...pullRequest, title: 'feat: archive', ...changes }))));
+  const answer = (pullRequests: Array<Record<string, unknown> & { number?: number }>) => {
+    const answered = pullRequests.map(({ number = 201, ...changes }) => {
+      return { ...pullRequest, title: 'feat: archive', number, url: `https://github.com/acme/demo/pull/${number}`, ...changes };
+    });
+    fs.writeFileSync(filePath, JSON.stringify(answered));
   };
   answer([]);
   return { answer, environment: { DEVAIM_FAKE_GH_PULL_REQUESTS: filePath } };
@@ -1010,7 +1086,22 @@ function findRefresh(devaim: DevaimSession): Locator {
 }
 
 function findPicker(devaim: DevaimSession): Locator {
-  return findPanel(devaim).getByRole('combobox', { name: 'Branch' });
+  return findPanel(devaim).getByRole('button', { name: /^Pull request or branch/ });
+}
+
+// A line of the open dropdown.
+function findBranch(devaim: DevaimSession, name: string | RegExp): Locator {
+  return findPanel(devaim).getByRole('option').filter({ hasText: name });
+}
+
+// Chooses a branch by what the user types in the search: a number, a title or a name.
+async function pickBranch(devaim: DevaimSession, search: string): Promise<void> {
+  await findPicker(devaim).click();
+  await waitForFocus(findPanel(devaim).getByRole('combobox'));
+  await devaim.page.keyboard.type(search);
+  await findBranch(devaim, search).waitFor();
+  await devaim.page.keyboard.press('Enter');
+  await findPanel(devaim).getByRole('dialog').waitFor({ state: 'detached' });
 }
 
 function findAlert(devaim: DevaimSession): Locator {
@@ -1177,9 +1268,9 @@ function commit(worktreePath: string, filePath: string, subject = filePath): voi
   runGit(worktreePath, '-c', 'user.name=Agent', '-c', 'user.email=agent@example.com', 'commit', '--no-verify', '-m', subject);
 }
 
-function addWorktree(devaim: DevaimSession, name: string): string {
+function addWorktree(devaim: DevaimSession, name: string, start = 'origin/dev'): string {
   const worktreePath = path.join(path.dirname(devaim.fetchProject(ISSUE.number).worktreePath), name);
-  runGit(devaim.repoPath, 'worktree', 'add', '--no-track', '-b', `dev-${name}`, worktreePath, 'origin/dev');
+  runGit(devaim.repoPath, 'worktree', 'add', '--no-track', '-b', `dev-${name}`, worktreePath, start);
   return worktreePath;
 }
 

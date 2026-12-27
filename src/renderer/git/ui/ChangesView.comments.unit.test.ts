@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 import { projectsQuery } from '#renderer/projects/index.ts';
 import type { BranchChanges, BranchCommit, ChangedFile, InvokeApi } from '#shared/contract';
+import { pickBranch } from '#test-support/branch-picker.ts';
 import { createFakeDevaim } from '#test-support/fake-devaim.ts';
 import { generateBranchChanges, generateBranchCommit } from '#test-support/generators/branch-changes.ts';
 import { generateChangedFile } from '#test-support/generators/changed-file.ts';
@@ -46,7 +47,9 @@ async function drawChanges(calls: Partial<InvokeApi> = {}) {
   const devaim = createFakeDevaim({
     fetchChanges: () => Promise.resolve(CHANGES),
     fetchDiff: () => Promise.resolve(DIFF),
-    fetchPullRequests: () => Promise.resolve(null),
+    fetchBranches: () => Promise.resolve([]),
+    countUncommittedFiles: () => Promise.resolve({}),
+    fetchPullRequests: () => Promise.resolve([]),
     sendToAgent: () => Promise.resolve(),
     ...calls,
   });
@@ -138,7 +141,7 @@ describe('the comments for the agent', () => {
       calls: 1,
     });
     expect(message?.split('\n\n').slice(0, -1)).toEqual([
-      expect.stringContaining('Address these 2 review comments on the changes in the worktree /worktrees/own.') as string,
+      expect.stringContaining('Address these 2 review comments on the changes of `dev-1`, in the worktree /worktrees/own.') as string,
       ...['1. draft.ts, line 2', '   > 1: start();\n   > 2: check(cards);\n   > 3: end();', '   Name them.'],
       ...[
         '2. done.ts, line 3, in the commit 3f2a1c9 (docs: the page)',
@@ -250,18 +253,15 @@ describe('the comments for the agent', () => {
     const { devaim } = await drawChanges();
     await chooseFile('draft.ts');
     await add('Name them.');
-    const picker = screen.getByRole('combobox', { name: 'Branch' });
 
-    await userEvent.selectOptions(picker, 'dev-1-side');
-    await settle();
+    await pickBranch('dev-1-side');
     const inSide = { counts: listCounts(), send: readSend() };
     await chooseFile('draft.ts');
     await add('In the other one.');
     await userEvent.click(findSend() as HTMLElement);
     await settle();
     const message = devaim.sendToAgent.mock.lastCall?.[1].split('. ')[0];
-    await userEvent.selectOptions(picker, 'dev-1');
-    await settle();
+    await pickBranch('dev-1');
 
     expect({
       inSide,
@@ -269,7 +269,7 @@ describe('the comments for the agent', () => {
       inOwn: { counts: listCounts()[0], send: readSend(), said: screen.queryByText(/sent to the agent/) },
     }).toEqual({
       inSide: { counts: ['Not committed1: draft.ts -', 'Committed1: done.ts -'], send: null },
-      message: 'Address this review comment on the changes in the worktree /worktrees/side',
+      message: 'Address this review comment on the changes of `dev-1-side`, in the worktree /worktrees/side',
       inOwn: { counts: 'Not committed1: draft.ts 1 comment', send: 'Send 1 comment to the agent', said: null },
     });
   });

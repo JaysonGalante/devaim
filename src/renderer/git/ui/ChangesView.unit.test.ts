@@ -3,9 +3,10 @@ import { screen, within } from '@testing-library/vue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 import { projectsQuery } from '#renderer/projects/index.ts';
-import type { BranchChanges, ChangedFile, InvokeApi, Project } from '#shared/contract';
+import type { BranchChanges, ChangedFile, ChangesPlace, InvokeApi, Project } from '#shared/contract';
 import type { Language } from '#shared/i18n/languages.ts';
 import { answerWhenTold } from '#test-support/answers.ts';
+import { pickBranch } from '#test-support/branch-picker.ts';
 import { createFakeDevaim } from '#test-support/fake-devaim.ts';
 import { generateBranchChanges, generateBranchCommit } from '#test-support/generators/branch-changes.ts';
 import { generateChangedFile } from '#test-support/generators/changed-file.ts';
@@ -35,7 +36,9 @@ async function drawChanges({
   const devaim = createFakeDevaim({
     fetchChanges: () => Promise.resolve(listed(FILES)),
     fetchDiff: () => Promise.resolve(DIFF),
-    fetchPullRequests: () => Promise.resolve(null),
+    fetchBranches: () => Promise.resolve([]),
+    countUncommittedFiles: () => Promise.resolve({}),
+    fetchPullRequests: () => Promise.resolve([]),
     ...calls,
   });
   const app = createScreenApp({ devaim, language });
@@ -86,13 +89,13 @@ describe('ChangesView', () => {
 
   it('chooses no view and lists nothing until the changes are read, nor when they cannot be, and shows no branch when there is no choice', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
-    const reads = answerWhenTold<[string, string?], BranchChanges>();
+    const reads = answerWhenTold<[string, ChangesPlace?], BranchChanges>();
     await drawChanges({ calls: { fetchChanges: reads.call } });
     const readState = () => ({
       views: screen.getAllByRole<HTMLInputElement>('radio').map((radio) => radio.checked),
       files: findList().queryAllByRole('button').length,
       message: screen.queryByText(/Choose|clean|nothing/),
-      hasPicker: screen.queryByRole('combobox') !== null,
+      hasPicker: screen.queryByRole('button', { name: /^Pull request or branch/ }) !== null,
     });
 
     const whileRead = readState();
@@ -107,11 +110,11 @@ describe('ChangesView', () => {
   it('shows the files of the branch picked', async () => {
     const side = generateChangedFile({ path: 'side.ts' });
     const { devaim } = await drawChanges({
-      calls: { fetchChanges: (_, worktreePath) => Promise.resolve(listed(worktreePath === SIDE ? [side] : FILES)) },
+      calls: { fetchChanges: (_, place) => Promise.resolve(listed(place?.worktreePath === SIDE ? [side] : FILES)) },
       project: WITH_SIDE,
     });
 
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Branch' }), 'dev-1-side');
+    await pickBranch('dev-1-side');
     await settle();
     await userEvent.click(findFile('side.ts'));
 
@@ -120,12 +123,12 @@ describe('ChangesView', () => {
         .getAllByRole('button')
         .map((button) => button.title),
       diffCalls: devaim.fetchDiff.mock.calls,
-    }).toEqual({ files: ['side.ts'], diffCalls: [[PROJECT.id, side, { kind: 'uncommitted' }, SIDE]] });
+    }).toEqual({ files: ['side.ts'], diffCalls: [[PROJECT.id, side, { kind: 'uncommitted' }, { worktreePath: SIDE }]] });
   });
 
   it('says that it reads, and tells the files are busy, while the user waits for them, then when they were read', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
-    const reads = answerWhenTold<[string, string?], BranchChanges>();
+    const reads = answerWhenTold<[string, ChangesPlace?], BranchChanges>();
     const { host } = await drawChanges({ calls: { fetchChanges: reads.call } });
     const readState = () => ({
       refresh: findRefresh().getAttribute('aria-label'),
@@ -320,7 +323,7 @@ describe('the views of the changes', () => {
       groups: [['Files in 3f2a1c92', 'Added done.ts 19 lines added', 'Modified logo.png']],
       current: expect.stringContaining('docs: the page') as string,
       path: 'done.ts · 3f2a1c9',
-      calls: [[PROJECT.id, done, { kind: 'commit', hash: second.hash }, OWN]],
+      calls: [[PROJECT.id, done, { kind: 'commit', hash: second.hash }, { worktreePath: OWN }]],
     });
   });
 

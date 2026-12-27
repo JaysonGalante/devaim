@@ -1,17 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import {
-  BaseErrorMessage,
-  BaseInlineField,
-  BaseRefreshButton,
-  BaseSegmentedControl,
-  BaseSelect,
-  BaseToolbar,
-  BaseWarningText,
-} from '#renderer/shared/ui/index.ts';
+import { BaseErrorMessage, BaseRefreshButton, BaseSegmentedControl, BaseToolbar, BaseWarningText } from '#renderer/shared/ui/index.ts';
 import type { BranchChanges, BranchCommit, ChangedFile } from '#shared/contract';
 import { text } from '#shared/i18n/text.ts';
-import type { BranchOption, ReadFailure } from '../domain/changes.ts';
+import type { ReadFailure } from '../domain/changes.ts';
 import {
   CHANGES_VIEWS,
   type ChangesViewId,
@@ -26,10 +18,9 @@ import ChangedFileList from './ChangedFileList.vue';
 import CommitList from './CommitList.vue';
 import FileDiff from './FileDiff.vue';
 
-// What changed in the worktree of a branch, in the view chosen, and the diff of the file chosen. The branches show only
-// when there is a choice. When a read fails, what was last read stays, with the reason above it.
+// What changed in a branch, in the view chosen, and the diff of the file chosen. When a read fails, what was last read stays, with the
+// reason above it.
 const {
-  branches,
   changes,
   changesFailure,
   readAt,
@@ -43,10 +34,10 @@ const {
   canComment,
   fileCommentCounts,
   commitCommentCounts,
+  isOutside,
   isWaiting,
   isReading,
 } = defineProps<{
-  branches: readonly BranchOption[];
   changes: BranchChanges | undefined;
   changesFailure: ReadFailure;
   // The time beside Refresh: when GitHub was last read, as the files are read again every few seconds.
@@ -63,6 +54,8 @@ const {
   canComment: boolean;
   fileCommentCounts: ReadonlyMap<ChangedFile, number>;
   commitCommentCounts: ReadonlyMap<string, number>;
+  // Whether the changes are those of a pull request outside the project, which has no worktree here.
+  isOutside: boolean;
   // Whether the user waits for the files, and whether they wait for any read.
   isWaiting: boolean;
   isReading: boolean;
@@ -73,24 +66,20 @@ const emit = defineEmits<{
   comment: [action: CommentAction];
   refresh: [];
 }>();
-// The bar above the views, for what the user does with the whole branch.
+// What is above the views: the choice of the branch, and what the user does with it.
 defineSlots<{ default?(): unknown }>();
-const worktreePath = defineModel<string>('worktreePath', { required: true });
 const view = defineModel<ChangesViewId | null>('view', { required: true });
 
 const missingBase = computed(() => (changes && view.value ? describeMissingBase(view.value, changes) : null));
-const noDiffMessage = computed(() => (changes && view.value ? describeNoDiff(view.value, changes, commit) : null));
+const noDiffMessage = computed(() => {
+  if (!changes || !view.value) return null;
+  if (isOutside && view.value === 'uncommitted') return text('projects.changes.outsideUncommitted');
+  return describeNoDiff(view.value, changes, commit);
+});
 </script>
 
 <template>
   <div class="changes-panel">
-    <BaseToolbar v-if="branches.length > 1">
-      <template #title>
-        <BaseInlineField :label="text('projects.changes.branchLabel')">
-          <BaseSelect v-model="worktreePath" :options="branches" is-narrow />
-        </BaseInlineField>
-      </template>
-    </BaseToolbar>
     <slot />
     <BaseToolbar class="views-toolbar">
       <template #title>
@@ -99,7 +88,8 @@ const noDiffMessage = computed(() => (changes && view.value ? describeNoDiff(vie
       <BaseRefreshButton :read-at="readAt" :is-reading="isReading" @click="emit('refresh')" />
     </BaseToolbar>
     <BaseErrorMessage :key="changesFailure.count" :error="changesFailure.error" />
-    <BaseWarningText v-if="missingBase" class="missing-base" :message="missingBase" />
+    <BaseWarningText v-if="isOutside" class="warning" :message="text('projects.changes.outsideNote')" />
+    <BaseWarningText v-if="missingBase" class="warning" :message="missingBase" />
     <div class="changes-body" :aria-busy="isWaiting || undefined">
       <div class="changes-lists">
         <CommitList
@@ -140,7 +130,7 @@ const noDiffMessage = computed(() => (changes && view.value ? describeNoDiff(vie
   flex-wrap: wrap;
 }
 
-.missing-base {
+.warning {
   margin: var(--space-2) var(--space-3);
 }
 
