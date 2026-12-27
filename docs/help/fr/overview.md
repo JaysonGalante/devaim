@@ -6,6 +6,8 @@ La **Vue d'ensemble** montre tous vos projets sur un seul écran, selon ce que v
 
 Cliquez sur la maison en bas de la barre latérale. Le nombre affiché dessus dit combien de projets demandent votre attention.
 
+devaim s'ouvre sur l'écran que vous avez vu en dernier. Il s'ouvre sur la Vue d'ensemble la première fois, et quand le projet que vous avez vu en dernier n'existe plus. Quand vous supprimez le projet ouvert, la Vue d'ensemble prend sa place.
+
 ## Les trois groupes
 
 | Groupe                      | Ce qu'il contient                                                                                                                   |
