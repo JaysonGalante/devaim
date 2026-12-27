@@ -20,6 +20,7 @@ export const ICONS = {
   folder: [{ line: FOLDER }],
   'folder-plus': [{ line: FOLDER }, { line: 'M8 7v4M6 9h4' }],
   plus: [{ line: 'M8 3v10M3 8h10' }],
+  search: [{ line: 'M11.25 7a4.25 4.25 0 1 1-8.5 0 4.25 4.25 0 0 1 8.5 0zM10.25 10.25l3 3' }],
   comment: [{ line: 'M2.75 3.25h10.5v7.5H7l-3 2.5v-2.5H2.75z' }],
   bell: [{ line: 'M4 11.5V7a4 4 0 0 1 8 0v4.5l1 1H3zM6.5 14a1.5 1.5 0 0 0 3 0' }],
   refresh: [{ line: 'M13.25 8a5.25 5.25 0 1 1-1.54-3.71L13.25 5.8M13.25 2.6v3.2h-3.2' }],

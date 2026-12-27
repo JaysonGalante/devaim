@@ -176,6 +176,143 @@
   font-size: var(--font-size-md);
 }
 
+// The button of BaseSearchPicker, which shows the option chosen, and its panel.
+.search-picker-button {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: var(--control-height-lg);
+  padding: 0 var(--space-2-5);
+  border: 1px solid var(--border-input);
+  border-radius: var(--radius-md);
+  background: var(--bg-input);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.search-picker-button:hover,
+.search-picker-button[aria-expanded='true'] {
+  border-color: var(--accent);
+}
+
+.search-picker-value {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+
+.search-picker-chevron {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  color: var(--text-muted);
+}
+
+.search-picker-chevron > .icon {
+  transform: rotate(90deg);
+}
+
+.search-picker-button[aria-expanded='true'] .search-picker-chevron > .icon {
+  transform: rotate(-90deg);
+}
+
+.search-picker-mark {
+  position: absolute;
+  top: calc(-1 * var(--space-0-5));
+  right: calc(-1 * var(--space-0-5));
+  width: var(--space-2);
+  height: var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--danger);
+}
+
+// As wide as its button, which usePopover() sets, but never too narrow for its lines, such as in a zoomed window.
+.search-picker {
+  min-width: min(360px, calc(100vw - 16px));
+  overflow: hidden;
+}
+
+.search-picker-form {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+// The options are cut rather than wider than the panel.
+.search-picker .combobox {
+  gap: 0;
+  min-width: 0;
+}
+
+.search-picker .combobox-field {
+  padding: var(--space-2-5) var(--space-2-5) var(--space-1-5);
+}
+
+.search-picker .combobox-field .input {
+  min-height: var(--control-height-lg);
+}
+
+.search-picker .combobox-field > .icon {
+  top: calc(50% - 6px);
+  left: calc(var(--space-2-5) * 2);
+}
+
+.search-picker .tab-strip {
+  background: none;
+}
+
+// Its groups scroll together, unlike those of a combobox alone.
+.search-picker .combobox-list {
+  display: block;
+  padding: var(--space-1) 0;
+  overflow-y: auto;
+}
+
+.search-picker .combobox-group:not(:last-child) {
+  margin-bottom: 0;
+  overflow: visible;
+}
+
+.search-picker .combobox-group:last-child:not(:first-child) {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.search-picker .combobox-group-label {
+  position: static;
+  padding: var(--space-2) var(--space-3) var(--space-0-5);
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.search-picker .combobox-option {
+  border-radius: 0;
+}
+
+.search-picker .combobox-option[aria-current='true'] {
+  background: var(--accent-soft);
+}
+
+.search-picker-empty {
+  margin: 0;
+  padding: var(--space-3) var(--space-3) var(--space-2);
+}
+
+// While something matches, the status stays in the page for the screen readers, without any room.
+.search-picker-empty:empty {
+  padding: 0;
+}
+
+.search-picker-footer {
+  flex: none;
+  padding: var(--space-2) var(--space-3);
+  border-top: 1px solid var(--border);
+}
+
 // A dialog in steps, drawn by BaseStepDialog: the same size at each step. Its header and its footer stay in view, and its
 // content scrolls between them.
 .dialog-steps {

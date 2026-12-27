@@ -40,10 +40,12 @@ export interface CheckboxOption<Value extends string> {
   readonly disabled?: boolean;
 }
 
-// The options of BaseCombobox under the name of their group. The id tells the group from the others.
+// The options of BaseCombobox under the name of their group. The id tells the group from the others. Only the screen readers get
+// a hidden name.
 export interface ComboboxGroup<Option extends { readonly id: string }> {
   readonly id: string;
   readonly label: Text | string;
+  readonly isLabelHidden?: boolean;
   readonly options: readonly Option[];
 }
 

@@ -90,6 +90,19 @@ describe('BaseCombobox', () => {
     expect(await listAxeViolations(view.container)).toEqual([]);
   });
 
+  it('marks the option chosen before, and keeps a hidden name for the screen readers', async () => {
+    const groups = [{ id: 'fruits', label: 'Fruits', isLabelHidden: true, options: GROUPS[0]?.options ?? [] }];
+    const { view } = renderCombobox({ groups, currentId: 'cherry' });
+
+    const options = within(screen.getByRole('group', { name: 'Fruits' })).getAllByRole('option');
+
+    expect({
+      current: options.map((option) => option.getAttribute('aria-current')),
+      isHidden: screen.getByText('Fruits').className === 'visually-hidden',
+      violations: await listAxeViolations(view.container),
+    }).toEqual({ current: [null, 'true'], isHidden: true, violations: [] });
+  });
+
   it('moves through the options of every group with the arrows, around the ends, with the focus in the field', async () => {
     const { activeId } = renderCombobox();
     findField().focus();

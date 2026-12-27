@@ -12,19 +12,22 @@ defineOptions({ inheritAttrs: false });
 // gives the options in groups, and draws each in the option slot. An id holds no space, as it is part of the one of its row.
 // The focus stays in the field: the up and down arrows move activeId through the options, around the ends of the list. A
 // click reports choose. Enter submits the form, and the screen then takes the active option. The last group stays in view, and
-// the others scroll. The notice slot goes between the field and the list. The error is tied to the field; each new
+// the others scroll. isLabelHidden keeps the name of a group for the screen readers. currentId is the option chosen before, which
+// is marked. The notice slot goes between the field and the list. The error is tied to the field; each new
 // announcement says it again. Other attributes, such as a key to listen to, reach the field. focus() gives it the focus.
 const {
   label,
   placeholder,
   icon,
   groups,
+  currentId,
   error = null,
 } = defineProps<{
   label: Text | string;
   placeholder?: Text | string;
   icon?: IconName;
   groups: ReadonlyArray<ComboboxGroup<Option>>;
+  currentId?: string;
   error?: unknown;
   announcement?: number;
 }>();
@@ -102,7 +105,9 @@ defineExpose({
         tabindex="-1"
         :aria-labelledby="`${id}-group-${group.id}`"
       >
-        <span :id="`${id}-group-${group.id}`" class="combobox-group-label"><AppText :text="group.label" /></span>
+        <span :id="`${id}-group-${group.id}`" :class="group.isLabelHidden ? 'visually-hidden' : 'combobox-group-label'"
+          ><AppText :text="group.label"
+        /></span>
         <!-- The press would take the focus from the field. -->
         <div
           v-for="option in group.options"
@@ -111,6 +116,7 @@ defineExpose({
           class="combobox-option"
           role="option"
           :aria-selected="option.id === activeId"
+          :aria-current="option.id === currentId || undefined"
           @mousedown.prevent
           @click="emit('choose', option.id)"
         >

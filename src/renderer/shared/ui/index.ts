@@ -27,6 +27,7 @@ export { default as BasePopover } from './overlays/BasePopover.vue';
 export { default as BaseRadioCards } from './forms/BaseRadioCards.vue';
 export { default as BaseRadioGroup } from './forms/BaseRadioGroup.vue';
 export { default as BaseRefreshButton } from './actions/BaseRefreshButton.vue';
+export { default as BaseSearchPicker } from './overlays/BaseSearchPicker.vue';
 export { default as BaseSectionHeader } from './layout/BaseSectionHeader.vue';
 export { default as BaseSectionedLayout } from './layout/BaseSectionedLayout.vue';
 export { default as BaseSegmentedControl } from './forms/BaseSegmentedControl.vue';
