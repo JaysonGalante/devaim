@@ -204,6 +204,8 @@ OpenCode stays open after the last answer of an agent. So the end of its termina
 - **No event of the project.** A review never writes `agent-event.json`. It would tell the user that the agent of the project has finished.
 - **Commands in the background do not count.** A review can start the app this way, and would never end. A review that waits for such a command shows as finished, then as running again.
 
+The main process puts the files of a project together, with the terminals that run (`src/main/terminals/application/project-activities.ts`). It tells the window whether the agents of the project work, wait for the user or rest, with `projectActivityChanged`. An agent that does not run never works, whatever its file says.
+
 ## Wordings in JSON locales, behind one i18n brick
 
 Every wording sits in `src/shared/i18n/locales/en.json` and `fr.json` under a dotted key such as `settings.localModels.download`. The keys are typed from `en.json`, so a missing or misspelled key fails `tsc`, and English fills in a missing translation. The code passes keys, never text: only the brick, `src/shared/i18n/`, and a few building blocks turn them into text.

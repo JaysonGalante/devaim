@@ -21,6 +21,7 @@ import {
   loadApp,
   markDevaimFilesStale,
   moveProject,
+  projectActivitiesQuery,
   projectTypesQuery,
   projectsQuery,
   readDevaimFile,
@@ -125,6 +126,32 @@ describe('projectUpdated', () => {
     disconnect();
 
     expect([devaim.countListeners('projectUpdated'), devaim.countListeners('devaimFileChanged')]).toEqual([0, 0]);
+  });
+});
+
+describe('projectActivityChanged', () => {
+  const WORKING = { kind: 'working', since: null, reviewId: null } as const;
+  const IDLE = { kind: 'idle', lastTurn: null } as const;
+
+  it('changes what the agents of its project do, once the window has read it, which it does once', async () => {
+    const { devaim, queryClient } = await setUpProjects({ fetchProjectActivities: () => Promise.resolve({ one: WORKING, two: WORKING }) });
+    await queryClient.query(projectActivitiesQuery(devaim));
+
+    devaim.emit('projectActivityChanged', { projectId: 'two', activity: IDLE });
+    devaim.emit('projectActivityChanged', { projectId: 'created-since', activity: WORKING });
+
+    expect(await queryClient.query(projectActivitiesQuery(devaim))).toEqual({ one: WORKING, two: IDLE, 'created-since': WORKING });
+    expect(devaim.fetchProjectActivities).toHaveBeenCalledTimes(1);
+  });
+
+  it('says nothing of the other projects before the window has read them, and stops once disconnected', async () => {
+    const { devaim, queryClient, disconnect } = await setUpProjects();
+
+    devaim.emit('projectActivityChanged', { projectId: 'one', activity: WORKING });
+    disconnect();
+
+    expect(queryClient.getQueryData(projectActivitiesQuery(devaim).queryKey)).toBeUndefined();
+    expect(devaim.countListeners('projectActivityChanged')).toBe(0);
   });
 });
 
