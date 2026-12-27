@@ -18,7 +18,7 @@ export function startCoreSkillSync(
   const sync = () =>
     syncGithubSkills(dependencies)
       .then(() => dependencies.notify('coreSkillsSynced', { checkedAt: new Date().toISOString() }))
-      .catch((error: Error) => console.warn(`The skills did not sync: ${error.message}`));
+      .catch((error: unknown) => console.warn('The skills did not sync:', error));
   void sync();
   return setInterval(sync, SKILL_SYNC_INTERVAL_MS);
 }

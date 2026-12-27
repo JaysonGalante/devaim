@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import fs from 'node:fs';
+import path from 'node:path';
+import { after, describe, it, mock } from 'node:test';
 import type { ModelInfo, Project, ScheduledTask } from '#shared/contract';
 import { createTestCollection, createTestModelCatalogStore, createTestSettings } from '#test-support/fakes.ts';
 import { generateProject } from '#test-support/generators/project.ts';
 import { generateScheduledTask } from '#test-support/generators/scheduled-task.ts';
+import { itParam } from '#test-support/it-param.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
-import { clearStaleVariants } from './stale-variants.ts';
+import { clearStaleVariants, clearStaleVariantsFromCatalog } from './stale-variants.ts';
 
 const OPUS_4_5: ModelInfo = {
   id: 'anthropic/claude-opus-4-5',
@@ -61,6 +64,43 @@ describe('clearStaleVariants', () => {
       },
     );
   });
+
+  itParam(
+    'leaves the owners in a file that it cannot read, so that the window still gets the models: ${value.damaged}',
+    [
+      {
+        damaged: 'projects',
+        cleared: { projects: [], tasks: ['task-max'] },
+        warning: 'Could not check the efforts of the projects against the models of OpenCode:',
+      },
+      {
+        damaged: 'tasks',
+        cleared: { projects: ['project-max'], tasks: [] },
+        warning: 'Could not check the efforts of the scheduled tasks against the models of OpenCode:',
+      },
+    ],
+    ({ damaged, cleared, warning }) => {
+      const warn = mock.method(console, 'warn', () => {});
+      after(() => warn.mock.restore());
+      const directory = createTemporaryDirectory();
+      const owners = {
+        settings: createTestSettings(directory, {}),
+        projects: createTestCollection<Project>(directory, 'project'),
+        tasks: createTestCollection<ScheduledTask>(directory, 'task'),
+      };
+      owners.projects.insert(generateProject({ id: 'project-max', model: OPUS_4_5.id, variant: 'max' }));
+      owners.tasks.insert(generateScheduledTask({ id: 'task-max', model: OPUS_4_5.id, variant: 'max' }));
+      fs.writeFileSync(path.join(directory, `${damaged}.json`), '{ damaged');
+
+      const { projects, tasks } = clearStaleVariantsFromCatalog(owners, [OPUS_4_5]);
+
+      assert.deepEqual({ projects: projects.map(({ id }) => id), tasks: tasks.map(({ id }) => id) }, cleared);
+      assert.deepEqual(
+        warn.mock.calls.map(({ arguments: [message] }) => message),
+        [warning],
+      );
+    },
+  );
 
   it('checks the efforts against the models that OpenCode lists now, not against the list of the last run', async () => {
     const directory = createTemporaryDirectory();

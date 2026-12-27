@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import path from 'node:path';
 import { describe, it } from 'node:test';
+import { describeError } from '#shared/errors.ts';
 import { itParam } from '#test-support/it-param.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
 import { createJsonCollection } from './json-collection.ts';
@@ -68,4 +70,36 @@ describe('createJsonCollection', () => {
       assert.throws(run, /No note with id missing/);
     },
   );
+
+  itParam(
+    'names the file that it cannot read, and never writes over it: ${value.content}',
+    [
+      { content: '[{ "id": "a", ', reason: /JSON/ },
+      { content: '{}', reason: /^It does not hold a list\.$/ },
+      { content: 'null', reason: /^It does not hold a list\.$/ },
+    ],
+    ({ content, reason }) => {
+      const filePath = path.join(createTemporaryDirectory(), 'notes.json');
+      const notes = createJsonCollection<Note>({ filePath: () => filePath, itemLabel: 'note', insertPosition: 'last' });
+      fs.writeFileSync(filePath, content);
+
+      const errors = [() => notes.fetchAll(), () => notes.insert({ id: 'b', text: 'B' }), () => notes.remove('a')].map(catchError);
+
+      for (const error of errors) {
+        const { key, params } = describeError(error);
+        assert.deepEqual({ key, path: params?.path }, { key: 'errors.files.unreadable', path: filePath });
+        assert.match(String(params?.reason), reason);
+      }
+      assert.equal(fs.readFileSync(filePath, 'utf8'), content);
+    },
+  );
 });
+
+function catchError(run: () => unknown): unknown {
+  try {
+    run();
+  } catch (error) {
+    return error;
+  }
+  return null;
+}

@@ -222,6 +222,7 @@
   "errors.figma.frameGone": "Ce lien Figma pointe vers une frame qui n'existe plus.",
   "errors.figma.httpError": "Figma a répondu {status}\u00a0: {message}",
   "errors.figma.notConfigured": "Ajoutez votre jeton d'accès personnel Figma dans les paramètres pour voir les maquettes.",
+  "errors.files.unreadable": "devaim ne peut pas lire {path}\u00a0: {reason}",
   "errors.git.branchStartNotFound": "Git ne trouve aucun commit que cette branche partage avec {branch}. Vérifiez la branche de base du dépôt dans Paramètres → Dépôts.",
   "errors.git.folderRemovalBlocked": "Impossible de supprimer le dossier. Bloqué par {file} ({reason}).",
   "errors.git.worktreeExists": "{folder} existe déjà, sur la branche {branch}. Choisissez un autre nom de branche.",
