@@ -4,6 +4,8 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-27
+
 ### Added
 
 - You can add images to a Confluence page in the editor of devaim. **Push to Confluence** sends them, with their caption.
@@ -345,6 +347,7 @@ First release.
 - Help pages with walkthroughs and screenshots, in the app and in `docs/help`.
 - A macOS DMG for Apple silicon. It is not signed or notarized yet.
 
+[0.10.0]: ../../releases/tag/v0.10.0
 [0.9.0]: ../../releases/tag/v0.9.0
 [0.8.0]: ../../releases/tag/v0.8.0
 [0.7.0]: ../../releases/tag/v0.7.0
