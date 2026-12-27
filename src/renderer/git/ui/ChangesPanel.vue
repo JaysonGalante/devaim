@@ -40,13 +40,16 @@ const {
   diff,
   diffFailure,
   comments,
+  canComment,
   fileCommentCounts,
   commitCommentCounts,
   isWaiting,
+  isReading,
 } = defineProps<{
   branches: readonly BranchOption[];
   changes: BranchChanges | undefined;
   changesFailure: ReadFailure;
+  // The time beside Refresh: when GitHub was last read, as the files are read again every few seconds.
   readAt: number;
   commit: BranchCommit | undefined;
   groups: readonly FileGroup[];
@@ -57,9 +60,12 @@ const {
   diffFailure: ReadFailure;
   // The comments that the diff can show, and how many the user wrote in each file and in each commit.
   comments: readonly FileComment[];
+  canComment: boolean;
   fileCommentCounts: ReadonlyMap<ChangedFile, number>;
   commitCommentCounts: ReadonlyMap<string, number>;
+  // Whether the user waits for the files, and whether they wait for any read.
   isWaiting: boolean;
+  isReading: boolean;
 }>();
 const emit = defineEmits<{
   chooseCommit: [commit: BranchCommit];
@@ -90,7 +96,7 @@ const noDiffMessage = computed(() => (changes && view.value ? describeNoDiff(vie
       <template #title>
         <BaseSegmentedControl v-model="view" :label="text('projects.changes.viewsLabel')" :options="CHANGES_VIEWS" />
       </template>
-      <BaseRefreshButton :read-at="readAt" :is-reading="isWaiting" @click="emit('refresh')" />
+      <BaseRefreshButton :read-at="readAt" :is-reading="isReading" @click="emit('refresh')" />
     </BaseToolbar>
     <BaseErrorMessage :key="changesFailure.count" :error="changesFailure.error" />
     <BaseWarningText v-if="missingBase" class="missing-base" :message="missingBase" />
@@ -121,6 +127,7 @@ const noDiffMessage = computed(() => (changes && view.value ? describeNoDiff(vie
         :failure="diffFailure"
         :message="noDiffMessage"
         :comments="comments"
+        :can-comment="canComment"
         @comment="emit('comment', $event)"
       />
     </div>

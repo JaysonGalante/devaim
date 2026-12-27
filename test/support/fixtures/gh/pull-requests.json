@@ -6,7 +6,20 @@
     "baseRefName": "dev",
     "url": "https://github.com/acme/demo/pull/201",
     "isDraft": false,
-    "reviewDecision": "APPROVED"
+    "reviewDecision": "APPROVED",
+    "state": "OPEN",
+    "headRefOid": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "createdAt": "2026-01-05T10:00:00Z",
+    "closedAt": null,
+    "headRepository": {
+      "nameWithOwner": "acme/demo"
+    },
+    "latestOpinionatedReviews": {
+      "nodes": []
+    },
+    "statusCheckRollup": {
+      "state": "SUCCESS"
+    }
   },
   {
     "number": 202,
@@ -15,6 +28,17 @@
     "baseRefName": "dev-103-bulk-archive-board-cards",
     "url": "https://github.com/acme/demo/pull/202",
     "isDraft": true,
-    "reviewDecision": "REVIEW_REQUIRED"
+    "reviewDecision": "REVIEW_REQUIRED",
+    "state": "OPEN",
+    "headRefOid": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "createdAt": "2026-01-05T10:30:00Z",
+    "closedAt": null,
+    "headRepository": {
+      "nameWithOwner": "acme/demo"
+    },
+    "latestOpinionatedReviews": {
+      "nodes": []
+    },
+    "statusCheckRollup": null
   }
 ]

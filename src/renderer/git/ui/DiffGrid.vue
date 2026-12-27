@@ -18,7 +18,13 @@ import { useSteadyComment } from './use-steady-comment.ts';
 // The comments follow the lines in the page, and `order` shows each under its line. So the editor of a comment never moves
 // in the page as lines come and go: the user goes on writing. `reading-flow` gives the Tab key and the screen readers the
 // order that shows.
-const { path, lines, comments } = defineProps<{ path: string; lines: readonly DiffLine[]; comments: readonly FileComment[] }>();
+const { path, lines, comments, canComment } = defineProps<{
+  path: string;
+  lines: readonly DiffLine[];
+  comments: readonly FileComment[];
+  // Whether the lines take a new comment. Those already there can always be changed.
+  canComment: boolean;
+}>();
 const emit = defineEmits<{ act: [action: CommentAction] }>();
 
 const render = useText();
@@ -63,7 +69,7 @@ function open(lineIndex: number): void {
   const opened = placed.value.find((candidate) => candidate.lineIndex === lineIndex && !isAdded(candidate.comment));
   const line = readCommentedLine(lines, lineIndex);
   if (opened) focusEditor(opened.comment.id);
-  else if (line) act({ kind: 'open', id: crypto.randomUUID(), line });
+  else if (line && canComment) act({ kind: 'open', id: crypto.randomUUID(), line });
 }
 
 // Does what the user asks for. The keyboard follows: into the editor that opens, and back to the line of a comment.
@@ -104,14 +110,14 @@ function focusEditor(commentId: string): void {
     class="diff-view"
     role="grid"
     :aria-label="render(text('projects.changes.diffLabel', { file: path }))"
-    :aria-description="render(text('projects.changes.commentHint'))"
+    :aria-description="canComment ? render(text('projects.changes.commentHint')) : undefined"
   >
     <div class="diff-port" role="rowgroup">
       <div class="diff-lines" :style="{ '--diff-number-width': numberWidth }" @pointerover="onPointerOver" @pointerleave="hovered = null">
         <div
           v-for="(line, index) in lines"
           :key="index"
-          v-memo="[line, index === current, index === hovered, linePlaces[index], lineDescriptions.get(index)]"
+          v-memo="[line, index === current, index === hovered, linePlaces[index], lineDescriptions.get(index), canComment]"
           :class="['diff-line', `is-${line.kind}`]"
           role="row"
           :data-line="index"
@@ -128,7 +134,7 @@ function focusEditor(commentId: string): void {
             findLineSign(line.kind)
           }}</span>
           <span class="diff-text" role="gridcell">{{ `${line.text}\n` }}</span>
-          <span v-if="isCommentable(line) && (index === current || index === hovered)" class="comment-cell" role="gridcell">
+          <span v-if="canComment && isCommentable(line) && (index === current || index === hovered)" class="comment-cell" role="gridcell">
             <BaseIconButton
               icon="plus"
               size="small"

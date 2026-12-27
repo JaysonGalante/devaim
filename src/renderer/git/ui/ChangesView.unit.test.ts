@@ -32,7 +32,12 @@ async function drawChanges({
   project = PROJECT,
   language = 'en',
 }: { calls?: Partial<InvokeApi>; project?: Project; language?: Language } = {}) {
-  const devaim = createFakeDevaim({ fetchChanges: () => Promise.resolve(listed(FILES)), fetchDiff: () => Promise.resolve(DIFF), ...calls });
+  const devaim = createFakeDevaim({
+    fetchChanges: () => Promise.resolve(listed(FILES)),
+    fetchDiff: () => Promise.resolve(DIFF),
+    fetchPullRequests: () => Promise.resolve(null),
+    ...calls,
+  });
   const app = createScreenApp({ devaim, language });
   app.data.queryClient.setQueryData(projectsQuery(devaim).queryKey, [project]);
   const { host } = await app.mountScreen(ChangesView, { projectId: PROJECT.id, isShown: true });

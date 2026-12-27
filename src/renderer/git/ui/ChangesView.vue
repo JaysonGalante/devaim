@@ -3,6 +3,9 @@ import { computed } from 'vue';
 import { useChanges } from '../application/use-changes.ts';
 import { useCommentSending } from '../application/use-comment-sending.ts';
 import { useCommentedFiles } from '../application/use-commented-files.ts';
+import { usePullRequest } from '../application/use-pull-request.ts';
+import { usePullRequestAsking } from '../application/use-pull-request-asking.ts';
+import { canComment } from '../domain/pull-requests.ts';
 import { type CommentAction, describeOrigin, isReady, isWritten } from '../domain/review-comments.ts';
 import ChangesPanel from './ChangesPanel.vue';
 import ReviewBar from './ReviewBar.vue';
@@ -16,13 +19,12 @@ const {
   worktreePath,
   changes,
   changesFailure,
-  readAt,
   comments: review,
   choice,
   diff,
   diffFailure,
-  isWaiting,
-  refresh,
+  isWaiting: isWaitingForChanges,
+  refresh: refreshChanges,
 } = useChanges(projectId, () => isShown);
 const { view, commit, groups, file, place, chooseCommit, chooseFile } = choice;
 const { fileComments, fileCounts, commitCounts } = useCommentedFiles(changes, review.comments, choice);
@@ -33,7 +35,21 @@ const {
   sentCount,
   send,
 } = useCommentSending(projectId, review, { worktreePath, branches, place });
+const {
+  offer,
+  failure: offerFailure,
+  readAt,
+  isWaiting: isWaitingForGithub,
+  refresh: refreshPullRequest,
+  open: openPullRequest,
+} = usePullRequest(projectId, { worktreePath, changes, changesFailure }, () => isShown);
+const { isAsked, isAsking, isAnswered, failure: askingFailure, ask } = usePullRequestAsking(projectId, { worktreePath, branches, offer });
 const openCount = computed(() => review.comments.value.filter((comment) => isWritten(comment) && !isReady(comment)).length);
+
+function refresh(): void {
+  void refreshChanges();
+  void refreshPullRequest();
+}
 
 function comment(action: CommentAction): void {
   if (!file.value) return;
@@ -59,20 +75,30 @@ function comment(action: CommentAction): void {
     :diff="diff"
     :diff-failure="diffFailure"
     :comments="fileComments"
+    :can-comment="file !== undefined && canComment(offer, file.scope)"
     :file-comment-counts="fileCounts"
     :commit-comment-counts="commitCounts"
-    :is-waiting="isWaiting"
+    :is-waiting="isWaitingForChanges"
+    :is-reading="isWaitingForChanges || isWaitingForGithub"
     @choose-commit="chooseCommit"
     @choose-file="chooseFile"
     @comment="comment"
     @refresh="refresh"
   >
     <ReviewBar
+      :offer="offer"
+      :offer-failure="offerFailure"
+      :is-asked="isAsked"
+      :is-asking="isAsking"
+      :is-answered="isAnswered"
+      :asking-failure="askingFailure"
       :ready-count="ready.length"
       :open-count="openCount"
       :sent-count="sentCount"
       :is-sending="isSending"
       :failure="sendingFailure"
+      @open-pull-request="openPullRequest"
+      @ask-for-pull-request="ask"
       @send="send"
     />
   </ChangesPanel>

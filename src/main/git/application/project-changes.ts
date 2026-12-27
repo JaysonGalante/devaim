@@ -1,4 +1,4 @@
-import { listAllProjectBranches, normalizePath } from '#main/projects/domain/tracked-branches.ts';
+import { findProjectBranch } from '#main/projects/domain/tracked-branches.ts';
 import type { SettingsStore } from '#main/settings/application/ports.ts';
 import { findRepository } from '#main/settings/domain/repositories.ts';
 import type { SystemGateway } from '#main/shared/infrastructure/system.ts';
@@ -36,17 +36,13 @@ export async function fetchProjectDiff(
   return dependencies.gitChanges.fetchDiff(branch.worktreePath, file, scope, branch.baseBranch);
 }
 
-// Finds the branch of a worktree among those of the project, and no other: the window must not read any folder.
 function findBranch(
   { settings, system }: ChangesDependencies,
   project: Project,
-  worktreePath = project.worktreePath,
+  worktreePath?: string,
 ): { worktreePath: string; baseBranch: string } {
   const currentSettings = settings.fetch();
-  const branch = listAllProjectBranches(project, currentSettings).find(
-    (candidate) => normalizePath(candidate.worktreePath) === normalizePath(worktreePath),
-  );
-  if (!branch) throw new Error(`The folder ${worktreePath} does not belong to this project.`);
+  const branch = findProjectBranch(project, currentSettings, worktreePath);
   if (!system.fileExists(branch.worktreePath)) {
     throw new UserFacingError('errors.projects.worktreeGone', { folder: branch.worktreePath });
   }

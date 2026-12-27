@@ -12,7 +12,7 @@ import { generateProject } from '#test-support/generators/project.ts';
 import { changeSettingsExcept, generateAccounts, generateRepository, generateSettings } from '#test-support/generators/settings.ts';
 import type { FileChoice } from '../domain/changes-views.ts';
 import type { GitGateway } from './ports.ts';
-import { changesQuery, connectGit, diffQuery, gitTreeQuery } from './queries.ts';
+import { changesQuery, connectGit, diffQuery, gitTreeQuery, pullRequestsQuery } from './queries.ts';
 
 const OWN_WORKTREE = '/worktrees/shop';
 const BRANCH_WORKTREE = '/worktrees/shop-api';
@@ -38,11 +38,14 @@ function seedEveryKey(
     diffOne: diffQuery(devaim, 'project-1', file).queryKey,
     diffOneOwn: diffQuery(devaim, 'project-1', file, OWN_WORKTREE).queryKey,
     diffOneBranch: diffQuery(devaim, 'project-1', file, BRANCH_WORKTREE).queryKey,
+    pullRequestsOne: pullRequestsQuery(devaim, 'project-1').queryKey,
+    pullRequestsOneBranch: pullRequestsQuery(devaim, 'project-1', BRANCH_WORKTREE).queryKey,
     treeOne: gitTreeQuery(devaim, 'project-1').queryKey,
     changesTwo: changesQuery(devaim, 'project-2').queryKey,
     changesTwoOther: changesQuery(devaim, 'project-2', OTHER_WORKTREE).queryKey,
     diffTwo: diffQuery(devaim, 'project-2', file).queryKey,
     diffTwoOther: diffQuery(devaim, 'project-2', file, OTHER_WORKTREE).queryKey,
+    pullRequestsTwo: pullRequestsQuery(devaim, 'project-2').queryKey,
     treeTwo: gitTreeQuery(devaim, 'project-2').queryKey,
     agentReviews: reviewsQuery(devaim, 'project-1').queryKey,
     settings: settingsQuery(devaim).queryKey,
@@ -89,6 +92,18 @@ const READS = [
     method: 'fetchDiff',
     options: (git: GitGateway) => diffQuery(git, 'project-1', file, BRANCH_WORKTREE),
     args: ['project-1', file.file, file.scope, BRANCH_WORKTREE],
+  },
+  {
+    read: 'pullRequestsQuery of the worktree of the project',
+    method: 'fetchPullRequests',
+    options: (git: GitGateway) => pullRequestsQuery(git, 'project-1'),
+    args: ['project-1', undefined],
+  },
+  {
+    read: 'pullRequestsQuery of the worktree of a branch',
+    method: 'fetchPullRequests',
+    options: (git: GitGateway) => pullRequestsQuery(git, 'project-1', BRANCH_WORKTREE),
+    args: ['project-1', BRANCH_WORKTREE],
   },
   {
     read: 'gitTreeQuery',
@@ -169,9 +184,12 @@ describe('the git data that the projects, the repositories and the GitHub accoun
   ];
   const [first, second] = projects as [Project, Project];
   const BRANCH_CHANGES = ['changesOneBranch', 'diffOneBranch'];
+  const EVERY_ON_GITHUB = ['pullRequestsOne', 'pullRequestsOneBranch', 'pullRequestsTwo', 'treeOne', 'treeTwo'];
+  const ONE_ON_GITHUB = ['pullRequestsOne', 'pullRequestsOneBranch', 'treeOne'];
   const EVERY_GIT_KEY = [
     ...['changesOne', 'changesOneBranch', 'changesOneOwn', 'changesTwo', 'changesTwoOther'],
-    ...['diffOne', 'diffOneBranch', 'diffOneOwn', 'diffTwo', 'diffTwoOther', 'treeOne', 'treeTwo'],
+    ...['diffOne', 'diffOneBranch', 'diffOneOwn', 'diffTwo', 'diffTwoOther'],
+    ...EVERY_ON_GITHUB,
   ];
 
   function setUpWatcher(before: Project[] = projects) {
@@ -219,20 +237,20 @@ describe('the git data that the projects, the repositories and the GitHub accoun
     {
       change: 'GitHub signed out',
       accounts: { ...accounts, github: { isInstalled: true, isLoggedIn: false } },
-      stale: ['treeOne', 'treeTwo'],
+      stale: EVERY_ON_GITHUB,
     },
     {
       change: 'GitHub CLI removed',
       accounts: { ...accounts, github: { isInstalled: false, isLoggedIn: false } },
-      stale: ['treeOne', 'treeTwo'],
+      stale: EVERY_ON_GITHUB,
     },
     {
       change: 'another GitHub user signed in',
       accounts: { ...accounts, github: { isInstalled: true, isLoggedIn: true, login: 'someone-else' } },
-      stale: ['treeOne', 'treeTwo'],
+      stale: EVERY_ON_GITHUB,
     },
     { change: 'Claude Code signed out', accounts: { ...accounts, claudeCode: { isInstalled: true, isLoggedIn: false } }, stale: [] },
-  ])('marks every tree stale when the GitHub account changes: $change', ({ accounts: changed, stale }) => {
+  ])('marks every tree and every pull request stale when the GitHub account changes: $change', ({ accounts: changed, stale }) => {
     const { devaim, queryClient, keys, disconnect } = setUpWatcher();
 
     queryClient.setQueryData(accountsQuery(devaim).queryKey, changed);
@@ -245,34 +263,34 @@ describe('the git data that the projects, the repositories and the GitHub accoun
     {
       change: 'worktree moved',
       after: [{ ...first, worktreePath: '/worktrees/moved' }, second],
-      stale: ['changesOne', 'changesOneOwn', 'diffOne', 'diffOneOwn', 'treeOne'],
+      stale: ['changesOne', 'changesOneOwn', 'diffOne', 'diffOneOwn', ...ONE_ON_GITHUB],
     },
     {
       change: 'branch tracked, whose folder the main process refused before',
       after: [first, { ...second, branches: [{ ...branch, worktreePath: OTHER_WORKTREE }] }],
-      stale: ['changesTwoOther', 'diffTwoOther', 'treeTwo'],
+      stale: ['changesTwoOther', 'diffTwoOther', 'pullRequestsTwo', 'treeTwo'],
     },
-    { change: 'branch untracked', after: [{ ...first, branches: [] }, second], stale: [...BRANCH_CHANGES, 'treeOne'] },
+    { change: 'branch untracked', after: [{ ...first, branches: [] }, second], stale: [...BRANCH_CHANGES, ...ONE_ON_GITHUB] },
     {
       change: 'agent moved to a branch',
       after: [{ ...first, branches: [{ ...branch, isAgentActive: true }] }, second],
-      stale: ['treeOne'],
+      stale: ONE_ON_GITHUB,
     },
     {
       change: 'tracked branch renamed in its worktree',
       after: [{ ...first, branches: [{ ...branch, branch: 'dev-42-api-v2' }] }, second],
-      stale: ['treeOne'],
+      stale: ONE_ON_GITHUB,
     },
     {
       change: 'tracked branch moved to another repository',
       after: [{ ...first, branches: [{ ...branch, repositoryId: 'repository-other' }] }, second],
-      stale: [...BRANCH_CHANGES, 'treeOne'],
+      stale: [...BRANCH_CHANGES, ...ONE_ON_GITHUB],
     },
-    { change: 'branch renamed', after: [{ ...first, branch: 'dev-42-renamed' }, second], stale: ['treeOne'] },
+    { change: 'branch renamed', after: [{ ...first, branch: 'dev-42-renamed' }, second], stale: ONE_ON_GITHUB },
     {
       change: 'repository changed',
       after: [{ ...first, repositoryId: repository.id }, second],
-      stale: ['changesOne', 'changesOneOwn', 'diffOne', 'diffOneOwn', 'treeOne'],
+      stale: ['changesOne', 'changesOneOwn', 'diffOne', 'diffOneOwn', ...ONE_ON_GITHUB],
     },
     { change: 'issue renamed', after: [{ ...first, issue: { ...first.issue, title: 'Another title' } }, second], stale: [] },
     { change: 'status changed', after: [{ ...first, status: 'setup-failed' as const }, second], stale: [] },
@@ -295,7 +313,7 @@ describe('the git data that the projects, the repositories and the GitHub accoun
     await removeTrackedBranch({ queryClient, projects: devaim }, 'project-1', BRANCH_WORKTREE);
     disconnect();
 
-    expect(keys.listStale()).toEqual([...BRANCH_CHANGES, 'treeOne']);
+    expect(keys.listStale()).toEqual([...BRANCH_CHANGES, ...ONE_ON_GITHUB]);
   });
 
   it('marks nothing once it is disconnected', () => {

@@ -37,8 +37,12 @@ export function findChangesView(value: string | null): ChangesViewId | null {
 }
 
 // The view that shows until the user chooses one.
-export function findDefaultView({ committed }: BranchChanges): ChangesViewId {
-  return committed && (committed.commits.length > 0 || committed.files.length > 0) ? 'branch' : 'uncommitted';
+export function findDefaultView(changes: BranchChanges): ChangesViewId {
+  return hasCommittedChanges(changes) ? 'branch' : 'uncommitted';
+}
+
+export function hasCommittedChanges({ committed }: BranchChanges): boolean {
+  return committed !== null && (committed.commits.length > 0 || committed.files.length > 0);
 }
 
 // The files that a view lists. A group without a file does not show. A file that the user commented on stays in a group of its

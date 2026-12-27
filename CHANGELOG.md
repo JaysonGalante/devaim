@@ -12,6 +12,8 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 - In **Changes**, the diff shows the number of each line. The arrow keys move from line to line, and screen readers say which lines are added or removed.
 - In **Changes**, you can comment on any line for the agent, with the mouse or the keyboard. **Send comments to the agent** sends them all in one message. The agent then changes the code and commits.
 - Your comments stay on this computer until the agent has them. They follow their lines while the agent changes the files, also while you write.
+- **Changes** shows the pull request of the branch, with its CI and its review. You see there when it is a draft, merged or closed. **Open on GitHub** opens it in your browser.
+- When the branch has no pull request yet, **Ask the agent to open the pull request** does it in one click. The agent commits, pushes the branch and opens it.
 
 ### Changed
 

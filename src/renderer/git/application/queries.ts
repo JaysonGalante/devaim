@@ -15,6 +15,7 @@ export interface GitSources {
 
 const CHANGES_KEY = ['git', 'changes'] as const;
 const DIFF_KEY = ['git', 'diff'] as const;
+const PULL_REQUESTS_KEY = ['git', 'pull-requests'] as const;
 const TREE_KEY = ['git', 'tree'] as const;
 // The repositories give the base branch that the branches are compared with, and the GitHub repository of the pull requests.
 const REPOSITORY_FIELDS: ReadonlyArray<keyof Settings> = ['repositories', 'defaultRepositoryId'];
@@ -28,6 +29,10 @@ function buildChangesKey(projectId: string, worktreePath?: string) {
 function buildDiffKey(projectId: string, { file, scope }: FileChoice, worktreePath?: string) {
   const { path, previousPath = null, isUntracked } = file;
   return [...DIFF_KEY, projectId, worktreePath ?? null, scope, { path, previousPath, isUntracked }] as const;
+}
+
+function buildPullRequestsKey(projectId: string, worktreePath?: string) {
+  return [...PULL_REQUESTS_KEY, projectId, worktreePath ?? null] as const;
 }
 
 function buildTreeKey(projectId: string) {
@@ -50,6 +55,14 @@ export function diffQuery(git: GitGateway, projectId: string, choice: FileChoice
   });
 }
 
+// The pull requests of the branch of a worktree, in any state, the newest first.
+export function pullRequestsQuery(git: GitGateway, projectId: string, worktreePath?: string) {
+  return queryOptions({
+    queryKey: buildPullRequestsKey(projectId, worktreePath),
+    queryFn: () => git.fetchPullRequests(projectId, worktreePath),
+  });
+}
+
 // The branches of the project, their pull requests on GitHub and the commits between them.
 export function gitTreeQuery(git: GitGateway, projectId: string) {
   return queryOptions({ queryKey: buildTreeKey(projectId), queryFn: () => git.fetchGitTree(projectId) });
@@ -60,9 +73,11 @@ export function gitTreeQuery(git: GitGateway, projectId: string) {
 export function connectGit({ queryClient, settings, projects }: GitSources): () => void {
   const stops = [
     watchData(queryClient, settingsQuery(settings).queryKey, (previous, next) =>
-      REPOSITORY_FIELDS.some((field) => !isSame(previous[field], next[field])) ? [TREE_KEY, CHANGES_KEY, DIFF_KEY] : [],
+      REPOSITORY_FIELDS.some((field) => !isSame(previous[field], next[field])) ? [TREE_KEY, PULL_REQUESTS_KEY, CHANGES_KEY, DIFF_KEY] : [],
     ),
-    watchData(queryClient, accountsQuery(settings).queryKey, (previous, next) => (isSame(previous.github, next.github) ? [] : [TREE_KEY])),
+    watchData(queryClient, accountsQuery(settings).queryKey, (previous, next) =>
+      isSame(previous.github, next.github) ? [] : [TREE_KEY, PULL_REQUESTS_KEY],
+    ),
     watchData(queryClient, projectsQuery(projects).queryKey, findProjectsDependents),
   ];
   return () => {
@@ -70,10 +85,10 @@ export function connectGit({ queryClient, settings, projects }: GitSources): () 
   };
 }
 
-// The tree comes from the branch, the worktree, the repository and the tracked branches of the project. The main process
-// reads the changes of the worktree of the project when none is given, and of a folder only while it is the worktree of
-// the project or of a branch it tracks. It compares them with the base branch of the repository. So a moved worktree, a
-// folder that left or joined the list, and another repository change the changes.
+// The tree and the pull requests come from the branch, the worktree, the repository and the tracked branches of the
+// project. The main process reads the changes of the worktree of the project when none is given, and of a folder only
+// while it is the worktree of the project or of a branch it tracks. It compares them with the base branch of the
+// repository. So a moved worktree, a folder that left or joined the list, and another repository change the changes.
 function findProjectsDependents(previous: Project[], next: Project[]): QueryKey[] {
   return next.flatMap((project) => {
     const before = previous.find((candidate) => candidate.id === project.id);
@@ -86,7 +101,7 @@ function findProjectsDependents(previous: Project[], next: Project[]): QueryKey[
         [...CHANGES_KEY, project.id, worktreePath],
         [...DIFF_KEY, project.id, worktreePath],
       ]),
-      ...(hasTreeChanged ? [buildTreeKey(project.id)] : []),
+      ...(hasTreeChanged ? [buildTreeKey(project.id), [...PULL_REQUESTS_KEY, project.id]] : []),
     ];
   });
 }

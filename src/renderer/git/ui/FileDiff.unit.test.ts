@@ -16,6 +16,7 @@ interface DiffProps {
   failure: ReadFailure;
   message: Text | null;
   comments: readonly FileComment[];
+  canComment: boolean;
 }
 
 const PROPS: DiffProps = {
@@ -25,8 +26,11 @@ const PROPS: DiffProps = {
   failure: { error: null, count: 0 },
   message: null,
   comments: [],
+  canComment: true,
 };
-const LINE_HEIGHT = 18;
+// A view of 10 whole lines. With their height rounded to 19 px, it would seem to have 11.
+const LINE_HEIGHT = 19.2;
+const VIEW_HEIGHT = 210;
 
 let scrollIntoView = vi.fn();
 beforeEach(() => {
@@ -153,8 +157,8 @@ describe('the keyboard in a diff', () => {
     { keys: '{Control>}{End}{/Control}', from: 4, expected: 4 },
     { keys: 'a', from: 4, expected: 4 },
   ])('goes from line $from to line $expected with $keys', async ({ keys, from, expected }) => {
-    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(LINE_HEIGHT);
-    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(10 * LINE_HEIGHT + 5);
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 0, LINE_HEIGHT));
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(VIEW_HEIGHT);
     drawDiff({ diff: buildAddedLines(60) });
     findRows()[from]?.focus();
 

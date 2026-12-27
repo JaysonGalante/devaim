@@ -119,3 +119,30 @@ describe('createGitCli worktree resilience', () => {
     assert.equal(fs.existsSync(worktreePath), true);
   });
 });
+
+describe('the branch that a worktree is on', () => {
+  function createWorktree(): string {
+    const { repoPath } = createDemoRepository(createTemporaryDirectory());
+    runGit(repoPath, 'switch', '--create', 'dev-1');
+    return repoPath;
+  }
+
+  it('is the one that git has now, even when a tag has the same name', async () => {
+    const worktreePath = createWorktree();
+    runGit(worktreePath, 'branch', '--move', 'feat/renamed');
+    runGit(worktreePath, 'tag', 'feat/renamed');
+
+    const branch = await createGitCli().fetchCurrentBranch(worktreePath);
+
+    assert.equal(branch, 'feat/renamed');
+  });
+
+  it('is not known on no branch, nor once the worktree is gone', async () => {
+    const worktreePath = createWorktree();
+    runGit(worktreePath, 'switch', '--detach');
+
+    const branches = [await createGitCli().fetchCurrentBranch(worktreePath), await createGitCli().fetchCurrentBranch('/worktrees/gone')];
+
+    assert.deepEqual(branches, [null, null]);
+  });
+});

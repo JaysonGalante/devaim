@@ -86,7 +86,7 @@ Vous pouvez commenter une ligne pour l'agent, dans chaque vue :
 
 1. Passez le pointeur sur la ligne et cliquez sur **+**, ou appuyez sur **Entrée** sur la ligne.
 2. Écrivez votre commentaire, puis cliquez sur **Ajouter le commentaire** ou appuyez sur **Ctrl+Entrée**. Sur un Mac, appuyez sur **Commande+Entrée**.
-3. Cliquez sur **Envoyer 2 commentaires à l'agent**, au-dessus des vues. L'agent reçoit tous les commentaires en un seul message. Il modifie le code et commite. Il ne pousse que si la branche a une pull request.
+3. Cliquez sur **Envoyer 2 commentaires à l'agent**, au-dessus des vues. L'agent reçoit tous les commentaires en un seul message. Il modifie le code et commite. Il ne pousse que si la branche a une pull request ouverte.
 
 Ce que deviennent vos commentaires :
 
@@ -97,11 +97,19 @@ Ce que deviennent vos commentaires :
 - Quand le projet a plusieurs branches, le bouton envoie les commentaires de la branche que vous voyez.
 - Quand vous déplacez le projet vers une autre branche, les commentaires de l'ancienne ne s'affichent plus.
 
+Au-dessus des vues, une carte affiche la pull request de la branche, avec sa CI et sa revue. **Ouvrir sur GitHub** l'ouvre dans votre navigateur.
+
+- Quand la branche a des modifications et pas de pull request, cliquez sur **Demander à l'agent d'ouvrir la pull request**. L'agent commite ce qui reste, pousse la branche et ouvre la pull request. La carte l'affiche en moins d'une minute.
+- Quand la pull request est fusionnée ou fermée, ses lignes ne prennent plus de commentaire. Les fichiers pas encore commités en prennent toujours. Vous pouvez encore envoyer les commentaires écrits avant.
+- Quand la branche reçoit ensuite un nouveau commit, le bouton revient pour une nouvelle pull request. Toutes les lignes prennent à nouveau des commentaires.
+- Un projet DRI n'a pas ce bouton. Quand sa branche a une pull request, la carte l'affiche.
+- La carte a besoin de la CLI GitHub, connectée, et d'un dépôt sur GitHub. Quand devaim ne peut pas lire GitHub, la raison s'affiche au-dessus de la carte.
+
 L'onglet s'ouvre sur **Toute la branche** dès que la branche a des commits, et sur **Non commitées** avant. Quand vous choisissez une vue, devaim la garde pour le projet.
 
 Quand le projet suit des branches supplémentaires créées par l'agent, un sélecteur **Branche** permet de voir les modifications de chaque worktree.
 
-La flèche en haut à droite relit les modifications. Le temps affiché à côté, comme « il y a 2 min », dit quand devaim les a lues pour la dernière fois. **Arbre Git**, **Maquettes** et **Paramètres → Historique** ont la même flèche.
+Tant que l'onglet est affiché, devaim lit les fichiers toutes les 5 secondes, et GitHub toutes les minutes. La flèche en haut à droite relit les deux tout de suite. Le temps affiché à côté, comme « il y a 2 min », dit quand devaim a lu GitHub pour la dernière fois. **Arbre Git**, **Maquettes** et **Paramètres → Historique** ont la même flèche.
 
 ## Déplacer un projet
 

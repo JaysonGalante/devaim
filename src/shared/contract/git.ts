@@ -21,6 +21,8 @@ export interface BranchCommit {
   author: string;
   // When the author wrote it: a rebase and an amend keep this date.
   authoredAt: string;
+  // When it was written as it is now: an amend, a rebase and a cherry-pick change this date.
+  committedAt: string;
   files: ChangedFile[];
 }
 
@@ -51,6 +53,20 @@ export interface PullRequest {
   url: string;
   isDraft: boolean;
   reviewDecision: 'APPROVED' | 'CHANGES_REQUESTED' | 'REVIEW_REQUIRED' | '' | null;
+}
+
+// How the checks of a pull request go, all together.
+export type CheckState = 'failed' | 'running' | 'passed';
+
+// A pull request of a branch, in any state.
+export interface BranchPullRequest extends PullRequest {
+  state: 'open' | 'merged' | 'closed';
+  // Null when it has no check.
+  checks: CheckState | null;
+  // The last commit that it holds.
+  headHash: string;
+  // When it was merged or closed. Null while it is open.
+  closedAt: string | null;
 }
 
 export interface StackNode {

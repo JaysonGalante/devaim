@@ -74,9 +74,9 @@ describe('the changes of a branch', () => {
     const { committed } = await changes.fetchChanges(worktreePath, 'dev');
 
     assert.deepEqual(
-      committed?.commits.map(({ files, authoredAt, ...fields }) => ({
+      committed?.commits.map(({ files, authoredAt, committedAt, ...fields }) => ({
         ...fields,
-        isDated: Math.abs(Date.now() - Date.parse(authoredAt)) < 60_000,
+        isDated: [authoredAt, committedAt].every((date) => Math.abs(Date.now() - Date.parse(date)) < 60_000),
         files: files.map(describeFile),
       })),
       [
@@ -86,7 +86,7 @@ describe('the changes of a branch', () => {
     );
   });
 
-  it('tells when a commit was written, which an amend keeps', async () => {
+  it('tells when a commit was first written, which an amend keeps, and when it was written again', async () => {
     const { worktreePath, changes } = await createBranch();
     writeFiles(worktreePath, { 'one.ts': 'a\n' });
     commit(worktreePath, 'feat: one');
@@ -94,7 +94,14 @@ describe('the changes of a branch', () => {
 
     const { committed } = await changes.fetchChanges(worktreePath, 'dev');
 
-    assert.equal(Date.parse(committed?.commits[0]?.authoredAt ?? ''), Date.parse('2026-01-05T10:00:00Z'));
+    const [amended] = committed?.commits ?? [];
+    assert.deepEqual(
+      {
+        authoredAt: Date.parse(amended?.authoredAt ?? ''),
+        isCommittedNow: Math.abs(Date.now() - Date.parse(amended?.committedAt ?? '')) < 60_000,
+      },
+      { authoredAt: Date.parse('2026-01-05T10:00:00Z'), isCommittedNow: true },
+    );
   });
 
   it('lists a signed commit too, when git is set to check the signatures', async () => {

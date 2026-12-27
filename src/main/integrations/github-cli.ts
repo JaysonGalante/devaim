@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { DownloadedImage } from '#main/issues/application/ports.ts';
-import { runCommand } from '#main/shared/infrastructure/run-command.ts';
+import { type CommandOptions, runCommand } from '#main/shared/infrastructure/run-command.ts';
 import { isCommandInstalled } from '#main/shared/infrastructure/system.ts';
 import type { DownloadedAsset, LatestReleaseAnswer } from '#main/updates/application/ports.ts';
 import type { AssignedItem, Issue, IssueFacts, IssueRelations, PullRequest, RelatedIssue, RelatedIssueList } from '#shared/contract';
@@ -53,7 +53,8 @@ const SYMBOLIC_LINK_MODE = '120000';
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 const MAX_IMAGE_REDIRECTS = 5;
 const IMAGE_TIMEOUT_MS = 30_000;
-const SIGNED_OUT_HINT = 'gh auth login';
+// What gh says while it is signed out, and what GitHub says of a sign-in that expired.
+const SIGNED_OUT_ERROR = /gh auth login|\(HTTP 401\)/;
 const NOT_FOUND_ERROR = '(HTTP 404)';
 
 interface GithubIssue {
@@ -147,6 +148,13 @@ export function createGithubCli({ fetchUrl = fetch }: { fetchUrl?: typeof fetch 
       } catch {
         return null;
       }
+    },
+
+    // The repositories of every remote. A branch can be on a fork, which gh adds as a remote of its own.
+    async listRemoteRepos(repoPath: string): Promise<string[]> {
+      const remotes = await runCommand('git', ['remote', '--verbose'], { cwd: repoPath }).catch(() => '');
+      const repos = remotes.split('\n').flatMap((line) => parseGithubRemoteRepo(line.split(/\s/)[1] ?? '') ?? []);
+      return [...new Set(repos)];
     },
 
     async fetchIssue(repo: string, number: number): Promise<Issue> {
@@ -389,10 +397,10 @@ function encodePath(folder: string): string {
   return folder.split('/').map(encodeURIComponent).join('/');
 }
 
-function isSignedOut(error: unknown): boolean {
-  return error instanceof Error && error.message.includes(SIGNED_OUT_HINT);
+export function isSignedOut(error: unknown): boolean {
+  return error instanceof Error && SIGNED_OUT_ERROR.test(error.message);
 }
 
-async function runGhJson<Result>(args: string[]): Promise<Result> {
-  return JSON.parse(await runCommand('gh', args)) as Result;
+export async function runGhJson<Result>(args: string[], options?: CommandOptions): Promise<Result> {
+  return JSON.parse(await runCommand('gh', args, options)) as Result;
 }

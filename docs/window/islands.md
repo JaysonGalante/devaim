@@ -200,6 +200,11 @@ The changes of a project work this way (`useChanges()`):
 - While the user writes in a comment, it belongs to the file on screen (`findPlace()`). The focus and each key keep the two together. Once saved, it belongs to the file and the change where it was written, under the name that the file has then.
 - What a comment is on stays on screen in the view where it belongs (`listViewComments()`). It can be a file that the agent committed, one that nothing changes any more, or a commit that a squash took away. A comment follows its commit through an amend or a rebase (`followCommits()`).
 - In `DiffGrid`, the comments come after all the lines in the page. The CSS `order` shows each under its line. So an editor never moves in the page, and keeps its focus, its caret and an accent being typed. `reading-flow` gives that order to the Tab key and to screen readers.
+- `usePullRequest()` reads the pull requests of the branch on GitHub: as the tab shows, every minute, and when the branch gets a commit. **Refresh** reads the files and GitHub, and its time is that of GitHub.
+- `findPullRequestOffer()` decides what the bar shows: the open pull request, or else the last one, until the branch has commits after it. Without one, the bar offers to ask the agent, but not in a DRI project.
+- While GitHub is first read for a branch, the bar keeps the room of the card. So nothing moves under the pointer when the card comes.
+- Once the pull request is merged or closed, its lines take no new comment (`canComment()`). An editor already open stays.
+- `usePullRequestAsking()` asks the agent to open the pull request. devaim itself never commits nor pushes.
 - `useCommentSending()` sends the comments in one message with `sendToAgent()`. It forgets only what the agent took: a comment changed meanwhile stays. With several branches, the message names the worktree, as the agent can run in any of them.
 - The view is kept for each project on this computer (`ChangesViewStore`), until the project is deleted. Until the user chooses one, it follows the branch.
 - The reason of a failed read stays above what was last read. It is drawn anew, so that a screen reader says it, only for a new reason or after **Refresh**.
