@@ -93,6 +93,7 @@ import {
   setCoreSkillEnabled,
   syncCoreSkills,
 } from '#main/skills/application/manage-core-skills.ts';
+import { fetchProjectActivities } from '#main/terminals/application/project-activities.ts';
 import { sendToAgent, startTerminal } from '#main/terminals/application/project-terminals.ts';
 import { checkForUpdate, fetchUpdateState } from '#main/updates/application/check-for-update.ts';
 import { downloadUpdate } from '#main/updates/application/download-update.ts';
@@ -164,6 +165,7 @@ export function buildInvokeHandlers(dependencies: Dependencies): InvokeHandlers 
     updateProject: (projectId, changes) => updateProject(dependencies, projectId, changes),
     refreshIssue: (projectId) => refreshIssueContext(dependencies, projectId),
     deleteProject: (projectId) => deleteProject(dependencies, projectId),
+    fetchProjectActivities: () => fetchProjectActivities(dependencies),
     removeTrackedBranch: (projectId, worktreePath) => removeTrackedBranch(dependencies, projectId, worktreePath),
     listNotifications: () => listNotifications(dependencies),
     markNotificationsRead: () => markNotificationsRead(dependencies),

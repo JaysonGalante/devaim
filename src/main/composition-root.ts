@@ -42,6 +42,7 @@ import { createConfirmationDialog } from './shared/infrastructure/confirmation-d
 import { openExternalUrl } from './shared/infrastructure/external-url.ts';
 import { createJsonCollection } from './shared/infrastructure/json-collection.ts';
 import { createSystemGateway } from './shared/infrastructure/system.ts';
+import { tellActivityOfFileChange } from './terminals/application/project-activities.ts';
 import { createPtySessions } from './terminals/infrastructure/pty-sessions.ts';
 import { writeOpencodePlugin } from './agents/infrastructure/opencode-plugin.ts';
 import agentEventPlugin from './agents/infrastructure/plugins/agent-event-plugin.ts?raw';
@@ -86,6 +87,7 @@ export function createDependencies({
     if (!window.isDestroyed()) window.webContents.send(event, payload);
   };
   const devaimFiles = createDevaimFileStore();
+  const terminals = createPtySessions();
   const activityPluginUrl = writeOpencodePlugin(userDataPath('opencode-plugins', 'devaim-activity'), activityPlugin);
   const notifications = createJsonCollection<AppNotification>({
     filePath: () => userDataPath('notifications.json'),
@@ -149,6 +151,7 @@ export function createDependencies({
       devaimFiles,
       (change, { previousContent }) => {
         notify('devaimFileChanged', change);
+        tellActivityOfFileChange({ projects, terminals, devaimFiles, notify }, change);
         notifyUserOfFileChange({ ...notificationDependencies, projects }, { change, previousContent });
         void handleDevaimFileTrackedBranches({ settings, projects, devaimFiles, worktrees: git, system, notify }, change).catch(() => {});
       },
@@ -197,7 +200,7 @@ export function createDependencies({
     }),
     localModels,
     savedModelCatalog: createModelCatalogStore({ filePath: () => userDataPath('model-catalog.json'), appVersion: app.getVersion() }),
-    terminals: createPtySessions(),
+    terminals,
     agentInstructions: createAgentInstructionsFile(() => userDataPath('agent-instructions.md')),
     confluenceMirror: createConfluenceMirror(devaimFiles),
     createConfluenceGateway: createConfluenceClient,

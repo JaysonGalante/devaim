@@ -32,6 +32,7 @@ import type {
   MoveProjectDraft,
   MoveProjectResult,
   Project,
+  ProjectActivity,
   ProjectChanges,
   ProjectDraft,
   ProjectFolder,
@@ -80,6 +81,8 @@ export interface InvokeApi {
   updateFolder(folderId: string, changes: FolderChanges): Promise<ProjectFolder>;
   deleteFolder(folderId: string): Promise<FolderDeletion | null>;
   revealProject(projectId: string): Promise<void>;
+  // What the agents of each project do, by the id of the project.
+  fetchProjectActivities(): Promise<Record<string, ProjectActivity>>;
   listConnectors(projectId: string): Promise<ConnectorSummary[]>;
   listReviews(projectId: string): Promise<ReviewSummary[]>;
   fetchFunctionalReviewPublication(projectId: string): Promise<ReviewPublication | null>;
@@ -181,6 +184,7 @@ export interface DevaimEvents {
   terminalData: TerminalDataEvent;
   terminalExit: TerminalExitEvent;
   projectUpdated: Project;
+  projectActivityChanged: { projectId: string; activity: ProjectActivity };
   devaimFileChanged: DevaimFileChange;
   // The agent, the user or a sync wrote or deleted images of the copied pages.
   confluenceImagesChanged: { projectId: string };
@@ -233,6 +237,7 @@ const INVOKE_METHOD_SET: Record<keyof InvokeApi, true> = {
   updateFolder: true,
   deleteFolder: true,
   revealProject: true,
+  fetchProjectActivities: true,
   listConnectors: true,
   listReviews: true,
   fetchFunctionalReviewPublication: true,
@@ -318,6 +323,7 @@ const EVENT_SET: Record<keyof DevaimEvents, true> = {
   terminalData: true,
   terminalExit: true,
   projectUpdated: true,
+  projectActivityChanged: true,
   devaimFileChanged: true,
   confluenceImagesChanged: true,
   taskUpdated: true,

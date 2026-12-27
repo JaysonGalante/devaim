@@ -17,8 +17,14 @@ export interface AgentActivity {
 // The one of the agent of a project.
 export const AGENT_ACTIVITY_FILE = 'agent-activity.json';
 
+const REVIEW_ACTIVITY_EXTENSION = '.activity.json';
+
 export function buildReviewActivityFile(reviewId: string): string {
-  return `reviews/${reviewId}.activity.json`;
+  return `reviews/${reviewId}${REVIEW_ACTIVITY_EXTENSION}`;
+}
+
+export function isActivityFile(fileName: string): boolean {
+  return fileName === AGENT_ACTIVITY_FILE || fileName.endsWith(REVIEW_ACTIVITY_EXTENSION);
 }
 
 // An agent works until its file says otherwise: the plugin may not have written yet, or not run at all.

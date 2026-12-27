@@ -11,6 +11,8 @@ export interface TerminalSessions {
   ): { launchId: number; replay: string };
   attach(sessionId: string, cols: number, rows: number): { launchId: number; replay: string };
   isRunning(sessionId: string): boolean;
+  // The ids of the sessions that run, whose id starts with the prefix, in the order they started.
+  listRunning(prefix: string): string[];
   write(sessionId: string, data: string): boolean;
   resize(sessionId: string, cols: number, rows: number): void;
   stop(sessionId: string): Promise<void>;
