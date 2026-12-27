@@ -16,7 +16,7 @@ const drafts = reactive<Record<string, AnswerDraft>>(
 const answers = computed(() => buildAnswers(request.questions, drafts));
 
 function send(): void {
-  if (answers.value && !isBusy) emit('answer', answers.value);
+  if (answers.value) emit('answer', answers.value);
 }
 </script>
 

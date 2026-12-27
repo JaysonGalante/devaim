@@ -19,7 +19,7 @@ const field = useTemplateRef<TextareaHandle>('field');
 
 function send(): void {
   const message = draft.value.trim();
-  if (message !== '' && !isSending) emit('send', message);
+  if (message !== '') emit('send', message);
 }
 
 function onKeydown(event: KeyboardEvent): void {
@@ -29,7 +29,7 @@ function onKeydown(event: KeyboardEvent): void {
     event.preventDefault();
     send();
   }
-  if (event.key === 'Escape' && isWorking && !isStopping) emit('stop');
+  if (event.key === 'Escape' && isWorking) emit('stop');
 }
 
 defineExpose({

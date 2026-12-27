@@ -35,7 +35,7 @@ const region = useTemplateRef<HTMLElement>('region');
 const form = useTemplateRef<MessageFormHandle>('form');
 const opened = useConversation(project.id);
 const { conversation, state, error: startError, open, restart, startNew } = opened;
-const { draft, isSending, isStopping, answeredId, error, failures, send, stop, takeBack, answerPermission, answerQuestions } =
+const { draft, isSending, isStopping, isAnswering, error, failures, send, stop, takeBack, answerPermission, answerQuestions } =
   useConversationActions(project.id, opened);
 useAgentStart(() => project, opened, {
   canStart: () => canStart,
@@ -115,10 +115,10 @@ defineExpose({
         <PermissionCard
           v-if="request.kind === 'permission'"
           :request="request"
-          :is-busy="answeredId === request.id"
+          :is-busy="isAnswering"
           @answer="answerPermission(request.id, $event)"
         />
-        <QuestionCard v-else :request="request" :is-busy="answeredId === request.id" @answer="answerQuestions(request.id, $event)" />
+        <QuestionCard v-else :request="request" :is-busy="isAnswering" @answer="answerQuestions(request.id, $event)" />
       </template>
       <UserMessageBubble v-for="message in conversation?.waitingMessages" :key="message.id" :message="message">
         <p class="waiting-note muted">

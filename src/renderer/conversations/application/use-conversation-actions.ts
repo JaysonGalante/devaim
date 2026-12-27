@@ -8,8 +8,8 @@ export interface ConversationActions {
   readonly draft: Ref<string>;
   readonly isSending: Readonly<Ref<boolean>>;
   readonly isStopping: Readonly<Ref<boolean>>;
-  // The request that has an answer on its way.
-  readonly answeredId: Readonly<Ref<string | null>>;
+  // Whether an answer is on its way.
+  readonly isAnswering: Readonly<Ref<boolean>>;
   // Why the last action failed. failures counts them, to say again one in the same words.
   readonly error: Readonly<Ref<unknown>>;
   readonly failures: Readonly<Ref<number>>;
@@ -27,7 +27,7 @@ export function useConversationActions(projectId: string, { state, open }: Opene
   const draft = shallowRef('');
   const isSending = shallowRef(false);
   const isStopping = shallowRef(false);
-  const answeredId = shallowRef<string | null>(null);
+  const isAnswering = shallowRef(false);
   const error = shallowRef<unknown>(null);
   const failures = shallowRef(0);
 
@@ -41,18 +41,17 @@ export function useConversationActions(projectId: string, { state, open }: Opene
     }
   }
 
-  async function answer(requestId: string, action: () => Promise<void>): Promise<void> {
-    if (answeredId.value !== null) return;
-    answeredId.value = requestId;
+  async function answer(action: () => Promise<void>): Promise<void> {
+    isAnswering.value = true;
     await attempt(action);
-    answeredId.value = null;
+    isAnswering.value = false;
   }
 
   return {
     draft,
     isSending,
     isStopping,
-    answeredId,
+    isAnswering,
     error,
     failures,
     send: async (message) => {
@@ -75,7 +74,7 @@ export function useConversationActions(projectId: string, { state, open }: Opene
       isStopping.value = false;
     },
     takeBack: (messageId) => attempt(() => conversations.takeBackMessage(projectId, messageId)),
-    answerPermission: (requestId, given) => answer(requestId, () => conversations.answerPermission(projectId, requestId, given)),
-    answerQuestions: (requestId, given) => answer(requestId, () => conversations.answerQuestions(projectId, requestId, given)),
+    answerPermission: (requestId, given) => answer(() => conversations.answerPermission(projectId, requestId, given)),
+    answerQuestions: (requestId, given) => answer(() => conversations.answerQuestions(projectId, requestId, given)),
   };
 }

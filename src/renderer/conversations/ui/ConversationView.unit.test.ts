@@ -208,11 +208,11 @@ describe('ConversationView', () => {
   });
 
   describe('the message', () => {
-    it('goes with Enter, and leaves the field once the agent has it', async () => {
+    it('goes once with Enter, and leaves the field once the agent has it', async () => {
       const { call: sendMessage, answers } = answerWhenTold<[string, string], undefined>();
       const { devaim, project } = await openTab({ calls: { sendMessage } });
 
-      await userEvent.type(findField(), 'Fix the count.{Shift>}{Enter}{/Shift}Then test it.{Enter}');
+      await userEvent.type(findField(), 'Fix the count.{Shift>}{Enter}{/Shift}Then test it.{Enter}{Enter}');
       await settle();
       const whileSending = findField().value;
       answers[0]?.resolve(undefined);
@@ -234,6 +234,27 @@ describe('ConversationView', () => {
       expect({ field: findField().value, alerts: listAlerts() }).toEqual({ field: 'Fix the count.', alerts: ['OpenCode is gone'] });
     });
 
+    it('can be sent again after a failure, whose reason goes, or is said again in the same words', async () => {
+      const { call: sendMessage, answers } = answerWhenTold<[string, string], undefined>();
+      const { devaim } = await openTab({ calls: { sendMessage } });
+      const failSending = async (index: number) => {
+        await userEvent.type(findField(), index === 0 ? 'Go on.{Enter}' : '{Enter}');
+        await settle();
+        const whileSending = listAlerts();
+        answers[index]?.reject(new Error('OpenCode is gone'));
+        await settle();
+        return { whileSending, alert: screen.getByText('OpenCode is gone').closest('[role="alert"]') };
+      };
+
+      const [first, second] = [await failSending(0), await failSending(1)];
+
+      expect({
+        calls: devaim.sendMessage.mock.calls.length,
+        whileSending: [first.whileSending, second.whileSending],
+        isSaidAgain: second.alert !== first.alert,
+      }).toEqual({ calls: 2, whileSending: [[], []], isSaidAgain: true });
+    });
+
     it('keeps what the user writes while an earlier message is on its way', async () => {
       const { call: sendMessage, answers } = answerWhenTold<[string, string], undefined>();
       await openTab({ calls: { sendMessage } });
@@ -253,6 +274,7 @@ describe('ConversationView', () => {
       await userEvent.type(findField(), '  {Enter}');
       findField().value = 'é';
       findField().dispatchEvent(new InputEvent('input', { bubbles: true }));
+      await settle();
       findField().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, isComposing: true }));
       await settle();
 
@@ -305,6 +327,19 @@ describe('ConversationView', () => {
         field: 'x',
       });
     });
+
+    it('can be pressed again when the agent did not stop', async () => {
+      const { devaim } = await openTab({
+        conversation: { isWorking: true },
+        calls: { stopAgent: () => Promise.reject(new UserFacingError('errors.agents.notStopped')) },
+      });
+
+      await userEvent.click(findButton('Stop'));
+      await settle();
+      await userEvent.click(findButton('Stop'));
+
+      expect(devaim.stopAgent).toHaveBeenCalledTimes(2);
+    });
   });
 
   describe('a permission', () => {
@@ -348,11 +383,14 @@ describe('ConversationView', () => {
       await userEvent.click(findButton('Deny and say why'));
       const reason = screen.getByRole('textbox', { name: 'What should the agent do instead?' });
       const isInReason = document.activeElement === reason;
+      await userEvent.click(findButton('Send to the agent'));
+      const withoutReason = devaim.answerPermission.mock.calls.length;
       await userEvent.type(reason, ' Use vitest. ');
       await userEvent.click(findButton('Send to the agent'));
 
-      expect({ isInReason, calls: devaim.answerPermission.mock.calls }).toEqual({
+      expect({ isInReason, withoutReason, calls: devaim.answerPermission.mock.calls }).toEqual({
         isInReason: true,
+        withoutReason: 0,
         calls: [[project.id, request.id, { kind: 'denied', reason: 'Use vitest.' }]],
       });
     });
@@ -363,7 +401,7 @@ describe('ConversationView', () => {
       expect(screen.queryByRole('button', { name: 'Always allow' })).toBeNull();
     });
 
-    it('is answered once, even by two clicks, and says why when the answer cannot go', async () => {
+    it('is answered once, even by two clicks, and again when the answer cannot go, with the reason', async () => {
       const { call: answerPermission, answers } = answerWhenTold<[string, string, unknown], undefined>();
       const { devaim } = await openTab({ conversation: { isWorking: true, requests: [request] }, calls: { answerPermission } });
 
@@ -371,12 +409,24 @@ describe('ConversationView', () => {
       const count = devaim.answerPermission.mock.calls.length;
       answers[0]?.reject(new Error('OpenCode is gone'));
       await settle();
+      const alerts = listAlerts();
+      await userEvent.click(findButton('Allow once'));
 
-      expect({ count, alerts: listAlerts(), isStillAsked: screen.queryByRole('button', { name: 'Allow once' }) !== null }).toEqual({
+      expect({ count, alerts, countAfter: devaim.answerPermission.mock.calls.length }).toEqual({
         count: 1,
         alerts: ['OpenCode is gone'],
-        isStillAsked: true,
+        countAfter: 2,
       });
+    });
+
+    it('waits, with those of the sub-agents, while the answer to another one is on its way', async () => {
+      const { call: answerPermission } = answerWhenTold<[string, string, unknown], undefined>();
+      await openTab({ conversation: { isWorking: true, requests: [request, generatePermissionRequest()] }, calls: { answerPermission } });
+
+      await userEvent.click(screen.getAllByRole('button', { name: 'Allow once' })[0] as HTMLElement);
+
+      const buttons = screen.getAllByRole('button', { name: 'Allow once' });
+      expect(buttons.map((button) => button.getAttribute('aria-disabled'))).toEqual(['true', 'true']);
     });
   });
 
@@ -387,14 +437,13 @@ describe('ConversationView', () => {
     it('is answered by an option', async () => {
       const { devaim, project } = await openTab({ conversation: { isWorking: true, requests: [request] } });
       const answer = findButton('Answer');
-      await userEvent.click(answer);
-      const beforeChoice = devaim.answerQuestions.mock.calls.length;
+      const beforeChoice = answer.getAttribute('aria-disabled');
 
       await userEvent.click(screen.getByRole('radio', { name: 'Accepted' }));
       await userEvent.click(answer);
 
       expect({ beforeChoice, calls: devaim.answerQuestions.mock.calls }).toEqual({
-        beforeChoice: 0,
+        beforeChoice: 'true',
         calls: [[project.id, request.id, { q0: ['Accepted'] }]],
       });
     });
@@ -440,13 +489,14 @@ describe('ConversationView', () => {
   });
 
   describe('the state of the agent', () => {
-    it('is told at each step', async () => {
+    it('is told at each step, and the mark turns while it works', async () => {
       const { call: openConversation, answers } = answerWhenTold<[string], { conversation: Conversation; changeNumber: number }>();
       const { tell, end } = await openTab({ calls: { openConversation } });
-      const told = [readStatus()];
+      const readState = () => [readStatus(), document.querySelector('.is-ring-turning') !== null];
+      const told = [readState()];
       answers[0]?.resolve({ conversation: generateConversation(), changeNumber: 1 });
       await settle();
-      told.push(readStatus());
+      told.push(readState());
       const request = generatePermissionRequest();
       const step = generateAgentStep({ parts: [generateAgentText()] });
 
@@ -458,21 +508,36 @@ describe('ConversationView', () => {
         { kind: 'work-changed', isWorking: false },
       ] satisfies ConversationChange[]) {
         await tell(change);
-        told.push(readStatus());
+        told.push(readState());
       }
       await end();
-      told.push(readStatus());
+      told.push(readState());
 
       expect(told).toEqual([
-        'The agent starts…',
-        '',
-        'The agent works…',
-        'The agent waits for you.',
-        'The agent works…',
-        'The agent works…',
-        'The agent is done.',
-        'The agent has stopped. Send a message to start it again.',
+        ['The agent starts…', true],
+        ['', false],
+        ['The agent works…', true],
+        ['The agent waits for you.', false],
+        ['The agent works…', true],
+        ['The agent works…', true],
+        ['The agent is done.', false],
+        ['The agent has stopped. Send a message to start it again.', false],
       ]);
+    });
+
+    it('says nothing of an agent that has not worked since the conversation opened', async () => {
+      await openTab({ conversation: { entries: [generateAgentStep({ parts: [generateAgentText()] })] } });
+
+      expect(readStatus()).toBe('');
+    });
+
+    it('leaves the keyboard where the user put it as the agent begins to work', async () => {
+      const { tell } = await openTab();
+      findButton('Restart the agent').focus();
+
+      await tell({ kind: 'work-changed', isWorking: true });
+
+      expect(document.activeElement).toBe(findButton('Restart the agent'));
     });
 
     it('says why the agent could not start, and starts it again as the user asks', async () => {

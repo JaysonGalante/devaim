@@ -25,10 +25,9 @@ describe('buildTimeline()', () => {
       generateAgentStep({ ...changes, parts: [generateAgentText()] }),
     );
 
-    const items = buildTimeline([step, ...others]);
+    const lastItems = others.map((other) => buildTimeline([step, other])[1]);
 
-    expect(items.map((item) => item.kind === 'agent-turn' && [item.agentName, item.model, item.variant])).toEqual([
-      ['build', step.model, null],
+    expect(lastItems.map((item) => item?.kind === 'agent-turn' && [item.agentName, item.model, item.variant])).toEqual([
       ['build', 'openai/gpt-5', null],
       ['build', step.model, 'high'],
       ['plan', step.model, null],

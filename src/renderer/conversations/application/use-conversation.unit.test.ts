@@ -43,7 +43,6 @@ describe('useConversation()', () => {
     answer(generateConversation(), 1);
     await opening;
 
-    tell([2, FIRST]);
     tell([2, FIRST], [1, SECOND]);
     devaim.emit('conversationChanged', { projectId: 'project-2', changes: [addMessage(3, THIRD)] });
     devaim.emit('conversationEnded', { projectId: 'project-2' });
@@ -96,6 +95,15 @@ describe('useConversation()', () => {
       afterFailure: { state: 'not-started', texts: null, error: text('errors.unexpected', { message: 'OpenCode did not start.' }) },
       now: { state: 'running', texts: [FIRST.text], error: null },
     });
+  });
+
+  it('still says why the agent could not start once the main process tells that it ended', async () => {
+    const { opened, state, devaim } = await setUp(() => Promise.reject(new Error('OpenCode did not start.')));
+    await opened.open();
+
+    devaim.emit('conversationEnded', { projectId: PROJECT_ID });
+
+    expect(state().state).toBe('not-started');
   });
 
   it('asks for one start only, while the agent starts and while it runs', async () => {

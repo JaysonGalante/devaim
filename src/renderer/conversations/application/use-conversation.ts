@@ -35,7 +35,8 @@ export function useConversation(projectId: string): OpenedConversation {
   const conversation = shallowRef<Conversation | null>(null);
   const state = shallowRef<AgentState>('not-started');
   const error = shallowRef<TranslatableText | null>(null);
-  let lastNumber = 0;
+  // The last change that the answer to the opening holds.
+  let openedNumber = 0;
   // What came before the answer to the opening.
   let early: EarlyEvents = { changes: [], hasEnded: false };
 
@@ -73,7 +74,7 @@ export function useConversation(projectId: string): OpenedConversation {
     try {
       const opened = await trackAgentStart(queryClient, ask);
       conversation.value = opened.conversation;
-      lastNumber = opened.changeNumber;
+      openedNumber = opened.changeNumber;
       state.value = 'running';
       apply(early.changes);
       if (early.hasEnded) end();
@@ -85,9 +86,8 @@ export function useConversation(projectId: string): OpenedConversation {
 
   function apply(changes: readonly NumberedChange[]): void {
     if (!conversation.value) return;
-    const next = changes.filter(({ changeNumber }) => changeNumber > lastNumber);
+    const next = changes.filter(({ changeNumber }) => changeNumber > openedNumber);
     conversation.value = next.reduce((current, { change }) => applyConversationChange(current, change), conversation.value);
-    lastNumber = next.at(-1)?.changeNumber ?? lastNumber;
   }
 
   // An agent that has ended works no more, and asks nothing.
