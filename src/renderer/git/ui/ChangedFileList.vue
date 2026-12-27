@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, useId, useTemplateRef } from 'vue';
 import { useText } from '#renderer/shared/i18n/index.ts';
-import { BaseSubsectionHeader } from '#renderer/shared/ui/index.ts';
+import { BaseSubsectionHeader, useKeptFocus } from '#renderer/shared/ui/index.ts';
 import type { ChangedFile } from '#shared/contract';
 import { text } from '#shared/i18n/text.ts';
 import { describeFileStatus, listFileRows } from '../domain/changes.ts';
@@ -9,7 +9,6 @@ import type { FileChoice, FileGroup } from '../domain/changes-views.ts';
 import CommentCount from './CommentCount.vue';
 import FilePath from './FilePath.vue';
 import LineCounts from './LineCounts.vue';
-import { useKeptFocus } from './use-kept-focus.ts';
 
 // The files that changed, in groups, each with the letter of git for what changed, its lines added and removed, and the
 // count of its comments.
