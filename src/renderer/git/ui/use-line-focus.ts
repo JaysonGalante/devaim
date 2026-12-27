@@ -31,7 +31,8 @@ export function useLineFocus(view: Readonly<Ref<HTMLElement | null>>, lineCount:
   }
 
   function countPageLines(line: HTMLElement): number {
-    const count = Math.floor((view.value?.clientHeight ?? 0) / line.offsetHeight) - 1;
+    // offsetHeight is rounded: over a page, the difference is more than a line.
+    const count = Math.floor((view.value?.clientHeight ?? 0) / line.getBoundingClientRect().height) - 1;
     return Number.isFinite(count) ? Math.max(1, count) : DEFAULT_PAGE_LINES;
   }
 
