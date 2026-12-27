@@ -1,4 +1,4 @@
-import { execFile } from 'node:child_process';
+import { type ExecFileException, execFile } from 'node:child_process';
 
 const MAX_OUTPUT_BYTES = 64 * 1024 * 1024;
 
@@ -21,10 +21,17 @@ export function runCommand(command: string, args: string[], { cwd, env, timeoutM
     execFile(command, args, options, (error, stdout, stderr) => {
       const isTooSlow = error?.killed && error.signal === 'SIGTERM' && timeoutMs !== undefined;
       if (isTooSlow) reject(new CommandTooSlowError(command, timeoutMs));
-      else if (error) reject(new Error(stderr.trim() || error.message));
+      else if (error) reject(new Error(stderr.trim() || describeSilentFailure(command, error)));
       else resolve(stdout);
     });
   });
+}
+
+// The message of Node holds the whole command, whose arguments can be a token or the text of a report.
+function describeSilentFailure(command: string, { code, signal, message }: ExecFileException): string {
+  if (typeof code === 'number') return `${command} failed with the exit code ${code}, without a message.`;
+  if (signal) return `${command} was stopped by ${signal}.`;
+  return message;
 }
 
 export async function isCommandSuccessful(command: string, args: string[], options?: CommandOptions): Promise<boolean> {
