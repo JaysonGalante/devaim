@@ -3,6 +3,7 @@ export { default as MarkdownView } from './MarkdownView.vue';
 export { default as TerminalView } from './TerminalView.vue';
 export type { HighlightedLine } from './code/code-highlighter.ts';
 export { CodeTokens } from './code/code-tokens.ts';
+export { default as LanguageDot } from './code/LanguageDot.vue';
 export { useCodeColors } from './code/use-code-colors.ts';
 export { useCodeHighlighter } from './code/use-code-highlighter.ts';
 export type { FocusableControl, MarkdownEditorHandle, MarkdownPlaceHandle, TerminalViewHandle } from './handles.ts';

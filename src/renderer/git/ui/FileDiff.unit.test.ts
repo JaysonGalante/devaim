@@ -82,9 +82,21 @@ describe('FileDiff', () => {
   });
 
   it('says which commit it is the change of, above the lines', () => {
-    const { container } = drawDiff({ commit: '3f2a1c9' });
+    const { container } = drawDiff({ commit: '3f2a1c9', path: 'LICENSE' });
 
-    expect(container.querySelector('.diff-file')?.textContent).toBe('src/one.ts · 3f2a1c9');
+    expect(container.querySelector('.diff-file')?.textContent).toBe('LICENSE · 3f2a1c9');
+  });
+
+  it.each([
+    { path: 'src/one.ts', language: 'TypeScript', marks: 1 },
+    { path: 'main.tf', language: 'Terraform', marks: 1 },
+    { path: 'main.zig', language: undefined, marks: 0 },
+    { path: 'main.lua', language: 'Lua', marks: 1 },
+  ])('names the language of $path beside its path, with its dot', ({ path, language, marks }) => {
+    const { container } = drawDiff({ path });
+
+    const pill = container.querySelector('.diff-file .pill');
+    expect({ language: pill?.textContent, marks: pill?.querySelectorAll('.language-dot').length ?? 0 }).toEqual({ language, marks });
   });
 
   it('gives the numbers no more room than they need', () => {

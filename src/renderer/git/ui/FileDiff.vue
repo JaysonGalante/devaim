@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed, shallowRef, useTemplateRef } from 'vue';
 import { AppText, useText } from '#renderer/shared/i18n/index.ts';
-import { BaseErrorMessage, BaseStatusMessage } from '#renderer/shared/ui/index.ts';
+import { BaseErrorMessage, BasePill, BaseStatusMessage } from '#renderer/shared/ui/index.ts';
+import { LanguageDot } from '#renderer/shared/widgets/index.ts';
 import type { DiffOfFile } from '#shared/contract';
-import { type Text, text } from '#shared/i18n/text.ts';
+import { type Text, rawText, text } from '#shared/i18n/text.ts';
 import type { ReadFailure } from '../domain/changes.ts';
 import type { FileComment } from '../domain/commented-files.ts';
 import { type DiffLine, describeLinesLeft, parseDiff } from '../domain/diff-lines.ts';
@@ -37,7 +38,7 @@ const lines = computed<readonly DiffLine[]>(() => {
   if (shown.left === 0) return shown.lines;
   return [...shown.lines, { kind: 'meta', text: render(describeLinesLeft(shown.left)), oldNumber: null, newNumber: null }];
 });
-const { tokens } = useDiffHighlight(
+const { languageName, tokens } = useDiffHighlight(
   () => path,
   () => diff,
   () => lines.value,
@@ -60,6 +61,9 @@ useFocusFallback(root, () => root.value);
     <p v-if="path !== undefined" class="diff-file">
       <FilePath :path="path" :title="path" />
       <span v-if="commit">{{ ` · ${commit}` }}</span>
+      <BasePill v-if="languageName !== null" class="language" :label="rawText(languageName)">
+        <template #before><LanguageDot :language="languageName" /></template>
+      </BasePill>
     </p>
     <BaseErrorMessage :key="failure.count" :error="failure.error" />
     <BaseStatusMessage :message="outcome?.message ?? null" :announcement="outcome?.count" is-visually-hidden />
@@ -95,6 +99,7 @@ useFocusFallback(root, () => root.value);
 .diff-file {
   display: flex;
   flex: none;
+  align-items: center;
   margin: 0;
   padding: var(--space-1-5) var(--space-3);
   border-bottom: 1px solid var(--border);
@@ -103,6 +108,13 @@ useFocusFallback(root, () => root.value);
   font-family: var(--font-mono);
   font-size: var(--font-size-sm);
   white-space: pre;
+}
+
+// No taller than the path: the header has the same height for a file whose language devaim does not know.
+.language {
+  flex: none;
+  margin: calc(-1 * var(--space-0-5)) 0 calc(-1 * var(--space-0-5)) auto;
+  font-family: var(--font-ui);
 }
 
 // Why the diff could not be read, in its box and its font.

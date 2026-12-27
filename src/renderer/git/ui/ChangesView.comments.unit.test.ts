@@ -6,6 +6,7 @@ import { projectsQuery } from '#renderer/projects/index.ts';
 import type { BranchChanges, BranchCommit, ChangedFile, InvokeApi } from '#shared/contract';
 import { pickBranch } from '#test-support/branch-picker.ts';
 import { createFakeDevaim } from '#test-support/fake-devaim.ts';
+import { readDiffPath } from '#test-support/diff-path.ts';
 import { generateBranchChanges, generateBranchCommit } from '#test-support/generators/branch-changes.ts';
 import { generateChangedFile } from '#test-support/generators/changed-file.ts';
 import { generateDiffOfFile } from '#test-support/generators/diff-of-file.ts';
@@ -373,7 +374,7 @@ describe('a comment being written', () => {
       words: editor.value,
       counts: listCounts(),
       hasGone: screen.queryByText(/On the line as it was/) !== null,
-      path: host.querySelector('.diff-file')?.textContent,
+      path: readDiffPath(host),
     }).toEqual({ isSame: true, hasFocus: true, words: 'Name th', counts, hasGone, path });
   });
 
@@ -492,7 +493,7 @@ describe('a comment being written', () => {
     expect({
       isSame: screen.getByRole('textbox') === editor,
       words: editor.value,
-      path: host.querySelector('.diff-file')?.textContent,
+      path: readDiffPath(host),
       counts: listCounts(),
     }).toEqual({ isSame: true, words: 'Name them', path: 'draft.ts', counts: ['Other files with comments1: draft.ts 1 comment'] });
   });
@@ -528,7 +529,7 @@ describe('a comment being written', () => {
     expect({
       isSame: screen.getByRole('textbox') === editor,
       words: editor.value,
-      path: host.querySelector('.diff-file')?.textContent,
+      path: readDiffPath(host),
       files: findFiles()
         .getAllByRole('button')
         .map((file) => file.title),
@@ -548,7 +549,7 @@ describe('a comment being written', () => {
     await readAgain();
 
     expect({
-      path: host.querySelector('.diff-file')?.textContent,
+      path: readDiffPath(host),
       hasFocus: document.activeElement === screen.getByRole('textbox'),
     }).toEqual({
       path: 'done.ts · 3f2a1c9',
@@ -587,7 +588,7 @@ describe('a comment being written', () => {
 
     await chooseFile('draft.ts');
 
-    expect({ editors: screen.queryAllByRole('textbox').length, path: host.querySelector('.diff-file')?.textContent }).toEqual({
+    expect({ editors: screen.queryAllByRole('textbox').length, path: readDiffPath(host) }).toEqual({
       editors: 0,
       path: 'draft.ts',
     });
