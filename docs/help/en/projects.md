@@ -94,7 +94,7 @@ What happens to your comments:
 - A comment that is still open in its editor is not sent.
 - A comment follows its line when the agent changes the file. Once the line is gone, the comment shows above the diff, with the old line.
 - **Whole branch** shows all of them, and counts them for each file. When nothing changes in a file any more, it goes to **Other files with comments**.
-- When the project has several branches, the button sends the comments of the branch that you see.
+- When the project has several branches, the button sends the comments of the branch that you see. Each branch keeps its own.
 - When you move the project to another branch, the comments on the old one no longer show.
 
 Above the views, a card shows the pull request of the branch, with its CI and its review. **Open on GitHub** opens it in your browser.
@@ -107,7 +107,19 @@ Above the views, a card shows the pull request of the branch, with its CI and it
 
 The tab opens on **Whole branch** once the branch has commits, and on **Uncommitted** until then. When you choose a view, devaim keeps it for the project.
 
-When the project tracks extra branches created by the agent, a **Branch** picker lets you inspect the changes in each worktree.
+When the project has several branches, a dropdown above the card chooses the one that you see:
+
+- It has two tabs: your pull requests, and the branches without one. The search looks in both, for a number, a title or a branch.
+- Each pull request shows one state, the most urgent one first, such as **CI failed**. Those merged or closed come last.
+- A red dot on the dropdown says that another branch needs you: its CI failed, or it has comments to send.
+- devaim opens the tab on the branch that you chose last.
+
+A branch can be stacked on another one: its pull request is based on that one, or the agent started it from there.
+
+- **Whole branch** and **By commit** then show the work of that branch only, without the one below it. The card says where the branch is in its stack.
+- When you send comments on a branch that has others stacked on it, devaim lists them first. If you go on, the agent makes your changes, then merges them into each branch of the list. It does not rewrite the commits already there. **Cancel** sends nothing.
+- **Ask the agent for another pull request**, at the end of the dropdown, asks for the next one on top of the stack. A DRI project does not have it.
+- An open pull request of yours can be in the stack while its branch has no worktree here. devaim marks it **Outside this project**, and shows its files as GitHub has them. Before your comments change it, devaim warns you and asks if you want to go on.
 
 While the tab shows, devaim reads the files every 5 seconds, and GitHub every minute. The arrow at the top right reads both at once. The time beside it, such as "2 min. ago", says when devaim last read GitHub. **Git tree**, **Mockups** and **Settings → History** have the same arrow.
 
