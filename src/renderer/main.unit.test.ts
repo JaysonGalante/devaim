@@ -15,6 +15,7 @@ import type { AppErrorRecord } from './app/error-handler.ts';
 import { useUncaughtErrors } from './app/uncaught-errors.ts';
 import { CONFLUENCE_GATEWAY, confluenceTreeQuery } from './confluence/index.ts';
 import { DESKTOP_GATEWAY } from './desktop/index.ts';
+import { CONVERSATION_GATEWAY } from './conversations/index.ts';
 import { GIT_GATEWAY, changesQuery, diffQuery, gitTreeQuery } from './git/index.ts';
 import { ISSUE_GATEWAY } from './issues/index.ts';
 import { createGateways, mountRendererApp } from './main.ts';
@@ -159,6 +160,7 @@ describe('mountRendererApp', () => {
         confluence: inject(CONFLUENCE_GATEWAY),
         mockups: inject(MOCKUP_GATEWAY),
         terminals: inject(TERMINAL_GATEWAY),
+        conversations: inject(CONVERSATION_GATEWAY),
         scheduling: inject(SCHEDULING_GATEWAY),
         notifications: inject(NOTIFICATION_GATEWAY),
         skills: inject(SKILL_GATEWAY),
@@ -177,6 +179,7 @@ describe('mountRendererApp', () => {
       expect(provided.confluence).toBe(data.confluence);
       expect(provided.mockups).toBe(data.mockups);
       expect(provided.terminals).toBe(data.terminals);
+      expect(provided.conversations).toBe(data.conversations);
       expect(provided.scheduling).toBe(data.scheduling);
       expect(provided.notifications).toBe(data.notifications);
       expect(provided.skills).toBe(data.skills);

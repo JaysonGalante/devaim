@@ -18,6 +18,8 @@ import { createDesktopGateway } from './desktop/infrastructure/desktop-gateway.t
 import { createWindowPreferences } from './desktop/infrastructure/window-preferences.ts';
 import { connectGit } from './git/application/queries.ts';
 import { CHANGES_CHOICE_STORE, REVIEW_COMMENT_STORE } from './git/application/ports.ts';
+import { CONVERSATION_GATEWAY, type ConversationGateway } from './conversations/index.ts';
+import { createConversationGateway } from './conversations/infrastructure/conversation-gateway.ts';
 import { GIT_GATEWAY, type GitGateway } from './git/index.ts';
 import { createChangesChoiceStore } from './git/infrastructure/changes-choice-store.ts';
 import { createGitGateway } from './git/infrastructure/git-gateway.ts';
@@ -71,6 +73,7 @@ export interface Gateways {
   readonly confluence: ConfluenceGateway;
   readonly mockups: MockupGateway;
   readonly terminals: TerminalGateway;
+  readonly conversations: ConversationGateway;
   readonly scheduling: SchedulingGateway;
   readonly notifications: NotificationGateway;
   readonly skills: SkillGateway;
@@ -111,6 +114,7 @@ export function createGateways(devaim?: DevaimApi): Gateways {
     confluence: createConfluenceGateway(devaim),
     mockups: createMockupGateway(devaim),
     terminals: createTerminalGateway(devaim),
+    conversations: createConversationGateway(devaim),
     scheduling: createSchedulingGateway(devaim),
     notifications: createNotificationGateway(devaim),
     skills: createSkillGateway(devaim),
@@ -181,6 +185,7 @@ export function createRendererApp(options: RendererAppOptions = {}): RendererApp
   app.provide(CONFLUENCE_GATEWAY, data.confluence);
   app.provide(MOCKUP_GATEWAY, data.mockups);
   app.provide(TERMINAL_GATEWAY, data.terminals);
+  app.provide(CONVERSATION_GATEWAY, data.conversations);
   app.provide(SCHEDULING_GATEWAY, data.scheduling);
   app.provide(NOTIFICATION_GATEWAY, data.notifications);
   app.provide(SKILL_GATEWAY, data.skills);
