@@ -36,7 +36,7 @@ describe('the shell of the window', () => {
 
       assert.deepEqual(
         { headings, current: await listCurrent(devaim), isFocused: await waitForFocus(page.getByRole('main').getByRole('button')) },
-        { headings: ['devaim'], current: [], isFocused: true },
+        { headings: ['devaim'], current: ['Overview'], isFocused: true },
       );
     });
 
@@ -60,7 +60,7 @@ describe('the shell of the window', () => {
       },
     );
 
-    it('is the latest project when the one shown last is gone', async () => {
+    it('is the Overview when the project shown last is gone', async () => {
       const devaim = await launchDevaim();
       after(() => devaim.close());
       await createProjects(devaim, [FIRST, SECOND]);
@@ -68,9 +68,9 @@ describe('the shell of the window', () => {
       await devaim.page.evaluate(() => localStorage.setItem('selection', 'gone'));
 
       await devaim.page.reload();
-      await findHeading(devaim, SECOND).waitFor();
+      await findHeading(devaim, 'Overview').waitFor();
 
-      assert.deepEqual(await listHeadings(devaim), [SECOND]);
+      assert.deepEqual(await listHeadings(devaim), ['Overview']);
     });
   });
 
@@ -181,23 +181,24 @@ describe('the shell of the window', () => {
       );
     });
 
-    it('opens the latest project left once the open one is deleted, and stays elsewhere otherwise', async () => {
+    it('opens the Overview once the open project is deleted, and stays elsewhere otherwise', async () => {
       const devaim = await launchDevaim();
       after(() => devaim.close());
       await createProjects(devaim, [FIRST, SECOND, THIRD]);
       await answerNextConfirmation(devaim.app, true);
 
       await devaim.page.getByRole('region', { name: THIRD }).getByRole('button', { name: 'Delete', exact: true }).click();
-      await findHeading(devaim, SECOND).waitFor();
-      const isFocused = await waitForFocus(findTerminal(devaim, SECOND));
+      await findHeading(devaim, 'Overview').waitFor();
+      const isFocused = await waitForFocus(devaim.page.getByRole('main'));
       const headings = await listHeadings(devaim);
+      await findSidebarProject(devaim, SECOND).click();
       await devaim.page.getByRole('region', { name: SECOND }).getByRole('button', { name: 'Delete', exact: true }).click();
       await openView(devaim, 'Help');
       await findSidebarProject(devaim, SECOND).waitFor({ state: 'detached' });
 
       assert.deepEqual(
         { isFocused, headings, afterwards: await listHeadings(devaim), stored: await readStored(devaim, 'selection') },
-        { isFocused: true, headings: [SECOND], afterwards: HELP_HEADINGS, stored: 'help' },
+        { isFocused: true, headings: ['Overview'], afterwards: HELP_HEADINGS, stored: 'help' },
       );
     });
 

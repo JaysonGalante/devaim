@@ -100,7 +100,7 @@ beforeEach(() => {
 const PROJECTS = ['latest', 'middle', 'oldest'].map((id) => generateProject({ id, folderId: null, repositoryId: 'shop' }));
 
 async function openShell({
-  first = null,
+  first = 'overview',
   projects = PROJECTS,
   activities = {},
 }: { first?: Selection; projects?: Project[]; activities?: Record<string, ProjectActivity> } = {}) {
@@ -154,7 +154,6 @@ const listScreens = ({ hidden = false } = {}) =>
 
 describe('AppShell', () => {
   it.each([
-    { selection: null, expected: 'devaim' },
     { selection: 'overview', expected: 'Overview' },
     { selection: 'tasks', expected: 'Tasks' },
     { selection: 'settings', expected: 'Settings' },
@@ -168,7 +167,7 @@ describe('AppShell', () => {
     expect({ shown: listScreens(), hidden: listScreens({ hidden: true }), current: current.length }).toEqual({
       shown: [expected],
       hidden: [],
-      current: selection === null ? 0 : 1,
+      current: 1,
     });
     expect(await listAxeViolations(host)).toEqual([]);
   });
@@ -227,17 +226,21 @@ describe('AppShell', () => {
   });
 
   it.each([
-    { reason: 'the open project is deleted', first: 'middle', left: ['latest', 'oldest'], expected: 'latest' },
+    { reason: 'the open project is deleted', first: 'middle', left: ['latest', 'oldest'], expected: 'Overview' },
     { reason: 'the last project is deleted', first: 'middle', left: [], expected: 'devaim' },
     { reason: 'another project is deleted', first: 'middle', left: ['latest', 'middle'], expected: 'middle' },
     { reason: 'a project is deleted while a view shows', first: 'tasks', left: ['oldest'], expected: 'Tasks' },
-  ])('stays, or opens the latest project left, once $reason', async ({ first, left, expected }) => {
+    { reason: 'the last project is deleted while a view shows', first: 'tasks', left: [], expected: 'Tasks' },
+  ])('stays, or opens the Overview, once $reason', async ({ first, left, expected }) => {
     const { setProjects, show } = await openShell({ first: 'middle' });
     await show(first);
 
+    screen.getAllByRole('textbox')[0]?.focus();
     await setProjects(PROJECTS.filter(({ id }) => left.includes(id)));
 
     expect(listScreens()).toEqual([expected]);
+    // The screen that goes takes the focus with it: Tab goes on from the one that takes its place.
+    expect(document.activeElement === findMain()).toBe(!left.includes('middle') && first === 'middle');
     expect(listScreens({ hidden: true }).includes('middle')).toBe(first !== 'middle' && left.includes('middle'));
   });
 
@@ -253,7 +256,7 @@ describe('AppShell', () => {
     expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Field of middle' }));
   });
 
-  it.each(['tasks', 'help', null])(
+  it.each(['tasks', 'help', 'overview'])(
     'takes the focus itself when it is asked to and its screen has no place for it: %s',
     async (selection) => {
       const { navigation } = await openShell({ first: selection });
@@ -313,6 +316,18 @@ describe('AppShell', () => {
       expect(props.get('middle')?.at(-1)).toMatchObject({ isShown: true, lastShow: { place } });
     });
 
+    it('takes the focus of the row of the last project, once it is deleted', async () => {
+      const [project] = PROJECTS;
+      const { setProjects } = await openShell({ projects: PROJECTS.slice(0, 1) });
+      within(findMain())
+        .getByRole('button', { name: new RegExp(`^${project?.issue.title ?? ''}`) })
+        .focus();
+
+      await setProjects([]);
+
+      expect({ shown: listScreens(), isFocused: document.activeElement === findMain() }).toEqual({ shown: ['devaim'], isFocused: true });
+    });
+
     it('no longer counts a project whose agent ended its turn once the user has seen it', async () => {
       localStorage.setItem('seenProjectsSince', '0');
       const { show } = await openShell({
@@ -340,20 +355,23 @@ describe('AppShell', () => {
       await settle();
     };
 
-    it.each([null, 'overview'])('opens from the sidebar and from its screen, and goes once closed: %s', async (first) => {
-      const { navigation } = await openShell({ first, projects: [] });
+    it.each([{ projects: [] }, { projects: PROJECTS }])(
+      'opens from the sidebar and from the Overview, with $projects.length projects, and goes once closed',
+      async ({ projects }) => {
+        const { navigation } = await openShell({ projects });
 
-      for (const button of screen.getAllByRole('button', { name: 'New project' })) {
-        await userEvent.click(button);
-        await closeDialog(null);
-      }
+        for (const button of screen.getAllByRole('button', { name: 'New project' })) {
+          await userEvent.click(button);
+          await closeDialog(null);
+        }
 
-      expect(props.get('New project')).toEqual([{ folderId: null }, { folderId: null }]);
-      expect({ dialog: screen.queryByRole('dialog', { name: 'New project' }), shown: navigation.current.selection }).toEqual({
-        dialog: null,
-        shown: first,
-      });
-    });
+        expect(props.get('New project')).toEqual([{ folderId: null }, { folderId: null }]);
+        expect({ dialog: screen.queryByRole('dialog', { name: 'New project' }), shown: navigation.current.selection }).toEqual({
+          dialog: null,
+          shown: 'overview',
+        });
+      },
+    );
 
     it.each<{ next: NextScreen; expected: object }>([
       { next: { kind: 'project', projectId: 'oldest' }, expected: { selection: 'oldest', section: null, place: null, takesFocus: false } },

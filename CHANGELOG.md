@@ -13,6 +13,7 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 
 ### Changed
 
+- The first time, devaim opens on the **Overview**. It also does when the project that you saw last is gone, and once you delete the open project. Before, it opened the latest project and started its agent.
 - The header of a project shows the model and the effort on one button. Click it to change them, as in **New project**. When the model cannot run, the button has a warning icon.
 
 ## [0.10.0] - 2026-12-27

@@ -43,9 +43,8 @@ interface SeededProject {
 
 describe('Overview', () => {
   it('shows each project by what the user has to do with it, and counts those that need them in the sidebar', async () => {
+    // devaim opens on it the first time.
     const { devaim } = await launchWith([QUIET, FIX, APPROVED, QUESTIONS, FAILED]);
-
-    await openOverview(devaim);
 
     assert.deepEqual(await waitForGroups(devaim, 'Webhook retry queue'), {
       'Needs your attention 3': [
@@ -53,9 +52,10 @@ describe('Overview', () => {
         'CSV invite | Bug investigation · #102 | Investigation done · 92% confidence | Pick a fix',
         'Learner reminders | DRI project · #104 | 1 open question | Answer',
       ],
-      // The one that devaim opened as it started, with its agent.
-      'Agent working 1': ['Chart library | Free project · #101 | Working | Open'],
-      'Ready / In review 1': ['Bulk unlock | Feature implementation · #103 · PR #412 | Approved | CI passed | Open PR ↗'],
+      'Ready / In review 2': [
+        'Bulk unlock | Feature implementation · #103 · PR #412 | Approved | CI passed | Open PR ↗',
+        'Chart library | Free project · #101 | Idle',
+      ],
     });
     assert.equal(await readOverviewName(devaim), 'Overview, 3 projects need your attention');
   });

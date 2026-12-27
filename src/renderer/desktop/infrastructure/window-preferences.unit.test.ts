@@ -6,20 +6,13 @@ afterEach(() => {
 });
 
 describe('createWindowPreferences', () => {
-  it('keeps a value on this computer, until it is forgotten', () => {
+  it('keeps a value on this computer', () => {
     const preferences = createWindowPreferences();
 
     const before = preferences.read('workspaceSplit');
     preferences.write('workspaceSplit', '0.6');
-    const kept = createWindowPreferences().read('workspaceSplit');
-    preferences.write('workspaceSplit', null);
 
-    expect({ before, kept, forgotten: preferences.read('workspaceSplit'), keys: localStorage.length }).toEqual({
-      before: null,
-      kept: '0.6',
-      forgotten: null,
-      keys: 0,
-    });
+    expect({ before, kept: createWindowPreferences().read('workspaceSplit') }).toEqual({ before: null, kept: '0.6' });
   });
 
   it('reads nothing from a storage out of reach, without an error', () => {

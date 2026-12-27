@@ -18,9 +18,8 @@ export function createAppRouter(history: RouterHistory = createWebHashHistory())
   return createRouter({
     history,
     routes: [
-      { path: '/', name: 'welcome', component: DrawnByShell },
+      { path: '/', name: 'overview', component: DrawnByShell },
       { path: '/projects/:projectId', name: 'project', component: DrawnByShell },
-      { path: '/overview', name: 'overview', component: DrawnByShell },
       { path: '/tasks', name: 'tasks', component: DrawnByShell },
       { path: '/settings/:section?', name: 'settings', component: DrawnByShell },
       { path: '/help/:section?', name: 'help', component: DrawnByShell },
@@ -30,7 +29,6 @@ export function createAppRouter(history: RouterHistory = createWebHashHistory())
 
 export function toLocation({ selection, section, place, takesFocus }: ScreenShow): RouteLocationNamedRaw {
   const query = { ...(takesFocus && { focus: 'screen' }), ...(place && writePlace(place)) };
-  if (selection === null) return { name: 'welcome', query };
   if (!isView(selection)) return { name: 'project', params: { projectId: selection }, query };
   return { name: selection, params: section === null ? {} : { section }, query };
 }
@@ -38,7 +36,7 @@ export function toLocation({ selection, section, place, takesFocus }: ScreenShow
 export function readShow({ name, params, query }: RouteLocationNormalizedLoaded): ScreenShow {
   const view = VIEW_NAMES.find((candidate) => candidate === name) ?? null;
   return {
-    selection: view ?? readParam(params.projectId),
+    selection: view ?? readParam(params.projectId) ?? 'overview',
     section: readParam(params.section),
     place: readPlace(query),
     takesFocus: query.focus === 'screen',

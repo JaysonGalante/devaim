@@ -17,7 +17,8 @@ export interface ProjectLiveStatus {
 }
 
 export interface LiveStatuses {
-  // The most urgent first. Undefined until devaim has read once what the agents say. What git and GitHub say comes later.
+  // The most urgent first. Undefined until devaim has read once what the agents say, unless there is no project. What git and GitHub
+  // say comes later.
   readonly statuses: Readonly<Ref<readonly ProjectLiveStatus[] | undefined>>;
   readonly github: GithubReading;
   // Reads again now what devaim does not hear of by itself.
@@ -72,7 +73,9 @@ export function useLiveStatuses(): LiveStatuses {
   }
 
   return {
-    statuses: computed(() => (isReadOnce.value ? sortByUrgency(allProjects.value.map(describeProject)) : undefined)),
+    statuses: computed(() =>
+      isReadOnce.value || listed.value?.length === 0 ? sortByUrgency(allProjects.value.map(describeProject)) : undefined,
+    ),
     github,
     readAgain: () => {
       for (const read of [activities, ...pages.list()]) void read.refetch();

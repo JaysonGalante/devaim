@@ -1,7 +1,7 @@
 import { userEvent } from '@testing-library/user-event';
 import { screen, within } from '@testing-library/vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { nextTick, shallowRef } from 'vue';
+import { defineComponent, h, nextTick, shallowRef } from 'vue';
 import { projectTypesQuery } from '#renderer/projects/index.ts';
 import { UserFacingError } from '#shared/errors.ts';
 import type { Language } from '#shared/i18n/languages.ts';
@@ -56,11 +56,14 @@ async function drawOverview(statuses: ProjectLiveStatus[] | undefined = EVERY_GR
   };
   const asked = { readAgain: vi.fn(), openProject: vi.fn(), createProject: vi.fn() };
   const { error, isReading, readAt } = live;
-  const { host } = await app.mountScreen(OverviewView, {
+  const props = {
     liveStatuses: { statuses: live.statuses, github: { error, isReading, readAt }, readAgain: asked.readAgain },
     onOpenProject: asked.openProject,
     onCreateProject: asked.createProject,
-  });
+  };
+  // The shell, which gives what shows without a project.
+  const Shell = defineComponent(() => () => h(OverviewView, props, { empty: () => 'Welcome' }));
+  const { host } = await app.mountScreen(Shell, {});
   return { host, live, asked };
 }
 
@@ -253,22 +256,28 @@ describe('OverviewView', () => {
     expect(readGroups()).toHaveLength(3);
   });
 
-  it('waits for the first read, then says that there is no project yet', async () => {
-    const { host, live } = await drawOverview(undefined);
+  it('says that it loads until the first read', async () => {
+    const { host, live } = await drawOverview();
+
     live.statuses.value = undefined;
     await nextTick();
-    const read = () => ({
-      isBusy: host.querySelector('[aria-busy="true"]') !== null,
-      text: readText(host.querySelector('.content') ?? host),
-    });
-    const waiting = read();
 
-    live.statuses.value = [];
+    expect({ isBusy: host.querySelector('[aria-busy="true"]') !== null, text: readText(host.querySelector('.content') ?? host) }).toEqual({
+      isBusy: true,
+      text: 'Loading…',
+    });
+  });
+
+  it('gives its place to what the shell shows a user who has no project', async () => {
+    const { host, live } = await drawOverview([]);
+    const without = readText(host);
+
+    live.statuses.value = [WAITING];
     await nextTick();
 
-    expect([waiting, read()]).toEqual([
-      { isBusy: true, text: 'Loading…' },
-      { isBusy: false, text: 'No project yet. Create one from a GitHub issue, a Trello card or, for a free project, a title only.' },
+    expect([without, readGroups()]).toEqual([
+      'Welcome',
+      [['Needs your attention 1', 'Export the audit log | Feature implementation · #101 | Waits for you | Respond']],
     ]);
   });
 
@@ -327,11 +336,12 @@ describe('OverviewView', () => {
       expect(document.activeElement?.getAttribute('data-item')).toBe(`${project.id} ${control}`);
     });
 
-    it('goes to the list once it is empty', async () => {
-      const { host, live } = await drawOverview([WAITING]);
-      screen.getByRole('button', { name: 'Respond: Export the audit log' }).focus();
+    it('goes to the list once it shows no project of the type chosen', async () => {
+      const { host, live } = await drawOverview([WAITING, FIX]);
+      await userEvent.click(screen.getByRole('radio', { name: 'Bugs' }));
+      screen.getByRole('button', { name: 'Pick a fix: CSV invite' }).focus();
 
-      live.statuses.value = [];
+      live.statuses.value = [WAITING];
       await nextTick();
 
       // happy-dom gives the focus to any element, and a browser only to one with a tabindex.

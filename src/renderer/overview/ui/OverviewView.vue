@@ -5,15 +5,19 @@ import type { StatusPlace } from '../domain/status-action.ts';
 import OverviewScreen from './OverviewScreen.vue';
 
 // Every project, by what the user has to do with it. It shows the live statuses that the shell follows for the whole window. It asks
-// the shell to open a project, where the user acts when they click its action.
+// the shell to open a project, where the user acts when they click its action. The empty slot takes its place while the user has no
+// project.
 const { liveStatuses } = defineProps<{ liveStatuses: LiveStatuses }>();
 const emit = defineEmits<{ openProject: [projectId: string, place: StatusPlace | null]; createProject: [] }>();
+defineSlots<{ empty?(): unknown }>();
 
 const rows = useOverviewRows(() => liveStatuses.statuses.value);
 </script>
 
 <template>
+  <slot v-if="rows?.length === 0" name="empty" />
   <OverviewScreen
+    v-else
     :rows="rows"
     :github-error="liveStatuses.github.error.value"
     :read-at="liveStatuses.github.readAt.value"

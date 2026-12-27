@@ -24,7 +24,7 @@ describe('useNavigation', () => {
   it.each([
     { selection: 'older', expected: { selection: 'older', section: null }, kept: { selection: 'older' } },
     { selection: 'tasks', expected: { selection: 'tasks', section: null }, kept: { selection: 'tasks' } },
-    { selection: null, expected: { selection: null, section: null }, kept: {} },
+    { selection: 'overview', expected: { selection: 'overview', section: null }, kept: { selection: 'overview' } },
   ])('shows $selection, which this computer remembers', async ({ selection, expected, kept }) => {
     const { navigation } = await openWindow({ selection: 'settings' });
 
@@ -112,7 +112,7 @@ describe('useNavigation', () => {
   it.each([
     { kept: { selection: 'older' }, expected: 'older' },
     { kept: { selection: 'help' }, expected: 'help' },
-    { kept: { selection: 'gone' }, expected: 'latest' },
+    { kept: { selection: 'gone' }, expected: 'overview' },
   ])('opens on what the window showed last, unless it is gone: $kept.selection', async ({ kept, expected }) => {
     const { navigation } = await openWindow(kept);
 

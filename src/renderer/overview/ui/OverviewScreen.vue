@@ -20,7 +20,7 @@ import { type TypeFilter, listGroups } from '../domain/status-groups.ts';
 import ProjectStatusRow from './ProjectStatusRow.vue';
 
 // The projects in three groups: those that need the attention of the user, those whose agent works, and the others. The rows
-// move by themselves as the projects change, and the keyboard focus goes with its row. The filter lasts as long as the window.
+// move by themselves as the projects change, and the keyboard focus goes with its row. The filter lasts as long as there is a project.
 const { rows, githubError } = defineProps<{
   // Undefined until read once.
   rows: readonly OverviewRow[] | undefined;
@@ -49,7 +49,7 @@ const list = useTemplateRef<HTMLElement>('list');
 const filter = shallowRef<TypeFilter>('all');
 const groups = computed(() => listGroups(rows ?? [], filter.value));
 const description = computed(() => {
-  if (!rows || rows.length === 0) return undefined;
+  if (!rows) return undefined;
   return rows.length === 1 ? text('overview.screen.descriptionOne') : text('overview.screen.description', { count: rows.length });
 });
 const githubWarning = computed(() =>
@@ -71,8 +71,7 @@ useKeptFocus(list);
     <div ref="list" class="content" tabindex="-1">
       <BaseBanner :message="githubWarning" tone="warning" />
       <BaseAsyncContent :is-loading="rows === undefined">
-        <BaseEmptyState v-if="rows?.length === 0" :message="text('projects.sidebar.empty')" />
-        <BaseEmptyState v-else-if="groups.length === 0" :message="text('overview.filter.empty')" />
+        <BaseEmptyState v-if="groups.length === 0" :message="text('overview.filter.empty')" />
         <section v-for="group in groups" :key="group.id" :class="['group', `group-${group.id}`]" :aria-labelledby="`${id}-${group.id}`">
           <h2 :id="`${id}-${group.id}`" class="group-title">
             <AppText :text="TITLES[group.id]" /> <span class="group-count">{{ group.items.length }}</span>

@@ -6,6 +6,8 @@ The **Overview** shows all your projects on one screen, by what you have to do w
 
 Click the house at the bottom of the sidebar. The number on it says how many projects need your attention.
 
+devaim opens on the screen that you saw last. It opens on the Overview the first time, and when the project that you saw last is gone. Once you delete the open project, the Overview takes its place.
+
 ## The three groups
 
 | Group                    | What it holds                                                                                            |

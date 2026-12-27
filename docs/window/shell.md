@@ -49,26 +49,25 @@ No context imports `app/`: lint and the architecture test refuse it, as `app/` i
 
 ## The routes
 
-| Address                | Screen                                    |
-| ---------------------- | ----------------------------------------- |
-| `/`                    | The welcome, for a user without a project |
-| `/projects/:projectId` | The workspace of a project                |
-| `/overview`            | Every project, by state                   |
-| `/tasks`               | The scheduled tasks                       |
-| `/settings/:section?`  | Settings, on a section                    |
-| `/help/:section?`      | Help, on a page                           |
+| Address                | Screen                                |
+| ---------------------- | ------------------------------------- |
+| `/`                    | The Overview: every project, by state |
+| `/projects/:projectId` | The workspace of a project            |
+| `/tasks`               | The scheduled tasks                   |
+| `/settings/:section?`  | Settings, on a section                |
+| `/help/:section?`      | Help, on a page                       |
 
 - Each route replaces the last one, so the window has no history ([#328](https://github.com/JaysonGalante/devaim/issues/328)).
 - Showing the same screen again is a new route too. So a click on the open project gives the focus to its terminal.
 - `?focus=screen` asks the screen to take the focus. A project gives it to its terminal, and Settings to the name of its section. For the others, the `<main>` of the window takes it, so that Tab goes on in the screen.
 - `?tab=changes` opens a project on a tab: a document or a terminal, which takes the focus. `&item=` says what the tab opens: a review by its id, or a branch by its worktree.
 - The next show has no tab, and leaves the project as it is. A project without that tab ignores it. Once moved, a project opens on its first tabs.
-- The screen, the section of Settings and the page of Help stay on this computer, for the next start. When the project shown last is gone, the window opens on the latest one.
+- The screen, the section of Settings and the page of Help stay on this computer, for the next start. The first time, and when the project shown last is gone, the window opens on the Overview.
 
 ## The screens
 
 - `KeptScreen` tells a screen whether the user sees it (`isShown`), and how it last showed (`lastShow`). `lastShow` is a new object each time that it shows, and stays the same while it is hidden.
-- When the user deletes the open project, with its button or with its folder, the shell opens the latest one left.
+- When the user deletes the open project, with its button or with its folder, the shell opens the Overview. It takes the focus when nothing else has it: after a folder, the sidebar gives it to another row.
 - The dialog of a new project reports `closed` once the focus is back. It says what to show next: the project created, or a section of Settings.
 - A notification opens what it is about: a project, the scheduled tasks or a section of Settings. The notification of a deleted project opens nothing.
 - The user can click a notification of the system while a dialog is open. What had the focus before the dialog can then be out of sight. So the screen on show takes the focus once the dialog closes, when nothing else has it.
@@ -83,6 +82,7 @@ No context imports `app/`: lint and the architecture test refuse it, as `app/` i
 
 `OverviewView` of `overview/` shows every project in three groups. The shell gives it the live statuses, which it follows for the whole window ([Where each project stands](data-from-main-process.md#where-each-project-stands)).
 
+- Without a project, it draws what the shell gives in its `empty` slot: the welcome, `WelcomeScreen`. Only `app/` can use the logo.
 - It reads nothing again when it shows: the statuses are read every minute, whatever the window shows.
 - Its button in the sidebar counts the projects that need the user, in amber. Its name says it too.
 - `ProjectStatusRow` is a button over the whole row, with one action or one link over it.
