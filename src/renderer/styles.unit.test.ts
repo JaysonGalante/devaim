@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { computeContrast } from '#e2e-support/contrast.ts';
+import { DEVAIM_DARK } from '#shared/code-viewer-themes/devaim-palettes.ts';
+import { CODE_VIEWER_TOKEN_KEYS } from '#shared/contract';
 import { type Palette, type PaletteName, parseStylesheetPalettes } from '#test-support/stylesheet-palettes.ts';
 import {
   type StylesheetDeclaration,
@@ -9,6 +11,7 @@ import {
   readRendererScripts,
 } from '#test-support/window-stylesheets.ts';
 import { TURN_MS } from './shared/ui/actions/use-whole-turn.ts';
+import { buildCodeColors } from './shared/widgets/code/code-colors.ts';
 
 type Rgba = [number, number, number, number];
 
@@ -93,12 +96,6 @@ const CONTRAST_RULES: Array<{ foregrounds: Color[]; backgrounds: Color[]; minimu
     backgrounds: [over(tint(type, 18), token('--bg-hover'))],
     minimum: TEXT_CONTRAST,
   })),
-  // The lines that a diff adds and removes, and the sign of each.
-  ...['--success', '--danger'].map((tone) => ({
-    foregrounds: tokens('--text', '--text-muted', tone),
-    backgrounds: [over(tint(tone, 14), token('--bg-input'))],
-    minimum: TEXT_CONTRAST,
-  })),
   // The counts on the corner of the icon buttons.
   { foregrounds: tokens('--bg'), backgrounds: tokens('--danger', '--warning'), minimum: TEXT_CONTRAST },
   { foregrounds: tokens('--on-accent'), backgrounds: tokens('--accent', '--accent-hover'), minimum: TEXT_CONTRAST },
@@ -136,6 +133,7 @@ const LIBRARY_CLASS = /^(?:ProseMirror|cm-|crepe|milkdown|xterm)/;
 // The classes that a component builds from a value, by what builds them, as the code never writes their names.
 const BUILT_CLASSES = new Map([
   ['`button-${', ['button-danger-quiet', 'button-primary', 'button-quiet']],
+  ['`code-${', CODE_VIEWER_TOKEN_KEYS.map((key) => `code-${key}`).sort()],
   ['`dialog-${', ['dialog-narrow', 'dialog-steps', 'dialog-wide']],
   ['`${item.kind}-row`', ['folder-row']],
   ['`group-${', ['group-attention', 'group-ready', 'group-working']],
@@ -246,13 +244,29 @@ describe('the stylesheets of the window', () => {
     ]);
   });
 
-  // CONTRAST_RULES checks the text over these tints.
-  it('tint the lines that a diff adds and removes lightly, so that their text stays readable', () => {
-    expect(listRules(({ file, property }) => /\/(?:DiffGrid|FileDiff)\.vue$/.test(file) && property === 'background')).toEqual([
-      '.diff-file { background: var(--bg-elevated) }',
-      '.file-diff { background: var(--bg-input) }',
-      '.is-added { background: color-mix(in srgb, var(--success) 14%, transparent) }',
-      '.is-removed { background: color-mix(in srgb, var(--danger) 14%, transparent) }',
+  it('draw each word of a code in the color of its kind', () => {
+    const colors = listRules(({ file }) => file === 'src/renderer/shared/widgets/_code.scss');
+
+    expect(colors).toEqual(CODE_VIEWER_TOKEN_KEYS.map((key) => `.code-${key} { color: var(--code-${key}) }`).sort());
+  });
+
+  // buildCodeColors() raises each text over the backgrounds that it can be on. Its test checks the contrasts.
+  it('draw the lines of a diff in the colors of the code only, each text over the backgrounds that it was checked with', () => {
+    const colors = listRules(({ file, property }) => file.endsWith('/DiffGrid.vue') && /^(?:color|background)/.test(property));
+
+    expect(colors).toEqual([
+      '.diff-line:hover, .diff-line:focus-visible { background-image: linear-gradient(var(--code-line), var(--code-line)) }',
+      '.diff-lines { background: linear-gradient(to right, var(--code-gutter) calc(2 * var(--diff-number-width)), transparent 0) }',
+      '.diff-number, .diff-sign { color: var(--code-gutter-text) }',
+      '.diff-view { background: var(--code-background) }',
+      '.diff-view { color: var(--code-text) }',
+      '.is-added .diff-sign { color: var(--code-added-sign) }',
+      '.is-added { background-color: var(--code-added) }',
+      '.is-hunk { background-color: var(--code-hunk) }',
+      '.is-hunk { color: var(--code-hunk-text) }',
+      '.is-meta { color: var(--code-gutter-text) }',
+      '.is-removed .diff-sign { color: var(--code-removed-sign) }',
+      '.is-removed { background-color: var(--code-removed) }',
     ]);
   });
 
@@ -406,7 +420,11 @@ describe('the stylesheets of the window', () => {
   });
 
   it('use only the custom properties that a stylesheet or the window code sets', () => {
-    const known = new Set([...DECLARATIONS.map(({ property }) => property), ...listInlineCustomProperties()]);
+    const known = new Set([
+      ...DECLARATIONS.map(({ property }) => property),
+      ...listInlineCustomProperties(),
+      ...Object.keys(buildCodeColors(DEVAIM_DARK)),
+    ]);
 
     const unknown = DECLARATIONS.flatMap((declaration) =>
       [...declaration.value.matchAll(/var\(\s*(--[\w-]+)/g)]

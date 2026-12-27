@@ -2,6 +2,7 @@
 import { computed, nextTick, shallowRef, useId, useTemplateRef } from 'vue';
 import { useText } from '#renderer/shared/i18n/index.ts';
 import { BaseIconButton } from '#renderer/shared/ui/index.ts';
+import { CodeTokens, type HighlightedLine, useCodeColors } from '#renderer/shared/widgets/index.ts';
 import { UnreachableCaseError } from '#shared/errors.ts';
 import { text } from '#shared/i18n/text.ts';
 import { type FileComment, placeComments } from '../domain/commented-files.ts';
@@ -12,15 +13,17 @@ import DiffComment from './DiffComment.vue';
 import { useLineFocus } from './use-line-focus.ts';
 import { useSteadyComment } from './use-steady-comment.ts';
 
-// The lines of a diff, with the comments of the user under them. Only the lines that a new read changes are drawn again,
-// so the text selected in the others stays selected.
+// The lines of a diff in the colors of the code, with the comments of the user under them. Only the lines that a new read changes are
+// drawn again, so the text selected in the others stays selected.
 //
 // The comments follow the lines in the page, and `order` shows each under its line. So the editor of a comment never moves
 // in the page as lines come and go: the user goes on writing. `reading-flow` gives the Tab key and the screen readers the
 // order that shows.
-const { path, lines, comments, canComment } = defineProps<{
+const { path, lines, tokens, comments, canComment } = defineProps<{
   path: string;
   lines: readonly DiffLine[];
+  // Those of each line, by its index. A line without tokens shows as plain text, such as until its language is loaded.
+  tokens: ReadonlyArray<HighlightedLine | undefined>;
   comments: readonly FileComment[];
   // Whether the lines take a new comment. Those already there can always be changed.
   canComment: boolean;
@@ -29,6 +32,7 @@ const emit = defineEmits<{ act: [action: CommentAction] }>();
 
 const render = useText();
 const id = useId();
+const colors = useCodeColors();
 const view = useTemplateRef<HTMLElement>('view');
 const numberWidth = computed(() => `${String(countNumberDigits(lines) + 2)}ch`);
 const { current, focusLine, onLineFocus, onLineKeydown } = useLineFocus(view, () => lines.length);
@@ -108,6 +112,7 @@ function focusEditor(commentId: string): void {
   <div
     ref="view"
     class="diff-view"
+    :style="colors"
     role="grid"
     :aria-label="render(text('projects.changes.diffLabel', { file: path }))"
     :aria-description="canComment ? render(text('projects.changes.commentHint')) : undefined"
@@ -117,7 +122,7 @@ function focusEditor(commentId: string): void {
         <div
           v-for="(line, index) in lines"
           :key="index"
-          v-memo="[line, index === current, index === hovered, linePlaces[index], lineDescriptions.get(index), canComment]"
+          v-memo="[line, tokens[index], index === current, index === hovered, linePlaces[index], lineDescriptions.get(index), canComment]"
           :class="['diff-line', `is-${line.kind}`]"
           role="row"
           :data-line="index"
@@ -133,7 +138,9 @@ function focusEditor(commentId: string): void {
           <span class="diff-sign" role="gridcell" :aria-label="render(describeLineSign(line.kind) ?? '') || undefined">{{
             findLineSign(line.kind)
           }}</span>
-          <span class="diff-text" role="gridcell">{{ `${line.text}\n` }}</span>
+          <span class="diff-text" role="gridcell"
+            ><CodeTokens :tokens="tokens[index] ?? [{ text: line.text, key: null }]" />{{ '\n' }}</span
+          >
           <span v-if="canComment && isCommentable(line) && (index === current || index === hovered)" class="comment-cell" role="gridcell">
             <BaseIconButton
               icon="plus"
@@ -171,6 +178,8 @@ function focusEditor(commentId: string): void {
 .diff-view {
   flex: 1;
   overflow: auto;
+  background: var(--code-background);
+  color: var(--code-text);
   font-family: var(--font-mono);
   font-size: var(--font-size-sm);
   line-height: var(--line-height-relaxed);
@@ -181,12 +190,14 @@ function focusEditor(commentId: string): void {
   container-type: inline-size;
 }
 
-// As wide as the longest line, so the color of each line goes to the end.
+// As wide as the longest line, so the color of each line goes to the end. The column of the numbers is under the lines: the tint of
+// a line shows over it too.
 .diff-lines {
   display: flex;
   flex-direction: column;
   width: max-content;
   min-width: 100%;
+  background: linear-gradient(to right, var(--code-gutter) calc(2 * var(--diff-number-width)), transparent 0);
   reading-flow: flex-visual;
 }
 
@@ -196,6 +207,12 @@ function focusEditor(commentId: string): void {
   white-space: pre;
 }
 
+// Over the color of a line added or removed, which stays.
+.diff-line:hover,
+.diff-line:focus-visible {
+  background-image: linear-gradient(var(--code-line), var(--code-line));
+}
+
 .diff-line:focus-visible {
   outline-offset: var(--focus-ring-offset-inset);
 }
@@ -203,7 +220,7 @@ function focusEditor(commentId: string): void {
 .diff-number,
 .diff-sign {
   flex: none;
-  color: var(--text-muted);
+  color: var(--code-gutter-text);
   user-select: none;
 }
 
@@ -218,24 +235,28 @@ function focusEditor(commentId: string): void {
 }
 
 .is-added {
-  background: color-mix(in srgb, var(--success) 14%, transparent);
+  background-color: var(--code-added);
 }
 
 .is-removed {
-  background: color-mix(in srgb, var(--danger) 14%, transparent);
+  background-color: var(--code-removed);
 }
 
 .is-added .diff-sign {
-  color: var(--success);
+  color: var(--code-added-sign);
 }
 
 .is-removed .diff-sign {
-  color: var(--danger);
+  color: var(--code-removed-sign);
 }
 
-.is-hunk,
+.is-hunk {
+  background-color: var(--code-hunk);
+  color: var(--code-hunk-text);
+}
+
 .is-meta {
-  color: var(--text-muted);
+  color: var(--code-gutter-text);
 }
 
 // The button to comment on a line covers its sign, and takes no room. It stays in view when the diff scrolls to the side.

@@ -1,0 +1,24 @@
+// The words of a code, drawn by CodeTokens, in the colors that useCodeColors() gives to what holds the code.
+$kinds: (
+  keyword,
+  string,
+  number,
+  comment,
+  function,
+  type,
+  variable,
+  property,
+  operator,
+  punctuation,
+  tag,
+  attribute,
+  constant,
+  regexp,
+  meta
+);
+
+@each $kind in $kinds {
+  .code-#{$kind} {
+    color: var(--code-#{$kind});
+  }
+}

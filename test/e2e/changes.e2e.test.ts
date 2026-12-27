@@ -11,6 +11,7 @@ import { createTemporaryDirectory, runGit } from '#test-support/temporary.ts';
 import { type DevaimSession, answerNextConfirmation, launchDevaim, listOpenedUrls } from './support/launch-devaim.ts';
 import { answerMainProcessCalls, countMainProcessCalls, holdMainProcessCalls } from './support/main-process-calls.ts';
 import { createProjectFromAssignedIssue, findSidebarProject, startNewProject } from './support/project-steps.ts';
+import { chooseTheme } from './support/settings-steps.ts';
 import { waitForFocus, waitUntil } from './support/wait-until.ts';
 
 const PULL_REQUESTS_FIXTURE = path.join(import.meta.dirname, '..', 'support', 'fixtures', 'gh', 'pull-requests.json');
@@ -425,6 +426,41 @@ describe('Changes, kept in place', () => {
     assert.deepEqual(
       { selected: await readSelection(devaim), scrollTop: await findDiff(devaim).evaluate((diff) => diff.scrollTop) },
       { selected: 'const line40 = 40;', scrollTop: 600 },
+    );
+  });
+
+  it('colors the code in its language, read from the whole file, and in the theme of the window', async () => {
+    const devaim = await launchWithProject();
+    await chooseTheme(devaim, 'dark');
+    await findSidebarProject(devaim, ISSUE.title).click();
+    const { worktreePath } = devaim.fetchProject(ISSUE.number);
+    // The change is far from the tag of the script: its hunk alone would show as the text of a page.
+    const above = Array.from({ length: 20 }, (_, index) => `const line${index} = ${index};\n`).join('');
+    const buildFile = (size: number) => `<script setup lang="ts">\n${above}const size = ${size}; // the size\n</script>\n`;
+    fs.writeFileSync(path.join(worktreePath, 'Theme.vue'), buildFile(12));
+    commit(worktreePath, 'Theme.vue');
+    fs.writeFileSync(path.join(worktreePath, 'Theme.vue'), buildFile(14));
+    await openChanges(devaim);
+    // Its change that is not committed yet comes first, before the one of the branch.
+    await findFile(devaim, 'Theme.vue').first().click();
+    const added = findDiff(devaim).getByRole('row').filter({ hasText: 'const size = 14;' });
+    const words = { keyword: added.getByText('const', { exact: true }), comment: added.getByText('// the size') };
+    await words.comment.waitFor();
+    const readColor = (word: Locator) => word.evaluate((element) => getComputedStyle(element).color);
+    const readColors = async () => ({ keyword: await readColor(words.keyword), comment: await readColor(words.comment) });
+
+    const dark = await readColors();
+    const isNamed = await findPanel(devaim).getByText('Vue', { exact: true }).isVisible();
+    await chooseTheme(devaim, 'light');
+    await findSidebarProject(devaim, ISSUE.title).click();
+
+    assert.deepEqual(
+      { dark, light: await readColors(), isNamed },
+      {
+        dark: { keyword: 'rgb(197, 151, 246)', comment: 'rgb(157, 164, 174)' },
+        light: { keyword: 'rgb(111, 53, 194)', comment: 'rgb(85, 93, 104)' },
+        isNamed: true,
+      },
     );
   });
 

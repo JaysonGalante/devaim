@@ -10,6 +10,7 @@ import { type DiffLine, describeLinesLeft, parseDiff } from '../domain/diff-line
 import { type CommentAction, describeCommentOutcome } from '../domain/review-comments.ts';
 import DiffGrid from './DiffGrid.vue';
 import FilePath from './FilePath.vue';
+import { useDiffHighlight } from './use-diff-highlight.ts';
 import { useFocusFallback } from './use-focus-fallback.ts';
 
 // The diff of the file chosen, with the comments of the user on it. Its screen draws it anew for another file, which then
@@ -36,6 +37,11 @@ const lines = computed<readonly DiffLine[]>(() => {
   if (shown.left === 0) return shown.lines;
   return [...shown.lines, { kind: 'meta', text: render(describeLinesLeft(shown.left)), oldNumber: null, newNumber: null }];
 });
+const { tokens } = useDiffHighlight(
+  () => path,
+  () => diff,
+  () => lines.value,
+);
 // What a screen reader says of the last thing done to a comment.
 const outcome = shallowRef<{ message: Text; count: number } | null>(null);
 
@@ -63,6 +69,7 @@ useFocusFallback(root, () => root.value);
         v-if="lines.length > 0 || comments.length > 0"
         :path="path"
         :lines="lines"
+        :tokens="tokens"
         :comments="comments"
         :can-comment="canComment"
         @act="act"

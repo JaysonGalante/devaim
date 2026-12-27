@@ -47,6 +47,18 @@ function drawDiff(props: Partial<DiffProps> = {}, language: Language = 'en') {
 const findRows = () => screen.getAllByRole('row');
 const buildAddedLines = (count: number) => generateDiffOfFile(`@@ -0,0 +1,${String(count)} @@\n${'+a line\n'.repeat(count)}`);
 
+// The words in color of each line, as "kind:words".
+const readColors = () =>
+  findRows().map((row) =>
+    [...row.querySelectorAll('[class^="code-"]')].map((word) => `${word.className.replace('code-', '')}:${word.textContent}`),
+  );
+
+async function waitForColors(): Promise<void> {
+  await vi.waitFor(() => {
+    expect(readColors().flat()).not.toEqual([]);
+  });
+}
+
 // The line with the focus, by its place in the diff.
 const findFocused = () => findRows().findIndex((row) => row === document.activeElement);
 
@@ -114,16 +126,100 @@ describe('FileDiff', () => {
     expect({ rows: findRows().length, last: findRows().at(-1)?.textContent.trim() }).toEqual({ rows: 4001, last: '… 501 more lines' });
   });
 
-  it('draws again only the lines that a new read changes', async () => {
-    const drawn = drawDiff({ diff: generateDiffOfFile('@@ -0,0 +1,3 @@\n+one\n+two\n+three\n') });
-    const texts = findRows().map((row) => row.lastElementChild?.firstChild);
+  it.each([
+    { what: 'plain', path: 'notes', buildWhole: () => null },
+    { what: 'in color', path: 'one.ts', buildWhole: (hunks: string) => hunks },
+  ])('writes again only the lines that a new read changes, $what', async ({ path, buildWhole }) => {
+    const build = (hunks: string) => generateDiffOfFile(hunks, { wholeFile: buildWhole(hunks) });
+    const drawn = drawDiff({ path, diff: build('@@ -0,0 +1,3 @@\n+const one = 1;\n+const two = 2;\n+const three = 3;\n') });
+    if (path === 'one.ts') await waitForColors();
+    const rows = findRows();
+    const targets: Node[] = [];
+    const changes = new MutationObserver((records) => targets.push(...records.map(({ target }) => target)));
+    changes.observe(drawn.container, { subtree: true, childList: true, characterData: true });
 
-    await drawn.rerender({ diff: generateDiffOfFile('@@ -0,0 +1,3 @@\n+one\n+2\n+three\n+four\n') });
+    await drawn.rerender({ diff: build('@@ -0,0 +1,3 @@\n+const one = 1;\n+const 2 = 2;\n+const three = 3;\n+four\n') });
 
-    expect({ kept: texts.map((node) => node?.isConnected), rows: findRows().length }).toEqual({
-      kept: [true, true, false, true],
-      rows: 5,
+    await vi.waitFor(() => {
+      expect(targets).not.toEqual([]);
     });
+
+    const changed = targets.map((target) => rows.findIndex((row) => row.contains(target)));
+    expect({ rows: [...new Set(changed)].sort(), count: findRows().length }).toEqual({ rows: [-1, 2], count: 5 });
+  });
+});
+
+describe('the colors of a diff', () => {
+  it('come from the whole file: a hunk does not tell that a line is in a comment', async () => {
+    const wholeFile = '@@ -1,7 +1,5 @@\n-/*\n a\n b\n c\n kept();\n-return 1;\n-*/\n+return 2;\n';
+    const hunks = '@@ -5,3 +4,2 @@\n kept();\n-return 1;\n-*/\n+return 2;\n';
+    drawDiff({ path: 'one.ts', diff: generateDiffOfFile(hunks, { wholeFile }) });
+
+    await waitForColors();
+
+    expect(readColors()).toEqual([
+      [],
+      ['function:kept', 'punctuation:();'],
+      ['comment:return 1;'],
+      ['comment:*/'],
+      ['keyword:return', 'number:2', 'punctuation:;'],
+    ]);
+  });
+
+  it('are none until the language is loaded, and for a file too long or in a language that devaim does not know', async () => {
+    const wholeFile = '@@ -1,2 +1,2 @@\n kept();\n-return 1;\n+return 2;\n';
+    const hunks = wholeFile;
+    const drawn = drawDiff({ path: 'one.ts', diff: generateDiffOfFile(hunks, { wholeFile: null }) });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    const tooLong = readColors().flat();
+
+    await drawn.rerender({ diff: generateDiffOfFile(hunks, { wholeFile }) });
+    const inTypescript = readColors().flat().length;
+    await drawn.rerender({ path: 'LICENSE' });
+
+    expect({
+      tooLong,
+      isColored: inTypescript > 0,
+      unknown: readColors().flat(),
+      text: findRows()[2]?.lastElementChild?.textContent,
+    }).toEqual({
+      tooLong: [],
+      isColored: true,
+      unknown: [],
+      text: 'return 1;\n',
+    });
+  });
+
+  it('keep the text of each line as it is, for the copy and the screen readers', async () => {
+    const code = '\tconst a = `b ${c}`; // é';
+    drawDiff({
+      path: 'one.ts',
+      diff: generateDiffOfFile(`@@ -0,0 +1,2 @@\n+${code}\n+\n`, { wholeFile: `@@ -0,0 +1,2 @@\n+${code}\n+\n` }),
+    });
+
+    await waitForColors();
+
+    expect(findRows().map((row) => row.lastElementChild?.textContent)).toEqual(['@@ -0,0 +1,2 @@\n', `${code}\n`, '\n']);
+  });
+
+  it('are on the diff itself, with those of its lines', () => {
+    drawDiff();
+
+    const { style } = screen.getByRole('grid');
+    expect(['--code-background', '--code-added', '--code-keyword'].map((name) => style.getPropertyValue(name) !== '')).toEqual([
+      true,
+      true,
+      true,
+    ]);
+  });
+
+  it('have no accessibility issue', async () => {
+    const { container } = drawDiff({
+      path: 'one.ts',
+      diff: generateDiffOfFile(HUNKS, { wholeFile: '@@ -8,3 +8,3 @@\n kept\n-old\n+new\n' }),
+    });
+
+    expect(await listAxeViolations(container)).toEqual([]);
   });
 });
 
