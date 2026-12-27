@@ -492,6 +492,25 @@ describe('ConversationView', () => {
       });
     });
 
+    it('starts it again as the user asks, even while it works, and shows the conversation as the next agent reads it', async () => {
+      const said = generateUserMessage({ text: 'Fix the count.' });
+      const { call: restartAgent, answers } = answerWhenTold<[string], { conversation: Conversation; changeNumber: number }>();
+      const { devaim, project } = await openTab({ conversation: { isWorking: true }, calls: { restartAgent } });
+
+      await userEvent.dblClick(findButton('Restart the agent'));
+      const whileStarting = readStatus();
+      answers[0]?.resolve({ conversation: generateConversation({ entries: [said] }), changeNumber: 9 });
+      await settle();
+
+      expect({
+        whileStarting,
+        calls: devaim.restartAgent.mock.calls,
+        after: readStatus(),
+        stop: screen.queryByRole('button', { name: 'Stop' }),
+        isSaid: screen.queryByText('Fix the count.') !== null,
+      }).toEqual({ whileStarting: 'The agent starts…', calls: [[project.id]], after: '', stop: null, isSaid: true });
+    });
+
     it('starts an agent that ended with the next message', async () => {
       const { devaim, project, end } = await openTab();
       await end();

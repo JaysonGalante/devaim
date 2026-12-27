@@ -34,7 +34,7 @@ const desktop = inject(DESKTOP_GATEWAY);
 const region = useTemplateRef<HTMLElement>('region');
 const form = useTemplateRef<MessageFormHandle>('form');
 const opened = useConversation(project.id);
-const { conversation, state, error: startError, open } = opened;
+const { conversation, state, error: startError, open, restart } = opened;
 const { draft, isSending, isStopping, answeredId, error, failures, send, stop, takeBack, answerPermission, answerQuestions } =
   useConversationActions(project.id, opened);
 useAgentStart(() => project, opened, {
@@ -146,8 +146,10 @@ defineExpose({
       :is-working="isWorking"
       :is-sending="isSending"
       :is-stopping="isStopping"
+      :is-starting="state === 'starting'"
       @send="sendMessage"
       @stop="stop"
+      @restart="restart"
     />
   </section>
 </template>

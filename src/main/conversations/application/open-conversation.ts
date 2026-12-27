@@ -24,6 +24,12 @@ export async function openConversation(dependencies: ConversationDependencies, p
   return read();
 }
 
+// Starts another agent in place of the one that runs, for what it reads only when it starts, or because it hangs.
+export async function restartAgent(dependencies: ConversationDependencies, projectId: string): Promise<OpenedConversation> {
+  dependencies.openConversations.restart(projectId, () => startConversation(dependencies, projectId));
+  return openConversation(dependencies, projectId);
+}
+
 async function startConversation(dependencies: ConversationDependencies, projectId: string): Promise<OpenConversation> {
   const fetchProject = () => dependencies.projects.fetch(projectId);
   const models = await assertModelCanBeUsed(dependencies, fetchProject);
@@ -93,6 +99,8 @@ async function startAgent(
   );
   opened = { ...opened, conversation: agent.conversation };
   openConversations.keepActivity(project.id, RESTING_ACTIVITY);
+  // The last agent may have worked until its end.
+  conversationListener.onActivityChange(project.id);
   return {
     agent,
     read: () => opened,

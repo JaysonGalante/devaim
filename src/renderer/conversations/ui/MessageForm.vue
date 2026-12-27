@@ -1,12 +1,17 @@
 <script setup lang="ts">
 import { useTemplateRef } from 'vue';
-import { BaseButton, BaseField, BaseIcon, BaseTextarea, type TextareaHandle } from '#renderer/shared/ui/index.ts';
+import { BaseButton, BaseField, BaseIcon, BaseIconButton, BaseTextarea, type TextareaHandle } from '#renderer/shared/ui/index.ts';
 import { text } from '#shared/i18n/text.ts';
 import type { MessageFormHandle } from './handles.ts';
 
 // Where the user writes to the agent. Enter sends, and Shift+Enter starts a new line. Escape stops the agent, as the Stop button.
-const { isWorking, isSending, isStopping } = defineProps<{ isWorking: boolean; isSending: boolean; isStopping: boolean }>();
-const emit = defineEmits<{ send: [message: string]; stop: [] }>();
+const { isWorking, isSending, isStopping, isStarting } = defineProps<{
+  isWorking: boolean;
+  isSending: boolean;
+  isStopping: boolean;
+  isStarting: boolean;
+}>();
+const emit = defineEmits<{ send: [message: string]; stop: []; restart: [] }>();
 const draft = defineModel<string>({ required: true });
 
 const form = useTemplateRef<HTMLFormElement>('form');
@@ -48,6 +53,13 @@ defineExpose({
       />
     </BaseField>
     <div class="message-actions">
+      <BaseIconButton
+        class="message-restart"
+        icon="refresh"
+        :label="text('conversations.message.restart')"
+        :is-busy="isStarting"
+        @click="emit('restart')"
+      />
       <BaseButton
         v-if="isWorking"
         :label="text('conversations.message.stop')"
@@ -75,7 +87,13 @@ defineExpose({
 
 .message-actions {
   display: flex;
+  align-items: center;
   justify-content: flex-end;
   gap: var(--space-2);
+}
+
+// Away from the buttons that the user presses all the time.
+.message-restart {
+  margin-right: auto;
 }
 </style>

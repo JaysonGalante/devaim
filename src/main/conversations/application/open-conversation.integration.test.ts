@@ -10,7 +10,7 @@ import { createTemporaryDirectory } from '#test-support/temporary.ts';
 import { waitUntil } from '#test-support/wait-until.ts';
 import { RESTING_ACTIVITY } from '../domain/conversation-activity.ts';
 import { sendMessage } from './act-on-conversation.ts';
-import { type ConversationDependencies, openConversation } from './open-conversation.ts';
+import { type ConversationDependencies, openConversation, restartAgent } from './open-conversation.ts';
 
 const BRIEF_PROMPT = 'Read .devaim/brief.md and follow it.';
 const TEST_OPTIONS = { timeout: 30_000 };
@@ -181,7 +181,7 @@ describe('openConversation', () => {
         turns: listener.turns,
         lastOutcome: lastTurn?.outcome,
       },
-      { activity: RESTING_ACTIVITY, activityChanges: 2, turns: [{ outcome: 'succeeded', reason: '' }], lastOutcome: 'succeeded' },
+      { activity: RESTING_ACTIVITY, activityChanges: 3, turns: [{ outcome: 'succeeded', reason: '' }], lastOutcome: 'succeeded' },
     );
   });
 
@@ -202,6 +202,46 @@ describe('openConversation', () => {
       listener.changeNumbers.toSorted((one, other) => one - other),
     );
     assert.ok(Math.max(...numbersBefore) < changeNumber && changeNumber < Math.min(...numbersAfter));
+  });
+
+  it('starts another agent on the same conversation as the user asks, even while the agent works', TEST_OPTIONS, async () => {
+    const { dependencies, project, launches, listener, countRunning } = setUpConversations();
+    await openConversation(dependencies, project.id);
+    await listener.waitForAnswer();
+    await sendMessage(dependencies, project.id, 'Take your time.');
+    await waitUntil('the agent writes', () => listener.conversation().entries.length === 4);
+
+    const { conversation } = await restartAgent(dependencies, project.id);
+
+    assert.deepEqual(
+      {
+        isSameSession: launches[0]?.sessionId === launches[1]?.sessionId,
+        running: countRunning(),
+        isWorking: conversation.isWorking,
+        said: summarizeEntries(conversation).slice(0, 3),
+        activity: dependencies.openConversations.readActivity(project.id),
+        ended: listener.ended,
+      },
+      {
+        isSameSession: true,
+        running: 1,
+        isWorking: false,
+        said: [BRIEF_PROMPT, 'Done.', 'Take your time.'],
+        activity: RESTING_ACTIVITY,
+        ended: [],
+      },
+    );
+  });
+
+  it('starts an agent that had ended as the user asks for another one', TEST_OPTIONS, async () => {
+    const { dependencies, project, launches, listener } = setUpConversations();
+    await openConversation(dependencies, project.id);
+    await listener.waitForAnswer();
+    await dependencies.openConversations.close([project.id]);
+
+    await restartAgent(dependencies, project.id);
+
+    assert.equal(launches.length, 2);
   });
 
   it('tells why a turn failed', TEST_OPTIONS, async () => {

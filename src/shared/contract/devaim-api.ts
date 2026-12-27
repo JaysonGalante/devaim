@@ -131,6 +131,8 @@ export interface InvokeApi {
 
   // Starts the agent of the project, unless it runs. The changes then come with conversationChanged.
   openConversation(projectId: string): Promise<OpenedConversation>;
+  // Ends the agent, whatever it does, and starts it again on the same conversation.
+  restartAgent(projectId: string): Promise<OpenedConversation>;
   sendMessage(projectId: string, text: string): Promise<void>;
   takeBackMessage(projectId: string, messageId: string): Promise<void>;
   stopAgent(projectId: string): Promise<void>;
@@ -297,6 +299,7 @@ const INVOKE_METHOD_SET: Record<keyof InvokeApi, true> = {
   stopTerminal: true,
   sendToAgent: true,
   openConversation: true,
+  restartAgent: true,
   sendMessage: true,
   takeBackMessage: true,
   stopAgent: true,

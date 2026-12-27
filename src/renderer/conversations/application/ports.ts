@@ -3,6 +3,7 @@ import type { DevaimApi } from '#shared/contract';
 
 export const CONVERSATION_METHODS = [
   'openConversation',
+  'restartAgent',
   'sendMessage',
   'takeBackMessage',
   'stopAgent',

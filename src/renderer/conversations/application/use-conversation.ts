@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/vue-query';
 import { type Ref, onScopeDispose, shallowRef } from 'vue';
 import { trackAgentStart } from '#renderer/agents/index.ts';
-import type { Conversation, NumberedChange } from '#shared/contract';
+import type { Conversation, NumberedChange, OpenedConversation as Opening } from '#shared/contract';
 import { applyConversationChange } from '#shared/conversation-changes.ts';
 import { describeError } from '#shared/errors.ts';
 import type { Text } from '#shared/i18n/text.ts';
@@ -16,6 +16,8 @@ export interface OpenedConversation {
   readonly error: Readonly<Ref<Text | null>>;
   // Starts the agent, unless it starts or runs already. The conversation goes on where it was.
   readonly open: () => Promise<void>;
+  // Ends the agent, whatever it does, and starts it again.
+  readonly restart: () => Promise<void>;
 }
 
 interface EarlyEvents {
@@ -50,15 +52,23 @@ export function useConversation(projectId: string): OpenedConversation {
     }),
   );
 
-  return { conversation, state, error, open };
+  return {
+    conversation,
+    state,
+    error,
+    open: async () => {
+      if (state.value !== 'running') await start(() => conversations.openConversation(projectId));
+    },
+    restart: () => start(() => conversations.restartAgent(projectId)),
+  };
 
-  async function open(): Promise<void> {
-    if (state.value === 'starting' || state.value === 'running') return;
+  async function start(ask: () => Promise<Opening>): Promise<void> {
+    if (state.value === 'starting') return;
     state.value = 'starting';
     error.value = null;
     early = { changes: [], hasEnded: false };
     try {
-      const opened = await trackAgentStart(queryClient, () => conversations.openConversation(projectId));
+      const opened = await trackAgentStart(queryClient, ask);
       conversation.value = opened.conversation;
       lastNumber = opened.changeNumber;
       state.value = 'running';
