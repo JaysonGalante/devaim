@@ -396,6 +396,7 @@ export default tseslint.config(
         { type: 'renderer-app', pattern: 'src/renderer/app', partialMatch: false },
         // Only BaseIcon draws the icons: a screen names one of IconName.
         { type: 'renderer-icons', pattern: 'src/renderer/assets/icons', partialMatch: false },
+        { type: 'renderer-assets', pattern: 'src/renderer/assets', partialMatch: false },
         { type: 'shared-ui', pattern: 'src/renderer/shared/ui', partialMatch: false },
         { type: 'shared-widgets', pattern: 'src/renderer/shared/widgets', partialMatch: false },
         { type: 'shared-i18n', pattern: 'src/renderer/shared/i18n', partialMatch: false },
@@ -476,7 +477,15 @@ export default tseslint.config(
                 to: [
                   {
                     element: {
-                      types: ['renderer-app', 'shared-ui', 'shared-widgets', 'shared-i18n', 'shared-contract', 'shared-core'],
+                      types: [
+                        'renderer-app',
+                        'renderer-assets',
+                        'shared-ui',
+                        'shared-widgets',
+                        'shared-i18n',
+                        'shared-contract',
+                        'shared-core',
+                      ],
                     },
                   },
                   { file: { categories: 'context-api' } },

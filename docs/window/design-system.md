@@ -81,7 +81,7 @@ A screen builds its recurring patterns from the `Base*` components of `src/rende
 
 ## Icons
 
-Each icon of the window is an SVG file of `src/renderer/assets/icons/`.
+Each icon of the window is an SVG file of `src/renderer/assets/icons/`. The logo of the welcome is beside this folder.
 
 - **To replace an icon**, replace its file and keep its name. No code changes.
 - **To add an icon**, add its file, then its name in `icons.ts`. `BaseIcon`, `BaseIconButton` and the other components with an `icon` then take that name.

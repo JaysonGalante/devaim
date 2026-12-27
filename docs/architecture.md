@@ -92,7 +92,7 @@ src/
     app/               App.vue, the start, the routes, the shell (AppShell), the errors that no screen shows, and
                        SettingsView and AppSidebar, which put the screens of several contexts together: no context
                        imports app/
-    assets/            the icons of the window, each an SVG file of icons/ that BaseIcon draws
+    assets/            the images of the window: the logo, and one SVG file per icon in icons/, which BaseIcon draws
     <context>/         bounded contexts matching src/main (settings, projects, issues, agents, reviews, git,
                        confluence, mockups, terminals, scheduling, notifications, skills, memories, migration,
                        updates), and five with no counterpart there: desktop (the browser, the language of the app,
