@@ -2,6 +2,23 @@ import DOMPurify from 'dompurify';
 import { type Tokens, marked } from 'marked';
 
 const DEEPEST_HEADING_DEPTH = 6;
+// The HTML that Markdown can hold. Much of it comes from elsewhere, such as an issue or an agent that repeats a web page. So
+// nothing here can cover or restyle the rest of the window, such as a style, a class, an open dialog or a drawing, nor look
+// like a control of devaim.
+const ALLOWED_TAGS = [
+  ...['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'div', 'span', 'br', 'hr', 'blockquote', 'pre', 'figure', 'figcaption'],
+  ...['ul', 'ol', 'li', 'dl', 'dt', 'dd', 'details', 'summary', 'input'],
+  ...['table', 'caption', 'colgroup', 'col', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td'],
+  ...['a', 'img', 'strong', 'b', 'em', 'i', 'u', 's', 'strike', 'del', 'ins', 'mark', 'small', 'sub', 'sup', 'q', 'cite', 'abbr'],
+  ...['code', 'kbd', 'samp', 'tt', 'var', 'wbr', 'time', 'ruby', 'rp', 'rt'],
+];
+const ALLOWED_ATTRIBUTES = [
+  ...['href', 'src', 'alt', 'title', 'width', 'height', 'align', 'valign', 'colspan', 'rowspan', 'span', 'scope'],
+  ...['start', 'reversed', 'value', 'type', 'checked', 'disabled', 'open', 'datetime', 'dir', 'lang', 'class'],
+];
+// The only class that Markdown gives: the language of a block of code.
+const LANGUAGE_CLASS = /^language-/;
+const WEB_ADDRESS = /^https?:/i;
 
 export interface MarkdownRenderOptions {
   // How many levels its headings go down, to sit under the heading of the screen: # becomes ## with 1. ###### stays.
@@ -10,13 +27,15 @@ export interface MarkdownRenderOptions {
   resolveImageUrl?: (source: string) => string | null;
   // Has the window load a local image again when it differs, rather than show the one it holds for the same file.
   imageVersion?: number;
+  // Gives a link in place of each image. An image loads by itself, and its address can carry what the user has on this computer.
+  areImagesLinks?: boolean;
 }
 
-// GitHub-flavoured Markdown as nodes safe to put in the window: DOMPurify removes scripts, event handlers and
-// javascript: links. Each table is put in a box that scrolls sideways, so a wide table does not widen the page.
+// GitHub-flavoured Markdown as nodes safe to put in the window: DOMPurify removes scripts, event handlers, javascript: links
+// and all that is not in the lists above. Each table is put in a box that scrolls sideways, so a wide table does not widen the page.
 export function renderMarkdownFragment(
   markdown: string,
-  { headingOffset = 0, resolveImageUrl, imageVersion }: MarkdownRenderOptions = {},
+  { headingOffset = 0, resolveImageUrl, imageVersion, areImagesLinks = false }: MarkdownRenderOptions = {},
 ): DocumentFragment {
   const tokens = marked.lexer(markdown, { gfm: true });
   // walkTokens returns what the callback returns for each token: nothing here.
@@ -27,14 +46,52 @@ export function renderMarkdownFragment(
   });
   // DOMPurify returns null when the window cannot parse the HTML: nothing is shown then.
   const fragment =
-    DOMPurify.sanitize(marked.parser(tokens, { gfm: true }), { RETURN_DOM_FRAGMENT: true }) ?? document.createDocumentFragment();
+    DOMPurify.sanitize(marked.parser(tokens, { gfm: true }), {
+      RETURN_DOM_FRAGMENT: true,
+      ALLOWED_TAGS,
+      ALLOWED_ATTR: ALLOWED_ATTRIBUTES,
+      ALLOW_DATA_ATTR: false,
+      ALLOW_ARIA_ATTR: false,
+    }) ?? document.createDocumentFragment();
+  for (const element of fragment.querySelectorAll('[class]')) keepLanguageClass(element);
+  for (const input of fragment.querySelectorAll('input')) keepTaskMark(input);
   for (const table of fragment.querySelectorAll('table')) wrapTable(table);
   // The sources are resolved once sanitised: DOMPurify drops the file: addresses of the local images.
   for (const image of fragment.querySelectorAll('img')) {
+    if (areImagesLinks) {
+      replaceWithLink(image);
+      continue;
+    }
     if (resolveImageUrl) resolveImage(image, resolveImageUrl);
     if (imageVersion !== undefined && isLocalFile(image)) image.src = `${image.src}?version=${String(imageVersion)}`;
   }
   return fragment;
+}
+
+function keepLanguageClass(element: Element): void {
+  const kept = [...element.classList].filter((name) => LANGUAGE_CLASS.test(name));
+  if (kept.length > 0) element.className = kept.join(' ');
+  else element.removeAttribute('class');
+}
+
+// The box of a task in a list, which the user reads only.
+function keepTaskMark(input: HTMLInputElement): void {
+  if (input.type === 'checkbox') input.disabled = true;
+  else input.remove();
+}
+
+// An image that is in a link already, or that is not on the web, leaves its words.
+function replaceWithLink(image: HTMLImageElement): void {
+  const source = image.getAttribute('src') ?? '';
+  const words = image.alt || source;
+  if (image.closest('a') || !WEB_ADDRESS.test(source)) {
+    image.replaceWith(words);
+    return;
+  }
+  const link = image.ownerDocument.createElement('a');
+  link.href = source;
+  link.textContent = words;
+  image.replaceWith(link);
 }
 
 function wrapTable(table: HTMLTableElement): void {
@@ -90,5 +147,5 @@ export function interceptLinkClick(event: MouseEvent): string | null {
   const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
   if (!link) return null;
   event.preventDefault();
-  return link instanceof HTMLAnchorElement && /^https?:/i.test(link.getAttribute('href')?.trim() ?? '') ? link.href : null;
+  return link instanceof HTMLAnchorElement && WEB_ADDRESS.test(link.getAttribute('href')?.trim() ?? '') ? link.href : null;
 }

@@ -43,6 +43,45 @@ describe('Markdown in the window', () => {
     assert.deepEqual(markup, { scripts: 0, handlers: [], runTheFix: null, hacked: null });
   });
 
+  it('drops what could cover or restyle the rest of the window, or look like one of its controls', async () => {
+    const devaim = await launchDevaim();
+    after(() => devaim.close());
+    const article = await showIssueMarkdown(devaim, [
+      '# Hostile looks',
+      '',
+      '<style>body { visibility: hidden }</style>',
+      '',
+      '<div style="position: fixed; inset: 0" class="popover" id="app" role="dialog" data-x="1" aria-label="Allow">Covers</div>',
+      '',
+      '<dialog open>Asks</dialog>',
+      '',
+      '<form action="https://example.com"><button popovertarget="x">Allow once</button><input value="secret"><select><option>One</option></select><textarea>Two</textarea></form>',
+      '',
+      '<svg overflow="visible" width="1" height="1"><text x="300" y="300">Draws</text></svg>',
+      '',
+      '<picture><source srcset="https://example.com/a.png"><img src="missing.png" alt="Diagram" srcset="https://example.com/b.png"></picture>',
+      '',
+      '- [x] Done',
+      '',
+      'End of the notes.',
+    ]);
+    await article.getByText('End of the notes.').waitFor();
+
+    const markup = await article.evaluate((element) => {
+      const nodes = [...element.querySelectorAll('*')];
+      return {
+        tags: [...new Set(nodes.map((node) => node.tagName.toLowerCase()))].sort(),
+        attributes: [...new Set(nodes.flatMap((node) => node.getAttributeNames()))].sort(),
+        visibility: getComputedStyle(document.body).visibility,
+      };
+    });
+    assert.deepEqual(markup, {
+      tags: ['div', 'h1', 'img', 'input', 'li', 'p', 'ul'],
+      attributes: ['alt', 'checked', 'disabled', 'src', 'type'],
+      visibility: 'visible',
+    });
+  });
+
   it('opens a web link in the browser, and never follows a link in the window', async () => {
     const devaim = await launchDevaim();
     after(() => devaim.close());

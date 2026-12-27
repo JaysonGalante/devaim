@@ -86,6 +86,44 @@ describe('MarkdownView', () => {
     }).toEqual({ scripts: 0, handlers: [], run: null, site: 'https://example.com' });
   });
 
+  it('gives a link in place of each image when the screen asks for it, and loads nothing', () => {
+    renderView({
+      markdown:
+        '![Diagram](https://example.com/a.png?q=1) ![](https://example.com/b.png) ![Local](images/c.png) [![Badge](https://example.com/d.svg)](https://example.com/ci)',
+      areImagesLinks: true,
+    });
+
+    const article = screen.getByRole('article');
+    expect({
+      images: article.querySelectorAll('img').length,
+      links: [...article.querySelectorAll('a')].map((link) => [link.textContent, link.getAttribute('href')]),
+      text: article.textContent.trim(),
+    }).toEqual({
+      images: 0,
+      links: [
+        ['Diagram', 'https://example.com/a.png?q=1'],
+        ['https://example.com/b.png', 'https://example.com/b.png'],
+        ['Badge', 'https://example.com/ci'],
+      ],
+      text: 'Diagram https://example.com/b.png Local Badge',
+    });
+  });
+
+  it('keeps the boxes of a list of tasks, which nobody can check, and the language of a block of code', () => {
+    renderView({ markdown: '- [x] Read the brief\n- [ ] Fix the count\n\n```ts\nconst count = 1;\n```' });
+
+    expect({
+      boxes: screen.getAllByRole<HTMLInputElement>('checkbox').map(({ checked, disabled }) => ({ checked, disabled })),
+      language: screen.getByText('const count = 1;').className,
+    }).toEqual({
+      boxes: [
+        { checked: true, disabled: true },
+        { checked: false, disabled: true },
+      ],
+      language: 'language-ts',
+    });
+  });
+
   it('loads each image from the address that resolveImageUrl gives, a local file included, and drops the source it refuses', () => {
     const resolveImageUrl = (source: string) => (source.startsWith('images/') ? `file:///work/.devaim/${source}` : null);
 
@@ -208,10 +246,11 @@ function renderView(props: {
   headingOffset?: number;
   resolveImageUrl?: (source: string) => string | null;
   imageVersion?: number;
+  areImagesLinks?: boolean;
 }) {
   const onOpenLink = vi.fn();
   const Harness = defineComponent({
-    props: ['markdown', 'headingOffset', 'resolveImageUrl', 'imageVersion'],
+    props: ['markdown', 'headingOffset', 'resolveImageUrl', 'imageVersion', 'areImagesLinks'],
     setup: (harnessProps) => () =>
       h('main', [
         h(MarkdownView, {
@@ -219,6 +258,7 @@ function renderView(props: {
           headingOffset: harnessProps.headingOffset as number | undefined,
           resolveImageUrl: harnessProps.resolveImageUrl as ((source: string) => string | null) | undefined,
           imageVersion: harnessProps.imageVersion as number | undefined,
+          areImagesLinks: harnessProps.areImagesLinks as boolean | undefined,
           onOpenLink,
         }),
       ]),
