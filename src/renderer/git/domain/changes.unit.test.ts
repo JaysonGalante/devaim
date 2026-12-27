@@ -1,41 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { text } from '#shared/i18n/text.ts';
 import { generateChangedFile } from '#test-support/generators/changed-file.ts';
-import { generateProject } from '#test-support/generators/project.ts';
-import { describeFileStatus, listBranchOptions, listFileRows } from './changes.ts';
-
-const track = (branch: string, worktreePath: string) => ({ branch, worktreePath, repositoryId: 'default', isAgentActive: false });
-
-describe('listBranchOptions', () => {
-  it('lists the branch of the project, then those it tracks, once each', () => {
-    const project = generateProject({
-      branch: 'dev-1',
-      worktreePath: '/worktrees/1',
-      branches: [track('dev-1', '/worktrees/1'), track('dev-1-api', '/worktrees/api')],
-    });
-
-    expect(listBranchOptions(project)).toEqual([
-      { value: '/worktrees/1', label: 'dev-1' },
-      { value: '/worktrees/api', label: 'dev-1-api' },
-    ]);
-  });
-
-  it('lists the branch of a project that tracks none', () => {
-    const project = generateProject({ branch: 'dev-1', worktreePath: '/worktrees/1', branches: undefined });
-
-    expect(listBranchOptions(project)).toEqual([{ value: '/worktrees/1', label: 'dev-1' }]);
-  });
-
-  it('tells branches of the same name apart by the folder of their worktree', () => {
-    const project = generateProject({
-      branch: 'dev-1',
-      worktreePath: '/worktrees/shop',
-      branches: [track('dev-1', '/worktrees/web/'), track('dev-1', 'C:\\worktrees\\api\\'), track('dev-2', '/worktrees/other')],
-    });
-
-    expect(listBranchOptions(project).map(({ label }) => label)).toEqual(['dev-1 (shop)', 'dev-1 (web)', 'dev-1 (api)', 'dev-2']);
-  });
-});
+import { describeFileStatus, listFileRows } from './changes.ts';
 
 describe('the list of files', () => {
   it.each([

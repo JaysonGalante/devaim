@@ -1,4 +1,4 @@
-import type { BranchChanges, BranchPullRequest, CheckState, DiffScope, ProjectType, PullRequest } from '#shared/contract';
+import type { BranchChanges, BranchPullRequest, CheckState, DiffScope, ProjectBranch, ProjectType, PullRequest } from '#shared/contract';
 import { UnreachableCaseError } from '#shared/errors.ts';
 import { type Text, text } from '#shared/i18n/text.ts';
 import { hasCommittedChanges } from './changes-views.ts';
@@ -19,34 +19,33 @@ export type PullRequestOffer =
   | { readonly kind: 'missing' };
 
 // Null when there is nothing to show, nor to open: the branch changes nothing yet, or its project is not one that ends with
-// a pull request. pullRequests are those of the branch, the newest first.
+// a pull request.
 export function findPullRequestOffer(
-  pullRequests: readonly BranchPullRequest[],
+  pullRequest: BranchPullRequest | null,
   changes: BranchChanges | undefined,
   projectType: ProjectType,
 ): PullRequestOffer | null {
-  const pullRequest = findCurrentPullRequest(pullRequests, changes);
   if (pullRequest) return { kind: 'opened', pullRequest };
   return projectType !== 'dri' && changes && (changes.uncommitted.length > 0 || hasCommittedChanges(changes)) ? { kind: 'missing' } : null;
 }
 
-// The open pull request of the branch, or else the last one, until the branch has commits that this one does not hold.
-function findCurrentPullRequest(
+// The open pull request of a branch, or else the last one, until the branch has commits that this one does not hold. Both the
+// pull requests of the branch and its commits come with the newest first.
+export function findCurrentPullRequest(
   pullRequests: readonly BranchPullRequest[],
-  changes: BranchChanges | undefined,
+  commits: ProjectBranch['commits'] | undefined,
 ): BranchPullRequest | undefined {
   const [newest] = pullRequests;
   const open = pullRequests.find(({ state }) => state === 'open');
-  // Before the changes are read, nothing tells whether the branch went on.
-  return open ?? (newest && changes && !hasCommitsSince(newest, changes) ? newest : undefined);
+  // Before the commits are read, nothing tells whether the branch went on.
+  return open ?? (newest && commits && !hasCommitsSince(newest, commits) ? newest : undefined);
 }
 
 // Whether the branch went on after its pull request was merged or closed. When the last commit of the pull request is not
 // listed, such as a merge commit that GitHub made, or one that an amend wrote again, the time tells.
-function hasCommitsSince({ headHash, closedAt }: BranchPullRequest, { committed }: BranchChanges): boolean {
-  const commits = committed?.commits ?? [];
+function hasCommitsSince({ headHash, closedAt }: BranchPullRequest, commits: ProjectBranch['commits']): boolean {
   const headIndex = commits.findIndex(({ hash }) => hash === headHash);
-  if (headIndex !== -1) return headIndex < commits.length - 1;
+  if (headIndex !== -1) return headIndex > 0;
   return closedAt !== null && commits.some(({ committedAt }) => Date.parse(committedAt) > Date.parse(closedAt));
 }
 
@@ -68,6 +67,15 @@ export function describePullRequest({ state, isDraft, checks, reviewDecision }: 
     default:
       throw new UnreachableCaseError(state);
   }
+}
+
+// The one state that a list shows: what needs the user first.
+export function describeMainState(pullRequest: BranchPullRequest): StateLabel | null {
+  const { state, isDraft, checks, reviewDecision } = pullRequest;
+  if (state !== 'open') return describePullRequest(pullRequest)[0] ?? null;
+  if (checks === 'failed') return describeChecks(checks);
+  if (reviewDecision === 'CHANGES_REQUESTED') return describeReviewDecision(reviewDecision);
+  return isDraft ? DRAFT : (describeReviewDecision(reviewDecision) ?? describeChecks(checks));
 }
 
 export const DRAFT: StateLabel = { label: text('feature.gitTree.draft'), tone: 'neutral' };

@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/vue-query';
 import { type Ref, computed, inject, shallowRef, watch } from 'vue';
+import type { ChangesPlace } from '#shared/contract';
 import type { ReadFailure } from '../domain/changes.ts';
 import type { FileChoice } from '../domain/changes-views.ts';
 import { GIT_GATEWAY } from './ports.ts';
@@ -23,14 +24,14 @@ export interface ChosenDiff {
 export function useChosenDiff(
   projectId: string,
   { file, fileKey }: Pick<ChangesChoice, 'file' | 'fileKey'>,
-  worktreePath: Readonly<Ref<string>>,
+  place: Readonly<Ref<ChangesPlace | null>>,
 ): ChosenDiff {
   const git = inject(GIT_GATEWAY);
   if (!git) throw new Error('The git gateway is not provided: createRendererApp() provides it.');
   const { data, error, isFetching, refetch } = useQuery(
     computed(() => ({
-      ...diffQuery(git, projectId, file.value ?? NO_FILE, worktreePath.value),
-      enabled: file.value !== undefined,
+      ...diffQuery(git, projectId, file.value ?? NO_FILE, place.value ?? undefined),
+      enabled: file.value !== undefined && place.value !== null,
       gcTime: 0,
     })),
   );

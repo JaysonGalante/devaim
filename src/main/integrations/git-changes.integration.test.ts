@@ -3,16 +3,19 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, it } from 'node:test';
-import type { ChangedFile, DiffScope } from '#shared/contract';
+import { CommandTooSlowError } from '#main/shared/infrastructure/run-command.ts';
+import type { BranchChanges, ChangedFile, DiffScope } from '#shared/contract';
 import { UserFacingError } from '#shared/errors.ts';
 import { generateChangedFile } from '#test-support/generators/changed-file.ts';
 import { itParam } from '#test-support/it-param.ts';
 import { createDemoRepository, createTemporaryDirectory, runGit } from '#test-support/temporary.ts';
 import { createGitChanges } from './git-changes.ts';
 import { createGitCli } from './git-cli.ts';
+import { runGitCommand } from './git-command.ts';
 
 const COMMITTED: DiffScope = { kind: 'committed' };
 const UNCOMMITTED: DiffScope = { kind: 'uncommitted' };
+const ON_DEV = { baseBranch: 'dev' };
 
 // A worktree on a branch of its own, started from origin/dev, as devaim creates it.
 async function createBranch({ files = {} }: { files?: Record<string, string> } = {}) {
@@ -52,7 +55,7 @@ describe('the changes of a branch', () => {
     writeFiles(worktreePath, { 'one.ts': 'a\nB\nc\nd\n', 'draft.ts': 'draft\n' });
     fs.rmSync(path.join(worktreePath, 'two.ts'));
 
-    const { baseBranch, uncommitted, committed } = await changes.fetchChanges(worktreePath, 'dev');
+    const { baseBranch, uncommitted, committed } = await changes.fetchChanges(worktreePath, ON_DEV);
 
     assert.deepEqual(
       { baseBranch, uncommitted: uncommitted.map(describeFile), committed: committed?.files.map(describeFile) },
@@ -71,7 +74,7 @@ describe('the changes of a branch', () => {
     writeFiles(worktreePath, { 'one.ts': 'a\n', 'two.ts': 'x\ny\n' });
     const second = commit(worktreePath, 'feat: second\n\nThe body does not show.');
 
-    const { committed } = await changes.fetchChanges(worktreePath, 'dev');
+    const { committed } = await changes.fetchChanges(worktreePath, ON_DEV);
 
     assert.deepEqual(
       committed?.commits.map(({ files, authoredAt, committedAt, ...fields }) => ({
@@ -92,7 +95,7 @@ describe('the changes of a branch', () => {
     commit(worktreePath, 'feat: one');
     runGit(worktreePath, 'commit', '-q', '--amend', '--no-verify', '--no-edit', '--date', '2026-01-05T10:00:00Z');
 
-    const { committed } = await changes.fetchChanges(worktreePath, 'dev');
+    const { committed } = await changes.fetchChanges(worktreePath, ON_DEV);
 
     const [amended] = committed?.commits ?? [];
     assert.deepEqual(
@@ -119,7 +122,7 @@ describe('the changes of a branch', () => {
     runGit(worktreePath, 'add', '-A');
     runGit(worktreePath, 'commit', '-q', '-S', '--no-verify', '-m', 'feat: signed');
 
-    const { committed } = await changes.fetchChanges(worktreePath, 'dev');
+    const { committed } = await changes.fetchChanges(worktreePath, ON_DEV);
 
     assert.deepEqual(
       committed?.commits.map(({ subject, files }) => ({ subject, files: files.map(describeFile) })),
@@ -133,7 +136,7 @@ describe('the changes of a branch', () => {
     commit(repoPath, 'later, on dev');
     runGit(repoPath, 'push', '-q', 'origin', 'dev');
 
-    const { uncommitted, committed } = await changes.fetchChanges(worktreePath, 'dev');
+    const { uncommitted, committed } = await changes.fetchChanges(worktreePath, ON_DEV);
 
     assert.deepEqual({ uncommitted, committed }, { uncommitted: [], committed: { files: [], commits: [], hasOlderCommits: false } });
   });
@@ -147,7 +150,7 @@ describe('the changes of a branch', () => {
     runGit(repoPath, 'push', '-q', 'origin', 'dev');
     runGit(worktreePath, 'merge', '-q', '--no-edit', 'origin/dev');
 
-    const { committed } = await changes.fetchChanges(worktreePath, 'dev');
+    const { committed } = await changes.fetchChanges(worktreePath, ON_DEV);
 
     assert.deepEqual(
       { commits: committed?.commits.map(({ subject }) => subject), files: committed?.files.map(describeFile) },
@@ -162,10 +165,10 @@ describe('the changes of a branch', () => {
         runGit(worktreePath, 'commit', '-q', '--allow-empty', '--no-verify', '-m', `commit ${index}`);
     };
     addCommits(300);
-    const full = await changes.fetchChanges(worktreePath, 'dev');
+    const full = await changes.fetchChanges(worktreePath, ON_DEV);
     runGit(worktreePath, 'commit', '-q', '--allow-empty', '--no-verify', '-m', 'the last one');
 
-    const { committed } = await changes.fetchChanges(worktreePath, 'dev');
+    const { committed } = await changes.fetchChanges(worktreePath, ON_DEV);
 
     assert.deepEqual(
       {
@@ -185,7 +188,7 @@ describe('the changes of a branch', () => {
     runGit(repoPath, 'reset', '-q', '--hard', 'HEAD~1');
     runGit(worktreePath, 'merge', '-q', 'origin/dev');
 
-    const { committed } = await changes.fetchChanges(worktreePath, 'dev');
+    const { committed } = await changes.fetchChanges(worktreePath, ON_DEV);
 
     assert.deepEqual(committed, { files: [], commits: [], hasOlderCommits: false });
   });
@@ -196,7 +199,7 @@ describe('the changes of a branch', () => {
     writeFiles(worktreePath, { 'mine.ts': 'mine\n' });
     commit(worktreePath, 'feat: mine');
 
-    const { committed } = await changes.fetchChanges(worktreePath, 'dev');
+    const { committed } = await changes.fetchChanges(worktreePath, ON_DEV);
 
     assert.deepEqual(committed?.files.map(describeFile), ['A mine.ts +1 -0']);
   });
@@ -205,11 +208,11 @@ describe('the changes of a branch', () => {
     const { worktreePath, changes } = await createBranch();
     writeFiles(worktreePath, { 'draft.ts': 'draft\n' });
 
-    const { uncommitted, committed } = await changes.fetchChanges(worktreePath, 'gone');
+    const { uncommitted, committed } = await changes.fetchChanges(worktreePath, { baseBranch: 'gone' });
 
     assert.deepEqual({ uncommitted: uncommitted.map(describeFile), committed }, { uncommitted: ['U draft.ts'], committed: null });
     await assert.rejects(
-      changes.fetchDiff(worktreePath, generateChangedFile(), COMMITTED, 'gone'),
+      changes.fetchDiff(worktreePath, generateChangedFile(), COMMITTED, { baseBranch: 'gone' }),
       new UserFacingError('errors.git.branchStartNotFound', { branch: 'gone' }),
     );
   });
@@ -218,7 +221,7 @@ describe('the changes of a branch', () => {
     const { worktreePath, changes } = await createBranch({ files: { 'one.ts': 'a\nb\n' } });
     runGit(worktreePath, 'rm', '-q', '--cached', 'one.ts');
 
-    const { uncommitted } = await changes.fetchChanges(worktreePath, 'dev');
+    const { uncommitted } = await changes.fetchChanges(worktreePath, ON_DEV);
 
     assert.deepEqual(uncommitted.map(describeFile), ['D one.ts +0 -2', 'U one.ts']);
   });
@@ -227,7 +230,7 @@ describe('the changes of a branch', () => {
     const { worktreePath, changes } = await createBranch();
     writeFiles(worktreePath, { 'new/one.ts': 'a\n', 'new/two.ts': 'a\n' });
 
-    const { uncommitted } = await changes.fetchChanges(worktreePath, 'dev');
+    const { uncommitted } = await changes.fetchChanges(worktreePath, ON_DEV);
 
     assert.deepEqual(uncommitted.map(describeFile), ['U new/one.ts', 'U new/two.ts']);
   });
@@ -239,7 +242,7 @@ describe('the changes of a branch', () => {
     writeFiles(worktreePath, { 'one.ts': 'a\n', 'two.ts': 'a\n' });
     runGit(worktreePath, 'add', 'one.ts');
 
-    const { uncommitted, committed } = await changes.fetchChanges(worktreePath, 'dev');
+    const { uncommitted, committed } = await changes.fetchChanges(worktreePath, ON_DEV);
 
     assert.deepEqual({ uncommitted: uncommitted.map(describeFile), committed }, { uncommitted: ['A one.ts', 'U two.ts'], committed: null });
   });
@@ -247,7 +250,7 @@ describe('the changes of a branch', () => {
   it('fails outside a git repository, rather than show no change', async () => {
     const directory = createTemporaryDirectory();
 
-    await assert.rejects(createGitChanges().fetchChanges(directory, 'dev'), /not a git repository/);
+    await assert.rejects(createGitChanges().fetchChanges(directory, ON_DEV), /not a git repository/);
   });
 
   it('writes nothing in the index of git, which would block a commit of the agent', async () => {
@@ -256,7 +259,7 @@ describe('the changes of a branch', () => {
     const [before, later] = [fs.statSync(indexPath).ino, new Date(Date.now() + 60_000)];
     fs.utimesSync(path.join(worktreePath, 'one.ts'), later, later);
 
-    await changes.fetchChanges(worktreePath, 'dev');
+    await changes.fetchChanges(worktreePath, ON_DEV);
     const afterRead = fs.statSync(indexPath).ino;
     runGit(worktreePath, 'status');
 
@@ -264,6 +267,241 @@ describe('the changes of a branch', () => {
       { isKept: afterRead === before, isWrittenByStatus: fs.statSync(indexPath).ino !== before },
       { isKept: true, isWrittenByStatus: true },
     );
+  });
+});
+
+// The changes, with how many times git asked GitHub for a commit.
+function countGithubReads() {
+  let fetches = 0;
+  const changes = createGitChanges({
+    runGit: (folder, args, options) => {
+      if (args.includes('fetch')) fetches += 1;
+      return runGitCommand(folder, args, options);
+    },
+  });
+  return { changes, countFetches: () => fetches };
+}
+
+// Two branches, each in its worktree: upper is stacked on lower, which has a commit of its own.
+async function createStack() {
+  const { repoPath, worktreePath: lower, changes } = await createBranch();
+  writeFiles(lower, { 'lower.ts': 'lower\n' });
+  commit(lower, 'feat: lower');
+  const upper = path.join(path.dirname(lower), 'upper');
+  runGit(repoPath, 'worktree', 'add', '-q', '--no-track', '-b', 'dev-upper', upper, 'dev-feature');
+  writeFiles(upper, { 'upper.ts': 'upper\n' });
+  commit(upper, 'feat: upper');
+  return { repoPath, lower, upper, changes };
+}
+
+const describeCommitted = ({ baseBranch, committed }: BranchChanges) => ({
+  baseBranch,
+  commits: committed?.commits.map(({ subject }) => subject),
+  files: committed?.files.map(({ path: filePath }) => filePath),
+});
+
+describe('the changes of a stacked branch', () => {
+  const ON_LOWER = { baseBranch: 'dev', stackedOn: { name: 'dev-feature' } };
+  const UPPER_ONLY = { baseBranch: 'dev-feature', commits: ['feat: upper'], files: ['upper.ts'] };
+
+  it('are its own, without those of the branch below, also once that one goes on', async () => {
+    const { lower, upper, changes } = await createStack();
+    const first = await changes.fetchChanges(upper, ON_LOWER);
+    writeFiles(lower, { 'later.ts': 'later\n' });
+    commit(lower, 'fix: later');
+    const behind = await changes.fetchChanges(upper, ON_LOWER);
+    runGit(upper, 'merge', '-q', '--no-edit', 'dev-feature');
+
+    const updated = await changes.fetchChanges(upper, ON_LOWER);
+
+    assert.deepEqual([first, behind, updated].map(describeCommitted), [UPPER_ONLY, UPPER_ONLY, UPPER_ONLY]);
+  });
+
+  it('are its own too when only GitHub has the last commits of the branch below', async () => {
+    const { repoPath, lower, upper, changes } = await createStack();
+    writeFiles(lower, { 'later.ts': 'later\n' });
+    commit(lower, 'fix: later');
+    runGit(lower, 'push', '-q', 'origin', 'dev-feature');
+    runGit(upper, 'merge', '-q', '--no-edit', 'origin/dev-feature');
+    runGit(lower, 'reset', '-q', '--hard', 'HEAD~1');
+    const withLateBranch = await changes.fetchChanges(upper, ON_LOWER);
+    runGit(repoPath, 'worktree', 'remove', '--force', lower);
+    runGit(repoPath, 'branch', '-D', 'dev-feature');
+
+    const withoutBranch = await changes.fetchChanges(upper, ON_LOWER);
+
+    assert.deepEqual([withLateBranch, withoutBranch].map(describeCommitted), [UPPER_ONLY, UPPER_ONLY]);
+  });
+
+  it('are compared with the base branch of the repository when git does not know the branch below', async () => {
+    const { upper, changes } = await createStack();
+
+    const read = await changes.fetchChanges(upper, { baseBranch: 'dev', stackedOn: { name: 'gone', headHash: 'f'.repeat(40) } });
+    const unknown = await changes.fetchChanges(upper, { baseBranch: 'dev', stackedOn: { name: 'dev-feat' } });
+
+    const all = { baseBranch: 'dev', commits: ['feat: lower', 'feat: upper'], files: ['lower.ts', 'upper.ts'] };
+    assert.deepEqual([read, unknown].map(describeCommitted), [all, all]);
+  });
+
+  it('are its own when git does not have the last commit of the branch below that GitHub has, and never wait for it', async () => {
+    const { upper } = await createStack();
+    const { changes, countFetches } = countGithubReads();
+
+    const read = await changes.fetchChanges(upper, { baseBranch: 'dev', stackedOn: { name: 'dev-feature', headHash: 'f'.repeat(40) } });
+
+    assert.deepEqual({ ...describeCommitted(read), fetches: countFetches() }, { ...UPPER_ONLY, fetches: 0 });
+  });
+
+  it('have the diff of a file against the branch below', async () => {
+    const { upper, changes } = await createStack();
+    writeFiles(upper, { 'lower.ts': 'lower\nand upper\n' });
+    commit(upper, 'feat: both');
+
+    const diff = await changes.fetchDiff(upper, generateChangedFile({ path: 'lower.ts' }), COMMITTED, ON_LOWER);
+
+    assert.equal(readHunks(diff), '@@ -1 +1,2 @@\n lower\n+and upper\n');
+  });
+});
+
+describe('the changes of a pull request outside the project', () => {
+  // A branch that another computer pushed: this one has neither the branch nor its commits.
+  async function createOutsideBranch() {
+    const { repoPath, lower, changes } = await createStack();
+    runGit(lower, 'push', '-q', 'origin', 'dev-feature');
+    const elsewhere = path.join(createTemporaryDirectory(), 'elsewhere');
+    runGit(repoPath, 'clone', '-q', runGit(repoPath, 'remote', 'get-url', 'origin').trim(), elsewhere);
+    runGit(elsewhere, 'config', 'user.email', 'test@example.com');
+    runGit(elsewhere, 'config', 'user.name', 'devaim test');
+    runGit(elsewhere, 'checkout', '-q', '-b', 'dev-outside', 'origin/dev-feature');
+    writeFiles(elsewhere, { 'outside.ts': 'outside\n' });
+    const headHash = commit(elsewhere, 'feat: outside');
+    runGit(elsewhere, 'push', '-q', 'origin', 'dev-outside');
+    return { repoPath, elsewhere, changes, headHash };
+  }
+  // The branches and the tags, and what git last fetched for the user.
+  const listRefs = (repoPath: string) => {
+    const fetchHead = path.join(repoPath, '.git', 'FETCH_HEAD');
+    return [runGit(repoPath, 'for-each-ref'), fs.existsSync(fetchHead) ? fs.readFileSync(fetchHead, 'utf8') : ''];
+  };
+
+  it('are those that GitHub has, without what is not committed in the repository, and change no branch of it', async () => {
+    const { repoPath, elsewhere, changes, headHash } = await createOutsideBranch();
+    writeFiles(repoPath, { 'draft.ts': 'draft\n', 'src/invite.ts': 'changed\n' });
+    runGit(elsewhere, 'tag', 'v1');
+    runGit(elsewhere, 'push', '-q', 'origin', 'v1');
+    runGit(repoPath, 'config', 'remote.origin.tagOpt', '--tags');
+    const refsBefore = listRefs(repoPath);
+    const compared = { baseBranch: 'dev', stackedOn: { name: 'dev-feature' }, headHash };
+
+    const read = await changes.fetchChanges(repoPath, compared);
+    const diff = await changes.fetchDiff(repoPath, generateChangedFile({ path: 'outside.ts' }), COMMITTED, compared);
+    const uncommittedDiff = await changes.fetchDiff(repoPath, generateChangedFile({ path: 'src/invite.ts' }), UNCOMMITTED, compared);
+
+    assert.deepEqual(
+      {
+        ...describeCommitted(read),
+        uncommitted: read.uncommitted,
+        diff: readHunks(diff),
+        uncommittedDiff,
+        refs: listRefs(repoPath),
+      },
+      {
+        baseBranch: 'dev-feature',
+        commits: ['feat: outside'],
+        files: ['outside.ts'],
+        uncommitted: [],
+        diff: '@@ -0,0 +1 @@\n+outside\n',
+        uncommittedDiff: '',
+        refs: refsBefore,
+      },
+    );
+  });
+
+  it('are compared with the last commit of the one below, when that one is outside the project too', async () => {
+    const { repoPath, elsewhere, changes, headHash: headBelow } = await createOutsideBranch();
+    writeFiles(elsewhere, { 'above.ts': 'above\n' });
+    const headHash = commit(elsewhere, 'feat: above');
+    runGit(elsewhere, 'push', '-q', 'origin', 'HEAD:dev-above');
+
+    const read = await changes.fetchChanges(repoPath, {
+      baseBranch: 'dev',
+      stackedOn: { name: 'dev-outside', headHash: headBelow },
+      headHash,
+    });
+
+    assert.deepEqual(describeCommitted(read), { baseBranch: 'dev-outside', commits: ['feat: above'], files: ['above.ts'] });
+  });
+
+  it('are its own when the one below went on since, outside the project too', async () => {
+    const { repoPath, elsewhere, changes } = await createOutsideBranch();
+    runGit(elsewhere, 'checkout', '-q', '-b', 'dev-above');
+    writeFiles(elsewhere, { 'above.ts': 'above\n' });
+    const headHash = commit(elsewhere, 'feat: above');
+    runGit(elsewhere, 'checkout', '-q', 'dev-outside');
+    writeFiles(elsewhere, { 'later.ts': 'later\n' });
+    const headBelow = commit(elsewhere, 'feat: later');
+    runGit(elsewhere, 'push', '-q', 'origin', 'dev-outside', 'dev-above');
+
+    const read = await changes.fetchChanges(repoPath, {
+      baseBranch: 'dev',
+      stackedOn: { name: 'dev-outside', headHash: headBelow },
+      headHash,
+    });
+
+    assert.deepEqual(describeCommitted(read), { baseBranch: 'dev-outside', commits: ['feat: above'], files: ['above.ts'] });
+  });
+
+  it('are compared with the base branch when GitHub does not give the commit of the one below', async () => {
+    const { repoPath, changes, headHash } = await createOutsideBranch();
+
+    const read = await changes.fetchChanges(repoPath, {
+      baseBranch: 'dev',
+      stackedOn: { name: 'gone', headHash: 'f'.repeat(40) },
+      headHash,
+    });
+
+    assert.deepEqual(describeCommitted(read), {
+      baseBranch: 'dev',
+      commits: ['feat: lower', 'feat: outside'],
+      files: ['lower.ts', 'outside.ts'],
+    });
+  });
+
+  it('start where it left the base branch, whatever the repository is on, and are read without GitHub from then on', async () => {
+    const { repoPath, headHash } = await createOutsideBranch();
+    writeFiles(repoPath, { 'later.ts': 'later\n' });
+    commit(repoPath, 'feat: later');
+    runGit(repoPath, 'push', '-q', 'origin', 'dev');
+    const { changes, countFetches } = countGithubReads();
+
+    const read = await changes.fetchChanges(repoPath, { baseBranch: 'dev', headHash });
+    const again = await changes.fetchChanges(repoPath, { baseBranch: 'dev', headHash });
+
+    const all = { baseBranch: 'dev', commits: ['feat: lower', 'feat: outside'], files: ['lower.ts', 'outside.ts'] };
+    assert.deepEqual({ reads: [read, again].map(describeCommitted), fetches: countFetches() }, { reads: [all, all], fetches: 1 });
+  });
+
+  it('fail after 30 seconds without an answer', async () => {
+    const { repoPath, headHash } = await createOutsideBranch();
+    const changes = createGitChanges({
+      runGit: (folder, args, options) =>
+        args.includes('fetch')
+          ? Promise.reject(options?.timeoutMs === 30_000 ? new CommandTooSlowError('git', 30_000) : new Error('It waits for ever.'))
+          : runGitCommand(folder, args, options),
+    });
+
+    await assert.rejects(
+      changes.fetchChanges(repoPath, { baseBranch: 'dev', headHash }),
+      new UserFacingError('errors.github.tooSlow', { seconds: 30 }),
+    );
+  });
+
+  it('fail with the reason of git when GitHub cannot give them', async () => {
+    const { repoPath, changes, headHash } = await createOutsideBranch();
+    runGit(repoPath, 'remote', 'set-url', 'origin', path.join(repoPath, 'gone.git'));
+
+    await assert.rejects(changes.fetchChanges(repoPath, { baseBranch: 'dev', headHash }), /gone\.git/);
+    await assert.rejects(changes.fetchChanges(repoPath, { baseBranch: 'dev', headHash: '--upload-pack=x' }), /not the hash of a commit/);
   });
 });
 
@@ -276,7 +514,7 @@ describe('the diff of a file', () => {
     const second = commit(worktreePath, 'feat: c');
     writeFiles(worktreePath, { 'one.ts': 'a\nb\nc\nd\n' });
     const file = generateChangedFile({ path: 'one.ts' });
-    const readDiff = async (scope: DiffScope) => readHunks(await changes.fetchDiff(worktreePath, file, scope, 'dev'));
+    const readDiff = async (scope: DiffScope) => readHunks(await changes.fetchDiff(worktreePath, file, scope, ON_DEV));
 
     const diffs = {
       uncommitted: await readDiff(UNCOMMITTED),
@@ -305,9 +543,9 @@ describe('the diff of a file', () => {
       writeFiles(worktreePath, { 'après.ts': 'a\nb\nc\nd\ne\nF\n' });
       if (isCommitted) commit(worktreePath, 'refactor: rename');
 
-      const { uncommitted, committed } = await changes.fetchChanges(worktreePath, 'dev');
+      const { uncommitted, committed } = await changes.fetchChanges(worktreePath, ON_DEV);
       const file = (isCommitted ? committed?.files : uncommitted)?.[0] ?? generateChangedFile();
-      const diff = await changes.fetchDiff(worktreePath, file, isCommitted ? COMMITTED : UNCOMMITTED, 'dev');
+      const diff = await changes.fetchDiff(worktreePath, file, isCommitted ? COMMITTED : UNCOMMITTED, ON_DEV);
 
       assert.deepEqual(
         { file, isRename: diff.includes('rename from before.ts\nrename to après.ts\n'), hunks: readHunks(diff) },
@@ -326,7 +564,7 @@ describe('the diff of a file', () => {
     runGit(worktreePath, 'mv', 'before.ts', 'after.ts');
     fs.appendFileSync(path.join(worktreePath, 'after.ts'), 'g\n');
 
-    const { uncommitted } = await changes.fetchChanges(worktreePath, 'dev');
+    const { uncommitted } = await changes.fetchChanges(worktreePath, ON_DEV);
 
     assert.deepEqual(uncommitted.map(describeFile), ['R after.ts +1 -0']);
   });
@@ -339,7 +577,7 @@ describe('the diff of a file', () => {
       worktreePath,
       generateChangedFile({ path: 'src/invite.ts' }),
       { kind: 'commit', hash: root },
-      'dev',
+      ON_DEV,
     );
 
     assert.equal(readHunks(diff).split('\n')[0], '@@ -0,0 +1,3 @@');
@@ -349,7 +587,7 @@ describe('the diff of a file', () => {
     const { worktreePath, changes } = await createBranch();
     fs.symlinkSync('../elsewhere', path.join(worktreePath, 'link'));
 
-    const diff = await changes.fetchDiff(worktreePath, generateChangedFile({ path: 'link', isUntracked: true }), UNCOMMITTED, 'dev');
+    const diff = await changes.fetchDiff(worktreePath, generateChangedFile({ path: 'link', isUntracked: true }), UNCOMMITTED, ON_DEV);
 
     assert.equal(diff, '@@ -0,0 +1 @@\n+../elsewhere\n\\ No newline at end of file\n');
   });
@@ -358,7 +596,7 @@ describe('the diff of a file', () => {
     const { worktreePath, changes } = await createBranch({ files: { 'app/[id].ts': '1\n', 'app/i.ts': '1\n' } });
     writeFiles(worktreePath, { 'app/[id].ts': '2\n', 'app/i.ts': '3\n' });
 
-    const diff = await changes.fetchDiff(worktreePath, generateChangedFile({ path: 'app/[id].ts' }), UNCOMMITTED, 'dev');
+    const diff = await changes.fetchDiff(worktreePath, generateChangedFile({ path: 'app/[id].ts' }), UNCOMMITTED, ON_DEV);
 
     assert.equal(diff.match(/^diff --git/gm)?.length, 1);
   });
@@ -376,11 +614,11 @@ describe('the diff of a file', () => {
       runGit(repoPath, 'config', name, value);
     }
     writeFiles(worktreePath, { 'one.ts': 'a\nb\n' });
-    const uncommitted = await changes.fetchDiff(worktreePath, generateChangedFile({ path: 'one.ts' }), UNCOMMITTED, 'dev');
+    const uncommitted = await changes.fetchDiff(worktreePath, generateChangedFile({ path: 'one.ts' }), UNCOMMITTED, ON_DEV);
     commit(worktreePath, 'feat: b');
 
-    const { committed } = await changes.fetchChanges(worktreePath, 'dev');
-    const inBranch = await changes.fetchDiff(worktreePath, generateChangedFile({ path: 'one.ts' }), COMMITTED, 'dev');
+    const { committed } = await changes.fetchChanges(worktreePath, ON_DEV);
+    const inBranch = await changes.fetchDiff(worktreePath, generateChangedFile({ path: 'one.ts' }), COMMITTED, ON_DEV);
 
     const hunks = '@@ -1 +1,2 @@\n a\n+b\n';
     assert.deepEqual(
@@ -394,7 +632,7 @@ describe('the diff of a file', () => {
     const long = Array.from({ length: 30_000 }, (_, index) => `line ${index}\n`).join('');
     writeFiles(worktreePath, { 'short.ts': 'a\nb', 'long.ts': long, 'minified.ts': 'x'.repeat(300 * 1024) });
     const readNew = (filePath: string) =>
-      changes.fetchDiff(worktreePath, generateChangedFile({ path: filePath, status: 'U', isUntracked: true }), UNCOMMITTED, 'dev');
+      changes.fetchDiff(worktreePath, generateChangedFile({ path: filePath, status: 'U', isUntracked: true }), UNCOMMITTED, ON_DEV);
 
     const [short, cut, oneLine] = [await readNew('short.ts'), await readNew('long.ts'), await readNew('minified.ts')];
 
@@ -423,9 +661,9 @@ describe('the diff of a file', () => {
     const outside = generateChangedFile({ path: '../secret.ts', isUntracked: true });
     const target = path.join(worktreePath, 'written.txt');
 
-    await assert.rejects(changes.fetchDiff(worktreePath, outside, UNCOMMITTED, 'dev'), /outside the worktree/);
+    await assert.rejects(changes.fetchDiff(worktreePath, outside, UNCOMMITTED, ON_DEV), /outside the worktree/);
     await assert.rejects(
-      changes.fetchDiff(worktreePath, generateChangedFile(), { kind: 'commit', hash: `--output=${target}` }, 'dev'),
+      changes.fetchDiff(worktreePath, generateChangedFile(), { kind: 'commit', hash: `--output=${target}` }, ON_DEV),
       /not the hash of a commit/,
     );
 

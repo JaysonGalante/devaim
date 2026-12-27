@@ -1,4 +1,4 @@
-import type { BranchChanges, BranchCommit } from '#shared/contract';
+import type { BranchChanges, BranchCommit, ProjectBranch } from '#shared/contract';
 import { generateNumber } from './sequence.ts';
 
 export function generateBranchCommit(overrides: Partial<BranchCommit> = {}): BranchCommit {
@@ -18,4 +18,19 @@ export function generateBranchCommit(overrides: Partial<BranchCommit> = {}): Bra
 // The changes of a branch without a commit, where nothing changed.
 export function generateBranchChanges(overrides: Partial<BranchChanges> = {}): BranchChanges {
   return { baseBranch: 'dev', uncommitted: [], committed: { files: [], commits: [], hasOlderCommits: false }, ...overrides };
+}
+
+// A branch of a project, alone on the base branch of its repository, without a commit.
+export function generateProjectBranch(overrides: Partial<ProjectBranch> = {}): ProjectBranch {
+  return {
+    worktreePath: '/worktrees/own',
+    name: 'dev-1',
+    repositoryId: 'default',
+    repositoryName: 'shop',
+    baseBranch: 'dev',
+    commits: [],
+    stackedOn: null,
+    isGone: false,
+    ...overrides,
+  };
 }

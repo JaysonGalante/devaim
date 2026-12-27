@@ -1,22 +1,28 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
+import { useAnotherPullRequest } from '../application/use-another-pull-request.ts';
 import { useChanges } from '../application/use-changes.ts';
 import { useCommentSending } from '../application/use-comment-sending.ts';
 import { useCommentedFiles } from '../application/use-commented-files.ts';
+import { useProjectBranches } from '../application/use-project-branches.ts';
 import { usePullRequest } from '../application/use-pull-request.ts';
 import { usePullRequestAsking } from '../application/use-pull-request-asking.ts';
+import { useUncommittedCounts } from '../application/use-uncommitted-counts.ts';
+import { describeStackPlace } from '../domain/branch-stack.ts';
 import { canComment } from '../domain/pull-requests.ts';
 import { type CommentAction, describeOrigin, isReady, isWritten } from '../domain/review-comments.ts';
+import BranchPicker from './BranchPicker.vue';
 import ChangesPanel from './ChangesPanel.vue';
 import ReviewBar from './ReviewBar.vue';
+import SendDialog from './SendDialog.vue';
 
 // The Changes tab of a project, whose workspace mounts it the first time the tab shows, and keeps it until it closes.
 // isShown tells whether the user sees it: the changes are read again and again only then.
 const { projectId, isShown } = defineProps<{ projectId: string; isShown: boolean }>();
 
+const branches = useProjectBranches(projectId, () => isShown);
+const { entries, chosen, chosenKey, hasSeveral, github } = branches;
 const {
-  branches,
-  worktreePath,
   changes,
   changesFailure,
   comments: review,
@@ -25,30 +31,28 @@ const {
   diffFailure,
   isWaiting: isWaitingForChanges,
   refresh: refreshChanges,
-} = useChanges(projectId, () => isShown);
+} = useChanges(projectId, branches, () => isShown);
 const { view, commit, groups, file, place, chooseCommit, chooseFile } = choice;
 const { fileComments, fileCounts, commitCounts } = useCommentedFiles(changes, review.comments, choice);
-const {
-  ready,
-  isSending,
-  failure: sendingFailure,
-  sentCount,
-  send,
-} = useCommentSending(projectId, review, { worktreePath, branches, place });
-const {
-  offer,
-  failure: offerFailure,
-  readAt,
-  isWaiting: isWaitingForGithub,
-  refresh: refreshPullRequest,
-  open: openPullRequest,
-} = usePullRequest(projectId, { worktreePath, changes, changesFailure }, () => isShown);
-const { isAsked, isAsking, isAnswered, failure: askingFailure, ask } = usePullRequestAsking(projectId, { worktreePath, branches, offer });
+const sending = useCommentSending(projectId, review, { branches, place, isShown: () => isShown });
+const { ready, request, isConfirming, isSending, failure: sendingFailure, sentCount } = sending;
+const { offer, open: openPullRequest } = usePullRequest(branches, { changes, changesFailure });
+const { isAsked, isAsking, isAnswered, failure: askingFailure, ask } = usePullRequestAsking(projectId, branches, offer);
+const { top, isAsked: isAnotherAsked, failure: anotherFailure, ask: askForAnother } = useAnotherPullRequest(projectId, branches);
+const isPicking = ref(false);
+const uncommittedCounts = useUncommittedCounts(projectId, () => isShown && isPicking.value);
 const openCount = computed(() => review.comments.value.filter((comment) => isWritten(comment) && !isReady(comment)).length);
+const isOutside = computed(() => chosen.value?.worktreePath === null);
+const stackPlace = computed(() => (hasSeveral.value && chosen.value ? describeStackPlace(chosen.value, entries.value) : null));
 
 function refresh(): void {
   void refreshChanges();
-  void refreshPullRequest();
+  void github.refresh();
+}
+
+function pickBranch(): void {
+  isPicking.value = true;
+  branches.readAgain();
 }
 
 function comment(action: CommentAction): void {
@@ -62,12 +66,10 @@ function comment(action: CommentAction): void {
 
 <template>
   <ChangesPanel
-    v-model:worktree-path="worktreePath"
     v-model:view="view"
-    :branches="branches"
     :changes="changes"
     :changes-failure="changesFailure"
-    :read-at="readAt"
+    :read-at="github.readAt.value"
     :commit="commit"
     :groups="groups"
     :file="file"
@@ -78,20 +80,38 @@ function comment(action: CommentAction): void {
     :can-comment="file !== undefined && canComment(offer, file.scope)"
     :file-comment-counts="fileCounts"
     :commit-comment-counts="commitCounts"
+    :is-outside="isOutside"
     :is-waiting="isWaitingForChanges"
-    :is-reading="isWaitingForChanges || isWaitingForGithub"
+    :is-reading="isWaitingForChanges || github.isWaiting.value"
     @choose-commit="chooseCommit"
     @choose-file="chooseFile"
     @comment="comment"
     @refresh="refresh"
   >
+    <BranchPicker
+      v-if="hasSeveral && chosen"
+      :entries="entries"
+      :chosen="chosen"
+      :has-pull-requests="github.hasRepository.value"
+      :comment-counts="review.counts.value"
+      :uncommitted-counts="uncommittedCounts"
+      :top="top"
+      :is-asked="isAnotherAsked"
+      :asking-failure="anotherFailure"
+      @choose="chosenKey = $event"
+      @ask="askForAnother"
+      @opened="pickBranch"
+      @closed="isPicking = false"
+    />
     <ReviewBar
       :offer="offer"
-      :offer-failure="offerFailure"
+      :place="stackPlace"
+      :offer-failure="github.failure.value"
       :is-asked="isAsked"
       :is-asking="isAsking"
       :is-answered="isAnswered"
       :asking-failure="askingFailure"
+      :another-failure="anotherFailure"
       :ready-count="ready.length"
       :open-count="openCount"
       :sent-count="sentCount"
@@ -99,7 +119,8 @@ function comment(action: CommentAction): void {
       :failure="sendingFailure"
       @open-pull-request="openPullRequest"
       @ask-for-pull-request="ask"
-      @send="send"
+      @send="sending.send"
     />
+    <SendDialog v-if="request" v-model:open="isConfirming" :request="request" @send="sending.confirm" />
   </ChangesPanel>
 </template>

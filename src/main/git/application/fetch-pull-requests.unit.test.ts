@@ -1,11 +1,9 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import type { BranchPullRequest } from '#shared/contract';
 import { generateProject } from '#test-support/generators/project.ts';
 import { generateBranchPullRequest } from '#test-support/generators/pull-request.ts';
 import { generateRepository, generateSettings } from '#test-support/generators/settings.ts';
-import { itParam } from '#test-support/it-param.ts';
-import { type BranchOnGithub, fetchPullRequests } from './fetch-pull-requests.ts';
+import { type BranchesOnGithub, fetchPullRequests } from './fetch-pull-requests.ts';
 
 const SHOP = generateRepository({ id: 'shop', path: '/code/shop' });
 const API = generateRepository({ id: 'api', path: '/code/api' });
@@ -18,14 +16,16 @@ const PROJECT = generateProject({
     { branch: 'main-1-api', worktreePath: '/worktrees/api', repositoryId: API.id, isAgentActive: false },
   ],
 });
-const PULL_REQUEST = generateBranchPullRequest();
+const OF_SHOP = generateBranchPullRequest({ headRefName: 'dev-1' });
+const OF_API = generateBranchPullRequest({ headRefName: 'main-1-api', baseRefName: 'main' });
 
 function setUpGithub({
   isInstalled = true,
   repos = { [SHOP.path]: 'acme/shop', [API.path]: 'acme/api' } as Record<string, string>,
   fetchCurrentBranch = (_worktreePath: string): string | null => null,
+  mine = [generateBranchPullRequest({ headRefName: 'elsewhere' })],
 } = {}) {
-  const calls: BranchOnGithub[] = [];
+  const calls: BranchesOnGithub[] = [];
   const dependencies = {
     settings: { fetch: () => generateSettings({ repositories: [SHOP, API], defaultRepositoryId: SHOP.id }) },
     git: { fetchCurrentBranch: (worktreePath: string) => Promise.resolve(fetchCurrentBranch(worktreePath)) },
@@ -35,82 +35,74 @@ function setUpGithub({
       listRemoteRepos: (repoPath: string) => Promise.resolve([repos[repoPath] ?? '', `fork-of-${repoPath}`]),
     },
     githubPullRequests: {
-      listBranchPullRequests: (branch: BranchOnGithub): Promise<BranchPullRequest[]> => {
-        calls.push(branch);
-        return Promise.resolve([PULL_REQUEST]);
+      findPullRequests: (branches: BranchesOnGithub) => {
+        calls.push(branches);
+        return Promise.resolve({ ofBranches: [branches.repo === 'acme/shop' ? OF_SHOP : OF_API], mine });
       },
     },
   };
   return { dependencies, calls };
 }
 
-describe('the pull requests of a branch', () => {
-  itParam(
-    'are those of ${value.where}, on its repository',
-    [
+describe('the pull requests of a project', () => {
+  it('are those of all its branches, in one read for each of its repositories', async () => {
+    const { dependencies, calls } = setUpGithub();
+
+    const pullRequests = await fetchPullRequests(dependencies, PROJECT);
+
+    assert.deepEqual(
+      { pullRequests, calls },
       {
-        where: 'the branch of the project',
-        worktreePath: undefined,
-        expected: { repo: 'acme/shop', headRepos: ['acme/shop', 'fork-of-/code/shop'], branch: 'dev-1' },
+        pullRequests: [
+          { repositoryId: SHOP.id, pullRequests: [OF_SHOP] },
+          { repositoryId: API.id, pullRequests: [OF_API] },
+        ],
+        calls: [
+          { repo: 'acme/shop', headRepos: ['acme/shop', 'fork-of-/code/shop'], branches: ['dev-1', 'dev-1-side'] },
+          { repo: 'acme/api', headRepos: ['acme/api', 'fork-of-/code/api'], branches: ['main-1-api'] },
+        ],
       },
-      {
-        where: 'a branch it tracks',
-        worktreePath: '/worktrees/side/',
-        expected: { repo: 'acme/shop', headRepos: ['acme/shop', 'fork-of-/code/shop'], branch: 'dev-1-side' },
-      },
-      {
-        where: 'a branch of another repository',
-        worktreePath: '/worktrees/api',
-        expected: { repo: 'acme/api', headRepos: ['acme/api', 'fork-of-/code/api'], branch: 'main-1-api' },
-      },
-    ],
-    async ({ worktreePath, expected }) => {
-      const { dependencies, calls } = setUpGithub();
+    );
+  });
 
-      const pullRequests = await fetchPullRequests(dependencies, PROJECT, worktreePath);
+  it('come with the open ones of the user that are stacked on them', async () => {
+    const above = generateBranchPullRequest({ headRefName: 'dev-2', baseRefName: 'dev-1-side' });
+    const { dependencies } = setUpGithub({ mine: [above, generateBranchPullRequest({ baseRefName: SHOP.baseBranch })] });
 
-      assert.deepEqual({ pullRequests, calls }, { pullRequests: [PULL_REQUEST], calls: [expected] });
-    },
-  );
+    const [ofShop] = await fetchPullRequests(dependencies, PROJECT);
 
-  itParam(
-    'are those of ${value.expected} when the worktree is on ${value.current}',
-    [
-      { current: 'feat/renamed-by-the-agent', expected: 'feat/renamed-by-the-agent' },
-      { current: null, expected: 'dev-1-side' },
-    ],
-    async ({ current, expected }) => {
-      const { dependencies, calls } = setUpGithub({
-        fetchCurrentBranch: (worktreePath) => (worktreePath === '/worktrees/side' ? current : 'another'),
-      });
+    assert.deepEqual(ofShop?.pullRequests, [OF_SHOP, above]);
+  });
 
-      await fetchPullRequests(dependencies, PROJECT, '/worktrees/side');
+  it('are those of the branch that each worktree is on, once each, or of the one that devaim knows when it is on none', async () => {
+    const { dependencies, calls } = setUpGithub({
+      fetchCurrentBranch: (worktreePath) => (worktreePath === '/worktrees/api' ? null : 'feat/renamed-by-the-agent'),
+    });
 
-      assert.deepEqual(
-        calls.map(({ branch }) => branch),
-        [expected],
-      );
-    },
-  );
+    await fetchPullRequests(dependencies, PROJECT);
 
-  itParam(
-    'are not looked for ${value.when}',
-    [
-      { when: 'when the repository is not on GitHub', setUp: { repos: {} } },
-      { when: 'without the GitHub CLI', setUp: { isInstalled: false } },
-    ],
-    async ({ setUp }) => {
-      const { dependencies, calls } = setUpGithub(setUp);
+    assert.deepEqual(
+      calls.map(({ branches }) => branches),
+      [['feat/renamed-by-the-agent'], ['main-1-api']],
+    );
+  });
 
-      const pullRequests = await fetchPullRequests(dependencies, PROJECT);
+  it('leave out a repository that is not on GitHub', async () => {
+    const { dependencies } = setUpGithub({ repos: { [API.path]: 'acme/api' } });
 
-      assert.deepEqual({ pullRequests, calls }, { pullRequests: null, calls: [] });
-    },
-  );
+    const pullRequests = await fetchPullRequests(dependencies, PROJECT);
 
-  it('are never those of a folder that does not belong to the project', async () => {
-    const { dependencies } = setUpGithub();
+    assert.deepEqual(
+      pullRequests.map(({ repositoryId }) => repositoryId),
+      [API.id],
+    );
+  });
 
-    await assert.rejects(fetchPullRequests(dependencies, PROJECT, '/etc'), /does not belong to this project/);
+  it('are not looked for without the GitHub CLI', async () => {
+    const { dependencies, calls } = setUpGithub({ isInstalled: false });
+
+    const pullRequests = await fetchPullRequests(dependencies, PROJECT);
+
+    assert.deepEqual({ pullRequests, calls }, { pullRequests: [], calls: [] });
   });
 });

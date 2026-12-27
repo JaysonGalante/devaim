@@ -17,9 +17,9 @@ import { DESKTOP_GATEWAY, type DesktopGateway, WINDOW_PREFERENCES } from './desk
 import { createDesktopGateway } from './desktop/infrastructure/desktop-gateway.ts';
 import { createWindowPreferences } from './desktop/infrastructure/window-preferences.ts';
 import { connectGit } from './git/application/queries.ts';
-import { CHANGES_VIEW_STORE, REVIEW_COMMENT_STORE } from './git/application/ports.ts';
+import { CHANGES_CHOICE_STORE, REVIEW_COMMENT_STORE } from './git/application/ports.ts';
 import { GIT_GATEWAY, type GitGateway } from './git/index.ts';
-import { createChangesViewStore } from './git/infrastructure/changes-view-store.ts';
+import { createChangesChoiceStore } from './git/infrastructure/changes-choice-store.ts';
 import { createGitGateway } from './git/infrastructure/git-gateway.ts';
 import { createReviewCommentStore } from './git/infrastructure/review-comment-store.ts';
 import { ISSUE_GATEWAY, type IssueGateway } from './issues/index.ts';
@@ -143,12 +143,12 @@ export function createRendererApp(options: RendererAppOptions = {}): RendererApp
   const router = createAppRouter(options.history);
   const data: WindowData = { queryClient: options.queryClient ?? createQueryClient(), ...(options.gateways ?? createGateways()) };
   const unsavedTexts = createUnsavedTextStore();
-  const changesViews = createChangesViewStore();
+  const changesChoices = createChangesChoiceStore();
   const reviewComments = createReviewCommentStore();
   const disconnects = [
     connectSettings(data),
     connectProjects(data),
-    forgetDeletedProjects(data, [unsavedTexts, changesViews, reviewComments]),
+    forgetDeletedProjects(data, [unsavedTexts, changesChoices, reviewComments]),
     connectAgents(data),
     connectReviews(data),
     connectGit(data),
@@ -172,7 +172,7 @@ export function createRendererApp(options: RendererAppOptions = {}): RendererApp
   app.provide(AGENT_GATEWAY, data.agents);
   app.provide(REVIEW_GATEWAY, data.reviews);
   app.provide(GIT_GATEWAY, data.git);
-  app.provide(CHANGES_VIEW_STORE, changesViews);
+  app.provide(CHANGES_CHOICE_STORE, changesChoices);
   app.provide(REVIEW_COMMENT_STORE, reviewComments);
   app.provide(CONFLUENCE_GATEWAY, data.confluence);
   app.provide(MOCKUP_GATEWAY, data.mockups);

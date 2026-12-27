@@ -8,8 +8,9 @@ import { generateRepository, generateSettings } from '#test-support/generators/s
 import { itParam } from '#test-support/it-param.ts';
 import { fetchProjectChanges, fetchProjectDiff } from './project-changes.ts';
 
-const SHOP = generateRepository({ id: 'shop', baseBranch: 'dev' });
-const API = generateRepository({ id: 'api', baseBranch: 'main' });
+const SHOP = generateRepository({ id: 'shop', path: '/code/shop', baseBranch: 'dev' });
+const API = generateRepository({ id: 'api', path: '/code/api', baseBranch: 'main' });
+const STACKED_ON = { name: 'dev-0' };
 const PROJECT = generateProject({
   repositoryId: SHOP.id,
   worktreePath: '/worktrees/shop',
@@ -44,19 +45,35 @@ describe('the changes of a project', () => {
   itParam(
     'are read in ${value.where}, against the base branch of its repository',
     [
-      { where: 'its own worktree', worktreePath: undefined, expected: ['/worktrees/shop', 'dev'] },
-      { where: 'the worktree of a branch it tracks', worktreePath: '/worktrees/side/', expected: ['/worktrees/side', 'dev'] },
-      { where: 'a worktree of another repository', worktreePath: '/worktrees/api', expected: ['/worktrees/api', 'main'] },
+      { where: 'its own worktree', place: undefined, folder: '/worktrees/shop', compared: { baseBranch: 'dev', stackedOn: undefined } },
+      {
+        where: 'the worktree of a branch it tracks',
+        place: { worktreePath: '/worktrees/side/', stackedOn: STACKED_ON },
+        folder: '/worktrees/side',
+        compared: { baseBranch: 'dev', stackedOn: STACKED_ON },
+      },
+      {
+        where: 'a worktree of another repository',
+        place: { worktreePath: '/worktrees/api' },
+        folder: '/worktrees/api',
+        compared: { baseBranch: 'main', stackedOn: undefined },
+      },
+      {
+        where: 'the repository of a pull request outside the project',
+        place: { outside: { repositoryId: API.id, branch: 'main-2', headHash: 'b'.repeat(40) }, stackedOn: STACKED_ON },
+        folder: '/code/api',
+        compared: { baseBranch: 'main', stackedOn: STACKED_ON, headHash: 'b'.repeat(40) },
+      },
     ],
-    async ({ worktreePath, expected: [folder, baseBranch] }) => {
+    async ({ place, folder, compared }) => {
       const { dependencies, calls } = setUpChanges();
 
-      await fetchProjectChanges(dependencies, PROJECT, worktreePath);
-      await fetchProjectDiff(dependencies, PROJECT, { file: FILE, scope: COMMIT, worktreePath });
+      await fetchProjectChanges(dependencies, PROJECT, place);
+      await fetchProjectDiff(dependencies, PROJECT, { file: FILE, scope: COMMIT, place });
 
       assert.deepEqual(calls, [
-        [folder, baseBranch],
-        [folder, FILE, COMMIT, baseBranch],
+        [folder, compared],
+        [folder, FILE, COMMIT, compared],
       ]);
     },
   );
@@ -65,8 +82,11 @@ describe('the changes of a project', () => {
     const { dependencies, calls } = setUpChanges();
     const gone = setUpChanges({ isWorktreeGone: true });
 
-    await assert.rejects(fetchProjectChanges(dependencies, PROJECT, '/etc'), /does not belong to this project/);
-    await assert.rejects(fetchProjectDiff(dependencies, PROJECT, { file: FILE, scope: COMMIT, worktreePath: '/etc' }), /does not belong/);
+    await assert.rejects(fetchProjectChanges(dependencies, PROJECT, { worktreePath: '/etc' }), /does not belong to this project/);
+    await assert.rejects(
+      fetchProjectDiff(dependencies, PROJECT, { file: FILE, scope: COMMIT, place: { worktreePath: '/etc' } }),
+      /does not belong/,
+    );
     await assert.rejects(
       fetchProjectChanges(gone.dependencies, PROJECT),
       new UserFacingError('errors.projects.worktreeGone', { folder: '/worktrees/shop' }),

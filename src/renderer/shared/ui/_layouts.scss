@@ -119,6 +119,11 @@
   color: var(--text);
 }
 
+.tab-count {
+  color: var(--text-muted);
+  font-size: var(--font-size-xs);
+}
+
 .tab:focus-visible {
   outline-offset: var(--focus-ring-offset-inset);
 }

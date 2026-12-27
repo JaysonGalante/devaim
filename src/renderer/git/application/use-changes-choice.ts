@@ -10,7 +10,7 @@ import {
   listFileGroups,
 } from '../domain/changes-views.ts';
 import { type ReviewComment, findPlace, followCommit, isOnCommit } from '../domain/review-comments.ts';
-import { CHANGES_VIEW_STORE } from './ports.ts';
+import { CHANGES_CHOICE_STORE } from './ports.ts';
 
 export interface ChangesChoice {
   // The view the user chose for the project, or else the one that the branch calls for. Null until its changes are read.
@@ -31,17 +31,17 @@ export interface ChangesChoice {
   readonly place: Readonly<Ref<number>>;
 }
 
-// What the user looks at in the changes of a worktree. The view is kept for the project, on this computer. comments are
-// those of the user on this worktree: what they are on stays, even once nothing changes there.
+// What the user looks at in the changes of a branch. The view is kept for the project, on this computer. comments are
+// those of the user on this branch: what they are on stays, even once nothing changes there.
 export function useChangesChoice(
   projectId: string,
   changes: Readonly<Ref<BranchChanges | undefined>>,
-  worktreePath: Readonly<Ref<string>>,
+  branchKey: Readonly<Ref<string>>,
   comments: Readonly<Ref<readonly ReviewComment[]>>,
 ): ChangesChoice {
-  const views = inject(CHANGES_VIEW_STORE);
-  if (!views) throw new Error('The store of the views is not provided: createRendererApp() provides it.');
-  const chosenView = shallowRef(views.read(projectId));
+  const choices = inject(CHANGES_CHOICE_STORE);
+  if (!choices) throw new Error('The store of the choices is not provided: createRendererApp() provides it.');
+  const chosenView = shallowRef(choices.readView(projectId));
   const defaultView = shallowRef<ChangesViewId | null>(null);
   const chosenCommit = shallowRef<BranchCommit | null>(null);
   const chosenFile = shallowRef<FileChoice | null>(null);
@@ -55,7 +55,7 @@ export function useChangesChoice(
     },
     { immediate: true, flush: 'sync' },
   );
-  watch(worktreePath, () => {
+  watch(branchKey, () => {
     chosenCommit.value = null;
     chosenFile.value = null;
     place.value += 1;
@@ -66,7 +66,7 @@ export function useChangesChoice(
     set: (nextView) => {
       if (nextView === null) return;
       chosenView.value = nextView;
-      views.write(projectId, nextView);
+      choices.writeView(projectId, nextView);
       place.value += 1;
     },
   });

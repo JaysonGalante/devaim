@@ -14,6 +14,12 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 - Your comments stay on this computer until the agent has them. They follow their lines while the agent changes the files, also while you write.
 - **Changes** shows the pull request of the branch, with its CI and its review. You see there when it is a draft, merged or closed. **Open on GitHub** opens it in your browser.
 - When the branch has no pull request yet, **Ask the agent to open the pull request** does it in one click. The agent commits, pushes the branch and opens it.
+- When a project has several branches, a dropdown in **Changes** chooses the one that you see. It lists your pull requests and the branches without one, with a search. It takes the place of the **Branch** picker.
+- A red dot on that dropdown says that another branch needs you: its CI failed, or it has comments to send. devaim opens **Changes** on the branch that you chose last.
+- In **Changes**, a branch stacked on another one shows its own files and commits only. The card says where it is in its stack.
+- When you send comments on a branch that has others stacked on it, devaim lists them and asks first. The agent then updates them too, with a merge, without rewriting their commits.
+- **Changes** also lists your open pull requests that are in the stack without a worktree here, marked **Outside this project**. devaim warns you before your comments change one of them.
+- **Ask the agent for another pull request** asks for the next one on top of the stack.
 
 ### Changed
 

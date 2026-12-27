@@ -1,44 +1,63 @@
-import { findProjectBranch } from '#main/projects/domain/tracked-branches.ts';
 import type { SettingsStore } from '#main/settings/application/ports.ts';
 import { findRepository } from '#main/settings/domain/repositories.ts';
-import type { BranchPullRequest, Project } from '#shared/contract';
+import type { BranchPullRequest, Project, RepositoryPullRequests } from '#shared/contract';
+import { listProjectPullRequests } from '../domain/pull-request-stack.ts';
+import { type CurrentBranchGateway, listCurrentBranches } from './project-branches.ts';
 
-// A branch, the repository of its project, and the repositories that the branch can be on: that one, or a fork.
-export interface BranchOnGithub {
+// Branches of a repository, and the repositories that they can be on: that one, or a fork.
+export interface BranchesOnGithub {
   repo: string;
   headRepos: string[];
-  branch: string;
+  branches: string[];
 }
 
-export interface BranchPullRequestGateway {
-  listBranchPullRequests(branch: BranchOnGithub): Promise<BranchPullRequest[]>;
+// Each list has the newest first.
+export interface FoundPullRequests {
+  // Those of the branches, in any state.
+  ofBranches: BranchPullRequest[];
+  // Those that the user has open in the repository, whatever their branch.
+  mine: BranchPullRequest[];
+}
+
+export interface ProjectPullRequestGateway {
+  findPullRequests(branches: BranchesOnGithub): Promise<FoundPullRequests>;
 }
 
 export interface PullRequestsDependencies {
   settings: Pick<SettingsStore, 'fetch'>;
-  git: { fetchCurrentBranch(worktreePath: string): Promise<string | null> };
+  git: CurrentBranchGateway;
   github: {
     isInstalled(): boolean;
     fetchRepoName(repoPath: string): Promise<string | null>;
     listRemoteRepos(repoPath: string): Promise<string[]>;
   };
-  githubPullRequests: BranchPullRequestGateway;
+  githubPullRequests: ProjectPullRequestGateway;
 }
 
-// The pull requests of the branch of a worktree of the project, in any state, the newest first. Null when there is none to
-// look for: the repository is not on GitHub, or this computer has no GitHub CLI.
-export async function fetchPullRequests(
-  { settings, git, github, githubPullRequests }: PullRequestsDependencies,
-  project: Project,
-  worktreePath?: string,
-): Promise<BranchPullRequest[] | null> {
-  const currentSettings = settings.fetch();
-  const tracked = findProjectBranch(project, currentSettings, worktreePath);
-  if (!github.isInstalled()) return null;
-  const repoPath = findRepository(currentSettings, tracked.repositoryId).path;
+// The pull requests of a project, for each of its repositories that is on GitHub: those of its branches, in any state, and the
+// open ones of the user that are in a stack with them. None without the GitHub CLI.
+export async function fetchPullRequests(dependencies: PullRequestsDependencies, project: Project): Promise<RepositoryPullRequests[]> {
+  if (!dependencies.github.isInstalled()) return [];
+  const branches = await listCurrentBranches(dependencies.git, project, dependencies.settings.fetch());
+  const repositoryIds = [...new Set(branches.map(({ repositoryId }) => repositoryId))];
+  const read = await Promise.all(
+    repositoryIds.map((repositoryId) => {
+      const names = branches.filter((entry) => entry.repositoryId === repositoryId).map(({ branch }) => branch);
+      return fetchRepositoryPullRequests(dependencies, repositoryId, [...new Set(names)]);
+    }),
+  );
+  return read.filter((repository) => repository !== null);
+}
+
+// Null when the repository is not on GitHub.
+async function fetchRepositoryPullRequests(
+  { settings, github, githubPullRequests }: PullRequestsDependencies,
+  repositoryId: string,
+  branches: string[],
+): Promise<RepositoryPullRequests | null> {
+  const { path: repoPath, baseBranch } = findRepository(settings.fetch(), repositoryId);
   const repo = await github.fetchRepoName(repoPath);
   if (repo === null) return null;
-  // The agent can rename its branch, or go to another one, and the changes are those of the worktree.
-  const branch = (await git.fetchCurrentBranch(tracked.worktreePath)) ?? tracked.branch;
-  return githubPullRequests.listBranchPullRequests({ repo, headRepos: await github.listRemoteRepos(repoPath), branch });
+  const found = await githubPullRequests.findPullRequests({ repo, headRepos: await github.listRemoteRepos(repoPath), branches });
+  return { repositoryId, pullRequests: listProjectPullRequests(found, { branches, baseBranch }) };
 }

@@ -1,14 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick, shallowRef } from 'vue';
 import { projectsQuery } from '#renderer/projects/index.ts';
-import type { BranchChanges, ChangedFile, DiffScope, Project } from '#shared/contract';
+import type { BranchChanges, ChangedFile, ChangesPlace, DiffScope, Project } from '#shared/contract';
 import { answerWhenTold } from '#test-support/answers.ts';
 import { createFakeDevaim } from '#test-support/fake-devaim.ts';
-import { generateBranchChanges, generateBranchCommit } from '#test-support/generators/branch-changes.ts';
+import { generateBranchChanges, generateBranchCommit, generateProjectBranch } from '#test-support/generators/branch-changes.ts';
 import { generateChangedFile } from '#test-support/generators/changed-file.ts';
 import { generateProject } from '#test-support/generators/project.ts';
 import { createScreenApp } from '#test-support/screen-app.ts';
 import { type ChangesOfProject, useChanges } from './use-changes.ts';
+import { useProjectBranches } from './use-project-branches.ts';
 
 const OWN = '/worktrees/own';
 const SIDE = '/worktrees/side';
@@ -17,7 +18,6 @@ const PROJECT = generateProject({
   worktreePath: OWN,
   branches: [{ branch: 'dev-1-side', worktreePath: SIDE, repositoryId: 'default', isAgentActive: false }],
 });
-const ALONE: Project = { ...PROJECT, branches: [] };
 const ONE = generateChangedFile({ path: 'one.ts' });
 const TWO = generateChangedFile({ path: 'two.ts' });
 const UNCOMMITTED: DiffScope = { kind: 'uncommitted' };
@@ -48,15 +48,23 @@ async function wait(seconds: number): Promise<void> {
 
 // The changes of PROJECT, shown. Each read waits until the test answers it.
 async function setUpChanges({ isShownFirst = true, project = PROJECT }: { isShownFirst?: boolean; project?: Project } = {}) {
-  const reads = answerWhenTold<[string, string?], BranchChanges>();
-  const diffs = answerWhenTold<[string, ChangedFile, DiffScope, string?], string>();
-  const devaim = createFakeDevaim({ fetchChanges: reads.call, fetchDiff: diffs.call });
+  const reads = answerWhenTold<[string, ChangesPlace?], BranchChanges>();
+  const diffs = answerWhenTold<[string, ChangedFile, DiffScope, ChangesPlace?], string>();
+  const devaim = createFakeDevaim({
+    fetchBranches: () => Promise.resolve([generateProjectBranch({ worktreePath: OWN }), generateProjectBranch({ worktreePath: SIDE })]),
+    fetchPullRequests: () => Promise.resolve([]),
+    fetchChanges: reads.call,
+    fetchDiff: diffs.call,
+  });
   const app = createScreenApp({ devaim });
   const { queryClient } = app.data;
   const projectsKey = projectsQuery(devaim).queryKey;
   queryClient.setQueryData(projectsKey, [project]);
   const isShown = shallowRef(isShownFirst);
-  const changes = await app.mountComposable(() => useChanges(project.id, () => isShown.value));
+  const changes = await app.mountComposable(() => {
+    const branches = useProjectBranches(project.id, () => isShown.value);
+    return { ...useChanges(project.id, branches, () => isShown.value), chosenKey: branches.chosenKey };
+  });
   await settle();
   const answerChanges = async (index: number, answer: BranchChanges) => {
     reads.answers[index]?.resolve(answer);
@@ -184,7 +192,7 @@ describe('the files that changed', () => {
     const onRefresh = changes.isWaiting.value;
     await answerFiles(2, new Error('fatal'));
     const onceRefreshFailed = changes.isWaiting.value;
-    changes.worktreePath.value = SIDE;
+    changes.chosenKey.value = SIDE;
     await settle();
 
     expect({ first, onceRead, between, onRefresh, onceRefreshFailed, onOtherBranch: changes.isWaiting.value }).toEqual({
@@ -212,7 +220,7 @@ describe('the files that changed', () => {
     void changes.refresh();
     await settle();
 
-    changes.worktreePath.value = SIDE;
+    changes.chosenKey.value = SIDE;
     await settle();
     await answerFiles(2, [TWO]);
     const onOtherBranch = changes.isWaiting.value;
@@ -245,7 +253,8 @@ describe('the files that changed', () => {
     app.app.unmount();
     await settle();
 
-    expect(app.data.queryClient.getQueryCache().findAll({ queryKey: ['git'] })).toEqual([]);
+    const queryCache = app.data.queryClient.getQueryCache();
+    expect(['changes', 'diff'].flatMap((kind) => queryCache.findAll({ queryKey: ['git', kind] }))).toEqual([]);
   });
 });
 
@@ -255,12 +264,12 @@ describe('the branches', () => {
     await answerFiles(0, [ONE]);
     chooseFile(changes, ONE);
 
-    changes.worktreePath.value = SIDE;
+    changes.chosenKey.value = SIDE;
     await settle();
     const whileSide = { files: readFiles(changes), chosen: changes.choice.file.value?.file };
     await answerFiles(1, [ONE, TWO]);
     const side = { files: readFiles(changes), chosen: changes.choice.file.value?.file };
-    changes.worktreePath.value = OWN;
+    changes.chosenKey.value = OWN;
     await settle();
     const whileOwn = readFiles(changes);
 
@@ -269,9 +278,9 @@ describe('the branches', () => {
       side: { files: [ONE, TWO], chosen: undefined },
       whileOwn: undefined,
       calls: [
-        [PROJECT.id, OWN],
-        [PROJECT.id, SIDE],
-        [PROJECT.id, OWN],
+        [PROJECT.id, { worktreePath: OWN }],
+        [PROJECT.id, { worktreePath: SIDE }],
+        [PROJECT.id, { worktreePath: OWN }],
       ],
     });
   });
@@ -279,7 +288,7 @@ describe('the branches', () => {
   it('ignore the files of the branch before when they come late', async () => {
     const { changes, answerFiles } = await setUpChanges();
 
-    changes.worktreePath.value = SIDE;
+    changes.chosenKey.value = SIDE;
     await settle();
     await answerFiles(1, [TWO]);
     await answerFiles(0, [ONE]);
@@ -287,27 +296,9 @@ describe('the branches', () => {
     expect(readFiles(changes)).toEqual([TWO]);
   });
 
-  it('go back to the one of the project when the one shown leaves the list, and stay there if it comes back', async () => {
-    const { changes, writeProjects } = await setUpChanges();
-    changes.worktreePath.value = SIDE;
-    await settle();
-
-    await writeProjects([ALONE]);
-    const onceGone = { shown: changes.worktreePath.value, branches: changes.branches.value.map(({ label }) => label) };
-    await writeProjects([PROJECT]);
-
-    expect({
-      onceGone,
-      onceBack: { shown: changes.worktreePath.value, branches: changes.branches.value.map(({ label }) => label) },
-    }).toEqual({
-      onceGone: { shown: OWN, branches: ['dev-1'] },
-      onceBack: { shown: OWN, branches: ['dev-1', 'dev-1-side'] },
-    });
-  });
-
   it('keep the files, the diff and the branch shown when something else changes in the project', async () => {
     const { changes, reads, answerFiles, answerDiff, writeProjects } = await setUpChanges();
-    changes.worktreePath.value = SIDE;
+    changes.chosenKey.value = SIDE;
     await settle();
     await answerFiles(1, [ONE]);
     chooseFile(changes, ONE);
@@ -317,12 +308,142 @@ describe('the branches', () => {
     await writeProjects([{ ...PROJECT, isAutoMode: true }]);
 
     expect({
-      shown: changes.worktreePath.value,
+      shown: changes.chosenKey.value,
       files: readFiles(changes),
       diff: changes.diff.value,
       chosen: changes.choice.file.value?.file,
       reads: reads.answers.length,
     }).toEqual({ shown: SIDE, files: [ONE], diff: '+first', chosen: ONE, reads: 2 });
+  });
+});
+
+describe('what the commits are compared with', () => {
+  const ON_BASE: ChangesPlace = { worktreePath: OWN };
+  const ON_BRANCH: ChangesPlace = { worktreePath: OWN, stackedOn: { name: 'dev-0' } };
+  const OUTSIDE: ChangesPlace = { outside: { repositoryId: 'default', headHash: 'a' } };
+  const COMMITTED: DiffScope = { kind: 'committed' };
+  const withCommitted = (...files: ChangedFile[]) =>
+    generateBranchChanges({ committed: { files, commits: [COMMIT], hasOlderCommits: false } });
+
+  // The changes of the branch at a place that the test moves.
+  async function setUpPlace(first: ChangesPlace | null) {
+    const reads = answerWhenTold<[string, ChangesPlace?], BranchChanges>();
+    const diffs = answerWhenTold<[string, ChangedFile, DiffScope, ChangesPlace?], string>();
+    const place = shallowRef(first);
+    const chosenKey = shallowRef(OWN);
+    const app = createScreenApp({ devaim: createFakeDevaim({ fetchChanges: reads.call, fetchDiff: diffs.call }) });
+    const changes = await app.mountComposable(() =>
+      useChanges(PROJECT.id, { chosen: shallowRef(), chosenKey, entries: shallowRef([]), place }, () => true),
+    );
+    await settle();
+    return { changes, reads, diffs, place, chosenKey };
+  }
+
+  it('is waited for: nothing is read before', async () => {
+    const { reads, place } = await setUpPlace(null);
+    const before = reads.answers.length;
+
+    place.value = ON_BRANCH;
+    await settle();
+
+    expect({ before, calls: reads.call.mock.calls }).toEqual({ before: 0, calls: [[PROJECT.id, ON_BRANCH]] });
+  });
+
+  it('can become another branch: the files and the diff stay until they are read again, so that an editor stays open', async () => {
+    const { changes, reads, diffs, place } = await setUpPlace(ON_BRANCH);
+    reads.answers[0]?.resolve(withCommitted(ONE));
+    await settle();
+    changes.choice.chooseFile({ file: ONE, scope: COMMITTED });
+    await settle();
+    diffs.answers[0]?.resolve('+first');
+    await settle();
+    const readState = () => ({
+      files: changes.changes.value?.committed?.files,
+      file: changes.choice.file.value?.file,
+      diff: changes.diff.value,
+      place: changes.choice.place.value,
+    });
+    const before = readState();
+
+    place.value = ON_BASE;
+    await settle();
+    const meanwhile = readState();
+    reads.answers[1]?.resolve(withCommitted(ONE, TWO));
+    await settle();
+    diffs.answers.at(-1)?.resolve('+second');
+    await settle();
+
+    expect({ meanwhile, after: readState(), firstDiff: diffs.call.mock.calls[0], lastDiff: diffs.call.mock.lastCall }).toEqual({
+      meanwhile: before,
+      after: { ...before, files: [ONE, TWO], diff: '+second' },
+      firstDiff: [PROJECT.id, ONE, COMMITTED, ON_BRANCH],
+      lastDiff: [PROJECT.id, ONE, COMMITTED, ON_BASE],
+    });
+  });
+
+  it('can become another branch while git fails: the files stay, with the reason, until a read works', async () => {
+    const { changes, reads, place } = await setUpPlace(ON_BRANCH);
+    reads.answers[0]?.resolve(withCommitted(ONE));
+    await settle();
+    const reason = new Error('fatal');
+
+    place.value = ON_BASE;
+    await settle();
+    const isWaiting = changes.isWaiting.value;
+    reads.answers[1]?.reject(reason);
+    await settle();
+    const readState = () => ({ files: changes.changes.value?.committed?.files, error: changes.changesFailure.value.error });
+    const onceFailed = readState();
+    await wait(5.1);
+    reads.answers[2]?.resolve(withCommitted(ONE, TWO));
+    await settle();
+
+    expect({ isWaiting, onceFailed, after: readState() }).toEqual({
+      isWaiting: false,
+      onceFailed: { files: [ONE], error: reason },
+      after: { files: [ONE, TWO], error: null },
+    });
+  });
+
+  it('has no files of the branch before once the user goes to another one', async () => {
+    const { changes, reads, place, chosenKey } = await setUpPlace(ON_BRANCH);
+    reads.answers[0]?.resolve(withCommitted(ONE));
+    await settle();
+
+    chosenKey.value = SIDE;
+    place.value = { worktreePath: SIDE };
+    await settle();
+
+    expect(changes.changes.value).toBeUndefined();
+  });
+
+  it('is read once for a pull request outside the project, until GitHub has another commit of it', async () => {
+    const { reads, place } = await setUpPlace(OUTSIDE);
+    reads.answers[0]?.resolve(withCommitted(ONE));
+    await settle();
+    await wait(70);
+    const later = reads.answers.length;
+
+    place.value = { outside: { repositoryId: 'default', headHash: 'b' } };
+    await settle();
+
+    expect({ later, onceChanged: reads.answers.length }).toEqual({ later: 1, onceChanged: 2 });
+  });
+
+  it('is read again a minute later for one that could not be read', async () => {
+    const { changes, reads } = await setUpPlace(OUTSIDE);
+    reads.answers[0]?.reject(new Error('offline'));
+    await settle();
+    await wait(50);
+    const before = reads.answers.length;
+
+    await wait(11);
+
+    expect({ before, after: reads.answers.length, error: changes.changesFailure.value.error }).toEqual({
+      before: 1,
+      after: 2,
+      error: new Error('offline'),
+    });
   });
 });
 
@@ -343,8 +464,8 @@ describe('the diff of the file chosen', () => {
       whileRead: { diff: '+first', reads: 2 },
       diff: '+second',
       calls: [
-        [PROJECT.id, ONE, UNCOMMITTED, OWN],
-        [PROJECT.id, ONE, UNCOMMITTED, OWN],
+        [PROJECT.id, ONE, UNCOMMITTED, { worktreePath: OWN }],
+        [PROJECT.id, ONE, UNCOMMITTED, { worktreePath: OWN }],
       ],
     });
   });
@@ -476,7 +597,7 @@ describe('the diff of the file chosen', () => {
     expect({ onceRead, reads: diffs.answers.length, call: diffs.call.mock.lastCall }).toEqual({
       onceRead: { reads: 2, diff: '+of the commit', failure: null },
       reads: 2,
-      call: [PROJECT.id, ONE, { kind: 'commit', hash: COMMIT.hash }, OWN],
+      call: [PROJECT.id, ONE, { kind: 'commit', hash: COMMIT.hash }, { worktreePath: OWN }],
     });
   });
 
@@ -681,7 +802,7 @@ describe('why a read fails', () => {
     const { changes, answerFiles } = await setUpChanges();
     await answerFiles(0, failure);
 
-    changes.worktreePath.value = SIDE;
+    changes.chosenKey.value = SIDE;
     await settle();
 
     expect(changes.changesFailure.value).toEqual({ error: null, count: 1 });

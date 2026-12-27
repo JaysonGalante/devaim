@@ -42,11 +42,11 @@ describe('tracked branches', () => {
     await devaim.page.getByRole('button', { name: 'Remove dev-103-gone-branch from list', exact: true }).click();
     await devaim.page.waitForFunction(() => !document.body.textContent?.includes('dev-103-gone-branch'));
 
-    // Open Changes and switch branch picker to dev-103-side-branch
+    // Open Changes and choose dev-103-side-branch
     await devaim.page.getByRole('tab', { name: 'Changes' }).click();
-    const branchSelect = devaim.page.getByRole('combobox', { name: 'Branch' });
-    await branchSelect.waitFor();
-    await branchSelect.selectOption(secondWt);
+    await devaim.page.getByRole('button', { name: /^Pull request or branch/ }).click();
+    await devaim.page.getByRole('combobox', { name: 'Pull request or branch' }).fill('side-branch');
+    await devaim.page.getByRole('option', { name: /dev-103-side-branch/ }).click();
     await devaim.page.getByRole('button', { name: /side-file\.ts/ }).waitFor();
     assert.equal(await devaim.page.getByRole('button', { name: /side-file\.ts/ }).isVisible(), true);
   });

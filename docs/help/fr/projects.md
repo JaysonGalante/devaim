@@ -94,7 +94,7 @@ Ce que deviennent vos commentaires :
 - Un commentaire encore ouvert dans son éditeur n'est pas envoyé.
 - Un commentaire suit sa ligne quand l'agent modifie le fichier. Quand la ligne n'existe plus, le commentaire s'affiche au-dessus du diff, avec l'ancienne ligne.
 - **Toute la branche** les affiche tous, et les compte pour chaque fichier. Quand plus rien ne change dans un fichier, il passe dans **Autres fichiers commentés**.
-- Quand le projet a plusieurs branches, le bouton envoie les commentaires de la branche que vous voyez.
+- Quand le projet a plusieurs branches, le bouton envoie les commentaires de la branche que vous voyez. Chaque branche garde les siens.
 - Quand vous déplacez le projet vers une autre branche, les commentaires de l'ancienne ne s'affichent plus.
 
 Au-dessus des vues, une carte affiche la pull request de la branche, avec sa CI et sa revue. **Ouvrir sur GitHub** l'ouvre dans votre navigateur.
@@ -107,7 +107,19 @@ Au-dessus des vues, une carte affiche la pull request de la branche, avec sa CI 
 
 L'onglet s'ouvre sur **Toute la branche** dès que la branche a des commits, et sur **Non commitées** avant. Quand vous choisissez une vue, devaim la garde pour le projet.
 
-Quand le projet suit des branches supplémentaires créées par l'agent, un sélecteur **Branche** permet de voir les modifications de chaque worktree.
+Quand le projet a plusieurs branches, une liste déroulante au-dessus de la carte choisit celle que vous voyez :
+
+- Elle a deux onglets : vos pull requests, et les branches qui n'en ont pas. La recherche porte sur les deux, par numéro, par titre ou par branche.
+- Chaque pull request affiche un seul état, le plus urgent d'abord, comme **CI en échec**. Celles qui sont fusionnées ou fermées viennent en dernier.
+- Un point rouge sur la liste dit qu'une autre branche vous attend : sa CI a échoué, ou elle a des commentaires à envoyer.
+- devaim ouvre l'onglet sur la dernière branche que vous avez choisie.
+
+Une branche peut être posée sur une autre : sa pull request est basée sur elle, ou l'agent l'a commencée de là.
+
+- **Toute la branche** et **Par commit** montrent alors le travail de cette branche seulement, sans celle du dessous. La carte dit où la branche se trouve dans sa pile.
+- Quand vous envoyez des commentaires sur une branche qui en porte d'autres, devaim les liste d'abord. Si vous continuez, l'agent fait vos modifications, puis les fusionne dans chaque branche de la liste. Il ne réécrit pas les commits déjà présents. **Annuler** n'envoie rien.
+- **Demander à l'agent une autre pull request**, à la fin de la liste, demande la suivante au-dessus de la pile. Un projet DRI ne l'a pas.
+- Une de vos pull requests ouvertes peut être dans la pile alors que sa branche n'a pas de worktree ici. devaim la marque **Hors de ce projet**, et montre ses fichiers tels que GitHub les a. Avant que vos commentaires la modifient, devaim vous avertit et demande si vous voulez continuer.
 
 Tant que l'onglet est affiché, devaim lit les fichiers toutes les 5 secondes, et GitHub toutes les minutes. La flèche en haut à droite relit les deux tout de suite. Le temps affiché à côté, comme « il y a 2 min », dit quand devaim a lu GitHub pour la dernière fois. **Arbre Git**, **Maquettes** et **Paramètres → Historique** ont la même flèche.
 

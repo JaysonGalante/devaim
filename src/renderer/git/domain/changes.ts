@@ -1,11 +1,5 @@
-import type { ChangedFile, Project } from '#shared/contract';
+import type { ChangedFile } from '#shared/contract';
 import { type Text, text } from '#shared/i18n/text.ts';
-
-// A branch whose changes can show: its worktree, and its name.
-export interface BranchOption {
-  readonly value: string;
-  readonly label: string;
-}
 
 // A file of the list, with a key that no other one has.
 export interface ChangedFileRow {
@@ -28,22 +22,6 @@ const STATUS_LABELS: Readonly<Partial<Record<string, Text>>> = {
   C: text('projects.changes.copied'),
   U: text('projects.changes.untracked'),
 };
-
-// The own branch of the project, then those it tracks. Branches of the same name are told apart by their folder.
-export function listBranchOptions({ branch, worktreePath, branches = [] }: Project): BranchOption[] {
-  const all = [{ branch, worktreePath }, ...branches.filter((tracked) => tracked.worktreePath !== worktreePath)];
-  return all.map((option) => ({
-    value: option.worktreePath,
-    label:
-      all.filter((other) => other.branch === option.branch).length > 1
-        ? `${option.branch} (${findFolderName(option.worktreePath)})`
-        : option.branch,
-  }));
-}
-
-function findFolderName(folderPath: string): string {
-  return folderPath.split(/[/\\]/).findLast((part) => part !== '') ?? folderPath;
-}
 
 // What changed in a file, or the letter that git gives when devaim has no word for it.
 export function describeFileStatus({ status }: ChangedFile): Text | string {

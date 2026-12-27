@@ -1,10 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
-import { nextTick, shallowRef } from 'vue';
+import { computed, nextTick, shallowRef } from 'vue';
 import { answerWhenTold } from '#test-support/answers.ts';
 import { createFakeDevaim } from '#test-support/fake-devaim.ts';
+import { generateProjectBranch } from '#test-support/generators/branch-changes.ts';
+import { generateProject } from '#test-support/generators/project.ts';
 import { generateReviewComment } from '#test-support/generators/review-comment.ts';
 import { createScreenApp } from '#test-support/screen-app.ts';
 import { buildCommentsRequest } from '../domain/agent-requests.ts';
+import { type BranchEntry, listBranchEntries } from '../domain/project-branches.ts';
 import type { ReviewComment } from '../domain/review-comments.ts';
 import { useCommentSending } from './use-comment-sending.ts';
 
@@ -18,23 +21,42 @@ async function settle(): Promise<void> {
   await nextTick();
 }
 
-// Two comments ready and one still open, for an agent that answers when the test says so.
-async function setUpSending() {
+// Two comments ready and one still open, on a project with two branches, for an agent that answers when the test says so. isStacked puts
+// the second branch on top of the first one.
+async function setUpSending({ isStacked = false } = {}) {
   const { call, answers } = answerWhenTold<[string, string], undefined>();
   const comments = shallowRef<readonly ReviewComment[]>([READY[0] as ReviewComment, OPEN, READY[1] as ReviewComment]);
   const forget = vi.fn((taken: readonly ReviewComment[]) => {
     comments.value = comments.value.filter((comment) => !taken.includes(comment));
   });
-  const [worktreePath, branches, place] = [shallowRef(OWN), shallowRef([{ value: OWN, label: 'dev-1' }]), shallowRef(1)];
+  const project = generateProject({
+    branch: 'dev-1',
+    worktreePath: OWN,
+    branches: [{ branch: 'dev-1-side', worktreePath: SIDE, repositoryId: 'default', isAgentActive: false }],
+  });
+  const branches = [
+    generateProjectBranch({ worktreePath: OWN, name: 'dev-1' }),
+    generateProjectBranch({ worktreePath: SIDE, name: 'dev-1-side', stackedOn: isStacked ? OWN : null }),
+  ];
+  const entries = shallowRef<readonly BranchEntry[]>(listBranchEntries({ project, branches, pullRequests: undefined }));
+  const [chosenKey, hasSeveral, place] = [shallowRef(OWN), shallowRef(isStacked), shallowRef(1)];
+  const [isStackRead, isShown] = [shallowRef(true), shallowRef(true)];
+  const chosen = computed(() => entries.value.find(({ key }) => key === chosenKey.value));
   const app = createScreenApp({ devaim: createFakeDevaim({ sendToAgent: call }) });
-  const sending = await app.mountComposable(() => useCommentSending('project-1', { comments, forget }, { worktreePath, branches, place }));
+  const sending = await app.mountComposable(() =>
+    useCommentSending(
+      'project-1',
+      { comments, forget },
+      { branches: { chosen, chosenKey, entries, hasSeveral, isStackRead }, place, isShown: () => isShown.value },
+    ),
+  );
   const readState = () => ({
     ready: sending.ready.value.length,
     isSending: sending.isSending.value,
     error: sending.failure.value.error,
     sent: sending.sentCount.value,
   });
-  return { sending, call, answers, forget, comments, worktreePath, branches, place, readState };
+  return { sending, call, answers, forget, comments, entries, chosenKey, hasSeveral, isStackRead, isShown, place, readState };
 }
 
 describe('useCommentSending', () => {
@@ -76,27 +98,116 @@ describe('useCommentSending', () => {
     });
   });
 
-  it.each([OWN, SIDE])('names the worktree %s when the project has several, as the agent can be in any of them', async (shown) => {
-    const { sending, call, worktreePath, branches } = await setUpSending();
-    branches.value = [...branches.value, { value: SIDE, label: 'dev-1-side' }];
-    worktreePath.value = shown;
+  it.each([
+    { name: 'dev-1', worktreePath: OWN },
+    { name: 'dev-1-side', worktreePath: SIDE },
+  ])('names the branch $name when the project has several, as the agent can be in any of them', async (shown) => {
+    const { sending, call, chosenKey, hasSeveral } = await setUpSending();
+    hasSeveral.value = true;
+    chosenKey.value = shown.worktreePath;
 
     sending.send();
     await settle();
 
-    expect(call.mock.lastCall?.[1]).toBe(buildCommentsRequest(READY, shown));
+    expect(call.mock.lastCall?.[1]).toBe(buildCommentsRequest(READY, { ...shown, number: null }));
   });
 
-  it('says why it failed in the worktree of the comments only', async () => {
-    const { sending, answers, worktreePath, readState } = await setUpSending();
-    worktreePath.value = SIDE;
+  it('waits for the user when others are stacked on it, then asks to update them', async () => {
+    const { sending, call } = await setUpSending({ isStacked: true });
+    sending.send();
+    await settle();
+    const asked = { isConfirming: sending.isConfirming.value, calls: call.mock.calls.length };
+
+    sending.confirm();
+    await settle();
+
+    const own = { name: 'dev-1', worktreePath: OWN, number: null };
+    const side = { name: 'dev-1-side', worktreePath: SIDE, number: null };
+    expect({ asked, isConfirming: sending.isConfirming.value, message: call.mock.lastCall?.[1] }).toEqual({
+      asked: { isConfirming: true, calls: 0 },
+      isConfirming: false,
+      message: buildCommentsRequest(READY, own, [{ branch: side, base: 'dev-1' }]),
+    });
+  });
+
+  it('sends what the user confirms, though the branches change meanwhile', async () => {
+    const { sending, call, entries, comments, hasSeveral } = await setUpSending({ isStacked: true });
+    sending.send();
+    entries.value = [];
+    comments.value = [];
+    hasSeveral.value = false;
+
+    sending.confirm();
+    await settle();
+
+    const own = { name: 'dev-1', worktreePath: OWN, number: null };
+    const side = { name: 'dev-1-side', worktreePath: SIDE, number: null };
+    expect(call.mock.lastCall?.[1]).toBe(buildCommentsRequest(READY, own, [{ branch: side, base: 'dev-1' }]));
+  });
+
+  it('waits for git and GitHub to tell what is stacked on it', async () => {
+    const { sending, call, isStackRead, readState } = await setUpSending({ isStacked: true });
+    isStackRead.value = false;
+    sending.send();
+    await settle();
+    const before = { isSending: readState().isSending, isConfirming: sending.isConfirming.value, calls: call.mock.calls.length };
+
+    isStackRead.value = true;
+    await settle();
+
+    expect({ before, after: { isSending: readState().isSending, isConfirming: sending.isConfirming.value } }).toEqual({
+      before: { isSending: true, isConfirming: false, calls: 0 },
+      after: { isSending: false, isConfirming: true },
+    });
+  });
+
+  it.each([
+    {
+      what: 'goes to another branch',
+      act: ({ chosenKey }: Awaited<ReturnType<typeof setUpSending>>) => {
+        chosenKey.value = SIDE;
+      },
+    },
+    {
+      what: 'deletes the comments',
+      act: ({ comments }: Awaited<ReturnType<typeof setUpSending>>) => {
+        comments.value = [];
+      },
+    },
+    {
+      what: 'leaves the tab',
+      act: ({ isShown }: Awaited<ReturnType<typeof setUpSending>>) => {
+        isShown.value = false;
+      },
+    },
+  ])('sends nothing once the user $what before git and GitHub answer', async ({ act }) => {
+    const setUp = await setUpSending({ isStacked: true });
+    setUp.isStackRead.value = false;
+    setUp.sending.send();
+
+    act(setUp);
+    await settle();
+    setUp.isStackRead.value = true;
+    await settle();
+
+    const { sending, call, readState } = setUp;
+    expect({ isSending: readState().isSending, isConfirming: sending.isConfirming.value, calls: call.mock.calls.length }).toEqual({
+      isSending: false,
+      isConfirming: false,
+      calls: 0,
+    });
+  });
+
+  it('says why it failed on the branch of the comments only', async () => {
+    const { sending, answers, chosenKey, readState } = await setUpSending();
+    chosenKey.value = SIDE;
     sending.send();
     await settle();
     answers[0]?.reject(new Error('Busy'));
     await settle();
     const inSide = readState().error;
 
-    worktreePath.value = OWN;
+    chosenKey.value = OWN;
 
     expect({ inSide, inOwn: readState().error }).toEqual({ inSide: new Error('Busy'), inOwn: null });
   });

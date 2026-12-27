@@ -1,0 +1,106 @@
+# The pull requests of up to 10 branches of a repository, in any state, the newest first: those on the repository, and those on
+# the one that it is a fork of. Then those that the user has open, in any repository. GraphQL has no loop, so each branch has its
+# line. A branch without a name has no pull request. github-pull-requests.ts asks for it.
+query ProjectPullRequests(
+  $owner: String!
+  $name: String!
+  $branch0: String!
+  $branch1: String = ""
+  $branch2: String = ""
+  $branch3: String = ""
+  $branch4: String = ""
+  $branch5: String = ""
+  $branch6: String = ""
+  $branch7: String = ""
+  $branch8: String = ""
+  $branch9: String = ""
+  $limit: Int!
+  $hasChecks: Boolean!
+) {
+  repository(owner: $owner, name: $name) {
+    nameWithOwner
+    ...BranchPullRequests
+    parent {
+      nameWithOwner
+      ...BranchPullRequests
+    }
+  }
+  viewer {
+    pullRequests(states: OPEN, first: 100, orderBy: { field: CREATED_AT, direction: DESC }) {
+      nodes {
+        ...PullRequestStates
+        repository {
+          nameWithOwner
+        }
+      }
+    }
+  }
+}
+
+fragment BranchPullRequests on Repository {
+  branch0: pullRequests(headRefName: $branch0, first: $limit, orderBy: { field: CREATED_AT, direction: DESC }) {
+    ...PullRequestList
+  }
+  branch1: pullRequests(headRefName: $branch1, first: $limit, orderBy: { field: CREATED_AT, direction: DESC }) {
+    ...PullRequestList
+  }
+  branch2: pullRequests(headRefName: $branch2, first: $limit, orderBy: { field: CREATED_AT, direction: DESC }) {
+    ...PullRequestList
+  }
+  branch3: pullRequests(headRefName: $branch3, first: $limit, orderBy: { field: CREATED_AT, direction: DESC }) {
+    ...PullRequestList
+  }
+  branch4: pullRequests(headRefName: $branch4, first: $limit, orderBy: { field: CREATED_AT, direction: DESC }) {
+    ...PullRequestList
+  }
+  branch5: pullRequests(headRefName: $branch5, first: $limit, orderBy: { field: CREATED_AT, direction: DESC }) {
+    ...PullRequestList
+  }
+  branch6: pullRequests(headRefName: $branch6, first: $limit, orderBy: { field: CREATED_AT, direction: DESC }) {
+    ...PullRequestList
+  }
+  branch7: pullRequests(headRefName: $branch7, first: $limit, orderBy: { field: CREATED_AT, direction: DESC }) {
+    ...PullRequestList
+  }
+  branch8: pullRequests(headRefName: $branch8, first: $limit, orderBy: { field: CREATED_AT, direction: DESC }) {
+    ...PullRequestList
+  }
+  branch9: pullRequests(headRefName: $branch9, first: $limit, orderBy: { field: CREATED_AT, direction: DESC }) {
+    ...PullRequestList
+  }
+}
+
+fragment PullRequestList on PullRequestConnection {
+  nodes {
+    ...PullRequestStates
+  }
+}
+
+fragment PullRequestStates on PullRequest {
+  number
+  title
+  url
+  state
+  isDraft
+  headRefName
+  baseRefName
+  headRefOid
+  createdAt
+  closedAt
+  # Tells the branch from those of the same name in other forks.
+  headRepository {
+    nameWithOwner
+  }
+  # Empty while the repository requires no review: the last reviews then tell.
+  reviewDecision
+  latestOpinionatedReviews(first: 20, writersOnly: true) {
+    nodes {
+      state
+    }
+  }
+  # All the checks together, as the page of the pull request shows them. Asked with the state of each check, GitHub would
+  # also count the runs that a newer one replaced.
+  statusCheckRollup @include(if: $hasChecks) {
+    state
+  }
+}

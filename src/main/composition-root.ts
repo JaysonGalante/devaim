@@ -16,9 +16,10 @@ import { fetchProviderEnvironment } from './agents/application/provider-accounts
 import { createProviderSignInSessions } from './agents/application/provider-sign-in.ts';
 import { createGoogleCloudCli } from './integrations/google-cloud-cli.ts';
 import { OPENROUTER_URL, createOpenRouterSignIn } from './integrations/openrouter-sign-in.ts';
+import { createGitBranches } from './integrations/git-branches.ts';
 import { createGitChanges } from './integrations/git-changes.ts';
 import { createGitCli } from './integrations/git-cli.ts';
-import branchPullRequestsQuery from './integrations/branch-pull-requests.graphql?raw';
+import projectPullRequestsQuery from './integrations/project-pull-requests.graphql?raw';
 import { createGithubCli } from './integrations/github-cli.ts';
 import { createGithubPublisher } from './integrations/github-publisher.ts';
 import { createGithubPullRequests } from './integrations/github-pull-requests.ts';
@@ -131,10 +132,11 @@ export function createDependencies({
     windowTheme: createWindowTheme(window, process.platform),
     notify,
     git,
+    gitBranches: createGitBranches(),
     gitChanges: createGitChanges(),
     worktrees: git,
     github,
-    githubPullRequests: createGithubPullRequests({ query: branchPullRequestsQuery }),
+    githubPullRequests: createGithubPullRequests({ query: projectPullRequestsQuery }),
     githubPublisher: createGithubPublisher(),
     trello,
     figma,

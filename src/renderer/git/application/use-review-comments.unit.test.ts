@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { shallowRef } from 'vue';
+import { computed, shallowRef } from 'vue';
 import { generateBranchCommit } from '#test-support/generators/branch-changes.ts';
+import { generateBranchEntry } from '#test-support/generators/branch-entry.ts';
+import { generateBranchPullRequest } from '#test-support/generators/pull-request.ts';
 import { generateCommentedLine, generateCommitOrigin, generateReviewComment } from '#test-support/generators/review-comment.ts';
 import { createScreenApp } from '#test-support/screen-app.ts';
 import type { CommentPlace } from '../domain/review-comments.ts';
@@ -15,16 +17,18 @@ afterEach(() => {
   localStorage.clear();
 });
 
-async function setUpComments(projectId = 'project-1') {
+async function setUpComments(projectId = 'project-1', listed = [OWN, SIDE].map((key) => generateBranchEntry({ key }))) {
   const worktreePath = shallowRef(OWN);
-  const review = await createScreenApp().mountComposable(() => useReviewComments(projectId, worktreePath));
+  const entries = shallowRef(listed);
+  const chosen = computed(() => entries.value.find(({ key }) => key === worktreePath.value));
+  const review = await createScreenApp().mountComposable(() => useReviewComments(projectId, { chosen, entries }));
   // Writes and adds a comment, as the user does.
   const add = (id: string, words: string) => {
     review.act({ kind: 'open', id, line: LINE }, PLACE);
     review.act({ kind: 'write', id, draft: words }, PLACE);
     review.act({ kind: 'save', id }, PLACE);
   };
-  return { worktreePath, review, add, listIds: () => review.comments.value.map(({ id }) => id) };
+  return { worktreePath, entries, review, add, listIds: () => review.comments.value.map(({ id }) => id) };
 }
 
 describe('useReviewComments', () => {
@@ -46,6 +50,34 @@ describe('useReviewComments', () => {
     worktreePath.value = OWN;
 
     expect({ inSide, inOwn: listIds() }).toEqual({ inSide: ['side'], inOwn: ['own'] });
+  });
+
+  it('moves those of a pull request to its worktree once it has one, and keeps them there', async () => {
+    const { worktreePath, entries, add, listIds } = await setUpComments();
+    const outside = generateBranchEntry({ worktreePath: null, pullRequest: generateBranchPullRequest() });
+    entries.value = [outside];
+    worktreePath.value = outside.key;
+    add('outside', 'One');
+
+    entries.value = [{ ...outside, key: SIDE, worktreePath: SIDE }];
+    entries.value = [generateBranchEntry({ key: SIDE })];
+    worktreePath.value = SIDE;
+
+    const later = await setUpComments();
+    later.worktreePath.value = SIDE;
+    expect({ now: listIds(), later: later.listIds() }).toEqual({ now: ['outside'], later: ['outside'] });
+  });
+
+  it('moves them as the tab opens too, when the worktree came while it was closed', async () => {
+    const outside = generateBranchEntry({ worktreePath: null, pullRequest: generateBranchPullRequest() });
+    const before = await setUpComments('project-1', [outside]);
+    before.worktreePath.value = outside.key;
+    before.add('outside', 'One');
+
+    const after = await setUpComments('project-1', [{ ...outside, key: SIDE, worktreePath: SIDE }]);
+    after.worktreePath.value = SIDE;
+
+    expect(after.listIds()).toEqual(['outside']);
   });
 
   it('keeps the comments of the project once devaim opens again, the one being written too, but not an empty one', async () => {
@@ -107,6 +139,20 @@ describe('useReviewComments', () => {
       inSide: [generateCommitOrigin(after)],
       inOwn: [generateCommitOrigin(before)],
     });
+  });
+
+  it('counts those written on each branch, but not one without a word', async () => {
+    const { worktreePath, review } = await setUpComments();
+    for (const id of ['one', 'two', 'empty']) review.act({ kind: 'open', id, line: LINE }, PLACE);
+    for (const id of ['one', 'two']) review.act({ kind: 'write', id, draft: 'Words' }, PLACE);
+    worktreePath.value = SIDE;
+    review.act({ kind: 'open', id: 'side', line: LINE }, PLACE);
+    review.act({ kind: 'write', id: 'side', draft: 'Words' }, PLACE);
+
+    expect([...review.counts.value]).toEqual([
+      [OWN, 2],
+      [SIDE, 1],
+    ]);
   });
 
   it('writes the commit of a comment again on this computer once it changed, and not at each read', async () => {
