@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <!-- Gentle matte dark forest-charcoal squircle -->
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#202624"/>
+      <stop offset="100%" stop-color="#151918"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#b8f2d8" stop-opacity="0.16"/>
+      <stop offset="50%" stop-color="#ffffff" stop-opacity="0.03"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0.22"/>
+    </linearGradient>
+    <!-- Soft matte stepped discs (subtle depth, no heavy plastic sheen) -->
+    <linearGradient id="ringOuter" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#283d35"/>
+      <stop offset="100%" stop-color="#1e2f29"/>
+    </linearGradient>
+    <linearGradient id="ringMid" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#48c692"/>
+      <stop offset="100%" stop-color="#2e9b6f"/>
+    </linearGradient>
+    <linearGradient id="chev" x1="0" y1="190" x2="0" y2="322" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#faf8f3"/>
+      <stop offset="100%" stop-color="#eae6dc"/>
+    </linearGradient>
+    <linearGradient id="dot" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#76e8b8"/>
+      <stop offset="100%" stop-color="#4ac994"/>
+    </linearGradient>
+    <!-- Ultra-subtle ambient lift instead of heavy 3D drop shadows -->
+    <filter id="liftSoft" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="4" stdDeviation="5" flood-color="#000000" flood-opacity="0.20"/>
+    </filter>
+    <filter id="liftMark" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0b1f17" flood-opacity="0.26"/>
+    </filter>
+  </defs>
+
+  <!-- App squircle -->
+  <rect x="24" y="24" width="464" height="464" rx="108" fill="url(#bg)"/>
+  <rect x="25.5" y="25.5" width="461" height="461" rx="106.5" fill="none" stroke="url(#rim)" stroke-width="2.5"/>
+
+  <!-- Matte layered target rings (soft-flat craft, subtle 1px top catchlights) -->
+  <circle cx="256" cy="256" r="168" fill="url(#ringOuter)" filter="url(#liftSoft)"/>
+  <circle cx="256" cy="256" r="167" fill="none" stroke="#8adbb9" stroke-opacity="0.10" stroke-width="2"/>
+
+  <circle cx="256" cy="256" r="122" fill="url(#ringMid)" filter="url(#liftSoft)"/>
+  <circle cx="256" cy="256" r="121" fill="none" stroke="#ffffff" stroke-opacity="0.14" stroke-width="2"/>
+
+  <circle cx="256" cy="256" r="78" fill="#17221e"/>
+
+  <!-- Warm cream rounded chevron + clean matte emerald target dot -->
+  <g filter="url(#liftMark)">
+    <path d="M196 196 L256 256 L196 316" fill="none" stroke="url(#chev)" stroke-width="32" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="304" cy="256" r="23" fill="url(#dot)"/>
+  </g>
+</svg>
