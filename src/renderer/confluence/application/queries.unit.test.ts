@@ -12,6 +12,7 @@ import {
   type ConfluenceData,
   confluenceTreeQuery,
   connectConfluence,
+  copiedPagesQuery,
   discardConfluenceChanges,
   findConfluenceTree,
   pushConfluencePage,
@@ -33,6 +34,7 @@ function seedEveryKey(queryClient: QueryClient, devaim: FakeDevaim, sources: { p
   const keys: Record<string, QueryKey> = {
     treeOne: confluenceTreeQuery(devaim, 'project-1').queryKey,
     treeTwo: confluenceTreeQuery(devaim, 'project-2').queryKey,
+    copiedOne: copiedPagesQuery(devaim, 'project-1').queryKey,
     fileOne101: devaimFileQuery(devaim, 'project-1', 'confluence/pages/101.md').queryKey,
     fileOne102: devaimFileQuery(devaim, 'project-1', 'confluence/pages/102.md').queryKey,
     fileOneIssue: devaimFileQuery(devaim, 'project-1', 'issue.md').queryKey,
@@ -83,6 +85,16 @@ describe('the copy of the Confluence pages', () => {
 
     expect(answers).toEqual(['project-1', 'project-2', 'project-1']);
     expect(readConfluenceTree.mock.calls).toEqual([['project-1'], ['project-2'], ['project-1']]);
+  });
+
+  it('says for a list of projects whether each has changes made here, and null before its first sync', async () => {
+    const changed = { ...tree, root: generatePageNode({ localState: 'changed' }) };
+    const trees: Record<string, ConfluenceTree> = { 'project-1': tree, 'project-2': changed };
+    const { devaim, queryClient } = setUpConfluence({ readConfluenceTree: (projectId) => Promise.resolve(trees[projectId] ?? null) });
+
+    const copied = await Promise.all(['project-1', 'project-2', 'project-3'].map((id) => queryClient.query(copiedPagesQuery(devaim, id))));
+
+    expect(copied).toEqual([{ haveLocalChanges: false }, { haveLocalChanges: true }, null]);
   });
 
   it('tells the project of a key of a tree, and of no other key', () => {

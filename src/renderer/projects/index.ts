@@ -17,6 +17,7 @@ export {
   loadApp,
   markDevaimFilesStale,
   moveProject,
+  projectActivitiesQuery,
   projectTypesQuery,
   projectsQuery,
   removeTrackedBranch,

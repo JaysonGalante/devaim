@@ -1,4 +1,5 @@
 export { GIT_GATEWAY, type GitGateway } from './application/ports.ts';
-export { changesQuery, diffQuery, gitTreeQuery } from './application/queries.ts';
+export { branchesQuery, changesQuery, diffQuery, gitTreeQuery, repositoryPullRequestsQuery } from './application/queries.ts';
+export { listBranchEntries } from './domain/project-branches.ts';
 export { default as ChangesView } from './ui/ChangesView.vue';
 export { default as GitTreeView } from './ui/GitTreeView.vue';
