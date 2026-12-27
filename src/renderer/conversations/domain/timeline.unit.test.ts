@@ -112,6 +112,15 @@ describe('buildTimeline()', () => {
     expect(listBlocks(nextTurn).map((block, index) => block === listBlocks(lastTurn)[index])).toEqual([true, true, false]);
   });
 
+  it('drops what goes, such as the start of an answer that begins again', () => {
+    const step = generateAgentStep({ parts: [generateAgentText(), generateToolCall()] });
+    const last = buildTimeline([step]);
+
+    const [turn] = buildTimeline([{ ...step, parts: step.parts.slice(0, 1) }], last);
+
+    expect(listBlocks(turn).map(({ kind }) => kind)).toEqual(['text']);
+  });
+
   it.each([
     { what: 'the words of a text', before: generateAgentText({ id: 'a', text: 'The' }), after: { text: 'The count' } },
     {
