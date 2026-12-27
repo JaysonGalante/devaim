@@ -4,6 +4,7 @@ import { HstVue } from '@histoire/plugin-vue';
 import vue from '@vitejs/plugin-vue';
 import { defineConfig } from 'histoire';
 import { markdownTextPlugin } from './scripts/markdown-text-plugin.ts';
+import { svgIconPlugin } from './scripts/svg-icon-plugin.ts';
 
 export default defineConfig({
   plugins: [HstVue()],
@@ -30,6 +31,6 @@ export default defineConfig({
       __VUE_PROD_DEVTOOLS__: false,
       __VUE_PROD_HYDRATION_MISMATCH_DETAILS__: false,
     },
-    plugins: [vue(), markdownTextPlugin()],
+    plugins: [vue(), markdownTextPlugin(), svgIconPlugin()],
   }),
 });

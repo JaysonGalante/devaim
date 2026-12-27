@@ -24,6 +24,14 @@ declare module '*.svg' {
   export default dataUrl;
 }
 
+// An SVG file drawn in the page as a component (scripts/svg-icon-plugin.ts).
+declare module '*.svg?component' {
+  import type { Component } from 'vue';
+
+  const icon: Component;
+  export default icon;
+}
+
 declare module '*.css';
 declare module '*.scss';
 
