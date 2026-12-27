@@ -26,7 +26,7 @@ async function drawTab(
   } satisfies Partial<DevaimApi>);
   const app = createScreenApp({ devaim });
   app.data.queryClient.setQueryData(projectsQuery(devaim).queryKey, [PROJECT]);
-  const { host, island } = await app.mountScreen(VIEWS[tab], { projectId: PROJECT.id, isShown: true });
+  const { host, mounted } = await app.mountScreen(VIEWS[tab], { projectId: PROJECT.id, isShown: true });
   await settle();
   return {
     host,
@@ -34,7 +34,7 @@ async function drawTab(
     // The user goes to another tab, then comes back.
     showAgain: async () => {
       for (const isShown of [false, true]) {
-        island.update({ projectId: PROJECT.id, isShown });
+        mounted.update({ projectId: PROJECT.id, isShown });
         await settle();
       }
     },

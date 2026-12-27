@@ -176,7 +176,7 @@ defineExpose({
         <BaseButton
           v-if="step.kind === 'unread' || step.kind === 'failed'"
           ref="tryAgainButton"
-          :label="text('settings.providers.tryAgain')"
+          :label="text('common.tryAgain')"
           variant="primary"
           size="regular"
           @click="retry"

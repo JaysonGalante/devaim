@@ -180,7 +180,7 @@ describe('useImport', () => {
     });
   });
 
-  it('gives what it imported once the settings it changed are read again, for the old window', async () => {
+  it('gives what it imported once the settings it changed are read again', async () => {
     const { call: fetchSettings, answers } = answerWhenTold<[], Settings>();
     const devaim = createFakeDevaim({
       scanImport: scanEach(SCAN),
@@ -341,7 +341,7 @@ describe('useImport', () => {
       unsubscribes.push(unsubscribe);
       return unsubscribe;
     });
-    const { island } = await app.mountScreen(
+    const { mounted } = await app.mountScreen(
       defineComponent(() => {
         useImport();
         return () => null;
@@ -350,7 +350,7 @@ describe('useImport', () => {
     );
     const whileShown = unsubscribes.map((unsubscribe) => unsubscribe.mock.calls.length);
 
-    island.unmount();
+    mounted.unmount();
     await nextTick();
 
     expect({ whileShown, afterUnmount: unsubscribes.map((unsubscribe) => unsubscribe.mock.calls.length) }).toEqual({

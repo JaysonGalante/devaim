@@ -41,7 +41,7 @@ Promise.all([app.whenReady(), waitForStartRelease()]).then(() => {
       for (const project of projects) dependencies.notify('projectUpdated', project);
       for (const task of tasks) dependencies.notify('taskUpdated', buildTaskView(task, new Date()));
     })
-    .catch((error: Error) => console.warn(`Could not check the efforts against the models of OpenCode: ${error.message}`));
+    .catch((error: unknown) => console.warn('Could not check the efforts against the models of OpenCode:', error));
   registerIpc({
     invokeHandlers: buildInvokeHandlers(dependencies),
     sendHandlers: {

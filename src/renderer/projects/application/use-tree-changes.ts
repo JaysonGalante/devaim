@@ -6,15 +6,10 @@ import { useRevealFolder } from './collapsed-folders.ts';
 import { PROJECT_GATEWAY } from './ports.ts';
 import { deleteFolder, updateFolder, updateProject } from './queries.ts';
 
-export interface FolderDeletionResult {
-  // The projects that the folder took with it. None when the user did not confirm.
-  readonly removedProjectIds: readonly string[];
-  readonly problem: DeletionProblem | null;
-}
-
 export interface TreeChanges {
   readonly deletingFolderIds: Readonly<Ref<ReadonlySet<string>>>;
-  readonly deleteFolder: (folderId: string) => Promise<FolderDeletionResult>;
+  // Why the folder is still there, or null: it is gone, or the user did not confirm.
+  readonly deleteFolder: (folderId: string) => Promise<DeletionProblem | null>;
   // Moves an item that the user dropped on a folder, null being outside every folder.
   readonly dropItem: (item: TreeItem, folderId: string | null) => Promise<void>;
   // Why the last drop failed, until the next one. failures counts them, so that a screen reader says each one, even in the
@@ -45,11 +40,10 @@ export function useTreeChanges(): TreeChanges {
     deleteFolder: async (folderId) => {
       markDeleting(folderId, true);
       try {
-        const { deletion, removedProjectIds } = await deleteFolder(data, folderId);
-        const failures = deletion?.failures ?? [];
-        return { removedProjectIds, problem: failures.length > 0 ? { kind: 'projects-left', failures } : null };
+        const failures = (await deleteFolder(data, folderId))?.failures ?? [];
+        return failures.length > 0 ? { kind: 'projects-left', failures } : null;
       } catch (error) {
-        return { removedProjectIds: [], problem: { kind: 'failed', error } };
+        return { kind: 'failed', error };
       } finally {
         markDeleting(folderId, false);
       }

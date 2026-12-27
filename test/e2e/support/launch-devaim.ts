@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { type ElectronApplication, type Page, _electron as electron } from 'playwright';
+import { type ElectronApplication, type Locator, type Page, _electron as electron } from 'playwright';
 import type { Project } from '#shared/contract';
 import type { Language } from '#shared/i18n/languages.ts';
 import { createTextRenderer } from '#shared/i18n/render-text.ts';
@@ -52,7 +52,8 @@ export interface DevaimSession {
   fetchProject(issueNumber: number): Project;
   fetchProjectByTitle(title: string): Project;
   listRecordedGhCalls(): RecordedGhCall[];
-  restart(): Promise<{ hasQuitInTime: boolean }>;
+  // findFirstScreen gives what shows once devaim started, when it is not the sidebar, such as why it could not start.
+  restart(options?: { findFirstScreen?: (page: Page) => Locator }): Promise<{ hasQuitInTime: boolean }>;
   close(options?: { timeoutMs?: number }): Promise<{ hasQuitInTime: boolean }>;
 }
 
@@ -156,9 +157,9 @@ export async function launchDevaim({
       return project;
     },
     listRecordedGhCalls: () => readRecordedGhCalls(ghRecordPath),
-    async restart() {
+    async restart({ findFirstScreen } = {}) {
       const { hasQuitInTime } = await closeApp(session.app);
-      Object.assign(session, await startApp({ root, language, environmentVariables, pathDirectories }));
+      Object.assign(session, await startApp({ root, language, environmentVariables, pathDirectories, findFirstScreen }));
       return { hasQuitInTime };
     },
     close(options) {
@@ -224,11 +225,13 @@ async function startApp({
   language,
   environmentVariables,
   pathDirectories,
+  findFirstScreen = (page) => page.getByRole('navigation', { name: createTextRenderer(language)(text('projects.sidebar.projects')) }),
 }: {
   root: string;
   language: Language;
   environmentVariables: Record<string, string>;
   pathDirectories: string[];
+  findFirstScreen?: (page: Page) => Locator;
 }): Promise<{ app: ElectronApplication; page: Page }> {
   const packagedExecutable = process.env.DEVAIM_E2E_EXECUTABLE;
   const app = await electron.launch({
@@ -287,7 +290,7 @@ async function startApp({
     });
     const page = await app.firstWindow();
     page.setDefaultTimeout(STEP_TIMEOUT_MS);
-    await page.getByRole('navigation', { name: createTextRenderer(language)(text('projects.sidebar.projects')) }).waitFor();
+    await findFirstScreen(page).waitFor();
     return { app, page };
   } catch (error) {
     await closeApp(app).catch(() => {});

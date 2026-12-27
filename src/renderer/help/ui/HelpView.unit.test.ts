@@ -36,10 +36,10 @@ async function drawHelp({ section = null, language = 'en' }: { section?: string 
     section: current,
     'onUpdate:section': (pageId: string) => {
       picked.push(pageId);
-      island.update(buildProps(pageId));
+      mounted.update(buildProps(pageId));
     },
   });
-  const { host, island } = await app.mountScreen(HelpView, buildProps(section));
+  const { host, mounted } = await app.mountScreen(HelpView, buildProps(section));
   return { host, devaim, picked };
 }
 

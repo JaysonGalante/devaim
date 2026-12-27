@@ -94,9 +94,9 @@ async function openPages({
   });
   const app = createScreenApp({ devaim, language });
   app.data.queryClient.setQueryData(projectsQuery(devaim).queryKey, [project]);
-  const { host, island } = await app.mountScreen(ConfluencePagesView, { projectId: project.id, isShown: true });
+  const { host, mounted } = await app.mountScreen(ConfluencePagesView, { projectId: project.id, isShown: true });
   const show = async (isShown: boolean) => {
-    island.update({ projectId: project.id, isShown });
+    mounted.update({ projectId: project.id, isShown });
     await settle();
   };
   await settle();
@@ -108,7 +108,7 @@ async function openPages({
     show,
     queryClient: app.data.queryClient,
     close: async () => {
-      island.unmount();
+      mounted.unmount();
       await settle();
     },
     writeAsAgent: async (pageId: string, content: string | null) => {

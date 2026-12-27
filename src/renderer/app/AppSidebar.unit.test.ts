@@ -25,25 +25,23 @@ async function drawSidebar({ selection = null, language = 'en' }: { selection?: 
   const devaim = createFakeDevaim({
     listNotifications: () => Promise.resolve([generateNotification({ target: { kind: 'scheduled-tasks', taskId: 'task-1' } })]),
     markNotificationsRead: () => Promise.resolve([]),
-    deleteFolder: () => Promise.resolve({ projects: [], folders: [], failures: [] }),
   });
   const app = createScreenApp({ devaim, language });
   app.data.queryClient.setQueryData(projectsQuery(devaim).queryKey, [{ ...PROJECT, folderId: FOLDER.id }]);
   app.data.queryClient.setQueryData(foldersQuery(devaim).queryKey, [FOLDER]);
   app.data.queryClient.setQueryData(projectTypesQuery(devaim).queryKey, generateProjectTypeLabels());
-  const asked = { select: vi.fn(), createProject: vi.fn(), projectsDeleted: vi.fn(), openNotification: vi.fn() };
+  const asked = { select: vi.fn(), createProject: vi.fn(), openNotification: vi.fn() };
   const props = {
     selection,
     onSelect: asked.select,
     onCreateProject: asked.createProject,
-    onProjectsDeleted: asked.projectsDeleted,
     onOpenNotification: asked.openNotification,
   };
-  const { host, island } = await app.mountScreen(AppSidebar, props);
+  const { host, mounted } = await app.mountScreen(AppSidebar, props);
   await vi.waitFor(() => {
     expect(app.data.queryClient.isFetching()).toBe(0);
   });
-  return { asked, host, island, props };
+  return { asked, host, mounted, props };
 }
 
 function listCurrent(): Array<string | undefined> {
@@ -77,9 +75,9 @@ describe('the sidebar of the window', () => {
   });
 
   it('follows what the shell shows', async () => {
-    const { island, props } = await drawSidebar({ selection: 'tasks' });
+    const { mounted, props } = await drawSidebar({ selection: 'tasks' });
 
-    island.update({ ...props, selection: PROJECT.id });
+    mounted.update({ ...props, selection: PROJECT.id });
     await nextTick();
 
     expect(listCurrent()).toEqual([expect.stringMatching(/^CSV import/)]);
@@ -103,17 +101,6 @@ describe('the sidebar of the window', () => {
       selected: [['tasks'], ['settings'], ['help'], [PROJECT.id]],
       created: [[null]],
       opened: [[{ kind: 'scheduled-tasks', taskId: 'task-1' }]],
-    });
-  });
-
-  it('tells the shell which projects a deleted folder took with it', async () => {
-    const { asked } = await drawSidebar();
-
-    await userEvent.click(screen.getByRole('button', { name: 'Actions for Imports' }));
-    await userEvent.click(screen.getByRole('menuitem', { name: 'Delete folder' }));
-
-    await vi.waitFor(() => {
-      expect(asked.projectsDeleted.mock.calls).toEqual([[[PROJECT.id]]]);
     });
   });
 

@@ -254,6 +254,7 @@ describe('the stylesheets of the window', () => {
       '.icon-button { -webkit-app-region: no-drag }',
       '.sidebar-actions { -webkit-app-region: no-drag }',
       '.sidebar-header { -webkit-app-region: drag }',
+      '.start-failure .form-error { -webkit-app-region: no-drag }',
       '.welcome .button { -webkit-app-region: no-drag }',
       '.welcome { -webkit-app-region: drag }',
       '.workspace-actions { -webkit-app-region: no-drag }',
@@ -267,6 +268,7 @@ describe('the stylesheets of the window', () => {
     const rules = listRules(({ property, value }) => property.startsWith('--window-buttons') || value.includes('var(--window-buttons'));
 
     expect(rules).toEqual([
+      '.app-error > .banner { padding-right: calc(var(--space-4) + var(--window-buttons-right)) }',
       '.sidebar-header { padding: calc(14px + var(--window-buttons-top)) 14px 10px }',
       '.workspace-header { padding: var(--space-3) calc(var(--space-4) + var(--window-buttons-right)) var(--space-3) var(--space-4) }',
       ':root { --window-buttons-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw)) }',

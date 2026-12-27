@@ -121,9 +121,9 @@ describe('useAgentStatus', () => {
     });
 
     for (let opens = 0; opens < 2; opens += 1) {
-      const { island } = await app.mountScreen(Tab, {});
+      const { mounted } = await app.mountScreen(Tab, {});
       await settle();
-      island.unmount();
+      mounted.unmount();
       await settle();
     }
 

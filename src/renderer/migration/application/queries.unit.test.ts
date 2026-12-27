@@ -155,7 +155,7 @@ describe('importing from Claude Code', () => {
     expect(listCalledMethods(devaim)).toEqual(written.length > 0 ? ['fetchSettings', 'applyImport'] : ['applyImport']);
   });
 
-  // The old window reads the settings from the cache: a mark would leave them as they were there.
+  // A mark would leave them as they were, until a screen reads them.
   it('gives the settings it changed to the cache, read once it imported, even when no screen shows them', async () => {
     let held = generateSettings({ shareMemoriesWithAgents: false });
     const { queryClient, data } = setUpMigration({

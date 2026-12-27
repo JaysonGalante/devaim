@@ -1,3 +1,4 @@
+import { UserFacingError } from '#shared/errors.ts';
 import { readJsonFile, writeJsonFile } from './json-file.ts';
 
 export interface Collection<Item extends { id: string }> {
@@ -19,7 +20,16 @@ export function createJsonCollection<Item extends { id: string }>({
   itemLabel: string;
   insertPosition: 'first' | 'last';
 }): Collection<Item> {
-  const fetchAll = () => readJsonFile<Item[]>(filePath(), []);
+  // The user can only repair a damaged file once they know which one it is.
+  const fetchAll = () => {
+    try {
+      const items = readJsonFile<Item[]>(filePath(), []);
+      if (!Array.isArray(items)) throw new Error('It does not hold a list.');
+      return items;
+    } catch (error) {
+      throw new UserFacingError('errors.files.unreadable', { path: filePath(), reason: (error as Error).message });
+    }
+  };
   const save = (items: Item[]) => writeJsonFile(filePath(), items);
 
   return {

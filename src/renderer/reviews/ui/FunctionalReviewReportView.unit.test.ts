@@ -53,7 +53,7 @@ async function openReport({
   const app = createScreenApp({ devaim, language });
   app.data.queryClient.setQueryData(projectsQuery(devaim).queryKey, [project]);
   const mount = () => app.mountScreen(FunctionalReviewReportView, { projectId: project.id, title: TITLE, isShown: true });
-  const { host, island } = await mount();
+  const { host, mounted } = await mount();
   await settle();
   return {
     host,
@@ -61,7 +61,7 @@ async function openReport({
     file,
     // The user opens another report, then this one again.
     openAgain: async () => {
-      island.unmount();
+      mounted.unmount();
       await settle();
       await mount();
       await settle();
@@ -69,7 +69,7 @@ async function openReport({
     // The user goes to another tab, then comes back.
     showAgain: async () => {
       for (const isShown of [false, true]) {
-        island.update({ projectId: project.id, title: TITLE, isShown });
+        mounted.update({ projectId: project.id, title: TITLE, isShown });
         await settle();
       }
     },

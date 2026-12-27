@@ -17,7 +17,7 @@ import WorkspaceHeader from './WorkspaceHeader.vue';
 import WorkspaceTerminals from './WorkspaceTerminals.vue';
 
 // A project at the place where it lives: its header, its documents, and its terminals, whose programs stop when it goes.
-const { project, isShown, lastShow, isMoving, notice, onDeleted } = defineProps<{
+const { project, isShown, lastShow, isMoving, notice } = defineProps<{
   project: Project;
   isShown: boolean;
   // The last time that the project was shown, a new object each time. The open terminal then takes the focus.
@@ -25,8 +25,6 @@ const { project, isShown, lastShow, isMoving, notice, onDeleted } = defineProps<
   // While the user moves the project, devaim starts nothing in the folder that it leaves.
   isMoving: boolean;
   notice: Text | null;
-  // A prop, not an event: this screen is gone with its project once the deletion ends, and Vue then drops its events.
-  onDeleted: () => void;
 }>();
 const emit = defineEmits<{ move: []; closeNotice: [] }>();
 
@@ -42,7 +40,7 @@ const { tabs, activeTab, sessions, isSetupFailed, isRestartOffered, noteSettings
   canStart: () => isShown && !isMoving,
 });
 const { selection, isAutoMode } = useProjectSettings(() => project, { attempt, onSaved: noteSettingsChange });
-const { openIssue, openFolder, isDeleting, remove, isSkippingSetup, skipSetup } = useProjectActions(() => project, { attempt, onDeleted });
+const { openIssue, openFolder, isDeleting, remove, isSkippingSetup, skipSetup } = useProjectActions(() => project, attempt);
 const statuses = computed(() => ({
   agent: sessions.agent.status.value,
   shell: sessions.shell.status.value,

@@ -281,7 +281,7 @@ describe('the changes of a folder', () => {
     expect(readFolders()).toEqual([renamed, second, created]);
   });
 
-  it('writes what remains after a folder is deleted, and tells which projects went with it, for good', async () => {
+  it('writes what remains after a folder is deleted, and never brings back the projects that went with it', async () => {
     const [outside, inside, alsoInside] = [generateProject(), generateProject(), generateProject()];
     const [kept, deletedFolder] = [generateProjectFolder(), generateProjectFolder()];
     const deletion = { projects: [outside], folders: [kept], failures: [] };
@@ -294,7 +294,7 @@ describe('the changes of a folder', () => {
     devaim.emit('projectUpdated', inside);
 
     expect(devaim.deleteFolder).toHaveBeenCalledWith(deletedFolder.id);
-    expect(result).toEqual({ deletion, removedProjectIds: [inside.id, alsoInside.id] });
+    expect(result).toEqual(deletion);
     expect({ projects: readProjects(), folders: readFolders() }).toEqual({ projects: [outside], folders: [kept] });
     expect(wasProjectDeleted(queryClient, alsoInside.id)).toBe(true);
   });
@@ -308,7 +308,7 @@ describe('the changes of a folder', () => {
 
     const result = await deleteFolder(data, folder.id);
 
-    expect(result).toEqual({ deletion: null, removedProjectIds: [] });
+    expect(result).toBeNull();
     expect({ projects: readProjects(), folders: readFolders() }).toEqual({ projects: state.projects, folders: state.folders });
   });
 });

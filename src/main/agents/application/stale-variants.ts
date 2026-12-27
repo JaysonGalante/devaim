@@ -52,14 +52,20 @@ export function clearStaleVariantsFromCatalog<Project extends VariantOwner, Task
   const isDefaultVariantStale = Boolean(defaultModel) && !isVariantOffered(models, defaultModel ?? '', defaultVariant);
   return {
     settings: isDefaultVariantStale ? settings.update({ defaultVariant: null }) : null,
-    projects: clearStaleOwnerVariants(projects, models),
-    tasks: clearStaleOwnerVariants(tasks, models),
+    projects: clearStaleOwnerVariants('the projects', projects, models),
+    tasks: clearStaleOwnerVariants('the scheduled tasks', tasks, models),
   };
 }
 
-function clearStaleOwnerVariants<Owner extends VariantOwner>(owners: VariantOwners<Owner>, models: ModelInfo[]): Owner[] {
-  return owners
-    .fetchAll()
-    .filter(({ model, variant }) => model && !isVariantOffered(models, model, variant))
-    .map(({ id }) => owners.update(id, { variant: null }));
+// The models are listed for the window even when the file of some owners cannot be read. The screen that needs it says why.
+function clearStaleOwnerVariants<Owner extends VariantOwner>(label: string, owners: VariantOwners<Owner>, models: ModelInfo[]): Owner[] {
+  try {
+    return owners
+      .fetchAll()
+      .filter(({ model, variant }) => model && !isVariantOffered(models, model, variant))
+      .map(({ id }) => owners.update(id, { variant: null }));
+  } catch (error) {
+    console.warn(`Could not check the efforts of ${label} against the models of OpenCode:`, error);
+    return [];
+  }
 }

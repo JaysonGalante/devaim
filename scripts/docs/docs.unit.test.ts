@@ -76,8 +76,8 @@ const KNOWN_LONG_SENTENCES = new Map([
   ['AGENTS.md', { count: 1, extraWords: 3 }],
   ['CHANGELOG.md', { count: 40, extraWords: 586 }],
   ['README.md', { count: 4, extraWords: 31 }],
-  ['docs/architecture.md', { count: 1, extraWords: 4 }],
-  ['docs/coding-guidelines.md', { count: 10, extraWords: 78 }],
+  ['docs/architecture.md', { count: 1, extraWords: 1 }],
+  ['docs/coding-guidelines.md', { count: 9, extraWords: 72 }],
   ['docs/help/en/bug-investigation.md', { count: 1, extraWords: 6 }],
   ['docs/help/en/feature-implementation.md', { count: 3, extraWords: 21 }],
   ['docs/help/en/free-project.md', { count: 2, extraWords: 3 }],
@@ -98,12 +98,11 @@ const KNOWN_LONG_SENTENCES = new Map([
   ['docs/index.md', { count: 1, extraWords: 2 }],
   ['docs/skills.md', { count: 3, extraWords: 51 }],
   ['docs/testing.md', { count: 1, extraWords: 4 }],
-  ['docs/window/data-from-main-process.md', { count: 24, extraWords: 448 }],
+  ['docs/window/data-from-main-process.md', { count: 19, extraWords: 377 }],
   ['docs/window/design-system.md', { count: 7, extraWords: 91 }],
-  ['docs/window/islands.md', { count: 13, extraWords: 225 }],
   ['docs/window/widgets.md', { count: 7, extraWords: 58 }],
-  ['docs/workflows/add-a-screen.md', { count: 11, extraWords: 241 }],
-  ['docs/workflows/add-a-wording.md', { count: 4, extraWords: 36 }],
+  ['docs/workflows/add-a-screen.md', { count: 10, extraWords: 237 }],
+  ['docs/workflows/add-a-wording.md', { count: 3, extraWords: 18 }],
   ['docs/workflows/git-flow-and-releases.md', { count: 3, extraWords: 31 }],
 ]);
 // The docs for the people and the agents who change devaim; the help is for the users of the app.
@@ -152,7 +151,7 @@ describe('the docs', () => {
   it('read the README, CONTRIBUTING.md, AGENTS.md, CLAUDE.md, the docs and the help', () => {
     assert.deepEqual(
       {
-        hasDocs: DOCS.includes('docs/index.md') && DOCS.includes('docs/window/islands.md'),
+        hasDocs: DOCS.includes('docs/index.md') && DOCS.includes('docs/window/shell.md'),
         hasHelp: MARKDOWN_FILES.includes('docs/help/en/getting-started.md'),
         hasContributing: MARKDOWN_FILES.includes('CONTRIBUTING.md'),
       },

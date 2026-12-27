@@ -8,12 +8,11 @@ import { text } from '#shared/i18n/text.ts';
 import { type Selection, type ViewName, isView } from './selection.ts';
 
 // The sidebar of the window: the projects, with the bell of the notifications over them, and the links to the views under
-// them. It asks the shell for what only the shell does: to show something else, and to close the projects deleted.
+// them. It asks the shell to show something else, or to open the dialog of a new project.
 const { selection } = defineProps<{ selection: Selection }>();
 const emit = defineEmits<{
   select: [selection: Selection];
   createProject: [folderId: string | null];
-  projectsDeleted: [projectIds: readonly string[]];
   openNotification: [target: NotificationTarget];
 }>();
 
@@ -31,7 +30,6 @@ const selectedProjectId = computed(() => (isView(selection) ? null : selection))
     :selected-project-id="selectedProjectId"
     @open-project="emit('select', $event)"
     @create-project="emit('createProject', $event)"
-    @projects-deleted="emit('projectsDeleted', $event)"
   >
     <template #headerActions><NotificationCenterView @open="emit('openNotification', $event)" /></template>
     <template #footer>

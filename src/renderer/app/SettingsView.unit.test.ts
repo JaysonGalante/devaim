@@ -15,8 +15,8 @@ import { generateAccounts, generateSettings } from '#test-support/generators/set
 import { generateUpdateState } from '#test-support/generators/update-state.ts';
 import { listAxeViolations } from '#test-support/render-component.ts';
 import { createScreenApp } from '#test-support/screen-app.ts';
-import { SettingsView } from './index.ts';
-import type { ViewShow } from './islands.ts';
+import SettingsView from './SettingsView.vue';
+import type { ViewShow } from './selection.ts';
 
 // Each section, in the order of the navigation, with its name and what it reads from the main process on each show.
 const SECTIONS: Array<{ id: string; name: string; reads: Array<keyof InvokeApi> }> = [
@@ -53,12 +53,12 @@ interface DrawnSettings {
 // step waits until the sections have read what they show.
 async function drawSettings({
   section = 'appearance',
-  isNavigationFocused = false,
+  takesFocus = false,
   language = 'en',
   calls = {},
 }: {
   section?: string | null;
-  isNavigationFocused?: boolean;
+  takesFocus?: boolean;
   language?: Language;
   calls?: Partial<InvokeApi>;
 } = {}): Promise<DrawnSettings> {
@@ -83,17 +83,17 @@ async function drawSettings({
   writeSettings(app.data.queryClient, generateSettings());
   const picked: string[] = [];
   let current = section;
-  let lastShow = { isNavigationFocused };
+  let lastShow = { takesFocus };
   const buildProps = () => ({
     section: current,
     lastShow,
     'onUpdate:section': (sectionId: string) => {
       picked.push(sectionId);
       current = sectionId;
-      island.update(buildProps());
+      mounted.update(buildProps());
     },
   });
-  const { host, island } = await app.mountScreen(SettingsView, buildProps());
+  const { host, mounted } = await app.mountScreen(SettingsView, buildProps());
   const waitForReads = () =>
     vi.waitFor(() => {
       expect(app.data.queryClient.isFetching()).toBe(0);
@@ -102,10 +102,10 @@ async function drawSettings({
   return {
     host,
     picked,
-    show: async (sectionId, options = { isNavigationFocused: false }) => {
+    show: async (sectionId, options = { takesFocus: false }) => {
       current = sectionId ?? current;
       lastShow = options;
-      island.update(buildProps());
+      mounted.update(buildProps());
       await nextTick();
       await waitForReads();
     },
@@ -241,13 +241,13 @@ describe('SettingsView', () => {
   });
 
   it('gives the focus to the name of the section when the shell asks for it, on its first show and on a later one', async () => {
-    const { show } = await drawSettings({ section: 'repository', isNavigationFocused: true });
+    const { show } = await drawSettings({ section: 'repository', takesFocus: true });
     const first = document.activeElement?.textContent;
 
-    await show('about', { isNavigationFocused: true });
+    await show('about', { takesFocus: true });
     const other = document.activeElement?.textContent;
     (document.activeElement as HTMLElement).blur();
-    await show('about', { isNavigationFocused: true });
+    await show('about', { takesFocus: true });
 
     expect({ first, other, same: document.activeElement?.textContent }).toEqual({ first: 'Repositories', other: 'About', same: 'About' });
   });

@@ -9,7 +9,7 @@
 - In the code of the window moved to Vue, never import xterm, Milkdown, CodeMirror, marked or DOMPurify outside `src/renderer/shared/widgets/`: lint refuses it ([What lint refuses](#what-lint-refuses)).
 - Import `shared/widgets` through its `index.ts`.
 - Show a program of the window, such as a sign-in, with `InlineTerminalView` from `terminals/index.ts` ([Terminals of a screen](#terminals-of-a-screen)).
-- Never mount a component as an app of its own inside a widget, such as in a node view of Milkdown: teleport it ([One Vue app](islands.md#one-vue-app)).
+- Never mount a component as an app of its own inside a widget, such as in a node view of Milkdown: teleport it ([One Vue app](shell.md#one-vue-app)).
 - Check the sanitising of Markdown in Chromium, not in happy-dom ([Tests](#tests)).
 
 ## Example

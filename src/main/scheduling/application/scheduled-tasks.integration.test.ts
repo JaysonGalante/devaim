@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import path from 'node:path';
-import { after, describe, it } from 'node:test';
+import { after, describe, it, mock } from 'node:test';
 import { setImmediate, setTimeout } from 'node:timers/promises';
 import { fetchModelCatalog } from '#main/agents/application/model-catalog.ts';
 import type { AppNotification, Project, ScheduledTask } from '#shared/contract';
 import { STOP_GRACE_MS } from '#main/shared/infrastructure/process-groups.ts';
-import { UserFacingError } from '#shared/errors.ts';
+import { UserFacingError, describeError } from '#shared/errors.ts';
 import { FAKE_BIN_DIRECTORY } from '#test-support/fake-binaries.ts';
 import {
   createFakeProgramRunner,
@@ -61,7 +62,7 @@ function setUpScheduler({ runningTaskIds = [] as string[] } = {}) {
       readLogTail: () => null,
     },
   } as unknown as TaskDependencies;
-  return { dependencies, startedTaskIds, startedRuns, shownNotifications };
+  return { dependencies, startedTaskIds, startedRuns, shownNotifications, tasksPath: path.join(directory, 'tasks.json') };
 }
 
 async function runSchedulerOnce(dependencies: TaskDependencies): Promise<void> {
@@ -86,6 +87,30 @@ describe('startTaskScheduler', () => {
       dependencies.notifications.fetchAll().map(({ kind, title }) => ({ kind, titleKey: title.key })),
       [{ kind: 'error', titleKey: 'notifications.taskInterrupted.title' }],
     );
+  });
+
+  it('starts even when it cannot read the tasks, so that the window opens, and runs them once their file is repaired', async (context) => {
+    context.mock.timers.enable({ apis: ['setInterval'] });
+    const warn = mock.method(console, 'warn', () => {});
+    after(() => warn.mock.restore());
+    const { dependencies, startedTaskIds, tasksPath } = setUpScheduler();
+    const task = generateScheduledTask({ schedule: buildDueSchedule() });
+    fs.writeFileSync(tasksPath, '[{ "id": ');
+
+    const { timer } = startTaskScheduler(dependencies);
+    const warnings = warn.mock.calls.map(({ arguments: [message, error] }) => ({ message, key: describeError(error).key }));
+    context.mock.timers.tick(60_000);
+    const startedMeanwhile = [...startedTaskIds];
+    fs.writeFileSync(tasksPath, JSON.stringify([task]));
+    context.mock.timers.tick(60_000);
+    while (startedTaskIds.length === 0) await setTimeout(10);
+    clearInterval(timer);
+
+    assert.deepEqual(warnings, [
+      { message: 'Could not mark the runs that devaim interrupted:', key: 'errors.files.unreadable' },
+      { message: 'Could not run the tasks that are due:', key: 'errors.files.unreadable' },
+    ]);
+    assert.deepEqual({ startedMeanwhile, startedTaskIds }, { startedMeanwhile: [], startedTaskIds: [task.id] });
   });
 
   it('marks a due run whose project was deleted as failed, and notifies an error', async () => {

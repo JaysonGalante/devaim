@@ -19,8 +19,7 @@ export interface UpdateCheckDependencies extends NotificationDependencies {
 }
 
 export function startUpdateCheck(dependencies: UpdateCheckDependencies & { power: PowerEvents }): NodeJS.Timeout {
-  const check = () =>
-    checkForUpdateWhenDue(dependencies).catch((error: Error) => console.warn(`The update check failed: ${error.message}`));
+  const check = () => checkForUpdateWhenDue(dependencies).catch((error: unknown) => console.warn('The update check failed:', error));
   void check();
   dependencies.power.onResume(check);
   return setInterval(check, UPDATE_CHECK_TICK_MS);

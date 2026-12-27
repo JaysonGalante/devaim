@@ -135,9 +135,9 @@ export function readTaskLog({ tasks, taskProcesses }: TaskDependencies, taskId: 
 }
 
 export function startTaskScheduler(dependencies: TaskDependencies): TaskScheduler {
-  markInterruptedRuns(dependencies);
+  attempt('mark the runs that devaim interrupted', () => markInterruptedRuns(dependencies));
   const startingRuns = new Map<Promise<void>, StartingRun>();
-  const check = () => runDueTasks(dependencies, startingRuns);
+  const check = () => attempt('run the tasks that are due', () => runDueTasks(dependencies, startingRuns));
   check();
   return { timer: setInterval(check, CHECK_INTERVAL_MS), startingRuns };
 }
@@ -190,6 +190,15 @@ function recordRunFailedBeforeStart(
   });
   notifyTask(dependencies, failedTask);
   notifyUserOfRunEnd(dependencies, failedTask);
+}
+
+// The file of the tasks can be damaged. Their screen says why, and devaim looks at the file again at the next check.
+function attempt(step: string, run: () => void): void {
+  try {
+    run();
+  } catch (error) {
+    console.warn(`Could not ${step}:`, error);
+  }
 }
 
 function runDueTasks(dependencies: TaskDependencies, startingRuns: Map<Promise<void>, StartingRun>): void {

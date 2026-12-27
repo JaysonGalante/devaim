@@ -91,19 +91,19 @@ describe('useTreeChanges', () => {
     });
   });
 
-  it.each<{ reason: string; answer: FolderDeletion | null; expected: object }>([
+  it.each<{ reason: string; answer: FolderDeletion | null; expected: object | null }>([
     {
       reason: 'the folder is deleted with its projects',
       answer: { projects: [SPIKE], folders: [SQUAD], failures: [] },
-      expected: { removedProjectIds: ['crash'], problem: null },
+      expected: null,
     },
     {
       reason: 'a project could not be deleted',
       answer: { projects: [SPIKE, CRASH], folders: [SQUAD, BUGS], failures: [FAILURE] },
-      expected: { removedProjectIds: [], problem: { kind: 'projects-left', failures: [FAILURE] } },
+      expected: { kind: 'projects-left', failures: [FAILURE] },
     },
-    { reason: 'the user did not confirm', answer: null, expected: { removedProjectIds: [], problem: null } },
-  ])('tells what a deletion removed, and what is left: $reason', async ({ answer, expected }) => {
+    { reason: 'the user did not confirm', answer: null, expected: null },
+  ])('tells why the folder is still there once its deletion ended: $reason', async ({ answer, expected }) => {
     const { devaim, changes } = await setUp({ deleteFolder: () => Promise.resolve(answer) });
 
     const result = await changes.deleteFolder('bugs');
@@ -117,7 +117,7 @@ describe('useTreeChanges', () => {
 
     const result = await changes.deleteFolder('bugs');
 
-    expect(result).toEqual({ removedProjectIds: [], problem: { kind: 'failed', error: failure } });
+    expect(result).toEqual({ kind: 'failed', error: failure });
   });
 
   it('gives the folders being deleted, each until its own deletion ends, even when it fails', async () => {

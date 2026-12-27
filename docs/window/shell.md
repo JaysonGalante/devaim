@@ -1,69 +1,86 @@
-# Islands: a Vue screen inside the old window
+# The shell of the window
 
-**Scope:** how a screen moved to Vue shows inside the old window, until the shell moves to Vue at the end of Step 4 of #133. This page goes with the islands.
+**Scope:** what the window shows and when: its start, its routes, the screens that it keeps, its last error and its sidebar. The tabs of a project too, and when each screen reads its data again.
 
-**Source of truth:** `src/renderer/app/islands.ts`, `src/renderer/shared/window-data.ts`, `src/renderer/shared/island-view.ts`, `src/renderer/app/SettingsView.vue`, `src/renderer/workspaces/ui/project-workspace/`, `src/renderer/main.ts`, `src/architecture.unit.test.ts`. When they disagree with this page, they win.
+**Source of truth:** `src/renderer/index.ts`, `src/renderer/main.ts`, `src/renderer/app/`, `src/renderer/workspaces/ui/project-workspace/`, `src/architecture.unit.test.ts`. When they disagree with this page, they win.
 
 ## Rules
 
-- The old window takes a screen from the `index.ts` at the root of its context, or of `app/`, only. It never loads a `.vue` file, near or far ([What the old window loads](#what-the-old-window-loads)).
+- Show a screen with `useNavigation().show()`, never with the router itself: it also remembers the screen for the next start ([The routes](#the-routes)).
+- Never draw a screen with `<RouterView>`: it would destroy the one that the user leaves, with its terminals. Put it in a `KeptScreen` of `AppShell` ([The screens](#the-screens)).
+- Follow the cache rather than tell the shell. A project that is gone closes by itself.
+- Read data that changes without telling devaim each time its screen shows ([Hidden screens and fresh data](#hidden-screens-and-fresh-data)). A section of Settings goes in `READS_ON_SHOW` of `SettingsView`, a tab of a project takes `isShown`, and a view watches its `lastShow`.
 - Only `src/renderer/main.ts` creates a Vue app: a screen or a widget teleports a component, and never mounts it as an app ([One Vue app](#one-vue-app)).
-- Never reach into an island right after mounting it: it draws on the next tick of Vue ([The host and the next tick](#the-host-and-the-next-tick)).
-- Read data that changes without telling devaim each time its screen shows ([Hidden islands and fresh data](#hidden-islands-and-fresh-data)). A section of Settings goes in `READS_ON_SHOW` of `SettingsView`, a tab of a project takes `isShown`, and a view watches its `lastShow`.
-- Put a screen of the shell moved before the shell in the context of its data, and a view made of the screens of several contexts in `app/` ([Screens of the shell](#screens-of-the-shell)).
 
 ## Example
 
-```ts
-// Good: the view from the index.ts of app/, shown by the old shell as any of its views (app/app-shell.ts)
-import { SettingsView } from './index.ts';
-createIslandView(SettingsView, {
-  storageKey: 'settingsSection',
-  props: ({ section, lastShow, 'onUpdate:section': onUpdateSection }) => ({ section, lastShow, 'onUpdate:section': onUpdateSection }),
-});
+```vue
+<!-- Good: the shell keeps the screen, and tells it each time that it shows (app/AppShell.vue) -->
+<KeptScreen v-slot="{ lastShow }" selection="tasks" :current="navigation.current">
+  <ScheduledTasksView :last-show="lastShow" />
+</KeptScreen>
 
-// Bad: the .vue file itself, which the architecture test refuses in the old window
-import SettingsView from './SettingsView.vue';
+<!-- Bad: the router draws the screen, and destroys it when the user leaves -->
+<RouterView />
 ```
 
-## What an island is
+## The files
 
-Until the shell moves to Vue, at the end of Step 4, a screen moved to Vue shows inside the old window as an **island**: the Vue app draws it with `<Teleport>` into an element the old window gives it. The old window and the Vue screens live side by side, and the old one shrinks one screen per PR, as in the [Strangler Fig](https://martinfowler.com/bliki/StranglerFigApplication.html) pattern: new code grows inside the legacy one through seams, and the code that lets them live together goes once the legacy one is gone.
+| File                                         | What it does                                                                                                                                  |
+| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `index.ts`                                   | Loads the styles, creates the app and mounts it on the page                                                                                   |
+| `main.ts`                                    | Creates the app with its gateways and its cache, and hears the errors that nothing else shows                                                 |
+| `app/App.vue`                                | Shows the last of these errors, over the shell or over why devaim could not start                                                             |
+| `app/use-app-start.ts`                       | Reads the projects, the folders and the settings, then shows the first screen                                                                 |
+| `app/AppShell.vue`                           | Draws the sidebar, the screens and the dialog of a new project                                                                                |
+| `app/navigation.ts`                          | `useNavigation()` says what the window shows, shows something else, and remembers it on this computer                                         |
+| `app/router.ts`                              | The routes, and how a screen becomes one                                                                                                      |
+| `app/KeptScreen.vue`                         | Draws a screen the first time that it shows, then hides it                                                                                    |
+| `app/AppSidebar.vue`, `app/SettingsView.vue` | Put the screens of several contexts together. Five of the contexts of Settings import `settings/`, so `settings/` cannot import their screens |
 
-![The old window hosts the shell, and the Vue app draws the screens already moved as islands inside it. Both read through the same ports.](../architecture/strangler-fig.svg)
+No context imports `app/`: lint and the architecture test refuse it, as `app/` imports the contexts.
 
-The name comes from the [islands architecture](https://jasonformat.com/islands-architecture/), where a page rendered on the server holds regions that the browser turns into small independent apps. Here, there is no server rendering and nothing to hydrate, and the islands are not independent: they are part of the one Vue app, so each gets the gateways, the cache, Pinia, the router, the texts and the error handler that any screen of the app gets.
+## The start
 
-## Pieces
+- The window is empty while `useAppStart()` reads what it needs, which takes a few milliseconds.
+- When the read fails, `StartFailure` says why, with **Try again**. The error names the file that devaim cannot read.
+- The main process must not stop before the window loads. So each step of its start that reads the projects or the tasks warns and goes on when their file is damaged.
+- devaim never writes over a file that it cannot read. A file of projects, folders or tasks that holds no list is one.
 
-| Piece          | Where                                              | What it does                                                                                                                                                                                                                                                                                               |
-| -------------- | -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The islands    | `src/renderer/app/islands.ts`                      | `createIslands()` keeps the islands mounted; `mount(host, component, props)` returns `update(props)` and `unmount()`. The props are those the component declares (`IslandProps<Component>`), but not the key, the ref or the hooks of a vnode                                                              |
-| Composition    | `src/renderer/main.ts`, `src/renderer/app/App.vue` | `createRendererApp()` creates and provides the islands, and returns them. `App.vue` draws each into its host                                                                                                                                                                                               |
-| The old window | `src/renderer/shared/window-data.ts`               | `index.ts` connects the islands as it connects the window data. The old window mounts a screen with `mountIsland()`, until it unmounts it                                                                                                                                                                  |
-| A view         | `src/renderer/shared/island-view.ts`               | `createIslandView()` makes a view of the old shell, such as Settings or a project, from a Vue view. It mounts the view the first time it shows, and tells it `isShown` and `lastShow` from then on. With a `storageKey`, it keeps the section shown, for the next time devaim opens. `close()` unmounts it |
-| Tests          | `test/support/screen-app.ts`                       | `createScreenApp()` mounts the app on a fake `window.devaim` and a real cache; seed the cache through `app.data`, then `mountScreen()` mounts a screen as an island, as the old window shows it, and `mountComposable()` calls a composable in one, to test it alone                                       |
+## The routes
 
-## What the old window loads
+| Address                | Screen                                    |
+| ---------------------- | ----------------------------------------- |
+| `/`                    | The welcome, for a user without a project |
+| `/projects/:projectId` | The workspace of a project                |
+| `/tasks`               | The scheduled tasks                       |
+| `/settings/:section?`  | Settings, on a section                    |
+| `/help/:section?`      | Help, on a page                           |
 
-- The old window takes the screen from the `index.ts` at the root of its context, such as `HelpView` from `help/index.ts`, whatever file it goes through: no file it loads, near or far, is a `.vue` file, another file of a context, such as a barrel of its `ui/` folder, or the `index.ts` of `shared/ui`, `shared/widgets` or `shared/i18n`, whose components are not screens. An `import type` loads nothing, so it counts for none of this.
-- The old shell takes `SettingsView` and `AppSidebar` from `app/index.ts` the same way. No context imports `app/`: lint and the architecture test refuse it, as `app/` imports the contexts.
-- A file that the screens not moved yet share with the Vue code, such as the setup of a widget in `shared/widgets/`, loads no `.vue` file until those screens move: the old window would load it with them.
+- Each route replaces the last one, so the window has no history ([#328](https://github.com/JaysonGalante/devaim/issues/328)).
+- Showing the same screen again is a new route too. So a click on the open project gives the focus to its terminal.
+- `?focus=screen` asks the screen to take the focus. A project gives it to its terminal, and Settings to the name of its section. For the others, the `<main>` of the window takes it, so that Tab goes on in the screen.
+- The screen, the section of Settings and the page of Help stay on this computer, for the next start. When the project shown last is gone, the window opens on the latest one.
 
-## One Vue app
+## The screens
 
-- Only `main.ts` creates a Vue app: no other code of the window takes from `vue` or `@vue/` packages what makes an app or mounts a component outside one (`createApp`, a renderer, `render`, `hydrate`, a custom element), nor the whole package under a namespace, through `import()` or with `export *`; a type does not count. A screen or a widget never mounts a component as an app of its own, even inside a third-party view such as a node view of Milkdown: it teleports it. The shared code and the preload import nothing of the window and no Vue package, so they pass none on to it; the app loads code from `src/` and the packages only, takes the help from `docs/` as Markdown, and loads no test package. `src/architecture.unit.test.ts` checks these rules, which ESLint cannot check in the old window.
+- `KeptScreen` tells a screen whether the user sees it (`isShown`), and how it last showed (`lastShow`). `lastShow` is a new object each time that it shows, and stays the same while it is hidden.
+- When the user deletes the open project, with its button or with its folder, the shell opens the latest one left.
+- The dialog of a new project reports `closed` once the focus is back. It says what to show next: the project created, or a section of Settings.
+- A notification opens what it is about: a project, the scheduled tasks or a section of Settings. The notification of a deleted project opens nothing.
+- The user can click a notification of the system while a dialog is open. What had the focus before the dialog can then be out of sight. So the screen on show takes the focus once the dialog closes, when nothing else has it.
 
-## The host and the next tick
+## The last error
 
-- An island draws on the next tick of Vue: the old window does not reach into it right after mounting it.
-- The host is an element of the old window. It is a `div` that the layout skips (`display: contents`). The screen keeps the markup of the old one inside it, so the styles of the old window still apply.
+- An error shows where the user acted, such as in the card of a form. A few have no such place: a link that the browser cannot open, or a screen that fails while it draws.
+- `main.ts` hears them all, from Vue, from the promises that nothing waits for, and from the listeners that throw. `useUncaughtErrors()` keeps the last one.
+- `App` shows it in a banner over the screen, until the user dismisses it or another error comes. The screen on show then takes the focus.
 
 ## The project workspace
 
-The workspace of a project is `ProjectWorkspaceView` in `workspaces/`. The shell makes one the first time that the user opens the project, and keeps it, hidden, while they are elsewhere. So its terminals go on.
+The workspace of a project is `ProjectWorkspaceView` in `workspaces/`. The shell keeps it, hidden, while the user is elsewhere. So its terminals go on.
 
-- `ProjectWorkspaceView` follows the project in the cache. It reports `deleted` once the user deleted it with its button, and the shell then closes it. The sidebar tells the shell which projects went with a folder.
+- `ProjectWorkspaceView` follows the project in the cache, and goes with it once the user deletes it.
 - It draws `OpenProjectView`: the header, the banners, the documents and the terminals. Once the project moved, it draws another one. So the documents and the terminals open again at the new place.
 - `useLastFailure()` says why the last action failed, in one banner. The reason goes with the next action that works, or when the user dismisses it.
 - The focus goes to the title of the project when the user closes a banner that had it.
@@ -145,7 +162,7 @@ The Mockups tab shows the frames of one Figma link of the project, one by one (`
 
 ## The sidebar
 
-The sidebar lists the projects in their folders (`projects/ui/sidebar/`):
+`AppSidebar` in `app/` puts the bell of the notifications and the links to the views around the projects, through the slots of `ProjectSidebarView`. The projects are in their folders (`projects/ui/sidebar/`):
 
 - It follows the cache, so a project or a folder shows as soon as it is saved, wherever the change comes from.
 - Each row stays in the page while its data changes. So the keyboard focus, an open menu and a drag go on.
@@ -153,16 +170,16 @@ The sidebar lists the projects in their folders (`projects/ui/sidebar/`):
 - The rows are nested as deep as the folders. One event, `action`, carries what the user asks for from level to level.
 - The folded folders are in a Pinia store, `useCollapsedFolders()`, which keeps them on this computer. `useRevealFolder()` unfolds a folder and those around it.
 
-## Hidden islands and fresh data
+## Hidden screens and fresh data
 
-- A sectioned view keeps each section once created, and never disposes of it. `BaseSectionedLayout` works this way, which Settings and Help use.
+- A sectioned view keeps each section once created, as the shell keeps its screens. `BaseSectionedLayout` works this way, which Settings and Help use.
 - A hidden screen stays mounted, and so do its queries. A change that marks their data stale reads it again, even while the screen is hidden. The connectors, the history, the memories and the scan of Import are the exceptions (below). So are the changes and the mockups of a project, which are not read while hidden.
-- A Vue screen follows the cache: it shows at once the data the main process sends while it is on screen, where the old screen read it again only when shown. The same four are the exceptions: marked for the next show, they wait for it, even on screen. For example, History names a session after a deleted project until it next shows, or until Refresh.
+- A screen follows the cache: it shows at once the data that the main process sends while it is on screen. The same four are the exceptions: marked for the next show, they wait for it, even on screen. For example, History names a session after a deleted project until it next shows, or until Refresh.
 - The scheduled tasks are read again on each show too, with `readTasksAgain()`. The main process tells the next run of each task as it lists them. Their view reads them when its `lastShow` changes. Between two shows, `taskUpdated` brings each task that runs.
 - The Git tree of a project is read when its tab first shows, and on **Refresh**. devaim reads it again when the branches of the project, the repositories of Settings or the GitHub account change, even while the tab is hidden.
-- What the user left on a hidden island stays. An open form, what it holds and the last outcome are there again when the section shows. Settings → Accounts, Settings → Repositories and Settings → Connectors work this way. Their old sections closed or emptied them on each show.
+- What the user left on a hidden screen stays. An open form, what it holds and the last outcome are there again when the section shows.
 
-Some data changes without telling devaim. Its section reads it again on each show, as the old section did:
+Some data changes without telling devaim. Its section reads it again on each show:
 
 | Settings section | What it reads on each show                                 | Function                    | What changes it outside devaim                       |
 | ---------------- | ---------------------------------------------------------- | --------------------------- | ---------------------------------------------------- |
@@ -221,23 +238,11 @@ Other rules of the reads on show:
 - So none of these changes starts an OpenCode process or a scan for a hidden section.
 - The other watchers have a hidden section read again at once. For example, Skills reads the core skills again when the repository changes.
 
-## What a Vue screen tells the old window
+## One Vue app
 
-- A Vue screen tells the old window what it changed only where an old screen does not follow the cache. It also asks the shell for what only the shell does. It emits an event, which the old window listens to with the props of the island.
-- A Vue screen follows the models with `useModelList()`, so no event tells that they changed. `useModelRefresh()` has OpenCode list them again, for a sign-in made outside devaim: when Settings → Model providers shows, and when a sign-in ends in its terminals.
-- `NotificationCenterView` emits `open` when the user clicks a notification, in its list or in the notifications of the system. The shell then shows what the notification is about: a project, the scheduled tasks or a section of Settings. The router does it once the shell moves.
-- `AppSidebar` asks the old shell for four things. `select` shows a project or a view, and `createProject` opens the dialog of a new project. `projectsDeleted` closes the projects that a deleted folder took with it. `openNotification` is the `open` of the bell.
-- A dialog that the old shell opens is an island too, in an element out of the page, as `BaseDialog` draws itself in the body. The shell unmounts it once it is closed. `NewProjectView` reports `closed` once the focus is back, with what to show next: the project created, or a section of Settings.
-- An event between two Vue screens stays in Vue. Settings → Model providers emits `openAccounts` for its link, and `SettingsView` shows Accounts.
-
-## Screens of the shell
-
-- A screen of the shell moved before the shell goes in the context of its data, and the old window takes it from the `index.ts` of that context: the notification center in `notifications/`, the project list in `projects/`, and the help in a `help/` context, which, like `desktop/`, has no counterpart in the main process. The scheduled tasks are in `scheduling/`.
-- The sidebar is `AppSidebar` in `app/`. It puts the bell and the links to the views around the projects (`ProjectSidebarView` in `projects/`), through slots.
-- The Settings view goes in `app/`, as it shows the screens of six contexts. Five of them import `settings/`, so `settings/` cannot import their screens without a cycle.
-- The shell holds the section that Settings shows, and the page that Help shows. It gives each to its view with `v-model:section`. The router holds them once the shell moves.
-- Once the shell moves, `app/` holds only `App.vue`, the layout, the sidebar, the Settings view and the routes.
-
-## When the shell moves
-
-- When the shell moves, each island becomes a plain child of a Vue screen. The islands go, with `mountIsland()`, `createIslandView()` and `app/index.ts`.
+- Only `main.ts` creates a Vue app. No other code takes from `vue` or `@vue/` what makes an app, or mounts a component outside one, such as `createApp` or `render`. Nor does it take the whole package under a namespace, through `import()` or with `export *`. A type does not count.
+- A widget teleports a component, even inside a third-party view such as a node view of Milkdown.
+- The shared code and the preload import nothing of the window, and no Vue package.
+- The app loads code from `src/` and the packages only, takes the help from `docs/` as Markdown, and loads no test package.
+- `src/architecture.unit.test.ts` checks these rules.
+- A test mounts one screen, without the shell, with `createScreenApp()` of `test/support/screen-app.ts`. It gives the app a `root` of its own, a fake `window.devaim` and a real cache.

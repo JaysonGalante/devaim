@@ -255,20 +255,20 @@ describe('useGitTree', () => {
     app.data.queryClient.setQueryData(otherKey, AFTER);
     const mountTab = async () => {
       let tab: ReturnType<typeof useGitTree> | undefined;
-      const { island } = await app.mountScreen(
+      const { mounted } = await app.mountScreen(
         defineComponent(() => {
           tab = useGitTree(PROJECT.id);
           return () => null;
         }),
         {},
       );
-      return { island, readTree: () => tab?.tree.value };
+      return { mounted, readTree: () => tab?.tree.value };
     };
     const first = await mountTab();
     reads.answers[0]?.resolve(BEFORE);
     await settle();
 
-    first.island.unmount();
+    first.mounted.unmount();
     await nextTick();
     const second = await mountTab();
 

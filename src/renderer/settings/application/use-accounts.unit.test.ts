@@ -17,7 +17,7 @@ const LOG_OUT_FAILURE = new Error('claude crashed');
 async function setUp(calls: Partial<InvokeApi>) {
   const app = createScreenApp({ devaim: createFakeDevaim(calls) });
   let accounts: ReturnType<typeof useAccounts> | undefined;
-  const { island } = await app.mountScreen(
+  const { mounted } = await app.mountScreen(
     defineComponent(() => {
       accounts = useAccounts();
       return () => null;
@@ -25,7 +25,7 @@ async function setUp(calls: Partial<InvokeApi>) {
     {},
   );
   if (!accounts) throw new Error('The screen did not call useAccounts().');
-  return { app, island, accounts };
+  return { app, mounted, accounts };
 }
 
 function readState({ accounts, error, isLoggingOut }: ReturnType<typeof useAccounts>) {
@@ -242,7 +242,7 @@ describe('useAccounts', () => {
         unsubscribe();
       };
     });
-    const { island } = await app.mountScreen(
+    const { mounted } = await app.mountScreen(
       defineComponent(() => {
         useAccounts();
         return () => null;
@@ -251,7 +251,7 @@ describe('useAccounts', () => {
     );
     const whileShown = [...isUnsubscribed];
 
-    island.unmount();
+    mounted.unmount();
     await nextTick();
 
     expect({ whileShown, afterwards: isUnsubscribed }).toEqual({ whileShown: [false], afterwards: [true] });

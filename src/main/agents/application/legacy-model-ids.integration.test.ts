@@ -28,6 +28,7 @@ function setUpOpencode1Data({ breakConfig = (_configDirectory: string) => {} } =
     settings: createTestSettings(directory, { defaultModel: 'google-vertex-anthropic/claude-sonnet-5-5@default', defaultVariant: 'high' }),
     projects: createTestCollection<Project>(directory, 'project'),
     tasks: createTestCollection<ScheduledTask>(directory, 'task'),
+    projectsPath: path.join(directory, 'projects.json'),
   };
   dependencies.projects.insert(generateProject({ id: 'vertex-claude', model: 'google-vertex-anthropic/claude-opus-5-5@default' }));
   dependencies.projects.insert(generateProject({ id: 'opencode-default', model: null }));
@@ -91,17 +92,17 @@ describe('migrateLegacyModelIds', () => {
           fs.rmSync(path.join(configDirectory, 'opencode.json'));
           fs.mkdirSync(path.join(configDirectory, 'opencode.json'));
         },
-        expectedWarning: /^Could not move the models of the global OpenCode config to the providers of OpenCode 2: EISDIR/,
+        expectedWarning: /^Could not move the models of the global OpenCode config to the providers of OpenCode 2: Error: EISDIR/,
       },
       {
         label: 'devaim cannot read the global OpenCode config',
         breakConfig: (configDirectory: string) => fs.chmodSync(path.join(configDirectory, 'opencode.json'), 0o000),
-        expectedWarning: /^Could not move the models of the global OpenCode config to the providers of OpenCode 2: EACCES/,
+        expectedWarning: /^Could not move the models of the global OpenCode config to the providers of OpenCode 2: Error: EACCES/,
       },
       {
         label: 'devaim cannot write the folder of the global OpenCode config',
         breakConfig: (configDirectory: string) => fs.chmodSync(configDirectory, 0o500),
-        expectedWarning: /^Could not move the models of the global OpenCode config to the providers of OpenCode 2: EACCES/,
+        expectedWarning: /^Could not move the models of the global OpenCode config to the providers of OpenCode 2: Error: EACCES/,
       },
     ],
     ({ breakConfig, expectedWarning }) => {
@@ -114,7 +115,29 @@ describe('migrateLegacyModelIds', () => {
       const { globalConfig: _globalConfig, ...devaimModels } = OPENCODE_2_MODELS;
       assert.deepEqual(readDevaimModels(dependencies), devaimModels);
       assert.equal(warn.mock.callCount(), 1);
-      assert.match(String(warn.mock.calls[0]?.arguments[0]), expectedWarning);
+      assert.match(String(warn.mock.calls[0]?.arguments.join(' ')), expectedWarning);
     },
   );
+
+  it('leaves the projects in a file that it cannot read, and still moves the models of the rest, so that the window opens', () => {
+    const warn = mock.method(console, 'warn', () => {});
+    after(() => warn.mock.restore());
+    const dependencies = setUpOpencode1Data();
+    fs.writeFileSync(dependencies.projectsPath, '{ damaged');
+
+    migrateLegacyModelIds(dependencies);
+
+    const { defaultModel } = dependencies.settings.fetch();
+    assert.deepEqual(
+      { defaultModel, tasks: dependencies.tasks.fetchAll().map(({ model }) => model), config: dependencies.opencodeConfig.readConfig() },
+      {
+        defaultModel: OPENCODE_2_MODELS.defaultModel,
+        tasks: OPENCODE_2_MODELS.tasks.map(({ model }) => model),
+        config: OPENCODE_2_MODELS.globalConfig,
+      },
+    );
+    assert.equal(fs.readFileSync(dependencies.projectsPath, 'utf8'), '{ damaged');
+    assert.equal(warn.mock.callCount(), 1);
+    assert.match(String(warn.mock.calls[0]?.arguments[0]), /^Could not move the models of the projects /);
+  });
 });

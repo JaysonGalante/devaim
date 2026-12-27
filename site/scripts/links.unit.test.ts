@@ -6,14 +6,14 @@ import { type RepositoryFiles, resolveLink } from './links.ts';
 const PAGES: Record<string, string> = {
   'docs/index.md': 'technical/index.md',
   'docs/architecture.md': 'technical/architecture.md',
-  'docs/window/islands.md': 'technical/window/islands.md',
+  'docs/window/shell.md': 'technical/window/shell.md',
   'docs/help/en/projects.md': 'guide/projects.md',
   'docs/my notes.md': 'technical/my notes.md',
 };
 const ANCHORS: Record<string, string[]> = {
   'docs/index.md': ['rules', 'workflows'],
   'docs/architecture.md': ['rules', 'one-contract', 'dépannage'],
-  'docs/window/islands.md': ['rules'],
+  'docs/window/shell.md': ['rules'],
   'docs/help/en/projects.md': ['folders'],
   'docs/my notes.md': [],
   'README.md': ['develop'],
@@ -53,10 +53,10 @@ describe('resolveLink', () => {
     [
       { from: 'docs/index.md', href: 'architecture.md', expected: '/technical/architecture.md' },
       { from: 'docs/index.md', href: 'architecture.md#one-contract', expected: '/technical/architecture.md#one-contract' },
-      { from: 'docs/window/islands.md', href: '../architecture.md#rules', expected: '/technical/architecture.md#rules' },
-      { from: 'docs/architecture.md', href: 'window/islands.md', expected: '/technical/window/islands.md' },
+      { from: 'docs/window/shell.md', href: '../architecture.md#rules', expected: '/technical/architecture.md#rules' },
+      { from: 'docs/architecture.md', href: 'window/shell.md', expected: '/technical/window/shell.md' },
       { from: 'docs/architecture.md', href: './index.md', expected: '/technical/index.md' },
-      { from: 'docs/window/islands.md', href: '/docs/architecture.md#rules', expected: '/technical/architecture.md#rules' },
+      { from: 'docs/window/shell.md', href: '/docs/architecture.md#rules', expected: '/technical/architecture.md#rules' },
       { from: 'docs/index.md', href: 'my%20notes.md', expected: '/technical/my notes.md' },
       { from: 'docs/index.md', href: 'architecture.md#d%C3%A9pannage', expected: '/technical/architecture.md#d%C3%A9pannage' },
     ],

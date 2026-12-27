@@ -220,7 +220,7 @@ function describeOldStates(language: Language) {
     ),
   ];
   const cancel = { label: t('common.cancel'), variant: 'quiet' } as const;
-  const tryAgain = { label: t('settings.providers.tryAgain'), variant: 'primary' } as const;
+  const tryAgain = { label: t('common.tryAgain'), variant: 'primary' } as const;
   const openPage = { label: t('settings.providers.openSignInPage') };
   const saveKey = (isDisabled = false) =>
     ({ label: t('settings.providers.saveKey'), variant: 'primary', isSubmit: true, isDisabled }) as const;
@@ -424,10 +424,10 @@ function setUpSignIns(language: Language) {
       if (!isShown) return;
       isShown = false;
       report();
-      island.unmount();
+      mounted.unmount();
     };
     opener.focus();
-    const { island } = await app.mountScreen(ProviderSignInView, {
+    const { mounted } = await app.mountScreen(ProviderSignInView, {
       provider,
       onConnected: () => {
         end(onConnected);
@@ -458,8 +458,8 @@ describe.each<Language>(['en', 'fr'])('ProviderSignInView in %s', (language) => 
     expectState('loading', 'Opener');
     methods.answers[0]?.reject(new Error('OpenCode did not answer.'));
     await settle();
-    expectState('loadFailed', t('settings.providers.tryAgain'));
-    await click(t('settings.providers.tryAgain'));
+    expectState('loadFailed', t('common.tryAgain'));
+    await click(t('common.tryAgain'));
     expectState('loadingAgain', '(page)');
     methods.answers[1]?.resolve(CHATGPT_METHODS);
     await settle();
@@ -481,8 +481,8 @@ describe.each<Language>(['en', 'fr'])('ProviderSignInView in %s', (language) => 
     expectState('waiting', '(page)');
     start.answers[0]?.reject(new Error('OpenCode could not start the sign-in.'));
     await settle();
-    expectState('startFailed', t('settings.providers.tryAgain'));
-    await click(t('settings.providers.tryAgain'));
+    expectState('startFailed', t('common.tryAgain'));
+    await click(t('common.tryAgain'));
     start.answers[1]?.resolve(PASTE_ATTEMPT);
     await settle();
     expectState('progressPaste', t('settings.providers.openSignInPage'));
@@ -500,9 +500,9 @@ describe.each<Language>(['en', 'fr'])('ProviderSignInView in %s', (language) => 
     await settle(300);
     poll.answers.at(-1)?.resolve({ status: 'expired' });
     await settle();
-    expectState('expired', t('settings.providers.tryAgain'));
+    expectState('expired', t('common.tryAgain'));
 
-    await click(t('settings.providers.tryAgain'));
+    await click(t('common.tryAgain'));
     start.answers[2]?.resolve(CODE_ATTEMPT);
     await settle();
     expectState('progressCode', `field ${t('settings.providers.authCodeLabel')}`);
@@ -579,8 +579,8 @@ describe.each<Language>(['en', 'fr'])('ProviderSignInView in %s', (language) => 
     await settle(300);
     poll.answers.at(-1)?.resolve({ status: 'failed', message: 'GitHub refused the device code.' });
     await settle();
-    expectState('pollFailed', t('settings.providers.tryAgain'));
-    await click(t('settings.providers.tryAgain'));
+    expectState('pollFailed', t('common.tryAgain'));
+    await click(t('common.tryAgain'));
     expectState('copilotFormAgain', 'field Select GitHub deployment type');
     expect([field('Select GitHub deployment type').value, field('Enter your GitHub Enterprise URL or domain').value]).toEqual([
       'enterprise',

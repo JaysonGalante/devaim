@@ -16,12 +16,7 @@ export interface ProjectActions {
   readonly skipSetup: () => Promise<boolean>;
 }
 
-export interface ProjectActionsOptions {
-  readonly attempt: LastFailure['attempt'];
-  readonly onDeleted: () => void;
-}
-
-export function useProjectActions(getProject: () => Project, { attempt, onDeleted }: ProjectActionsOptions): ProjectActions {
+export function useProjectActions(getProject: () => Project, attempt: LastFailure['attempt']): ProjectActions {
   const projects = inject(PROJECT_GATEWAY);
   const desktop = inject(DESKTOP_GATEWAY);
   if (!projects || !desktop) throw new Error('The projects and desktop gateways are not provided: createRendererApp() provides them.');
@@ -40,9 +35,7 @@ export function useProjectActions(getProject: () => Project, { attempt, onDelete
     remove: async () => {
       if (isDeleting.value) return;
       isDeleting.value = true;
-      await attempt(async () => {
-        if (await deleteProject(data, getProject().id)) onDeleted();
-      });
+      await attempt(() => deleteProject(data, getProject().id));
       isDeleting.value = false;
     },
     isSkippingSetup,

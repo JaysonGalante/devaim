@@ -97,7 +97,7 @@ describe('useScheduledTasks', () => {
     const devaim = createFakeDevaim({ listTasks: () => Promise.resolve([TASK]), listModels: () => Promise.resolve(generateModelList()) });
     const app = createScreenApp({ devaim });
     let screen: ReturnType<typeof useScheduledTasks> | undefined;
-    const { island } = await app.mountScreen(
+    const { mounted } = await app.mountScreen(
       defineComponent(() => {
         screen = useScheduledTasks();
         return () => null;
@@ -118,7 +118,7 @@ describe('useScheduledTasks', () => {
     });
     devaim.emit('taskUpdated', withRun(TASK, 'running'));
     const afterAChange = read();
-    island.unmount();
+    mounted.unmount();
     await nextTick();
     vi.advanceTimersByTime(120_000);
 

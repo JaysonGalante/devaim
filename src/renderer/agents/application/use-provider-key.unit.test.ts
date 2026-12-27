@@ -20,7 +20,7 @@ async function openKey(calls: Partial<InvokeApi>, provider: ModelProvider = CLAU
   const app = createScreenApp({ devaim: createFakeDevaim(calls) });
   const onSaved = vi.fn();
   let key: ProviderKey | undefined;
-  const { island } = await app.mountScreen(
+  const { mounted } = await app.mountScreen(
     defineComponent(() => {
       key = useProviderKey(provider, { onSaved });
       return () => null;
@@ -35,7 +35,7 @@ async function openKey(calls: Partial<InvokeApi>, provider: ModelProvider = CLAU
     onSaved,
     // The screen unmounts on the next tick, which ends the scope of the composable.
     close: async () => {
-      island.unmount();
+      mounted.unmount();
       await nextTick();
     },
   };
