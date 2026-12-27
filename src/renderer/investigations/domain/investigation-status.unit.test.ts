@@ -15,6 +15,7 @@ describe('toInvestigationStatus', () => {
     const status = toInvestigationStatus(file);
 
     expect(status).toEqual({
+      isDone: false,
       confidence: 60,
       confidenceReason: 'The code shows it.',
       rootCause: 'The import counts one batch only.',
@@ -28,7 +29,11 @@ describe('toInvestigationStatus', () => {
   it('is empty when the agent wrote nothing in it', () => {
     const status = toInvestigationStatus({});
 
-    expect(status).toEqual({ confidence: null, confidenceReason: '', rootCause: '', fixes: [], updatedAt: null });
+    expect(status).toEqual({ isDone: false, confidence: null, confidenceReason: '', rootCause: '', fixes: [], updatedAt: null });
+  });
+
+  it('is done once the agent says so', () => {
+    expect(toInvestigationStatus({ status: 'done' }).isDone).toBe(true);
   });
 
   it.each([

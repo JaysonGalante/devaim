@@ -2,7 +2,7 @@ import { type QueryClient, type QueryKey, queryOptions } from '@tanstack/vue-que
 import { type ProjectGateway, findDevaimFile, markDevaimFilesStale, projectsQuery } from '#renderer/projects/index.ts';
 import { markStale, runChange, watchData, watchEachData, write } from '#renderer/shared/cache/index.ts';
 import type { ConfluenceTree, Project } from '#shared/contract';
-import { findPageId } from '../domain/page-copies.ts';
+import { findPageId, hasLocalChanges } from '../domain/page-copies.ts';
 import type { ConfluenceGateway } from './ports.ts';
 
 export interface ConfluenceData {
@@ -28,6 +28,18 @@ function buildTreeKey(projectId: string) {
 // folder, which devaimFileQuery() reads.
 export function confluenceTreeQuery(confluence: ConfluenceGateway, projectId: string) {
   return queryOptions({ queryKey: buildTreeKey(projectId), queryFn: () => confluence.readConfluenceTree(projectId) });
+}
+
+// Whether the pages were copied, and changed here since. For a screen that shows every project, and that reads it from time to time:
+// each change of a page marks the tree stale, and a sync can change hundreds. Null before the first sync.
+export function copiedPagesQuery(confluence: ConfluenceGateway, projectId: string) {
+  return queryOptions({
+    queryKey: ['confluence', 'copied-pages', projectId] as const,
+    queryFn: async () => {
+      const tree = await confluence.readConfluenceTree(projectId);
+      return tree && { haveLocalChanges: hasLocalChanges(tree) };
+    },
+  });
 }
 
 // The project of a key of confluenceTreeQuery(), or null for any other key: the data of other contexts that the main

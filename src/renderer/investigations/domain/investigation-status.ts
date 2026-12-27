@@ -2,6 +2,8 @@ import { type StatusFile, createStatusKeys, toStatusDate, toStatusObjects, toSta
 
 // What the agent says of its investigation, in investigation-status.json.
 export interface InvestigationStatus {
+  // Whether the agent has finished: the user can pick a fix.
+  readonly isDone: boolean;
   // How sure the agent is of the root cause, from 0 to 100. Null until it rates it.
   readonly confidence: number | null;
   readonly confidenceReason: string;
@@ -24,6 +26,7 @@ export interface InvestigationFix {
 
 export function toInvestigationStatus(file: StatusFile): InvestigationStatus {
   return {
+    isDone: file.status === 'done',
     confidence: toConfidence(file.confidence),
     confidenceReason: toStatusText(file.confidenceReason),
     rootCause: toStatusText(file.rootCause),
