@@ -11,9 +11,11 @@ export interface Help {
   readonly resolveImageUrl: (source: string) => string;
   // Opens a web address of a page in the browser.
   readonly openLink: (url: string) => void;
+  // Shows the folder of the log in the file manager.
+  readonly openLogFolder: () => void;
 }
 
-// What the pages of the help need from the window: its language, the address of their images, and the browser.
+// What the help needs from the window: its language, the address of the images of its pages, the browser and the log.
 export function useHelp(): Help {
   const desktop = inject(DESKTOP_GATEWAY);
   if (!desktop) throw new Error('The desktop gateway is not provided: createRendererApp() provides it.');
@@ -24,6 +26,9 @@ export function useHelp(): Help {
     resolveImageUrl: (source) => resolveHelpImageUrl(source, language, window.location.href),
     openLink: (url) => {
       void desktop.openExternal(url);
+    },
+    openLogFolder: () => {
+      void desktop.openLogFolder();
     },
   };
 }

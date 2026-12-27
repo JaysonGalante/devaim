@@ -23,4 +23,13 @@ describe('useHelp', () => {
 
     expect(devaim.openExternal.mock.calls).toEqual([['https://example.com/releases']]);
   });
+
+  it('opens the folder of the log', async () => {
+    const devaim = createFakeDevaim({ openLogFolder: () => Promise.resolve() });
+    const help = await createScreenApp({ devaim }).mountComposable(useHelp);
+
+    help.openLogFolder();
+
+    expect(devaim.openLogFolder.mock.calls).toEqual([[]]);
+  });
 });

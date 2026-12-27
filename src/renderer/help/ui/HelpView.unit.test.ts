@@ -30,7 +30,7 @@ interface DrawnHelp {
 
 // Mounts Help as the shell does: it keeps the page the user picks.
 async function drawHelp({ section = null, language = 'en' }: { section?: string | null; language?: Language } = {}): Promise<DrawnHelp> {
-  const devaim = createFakeDevaim({ openExternal: () => Promise.resolve() });
+  const devaim = createFakeDevaim({ openExternal: () => Promise.resolve(), openLogFolder: () => Promise.resolve() });
   const app = createScreenApp({ devaim, language });
   const picked: string[] = [];
   const buildProps = (current: string | null) => ({
@@ -149,6 +149,17 @@ describe('HelpView', () => {
     if (link) await userEvent.click(link);
 
     expect(devaim.openExternal.mock.calls).toEqual([['https://github.com/JaysonGalante/devaim/releases/latest']]);
+  });
+
+  it.each<{ language: Language; name: string }>([
+    { language: 'en', name: 'Open the log folder' },
+    { language: 'fr', name: 'Ouvrir le dossier du journal' },
+  ])('opens the folder of the log from any page ($language)', async ({ language, name }) => {
+    const { devaim, picked } = await drawHelp({ section: 'projects', language });
+
+    await userEvent.click(screen.getByRole('button', { name }));
+
+    expect({ calls: devaim.openLogFolder.mock.calls, picked }).toEqual({ calls: [[]], picked: [] });
   });
 
   it('has no accessibility violations', async () => {
