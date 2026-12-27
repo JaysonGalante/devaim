@@ -186,18 +186,14 @@ export async function updateFolder(
   return folder;
 }
 
-// Also returns the ids of the projects the folder took with it.
-export async function deleteFolder(
-  { queryClient, projects }: ProjectData,
-  folderId: string,
-): Promise<{ deletion: FolderDeletion | null; removedProjectIds: string[] }> {
+// Returns null when the user does not confirm.
+export async function deleteFolder({ queryClient, projects }: ProjectData, folderId: string): Promise<FolderDeletion | null> {
   const deletion = await projects.deleteFolder(folderId);
-  if (!deletion) return { deletion, removedProjectIds: [] };
-  const removedProjectIds = listRemovedProjectIds(queryClient.getQueryData<Project[]>(PROJECTS_KEY) ?? [], deletion.projects);
-  markProjectsDeleted(queryClient, removedProjectIds);
+  if (!deletion) return null;
+  markProjectsDeleted(queryClient, listRemovedProjectIds(queryClient.getQueryData<Project[]>(PROJECTS_KEY) ?? [], deletion.projects));
   queryClient.setQueryData<Project[]>(PROJECTS_KEY, deletion.projects);
   queryClient.setQueryData<ProjectFolder[]>(FOLDERS_KEY, deletion.folders);
-  return { deletion, removedProjectIds };
+  return deletion;
 }
 
 // Each call reaches the main process, even while an earlier read of the same file is still running, and writes what it

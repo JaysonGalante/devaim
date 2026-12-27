@@ -21,14 +21,12 @@ import ProjectSidebar from './ProjectSidebar.vue';
 import type { ProjectSidebarHandle } from './handles.ts';
 import type { TreeAction, TreeState } from './tree-actions.ts';
 
-// The sidebar, with the dialogs of its folders. It asks the shell to open a project, to create one in a folder, null being
-// outside every folder, and to close those that a deleted folder took with it. The headerActions slot goes before its
-// buttons, and the footer slot under its list.
+// The sidebar, with the dialogs of its folders. It asks the shell to open a project, and to create one in a folder, null
+// being outside every folder. The headerActions slot goes before its buttons, and the footer slot under its list.
 const { selectedProjectId } = defineProps<{ selectedProjectId: string | null }>();
 const emit = defineEmits<{
   openProject: [projectId: string];
   createProject: [folderId: string | null];
-  projectsDeleted: [projectIds: readonly string[]];
 }>();
 defineSlots<{ headerActions?(): unknown; footer?(): unknown }>();
 
@@ -41,10 +39,7 @@ const sidebar = useTemplateRef<ProjectSidebarHandle>('sidebar');
 const dialog = shallowRef<OpenDialog | null>(null);
 // Why folders are still there after their deletion. A deletion can end while the user names a folder, or reads why another
 // one is still there: its dialog opens over the others, which keep what they hold, and the user closes the last one first.
-// focused is what had the focus once the deletion ended.
-const problems = shallowRef<ReadonlyArray<{ readonly id: number; readonly problem: DeletionProblem; readonly focused: Element | null }>>(
-  [],
-);
+const problems = shallowRef<ReadonlyArray<{ readonly id: number; readonly problem: DeletionProblem }>>([]);
 let lastProblemId = 0;
 
 const folderIds = computed(() => items.value.folders.map(({ id }) => id));
@@ -104,17 +99,9 @@ async function removeFolder({ id }: ProjectFolder): Promise<void> {
   const item: TreeItem = { kind: 'folder', id };
   const before = listVisibleItems(tree.value, collapsedFolders.ids);
   sidebar.value?.focusItem(item);
-  const { removedProjectIds, problem } = await deleteFolder(id);
-  const focused = document.activeElement;
-  if (removedProjectIds.length > 0) emit('projectsDeleted', removedProjectIds);
+  const problem = await deleteFolder(id);
   await focusIfLost(chooseItemAfterRemoval(item, { before, after: listVisibleItems(tree.value, collapsedFolders.ids) }));
-  if (problem) problems.value = [...problems.value, { id: ++lastProblemId, problem, focused }];
-}
-
-// When the open project went with the folder, the next one took the focus before the dialog did. So the dialog cannot tell
-// where the user was.
-function giveFocusBack(focused: Element | null): void {
-  if (focused instanceof HTMLElement && focused !== document.body) focused.focus();
+  if (problem) problems.value = [...problems.value, { id: ++lastProblemId, problem }];
 }
 
 async function focusIfLost(item: TreeItem | null): Promise<void> {
@@ -146,10 +133,9 @@ async function focusIfLost(item: TreeItem | null): Promise<void> {
   <FolderNameView v-if="dialog?.kind === 'name'" :naming="dialog.naming" @close="dialog = null" />
   <FolderChoiceView v-else-if="dialog?.kind === 'destination'" :item="dialog.item" @close="dialog = null" />
   <DeletionProblemDialog
-    v-for="{ id, problem, focused } in problems"
+    v-for="{ id, problem } in problems"
     :key="id"
     :problem="problem"
     @close="problems = problems.filter((other) => other.id !== id)"
-    @closed="giveFocusBack(focused)"
   />
 </template>

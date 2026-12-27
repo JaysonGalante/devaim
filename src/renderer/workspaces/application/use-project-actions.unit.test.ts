@@ -15,12 +15,11 @@ async function setUpActions(calls: Partial<InvokeApi>) {
   const app = createScreenApp({ devaim });
   const { queryClient, projects } = app.data;
   queryClient.setQueryData(projectsQuery(projects).queryKey, [PROJECT]);
-  const onDeleted = vi.fn();
   const { failure, actions } = await app.mountComposable(() => {
     const lastFailure = useLastFailure();
-    return { failure: lastFailure, actions: useProjectActions(() => PROJECT, { attempt: lastFailure.attempt, onDeleted }) };
+    return { failure: lastFailure, actions: useProjectActions(() => PROJECT, lastFailure.attempt) };
   });
-  return { devaim, failure, actions, onDeleted, listProjects: () => queryClient.getQueryData(projectsQuery(projects).queryKey) };
+  return { devaim, failure, actions, listProjects: () => queryClient.getQueryData(projectsQuery(projects).queryKey) };
 }
 
 describe('useProjectActions', () => {
@@ -46,20 +45,19 @@ describe('useProjectActions', () => {
     expect(failure.error.value).toEqual(new Error('Nothing opens it'));
   });
 
-  it('asks once to delete the project, and tells once it left the list', async () => {
+  it('asks once to delete the project, which then leaves the list', async () => {
     const { call: deleteProject, answers } = answerWhenTold<[string], boolean>();
-    const { actions, onDeleted, listProjects } = await setUpActions({ deleteProject });
+    const { actions, listProjects } = await setUpActions({ deleteProject });
 
     const removing = actions.remove();
     await actions.remove();
-    const whileAsked = { isDeleting: actions.isDeleting.value, questions: answers.length, deleted: onDeleted.mock.calls.length };
+    const whileAsked = { isDeleting: actions.isDeleting.value, questions: answers.length, left: listProjects() };
     answers[0]?.resolve(true);
     await removing;
 
-    expect({ whileAsked, isDeleting: actions.isDeleting.value, deleted: onDeleted.mock.calls.length, left: listProjects() }).toEqual({
-      whileAsked: { isDeleting: true, questions: 1, deleted: 0 },
+    expect({ whileAsked, isDeleting: actions.isDeleting.value, left: listProjects() }).toEqual({
+      whileAsked: { isDeleting: true, questions: 1, left: [PROJECT] },
       isDeleting: false,
-      deleted: 1,
       left: [],
     });
   });
@@ -68,19 +66,17 @@ describe('useProjectActions', () => {
     { reason: 'the user cancels', deleteProject: () => Promise.resolve(false), error: null },
     { reason: 'devaim cannot delete it', deleteProject: () => Promise.reject(new Error('EBUSY')), error: new Error('EBUSY') },
   ])('keeps the project when $reason, and can ask again', async ({ deleteProject, error }) => {
-    const { actions, failure, onDeleted, listProjects, devaim } = await setUpActions({ deleteProject });
+    const { actions, failure, listProjects, devaim } = await setUpActions({ deleteProject });
 
     await actions.remove();
     await actions.remove();
 
     expect({
       error: failure.error.value,
-      deleted: onDeleted.mock.calls.length,
       left: listProjects(),
       asked: devaim.deleteProject.mock.calls,
     }).toEqual({
       error,
-      deleted: 0,
       left: [PROJECT],
       asked: [[PROJECT.id], [PROJECT.id]],
     });

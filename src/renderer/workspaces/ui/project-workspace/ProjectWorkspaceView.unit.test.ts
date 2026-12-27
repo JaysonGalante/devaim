@@ -123,8 +123,7 @@ async function openWorkspace({
   queryClient.setQueryData(projectTypesQuery(devaim).queryKey, generateProjectTypeLabels());
   queryClient.setQueryData(settingsQuery(devaim).queryKey, generateSettings());
   queryClient.setQueryData(modelsQuery(devaim).queryKey, MODELS);
-  const onDeleted = vi.fn();
-  let props = { projectId: project.id, isShown, lastShow: {}, onDeleted };
+  let props = { projectId: project.id, isShown, lastShow: {} };
   const { host, mounted } = await app.mountScreen(ProjectWorkspaceView, props);
   await settle();
   const update = async (next: Partial<typeof props>) => {
@@ -135,7 +134,6 @@ async function openWorkspace({
   return {
     host,
     devaim,
-    onDeleted,
     project,
     show: () => update({ isShown: true, lastShow: {} }),
     hide: () => update({ isShown: false }),
@@ -262,7 +260,7 @@ describe('ProjectWorkspaceView', () => {
 
     it('keeps the focus on Delete, busy while it runs, and asks once', async () => {
       const { call: deleteProject, answers } = answerWhenTold<[string], boolean>();
-      const { onDeleted } = await openWorkspace({ calls: { deleteProject } });
+      await openWorkspace({ calls: { deleteProject } });
       const remove = screen.getByRole('button', { name: 'Delete' });
 
       await userEvent.dblClick(remove);
@@ -274,29 +272,28 @@ describe('ProjectWorkspaceView', () => {
       answers[0]?.resolve(false);
       await settle();
 
-      expect({ whileAsked, isBusy: remove.getAttribute('aria-disabled'), deletions: onDeleted.mock.calls.length }).toEqual({
+      expect({ whileAsked, isBusy: remove.getAttribute('aria-disabled') }).toEqual({
         whileAsked: { isBusy: 'true', isFocused: true, questions: 1 },
         isBusy: null,
-        deletions: 0,
       });
     });
   });
 
-  it('tells once the user deleted the project, whose screen is then gone', async () => {
-    const { host, onDeleted } = await openWorkspace({ calls: { deleteProject: () => Promise.resolve(true) } });
+  it('is empty once the user deleted the project', async () => {
+    const { host } = await openWorkspace({ calls: { deleteProject: () => Promise.resolve(true) } });
 
     await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
     await settle();
 
-    expect({ deletions: onDeleted.mock.calls.length, screen: host.textContent }).toEqual({ deletions: 1, screen: '' });
+    expect(host.textContent).toBe('');
   });
 
-  it('is empty once the project went with its folder, which the sidebar tells', async () => {
-    const { host, onDeleted, removeFromList } = await openWorkspace();
+  it('is empty once the project went with its folder', async () => {
+    const { host, removeFromList } = await openWorkspace();
 
     await removeFromList();
 
-    expect({ deletions: onDeleted.mock.calls.length, screen: host.textContent }).toEqual({ deletions: 0, screen: '' });
+    expect(host.textContent).toBe('');
   });
 
   describe('terminals', () => {

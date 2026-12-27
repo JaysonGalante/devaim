@@ -56,12 +56,11 @@ async function drawSidebar({
   queryClient.setQueryData(projectsQuery(devaim).queryKey, projects);
   queryClient.setQueryData(foldersQuery(devaim).queryKey, folders);
   queryClient.setQueryData(projectTypesQuery(devaim).queryKey, generateProjectTypeLabels());
-  const asked = { openProject: vi.fn(), createProject: vi.fn(), projectsDeleted: vi.fn() };
+  const asked = { openProject: vi.fn(), createProject: vi.fn() };
   const props = {
     selectedProjectId,
     onOpenProject: asked.openProject,
     onCreateProject: asked.createProject,
-    onProjectsDeleted: asked.projectsDeleted,
   };
   const { host, mounted } = await app.mountScreen(ProjectSidebarView, props);
   const update = async (changes: object) => {
@@ -482,8 +481,8 @@ describe('the deletion of a folder', () => {
       left: { projects: [], folders: [] },
       focused: 'New folder',
     },
-  ])('gives the focus to $label, and tells the shell which projects went', async ({ name, id, left, focused }) => {
-    const { answers, asked, call } = await setUpDeletion();
+  ])('gives the focus to $label', async ({ name, id, left, focused }) => {
+    const { answers, call } = await setUpDeletion();
 
     await choose(name, 'Delete folder');
     answers[0]?.resolve({ ...left, failures: [] });
@@ -491,11 +490,7 @@ describe('the deletion of a folder', () => {
     await vi.waitFor(() => {
       expect(findFocusedName()).toBe(focused);
     });
-    const removedIds = [SPIKE, CSV].filter((project) => !left.projects.includes(project)).map((project) => project.id);
-    expect({ calls: call.mock.calls, deleted: asked.projectsDeleted.mock.calls }).toEqual({
-      calls: [[id]],
-      deleted: removedIds.length > 0 ? [[removedIds]] : [],
-    });
+    expect(call.mock.calls).toEqual([[id]]);
   });
 
   it('leaves the focus to the control that the user reached meanwhile', async () => {
@@ -545,36 +540,6 @@ describe('the deletion of a folder', () => {
     expect(items[0]?.[0]).toBe('CSV import');
     expect(items.map((parts) => parts.length)).toEqual([3, 2].slice(0, count));
     expect({ dialog: screen.queryByRole('dialog'), focused: findFocusedName() }).toEqual({ dialog: null, focused: 'Bugs1' });
-  });
-
-  it('gives the focus back to the folder when the next project took it before the dialog opened', async () => {
-    const { answers, asked } = await setUpDeletion();
-    const terminal = document.createElement('textarea');
-    document.body.append(terminal);
-    // The shell opens the next project, whose terminal takes the focus.
-    asked.projectsDeleted.mockImplementation(() => {
-      terminal.focus();
-    });
-    const failures = [{ projectId: 'spike', name: 'Spike', explanation: null, error: text('errors.unexpected', { message: 'busy' }) }];
-
-    await choose('Squad', 'Delete folder');
-    answers[0]?.resolve({ projects: [SPIKE], folders: [SQUAD, IMPORTS], failures });
-    const dialog = await screen.findByRole('dialog', { name: '1 project was not deleted' });
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
-    terminal.remove();
-
-    expect({ deletions: asked.projectsDeleted.mock.calls.length, focused: findFocusedName() }).toEqual({ deletions: 1, focused: 'Squad0' });
-  });
-
-  it('tells the shell which projects went, even when others are left', async () => {
-    const { answers, asked } = await setUpDeletion();
-    const failures = [{ projectId: 'spike', name: 'Spike', explanation: null, error: text('errors.unexpected', { message: 'busy' }) }];
-
-    await choose('Squad', 'Delete folder');
-    answers[0]?.resolve({ projects: [SPIKE], folders: [SQUAD, IMPORTS], failures });
-    await screen.findByRole('dialog', { name: '1 project was not deleted' });
-
-    expect(asked.projectsDeleted.mock.calls).toEqual([[['csv']]]);
   });
 
   it('opens over the dialog that the user fills in, which keeps what it holds', async () => {
@@ -629,14 +594,13 @@ describe('the deletion of a folder', () => {
   });
 
   it('says why the folder was not deleted', async () => {
-    const { answers, asked } = await setUpDeletion();
+    const { answers } = await setUpDeletion();
 
     await choose('Imports', 'Delete folder');
     answers[0]?.reject(new Error('No folder with id imports.'));
     const dialog = await screen.findByRole('dialog', { name: 'The folder was not deleted' });
 
     expect(document.getElementById(dialog.getAttribute('aria-describedby') ?? '')?.textContent).toContain('No folder with id imports.');
-    expect(asked.projectsDeleted).not.toHaveBeenCalled();
     expect(await listAxeViolations(dialog)).toEqual([]);
   });
 });
