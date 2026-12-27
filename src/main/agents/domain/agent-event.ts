@@ -4,7 +4,8 @@ export const AGENT_LOCATION_FILE = 'agent-location.json';
 export const ACTIVITY_FILE_VARIABLE = 'DEVAIM_ACTIVITY_FILE';
 
 export interface AgentEvent {
-  type: 'idle' | 'error' | 'moved';
+  // A turn is stopped by the user, with Escape or by refusing a permission or a question, or cut by OpenCode.
+  type: 'idle' | 'error' | 'stopped' | 'moved';
   at: string;
   sessionId: string | null;
   message: string;
@@ -14,7 +15,7 @@ export interface AgentEvent {
 export function parseAgentEvent(eventContent: string | null): AgentEvent | null {
   try {
     const event = JSON.parse(eventContent ?? '') as Partial<Record<keyof AgentEvent, unknown>>;
-    if ((event.type !== 'idle' && event.type !== 'error' && event.type !== 'moved') || typeof event.at !== 'string') return null;
+    if (!isEventType(event.type) || typeof event.at !== 'string') return null;
     return {
       type: event.type,
       at: event.at,
@@ -25,6 +26,10 @@ export function parseAgentEvent(eventContent: string | null): AgentEvent | null 
   } catch {
     return null;
   }
+}
+
+function isEventType(type: unknown): type is AgentEvent['type'] {
+  return type === 'idle' || type === 'error' || type === 'stopped' || type === 'moved';
 }
 
 export function isMainAgentEvent(event: AgentEvent, agentSessionId: string | null): boolean {

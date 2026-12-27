@@ -182,11 +182,11 @@ Some buttons send a message to the agent of a project, such as **Implement this 
 
 devaim adds plugins to the OpenCode of each agent and of each review. They are in `src/main/agents/infrastructure/plugins/`:
 
-| Plugin                    | Runs in                             | What it does                                                          |
-| ------------------------- | ----------------------------------- | --------------------------------------------------------------------- |
-| `agent-event-plugin.ts`   | The agent of a project              | It writes in `.devaim/` when the agent ends its turn, fails or moves  |
-| `agent-message-plugin.ts` | The agent of a project              | It takes the messages of devaim ([above](#the-messages-to-the-agent)) |
-| `activity-plugin.ts`      | The agent of a project, each review | It tells whether the agent works ([below](#the-activity-of-an-agent)) |
+| Plugin                    | Runs in                             | What it does                                                                     |
+| ------------------------- | ----------------------------------- | -------------------------------------------------------------------------------- |
+| `agent-event-plugin.ts`   | The agent of a project              | It writes in `.devaim/` when the agent ends its turn, fails, is stopped or moves |
+| `agent-message-plugin.ts` | The agent of a project              | It takes the messages of devaim ([above](#the-messages-to-the-agent))            |
+| `activity-plugin.ts`      | The agent of a project, each review | It tells whether the agent works ([below](#the-activity-of-an-agent))            |
 
 - **Shipped as they are.** OpenCode reads TypeScript. `src/main/composition-root.ts` takes the source of each file with `?raw`, and `writeOpencodePlugin()` writes it in the user data of devaim. No step compiles it.
 - **Alone.** OpenCode runs a copy of the file, out of devaim. So a plugin imports only Node modules. It can import any type, as OpenCode drops the types. `plugins.unit.test.ts` checks it.

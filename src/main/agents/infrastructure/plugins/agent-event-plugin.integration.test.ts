@@ -17,6 +17,7 @@ const QUOTA_FAILURE = {
   type: 'session.execution.failed',
   data: { sessionID: 'ses_main', error: { type: 'provider.auth', message: 'Quota exceeded', status: 401 } },
 };
+const STOPPED = { type: 'session.execution.interrupted', data: { sessionID: 'ses_main', reason: 'user' } };
 const STEP_FAILURE = {
   type: 'session.step.failed',
   data: { sessionID: 'ses_main', error: { type: 'provider.auth', message: 'Retrying' } },
@@ -57,6 +58,11 @@ describe('the plugin that writes the events of the agent', () => {
         label: 'a finished run after an event that the plugin cannot read',
         events: [{ type: 'session.execution.failed', data: { sessionID: 'ses_main' } }, SUCCEEDED],
         expected: { type: 'idle', sessionId: 'ses_main', message: '' },
+      },
+      {
+        label: 'a run that the user stopped, after a failed one',
+        events: [QUOTA_FAILURE, STOPPED],
+        expected: { type: 'stopped', sessionId: 'ses_main', message: '' },
       },
       {
         label: 'a finished run after a failed one',

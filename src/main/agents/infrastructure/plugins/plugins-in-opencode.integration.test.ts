@@ -141,14 +141,20 @@ describe('the activity of an agent, in the bundled OpenCode', () => {
   itParam(
     'says that it waits for the user, until the user ${value.label}',
     [
-      { label: 'allows the command', firstPrompt: COMMAND_PROMPT, asked: PERMISSION, key: ENTER_KEY },
-      { label: 'refuses the command', firstPrompt: COMMAND_PROMPT, asked: PERMISSION, key: ESCAPE_KEY },
-      { label: 'answers the question', firstPrompt: QUESTION_PROMPT, asked: QUESTION, key: ENTER_KEY },
-      { label: 'dismisses the question', firstPrompt: QUESTION_PROMPT, asked: QUESTION, key: ESCAPE_KEY },
-      { label: 'allows the command of a sub-agent', firstPrompt: SUB_AGENT_COMMAND_PROMPT, asked: PERMISSION, key: ENTER_KEY },
+      { label: 'allows the command', firstPrompt: COMMAND_PROMPT, asked: PERMISSION, key: ENTER_KEY, end: 'idle' },
+      { label: 'refuses the command', firstPrompt: COMMAND_PROMPT, asked: PERMISSION, key: ESCAPE_KEY, end: 'stopped' },
+      { label: 'answers the question', firstPrompt: QUESTION_PROMPT, asked: QUESTION, key: ENTER_KEY, end: 'idle' },
+      { label: 'dismisses the question', firstPrompt: QUESTION_PROMPT, asked: QUESTION, key: ESCAPE_KEY, end: 'stopped' },
+      {
+        label: 'allows the command of a sub-agent',
+        firstPrompt: SUB_AGENT_COMMAND_PROMPT,
+        asked: PERMISSION,
+        key: ENTER_KEY,
+        end: 'idle',
+      },
     ],
-    async ({ firstPrompt, asked, key }) => {
-      const { terminal, isWorking, isWaitingForUser } = await startAgent({ firstPrompt });
+    async ({ firstPrompt, asked, key, end }) => {
+      const { sessionId, terminal, isWorking, isWaitingForUser, readEvent } = await startAgent({ firstPrompt });
       await terminal.waitFor(asked);
       await waitUntil('the agent waits for the user', isWaitingForUser);
       const isWorkingWhileItWaits = isWorking();
@@ -157,6 +163,7 @@ describe('the activity of an agent, in the bundled OpenCode', () => {
 
       await waitUntil('the agent waits no more', () => !isWaitingForUser());
       await waitUntil('the agent is done', () => !isWorking());
+      await waitUntil('the plugin writes how the turn ended', () => readEvent()?.sessionId === sessionId && readEvent()?.type === end);
       assert.equal(isWorkingWhileItWaits, true);
     },
     { timeout: TEST_TIMEOUT_MS },
