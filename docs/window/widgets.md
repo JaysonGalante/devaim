@@ -6,7 +6,7 @@
 
 ## Rules
 
-- In the code of the window moved to Vue, never import xterm, Milkdown, CodeMirror, marked or DOMPurify outside `src/renderer/shared/widgets/`: lint refuses it ([What lint refuses](#what-lint-refuses)).
+- Never import xterm, Milkdown, CodeMirror, marked or DOMPurify outside `src/renderer/shared/widgets/`: lint refuses it ([What lint refuses](#what-lint-refuses)). Only `src/renderer/index.ts` loads their styles.
 - Import `shared/widgets` through its `index.ts`.
 - Show a program of the window, such as a sign-in, with `InlineTerminalView` from `terminals/index.ts` ([Terminals of a screen](#terminals-of-a-screen)).
 - Never mount a component as an app of its own inside a widget, such as in a node view of Milkdown: teleport it ([One Vue app](shell.md#one-vue-app)).
@@ -49,7 +49,7 @@ A screen shows a terminal or Markdown with the components of `src/renderer/share
 
 ## What lint refuses
 
-- Lint refuses, in the code it checks outside `shared/widgets` (not the legacy files), an import of xterm, Milkdown, CodeMirror, marked or DOMPurify, and, in a Vue file, the classes of the widgets. An import of `shared/widgets` goes through its `index.ts`.
+- Outside `shared/widgets`, lint refuses an import of xterm, Milkdown, CodeMirror, marked or DOMPurify, and, in a Vue file, the classes of the widgets. An import of `shared/widgets` goes through its `index.ts`.
 
 ## Tests
 

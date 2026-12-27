@@ -73,11 +73,10 @@ const WRITTEN_FILES = [...MARKDOWN_FILES, 'CHANGELOG.md'];
 // The sentences over the limit that each file had when the limit came (#206): how many, and their words over the limit,
 // added up. Neither may grow. Lower them when you shorten a sentence. Old CHANGELOG entries stay as they were released.
 const KNOWN_LONG_SENTENCES = new Map([
-  ['AGENTS.md', { count: 1, extraWords: 3 }],
   ['CHANGELOG.md', { count: 40, extraWords: 586 }],
   ['README.md', { count: 4, extraWords: 31 }],
   ['docs/architecture.md', { count: 1, extraWords: 1 }],
-  ['docs/coding-guidelines.md', { count: 9, extraWords: 72 }],
+  ['docs/coding-guidelines.md', { count: 9, extraWords: 67 }],
   ['docs/help/en/bug-investigation.md', { count: 1, extraWords: 6 }],
   ['docs/help/en/feature-implementation.md', { count: 3, extraWords: 21 }],
   ['docs/help/en/free-project.md', { count: 2, extraWords: 3 }],
@@ -100,7 +99,7 @@ const KNOWN_LONG_SENTENCES = new Map([
   ['docs/testing.md', { count: 1, extraWords: 4 }],
   ['docs/window/data-from-main-process.md', { count: 19, extraWords: 377 }],
   ['docs/window/design-system.md', { count: 7, extraWords: 91 }],
-  ['docs/window/widgets.md', { count: 7, extraWords: 58 }],
+  ['docs/window/widgets.md', { count: 6, extraWords: 51 }],
   ['docs/workflows/add-a-screen.md', { count: 10, extraWords: 237 }],
   ['docs/workflows/add-a-wording.md', { count: 3, extraWords: 18 }],
   ['docs/workflows/git-flow-and-releases.md', { count: 3, extraWords: 31 }],
