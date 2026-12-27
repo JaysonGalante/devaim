@@ -8,7 +8,13 @@ import type { FakeOllamaModel } from '#test-support/fake-services.ts';
 import { readAccessibleDescription } from './support/accessibility-tree.ts';
 import { type DevaimSession, answerNextConfirmation, launchDevaim, listShownConfirmations } from './support/launch-devaim.ts';
 import { countMainProcessCalls } from './support/main-process-calls.ts';
-import { chooseProjectType, confirmNewProject, findSidebarProject, openNewProjectModels } from './support/project-steps.ts';
+import {
+  chooseProjectType,
+  confirmNewProject,
+  findSidebarProject,
+  openNewProjectModels,
+  openProjectModels,
+} from './support/project-steps.ts';
 import { openSettingsSection, showSettingsSection } from './support/settings-steps.ts';
 import { waitUntil } from './support/wait-until.ts';
 
@@ -113,8 +119,10 @@ describe('local models', () => {
     await findSidebarProject(devaim, project.issue.title).click();
     const workspace = devaim.page.getByRole('region', { name: project.issue.title });
     const warningText = 'ollama/qwen3:4b is not available. Pick another model.';
-    await workspace.getByText(warningText, { exact: true }).waitFor();
-    const modelPicker = workspace.getByRole('combobox', { name: 'Model' });
+    const pillWithWarning = workspace.getByRole('button', { name: /^Agent: /, description: warningText });
+    await pillWithWarning.waitFor();
+    const modelPicker = await openProjectModels(workspace);
+    await workspace.getByText(warningText, { exact: true }).filter({ visible: true }).waitFor();
     const descriptionBefore = await readAccessibleDescription(modelPicker);
     await workspace
       .getByRole('tabpanel', { name: 'Agent' })
@@ -126,7 +134,10 @@ describe('local models', () => {
 
     await workspace.getByRole('tabpanel', { name: 'Agent' }).getByText('Looking at the code paths that send the invitations…').waitFor();
     const descriptionAfter = await readAccessibleDescription(modelPicker);
-    assert.deepEqual({ descriptionBefore, descriptionAfter }, { descriptionBefore: warningText, descriptionAfter: undefined });
+    assert.deepEqual(
+      { descriptionBefore, descriptionAfter, pillsWithWarning: await pillWithWarning.count() },
+      { descriptionBefore: warningText, descriptionAfter: undefined, pillsWithWarning: 0 },
+    );
   });
 });
 

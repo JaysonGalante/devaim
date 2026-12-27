@@ -4,6 +4,10 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Changed
+
+- The header of a project shows the model and the effort on one button. Click it to change them, as in **New project**. When the model cannot run, the button has a warning icon.
+
 ## [0.10.0] - 2026-12-27
 
 ### Added

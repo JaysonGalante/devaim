@@ -68,7 +68,7 @@ Each card of **Settings → Model providers** has a switch at its top right, and
 
 - The card shows **Off**, and its buttons are dimmed, except **Disconnect**.
 - Its models leave the **Model** lists: in the projects, in **Settings → Language and agents** and in the scheduled tasks.
-- A project, the default model or a scheduled task that uses one of its models says "_model_ is turned off. Pick another model, or turn _provider_ back on in Settings". The agent of such a project does not start: pick another model in the header of the project, and the agent starts on it. A scheduled run on such a model does not start either: it shows as **Failed**, and its **Log** says why.
+- The default model or a scheduled task that uses one of its models says "_model_ is turned off. Pick another model, or turn _provider_ back on in Settings". In the header of a project, the model gets a warning icon, and its panel says the same. The agent of such a project does not start: pick another model in the header of the project, and the agent starts on it. A scheduled run on such a model does not start either: it shows as **Failed**, and its **Log** says why.
 
 A `provider.use` rule in your own OpenCode config, in the OpenCode config of a repository or from your organization wins over the switch: OpenCode can then still offer that provider to the agents. devaim keeps its models out of the lists and keeps the key it saved for it away from OpenCode.
 

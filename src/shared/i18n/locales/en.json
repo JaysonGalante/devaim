@@ -592,6 +592,7 @@
   "projects.sidebar.projects": "Projects",
   "projects.sidebar.rename": "Rename",
   "projects.sidebar.setup": "Setup",
+  "projects.workspace.agentPanelLabel": "Model and effort of the agent",
   "projects.workspace.autoMode": "Auto mode",
   "projects.workspace.autoModeHint": "Approves the agent permissions without asking. The connectors you turned off stay blocked.",
   "projects.workspace.changes": "Changes",

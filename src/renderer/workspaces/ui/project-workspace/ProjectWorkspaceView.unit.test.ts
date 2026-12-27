@@ -39,6 +39,7 @@ vi.mock('@xterm/addon-fit', () => ({
 const TITLE = 'CSV import ignores the row limit';
 const RESTART_HINT = 'The agent settings changed. Restart the agent to apply them: the conversation continues.';
 const SETUP_FAILED = 'The setup failed. Read the Setup tab, then retry.';
+const DEFAULT_MODEL_NOTE = /^With “OpenCode default”, OpenCode picks the model/;
 const MODELS = generateModelList({
   models: [
     generateModelInfo({ id: 'openai/gpt-5', name: 'GPT-5', providerId: 'openai', variants: ['high'] }),
@@ -173,6 +174,13 @@ const findTerminalInput = (name: Terminals) =>
 const findTitle = () => screen.getByRole('heading', { level: 1, name: TITLE });
 const readSelected = (tabs: 'Documents' | 'Terminals') =>
   within(screen.getByRole('tablist', { name: tabs })).getByRole('tab', { selected: true }).textContent;
+const findAgentPill = () => screen.getByRole('button', { name: /^Agent: / });
+const readAgentPill = () => findAgentPill().textContent.trim();
+// Opens the panel of the model and the effort, and gives the list of the models.
+async function openModels(): Promise<HTMLSelectElement> {
+  await userEvent.click(findAgentPill());
+  return screen.getByRole<HTMLSelectElement>('combobox', { name: 'Model' });
+}
 const listAlerts = () =>
   screen
     .queryAllByRole('alert')
@@ -254,23 +262,99 @@ describe('ProjectWorkspaceView', () => {
       expect({
         region: screen.getByRole('region', { name: 'CSV import stops at 100 rows' }).tagName,
         isAutoMode: screen.getByRole<HTMLInputElement>('switch', { name: 'Auto mode' }).checked,
-        model: screen.getByRole<HTMLSelectElement>('combobox', { name: 'Model' }).value,
-      }).toEqual({ region: 'SECTION', isAutoMode: true, model: 'openai/gpt-5' });
+        agent: readAgentPill(),
+      }).toEqual({ region: 'SECTION', isAutoMode: true, agent: 'GPT-5' });
+    });
+
+    it('shows the model and the effort on a pill, whose panel changes them and stays open', async () => {
+      const { devaim, project } = await openWorkspace({ changes: { model: 'openai/gpt-5-mini' } });
+      const before = { agent: readAgentPill(), panel: screen.queryByRole('dialog') };
+
+      const model = await openModels();
+      await userEvent.selectOptions(model, 'GPT-5');
+      await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Effort' }), 'High');
+      await settle();
+
+      const panel = within(screen.getByRole('dialog', { name: 'Model and effort of the agent' }));
+      expect({
+        before,
+        agent: readAgentPill(),
+        note: panel.queryByText(DEFAULT_MODEL_NOTE),
+        saved: devaim.updateProject.mock.calls,
+      }).toEqual({
+        before: { agent: 'GPT-5 mini', panel: null },
+        agent: 'GPT-5 · High',
+        note: null,
+        saved: [
+          [project.id, { model: 'openai/gpt-5', variant: null }],
+          [project.id, { model: 'openai/gpt-5', variant: 'high' }],
+        ],
+      });
+    });
+
+    it('says in the panel what OpenCode may pick, only while it picks the model', async () => {
+      await openWorkspace({ changes: { model: 'openai/gpt-5' } });
+      const model = await openModels();
+      const readNote = () => screen.queryByText(DEFAULT_MODEL_NOTE)?.tagName ?? null;
+      const before = readNote();
+
+      await userEvent.selectOptions(model, 'OpenCode default');
+
+      expect({ before, after: readNote(), isOpen: screen.queryByRole('dialog') !== null }).toEqual({
+        before: null,
+        after: 'P',
+        isOpen: true,
+      });
+    });
+
+    it('says on the pill why the model cannot run, with its panel closed, until the user picks another one', async () => {
+      const reason = 'openai/gone is not available. Pick another model.';
+      await openWorkspace({ changes: { model: 'openai/gone' } });
+      const pill = screen.getByRole('button', { name: 'Agent: openai/gone (not listed)', description: reason });
+      const before = { icon: findShownIcon(pill), panel: screen.queryByRole('dialog') };
+
+      const model = await openModels();
+      const warning = within(screen.getByRole('dialog')).getByText(reason);
+      await userEvent.selectOptions(model, 'GPT-5');
+      await settle();
+
+      expect({ before, isWarned: warning.textContent, icon: findShownIcon(pill), agent: readAgentPill() }).toEqual({
+        before: { icon: 'warning', panel: null },
+        isWarned: '',
+        icon: 'sparkle',
+        agent: 'GPT-5',
+      });
+      expect(screen.queryByRole('button', { description: reason })).toBeNull();
+    });
+
+    it('shows on the pill the model that the user picked while it is saved, without the reason of the one before', async () => {
+      await openWorkspace({ changes: { model: 'openai/gone' }, calls: { updateProject: () => new Promise(() => undefined) } });
+
+      await userEvent.selectOptions(await openModels(), 'GPT-5');
+
+      expect({ agent: readAgentPill(), icon: findShownIcon(findAgentPill()) }).toEqual({ agent: 'GPT-5', icon: 'sparkle' });
+    });
+
+    it('has no accessibility violations while the panel of the model is open', async () => {
+      const { host } = await openWorkspace();
+
+      await openModels();
+
+      expect(await listAxeViolations(host)).toEqual([]);
     });
 
     it('puts the model and auto mode back when they cannot be saved, and gives the focus to the title once the reason is dismissed', async () => {
       await openWorkspace({ changes: { model: 'openai/gpt-5-mini' }, calls: { updateProject: () => Promise.reject(new Error('EACCES')) } });
-      const model = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Model' });
       const autoMode = screen.getByRole<HTMLInputElement>('switch', { name: 'Auto mode' });
 
-      await userEvent.selectOptions(model, 'GPT-5');
+      await userEvent.selectOptions(await openModels(), 'GPT-5');
       await userEvent.click(autoMode);
       await settle();
-      const refused = { model: model.value, isAutoMode: autoMode.checked, alerts: listAlerts() };
+      const refused = { agent: readAgentPill(), isAutoMode: autoMode.checked, alerts: listAlerts() };
       await userEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
 
       expect({ refused, alerts: listAlerts(), focused: document.activeElement }).toEqual({
-        refused: { model: 'openai/gpt-5-mini', isAutoMode: false, alerts: ['EACCESDismiss'] },
+        refused: { agent: 'GPT-5 mini', isAutoMode: false, alerts: ['EACCESDismiss'] },
         alerts: [],
         focused: findTitle(),
       });

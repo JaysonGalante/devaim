@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, shallowRef, useTemplateRef, watch } from 'vue';
-import { ModelPicker, describeModelWarning, describeSelection } from '#renderer/agents/index.ts';
+import { describeModelWarning, describeSelection } from '#renderer/agents/index.ts';
 import { useProjectTypes } from '#renderer/projects/index.ts';
 import { formatRepositoryName } from '#renderer/settings/index.ts';
 import { BaseButton, BaseIcon, BaseStatusMessage, BaseStepDialog, type ButtonHandle } from '#renderer/shared/ui/index.ts';
@@ -10,6 +10,7 @@ import { useNewProject } from '../../application/use-new-project.ts';
 import { useWorkList } from '../../application/use-work-list.ts';
 import { useWorkReading } from '../../application/use-work-reading.ts';
 import { describeWork } from '../../domain/work-choice.ts';
+import ModelPanelView from '../ModelPanelView.vue';
 import ProjectDefaults from './ProjectDefaults.vue';
 import WorkflowStep from './WorkflowStep.vue';
 import WorkStep from './WorkStep.vue';
@@ -138,7 +139,7 @@ function submit(): void {
           :folder-options="folderOptions"
           @open-repositories="closeFor({ kind: 'settings', sectionId: 'repository' })"
         >
-          <template #modelPicker><ModelPicker v-model="agent" :model-list="modelList" /></template>
+          <template #modelPicker><ModelPanelView v-model="agent" :model-list="modelList" /></template>
         </ProjectDefaults>
       </template>
     </WorkflowStep>

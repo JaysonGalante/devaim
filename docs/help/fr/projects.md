@@ -65,7 +65,8 @@ L'onglet **Ticket** affiche `.devaim/issue.md`, que l'agent lit en premier :
 ## L'agent
 
 - L'onglet **Agent** lance OpenCode dans le worktree. Tapez-y comme dans n'importe quel terminal.
-- **Modèle** et **Effort** ne s'appliquent qu'à ce projet. Le **Mode auto** laisse l'agent lancer des commandes sans demander. Les connecteurs que vous avez désactivés restent bloqués.
+- Un bouton dans l'en-tête montre le modèle et l'effort. Cliquez dessus pour les changer, pour ce projet seulement. Quand le modèle ne peut pas fonctionner, le bouton a une icône d'avertissement, et son panneau dit pourquoi.
+- Le **Mode auto** laisse l'agent lancer des commandes sans demander. Les connecteurs que vous avez désactivés restent bloqués.
 - Après un changement, un bandeau propose **Redémarrer l'agent**. L'agent reprend la même conversation.
 - L'onglet **Shell** est un terminal dans le worktree.
 

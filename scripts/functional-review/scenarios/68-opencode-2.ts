@@ -3,7 +3,13 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Locator, Page } from 'playwright';
 import { type DevaimSession, answerNextConfirmation } from '#e2e-support/launch-devaim.ts';
-import { chooseProjectType, confirmNewProject, findSidebarProject, openNewProjectModels } from '#e2e-support/project-steps.ts';
+import {
+  chooseProjectType,
+  confirmNewProject,
+  findSidebarProject,
+  openNewProjectModels,
+  openProjectModels,
+} from '#e2e-support/project-steps.ts';
 import { openSettingsSection } from '#e2e-support/settings-steps.ts';
 import type { Project } from '#shared/contract';
 import { createUnmanagedTemporaryDirectory } from '#test-support/temporary.ts';
@@ -132,13 +138,15 @@ export const scenario: ReviewScenario = {
     },
     {
       name: 'A model chosen in the project reaches the resumed session',
-      steps: 'In the header of the project, choose **GPT-5** at the **High** effort, then click **Restart agent** in the banner.',
+      steps:
+        'In the header of the project, click the model. Choose **GPT-5** at the **High** effort, press Escape, then click **Restart agent** in the banner.',
       expected: 'The agent resumes the same session, now on `openai/gpt-5` at High, both in the config and in the session.',
       isIssueTest: true,
       async run({ devaim, capture }) {
         const header = devaim.page.locator('.project-workspace:visible .workspace-header');
-        await header.getByRole('combobox', { name: 'Model' }).selectOption('openai/gpt-5');
+        await (await openProjectModels(header)).selectOption('openai/gpt-5');
         await header.getByRole('combobox', { name: 'Effort' }).selectOption('high');
+        await devaim.page.keyboard.press('Escape');
         await devaim.page.getByRole('button', { name: 'Restart agent' }).click();
         const agent = devaim.page.locator('[id$="-panel-agent"] .xterm');
         await expectTerminalLines(agent, [`Opens session ${OPENCODE_1_SESSION_ID}`, 'Model: openai/gpt-5#high']);
@@ -148,8 +156,9 @@ export const scenario: ReviewScenario = {
           JSON.stringify({ model: { providerID: 'openai', id: 'gpt-5', variant: 'high' } }),
         ]);
         await capture('3-agent-resumes-on-new-model', agent);
-        await header.getByRole('combobox', { name: 'Model' }).selectOption('anthropic/claude-opus-5-5');
+        await (await openProjectModels(header)).selectOption('anthropic/claude-opus-5-5');
         await header.getByRole('combobox', { name: 'Effort' }).selectOption('high');
+        await devaim.page.keyboard.press('Escape');
         await devaim.page.getByRole('button', { name: 'Restart agent' }).click();
         await expectTerminalLines(agent, [`Model: ${MODEL_REFERENCE}`]);
       },

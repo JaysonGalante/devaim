@@ -21,6 +21,7 @@ import { NewProjectView } from '../../index.ts';
 
 const WEB = generateRepository({ id: 'web', path: '/git/web', worktreeDir: '/git/web-worktrees', baseBranch: 'dev' });
 const API = generateRepository({ id: 'api', path: '/git/api', worktreeDir: '/git/api-worktrees', baseBranch: 'main' });
+const DEFAULT_MODEL_NOTE = /^With “OpenCode default”, OpenCode picks the model/;
 const GPT = generateModelInfo({ id: 'openai/gpt-5', name: 'GPT-5', variants: ['low', 'high'] });
 const SQUAD = generateProjectFolder({ id: 'squad', name: 'Squad', parentId: null });
 const ASSIGNED = generateAssignedIssues({
@@ -576,7 +577,7 @@ describe('the second step of a new project', () => {
     expect(screen.queryAllByRole('button', { expanded: true })).toEqual([]);
   });
 
-  it('explains the branch and the default model in their panels', async () => {
+  it('explains the branch and the default model in their panels, the model only while OpenCode picks it', async () => {
     await openDialog();
     await confirm('#101');
 
@@ -584,8 +585,12 @@ describe('the second step of a new project', () => {
     const branch = screen.queryByRole('textbox', { description: 'Created from origin/dev, in a worktree under /git/web-worktrees.' });
     await userEvent.click(findButton(/^Agent/));
 
+    const whileDefault = screen.queryByText(DEFAULT_MODEL_NOTE);
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Model' }), 'openai/gpt-5');
+
     expect(branch).not.toBeNull();
-    expect(findDialog().textContent).toContain('With “OpenCode default”, OpenCode picks the model');
+    expect(whileDefault).not.toBeNull();
+    expect(screen.queryByText(DEFAULT_MODEL_NOTE)).toBeNull();
   });
 
   it('offers the model and the effort of the settings', async () => {

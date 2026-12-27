@@ -68,7 +68,7 @@ Chaque carte de **Paramètres → Fournisseurs de modèles** a un interrupteur e
 
 - La carte affiche **Désactivé**, et ses boutons sont estompés, sauf **Déconnecter**.
 - Ses modèles quittent les listes **Modèle** : dans les projets, dans **Paramètres → Langue et agents** et dans les tâches planifiées.
-- Un projet, le modèle par défaut ou une tâche planifiée qui utilise l'un de ses modèles indique « *modèle* est désactivé. Choisissez un autre modèle, ou réactivez _fournisseur_ dans les paramètres ». L'agent d'un tel projet ne démarre pas : choisissez un autre modèle dans l'en-tête du projet, et l'agent démarre dessus. Une exécution planifiée sur un tel modèle ne démarre pas non plus : elle s'affiche en **Échec**, et son **Journal** dit pourquoi.
+- Le modèle par défaut ou une tâche planifiée qui utilise l'un de ses modèles indique « *modèle* est désactivé. Choisissez un autre modèle, ou réactivez _fournisseur_ dans les paramètres ». Dans l'en-tête d'un projet, le modèle a une icône d'avertissement, et son panneau dit la même chose. L'agent d'un tel projet ne démarre pas : choisissez un autre modèle dans l'en-tête du projet, et l'agent démarre dessus. Une exécution planifiée sur un tel modèle ne démarre pas non plus : elle s'affiche en **Échec**, et son **Journal** dit pourquoi.
 
 Une règle `provider.use` dans votre propre config OpenCode, dans la config OpenCode d'un dépôt ou venant de votre organisation l'emporte sur l'interrupteur : OpenCode peut alors encore proposer ce fournisseur aux agents. devaim garde ses modèles hors des listes et garde la clé qu'il a enregistrée pour lui loin d'OpenCode.
 

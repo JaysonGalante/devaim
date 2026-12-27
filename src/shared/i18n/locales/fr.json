@@ -592,6 +592,7 @@
   "projects.sidebar.projects": "Projets",
   "projects.sidebar.rename": "Renommer",
   "projects.sidebar.setup": "Installation",
+  "projects.workspace.agentPanelLabel": "Modèle et effort de l'agent",
   "projects.workspace.autoMode": "Mode auto",
   "projects.workspace.autoModeHint": "Approuve les permissions de l'agent sans demander. Les connecteurs que vous avez désactivés restent bloqués.",
   "projects.workspace.changes": "Modifications",

@@ -3,7 +3,13 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Locator, Page } from 'playwright';
 import type { DevaimSession } from '#e2e-support/launch-devaim.ts';
-import { chooseProjectType, confirmNewProject, findSidebarProject, openNewProjectModels } from '#e2e-support/project-steps.ts';
+import {
+  chooseProjectType,
+  confirmNewProject,
+  findSidebarProject,
+  openNewProjectModels,
+  openProjectModels,
+} from '#e2e-support/project-steps.ts';
 import { openSettingsSection } from '#e2e-support/settings-steps.ts';
 import { generateProject } from '#test-support/generators/project.ts';
 import { createUnmanagedTemporaryDirectory } from '#test-support/temporary.ts';
@@ -135,24 +141,26 @@ export const scenario: ReviewScenario = {
     },
     {
       name: 'A project on a model turned off says so, and its agent waits for another model',
-      steps: 'Quit and reopen devaim, then open **Team badges**. Pick **GPT-5** in its header.',
+      steps: 'Quit and reopen devaim, then open **Team badges**. Click the model in its header, and pick **GPT-5**.',
       expected:
-        'The header says "anthropic/claude-opus-5-5 is turned off. Pick another model, or turn Claude API back on in Settings.", and the **Agent** tab says that the agent could not start because the model is turned off. Once GPT-5 is picked, the message goes and the agent starts on `openai/gpt-5`, with `anthropic` denied in its config.',
+        'The model in the header has a warning icon. Its panel says "anthropic/claude-opus-5-5 is turned off. Pick another model, or turn Claude API back on in Settings.", and the **Agent** tab says that the agent could not start because the model is turned off. Once GPT-5 is picked, the icon and the message go, and the agent starts on `openai/gpt-5`, with `anthropic` denied in its config.',
       isIssueTest: true,
       async run({ devaim, capture }) {
         await devaim.restart();
         await findSidebarProject(devaim, BADGES_PROJECT.issue.title).click();
         const workspace = devaim.page.locator('.project-workspace:visible');
-        await workspace.locator('.workspace-header').getByText(TURNED_OFF_MESSAGE, { exact: true }).waitFor();
+        const pillWithWarning = workspace.getByRole('button', { name: /^Agent: /, description: TURNED_OFF_MESSAGE });
+        await pillWithWarning.waitFor();
         await workspace.locator('.terminal-status').getByText(`Could not start: ${OPUS.id} is turned off. Pick another model.`).waitFor();
+        const models = await openProjectModels(workspace);
+        await workspace.getByText(TURNED_OFF_MESSAGE, { exact: true }).filter({ visible: true }).waitFor();
         await capture('4-project-message', workspace);
-        await workspace.locator('.workspace-header').getByRole('combobox', { name: 'Model' }).selectOption(GPT.id);
+        await models.selectOption(GPT.id);
         await expectTerminalLines(workspace.locator('[id$="-panel-agent"] .xterm'), [
           `Model: ${GPT.id}#high`,
           'Providers denied: anthropic',
         ]);
-        if (await workspace.locator('.workspace-header .model-warning').isVisible())
-          throw new Error('The header still says the model is off.');
+        if ((await pillWithWarning.count()) > 0) throw new Error('The header still says the model is off.');
         await capture('4-agent-started', workspace);
       },
     },
