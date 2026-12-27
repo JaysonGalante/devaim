@@ -49,10 +49,12 @@ Each context reaches the main process through one port, and keeps what it reads 
 
 - `findLiveStatus()` holds the rules: one status for each project, the one that matters most to the user now. Change a rule there only, so that every screen says the same.
 - Its facts are plain values. The composable `useLiveStatuses()` makes them from the activities, the status files, the copied pages, git and GitHub.
-- Call `useLiveStatuses()` once, and share what it gives. It reads git, GitHub and the copied pages again every minute, even while the window is hidden.
+- `AppShell` calls `useLiveStatuses()`, once, and shares what it gives with the sidebar and the Overview. Never call it again: it follows every project. It reads git, GitHub and the copied pages again every minute, even while the window is hidden.
 - It gives nothing until it has read once what the agents say. Git and GitHub come later, as they can hang. A failed read hides no project.
 - For the copied pages, it reads `copiedPagesQuery()`, not the tree. Each change of a page marks the tree stale, and a sync can change hundreds.
 - `useSeenProject()` notes when the user sees a project. An ended turn is news until then.
+- `useAttentionCount()` counts the projects that need the user. It gives 0 until GitHub answers once, or fails to: a merged project can look like one of them until then.
+- `findAction()` says what the user does next on a project, and the place where they do it.
 
 ## Changes, and events that carry the whole data
 

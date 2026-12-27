@@ -34,5 +34,5 @@ devaim tells you when work ends or fails, so you can do something else while the
 ## Good to know
 
 - The first time, macOS asks if devaim can send notifications. If you refused, allow it in **System Settings → Notifications → devaim**.
-- **Agent finished** does not notify while you are in devaim: you already see the agent.
+- **Agent finished** does not notify while you are in devaim. The number on the **Overview** button tells you instead.
 - The reviews and the subagents of a project do not notify: only its main agent does.

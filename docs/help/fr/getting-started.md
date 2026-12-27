@@ -30,7 +30,7 @@ devaim crée le worktree depuis `origin/<branche de base>`, lance la commande d'
 
 ![Une investigation de bug : les documents du projet à gauche, l'agent à droite](../images/fr/bug-dashboard.png)
 
-- **Barre latérale de gauche** : vos projets et dossiers, avec la cloche des notifications au-dessus. En dessous, trois icônes ouvrent **Tâches planifiées** (une horloge), **Paramètres** (un engrenage) et **Aide** (un point d'interrogation). Placez le pointeur sur une icône pour lire son nom.
+- **Barre latérale de gauche** : vos projets et dossiers, avec la cloche des notifications au-dessus. En dessous, quatre icônes ouvrent **Vue d'ensemble** (une maison), **Tâches planifiées** (une horloge), **Paramètres** (un engrenage) et **Aide** (un point d'interrogation). Placez le pointeur sur une icône pour lire son nom.
 - **Panneau de gauche** : les documents du projet : tableau de bord, ticket, modifications…
 - **Panneau de droite** : les terminaux : **Agent**, **Shell** et **Installation**. Faites glisser la barre entre les panneaux pour les redimensionner.
 - **Clavier dans les onglets** : Tab ne s'arrête que sur l'onglet ouvert de chaque panneau, puis les flèches gauche et droite ouvrent l'onglet précédent ou suivant, et Début et Fin (Fn+flèche gauche et Fn+flèche droite sur un Mac portable) le premier ou le dernier.

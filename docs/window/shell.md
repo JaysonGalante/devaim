@@ -53,6 +53,7 @@ No context imports `app/`: lint and the architecture test refuse it, as `app/` i
 | ---------------------- | ----------------------------------------- |
 | `/`                    | The welcome, for a user without a project |
 | `/projects/:projectId` | The workspace of a project                |
+| `/overview`            | Every project, by state                   |
 | `/tasks`               | The scheduled tasks                       |
 | `/settings/:section?`  | Settings, on a section                    |
 | `/help/:section?`      | Help, on a page                           |
@@ -60,6 +61,8 @@ No context imports `app/`: lint and the architecture test refuse it, as `app/` i
 - Each route replaces the last one, so the window has no history ([#328](https://github.com/JaysonGalante/devaim/issues/328)).
 - Showing the same screen again is a new route too. So a click on the open project gives the focus to its terminal.
 - `?focus=screen` asks the screen to take the focus. A project gives it to its terminal, and Settings to the name of its section. For the others, the `<main>` of the window takes it, so that Tab goes on in the screen.
+- `?tab=changes` opens a project on a tab: a document or a terminal, which takes the focus. `&item=` says what the tab opens: a review by its id, or a branch by its worktree.
+- The next show has no tab, and leaves the project as it is. A project without that tab ignores it. Once moved, a project opens on its first tabs.
 - The screen, the section of Settings and the page of Help stay on this computer, for the next start. When the project shown last is gone, the window opens on the latest one.
 
 ## The screens
@@ -75,6 +78,15 @@ No context imports `app/`: lint and the architecture test refuse it, as `app/` i
 - An error shows where the user acted, such as in the card of a form. A few have no such place: a link that the browser cannot open, or a screen that fails while it draws.
 - `main.ts` hears them all, from Vue, from the promises that nothing waits for, and from the listeners that throw. `useUncaughtErrors()` keeps the last one.
 - `App` shows it in a banner over the screen, until the user dismisses it or another error comes. The screen on show then takes the focus.
+
+## The Overview
+
+`OverviewView` of `overview/` shows every project in three groups. The shell gives it the live statuses, which it follows for the whole window ([Where each project stands](data-from-main-process.md#where-each-project-stands)).
+
+- It reads nothing again when it shows: the statuses are read every minute, whatever the window shows.
+- Its button in the sidebar counts the projects that need the user, in amber. Its name says it too.
+- `ProjectStatusRow` is a button over the whole row, with one action or one link over it.
+- A row moves to another group by itself. `useKeptFocus()` keeps the keyboard on it.
 
 ## The project workspace
 
@@ -93,7 +105,7 @@ The terminals of a project are those of its agent, a shell, and the setup of its
 - devaim starts nothing while the user moves the project: the agent would run in the folder that it leaves.
 - devaim never takes the user out of what they type. When the agent starts by itself, its tab opens, but the focus moves only from the terminal of the setup. While the user is in the shell, its tab stays open and the agent starts behind it.
 - What the user starts, such as with **Restart agent** or **Retry setup**, opens its tab and takes the focus.
-- When the project shows, the open terminal takes the focus.
+- When the project shows, the open terminal takes the focus, unless the window asks for a document (`ProjectShow`).
 - A saved setting of the agent offers to restart it, until the agent starts again.
 - All the terminals are in the page from the start, in hidden tabs: a program can print in a tab that was never open.
 - The shell starts as its tab shows, and again once it ended, under what it printed.
@@ -101,7 +113,8 @@ The terminals of a project are those of its agent, a shell, and the setup of its
 ## The tabs of a project
 
 - `ProjectDocumentsView` draws a tab the first time that it shows, then keeps it. It gives the tab the id of the project, and `isShown` when the tab reads only while the user sees it. The tab follows the rest from the cache, such as the branches of the project.
-- `lastShow` tells the Mockups and the Review tabs each time that they show, with a new object. They take the focus when the user clicks the tab. They leave it where it is when a key selected the tab, or when the project shows: `isFocusKept` says so.
+- `lastShow` tells the Mockups and the Review tabs each time that they show, with a new object. They take the focus when the user clicks the tab. They leave it where it is when a key selected the tab, or when the project shows: `isFocusKept` says so. When the window opens the project on one of them, it takes the focus.
+- `lastShow` also gives the Review and the Changes tabs the item to open, when the window asks for one.
 - The tabs go with the workspace, once the project is deleted or moved. Without that, a tab would go on reading a deleted project.
 
 The documents of a project are files of its `.devaim` folder, which the agent writes too:

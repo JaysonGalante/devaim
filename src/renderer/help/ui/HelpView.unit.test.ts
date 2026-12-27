@@ -10,6 +10,7 @@ import { HelpView } from '../index.ts';
 const PAGES: Array<{ id: string; en: string; fr: string }> = [
   { id: 'getting-started', en: 'Getting started', fr: 'Bien démarrer' },
   { id: 'projects', en: 'Projects', fr: 'Projets' },
+  { id: 'overview', en: 'Overview', fr: "Vue d'ensemble" },
   { id: 'bug-investigation', en: 'Bug investigation', fr: 'Investigation de bug' },
   { id: 'dri-project', en: 'DRI project', fr: 'Projet DRI' },
   { id: 'feature-implementation', en: 'Feature implementation', fr: 'Développement de fonctionnalité' },

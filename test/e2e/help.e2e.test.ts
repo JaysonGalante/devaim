@@ -12,6 +12,7 @@ import { waitForFocus, waitUntil } from './support/wait-until.ts';
 const PAGES: MessageKey[] = [
   'app.help.gettingStarted',
   'app.help.projects',
+  'overview.screen.title',
   'app.help.bugInvestigation',
   'app.help.driProject',
   'app.help.featureImplementation',
