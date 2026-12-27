@@ -22,15 +22,12 @@ const MODULE_REFERENCES = new Map<string, ModuleReference[]>();
 const VUE_APP_REFERENCES = new Map<string, string[]>();
 const I18N_BRICK = 'src/shared/i18n/';
 const LOCALE_FOLDER = 'src/shared/i18n/locales/';
-const TEXT_RENDERER_MODULES = ['src/shared/i18n/render-text.ts', 'src/renderer/shared/render-text.ts'];
+const TEXT_RENDERER_MODULES = ['src/shared/i18n/render-text.ts'];
 const IMPORT_ALIASES = listImportAliases();
 const TEXT_RENDERING = /(?<![\w.$'"`])(?:translate|createTextRenderer|renderEnglish|renderText)\b/;
 const TRANSLATION_CALL = /(?<![\w.$'"`])t\(/;
 const TEXT_RENDERERS: Record<string, string> = {
-  'src/renderer/shared/render-text.ts': 'holds the renderer of the window language',
   'src/renderer/shared/i18n/text-renderer.ts': 'holds the renderer of the window language for the Vue components',
-  'src/renderer/shared/dom.ts': 'h(), setText(), setAttributeText() and updateText() put the texts in the window',
-  'src/renderer/shared/filter-by-query.ts': 'matches the query against the texts as the user reads them',
   'src/main/notifications/infrastructure/desktop-notifier.ts': 'shows the desktop notifications',
   'src/main/shared/infrastructure/confirmation-dialog.ts': 'shows the native confirmation dialog',
   'src/main/scheduling/infrastructure/task-process-runner.ts': 'writes the run logs the user reads',
@@ -72,8 +69,6 @@ const TEST_PACKAGES = [
 ];
 // The public API of a context, the only file of it the old window imports.
 const CONTEXT_API = /^src\/renderer\/(?!shared\/|app\/)[a-z-]+\/index\.ts$/;
-// The views of app/ that the old shell mounts as islands, such as Settings, which shows screens of several contexts.
-const APP_VIEWS = 'src/renderer/app/index.ts';
 // The public API of shared/ui, shared/widgets and shared/i18n: Vue components the old window does not mount as islands.
 const SHARED_COMPONENT_APIS = [
   'src/renderer/shared/ui/index.ts',
@@ -278,13 +273,10 @@ describe('renderer DDD boundaries', () => {
           .map(({ statement }) => `${file}: ${statement}`),
       );
 
-    assert.deepEqual(references.sort(), [
-      "src/renderer/index.ts: import { createRendererApp } from './main.ts';",
-      "src/renderer/shared/window-data.ts: import type { WindowData } from '#renderer/main.ts';",
-    ]);
+    assert.deepEqual(references, ["src/renderer/index.ts: import { createRendererApp } from './main.ts';"]);
   });
 
-  it('mount one Vue app, in main.ts: a screen the old window shows is an island of it', () => {
+  it('mount one Vue app, in main.ts', () => {
     const appCreations = listSourceFiles('src/renderer')
       .filter((file) => !isTest(file) && file !== 'src/renderer/main.ts')
       .flatMap(listVueAppReferences);
@@ -292,14 +284,13 @@ describe('renderer DDD boundaries', () => {
     assert.deepEqual(appCreations, []);
   });
 
-  it('let the old window take a screen moved to Vue, or anything else of a context, from the index.ts of the context or of app/ only, through any file', () => {
+  it('let the old window take a screen moved to Vue, or anything else of a context, from the index.ts of the context only, through any file', () => {
     const isForbidden = (file: string): boolean =>
       file.endsWith('.vue') ||
       (findMigratedRendererContext(file) !== null && !CONTEXT_API.test(file)) ||
       SHARED_COMPONENT_APIS.includes(file) ||
       (file !== 'src/renderer/main.ts' && listVueAppReferences(file).length > 0);
-    const isEnd = (file: string): boolean =>
-      CONTEXT_API.test(file) || file === APP_VIEWS || file === 'src/renderer/main.ts' || isForbidden(file);
+    const isEnd = (file: string): boolean => CONTEXT_API.test(file) || file === 'src/renderer/main.ts' || isForbidden(file);
     const shortestChains = new Map<string, string[]>();
 
     for (const start of listSourceFiles('src/renderer').filter(isOldWindowFile)) {
@@ -313,15 +304,6 @@ describe('renderer DDD boundaries', () => {
       [...shortestChains.values()].map((chain) => chain.join(' → ')),
       [],
     );
-  });
-
-  it('give the old shell the views of app/ only: its index.ts passes nothing else on', () => {
-    const exports = listModuleReferences(APP_VIEWS).map(({ statement }) => statement);
-
-    assert.deepEqual(exports, [
-      "export { default as AppSidebar } from './AppSidebar.vue';",
-      "export { default as SettingsView } from './SettingsView.vue';",
-    ]);
   });
 
   it('keep the window and Vue out of the shared code and the preload, so that nothing passes them on to the window', () => {
@@ -363,7 +345,7 @@ describe('renderer DDD boundaries', () => {
         .flatMap((file) => [...readFile(file).matchAll(CACHE_CALL)].map(([, method]) => method)),
     );
 
-    assert.deepEqual([...calls].sort(), ['getQueryData']);
+    assert.deepEqual([...calls], []);
   });
 
   it('have the cache read data again through the functions of shared/cache only, which know about a first read still running', () => {
@@ -383,9 +365,7 @@ describe('renderer DDD boundaries', () => {
       .flatMap((file) => [...readFile(file).matchAll(/\btype\s+([A-Z]\w*(?:Data|Gateway|Sources))\b/g)].map(([, name]) => name));
     const windowDataTypes = new RegExp(`\\b(?:WindowData|Gateways|${contextTypes.join('|')})\\b|\\btypeof\\s+windowData\\b`);
 
-    const violations = listSourceFiles('src/renderer').filter(
-      (file) => isOldWindowFile(file) && file !== 'src/renderer/shared/window-data.ts' && windowDataTypes.test(readFile(file)),
-    );
+    const violations = listSourceFiles('src/renderer').filter((file) => isOldWindowFile(file) && windowDataTypes.test(readFile(file)));
 
     assert.ok(contextTypes.includes('ConfluenceGateway') && contextTypes.includes('AgentData'), contextTypes.join());
     assert.deepEqual(violations, []);
@@ -704,14 +684,14 @@ function isQueryKeyRead(access: RegExpExecArray | RegExpMatchArray): boolean {
 }
 
 // A file of the window not moved to Vue yet, or that may be: every .ts file of the window outside the layers and the
-// index.ts of the contexts, the index.ts of app/, main.ts, and shared/ui, widgets, i18n and cache.
+// index.ts of the contexts, app/, main.ts, and shared/ui, widgets, i18n and cache. Only index.ts is left.
 function isOldWindowFile(file: string): boolean {
   return (
     file.startsWith('src/renderer/') &&
     file.endsWith('.ts') &&
     !isTest(file) &&
     file !== 'src/renderer/main.ts' &&
-    file !== APP_VIEWS &&
+    !file.startsWith('src/renderer/app/') &&
     findMigratedRendererContext(file) === null &&
     !/^src\/renderer\/shared\/(?:ui|widgets|i18n|cache)\//.test(file)
   );

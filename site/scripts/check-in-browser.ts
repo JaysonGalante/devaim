@@ -21,7 +21,7 @@ const AXE_PAGES = [
   'guide/getting-started',
   'fr/guide/bug-investigation',
   'technical/architecture',
-  'technical/window/islands',
+  'technical/window/shell',
   'roadmap',
   'coming-soon',
   'design-system',

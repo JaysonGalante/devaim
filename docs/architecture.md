@@ -84,11 +84,12 @@ src/
     interface/         maps each IPC call to its use case
     composition-root.ts
   preload/             exposes the contract to the window, generated from its method lists
-  renderer/            the window, moving incrementally to Vue 3 (Composition API) with DDD (#133)
+  renderer/            the window, in Vue 3 (Composition API) with DDD (#133)
     main.ts            composition root: creates the Vue app, installs Router, Vue Query, Pinia and the texts
                        in the language of the app, and wires each context port to its adapter
-    app/               App.vue, the shell layout, hash-history routes, the global error handler, and SettingsView
-                       and AppSidebar, which put the screens of several contexts together: no context imports app/
+    app/               App.vue, the start, the routes, the shell (AppShell), the errors that no screen shows, and
+                       SettingsView and AppSidebar, which put the screens of several contexts together: no context
+                       imports app/
     <context>/         bounded contexts matching src/main (settings, projects, issues, agents, reviews, git,
                        confluence, mockups, terminals, scheduling, notifications, skills, memories, migration,
                        updates), and five with no counterpart there: desktop (the browser, the language of the app,
@@ -218,16 +219,16 @@ An import that leaves its context uses an alias from `package.json`: `#shared/*`
 - A context is a folder directly under `src/main`, `src/renderer` or `scripts`. `src/shared`, `src/preload`, `test/support` and `test/e2e/support` are one context each. The files at the root of `src/main` and `src/renderer` import downward with `./`.
 - Outside `src/shared`, the IPC contract is imported from its one entry point, `#shared/contract`. `#shared/contract/<file>` does not resolve.
 - From another context in `src/main`, import its `domain/` and `application/`. Only the composition root wires the `infrastructure/` folders of the contexts and `integrations/`. `#main/shared` is open to every context.
-- In `src/renderer`, migrated contexts import other contexts only through `<context>/index.ts`, dependencies point inward (`ui` → `application` → `domain`, with `infrastructure` implementing `application/ports.ts`), and only `src/renderer/main.ts` imports `infrastructure/`.
+- In `src/renderer`, contexts import other contexts only through `<context>/index.ts`, dependencies point inward (`ui` → `application` → `domain`, with `infrastructure` implementing `application/ports.ts`), and only `src/renderer/main.ts` imports `infrastructure/`.
 - `eslint.config.js` (`eslint-plugin-boundaries`, `eslint-plugin-vue`, `typescript-eslint`) and `src/architecture.unit.test.ts` enforce these rules.
 
 ## The window (Vue 3 + DDD)
 
-The window is moving screen by screen to **Vue 3 (`<script setup lang="ts">`)** with compile-time templates and the runtime-only Vue build so the strict `script-src 'self'` Content Security Policy stays without `unsafe-eval`.
+The window is written in **Vue 3 (`<script setup lang="ts">`)** with compile-time templates and the runtime-only Vue build so the strict `script-src 'self'` Content Security Policy stays without `unsafe-eval`.
 
 - [Coding guidelines](coding-guidelines.md): where state lives, and the conventions of the Vue code.
 - [Data from the main process](window/data-from-main-process.md): the ports, the adapters, the queries and the rules of the cache.
 - [Design system](window/design-system.md): the `Base*` components of `shared/ui`.
 - [Widgets](window/widgets.md): the terminal and the Markdown of `shared/widgets`.
-- [Islands](window/islands.md): how a Vue screen shows inside the old window until the shell moves.
+- [Shell](window/shell.md): the start, the routes, the screens that the window keeps, and the tabs of a project.
 - [Add a screen](workflows/add-a-screen.md): the steps, layer by layer.

@@ -8,7 +8,6 @@ import { AGENT_GATEWAY, type AgentGateway } from './agents/index.ts';
 import { createAgentGateway } from './agents/infrastructure/agent-gateway.ts';
 import App from './app/App.vue';
 import { type AppErrorListener, createErrorHandler, listenToWindowErrors } from './app/error-handler.ts';
-import { ISLANDS, type Islands, createIslands } from './app/islands.ts';
 import { createAppRouter } from './app/router.ts';
 import { useUncaughtErrors } from './app/uncaught-errors.ts';
 import { connectConfluence } from './confluence/application/queries.ts';
@@ -79,7 +78,7 @@ export interface Gateways {
   readonly desktop: DesktopGateway;
 }
 
-// The data of the main process in one cache, and the gateways that reach it: the Vue app and the old window share them.
+// The data of the main process in one cache, and the gateways that reach it.
 export type WindowData = Gateways & { readonly queryClient: QueryClient };
 
 export interface RendererAppOptions {
@@ -96,8 +95,6 @@ export interface RendererAppInstance {
   readonly pinia: Pinia;
   readonly router: Router;
   readonly data: WindowData;
-  // The screens moved to Vue that the old window mounts, until the shell moves (#133, Step 4).
-  readonly islands: Islands;
 }
 
 // Without an API, each adapter takes the one the preload gives the window.
@@ -149,7 +146,6 @@ export function createRendererApp(options: RendererAppOptions = {}): RendererApp
   const unsavedTexts = createUnsavedTextStore();
   const changesViews = createChangesViewStore();
   const reviewComments = createReviewCommentStore();
-  const islands = createIslands();
   const disconnects = [
     connectSettings(data),
     connectProjects(data),
@@ -190,7 +186,6 @@ export function createRendererApp(options: RendererAppOptions = {}): RendererApp
   app.provide(UPDATE_GATEWAY, data.updates);
   app.provide(DESKTOP_GATEWAY, data.desktop);
   app.provide(WINDOW_PREFERENCES, createWindowPreferences());
-  app.provide(ISLANDS, islands);
   const uncaughtErrors = useUncaughtErrors(pinia);
   const report: AppErrorListener = (record) => {
     uncaughtErrors.report(record.text);
@@ -203,7 +198,7 @@ export function createRendererApp(options: RendererAppOptions = {}): RendererApp
     for (const disconnect of disconnects) disconnect();
   });
 
-  return { app, pinia, router, data, islands };
+  return { app, pinia, router, data };
 }
 
 export function mountRendererApp(target: Element, options: RendererAppOptions = {}): RendererAppInstance {

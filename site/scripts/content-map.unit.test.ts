@@ -11,7 +11,7 @@ describe('mapRepositoryFile', () => {
       { repositoryPath: 'docs/help/fr/getting-started.md', expected: 'fr/guide/getting-started.md' },
       { repositoryPath: 'docs/help/README.md', expected: 'guide/index.md' },
       { repositoryPath: 'docs/index.md', expected: 'technical/index.md' },
-      { repositoryPath: 'docs/window/islands.md', expected: 'technical/window/islands.md' },
+      { repositoryPath: 'docs/window/shell.md', expected: 'technical/window/shell.md' },
       { repositoryPath: 'ROADMAP.md', expected: 'roadmap.md' },
     ],
     ({ repositoryPath, expected }) => {
@@ -23,7 +23,7 @@ describe('mapRepositoryFile', () => {
 
   itParam(
     'does not show ${value}',
-    ['README.md', 'AGENTS.md', 'docs/help/images/en/welcome.png', 'docs/architecture/strangler-fig.svg', 'src/main/main.ts'],
+    ['README.md', 'AGENTS.md', 'docs/help/images/en/welcome.png', 'docs/architecture/helper-server.svg', 'src/main/main.ts'],
     (repositoryPath) => {
       const contentPath = mapRepositoryFile(repositoryPath);
 
@@ -49,21 +49,21 @@ describe('listGuidePages', () => {
 
 describe('orderTechnicalDocs', () => {
   it('puts the map first, then the docs in the order the map links them, then the others by name', () => {
-    const docsIndex = 'Read [Testing](testing.md), then [Islands](window/islands.md#rules) and [Architecture](architecture.md).';
+    const docsIndex = 'Read [Testing](testing.md), then [Shell](window/shell.md#rules) and [Architecture](architecture.md).';
 
     const order = orderTechnicalDocs(docsIndex, [
       'docs/zeta.md',
       'docs/architecture.md',
       'docs/alpha.md',
       'docs/index.md',
-      'docs/window/islands.md',
+      'docs/window/shell.md',
       'docs/testing.md',
     ]);
 
     assert.deepEqual(order, [
       'docs/index.md',
       'docs/testing.md',
-      'docs/window/islands.md',
+      'docs/window/shell.md',
       'docs/architecture.md',
       'docs/alpha.md',
       'docs/zeta.md',
@@ -76,7 +76,7 @@ describe('findTechnicalGroup', () => {
     'puts ${value.repositoryPath} in ${value.expected}',
     [
       { repositoryPath: 'docs/architecture.md', expected: 'Overview' },
-      { repositoryPath: 'docs/window/islands.md', expected: 'The window' },
+      { repositoryPath: 'docs/window/shell.md', expected: 'The window' },
       { repositoryPath: 'docs/workflows/add-a-screen.md', expected: 'Workflows' },
       { repositoryPath: 'docs/reference/api.md', expected: 'Reference' },
     ],

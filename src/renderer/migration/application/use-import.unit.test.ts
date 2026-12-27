@@ -180,7 +180,7 @@ describe('useImport', () => {
     });
   });
 
-  it('gives what it imported once the settings it changed are read again, for the old window', async () => {
+  it('gives what it imported once the settings it changed are read again', async () => {
     const { call: fetchSettings, answers } = answerWhenTold<[], Settings>();
     const devaim = createFakeDevaim({
       scanImport: scanEach(SCAN),

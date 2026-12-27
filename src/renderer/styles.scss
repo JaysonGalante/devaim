@@ -1,6 +1,6 @@
 #app {
   display: grid;
-  grid-template-columns: 264px minmax(0, 1fr);
+  grid-template: auto minmax(0, 1fr) / 264px minmax(0, 1fr);
   height: 100vh;
   overflow: hidden;
 }
@@ -14,6 +14,7 @@
 
 .sidebar {
   display: flex;
+  grid-row: 1 / -1;
   flex-direction: column;
   min-height: 0;
   border-right: 1px solid var(--border);
@@ -169,16 +170,37 @@
   background: var(--accent-soft);
 }
 
+// The last error that no screen shows, over the screen, beside the window buttons. A long one scrolls: Dismiss and the
+// screen stay in sight.
+.app-error {
+  grid-area: 1 / 2;
+}
+
+.app-error > .banner {
+  padding-right: calc(var(--space-4) + var(--window-buttons-right));
+  overflow-wrap: anywhere;
+}
+
+.app-error > .banner > span {
+  max-height: 30vh;
+  overflow-y: auto;
+}
+
 .workspace-host {
   position: relative;
   display: flex;
+  grid-area: 2 / 2;
   min-width: 0;
   min-height: 0;
 }
 
-// The element that holds a view, or the sidebar, moved to Vue: each lays itself out in the host, as the old
-// ones do.
-.island-view {
+// Its sides are those of the window: the ring goes inside.
+.workspace-host:focus-visible {
+  outline-offset: calc(-1 * var(--focus-ring-width));
+}
+
+// The element that hides a screen of the shell: each screen lays itself out in the host.
+.kept-screen {
   display: contents;
 }
 
@@ -193,6 +215,19 @@
 }
 
 .welcome .button {
+  -webkit-app-region: no-drag;
+}
+
+.start-failure {
+  grid-area: 2 / 1 / -1 / -1;
+  padding: var(--space-6);
+  text-align: center;
+}
+
+// The user copies the path of the file to repair.
+.start-failure .form-error {
+  max-width: 640px;
+  overflow-wrap: anywhere;
   -webkit-app-region: no-drag;
 }
 

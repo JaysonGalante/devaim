@@ -6,7 +6,7 @@ export { useHasUnsavedText } from './application/use-document-editor.ts';
 export { useDocumentMode } from './application/use-document-mode.ts';
 export { useDocument, useDocumentImages } from './application/use-document.ts';
 export { useRevealFolder } from './application/collapsed-folders.ts';
-export { useProject } from './application/use-project.ts';
+export { useProject, useProjectIds } from './application/use-project.ts';
 export { useProjectTypes } from './application/use-project-types.ts';
 export {
   type ProjectData,

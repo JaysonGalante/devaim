@@ -45,8 +45,8 @@ export function markSettingsStale(queryClient: QueryClient): Promise<void> {
 }
 
 // Reads the settings and writes them: each call reaches the main process, even while an earlier read is still
-// running, so the answer holds what the main process changed before the call. An import that changes the settings
-// reads them so for the old window, such as the new-project dialog, which reads them from the cache without watching them.
+// running, so the answer holds what the main process changed before the call. An import or a new project that changes
+// the settings reads them so: the next screen that opens has them at once.
 export async function refreshSettings({ queryClient, settings }: SettingsData): Promise<Settings> {
   return writeSettings(queryClient, await settings.fetchSettings());
 }

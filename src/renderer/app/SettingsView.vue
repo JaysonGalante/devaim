@@ -20,7 +20,7 @@ import { BaseSectionedLayout, BaseViewHeader, type SectionedLayoutHandle, type V
 import { SkillsView, readCoreSkillsAgain } from '#renderer/skills/index.ts';
 import { AboutView, readUpdateStateAgain } from '#renderer/updates/index.ts';
 import { text } from '#shared/i18n/text.ts';
-import type { ViewShow } from './islands.ts';
+import type { ViewShow } from './selection.ts';
 
 // Settings: its navigation, and its sections, each a screen of the context of its data. It is in app/, the layer that
 // puts the contexts together: most of these contexts import settings/, which so cannot import their screens.
@@ -86,7 +86,7 @@ function readAgain(sectionId: SectionId): void {
 }
 
 function focusNavigationIfAsked(): void {
-  if (lastShow.isNavigationFocused) layout.value?.focusSection(selected.value);
+  if (lastShow.takesFocus) layout.value?.focusSection(selected.value);
 }
 
 function openAccounts(): void {

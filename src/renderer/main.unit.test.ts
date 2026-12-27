@@ -1,6 +1,6 @@
 import { onlineManager } from '@tanstack/vue-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { inject } from 'vue';
+import { defineComponent, inject } from 'vue';
 import { createMemoryHistory } from 'vue-router';
 import { EVENT_NAMES, INVOKE_METHODS, SEND_METHODS, buildEventSubscriberName } from '#shared/contract';
 import { UserFacingError } from '#shared/errors.ts';
@@ -12,7 +12,6 @@ import { generateScheduledTask } from '#test-support/generators/scheduled-task.t
 import { generateSettings } from '#test-support/generators/settings.ts';
 import { AGENT_GATEWAY, modelsQuery, projectConnectorsQuery, reviewsQuery, sessionHistoryQuery } from './agents/index.ts';
 import type { AppErrorRecord } from './app/error-handler.ts';
-import { ISLANDS } from './app/islands.ts';
 import { useUncaughtErrors } from './app/uncaught-errors.ts';
 import { CONFLUENCE_GATEWAY, confluenceTreeQuery } from './confluence/index.ts';
 import { DESKTOP_GATEWAY } from './desktop/index.ts';
@@ -64,10 +63,13 @@ describe('what this computer keeps for each project', () => {
   });
 });
 
+// The app without its window, which reads the main process as it starts.
+const NoWindow = defineComponent(() => () => null);
+
 function mountWithFakeDevaim(devaim = createFakeDevaim()) {
   const target = document.createElement('div');
   document.body.appendChild(target);
-  const instance = mountRendererApp(target, { history: createMemoryHistory(), gateways: createGateways(devaim) });
+  const instance = mountRendererApp(target, { root: NoWindow, history: createMemoryHistory(), gateways: createGateways(devaim) });
   return {
     ...instance,
     unmount: () => {
@@ -101,6 +103,7 @@ describe('mountRendererApp', () => {
     devaim.appLanguage = 'fr';
 
     const { app, pinia, router, data } = mountRendererApp(target, {
+      root: NoWindow,
       history: createMemoryHistory(),
       gateways: createGateways(devaim),
       onError: (record) => {
@@ -138,7 +141,7 @@ describe('mountRendererApp', () => {
     expect({ last, count }).toEqual({ last: { key: 'errors.unexpected', params: { message: 'No browser' } }, count: 1 });
   });
 
-  it('gives the components the gateway of each context, the same the old window uses', () => {
+  it('gives the components the gateway of each context', () => {
     const { app, data, unmount } = mountWithFakeDevaim();
     try {
       const provided = app.runWithContext(() => ({
@@ -178,20 +181,6 @@ describe('mountRendererApp', () => {
       expect(provided.desktop).toBe(data.desktop);
     } finally {
       unmount();
-    }
-  });
-
-  it('provides the islands it returns for the old window to mount, apart from those of another app', () => {
-    const first = mountWithFakeDevaim();
-    const second = mountWithFakeDevaim();
-    try {
-      expect({
-        isProvided: first.app.runWithContext(() => inject(ISLANDS)) === first.islands,
-        isShared: first.islands === second.islands,
-      }).toEqual({ isProvided: true, isShared: false });
-    } finally {
-      first.unmount();
-      second.unmount();
     }
   });
 
@@ -338,19 +327,19 @@ describe('mountRendererApp', () => {
     expect([whileMounted, isReviewsStale()]).toEqual([true, false]);
   });
 
-  it('has written an event to the cache before any listener the old window adds later runs', () => {
+  it('has written an event to the cache before any listener added later runs', () => {
     const devaim = createFakeDevaim();
     const { data, unmount } = mountWithFakeDevaim(devaim);
     const project = generateProject();
     const updated = { ...project, status: 'setup-failed' as const };
     data.queryClient.setQueryData(projectsQuery(data.projects).queryKey, [project]);
-    const seenByTheShell: unknown[] = [];
-    data.projects.onProjectUpdated(() => seenByTheShell.push(data.queryClient.getQueryData(projectsQuery(data.projects).queryKey)));
+    const seenLater: unknown[] = [];
+    data.projects.onProjectUpdated(() => seenLater.push(data.queryClient.getQueryData(projectsQuery(data.projects).queryKey)));
 
     devaim.emit('projectUpdated', updated);
     unmount();
 
-    expect(seenByTheShell).toEqual([[updated]]);
+    expect(seenLater).toEqual([[updated]]);
   });
 
   it('reads the main process while the computer is offline', async () => {
