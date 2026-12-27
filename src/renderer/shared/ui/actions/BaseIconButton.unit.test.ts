@@ -31,10 +31,33 @@ describe('BaseIconButton', () => {
   it.each([
     { props: {}, expected: 'icon-button' },
     { props: { variant: 'primary', size: 'small' } as const, expected: 'icon-button icon-button-primary icon-button-small' },
+    { props: { variant: 'danger' } as const, expected: 'icon-button icon-button-danger' },
   ])('takes the style of its variant and its size: $expected', ({ props, expected }) => {
     renderComponent(BaseIconButton, { props: { icon: 'plus', label: text('common.newProject'), ...props } });
 
     expect(screen.getByRole('button').className).toBe(expected);
+  });
+
+  it('keeps its focus and says it is unavailable while busy, ignores clicks then, and takes them again after', async () => {
+    const props = { icon: 'close', label: text('common.delete'), onClick: vi.fn() } as const;
+    const view = renderComponent(BaseIconButton, { props: { ...props, isBusy: true } });
+    const button = screen.getByRole('button', { name: 'Delete' });
+    const read = () => ({
+      clicks: props.onClick.mock.calls.length,
+      isFocused: document.activeElement === button,
+      isUnavailable: button.getAttribute('aria-disabled'),
+    });
+
+    await userEvent.tab();
+    await userEvent.click(button);
+    const whileBusy = read();
+    await view.rerender({ ...props, isBusy: false });
+    await userEvent.click(button);
+
+    expect({ whileBusy, after: read() }).toEqual({
+      whileBusy: { clicks: 0, isFocused: true, isUnavailable: 'true' },
+      after: { clicks: 1, isFocused: true, isUnavailable: null },
+    });
   });
 
   it('passes the attributes of a popup button, such as aria-expanded, to the button', () => {

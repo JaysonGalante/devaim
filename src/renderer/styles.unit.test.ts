@@ -115,6 +115,7 @@ const BUILT_CLASSES = new Map([
   ['`button-${', ['button-danger-quiet', 'button-primary', 'button-quiet']],
   ['`dialog-${', ['dialog-narrow', 'dialog-steps', 'dialog-wide']],
   ['`${item.kind}-row`', ['folder-row']],
+  ['`icon-button-${', ['icon-button-danger', 'icon-button-primary']],
   ['`is-${', ['is-hunk', 'is-meta']],
   ['`kind-${', ['kind-cli']],
   ['`status-${', ['status-A', 'status-D', 'status-M', 'status-U']],
@@ -339,6 +340,22 @@ describe('the stylesheets of the window', () => {
       unwritten: [...BUILT_CLASSES.values()].flat(),
       unbuilt: [],
     });
+  });
+
+  it('draw an icon button that deletes in red, and leave one that is busy faded, also under the pointer', () => {
+    const looks = listRules(
+      ({ selector, property }) =>
+        /^\.icon-button(?:-danger|-primary:|:|\[)/.test(selector) && ['background', 'color', 'opacity'].includes(property),
+    );
+
+    expect(looks).toEqual([
+      '.icon-button-danger { color: var(--danger) }',
+      '.icon-button-danger:hover:not([aria-disabled=true]) { background: color-mix(in srgb, var(--danger) 12%, transparent) }',
+      '.icon-button-danger:hover:not([aria-disabled=true]) { color: color-mix(in srgb, var(--danger) 60%, var(--text-strong)) }',
+      '.icon-button-primary:hover:not([aria-disabled=true]) { background: var(--accent-hover) }',
+      '.icon-button:hover:not([aria-disabled=true]) { background: var(--bg-hover) }',
+      '.icon-button[aria-disabled=true] { opacity: 0.5 }',
+    ]);
   });
 
   it('use only the custom properties that a stylesheet or the window code sets', () => {
