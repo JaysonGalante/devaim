@@ -24,7 +24,9 @@ export function createIdleConversation(agent: RunningAgent, overrides: Partial<O
     agent,
     read: () => ({ conversation: agent.conversation, changeNumber: 1 }),
     restartOnceIdle: () => {},
-    isRestartDue: () => false,
+    hasRestart: () => false,
+    stop: agent.stop,
+    waitForStop: async () => {},
     ...overrides,
   };
 }

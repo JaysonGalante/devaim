@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 import { setImmediate } from 'node:timers/promises';
 import { itParam } from '#test-support/it-param.ts';
 import { createIdleAgent, createIdleConversation } from '#test-support/running-agent.ts';
+import { RESTING_ACTIVITY } from '../domain/conversation-activity.ts';
 import { type OpenConversation, type OpenConversations, createOpenConversations } from './open-conversations.ts';
 
 const PROJECT_ID = 'project-1';
@@ -90,7 +91,7 @@ describe('createOpenConversations', () => {
   it('knows nothing more of what an agent did once it has ended by itself', async () => {
     const { conversations, ended } = setUpConversations();
     await conversations.open(PROJECT_ID, async () => buildOpenConversation(Promise.resolve()));
-    conversations.keepActivity(PROJECT_ID, { workingSince: '10:00', waitingSince: null });
+    conversations.keepActivity(PROJECT_ID, { ...RESTING_ACTIVITY, workingSince: '10:00' });
 
     conversations.forget(PROJECT_ID);
 

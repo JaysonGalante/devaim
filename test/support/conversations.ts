@@ -35,6 +35,7 @@ export function setUpConversations(overrides: Partial<Project> = {}, models: Mod
   const switchedModels: string[] = [];
   let runningCount = 0;
   let areMessagesRefused = false;
+  let stopCount = 0;
   const opencode = createTestOpencode({ homedir: home, environment });
   const harness = createOpencodeHarness({ binaryPath: FAKE_OPENCODE, environment, databaseGate: createOpencodeDatabaseGate() });
   const listener = createListener();
@@ -68,8 +69,12 @@ export function setUpConversations(overrides: Partial<Project> = {}, models: Mod
             if (areMessagesRefused) throw new Error('The agent refused the message.');
             await agent.send(text);
           },
+          async stop() {
+            stopCount += 1;
+            await agent.stop();
+          },
           async switchModel(model: SessionModel) {
-            switchedModels.push(model.id);
+            switchedModels.push(`${model.id}#${model.variant}`);
             await agent.switchModel(model);
           },
           async answerPermission(requestId: string, answer: PermissionAnswer) {
@@ -110,6 +115,7 @@ export function setUpConversations(overrides: Partial<Project> = {}, models: Mod
     listener,
     runDuring,
     countRunning: () => runningCount,
+    countStops: () => stopCount,
     refuseMessages: () => void (areMessagesRefused = true),
   };
 }

@@ -8,7 +8,12 @@ export interface OpenConversation {
   readonly read: () => OpenedConversation;
   // Starts the agent again once it rests, for what it reads only when it starts. The conversation goes on.
   readonly restartOnceIdle: () => void;
-  readonly isRestartDue: () => boolean;
+  // Whether another agent takes the place of this one, now or once it rests.
+  readonly hasRestart: () => boolean;
+  // Stops the agent. A second call shares the stop in progress.
+  readonly stop: () => Promise<void>;
+  // Resolves once no stop is in progress, even after one that failed.
+  readonly waitForStop: () => Promise<void>;
 }
 
 // The conversations whose agents run, one at most for each project.

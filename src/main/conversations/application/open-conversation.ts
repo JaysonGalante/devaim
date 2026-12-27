@@ -5,7 +5,7 @@ import { AGENT_FIRST_PROMPT } from '#main/projects/domain/project-brief.ts';
 import type { Conversation, DevaimEvents, EndedTurn, OpenedConversation, Project } from '#shared/contract';
 import { EMPTY_CONVERSATION, applyConversationChange } from '#shared/conversation-changes.ts';
 import { type Text, text } from '#shared/i18n/text.ts';
-import { RESTING_ACTIVITY, describeEndedTurn, followActivity } from '../domain/conversation-activity.ts';
+import { RESTING_ACTIVITY, findEndedTurn, followActivity } from '../domain/conversation-activity.ts';
 import { createAutoMode } from './auto-mode.ts';
 import type { OpenConversation, OpenConversations } from './open-conversations.ts';
 import type { AgentHarness, ConversationListener } from './ports.ts';
@@ -60,10 +60,11 @@ async function startAgent(
   const { projects, harness, openConversations, conversationListener } = dependencies;
   assertProjectStayed(projects.fetch(project.id), project);
   let opened: OpenedConversation = { conversation: EMPTY_CONVERSATION, changeNumber: openConversations.numberChange() };
-  let isRestartDue = false;
+  let restart: 'none' | 'due' | 'started' = 'none';
+  let stopping: Promise<void> | null = null;
   const restartIfDue = () => {
-    if (!isRestartDue || opened.conversation.isWorking) return;
-    isRestartDue = false;
+    if (restart !== 'due' || opened.conversation.isWorking) return;
+    restart = 'started';
     openConversations.restart(project.id, () => startConversation(dependencies, project.id));
   };
   const autoMode = createAutoMode({
@@ -95,11 +96,16 @@ async function startAgent(
   return {
     agent,
     read: () => opened,
-    isRestartDue: () => isRestartDue,
+    hasRestart: () => restart !== 'none',
     restartOnceIdle() {
-      isRestartDue = true;
+      if (restart === 'none') restart = 'due';
       restartIfDue();
     },
+    stop() {
+      stopping ??= agent.stop().finally(() => (stopping = null));
+      return stopping;
+    },
+    waitForStop: async () => stopping?.catch(() => {}),
   };
 }
 
@@ -113,10 +119,8 @@ function followConversation(dependencies: ConversationDependencies, projectId: s
   const next = followActivity(activity, conversation, now);
   if (next === activity) return;
   openConversations.keepActivity(projectId, next);
-  if (activity.workingSince !== null && next.workingSince === null) {
-    const last = conversation.entries.at(-1);
-    endTurn(dependencies, projectId, describeEndedTurn(last, now), last?.kind === 'failed-run' ? last.reason : '');
-  }
+  const ended = findEndedTurn(activity, conversation, now);
+  if (ended) endTurn(dependencies, projectId, ended.turn, ended.reason);
   conversationListener.onActivityChange(projectId);
 }
 

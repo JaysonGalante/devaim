@@ -42,9 +42,6 @@ const PID_FILE = 'left.pid';
 const LATE_END_MS = 500;
 // More than OpenCode takes to start an agent again after the end of its sub-agent.
 const LATE_START_MS = 300;
-const SLOW_ANSWER_MS = 600;
-// What the user takes at least from one button to the next.
-const CLICK_MS = 50;
 // Less than devaim waits for an agent that it expects to start.
 const START_WAIT_MS = 4_500;
 
@@ -304,22 +301,6 @@ describe('the agent of a project', () => {
 
     const models = running.conversation().entries.flatMap((entry) => (entry.kind === 'agent-step' ? [entry.model] : []));
     assert.deepEqual({ models, ends: running.countEnds() }, { models: ['stub/model', 'stub/other'], ends: 0 });
-  });
-
-  it('answers a message sent while it stops', TEST_OPTIONS, async () => {
-    // The answer to the second message takes longer than the stop.
-    const waitToAnswer = (text: string) => (text.includes(LONG_PROMPT) ? new Promise<void>(() => {}) : setTimeout(SLOW_ANSWER_MS));
-    const { start } = await setUp(BUNDLED_PROGRAM.binaryPath, { waitToAnswer });
-    const running = await start();
-    await running.agent.send(LONG_PROMPT);
-    await waitUntil('the agent has the message', () => running.conversation().entries.length > 0);
-
-    const stopping = running.agent.stop();
-    await setTimeout(CLICK_MS);
-    await Promise.all([stopping, running.agent.send('Do this instead.')]);
-    await waitUntil('the agent is done', () => !running.conversation().isWorking);
-
-    assert.deepEqual(summarize(running.conversation()).slice(-3), ['stopped-run', 'user: Do this instead.', 'build: Done.']);
   });
 
   it('tells the user when it does not stop', TEST_OPTIONS, async () => {

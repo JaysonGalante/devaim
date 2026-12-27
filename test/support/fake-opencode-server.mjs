@@ -4,11 +4,13 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import { setTimeout } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { createFakeAgent } from './fake-opencode-agent.mjs';
 
 const FIXTURES_DIRECTORY = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures');
 const PLUGINS_DELAY_MS = Number(process.env.DEVAIM_FAKE_OPENCODE_PLUGINS_DELAY_MS ?? 300);
+const SLOW_ROUTE_MS = 400;
 const LATE_MODELS_DELAY_MS = 700;
 const DEFAULT_SESSION_COUNT = 50;
 const CLAUDE_AGENT_ID = 'claude-agent';
@@ -68,6 +70,8 @@ const server = http.createServer((request, response) => {
     recordRequest(route, body);
     if (route === process.env.DEVAIM_FAKE_OPENCODE_CRASHING_ROUTE) process.exit(1);
     if (route === process.env.DEVAIM_FAKE_OPENCODE_STALLED_ROUTE) return;
+    // As the first message to a server that has just started.
+    if (route === process.env.DEVAIM_FAKE_OPENCODE_SLOW_ROUTE) await setTimeout(SLOW_ROUTE_MS);
     if (route === process.env.DEVAIM_FAKE_OPENCODE_STALLED_BODY_ROUTE) {
       response.writeHead(200, JSON_HEADERS).write('[');
       return;

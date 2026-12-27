@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import type { ConversationActivity } from '#main/conversations/domain/conversation-activity.ts';
+import { type ConversationActivity, RESTING_ACTIVITY } from '#main/conversations/domain/conversation-activity.ts';
 import type { EndedTurn, Project } from '#shared/contract';
 import { createTestCollection } from '#test-support/fakes.ts';
 import { generateProject } from '#test-support/generators/project.ts';
@@ -39,15 +39,14 @@ describe('fetchProjectActivities', () => {
   });
 
   it('gives what the agent of a conversation does, and its last turn once it rests or is gone', () => {
-    const resting = { workingSince: null, waitingSince: null };
     const lastTurn = { endedAt: '2026-01-05T11:00:00.000Z', outcome: 'failed' } as const;
     const { dependencies } = setUpActivities([
-      { id: 'works', conversation: { ...resting, workingSince: SINCE } },
-      { id: 'waits', conversation: { workingSince: '2026-01-05T09:00:00.000Z', waitingSince: SINCE } },
-      { id: 'rests', conversation: resting, lastTurn, files: { 'agent-event.json': TURN_ENDED } },
+      { id: 'works', conversation: { ...RESTING_ACTIVITY, workingSince: SINCE } },
+      { id: 'waits', conversation: { ...RESTING_ACTIVITY, workingSince: '2026-01-05T09:00:00.000Z', waitingSince: SINCE } },
+      { id: 'rests', conversation: RESTING_ACTIVITY, lastTurn, files: { 'agent-event.json': TURN_ENDED } },
       {
         id: 'its-review-works',
-        conversation: resting,
+        conversation: RESTING_ACTIVITY,
         running: ['review:fresh-review'],
         files: { 'reviews/fresh-review.activity.json': WORKING },
       },

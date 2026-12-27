@@ -21,8 +21,7 @@ export async function applyAgentSettings(dependencies: ConversationDependencies,
   if (!opened) return;
   if (isAllowing) await allowWaitingPermissions(opened);
   if (isRestartNeeded) opened.restartOnceIdle();
-  // The next agent starts on the latest model. The one that runs cannot use it: its config allows one provider.
-  else if (isModelChanged && !opened.isRestartDue()) await switchModel(dependencies, opened, project.id);
+  else if (isModelChanged) await switchModel(dependencies, opened, project.id);
 }
 
 async function allowWaitingPermissions({ agent, read }: OpenConversation): Promise<void> {
@@ -32,9 +31,15 @@ async function allowWaitingPermissions({ agent, read }: OpenConversation): Promi
 }
 
 // The user can change the model again while devaim checks it: the last one holds.
-async function switchModel(dependencies: ConversationDependencies, { agent }: OpenConversation, projectId: string): Promise<void> {
+async function switchModel(
+  dependencies: ConversationDependencies,
+  { agent, hasRestart }: OpenConversation,
+  projectId: string,
+): Promise<void> {
   const fetchProject = () => dependencies.projects.fetch(projectId);
   const models = await assertModelCanBeUsed(dependencies, fetchProject);
+  // The next agent starts on the last model. This one may not be able to use it: its config allows one provider.
+  if (hasRestart()) return;
   const model = buildSessionModel(fetchProject(), models ?? []);
   if (model) await agent.switchModel(model);
 }

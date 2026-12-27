@@ -222,12 +222,15 @@ describe('openConversation', () => {
     await dependencies.openConversations.close([project.id]);
     variables.DEVAIM_FAKE_OPENCODE_FAILING_ROUTE = `POST /api/session/${dependencies.projects.fetch(project.id).agentSessionId}/prompt`;
     await openConversation(dependencies, project.id);
-    const [turnCount, changeCount] = [listener.turns.length, listener.changeNumbers.length];
+    const turnCount = listener.turns.length;
 
     await assert.rejects(() => sendMessage(dependencies, project.id, 'Say hello.'));
     await setTimeout(LATE_CHANGE_MS);
 
-    assert.deepEqual({ turnCount: listener.turns.length, changeCount: listener.changeNumbers.length }, { turnCount, changeCount });
+    assert.deepEqual(
+      { turnCount: listener.turns.length, activity: dependencies.openConversations.readActivity(project.id) },
+      { turnCount, activity: RESTING_ACTIVITY },
+    );
   });
 
   it('tells that the agent ended by itself in the middle of its turn, and starts it again at the next opening', TEST_OPTIONS, async () => {

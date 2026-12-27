@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { generateAgentStep, generateConversation, generatePermissionRequest } from '#test-support/generators/conversation.ts';
 import { itParam } from '#test-support/it-param.ts';
-import { type ConversationActivity, RESTING_ACTIVITY, describeEndedTurn, followActivity } from './conversation-activity.ts';
+import { type ConversationActivity, RESTING_ACTIVITY, findEndedTurn, followActivity } from './conversation-activity.ts';
 
 const RESTING = generateConversation();
 const WORKING = generateConversation({ isWorking: true });
@@ -18,9 +18,9 @@ describe('followActivity', () => {
     ]);
 
     assert.deepEqual(activities, [
-      { workingSince: '10:00', waitingSince: null },
-      { workingSince: '10:00', waitingSince: '10:05' },
-      { workingSince: '10:00', waitingSince: null },
+      { workingSince: '10:00', waitingSince: null, entryBefore: null },
+      { workingSince: '10:00', waitingSince: '10:05', entryBefore: null },
+      { workingSince: '10:00', waitingSince: null, entryBefore: null },
       RESTING_ACTIVITY,
     ]);
   });
@@ -31,7 +31,7 @@ describe('followActivity', () => {
       [WAITING, '10:01'],
     ]);
 
-    assert.deepEqual(activities.at(-1), { workingSince: '10:01', waitingSince: '10:00' });
+    assert.deepEqual(activities.at(-1), { workingSince: '10:01', waitingSince: '10:00', entryBefore: null });
   });
 
   itParam(
@@ -55,20 +55,56 @@ describe('followActivity', () => {
   );
 });
 
-describe('describeEndedTurn', () => {
+describe('findEndedTurn', () => {
   itParam(
-    'tells that a turn ${value.outcome}',
+    'tells that a turn ${value.ended.turn.outcome}',
     [
-      { outcome: 'succeeded', last: generateAgentStep() },
-      { outcome: 'stopped', last: { kind: 'stopped-run', id: 'run-1' } as const },
-      { outcome: 'failed', last: { kind: 'failed-run', id: 'run-1', reason: 'Quota exceeded' } as const },
+      { last: generateAgentStep(), ended: { turn: { endedAt: '10:09', outcome: 'succeeded' }, reason: '' } },
+      { last: { kind: 'stopped-run', id: 'run-1' } as const, ended: { turn: { endedAt: '10:09', outcome: 'stopped' }, reason: '' } },
+      {
+        last: { kind: 'failed-run', id: 'run-1', reason: 'Quota exceeded' } as const,
+        ended: { turn: { endedAt: '10:09', outcome: 'failed' }, reason: 'Quota exceeded' },
+      },
     ],
-    ({ outcome, last }) => {
-      const turn = describeEndedTurn(last, '10:09');
+    ({ last, ended }) => {
+      const before = generateAgentStep();
+      const activity = followActivity(RESTING_ACTIVITY, { ...WORKING, entries: [before] }, '10:00');
 
-      assert.deepEqual(turn, { endedAt: '10:09', outcome });
+      const found = findEndedTurn(activity, { ...RESTING, entries: [before, last] }, '10:09');
+
+      assert.deepEqual(found, ended);
     },
   );
+
+  it('tells the turn of an agent that asked something after its last entry', () => {
+    const [before, step] = [generateAgentStep(), generateAgentStep()];
+    const asking = follow([
+      [{ ...WORKING, entries: [before] }, '10:00'],
+      [{ ...WAITING, entries: [before, step] }, '10:01'],
+    ]).at(-1);
+    assert.ok(asking);
+
+    const ended = findEndedTurn(asking, { ...RESTING, entries: [before, step] }, '10:09');
+
+    assert.equal(ended?.turn.outcome, 'succeeded');
+  });
+
+  it('tells no turn while the agent works, nor for a work that brought nothing, even after an answer of the user', () => {
+    const entries = [generateAgentStep()];
+    const [working, answered] = follow([
+      [{ ...WAITING, entries }, '10:00'],
+      [{ ...WORKING, entries }, '10:01'],
+    ]);
+    assert.ok(working && answered);
+
+    const found = [
+      findEndedTurn(working, { ...WORKING, entries: [...entries, generateAgentStep()] }, '10:02'),
+      findEndedTurn(answered, { ...RESTING, entries }, '10:02'),
+      findEndedTurn(RESTING_ACTIVITY, { ...RESTING, entries }, '10:02'),
+    ];
+
+    assert.deepEqual(found, [null, null, null]);
+  });
 });
 
 function follow(steps: [typeof RESTING, string][]): ConversationActivity[] {

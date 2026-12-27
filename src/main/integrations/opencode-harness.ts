@@ -108,7 +108,6 @@ async function runAgent(
   const move = (directory: string) => {
     if (!isClosed) onMove(directory);
   };
-  let stopping = Promise.resolve();
   const handle = createEventHandler(sessionId, { requests, work }, { onChange: tell, onMove: move });
   void followEvents(events, handle).then(
     () => handleEnd('it sends no more events'),
@@ -117,8 +116,6 @@ async function runAgent(
   return {
     conversation,
     async send(text) {
-      // The stop would stop what comes with this message too.
-      await stopping.catch(() => {});
       await work.start(sessionId, () => api.session.prompt({ sessionID: sessionId, text }));
     },
     async switchModel(model) {
@@ -127,7 +124,7 @@ async function runAgent(
     async takeBack(messageId) {
       await api.session.inbox.cancel({ sessionID: sessionId, inboxID: messageId });
     },
-    stop: () => (stopping = stopWork(api, work, { sessionId, timeoutMs: stopTimeoutMs })),
+    stop: () => stopWork(api, work, { sessionId, timeoutMs: stopTimeoutMs }),
     async answerPermission(requestId, answer) {
       const { sessionId: sessionID } = findRequest(requests, requestId);
       const reply = () => api.permission.reply({ sessionID, requestID: requestId, ...describePermissionAnswer(answer) });
