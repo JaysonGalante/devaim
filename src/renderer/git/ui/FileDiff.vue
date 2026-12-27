@@ -13,7 +13,7 @@ import { useFocusFallback } from './use-focus-fallback.ts';
 
 // The diff of the file chosen, with the comments of the user on it. Its screen draws it anew for another file, which then
 // starts at its top.
-const { path, commit, diff, failure, message, comments } = defineProps<{
+const { path, commit, diff, failure, message, comments, canComment } = defineProps<{
   path: string | undefined;
   // The short hash of the commit whose change shows. Undefined for the change of the whole branch, or one not committed yet.
   commit: string | undefined;
@@ -22,6 +22,8 @@ const { path, commit, diff, failure, message, comments } = defineProps<{
   // What to say while no file is chosen.
   message: Text | null;
   comments: readonly FileComment[];
+  // Whether its lines take a new comment.
+  canComment: boolean;
 }>();
 const emit = defineEmits<{ comment: [action: CommentAction] }>();
 
@@ -56,7 +58,14 @@ useFocusFallback(root, () => root.value);
     <BaseStatusMessage :message="outcome?.message ?? null" :announcement="outcome?.count" is-visually-hidden />
     <template v-if="path !== undefined && diff !== undefined">
       <p v-if="lines.length === 0" class="diff-message"><AppText :text="text('projects.changes.noLine')" /></p>
-      <DiffGrid v-if="lines.length > 0 || comments.length > 0" :path="path" :lines="lines" :comments="comments" @act="act" />
+      <DiffGrid
+        v-if="lines.length > 0 || comments.length > 0"
+        :path="path"
+        :lines="lines"
+        :comments="comments"
+        :can-comment="canComment"
+        @act="act"
+      />
     </template>
     <p v-else-if="path === undefined && message" class="diff-message"><AppText :text="message" /></p>
   </div>

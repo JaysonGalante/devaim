@@ -21,7 +21,7 @@ beforeEach(() => {
 });
 
 // Draws a diff whose comments change as the user acts, as the tab does.
-function drawGrid(first: readonly ReviewComment[] = [], firstDiff = DIFF) {
+function drawGrid(first: readonly ReviewComment[] = [], firstDiff = DIFF, canComment = shallowRef(true)) {
   const comments = shallowRef(first);
   const diff = shallowRef(firstDiff);
   const lines = computed(() => parseDiff(diff.value).lines);
@@ -39,6 +39,7 @@ function drawGrid(first: readonly ReviewComment[] = [], firstDiff = DIFF) {
           path: 'one.ts',
           lines: lines.value,
           comments: comments.value.map((comment) => ({ comment, isAtHome: true })),
+          canComment: canComment.value,
           onAct: act,
         }),
     ),
@@ -346,6 +347,51 @@ describe('writing a comment', () => {
     await nextTick();
 
     expect(document.activeElement).toBe(document.body);
+  });
+});
+
+describe('lines that take no new comment', () => {
+  it('have no button and open no editor, but keep the comments, which can still be changed', async () => {
+    const { comments } = drawGrid([generateReviewComment({ line: ON_LAST, text: 'Name it' })], DIFF, shallowRef(false));
+    findLine(1).focus();
+
+    await userEvent.keyboard('{Enter}');
+    const onNewLine = { editors: findEditors().length, button: screen.queryByRole('button', { name: 'Comment on this line' }) };
+    await userEvent.click(screen.getByRole('button', { name: /^Edit/ }));
+    await userEvent.keyboard(' well');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect({ onNewLine, hint: screen.getByRole('grid').getAttribute('aria-description'), text: comments.value[0]?.text }).toEqual({
+      onNewLine: { editors: 0, button: null },
+      hint: null,
+      text: 'Name it well',
+    });
+  });
+
+  it('leave the editor open where the user writes, and take a comment again later', async () => {
+    const canComment = shallowRef(true);
+    drawGrid([], DIFF, canComment);
+    const countButtons = () => screen.queryAllByRole('button', { name: 'Comment on this line' }).length;
+    findLine(1).focus();
+    await userEvent.keyboard('{Enter}');
+    await userEvent.keyboard('Name');
+
+    canComment.value = false;
+    await nextTick();
+    await userEvent.keyboard(' it');
+    const whileRefused = { words: findEditors()[0]?.value, hasFocus: document.activeElement === findEditors()[0], buttons: countButtons() };
+    findLine(1).focus();
+    await userEvent.keyboard('{Enter}');
+    await nextTick();
+    const onceBack = { editors: findEditors().length, hasFocus: document.activeElement === findEditors()[0] };
+    canComment.value = true;
+    await nextTick();
+
+    expect({ whileRefused, onceBack, buttonsLater: countButtons() }).toEqual({
+      whileRefused: { words: 'Name it', hasFocus: true, buttons: 0 },
+      onceBack: { editors: 1, hasFocus: true },
+      buttonsLater: 1,
+    });
   });
 });
 

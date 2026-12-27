@@ -16,6 +16,7 @@ interface DiffProps {
   failure: ReadFailure;
   message: Text | null;
   comments: readonly FileComment[];
+  canComment: boolean;
 }
 
 const PROPS: DiffProps = {
@@ -25,6 +26,7 @@ const PROPS: DiffProps = {
   failure: { error: null, count: 0 },
   message: null,
   comments: [],
+  canComment: true,
 };
 // A view of 10 whole lines. With their height rounded to 19 px, it would seem to have 11.
 const LINE_HEIGHT = 19.2;

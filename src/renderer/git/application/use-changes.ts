@@ -20,8 +20,6 @@ export interface ChangesOfProject {
   // The changes, as last read. Undefined until read once for the worktree.
   readonly changes: Readonly<Ref<BranchChanges | undefined>>;
   readonly changesFailure: Readonly<Ref<ReadFailure>>;
-  // When the changes were last read, in milliseconds. 0 until read once for the worktree.
-  readonly readAt: Readonly<Ref<number>>;
   readonly comments: ReviewComments;
   readonly choice: ChangesChoice;
   readonly diff: ChosenDiff['diff'];
@@ -83,7 +81,6 @@ export function useChanges(projectId: string, isShown: () => boolean): ChangesOf
     worktreePath,
     changes: changesRead.data,
     changesFailure,
-    readAt: changesRead.dataUpdatedAt,
     comments,
     choice,
     diff,

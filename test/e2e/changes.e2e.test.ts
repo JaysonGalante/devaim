@@ -6,12 +6,13 @@ import type { Locator } from 'playwright';
 import type { BranchChanges, ChangedFile } from '#shared/contract';
 import { generateBranchChanges } from '#test-support/generators/branch-changes.ts';
 import { generateChangedFile } from '#test-support/generators/changed-file.ts';
-import { runGit } from '#test-support/temporary.ts';
-import { type DevaimSession, answerNextConfirmation, launchDevaim } from './support/launch-devaim.ts';
+import { createTemporaryDirectory, runGit } from '#test-support/temporary.ts';
+import { type DevaimSession, answerNextConfirmation, launchDevaim, listOpenedUrls } from './support/launch-devaim.ts';
 import { answerMainProcessCalls, countMainProcessCalls, holdMainProcessCalls } from './support/main-process-calls.ts';
 import { createProjectFromAssignedIssue, findSidebarProject, startNewProject } from './support/project-steps.ts';
 import { waitForFocus, waitUntil } from './support/wait-until.ts';
 
+const PULL_REQUESTS_FIXTURE = path.join(import.meta.dirname, '..', 'support', 'fixtures', 'gh', 'pull-requests.json');
 const ISSUE = { number: 103, title: 'Bulk archive of board cards' };
 // A little more than the time between two reads of the files.
 const READ_INTERVAL_MS = 5500;
@@ -870,18 +871,103 @@ describe('Changes, the comments for the agent', () => {
   });
 });
 
-async function launchWithProject(): Promise<DevaimSession> {
-  const devaim = await launchDevaim();
+describe('Changes, the pull request', () => {
+  it('is asked to the agent, then shows with its states, even on a branch that the agent renamed, and opens on GitHub', async () => {
+    const github = createGithubAnswer();
+    const devaim = await launchWithProject(github.environment);
+    const { worktreePath } = devaim.fetchProject(ISSUE.number);
+    fs.writeFileSync(path.join(worktreePath, 'archive.ts'), 'archive(cards);\n');
+    await openChanges(devaim);
+    await findAgentOutput(devaim).getByText('Reading .devaim/brief.md').first().waitFor();
+
+    await findCard(devaim).getByRole('button', { name: 'Ask the agent to open the pull request' }).click();
+    await findCard(devaim).getByText('You asked the agent to open the pull request.').waitFor();
+    await findAgentOutput(devaim).getByText('Open the pull request of your branch on GitHub.').first().waitFor();
+    runGit(worktreePath, 'branch', '-m', 'feat/bulk-archive');
+    github.answer([{ headRefName: 'feat/bulk-archive', isDraft: true, reviewDecision: 'REVIEW_REQUIRED' }]);
+    await findRefresh(devaim).click();
+    await findCard(devaim).getByText('#201').waitFor();
+    const card = (await findCard(devaim).innerText()).replaceAll(/\s+/g, ' ');
+    await findCard(devaim).getByRole('button', { name: 'Open on GitHub' }).click();
+    await waitUntil(async () => (await listOpenedUrls(devaim.app)).length > 0);
+
+    assert.deepEqual(
+      { card, urls: await listOpenedUrls(devaim.app) },
+      {
+        // With what a screen reader says once the pull request is there.
+        card: 'The agent opened the pull request. #201 feat: archive Draft CI passed Review required Open on GitHub',
+        urls: ['https://github.com/acme/demo/pull/201'],
+      },
+    );
+  });
+
+  it('keeps its room while GitHub is first read, so that nothing moves under the pointer', async () => {
+    const devaim = await launchWithProject();
+    const release = await holdMainProcessCalls(devaim.app, 'fetchPullRequests');
+    const readPlace = () =>
+      findPanel(devaim)
+        .getByRole('radiogroup')
+        .evaluate((views) => Math.round(views.getBoundingClientRect().top));
+
+    await devaim.page.getByRole('tab', { name: 'Changes' }).click();
+    await findCard(devaim).getByText('Reading the pull request…').waitFor();
+    const whileRead = await readPlace();
+    await release();
+    await findCard(devaim).getByText('#201').waitFor();
+
+    assert.equal(await readPlace(), whileRead);
+  });
+
+  it('takes no comment once merged, until the branch goes on', async () => {
+    const github = createGithubAnswer();
+    const devaim = await launchWithProject(github.environment);
+    const { worktreePath, branch } = devaim.fetchProject(ISSUE.number);
+    fs.writeFileSync(path.join(worktreePath, 'archive.ts'), 'archive(cards);\n');
+    commit(worktreePath, 'archive.ts');
+    const headRefOid = runGit(worktreePath, 'rev-parse', 'HEAD').trim();
+    github.answer([{ headRefName: branch, headRefOid, state: 'MERGED', closedAt: new Date().toISOString() }]);
+    await openChanges(devaim);
+    await findCard(devaim).getByText('Merged').waitFor();
+    await findFile(devaim, 'archive.ts').click();
+    await findLine(devaim, 'archive(cards);').focus();
+    await devaim.page.keyboard.press('Enter');
+    const editorsOnceMerged = await findEditor(devaim).count();
+
+    fs.writeFileSync(path.join(worktreePath, 'restore.ts'), 'restore(cards);\n');
+    commit(worktreePath, 'restore.ts');
+    await findCard(devaim).getByText('No pull request yet').waitFor();
+    await addComment(devaim, 'archive(cards);', 'Only once.');
+    await findPanel(devaim).getByRole('button', { name: 'Send 1 comment to the agent' }).waitFor();
+
+    assert.equal(editorsOnceMerged, 0);
+  });
+});
+
+// GitHub, which has no pull request until answer() gives some, each open and passed by its CI unless told otherwise.
+function createGithubAnswer() {
+  const filePath = path.join(createTemporaryDirectory(), 'pull-requests.json');
+  const [pullRequest] = JSON.parse(fs.readFileSync(PULL_REQUESTS_FIXTURE, 'utf8')) as object[];
+  const answer = (pullRequests: object[]) => {
+    fs.writeFileSync(filePath, JSON.stringify(pullRequests.map((changes) => ({ ...pullRequest, title: 'feat: archive', ...changes }))));
+  };
+  answer([]);
+  return { answer, environment: { DEVAIM_FAKE_GH_PULL_REQUESTS: filePath } };
+}
+
+async function launchWithProject(environment: Record<string, string> = {}): Promise<DevaimSession> {
+  const devaim = await launchDevaim({ environment });
   after(() => devaim.close());
   await startNewProject(devaim);
   await createProjectFromAssignedIssue(devaim, { issueTitle: ISSUE.title, typeLabel: 'domain.projectTypes.feature.label' });
   return devaim;
 }
 
-// Opens the tab, on the files given, or on those of the worktree of the project.
+// Opens the tab, on the files given, or on those of the worktree of the project. It waits for the first read of GitHub: the pull
+// request then takes its room, and moves what is under the pointer.
 async function openChanges(devaim: DevaimSession, files?: ChangedFile[]): Promise<void> {
   if (files) await answerEachRead(devaim, 'fetchChanges', listing(files));
   await devaim.page.getByRole('tab', { name: 'Changes' }).click();
+  await findRefresh(devaim).and(devaim.page.locator(':not([aria-disabled])')).waitFor();
 }
 
 // The answer of a read that finds these files, not committed yet.
@@ -929,6 +1015,10 @@ function findPicker(devaim: DevaimSession): Locator {
 
 function findAlert(devaim: DevaimSession): Locator {
   return findPanel(devaim).getByRole('alert').filter({ visible: true });
+}
+
+function findCard(devaim: DevaimSession): Locator {
+  return findPanel(devaim).getByRole('group', { name: 'Pull request' });
 }
 
 function findDiff(devaim: DevaimSession): Locator {

@@ -46,6 +46,7 @@ async function drawChanges(calls: Partial<InvokeApi> = {}) {
   const devaim = createFakeDevaim({
     fetchChanges: () => Promise.resolve(CHANGES),
     fetchDiff: () => Promise.resolve(DIFF),
+    fetchPullRequests: () => Promise.resolve(null),
     sendToAgent: () => Promise.resolve(),
     ...calls,
   });
