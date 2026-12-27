@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { useId } from 'vue';
+import logoUrl from '#renderer/assets/logo.svg';
 import { AppText } from '#renderer/shared/i18n/index.ts';
 import { BaseButton } from '#renderer/shared/ui/index.ts';
 import { text } from '#shared/i18n/text.ts';
-import logoUrl from './logo.svg';
 
 // What the window shows while the user has no project.
 const emit = defineEmits<{ createProject: [] }>();

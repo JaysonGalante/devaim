@@ -5,6 +5,7 @@ import vue from '@vitejs/plugin-vue';
 import { defineConfig } from 'electron-vite';
 import type { Plugin } from 'vite';
 import { markdownTextPlugin } from './scripts/markdown-text-plugin.ts';
+import { svgIconPlugin } from './scripts/svg-icon-plugin.ts';
 
 const ROOT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const HELP_IMAGES_DIR = path.join(ROOT_DIR, 'docs', 'help', 'images');
@@ -49,7 +50,7 @@ export default defineConfig(({ command }) => {
       build: {
         sourcemap: isDev,
       },
-      plugins: [vue(), markdownTextPlugin(), serveHelpImagesInDevPlugin()],
+      plugins: [vue(), markdownTextPlugin(), svgIconPlugin(), serveHelpImagesInDevPlugin()],
     },
   };
 });

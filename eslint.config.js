@@ -327,7 +327,7 @@ export default tseslint.config(
     rules: {
       'vue/no-restricted-html-elements': [
         'error',
-        { element: ['svg'], message: 'Use BaseIcon from shared/ui, with the icon added to shared/ui/icons.ts.' },
+        { element: ['svg'], message: 'Use BaseIcon from shared/ui, with the file of the icon in src/renderer/assets/icons/.' },
         {
           element: ['input', 'select', 'textarea'],
           message:
@@ -394,6 +394,9 @@ export default tseslint.config(
       },
       'boundaries/elements': [
         { type: 'renderer-app', pattern: 'src/renderer/app', partialMatch: false },
+        // Only BaseIcon draws the icons: a screen names one of IconName.
+        { type: 'renderer-icons', pattern: 'src/renderer/assets/icons', partialMatch: false },
+        { type: 'renderer-assets', pattern: 'src/renderer/assets', partialMatch: false },
         { type: 'shared-ui', pattern: 'src/renderer/shared/ui', partialMatch: false },
         { type: 'shared-widgets', pattern: 'src/renderer/shared/widgets', partialMatch: false },
         { type: 'shared-i18n', pattern: 'src/renderer/shared/i18n', partialMatch: false },
@@ -474,7 +477,15 @@ export default tseslint.config(
                 to: [
                   {
                     element: {
-                      types: ['renderer-app', 'shared-ui', 'shared-widgets', 'shared-i18n', 'shared-contract', 'shared-core'],
+                      types: [
+                        'renderer-app',
+                        'renderer-assets',
+                        'shared-ui',
+                        'shared-widgets',
+                        'shared-i18n',
+                        'shared-contract',
+                        'shared-core',
+                      ],
                     },
                   },
                   { file: { categories: 'context-api' } },
@@ -484,7 +495,7 @@ export default tseslint.config(
             {
               from: { element: { type: 'shared-ui' } },
               allow: {
-                to: { element: { types: ['shared-ui', 'shared-i18n', 'shared-core'] } },
+                to: { element: { types: ['shared-ui', 'shared-i18n', 'shared-core', 'renderer-icons'] } },
               },
             },
             {

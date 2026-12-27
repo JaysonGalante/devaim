@@ -10,7 +10,7 @@ import { createFakeDevaim } from '#test-support/fake-devaim.ts';
 import { generateIssue } from '#test-support/generators/issue.ts';
 import { generateProject, generateProjectTypeLabels } from '#test-support/generators/project.ts';
 import { generateProjectFolder } from '#test-support/generators/project-folder.ts';
-import { ICONS } from '#renderer/shared/ui/icons.ts';
+import { findShownIcon } from '#test-support/icons.ts';
 import { listAxeViolations } from '#test-support/render-component.ts';
 import { createScreenApp } from '#test-support/screen-app.ts';
 import { foldersQuery, projectTypesQuery, projectsQuery } from '../../application/queries.ts';
@@ -254,7 +254,7 @@ describe('the folds of the sidebar', () => {
     await userEvent.click(findRow('Bugs'));
     const one = { rows: listRows(), isExpanded: findRow('Bugs').getAttribute('aria-expanded') };
     const toggleAll = screen.getByRole('button', { name: 'Collapse all folders' });
-    const readIcon = () => toggleAll.querySelector('path')?.getAttribute('d');
+    const readIcon = () => findShownIcon(toggleAll);
     const collapseIcon = readIcon();
     await userEvent.click(toggleAll);
     const all = listRows();
@@ -266,7 +266,7 @@ describe('the folds of the sidebar', () => {
       all: ['Imports0', 'Squad1', 'SpikeFree project · No issue'],
       none: 5,
     });
-    expect({ collapseIcon, expandIcon }).toEqual({ collapseIcon: ICONS['collapse-all'][0].line, expandIcon: ICONS['expand-all'][0].line });
+    expect({ collapseIcon, expandIcon }).toEqual({ collapseIcon: 'collapse-all', expandIcon: 'expand-all' });
     expect(localStorage.getItem('collapsedFolders')).toBe('[]');
   });
 });
