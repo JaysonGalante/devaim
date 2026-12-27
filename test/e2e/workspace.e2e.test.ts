@@ -20,17 +20,19 @@ import { answerMainProcessCalls, countMainProcessCalls, holdMainProcessCalls } f
 import {
   createProjectFromAssignedIssue,
   createProjectFromTitle,
+  findAgentMessage,
   findSidebarProject,
   openProjectModels,
+  sendToAgent,
   startNewProject,
+  waitForAgent,
 } from './support/project-steps.ts';
+import { listProcessIdsWorkingIn } from './support/run-processes.ts';
 import { waitForFocus, waitUntil } from './support/wait-until.ts';
 
 const TITLE = 'Spike on the cache layer';
 const OTHER_TITLE = 'Tidy the release notes';
 const BUG_TITLE = 'CSV import ignores the row limit';
-const AGENT_OUTPUT = 'Looking at the code paths that send the invitations…';
-const RESTART_HINT = 'The agent settings changed. Restart the agent to apply them: the conversation continues.';
 const SETUP_FAILED = 'The setup failed. Read the Setup tab, then retry.';
 const SAVE_ERROR = 'EACCES: projects.json';
 // A setup that goes on until endSetup() gives its exit code.
@@ -159,48 +161,46 @@ describe('project workspace', () => {
   });
 
   describe('agent', () => {
-    it('starts again with its new settings from the banner, which gives the focus to its terminal', async () => {
+    it('takes a changed setting without another start, and stops asking once its auto mode is on', async () => {
       const devaim = await launchDevaim();
       after(() => devaim.close());
       await createProject(devaim, TITLE);
       const workspace = findWorkspace(devaim, TITLE);
-      const starts = await countMainProcessCalls(devaim.app, 'startTerminal');
+      const starts = await countMainProcessCalls(devaim.app, 'openConversation');
+      await sendToAgent(workspace, 'Ask for a permission.');
+      await workspace.getByRole('button', { name: 'Allow once' }).waitFor();
 
       await workspace.getByRole('switch', { name: 'Auto mode' }).click();
-      await workspace.getByText(RESTART_HINT).waitFor();
-      const isSaved = devaim.fetchProjectByTitle(TITLE).isAutoMode;
-      await workspace.getByRole('tab', { name: 'Shell' }).click();
-      await workspace.getByRole('button', { name: 'Restart agent' }).click();
-      await workspace.getByText(RESTART_HINT).waitFor({ state: 'hidden' });
-      await waitUntil(async () => (await starts()) === 2);
+      await workspace.getByText('The agent is done.').waitFor();
+      await sendToAgent(workspace, 'Ask for a permission.');
+      await waitUntil(async () => (await workspace.getByText('Done.', { exact: true }).count()) === 3);
 
       assert.deepEqual(
-        { isSaved, isFocused: await waitForFocus(findTerminalInput(workspace, 'Agent')), selected: await readSelectedTerminal(workspace) },
-        { isSaved: true, isFocused: true, selected: 'Agent' },
+        {
+          isSaved: devaim.fetchProjectByTitle(TITLE).isAutoMode,
+          starts: await starts(),
+          asks: await workspace.getByText(/^The agent asks/).count(),
+        },
+        { isSaved: true, starts: 0, asks: 0 },
       );
     });
 
-    it('no longer offers to restart the agent once it started again from the bar of its terminal', async () => {
+    it('says that it stopped when its program ends, and starts again with the next message, where it was', async () => {
       const devaim = await launchDevaim();
       after(() => devaim.close());
       await createProject(devaim, TITLE);
       const workspace = findWorkspace(devaim, TITLE);
-      await workspace.getByRole('switch', { name: 'Auto mode' }).click();
-      await workspace.getByText(RESTART_HINT).waitFor();
-      await findTerminalInput(workspace, 'Agent').press('Control+C');
-      const restart = findTerminal(workspace, 'Agent').getByRole('button', { name: 'Restart', exact: true });
+      await workspace.getByText('Done.', { exact: true }).waitFor();
 
-      await restart.press('Enter');
+      for (const processId of listProcessIdsWorkingIn(devaim.fetchProjectByTitle(TITLE).worktreePath)) process.kill(processId);
+      await workspace.getByText('The agent has stopped. Send a message to start it again.').waitFor();
+      await sendToAgent(workspace, 'Say it again.');
+      await waitUntil(async () => (await workspace.getByText('Done.', { exact: true }).count()) === 2);
 
-      await restart.waitFor({ state: 'hidden' });
-      await findTerminal(workspace, 'Agent').getByText(AGENT_OUTPUT).waitFor();
-      assert.deepEqual(
-        {
-          isOffered: await workspace.getByText(RESTART_HINT).isVisible(),
-          isFocused: await waitForFocus(findTerminalInput(workspace, 'Agent')),
-        },
-        { isOffered: false, isFocused: true },
-      );
+      assert.deepEqual(await workspace.getByRole('article', { name: 'You' }).allInnerTexts(), [
+        'Read .devaim/brief.md and follow it.',
+        'Say it again.',
+      ]);
     });
 
     it('starts by itself once the user picks a model that it can use, with the focus left on the list', async () => {
@@ -208,12 +208,12 @@ describe('project workspace', () => {
       after(() => devaim.close());
       await startProject(devaim, TITLE);
       const workspace = findWorkspace(devaim, TITLE);
-      await findTerminal(workspace, 'Agent').getByRole('button', { name: 'Restart', exact: true }).waitFor();
+      await workspace.getByRole('button', { name: 'Start the agent' }).waitFor();
       const model = await openProjectModels(workspace);
 
       await model.selectOption('openai/gpt-5');
 
-      await findTerminal(workspace, 'Agent').getByText(AGENT_OUTPUT).waitFor();
+      await waitForAgent(workspace);
       assert.equal(await waitForFocus(model), true);
     });
   });
@@ -230,7 +230,7 @@ describe('project workspace', () => {
       await devaim.page.keyboard.type('The limit ');
 
       endSetup(devaim, 0);
-      await findTerminal(workspace, 'Agent').getByText(AGENT_OUTPUT).waitFor();
+      await waitForAgent(workspace);
       await devaim.page.keyboard.type('is never read');
 
       await editor.getByText('The limit is never read').waitFor();
@@ -245,7 +245,7 @@ describe('project workspace', () => {
       await workspace.getByRole('tab', { name: 'Shell' }).click();
       await findTerminal(workspace, 'Shell').getByText(/\S/).filter({ visible: true }).first().waitFor();
       await devaim.page.keyboard.type('echo "typed ');
-      const starts = await countMainProcessCalls(devaim.app, 'startTerminal');
+      const starts = await countMainProcessCalls(devaim.app, 'openConversation');
 
       endSetup(devaim, 0);
       await waitUntil(async () => (await starts()) === 1);
@@ -258,11 +258,11 @@ describe('project workspace', () => {
         .waitFor();
       const selected = await readSelectedTerminal(workspace);
       await workspace.getByRole('tab', { name: 'Agent' }).click();
-      await findTerminal(workspace, 'Agent').getByText(AGENT_OUTPUT).waitFor();
+      await waitForAgent(workspace);
       assert.equal(selected, 'Shell');
     });
 
-    it('gives the focus of its terminal to the one of the agent when it ends', async () => {
+    it('gives the focus of its terminal to the message for the agent when it ends', async () => {
       const devaim = await launchDevaim({ settings: { setupCommand: HELD_SETUP } });
       after(() => devaim.close());
       await startBugProject(devaim);
@@ -271,10 +271,7 @@ describe('project workspace', () => {
 
       endSetup(devaim, 0);
 
-      assert.deepEqual(
-        { wasInSetup, isInAgent: await waitForFocus(findTerminalInput(workspace, 'Agent')) },
-        { wasInSetup: true, isInAgent: true },
-      );
+      assert.deepEqual({ wasInSetup, isInAgent: await waitForFocus(findAgentMessage(workspace)) }, { wasInSetup: true, isInAgent: true });
     });
 
     it('starts the agent of a project that the user left meanwhile once they open it again', async () => {
@@ -282,7 +279,7 @@ describe('project workspace', () => {
       after(() => devaim.close());
       await startBugProject(devaim);
       await devaim.page.getByRole('button', { name: 'Settings', exact: true }).click();
-      const starts = await countMainProcessCalls(devaim.app, 'startTerminal');
+      const starts = await countMainProcessCalls(devaim.app, 'openConversation');
       endSetup(devaim, 0);
       await waitUntil(() => devaim.fetchProject(101).status === 'ready');
       await wait(devaim, 300);
@@ -291,9 +288,9 @@ describe('project workspace', () => {
       await findSidebarProject(devaim, BUG_TITLE).click();
 
       const workspace = findWorkspace(devaim, BUG_TITLE);
-      await findTerminal(workspace, 'Agent').getByText(AGENT_OUTPUT).waitFor();
+      await waitForAgent(workspace);
       assert.deepEqual(
-        { startsWhileHidden, isFocused: await waitForFocus(findTerminalInput(workspace, 'Agent')), starts: await starts() },
+        { startsWhileHidden, isFocused: await waitForFocus(findAgentMessage(workspace)), starts: await starts() },
         { startsWhileHidden: 0, isFocused: true, starts: 1 },
       );
     });
@@ -326,7 +323,7 @@ describe('project workspace', () => {
       };
       endSetup(devaim, 0);
 
-      await findTerminal(workspace, 'Agent').getByText(AGENT_OUTPUT).waitFor();
+      await waitForAgent(workspace);
       assert.deepEqual(
         { isBackAfterSecondFailure, whileRetrying, isBannerShown: await banner.isVisible(), status: devaim.fetchProject(101).status },
         {
@@ -346,10 +343,10 @@ describe('project workspace', () => {
 
       await workspace.getByRole('button', { name: 'Start the agent anyway' }).press('Enter');
 
-      await findTerminal(workspace, 'Agent').getByText(AGENT_OUTPUT).waitFor();
+      await waitForAgent(workspace);
       assert.deepEqual(
         {
-          isFocused: await waitForFocus(findTerminalInput(workspace, 'Agent')),
+          isFocused: await waitForFocus(findAgentMessage(workspace)),
           isBannerShown: await workspace.getByText(SETUP_FAILED).isVisible(),
           status: devaim.fetchProject(101).status,
         },
@@ -368,10 +365,10 @@ describe('project workspace', () => {
       await workspace.getByText(SETUP_FAILED).waitFor();
       const failed = { tabs: await listTerminalTabs(workspace), selected: await readSelectedTerminal(workspace) };
       await workspace.getByRole('button', { name: 'Start the agent anyway' }).click();
-      await findTerminal(workspace, 'Agent').getByText(AGENT_OUTPUT).waitFor();
+      await waitForAgent(workspace);
       const skipped = { tabs: await listTerminalTabs(workspace), selected: await readSelectedTerminal(workspace) };
       await devaim.restart();
-      await findTerminal(findWorkspace(devaim, BUG_TITLE), 'Agent').getByText(AGENT_OUTPUT).waitFor();
+      await waitForAgent(findWorkspace(devaim, BUG_TITLE));
 
       assert.deepEqual(
         { failed, skipped, ready: await listTerminalTabs(findWorkspace(devaim, BUG_TITLE)) },
@@ -411,23 +408,28 @@ describe('project workspace', () => {
     after(() => devaim.close());
     await createProject(devaim, TITLE);
     const workspace = findWorkspace(devaim, TITLE);
-    await findTerminalInput(workspace, 'Agent').focus();
+    await workspace.getByRole('tab', { name: 'Shell' }).click();
+    await findTerminal(workspace, 'Shell').getByText(/\S/).filter({ visible: true }).first().waitFor();
+    await devaim.page.keyboard.type('cat');
+    await devaim.page.keyboard.press('Enter');
     for (let line = 1; line <= 50; line += 1) {
       await devaim.page.keyboard.type(`line ${line}`);
       await devaim.page.keyboard.press('Enter');
     }
-    const lastLine = findTerminal(workspace, 'Agent').getByText(/^> line 50\s*$/);
+    const lastLine = findTerminal(workspace, 'Shell')
+      .getByText(/^line 50\s*$/)
+      .last();
     await lastLine.waitFor();
-    await workspace.getByRole('tab', { name: 'Shell' }).click();
+    await workspace.getByRole('tab', { name: 'Agent' }).click();
 
     await devaim.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setContentSize(1200, 640));
     await waitUntil(() => devaim.page.evaluate(() => window.innerHeight === 640));
-    await workspace.getByRole('tab', { name: 'Agent' }).click();
-    await waitForFocus(findTerminalInput(workspace, 'Agent'));
+    await workspace.getByRole('tab', { name: 'Shell' }).click();
+    await waitForFocus(findTerminalInput(workspace, 'Shell'));
     // The browser tells the terminal its new size at the next frame.
     await wait(devaim, 500);
 
-    assert.equal(await lastLine.count(), 1);
+    assert.equal(await lastLine.isVisible(), true);
   });
 
   it('splits the documents and the terminals the same way in every project, and after a reload', async () => {
@@ -449,7 +451,7 @@ describe('project workspace', () => {
   });
 
   itParam(
-    'gives the focus to the terminal on screen when the user opens the project from ${value.from}',
+    'gives the focus to the message for the agent when the user opens the project from ${value.from}',
     [
       { from: 'Settings', leave: (devaim: DevaimSession) => devaim.page.getByRole('button', { name: 'Settings', exact: true }).click() },
       { from: 'the project itself', leave: () => Promise.resolve() },
@@ -462,7 +464,7 @@ describe('project workspace', () => {
 
       await findSidebarProject(devaim, TITLE).click();
 
-      assert.equal(await waitForFocus(findTerminalInput(findWorkspace(devaim, TITLE), 'Agent')), true);
+      assert.equal(await waitForFocus(findAgentMessage(findWorkspace(devaim, TITLE))), true);
     },
   );
 
@@ -484,7 +486,7 @@ describe('project workspace', () => {
     await answerMainProcessCalls(devaim.app, 'moveProject', [{ value: result }]);
     const workspace = findWorkspace(devaim, BUG_TITLE);
     await workspace.getByRole('tab', { name: 'Changes' }).click();
-    const starts = await countMainProcessCalls(devaim.app, 'startTerminal');
+    const starts = await countMainProcessCalls(devaim.app, 'openConversation');
 
     await workspace.getByRole('button', { name: 'Move', exact: true }).click();
     const dialog = devaim.page.getByRole('dialog');
@@ -493,7 +495,7 @@ describe('project workspace', () => {
     const notice = workspace.getByText('The old worktree and branch were kept: 1 uncommitted change.');
     await notice.waitFor();
     const opened = {
-      isInAgent: await waitForFocus(findTerminalInput(workspace, 'Agent')),
+      isInAgent: await waitForFocus(findAgentMessage(workspace)),
       selected: await workspace.getByRole('tablist', { name: 'Documents' }).getByRole('tab', { selected: true }).textContent(),
       starts: await starts(),
     };
@@ -540,7 +542,7 @@ async function startProject(devaim: DevaimSession, title: string): Promise<void>
 // A project whose agent has started.
 async function createProject(devaim: DevaimSession, title: string): Promise<void> {
   await startProject(devaim, title);
-  await findTerminal(findWorkspace(devaim, title), 'Agent').getByText(AGENT_OUTPUT).waitFor();
+  await waitForAgent(findWorkspace(devaim, title));
 }
 
 async function startBugProject(devaim: DevaimSession): Promise<void> {
@@ -551,7 +553,7 @@ async function startBugProject(devaim: DevaimSession): Promise<void> {
 
 async function createBugProject(devaim: DevaimSession): Promise<void> {
   await startBugProject(devaim);
-  await findTerminal(findWorkspace(devaim, BUG_TITLE), 'Agent').getByText(AGENT_OUTPUT).waitFor();
+  await waitForAgent(findWorkspace(devaim, BUG_TITLE));
 }
 
 function endSetup({ rootPath }: DevaimSession, exitCode: number): void {

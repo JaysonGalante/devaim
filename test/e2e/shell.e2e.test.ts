@@ -162,7 +162,7 @@ describe('the shell of the window', () => {
       assert.deepEqual({ length, headings: await listHeadings(devaim) }, { length: 1, headings: HELP_HEADINGS });
     });
 
-    it('gives the focus to the terminal of a project each time that the user opens it, even when it is open', async () => {
+    it('gives the focus to the message for the agent of a project each time that the user opens it, even when it is open', async () => {
       const devaim = await launchDevaim();
       after(() => devaim.close());
       await createProjects(devaim, [FIRST]);

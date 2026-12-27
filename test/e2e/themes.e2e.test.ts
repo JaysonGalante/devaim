@@ -65,8 +65,9 @@ describe('themes', () => {
     after(() => devaim.close());
     await startNewProject(devaim);
     await createProjectFromAssignedIssue(devaim, { issueTitle: BUG_ISSUE.title, typeLabel: 'domain.projectTypes.bug.label' });
+    await devaim.page.getByRole('tab', { name: 'Shell' }).click();
     const terminal = await devaim.page
-      .getByRole('tabpanel', { name: 'Agent' })
+      .getByRole('tabpanel', { name: 'Shell' })
       .getByRole('region', { name: 'Terminal output' })
       .locator('.xterm-scrollable-element')
       .elementHandle();
@@ -108,6 +109,7 @@ describe('themes', () => {
     await startNewProject(devaim);
 
     await createProjectFromAssignedIssue(devaim, { issueTitle: BUG_ISSUE.title, typeLabel: 'domain.projectTypes.bug.label' });
+    await devaim.page.getByRole('tab', { name: 'Shell' }).click();
 
     assert.deepEqual(await readCursorColors(devaim), { block: TEXT_COLORS.light, character: BACKGROUNDS.light });
   });
@@ -136,7 +138,7 @@ async function stopCursorBlink(devaim: DevaimSession) {
 // xterm replaces the elements of a row each time it draws it, and an element that left the page has empty colors: the
 // cursor is found and read in one step, from the region around it, which stays.
 async function readCursorColors(devaim: DevaimSession) {
-  const output = devaim.page.getByRole('tabpanel', { name: 'Agent' }).getByRole('region', { name: 'Terminal output' });
+  const output = devaim.page.getByRole('tabpanel', { name: 'Shell' }).getByRole('region', { name: 'Terminal output' });
   const colors = await devaim.page.waitForFunction(
     (region) => {
       const cursor = region?.querySelector('.xterm-cursor-block');

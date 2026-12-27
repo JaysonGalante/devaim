@@ -12,6 +12,8 @@ const STREAM_HEADERS = { 'content-type': 'text/event-stream', 'cache-control': '
 // The words of a message that have the agent ask the user before it answers.
 const PERMISSION_WORDS = 'Ask for a permission';
 const QUESTION_WORDS = 'Ask a question';
+// The words of a message that have the agent say what devaim gave to its program.
+const LAUNCH_WORDS = 'Describe the launch';
 // The words of a message that have the run of the agent fail.
 const FAILURE_WORDS = 'Fail now';
 const FAILURE = { type: 'provider', message: 'Quota exceeded' };
@@ -31,6 +33,12 @@ const QUESTION_FIELDS = [
     custom: true,
   },
 ];
+
+function chooseWords(text) {
+  if (text.includes(LONG_WORDS)) return LONG_ANSWER;
+  if (!text.includes(LAUNCH_WORDS)) return ANSWER;
+  return [`Claude Code: ${process.env.OPENCODE_CLAUDE_PATH?.replace(process.env.HOME ?? '', '~') ?? 'none'}`];
+}
 
 // The agent of the fake OpenCode. It answers "Done." to each message, with the events and the messages of OpenCode 2.5.1.
 export function createFakeAgent({ readSession, messagesPath, model }) {
@@ -74,7 +82,7 @@ export function createFakeAgent({ readSession, messagesPath, model }) {
         break;
       }
       const goesOn = (await askUser(sessionID, text)) && !current.isStopped;
-      if (goesOn) await answer(sessionID, current, text.includes(LONG_WORDS) ? LONG_ANSWER : ANSWER);
+      if (goesOn) await answer(sessionID, current, chooseWords(text));
       if (!goesOn || current.isStopped) outcome = 'interrupted';
     }
     runs.delete(sessionID);

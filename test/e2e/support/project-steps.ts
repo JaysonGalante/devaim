@@ -1,4 +1,4 @@
-import type { Locator } from 'playwright';
+import type { Locator, Page } from 'playwright';
 import type { MessageKey } from '#shared/i18n/text.ts';
 import type { DevaimSession } from './launch-devaim.ts';
 
@@ -82,6 +82,23 @@ export async function openProjectModels(workspace: Locator): Promise<Locator> {
   return workspace.getByRole('combobox', { name: 'Model' });
 }
 
+// Waits until the agent of the project has started, and gives the tab of its conversation.
+export async function waitForAgent(scope: Page | Locator): Promise<Locator> {
+  const agent = scope.getByRole('tabpanel', { name: 'Agent' });
+  await agent.getByText(/^Right on target: /).waitFor();
+  return agent;
+}
+
+// Where the user writes to the agent.
+export function findAgentMessage(scope: Page | Locator): Locator {
+  return scope.getByRole('tabpanel', { name: 'Agent' }).getByRole('textbox', { name: 'Message the agent' });
+}
+
+export async function sendToAgent(scope: Page | Locator, message: string): Promise<void> {
+  await findAgentMessage(scope).fill(message);
+  await findAgentMessage(scope).press('Enter');
+}
+
 export async function startAgentAndHangupProofShell(devaim: DevaimSession): Promise<void> {
   const shellRows = await startAgentAndShell(devaim);
   await devaim.page.keyboard.type("trap '' HUP; printf 'hangup %s\\n' ignored; sleep 60");
@@ -96,7 +113,7 @@ export async function startAgentAndShell(devaim: DevaimSession): Promise<Locator
     issueTitle: 'Bulk archive of board cards',
     typeLabel: 'domain.projectTypes.feature.label',
   });
-  await page.getByRole('tabpanel', { name: 'Agent' }).getByText('Looking at the code paths that send the invitations…').waitFor();
+  await waitForAgent(page);
   await page.getByRole('tab', { name: 'Shell' }).click();
   const shellOutput = page.getByRole('tabpanel', { name: 'Shell' }).getByRole('region', { name: 'Terminal output' });
   await shellOutput.getByText(/\S/).filter({ visible: true }).first().waitFor();

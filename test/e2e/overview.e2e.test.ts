@@ -4,13 +4,13 @@ import path from 'node:path';
 import { after, describe, it } from 'node:test';
 import type { Locator } from 'playwright';
 import { AGENT_ACTIVITY_FILE, type AgentActivity } from '#shared/agent-activity.ts';
-import type { Project } from '#shared/contract';
+import type { InvokeApi, Project, ProjectChanges } from '#shared/contract';
 import { generateIssue } from '#test-support/generators/issue.ts';
 import { generateProject } from '#test-support/generators/project.ts';
 import { itParam } from '#test-support/it-param.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
 import { type DevaimSession, launchDevaim, listOpenedUrls } from './support/launch-devaim.ts';
-import { findSidebarProject } from './support/project-steps.ts';
+import { findAgentMessage, findSidebarProject, sendToAgent, waitForAgent } from './support/project-steps.ts';
 import { waitForFocus, waitUntil } from './support/wait-until.ts';
 
 const PULL_REQUESTS_FIXTURE = path.join(import.meta.dirname, '..', 'support', 'fixtures', 'gh', 'pull-requests.json');
@@ -82,36 +82,33 @@ describe('Overview', () => {
   );
 
   it('follows an agent while the user is elsewhere, until they have seen the end of its turn', async () => {
-    const { devaim, writeFile } = await launchWith([QUIET, APPROVED]);
+    const { devaim } = await launchWith([QUIET, APPROVED]);
     const { page } = devaim;
-    const terminal = page.getByRole('region', { name: QUIET.title }).getByRole('tabpanel', { name: 'Agent' }).getByRole('textbox');
-    // Its agent starts as the project shows.
-    await findSidebarProject(devaim, QUIET.title).click();
-    await waitForFocus(terminal);
-    await openOverview(devaim);
+    const workspace = page.getByRole('region', { name: QUIET.title });
     const seen: unknown[] = [];
     const follow = async (pill: RegExp) => {
+      await openOverview(devaim);
       const row = findRow(devaim, QUIET.title);
       await row.getByText(pill).waitFor();
       seen.push([await readRow(row), await readOverviewName(devaim)]);
     };
-    const writeActivity = (activity: Pick<AgentActivity, 'isWorking' | 'isWaitingForUser'>) => {
-      writeFile(QUIET.title, AGENT_ACTIVITY_FILE, { ...activity, since: new Date().toISOString() });
-    };
+    // Its agent starts as the project shows.
+    await findSidebarProject(devaim, QUIET.title).click();
+    await waitForAgent(workspace);
 
-    await waitUntil(() => devaim.fetchProjectByTitle(QUIET.title).agentSessionId !== null);
-    const { agentSessionId: sessionId } = devaim.fetchProjectByTitle(QUIET.title);
-
-    writeActivity({ isWorking: true, isWaitingForUser: false });
+    await sendToAgent(workspace, 'Take your time.');
     await follow(/^Working/);
-    writeActivity({ isWorking: true, isWaitingForUser: true });
+    await findSidebarProject(devaim, QUIET.title).click();
+    await workspace.getByRole('button', { name: 'Stop' }).click();
+    await workspace.getByText('You stopped the agent.').waitFor();
+    await sendToAgent(workspace, 'Ask for a permission.');
+    await workspace.getByRole('button', { name: 'Allow once' }).waitFor();
     await follow(/^Waits for you/);
-    writeFile(QUIET.title, 'agent-event.json', { type: 'idle', at: new Date().toISOString(), sessionId, message: '' });
-    writeActivity({ isWorking: false, isWaitingForUser: false });
+    // The auto mode answers, and the agent goes on while the user is elsewhere.
+    await updateProject(devaim, devaim.fetchProjectByTitle(QUIET.title).id, { isAutoMode: true });
     await follow(/^Agent finished/);
     await page.getByRole('button', { name: `Read the answer: ${QUIET.title}` }).click();
-    const isTerminalFocused = await waitForFocus(terminal);
-    await openOverview(devaim);
+    const isMessageFocused = await waitForFocus(findAgentMessage(workspace));
     await follow(/^Idle/);
 
     const about = 'Chart library | Free project · #101';
@@ -121,7 +118,7 @@ describe('Overview', () => {
       [`${about} | Agent finished · just now | Read the answer`, 'Overview, 1 project needs your attention'],
       [`${about} | Idle | just now`, 'Overview'],
     ]);
-    assert.equal(isTerminalFocused, true);
+    assert.equal(isMessageFocused, true);
   });
 
   it('opens a project from anywhere on its row, and its pull request in the browser', async () => {
@@ -237,4 +234,12 @@ async function waitForGroups(devaim: DevaimSession, title: string): Promise<Reco
     return [heading, await Promise.all((await group.getByRole('listitem').all()).map(readRow))] as const;
   };
   return Object.fromEntries(await Promise.all(groups.map(read)));
+}
+
+// A change that the user makes elsewhere than in the workspace of the project.
+async function updateProject({ page }: DevaimSession, projectId: string, changes: ProjectChanges): Promise<void> {
+  await page.evaluate(({ id, next }) => (window as unknown as { devaim: InvokeApi }).devaim.updateProject(id, next), {
+    id: projectId,
+    next: changes,
+  });
 }

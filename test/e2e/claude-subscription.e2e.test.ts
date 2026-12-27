@@ -5,7 +5,7 @@ import { after, describe, it } from 'node:test';
 import type { Page } from 'playwright';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
 import { answerNextConfirmation, launchDevaim, listShownConfirmations } from './support/launch-devaim.ts';
-import { chooseProjectType, confirmNewProject, openNewProjectModels } from './support/project-steps.ts';
+import { chooseProjectType, confirmNewProject, openNewProjectModels, sendToAgent, waitForAgent } from './support/project-steps.ts';
 import { openSettingsSection } from './support/settings-steps.ts';
 import { waitForFocus } from './support/wait-until.ts';
 
@@ -182,7 +182,6 @@ describe('Claude subscription', () => {
       claudeCode: 'signed-in',
       environment: {
         DEVAIM_FAKE_OPENCODE_ACCOUNTS: createOpencodeAccounts([CLAUDE_AGENT_SIGN_IN]),
-        DEVAIM_FAKE_OPENCODE_DESCRIBE_LAUNCH: '1',
       },
     });
     after(() => devaim.close());
@@ -194,8 +193,9 @@ describe('Claude subscription', () => {
     await chooseProjectType(devaim, { workTitle: 'Bulk archive of board cards', typeLabel: 'domain.projectTypes.feature.label' });
     await confirmNewProject(devaim);
 
-    const agent = devaim.page.getByRole('tabpanel', { name: 'Agent' });
-    await agent.getByText('Model: claude-agent/opus#high', { exact: true }).waitFor();
+    const agent = await waitForAgent(devaim.page);
+    await agent.getByText('build · opus · high', { exact: true }).waitFor();
+    await sendToAgent(devaim.page, 'Describe the launch.');
     await agent.getByText('Claude Code: ~/.local/bin/claude', { exact: true }).waitFor();
   });
 });

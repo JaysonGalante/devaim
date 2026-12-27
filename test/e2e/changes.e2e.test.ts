@@ -10,7 +10,7 @@ import { generateDiffOfFile } from '#test-support/generators/diff-of-file.ts';
 import { createTemporaryDirectory, runGit } from '#test-support/temporary.ts';
 import { type DevaimSession, answerNextConfirmation, launchDevaim, listOpenedUrls } from './support/launch-devaim.ts';
 import { answerMainProcessCalls, countMainProcessCalls, holdMainProcessCalls } from './support/main-process-calls.ts';
-import { createProjectFromAssignedIssue, findSidebarProject, startNewProject } from './support/project-steps.ts';
+import { createProjectFromAssignedIssue, findSidebarProject, startNewProject, waitForAgent } from './support/project-steps.ts';
 import { chooseTheme } from './support/settings-steps.ts';
 import { waitForFocus, waitUntil } from './support/wait-until.ts';
 
@@ -624,7 +624,7 @@ describe('Changes, the comments for the agent', () => {
     await openChanges(devaim);
     const send = findPanel(devaim).getByRole('button', { name: 'Send 2 comments to the agent', exact: true });
     // The agent of the project starts with its workspace.
-    await findAgentOutput(devaim).getByText('Reading .devaim/brief.md').first().waitFor();
+    await waitForAgent(devaim.page);
     await send.click();
     await findPanel(devaim).getByText('2 comments sent to the agent.').waitFor();
 
@@ -923,7 +923,7 @@ describe('Changes, the pull request', () => {
     const { worktreePath } = devaim.fetchProject(ISSUE.number);
     fs.writeFileSync(path.join(worktreePath, 'archive.ts'), 'archive(cards);\n');
     await openChanges(devaim);
-    await findAgentOutput(devaim).getByText('Reading .devaim/brief.md').first().waitFor();
+    await waitForAgent(devaim.page);
 
     await findCard(devaim).getByRole('button', { name: 'Ask the agent to open the pull request' }).click();
     await findCard(devaim).getByText('You asked the agent to open the pull request.').waitFor();
