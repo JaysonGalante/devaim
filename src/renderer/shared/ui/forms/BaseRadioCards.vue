@@ -9,8 +9,14 @@ import type { RadioCard, RadioCardsHandle } from './fields.ts';
 // draws what goes in the corner of a card, such as a dot of color. The arrow keys move between the cards that can be chosen,
 // and the number of a card chooses it. The numbers work only while the focus is in the cards, as a key alone can come from
 // a voice command (WCAG 2.1.4). The model is null while nothing is chosen. disabled turns the whole group off. focus() of
-// the template ref goes to the card chosen, or else to the first one.
-const { legend, hint, options } = defineProps<{ legend: Text | string; hint?: Text | string; options: ReadonlyArray<RadioCard<Value>> }>();
+// the template ref goes to the card chosen, or else to the first one. isStacked puts them one under the other, for long
+// descriptions, such as the answers to a question of the agent.
+const { legend, hint, options, isStacked } = defineProps<{
+  legend: Text | string;
+  hint?: Text | string;
+  options: ReadonlyArray<RadioCard<Value>>;
+  isStacked?: boolean;
+}>();
 defineSlots<{ marker?(props: { value: Value }): unknown }>();
 const value = defineModel<Value | null>({ required: true });
 
@@ -42,7 +48,7 @@ defineExpose({
 
 <template>
   <BaseFieldset :legend="legend" :hint="hint" is-spaced @keydown="chooseByNumber">
-    <div class="radio-cards">
+    <div :class="['radio-cards', isStacked && 'radio-cards-stacked']">
       <label v-for="(option, index) in options" :key="option.value" class="radio-card">
         <input
           ref="inputs"

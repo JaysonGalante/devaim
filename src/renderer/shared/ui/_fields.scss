@@ -48,6 +48,13 @@
   resize: vertical;
 }
 
+// It takes the height of its text, then scrolls.
+.textarea-growing {
+  max-height: 40vh;
+  resize: none;
+  field-sizing: content;
+}
+
 .input-narrow {
   width: auto;
 }
@@ -216,6 +223,15 @@ input[type='checkbox'] {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-3);
+}
+
+// One under the other, for options whose descriptions are long.
+.radio-cards-stacked {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.radio-cards-stacked > .radio-card {
+  min-height: 0;
 }
 
 .radio-card {

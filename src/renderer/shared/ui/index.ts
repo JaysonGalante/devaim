@@ -8,6 +8,7 @@ export { default as BaseCheckboxGroup } from './forms/BaseCheckboxGroup.vue';
 export { default as BaseCheckboxList } from './forms/BaseCheckboxList.vue';
 export { default as BaseCombobox } from './forms/BaseCombobox.vue';
 export { default as BaseDialog } from './overlays/BaseDialog.vue';
+export { default as BaseDisclosure } from './layout/BaseDisclosure.vue';
 export { default as BaseDisclosurePill } from './actions/BaseDisclosurePill.vue';
 export { default as BaseEmptyState } from './messages/BaseEmptyState.vue';
 export { default as BaseErrorMessage } from './messages/BaseErrorMessage.vue';
@@ -56,6 +57,7 @@ export type {
   SelectOption,
   SelectOptionGroup,
   SwitchHandle,
+  TextareaHandle,
   TextInputHandle,
 } from './forms/fields.ts';
 export type { IconName } from './icons.ts';
