@@ -37,7 +37,14 @@ export interface BrokenAnswer {
   readonly reason: string;
 }
 
-export function buildTimeline(entries: readonly ConversationEntry[]): TimelineItem[] {
+// The turns and the blocks that did not change since the last timeline are the same objects, so that the window draws only the
+// rest: a conversation can hold hundreds of turns, and changes at each word that the agent writes.
+export function buildTimeline(entries: readonly ConversationEntry[], last: readonly TimelineItem[] = []): TimelineItem[] {
+  const lastTurns = new Map(last.map((item) => [item.id, item]));
+  return listItems(entries).map((item) => keepUnchanged(item, lastTurns.get(item.id)));
+}
+
+function listItems(entries: readonly ConversationEntry[]): TimelineItem[] {
   const items: TimelineItem[] = [];
   let steps: AgentStep[] = [];
   const endTurn = () => {
@@ -93,4 +100,23 @@ function groupToolCalls(blocks: TurnBlock[], block: TurnBlock): TurnBlock[] {
   const last = blocks.at(-1);
   if (last?.kind !== 'tool-calls' || block.kind !== 'tool-calls') return [...blocks, block];
   return [...blocks.slice(0, -1), { ...last, calls: [...last.calls, ...block.calls] }];
+}
+
+function keepUnchanged(item: TimelineItem, last: TimelineItem | undefined): TimelineItem {
+  if (item.kind !== 'agent-turn' || last?.kind !== 'agent-turn') return item;
+  const blocks = item.blocks.map((block, index) => {
+    const lastBlock = last.blocks[index];
+    return lastBlock && isSameBlock(block, lastBlock) ? lastBlock : block;
+  });
+  return hasSameItems(blocks, last.blocks) ? last : { ...item, blocks };
+}
+
+function isSameBlock(block: TurnBlock, last: TurnBlock): boolean {
+  if (block.kind === 'tool-calls' && last.kind === 'tool-calls') return block.id === last.id && hasSameItems(block.calls, last.calls);
+  const lastValues = new Map(Object.entries(last));
+  return Object.entries(block).every(([key, value]) => lastValues.get(key) === value);
+}
+
+function hasSameItems(items: readonly unknown[], last: readonly unknown[]): boolean {
+  return items.length === last.length && items.every((item, index) => item === last[index]);
 }

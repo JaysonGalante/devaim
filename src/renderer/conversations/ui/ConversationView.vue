@@ -9,7 +9,7 @@ import { type Text, text } from '#shared/i18n/text.ts';
 import { useAgentStart } from '../application/use-agent-start.ts';
 import { useConversationActions } from '../application/use-conversation-actions.ts';
 import { useConversation } from '../application/use-conversation.ts';
-import { buildTimeline } from '../domain/timeline.ts';
+import { type TimelineItem, buildTimeline } from '../domain/timeline.ts';
 import AgentMark from './AgentMark.vue';
 import AgentTurn from './AgentTurn.vue';
 import MessageForm from './MessageForm.vue';
@@ -46,7 +46,7 @@ useAgentStart(() => project, opened, {
 const { follow, goToEnd } = useEndInView(region, () => conversation.value);
 
 const target = computed(() => (project.issue.source === 'github' ? describeIssueReference(project.issue) : project.issue.title));
-const items = computed(() => buildTimeline(conversation.value?.entries ?? []));
+const items = computed((last?: TimelineItem[]) => buildTimeline(conversation.value?.entries ?? [], last));
 const isWorking = computed(() => conversation.value?.isWorking ?? false);
 const requests = computed(() => conversation.value?.requests ?? []);
 const hasWorked = shallowRef(false);
@@ -172,6 +172,8 @@ defineExpose({
   min-height: 0;
   padding: var(--space-4);
   overflow-y: auto;
+  // Its size comes from the panel. Otherwise the browser measures the whole conversation again at each word of the agent.
+  contain: strict;
 }
 
 // The end of the conversation stays in view by useEndInView().

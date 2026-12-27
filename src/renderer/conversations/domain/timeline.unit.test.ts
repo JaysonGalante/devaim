@@ -96,6 +96,37 @@ describe('buildTimeline()', () => {
 
     expect(items.map(({ kind }) => kind)).toEqual(['agent-turn', 'stopped-run', 'summary', 'failed-run', 'agent-turn']);
   });
+
+  it('keeps the turns and the blocks that did not change, so that the window draws only the rest', () => {
+    const [text, call] = [generateAgentText(), generateToolCall()];
+    const first = generateAgentStep({ parts: [text, generateAgentThought(), call, generateToolCall()], failure: 'Overloaded' });
+    const live = generateAgentStep({ parts: [generateAgentText({ id: 'text-0' }), generateToolCall()] });
+    const entries = [generateUserMessage(), first, generateUserMessage(), live];
+    const last = buildTimeline(entries);
+    const written = { ...live, parts: [...live.parts, generateAgentText({ id: 'text-1' })] };
+
+    const next = buildTimeline([...entries.slice(0, -1), written], last);
+
+    const [lastTurn, nextTurn] = [last.at(-1), next.at(-1)];
+    expect(next.map((item, index) => item === last[index])).toEqual([true, true, true, false]);
+    expect(listBlocks(nextTurn).map((block, index) => block === listBlocks(lastTurn)[index])).toEqual([true, true, false]);
+  });
+
+  it.each([
+    { what: 'the words of a text', before: generateAgentText({ id: 'a', text: 'The' }), after: { text: 'The count' } },
+    {
+      what: 'the end of a thought',
+      before: generateAgentThought({ id: 'a', endedAt: null }),
+      after: { endedAt: '2026-12-27T10:00:00.000Z' },
+    },
+    { what: 'the status of a call', before: generateToolCall({ id: 'a', status: 'running' }), after: { status: 'done' } },
+  ])('gives $what as soon as it changes', ({ before, after }) => {
+    const step = generateAgentStep({ parts: [before] });
+    const last = buildTimeline([step]);
+    const changed = { ...step, parts: [{ ...before, ...after } as typeof before] };
+
+    expect(buildTimeline([changed], last)).toEqual(buildTimeline([changed]));
+  });
 });
 
 function generateAnswer(): AgentStep {
@@ -110,4 +141,8 @@ function describeItem(item: TimelineItem): string {
 
 function readText({ parts }: AgentStep): string {
   return parts.map((part) => (part.kind === 'text' ? part.text : part.kind)).join(' | ');
+}
+
+function listBlocks(item: TimelineItem | undefined) {
+  return item?.kind === 'agent-turn' ? item.blocks : [];
 }
