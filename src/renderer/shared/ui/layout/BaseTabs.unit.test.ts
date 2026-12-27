@@ -22,7 +22,7 @@ describe('BaseTabs', () => {
     renderTabs('review', 'fr');
 
     expect({
-      list: screen.getByRole('tablist', { name: 'Terminaux' }).textContent,
+      list: screen.getByRole('tablist', { name: 'Agent et terminaux' }).textContent,
       selected: screen.getByRole('tab', { selected: true }).textContent,
       panel: screen.getByRole('tabpanel', { name: 'Revue' }).textContent,
       panels: screen.getAllByRole('tabpanel').length,

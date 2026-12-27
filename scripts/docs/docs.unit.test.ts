@@ -90,7 +90,7 @@ const KNOWN_LONG_SENTENCES = new Map([
   ['docs/help/fr/feature-implementation.md', { count: 3, extraWords: 31 }],
   ['docs/help/fr/free-project.md', { count: 2, extraWords: 9 }],
   ['docs/help/fr/getting-started.md', { count: 6, extraWords: 45 }],
-  ['docs/help/fr/projects.md', { count: 9, extraWords: 102 }],
+  ['docs/help/fr/projects.md', { count: 9, extraWords: 101 }],
   ['docs/help/fr/scheduled-tasks.md', { count: 2, extraWords: 10 }],
   ['docs/help/fr/settings.md', { count: 14, extraWords: 93 }],
   ['docs/help/fr/troubleshooting.md', { count: 5, extraWords: 32 }],

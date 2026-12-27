@@ -58,9 +58,9 @@ No context imports `app/`: lint and the architecture test refuse it, as `app/` i
 | `/help/:section?`      | Help, on a page                       |
 
 - Each route replaces the last one, so the window has no history ([#328](https://github.com/JaysonGalante/devaim/issues/328)).
-- Showing the same screen again is a new route too. So a click on the open project gives the focus to its terminal.
-- `?focus=screen` asks the screen to take the focus. A project gives it to its terminal, and Settings to the name of its section. For the others, the `<main>` of the window takes it, so that Tab goes on in the screen.
-- `?tab=changes` opens a project on a tab: a document or a terminal, which takes the focus. `&item=` says what the tab opens: a review by its id, or a branch by its worktree.
+- Showing the same screen again is a new route too. So a click on the open project gives the focus to the message for its agent.
+- `?focus=screen` asks the screen to take the focus. A project gives it to the message for its agent or to its open terminal, and Settings to the name of its section. For the others, the `<main>` of the window takes it, so that Tab goes on in the screen.
+- `?tab=changes` opens a project on a tab: a document, the agent or a terminal, which takes the focus. `&item=` says what the tab opens: a review by its id, or a branch by its worktree.
 - The next show has no tab, and leaves the project as it is. A project without that tab ignores it. Once moved, a project opens on its first tabs.
 - The screen, the section of Settings and the page of Help stay on this computer, for the next start. The first time, and when the project shown last is gone, the window opens on the Overview.
 
@@ -90,7 +90,7 @@ No context imports `app/`: lint and the architecture test refuse it, as `app/` i
 
 ## The project workspace
 
-The workspace of a project is `ProjectWorkspaceView` in `workspaces/`. The shell keeps it, hidden, while the user is elsewhere. So its terminals go on.
+The workspace of a project is `ProjectWorkspaceView` in `workspaces/`. The shell keeps it, hidden, while the user is elsewhere. So its agent and its terminals go on.
 
 - `ProjectWorkspaceView` follows the project in the cache, and goes with it once the user deletes it.
 - It draws `OpenProjectView`: the header, the banners, the documents and the terminals. Once the project moved, it draws another one. So the documents and the terminals open again at the new place.
@@ -98,15 +98,18 @@ The workspace of a project is `ProjectWorkspaceView` in `workspaces/`. The shell
 - The focus goes to the title of the project when the user closes a banner that had it.
 - The split between the documents and the terminals is one for every project (`useWorkspaceSplit()`).
 
-The terminals of a project are those of its agent, a shell, and the setup of its worktree (`useProjectTerminals()`):
+Beside the documents are the conversation with the agent (`ConversationView` of `conversations/`), a shell, and the setup of the worktree (`useProjectTerminals()`):
 
 - `isAgentStartDue()` alone says when devaim starts the agent by itself. It does so once the setup is done and the user sees the project. It does so again when the agent could not start, and the user changed its settings since.
 - An agent that ended waits for the user.
 - devaim starts nothing while the user moves the project: the agent would run in the folder that it leaves.
-- devaim never takes the user out of what they type. When the agent starts by itself, its tab opens, but the focus moves only from the terminal of the setup. While the user is in the shell, its tab stays open and the agent starts behind it.
-- What the user starts, such as with **Restart agent** or **Retry setup**, opens its tab and takes the focus.
-- When the project shows, the open terminal takes the focus, unless the window asks for a document (`ProjectShow`).
-- A saved setting of the agent offers to restart it, until the agent starts again.
+- devaim never takes the user out of what they type. When the agent starts by itself, its tab opens, but the focus moves only from the terminal of the setup to the message. While the user is in the shell, its tab stays open and the agent starts behind it.
+- What the user starts, such as with **Retry setup**, opens its tab and takes the focus.
+- When the project shows, the message for the agent or the open terminal takes the focus, unless the window asks for a document (`ProjectShow`).
+- A saved setting needs no restart: the main process gives it to the agent that runs.
+- The Agent tab keeps the changes that come before the answer to its opening, then leaves out those that the answer holds (`useConversation()`).
+- What the agent asks never takes the focus: an Enter typed in the message would allow it. Once the user answered, the focus goes back to the message.
+- The end of the conversation stays in view while the agent writes, until the user goes up to read. Their next message brings them back.
 - All the terminals are in the page from the start, in hidden tabs: a program can print in a tab that was never open.
 - The shell starts as its tab shows, and again once it ended, under what it printed.
 
@@ -134,7 +137,7 @@ The Review tab lists the reviews of the project, over the session or the report 
 - The reviews are read each time the tab shows, and when the user clicks it. When a read fails, the list stays, with the reason above it.
 - Each review that the user runs gets a terminal of its own, `ReviewSessionView`. It stays mounted, hidden while the user opens something else, so the session goes on.
 - A review keeps its row until the project closes once the user ran it, even when its skill is turned off.
-- When the user clicks the tab, the focus goes to the open session. It stays where it is when the user reaches the tab with an arrow key. When the project opens, it goes to the terminal beside, such as that of the agent.
+- When the user clicks the tab, the focus goes to the open session. It stays where it is when the user reaches the tab with an arrow key. When the project opens, it goes to the message for the agent, or to the open terminal.
 - A report stays open when its review leaves the project.
 
 The Dashboard tab of a bug shows what the agent says of its investigation, then the connectors of the project (`InvestigationDashboardView` in `investigations/`):
@@ -144,7 +147,7 @@ The Dashboard tab of a bug shows what the agent says of its investigation, then 
 - The dialog of a fix follows the agent, so the user always sends the fix that shows. Once the agent removed the fix, the dialog says so, and sends nothing.
 - The connectors are in `agents/` (`ProjectConnectorsView`). OpenCode lists them each time the tab shows.
 - The project says which connectors are off. So OpenCode does not list them again when the user turns one off.
-- The tab emits `agentSettingsChange` once a connector is saved, and the workspace then offers to restart the agent.
+- Once a connector is saved, the main process starts the agent again as soon as it rests.
 
 The Dashboard tab of a DRI project shows what the agent says of the feature, over the Confluence pages (`DriDashboardView` in `dri/`):
 

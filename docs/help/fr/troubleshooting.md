@@ -7,7 +7,7 @@ Lisez le journal avant de le partager :
 - devaim retire les clés, les jetons et les mots de passe qu'il reconnaît. Votre dossier personnel devient `~`.
 - Les messages de git, de GitHub et d'OpenCode restent. Ils peuvent nommer vos dossiers, vos branches et vos dépôts, avec des mots du titre de vos tickets.
 
-**L'agent utilise un modèle gratuit que je n'ai pas choisi.** Vous avez activé **Modèles gratuits d'OpenCode** dans **Paramètres → Fournisseurs de modèles**, et OpenCode se rabat sur un modèle gratuit quand le modèle choisi n'est pas disponible, ou quand aucun fournisseur n'est connecté. Désactivez-les, ou connectez un fournisseur, puis choisissez le modèle dans l'en-tête du projet et redémarrez l'agent.
+**L'agent utilise un modèle gratuit que je n'ai pas choisi.** Vous avez activé **Modèles gratuits d'OpenCode** dans **Paramètres → Fournisseurs de modèles**, et OpenCode se rabat sur un modèle gratuit quand le modèle choisi n'est pas disponible, ou quand aucun fournisseur n'est connecté. Désactivez-les, ou connectez un fournisseur, puis choisissez le modèle dans l'en-tête du projet.
 
 **Vertex AI répond « permission denied ».** Votre compte doit avoir le rôle Utilisateur Vertex AI sur le projet, et le modèle doit être activé dans Model Garden. Demandez à votre admin Google Cloud.
 
@@ -29,11 +29,11 @@ Lisez le journal avant de le partager :
 
 **Une revue n'est pas disponible.** Son skill est introuvable. **Paramètres → Skills** montre où devaim le cherche : un skill intégré est livré avec devaim, un skill du dépôt vient avec le dépôt, et un skill GitHub affiche sa dernière vérification. Si un skill intégré affiche **Introuvable**, réinstallez devaim.
 
-**L'agent ne peut pas ouvrir de navigateur.** Ajoutez un connecteur de navigateur dans **Paramètres → Connecteurs**, puis redémarrez l'agent. Le premier démarrage télécharge le connecteur : cela prend une minute.
+**L'agent ne peut pas ouvrir de navigateur.** Ajoutez un connecteur de navigateur dans **Paramètres → Connecteurs**, puis cliquez sur **Redémarrer l'agent** dans l'onglet **Agent**. Le premier démarrage télécharge le connecteur : cela prend une minute.
 
 **Un projet n'apparaît pas dans la barre latérale.** Il est peut-être dans un dossier replié. Cliquez sur le bouton avec les deux flèches à côté de **Projets** pour déplier tous les dossiers.
 
-**L'agent ne voit pas mes mémoires.** Activez **Partager mes mémoires avec les agents** dans **Paramètres → Mémoires**, puis redémarrez l'agent.
+**L'agent ne voit pas mes mémoires.** Activez **Partager mes mémoires avec les agents** dans **Paramètres → Mémoires**, puis cliquez sur **Redémarrer l'agent** dans l'onglet **Agent**.
 
 **macOS refuse d'ouvrir devaim.** devaim n'est pas notarisé par Apple. Ouvrez **Réglages Système → Confidentialité et sécurité**, cliquez sur **Ouvrir quand même** à côté du message sur devaim, puis confirmez avec votre mot de passe : **Installer sur macOS** dans **Bien démarrer** montre chaque étape. Si macOS indique que devaim est endommagé (v0.2.0 et versions antérieures), lancez `xattr -dr com.apple.quarantine /Applications/devaim.app` dans le Terminal, puis rouvrez devaim.
 

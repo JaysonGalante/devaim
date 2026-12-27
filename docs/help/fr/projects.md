@@ -64,11 +64,22 @@ L'onglet **Ticket** affiche `.devaim/issue.md`, que l'agent lit en premier :
 
 ## L'agent
 
-- L'onglet **Agent** lance OpenCode dans le worktree. Tapez-y comme dans n'importe quel terminal.
+- L'onglet **Agent** contient votre conversation avec l'agent, qui travaille dans le worktree avec OpenCode.
 - Un bouton dans l'en-tête montre le modèle et l'effort. Cliquez dessus pour les changer, pour ce projet seulement. Quand le modèle ne peut pas fonctionner, le bouton a une icône d'avertissement, et son panneau dit pourquoi.
 - Le **Mode auto** laisse l'agent lancer des commandes sans demander. Les connecteurs que vous avez désactivés restent bloqués.
-- Après un changement, un bandeau propose **Redémarrer l'agent**. L'agent reprend la même conversation.
+- Un changement du modèle, de l'effort, du mode auto ou d'un connecteur s'applique tout seul. Pour un autre fournisseur ou un connecteur, devaim attend que l'agent ait fini.
 - L'onglet **Shell** est un terminal dans le worktree.
+
+### La conversation
+
+- **Écrivez à l'agent** dans le champ en bas. **Entrée** envoie, et **Maj+Entrée** passe à la ligne.
+- **Envoyez pendant qu'il travaille** : le message attend sous la conversation, et l'agent le lit à sa prochaine étape. **Annuler** le reprend.
+- **Arrêter**, ou **Échap** dans le champ, arrête l'agent et ses sous-agents.
+- **Les lignes en vert s'ouvrent.** Elles montrent ce que l'agent a pensé, quels outils il a utilisés, sur quoi, et ce qu'ils ont donné.
+- **Quand l'agent demande une permission**, une carte montre la commande ou le fichier. **Autoriser une fois** et **Refuser** valent pour cette fois. **Toujours autoriser** vaut pour tout le dépôt. **Refuser et dire pourquoi** laisse l'agent continuer autrement.
+- **Quand l'agent pose une question**, choisissez une réponse, ou écrivez la vôtre. **Ignorer** arrête l'agent.
+- **Redémarrer l'agent**, la flèche sous le champ, le relance sur la même conversation. Utilisez-la après un changement dans les **Paramètres**, ou quand **Arrêter** ne marche pas.
+- **Les plugins d'OpenCode** qui changent son apparence dans un terminal n'ont aucun effet dans cet onglet.
 
 ## Modifications
 
@@ -130,7 +141,7 @@ Tant que l'onglet est affiché, devaim lit les fichiers toutes les 5 secondes, e
 
 **Déplacer** est le dossier avec une flèche dans l'en-tête du projet. Ce bouton déplace le projet vers une nouvelle branche de n'importe quel dépôt configuré :
 
-- devaim propose une branche à partir du projet, refuse la branche de base ou une branche déjà utilisée par un autre projet, crée le nouveau worktree, y copie `.devaim/`, déplace la session OpenCode de l'agent pour conserver la conversation, et redémarre les terminaux, la commande d'installation et les tâches planifiées en cours dans le nouveau dossier.
+- devaim propose une branche à partir du projet, refuse la branche de base ou une branche déjà utilisée par un autre projet, crée le nouveau worktree, y copie `.devaim/`, déplace la session OpenCode de l'agent pour conserver la conversation, et redémarre l'agent, la commande d'installation et les tâches planifiées en cours dans le nouveau dossier.
 - Une fois le projet déplacé, devaim propose de supprimer l'ancien worktree et sa branche (ainsi que les autres worktrees et branches suivis) s'ils n'ont aucune modification non commitée ni aucun commit manquant sur le dépôt distant. Sinon il les conserve et explique pourquoi.
 - Si une étape échoue, le projet reste sur son ancien dossier et devaim supprime le nouveau worktree qu'il avait créé.
 

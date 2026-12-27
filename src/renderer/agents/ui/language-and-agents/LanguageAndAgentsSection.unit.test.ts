@@ -63,7 +63,7 @@ const MARKUP = [
   '<div class="field"><label class="field-label" for="app-language">Language of the app</label><select id="app-language" class="select select-narrow" aria-describedby="app-language-hint">',
   '<option value="en">English</option><option value="fr">Français</option></select>',
   '<p id="error" class="form-error" role="alert" hidden=""></p>',
-  '<p id="app-language-hint" class="field-hint">The app reloads in the new language. The terminals keep running.</p></div>',
+  '<p id="app-language-hint" class="field-hint">The app reloads in the new language. The agents and the terminals keep running.</p></div>',
   '<div class="field"><label class="field-label" for="agent-language">Language of the agents</label><select id="agent-language" class="select select-narrow" aria-describedby="agent-language-hint">',
   '<option value="">Same as my messages</option><option value="English">English</option><option value="French">French</option>',
   '<option value="Spanish">Spanish</option><option value="German">German</option><option value="Italian">Italian</option>',
@@ -94,7 +94,7 @@ describe('LanguageAndAgentsSection', () => {
       appLanguage: read(
         'combobox',
         "Langue de l'application",
-        "L'application se recharge dans la nouvelle langue. Les terminaux continuent de tourner.",
+        "L'application se recharge dans la nouvelle langue. Les agents et les terminaux continuent de tourner.",
       ).value,
       agentLanguage: read(
         'combobox',

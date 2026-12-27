@@ -64,11 +64,22 @@ The **Issue** tab shows `.devaim/issue.md`, which the agent reads first:
 
 ## The agent
 
-- The **Agent** tab runs OpenCode in the worktree. Type in it as in any terminal.
+- The **Agent** tab holds your conversation with the agent, which works in the worktree with OpenCode.
 - A button in the header shows the model and the effort. Click it to change them, for this project only. When the model cannot run, the button has a warning icon, and its panel says why.
 - **Auto mode** lets the agent run commands without asking. The connectors you turned off stay blocked.
-- After a change, a banner offers **Restart agent**. The agent resumes the same conversation.
+- A change of the model, the effort, the auto mode or a connector applies by itself. For another provider or a connector, devaim waits until the agent rests.
 - The **Shell** tab is a terminal in the worktree.
+
+### The conversation
+
+- **Write to the agent** in the field at the bottom. **Enter** sends, and **Shift+Enter** starts a new line.
+- **Send while it works**: the message waits under the conversation, and the agent reads it at its next step. **Cancel** takes it back.
+- **Stop**, or **Escape** in the field, stops the agent and its sub-agents.
+- **The lines in green open.** They show what the agent thought, which tools it used, on what, and what they gave.
+- **When the agent asks for a permission**, a card shows the command or the file. **Allow once** and **Deny** are for this time. **Always allow** holds for the whole repository. **Deny and say why** lets the agent go on another way.
+- **When the agent asks a question**, choose an answer, or write your own. **Dismiss** stops the agent.
+- **Restart the agent**, the arrow under the field, starts it again on the same conversation. Use it after a change in **Settings**, or when **Stop** does not work.
+- **Plugins of OpenCode** that change how it looks in a terminal have no effect in this tab.
 
 ## Changes
 
@@ -130,7 +141,7 @@ While the tab shows, devaim reads the files every 5 seconds, and GitHub every mi
 
 **Move** is the folder with an arrow in the project header. It moves the project to a new branch of any configured repository:
 
-- devaim suggests a branch from the project, refuses the base branch or a branch used by another project, creates the new worktree, copies `.devaim/` into it, moves the agent's OpenCode session so the conversation stays intact, and restarts the terminals, setup command and running scheduled tasks in the new folder.
+- devaim suggests a branch from the project, refuses the base branch or a branch used by another project, creates the new worktree, copies `.devaim/` into it, moves the agent's OpenCode session so the conversation stays intact, and restarts the agent, setup command and running scheduled tasks in the new folder.
 - Once moved, devaim offers to delete the old worktree and its branch (and any extra tracked worktrees/branches) if they have no uncommitted change and no commit missing from the remote. Otherwise it keeps them and explains why.
 - If a step fails, the project stays on its old folder and devaim removes the new worktree it created.
 

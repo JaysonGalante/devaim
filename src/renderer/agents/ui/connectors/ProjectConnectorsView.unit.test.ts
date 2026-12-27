@@ -94,7 +94,7 @@ describe('the connectors of a project', () => {
     const expected = document.createElement('div');
     expected.innerHTML =
       '<section class="card"><div class="card-header"><h2 class="card-title">Connecteurs</h2></div>' +
-      "<p class=\"muted\">Désactivez ce que l'agent ne doit pas utiliser. Les changements s'appliquent au redémarrage de l'agent.</p>" +
+      "<p class=\"muted\">Désactivez ce que l'agent ne doit pas utiliser. L'agent prend le changement dès qu'il a fini.</p>" +
       '<p class="form-error" role="alert" hidden></p><p class="form-error" role="alert" hidden></p>' +
       '<ul class="connector-list"><li><div class="connector"><span class="pill kind-mcp">MCP</span>' +
       `<label class="connector-text" for="${id}"><span class="connector-name">sentry</span>` +

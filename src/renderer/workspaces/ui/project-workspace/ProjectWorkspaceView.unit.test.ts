@@ -194,7 +194,7 @@ const findAgentMessage = () => screen.getByRole('textbox', { name: 'Message the 
 const findTerminalInput = (name: Terminals) =>
   within(screen.getByRole('tabpanel', { name })).getByRole('textbox', { name: 'Terminal input' });
 const findTitle = () => screen.getByRole('heading', { level: 1, name: TITLE });
-const readSelected = (tabs: 'Documents' | 'Terminals') =>
+const readSelected = (tabs: 'Documents' | 'Agent and terminals') =>
   within(screen.getByRole('tablist', { name: tabs })).getByRole('tab', { selected: true }).textContent;
 const findAgentPill = () => screen.getByRole('button', { name: /^Agent: / });
 const readAgentPill = () => findAgentPill().textContent.trim();
@@ -487,7 +487,7 @@ describe('ProjectWorkspaceView', () => {
 
       const entry = generateAgentStep({ parts: [generateAgentText({ text: 'Reading the brief' })] });
       devaim.emit('conversationChanged', { projectId: project.id, changes: [{ changeNumber: 2, change: { kind: 'entry-added', entry } }] });
-      const selected = readSelected('Terminals');
+      const selected = readSelected('Agent and terminals');
       await userEvent.click(screen.getByRole('tab', { name: 'Agent' }));
 
       expect({ selected, isSaid: screen.queryByText('Reading the brief') !== null }).toEqual({ selected: 'Shell', isSaid: true });
@@ -497,7 +497,7 @@ describe('ProjectWorkspaceView', () => {
       const { change, end, listStarts } = await openWorkspace({ changes: { status: 'setting-up' } });
       const whileSettingUp = {
         starts: listStarts(),
-        selected: readSelected('Terminals'),
+        selected: readSelected('Agent and terminals'),
         isInSetup: document.activeElement === findTerminalInput('Setup'),
       };
       const issueTab = screen.getByRole('tab', { name: 'Issue' });
@@ -506,7 +506,12 @@ describe('ProjectWorkspaceView', () => {
       await end('setup', 0);
       await change({ status: 'ready' });
 
-      expect({ whileSettingUp, starts: listStarts(), selected: readSelected('Terminals'), focused: document.activeElement }).toEqual({
+      expect({
+        whileSettingUp,
+        starts: listStarts(),
+        selected: readSelected('Agent and terminals'),
+        focused: document.activeElement,
+      }).toEqual({
         whileSettingUp: { starts: ['setup'], selected: 'Setup', isInSetup: true },
         starts: ['setup', 'agent'],
         selected: 'Agent',
@@ -652,7 +657,7 @@ describe('ProjectWorkspaceView', () => {
       (element instanceof HTMLTextAreaElement ? element.labels[0]?.textContent.trim() : null);
     const readTabs = () => ({
       document: readSelected('Documents'),
-      terminal: readSelected('Terminals'),
+      terminal: readSelected('Agent and terminals'),
       focused: describeFocus(document.activeElement),
     });
 

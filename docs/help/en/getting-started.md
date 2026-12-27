@@ -32,10 +32,10 @@ devaim creates the worktree from `origin/<base branch>`, runs the setup command 
 
 - **Left sidebar**: your projects and folders, with the notification bell above them. Under them, four icons open **Overview** (a house), **Scheduled tasks** (a clock), **Settings** (a gear) and **Help** (a question mark). Point at an icon to read its name.
 - **Left panel**: the documents of the project: dashboard, issue, changes…
-- **Right panel**: the terminals: **Agent**, **Shell** and **Setup**. Drag the bar between the panels to resize them.
+- **Right panel**: your conversation with the **Agent**, and the **Shell** and **Setup** terminals. Drag the bar between the panels to resize them.
 - **Keyboard in the tabs**: Tab stops only on the open tab of each panel, then the left and right arrow keys open the previous or next tab, and Home and End (Fn+Left and Fn+Right on a Mac laptop) the first or last one.
-- **Keyboard in a terminal**: Tab, Shift+Tab and Escape go to the program. Press **Ctrl+Tab** to leave the terminal for the next control, or **Ctrl+Shift+Tab** for the previous one. This works in every terminal: **Agent**, **Shell**, **Setup**, the review sessions and the terminals of **Settings**. While a terminal has the focus, a line under it reminds you of these keys.
-- **Header**: a button with the model and the effort of the agent, then its **Auto mode**. Click the button to change the model or the effort. After a change, click **Restart agent**: the conversation continues.
+- **Keyboard in a terminal**: Tab, Shift+Tab and Escape go to the program. Press **Ctrl+Tab** to leave the terminal for the next control, or **Ctrl+Shift+Tab** for the previous one. This works in every terminal: **Shell**, **Setup**, the review sessions and the terminals of **Settings**. While a terminal has the focus, a line under it reminds you of these keys.
+- **Header**: a button with the model and the effort of the agent, then its **Auto mode**. Click the button to change the model or the effort: the conversation continues.
 
 ## The `.devaim` folder
 

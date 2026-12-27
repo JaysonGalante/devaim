@@ -169,13 +169,14 @@ devaim saves the last list of models in `model-catalog.json`, in its user data f
 
 ## The conversation with an agent
 
-The agent of a project still runs in a terminal. The Agent tab of [#180](https://github.com/JaysonGalante/devaim/issues/180) will take its place, and show the conversation itself. The main process and the contract are ready for it. The window does not use them yet:
+The Agent tab of a project shows its conversation with its agent. The reviews still run in terminals, and so did the agent before [#180](https://github.com/JaysonGalante/devaim/issues/180):
 
 | Piece                                            | What it does                                                                                                                   |
 | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
 | `src/shared/contract/conversations.ts`           | The conversation in the words of devaim: messages, steps of the agent, thoughts and tool calls                                 |
-| `src/shared/conversation-changes.ts`             | How a change applies to a conversation. The main process and the window will share it                                          |
+| `src/shared/conversation-changes.ts`             | How a change applies to a conversation. The main process and the window share it                                               |
 | `src/main/conversations/`                        | Opens the conversation of a project, starts its agent, and passes on what the user does. Its port, `AgentHarness`, runs agents |
+| `src/renderer/conversations/`                    | The Agent tab: the conversation in turns, the cards of what the agent asks, and the message                                    |
 | `src/main/integrations/opencode-harness.ts`      | The adapter of that port: one OpenCode server for each agent                                                                   |
 | `src/main/integrations/opencode-conversation.ts` | Translates the events and the messages of OpenCode                                                                             |
 | `src/main/integrations/opencode-work.ts`         | Tells when an agent starts to work, and when it stops                                                                          |

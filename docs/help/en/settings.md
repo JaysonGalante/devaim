@@ -64,7 +64,7 @@ A Claude API key is billed per use. For a Claude Pro, Max or Ultra plan, use the
 
 ![The Claude API card turned off: its key stays, and Disconnect stays usable](../images/en/settings-provider-off.png)
 
-Each card of **Settings → Model providers** has a switch at its top right, and so does the **Ollama** card of **Settings → Local models**. Turn a provider off to keep the agents, the reviews and the scheduled tasks away from it, without losing its sign-in, its key or its connection. Turn it back on to use it again. The switch applies to the agents and the reviews that start afterwards: restart an agent that is already running.
+Each card of **Settings → Model providers** has a switch at its top right, and so does the **Ollama** card of **Settings → Local models**. Turn a provider off to keep the agents, the reviews and the scheduled tasks away from it, without losing its sign-in, its key or its connection. Turn it back on to use it again. The switch applies to the agents and the reviews that start afterwards. For an agent that already runs, click **Restart the agent** in the **Agent** tab.
 
 - The card shows **Off**, and its buttons are dimmed, except **Disconnect**.
 - Its models leave the **Model** lists: in the projects, in **Settings → Language and agents** and in the scheduled tasks.
@@ -147,7 +147,7 @@ See the **Notifications** page of the help.
 
 ![The language and agent settings](../images/en/settings-agents.png)
 
-- **Language of the app** changes the language of devaim. The app reloads at once, and the terminals keep running.
+- **Language of the app** changes the language of devaim. The app reloads at once, and the agents and the terminals keep running.
 - **Language of the agents** is the language the agents write their messages and reports in. Code, branch names and commits stay in English.
 - **Default model for new projects** and **Turn on auto mode in new projects** apply to the projects you create next.
 

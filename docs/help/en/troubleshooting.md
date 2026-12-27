@@ -7,7 +7,7 @@ Read the log before you share it:
 - devaim removes the keys, the tokens and the passwords that it recognizes. Your home folder becomes `~`.
 - The messages of git, GitHub and OpenCode stay. They can name your folders, branches and repositories, with words from the titles of your issues.
 
-**The agent uses a free model I did not choose.** You turned **OpenCode free models** on in **Settings → Model providers**, and OpenCode falls back to a free model when the chosen one is not available, or when no provider is connected. Turn them off, or connect a provider, then pick the model in the project header and restart the agent.
+**The agent uses a free model I did not choose.** You turned **OpenCode free models** on in **Settings → Model providers**, and OpenCode falls back to a free model when the chosen one is not available, or when no provider is connected. Turn them off, or connect a provider, then pick the model in the project header.
 
 **Vertex AI answers "permission denied".** Your account needs the Vertex AI User role on the project, and the model must be turned on in Model Garden. Ask your Google Cloud admin.
 
@@ -29,11 +29,11 @@ Read the log before you share it:
 
 **A review is not available.** Its skill is not found. **Settings → Skills** shows where devaim looks for it: a built-in skill comes with devaim, a skill of the repository comes with the repository, and a GitHub skill shows its last check. If a built-in skill shows **Not found**, reinstall devaim.
 
-**The agent cannot open a browser.** Add a browser connector in **Settings → Connectors**, then restart the agent. The first start downloads the connector, so it takes a minute.
+**The agent cannot open a browser.** Add a browser connector in **Settings → Connectors**, then click **Restart the agent** in the **Agent** tab. The first start downloads the connector, so it takes a minute.
 
 **A project is missing from the sidebar.** It may be in a folded folder. Click the button with the two arrows next to **Projects** to unfold all the folders.
 
-**The agent does not see my memories.** Turn on **Share my memories with the agents** in **Settings → Memories**, then restart the agent.
+**The agent does not see my memories.** Turn on **Share my memories with the agents** in **Settings → Memories**, then click **Restart the agent** in the **Agent** tab.
 
 **macOS refuses to open devaim.** devaim is not notarized by Apple. Open **System Settings → Privacy & Security**, click **Open Anyway** next to the message about devaim, then confirm with your password: **Install on macOS** in **Getting started** shows each step. If macOS says that devaim is damaged (v0.2.0 and older), run `xattr -dr com.apple.quarantine /Applications/devaim.app` in Terminal, then open devaim again.
 
