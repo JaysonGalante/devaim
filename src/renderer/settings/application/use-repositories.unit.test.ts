@@ -235,7 +235,7 @@ describe('useRepositories', () => {
     expect({ end, form: repositories.form.value }).toEqual({ end: 'failed', form: { kind: 'none' } });
   });
 
-  it('saves a form while a default is set, and sets a default or removes a repository while a form is saved, as the old section did', async () => {
+  it('saves a form while a default is set, and sets a default or removes a repository while a form is saved', async () => {
     const setting = answerWhenTold<[string], Settings>();
     const adding = answerWhenTold<[RepositoryDraft], Settings>();
     const { repositories } = await setUp({

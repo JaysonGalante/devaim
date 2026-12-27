@@ -89,7 +89,7 @@ async function turn(name: string): Promise<void> {
 }
 
 describe('the connectors of a project', () => {
-  it('show their kind, what they are and where they come from, in the window language, in the look of the old window', async () => {
+  it('show their kind, what they are and where they come from, in the window language', async () => {
     const { host } = await showConnectors({ connectors: [SENTRY], language: 'fr' });
 
     const { id } = findSwitch('sentry');

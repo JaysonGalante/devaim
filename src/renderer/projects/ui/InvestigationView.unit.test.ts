@@ -80,13 +80,12 @@ async function pasteFiles(...files: File[]): Promise<void> {
 const generateImage = (name: string) => new File(['bytes'], name, { type: 'image/png' });
 
 describe('the Investigation tab', () => {
-  it('draws the bar and the page as the old window did, with a place for the question and for an error', async () => {
+  it('draws the markup of the bar and the page, with a place for the question and for an error', async () => {
     const { host } = await drawInvestigation({ markdown: '# Notes' });
 
     const page = within(host).getByText('Saved').closest('.doc-panel')?.querySelector('.doc-page');
     page?.firstElementChild?.replaceChildren();
 
-    // The markup of the old window, from devaim 0.8.0. The status was a span there. The editor is the same one.
     expect(describeMarkup(host)).toEqual(
       describeHtml(
         '<div class="doc-panel"><div class="panel-toolbar"><span class="panel-toolbar-title">.devaim/investigation.md</span>' +

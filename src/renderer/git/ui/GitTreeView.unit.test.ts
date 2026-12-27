@@ -88,7 +88,7 @@ afterEach(() => {
 });
 
 describe('GitTreeView', () => {
-  it('draws the tree of a project in several repositories as the old window did, with a place for its errors', async () => {
+  it('draws the tree of a project in several repositories, with a place for its errors', async () => {
     const own = generateGitTreeGroup({
       roots: [STACK],
       graph: '* 1a2b3c4 (HEAD -> dev-202) feat: archive\n|\\\n* 5d6e7f8 feat: API',
@@ -104,8 +104,7 @@ describe('GitTreeView', () => {
 
     const { host } = await drawTree({ fetchGitTree: () => Promise.resolve(generateGitTree([own, web])) });
 
-    // The markup of the old window, captured from devaim 0.7.0.
-    const oldMarkup = [
+    const markup = [
       '<div class="git-tree-panel"><div class="panel-toolbar"><span class="panel-toolbar-title">Git tree</span><div class="toolbar-actions">',
       `${REFRESH_BUTTON_PLACE}</div></div><div class="panel-scroll">`,
       '<p class="form-error" role="alert" hidden></p>',
@@ -134,7 +133,7 @@ describe('GitTreeView', () => {
       '<span class="muted">No commit on top of the base branch yet.</span></pre></section></div></div>',
     ].join('');
     expect(describeMarkup(cloneWithRefreshButtonPlace(host), (name, value) => (name === 'data-worktree' ? null : value))).toEqual(
-      describeHtml(oldMarkup),
+      describeHtml(markup),
     );
     expect(await listAxeViolations(host)).toEqual([]);
   });

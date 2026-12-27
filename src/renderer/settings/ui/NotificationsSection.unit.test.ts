@@ -2,46 +2,32 @@ import { userEvent } from '@testing-library/user-event';
 import { screen } from '@testing-library/vue';
 import { describe, expect, it, vi } from 'vitest';
 import { UserFacingError } from '#shared/errors.ts';
-import { describeMarkup } from '#test-support/markup.ts';
+import { describeMarkup, parseElement } from '#test-support/markup.ts';
 import { listAxeViolations, renderComponent } from '#test-support/render-component.ts';
 import NotificationsSection from './NotificationsSection.vue';
 
-// The markup the old section drew (settings/notifications-section.ts, deleted when the section moved to Vue). The look
-// of the section comes from its classes; the switches are checked through a property, not an attribute.
-const OLD_SWITCHES = [
+// The look of the section comes from its classes. The hint of a switch describes it, and a status line says why the last
+// change was not saved. The switches are checked through a property, not an attribute.
+const SWITCHES = [
   ['scheduled-task', 'Scheduled tasks', 'When a scheduled run succeeds or is missed.'],
   ['investigation-done', 'Investigation done', 'When the agent marks a bug investigation as done.'],
   ['agent-done', 'Agent finished', 'When a project agent waits for you, while devaim is not in front.'],
   ['error', 'Errors', 'When a setup, a scheduled run or an agent fails.'],
   ['update-available', 'New release', 'When the automatic check finds a new version of devaim.'],
 ] as const;
-const OLD_MARKUP = [
+const MARKUP = [
   '<div class="settings-section"><h2 class="settings-section-title">Notifications</h2>',
   '<p class="muted">devaim shows a system notification when its window is not in front, and keeps the last 100 notifications behind the bell.</p>',
   '<div class="settings-cards">',
-  ...OLD_SWITCHES.map(
+  ...SWITCHES.map(
     ([kind, label, hint]) =>
       `<div class="card switch-row"><label for="notification-${kind}" class="connector-text"><span class="connector-name">${label}</span>` +
-      `<span class="muted">${hint}</span></label><input id="notification-${kind}" class="switch" type="checkbox" role="switch"></div>`,
+      `<span id="hint-${kind}" class="muted" aria-hidden="true">${hint}</span></label>` +
+      `<input id="notification-${kind}" class="switch" type="checkbox" role="switch" aria-describedby="hint-${kind}"></div>`,
   ),
-  '</div></div>',
+  '</div><p class="field-hint" role="status"></p></div>',
 ].join('');
 
-// The changes the user approved: the hint describes its switch rather than naming it with the label, and a status line
-// says why the last change was not saved. The ids that link a label and a hint to their switch are generated in Vue:
-// only whether they are there counts.
-function withApprovedChanges(section: Element): Element {
-  for (const row of section.querySelectorAll('.switch-row')) {
-    row.querySelector('.muted')?.setAttribute('id', '');
-    row.querySelector('.muted')?.setAttribute('aria-hidden', 'true');
-    row.querySelector('input')?.setAttribute('aria-describedby', '');
-  }
-  const status = document.createElement('p');
-  status.className = 'field-hint';
-  status.setAttribute('role', 'status');
-  section.append(status);
-  return section;
-}
 const FRENCH_SWITCHES = [
   ['Tâches planifiées', 'Quand une exécution planifiée réussit ou est manquée.'],
   ['Investigation terminée', "Quand l'agent marque une investigation de bug comme terminée."],
@@ -49,6 +35,7 @@ const FRENCH_SWITCHES = [
   ['Erreurs', 'Quand une installation, une exécution planifiée ou un agent échoue.'],
   ['Nouvelle version', 'Quand la vérification automatique trouve une nouvelle version de devaim.'],
 ] as const;
+// Vue generates the ids that link a label and a hint to their switch: only whether they are there counts.
 const withoutGeneratedIds = (name: string, value: string) => (['id', 'for', 'aria-describedby'].includes(name) ? '' : value);
 
 describe('NotificationsSection', () => {
@@ -97,14 +84,12 @@ describe('NotificationsSection', () => {
     expect(screen.getByRole('status').textContent).toBe(status);
   });
 
-  it('draws the markup of the old section, with the changes the user approved, so it keeps its look', () => {
+  it('draws its markup, so it keeps its look', () => {
     const { container } = renderComponent(NotificationsSection, { props: { mutedKinds: ['error'], error: null } });
-    const old = document.createElement('template');
-    old.innerHTML = OLD_MARKUP;
-    const [vue, legacy] = [container.firstElementChild, old.content.firstElementChild];
-    if (!vue || !legacy) throw new Error('A section drew nothing.');
 
-    expect(describeMarkup(vue, withoutGeneratedIds)).toEqual(describeMarkup(withApprovedChanges(legacy), withoutGeneratedIds));
+    expect(describeMarkup(container.firstElementChild, withoutGeneratedIds)).toEqual(
+      describeMarkup(parseElement(MARKUP), withoutGeneratedIds),
+    );
   });
 
   it('has no accessibility violations', async () => {

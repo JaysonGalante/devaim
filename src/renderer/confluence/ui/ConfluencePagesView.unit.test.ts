@@ -182,10 +182,9 @@ function describeHtml(html: string) {
 }
 
 describe('the Confluence pages of a project', () => {
-  it('are drawn as the old window did, with a title of level 2 and a page that the keyboard can scroll', async () => {
+  it('draw their markup, with a title of level 2 and a page that the keyboard can scroll', async () => {
     const { host } = await openPages({ copies: { '101': '# Rights\n\nMine.\n' } });
 
-    // The markup of the old window, from devaim 0.9.0, but for the title, the element of the state, and the scroll box.
     expect(describeMarkup(cloneWithRefreshButtonPlace(host))).toEqual(
       describeHtml(
         '<section class="card"><div class="card-header"><h2 class="card-title" tabindex="-1">Confluence pages</h2>' +

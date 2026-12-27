@@ -83,18 +83,17 @@ async function openMemory(title: string, fileName: string): Promise<HTMLTextArea
   return screen.findByRole<HTMLTextAreaElement>('textbox', { name: `Content of ${fileName}` });
 }
 
-// The markup of the old section (settings/memories-section.ts, deleted when the section moved to Vue), written from the
-// old code and checked against the old section rendered in each state of this file.
-interface OldMemory {
+// The markup of the section in each state of this file.
+interface ExpectedMemory {
   readonly fileName: string;
   readonly title: string;
   readonly type: string | null;
   readonly description: string;
 }
 
-interface OldState {
+interface ExpectedState {
   // The memories shown: none while the first read runs, the error of the last read, or those the search finds.
-  readonly list: 'loading' | { readonly error: string } | { readonly memories: readonly OldMemory[] };
+  readonly list: 'loading' | { readonly error: string } | { readonly memories: readonly ExpectedMemory[] };
   readonly selected?: string;
   readonly directory?: string;
   readonly editor:
@@ -105,11 +104,19 @@ interface OldState {
     | { readonly form: string | null };
 }
 
-const OLD_CI: OldMemory = { fileName: 'keep-ci-green.md', title: 'keep-ci-green', type: 'feedback', description: 'Run the checks first' };
-const OLD_NOTES: OldMemory = { fileName: 'notes.md', title: 'notes.md', type: null, description: 'Loose notes' };
-const OLD_LIST = { memories: [OLD_CI, OLD_NOTES] };
+const EXPECTED_CI: ExpectedMemory = {
+  fileName: 'keep-ci-green.md',
+  title: 'keep-ci-green',
+  type: 'feedback',
+  description: 'Run the checks first',
+};
+const EXPECTED_NOTES: ExpectedMemory = { fileName: 'notes.md', title: 'notes.md', type: null, description: 'Loose notes' };
+const EXPECTED_LIST = { memories: [EXPECTED_CI, EXPECTED_NOTES] };
 
-function buildOldSection(language: Language, { list, selected, directory = LIST.directory, editor }: OldState): HTMLElement {
+function buildExpectedSection(
+  { list, selected, directory = LIST.directory, editor }: ExpectedState,
+  { language = 'en', shareStatus = '' }: { language?: Language; shareStatus?: string } = {},
+): HTMLElement {
   const render = createTextRenderer(language);
   const t = (key: MessageKey, params?: TranslationParams) => render(text(key, params));
   return element(
@@ -129,10 +136,11 @@ function buildOldSection(language: Language, { list, selected, directory = LIST.
         'label',
         { for: 'share-memories', class: 'connector-text' },
         element('span', { class: 'connector-name' }, t('settings.memories.share')),
-        element('span', { class: 'muted' }, t('settings.memories.shareHint')),
+        element('span', { id: 'share-hint', class: 'muted', 'aria-hidden': 'true' }, t('settings.memories.shareHint')),
       ),
-      element('input', { id: 'share-memories', class: 'switch', type: 'checkbox', role: 'switch' }),
+      element('input', { id: 'share-memories', class: 'switch', type: 'checkbox', role: 'switch', 'aria-describedby': 'share-hint' }),
     ),
+    element('p', { class: 'field-hint', role: 'status' }, shareStatus),
     element('p', { class: 'field-hint mono' }, list === 'loading' ? '' : directory),
     element(
       'div',
@@ -141,18 +149,19 @@ function buildOldSection(language: Language, { list, selected, directory = LIST.
         'div',
         { class: 'memory-sidebar' },
         element('input', {
+          id: 'memory-search',
           class: 'input',
           type: 'search',
           placeholder: t('settings.memories.search'),
           'aria-label': t('settings.memories.search'),
         }),
-        element('ul', { class: 'memory-list', 'aria-label': t('settings.memories.title') }, ...buildOldItems()),
+        element('ul', { class: 'memory-list', 'aria-label': t('settings.memories.title') }, ...buildItems()),
       ),
-      element('div', { class: 'memory-editor' }, ...buildOldEditor()),
+      element('div', { class: 'memory-editor' }, ...buildEditor()),
     ),
   );
 
-  function buildOldItems(): HTMLElement[] {
+  function buildItems(): HTMLElement[] {
     if (list === 'loading') return [];
     if ('error' in list) return [element('li', {}, element('p', { class: 'form-error', role: 'alert' }, list.error))];
     if (list.memories.length === 0) return [element('li', { class: 'muted' }, t('settings.memories.empty'))];
@@ -175,13 +184,15 @@ function buildOldSection(language: Language, { list, selected, directory = LIST.
     );
   }
 
-  function buildOldEditor(): HTMLElement[] {
-    if (editor === 'pick') return [element('p', { class: 'empty-state' }, t('settings.memories.pickMemory'))];
-    if (editor === 'deleted') return [element('p', { class: 'empty-state' }, t('settings.memories.deleted'))];
+  function buildEditor(): HTMLElement[] {
+    const empty = (message: string) => element('div', { class: 'empty-state' }, element('p', {}, message));
+    if (editor === 'pick') return [empty(t('settings.memories.pickMemory'))];
+    if (editor === 'deleted') return [empty(t('settings.memories.deleted'))];
     if ('open' in editor) {
       return [
-        element('div', { class: 'card-header' }, element('h3', { class: 'card-title mono' }, editor.open)),
+        element('div', { class: 'card-header mono' }, element('h3', { class: 'card-title' }, editor.open)),
         element('textarea', {
+          id: 'memory-content',
           class: 'input textarea memory-textarea mono',
           'aria-label': t('settings.memories.contentLabel', { file: editor.open }),
           spellcheck: 'false',
@@ -195,13 +206,18 @@ function buildOldSection(language: Language, { list, selected, directory = LIST.
         ),
       ];
     }
-    const field = (id: string, label: string, control: HTMLElement) =>
-      element('div', { class: 'field' }, element('label', { class: 'field-label', for: id }, label), control);
+    const alert = (error?: string) =>
+      element('p', { class: 'form-error', role: 'alert', ...(error === undefined ? { hidden: '' } : {}) }, error ?? '');
+    const field = (id: string, label: string, control: HTMLElement) => {
+      const fieldError = alert();
+      fieldError.id = `${id}-error`;
+      return element('div', { class: 'field' }, element('label', { class: 'field-label', for: id }, label), control, fieldError);
+    };
     return [
       element(
         'form',
         { class: 'settings-form' },
-        element('h3', { class: 'card-title' }, t('settings.memories.newMemory')),
+        element('div', { class: 'card-header' }, element('h3', { class: 'card-title' }, t('settings.memories.newMemory'))),
         field(
           'memory-name',
           t('common.name'),
@@ -237,9 +253,7 @@ function buildOldSection(language: Language, { list, selected, directory = LIST.
             placeholder: t('settings.memories.contentPlaceholder'),
           }),
         ),
-        editor.form === null
-          ? element('div', { hidden: '' })
-          : element('div', {}, element('p', { class: 'form-error', role: 'alert' }, editor.form)),
+        alert(editor.form ?? undefined),
         element(
           'div',
           { class: 'form-actions' },
@@ -257,44 +271,8 @@ function element(tag: string, attributes: Record<string, string> = {}, ...childr
   return created;
 }
 
-// What the user approved: the switch is named by its label and described by its hint, and a line under it says why a
-// change could not be saved.
-function withApprovedChanges(section: HTMLElement, { shareStatus = '' }: { shareStatus?: string } = {}): HTMLElement {
-  const changed = section.cloneNode(true) as HTMLElement;
-  const hint = changed.querySelector('.switch-row .muted');
-  hint?.setAttribute('id', 'hint');
-  hint?.setAttribute('aria-hidden', 'true');
-  changed.querySelector('.switch-row input')?.setAttribute('aria-describedby', 'hint');
-  changed.querySelector('.switch-row')?.after(element('p', { class: 'field-hint', role: 'status' }, shareStatus));
-  return changed;
-}
-
-// What the Vue section changes that no one sees: the ids of the search field and of the text of the memory, which every
-// control of shared/ui has, an empty state's text in a paragraph of its box, the font of the file
-// name on its header rather than on the title, whose size comes from .card-title either way, the title of the form in
-// a header, the hidden line of the error of each field, which BaseField draws, and the line of the error of the form
-// without the box around it.
-function withInvisibleChanges(section: HTMLElement): HTMLElement {
-  const changed = section.cloneNode(true) as HTMLElement;
-  for (const control of changed.querySelectorAll('.memory-sidebar > input, .memory-textarea')) control.setAttribute('id', 'control');
-  for (const empty of changed.querySelectorAll('p.empty-state')) {
-    empty.replaceWith(element('div', { class: 'empty-state' }, element('p', {}, empty.textContent)));
-  }
-  const fileName = changed.querySelector('.memory-editor > .card-header > .card-title.mono');
-  fileName?.classList.remove('mono');
-  fileName?.parentElement?.classList.add('mono');
-  const formTitle = changed.querySelector('.memory-editor form > h3.card-title');
-  formTitle?.replaceWith(element('div', { class: 'card-header' }, formTitle.cloneNode(true)));
-  for (const control of changed.querySelectorAll('.memory-editor form .field > :is(input, select, textarea)')) {
-    control.after(element('p', { id: 'error', class: 'form-error', role: 'alert', hidden: '' }));
-  }
-  const formError = changed.querySelector('.memory-editor form > div:not([class])');
-  formError?.replaceWith(formError.firstElementChild ?? element('p', { class: 'form-error', role: 'alert', hidden: '' }));
-  return changed;
-}
-
-// The ids of the old fields were fixed, those of Vue are generated: a field still names its control, as the tests by
-// label check. Vue writes the classes a component is given after or before its own: the order changes nothing.
+// Vue generates the ids: a field names its control, as the tests by label check. Vue writes the classes a component is
+// given after or before its own: the order changes nothing.
 function describeSection(section: Element): Markup | null {
   return describeMarkup(section, (name, value) => {
     if (name === 'id' || name === 'for' || name === 'aria-describedby') return '(id)';
@@ -302,12 +280,12 @@ function describeSection(section: Element): Markup | null {
   });
 }
 
-function describeOld(state: OldState, { language = 'en', shareStatus }: { language?: Language; shareStatus?: string } = {}) {
-  return describeSection(withInvisibleChanges(withApprovedChanges(buildOldSection(language, state), { shareStatus })));
+function describeExpected(...expected: Parameters<typeof buildExpectedSection>) {
+  return describeSection(buildExpectedSection(...expected));
 }
 
 describe('MemoriesView', () => {
-  it('draws the markup of the old section while the memories are read, then with them, with the approved and invisible changes', async () => {
+  it('draws its markup while the memories are read, then with them', async () => {
     const { call: listMemories, answers } = answerWhenTold<[], MemoryList>();
     const { section } = await drawMemories({ listMemories });
     const loading = describeSection(section());
@@ -316,26 +294,26 @@ describe('MemoriesView', () => {
     await screen.findByRole('button', { name: /^keep-ci-green / });
 
     expect({ loading, read: describeSection(section()) }).toEqual({
-      loading: describeOld({ list: 'loading', editor: 'pick' }),
-      read: describeOld({ list: OLD_LIST, editor: 'pick' }),
+      loading: describeExpected({ list: 'loading', editor: 'pick' }),
+      read: describeExpected({ list: EXPECTED_LIST, editor: 'pick' }),
     });
   });
 
-  it('draws the markup of the old section in French', async () => {
+  it('draws its markup in French', async () => {
     const { section } = await drawMemoriesRead({}, { language: 'fr' });
 
     await userEvent.click(within(screen.getByRole('list', { name: 'Mémoires' })).getByRole('button', { name: /^keep-ci-green / }));
     await screen.findByRole('textbox', { name: 'Contenu de keep-ci-green.md' });
 
     expect(describeSection(section())).toEqual(
-      describeOld(
-        { list: OLD_LIST, selected: 'keep-ci-green.md', editor: { open: 'keep-ci-green.md', status: 'Modifiée il y a 5 heures' } },
+      describeExpected(
+        { list: EXPECTED_LIST, selected: 'keep-ci-green.md', editor: { open: 'keep-ci-green.md', status: 'Modifiée il y a 5 heures' } },
         { language: 'fr' },
       ),
     );
   });
 
-  it('finds the memories by their title or their description, and says when none is found, as the old section', async () => {
+  it('finds the memories by their title or their description, and says when none is found', async () => {
     const { section } = await drawMemoriesRead();
     const search = screen.getByRole('searchbox', { name: 'Search the memories' });
 
@@ -344,8 +322,8 @@ describe('MemoriesView', () => {
     await fireEvent.update(search, 'nothing like it');
 
     expect({ found, none: describeSection(section()) }).toEqual({
-      found: describeOld({ list: { memories: [OLD_NOTES] }, editor: 'pick' }),
-      none: describeOld({ list: { memories: [] }, editor: 'pick' }),
+      found: describeExpected({ list: { memories: [EXPECTED_NOTES] }, editor: 'pick' }),
+      none: describeExpected({ list: { memories: [] }, editor: 'pick' }),
     });
   });
 
@@ -371,10 +349,9 @@ describe('MemoriesView', () => {
     await vi.waitFor(() => {
       expect(screen.queryByRole('alert')).toBeNull();
     });
-    const error = describeOld({ list: { error: 'EACCES: permission denied, scandir' }, editor: 'pick' });
+    const error = describeExpected({ list: { error: 'EACCES: permission denied, scandir' }, editor: 'pick' });
     expect({ failed, searched, reading }).toEqual({
       failed: error,
-      // Approved: the old section showed the memories of the last read that worked again as the user searched.
       searched: error,
       reading: error,
     });
@@ -403,14 +380,14 @@ describe('MemoriesView', () => {
       markup: describeSection(section()),
     }).toEqual({
       query: 'keep',
-      markup: describeOld({
-        list: { memories: [{ fileName: 'keep-going.md', title: 'keep-going', type: 'user', description: 'Do not stop' }, OLD_CI] },
+      markup: describeExpected({
+        list: { memories: [{ fileName: 'keep-going.md', title: 'keep-going', type: 'user', description: 'Do not stop' }, EXPECTED_CI] },
         editor: 'pick',
       }),
     });
   });
 
-  it('opens a memory with its content, under its file name, saying when it changed, as the old section, and keeps the focus on it', async () => {
+  it('opens a memory with its content, under its file name, saying when it changed, and keeps the focus on it', async () => {
     const { section } = await drawMemoriesRead({ readMemory: () => Promise.resolve('Run npm test.\n') });
 
     const content = await openMemory('keep-ci-green', 'keep-ci-green.md');
@@ -420,13 +397,12 @@ describe('MemoriesView', () => {
       content: content.value,
       isFocusKept: document.activeElement === findMemory('keep-ci-green'),
     }).toEqual({
-      markup: describeOld({
-        list: OLD_LIST,
+      markup: describeExpected({
+        list: EXPECTED_LIST,
         selected: 'keep-ci-green.md',
         editor: { open: 'keep-ci-green.md', status: 'Changed 5 hours ago' },
       }),
       content: 'Run npm test.\n',
-      // Approved: the old list was drawn again as the memory opened, and the focus fell to the page.
       isFocusKept: true,
     });
   });
@@ -437,17 +413,17 @@ describe('MemoriesView', () => {
     await openMemory('notes.md', 'notes.md');
 
     expect(describeSection(section())).toEqual(
-      describeOld({ list: OLD_LIST, selected: 'notes.md', editor: { open: 'notes.md', status: 'Changed yesterday' } }),
+      describeExpected({ list: EXPECTED_LIST, selected: 'notes.md', editor: { open: 'notes.md', status: 'Changed yesterday' } }),
     );
   });
 
-  it('shows no type for a memory whose header gives an empty one, as the old section', async () => {
+  it('shows no type for a memory whose header gives an empty one', async () => {
     const untyped = generateMemorySummary({ fileName: 'untyped.md', name: 'untyped', description: 'No type', type: '' });
     const { section } = await drawMemoriesRead({ listMemories: () => Promise.resolve({ ...LIST, memories: [CI, untyped] }) });
 
     expect(describeSection(section())).toEqual(
-      describeOld({
-        list: { memories: [OLD_CI, { fileName: 'untyped.md', title: 'untyped', type: null, description: 'No type' }] },
+      describeExpected({
+        list: { memories: [EXPECTED_CI, { fileName: 'untyped.md', title: 'untyped', type: null, description: 'No type' }] },
         editor: 'pick',
       }),
     );
@@ -466,7 +442,7 @@ describe('MemoriesView', () => {
     });
   });
 
-  it('saves what the user typed, busy until it ends, then says it is saved, as the old section', async () => {
+  it('saves what the user typed, busy until it ends, then says it is saved', async () => {
     const { call: writeMemory, answers } = answerWhenTold<[string, string], undefined>();
     const { section } = await drawMemoriesRead({ writeMemory });
     const content = await openMemory('keep-ci-green', 'keep-ci-green.md');
@@ -487,15 +463,18 @@ describe('MemoriesView', () => {
       markup: describeSection(section()),
       content: content.value,
     }).toEqual({
-      // Approved: the old Save button was never busy.
       whileSaving: 'true',
       calls: [['keep-ci-green.md', '# keep-ci-green.md\nHow to apply: before each push.\n']],
-      markup: describeOld({ list: OLD_LIST, selected: 'keep-ci-green.md', editor: { open: 'keep-ci-green.md', status: 'Saved.' } }),
+      markup: describeExpected({
+        list: EXPECTED_LIST,
+        selected: 'keep-ci-green.md',
+        editor: { open: 'keep-ci-green.md', status: 'Saved.' },
+      }),
       content: '# keep-ci-green.md\nHow to apply: before each push.\n',
     });
   });
 
-  it('reads the memory open again when the user opens it again, which forgets what the user typed and how the save went, as the old section', async () => {
+  it('reads the memory open again when the user opens it again, which forgets what the user typed and how the save went', async () => {
     const readMemory = vi.fn<InvokeApi['readMemory']>().mockResolvedValueOnce('First read.').mockResolvedValueOnce('Second read.');
     const { section } = await drawMemoriesRead({ readMemory, writeMemory: () => Promise.resolve() });
     const content = await openMemory('keep-ci-green', 'keep-ci-green.md');
@@ -514,15 +493,15 @@ describe('MemoriesView', () => {
     }).toEqual({
       content: 'Second read.',
       reads: 2,
-      markup: describeOld({
-        list: OLD_LIST,
+      markup: describeExpected({
+        list: EXPECTED_LIST,
         selected: 'keep-ci-green.md',
         editor: { open: 'keep-ci-green.md', status: 'Changed 5 hours ago' },
       }),
     });
   });
 
-  it('says each outcome of a save or a deletion again in the same status line, even in the same words, as the old section', async () => {
+  it('says each outcome of a save or a deletion again in the same status line, even in the same words', async () => {
     const deleteMemory = vi.fn<InvokeApi['deleteMemory']>(() => Promise.reject(new Error('EACCES: permission denied, unlink')));
     await drawMemoriesRead({ writeMemory: () => Promise.resolve(), deleteMemory });
     await openMemory('keep-ci-green', 'keep-ci-green.md');
@@ -546,7 +525,7 @@ describe('MemoriesView', () => {
     }).toEqual({ isSameStatus: true, isEachWrittenAgain: true });
   });
 
-  it('says again why the memories could not be read at each read that fails, even in the same words, as the old section', async () => {
+  it('says again why the memories could not be read at each read that fails, even in the same words', async () => {
     const listMemories = vi
       .fn<() => Promise<MemoryList>>()
       .mockResolvedValueOnce(LIST)
@@ -563,7 +542,7 @@ describe('MemoriesView', () => {
     expect(screen.getByRole('alert').textContent).toBe('EACCES: permission denied, scandir');
   });
 
-  it('says again why a memory cannot be opened each time the user opens it, as the old section said nothing', async () => {
+  it('says again why a memory cannot be opened each time the user opens it', async () => {
     await drawMemoriesRead({ readMemory: () => Promise.reject(new Error('EACCES: permission denied, open')) });
     await userEvent.click(findMemory('keep-ci-green'));
     const first = await screen.findByRole('alert');
@@ -576,7 +555,7 @@ describe('MemoriesView', () => {
     expect(screen.getByRole('alert').textContent).toBe('EACCES: permission denied, open');
   });
 
-  it('says why a save failed in the status line, as the old section', async () => {
+  it('says why a save failed in the status line', async () => {
     const { section } = await drawMemoriesRead({
       writeMemory: () =>
         Promise.reject(new Error("Error invoking remote method 'writeMemory': Error: The memory notes.md does not exist.")),
@@ -587,7 +566,11 @@ describe('MemoriesView', () => {
     await screen.findByText('The memory notes.md does not exist.');
 
     expect(describeSection(section())).toEqual(
-      describeOld({ list: OLD_LIST, selected: 'notes.md', editor: { open: 'notes.md', status: 'The memory notes.md does not exist.' } }),
+      describeExpected({
+        list: EXPECTED_LIST,
+        selected: 'notes.md',
+        editor: { open: 'notes.md', status: 'The memory notes.md does not exist.' },
+      }),
     );
   });
 
@@ -613,7 +596,7 @@ describe('MemoriesView', () => {
     });
   });
 
-  it('deletes the memory open once the main process confirms it, busy until then, and says so, as the old section', async () => {
+  it('deletes the memory open once the main process confirms it, busy until then, and says so', async () => {
     const { call: deleteMemory, answers } = answerWhenTold<[string], boolean>();
     const { section } = await drawMemoriesRead({ deleteMemory });
     await openMemory('keep-ci-green', 'keep-ci-green.md');
@@ -625,10 +608,9 @@ describe('MemoriesView', () => {
     await screen.findByText('The memory was deleted.');
 
     expect({ whileDeleting, calls: deleteMemory.mock.calls, markup: describeSection(section()) }).toEqual({
-      // Approved: the old Delete button was never busy.
       whileDeleting: 'true',
       calls: [['keep-ci-green.md']],
-      markup: describeOld({ list: OLD_LIST, editor: 'deleted' }),
+      markup: describeExpected({ list: EXPECTED_LIST, editor: 'deleted' }),
     });
   });
 
@@ -649,20 +631,20 @@ describe('MemoriesView', () => {
     await screen.findByText('EACCES: permission denied, unlink');
 
     expect({ notConfirmed, failed: describeSection(section()) }).toEqual({
-      notConfirmed: describeOld({
-        list: OLD_LIST,
+      notConfirmed: describeExpected({
+        list: EXPECTED_LIST,
         selected: 'keep-ci-green.md',
         editor: { open: 'keep-ci-green.md', status: 'Changed 5 hours ago' },
       }),
-      failed: describeOld({
-        list: OLD_LIST,
+      failed: describeExpected({
+        list: EXPECTED_LIST,
         selected: 'keep-ci-green.md',
         editor: { open: 'keep-ci-green.md', status: 'EACCES: permission denied, unlink' },
       }),
     });
   });
 
-  it('shows the form of a new memory, with no memory selected, its Name field focused, as the old section', async () => {
+  it('shows the form of a new memory, with no memory selected, its Name field focused', async () => {
     const { section } = await drawMemoriesRead();
     await openMemory('keep-ci-green', 'keep-ci-green.md');
 
@@ -674,13 +656,13 @@ describe('MemoriesView', () => {
       isNameFocused: document.activeElement === name,
       type: screen.getByRole<HTMLSelectElement>('combobox', { name: 'Type' }).value,
     }).toEqual({
-      markup: describeOld({ list: OLD_LIST, editor: { form: null } }),
+      markup: describeExpected({ list: EXPECTED_LIST, editor: { form: null } }),
       isNameFocused: true,
       type: 'user',
     });
   });
 
-  it('draws the form afresh, empty and its Name field focused, each time the user asks for a new memory, as the old section', async () => {
+  it('draws the form afresh, empty and its Name field focused, each time the user asks for a new memory', async () => {
     await drawMemoriesRead({ createMemory: () => Promise.reject(NAME_TAKEN) });
     await userEvent.click(screen.getByRole('button', { name: 'New memory' }));
     await userEvent.type(screen.getByRole('textbox', { name: 'Name' }), 'keep-ci-green');
@@ -740,16 +722,15 @@ describe('MemoriesView', () => {
       content: content.value,
       isSelected: findMemory('release-day').classList.contains('is-selected'),
     }).toEqual({
-      // Approved: the old Create button was never busy.
       whileCreating: 'true',
-      // As the old form, the name only is trimmed: the main process trims what it checks of the description.
+      // Only the name is trimmed: the main process trims what it checks of the description.
       calls: [[{ name: 'release-day', type: 'project', description: ' When we release ', body: ' On Mondays. ' }]],
       content: 'On Mondays.',
       isSelected: true,
     });
   });
 
-  it('says why a memory could not be created, again at each failure, and keeps what the user typed, as the old section', async () => {
+  it('says why a memory could not be created, again at each failure, and keeps what the user typed', async () => {
     const { section } = await drawMemoriesRead({ createMemory: () => Promise.reject(NAME_TAKEN) });
     await userEvent.click(screen.getByRole('button', { name: 'New memory' }));
     await userEvent.type(screen.getByRole('textbox', { name: 'Name' }), 'keep-ci-green');
@@ -770,7 +751,7 @@ describe('MemoriesView', () => {
       type: screen.getByRole<HTMLSelectElement>('combobox', { name: 'Type' }).value,
       isCreateFocused: document.activeElement === screen.getByRole('button', { name: 'Create memory' }),
     }).toEqual({
-      markup: describeOld({ list: OLD_LIST, editor: { form: 'A memory named keep-ci-green already exists.' } }),
+      markup: describeExpected({ list: EXPECTED_LIST, editor: { form: 'A memory named keep-ci-green already exists.' } }),
       fields: ['keep-ci-green', 'Again', 'Body.'],
       type: 'reference',
       isCreateFocused: true,
@@ -854,7 +835,7 @@ describe('the switch of MemoriesView', () => {
 
     expect({ checked: share.checked, markup: describeSection(section()) }).toEqual({
       checked: true,
-      markup: describeOld({ list: OLD_LIST, editor: 'pick' }, { shareStatus: 'EACCES: permission denied, open' }),
+      markup: describeExpected({ list: EXPECTED_LIST, editor: 'pick' }, { shareStatus: 'EACCES: permission denied, open' }),
     });
   });
 

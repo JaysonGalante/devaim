@@ -177,11 +177,9 @@ function describeHtml(html: string) {
 }
 
 describe('the list of the reviews', () => {
-  it('draws the bar, the rows and the viewer as the old window did, with a place for an error', async () => {
+  it('draws the markup of the bar, the rows and the viewer, with a place for an error', async () => {
     const { host } = await openTab({ reviews: [FUNCTIONAL] });
 
-    // The markup of the old window, from devaim 0.8.0. The place of the error, the level of the heading, the names of the
-    // buttons and the box of the empty state are new.
     const title = host.querySelector('.panel-toolbar-title')?.id;
     expect(describeMarkup(host)).toEqual(
       describeHtml(

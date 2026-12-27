@@ -5,7 +5,7 @@ import type { ImportResult, ImportScan } from '#shared/contract';
 import { createTextRenderer } from '#shared/i18n/render-text.ts';
 import { text } from '#shared/i18n/text.ts';
 import { generateImportResult, generateImportScan } from '#test-support/generators/import-scan.ts';
-import { describeMarkup } from '#test-support/markup.ts';
+import { describeMarkup, parseElement } from '#test-support/markup.ts';
 import { listAxeViolations, renderComponent } from '#test-support/render-component.ts';
 import ImportSection from './ImportSection.vue';
 
@@ -17,15 +17,17 @@ const RESULTS: ImportResult[] = [
 ];
 const render = createTextRenderer('en');
 
-// The markup the old section drew (settings/import-section.ts, deleted when the section moved to Vue): its header, the
-// area of the scan, then the area of the last import. The look of the section comes from its classes.
-function drawOldSection({
+// The markup of the section: its header, the area of the scan, then the area of the last import. Its look comes from its
+// classes. The alert says why the last import failed: it stays in the page, hidden while there is nothing to say.
+function writeSection({
   scanArea,
   isScanning = false,
+  importError,
   resultArea = '',
 }: {
   scanArea: string;
   isScanning?: boolean;
+  importError?: string;
   resultArea?: string;
 }) {
   return [
@@ -33,11 +35,13 @@ function drawOldSection({
     '<button class="button button-quiet button-small" type="button">Scan again</button></div>',
     '<p class="muted">Bring your setup from another orchestrator. devaim adds what is missing and never overwrites what exists.</p>',
     `<div class="settings-cards"${isScanning ? ' aria-busy="true"' : ''}>${scanArea}</div>`,
-    `<div aria-live="polite">${resultArea}</div></div>`,
+    `<div aria-live="polite"><p class="form-error" role="alert"${importError === undefined ? ' hidden=""' : ''}>${importError ?? ''}</p>`,
+    `${resultArea}</div></div>`,
   ].join('');
 }
 
-function drawOldScan(scan: ImportScan): string {
+// The Import button is off while no item is checked: here, when there is nothing to import.
+function writeScan(scan: ImportScan): string {
   const rows = scan.items.map((item) => {
     const [label, description] = [render(text(item.label)), render(text(item.description))];
     const pill =
@@ -45,19 +49,20 @@ function drawOldScan(scan: ImportScan): string {
         ? '<span class="pill tone-neutral">Nothing found</span>'
         : `<span class="pill tone-accent">${String(item.count)}</span>`;
     return (
-      `<li class="connector"><input id="import-${item.id}" type="checkbox"${item.count === 0 ? ' disabled=""' : ''}>` +
+      `<li class="connector"><input id="import-${item.id}" type="checkbox" aria-describedby="hint-${item.id}"${item.count === 0 ? ' disabled=""' : ''}>` +
       `<label class="connector-text" for="import-${item.id}"><span class="connector-name">${label}</span>` +
-      `<span class="muted">${description}</span></label>${pill}</li>`
+      `<span id="hint-${item.id}" class="muted" aria-hidden="true">${description}</span></label>${pill}</li>`
     );
   });
   return (
     `<section class="card"><div class="card-header"><h3 class="card-title">From ${scan.source}</h3></div>` +
     `<ul class="connector-list">${rows.join('')}</ul>` +
-    '<div class="form-actions"><button class="button button-primary" type="button">Import the selected items</button></div></section>'
+    `<div class="form-actions"><button class="button button-primary" type="button"${scan.items.every(({ count }) => count === 0) ? ' disabled=""' : ''}>` +
+    'Import the selected items</button></div></section>'
   );
 }
 
-const OLD_RESULTS =
+const RESULT_LIST =
   '<section class="card"><div class="card-header"><h3 class="card-title">Import done</h3></div><ul class="check-list">' +
   '<li class="check-item"><span class="check-marker tone-success" aria-hidden="true">✓</span><span class="check-text">' +
   '<span>Custom commands</span><span class="muted">2 imported, 0 already there</span></span></li>' +
@@ -65,22 +70,6 @@ const OLD_RESULTS =
   `<span>MCP servers</span><span class="muted">0 imported, 0 already there</span><p class="muted">${render(text('errors.connectors.commentedConfigEntries'))}</p>` +
   '</span></li></ul></section>';
 
-// The changes the user approved: each checkbox is described by its description rather than named by it, and the Import
-// button is off while no item is checked. Why the last import failed shows in an alert that stays in the page, hidden
-// while there is none.
-function withApprovedChanges(section: Element): Element {
-  for (const description of section.querySelectorAll('.connector-text > .muted')) description.setAttribute('aria-hidden', 'true');
-  for (const checkbox of section.querySelectorAll('input')) checkbox.setAttribute('aria-describedby', 'its description');
-  const importButton = section.querySelector('.form-actions > button');
-  if (importButton && section.querySelectorAll('input:not([disabled])').length === 0) importButton.setAttribute('disabled', '');
-  const resultArea = section.querySelector('[aria-live="polite"]');
-  if (resultArea && !resultArea.querySelector('.form-error'))
-    resultArea.prepend(Object.assign(document.createElement('p'), { className: 'form-error' }));
-  const emptyAlert = [...(resultArea?.querySelectorAll('.form-error') ?? [])].find((alert) => alert.textContent === '');
-  emptyAlert?.setAttribute('role', 'alert');
-  emptyAlert?.setAttribute('hidden', '');
-  return section;
-}
 // Vue gives the ids of the checkboxes and of their descriptions; each label still points to its checkbox (tested apart).
 const withoutGeneratedIds = (name: string, value: string) =>
   name === 'id' ? null : ['for', 'aria-describedby'].includes(name) ? 'its id' : value;
@@ -250,29 +239,27 @@ describe('ImportSection', () => {
     {
       state: 'scanning',
       props: { ...SCANNED, scan: undefined, isScanning: true },
-      old: { scanArea: '<p class="muted">Looking at your setup…</p>', isScanning: true },
+      expected: { scanArea: '<p class="muted">Looking at your setup…</p>', isScanning: true },
     },
-    { state: 'scanned', props: SCANNED, old: { scanArea: drawOldScan(SCAN) } },
-    { state: 'nothing found', props: { ...SCANNED, scan: generateImportScan() }, old: { scanArea: drawOldScan(generateImportScan()) } },
+    { state: 'scanned', props: SCANNED, expected: { scanArea: writeScan(SCAN) } },
+    { state: 'nothing found', props: { ...SCANNED, scan: generateImportScan() }, expected: { scanArea: writeScan(generateImportScan()) } },
     {
       state: 'scan failed',
       props: { ...SCANNED, scanError: new Error('EACCES: permission denied') },
-      old: { scanArea: '<p class="form-error" role="alert">EACCES: permission denied</p>' },
+      expected: { scanArea: '<p class="form-error" role="alert">EACCES: permission denied</p>' },
     },
-    { state: 'imported', props: { ...SCANNED, results: RESULTS }, old: { scanArea: drawOldScan(SCAN), resultArea: OLD_RESULTS } },
+    { state: 'imported', props: { ...SCANNED, results: RESULTS }, expected: { scanArea: writeScan(SCAN), resultArea: RESULT_LIST } },
     {
       state: 'import failed',
       props: { ...SCANNED, importError: new Error('EACCES: permission denied') },
-      old: { scanArea: drawOldScan(SCAN), resultArea: '<p class="form-error" role="alert">EACCES: permission denied</p>' },
+      expected: { scanArea: writeScan(SCAN), importError: 'EACCES: permission denied' },
     },
-  ])('draws the markup of the old section, with the changes the user approved, so it keeps its look: $state', ({ props, old }) => {
+  ])('draws its markup, so it keeps its look: $state', ({ props, expected }) => {
     const { container } = renderComponent(ImportSection, { props });
-    const template = document.createElement('template');
-    template.innerHTML = drawOldSection(old);
-    const [vue, legacy] = [container.firstElementChild, template.content.firstElementChild];
-    if (!vue || !legacy) throw new Error('A section drew nothing.');
 
-    expect(describeMarkup(vue, withoutGeneratedIds)).toEqual(describeMarkup(withApprovedChanges(legacy), withoutGeneratedIds));
+    expect(describeMarkup(container.firstElementChild, withoutGeneratedIds)).toEqual(
+      describeMarkup(parseElement(writeSection(expected)), withoutGeneratedIds),
+    );
   });
 
   it('has no accessibility violations', async () => {

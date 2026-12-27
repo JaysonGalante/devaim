@@ -8,7 +8,7 @@ import type { Language } from '#shared/i18n/languages.ts';
 import { text } from '#shared/i18n/text.ts';
 import { answerWhenTold } from '#test-support/answers.ts';
 import { createFakeDevaim } from '#test-support/fake-devaim.ts';
-import { type Markup, describeMarkup } from '#test-support/markup.ts';
+import { type Markup, describeMarkup, parseElement } from '#test-support/markup.ts';
 import { listAxeViolations } from '#test-support/render-component.ts';
 import { createScreenApp } from '#test-support/screen-app.ts';
 import type { InlineTerminalHandle } from './handles.ts';
@@ -105,34 +105,32 @@ async function drawTerminal(calls: Partial<InvokeApi> = {}, { language = 'en' }:
   };
 }
 
-// The markup of the block, with the terminal panel as a mark: TerminalView, tested against the legacy panel in its
-// own tests, draws it.
+// The markup of the block, with the terminal panel as a mark: TerminalView, which has its own tests, draws it.
 function describeBlock(block: HTMLElement): Markup | null {
   const copy = block.cloneNode(true) as HTMLElement;
   for (const panel of copy.querySelectorAll('.terminal-panel')) panel.replaceChildren(PANEL);
   return describeMarkup(copy);
 }
 
-// The markup the old inline terminal (shared/inline-terminal.ts, deleted with Settings → Connectors) drew: before a
-// program runs, with no steps, and while one runs, under its steps or none (null).
-function describeOldBlock(steps?: string | null): Markup | null {
-  const block = document.createElement('div');
-  block.innerHTML =
+// The markup expected of the block: before a program runs, with no steps, and while one runs, under its steps or none
+// (null).
+function describeExpectedBlock(steps?: string | null): Markup | null {
+  const html =
     steps === undefined
       ? '<div class="inline-terminal-block" role="region" aria-label="Terminal" hidden=""><p class="field-hint" hidden=""></p><div class="inline-terminal"></div></div>'
       : `<div class="inline-terminal-block" role="region" aria-label="Terminal"><p class="field-hint"${steps === null ? ' hidden=""' : ''}>${steps ?? ''}</p><div class="inline-terminal"><div class="terminal-panel">${PANEL}</div></div></div>`;
-  return describeMarkup(block.firstElementChild as Element);
+  return describeMarkup(parseElement(html));
 }
 
 describe('InlineTerminalView', () => {
-  it('is hidden, with no terminal, until a program runs in it, as the old inline terminal', async () => {
+  it('is hidden, with no terminal, until a program runs in it', async () => {
     const { block, devaim } = await drawTerminal();
 
     expect({
       markup: describeBlock(block()),
       input: screen.queryByRole('textbox', { hidden: true }),
       starts: devaim.startTerminal.mock.calls.length,
-    }).toEqual({ markup: describeOldBlock(), input: null, starts: 0 });
+    }).toEqual({ markup: describeExpectedBlock(), input: null, starts: 0 });
   });
 
   it('shows the steps above the terminal of the program it runs, which it starts once drawn, and gives the terminal the keyboard focus', async () => {
@@ -145,7 +143,7 @@ describe('InlineTerminalView', () => {
       isInputFocused: document.activeElement === screen.getByRole('textbox'),
       starts: devaim.startTerminal.mock.calls,
     }).toEqual({
-      markup: describeOldBlock('Follow the steps to sign in to Claude.'),
+      markup: describeExpectedBlock('Follow the steps to sign in to Claude.'),
       isInputFocused: true,
       starts: [[{ projectId: null, kind: 'claude-login', cols: 120, rows: 40 }]],
     });
@@ -160,7 +158,7 @@ describe('InlineTerminalView', () => {
 
     await run('ollama-serve', steps);
 
-    expect(describeBlock(block())).toEqual(describeOldBlock(null));
+    expect(describeBlock(block())).toEqual(describeExpectedBlock(null));
   });
 
   it('sends the new size of its terminal to the program while it runs', async () => {
@@ -253,7 +251,7 @@ describe('InlineTerminalView', () => {
     }).toEqual({
       isNewInput: true,
       isOldInputConnected: false,
-      markup: describeOldBlock('Follow the steps to sign in to GitHub.'),
+      markup: describeExpectedBlock('Follow the steps to sign in to GitHub.'),
       stops: [[CLAUDE]],
       starts: ['claude-login', 'gh-login'],
     });

@@ -298,7 +298,7 @@ describe('the scheduled tasks', () => {
     });
   });
 
-  // The title of a card is a third-level heading right under the one of the view, as in the old screen.
+  // The title of a card is a third-level heading right under the one of the view.
   it('has no accessibility violations but the level of its headings, with a log and the dialog open', async () => {
     const { host, settle } = await drawTasks();
     await userEvent.click(findButton('Monday release', 'Log'));

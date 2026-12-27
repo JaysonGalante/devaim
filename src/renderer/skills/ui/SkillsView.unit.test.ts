@@ -81,7 +81,7 @@ const PROJECT_TYPES: readonly ProjectType[] = ['bug', 'dri', 'feature', 'free'];
 
 // What the form that adds a skill to a project type shows: open or folded, the name typed and the source chosen, which
 // the placeholder and the hint of the folder follow, busy while it adds, and the error of its last add.
-interface OldForm {
+interface ExpectedForm {
   readonly isOpen?: boolean;
   readonly name?: string;
   readonly sourceKind?: 'repository' | 'github' | 'plugin';
@@ -89,23 +89,22 @@ interface OldForm {
   readonly error?: string;
 }
 
-interface OldState {
+interface ExpectedState {
   // Undefined until the skills are read: the lists stay empty.
   readonly skills?: readonly CoreSkillView[];
   readonly status?: string;
   // The skills whose switch saves.
   readonly switching?: readonly string[];
-  readonly forms?: Partial<Record<ProjectType, OldForm>>;
+  readonly forms?: Partial<Record<ProjectType, ExpectedForm>>;
 }
 
-// The markup of the old section (settings/skills-section.ts, deleted when the section moved to Vue), written from the
-// old code and checked against the old section rendered in each state of the capture, in English and French. The old
-// alert of a form kept its last text while hidden, which no one sees or hears: the builder draws it empty.
-function buildOldSection(language: Language, { skills, status = '', switching = [], forms = {} }: OldState): HTMLElement {
+// The markup of the section in each state of this file.
+function buildExpectedSection(language: Language, { skills, status = '', switching = [], forms = {} }: ExpectedState): HTMLElement {
   const render = createTextRenderer(language);
   const t = (key: MessageKey, params?: TranslationParams) => render(text(key, params));
-  const disabled = (isDisabled: boolean): Record<string, string> => (isDisabled ? { disabled: '' } : {});
-  const hint = (content: string) => element('span', { class: 'field-hint' }, content);
+  const hint = (content: string) => element('p', { class: 'field-hint' }, content);
+  const hiddenAlert = (id?: string) =>
+    element('p', { ...(id === undefined ? {} : { id }), class: 'form-error', role: 'alert', hidden: '' });
   const relative = (isoDate: string) => render(formatRelativeTime(isoDate, language, NOW));
   const field = (id: string, label: string, control: HTMLElement, fieldHint?: string) => {
     if (fieldHint !== undefined) control.setAttribute('aria-describedby', `${id}-hint`);
@@ -114,7 +113,8 @@ function buildOldSection(language: Language, { skills, status = '', switching = 
       { class: 'field' },
       element('label', { class: 'field-label', for: id }, label),
       control,
-      fieldHint === undefined ? null : element('span', { id: `${id}-hint`, class: 'field-hint' }, fieldHint),
+      hiddenAlert(`${id}-error`),
+      fieldHint === undefined ? null : element('p', { id: `${id}-hint`, class: 'field-hint' }, fieldHint),
     );
   };
   const input = (id: string, placeholder: string) =>
@@ -147,7 +147,7 @@ function buildOldSection(language: Language, { skills, status = '', switching = 
       'li',
       { class: 'skill-row', ...(isSwitching ? { 'aria-busy': 'true' } : {}) },
       element(
-        'span',
+        'div',
         { class: 'skill-text' },
         element(
           'span',
@@ -169,7 +169,7 @@ function buildOldSection(language: Language, { skills, status = '', switching = 
           : null,
         sync?.errorMessage
           ? element(
-              'span',
+              'p',
               { class: 'form-error' },
               t('settings.skills.lastCheckFailed', { message: render(decodeErrorMessage(sync.errorMessage)) }),
             )
@@ -191,7 +191,7 @@ function buildOldSection(language: Language, { skills, status = '', switching = 
               type: 'checkbox',
               role: 'switch',
               'aria-label': t('settings.skills.useSkillLabel', { name: skill.name }),
-              ...disabled(isSwitching),
+              ...(isSwitching ? { disabled: '' } : {}),
             })
           : element(
               'button',
@@ -254,20 +254,19 @@ function buildOldSection(language: Language, { skills, status = '', switching = 
           { class: 'field', ...(sourceKind === 'plugin' ? { hidden: '' } : {}) },
           element('label', { class: 'field-label', for: `${prefix}-folder` }, t('common.folder')),
           folderInput,
+          hiddenAlert(`${prefix}-folder-error`),
           element(
-            'span',
+            'p',
             { id: `${prefix}-folder-hint`, class: 'field-hint' },
             sourceKind === 'github'
               ? t('settings.skills.folderHint')
               : t('settings.skills.folderDefaultHint', { folder: `.claude/skills/${skillName}` }),
           ),
         ),
-        error === undefined
-          ? element('p', { class: 'form-error', role: 'alert', hidden: '' })
-          : element('p', { class: 'form-error', role: 'alert' }, error),
+        error === undefined ? hiddenAlert() : element('p', { class: 'form-error', role: 'alert' }, error),
         element(
           'button',
-          { class: 'button button-small', type: 'submit', 'aria-label': formLabel, ...disabled(isAdding) },
+          { class: 'button button-small', type: 'submit', 'aria-label': formLabel, ...(isAdding ? { 'aria-disabled': 'true' } : {}) },
           t('settings.skills.add'),
         ),
       ),
@@ -323,8 +322,8 @@ function element(tag: string, attributes: Record<string, string> = {}, ...childr
   return created;
 }
 
-// The ids of the old section were fixed, those of Vue are generated: the tests by name check that each names what it
-// should. Vue writes the classes a component is given after or before its own: the order changes nothing.
+// Vue generates the ids: the tests by name check that each names what it should. Vue writes the classes a component is
+// given after or before its own: the order changes nothing.
 function describeSection(section: Element): Markup | null {
   return describeMarkup(cloneWithRefreshButtonPlace(section), (name, value) => {
     if (name === 'id' || name === 'for' || name === 'aria-labelledby' || name === 'aria-describedby') return '(id)';
@@ -332,41 +331,8 @@ function describeSection(section: Element): Markup | null {
   });
 }
 
-// What the Vue section changes that no one sees: the fields of BaseField each hold a hidden error line, between the
-// control and its hint.
-function withInvisibleChanges(section: HTMLElement): HTMLElement {
-  const changed = section.cloneNode(true) as HTMLElement;
-  for (const control of changed.querySelectorAll('.field > input, .field > select')) {
-    control.after(element('p', { id: 'error', class: 'form-error', role: 'alert', hidden: '' }));
-  }
-  return changed;
-}
-
-// What the user approved: the lines of a row and the hints of the form are paragraphs, in a div rather than a span; Sync
-// now and Add keep the focus while they run, unavailable rather than disabled.
-function withApprovedChanges(section: HTMLElement): HTMLElement {
-  const changed = section.cloneNode(true) as HTMLElement;
-  for (const line of changed.querySelectorAll('.skill-text > span.field-hint, .skill-text > span.form-error, .field > span.field-hint')) {
-    line.replaceWith(renamed(line, 'p'));
-  }
-  for (const text of changed.querySelectorAll('span.skill-text')) text.replaceWith(renamed(text, 'div'));
-  for (const button of changed.querySelectorAll('.settings-section > .card-header > button, form button[type="submit"]')) {
-    if (!button.hasAttribute('disabled')) continue;
-    button.removeAttribute('disabled');
-    button.setAttribute('aria-disabled', 'true');
-  }
-  return changed;
-}
-
-function renamed(old: Element, tag: string): HTMLElement {
-  const created = document.createElement(tag);
-  for (const { name, value } of old.attributes) created.setAttribute(name, value);
-  created.append(...old.childNodes);
-  return created;
-}
-
-function describeOld(state: OldState, language: Language = 'en') {
-  return describeSection(withApprovedChanges(withInvisibleChanges(buildOldSection(language, state))));
+function describeExpected(state: ExpectedState, language: Language = 'en') {
+  return describeSection(buildExpectedSection(language, state));
 }
 
 beforeEach(() => {
@@ -458,7 +424,7 @@ const OPEN_BUG_FORM = { bug: { isOpen: true } } as const;
 
 describe('SkillsView', () => {
   it.each<Language>(['en', 'fr'])(
-    'draws the cards with empty lists until the skills are read, then the markup of the old section, in %s',
+    'draws the cards with empty lists until the skills are read, then its markup, in %s',
     async (language) => {
       const { call, answers } = answerWhenTold<[], CoreSkillView[]>();
       const { section } = await drawSkills({ listCoreSkills: call }, { language });
@@ -470,8 +436,8 @@ describe('SkillsView', () => {
       });
 
       expect({ reading, read: describeSection(section()) }).toEqual({
-        reading: describeOld({}, language),
-        read: describeOld({ skills: SKILLS }, language),
+        reading: describeExpected({}, language),
+        read: describeExpected({ skills: SKILLS }, language),
       });
     },
   );
@@ -487,7 +453,7 @@ describe('SkillsView', () => {
     await nextTick();
 
     expect({ written, check: within(findRemove('bug-triage').closest('li') as HTMLElement).getByText(/^Commit/).textContent }).toEqual({
-      written: describeOld({ skills: [...SKILLS, ADDED] }),
+      written: describeExpected({ skills: [...SKILLS, ADDED] }),
       check: 'Commit 0a1b2c3, checked 6 hours ago',
     });
   });
@@ -512,11 +478,11 @@ describe('SkillsView', () => {
       bugUsage: within(bugForm).queryByLabelText('Use as'),
     }).toEqual({
       fromGithub: {
-        markup: describeOld({ skills: SKILLS, forms: { bug: { isOpen: true, name: 'new-skill', sourceKind: 'github' } } }),
+        markup: describeExpected({ skills: SKILLS, forms: { bug: { isOpen: true, name: 'new-skill', sourceKind: 'github' } } }),
         placeholder: 'skills/new-skill',
       },
-      fromPlugin: describeOld({ skills: SKILLS, forms: { bug: { isOpen: true, name: 'new-skill', sourceKind: 'plugin' } } }),
-      withUsage: describeOld({
+      fromPlugin: describeExpected({ skills: SKILLS, forms: { bug: { isOpen: true, name: 'new-skill', sourceKind: 'plugin' } } }),
+      withUsage: describeExpected({
         skills: SKILLS,
         forms: { bug: { isOpen: true, name: 'new-skill', sourceKind: 'plugin' }, feature: { isOpen: true, name: 'brief-two' } },
       }),
@@ -557,12 +523,12 @@ describe('SkillsView', () => {
       calls: call.mock.calls,
     }).toEqual({
       adding: {
-        markup: describeOld({ skills: SKILLS, forms: { bug: { isOpen: true, name: ' new-skill ', isAdding: true } } }),
+        markup: describeExpected({ skills: SKILLS, forms: { bug: { isOpen: true, name: ' new-skill ', isAdding: true } } }),
         isFocused: true,
         calls: 1,
       },
       isNameFocused: true,
-      markup: describeOld({ skills: [...SKILLS, ADDED], forms: OPEN_BUG_FORM }),
+      markup: describeExpected({ skills: [...SKILLS, ADDED], forms: OPEN_BUG_FORM }),
       values: { name: '', source: 'repository', repo: '', ref: '', folder: '' },
       calls: [[{ projectType: 'bug', name: 'new-skill', source: { kind: 'repository', path: 'skills/new-skill' }, usage: 'review' }]],
     });
@@ -637,7 +603,7 @@ describe('SkillsView', () => {
 
     expect({ refused, again: within(form).getByRole('alert').textContent }).toEqual({
       refused: {
-        markup: describeOld({
+        markup: describeExpected({
           skills: SKILLS,
           forms: {
             bug: {
@@ -675,9 +641,9 @@ describe('SkillsView', () => {
       isOn: findSwitch('investigate-bug').checked,
       calls: call.mock.calls,
     }).toEqual({
-      saving: { markup: describeOld({ skills: SKILLS, switching: ['bug-investigate-bug'] }), isOn: false },
+      saving: { markup: describeExpected({ skills: SKILLS, switching: ['bug-investigate-bug'] }), isOn: false },
       isFocused: true,
-      markup: describeOld({ skills: toggled }),
+      markup: describeExpected({ skills: toggled }),
       isOn: false,
       calls: [['bug-investigate-bug', false]],
     });
@@ -699,7 +665,7 @@ describe('SkillsView', () => {
       markup: describeSection(section()),
       isOn: findSwitch('investigate-bug').checked,
       reads: devaim.listCoreSkills.mock.calls.length,
-    }).toEqual({ isFocused: true, markup: describeOld({ skills: SKILLS, status: 'disk full' }), isOn: true, reads: 2 });
+    }).toEqual({ isFocused: true, markup: describeExpected({ skills: SKILLS, status: 'disk full' }), isOn: true, reads: 2 });
   });
 
   it('saves two switches at once, each waiting for its own save', async () => {
@@ -740,13 +706,13 @@ describe('SkillsView', () => {
 
     expect({ checking, markup: describeSection(section()), isFocused: document.activeElement === findSyncNow() }).toEqual({
       checking: {
-        markup: describeOld({ skills: SKILLS, status: 'Checking the skills from GitHub…' }),
+        markup: describeExpected({ skills: SKILLS, status: 'Checking the skills from GitHub…' }),
         isUnavailable: 'true',
         isTurning: true,
         isFocused: true,
         calls: 1,
       },
-      markup: describeOld({ skills: TOGGLED, status: 'The check failed for 2 of the skills from GitHub.' }),
+      markup: describeExpected({ skills: TOGGLED, status: 'The check failed for 2 of the skills from GitHub.' }),
       isFocused: true,
     });
   });
@@ -757,7 +723,7 @@ describe('SkillsView', () => {
     await userEvent.click(findSyncNow());
     await screen.findByText('gh: Not Found (HTTP 404)');
 
-    expect(describeSection(section())).toEqual(describeOld({ skills: SKILLS, status: 'gh: Not Found (HTTP 404)' }));
+    expect(describeSection(section())).toEqual(describeExpected({ skills: SKILLS, status: 'gh: Not Found (HTTP 404)' }));
   });
 
   it('removes a skill and gives the focus to the row that takes its place, else to the last row, else to Add a skill', async () => {
@@ -804,7 +770,7 @@ describe('SkillsView', () => {
 
     expect({ isRepoFocused: await waitForFocus(() => findRemove('repo-skill')), markup: describeSection(section()) }).toEqual({
       isRepoFocused: true,
-      markup: describeOld({ skills: gone, status: 'No added core skill with id bug-plugin-skill.' }),
+      markup: describeExpected({ skills: gone, status: 'No added core skill with id bug-plugin-skill.' }),
     });
   });
 
@@ -865,7 +831,7 @@ describe('SkillsView', () => {
     expect({
       markup: describeSection(section()),
       lines: within(findSwitch('synced-off').closest('li') as HTMLElement).queryAllByText(/0a1b2c3|HTTP 404|found/i),
-    }).toEqual({ markup: describeOld({ skills: [...SKILLS, turnedOff] }), lines: [] });
+    }).toEqual({ markup: describeExpected({ skills: [...SKILLS, turnedOff] }), lines: [] });
   });
 
   it('says why a removal failed, keeps the row and the focus on its Remove, even when the read that follows adds a row above', async () => {
@@ -888,7 +854,7 @@ describe('SkillsView', () => {
       isFocused: document.activeElement === findRemove('plugin-skill'),
       reads: devaim.listCoreSkills.mock.calls.length,
     }).toEqual({
-      markup: describeOld({
+      markup: describeExpected({
         skills: [above, ...SKILLS],
         status: 'The folder of a skill is a path inside the repository, like .claude/skills/investigate-bug.',
       }),
@@ -909,7 +875,7 @@ describe('SkillsView', () => {
       isFocused: document.activeElement === findRemove('plugin-skill'),
       reads: devaim.listCoreSkills.mock.calls.length,
     }).toEqual({
-      markup: describeOld({
+      markup: describeExpected({
         skills: SKILLS,
         status: 'The folder of a skill is a path inside the repository, like .claude/skills/investigate-bug.',
       }),
@@ -934,8 +900,8 @@ describe('SkillsView', () => {
     await nextTick();
 
     expect({ failed, read: describeSection(section()) }).toEqual({
-      failed: describeOld({ skills: SKILLS, status: 'EACCES: permission denied' }),
-      read: describeOld({ skills: TOGGLED, status: 'EACCES: permission denied' }),
+      failed: describeExpected({ skills: SKILLS, status: 'EACCES: permission denied' }),
+      read: describeExpected({ skills: TOGGLED, status: 'EACCES: permission denied' }),
     });
   });
 

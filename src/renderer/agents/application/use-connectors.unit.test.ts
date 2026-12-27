@@ -301,7 +301,7 @@ describe('useConnectors', () => {
       });
     });
 
-    it('closes any form once a save that ended after the user left its form works, as the old section did', async () => {
+    it('closes any form once a save that ended after the user left its form works', async () => {
       const update = answerWhenTold<[string, McpServerDraft], McpServerDraftProblem | null>();
       const { connectors } = await setUp({ updateMcpServer: update.call });
       connectors.showEditForm('sentry');

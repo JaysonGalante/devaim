@@ -101,10 +101,8 @@ async function openAddForm(): Promise<HTMLFormElement> {
   return findForm('Add repository');
 }
 
-// The markup of the old section (settings/repository-section.ts, deleted when the section moved to Vue), written from
-// the old code and checked against the old section rendered in each state of this file, in English and French. The old
-// alert kept its last text while hidden, which no one sees or hears: the builder draws it empty.
-interface OldState {
+// The markup of the section in each state of this file.
+interface ExpectedState {
   readonly repositories?: readonly Repository[];
   readonly defaultRepositoryId?: string;
   // The form shown: the one that adds a repository, or the one that edits the repository of that id.
@@ -115,13 +113,14 @@ interface OldState {
   readonly status?: string;
 }
 
-function buildOldSection(
+function buildExpectedSection(
   language: Language,
-  { repositories = [BLOG, SHOP], defaultRepositoryId = 'blog', form, isSaving = false, isBusy = false, error, status = '' }: OldState,
+  { repositories = [BLOG, SHOP], defaultRepositoryId = 'blog', form, isSaving = false, isBusy = false, error, status = '' }: ExpectedState,
 ): HTMLElement {
   const render = createTextRenderer(language);
   const t = (key: MessageKey, params?: TranslationParams) => render(text(key, params));
-  const disabled = (isDisabled: boolean): Record<string, string> => (isDisabled ? { disabled: '' } : {});
+  const hiddenAlert = (id?: string) =>
+    element('p', { ...(id === undefined ? {} : { id }), class: 'form-error', role: 'alert', hidden: '' });
   const field = (id: string, label: string, hint?: string) =>
     element(
       'div',
@@ -132,10 +131,10 @@ function buildOldSection(
         type: 'text',
         autocomplete: 'off',
         spellcheck: 'false',
-        ...(id === 'repo-path' ? { 'data-repo-field': 'path' } : {}),
         id,
         ...(hint === undefined ? {} : { 'aria-describedby': `${id}-hint` }),
       }),
+      hiddenAlert(`${id}-error`),
       hint === undefined ? null : element('p', { id: `${id}-hint`, class: 'field-hint' }, hint),
     );
   const formCard = (title: string, submit: string) =>
@@ -153,7 +152,7 @@ function buildOldSection(
         element(
           'div',
           { class: 'form-actions' },
-          element('button', { class: 'button button-primary', type: 'submit', ...disabled(isSaving) }, submit),
+          element('button', { class: 'button button-primary', type: 'submit', ...(isSaving ? { 'aria-disabled': 'true' } : {}) }, submit),
           element('button', { class: 'button button-quiet', type: 'button' }, t('common.cancel')),
         ),
       ),
@@ -162,10 +161,10 @@ function buildOldSection(
   const card = (repository: Repository, name: string) => {
     const isDefault = repository.id === defaultRepositoryId;
     const titleId = `repo-card-title-${repository.id}`;
-    const button = (label: string, ariaLabel: string, variant = '', data: Record<string, string> = {}) =>
+    const button = (label: string, ariaLabel: string, variant = '') =>
       element(
         'button',
-        { class: `button${variant} button-small`, type: 'button', ...disabled(isBusy), 'aria-label': ariaLabel, ...data },
+        { class: `button${variant} button-small`, type: 'button', ...(isBusy ? { disabled: '' } : {}), 'aria-label': ariaLabel },
         label,
       );
     return element(
@@ -184,7 +183,7 @@ function buildOldSection(
           'div',
           { class: 'toolbar-actions' },
           isDefault ? null : button(t('settings.repositories.setDefault'), t('settings.repositories.setDefaultLabel', { name })),
-          button(t('settings.repositories.edit'), t('settings.repositories.editLabel', { name }), '', { 'data-repo-edit': repository.id }),
+          button(t('settings.repositories.edit'), t('settings.repositories.editLabel', { name })),
           button(t('settings.repositories.remove'), t('settings.repositories.removeLabel', { name }), ' button-danger-quiet'),
         ),
       ),
@@ -217,9 +216,7 @@ function buildOldSection(
       ),
     ),
     element('p', { class: 'muted' }, t('settings.repositories.description')),
-    error === undefined
-      ? element('p', { class: 'form-error', role: 'alert', hidden: '' })
-      : element('p', { class: 'form-error', role: 'alert' }, error),
+    error === undefined ? hiddenAlert() : element('p', { class: 'form-error', role: 'alert' }, error),
     element('p', { class: 'field-hint', role: 'status' }, status),
     element(
       'div',
@@ -240,31 +237,8 @@ function element(tag: string, attributes: Record<string, string> = {}, ...childr
   return created;
 }
 
-// What the Vue section changes that no one sees: the fields of BaseField each hold a hidden error line, between the
-// field and its hint; the data attributes the old section found its field and its Edit buttons again by are gone.
-function withInvisibleChanges(section: HTMLElement): HTMLElement {
-  const changed = section.cloneNode(true) as HTMLElement;
-  for (const input of changed.querySelectorAll('input')) {
-    input.removeAttribute('data-repo-field');
-    input.after(element('p', { id: 'error', class: 'form-error', role: 'alert', hidden: '' }));
-  }
-  for (const button of changed.querySelectorAll('button')) button.removeAttribute('data-repo-edit');
-  return changed;
-}
-
-// What the user approved: the button of the form keeps the focus while it saves, unavailable rather than disabled.
-function withApprovedChanges(section: HTMLElement): HTMLElement {
-  const changed = section.cloneNode(true) as HTMLElement;
-  const submit = changed.querySelector('form button[type="submit"]');
-  if (submit?.hasAttribute('disabled')) {
-    submit.removeAttribute('disabled');
-    submit.setAttribute('aria-disabled', 'true');
-  }
-  return changed;
-}
-
-// The ids of the old section were fixed, those of Vue are generated: the tests by name check that each names what it
-// should. Vue writes the classes a component is given after or before its own: the order changes nothing.
+// Vue generates the ids: the tests by name check that each names what it should. Vue writes the classes a component is
+// given after or before its own: the order changes nothing.
 function describeSection(section: Element): Markup | null {
   return describeMarkup(section, (name, value) => {
     if (name === 'id' || name === 'for' || name === 'aria-labelledby' || name === 'aria-describedby') return '(id)';
@@ -272,12 +246,12 @@ function describeSection(section: Element): Markup | null {
   });
 }
 
-function describeOld(state: OldState, language: Language = 'en') {
-  return describeSection(withApprovedChanges(withInvisibleChanges(buildOldSection(language, state))));
+function describeExpected(state: ExpectedState, language: Language = 'en') {
+  return describeSection(buildExpectedSection(language, state));
 }
 
 describe('RepositoriesView', () => {
-  it.each<{ language: Language; settings: Settings; state: OldState }>([
+  it.each<{ language: Language; settings: Settings; state: ExpectedState }>([
     { language: 'en', settings: SETTINGS, state: {} },
     { language: 'fr', settings: SETTINGS, state: {} },
     {
@@ -286,11 +260,11 @@ describe('RepositoriesView', () => {
       state: { repositories: [BLOG, SHOP, DOCS], defaultRepositoryId: 'docs' },
     },
   ])(
-    'draws the markup of the old section in $language: each repository named by its name, the default one marked, and None for no setup command',
+    'draws its markup in $language: each repository named by its name, the default one marked, and None for no setup command',
     async ({ language, settings, state }) => {
       const { section } = await drawRepositories({}, { settings, language });
 
-      expect(describeSection(section())).toEqual(describeOld(state, language));
+      expect(describeSection(section())).toEqual(describeExpected(state, language));
     },
   );
 
@@ -304,12 +278,12 @@ describe('RepositoriesView', () => {
     await nextTick();
 
     expect({ added, removed: describeSection(section()) }).toEqual({
-      added: describeOld({ repositories: [BLOG, SHOP, DOCS] }),
-      removed: describeOld({ repositories: [BLOG] }),
+      added: describeExpected({ repositories: [BLOG, SHOP, DOCS] }),
+      removed: describeExpected({ repositories: [BLOG] }),
     });
   });
 
-  it('shows the Add form on top, in place of the Add button, with the focus on its Repository field and main as the base branch, as the old section', async () => {
+  it('shows the Add form on top, in place of the Add button, with the focus on its Repository field and main as the base branch', async () => {
     const { section } = await drawRepositories();
 
     const form = await openAddForm();
@@ -319,7 +293,7 @@ describe('RepositoriesView', () => {
       isFocused: document.activeElement === findField(form, 'Repository'),
       values: readFormValues(form),
     }).toEqual({
-      markup: describeOld({ form: 'add' }),
+      markup: describeExpected({ form: 'add' }),
       isFocused: true,
       values: { path: '', worktreeDir: '', baseBranch: 'main', setupCommand: '' },
     });
@@ -371,8 +345,8 @@ describe('RepositoriesView', () => {
       isAddFocused: await waitForFocus(findAddButton),
       calls: call.mock.calls,
     }).toEqual({
-      saving: { markup: describeOld({ form: 'add', isSaving: true }), isFocused: true, calls: 1 },
-      markup: describeOld({ repositories: [BLOG, SHOP, DOCS], status: 'Repository added.' }),
+      saving: { markup: describeExpected({ form: 'add', isSaving: true }), isFocused: true, calls: 1 },
+      markup: describeExpected({ repositories: [BLOG, SHOP, DOCS], status: 'Repository added.' }),
       isAddFocused: true,
       calls: [[DRAFT]],
     });
@@ -398,7 +372,7 @@ describe('RepositoriesView', () => {
       scrolledTo: scrolled.mock.calls,
       reads: devaim.fetchSettings.mock.calls.length,
     }).toEqual({
-      markup: describeOld({ form: 'add', error: 'The repository /git/docs is already listed.' }),
+      markup: describeExpected({ form: 'add', error: 'The repository /git/docs is already listed.' }),
       alert: 'The repository /git/docs is already listed.',
       values: DRAFT,
       isFocused: true,
@@ -440,18 +414,18 @@ describe('RepositoriesView', () => {
       calls: call.mock.calls,
     }).toEqual({
       opened: {
-        markup: describeOld({ repositories: [BLOG, SHOP, DOCS], form: { editing: 'shop' } }),
+        markup: describeExpected({ repositories: [BLOG, SHOP, DOCS], form: { editing: 'shop' } }),
         isFocused: true,
         values: { path: '/git/shop/', worktreeDir: '/trees/shop', baseBranch: 'dev', setupCommand: '' },
       },
-      saving: describeOld({ repositories: [BLOG, SHOP, DOCS], form: { editing: 'shop' }, isSaving: true }),
-      markup: describeOld({ repositories: saved.repositories, status: 'Repository saved.' }),
+      saving: describeExpected({ repositories: [BLOG, SHOP, DOCS], form: { editing: 'shop' }, isSaving: true }),
+      markup: describeExpected({ repositories: saved.repositories, status: 'Repository saved.' }),
       isEditFocused: true,
       calls: [['shop', { path: '/git/shop/v2', worktreeDir: '/trees/shop', baseBranch: 'dev', setupCommand: 'make' }]],
     });
   });
 
-  it('closes a form on Cancel, clears the last outcome, and gives the focus back to the button that showed it, as the old section', async () => {
+  it('closes a form on Cancel, clears the last outcome, and gives the focus back to the button that showed it', async () => {
     const { section } = await drawRepositories({
       removeRepository: () => Promise.reject(new UserFacingError('errors.repositories.inUseOne')),
     });
@@ -470,7 +444,7 @@ describe('RepositoriesView', () => {
     }).toEqual({
       isAddFocused: true,
       isEditFocused: true,
-      markup: describeOld({}),
+      markup: describeExpected({}),
     });
   });
 
@@ -483,8 +457,8 @@ describe('RepositoriesView', () => {
     await openAddForm();
 
     expect({ editing, adding: describeSection(section()), forms: screen.getAllByRole('form').length }).toEqual({
-      editing: describeOld({ form: { editing: 'shop' } }),
-      adding: describeOld({ form: 'add' }),
+      editing: describeExpected({ form: { editing: 'shop' } }),
+      adding: describeExpected({ form: 'add' }),
       forms: 1,
     });
   });
@@ -507,8 +481,8 @@ describe('RepositoriesView', () => {
       isEditFocused: await waitForFocus(() => screen.getByRole('button', { name: 'Edit shop' })),
       calls: call.mock.calls,
     }).toEqual({
-      busy: describeOld({ isBusy: true }),
-      markup: describeOld({ defaultRepositoryId: 'shop', status: 'Default repository updated.' }),
+      busy: describeExpected({ isBusy: true }),
+      markup: describeExpected({ defaultRepositoryId: 'shop', status: 'Default repository updated.' }),
       isEditFocused: true,
       calls: [['shop']],
     });
@@ -534,8 +508,8 @@ describe('RepositoriesView', () => {
       calls: call.mock.calls,
       scrolled: scrolled.mock.calls,
     }).toEqual({
-      busy: describeOld({ isBusy: true }),
-      markup: describeOld({ repositories: [BLOG], status: 'Repository removed.' }),
+      busy: describeExpected({ isBusy: true }),
+      markup: describeExpected({ repositories: [BLOG], status: 'Repository removed.' }),
       isAddFocused: true,
       calls: [['shop']],
       scrolled: [],
@@ -558,7 +532,7 @@ describe('RepositoriesView', () => {
       reads: devaim.fetchSettings.mock.calls.length,
       scrolled: scrolled.mock.contexts,
     }).toEqual({
-      markup: describeOld({ error: "Ce dépôt est encore utilisé par 1 projet. Supprimez-le d'abord." }, 'fr'),
+      markup: describeExpected({ error: "Ce dépôt est encore utilisé par 1 projet. Supprimez-le d'abord." }, 'fr'),
       isEditFocused: true,
       reads: 1,
       scrolled: [alert],
@@ -576,7 +550,7 @@ describe('RepositoriesView', () => {
       markup: describeSection(section()),
       isEditFocused: await waitForFocus(() => screen.getByRole('button', { name: 'Edit shop' })),
       scrolled: scrolled.mock.contexts,
-    }).toEqual({ markup: describeOld({ error: 'disk full' }), isEditFocused: true, scrolled: [alert] });
+    }).toEqual({ markup: describeExpected({ error: 'disk full' }), isEditFocused: true, scrolled: [alert] });
   });
 
   it('gives the focus back to the Edit of the repository its form edited, even when two repositories share a folder name', async () => {
@@ -605,7 +579,7 @@ describe('RepositoriesView', () => {
     await screen.findByText('Unknown repository shop.');
 
     expect({ markup: describeSection(section()), isAddFocused: await waitForFocus(findAddButton) }).toEqual({
-      markup: describeOld({ repositories: [BLOG], error: 'Unknown repository shop.' }),
+      markup: describeExpected({ repositories: [BLOG], error: 'Unknown repository shop.' }),
       isAddFocused: true,
     });
   });
@@ -755,7 +729,7 @@ describe('RepositoriesView', () => {
       isAddFormKept: true,
       edited: { path: '/git/shop/', worktreeDir: '/trees/shop', baseBranch: 'dev-next', setupCommand: '' },
       isEditFormKept: true,
-      markup: describeOld({
+      markup: describeExpected({
         repositories: [BLOG, SHOP, DOCS],
         defaultRepositoryId: 'docs',
         form: { editing: 'shop' },
