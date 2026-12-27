@@ -170,6 +170,12 @@ describe('useLiveStatuses', () => {
     expect([before, readKinds()]).toEqual([undefined, [['one', 'idle']]]);
   });
 
+  it('knows at once that there is no project, without waiting for what the agents say', async () => {
+    const { live } = await openStatuses([], { fetchProjectActivities: () => new Promise(() => {}) });
+
+    expect(live.statuses.value).toEqual([]);
+  });
+
   it('waits neither for git, nor for GitHub, nor for the copied pages, which can hang', async () => {
     const hang = () => new Promise<never>(() => {});
 

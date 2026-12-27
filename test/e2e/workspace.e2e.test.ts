@@ -142,20 +142,6 @@ describe('project workspace', () => {
       );
     });
 
-    it('opens the project before it once the user deletes one, with the focus in the terminal of its agent', async () => {
-      const devaim = await launchDevaim();
-      after(() => devaim.close());
-      await createProject(devaim, OTHER_TITLE);
-      await createProject(devaim, TITLE);
-      await answerNextConfirmation(devaim.app, true);
-
-      await findWorkspace(devaim, TITLE).getByRole('button', { name: 'Delete', exact: true }).click();
-
-      await findWorkspace(devaim, OTHER_TITLE).waitFor();
-      assert.equal(await waitForFocus(findTerminalInput(findWorkspace(devaim, OTHER_TITLE), 'Agent')), true);
-      assert.equal(await findWorkspace(devaim, TITLE).count(), 0);
-    });
-
     it('stays on the project that the user opened while devaim deletes another one', async () => {
       const devaim = await launchDevaim();
       after(() => devaim.close());

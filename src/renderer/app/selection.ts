@@ -1,5 +1,5 @@
-// What the window shows beside the sidebar: a project, by its id, a view, or the welcome for null.
-export type Selection = string | null;
+// What the window shows beside the sidebar: a view, or a project by its id.
+export type Selection = string;
 
 export const VIEW_NAMES = ['overview', 'tasks', 'settings', 'help'] as const;
 
@@ -30,8 +30,8 @@ export function isView(selection: Selection): selection is ViewName {
   return VIEW_NAMES.some((name) => name === selection);
 }
 
-// The screen that the window opens on: the one shown last, unless its project is gone, or else the latest project.
+// The screen that the window opens on: the one shown last, unless its project is gone, or else the Overview.
 export function chooseFirstSelection(last: string | null, projects: ReadonlyArray<{ readonly id: string }>): Selection {
   if (last !== null && (isView(last) || projects.some(({ id }) => id === last))) return last;
-  return projects[0]?.id ?? null;
+  return 'overview';
 }

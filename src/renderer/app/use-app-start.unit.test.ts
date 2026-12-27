@@ -42,7 +42,7 @@ describe('useAppStart', () => {
     const { start, navigation, answers, read } = await openWindow();
     const whileReading = read();
 
-    // The welcome would flash if the window drew its screens before it knew the first one.
+    // The Overview would flash if the window drew its screens before it knew the first one.
     let shown: unknown = 'nothing';
     watch(
       start.isReady,
@@ -85,6 +85,6 @@ describe('useAppStart', () => {
       whileTrying: { isReady: false, isStarting: true, error: first, failures: 1, modelReads: 0 },
       failedAgain: { isReady: false, isStarting: false, error: second, failures: 2, modelReads: 0 },
     });
-    expect({ isReady: start.isReady.value, shown: navigation.current.selection }).toEqual({ isReady: true, shown: 'latest' });
+    expect({ isReady: start.isReady.value, shown: navigation.current.selection }).toEqual({ isReady: true, shown: 'overview' });
   });
 });

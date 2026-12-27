@@ -27,10 +27,13 @@ const main = useTemplateRef<HTMLElement>('main');
 
 useSeenProject(() => (isView(navigation.current.selection) ? null : navigation.current.selection));
 
-// The user deleted the open project, with its button or with its folder: the latest one takes its place.
+// The user deleted the open project, with its button or with its folder: the Overview takes its place. Once they deleted the last
+// one, the welcome takes the place of the list there. The control that had the focus can go with either: the Overview takes it then.
 watch(projectIds, (ids) => {
   const { selection } = navigation.current;
-  if (selection !== null && !isView(selection) && !ids.includes(selection)) void navigation.show(ids[0] ?? null);
+  const isGone = !isView(selection) && !ids.includes(selection);
+  const isEmptied = selection === 'overview' && ids.length === 0;
+  if (isGone || isEmptied) void navigation.show('overview', { takesFocus: true });
 });
 
 // A project gives the focus to its terminal, and Settings to the name of its section. The other screens have no such place,
@@ -87,15 +90,14 @@ function giveFocusOnceDialogCloses(): void {
     @open-notification="openNotification"
   />
   <main ref="main" class="workspace-host" tabindex="-1">
-    <KeptScreen :selection="null" :current="navigation.current">
-      <WelcomeScreen @create-project="newProject = { folderId: null }" />
-    </KeptScreen>
     <KeptScreen selection="overview" :current="navigation.current">
       <OverviewView
         :live-statuses="liveStatuses"
         @open-project="(projectId, place) => navigation.show(projectId, { place })"
         @create-project="newProject = { folderId: null }"
-      />
+      >
+        <template #empty><WelcomeScreen @create-project="newProject = { folderId: null }" /></template>
+      </OverviewView>
     </KeptScreen>
     <KeptScreen v-slot="{ lastShow }" selection="tasks" :current="navigation.current">
       <ScheduledTasksView :last-show="lastShow" />

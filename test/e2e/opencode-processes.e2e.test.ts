@@ -8,6 +8,7 @@ import { createFakeOpencodeRecord } from '#test-support/fake-opencode-calls.ts';
 import { generateProject } from '#test-support/generators/project.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
 import { type DevaimSession, launchDevaim } from './support/launch-devaim.ts';
+import { findSidebarProject } from './support/project-steps.ts';
 import { openSettingsSection, showSettingsSection } from './support/settings-steps.ts';
 import { waitUntil } from './support/wait-until.ts';
 
@@ -76,7 +77,7 @@ describe('the OpenCode processes of devaim', () => {
   });
 });
 
-// Opens devaim on a project whose agent has a session, and counts what devaim starts and asks.
+// Opens a project whose agent has a session, and counts what devaim starts and asks.
 async function launchWithAgent({
   model = 'openai/gpt-5' as string | null,
   settings = {} as Record<string, unknown>,
@@ -94,6 +95,8 @@ async function launchWithAgent({
     environment: { DEVAIM_FAKE_OPENCODE_SESSIONS: sessionsPath, DEVAIM_FAKE_OPENCODE_RECORD: recordPath, ...environment },
   });
   after(() => devaim.close());
+  // The agent starts as the user opens its project. After a restart, devaim opens it by itself.
+  await findSidebarProject(devaim, project.issue.title).click();
   return {
     devaim,
     countProcesses: () => ({

@@ -12,8 +12,7 @@ export function createWindowPreferences(storage: Storage = window.localStorage):
     },
     write(key, value) {
       try {
-        if (value === null) storage.removeItem(key);
-        else storage.setItem(key, value);
+        storage.setItem(key, value);
       } catch {
         // The storage is full. The window works the same until it closes.
       }

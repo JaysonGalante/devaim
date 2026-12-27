@@ -14,8 +14,7 @@ export const DESKTOP_GATEWAY: InjectionKey<DesktopGateway> = Symbol('DesktopGate
 // be read or kept is lost without an error: the window then opens as it does the first time.
 export interface WindowPreferences {
   read(key: string): string | null;
-  // Forgets the value of the key when it is null.
-  write(key: string, value: string | null): void;
+  write(key: string, value: string): void;
 }
 
 export const WINDOW_PREFERENCES: InjectionKey<WindowPreferences> = Symbol('WindowPreferences');

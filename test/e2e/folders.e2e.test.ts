@@ -209,7 +209,7 @@ describe('project folders', () => {
     await dialog.getByRole('button', { name: 'Close' }).click();
 
     await devaim.page.getByRole('dialog', { name: '1 project was not deleted', includeHidden: true }).waitFor({ state: 'detached' });
-    assert.equal(await devaim.page.getByRole('region', { name: ISSUE_TITLE }).isVisible(), true);
+    assert.equal(await devaim.page.getByRole('region', { name: 'Overview', exact: true }).isVisible(), true);
     assert.equal(await waitForFocus(findSidebarFolder(devaim, 'Boards squad')), true);
   });
 
@@ -316,9 +316,9 @@ describe('project folders', () => {
   });
 
   it('keeps the keyboard focus on its row while a project changes', async () => {
-    // The window opens the first project, whose agent starts. The other one never opens, so nothing but the test changes it.
-    const [opened, project] = [generateProject(), generateProject()];
-    const devaim = await launchDevaim({ userDataFiles: { 'projects.json': [opened, project] } });
+    // It never opens, so nothing but the test changes it.
+    const project = generateProject();
+    const devaim = await launchDevaim({ userDataFiles: { 'projects.json': [project] } });
     after(() => devaim.close());
     await devaim.page.getByRole('button', { name: 'Help', exact: true }).click();
     const row = findSidebarProject(devaim, project.issue.title);

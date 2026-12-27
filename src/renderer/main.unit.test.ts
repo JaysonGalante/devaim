@@ -117,7 +117,7 @@ describe('mountRendererApp', () => {
       app.config.errorHandler?.(new UserFacingError('errors.unexpected', { message: 'test' }), null, 'mount');
 
       expect(target.innerHTML).toBe('<!---->');
-      expect(router.currentRoute.value.name).toBe('welcome');
+      expect(router.currentRoute.value.name).toBe('overview');
       expect(data.queryClient.getDefaultOptions()).toMatchObject({
         queries: { networkMode: 'always', retry: false, refetchOnWindowFocus: false, refetchOnReconnect: false },
         mutations: { networkMode: 'always' },

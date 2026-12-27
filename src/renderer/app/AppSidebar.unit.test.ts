@@ -23,7 +23,7 @@ afterEach(() => {
 });
 
 async function drawSidebar({
-  selection = null,
+  selection = 'help',
   attentionCount = 0,
   language = 'en',
 }: { selection?: Selection; attentionCount?: number; language?: Language } = {}) {
@@ -75,7 +75,6 @@ describe('the sidebar of the window', () => {
   });
 
   it.each<{ selection: Selection; current: string[] }>([
-    { selection: null, current: [] },
     { selection: 'overview', current: ['Overview'] },
     { selection: 'tasks', current: ['Scheduled tasks'] },
     { selection: 'settings', current: ['Settings'] },

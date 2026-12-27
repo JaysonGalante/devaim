@@ -5,7 +5,7 @@ import { AppText } from '#renderer/shared/i18n/index.ts';
 import { BaseButton } from '#renderer/shared/ui/index.ts';
 import { text } from '#shared/i18n/text.ts';
 
-// What the window shows while the user has no project.
+// What the Overview shows while the user has no project.
 const emit = defineEmits<{ createProject: [] }>();
 
 const titleId = useId();
