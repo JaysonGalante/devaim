@@ -30,7 +30,7 @@ devaim creates the worktree from `origin/<base branch>`, runs the setup command 
 
 ![A bug investigation: the project documents on the left, the agent on the right](../images/en/bug-dashboard.png)
 
-- **Left sidebar**: your projects and folders, the notification bell, **Scheduled tasks**, **Settings** and **Help**.
+- **Left sidebar**: your projects and folders, with the notification bell above them. Under them, three icons open **Scheduled tasks** (a clock), **Settings** (a gear) and **Help** (a question mark). Point at an icon to read its name.
 - **Left panel**: the documents of the project: dashboard, issue, changes…
 - **Right panel**: the terminals: **Agent**, **Shell** and **Setup**. Drag the bar between the panels to resize them.
 - **Keyboard in the tabs**: Tab stops only on the open tab of each panel, then the left and right arrow keys open the previous or next tab, and Home and End (Fn+Left and Fn+Right on a Mac laptop) the first or last one.

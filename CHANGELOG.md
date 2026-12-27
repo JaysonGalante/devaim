@@ -38,6 +38,8 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 - In **New project**, your GitHub issues and your Trello cards are in one list, which you filter as you type.
 - When you have connected neither GitHub nor Trello, **New project** says so in one line, with a link to **Settings**.
 - The split between the documents and the terminals is the same in every project.
+- **Scheduled tasks**, **Settings** and **Help** are icons in one row under your projects, which leaves more room for the list. Point at an icon to read its name.
+- **Move** and **Delete** are icons at the end of the header of a project, which leaves more room for the title.
 
 ### Fixed
 
