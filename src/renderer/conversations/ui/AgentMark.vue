@@ -7,7 +7,7 @@ defineProps<{ isTurning?: boolean }>();
 
 <template>
   <span class="agent-mark">
-    <BaseIcon :class="['mark-ring', isTurning && 'is-ring-turning']" name="agent-ring" />
+    <BaseIcon class="mark-ring" :class="{ 'is-ring-turning': isTurning }" name="agent-ring" />
     <BaseIcon class="mark-prompt" name="agent-prompt" />
   </span>
 </template>

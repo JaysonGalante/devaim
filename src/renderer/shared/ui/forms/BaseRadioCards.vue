@@ -48,7 +48,7 @@ defineExpose({
 
 <template>
   <BaseFieldset :legend="legend" :hint="hint" is-spaced @keydown="chooseByNumber">
-    <div :class="['radio-cards', isStacked && 'radio-cards-stacked']">
+    <div class="radio-cards" :class="{ 'radio-cards-stacked': isStacked }">
       <label v-for="(option, index) in options" :key="option.value" class="radio-card">
         <input
           ref="inputs"
