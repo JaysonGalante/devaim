@@ -20,6 +20,10 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 - When you send comments on a branch that has others stacked on it, devaim lists them and asks first. The agent then updates them too, with a merge, without rewriting their commits.
 - **Changes** also lists your open pull requests that are in the stack without a worktree here, marked **Outside this project**. devaim warns you before your comments change one of them.
 - **Ask the agent for another pull request** asks for the next one on top of the stack.
+- **New project** has two steps. The first one asks what you work on: an issue, a card, a link, a number or a title. The second one asks for the kind of project.
+- **New project** suggests a kind of project from the type or the labels of the issue, and says why. You can choose another one.
+- In the first step of **New project**, press Ctrl+Enter, or ⌘+Enter on macOS, to create the project at once. When something is left to choose, such as the kind, the second step opens.
+- **New project** has new keys: the up and down arrows choose an issue, and the keys 1 to 4 choose a kind of project.
 
 ### Changed
 
@@ -31,6 +35,9 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 - On Linux, the actions of a project go below its title in a narrow window. They left almost no room for the title.
 - **Refresh** is now an arrow with the time of the last read, such as "2 min. ago". While devaim reads, the arrow turns. **Changes**, **Git tree**, **Mockups** and **Settings → History** have it.
 - **Refresh from source**, **Sync now** and **Check now** have the same arrow. It turns while they work.
+- In **New project**, your GitHub issues and your Trello cards are in one list, which you filter as you type.
+- When you have connected neither GitHub nor Trello, **New project** says so in one line, with a link to **Settings**.
+- The split between the documents and the terminals is the same in every project.
 
 ### Fixed
 
@@ -73,6 +80,27 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 - A commit of the agent could fail when devaim read the changes at the same moment. It no longer does.
 - In **Changes**, the diff of a new file no longer ends with an empty line that the file does not have.
 - In **Changes**, a renamed file shows what changed in it. The whole file showed as new.
+- When the move of a project or a folder by a drag fails, the sidebar says why. It said nothing.
+- The sidebar keeps the keyboard focus when a project changes, and after you rename, move or delete a folder.
+- The dialog of a folder stays open while devaim saves it. Closed too early, it left a folder that the sidebar did not show.
+- In the dialog that moves a project, the branch is empty when devaim cannot suggest one for the repository that you choose. It kept the branch of the last repository.
+- The dialog that moves a project keeps the keyboard focus while the project moves, and once the move failed. During the move, it no longer closes when you press Escape several times.
+- The model of your last project shows at once in the next **New project** and in **Settings**. It showed after a restart only, and a save in **Settings** could undo it.
+- When devaim cannot create a project, **New project** brings the reason into view. It was below what you saw.
+- A branch name that you typed for one issue no longer stays for the next one. The repository that the issue comes from no longer stays either.
+- **New project** stays open while devaim creates the project. Closed with Escape, it left a project that the sidebar did not show.
+- When the setup of a project ends, the keyboard focus stays in the document or the shell that you type in. It jumped to the terminal of the agent.
+- When auto mode, the model or the effort cannot be saved, it goes back to its saved value. The reason goes once a change works.
+- **Open folder** says why the folder does not open.
+- A double click on **Delete** in a project opens one dialog, not two.
+- When you open another project while devaim deletes one, you stay on it. devaim opened the project that you created last.
+- The offer to restart the agent goes once the agent started again, whatever button you used.
+- A terminal shows its last lines again after the window got smaller while its tab was hidden.
+- The keyboard focus is no longer lost after **Dismiss** or **Close** on a message of a project, or after **Restart** under a terminal.
+- When devaim cannot read your projects or your folders at the start, it says which file and why, with **Try again**. The window stayed empty.
+- When only the scheduled tasks cannot be read, devaim still opens, and **Scheduled tasks** says why. The window stayed empty.
+- When a link does not open, a message at the top of the window says why. So does any other error that had no place to show.
+- When you click a notification of your system while a dialog is open, the keyboard focus is no longer lost once the dialog closes.
 
 ## [0.9.0] - 2026-12-25
 
