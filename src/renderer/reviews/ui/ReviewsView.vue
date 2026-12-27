@@ -25,8 +25,9 @@ import type { ReviewSessionHandle, ReviewsPanelHandle } from './handles.ts';
 const { projectId, isShown, lastShow } = defineProps<{
   projectId: string;
   isShown: boolean;
-  // The last time that the tab was shown, a new object each time. isFocusKept leaves the focus where it is.
-  lastShow: { readonly isFocusKept?: boolean } | null;
+  // The last time that the tab was shown, a new object each time. isFocusKept leaves the focus where it is. item is the id of the
+  // review whose session opens, when the window asks for one, such as one that waits for the user.
+  lastShow: { readonly isFocusKept?: boolean; readonly item?: string | null } | null;
 }>();
 
 const { reviews, error, failures, readAgain } = useReviews(projectId);
@@ -43,7 +44,9 @@ watch(
   () => lastShow,
   (show) => {
     void readAgain();
-    if (show && !show.isFocusKept) focusOpenSession();
+    const asked = show?.item ? findSession(sessions.value, show.item) : undefined;
+    if (asked) void showSession(asked.review);
+    else if (show && !show.isFocusKept) focusOpenSession();
   },
   { flush: 'post' },
 );

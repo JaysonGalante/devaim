@@ -15,6 +15,7 @@ import folderMove from '#renderer/assets/icons/folder-move.svg?component';
 import folderPlus from '#renderer/assets/icons/folder-plus.svg?component';
 import gear from '#renderer/assets/icons/gear.svg?component';
 import help from '#renderer/assets/icons/help.svg?component';
+import home from '#renderer/assets/icons/home.svg?component';
 import more from '#renderer/assets/icons/more.svg?component';
 import plus from '#renderer/assets/icons/plus.svg?component';
 import refresh from '#renderer/assets/icons/refresh.svg?component';
@@ -42,6 +43,7 @@ export const ICONS = {
   search,
   comment,
   bell,
+  home,
   clock,
   gear,
   help,

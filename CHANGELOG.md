@@ -4,6 +4,12 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Added
+
+- **Overview**, the house at the bottom of the sidebar, shows all your projects by what you have to do with them. It has three groups: **Needs your attention**, **Agent working** and **Ready / In review**. They follow the agents, the CI and the reviews by themselves.
+- Each project that needs you has one button, such as **Pick a fix** or **Review failure**. It opens the project on the right tab. **Open PR** opens the pull request of the others.
+- The number on the **Overview** button says how many projects need your attention, whatever you look at.
+
 ### Changed
 
 - The header of a project shows the model and the effort on one button. Click it to change them, as in **New project**. When the model cannot run, the button has a warning icon.

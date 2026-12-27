@@ -45,6 +45,7 @@ export { default as BaseToolbar } from './layout/BaseToolbar.vue';
 export { default as BaseViewHeader } from './layout/BaseViewHeader.vue';
 export { default as BaseWarningCard } from './messages/BaseWarningCard.vue';
 export { default as BaseWarningText } from './messages/BaseWarningText.vue';
+export { useKeptFocus } from './layout/use-kept-focus.ts';
 export type { ButtonHandle, ButtonSize, ButtonVariant } from './actions/buttons.ts';
 export type {
   CheckboxOption,
@@ -58,6 +59,6 @@ export type {
   TextInputHandle,
 } from './forms/fields.ts';
 export type { IconName } from './icons.ts';
-export type { SectionedLayoutHandle, TitleHandle, ViewPart } from './layout/layouts.ts';
+export type { SectionedLayoutHandle, TabsHandle, TitleHandle, ViewPart } from './layout/layouts.ts';
 export type { DialogSize, KeyHint, MenuItem, PopoverHandle } from './overlays/overlays.ts';
 export type { Tone } from './messages/tones.ts';

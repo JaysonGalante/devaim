@@ -6,6 +6,19 @@ export type DocumentTabId = 'dashboard' | 'investigation' | 'mockups' | 'issue' 
 // Each is also the kind of the program that its terminal runs.
 export type TerminalTabId = 'agent' | 'shell' | 'setup';
 
+// Where a project can open: one of its documents or of its terminals, and what this opens, if the window asks for something: a review
+// by its id, or a branch of the changes by its worktree.
+export interface ProjectPlace {
+  readonly tab: DocumentTabId | TerminalTabId;
+  readonly item: string | null;
+}
+
+// How the window shows a project, a new object each time, and where it opens, if the window says so. The project may not have this
+// tab, such as the dashboard of a feature: it then stays as the user left it.
+export interface ProjectShow {
+  readonly place?: { readonly tab: string; readonly item: string | null } | null;
+}
+
 export interface WorkspaceTab<Id extends string> {
   readonly id: Id;
   readonly label: Text;
@@ -34,6 +47,11 @@ export function listDocumentTabs({ type, issue }: Pick<Project, 'type' | 'issue'
   return DOCUMENTS_BY_TYPE[type]
     .filter((id) => id !== 'issue' || issue.source !== 'none')
     .map((id) => ({ id, label: DOCUMENT_LABELS[id] }));
+}
+
+// The tab to open among these, when it is one of them.
+export function findAskedTab<Id extends string>(tabs: readonly WorkspaceTab<Id>[], { place }: ProjectShow): Id | null {
+  return tabs.find(({ id }) => id === place?.tab)?.id ?? null;
 }
 
 export function listTerminalTabs({ hasSetup }: { hasSetup: boolean }): WorkspaceTab<TerminalTabId>[] {

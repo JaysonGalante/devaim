@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { nextTick } from 'vue';
 import { projectsQuery } from '#renderer/projects/index.ts';
 import type { BranchPullRequest, InvokeApi, Project, ProjectActivity, ProjectBranch } from '#shared/contract';
+import { answerWhenTold } from '#test-support/answers.ts';
 import { createFakeDevaim } from '#test-support/fake-devaim.ts';
 import { generateProjectBranch } from '#test-support/generators/branch-changes.ts';
 import { generatePageNode } from '#test-support/generators/page-node.ts';
@@ -397,6 +398,56 @@ describe('the pull requests of the live statuses', () => {
       failed: { error: failure, age: true },
       last: { error: null, age: false },
     });
+  });
+
+  it('keep why a repository could not be read while it is read again, even one that never was', async () => {
+    vi.useFakeTimers({ now: Date.parse(ENDED_AT) });
+    const signedOut = new Error('gh: signed out');
+    const badGateway = new Error('gh: HTTP 502');
+    const { call: fetchRepositoryPullRequests, answers } = answerWhenTold<[string], null>();
+    const { live } = await openStatuses([inShop({ id: 'one' })], { fetchRepositoryPullRequests });
+    const read: unknown[] = [];
+    const end = async (answer: (next: (typeof answers)[number] | undefined) => void) => {
+      answer(answers.at(-1));
+      await vi.advanceTimersByTimeAsync(20);
+      read.push(live.github.error.value);
+      await vi.advanceTimersByTimeAsync(MINUTE_MS);
+      read.push(live.github.error.value);
+    };
+
+    await end((next) => next?.reject(signedOut));
+    await end((next) => next?.reject(badGateway));
+    await end((next) => next?.resolve(null));
+
+    // Each time, once the read ends, then while the next one runs.
+    expect(read).toEqual([signedOut, signedOut, badGateway, badGateway, null, null]);
+    expect(answers).toHaveLength(4);
+  });
+
+  it('keep the same reason while several repositories that fail for different ones are read again', async () => {
+    vi.useFakeTimers({ now: Date.parse(ENDED_AT) });
+    const projects = [inShop({ id: 'one' }), generateProject({ id: 'two', repositoryId: 'api' })];
+    // The first one takes longer to fail.
+    const { live } = await openStatuses(projects, {
+      fetchRepositoryPullRequests: (repositoryId) =>
+        new Promise((_, reject) => {
+          setTimeout(
+            () => {
+              reject(new Error(repositoryId));
+            },
+            repositoryId === 'shop' ? 2000 : 1000,
+          );
+        }),
+    });
+    const reasons = new Set<unknown>();
+    await vi.advanceTimersByTimeAsync(3000);
+
+    for (let seconds = 0; seconds < 130; seconds += 0.5) {
+      reasons.add(live.github.error.value === null ? null : (live.github.error.value as Error).message);
+      await vi.advanceTimersByTimeAsync(500);
+    }
+
+    expect(reasons.size).toBe(1);
   });
 
   it('have no time while there is none to read', async () => {

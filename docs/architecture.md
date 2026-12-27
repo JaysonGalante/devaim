@@ -115,8 +115,8 @@ src/
                        explorer, exported from index.ts
       widgets/         third-party DOM wrappers (xterm, Milkdown) mounted/disposed via lifecycle hooks
       i18n/            useText() and <AppText>: the only Vue code that turns a text key into words,
-                       in the window language; useLanguage(), formatRelativeTime() and useRelativeTime()
-                       for dates and formatFileSize() for sizes
+                       in the window language; useLanguage(), formatRelativeTime(), useRelativeTime(),
+                       formatDuration() and useClock() for dates, and formatFileSize() for sizes
 ```
 
 ## One contract

@@ -34,5 +34,5 @@ devaim vous prévient quand un travail se termine ou échoue : vous pouvez fair
 ## Bon à savoir
 
 - La première fois, macOS demande si devaim peut envoyer des notifications. Si vous avez refusé, autorisez-le dans **Réglages Système → Notifications → devaim**.
-- **Agent terminé** ne notifie pas pendant que vous êtes dans devaim : vous voyez déjà l'agent.
+- **Agent terminé** ne notifie pas pendant que vous êtes dans devaim. Le nombre sur le bouton **Vue d'ensemble** vous le dit à la place.
 - Les revues et les sous-agents d'un projet ne notifient pas : seul son agent principal le fait.

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Language } from '#shared/i18n/languages.ts';
 import { createTextRenderer } from '#shared/i18n/render-text.ts';
-import { type RelativeTimeStyle, formatRelativeTime } from './relative-time.ts';
+import { type RelativeTimeStyle, formatDuration, formatRelativeTime } from './relative-time.ts';
 
 const NOW = Date.parse('2026-12-19T12:00:00.000Z');
 const SECOND_MS = 1000;
@@ -44,6 +44,28 @@ describe('formatRelativeTime', () => {
     const isoDate = new Date(Date.now() - 2 * HOUR_MS).toISOString();
 
     expect(createTextRenderer('en')(formatRelativeTime(isoDate, 'en'))).toBe('2 hours ago');
+  });
+});
+
+describe('formatDuration', () => {
+  it.each([
+    { elapsedMs: MINUTE_MS, english: '1 min', french: '1\u00a0min' },
+    { elapsedMs: 59.9 * MINUTE_MS, english: '59 min', french: '59\u00a0min' },
+    { elapsedMs: 119 * MINUTE_MS, english: '1 hr', french: '1\u202fh' },
+    { elapsedMs: 3 * DAY_MS, english: '3 days', french: '3\u202fj' },
+  ])('says $english, or $french, once $elapsedMs ms have gone by', ({ elapsedMs, english, french }) => {
+    const isoDate = new Date(NOW - elapsedMs).toISOString();
+
+    const texts = (['en', 'fr'] as const).map((language) => {
+      const duration = formatDuration(isoDate, language, NOW);
+      return duration && createTextRenderer(language)(duration);
+    });
+
+    expect(texts).toEqual([english, french]);
+  });
+
+  it.each([MINUTE_MS - 1, 0, -MINUTE_MS])('says nothing under a minute, nor of a date ahead of the clock: %s ms', (elapsedMs) => {
+    expect(formatDuration(new Date(NOW - elapsedMs).toISOString(), 'en', NOW)).toBeNull();
   });
 });
 

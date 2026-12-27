@@ -14,9 +14,9 @@ describe('describeStatus', () => {
     { status: { kind: 'waiting-for-user', since: null, reviewId: null }, words: 'Waits for you', tone: 'warning' },
     { status: { kind: 'waiting-for-user', since: null, reviewId: 'fresh-review' }, words: 'A review waits for you', tone: 'warning' },
     { status: { kind: 'agent-failed', endedAt: ENDED_AT }, words: 'Agent failed', tone: 'danger' },
-    { status: { kind: 'checks-failed', ...pullRequest({ checks: 'failed' }) }, words: 'CI failed', tone: 'danger' },
+    { status: { kind: 'checks-failed', ...pullRequest({ checks: 'failed' }), worktreePath: null }, words: 'CI failed', tone: 'danger' },
     {
-      status: { kind: 'changes-requested', ...pullRequest({ reviewDecision: 'CHANGES_REQUESTED', checks: 'passed' }) },
+      status: { kind: 'changes-requested', ...pullRequest({ reviewDecision: 'CHANGES_REQUESTED', checks: 'passed' }), worktreePath: null },
       words: 'Changes requested',
       tone: 'danger',
     },
@@ -41,10 +41,10 @@ describe('describeStatus', () => {
     },
     { status: { kind: 'in-review', ...pullRequest({ checks: 'passed' }) }, words: 'In review', tone: 'neutral' },
     { status: { kind: 'in-review', ...pullRequest({ reviewDecision: 'REVIEW_REQUIRED' }) }, words: 'In review', tone: 'neutral' },
-    { status: { kind: 'merged', ...pullRequest({ state: 'merged' }) }, words: 'Merged', tone: 'accent' },
-    { status: { kind: 'pages-copied', haveLocalChanges: false }, words: 'Pages synced', tone: 'neutral' },
-    { status: { kind: 'pages-copied', haveLocalChanges: true }, words: 'Local changes', tone: 'neutral' },
-    { status: { kind: 'idle', since: ENDED_AT }, words: 'Idle', tone: 'neutral' },
+    { status: { kind: 'merged', ...pullRequest({ state: 'merged' }), idleSince: null }, words: 'Merged', tone: 'accent' },
+    { status: { kind: 'pages-copied', haveLocalChanges: false, idleSince: null }, words: 'Pages synced', tone: 'neutral' },
+    { status: { kind: 'pages-copied', haveLocalChanges: true, idleSince: null }, words: 'Local changes', tone: 'neutral' },
+    { status: { kind: 'idle', idleSince: ENDED_AT }, words: 'Idle', tone: 'neutral' },
   ])('says $words, in the tone $tone', ({ status, words, tone }) => {
     const { label, tone: given } = describeStatus(status);
 

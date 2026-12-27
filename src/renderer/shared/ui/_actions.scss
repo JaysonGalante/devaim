@@ -60,6 +60,7 @@
 
 // A square button that holds an icon alone. Its name is in aria-label, and in title for the mouse.
 .icon-button {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -107,6 +108,23 @@
 .icon-button-danger:hover:not([aria-disabled='true']) {
   background: color-mix(in srgb, var(--danger) 12%, transparent);
   color: color-mix(in srgb, var(--danger) 60%, var(--text-strong));
+}
+
+// How many things wait behind an icon button, on its corner: in red, or in its tone.
+.corner-count {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: var(--space-4);
+  height: var(--space-4);
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-lg);
+  background: var(--tone, var(--danger));
+  color: var(--bg);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--space-4);
+  text-align: center;
 }
 
 // The button of what is on screen. Its border tells it: the tint alone is too close to a button at rest.

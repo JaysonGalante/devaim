@@ -1,11 +1,10 @@
 <script setup lang="ts">
 import { useId, useTemplateRef } from 'vue';
 import { AppText } from '#renderer/shared/i18n/index.ts';
-import { BaseSubsectionHeader } from '#renderer/shared/ui/index.ts';
+import { BaseSubsectionHeader, useKeptFocus } from '#renderer/shared/ui/index.ts';
 import type { BranchCommit } from '#shared/contract';
 import { text } from '#shared/i18n/text.ts';
 import CommitItem from './CommitItem.vue';
-import { useKeptFocus } from './use-kept-focus.ts';
 
 // The commits of a branch, newest last. hasOlderCommits tells that the branch has more of them than the list.
 const { commits, commentCounts, chosen, hasOlderCommits } = defineProps<{

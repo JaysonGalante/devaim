@@ -1,10 +1,10 @@
 import { userEvent } from '@testing-library/user-event';
 import { screen, within } from '@testing-library/vue';
-import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { defineComponent, h, nextTick } from 'vue';
 import { projectTypesQuery, projectsQuery } from '#renderer/projects/index.ts';
 import type { NextScreen } from '#renderer/workspaces/index.ts';
-import type { NotificationTarget, Project } from '#shared/contract';
+import type { NotificationTarget, Project, ProjectActivity } from '#shared/contract';
 import { createFakeDevaim } from '#test-support/fake-devaim.ts';
 import { generateNotification } from '#test-support/generators/notification.ts';
 import { generateProject, generateProjectTypeLabels } from '#test-support/generators/project.ts';
@@ -90,19 +90,27 @@ vi.mock('./SettingsView.vue', () => ({
   }),
 }));
 
+// The window of the test before writes what the user saw as it closes, after the hooks that follow a test.
 beforeEach(() => {
   props.clear();
   nextScreen.value = null;
-});
-
-afterEach(() => {
   localStorage.clear();
 });
 
-const PROJECTS = ['latest', 'middle', 'oldest'].map((id) => generateProject({ id, folderId: null }));
+const PROJECTS = ['latest', 'middle', 'oldest'].map((id) => generateProject({ id, folderId: null, repositoryId: 'shop' }));
 
-async function openShell({ first = null, projects = PROJECTS }: { first?: Selection; projects?: Project[] } = {}) {
-  const devaim = createFakeDevaim({ listNotifications: () => Promise.resolve([]), markNotificationsRead: () => Promise.resolve([]) });
+async function openShell({
+  first = null,
+  projects = PROJECTS,
+  activities = {},
+}: { first?: Selection; projects?: Project[]; activities?: Record<string, ProjectActivity> } = {}) {
+  const devaim = createFakeDevaim({
+    listNotifications: () => Promise.resolve([]),
+    markNotificationsRead: () => Promise.resolve([]),
+    fetchProjectActivities: () => Promise.resolve(activities),
+    fetchBranches: () => Promise.resolve([]),
+    fetchRepositoryPullRequests: () => Promise.resolve(null),
+  });
   const app = createScreenApp({ devaim });
   const { queryClient } = app.data;
   const { queryKey } = projectsQuery(devaim);
@@ -119,6 +127,7 @@ async function openShell({ first = null, projects = PROJECTS }: { first?: Select
   };
   return {
     host,
+    devaim,
     navigation,
     show: (selection: Selection) => act(() => navigation.show(selection)),
     setProjects: (next: Project[]) => act(() => queryClient.setQueryData(queryKey, next)),
@@ -139,12 +148,14 @@ const findMain = () => screen.getByRole('main');
 // The names of the screens beside the sidebar, those that the user sees or the hidden ones.
 const listScreens = ({ hidden = false } = {}) =>
   [...findMain().querySelectorAll('section')]
+    .filter((section) => section.parentElement?.closest('section') === null)
     .filter((section) => (section.closest('[hidden]') !== null) === hidden)
     .map((section) => section.getAttribute('aria-label') ?? section.querySelector('h1')?.textContent);
 
 describe('AppShell', () => {
   it.each([
     { selection: null, expected: 'devaim' },
+    { selection: 'overview', expected: 'Overview' },
     { selection: 'tasks', expected: 'Tasks' },
     { selection: 'settings', expected: 'Settings' },
     { selection: 'help', expected: 'Help' },
@@ -211,7 +222,7 @@ describe('AppShell', () => {
     await userEvent.click(within(findMain()).getByRole('button', { name: 'Free project' }));
     await settle();
 
-    expect(navigation.current).toEqual({ selection: 'help', section: 'free-project', takesFocus: false });
+    expect(navigation.current).toEqual({ selection: 'help', section: 'free-project', place: null, takesFocus: false });
     expect(within(findMain()).getByRole('button', { current: 'page' }).textContent).toBe('Free project');
   });
 
@@ -268,6 +279,60 @@ describe('AppShell', () => {
     expect({ unasked, focused: document.activeElement }).toEqual({ unasked: true, focused: link });
   });
 
+  describe('Overview', () => {
+    const findOverviewButton = () => screen.getByRole('button', { name: /^Overview/ });
+    const nameOf = (id: string) => PROJECTS.find((project) => project.id === id)?.issue.title ?? '';
+
+    it('counts the projects that need the user in the sidebar, whatever the window shows', async () => {
+      const { devaim } = await openShell({
+        first: 'tasks',
+        activities: { middle: { kind: 'waiting-for-user', since: null, reviewId: null } },
+      });
+      const names = [findOverviewButton().getAttribute('aria-label')];
+
+      devaim.emit('projectActivityChanged', { projectId: 'middle', activity: { kind: 'working', since: null, reviewId: null } });
+      await settle();
+      names.push(findOverviewButton().getAttribute('aria-label'));
+
+      expect(names).toEqual(['Overview, 1 project needs your attention', 'Overview']);
+    });
+
+    it.each([
+      { control: () => `Respond: ${nameOf('middle')}`, place: { tab: 'agent', item: null } },
+      { control: () => new RegExp(`^${nameOf('middle')}`), place: null },
+    ])('opens a project where the user acts from its action, and as they left it from its row: $place', async ({ control, place }) => {
+      const { navigation } = await openShell({
+        first: 'overview',
+        activities: { middle: { kind: 'waiting-for-user', since: null, reviewId: null } },
+      });
+
+      await userEvent.click(within(findMain()).getByRole('button', { name: control() }));
+      await settle();
+
+      expect(navigation.current).toMatchObject({ selection: 'middle', place });
+      expect(props.get('middle')?.at(-1)).toMatchObject({ isShown: true, lastShow: { place } });
+    });
+
+    it('no longer counts a project whose agent ended its turn once the user has seen it', async () => {
+      localStorage.setItem('seenProjectsSince', '0');
+      const { show } = await openShell({
+        first: 'overview',
+        activities: { middle: { kind: 'idle', lastTurn: { endedAt: '2026-01-05T10:00:00.000Z', outcome: 'succeeded' } } },
+      });
+      const names = [findOverviewButton().getAttribute('aria-label')];
+
+      for (const selection of ['oldest', 'middle', 'overview']) {
+        await show(selection);
+        names.push(findOverviewButton().getAttribute('aria-label'));
+      }
+
+      expect(names).toEqual([
+        ...['Overview, 1 project needs your attention', 'Overview, 1 project needs your attention'],
+        ...['Overview', 'Overview'],
+      ]);
+    });
+  });
+
   describe('dialog of a new project', () => {
     const closeDialog = async (next: NextScreen | null) => {
       nextScreen.value = next;
@@ -275,8 +340,8 @@ describe('AppShell', () => {
       await settle();
     };
 
-    it('opens from the sidebar and from the welcome, and goes once closed', async () => {
-      const { navigation } = await openShell({ projects: [] });
+    it.each([null, 'overview'])('opens from the sidebar and from its screen, and goes once closed: %s', async (first) => {
+      const { navigation } = await openShell({ first, projects: [] });
 
       for (const button of screen.getAllByRole('button', { name: 'New project' })) {
         await userEvent.click(button);
@@ -286,15 +351,15 @@ describe('AppShell', () => {
       expect(props.get('New project')).toEqual([{ folderId: null }, { folderId: null }]);
       expect({ dialog: screen.queryByRole('dialog', { name: 'New project' }), shown: navigation.current.selection }).toEqual({
         dialog: null,
-        shown: null,
+        shown: first,
       });
     });
 
     it.each<{ next: NextScreen; expected: object }>([
-      { next: { kind: 'project', projectId: 'oldest' }, expected: { selection: 'oldest', section: null, takesFocus: false } },
+      { next: { kind: 'project', projectId: 'oldest' }, expected: { selection: 'oldest', section: null, place: null, takesFocus: false } },
       {
         next: { kind: 'settings', sectionId: 'accounts' },
-        expected: { selection: 'settings', section: 'accounts', takesFocus: true },
+        expected: { selection: 'settings', section: 'accounts', place: null, takesFocus: true },
       },
     ])('then shows what it says: $next.kind', async ({ next, expected }) => {
       const { navigation } = await openShell({ first: 'latest' });
@@ -318,7 +383,7 @@ describe('AppShell', () => {
 
       await clickNotification(target);
 
-      expect(navigation.current).toEqual({ ...expected, takesFocus: false });
+      expect(navigation.current).toEqual({ ...expected, place: null, takesFocus: false });
     });
 
     // A dialog over the window, which closes later.

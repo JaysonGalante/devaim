@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ProjectType } from '#shared/contract';
 import { createTextRenderer } from '#shared/i18n/render-text.ts';
 import { generateProject } from '#test-support/generators/project.ts';
-import { listDocumentTabs, listTerminalTabs } from './workspace-tabs.ts';
+import { findAskedTab, listDocumentTabs, listTerminalTabs } from './workspace-tabs.ts';
 
 const render = createTextRenderer('en');
 
@@ -24,6 +24,19 @@ describe('listDocumentTabs', () => {
     const tabs = listDocumentTabs({ type: 'free', issue: { ...issue, source: 'none' } });
 
     expect(tabs.map(({ id }) => id)).toEqual(['changes', 'git-tree']);
+  });
+});
+
+describe('findAskedTab', () => {
+  it.each([
+    { what: 'one that the project has', tab: 'changes', expected: 'changes' },
+    { what: 'one that it has not', tab: 'dashboard', expected: null },
+    { what: 'a terminal, among documents', tab: 'agent', expected: null },
+    { what: 'none', tab: null, expected: null },
+  ])('gives the tab to open, or none, when the window asks for $what', ({ tab, expected }) => {
+    const tabs = listDocumentTabs(generateProject({ type: 'feature' }));
+
+    expect(findAskedTab(tabs, { place: tab === null ? null : { tab, item: null } })).toBe(expected);
   });
 });
 

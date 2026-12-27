@@ -10,6 +10,7 @@ import type { InvokeApi, MoveProjectResult, Project, ProjectChanges } from '#sha
 import type { Language } from '#shared/i18n/languages.ts';
 import { text } from '#shared/i18n/text.ts';
 import { answerWhenTold } from '#test-support/answers.ts';
+import { findBranchPicker, pickBranch } from '#test-support/branch-picker.ts';
 import { createFakeDevaim } from '#test-support/fake-devaim.ts';
 import { generateConnector } from '#test-support/generators/connectors.ts';
 import { generateModelInfo, generateModelList } from '#test-support/generators/model-list.ts';
@@ -19,7 +20,8 @@ import { generateSettings } from '#test-support/generators/settings.ts';
 import { findShownIcon } from '#test-support/icons.ts';
 import { listAxeViolations } from '#test-support/render-component.ts';
 import { createScreenApp } from '#test-support/screen-app.ts';
-import { ProjectWorkspaceView } from '../../index.ts';
+import type { ProjectShow } from '../../domain/workspace-tabs.ts';
+import { type ProjectPlace, ProjectWorkspaceView } from '../../index.ts';
 
 // happy-dom measures no character: every terminal fits 120 × 40, unless a test changes it.
 const fitSize = vi.hoisted(() => ({ cols: 120, rows: 40 }));
@@ -90,7 +92,14 @@ async function openWorkspace({
   calls = {},
   language = 'en',
   isShown = true,
-}: { changes?: Partial<Project>; calls?: Partial<InvokeApi>; language?: Language; isShown?: boolean } = {}) {
+  tab = null,
+}: {
+  changes?: Partial<Project>;
+  calls?: Partial<InvokeApi>;
+  language?: Language;
+  isShown?: boolean;
+  tab?: ProjectPlace['tab'] | null;
+} = {}) {
   const { issue } = generateProject();
   let project = generateProject({
     issue: { ...issue, source: 'github', number: 101, title: TITLE },
@@ -125,7 +134,11 @@ async function openWorkspace({
   queryClient.setQueryData(projectTypesQuery(devaim).queryKey, generateProjectTypeLabels());
   queryClient.setQueryData(settingsQuery(devaim).queryKey, generateSettings());
   queryClient.setQueryData(modelsQuery(devaim).queryKey, MODELS);
-  let props = { projectId: project.id, isShown, lastShow: {} };
+  let props: { projectId: string; isShown: boolean; lastShow: ProjectShow } = {
+    projectId: project.id,
+    isShown,
+    lastShow: { place: tab && { tab, item: null } },
+  };
   const { host, mounted } = await app.mountScreen(ProjectWorkspaceView, props);
   await settle();
   const update = async (next: Partial<typeof props>) => {
@@ -137,7 +150,8 @@ async function openWorkspace({
     host,
     devaim,
     project,
-    show: () => update({ isShown: true, lastShow: {} }),
+    show: (nextTab: ProjectPlace['tab'] | null = null, item: string | null = null) =>
+      update({ isShown: true, lastShow: { place: nextTab && { tab: nextTab, item } } }),
     hide: () => update({ isShown: false }),
     // An event of the main process, such as once the setup ends.
     change: async (next: Partial<Project>) => {
@@ -652,6 +666,122 @@ describe('ProjectWorkspaceView', () => {
     });
   });
 
+  describe('tab that the window asks for', () => {
+    const readTabs = () => ({
+      document: readSelected('Documents'),
+      terminal: readSelected('Terminals'),
+      focused: document.activeElement?.closest('[role="tab"]')?.textContent ?? document.activeElement?.getAttribute('aria-label'),
+    });
+
+    it.each<{ tab: ProjectPlace['tab']; type: Project['type']; status?: Project['status']; expected: ReturnType<typeof readTabs> }>([
+      { tab: 'changes', type: 'feature', expected: { document: 'Changes', terminal: 'Agent', focused: 'Changes' } },
+      { tab: 'dashboard', type: 'bug', expected: { document: 'Dashboard', terminal: 'Agent', focused: 'Dashboard' } },
+      { tab: 'agent', type: 'bug', expected: { document: 'Dashboard', terminal: 'Agent', focused: 'Terminal input' } },
+      {
+        ...{ tab: 'setup', type: 'free', status: 'setup-failed' },
+        expected: { document: 'Issue', terminal: 'Setup', focused: 'Terminal input' },
+      },
+    ])('opens a project on $tab, which takes the focus', async ({ tab, type, status = 'ready', expected }) => {
+      await openWorkspace({ changes: { type, status }, tab });
+
+      expect(readTabs()).toEqual(expected);
+    });
+
+    it('opens also in a project that the user left on other tabs, which then stays there', async () => {
+      const { show, hide } = await openWorkspace();
+      await userEvent.click(screen.getByRole('tab', { name: 'Decisions' }));
+      await userEvent.click(screen.getByRole('tab', { name: 'Shell' }));
+      const shown = [];
+      for (const tab of ['changes', 'agent', null] as const) {
+        await hide();
+        await show(tab);
+        shown.push(readTabs());
+      }
+
+      expect(shown).toEqual([
+        { document: 'Changes', terminal: 'Shell', focused: 'Changes' },
+        { document: 'Changes', terminal: 'Agent', focused: 'Terminal input' },
+        { document: 'Changes', terminal: 'Agent', focused: 'Terminal input' },
+      ]);
+    });
+
+    it.each(['dashboard', 'setup'] as const)('leaves the project as it is when it has no such tab: %s', async (tab) => {
+      const { show, hide } = await openWorkspace({ changes: { type: 'feature' } });
+      await userEvent.click(screen.getByRole('tab', { name: 'Decisions' }));
+      await hide();
+
+      await show(tab);
+
+      expect(readTabs()).toEqual({ document: 'Decisions', terminal: 'Agent', focused: 'Terminal input' });
+    });
+
+    it('opens the review that waits for the user, which they can answer at once, over the one opened last', async () => {
+      const reviews = ['one', 'two'].map((id) => generateReview({ id }));
+      const { show, hide, devaim } = await openWorkspace({ calls: { listReviews: () => Promise.resolve(reviews) } });
+      await userEvent.click(screen.getByRole('tab', { name: 'Review' }));
+      for (const button of await screen.findAllByRole('button', { name: /^Run/ })) {
+        await userEvent.click(button);
+        await settle();
+      }
+      await userEvent.click(screen.getByRole('tab', { name: 'Issue' }));
+
+      for (const item of ['one', 'two', 'gone']) {
+        screen.getByRole('button', { name: 'Move' }).focus();
+        await hide();
+        await show('review', item);
+        await userEvent.keyboard('y');
+      }
+
+      expect(devaim.writeTerminal.mock.calls.map(([sessionId]) => sessionId.replace(/^.*?:/, ''))).toEqual([
+        ...['review:one', 'review:two', 'review:two'],
+      ]);
+    });
+
+    describe('on a branch of the changes', () => {
+      const readBranch = () => findBranchPicker().getAttribute('aria-label')?.replace('Pull request or branch, ', '');
+
+      function openBranches() {
+        const branches = ['api', 'screen'].map((name) => ({ branch: name, worktreePath: `/worktrees/${name}`, repositoryId: 'default' }));
+        return openWorkspace({
+          changes: { repositoryId: 'default', branches },
+          calls: {
+            fetchBranches: () => Promise.resolve([]),
+            fetchPullRequests: () => Promise.resolve([]),
+            countUncommittedFiles: () => Promise.resolve({}),
+          },
+        });
+      }
+
+      it('shows the one that the window asks for, each time, and then the last one', async () => {
+        const { show, hide } = await openBranches();
+        const shown = [];
+
+        for (const item of ['/worktrees/screen', '/worktrees/api', null]) {
+          await hide();
+          await show('changes', item);
+          shown.push(readBranch());
+        }
+
+        expect(shown).toEqual(['screen', 'api', 'api']);
+      });
+
+      it.each(['the project shows again', 'the user clicks the tab'])('keeps the one that the user picks next, once %s', async (event) => {
+        const { show, hide } = await openBranches();
+        await show('changes', '/worktrees/api');
+        await pickBranch('screen');
+
+        if (event === 'the user clicks the tab') await userEvent.click(screen.getByRole('tab', { name: 'Changes' }));
+        else {
+          await hide();
+          await show();
+        }
+        await settle();
+
+        expect(readBranch()).toBe('screen');
+      });
+    });
+  });
+
   describe('move', () => {
     const DESTINATIONS = { repositories: generateSettings().repositories };
     const moveTo = (project: Project, reason: MoveProjectResult['cleanup']['reason'] = null): MoveProjectResult => ({
@@ -714,6 +844,22 @@ describe('ProjectWorkspaceView', () => {
         notice: false,
         focused: findTitle(),
       });
+    });
+
+    it('opens on its first tabs at its new place, until the window asks for one again', async () => {
+      const { show, confirm, finish } = await openMove();
+      await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      await show('changes');
+      await userEvent.click(screen.getByRole('button', { name: 'Move' }));
+      await settle();
+
+      await confirm();
+      await finish();
+
+      const atFirst = [readSelected('Documents'), document.activeElement === findTerminalInput('Agent')];
+      await show('changes');
+
+      expect({ atFirst, asked: readSelected('Documents') }).toEqual({ atFirst: ['Dashboard', true], asked: 'Changes' });
     });
 
     it('forgets what became of an earlier folder once the project moved again', async () => {

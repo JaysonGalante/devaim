@@ -4,6 +4,7 @@ import featureImplementationEn from '#docs/help/en/feature-implementation.md';
 import freeProjectEn from '#docs/help/en/free-project.md';
 import gettingStartedEn from '#docs/help/en/getting-started.md';
 import notificationsEn from '#docs/help/en/notifications.md';
+import overviewEn from '#docs/help/en/overview.md';
 import projectsEn from '#docs/help/en/projects.md';
 import scheduledTasksEn from '#docs/help/en/scheduled-tasks.md';
 import settingsEn from '#docs/help/en/settings.md';
@@ -14,6 +15,7 @@ import featureImplementationFr from '#docs/help/fr/feature-implementation.md';
 import freeProjectFr from '#docs/help/fr/free-project.md';
 import gettingStartedFr from '#docs/help/fr/getting-started.md';
 import notificationsFr from '#docs/help/fr/notifications.md';
+import overviewFr from '#docs/help/fr/overview.md';
 import projectsFr from '#docs/help/fr/projects.md';
 import scheduledTasksFr from '#docs/help/fr/scheduled-tasks.md';
 import settingsFr from '#docs/help/fr/settings.md';
@@ -31,6 +33,7 @@ interface HelpPage {
 export const HELP_PAGES = [
   { id: 'getting-started', label: text('app.help.gettingStarted'), markdown: { en: gettingStartedEn, fr: gettingStartedFr } },
   { id: 'projects', label: text('app.help.projects'), markdown: { en: projectsEn, fr: projectsFr } },
+  { id: 'overview', label: text('overview.screen.title'), markdown: { en: overviewEn, fr: overviewFr } },
   { id: 'bug-investigation', label: text('app.help.bugInvestigation'), markdown: { en: bugInvestigationEn, fr: bugInvestigationFr } },
   { id: 'dri-project', label: text('app.help.driProject'), markdown: { en: driProjectEn, fr: driProjectFr } },
   {

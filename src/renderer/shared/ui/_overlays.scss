@@ -130,27 +130,6 @@
   display: contents;
 }
 
-.popover-button {
-  position: relative;
-}
-
-// How many things wait in the panel, on the corner of the button.
-.popover-count {
-  position: absolute;
-  top: -5px;
-  right: -5px;
-  min-width: var(--space-4);
-  height: var(--space-4);
-  padding: 0 var(--space-1);
-  border-radius: var(--radius-lg);
-  background: var(--danger);
-  color: var(--bg);
-  font-size: var(--font-size-xs);
-  font-weight: var(--font-weight-semibold);
-  line-height: var(--space-4);
-  text-align: center;
-}
-
 .popover {
   position: fixed;
   z-index: var(--z-index-popover);

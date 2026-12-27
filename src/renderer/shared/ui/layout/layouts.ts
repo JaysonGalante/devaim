@@ -22,6 +22,12 @@ export interface SectionedLayoutHandle {
   focusSection(sectionId: string): void;
 }
 
+// The template ref of BaseTabs: gives the focus to the selected tab, such as when the screen opens on it, unless something in the
+// tabs has it already.
+export interface TabsHandle {
+  takeFocus(): void;
+}
+
 // How a tab or a section shows: isFocusKept when the keyboard selected its tab, which keeps the focus.
 export interface ShowOptions {
   readonly isFocusKept: boolean;

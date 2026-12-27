@@ -22,7 +22,11 @@ afterEach(() => {
   localStorage.clear();
 });
 
-async function drawSidebar({ selection = null, language = 'en' }: { selection?: Selection; language?: Language } = {}) {
+async function drawSidebar({
+  selection = null,
+  attentionCount = 0,
+  language = 'en',
+}: { selection?: Selection; attentionCount?: number; language?: Language } = {}) {
   const devaim = createFakeDevaim({
     listNotifications: () => Promise.resolve([generateNotification({ target: { kind: 'scheduled-tasks', taskId: 'task-1' } })]),
     markNotificationsRead: () => Promise.resolve([]),
@@ -34,6 +38,7 @@ async function drawSidebar({ selection = null, language = 'en' }: { selection?: 
   const asked = { select: vi.fn(), createProject: vi.fn(), openNotification: vi.fn() };
   const props = {
     selection,
+    attentionCount,
     onSelect: asked.select,
     onCreateProject: asked.createProject,
     onOpenNotification: asked.openNotification,
@@ -52,24 +57,26 @@ function listCurrent(): Array<string | undefined> {
 }
 
 describe('the sidebar of the window', () => {
-  it.each<{ language: Language; views: [string, string, string]; bell: RegExp }>([
-    { language: 'en', views: ['Scheduled tasks', 'Settings', 'Help'], bell: /^Notifications/ },
-    { language: 'fr', views: ['Tâches planifiées', 'Paramètres', 'Aide'], bell: /^Notifications/ },
+  it.each<{ language: Language; views: [string, string, string, string]; bell: RegExp }>([
+    { language: 'en', views: ['Overview', 'Scheduled tasks', 'Settings', 'Help'], bell: /^Notifications/ },
+    { language: 'fr', views: ["Vue d'ensemble", 'Tâches planifiées', 'Paramètres', 'Aide'], bell: /^Notifications/ },
   ])('has the bell before its buttons, and the icons of the views under the projects ($language)', async ({ language, views, bell }) => {
     const { host } = await drawSidebar({ language });
 
     const buttons = within(host).getAllByRole('button');
 
     expect(buttons[0]?.getAttribute('aria-label')).toMatch(bell);
-    expect(buttons.slice(-3).map((button) => [findShownIcon(button), button.getAttribute('aria-label'), button.title])).toEqual([
-      ['clock', views[0], views[0]],
-      ['gear', views[1], views[1]],
-      ['help', views[2], views[2]],
+    expect(buttons.slice(-4).map((button) => [findShownIcon(button), button.getAttribute('aria-label'), button.title])).toEqual([
+      ['home', views[0], views[0]],
+      ['clock', views[1], views[1]],
+      ['gear', views[2], views[2]],
+      ['help', views[3], views[3]],
     ]);
   });
 
   it.each<{ selection: Selection; current: string[] }>([
     { selection: null, current: [] },
+    { selection: 'overview', current: ['Overview'] },
     { selection: 'tasks', current: ['Scheduled tasks'] },
     { selection: 'settings', current: ['Settings'] },
     { selection: 'help', current: ['Help'] },
@@ -79,6 +86,17 @@ describe('the sidebar of the window', () => {
 
     expect(listCurrent()).toEqual(current);
     expect(host.querySelectorAll('.is-selected')).toHaveLength(current.length);
+  });
+
+  it.each<{ language: Language; attentionCount: number; name: string }>([
+    { language: 'en', attentionCount: 1, name: 'Overview, 1 project needs your attention' },
+    { language: 'en', attentionCount: 3, name: 'Overview, 3 projects need your attention' },
+    { language: 'fr', attentionCount: 1, name: "Vue d'ensemble, 1 projet demande votre attention" },
+    { language: 'fr', attentionCount: 3, name: "Vue d'ensemble, 3 projets demandent votre attention" },
+  ])('says how many projects need the user, for the eyes and for screen readers: $name', async ({ language, attentionCount, name }) => {
+    await drawSidebar({ language, attentionCount });
+
+    expect(screen.getByRole('button', { name }).textContent).toBe(String(attentionCount));
   });
 
   it('follows what the shell shows', async () => {
@@ -93,7 +111,7 @@ describe('the sidebar of the window', () => {
   it('asks the shell to show a view or a project, to create a project, and to open a notification', async () => {
     const { asked } = await drawSidebar();
 
-    for (const name of ['Scheduled tasks', 'Settings', 'Help', /^CSV import/, 'New project']) {
+    for (const name of ['Overview', 'Scheduled tasks', 'Settings', 'Help', /^CSV import/, 'New project']) {
       await userEvent.click(screen.getByRole('button', { name }));
     }
     await userEvent.click(screen.getByRole('button', { name: /^Notifications/ }));
@@ -105,7 +123,7 @@ describe('the sidebar of the window', () => {
       created: asked.createProject.mock.calls,
       opened: asked.openNotification.mock.calls,
     }).toEqual({
-      selected: [['tasks'], ['settings'], ['help'], [PROJECT.id]],
+      selected: [['overview'], ['tasks'], ['settings'], ['help'], [PROJECT.id]],
       created: [[null]],
       opened: [[{ kind: 'scheduled-tasks', taskId: 'task-1' }]],
     });
