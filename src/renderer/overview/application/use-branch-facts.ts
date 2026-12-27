@@ -51,10 +51,17 @@ export function useBranchFacts(projects: Readonly<Ref<readonly Project[]>>): Bra
     return { branches: entries, hasHadPullRequest: entries.some(({ repositoryId, name }) => hasPullRequest(repositoryId, name)) };
   }
 
+  // A read that never worked loses its error as it runs again: the last reason stays until every read ends.
+  const githubError = computed<unknown>((last) => {
+    const reads = repositories.list();
+    if (last && reads.some(({ isPending }) => isPending)) return last;
+    return reads.find(({ error }) => error !== null)?.error ?? null;
+  });
+
   return {
     findBranchFacts,
     github: {
-      error: computed(() => repositories.list().find(({ error }) => error !== null)?.error ?? null),
+      error: githubError,
       isReading: computed(() => repositories.list().some(({ isFetching }) => isFetching)),
       readAt: computed(() => findOldestRead(repositories.list().map(({ dataUpdatedAt }) => dataUpdatedAt))),
     },
