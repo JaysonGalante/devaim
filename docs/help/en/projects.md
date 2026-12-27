@@ -80,8 +80,10 @@ The **Changes** tab shows what changed in the worktree. The control at the top g
 
 Click a file to see its diff:
 
+- The code is in color, in the language of the file. The name of that language shows beside the path.
 - Each line has its number before and after the change.
 - The arrow keys, **Page Up**, **Page Down**, **Home** and **End** move between the lines.
+- A change in a very long file, or in a language that devaim does not know, shows without colors.
 
 You can comment on a line for the agent, in any view:
 

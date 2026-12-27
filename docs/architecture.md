@@ -73,6 +73,7 @@ src/
   shared/              code used by the main process and the window
     contract/          the typed IPC contract: one interface per call, event and payload
     i18n/              the translate function and the English and French JSON locales, keyed by area
+    code-viewer-themes/ the colors of the code that the window shows
   main/                the Electron main process
     <context>/         agents, confluence, conversations, diagnostics (the log), git, issues,
                        memories, migration, mockups, notifications, projects, reviews, scheduling,
@@ -114,7 +115,8 @@ src/
                        defaults), patterns.scss (the styles of the recurring patterns, one _*.scss partial
                        each), and the accessible Base* components drawn with them, in one subfolder per group of the
                        explorer, exported from index.ts
-      widgets/         third-party DOM wrappers (xterm, Milkdown) mounted/disposed via lifecycle hooks
+      widgets/         third-party DOM wrappers (xterm, Milkdown) mounted/disposed via lifecycle hooks, and what
+                       highlights code (Lezer), in code/
       i18n/            useText() and <AppText>: the only Vue code that turns a text key into words,
                        in the window language; useLanguage(), formatRelativeTime(), useRelativeTime(),
                        formatDuration() and useClock() for dates, and formatFileSize() for sizes
