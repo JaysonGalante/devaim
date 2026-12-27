@@ -1,0 +1,340 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import type { SessionInboxInfo, SessionMessageInfo } from '@opencode/client';
+import type { ConversationChange, ConversationEntry } from '#shared/contract';
+import { OPENCODE_EVENT_TIME, generateConversationEvent } from '#test-support/generators/opencode-api.ts';
+import { itParam } from '#test-support/it-param.ts';
+import { type ConversationEvent, describeConversationEvent, describeSessionMessage, listWaitingMessages } from './opencode-conversation.ts';
+
+const NOW = '2026-12-27T10:00:00.000Z';
+const SOON = '2026-12-27T10:00:01.000Z';
+const LATER = '2026-12-27T10:00:06.000Z';
+const TIME = { created: OPENCODE_EVENT_TIME };
+const STEP = { assistantMessageID: 'msg_step' };
+const TOKENS = { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } };
+const LOST = { type: 'provider.transport', message: 'The connection was lost.' };
+const STOPPED = { type: 'aborted', message: 'Step interrupted' };
+
+describe('describeConversationEvent', () => {
+  itParam(
+    'tells of ${value.title}',
+    [
+      {
+        title: 'a message that the user sent',
+        event: generateConversationEvent('session.inbox.enqueued', {
+          inboxID: 'msg_1',
+          item: { type: 'user', payload: { text: 'Fix the count.' }, delivery: 'steer' },
+        }),
+        change: { kind: 'message-sent', message: { kind: 'user-message', id: 'msg_1', text: 'Fix the count.' } },
+      },
+      {
+        title: 'a message that the agent reads',
+        event: generateConversationEvent('session.inbox.delivered', { inboxID: 'msg_1' }),
+        change: { kind: 'message-read', messageId: 'msg_1' },
+      },
+      {
+        title: 'a message that the user took back',
+        event: generateConversationEvent('session.inbox.cancelled', { inboxID: 'msg_1' }),
+        change: { kind: 'message-taken-back', messageId: 'msg_1' },
+      },
+      {
+        title: 'a step, with the effort of its model',
+        event: generateConversationEvent('session.step.started', {
+          ...STEP,
+          agent: 'build',
+          model: { providerID: 'anthropic', id: 'claude-sonnet-5-6', variant: 'high' },
+          started: OPENCODE_EVENT_TIME,
+        }),
+        change: { kind: 'entry-added', entry: buildStep({ variant: 'high' }) },
+      },
+      {
+        title: 'a step that broke off',
+        event: generateConversationEvent('session.step.failed', { ...STEP, error: LOST }),
+        change: { kind: 'step-failed', stepId: 'msg_step', failure: 'The connection was lost.' },
+      },
+      {
+        title: 'a text that starts',
+        event: generateConversationEvent('session.text.started', { ...STEP, ordinal: 1 }),
+        change: { kind: 'part-added', stepId: 'msg_step', part: { kind: 'text', id: 'text-1', text: '' } },
+      },
+      {
+        title: 'more of a text',
+        event: generateConversationEvent('session.text.delta', { ...STEP, ordinal: 1, delta: 'The ' }),
+        change: { kind: 'text-added', stepId: 'msg_step', partId: 'text-1', text: 'The ' },
+      },
+      {
+        title: 'the whole text',
+        event: generateConversationEvent('session.text.ended', { ...STEP, ordinal: 1, text: 'The count.' }),
+        change: { kind: 'text-ended', stepId: 'msg_step', partId: 'text-1', text: 'The count.', endedAt: NOW },
+      },
+      {
+        title: 'a thought that starts',
+        event: generateConversationEvent('session.reasoning.started', { ...STEP, ordinal: 1 }),
+        change: {
+          kind: 'part-added',
+          stepId: 'msg_step',
+          part: { kind: 'thought', id: 'thought-1', text: '', startedAt: NOW, endedAt: null },
+        },
+      },
+      {
+        title: 'more of a thought',
+        event: generateConversationEvent('session.reasoning.delta', { ...STEP, ordinal: 1, delta: 'I look' }),
+        change: { kind: 'text-added', stepId: 'msg_step', partId: 'thought-1', text: 'I look' },
+      },
+      {
+        title: 'the whole thought',
+        event: generateConversationEvent('session.reasoning.ended', { ...STEP, ordinal: 1, text: 'I look at it.' }),
+        change: { kind: 'text-ended', stepId: 'msg_step', partId: 'thought-1', text: 'I look at it.', endedAt: NOW },
+      },
+      {
+        title: 'a tool call that the agent writes',
+        event: generateConversationEvent('session.tool.input.started', { ...STEP, id: 'call_1', name: 'read' }),
+        change: {
+          kind: 'part-added',
+          stepId: 'msg_step',
+          part: { kind: 'tool-call', id: 'call_1', toolName: 'read', status: 'being-written', input: {}, output: '' },
+        },
+      },
+      {
+        title: 'a tool that starts',
+        event: generateConversationEvent('session.tool.called', { ...STEP, id: 'call_1', input: { path: 'count.ts' }, executed: false }),
+        change: {
+          kind: 'tool-call-changed',
+          stepId: 'msg_step',
+          toolCallId: 'call_1',
+          changes: { status: 'running', input: { path: 'count.ts' } },
+        },
+      },
+      {
+        title: 'what a tool says, without its files',
+        event: generateConversationEvent('session.tool.success', {
+          ...STEP,
+          id: 'call_1',
+          content: [
+            { type: 'text', text: 'Read 2 lines' },
+            { type: 'file', uri: 'data:image/png;base64,AAAA', mime: 'image/png' },
+            { type: 'text', text: 'Exit code: 0' },
+          ],
+          executed: false,
+        }),
+        change: {
+          kind: 'tool-call-changed',
+          stepId: 'msg_step',
+          toolCallId: 'call_1',
+          changes: { status: 'done', output: 'Read 2 lines\nExit code: 0' },
+        },
+      },
+      {
+        title: 'why a tool failed',
+        event: generateConversationEvent('session.tool.failed', {
+          ...STEP,
+          id: 'call_1',
+          error: { type: 'tool.execution', message: 'No such file.' },
+          executed: false,
+        }),
+        change: {
+          kind: 'tool-call-changed',
+          stepId: 'msg_step',
+          toolCallId: 'call_1',
+          changes: { status: 'failed', output: 'No such file.' },
+        },
+      },
+      {
+        title: 'a run that the user stopped',
+        event: generateConversationEvent('session.execution.interrupted', { reason: 'user' }),
+        change: { kind: 'entry-added', entry: { kind: 'stopped-run', id: 'evt_1' } },
+      },
+      {
+        title: 'a run that failed',
+        event: generateConversationEvent('session.execution.failed', { error: LOST }),
+        change: { kind: 'entry-added', entry: { kind: 'failed-run', id: 'evt_1', reason: 'The connection was lost.' } },
+      },
+      {
+        title: 'a summary of what came before',
+        event: generateConversationEvent('session.compaction.ended', { reason: 'auto', text: 'The user fixes a count.' }),
+        change: { kind: 'entry-added', entry: { kind: 'summary', id: 'evt_1' } },
+      },
+    ] satisfies { title: string; event: ConversationEvent; change: ConversationChange }[],
+    ({ event, change }) => {
+      const described = describeConversationEvent(event);
+
+      assert.deepEqual(described, change);
+    },
+  );
+
+  itParam(
+    'says nothing of ${value.title}',
+    [
+      {
+        title: 'what OpenCode itself sends to the agent, such as the answer of a sub-agent',
+        event: generateConversationEvent('session.inbox.enqueued', {
+          inboxID: 'msg_1',
+          item: { type: 'synthetic', payload: { text: '<background-result>' }, delivery: 'steer' },
+        }),
+      },
+      {
+        title: 'a step that the user stopped, as the end of the run tells it',
+        event: generateConversationEvent('session.step.failed', { ...STEP, error: STOPPED }),
+      },
+    ],
+    ({ event }) => {
+      const described = describeConversationEvent(event);
+
+      assert.equal(described, null);
+    },
+  );
+});
+
+describe('describeSessionMessage', () => {
+  it('gives a message of the user', () => {
+    const entry = describeSessionMessage({ id: 'msg_1', type: 'user', text: 'Fix the count.', time: TIME });
+
+    assert.deepEqual(entry, { kind: 'user-message', id: 'msg_1', text: 'Fix the count.' });
+  });
+
+  it('gives a step with its parts in order, and the texts and the thoughts numbered as their events number them', () => {
+    const entry = describeSessionMessage(
+      buildAssistantMessage({
+        content: [
+          { type: 'reasoning', text: 'I look.', time: { created: OPENCODE_EVENT_TIME + 1000, completed: OPENCODE_EVENT_TIME + 6000 } },
+          { type: 'text', text: 'First.' },
+          { type: 'tool', id: 'call_1', name: 'read', time: TIME, state: { status: 'streaming', input: '{"pa' } },
+          { type: 'text', text: 'Second.' },
+          { type: 'reasoning', text: 'I still look.', time: { created: OPENCODE_EVENT_TIME } },
+        ],
+      }),
+    );
+
+    assert.deepEqual(entry, {
+      ...buildStep(),
+      parts: [
+        { kind: 'thought', id: 'thought-0', text: 'I look.', startedAt: SOON, endedAt: LATER },
+        { kind: 'text', id: 'text-0', text: 'First.' },
+        { kind: 'tool-call', id: 'call_1', toolName: 'read', status: 'being-written', input: {}, output: '' },
+        { kind: 'text', id: 'text-1', text: 'Second.' },
+        { kind: 'thought', id: 'thought-1', text: 'I still look.', startedAt: NOW, endedAt: null },
+      ],
+    });
+  });
+
+  itParam(
+    'gives a tool call that is ${value.expected.status}',
+    [
+      { state: { status: 'running', input: { path: 'count.ts' }, metadata: {} }, expected: { status: 'running', output: '' } },
+      {
+        state: { status: 'completed', input: { path: 'count.ts' }, content: [{ type: 'text', text: 'Read 2 lines' }] },
+        expected: { status: 'done', output: 'Read 2 lines' },
+      },
+      {
+        state: { status: 'error', input: { path: 'count.ts' }, error: { type: 'tool.execution', message: 'No such file.' } },
+        expected: { status: 'failed', output: 'No such file.' },
+      },
+    ] as const,
+    ({ state, expected }) => {
+      const message = buildAssistantMessage({
+        content: [{ type: 'tool', id: 'call_1', name: 'read', time: TIME, state: structuredClone(state) as never }],
+      });
+
+      const entry = describeSessionMessage(message);
+
+      assert.deepEqual(entry, {
+        ...buildStep(),
+        parts: [{ kind: 'tool-call', id: 'call_1', toolName: 'read', input: { path: 'count.ts' }, ...expected }],
+      });
+    },
+  );
+
+  itParam(
+    'gives ${value.failure} as the failure of a step with ${value.title}',
+    [
+      { title: 'a lost connection', error: LOST, failure: 'The connection was lost.' },
+      { title: 'a stop of the user', error: STOPPED, failure: null },
+    ],
+    ({ error, failure }) => {
+      const entry = describeSessionMessage(buildAssistantMessage({ error }));
+
+      assert.deepEqual(entry, { ...buildStep(), failure });
+    },
+  );
+
+  itParam(
+    'gives ${value.title}',
+    [
+      {
+        title: 'a run that the user stopped',
+        message: { id: 'msg_1', type: 'idle', outcome: 'interrupted', time: TIME },
+        entry: { kind: 'stopped-run', id: 'msg_1' },
+      },
+      {
+        title: 'a run that failed',
+        message: { id: 'msg_1', type: 'idle', outcome: 'failed', error: LOST, time: TIME },
+        entry: { kind: 'failed-run', id: 'msg_1', reason: 'The connection was lost.' },
+      },
+      {
+        title: 'a summary',
+        message: { id: 'msg_1', type: 'compaction', status: 'completed', reason: 'auto', summary: 'A count.', time: TIME },
+        entry: { kind: 'summary', id: 'msg_1' },
+      },
+      {
+        title: 'nothing for a run that worked',
+        message: { id: 'msg_1', type: 'idle', outcome: 'succeeded', time: TIME },
+        entry: null,
+      },
+      {
+        title: 'nothing for a summary that failed',
+        message: { id: 'msg_1', type: 'compaction', status: 'failed', reason: 'auto', error: LOST, time: TIME },
+        entry: null,
+      },
+      {
+        title: 'nothing for a switch of agent',
+        message: { id: 'msg_1', type: 'agent-switched', agent: 'plan', time: TIME },
+        entry: null,
+      },
+    ] satisfies { title: string; message: SessionMessageInfo; entry: ConversationEntry | null }[],
+    ({ message, entry }) => {
+      const described = describeSessionMessage(message);
+
+      assert.deepEqual(described, entry);
+    },
+  );
+});
+
+describe('listWaitingMessages', () => {
+  it('gives the messages of the user only', () => {
+    const inbox: SessionInboxInfo[] = [
+      { id: 'msg_1', sessionID: 'ses_1', type: 'user', payload: { text: 'Fix the count.' }, delivery: 'steer', time: TIME },
+      { id: 'msg_2', sessionID: 'ses_1', type: 'synthetic', payload: { text: '<background-result>' }, delivery: 'steer', time: TIME },
+    ];
+
+    const waiting = listWaitingMessages(inbox);
+
+    assert.deepEqual(waiting, [{ kind: 'user-message', id: 'msg_1', text: 'Fix the count.' }]);
+  });
+});
+
+function buildStep({ variant = null }: { variant?: string | null } = {}) {
+  return {
+    kind: 'agent-step' as const,
+    id: 'msg_step',
+    agentName: 'build',
+    model: 'anthropic/claude-sonnet-5-6',
+    variant,
+    parts: [],
+    failure: null,
+  };
+}
+
+// A message without an effort chosen: OpenCode then keeps the variant "default".
+function buildAssistantMessage(overrides: Partial<Extract<SessionMessageInfo, { type: 'assistant' }>>): SessionMessageInfo {
+  return {
+    id: 'msg_step',
+    type: 'assistant',
+    agent: 'build',
+    model: { providerID: 'anthropic', id: 'claude-sonnet-5-6', variant: 'default' },
+    content: [],
+    cost: 0,
+    tokens: TOKENS,
+    time: TIME,
+    ...overrides,
+  };
+}

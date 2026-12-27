@@ -28,6 +28,13 @@ export interface PreparedOpencodeLaunch {
   createdAgentSessionId: string | null;
 }
 
+export interface AgentSession {
+  sessionId: string;
+  configContent: string;
+  // The agent has not read the brief of the project yet.
+  isNew: boolean;
+}
+
 interface ActivityFileDependencies {
   devaimFiles: Pick<DevaimFileStore, 'buildPath' | 'write'>;
 }
@@ -59,28 +66,35 @@ async function prepareSessionLaunch(
   project: Project,
   models: ModelInfo[] | null,
 ): Promise<PreparedOpencodeLaunch> {
-  if (project.agentSessionId) {
-    const [launch] = await Promise.all([
-      buildOpencodeLaunch(dependencies, project, {
-        pluginUrls: dependencies.agentPluginUrls,
-        sessionArgs: ['--session', project.agentSessionId],
-      }),
+  const { sessionId, configContent, isNew } = await prepareAgentSession(dependencies, project, models, {
+    pluginUrls: dependencies.agentPluginUrls,
+  });
+  const firstPrompt = isNew ? ['--prompt', AGENT_FIRST_PROMPT] : [];
+  return {
+    launch: buildOpencodeLaunch(dependencies, project, configContent, ['--session', sessionId, ...firstPrompt]),
+    createdSessionId: isNew ? sessionId : null,
+    createdAgentSessionId: isNew ? sessionId : null,
+  };
+}
+
+// The session of the project, with the model that the project has now, or a new one when it has none yet.
+export async function prepareAgentSession(
+  dependencies: AgentConfigDependencies,
+  project: Project,
+  models: ModelInfo[] | null,
+  { pluginUrls }: { pluginUrls: string[] },
+): Promise<AgentSession> {
+  const { agentSessionId } = project;
+  if (agentSessionId) {
+    const [configContent] = await Promise.all([
+      buildProjectConfigContent(dependencies, project, { pluginUrls }),
       alignResumedSessionModel(dependencies, project, models),
     ]);
-    return { launch, createdSessionId: null, createdAgentSessionId: null };
+    return { sessionId: agentSessionId, configContent, isNew: false };
   }
-  const configContent = await buildProjectConfigContent(dependencies, project, { pluginUrls: dependencies.agentPluginUrls });
-  const createdSessionId = await dependencies.opencode.createSession(project.worktreePath, buildSessionModel(project, models ?? []));
-  return {
-    launch: buildOpencodeLaunchWithConfig(dependencies, project, configContent, [
-      '--session',
-      createdSessionId,
-      '--prompt',
-      AGENT_FIRST_PROMPT,
-    ]),
-    createdSessionId,
-    createdAgentSessionId: createdSessionId,
-  };
+  const configContent = await buildProjectConfigContent(dependencies, project, { pluginUrls });
+  const sessionId = await dependencies.opencode.createSession(project.worktreePath, buildSessionModel(project, models ?? []));
+  return { sessionId, configContent, isNew: true };
 }
 
 export async function prepareReviewLaunch(
@@ -93,7 +107,7 @@ export async function prepareReviewLaunch(
   const configContent = await buildProjectConfigContent(dependencies, project, { pluginUrls: [dependencies.reviewPluginUrl] });
   const activityEnv = openActivity(dependencies, project, buildReviewActivityFile(reviewId), { isWorking: true });
   const createdSessionId = await dependencies.opencode.createSession(project.worktreePath, buildSessionModel(project, models ?? []));
-  const launch = buildOpencodeLaunchWithConfig(dependencies, project, configContent, ['--session', createdSessionId, '--prompt', prompt]);
+  const launch = buildOpencodeLaunch(dependencies, project, configContent, ['--session', createdSessionId, '--prompt', prompt]);
   return { launch: { ...launch, env: { ...launch.env, ...activityEnv } }, createdSessionId, createdAgentSessionId: null };
 }
 
@@ -153,16 +167,7 @@ function resolveReviewPrompt(dependencies: AgentConfigDependencies & SkillFinder
   return buildReviewPrompt(review, { project, baseBranch, skillPath });
 }
 
-async function buildOpencodeLaunch(
-  dependencies: AgentConfigDependencies,
-  project: Project,
-  { pluginUrls, sessionArgs }: { pluginUrls: string[]; sessionArgs: string[] },
-): Promise<TerminalLaunch> {
-  const configContent = await buildProjectConfigContent(dependencies, project, { pluginUrls });
-  return buildOpencodeLaunchWithConfig(dependencies, project, configContent, sessionArgs);
-}
-
-function buildOpencodeLaunchWithConfig(
+function buildOpencodeLaunch(
   dependencies: AgentConfigDependencies,
   project: Project,
   configContent: string,

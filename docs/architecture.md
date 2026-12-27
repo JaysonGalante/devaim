@@ -73,8 +73,8 @@ src/
     contract/          the typed IPC contract: one interface per call, event and payload
     i18n/              the translate function and the English and French JSON locales, keyed by area
   main/                the Electron main process
-    <context>/         agents, confluence, git, issues, memories, migration, mockups,
-                       notifications, projects, reviews, scheduling, settings, skills,
+    <context>/         agents, confluence, conversations, git, issues, memories, migration,
+                       mockups, notifications, projects, reviews, scheduling, settings, skills,
                        terminals, updates, and shared (the adapters every context uses)
       domain/          pure rules, no I/O
       application/     use cases and the ports they need
@@ -163,6 +163,28 @@ devaim saves the last list of models in `model-catalog.json`, in its user data f
 - **Listed again at each start.** The saved list serves until then.
 - **Forgotten when it is wrong.** The file holds a hash of the config, the free models and the settings of Vertex AI: another config does not use it. `invalidateModelCatalog()` deletes it. Call it after each change that OpenCode makes for devaim, such as a sign-in or a sign-out. Another version of devaim does not use it either, as it has another OpenCode.
 - **No key.** The file holds the names and the efforts of the models, and the hash.
+
+## The conversation with an agent
+
+The agent of a project still runs in a terminal. The Agent tab of [#180](https://github.com/JaysonGalante/devaim/issues/180) will take its place, and show the conversation itself. The main process has the first part of it, which the app does not use yet:
+
+| Piece                                            | What it does                                                                                     |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
+| `src/shared/contract/conversations.ts`           | The conversation in the words of devaim: messages, steps of the agent, thoughts and tool calls   |
+| `src/shared/conversation-changes.ts`             | How a change applies to a conversation. The main process and the window will share it            |
+| `src/main/conversations/`                        | Opens the conversation of a project, and starts its agent. Its port, `AgentHarness`, runs agents |
+| `src/main/integrations/opencode-harness.ts`      | The adapter of that port: one OpenCode server for each agent                                     |
+| `src/main/integrations/opencode-conversation.ts` | Translates the events and the messages of OpenCode                                               |
+| `src/main/integrations/opencode-work.ts`         | Tells when an agent starts to work, and when it stops                                            |
+
+- **A server for each agent.** Each one has the config of its project, as an agent in a terminal has. It is not the helper server, which never runs a prompt.
+- **No type of OpenCode outside the integrations.** Another agent program can then hold the same conversation ([#350](https://github.com/JaysonGalante/devaim/issues/350)).
+- **Read once, then followed.** devaim reads the messages of the session when the server starts. From then on, the events tell each change.
+- **The events are the life of the agent.** When they end alone, devaim ends the server, and tells that the agent ended.
+- **One agent at a time.** The next agent of a project starts once the last one has ended. Two of them would write in the same session.
+- **A sub-agent counts.** The agent works as long as one of its sub-agents does, as [in a terminal](#the-activity-of-an-agent).
+- **No program left behind.** The programs that an agent starts inherit a mark. When devaim closes the agent, it ends the programs that have the mark.
+- **Checked on OpenCode itself.** `opencode-harness.integration.test.ts` compares what the events told with what the next start reads.
 
 ## The messages to the agent
 

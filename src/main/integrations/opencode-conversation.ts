@@ -1,0 +1,221 @@
+import type { OpenCodeEvent, SessionInboxInfo, SessionMessageInfo } from '@opencode/client';
+import type { AgentStep, AgentStepPart, ConversationChange, ConversationEntry, ToolCall, UserMessage } from '#shared/contract';
+import { UnreachableCaseError } from '#shared/errors.ts';
+
+// The events of OpenCode that change a conversation.
+export const CONVERSATION_EVENT_TYPES = [
+  'session.inbox.enqueued',
+  'session.inbox.delivered',
+  'session.inbox.cancelled',
+  'session.step.started',
+  'session.step.failed',
+  'session.text.started',
+  'session.text.delta',
+  'session.text.ended',
+  'session.reasoning.started',
+  'session.reasoning.delta',
+  'session.reasoning.ended',
+  'session.tool.input.started',
+  'session.tool.called',
+  'session.tool.success',
+  'session.tool.failed',
+  'session.execution.interrupted',
+  'session.execution.failed',
+  'session.compaction.ended',
+] as const satisfies ReadonlyArray<OpenCodeEvent['type']>;
+
+type ConversationEventType = (typeof CONVERSATION_EVENT_TYPES)[number];
+type EventOf<Type extends ConversationEventType> = Pick<Extract<OpenCodeEvent, { type: Type }>, 'type' | 'id' | 'created' | 'data'>;
+export type ConversationEvent = { [Type in ConversationEventType]: EventOf<Type> }[ConversationEventType];
+
+type AssistantMessage = Extract<SessionMessageInfo, { type: 'assistant' }>;
+type AssistantContent = AssistantMessage['content'][number];
+type ToolState = Extract<AssistantContent, { type: 'tool' }>['state'];
+type ToolOutput = Extract<ToolState, { status: 'completed' }>['content'];
+
+// The error of a step that the user stopped: the end of the run tells it.
+const STOPPED_ERROR = 'aborted';
+
+export function describeConversationEvent(event: ConversationEvent): ConversationChange | null {
+  const { type, data } = event;
+  switch (type) {
+    case 'session.inbox.enqueued':
+      if (data.item.type !== 'user') return null;
+      return { kind: 'message-sent', message: buildUserMessage(data.inboxID, data.item.payload.text) };
+    case 'session.inbox.delivered':
+      return { kind: 'message-read', messageId: data.inboxID };
+    case 'session.inbox.cancelled':
+      return { kind: 'message-taken-back', messageId: data.inboxID };
+    case 'session.step.started':
+      return { kind: 'entry-added', entry: buildStep(data.assistantMessageID, data) };
+    case 'session.step.failed': {
+      const failure = describeFailure(data.error);
+      return failure === null ? null : { kind: 'step-failed', stepId: data.assistantMessageID, failure };
+    }
+    case 'session.text.started':
+      return addPart(data, { kind: 'text', id: buildTextId(data.ordinal), text: '' });
+    case 'session.text.delta':
+      return { kind: 'text-added', stepId: data.assistantMessageID, partId: buildTextId(data.ordinal), text: data.delta };
+    case 'session.text.ended':
+      return endText(event, buildTextId(data.ordinal), data);
+    case 'session.reasoning.started':
+      return addPart(data, {
+        kind: 'thought',
+        id: buildThoughtId(data.ordinal),
+        text: '',
+        startedAt: formatTime(event.created),
+        endedAt: null,
+      });
+    case 'session.reasoning.delta':
+      return { kind: 'text-added', stepId: data.assistantMessageID, partId: buildThoughtId(data.ordinal), text: data.delta };
+    case 'session.reasoning.ended':
+      return endText(event, buildThoughtId(data.ordinal), data);
+    case 'session.tool.input.started':
+      return addPart(data, { kind: 'tool-call', id: data.id, toolName: data.name, status: 'being-written', input: {}, output: '' });
+    case 'session.tool.called':
+      return changeToolCall(data, { status: 'running', input: data.input });
+    case 'session.tool.success':
+      return changeToolCall(data, { status: 'done', output: joinTexts(data.content) });
+    case 'session.tool.failed':
+      return changeToolCall(data, { status: 'failed', output: data.error.message });
+    case 'session.execution.interrupted':
+      return { kind: 'entry-added', entry: { kind: 'stopped-run', id: event.id } };
+    case 'session.execution.failed':
+      return { kind: 'entry-added', entry: { kind: 'failed-run', id: event.id, reason: data.error.message } };
+    case 'session.compaction.ended':
+      return { kind: 'entry-added', entry: { kind: 'summary', id: event.id } };
+    default:
+      throw new UnreachableCaseError(type);
+  }
+}
+
+// What a message that OpenCode keeps shows in the conversation. Null for what the user need not see, such as a switch of
+// model, which the next step names.
+export function describeSessionMessage(message: SessionMessageInfo): ConversationEntry | null {
+  const { type } = message;
+  switch (type) {
+    case 'user':
+      return buildUserMessage(message.id, message.text);
+    case 'assistant':
+      return { ...buildStep(message.id, message), parts: describeContent(message), failure: describeFailure(message.error) };
+    case 'idle':
+      return describeRunEnd(message);
+    case 'compaction':
+      return message.status === 'completed' ? { kind: 'summary', id: message.id } : null;
+    case 'agent-switched':
+    case 'model-switched':
+    case 'location-switched':
+    case 'synthetic':
+    case 'system':
+    case 'skill':
+    case 'shell':
+      return null;
+    default:
+      throw new UnreachableCaseError(type);
+  }
+}
+
+export function listWaitingMessages(inbox: readonly SessionInboxInfo[]): UserMessage[] {
+  return inbox.flatMap((item) => (item.type === 'user' ? [buildUserMessage(item.id, item.payload.text)] : []));
+}
+
+function buildUserMessage(id: string, text: string): UserMessage {
+  return { kind: 'user-message', id, text };
+}
+
+function buildStep(id: string, { agent, model }: Pick<AssistantMessage, 'agent' | 'model'>): AgentStep {
+  return {
+    kind: 'agent-step',
+    id,
+    agentName: agent,
+    model: `${model.providerID}/${model.id}`,
+    variant: model.variant === undefined || model.variant === 'default' ? null : model.variant,
+    parts: [],
+    failure: null,
+  };
+}
+
+function describeRunEnd({ id, outcome, error }: Extract<SessionMessageInfo, { type: 'idle' }>): ConversationEntry | null {
+  switch (outcome) {
+    case 'succeeded':
+      return null;
+    case 'interrupted':
+      return { kind: 'stopped-run', id };
+    case 'failed':
+      return { kind: 'failed-run', id, reason: error?.message ?? '' };
+    default:
+      throw new UnreachableCaseError(outcome);
+  }
+}
+
+// OpenCode numbers the texts of a step in its events, and its thoughts apart. The message that it keeps has them in the
+// same order, without their numbers.
+function describeContent({ content, time }: AssistantMessage): AgentStepPart[] {
+  let textCount = 0;
+  let thoughtCount = 0;
+  return content.map((part) => {
+    switch (part.type) {
+      case 'text':
+        return { kind: 'text', id: buildTextId(textCount++), text: part.text };
+      case 'reasoning':
+        return {
+          kind: 'thought',
+          id: buildThoughtId(thoughtCount++),
+          text: part.text,
+          startedAt: formatTime(part.time?.created ?? time.created),
+          endedAt: part.time?.completed === undefined ? null : formatTime(part.time.completed),
+        };
+      case 'tool':
+        return { kind: 'tool-call', id: part.id, toolName: part.name, ...describeToolState(part.state) };
+      default:
+        throw new UnreachableCaseError(part);
+    }
+  });
+}
+
+function describeToolState(state: ToolState): Pick<ToolCall, 'status' | 'input' | 'output'> {
+  switch (state.status) {
+    case 'streaming':
+      return { status: 'being-written', input: {}, output: '' };
+    case 'running':
+      return { status: 'running', input: state.input, output: '' };
+    case 'completed':
+      return { status: 'done', input: state.input, output: joinTexts(state.content) };
+    case 'error':
+      return { status: 'failed', input: state.input, output: state.error.message };
+    default:
+      throw new UnreachableCaseError(state);
+  }
+}
+
+function describeFailure(error: AssistantMessage['error']): string | null {
+  return error === undefined || error.type === STOPPED_ERROR ? null : error.message;
+}
+
+function addPart({ assistantMessageID }: { assistantMessageID: string }, part: AgentStepPart): ConversationChange {
+  return { kind: 'part-added', stepId: assistantMessageID, part };
+}
+
+function endText(
+  { created }: ConversationEvent,
+  partId: string,
+  { assistantMessageID, text }: { assistantMessageID: string; text: string },
+): ConversationChange {
+  return { kind: 'text-ended', stepId: assistantMessageID, partId, text, endedAt: formatTime(created) };
+}
+
+function changeToolCall(
+  { assistantMessageID, id }: { assistantMessageID: string; id: string },
+  changes: Extract<ConversationChange, { kind: 'tool-call-changed' }>['changes'],
+): ConversationChange {
+  return { kind: 'tool-call-changed', stepId: assistantMessageID, toolCallId: id, changes };
+}
+
+// A tool can also give files, such as an image that it read: the conversation shows only what it says.
+function joinTexts(output: ToolOutput): string {
+  return output.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('\n');
+}
+
+const buildTextId = (ordinal: number) => `text-${ordinal}`;
+const buildThoughtId = (ordinal: number) => `thought-${ordinal}`;
+const formatTime = (time: number) => new Date(time).toISOString();

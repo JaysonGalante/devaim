@@ -1,5 +1,8 @@
 import type { ModelInfo, SessionInfo } from '@opencode/client';
+import type { ConversationEvent } from '#main/integrations/opencode-conversation.ts';
 import type { OpencodeExchange } from '../opencode-api-spec.ts';
+
+export const OPENCODE_EVENT_TIME = Date.parse('2026-12-27T10:00:00.000Z');
 
 // OpenCode's plugin list, asked and answered as the API spec of OpenCode 2.5.1 says.
 export function generateOpencodeExchange(overrides: Partial<OpencodeExchange> = {}): OpencodeExchange {
@@ -43,4 +46,12 @@ export function generateOpencodeModel(overrides: Partial<ModelInfo> = {}): Model
     limit: { context: 200_000, output: 32_000 },
     ...overrides,
   };
+}
+
+// An event of a session of OpenCode 2.5.1, sent at the time of OPENCODE_EVENT_TIME.
+export function generateConversationEvent<Type extends ConversationEvent['type']>(
+  type: Type,
+  data: Omit<Extract<ConversationEvent, { type: Type }>['data'], 'sessionID'>,
+): ConversationEvent {
+  return { id: 'evt_1', created: OPENCODE_EVENT_TIME, type, data: { sessionID: 'ses_1', ...data } } as unknown as ConversationEvent;
 }
