@@ -23,6 +23,11 @@ export interface ProjectPullRequestGateway {
   findPullRequests(branches: BranchesOnGithub): Promise<FoundPullRequests>;
 }
 
+export interface LastPullRequestGateway {
+  // The last ones of each branch only, in any state: a light read, for many branches again and again.
+  findLastPullRequests(branches: BranchesOnGithub): Promise<BranchPullRequest[]>;
+}
+
 export interface PullRequestsDependencies {
   settings: Pick<SettingsStore, 'fetch'>;
   git: CurrentBranchGateway;

@@ -1,10 +1,19 @@
-import type { BranchesOnGithub, FoundPullRequests, ProjectPullRequestGateway } from '#main/git/application/fetch-pull-requests.ts';
+import type {
+  BranchesOnGithub,
+  FoundPullRequests,
+  LastPullRequestGateway,
+  ProjectPullRequestGateway,
+} from '#main/git/application/fetch-pull-requests.ts';
 import { CommandTooSlowError } from '#main/shared/infrastructure/run-command.ts';
 import type { BranchPullRequest, CheckState, PullRequest } from '#shared/contract';
 import { UserFacingError } from '#shared/errors.ts';
 import { isSignedOut, runGhJson } from './github-cli.ts';
 
-const MAX_PULL_REQUESTS = 30;
+// What a read asks GitHub for: how many pull requests of each branch, and whether those that the user has open come too. GitHub
+// counts what it could answer: 7 points of the 5,000 an hour for the first one, and 1 for the second one, for 10 branches. The
+// second one misses an open pull request behind 5 newer ones of the same branch name, those of the forks included.
+const EVERY_PULL_REQUEST = { limit: 30, hasMine: true };
+const LAST_PULL_REQUESTS = { limit: 5, hasMine: false };
 // How many branches the query takes.
 const MAX_BRANCHES = 10;
 // A read that hangs, such as after the computer slept, must not hold the next ones.
@@ -40,10 +49,16 @@ interface PullRequestList<PullRequest> {
 // A repository, with the pull requests of each branch under branch0, branch1 and so on.
 type GithubRepository = { nameWithOwner: string } & Record<`branch${number}`, PullRequestList<GithubPullRequest>>;
 
+interface Extent {
+  limit: number;
+  hasMine: boolean;
+}
+
 interface GithubAnswer {
   data: {
     repository: GithubRepository & { parent: GithubRepository | null };
-    viewer: { pullRequests: PullRequestList<GithubPullRequest & { repository: { nameWithOwner: string } }> };
+    // Missing when it was not asked for.
+    viewer?: { pullRequests: PullRequestList<GithubPullRequest & { repository: { nameWithOwner: string } }> };
   };
 }
 
@@ -54,31 +69,42 @@ export function createGithubPullRequests({
 }: {
   query: string;
   timeoutMs?: number;
-}): ProjectPullRequestGateway {
-  async function ask({ repo, headRepos, branches }: BranchesOnGithub, { hasChecks }: { hasChecks: boolean }): Promise<FoundPullRequests> {
+}): ProjectPullRequestGateway & LastPullRequestGateway {
+  async function ask(
+    { repo, headRepos, branches }: BranchesOnGithub,
+    { limit, hasMine, hasChecks }: Extent & { hasChecks: boolean },
+  ): Promise<FoundPullRequests> {
     const [owner = '', name = ''] = repo.split('/');
     const named = Object.fromEntries(branches.map((branch, index) => [`branch${index}`, branch]));
     const texts = Object.entries({ query, owner, name, ...named }).flatMap(([field, value]) => ['-f', `${field}=${value}`]);
-    const args = ['api', 'graphql', ...texts, '-F', `limit=${MAX_PULL_REQUESTS}`, '-F', `hasChecks=${hasChecks}`];
+    const values = Object.entries({ limit, hasMine, hasChecks }).flatMap(([field, value]) => ['-F', `${field}=${value}`]);
+    const args = ['api', 'graphql', ...texts, ...values];
     return findPullRequests(await runGhJson<GithubAnswer>(args, { timeoutMs }), { headRepos, count: branches.length });
   }
 
-  async function askForChecks(branches: BranchesOnGithub): Promise<FoundPullRequests> {
+  async function askForChecks(branches: BranchesOnGithub, extent: Extent): Promise<FoundPullRequests> {
     try {
-      return await ask(branches, { hasChecks: true });
+      return await ask(branches, { ...extent, hasChecks: true });
     } catch (error) {
       if (isSignedOut(error)) throw new UserFacingError('errors.github.signedOut');
       if (error instanceof CommandTooSlowError) throw new UserFacingError('errors.github.tooSlow', { seconds: timeoutMs / 1000 });
       // A token can read the pull requests and not their checks.
-      if (error instanceof Error && error.message.includes(REFUSED_FIELD_ERROR)) return ask(branches, { hasChecks: false });
+      if (error instanceof Error && error.message.includes(REFUSED_FIELD_ERROR)) return ask(branches, { ...extent, hasChecks: false });
       throw error;
     }
   }
 
+  function askInParts({ branches, ...repos }: BranchesOnGithub, extent: Extent): Promise<FoundPullRequests[]> {
+    return Promise.all(splitBranches(branches).map((part) => askForChecks({ ...repos, branches: part }, extent)));
+  }
+
   return {
-    async findPullRequests({ branches, ...repos }) {
-      const answers = await Promise.all(splitBranches(branches).map((part) => askForChecks({ ...repos, branches: part })));
+    async findPullRequests(branches) {
+      const answers = await askInParts(branches, EVERY_PULL_REQUEST);
       return { ofBranches: answers.flatMap(({ ofBranches }) => ofBranches), mine: answers[0]?.mine ?? [] };
+    },
+    async findLastPullRequests(branches) {
+      return (await askInParts(branches, LAST_PULL_REQUESTS)).flatMap(({ ofBranches }) => ofBranches);
     },
   };
 }
@@ -106,7 +132,7 @@ function findPullRequests(
       .map(toBranchPullRequest);
   return {
     ofBranches: toNewestFirst(Array.from({ length: count }, (_, index) => ofBranch(index)).flat()),
-    mine: toNewestFirst(viewer.pullRequests.nodes.filter((pullRequest) => bases.has(pullRequest.repository.nameWithOwner))),
+    mine: toNewestFirst((viewer?.pullRequests.nodes ?? []).filter((pullRequest) => bases.has(pullRequest.repository.nameWithOwner))),
   };
 }
 

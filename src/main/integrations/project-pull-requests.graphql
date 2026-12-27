@@ -1,6 +1,6 @@
 # The pull requests of up to 10 branches of a repository, in any state, the newest first: those on the repository, and those on
-# the one that it is a fork of. Then those that the user has open, in any repository. GraphQL has no loop, so each branch has its
-# line. A branch without a name has no pull request. github-pull-requests.ts asks for it.
+# the one that it is a fork of. Then those that the user has open, in any repository, when they are asked for. GraphQL has no loop,
+# so each branch has its line. A branch without a name has no pull request. github-pull-requests.ts asks for it.
 query ProjectPullRequests(
   $owner: String!
   $name: String!
@@ -16,6 +16,7 @@ query ProjectPullRequests(
   $branch9: String = ""
   $limit: Int!
   $hasChecks: Boolean!
+  $hasMine: Boolean!
 ) {
   repository(owner: $owner, name: $name) {
     nameWithOwner
@@ -25,7 +26,7 @@ query ProjectPullRequests(
       ...BranchPullRequests
     }
   }
-  viewer {
+  viewer @include(if: $hasMine) {
     pullRequests(states: OPEN, first: 100, orderBy: { field: CREATED_AT, direction: DESC }) {
       nodes {
         ...PullRequestStates

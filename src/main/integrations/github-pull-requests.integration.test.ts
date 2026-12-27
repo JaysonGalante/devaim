@@ -4,6 +4,7 @@ import path from 'node:path';
 import { describe, it } from 'node:test';
 import { UserFacingError } from '#shared/errors.ts';
 import { useFakeBinaries } from '#test-support/fake-binaries.ts';
+import { type RecordedGhCall, readRecordedGhCalls } from '#test-support/fake-gh-calls.ts';
 import { useFakeGhVariables } from '#test-support/fake-release.ts';
 import { itParam } from '#test-support/it-param.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
@@ -217,14 +218,91 @@ describe('the pull requests of the branches of a project', () => {
   it('come without their checks when the token cannot read those', async () => {
     useFakeGhVariables({ DEVAIM_FAKE_GH_REFUSED_FIELD: 'statusCheckRollup' });
 
-    const pullRequests = await readPullRequests([{ number: 7 }]);
+    const { ofBranches, mine } = await findPullRequests([{ number: 7 }]);
+
+    delete process.env.DEVAIM_FAKE_GH_REFUSED_FIELD;
+    const [ofBranch, own] = [ofBranches, mine].map((found) => found.map(({ number, checks }) => ({ number, checks })));
+    assert.deepEqual({ ofBranch, own }, { ofBranch: [{ number: 7, checks: null }], own: [{ number: 7, checks: null }] });
+  });
+});
+
+describe('the last pull requests of many branches', () => {
+  const listExtents = (calls: readonly RecordedGhCall[]) =>
+    calls.map(({ args }) => args.filter((arg) => /^(limit|hasMine|hasChecks)=/.test(arg)).join(' '));
+
+  // Has GitHub answer these pull requests, then reads the last ones of the branches. Gives the calls of gh too.
+  async function readLastPullRequests(pullRequests: Array<Partial<typeof ANSWERED>>, branches: string[]) {
+    const directory = createTemporaryDirectory();
+    const [filePath, recordPath] = [path.join(directory, 'pull-requests.json'), path.join(directory, 'calls.jsonl')];
+    fs.writeFileSync(filePath, JSON.stringify(pullRequests.map((pullRequest) => ({ ...ANSWERED, ...pullRequest }))));
+    useFakeGhVariables({ DEVAIM_FAKE_GH_PULL_REQUESTS: filePath, DEVAIM_FAKE_GH_QUERY_RECORD: recordPath });
+    const found = await createGithubPullRequests({ query }).findLastPullRequests({ repo: 'acme/demo', headRepos: ['acme/demo'], branches });
+    return { found, calls: readRecordedGhCalls(recordPath) };
+  }
+
+  it('come with their state, their checks and their review', async () => {
+    const { found } = await readLastPullRequests(
+      [{ number: 7, statusCheckRollup: { state: 'FAILURE' }, latestOpinionatedReviews: { nodes: [{ state: 'APPROVED' }] } }],
+      ['dev-1'],
+    );
+
+    assert.deepEqual(
+      found.map(({ number, state, checks, reviewDecision }) => ({ number, state, checks, reviewDecision })),
+      [{ number: 7, state: 'open', checks: 'failed', reviewDecision: 'APPROVED' }],
+    );
+  });
+
+  it('are the 5 newest ones of each branch, without the others that the user has open, which GitHub is not asked for', async () => {
+    const ofOneBranch = Array.from({ length: 7 }, (_, index) => ({
+      number: index + 1,
+      createdAt: new Date(Date.UTC(2026, 0, index + 1)).toISOString(),
+    }));
+
+    const { found, calls } = await readLastPullRequests([...ofOneBranch, { number: 50, headRefName: 'dev-2' }], ['dev-1', 'dev-3']);
+
+    assert.deepEqual(listNumbers(found), [7, 6, 5, 4, 3]);
+    assert.deepEqual(listExtents(calls), ['limit=5 hasMine=false hasChecks=true']);
+  });
+
+  it('come although GitHub refuses the pull requests of the user, which are not asked for', async () => {
+    useFakeGhVariables({ DEVAIM_FAKE_GH_REFUSED_FIELD: 'viewer' });
+
+    const { found } = await readLastPullRequests([{ number: 7 }], ['dev-1']);
+
+    delete process.env.DEVAIM_FAKE_GH_REFUSED_FIELD;
+    assert.deepEqual(listNumbers(found), [7]);
+  });
+
+  it('come without their checks when the token cannot read those, from a second read that is as light', async () => {
+    useFakeGhVariables({ DEVAIM_FAKE_GH_REFUSED_FIELD: 'statusCheckRollup' });
+
+    const { found, calls } = await readLastPullRequests([{ number: 7 }], ['dev-1']);
 
     delete process.env.DEVAIM_FAKE_GH_REFUSED_FIELD;
     assert.deepEqual(
-      pullRequests.map(({ number, checks }) => ({ number, checks })),
-      [{ number: 7, checks: null }],
+      { checks: found.map(({ checks }) => checks), extents: listExtents(calls) },
+      { checks: [null], extents: ['limit=5 hasMine=false hasChecks=true', 'limit=5 hasMine=false hasChecks=false'] },
     );
   });
+
+  itParam(
+    'take ${value.calls} read for ${value.branches} branches',
+    [
+      { branches: 10, calls: 1 },
+      { branches: 11, calls: 2 },
+      { branches: 0, calls: 0 },
+    ],
+    async ({ branches, calls: expected }) => {
+      const names = Array.from({ length: branches }, (_, index) => `dev-${index + 1}`);
+
+      const { found, calls } = await readLastPullRequests(
+        names.map((headRefName, index) => ({ number: index + 1, headRefName })),
+        names,
+      );
+
+      assert.deepEqual({ found: found.length, calls: calls.length }, { found: branches, calls: expected });
+    },
+  );
 });
 
 describe('GitHub that cannot be read', () => {
