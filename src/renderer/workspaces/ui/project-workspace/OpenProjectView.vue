@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, useId, useTemplateRef, watch } from 'vue';
-import { ModelPicker, useModelList } from '#renderer/agents/index.ts';
+import { describeModelWarning, describeSelection, useModelList } from '#renderer/agents/index.ts';
 import { describeIssueReference, useProjectTypes } from '#renderer/projects/index.ts';
 import { BaseSplitPanes, type TitleHandle } from '#renderer/shared/ui/index.ts';
 import type { Project } from '#shared/contract';
@@ -10,6 +10,7 @@ import { useProjectActions } from '../../application/use-project-actions.ts';
 import { useProjectSettings } from '../../application/use-project-settings.ts';
 import { useProjectTerminals } from '../../application/use-project-terminals.ts';
 import { useWorkspaceSplit } from '../../application/workspace-split.ts';
+import ModelPanelView from '../ModelPanelView.vue';
 import type { WorkspaceTerminalsHandle } from './handles.ts';
 import ProjectDocumentsView from './ProjectDocumentsView.vue';
 import WorkspaceBanners from './WorkspaceBanners.vue';
@@ -80,13 +81,15 @@ function dismissError(): void {
       :title-id="titleId"
       :type-label="text(projectTypes[project.type].label)"
       :issue-reference="describeIssueReference(project.issue)"
+      :agent-label="describeSelection(selection, modelList)"
+      :agent-warning="describeModelWarning(selection.model, modelList)"
       :is-deleting="isDeleting"
       @open-issue="openIssue"
       @open-folder="openFolder"
       @move="emit('move')"
       @delete="remove"
     >
-      <template #modelPicker><ModelPicker v-model="selection" :model-list="modelList" /></template>
+      <template #modelPicker><ModelPanelView v-model="selection" :model-list="modelList" /></template>
     </WorkspaceHeader>
     <WorkspaceBanners
       :is-restart-offered="isRestartOffered"

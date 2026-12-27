@@ -17,7 +17,13 @@ import {
   releaseConfirmation,
 } from './support/launch-devaim.ts';
 import { answerMainProcessCalls, countMainProcessCalls, holdMainProcessCalls } from './support/main-process-calls.ts';
-import { createProjectFromAssignedIssue, createProjectFromTitle, findSidebarProject, startNewProject } from './support/project-steps.ts';
+import {
+  createProjectFromAssignedIssue,
+  createProjectFromTitle,
+  findSidebarProject,
+  openProjectModels,
+  startNewProject,
+} from './support/project-steps.ts';
 import { waitForFocus, waitUntil } from './support/wait-until.ts';
 
 const TITLE = 'Spike on the cache layer';
@@ -73,12 +79,11 @@ describe('project workspace', () => {
       await createProject(devaim, TITLE);
       const workspace = findWorkspace(devaim, TITLE);
       const autoMode = workspace.getByRole('switch', { name: 'Auto mode' });
-      const model = workspace.getByRole('combobox', { name: 'Model' });
-      await model.getByRole('option', { name: 'GPT-5' }).waitFor({ state: 'attached' });
       await answerMainProcessCalls(devaim.app, 'updateProject', [{ error: SAVE_ERROR }, { error: SAVE_ERROR }]);
 
       await autoMode.click();
       await workspace.getByRole('alert').getByText(SAVE_ERROR).waitFor();
+      const model = await openProjectModels(workspace);
       await model.selectOption('openai/gpt-5');
       await waitUntil(async () => (await model.inputValue()) === '');
       const afterFailures = { autoMode: await autoMode.isChecked(), model: await model.inputValue(), alerts: await listAlerts(workspace) };
@@ -218,8 +223,7 @@ describe('project workspace', () => {
       await startProject(devaim, TITLE);
       const workspace = findWorkspace(devaim, TITLE);
       await findTerminal(workspace, 'Agent').getByRole('button', { name: 'Restart', exact: true }).waitFor();
-      const model = workspace.getByRole('combobox', { name: 'Model' });
-      await model.focus();
+      const model = await openProjectModels(workspace);
 
       await model.selectOption('openai/gpt-5');
 

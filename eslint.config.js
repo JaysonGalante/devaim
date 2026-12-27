@@ -133,6 +133,7 @@ const SHARED_UI_PATTERN_CLASSES = [
   'popover',
   'popover-header',
   'popover-title',
+  'pill-popover',
 ];
 
 // The classes that the widgets of shared/widgets draw: a screen uses TerminalView, MarkdownView or MarkdownEditor.

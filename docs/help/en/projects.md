@@ -65,7 +65,8 @@ The **Issue** tab shows `.devaim/issue.md`, which the agent reads first:
 ## The agent
 
 - The **Agent** tab runs OpenCode in the worktree. Type in it as in any terminal.
-- **Model** and **Effort** apply to this project only. **Auto mode** lets the agent run commands without asking. The connectors you turned off stay blocked.
+- A button in the header shows the model and the effort. Click it to change them, for this project only. When the model cannot run, the button has a warning icon, and its panel says why.
+- **Auto mode** lets the agent run commands without asking. The connectors you turned off stay blocked.
 - After a change, a banner offers **Restart agent**. The agent resumes the same conversation.
 - The **Shell** tab is a terminal in the worktree.
 
