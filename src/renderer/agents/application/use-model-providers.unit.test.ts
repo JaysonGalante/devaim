@@ -41,12 +41,12 @@ function createProvidersApp(calls: Partial<Parameters<typeof createFakeDevaim>[0
   return app;
 }
 
-async function mountProviders(app: ScreenApp, onModelsChange = vi.fn()) {
-  const providers = await app.mountComposable(() => useModelProviders({ onModelsChange }));
+async function mountProviders(app: ScreenApp) {
+  const providers = await app.mountComposable(() => useModelProviders());
   await vi.waitFor(() => {
     expect(providers.vertex.value && providers.providers.value).toBeTruthy();
   });
-  return { providers, onModelsChange };
+  return { providers };
 }
 
 function readCachedSettings(app: ScreenApp): Settings | undefined {
@@ -111,16 +111,16 @@ describe('useModelProviders', () => {
   });
 
   describe('the switch of a provider', () => {
-    it('saves it, keeps the provider as before while it saves, then follows the settings and tells the models changed', async () => {
+    it('saves it, keeps the provider as before while it saves, then follows the settings', async () => {
       const { call, answers } = answerWhenTold<[string, boolean], Settings>();
       const app = createProvidersApp({ setProviderEnabled: call, listModels: () => new Promise(() => undefined) });
-      const { providers, onModelsChange } = await mountProviders(app);
+      const { providers } = await mountProviders(app);
 
       const saved = providers.setEnabled('openai', false);
       await vi.waitFor(() => {
         expect(answers).toHaveLength(1);
       });
-      const whileSaved = { switching: [...providers.switching.value], models: onModelsChange.mock.calls.length };
+      const whileSaved = { switching: [...providers.switching.value] };
       answers[0]?.resolve({ ...SETTINGS, disabledProviderIds: ['mistral', 'openai'] });
       await saved;
 
@@ -128,12 +128,10 @@ describe('useModelProviders', () => {
         whileSaved,
         switching: [...providers.switching.value],
         turnedOff: providers.turnedOff.value,
-        models: onModelsChange.mock.calls.length,
       }).toEqual({
-        whileSaved: { switching: [['openai', false]], models: 0 },
+        whileSaved: { switching: [['openai', false]] },
         switching: [],
         turnedOff: ['mistral', 'openai'],
-        models: 1,
       });
     });
 
@@ -160,7 +158,7 @@ describe('useModelProviders', () => {
     it('says why the switch of a provider was not saved, for that provider only', async () => {
       const failure = new UserFacingError('errors.settings.keychainUnavailable');
       const app = createProvidersApp({ setProviderEnabled: () => Promise.reject(failure), fetchSettings: () => Promise.resolve(SETTINGS) });
-      const { providers, onModelsChange } = await mountProviders(app);
+      const { providers } = await mountProviders(app);
 
       await providers.setEnabled('openai', false);
 
@@ -168,12 +166,10 @@ describe('useModelProviders', () => {
         failures: providers.failures.value,
         switching: providers.switching.value.size,
         cached: readCachedSettings(app)?.disabledProviderIds,
-        models: onModelsChange.mock.calls.length,
       }).toEqual({
         failures: new Map([['openai', { error: failure, count: 1 }]]),
         switching: 0,
         cached: ['mistral'],
-        models: 0,
       });
     });
 
@@ -273,15 +269,15 @@ describe('useModelProviders', () => {
         said: text('settings.providers.connectedStatus', { provider: 'OpenRouter' }),
       },
     ] as const)(
-      '$change: runs once at a time, writes the providers it answers, says it worked, and tells the models changed',
+      '$change: runs once at a time, writes the providers it answers, and says it worked',
       async ({ change, method, action, provider, args, said }) => {
         const { call, answers } = answerWhenTold<unknown[], ModelProviderList>();
         const app = createProvidersApp({ [method]: call, listModels: () => new Promise(() => undefined) });
-        const { providers, onModelsChange } = await mountProviders(app);
+        const { providers } = await mountProviders(app);
 
         const first = providers[change](provider);
         await providers[change](provider);
-        const whileRunning = { running: providers.running.value, status: providers.status.value, models: onModelsChange.mock.calls.length };
+        const whileRunning = { running: providers.running.value, status: providers.status.value };
         answers[0]?.resolve(SIGNED_OUT);
         await first;
 
@@ -291,15 +287,13 @@ describe('useModelProviders', () => {
           calls: app.devaim[method].mock.calls,
           cached: readCachedProviders(app),
           status: providers.status.value,
-          models: onModelsChange.mock.calls.length,
           failures: providers.failures.value,
         }).toEqual({
-          whileRunning: { running: [{ providerId: provider.id, action }], status: null, models: 0 },
+          whileRunning: { running: [{ providerId: provider.id, action }], status: null },
           running: [],
           calls: [args],
           cached: SIGNED_OUT,
           status: said,
-          models: 1,
           failures: new Map(),
         });
       },
@@ -344,7 +338,7 @@ describe('useModelProviders', () => {
       const failure = new UserFacingError('errors.providers.noKeyInClipboard');
       const listModelProviders = vi.fn().mockResolvedValueOnce(LIST).mockResolvedValue(SIGNED_OUT);
       const app = createProvidersApp({ listModelProviders, saveProviderKeyFromClipboard: () => Promise.reject(failure) });
-      const { providers, onModelsChange } = await mountProviders(app);
+      const { providers } = await mountProviders(app);
 
       await providers.pasteKey(CLAUDE_API);
 
@@ -353,13 +347,11 @@ describe('useModelProviders', () => {
         status: providers.status.value,
         running: providers.running.value,
         shown: providers.providers.value,
-        models: onModelsChange.mock.calls.length,
       }).toEqual({
         failures: new Map([['anthropic', { error: failure, count: 1 }]]),
         status: null,
         running: [],
         shown: SIGNED_OUT,
-        models: 0,
       });
     });
 
@@ -459,20 +451,17 @@ describe('useModelProviders', () => {
       });
     });
 
-    it('follows the settings again once saved, reads Vertex AI and the providers again, and tells the models changed', async () => {
+    it('follows the settings again once saved, and reads Vertex AI and the providers again', async () => {
       const saved = { ...SETTINGS, vertexProjectId: 'acme-ai' };
       const app = createProvidersApp({
         updateSettings: () => Promise.resolve(saved),
         fetchClaudeSubscription: () => new Promise(() => undefined),
       });
-      const { providers, onModelsChange } = await mountProviders(app);
+      const { providers } = await mountProviders(app);
       providers.vertexProjectId.value = 'acme-ai ';
 
       providers.saveVertex();
 
-      await vi.waitFor(() => {
-        expect(onModelsChange).toHaveBeenCalledOnce();
-      });
       await vi.waitFor(() => {
         expect(countReads(app.devaim)).toEqual({ vertex: 2, providers: 2 });
       });
@@ -512,7 +501,7 @@ describe('useModelProviders', () => {
       const failure = new Error('EACCES: permission denied');
       const { call, answers } = answerWhenTold<[SettingsChanges], Settings>();
       const app = createProvidersApp({ updateSettings: call, fetchSettings: () => Promise.resolve(SETTINGS) });
-      const { providers, onModelsChange } = await mountProviders(app);
+      const { providers } = await mountProviders(app);
       providers.vertexProjectId.value = 'acme-ai';
       providers.saveVertex();
       await vi.waitFor(() => {
@@ -525,7 +514,6 @@ describe('useModelProviders', () => {
       const afterFailure = {
         projectId: providers.vertexProjectId.value,
         status: providers.status.value,
-        models: onModelsChange.mock.calls.length,
       };
 
       providers.saveVertex();
@@ -533,7 +521,7 @@ describe('useModelProviders', () => {
       await vi.waitFor(() => {
         expect(providers.failures.value.has('google-vertex')).toBe(false);
       });
-      expect(afterFailure).toEqual({ projectId: 'acme-ai', status: null, models: 0 });
+      expect(afterFailure).toEqual({ projectId: 'acme-ai', status: null });
     });
 
     it('forgets why the save failed as a change of the switch of Vertex AI starts, and the other way round', async () => {

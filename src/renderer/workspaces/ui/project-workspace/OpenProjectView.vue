@@ -1,0 +1,125 @@
+<script setup lang="ts">
+import { computed, onMounted, useId, useTemplateRef, watch } from 'vue';
+import { ModelPicker, useModelList } from '#renderer/agents/index.ts';
+import { describeIssueReference, useProjectTypes } from '#renderer/projects/index.ts';
+import { BaseSplitPanes, type TitleHandle } from '#renderer/shared/ui/index.ts';
+import type { Project } from '#shared/contract';
+import { type Text, text } from '#shared/i18n/text.ts';
+import { useLastFailure } from '../../application/use-last-failure.ts';
+import { useProjectActions } from '../../application/use-project-actions.ts';
+import { useProjectSettings } from '../../application/use-project-settings.ts';
+import { useProjectTerminals } from '../../application/use-project-terminals.ts';
+import { useWorkspaceSplit } from '../../application/workspace-split.ts';
+import type { WorkspaceTerminalsHandle } from './handles.ts';
+import ProjectDocumentsView from './ProjectDocumentsView.vue';
+import WorkspaceBanners from './WorkspaceBanners.vue';
+import WorkspaceHeader from './WorkspaceHeader.vue';
+import WorkspaceTerminals from './WorkspaceTerminals.vue';
+
+// A project at the place where it lives: its header, its documents, and its terminals, whose programs stop when it goes.
+const { project, isShown, lastShow, isMoving, notice, onDeleted } = defineProps<{
+  project: Project;
+  isShown: boolean;
+  // The last time that the project was shown, a new object each time. The open terminal then takes the focus.
+  lastShow: object;
+  // While the user moves the project, devaim starts nothing in the folder that it leaves.
+  isMoving: boolean;
+  notice: Text | null;
+  // A prop, not an event: this screen is gone with its project once the deletion ends, and Vue then drops its events.
+  onDeleted: () => void;
+}>();
+const emit = defineEmits<{ move: []; closeNotice: [] }>();
+
+const titleId = useId();
+const header = useTemplateRef<TitleHandle>('header');
+const terminalTabs = useTemplateRef<WorkspaceTerminalsHandle>('terminalTabs');
+const projectTypes = useProjectTypes();
+const modelList = useModelList();
+const split = useWorkspaceSplit();
+const { error, failures, dismiss, attempt } = useLastFailure();
+const { tabs, activeTab, sessions, isSetupFailed, isRestartOffered, noteSettingsChange, run, show } = useProjectTerminals(() => project, {
+  findScreen: (tabId) => terminalTabs.value?.findScreen(tabId) ?? null,
+  canStart: () => isShown && !isMoving,
+});
+const { selection, isAutoMode } = useProjectSettings(() => project, { attempt, onSaved: noteSettingsChange });
+const { openIssue, openFolder, isDeleting, remove, isSkippingSetup, skipSetup } = useProjectActions(() => project, { attempt, onDeleted });
+const statuses = computed(() => ({
+  agent: sessions.agent.status.value,
+  shell: sessions.shell.status.value,
+  setup: sessions.setup.status.value,
+}));
+
+onMounted(showOpenTerminal);
+watch(() => lastShow, showOpenTerminal, { flush: 'post' });
+
+function showOpenTerminal(): void {
+  void show(activeTab.value, { isFocusKept: false });
+}
+
+// The banner goes with the button that had the focus.
+async function startAnyway(): Promise<void> {
+  if (await skipSetup()) await show('agent', { isFocusKept: false });
+}
+
+function closeNotice(): void {
+  emit('closeNotice');
+  header.value?.focusTitle();
+}
+
+function dismissError(): void {
+  dismiss();
+  header.value?.focusTitle();
+}
+</script>
+
+<template>
+  <section class="project-workspace" :aria-labelledby="titleId" :hidden="!isShown">
+    <WorkspaceHeader
+      v-if="projectTypes"
+      ref="header"
+      v-model:is-auto-mode="isAutoMode"
+      :project="project"
+      :title-id="titleId"
+      :type-label="text(projectTypes[project.type].label)"
+      :issue-reference="describeIssueReference(project.issue)"
+      :is-deleting="isDeleting"
+      @open-issue="openIssue"
+      @open-folder="openFolder"
+      @move="emit('move')"
+      @delete="remove"
+    >
+      <template #modelPicker><ModelPicker v-model="selection" :model-list="modelList" /></template>
+    </WorkspaceHeader>
+    <WorkspaceBanners
+      :is-restart-offered="isRestartOffered"
+      :is-setup-failed="isSetupFailed"
+      :is-skipping-setup="isSkippingSetup"
+      :notice="notice"
+      :error="error"
+      :failures="failures"
+      @restart-agent="run('agent')"
+      @retry-setup="run('setup')"
+      @skip-setup="startAnyway"
+      @close-notice="closeNotice"
+      @dismiss-error="dismissError"
+    />
+    <BaseSplitPanes v-model="split.ratio" @resized="split.keep">
+      <template #start>
+        <ProjectDocumentsView :project="project" :is-shown="isShown" :last-show="lastShow" @agent-settings-change="noteSettingsChange" />
+      </template>
+      <template #end>
+        <WorkspaceTerminals
+          ref="terminalTabs"
+          v-model="activeTab"
+          :tabs="tabs"
+          :statuses="statuses"
+          :is-agent-waiting="project.status !== 'ready'"
+          @show="show"
+          @input="(tabId, data) => sessions[tabId].input(data)"
+          @resize="(tabId, size) => sessions[tabId].resize(size)"
+          @restart="run"
+        />
+      </template>
+    </BaseSplitPanes>
+  </section>
+</template>

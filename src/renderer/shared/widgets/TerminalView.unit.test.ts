@@ -10,7 +10,8 @@ import type { TerminalViewHandle } from './handles.ts';
 import TerminalView from './TerminalView.vue';
 
 // happy-dom measures no character, so the fit addon cannot work out the columns and rows that fit the screen: this one
-// fits every terminal to 120 × 40, as a screen of that size would.
+// fits every terminal to 120 × 40, as a screen of that size would, unless a test changes it.
+const fitSize = vi.hoisted(() => ({ cols: 120, rows: 40 }));
 vi.mock('@xterm/addon-fit', () => ({
   FitAddon: class {
     terminal: Terminal | null = null;
@@ -18,7 +19,10 @@ vi.mock('@xterm/addon-fit', () => ({
       this.terminal = terminal;
     }
     fit(): void {
-      this.terminal?.resize(120, 40);
+      this.terminal?.resize(fitSize.cols, fitSize.rows);
+    }
+    proposeDimensions(): { cols: number; rows: number } {
+      return { ...fitSize };
     }
     dispose(): void {}
   },
@@ -26,11 +30,14 @@ vi.mock('@xterm/addon-fit', () => ({
 
 const screenSize = { width: 800, height: 400 };
 let resizeCallbacks: Array<() => void> = [];
+let sightCallbacks: Array<(entries: Array<{ isIntersecting: boolean }>) => void> = [];
 
 beforeEach(() => {
   screenSize.width = 800;
   screenSize.height = 400;
   resizeCallbacks = [];
+  sightCallbacks = [];
+  Object.assign(fitSize, { cols: 120, rows: 40 });
   vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => screenSize.width);
   vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(() => screenSize.height);
   // happy-dom never reports a change of size: the tests report it, as the browser would.
@@ -45,6 +52,22 @@ beforeEach(() => {
       observe(): void {}
       disconnect(): void {
         resizeCallbacks = resizeCallbacks.filter((callback) => callback !== this.callback);
+      }
+    },
+  );
+  // Nor whether an element is in sight. xterm asks for it too.
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      private readonly callback: (typeof sightCallbacks)[number];
+      constructor(callback: (typeof sightCallbacks)[number]) {
+        this.callback = callback;
+      }
+      observe(): void {
+        sightCallbacks.push(this.callback);
+      }
+      disconnect(): void {
+        sightCallbacks = sightCallbacks.filter((callback) => callback !== this.callback);
       }
     },
   );
@@ -104,6 +127,62 @@ describe('TerminalView', () => {
     terminal().focus();
 
     expect(document.activeElement).toBe(screen.getByRole('textbox'));
+  });
+
+  it('takes the focus as soon as its screen is shown for the first time, before the browser reports its size', () => {
+    Object.assign(screenSize, { width: 0, height: 0 });
+    const { terminal } = renderTerminal();
+    const whileHidden = screen.queryByRole('textbox');
+    Object.assign(screenSize, { width: 800, height: 400 });
+
+    terminal().focus();
+
+    expect({ whileHidden, focused: document.activeElement }).toEqual({ whileHidden: null, focused: screen.getByRole('textbox') });
+  });
+
+  it('takes a new size only once it is in sight again, but tells a program that starts meanwhile the size it will have', async () => {
+    const { terminal, onResize } = renderTerminal();
+    const tellSight = (isIntersecting: boolean) => {
+      for (const tell of sightCallbacks) tell([{ isIntersecting }]);
+    };
+    const resizes = onResize.mock.calls.length;
+    tellSight(false);
+    Object.assign(fitSize, { cols: 90, rows: 20 });
+
+    // The tab shows: the browser reports the size first, then that the terminal is in sight.
+    for (const report of resizeCallbacks) report();
+    terminal().focus();
+    const beforeSight = { size: terminal().readSize(), resizes: onResize.mock.calls.length - resizes };
+    tellSight(true);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect({ beforeSight, resizes: onResize.mock.calls.slice(resizes) }).toEqual({
+      beforeSight: { size: { cols: 90, rows: 20 }, resizes: 0 },
+      resizes: [[{ cols: 90, rows: 20 }]],
+    });
+  });
+
+  it('keeps its size while its screen has none, as in a hidden tab', () => {
+    const { terminal } = renderTerminal();
+    for (const tell of sightCallbacks) tell([{ isIntersecting: false }]);
+    Object.assign(screenSize, { width: 0, height: 0 });
+    Object.assign(fitSize, { cols: 2, rows: 1 });
+
+    expect(terminal().readSize()).toEqual({ cols: 120, rows: 40 });
+  });
+
+  it('tells whether the focus is in its terminal or in its bar', () => {
+    const { terminal } = renderTerminal({ status: 'The process ended with code 1.' });
+    const answers = [terminal().hasFocus()];
+
+    terminal().focus();
+    answers.push(terminal().hasFocus());
+    screen.getByRole('button', { name: 'Restart' }).focus();
+    answers.push(terminal().hasFocus());
+    screen.getByRole('button', { name: 'After' }).focus();
+    answers.push(terminal().hasFocus());
+
+    expect(answers).toEqual([false, true, true, false]);
   });
 
   // fireEvent, not userEvent: userEvent moves the focus on any Tab itself, where a browser does nothing on Ctrl+Tab.
@@ -208,7 +287,7 @@ describe('TerminalView', () => {
     expect(document.activeElement).toBe(screen.getByRole('textbox'));
   });
 
-  it('stops following the color scheme and watching its size once removed', () => {
+  it('stops following the color scheme, and watching its size and its sight, once removed', () => {
     const listeners = new Set<unknown>();
     const matchMedia = window.matchMedia.bind(window);
     vi.spyOn(window, 'matchMedia').mockImplementation((query) =>
@@ -222,14 +301,16 @@ describe('TerminalView', () => {
         : matchMedia(query),
     );
     const view = renderTerminal();
-    const watching = { colorScheme: listeners.size, size: resizeCallbacks.length };
+    const watching = { colorScheme: listeners.size, size: resizeCallbacks.length, sight: sightCallbacks.length };
 
     view.unmount();
 
-    expect({ watching, colorScheme: listeners.size, size: resizeCallbacks.length }).toEqual({
-      watching: { colorScheme: 1, size: 1 },
+    expect({ watching, colorScheme: listeners.size, size: resizeCallbacks.length, sight: sightCallbacks.length }).toEqual({
+      // xterm watches its sight too.
+      watching: { colorScheme: 1, size: 1, sight: 2 },
       colorScheme: 0,
       size: 0,
+      sight: 0,
     });
   });
 

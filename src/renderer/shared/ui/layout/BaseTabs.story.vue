@@ -15,10 +15,19 @@ const tab = ref<Tab>('terminal');
 
 <template>
   <Story title="Layout/BaseTabs">
-    <BaseTabs v-model="tab" label="Panels of the project" :tabs="TABS" @show="(...args) => logEvent('show', args)">
-      <template #terminal><p>The terminal panel.</p></template>
-      <template #diff><p>The diff panel.</p></template>
-      <template #review><p>The review panel.</p></template>
-    </BaseTabs>
+    <Variant title="Playground">
+      <BaseTabs v-model="tab" label="Panels of the project" :tabs="TABS" @show="(...args) => logEvent('show', args)">
+        <template #terminal><p>The terminal panel.</p></template>
+        <template #diff><p>The diff panel.</p></template>
+        <template #review><p>The review panel.</p></template>
+      </BaseTabs>
+    </Variant>
+    <Variant title="Eager">
+      <BaseTabs v-model="tab" label="Panels of the project" :tabs="TABS" is-eager @show="(...args) => logEvent('show', args)">
+        <template #terminal><p>The terminal panel.</p></template>
+        <template #diff><p>The diff panel, in the page from the start.</p></template>
+        <template #review><p>The review panel, in the page from the start.</p></template>
+      </BaseTabs>
+    </Variant>
   </Story>
 </template>

@@ -14,15 +14,18 @@ export interface TerminalSize {
 
 export interface TerminalScreen {
   terminal: Terminal;
-  open(): void;
+  // Opens the terminal and fits it to its screen, unless the screen has no size.
   fit(): void;
+  // The columns and rows that its screen can show, even before the terminal takes them.
+  readSize(): TerminalSize;
   dispose(): void;
 }
 
 // The xterm terminal of the window, in the colors of the theme, drawn in its screen element. It opens the first time
-// the screen has a size, as a terminal opened in a hidden screen measures no character, or when open() is called, and
-// then fits its columns and rows to the screen each time the screen changes size. Tab is a key of the terminal:
-// Ctrl+Tab leaves it for the next control and Ctrl+Shift+Tab for the previous one. The hint describes its input.
+// the screen has a size, as a terminal opened in a hidden screen measures no character. It then fits its columns and rows
+// to the screen each time the screen changes size. A screen out of sight waits until it is back: xterm draws nothing
+// meanwhile, and would lose its place in the output. Tab is a key of the terminal: Ctrl+Tab leaves it for the next control
+// and Ctrl+Shift+Tab for the previous one. The hint describes its input.
 export function createTerminalScreen({
   screen,
   hintId,
@@ -48,25 +51,49 @@ export function createTerminalScreen({
   const stopFollowingTheme = followTerminalTheme(terminal);
   const resizeObserver = new ResizeObserver(fit);
   resizeObserver.observe(screen);
+  const sightObserver = new IntersectionObserver((entries) => {
+    followSight(entries.at(-1)?.isIntersecting ?? true);
+  });
+  let nextFit: ReturnType<typeof setTimeout> | undefined;
   let isOpened = false;
+  let isInSight = true;
 
-  return { terminal, open, fit, dispose };
+  return { terminal, fit, readSize, dispose };
 
   function open(): void {
     if (isOpened) return;
     terminal.open(screen);
     terminal.textarea?.setAttribute('aria-describedby', hintId);
     isOpened = true;
+    sightObserver.observe(screen);
+  }
+
+  function hasSize(): boolean {
+    return screen.clientWidth > 0 && screen.clientHeight > 0;
   }
 
   function fit(): void {
-    if (screen.clientWidth === 0 || screen.clientHeight === 0) return;
+    if (!hasSize()) return;
     open();
-    fitAddon.fit();
+    if (isInSight) fitAddon.fit();
+  }
+
+  function followSight(isIntersecting: boolean): void {
+    isInSight = isIntersecting;
+    // Once xterm heard that it is in sight too, and draws again.
+    if (isInSight) nextFit = setTimeout(fit);
+  }
+
+  function readSize(): TerminalSize {
+    fit();
+    const next = isInSight || !hasSize() ? undefined : fitAddon.proposeDimensions();
+    return next ?? { cols: terminal.cols, rows: terminal.rows };
   }
 
   function dispose(): void {
     resizeObserver.disconnect();
+    sightObserver.disconnect();
+    clearTimeout(nextFit);
     stopFollowingTheme();
     terminal.dispose();
   }

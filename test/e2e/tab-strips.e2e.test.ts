@@ -177,7 +177,7 @@ async function exitShell({ page }: DevaimSession) {
     .waitFor();
   await page.keyboard.type('exit 0');
   await page.keyboard.press('Enter');
-  const exitStatus = page.getByText('The process ended with code 0.', { exact: true });
+  const exitStatus = page.getByRole('status').getByText('The process ended with code 0.', { exact: true });
   await exitStatus.waitFor();
   return exitStatus;
 }

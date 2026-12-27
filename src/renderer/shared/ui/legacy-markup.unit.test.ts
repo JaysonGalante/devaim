@@ -17,20 +17,14 @@ import BaseLinkButton from './actions/BaseLinkButton.vue';
 import BasePill from './messages/BasePill.vue';
 import BasePillButton from './actions/BasePillButton.vue';
 import BaseSectionHeader from './layout/BaseSectionHeader.vue';
-import BaseSplitPanes from './layout/BaseSplitPanes.vue';
 import BaseStatusMessage from './messages/BaseStatusMessage.vue';
 import BaseSubsectionHeader from './layout/BaseSubsectionHeader.vue';
 import BaseSwitch from './forms/BaseSwitch.vue';
-import BaseTabs from './layout/BaseTabs.vue';
 import BaseToolbar from './layout/BaseToolbar.vue';
-import BaseViewHeader from './layout/BaseViewHeader.vue';
 import BaseWarningText from './messages/BaseWarningText.vue';
 import type { ButtonSize, ButtonVariant } from './actions/buttons.ts';
-import type { ViewPart } from './layout/layouts.ts';
 import type { Tone } from './messages/tones.ts';
-import { buildButton, buildCard, buildErrorText, buildPill, buildSwitch, buildToolbar, buildViewHeader, h } from '../dom.ts';
-import { createSplitPanes } from '../split-panes.ts';
-import { createTabGroup } from '../tab-group.ts';
+import { buildButton, buildCard, buildErrorText, buildPill, buildSwitch, buildToolbar, h } from '../dom.ts';
 import { connectWindowData } from '../window-data.ts';
 
 // The legacy builders render their texts in the language of the app, which they read from the window data. A screen
@@ -162,10 +156,6 @@ describe('the Base components draw the markup of the legacy builders', () => {
 
 describe('the layout components draw the markup of the legacy builders', () => {
   const withoutIds = (name: string, value: string) => (['id', 'aria-controls', 'aria-labelledby'].includes(name) ? 'an id' : value);
-  const TABS: Array<ViewPart<'agent' | 'review'>> = [
-    { id: 'agent', label: text('common.agent') },
-    { id: 'review', label: text('projects.workspace.review') },
-  ];
 
   it.each<{ shape: string; title?: Text; count?: number; label?: Text }>([
     { shape: 'titled, with a count and an action', title: text('settings.memories.title'), count: 3 },
@@ -359,52 +349,6 @@ describe('the layout components draw the markup of the legacy builders', () => {
     );
 
     expect(describeMarkup(vue)).toEqual(describeMarkup(legacy));
-  });
-
-  it('BaseViewHeader: the view header of buildViewHeader()', () => {
-    const legacy = buildViewHeader({
-      title: text('common.scheduledTasks'),
-      description: text('scheduling.tasks.description'),
-      actions: [buildButton(text('scheduling.tasks.newTask'), () => undefined, { variant: 'primary', size: 'regular' })],
-    });
-
-    const vue = drawComponent(
-      BaseViewHeader,
-      { title: text('common.scheduledTasks'), description: text('scheduling.tasks.description') },
-      {},
-      {
-        actions: () => vueH(BaseButton, { label: text('scheduling.tasks.newTask'), variant: 'primary', size: 'regular' }),
-      },
-    );
-
-    expect(describeMarkup(vue)).toEqual(describeMarkup(legacy));
-  });
-
-  it('BaseSplitPanes: the two panes and the divider of createSplitPanes(), with the range it adds to the divider', () => {
-    const legacy = createSplitPanes(h('p', {}, 'Brief'), h('p', {}, 'Diff'), { storageKey: 'legacy-markup-split' });
-    const withoutRange = (name: string, value: string) => (['aria-valuemin', 'aria-valuemax'].includes(name) ? null : value);
-
-    const vue = drawComponent(BaseSplitPanes, { modelValue: 0.5 }, {}, { start: () => vueH('p', 'Brief'), end: () => vueH('p', 'Diff') });
-
-    expect(describeMarkup(vue, withoutRange)).toEqual(describeMarkup(legacy, withoutRange));
-  });
-
-  it('BaseTabs: the tab strip of createTabGroup()', () => {
-    const legacy = createTabGroup(
-      TABS.map(({ id, label }) => ({ id, label, create: () => ({ element: h('p', {}, id) }) })),
-      { label: text('projects.workspace.terminals'), idPrefix: 'project' },
-    ).element.firstElementChild;
-
-    const vue = drawComponent(
-      BaseTabs,
-      { tabs: TABS, label: text('projects.workspace.terminals'), modelValue: 'agent' },
-      {},
-      {
-        agent: () => vueH('p', 'agent'),
-      },
-    ).firstElementChild;
-
-    expect(describeMarkup(vue ?? document.body, withoutIds)).toEqual(describeMarkup(legacy ?? document.body, withoutIds));
   });
 });
 

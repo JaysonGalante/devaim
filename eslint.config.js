@@ -108,6 +108,8 @@ const SHARED_UI_PATTERN_CLASSES = [
   'workspace-header',
   'workspace-heading',
   'workspace-title',
+  'workspace-title-row',
+  'workspace-meta',
   'workspace-actions',
   'tab-group',
   'tab-strip',

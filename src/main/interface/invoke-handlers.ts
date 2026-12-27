@@ -60,6 +60,7 @@ import {
   updateProject,
 } from '#main/projects/application/manage-projects.ts';
 import { moveProject } from '#main/projects/application/move-project.ts';
+import { openProjectFolder } from '#main/projects/application/open-project-folder.ts';
 import { writeProjectBrief } from '#main/projects/application/project-context.ts';
 import { removeTrackedBranch, syncTrackedBranchesFromFile } from '#main/projects/application/tracked-branches.ts';
 import { assertEditableByUser, assertReadableByUser } from '#main/projects/domain/devaim-files.ts';
@@ -176,9 +177,7 @@ export function buildInvokeHandlers(dependencies: Dependencies): InvokeHandlers 
     createFolder: (draft) => createFolder(dependencies, draft),
     updateFolder: (folderId, changes) => updateFolder(dependencies, folderId, changes),
     deleteFolder: (folderId) => deleteFolder(dependencies, folderId),
-    async revealProject(projectId) {
-      await shell.openPath(fetchProject(projectId).worktreePath);
-    },
+    revealProject: (projectId) => openProjectFolder({ ...dependencies, openPath: (folder) => shell.openPath(folder) }, projectId),
     listConnectors: async (projectId) => (await fetchProjectConnectors(dependencies, fetchProject(projectId))).map(buildConnectorSummary),
     listReviews: (projectId) => listReviews(dependencies, fetchProject(projectId)),
     fetchFunctionalReviewPublication: (projectId) => fetchFunctionalReviewPublication(dependencies, fetchProject(projectId)),

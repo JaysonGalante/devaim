@@ -23,6 +23,7 @@ const emit = defineEmits<{ input: [data: string]; resize: [size: TerminalSize]; 
 
 const render = useText();
 const hintId = useId();
+const panel = useTemplateRef<HTMLDivElement>('panel');
 const screen = useTemplateRef<HTMLDivElement>('screen');
 const statusBar = useTemplateRef<HTMLDivElement>('statusBar');
 let terminalScreen: TerminalScreen | null = null;
@@ -61,20 +62,23 @@ function reset(): void {
 }
 
 function focus(): void {
+  terminalScreen?.fit();
   terminalScreen?.terminal.focus();
 }
 
-// The screen can have changed size while it was hidden.
-function readSize(): TerminalSize | null {
-  terminalScreen?.fit();
-  return terminalScreen ? { cols: terminalScreen.terminal.cols, rows: terminalScreen.terminal.rows } : null;
+function hasFocus(): boolean {
+  return panel.value?.contains(document.activeElement) ?? false;
 }
 
-defineExpose({ write, reset, focus, readSize } satisfies TerminalViewHandle);
+function readSize(): TerminalSize | null {
+  return terminalScreen?.readSize() ?? null;
+}
+
+defineExpose({ write, reset, focus, hasFocus, readSize } satisfies TerminalViewHandle);
 </script>
 
 <template>
-  <div class="terminal-panel">
+  <div ref="panel" class="terminal-panel">
     <div ref="screen" class="terminal-screen" role="region" :aria-label="render(text('shared.terminal.outputLabel'))" />
     <p :id="hintId" class="terminal-hint"><AppText :text="text('shared.terminal.leaveHint')" /></p>
     <BaseStatusMessage :message="status" is-visually-hidden />

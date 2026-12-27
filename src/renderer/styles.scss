@@ -205,26 +205,6 @@
   min-height: 0;
 }
 
-.workspace-title-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-}
-
-.workspace-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 14px;
-  color: var(--text-muted);
-}
-
-// The links take their clicks, and the branch can be selected, in the header that drags the window.
-.workspace-meta > * {
-  -webkit-app-region: no-drag;
-}
-
 .type-chip {
   flex: none;
   padding: 2px 8px;
@@ -238,13 +218,6 @@
   flex: 1;
   overflow-y: auto;
   min-width: 0;
-  min-height: 0;
-}
-
-.agent-tab {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
   min-height: 0;
 }
 

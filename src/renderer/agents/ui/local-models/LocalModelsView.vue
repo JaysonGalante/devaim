@@ -11,25 +11,12 @@ import LocalModelsSection from './LocalModelsSection.vue';
 // Settings → Local models, on Ollama and the models on this computer, which the settings view reads again each time it
 // shows the section, the downloads, and the switch of Ollama, which the settings hold. The terminal runs the install of
 // Ollama and Ollama itself; each end of a program, and a moment after Ollama starts, reads the status again.
-// modelsChange reports a download done, a deletion and a change of the switch: the screens of the old window that list
-// the models apart from the cache (the model pickers of the new-project dialog and the workspace) list them again.
-const emit = defineEmits<{ modelsChange: [] }>();
 
 // How long Ollama takes to answer once started, before the status is read again.
 const START_CHECK_DELAY_MS = 2500;
 
 const { status, downloads, error, failures, announcement, announcements, download, cancel, deleteModel, readAgain } = useLocalModels();
-const {
-  isOn,
-  shownIsOn,
-  isSaving,
-  error: switchError,
-  change,
-} = useProviderSwitch(OLLAMA_PROVIDER_ID, {
-  onSaved: () => {
-    emit('modelsChange');
-  },
-});
+const { isOn, shownIsOn, isSaving, error: switchError, change } = useProviderSwitch(OLLAMA_PROVIDER_ID);
 const name = ref('');
 const section = useTemplateRef<LocalModelsSectionHandle>('section');
 const terminal = useTemplateRef<InlineTerminalHandle>('terminal');
@@ -43,11 +30,6 @@ async function startDownload(typed: string): Promise<void> {
   const outcome = await download(typed);
   if (outcome === 'alreadyDownloading') section.value?.focusCancel(typed.trim());
   else if (outcome === 'cancelled') section.value?.focusName();
-  else if (outcome === 'downloaded') emit('modelsChange');
-}
-
-async function deleteLocalModel(model: string): Promise<void> {
-  if (await deleteModel(model)) emit('modelsChange');
 }
 
 function installOllama(): void {
@@ -82,7 +64,7 @@ function startOllama(): void {
     @update:ollama-switch="change"
     @download="startDownload"
     @cancel="cancel"
-    @delete="deleteLocalModel"
+    @delete="deleteModel"
     @install="installOllama"
     @start="startOllama"
   >

@@ -41,7 +41,10 @@ const sidebar = useTemplateRef<ProjectSidebarHandle>('sidebar');
 const dialog = shallowRef<OpenDialog | null>(null);
 // Why folders are still there after their deletion. A deletion can end while the user names a folder, or reads why another
 // one is still there: its dialog opens over the others, which keep what they hold, and the user closes the last one first.
-const problems = shallowRef<ReadonlyArray<{ readonly id: number; readonly problem: DeletionProblem }>>([]);
+// focused is what had the focus once the deletion ended.
+const problems = shallowRef<ReadonlyArray<{ readonly id: number; readonly problem: DeletionProblem; readonly focused: Element | null }>>(
+  [],
+);
 let lastProblemId = 0;
 
 const folderIds = computed(() => items.value.folders.map(({ id }) => id));
@@ -102,9 +105,16 @@ async function removeFolder({ id }: ProjectFolder): Promise<void> {
   const before = listVisibleItems(tree.value, collapsedFolders.ids);
   sidebar.value?.focusItem(item);
   const { removedProjectIds, problem } = await deleteFolder(id);
+  const focused = document.activeElement;
   if (removedProjectIds.length > 0) emit('projectsDeleted', removedProjectIds);
   await focusIfLost(chooseItemAfterRemoval(item, { before, after: listVisibleItems(tree.value, collapsedFolders.ids) }));
-  if (problem) problems.value = [...problems.value, { id: ++lastProblemId, problem }];
+  if (problem) problems.value = [...problems.value, { id: ++lastProblemId, problem, focused }];
+}
+
+// When the open project went with the folder, the next one took the focus before the dialog did. So the dialog cannot tell
+// where the user was.
+function giveFocusBack(focused: Element | null): void {
+  if (focused instanceof HTMLElement && focused !== document.body) focused.focus();
 }
 
 async function focusIfLost(item: TreeItem | null): Promise<void> {
@@ -136,9 +146,10 @@ async function focusIfLost(item: TreeItem | null): Promise<void> {
   <FolderNameView v-if="dialog?.kind === 'name'" :naming="dialog.naming" @close="dialog = null" />
   <FolderChoiceView v-else-if="dialog?.kind === 'destination'" :item="dialog.item" @close="dialog = null" />
   <DeletionProblemDialog
-    v-for="{ id, problem } in problems"
+    v-for="{ id, problem, focused } in problems"
     :key="id"
     :problem="problem"
     @close="problems = problems.filter((other) => other.id !== id)"
+    @closed="giveFocusBack(focused)"
   />
 </template>

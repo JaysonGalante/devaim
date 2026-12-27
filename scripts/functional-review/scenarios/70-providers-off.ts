@@ -147,7 +147,10 @@ export const scenario: ReviewScenario = {
         await workspace.locator('.terminal-status').getByText(`Could not start: ${OPUS.id} is turned off. Pick another model.`).waitFor();
         await capture('4-project-message', workspace);
         await workspace.locator('.workspace-header').getByRole('combobox', { name: 'Model' }).selectOption(GPT.id);
-        await expectTerminalLines(workspace.locator('.agent-tab .xterm'), [`Model: ${GPT.id}#high`, 'Providers denied: anthropic']);
+        await expectTerminalLines(workspace.locator('[id$="-panel-agent"] .xterm'), [
+          `Model: ${GPT.id}#high`,
+          'Providers denied: anthropic',
+        ]);
         if (await workspace.locator('.workspace-header .model-warning').isVisible())
           throw new Error('The header still says the model is off.');
         await capture('4-agent-started', workspace);
@@ -165,7 +168,9 @@ export const scenario: ReviewScenario = {
         await modelSelect.selectOption(GPT.id);
         await chooseProjectType(devaim, { workTitle: FEATURE_ISSUE_TITLE, typeLabel: 'domain.projectTypes.feature.label' });
         await confirmNewProject(devaim);
-        await expectTerminalLines(devaim.page.locator('.project-workspace:visible .agent-tab .xterm'), ['Providers denied: anthropic']);
+        await expectTerminalLines(devaim.page.locator('.project-workspace:visible [id$="-panel-agent"] .xterm'), [
+          'Providers denied: anthropic',
+        ]);
         await devaim.page.getByRole('tab', { name: 'Review' }).click();
         await devaim.page
           .locator('.review-row', { hasText: 'Functional review' })

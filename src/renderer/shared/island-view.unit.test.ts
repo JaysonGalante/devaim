@@ -10,11 +10,14 @@ import { connectIslands } from './window-data.ts';
 const STORAGE_KEY = 'demoSection';
 // What the view got on each draw.
 const draws: Array<{ section: string | null; lastShow: ViewShow }> = [];
+// Whether the user saw the view on each draw.
+const sights: boolean[] = [];
 
 // A view that shows the section the shell gives, and a count of clicks that it keeps. Its other button picks About.
 const DemoView = defineComponent({
   props: {
     title: { type: String, required: true },
+    isShown: { type: Boolean, required: true },
     section: { type: null as unknown as PropType<string | null>, required: true },
     lastShow: { type: Object as PropType<ViewShow>, required: true },
   },
@@ -23,6 +26,7 @@ const DemoView = defineComponent({
     const clicks = ref(0);
     return () => {
       draws.push({ section: props.section, lastShow: props.lastShow });
+      sights.push(props.isShown);
       return h('section', [
         `${props.title}: ${props.section ?? 'first'}`,
         h('button', { type: 'button', onClick: () => clicks.value++ }, `Clicked ${String(clicks.value)}`),
@@ -35,6 +39,7 @@ const DemoView = defineComponent({
 beforeEach(() => {
   localStorage.clear();
   draws.length = 0;
+  sights.length = 0;
 });
 
 afterEach(() => {
@@ -133,6 +138,32 @@ describe('createIslandView', () => {
       mounts: 1,
       count: 'Clicked 1',
     });
+  });
+
+  it('tells the view whether the user sees it, and hides it with its last show', async () => {
+    const { view } = createView();
+
+    for (const act of [view.hide, view.show, view.hide, view.show]) {
+      act();
+      await nextTick();
+    }
+
+    expect({ sights, isSameShow: draws[0]?.lastShow === draws[1]?.lastShow }).toEqual({ sights: [true, false, true], isSameShow: true });
+  });
+
+  it('leaves the page once closed, with its view, even one that never showed', async () => {
+    const [{ view: shown }, { view: neverShown }] = [createView(), createView()];
+    shown.show();
+    await nextTick();
+
+    shown.close();
+    neverShown.close();
+    await nextTick();
+
+    expect([shown, neverShown].map(({ element }) => [element.isConnected, element.childElementCount])).toEqual([
+      [false, 0],
+      [false, 0],
+    ]);
   });
 
   it('gives a new lastShow each time it shows, with the focus asked for this time only, and the same one when the user picks a section', async () => {

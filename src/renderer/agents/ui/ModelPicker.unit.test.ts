@@ -1,20 +1,12 @@
 import { userEvent } from '@testing-library/user-event';
-import { screen, within } from '@testing-library/vue';
+import { screen } from '@testing-library/vue';
 import { describe, expect, it } from 'vitest';
 import { defineComponent, h, nextTick, shallowRef } from 'vue';
-import { createGateways, createQueryClient } from '#renderer/main.ts';
-import { createModelPicker } from '#renderer/shared/model-picker.ts';
-import { connectWindowData } from '#renderer/shared/window-data.ts';
 import type { ModelList } from '#shared/contract';
-import { createFakeDevaim } from '#test-support/fake-devaim.ts';
 import { generateModelInfo, generateModelList } from '#test-support/generators/model-list.ts';
-import { describeMarkup } from '#test-support/markup.ts';
 import { listAxeViolations, renderComponent } from '#test-support/render-component.ts';
 import { type ModelSelection, NO_MODELS } from '../domain/model-choices.ts';
 import ModelPicker from './ModelPicker.vue';
-
-// The old picker renders its texts in the language of the app, which it reads from the window data.
-connectWindowData({ queryClient: createQueryClient(), ...createGateways(createFakeDevaim()) });
 
 const GPT = generateModelInfo({ id: 'openai/gpt-5', name: 'GPT-5', providerId: 'openai', variants: ['low', 'medium', 'high'] });
 const OPUS = generateModelInfo({
@@ -172,95 +164,12 @@ describe('ModelPicker', () => {
     });
   });
 
-  it.each<{ label: string; selection: ModelSelection; modelList: ModelList }>([
-    { label: 'before OpenCode lists the models', selection: { model: 'openai/gpt-5', variant: 'high' }, modelList: NO_MODELS },
-    { label: 'a listed model and its effort', selection: { model: 'openai/gpt-5', variant: 'medium' }, modelList: LISTED },
-    { label: "OpenCode's default model", selection: { model: null, variant: null }, modelList: LISTED },
-    { label: 'a model with no effort', selection: { model: 'claude-agent/haiku', variant: null }, modelList: LISTED },
-    {
-      label: 'an effort the listed model does not offer',
-      selection: { model: 'anthropic/claude-opus-5-5', variant: 'low' },
-      modelList: LISTED,
-    },
-    { label: 'a model OpenCode no longer lists', selection: { model: 'openai/gpt-4o', variant: 'high' }, modelList: LISTED },
-    {
-      label: 'a model whose provider is turned off',
-      selection: { model: 'openai/gpt-5', variant: null },
-      modelList: generateModelList({ models: [OPUS], disabledProviderIds: ['openai'] }),
-    },
-  ])('draws the markup of the old picker, with its label tied to each list, for $label', ({ selection, modelList }) => {
-    const legacy = createModelPicker(selection);
-    legacy.setModelList(modelList);
-    const { container } = renderPicker(selection, modelList);
-    const vue = container.querySelector('.model-picker');
-    if (!vue) throw new Error('The picker drew nothing.');
-
-    expect({ markup: describeMarkup(vue, withoutWiring), values: readValues(vue), given: legacy.getValue() }).toEqual({
-      markup: describeMarkup(legacy.element, withoutWiring),
-      values: readValues(legacy.element),
-      given: readShownSelection(vue),
-    });
-  });
-
-  it('draws the markup of the old picker after the user picks another model, then an effort', async () => {
-    const selection = { model: 'openai/gpt-4o', variant: 'high' };
-    const legacy = createModelPicker(selection);
-    legacy.setModelList(LISTED);
-    document.body.append(legacy.element);
-    const { container } = renderPicker(selection, LISTED);
-    const vue = container.querySelector<HTMLElement>('.model-picker');
-    if (!vue) throw new Error('The picker drew nothing.');
-    const [legacyModel] = legacy.element.querySelectorAll('select');
-    if (!legacyModel) throw new Error('The old picker drew no model list.');
-
-    const [, legacyEffort] = legacy.element.querySelectorAll('select');
-    if (!legacyEffort) throw new Error('The old picker drew no effort list.');
-
-    await userEvent.selectOptions(legacyModel, 'GPT-5');
-    await userEvent.selectOptions(within(vue).getByRole('combobox', { name: 'Model' }), 'GPT-5');
-    const afterModel = { markup: describeMarkup(vue, withoutWiring), values: readValues(vue), given: readShownSelection(vue) };
-    const legacyAfterModel = {
-      markup: describeMarkup(legacy.element, withoutWiring),
-      values: readValues(legacy.element),
-      given: legacy.getValue(),
-    };
-    await userEvent.selectOptions(legacyEffort, 'Medium');
-    await userEvent.selectOptions(within(vue).getByRole('combobox', { name: 'Effort' }), 'Medium');
-
-    expect({
-      afterModel,
-      afterEffort: { markup: describeMarkup(vue, withoutWiring), values: readValues(vue), given: readShownSelection(vue) },
-    }).toEqual({
-      afterModel: legacyAfterModel,
-      afterEffort: { markup: describeMarkup(legacy.element, withoutWiring), values: readValues(legacy.element), given: legacy.getValue() },
-    });
-    legacy.element.remove();
-  });
-
   it('has no accessibility violations, with its warning shown', async () => {
     const { container } = renderPicker({ model: 'openai/gpt-4o', variant: null }, LISTED);
 
     expect(await listAxeViolations(container)).toEqual([]);
   });
 });
-
-// The old picker names each list by its aria-label and the label around it; the Vue one ties the label to the list.
-// The two give each list the same name. Ids differ from one picker to the next.
-function withoutWiring(name: string, value: string): string | null {
-  if (['id', 'for', 'aria-label'].includes(name)) return null;
-  return name === 'aria-describedby' ? 'the warning' : value;
-}
-
-// The selection a picker shows, as the old picker gives it with getValue().
-function readShownSelection(picker: Element): ModelSelection {
-  const { model, effort } = readValues(picker);
-  return { model: model || null, variant: effort || null };
-}
-
-function readValues(picker: Element) {
-  const [model, effort] = picker.querySelectorAll('select');
-  return { model: model?.value, effort: effort?.value };
-}
 
 function renderPicker(initial: ModelSelection, initialModelList: ModelList, options: { language?: 'en' | 'fr' } = {}) {
   const selection = shallowRef(initial);

@@ -10,11 +10,14 @@ export interface View {
   element: HTMLElement;
   show(sectionId?: string, options?: Partial<ViewShow>): void;
   hide(): void;
+  // Takes the view out of the page, with what it runs.
+  close(): void;
 }
 
-// What the shell tells a view split into sections: the section it shows, null for the first one, how it last showed the
-// view, and where to report the section the user picks.
+// What the shell tells a view: whether the user sees it, how it last showed it, and for one split into sections, the
+// section it shows, null for the first one, and where to report the section the user picks.
 export interface IslandViewState {
+  readonly isShown: boolean;
   readonly section: string | null;
   readonly lastShow: ViewShow;
   readonly 'onUpdate:section': (sectionId: string) => void;
@@ -42,6 +45,11 @@ export function createIslandView<Screen extends Component>(
     },
     hide() {
       element.hidden = true;
+      if (island) draw();
+    },
+    close() {
+      island?.unmount();
+      element.remove();
     },
   };
 
@@ -52,7 +60,7 @@ export function createIslandView<Screen extends Component>(
   }
 
   function draw(): void {
-    const nextProps = props({ section, lastShow, 'onUpdate:section': choose });
+    const nextProps = props({ isShown: !element.hidden, section, lastShow, 'onUpdate:section': choose });
     if (island) island.update(nextProps);
     else island = mountIsland(element, component, nextProps);
   }

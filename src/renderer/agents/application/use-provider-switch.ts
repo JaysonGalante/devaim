@@ -20,9 +20,8 @@ export interface ProviderSwitch {
 }
 
 // The switch that turns a model provider on or off, such as Ollama, while keeping its sign-in. The settings hold the
-// providers turned off; turning one on or off lists the models again. onSaved runs once a change is saved, such as to
-// tell the screens of the old window, which list the models apart from the cache, to list them again.
-export function useProviderSwitch(providerId: string, { onSaved }: { onSaved?: () => void } = {}): ProviderSwitch {
+// providers turned off; turning one on or off lists the models again.
+export function useProviderSwitch(providerId: string): ProviderSwitch {
   const agents = inject(AGENT_GATEWAY);
   const settings = inject(SETTINGS_GATEWAY);
   if (!agents || !settings) throw new Error('The agents and settings gateways are not provided: createRendererApp() provides them.');
@@ -30,7 +29,6 @@ export function useProviderSwitch(providerId: string, { onSaved }: { onSaved?: (
   const { data } = useQuery(settingsQuery(settings));
   const { mutate, variables, isPending, error } = useMutation<Settings, Error, boolean>({
     mutationFn: (isOn) => setProviderEnabled({ queryClient, agents }, providerId, isOn),
-    onSuccess: () => onSaved?.(),
   });
   const isSaved = computed(() => (data.value === undefined ? undefined : !data.value.disabledProviderIds.includes(providerId)));
 

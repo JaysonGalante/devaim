@@ -28,6 +28,7 @@ import {
   openRowMenu,
   startNewProject,
 } from './support/project-steps.ts';
+import { waitForFocus } from './support/wait-until.ts';
 
 const ISSUE_TITLE = 'CSV import ignores the row limit';
 const OTHER_ISSUE_TITLE = 'Weekly reminders by team lead';
@@ -192,6 +193,24 @@ describe('project folders', () => {
 
     await devaim.page.getByRole('dialog', { name: '1 project was not deleted', includeHidden: true }).waitFor({ state: 'detached' });
     assert.equal(await findSidebarFolder(devaim, 'Boards squad').evaluate((toggle) => toggle === document.activeElement), true);
+  });
+
+  it('puts the focus back on the kept folder even when the open project went with the others', async () => {
+    const devaim = await launchDevaim();
+    after(() => devaim.close());
+    await addLockedProjectToFolder(devaim, 'Boards squad');
+    await startNewProject(devaim);
+    await createProjectFromTitle(devaim, { title: 'Spike on the cache layer' });
+    await devaim.page.getByRole('region', { name: 'Spike on the cache layer' }).waitFor();
+    await moveToFolder(devaim, { rowName: 'Spike on the cache layer', folderName: 'Boards squad' });
+    await openRowMenu(devaim, 'Boards squad', 'projects.sidebar.deleteFolder');
+    const dialog = devaim.page.getByRole('dialog', { name: '1 project was not deleted' });
+
+    await dialog.getByRole('button', { name: 'Close' }).click();
+
+    await devaim.page.getByRole('dialog', { name: '1 project was not deleted', includeHidden: true }).waitFor({ state: 'detached' });
+    assert.equal(await devaim.page.getByRole('region', { name: ISSUE_TITLE }).isVisible(), true);
+    assert.equal(await waitForFocus(findSidebarFolder(devaim, 'Boards squad')), true);
   });
 
   it('says why a folder cannot be deleted', async () => {

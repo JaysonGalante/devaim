@@ -22,7 +22,6 @@ export {
   projectsQuery,
   removeTrackedBranch,
   updateProject,
-  wasProjectDeleted,
 } from './application/queries.ts';
 export { describeIssueReference } from './domain/issue-reference.ts';
 export { listFolderOptions } from './domain/project-tree.ts';

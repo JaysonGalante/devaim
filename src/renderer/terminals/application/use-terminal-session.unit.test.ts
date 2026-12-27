@@ -561,6 +561,72 @@ describe('useTerminalSession', () => {
     expect(session.status.value).toBeNull();
   });
 
+  it('starts a program by itself at the size of its screen, and leaves the focus and what the screen shows', async () => {
+    let launches = 0;
+    const startTerminal = vi.fn(() => Promise.resolve(started(CLAUDE, (launches += 1))));
+    const { session, devaim, steps } = await setUpSession({ startTerminal });
+
+    await session.start('claude-login');
+    sendOutput(devaim, CLAUDE, 1, 'Signing in…');
+    sendExit(devaim, CLAUDE, 1, 1);
+    const onceEnded = { state: session.state.value, status: session.status.value };
+    await session.start('claude-login');
+    sendOutput(devaim, CLAUDE, 2, 'Again…');
+
+    expect({
+      onceEnded,
+      status: session.status.value,
+      steps,
+      starts: startTerminal.mock.calls,
+      stops: devaim.stopTerminal.mock.calls,
+    }).toEqual({
+      onceEnded: { state: 'ended', status: text('shared.terminal.exited', { code: 1 }) },
+      status: null,
+      steps: ['write Signing in…', 'write Again…'],
+      starts: [
+        [{ projectId: null, kind: 'claude-login', cols: 120, rows: 40 }],
+        [{ projectId: null, kind: 'claude-login', cols: 120, rows: 40 }],
+      ],
+      stops: [],
+    });
+  });
+
+  it('starts nothing by itself while a program starts or runs, but does once it could not start', async () => {
+    const { call: startTerminal, answers } = answerWhenTold<[TerminalStartRequest], TerminalStartResult>();
+    const { session } = await setUpSession({ startTerminal });
+
+    const first = session.start('claude-login');
+    await session.start('claude-login');
+    await vi.waitUntil(() => answers.length === 1);
+    await session.start('claude-login');
+    answers[0]?.reject(new Error('No terminal'));
+    await first;
+    const onceFailed = { state: session.state.value, starts: answers.length };
+    const second = session.start('claude-login');
+    await vi.waitUntil(() => answers.length === 2);
+    answers[1]?.resolve(started(CLAUDE, 2));
+    await second;
+    await session.start('claude-login');
+
+    expect({ onceFailed, state: session.state.value, starts: answers.length }).toEqual({
+      onceFailed: { state: 'not-started', starts: 1 },
+      state: 'running',
+      starts: 2,
+    });
+  });
+
+  it('takes the size of a screen that is drawn as the program starts by itself', async () => {
+    const { session, devaim, screenRef } = await setUpSession({ startTerminal: () => Promise.resolve(started(CLAUDE, 1)) });
+    screenRef.value = null;
+    void nextTick(() => {
+      screenRef.value = createFakeScreen({ cols: 90, rows: 20 }).screen;
+    });
+
+    await session.start('claude-login');
+
+    expect(devaim.startTerminal.mock.calls).toEqual([[{ projectId: null, kind: 'claude-login', cols: 90, rows: 20 }]]);
+  });
+
   it('stops the program and stops listening to the terminals when its screen goes', async () => {
     const { session, devaim, island } = await setUpSession({ startTerminal: () => Promise.resolve(started(CLAUDE, 1)) });
     await session.run('claude-login');

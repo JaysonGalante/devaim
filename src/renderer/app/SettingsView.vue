@@ -11,6 +11,7 @@ import {
   readModelProvidersAgain,
   readOllamaStatusAgain,
   readSessionHistoryAgain,
+  useModelRefresh,
 } from '#renderer/agents/index.ts';
 import { MemoriesView, readMemoriesAgain } from '#renderer/memories/index.ts';
 import { ImportView, readImportScanAgain } from '#renderer/migration/index.ts';
@@ -24,11 +25,9 @@ import type { ViewShow } from './islands.ts';
 // Settings: its navigation, and its sections, each a screen of the context of its data. It is in app/, the layer that
 // puts the contexts together: most of these contexts import settings/, which so cannot import their screens.
 // The shell holds the section shown, null or unknown for the first one, and hides the view while another one shows.
-// lastShow is a new object each time the shell shows it, the section shown before included. modelsChange reports each
-// change of the models, and each show of Model providers: the screens of the old window that list the models apart from
-// the cache (the model pickers of the new-project dialog and the workspace) list them again.
+// lastShow is a new object each time the shell shows it, the section shown before included.
 const { section, lastShow } = defineProps<{ section: string | null; lastShow: ViewShow }>();
-const emit = defineEmits<{ 'update:section': [sectionId: SectionId]; modelsChange: [] }>();
+const emit = defineEmits<{ 'update:section': [sectionId: SectionId] }>();
 
 const SECTIONS = [
   { id: 'accounts', label: text('settings.accounts.title') },
@@ -64,6 +63,7 @@ const READS_ON_SHOW: Partial<Record<SectionId, (queryClient: QueryClient) => Pro
 };
 
 const queryClient = useQueryClient();
+const refreshModels = useModelRefresh();
 const layout = useTemplateRef<SectionedLayoutHandle>('layout');
 const selected = computed<SectionId>({
   get: () => SECTIONS.find(({ id }) => id === section)?.id ?? SECTIONS[0].id,
@@ -81,7 +81,8 @@ watch(() => lastShow, focusNavigationIfAsked);
 
 function readAgain(sectionId: SectionId): void {
   void READS_ON_SHOW[sectionId]?.(queryClient);
-  if (sectionId === 'providers') emit('modelsChange');
+  // A sign-in made outside devaim changes the models too.
+  if (sectionId === 'providers') refreshModels();
 }
 
 function focusNavigationIfAsked(): void {
@@ -98,8 +99,8 @@ function openAccounts(): void {
   <BaseSectionedLayout ref="layout" v-model="selected" :sections="SECTIONS" :nav-label="text('settings.view.navLabel')" @show="readAgain">
     <template #header><BaseViewHeader :title="text('common.settings')" /></template>
     <template #accounts><AccountsView /></template>
-    <template #providers><ModelProvidersView @models-change="emit('modelsChange')" @open-accounts="openAccounts" /></template>
-    <template #local-models><LocalModelsView @models-change="emit('modelsChange')" /></template>
+    <template #providers><ModelProvidersView @open-accounts="openAccounts" /></template>
+    <template #local-models><LocalModelsView /></template>
     <template #connectors><ConnectorsView /></template>
     <template #memories><MemoriesView /></template>
     <template #history><SessionHistoryView /></template>

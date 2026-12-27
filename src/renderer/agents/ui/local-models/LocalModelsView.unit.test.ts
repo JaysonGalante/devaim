@@ -68,9 +68,8 @@ async function drawLocalModels(
   });
   const app = createScreenApp({ devaim, language });
   writeSettings(app.data.queryClient, settings);
-  const onModelsChange = vi.fn();
-  const { host } = await app.mountScreen(LocalModelsView, { onModelsChange });
-  return { app, devaim, host, onModelsChange, section: () => host.firstElementChild as HTMLElement };
+  const { host } = await app.mountScreen(LocalModelsView, {});
+  return { app, devaim, host, section: () => host.firstElementChild as HTMLElement };
 }
 
 async function drawLocalModelsRead(calls: Partial<InvokeApi> = {}, options: { settings?: Settings; language?: Language } = {}) {
@@ -389,9 +388,9 @@ describe('LocalModelsView', () => {
     );
   });
 
-  it('downloads a model as the old section, starting, with its progress, then done, and has the old window list the models again', async () => {
+  it('downloads a model as the old section, starting, with its progress, then done', async () => {
     const { call, answers } = answerWhenTold<[string], PullResult>();
-    const { devaim, section, onModelsChange } = await drawLocalModelsRead({ pullOllamaModel: call });
+    const { devaim, section } = await drawLocalModelsRead({ pullOllamaModel: call });
 
     await askDownload('qwen3:4b');
     await vi.waitFor(() => {
@@ -404,7 +403,6 @@ describe('LocalModelsView', () => {
     emitProgress(devaim, 'qwen3:4b', 'verifying sha256 digest', null, null);
     await nextTick();
     const noTotal = describeSection(section());
-    const changesWhileRunning = onModelsChange.mock.calls.length;
     answers[0]?.resolve('downloaded');
     await screen.findByText('downloaded · 100%');
 
@@ -414,8 +412,6 @@ describe('LocalModelsView', () => {
       progress,
       noTotal,
       done: describeSection(section()),
-      changesWhileRunning,
-      changes: onModelsChange.mock.calls.length,
       reads: devaim.fetchOllamaStatus.mock.calls.length,
       pulls: call.mock.calls,
     }).toEqual({
@@ -435,8 +431,6 @@ describe('LocalModelsView', () => {
         downloads: [{ name: 'qwen3:4b', status: 'verifying sha256 digest', isRunning: true, width: 40 }],
       }),
       done: describeOld({ status: RUNNING, announcement: 'qwen3:4b is downloaded.', downloads: [done] }),
-      changesWhileRunning: 0,
-      changes: 1,
       reads: 2,
       pulls: [['qwen3:4b']],
     });
@@ -468,7 +462,7 @@ describe('LocalModelsView', () => {
 
   it('cancels a download, takes it away, says it is cancelled, and gives the focus to the field, as the old section', async () => {
     const { call, answers } = answerWhenTold<[string], PullResult>();
-    const { devaim, section, onModelsChange } = await drawLocalModelsRead({ pullOllamaModel: call });
+    const { devaim, section } = await drawLocalModelsRead({ pullOllamaModel: call });
     await askDownload('qwen3:4b');
     await vi.waitFor(() => {
       expect(answers).toHaveLength(1);
@@ -485,12 +479,10 @@ describe('LocalModelsView', () => {
       markup: describeSection(section()),
       focused: document.activeElement,
       cancels: devaim.cancelOllamaPull.mock.calls,
-      changes: onModelsChange.mock.calls.length,
     }).toEqual({
       markup: describeOld({ status: RUNNING, announcement: 'The download of qwen3:4b is cancelled.' }),
       focused: findField(),
       cancels: [['qwen3:4b']],
-      changes: 0,
     });
   });
 
@@ -570,20 +562,19 @@ describe('LocalModelsView', () => {
   });
 
   it('says why a download failed and takes it away, the status line still on its start, as the old section', async () => {
-    const { section, onModelsChange } = await drawLocalModelsRead({
+    const { section } = await drawLocalModelsRead({
       pullOllamaModel: () => Promise.reject(new Error('pull model manifest: file does not exist')),
     });
 
     await askDownload('missing-model');
 
     await screen.findByText('pull model manifest: file does not exist');
-    expect({ markup: describeSection(section()), changes: onModelsChange.mock.calls.length, focused: document.activeElement }).toEqual({
+    expect({ markup: describeSection(section()), focused: document.activeElement }).toEqual({
       markup: describeOld({
         status: RUNNING,
         downloadError: 'pull model manifest: file does not exist',
         announcement: 'Downloading missing-model…',
       }),
-      changes: 0,
       focused: screen.getByRole('button', { name: 'Download' }),
     });
   });
@@ -695,13 +686,13 @@ describe('LocalModelsView', () => {
     });
   });
 
-  it('deletes a model once the main process confirms it, shows the models read again, and has the old window list the models again', async () => {
+  it('deletes a model once the main process confirms it, shows the models read again', async () => {
     const fetchOllamaStatus = vi
       .fn<() => Promise<OllamaStatus>>()
       .mockResolvedValueOnce(RUNNING)
       .mockResolvedValue({ ...RUNNING, models: [LLAMA] });
     const deleteOllamaModel = vi.fn(() => Promise.resolve(true));
-    const { onModelsChange } = await drawLocalModelsRead({ fetchOllamaStatus, deleteOllamaModel });
+    await drawLocalModelsRead({ fetchOllamaStatus, deleteOllamaModel });
     const qwen = within(screen.getByRole('list', { name: 'Models on this computer' })).getAllByRole('listitem')[0];
 
     await userEvent.click(within(qwen ?? document.body).getByRole('button', { name: 'Delete' }));
@@ -712,18 +703,16 @@ describe('LocalModelsView', () => {
     const focused = document.activeElement;
     expect({
       deletions: deleteOllamaModel.mock.calls,
-      changes: onModelsChange.mock.calls.length,
       isFocusLost: focused === document.body || !focused?.isConnected,
     }).toEqual({
       deletions: [['qwen3:4b']],
-      changes: 1,
       isFocusLost: true,
     });
   });
 
-  it('keeps a model when its deletion is not confirmed: it reads nothing, and tells the old window nothing', async () => {
+  it('keeps a model when its deletion is not confirmed: it reads nothing', async () => {
     const deleteOllamaModel = vi.fn(() => Promise.resolve(false));
-    const { devaim, section, onModelsChange } = await drawLocalModelsRead({ deleteOllamaModel });
+    const { devaim, section } = await drawLocalModelsRead({ deleteOllamaModel });
 
     const llama = screen.getAllByRole('button', { name: 'Delete' })[1];
     await userEvent.click(llama ?? document.body);
@@ -736,9 +725,8 @@ describe('LocalModelsView', () => {
       markup: describeSection(section()),
       deletions: deleteOllamaModel.mock.calls,
       reads: devaim.fetchOllamaStatus.mock.calls.length,
-      changes: onModelsChange.mock.calls.length,
       isFocusKept: document.activeElement === llama,
-    }).toEqual({ markup: describeOld({ status: RUNNING }), deletions: [['llama3.2:3b']], reads: 1, changes: 0, isFocusKept: true });
+    }).toEqual({ markup: describeOld({ status: RUNNING }), deletions: [['llama3.2:3b']], reads: 1, isFocusKept: true });
   });
 
   it('says why a deletion failed, as the old section, and shows the models read again, as every Vue screen after a failed change', async () => {
@@ -747,7 +735,7 @@ describe('LocalModelsView', () => {
       .mockResolvedValueOnce(RUNNING)
       .mockResolvedValue({ ...RUNNING, models: [LLAMA] });
     const failure = new Error(`Ollama answered 404: {"error":"model 'qwen3:4b' not found"}`);
-    const { section, onModelsChange } = await drawLocalModelsRead({ fetchOllamaStatus, deleteOllamaModel: () => Promise.reject(failure) });
+    const { section } = await drawLocalModelsRead({ fetchOllamaStatus, deleteOllamaModel: () => Promise.reject(failure) });
 
     await userEvent.click(screen.getAllByRole('button', { name: 'Delete' })[0] ?? document.body);
 
@@ -758,11 +746,9 @@ describe('LocalModelsView', () => {
     const focused = document.activeElement;
     expect({
       markup: describeSection(section()),
-      changes: onModelsChange.mock.calls.length,
       isFocusLost: focused === document.body || !focused?.isConnected,
     }).toEqual({
       markup: describeOld({ status: { ...RUNNING, models: [LLAMA] }, downloadError: failure.message }),
-      changes: 0,
       isFocusLost: true,
     });
   });
@@ -815,9 +801,9 @@ describe('LocalModelsView', () => {
 });
 
 describe('the switch of LocalModelsView', () => {
-  it('turns Ollama off: the switch cannot be pressed while saved, the Off pill shows once saved, the switch takes the focus back, and the old window lists the models again', async () => {
+  it('turns Ollama off: the switch cannot be pressed while saved, the Off pill shows once saved, and the switch takes the focus back', async () => {
     const { call, answers } = answerWhenTold<[string, boolean], Settings>();
-    const { section, onModelsChange } = await drawLocalModelsRead({ setProviderEnabled: call });
+    const { section } = await drawLocalModelsRead({ setProviderEnabled: call });
 
     await userEvent.click(findSwitch());
     await vi.waitFor(() => {
@@ -827,7 +813,6 @@ describe('the switch of LocalModelsView', () => {
       isOn: findSwitch().checked,
       disabled: findSwitch().disabled,
       off: screen.queryByText('Off'),
-      changes: onModelsChange.mock.calls.length,
     };
     answers[0]?.resolve(OFF);
 
@@ -839,19 +824,17 @@ describe('the switch of LocalModelsView', () => {
       whileSaved,
       markup: describeSection(section()),
       isOn: findSwitch().checked,
-      changes: onModelsChange.mock.calls.length,
       calls: call.mock.calls,
     }).toEqual({
-      whileSaved: { isOn: false, disabled: true, off: null, changes: 0 },
+      whileSaved: { isOn: false, disabled: true, off: null },
       markup: describeOld({ status: RUNNING, isOff: true }),
       isOn: false,
-      changes: 1,
       calls: [['ollama', false]],
     });
   });
 
   it('turns the switch back, says why, and gives it the focus back when it cannot be saved, as the old section', async () => {
-    const { section, onModelsChange } = await drawLocalModelsRead({
+    const { section } = await drawLocalModelsRead({
       setProviderEnabled: () => Promise.reject(new Error('EACCES: permission denied')),
       fetchSettings: () => Promise.resolve(ON),
     });
@@ -862,10 +845,9 @@ describe('the switch of LocalModelsView', () => {
     await vi.waitFor(() => {
       expect(document.activeElement).toBe(findSwitch());
     });
-    expect({ markup: describeSection(section()), isOn: findSwitch().checked, changes: onModelsChange.mock.calls.length }).toEqual({
+    expect({ markup: describeSection(section()), isOn: findSwitch().checked }).toEqual({
       markup: describeOld({ status: RUNNING, switchError: 'EACCES: permission denied' }),
       isOn: true,
-      changes: 0,
     });
   });
 

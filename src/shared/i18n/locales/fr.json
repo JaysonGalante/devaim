@@ -247,6 +247,7 @@
   "errors.projects.branchTaken": "Le projet «\u00a0{title}\u00a0» ({type}) utilise déjà la branche {branch}. Choisissez une autre branche.",
   "errors.projects.folderInsideItself": "Un dossier ne peut pas aller dans lui-même ni dans l'un de ses sous-dossiers.",
   "errors.projects.folderNameTooLong": "Le nom du dossier doit faire moins de {max} caractères.",
+  "errors.projects.folderNotOpened": "Le dossier {folder} ne s'est pas ouvert\u00a0: {message}",
   "errors.projects.missingFolderName": "Donnez un nom au dossier.",
   "errors.projects.sameDestination": "Choisissez un autre dépôt ou une autre branche pour déplacer le projet.",
   "errors.projects.worktreeGone": "Le worktree {folder} n'existe plus sur le disque.",

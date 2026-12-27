@@ -6,11 +6,11 @@ import type { ShowOptions, ViewPart } from './layouts.ts';
 
 // A strip of tabs over the panel of the one selected, which v-model holds; an unknown id selects the first tab. Each
 // tab shows the slot of its id. A panel is created the first time its tab is selected, and kept while hidden, so it
-// keeps its state, such as a terminal. The arrow keys move to the next or previous tab, Home and End to the first or
-// last, and select it.
-// show reports each time a tab shows: on mount, when the user selects a tab, the selected one included, and when
-// the screen changes the model. isFocusKept tells that the keyboard selected it: its panel leaves the focus on the tab.
-const { tabs, label } = defineProps<{ tabs: readonly ViewPart<Id>[]; label: Text | string }>();
+// keeps its state. isEager creates them all at once, for panels that work while hidden, such as terminals. The arrow keys
+// move to the next or previous tab, Home and End to the first or last, and select it.
+// show reports each tab that the user selects, such as for its panel to take the focus: a click on the selected one
+// counts, but not a key that stays on it. isFocusKept tells that a key selected it: the focus then stays on the tab.
+const { tabs, label, isEager } = defineProps<{ tabs: readonly ViewPart<Id>[]; label: Text | string; isEager?: boolean }>();
 const emit = defineEmits<{ show: [tabId: Id, options: ShowOptions] }>();
 defineSlots<{ [TabId in Id]?: () => unknown }>();
 const selected = defineModel<Id>({ required: true });
@@ -26,18 +26,27 @@ const KEY_STEPS: Partial<Record<string, (index: number) => number>> = {
   End: () => -1,
 };
 const current = computed(() => tabs.find((tab) => tab.id === selected.value)?.id ?? tabs[0]?.id);
-let isFocusKeptOnNextShow = false;
 
 watch(
   current,
   (tabId) => {
-    if (tabId === undefined) return;
-    opened.add(tabId);
-    emit('show', tabId, { isFocusKept: isFocusKeptOnNextShow });
-    isFocusKeptOnNextShow = false;
+    if (tabId !== undefined) opened.add(tabId);
   },
   { immediate: true },
 );
+
+// The Tab key stops on the selected tab only. When the screen selects another one, the focus follows.
+watch(
+  current,
+  (tabId) => {
+    if (tabId !== undefined && [...buttons.values()].some((button) => button === document.activeElement)) buttons.get(tabId)?.focus();
+  },
+  { flush: 'post' },
+);
+
+function isCreated(tab: ViewPart<Id>): boolean {
+  return isEager || opened.has(tab.id);
+}
 
 function tabId(tab: ViewPart<Id>): string {
   return `${id}-tab-${tab.id}`;
@@ -53,12 +62,8 @@ function keepButton(tab: ViewPart<Id>, element: unknown): void {
 }
 
 function select(tab: ViewPart<Id>, isFocusKept: boolean): void {
-  if (tab.id === current.value) {
-    emit('show', tab.id, { isFocusKept });
-    return;
-  }
-  isFocusKeptOnNextShow = isFocusKept;
   selected.value = tab.id;
+  emit('show', tab.id, { isFocusKept });
 }
 
 function moveWithKey(event: KeyboardEvent, tab: ViewPart<Id>): void {
@@ -67,7 +72,7 @@ function moveWithKey(event: KeyboardEvent, tab: ViewPart<Id>): void {
   event.preventDefault();
   const target = tabs.at(step(tabs.indexOf(tab)) % tabs.length);
   if (!target) return;
-  select(target, true);
+  if (target.id !== current.value) select(target, true);
   buttons.get(target.id)?.focus();
 }
 </script>
@@ -84,7 +89,7 @@ function moveWithKey(event: KeyboardEvent, tab: ViewPart<Id>): void {
         role="tab"
         type="button"
         :aria-selected="tab.id === current"
-        :aria-controls="opened.has(tab.id) ? panelId(tab) : undefined"
+        :aria-controls="isCreated(tab) ? panelId(tab) : undefined"
         :tabindex="tab.id === current ? 0 : -1"
         @click="select(tab, false)"
         @keydown="moveWithKey($event, tab)"
@@ -95,7 +100,7 @@ function moveWithKey(event: KeyboardEvent, tab: ViewPart<Id>): void {
     <div class="tab-body">
       <template v-for="tab in tabs" :key="tab.id">
         <div
-          v-if="opened.has(tab.id)"
+          v-if="isCreated(tab)"
           :id="panelId(tab)"
           class="tab-panel"
           role="tabpanel"

@@ -6,6 +6,7 @@ import type { ModelProvider } from '#shared/contract';
 import { UnreachableCaseError } from '#shared/errors.ts';
 import { text } from '#shared/i18n/text.ts';
 import { useClaudeSubscription } from '../../application/use-claude-subscription.ts';
+import { useModelRefresh } from '../../application/use-model-refresh.ts';
 import { useModelProviders } from '../../application/use-model-providers.ts';
 import type { ProviderAction } from '../../domain/model-providers.ts';
 import type { ModelProvidersSectionHandle } from './handles.ts';
@@ -17,20 +18,13 @@ import ProviderSignInView from './ProviderSignInView.vue';
 // view reads again each time it shows the section. The terminals run the installs and the sign-ins of the Google Cloud
 // CLI and of Claude Code; each end of a program reads everything again, as the old section did. Sign in and Enter key
 // open the dialogs that sign in to a provider or take its key, which write the providers they change: a sign-in reads
-// everything again, as the old section did, and a key tells the models changed. modelsChange reports each change of
-// the models, such as a provider turned off, and openAccounts the link to Settings → Accounts. The focus stays where it
+// everything again, as the old section did. openAccounts reports the link to Settings → Accounts. The focus stays where it
 // is through the reads, as the user approved, and goes to the title of the Claude plan once the agents are connected or
 // disconnected, as the old section did.
-const emit = defineEmits<{ modelsChange: []; openAccounts: [] }>();
+const emit = defineEmits<{ openAccounts: [] }>();
 
-const tellModelsChange = () => {
-  emit('modelsChange');
-};
-const {
-  value: freeModels,
-  error: freeModelsError,
-  change: changeFreeModels,
-} = useSetting('areFreeModelsEnabled', { onSaved: tellModelsChange });
+const refreshModels = useModelRefresh();
+const { value: freeModels, error: freeModelsError, change: changeFreeModels } = useSetting('areFreeModelsEnabled');
 const {
   vertex,
   vertexReadError,
@@ -53,7 +47,7 @@ const {
   saveVertex,
   endConnection,
   readAgain,
-} = useModelProviders({ onModelsChange: tellModelsChange });
+} = useModelProviders();
 const section = useTemplateRef<ModelProvidersSectionHandle>('section');
 const {
   setup: claude,
@@ -69,7 +63,6 @@ const {
   disconnect,
 } = useClaudeSubscription({
   onChanged: () => {
-    tellModelsChange();
     void nextTick(() => section.value?.focusClaudeTitle());
   },
 });
@@ -85,9 +78,10 @@ watch(freeModelsError, (error) => {
   if (error) freeModelsFailures.value += 1;
 });
 
+// OpenCode reads some sign-ins only when it starts, such as the one of Claude Code.
 function readEverythingAgain(): void {
   readAgain();
-  tellModelsChange();
+  refreshModels();
 }
 
 function installGcloud(): void {
@@ -115,7 +109,6 @@ function endSignIn(provider: ModelProvider): void {
 function endKey(provider: ModelProvider): void {
   takingKeyOf.value = null;
   endConnection(provider);
-  tellModelsChange();
 }
 
 async function act(action: ProviderAction, provider: ModelProvider): Promise<void> {

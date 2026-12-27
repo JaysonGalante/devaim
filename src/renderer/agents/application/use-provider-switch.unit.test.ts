@@ -60,27 +60,25 @@ describe('useProviderSwitch', () => {
     expect(first).toEqual({ isOn: undefined, shownIsOn: undefined, isSaving: false, error: null });
   });
 
-  it('shows the change while it is saved, the provider still as saved, then both as saved, and runs onSaved once', async () => {
+  it('shows the change while it is saved, the provider still as saved, then both as saved', async () => {
     const { call, answers } = answerWhenTold<[string, boolean], Settings>();
     const app = createScreenApp({ devaim: createFakeDevaim({ setProviderEnabled: call, listModels: () => new Promise(() => undefined) }) });
     writeSettings(app.data.queryClient, OLLAMA_ON);
-    const onSaved = vi.fn();
-    const providerSwitch = await app.mountComposable(() => useProviderSwitch('ollama', { onSaved }));
+    const providerSwitch = await app.mountComposable(() => useProviderSwitch('ollama'));
 
     providerSwitch.change(false);
     await vi.waitFor(() => {
       expect(answers).toHaveLength(1);
     });
-    const whileSaved = { ...readSwitch(providerSwitch), saves: onSaved.mock.calls.length };
+    const whileSaved = readSwitch(providerSwitch);
     answers[0]?.resolve(OLLAMA_OFF);
 
     await vi.waitFor(() => {
       expect(providerSwitch.isSaving.value).toBe(false);
     });
-    expect({ whileSaved, saved: readSwitch(providerSwitch), saves: onSaved.mock.calls.length, calls: call.mock.calls }).toEqual({
-      whileSaved: { isOn: true, shownIsOn: false, isSaving: true, error: null, saves: 0 },
+    expect({ whileSaved, saved: readSwitch(providerSwitch), calls: call.mock.calls }).toEqual({
+      whileSaved: { isOn: true, shownIsOn: false, isSaving: true, error: null },
       saved: { isOn: false, shownIsOn: false, isSaving: false, error: null },
-      saves: 1,
       calls: [['ollama', false]],
     });
   });
@@ -124,8 +122,7 @@ describe('useProviderSwitch', () => {
       }),
     });
     writeSettings(app.data.queryClient, OLLAMA_OFF);
-    const onSaved = vi.fn();
-    const providerSwitch = await app.mountComposable(() => useProviderSwitch('ollama', { onSaved }));
+    const providerSwitch = await app.mountComposable(() => useProviderSwitch('ollama'));
     const failure = new UserFacingError('errors.unexpected', { message: 'EACCES' });
 
     providerSwitch.change(true);
@@ -142,10 +139,9 @@ describe('useProviderSwitch', () => {
       expect(answers).toHaveLength(2);
     });
 
-    expect({ failed, again: readSwitch(providerSwitch), saves: onSaved.mock.calls.length }).toEqual({
+    expect({ failed, again: readSwitch(providerSwitch) }).toEqual({
       failed: { isOn: false, shownIsOn: false, isSaving: false, error: failure },
       again: { isOn: false, shownIsOn: true, isSaving: true, error: null },
-      saves: 0,
     });
   });
 

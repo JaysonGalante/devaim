@@ -1,16 +1,15 @@
 import logoUrl from '#renderer/assets/logo.svg';
+import { prepareModels } from '#renderer/agents/index.ts';
 import { HelpView } from '#renderer/help/index.ts';
-import { type ProjectWorkspace, createProjectWorkspace } from '#renderer/projects/project-workspace.ts';
 import * as projectData from '#renderer/projects/index.ts';
 import { ScheduledTasksView } from '#renderer/scheduling/index.ts';
 import { buildButton, h } from '#renderer/shared/dom.ts';
-import { createIslandView } from '#renderer/shared/island-view.ts';
+import { type View, createIslandView } from '#renderer/shared/island-view.ts';
 import { readStoredValue, storeValue } from '#renderer/shared/local-preferences.ts';
-import { fetchModels } from '#renderer/shared/model-catalog.ts';
 import { mountIsland, windowData } from '#renderer/shared/window-data.ts';
-import { MoveProjectView, NewProjectView } from '#renderer/workspaces/index.ts';
-import type { MoveProjectResult, NotificationTarget, Project } from '#shared/contract';
-import { joinTexts, text } from '#shared/i18n/text.ts';
+import { NewProjectView, ProjectWorkspaceView } from '#renderer/workspaces/index.ts';
+import type { NotificationTarget, Project } from '#shared/contract';
+import { text } from '#shared/i18n/text.ts';
 import { AppSidebar, SettingsView } from './index.ts';
 import type { IslandProps, ViewShow } from './islands.ts';
 import { type Selection, isView } from './selection.ts';
@@ -20,14 +19,14 @@ const SELECTION_KEY = 'selection';
 export async function startApp(root: HTMLElement): Promise<void> {
   const data = windowData();
   const { queryClient } = data;
-  const { projectTypes } = await projectData.loadApp(data);
+  await projectData.loadApp(data);
   const getProjects = (): Project[] => queryClient.getQueryData(projectData.projectsQuery(data.projects).queryKey) ?? [];
-  const workspaces = new Map<string, ProjectWorkspace>();
+  const workspaces = new Map<string, View>();
   const views = {
     tasks: createIslandView(ScheduledTasksView, { props: ({ lastShow }) => ({ lastShow }) }),
     settings: createIslandView(SettingsView, {
       storageKey: 'settingsSection',
-      props: (state) => ({ ...state, onModelsChange: listModelsAgain }),
+      props: ({ section, lastShow, 'onUpdate:section': onUpdateSection }) => ({ section, lastShow, 'onUpdate:section': onUpdateSection }),
     }),
     help: createIslandView(HelpView, {
       storageKey: 'helpPage',
@@ -54,8 +53,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
   const sidebar = mountIsland(sidebarHost, AppSidebar, describeSidebar());
 
   root.append(sidebarHost, workspaceHost);
-  fetchModels().catch(() => {});
-  data.projects.onProjectUpdated(updateWorkspace);
+  prepareModels(data);
   select(findInitialSelection());
 
   function findInitialSelection(): Selection {
@@ -94,23 +92,16 @@ export async function startApp(root: HTMLElement): Promise<void> {
     };
   }
 
-  function findOrCreateWorkspace(projectId: string): ProjectWorkspace | null {
+  function findOrCreateWorkspace(projectId: string): View | null {
     const existingWorkspace = workspaces.get(projectId);
     if (existingWorkspace) return existingWorkspace;
-    const project = getProjects().find((candidate) => candidate.id === projectId);
-    if (!project) return null;
-    const workspace = createProjectWorkspace(project, {
-      projectTypes,
-      onMove: askToMoveProject,
-      onDelete: deleteProject,
+    if (!getProjects().some((candidate) => candidate.id === projectId)) return null;
+    const workspace = createIslandView(ProjectWorkspaceView, {
+      props: ({ isShown, lastShow }) => ({ projectId, isShown, lastShow, onDeleted: () => closeDeletedProjects([projectId]) }),
     });
     workspaceHost.append(workspace.element);
     workspaces.set(projectId, workspace);
     return workspace;
-  }
-
-  function updateWorkspace(project: Project): void {
-    if (!projectData.wasProjectDeleted(queryClient, project.id)) workspaces.get(project.id)?.update(project);
   }
 
   function createNewProject(folderId: string | null): void {
@@ -124,45 +115,11 @@ export async function startApp(root: HTMLElement): Promise<void> {
     });
   }
 
-  function askToMoveProject(projectId: string): void {
-    const project = getProjects().find((candidate) => candidate.id === projectId);
-    if (!project) return;
-    const dialog = mountIsland(h('div'), MoveProjectView, {
-      project,
-      onClose: () => dialog.unmount(),
-      onMoved: (result) => {
-        dialog.unmount();
-        void reopenMovedProject(projectId, result);
-      },
-    });
-  }
-
-  async function reopenMovedProject(projectId: string, result: MoveProjectResult): Promise<void> {
-    await closeWorkspace(projectId);
-    select(projectId);
-    const notices = [result.cleanup.reason, ...(result.keptExtraReasons ?? [])].filter((notice) => notice !== null && notice !== undefined);
-    if (notices.length > 0) workspaces.get(projectId)?.showNotice(joinTexts(notices, ' '));
-  }
-
-  async function deleteProject(projectId: string): Promise<void> {
-    if (!(await projectData.deleteProject(data, projectId))) return;
-    await closeWorkspace(projectId);
-    select(getProjects()[0]?.id ?? null);
-  }
-
-  async function closeWorkspace(projectId: string): Promise<void> {
-    await workspaces.get(projectId)?.dispose();
-    workspaces.delete(projectId);
-  }
-
-  async function closeDeletedProjects(projectIds: readonly string[]): Promise<void> {
-    await Promise.all(projectIds.map(closeWorkspace));
+  function closeDeletedProjects(projectIds: readonly string[]): void {
+    for (const projectId of projectIds) {
+      workspaces.get(projectId)?.close();
+      workspaces.delete(projectId);
+    }
     if (selection !== null && projectIds.includes(selection)) select(getProjects()[0]?.id ?? null);
   }
-}
-
-// Settings tells that the models may have changed: the screens of the old window that list them apart from the cache,
-// the model picker of the workspace, list them again, until they move to Vue.
-function listModelsAgain(): void {
-  fetchModels({ refresh: true }).catch(() => {});
 }

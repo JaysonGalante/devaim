@@ -7,9 +7,9 @@ import { text } from '#shared/i18n/text.ts';
 import type { DeletionProblem } from '../../domain/folder-deletion.ts';
 
 // Tells why a folder is still there after its deletion, open while the screen draws it. All that it says describes it, so
-// that a screen reader reads it as it opens.
+// that a screen reader reads it as it opens. closed tells that it is gone, once it gave the focus back.
 const { problem } = defineProps<{ problem: DeletionProblem }>();
-const emit = defineEmits<{ close: [] }>();
+const emit = defineEmits<{ close: []; closed: [] }>();
 
 const id = useId();
 const [errorId, summaryId, listId, stoppedId] = ['error', 'summary', 'list', 'stopped'].map((part) => `${id}-${part}`);
@@ -24,7 +24,7 @@ const title = computed(() => {
 </script>
 
 <template>
-  <BaseDialog :open="true" :title="title" size="narrow" :described-by="describedBy" @update:open="emit('close')">
+  <BaseDialog :open="true" :title="title" size="narrow" :described-by="describedBy" @update:open="emit('close')" @closed="emit('closed')">
     <p v-if="problem.kind === 'failed'" :id="errorId"><AppText :text="describeError(problem.error)" /></p>
     <template v-else>
       <p :id="summaryId"><AppText :text="text('projects.folders.partialDeletion')" /></p>

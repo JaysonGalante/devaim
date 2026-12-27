@@ -547,6 +547,25 @@ describe('the deletion of a folder', () => {
     expect({ dialog: screen.queryByRole('dialog'), focused: findFocusedName() }).toEqual({ dialog: null, focused: 'Bugs1' });
   });
 
+  it('gives the focus back to the folder when the next project took it before the dialog opened', async () => {
+    const { answers, asked } = await setUpDeletion();
+    const terminal = document.createElement('textarea');
+    document.body.append(terminal);
+    // The shell opens the next project, whose terminal takes the focus.
+    asked.projectsDeleted.mockImplementation(() => {
+      terminal.focus();
+    });
+    const failures = [{ projectId: 'spike', name: 'Spike', explanation: null, error: text('errors.unexpected', { message: 'busy' }) }];
+
+    await choose('Squad', 'Delete folder');
+    answers[0]?.resolve({ projects: [SPIKE], folders: [SQUAD, IMPORTS], failures });
+    const dialog = await screen.findByRole('dialog', { name: '1 project was not deleted' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+    terminal.remove();
+
+    expect({ deletions: asked.projectsDeleted.mock.calls.length, focused: findFocusedName() }).toEqual({ deletions: 1, focused: 'Squad0' });
+  });
+
   it('tells the shell which projects went, even when others are left', async () => {
     const { answers, asked } = await setUpDeletion();
     const failures = [{ projectId: 'spike', name: 'Spike', explanation: null, error: text('errors.unexpected', { message: 'busy' }) }];

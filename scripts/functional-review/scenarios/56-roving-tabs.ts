@@ -5,8 +5,8 @@ import { createProjectFromAssignedIssue, findSidebarProject, startNewProject } f
 import type { ReviewScenario } from '../review-kit.ts';
 
 const FEATURE_ISSUE_TITLE = 'Bulk archive of board cards';
-const AGENT_INPUT = '.agent-tab .xterm-helper-textarea';
-const SHOWN_TERMINAL_INPUT = '.terminal-panel.tab-panel:not([hidden]) .xterm-helper-textarea';
+const AGENT_INPUT = '[id$="-panel-agent"] .xterm-helper-textarea';
+const SHOWN_TERMINAL_INPUT = '.tab-panel:not([hidden]) > .terminal-panel .xterm-helper-textarea';
 
 export const scenario: ReviewScenario = {
   issue: 56,
@@ -138,7 +138,7 @@ export const scenario: ReviewScenario = {
       async run({ devaim }) {
         await devaim.page.getByRole('tab', { name: 'Shell', exact: true }).click();
         await expectFocusOn(devaim, 'the shell', () =>
-          Boolean(document.activeElement?.closest('.terminal-panel.tab-panel:not([hidden]) .xterm')),
+          Boolean(document.activeElement?.closest('.tab-panel:not([hidden]) > .terminal-panel .xterm')),
         );
       },
     },
@@ -230,7 +230,7 @@ async function openFeatureProject(devaim: DevaimSession): Promise<void> {
 }
 
 async function focusAgentTerminal(devaim: DevaimSession): Promise<void> {
-  await devaim.page.locator('.agent-tab .xterm').getByText('Looking at the code paths that send the invitations…').waitFor();
+  await devaim.page.locator('[id$="-panel-agent"] .xterm').getByText('Looking at the code paths that send the invitations…').waitFor();
   await devaim.page.locator(AGENT_INPUT).focus();
 }
 
