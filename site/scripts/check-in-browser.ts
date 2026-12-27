@@ -191,6 +191,14 @@ async function checkPages(page: Page): Promise<void> {
   check('the home shows the markers of its screenshot', (await page.locator('.doc-image__number').count()) === 8);
   const logo = page.locator('.VPNavBarTitle img').first();
   check('the logo loads', await logo.evaluate((element: HTMLImageElement) => element.complete && element.naturalWidth > 0));
+  const favicon = await page.locator('link[rel="icon"]').first().getAttribute('href');
+  const faviconAnswer = await page.request.get(new URL(favicon ?? '', BASE).href);
+  const faviconType = faviconAnswer.headers()['content-type'] ?? '';
+  check(
+    'the icon of the browser tab loads',
+    faviconAnswer.ok() && faviconType.startsWith('image/svg+xml'),
+    `${String(favicon)}: ${faviconType}`,
+  );
   await page.goto(`${BASE}guide/`, { waitUntil: 'networkidle' });
   check('the guide index lists the pages of the guide', (await page.locator('.vp-doc li a').count()) === 10);
   await page.goto(`${BASE}fr/guide/getting-started`, { waitUntil: 'networkidle' });

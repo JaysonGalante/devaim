@@ -6,6 +6,8 @@ import { defineConfig } from 'histoire';
 import { markdownTextPlugin } from './scripts/markdown-text-plugin.ts';
 import { svgIconPlugin } from './scripts/svg-icon-plugin.ts';
 
+const FLAT_LOGO = '/src/renderer/assets/logo.svg';
+
 export default defineConfig({
   plugins: [HstVue()],
   // No local MCP server for agents: the explorer is for reading the components.
@@ -17,7 +19,7 @@ export default defineConfig({
   routerMode: 'hash',
   theme: {
     title: 'devaim design system',
-    logo: { square: '/build/icon.svg', light: '/build/icon.svg', dark: '/build/icon.svg' },
+    logo: { square: FLAT_LOGO, light: FLAT_LOGO, dark: FLAT_LOGO },
     defaultColorScheme: 'auto',
     storeColorScheme: false,
     darkClass: 'dark',
