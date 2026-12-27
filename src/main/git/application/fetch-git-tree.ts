@@ -1,10 +1,10 @@
-import path from 'node:path';
 import { listAllProjectBranches } from '#main/projects/domain/tracked-branches.ts';
 import type { SettingsStore } from '#main/settings/application/ports.ts';
 import { findProjectRepository, findRepository } from '#main/settings/domain/repositories.ts';
 import type { SystemGateway } from '#main/shared/infrastructure/system.ts';
 import type { GitTree, GitTreeGroup, Project, PullRequest } from '#shared/contract';
 import { buildPullRequestForest, collectForestBranches } from '../domain/pull-request-stack.ts';
+import { nameRepository } from './project-branches.ts';
 
 export interface GitHistoryGateway {
   resolveExistingRefs(worktreePath: string, branches: string[]): Promise<string[]>;
@@ -64,7 +64,7 @@ export async function fetchGitTree(
     ]);
     groups.push({
       repositoryId,
-      repositoryName: formatRepoName(repository.path),
+      repositoryName: nameRepository(repository.path),
       repo,
       baseBranch: forest.baseBranch,
       roots: forest.roots,
@@ -92,8 +92,4 @@ export async function fetchGitTree(
     behind: primaryGroup.behind,
     groups,
   };
-}
-
-function formatRepoName(repoPath: string): string {
-  return path.basename(repoPath.replace(/[/\\]+$/, '')) || repoPath;
 }

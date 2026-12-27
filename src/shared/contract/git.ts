@@ -26,6 +26,23 @@ export interface BranchCommit {
   files: ChangedFile[];
 }
 
+// A branch of a project, as its worktree has it.
+export interface ProjectBranch {
+  worktreePath: string;
+  // The branch that the worktree is on: the agent can rename it, or go to another one.
+  name: string;
+  repositoryId: string;
+  // The folder of the repository.
+  repositoryName: string;
+  // The base branch of its repository.
+  baseBranch: string;
+  // Since that base branch, newest first, without the merge commits. Those of the branches below it are there too.
+  commits: Array<Pick<BranchCommit, 'hash' | 'committedAt'>>;
+  // The worktree of the branch that it is stacked on, as git tells. Null when it is on its base branch.
+  stackedOn: string | null;
+  isGone: boolean;
+}
+
 // What the commits of a branch change since it left its base branch.
 export interface CommittedChanges {
   files: ChangedFile[];
