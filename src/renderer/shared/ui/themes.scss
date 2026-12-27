@@ -1,4 +1,5 @@
-// The colors of the window, for each theme: the only place where raw colors are written.
+// The colors of the window, for each theme: the only stylesheet with raw colors. Those of the code are in
+// src/shared/code-viewer-themes/.
 // Dark is the default palette; the light palette overrides it when the system or Settings asks for light.
 // accent is the brand green, for what the user acts on or has chosen; link is for the links, the information and the focus
 // (docs/window/design-system.md).
