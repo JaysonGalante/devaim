@@ -10,8 +10,9 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 - Each project that needs you has one button, such as **Pick a fix** or **Review failure**. It opens the project on the right tab. **Open PR** opens the pull request of the others.
 - The number on the **Overview** button says how many projects need your attention, whatever you look at.
 - devaim keeps a log of its errors on your computer, and never sends it. **Help** has a button that opens its folder. When devaim itself fails, it says so and offers to restart. When its window stops working, devaim offers to reload it, and your agents go on.
-- **Changes** shows the code in color, for more than 120 languages, such as TypeScript, Vue, Python and Terraform. The colors follow the light or dark theme of devaim, and stay easy to read on the lines added and removed.
+- **Changes** shows the code in color, for more than 120 languages, such as TypeScript, Vue, Python and Terraform. The colors stay easy to read on the lines added and removed.
 - In **Changes**, the name of the language shows beside the path of the file, with a dot in its color.
+- **Settings → Appearance** has 32 themes for the code of **Changes**, such as Dracula, Nord, Tokyo Night and Solarized. A preview shows each one in 40 languages and frameworks. **Auto**, the default, follows the light or dark theme of devaim.
 
 ### Changed
 
@@ -19,6 +20,7 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 - The header of a project shows the model and the effort on one button. Click it to change them, as in **New project**. When the model cannot run, the button has a warning icon.
 - devaim has a new logo: a chevron and a dot in the middle of a green target, with soft colors.
 - On Linux, devaim installs its icon in the usual sizes, from 16 to 512 pixels, and no longer in one large size only.
+- The search of an issue, a card, a session or a memory ignores the accents and the apostrophes: "resume" finds "résumé".
 
 ## [0.10.0] - 2026-12-27
 

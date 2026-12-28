@@ -41,7 +41,7 @@ The diff of **Changes** shows code in color. These parts of `src/renderer/shared
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | The language of a file, and its colors | `useDiffHighlight(path, wholeFile, lines)`: `languageName`, then the `tokens` of each line of a diff. There are none until the grammar is loaded |
 | A line of code                         | `CodeTokens`: a `<span>` for each word in color, and no element around the line                                                                  |
-| The colors themselves                  | `useCodeColors()`: CSS custom properties, such as `--code-keyword`. Bind them to the `style` of what holds the code                              |
+| The colors themselves                  | `useCodeColors(theme)`: CSS custom properties, such as `--code-keyword`. Bind them to the `style` of what holds the code                         |
 | The dot of a language, beside its name | `LanguageDot`: in the color that GitHub gives it, or grey                                                                                        |
 
 - **The whole file.** A line does not tell its colors alone: it can be in a comment, or in the script of a Vue file. So `fetchDiff()` gives the diff, and the same change with the whole file around it. `useDiffHighlight()` colors the two files, then takes the lines shown.
@@ -49,7 +49,9 @@ The diff of **Changes** shows code in color. These parts of `src/renderer/shared
 - **Never freeze.** Some grammars never end on odd code, and nothing can stop them. So `prepareForGrammar()` hides from them what they cannot read, and `code-language.ts` leaves out Textile and XQuery. Try a new grammar on many random texts first.
 - **The languages.** `code-language.ts` finds one from the name of the file: those of CodeMirror, Angular templates and Terraform. `terraform.ts` is a small grammar of devaim.
 - **Easy to read.** A palette keeps the colors of its author. `buildCodeColors()` lightens or darkens a text under 4.5:1 on one of its backgrounds, as the terminal does.
-- **The palettes.** They are in `src/shared/code-viewer-themes/`, in the format of `CodeViewerPalette`. Devaim Dark and Devaim Light take their backgrounds from `themes.scss`: a test compares them.
+- **The themes.** `BUILT_IN_THEMES`, of `src/shared/code-viewer-themes/`, holds the 32 themes that devaim ships. Devaim Dark and Devaim Light take their backgrounds from `themes.scss`: a test compares them. Add a theme there, and its author and license to `NOTICE.md`. A test checks its contrast.
+- **The theme chosen.** `useChosenTheme()`, of `code-viewer-themes/`, gives the one of the settings, or `null` for Auto. A view passes it down to what calls `useCodeColors()`.
+- **The focus.** The code can be light in a dark window. Set `--focus-ring-color` to `var(--code-focus-ring)` on what takes the focus over it. What the window draws among the lines, such as a comment, sets `color` and `color-scheme` back.
 - **No logo.** Never show the logo of a language or of a framework. Many owners forbid it without their permission, such as Go, Java and Docker. Many forbid to change its color too.
 
 ## The place in a document
