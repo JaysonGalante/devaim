@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findCodeLanguage } from './code-language.ts';
+import { findCodeLanguage, nameCodeLanguage } from './code-language.ts';
 
 describe('the language of a file', () => {
   it.each([
@@ -21,7 +21,7 @@ describe('the language of a file', () => {
     { path: 'src.ts/LICENSE', name: undefined },
     { path: '.gitignore', name: undefined },
   ])('of $path is $name', ({ path, name }) => {
-    expect(findCodeLanguage(path)?.name).toBe(name);
+    expect([findCodeLanguage(path)?.name, nameCodeLanguage(path)]).toEqual([name, name ?? null]);
   });
 
   it('loads the grammar of the templates of Angular', async () => {

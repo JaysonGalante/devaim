@@ -247,6 +247,22 @@ describe('the stylesheets of the window', () => {
     ]);
   });
 
+  it('draw the preview of a theme in the same colors as a diff', () => {
+    const colors = listRules(({ file, property }) => file.endsWith('/ThemePreview.vue') && /^(?:color$|background)/.test(property));
+
+    expect(colors).toEqual([
+      '.is-added .preview-sign { color: var(--code-added-sign) }',
+      '.is-added { background: var(--code-added) }',
+      '.is-hunk { background: var(--code-hunk) }',
+      '.is-hunk { color: var(--code-hunk-text) }',
+      '.is-removed .preview-sign { color: var(--code-removed-sign) }',
+      '.is-removed { background: var(--code-removed) }',
+      '.preview-bar { background: var(--bg-elevated) }',
+      '.preview-code { background: var(--code-background) }',
+      '.preview-code { color: var(--code-text) }',
+    ]);
+  });
+
   it('draw each word of a code in the color of its kind', () => {
     const colors = listRules(({ file }) => file === 'src/renderer/shared/widgets/_code.scss');
 
@@ -314,6 +330,7 @@ describe('the stylesheets of the window', () => {
   it('draw the focus in the color of the window, but over the code', () => {
     expect(listRules(({ file, property }) => file.endsWith('.vue') && property === '--focus-ring-color')).toEqual([
       '.diff-line { --focus-ring-color: var(--code-focus-ring) }',
+      '.preview-code { --focus-ring-color: var(--code-focus-ring) }',
     ]);
   });
 
@@ -442,6 +459,25 @@ describe('the stylesheets of the window', () => {
     expect(looks).toEqual([
       '.icon-button.is-selected, .icon-button.is-selected:hover:not([aria-disabled=true]) { background: var(--accent-soft) }',
       '.icon-button.is-selected, .icon-button.is-selected:hover:not([aria-disabled=true]) { border-color: var(--accent) }',
+    ]);
+  });
+
+  it('let the radio button of a list cover its line, without its own look, and draw its focus inside', () => {
+    expect(listRules(({ selector }) => selector.startsWith('.radio-list-input'))).toEqual([
+      '.radio-list-input { appearance: none }',
+      '.radio-list-input { cursor: pointer }',
+      '.radio-list-input { inset: 0 }',
+      '.radio-list-input { margin: 0 }',
+      '.radio-list-input { position: absolute }',
+      '.radio-list-input:focus-visible { outline-offset: var(--focus-ring-offset-inset) }',
+    ]);
+  });
+
+  it('mark the option chosen in a list with a bar and a bold text too, as its tint alone is too light', () => {
+    expect(listRules(({ selector }) => selector === '.radio-list-option:has(:checked)')).toEqual([
+      '.radio-list-option:has(:checked) { background: var(--accent-soft) }',
+      '.radio-list-option:has(:checked) { box-shadow: inset var(--border-width-thick) 0 0 var(--accent) }',
+      '.radio-list-option:has(:checked) { font-weight: var(--font-weight-semibold) }',
     ]);
   });
 

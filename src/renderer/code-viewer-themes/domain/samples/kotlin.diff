@@ -1,0 +1,9 @@
+@@ -1,5 +1,6 @@
+ // The theme of the diff, by its id
+ fun findTheme(id: String): Theme {
+-    val fallback = "github-dark"
+-    return themes[id] ?: build(fallback)
++    val fallback = "tokyo-night"
++    val size = readSize(id) * 14
++    return themes[id] ?: build(fallback, size)
+ }

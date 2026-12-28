@@ -1,0 +1,8 @@
+@@ -1,5 +1,6 @@
+ {
+   "name": "Tokyo Night",
+-  "schemaVersion": 0,
++  "schemaVersion": 1,
++  "isDark": true,
+   "tokens": ["keyword", "string", null]
+ }

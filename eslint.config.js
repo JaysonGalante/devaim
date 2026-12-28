@@ -72,6 +72,8 @@ const SHARED_UI_PATTERN_CLASSES = [
   'field-inline-label',
   'input',
   'input-narrow',
+  'radio-list',
+  'radio-list-option',
   'radio-cards',
   'radio-card',
   'combobox',

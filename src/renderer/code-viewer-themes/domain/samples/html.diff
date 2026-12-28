@@ -1,0 +1,7 @@
+@@ -1,4 +1,5 @@
+ <!-- The preview of a theme -->
+ <section class="preview">
+-  <h2>Theme</h2>
++  <h2 id="title">Tokyo Night</h2>
++  <button type="button" disabled>Save</button>
+ </section>

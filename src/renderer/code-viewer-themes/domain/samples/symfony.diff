@@ -1,0 +1,10 @@
+@@ -1,8 +1,8 @@
+ <?php
+ final class ThemeController extends AbstractController
+ {
+-    #[Route('/theme/{id}')]
++    #[Route('/themes/{id}', name: 'theme_show')]
+     public function show(Theme $theme): Response {
+         return $this->render('theme.html.twig', ['theme' => $theme]);
+     }
+ }

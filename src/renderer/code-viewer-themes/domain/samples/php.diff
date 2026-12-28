@@ -1,0 +1,10 @@
+@@ -1,6 +1,7 @@
+ <?php
+ // The theme of the diff, by its id
+ function findTheme(string $id): Theme {
+-    $fallback = 'github-dark';
+-    return THEMES[$id] ?? build($fallback);
++    $fallback = 'tokyo-night';
++    $size = readSize($id) * 14;
++    return THEMES[$id] ?? build($fallback, $size);
+ }

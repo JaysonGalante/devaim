@@ -13,6 +13,7 @@ import {
   readSessionHistoryAgain,
   useModelRefresh,
 } from '#renderer/agents/index.ts';
+import { CodeViewerThemesView } from '#renderer/code-viewer-themes/index.ts';
 import { MemoriesView, readMemoriesAgain } from '#renderer/memories/index.ts';
 import { ImportView, readImportScanAgain } from '#renderer/migration/index.ts';
 import { AccountsView, AppearanceView, NotificationsView, RepositoriesView, readAccountsAgain } from '#renderer/settings/index.ts';
@@ -107,7 +108,10 @@ function openAccounts(): void {
     <template #skills><SkillsView /></template>
     <template #notifications><NotificationsView /></template>
     <template #agents><LanguageAndAgentsView /></template>
-    <template #appearance><AppearanceView /></template>
+    <template #appearance>
+      <AppearanceView />
+      <CodeViewerThemesView />
+    </template>
     <template #repository><RepositoriesView /></template>
     <template #import><ImportView /></template>
     <template #about><AboutView /></template>

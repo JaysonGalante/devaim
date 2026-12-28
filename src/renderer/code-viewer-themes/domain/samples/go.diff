@@ -1,0 +1,9 @@
+@@ -1,5 +1,6 @@
+ // FindTheme gives the theme of the diff, by its id.
+ func FindTheme(id string) (*Theme, error) {
+-    fallback := "github-dark"
+-    return build(fallback), nil
++    fallback := "tokyo-night"
++    size := readSize(id) * 14
++    return build(fallback, size), nil
+ }

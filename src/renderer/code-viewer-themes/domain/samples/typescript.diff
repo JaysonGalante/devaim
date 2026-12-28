@@ -1,0 +1,9 @@
+@@ -1,5 +1,6 @@
+ // The theme of the diff, by its id
+ export function findTheme(id: ThemeId): Theme {
+-  const fallback = 'github-dark';
+-  return themes.get(id) ?? build(fallback);
++  const fallback = 'tokyo-night';
++  const size = readSize(id) * 14;
++  return themes.get(id) ?? build(fallback, size);
+ }

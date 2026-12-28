@@ -1,0 +1,11 @@
+@@ -1,7 +1,8 @@
+ // The themes of the diff, by their ids
+ public class Themes {
+     public Theme findTheme(String id) {
+-        String fallback = "github-dark";
+-        return themes.getOrDefault(id, build(fallback));
++        String fallback = "tokyo-night";
++        int size = readSize(id) * 14;
++        return themes.getOrDefault(id, build(fallback, size));
+     }
+ }

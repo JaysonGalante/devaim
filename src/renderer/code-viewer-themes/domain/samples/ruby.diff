@@ -1,0 +1,9 @@
+@@ -1,5 +1,6 @@
+ # The theme of the diff, by its id
+ def find_theme(id)
+-  fallback = "github-dark"
+-  THEMES[id] || build(fallback)
++  fallback = "tokyo-night"
++  size = read_size(id) * 14
++  THEMES[id] || build(fallback, size)
+ end

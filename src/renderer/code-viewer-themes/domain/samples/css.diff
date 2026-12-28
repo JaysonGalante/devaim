@@ -1,0 +1,8 @@
+@@ -1,5 +1,6 @@
+ /* The preview of a theme */
+ .preview {
+-  color: #c0caf5;
++  color: var(--cv-fg);
++  padding: 8px 14px;
+   background: rgba(26, 27, 38, 0.9);
+ }

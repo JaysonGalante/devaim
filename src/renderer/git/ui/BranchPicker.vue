@@ -62,7 +62,7 @@ const groups = computed(() =>
   })),
 );
 const emptyMessage = computed(() => {
-  if (typed.value !== '') return text('projects.changes.nothingFound');
+  if (typed.value !== '') return text('common.nothingFound');
   return text(tab.value === 'branches' ? 'projects.changes.everyBranchHasOne' : 'feature.gitTree.noPullRequestYet');
 });
 // The search looks in both tabs.

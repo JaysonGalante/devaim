@@ -1,0 +1,8 @@
+@@ -1,5 +1,6 @@
+ // The preview of a theme
+ .preview {
+-  color: #c0caf5;
++  color: $text;
++  &:hover { background: rgba($accent, 0.1); }
+   @include rounded(8px);
+ }

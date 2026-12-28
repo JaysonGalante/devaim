@@ -1,0 +1,9 @@
+@@ -1,5 +1,7 @@
+ var app = builder.Build();
+ 
+-app.MapGet("/themes", () => "none");
++app.MapGet("/themes/{id}", async (int id, ThemeDb db) =>
++    await db.Themes.FindAsync(id) is Theme theme
++        ? Results.Ok(theme) : Results.NotFound());
+ 
+ app.Run();

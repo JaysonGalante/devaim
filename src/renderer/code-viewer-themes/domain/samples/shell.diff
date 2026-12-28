@@ -1,0 +1,8 @@
+@@ -1,5 +1,6 @@
+ # Builds the app, then starts it
+ build_app() {
+-  npm install
++  npm ci --ignore-scripts
++  if [ "$CI" = "true" ]; then echo "on CI"; fi
+   npm run build && exit 0
+ }

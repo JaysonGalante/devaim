@@ -1,0 +1,10 @@
+@@ -1,7 +1,7 @@
+ const app = express();
+ 
+ // Gives a theme by its id
+-app.get('/themes', (req, res) => {
+-  const theme = themes.first();
++app.get('/themes/:id', async (req, res) => {
++  const theme = await themes.find(req.params.id);
+   res.status(200).json(theme);
+ });

@@ -3,6 +3,7 @@ export { default as MarkdownView } from './MarkdownView.vue';
 export { default as TerminalView } from './TerminalView.vue';
 export type { HighlightedLine } from './code/code-highlighter.ts';
 export { CodeTokens } from './code/code-tokens.ts';
+export { nameCodeLanguage } from './code/code-language.ts';
 export { default as LanguageDot } from './code/LanguageDot.vue';
 export { useCodeColors } from './code/use-code-colors.ts';
 export { useDiffHighlight } from './code/use-diff-highlight.ts';

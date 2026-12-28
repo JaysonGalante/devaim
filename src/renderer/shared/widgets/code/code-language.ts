@@ -29,6 +29,10 @@ export function findCodeLanguage(path: string): LanguageDescription | null {
   return LanguageDescription.matchFilename(LANGUAGES, path.slice(path.lastIndexOf('/') + 1));
 }
 
+export function nameCodeLanguage(path: string): string | null {
+  return findCodeLanguage(path)?.name ?? null;
+}
+
 function findLanguageByName(name: string): LanguageDescription {
   const language = languages.find((candidate) => candidate.name.trim() === name);
   if (!language) throw new Error(`CodeMirror has no language named ${name}.`);
