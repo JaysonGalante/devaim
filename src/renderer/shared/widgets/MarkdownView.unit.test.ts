@@ -89,24 +89,83 @@ describe('MarkdownView', () => {
   it('gives a link in place of each image when the screen asks for it, and loads nothing', () => {
     renderView({
       markdown:
-        '![Diagram](https://example.com/a.png?q=1) ![](https://example.com/b.png) ![Local](images/c.png) [![Badge](https://example.com/d.svg)](https://example.com/ci)',
+        '![Diagram](https://example.com/a.png?q=1) ![](https://example.com/b.png) ![Local](images/c.png) ![](data:image/png;base64,AAAA) [![Badge](https://example.com/d.svg)](https://example.com/ci)',
       areImagesLinks: true,
     });
 
     const article = screen.getByRole('article');
     expect({
       images: article.querySelectorAll('img').length,
-      links: [...article.querySelectorAll('a')].map((link) => [link.textContent, link.getAttribute('href')]),
+      links: [...article.querySelectorAll('a')].map((link) => [link.textContent, link.title]),
       text: article.textContent.trim(),
     }).toEqual({
       images: 0,
       links: [
-        ['Diagram', 'https://example.com/a.png?q=1'],
+        ['Diagram (example.com)', 'https://example.com/a.png?q=1'],
         ['https://example.com/b.png', 'https://example.com/b.png'],
         ['Badge', 'https://example.com/ci'],
       ],
-      text: 'Diagram https://example.com/b.png Local Badge',
+      text: 'Diagram (example.com) https://example.com/b.png Local [image] Badge',
     });
+  });
+
+  it.each([
+    { what: 'its own title', markdown: '[Docs](https://example.com/a "https://github.com")', shown: ['Docs', 'https://example.com/a'] },
+    {
+      what: 'another address in its words',
+      markdown: '[See https://github.com/acme](https://example.com/a)',
+      shown: ['See https://github.com/acme (example.com)', 'https://example.com/a'],
+    },
+    { what: 'its own address', markdown: 'https://example.com/a', shown: ['https://example.com/a', 'https://example.com/a'] },
+    { what: 'no place on the web', markdown: '[Notes](notes.md "https://github.com")', shown: ['Notes', ''] },
+  ])('says where a link goes, with $what', ({ markdown, shown }) => {
+    renderView({ markdown });
+
+    const link = screen.getByRole<HTMLAnchorElement>('link');
+    expect([link.textContent, link.title]).toEqual(shown);
+  });
+
+  // One case each, as happy-dom ends the walk of DOMPurify at the first node it removes. markdown.e2e.test.ts checks them together
+  // in Chromium.
+  it.each([
+    '<style>body { display: none }</style>',
+    '<dialog open>Asks</dialog>',
+    '<form action="https://example.com">Asks</form>',
+    '<button popovertarget="x">Allow once</button>',
+    '<select></select>',
+    '<textarea>Two</textarea>',
+    '<input value="secret">',
+    '<svg overflow="visible"><text x="300">Draws</text></svg>',
+    '<source srcset="https://example.com/a.png">',
+    '<video poster="https://example.com/a.png"></video>',
+    '<marquee>Moves</marquee>',
+  ])('drops what could cover the window, or look like one of its controls: %s', (html) => {
+    renderView({ markdown: `<div>${html}</div>` });
+
+    const tags = [...screen.getByRole('article').querySelectorAll('*')].map((element) => element.tagName);
+    expect(tags).toEqual(['DIV']);
+  });
+
+  it('drops the attributes that could restyle a text, name it, or have a control act', () => {
+    renderView({
+      markdown:
+        '<div style="position: fixed" class="popover language-ts" id="app" name="app" role="dialog" aria-label="Allow" data-x="1" popover tabindex="0" align="left">Text</div>',
+    });
+
+    expect(screen.getByText('Text').getAttributeNames().sort()).toEqual(['align', 'class']);
+    expect(screen.getByText('Text').className).toBe('language-ts');
+  });
+
+  it('keeps what the user unfolded, and folded, as the Markdown changes', async () => {
+    const markdown = '<details><summary>One</summary>1</details>\n\n<details open><summary>Two</summary>2</details>\n\nThe co';
+    const view = renderView({ markdown });
+    const readFolds = () => [...screen.getByRole('article').querySelectorAll('details')].map(({ open }) => open);
+    const atFirst = readFolds();
+    for (const details of screen.getByRole('article').querySelectorAll('details')) details.open = !details.open;
+
+    await view.rerender({ markdown: markdown.replace('</summary>1', '</summary>1, then more') + 'unt' });
+
+    expect({ atFirst, after: readFolds() }).toEqual({ atFirst: [false, true], after: [true, false] });
   });
 
   it('keeps the boxes of a list of tasks, which nobody can check, and the language of a block of code', () => {

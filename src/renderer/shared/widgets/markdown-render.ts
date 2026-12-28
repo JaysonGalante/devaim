@@ -56,6 +56,7 @@ export function renderMarkdownFragment(
   for (const element of fragment.querySelectorAll('[class]')) keepLanguageClass(element);
   for (const input of fragment.querySelectorAll('input')) keepTaskMark(input);
   for (const table of fragment.querySelectorAll('table')) wrapTable(table);
+  for (const link of fragment.querySelectorAll('a')) tellAddress(link);
   // The sources are resolved once sanitised: DOMPurify drops the file: addresses of the local images.
   for (const image of fragment.querySelectorAll('img')) {
     if (areImagesLinks) {
@@ -80,17 +81,28 @@ function keepTaskMark(input: HTMLInputElement): void {
   else input.remove();
 }
 
-// An image that is in a link already, or that is not on the web, leaves its words.
+// The words of a link can say anything, even another address: its title says where it goes.
+function tellAddress(link: HTMLAnchorElement): void {
+  link.removeAttribute('title');
+  if (!WEB_ADDRESS.test(link.getAttribute('href') ?? '')) return;
+  link.title = link.href;
+  const claimed = URL.parse(/https?:\/\/\S+/i.exec(link.textContent)?.[0] ?? '');
+  if (claimed && claimed.host !== link.host) link.append(` (${link.host})`);
+}
+
+// An image that is in a link already, or that is not on the web, leaves its words. One held in the text has its whole content as
+// its address.
 function replaceWithLink(image: HTMLImageElement): void {
   const source = image.getAttribute('src') ?? '';
-  const words = image.alt || source;
+  const words = image.alt || (source.startsWith('data:') ? '[image]' : source);
   if (image.closest('a') || !WEB_ADDRESS.test(source)) {
     image.replaceWith(words);
     return;
   }
   const link = image.ownerDocument.createElement('a');
   link.href = source;
-  link.textContent = words;
+  link.textContent = image.alt ? `${words} (${link.host})` : words;
+  link.title = link.href;
   image.replaceWith(link);
 }
 
@@ -116,6 +128,7 @@ function isLocalFile(image: HTMLImageElement): boolean {
 // too. It shows the old image until the new one is loaded, so the page does not jump.
 export function replaceChangedNodes(element: HTMLElement, fragment: DocumentFragment): void {
   takeNewVersions(element, fragment);
+  keepUnfolded(element, fragment);
   const oldNodes = [...element.childNodes];
   const newNodes = [...fragment.childNodes];
   const shortest = Math.min(oldNodes.length, newNodes.length);
@@ -133,6 +146,15 @@ function takeNewVersions(element: HTMLElement, fragment: DocumentFragment): void
   for (const image of element.querySelectorAll('img')) {
     const newUrl = newUrls.get(dropVersion(image.src));
     if (newUrl !== undefined && newUrl !== image.src) image.src = newUrl;
+  }
+}
+
+// What the user unfolded, or folded, stays so in the new nodes.
+function keepUnfolded(element: HTMLElement, fragment: DocumentFragment): void {
+  const shown = element.querySelectorAll('details');
+  for (const [index, details] of fragment.querySelectorAll('details').entries()) {
+    const last = shown[index];
+    if (last) details.open = last.open;
   }
 }
 

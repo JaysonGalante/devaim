@@ -204,7 +204,7 @@ describe('ConversationView', () => {
       expect({
         heading: screen.getByRole('heading', { name: 'Result' }).tagName,
         image: screen.queryByRole('img'),
-        link: screen.getByRole('link', { name: 'Chart' }).getAttribute('href'),
+        link: screen.getByRole('link', { name: 'Chart (example.com)' }).getAttribute('href'),
       }).toEqual({ heading: 'H3', image: null, link: 'https://example.com/chart.png' });
     });
 
