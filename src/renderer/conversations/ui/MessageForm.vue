@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useTemplateRef } from 'vue';
+import { useTemplateRef, watch } from 'vue';
 import { BaseButton, BaseField, BaseIcon, BaseIconButton, BaseTextarea, type TextareaHandle } from '#renderer/shared/ui/index.ts';
 import { text } from '#shared/i18n/text.ts';
 import type { MessageFormHandle } from './handles.ts';
@@ -14,8 +14,16 @@ const { isWorking, isSending, isStopping, isStarting } = defineProps<{
 const emit = defineEmits<{ send: [message: string]; stop: []; restart: [] }>();
 const draft = defineModel<string>({ required: true });
 
+// Longer than the time between two presses in a row.
+const SECOND_PRESS_MS = 500;
+
 const form = useTemplateRef<HTMLFormElement>('form');
 const field = useTemplateRef<TextareaHandle>('field');
+let sendableAt = 0;
+
+watch(draft, () => {
+  sendableAt = 0;
+});
 
 function send(): void {
   const message = draft.value.trim();
@@ -27,14 +35,16 @@ function onKeydown(event: KeyboardEvent): void {
   if (event.isComposing) return;
   if (event.key === 'Enter' && !event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey) {
     event.preventDefault();
-    // An Enter held on a button of a card goes on in the field, which gets the focus back.
-    if (!event.repeat) send();
+    // An Enter held on the button of a card, or pressed twice, goes on in the field, which gets the focus back: it is not for the
+    // message, unless the user has written in it since.
+    if (!event.repeat && performance.now() > sendableAt) send();
   }
   if (event.key === 'Escape' && isWorking) emit('stop');
 }
 
 defineExpose({
   focus: () => {
+    sendableAt = performance.now() + SECOND_PRESS_MS;
     field.value?.focus();
   },
   hasFocus: () => form.value?.contains(document.activeElement) ?? false,

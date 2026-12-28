@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, nextTick, useTemplateRef, watch } from 'vue';
 import { BaseCheckbox, BaseCheckboxList, BaseField, BaseFieldset, BaseRadioCards, BaseTextarea } from '#renderer/shared/ui/index.ts';
 import type { AgentQuestion } from '#shared/contract';
 import { text } from '#shared/i18n/text.ts';
@@ -42,6 +42,14 @@ const words = computed({
     draft.value = { ...draft.value, words: value };
   },
 });
+const ownWords = useTemplateRef<HTMLElement>('ownWords');
+
+// The field opens under the options, which can fill the view.
+async function showOwnWords(): Promise<void> {
+  await nextTick();
+  ownWords.value?.scrollIntoView({ block: 'nearest' });
+}
+watch(() => draft.value.isOwn && question.options.length > 0, showOwnWords);
 const legend = computed(() => question.text || question.title);
 </script>
 
@@ -56,9 +64,11 @@ const legend = computed(() => question.text || question.title);
         <BaseCheckbox v-if="question.takesOwnWords" v-model="isOwn" :label="text('conversations.answer.ownWords')" />
       </BaseFieldset>
       <BaseRadioCards v-else v-model="choice" :legend="legend" :options="cards" is-stacked />
-      <BaseField v-if="draft.isOwn" :label="text('conversations.answer.ownWordsLabel')" is-label-muted>
-        <BaseTextarea v-model="words" rows="2" is-growing />
-      </BaseField>
+      <div v-if="draft.isOwn" ref="ownWords" class="own-words">
+        <BaseField :label="text('conversations.answer.ownWordsLabel')" is-label-muted>
+          <BaseTextarea v-model="words" rows="2" is-growing />
+        </BaseField>
+      </div>
     </template>
   </div>
 </template>
@@ -68,5 +78,10 @@ const legend = computed(() => question.text || question.title);
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+}
+
+// It comes in view with the button under it.
+.own-words {
+  scroll-margin-bottom: 5rem;
 }
 </style>

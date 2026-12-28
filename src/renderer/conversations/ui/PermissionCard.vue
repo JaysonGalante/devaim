@@ -14,11 +14,13 @@ const titleId = useId();
 const isRefusing = shallowRef(false);
 const reason = shallowRef('');
 const reasonField = useTemplateRef<TextareaHandle>('reasonField');
+const reasonForm = useTemplateRef<HTMLFormElement>('reasonForm');
 
 async function askReason(): Promise<void> {
   isRefusing.value = true;
   await nextTick();
   reasonField.value?.focus();
+  reasonForm.value?.scrollIntoView({ block: 'nearest' });
 }
 </script>
 
@@ -55,7 +57,12 @@ async function askReason(): Promise<void> {
         @click="askReason"
       />
     </div>
-    <form v-if="isRefusing" class="request-reason" @submit.prevent="emit('answer', { kind: 'denied', reason: reason.trim() })">
+    <form
+      v-if="isRefusing"
+      ref="reasonForm"
+      class="request-reason"
+      @submit.prevent="emit('answer', { kind: 'denied', reason: reason.trim() })"
+    >
       <BaseField :label="text('conversations.permission.reason')" is-label-muted>
         <BaseTextarea ref="reasonField" v-model="reason" rows="2" is-growing />
       </BaseField>

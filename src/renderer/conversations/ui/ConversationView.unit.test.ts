@@ -452,16 +452,19 @@ describe('ConversationView', () => {
     it('is refused with a reason, which the agent reads', async () => {
       const { devaim, project } = await openTab({ conversation: { isWorking: true, requests: [request] } });
 
+      const show = vi.spyOn(HTMLElement.prototype, 'scrollIntoView');
       await userEvent.click(findButton('Deny and say why'));
       const reason = screen.getByRole('textbox', { name: 'What should the agent do instead?' });
+      const shown = show.mock.contexts.map((element) => (element as HTMLElement).tagName);
       const isInReason = document.activeElement === reason;
       await userEvent.click(findButton('Send to the agent'));
       const withoutReason = devaim.answerPermission.mock.calls.length;
       await userEvent.type(reason, ' Use vitest. ');
       await userEvent.click(findButton('Send to the agent'));
 
-      expect({ isInReason, withoutReason, calls: devaim.answerPermission.mock.calls }).toEqual({
+      expect({ isInReason, shown, withoutReason, calls: devaim.answerPermission.mock.calls }).toEqual({
         isInReason: true,
+        shown: ['FORM'],
         withoutReason: 0,
         calls: [[project.id, request.id, { kind: 'denied', reason: 'Use vitest.' }]],
       });
@@ -509,6 +512,42 @@ describe('ConversationView', () => {
         count: 1,
         alerts: ['OpenCode is gone'],
         countAfter: 2,
+      });
+    });
+
+    it('sends no message with an Enter pressed twice on it, until the user writes', async () => {
+      const { devaim, project, tell } = await openTab({ conversation: { isWorking: true, requests: [request] } });
+      await userEvent.type(findField(), 'Not finished');
+      findButton('Allow once').focus();
+
+      await userEvent.keyboard('{Enter}');
+      await tell({ kind: 'request-closed', requestId: request.id });
+      const isInMessage = document.activeElement === findField();
+      await userEvent.keyboard('{Enter}');
+      await settle();
+      const sentAtOnce = devaim.sendMessage.mock.calls.length;
+      await userEvent.keyboard('.{Enter}');
+      await settle();
+
+      expect({ isInMessage, answers: devaim.answerPermission.mock.calls.length, sentAtOnce, sent: devaim.sendMessage.mock.calls }).toEqual({
+        isInMessage: true,
+        answers: 1,
+        sentAtOnce: 0,
+        sent: [[project.id, 'Not finished.']],
+      });
+    });
+
+    it('says again that the agent waits, for each one', async () => {
+      const next = generatePermissionRequest();
+      const { tell } = await openTab({ conversation: { isWorking: true, requests: [request, next] } });
+      const readWords = () => screen.getByRole('status').firstElementChild ?? screen.getByRole('status').firstChild;
+      const first = readWords();
+
+      await tell({ kind: 'request-closed', requestId: request.id });
+
+      expect({ status: readStatus(), isSaidAgain: readWords() !== first }).toEqual({
+        status: 'The agent waits for you.',
+        isSaidAgain: true,
       });
     });
 
@@ -562,11 +601,17 @@ describe('ConversationView', () => {
     it('is answered in the words of the user', async () => {
       const { devaim, project } = await openTab({ conversation: { isWorking: true, requests: [request] } });
 
+      const show = vi.spyOn(HTMLElement.prototype, 'scrollIntoView');
       await userEvent.click(screen.getByRole('radio', { name: 'Another answer' }));
-      await userEvent.type(screen.getByRole('textbox', { name: 'Your answer' }), 'Both of them');
+      const field = screen.getByRole('textbox', { name: 'Your answer' });
+      const isShown = show.mock.contexts.some((element) => (element as HTMLElement).contains(field));
+      await userEvent.type(field, 'Both of them');
       await userEvent.click(findButton('Answer'));
 
-      expect(devaim.answerQuestions.mock.calls).toEqual([[project.id, request.id, { q0: ['Both of them'] }]]);
+      expect({ isShown, calls: devaim.answerQuestions.mock.calls }).toEqual({
+        isShown: true,
+        calls: [[project.id, request.id, { q0: ['Both of them'] }]],
+      });
     });
 
     it('takes several answers when the agent says so', async () => {
@@ -891,6 +936,7 @@ describe('ConversationView', () => {
       for (const report of resizes) report();
     };
     const scroll = (region: HTMLElement, top: number) => {
+      region.dispatchEvent(new WheelEvent('wheel'));
       region.scrollTop = top;
       region.dispatchEvent(new Event('scroll'));
     };
@@ -952,6 +998,26 @@ describe('ConversationView', () => {
       await write();
 
       expect(region.scrollTop).toBe(expected);
+    });
+
+    it('is where the user reads when they go up just after they sent a message', async () => {
+      const { region, write } = await openLaidOut();
+      await userEvent.type(findField(), 'Go on.{Enter}');
+
+      scroll(region, 300);
+      await write();
+
+      expect(region.scrollTop).toBe(300);
+    });
+
+    it('is still the end when the browser moves it by a line, as the message under it changes', async () => {
+      const { region, write } = await openLaidOut();
+      region.scrollTop = 882;
+      region.dispatchEvent(new Event('scroll'));
+
+      await write();
+
+      expect(region.scrollTop).toBe(1100);
     });
 
     it('is the end again as the message takes more lines, and once a hidden tab shows', async () => {
@@ -1093,7 +1159,7 @@ describe('ConversationView', () => {
       });
 
       it('leaves a user who reads higher, before the card comes or after', async () => {
-        const { region, ask, close } = await openLaidOut();
+        const { region, ask, close, write } = await openLaidOut();
         scroll(region, 300);
         const first = await ask(60);
         const places = [region.scrollTop];
@@ -1102,11 +1168,74 @@ describe('ConversationView', () => {
         scroll(region, 900);
         const second = await ask(400);
         scroll(region, 200);
+        await write();
+        places.push(region.scrollTop);
 
         await close(second, 400);
         places.push(region.scrollTop);
 
-        expect(places).toEqual([300, 300, 200]);
+        expect(places).toEqual([300, 300, 200, 200]);
+      });
+
+      it('holds a card once the user comes down to it', async () => {
+        const { region, ask } = await openLaidOut();
+        scroll(region, 300);
+        await ask(60);
+        scroll(region, 960);
+
+        await ask(60);
+
+        expect(region.scrollTop).toBe(960);
+      });
+
+      it('holds a card again once a message of the user is sent', async () => {
+        const { region, ask, tell } = await openLaidOut();
+        await ask(60);
+        await userEvent.type(findField(), 'Use vitest.{Enter}');
+        layout.content += 40;
+        await tell({ kind: 'message-sent', message: generateUserMessage() });
+        await new Promise((resolve) => setTimeout(resolve, 350));
+        const place = region.scrollTop;
+
+        await ask(60);
+
+        expect({ place, after: region.scrollTop }).toEqual({ place: 1000, after: 1000 });
+      });
+
+      it('shows a card from its start, even just after a message', async () => {
+        const { region, ask } = await openLaidOut();
+        await userEvent.type(findField(), 'Run the tests.{Enter}');
+
+        await ask(400);
+        await new Promise((resolve) => setTimeout(resolve, 350));
+
+        expect(region.scrollTop).toBe(1000);
+      });
+
+      it('goes back to the end when the card goes behind another project', async () => {
+        const { region, ask, close, write } = await openLaidOut();
+        const requestId = await ask(60);
+        // The card stays in view, 50 px under the top of the region.
+        scroll(region, 950);
+        resize(0);
+        await close(requestId, 60);
+
+        resize(100);
+        await write();
+
+        expect(region.scrollTop).toBe(1100);
+      });
+
+      it('leaves a line that unfolds where it is as a card comes', async () => {
+        const step = generateAgentStep({ parts: [generateToolCall({ toolName: 'read' })] });
+        const { region, ask } = await openLaidOut({ conversation: { entries: [step], isWorking: true } });
+
+        screen.getByText('Read a file').closest('summary')?.click();
+        await ask(400);
+        const whileUnfolding = region.scrollTop;
+        await new Promise((resolve) => setTimeout(resolve, 250));
+
+        expect({ whileUnfolding, after: region.scrollTop }).toEqual({ whileUnfolding: 900, after: 900 });
       });
 
       it('goes to the end with a message of the user, under the card', async () => {

@@ -156,9 +156,9 @@ function keepUnfolded(element: HTMLElement, fragment: DocumentFragment): void {
   const drawn = [...fragment.querySelectorAll('details')];
   const left = new Set(shown);
   for (const [index, details] of drawn.entries()) {
-    const last =
-      [...left].find((one) => readSummary(one) === readSummary(details)) ?? (shown.length === drawn.length ? shown[index] : undefined);
-    if (!last) continue;
+    const samePlace = shown.length === drawn.length ? shown[index] : undefined;
+    const last = [...left].find((one) => readSummary(one) === readSummary(details)) ?? samePlace;
+    if (!last || !left.has(last)) continue;
     left.delete(last);
     details.open = last.open;
   }

@@ -30,6 +30,8 @@ const { project, canStart } = defineProps<{
 const emit = defineEmits<{ start: [] }>();
 
 const UNFOLDING_MS = 200;
+// The message shows a little after the agent has it.
+const SHOWN_MS = 300;
 
 const render = useText();
 const desktop = inject(DESKTOP_GATEWAY);
@@ -75,7 +77,15 @@ const status = computed((): Text | null => {
   return hasWorked.value && items.value.at(-1)?.kind === 'agent-turn' ? text('conversations.tab.resting') : null;
 });
 // The state of the agent comes under what was said.
-const { follow, pause, resume, goToEnd, holdCard } = useEndInView(region, () => [conversation.value, status.value]);
+const { follow, noteGesture, pause, resume, goToEnd, holdCard } = useEndInView(region, () => [conversation.value, status.value]);
+// Each request says again that the agent waits, in the same words.
+const askedCount = shallowRef(0);
+watch(
+  () => requests.value[0]?.id,
+  (id) => {
+    if (id !== undefined) askedCount.value += 1;
+  },
+);
 // The user reads what the agent asks before they answer.
 watch(
   () => requests.value[0]?.id,
@@ -102,8 +112,7 @@ const isTurning = computed(() => state.value === 'starting' || (isWorking.value 
 
 // The user wants to see the answer, even when they read higher.
 function sendMessage(message: string): void {
-  goToEnd();
-  void send(message);
+  goToEnd(send(message).then(() => new Promise((resolve) => setTimeout(resolve, SHOWN_MS))));
 }
 
 function openLink(url: string): void {
@@ -127,6 +136,10 @@ defineExpose({
       tabindex="0"
       :aria-label="render(text('conversations.tab.conversation'))"
       @scroll="follow"
+      @wheel.passive="noteGesture"
+      @keydown="noteGesture"
+      @pointerdown="noteGesture"
+      @touchmove.passive="noteGesture"
       @click.capture="pauseToUnfold"
       @toggle.capture="resumeOnceDrawn"
     >
@@ -160,7 +173,7 @@ defineExpose({
       </UserMessageBubble>
       <div class="conversation-status">
         <AgentMark v-if="isTurning" is-turning />
-        <BaseStatusMessage :message="status" is-small />
+        <BaseStatusMessage :message="status" :announcement="askedCount" is-small />
       </div>
       <div v-if="startError" class="start-failure">
         <BaseErrorMessage :error="startError" />

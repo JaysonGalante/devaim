@@ -178,6 +178,20 @@ describe('MarkdownView', () => {
     expect({ atFirst, after: readFolds() }).toEqual({ atFirst: [false, true], after: [true, false] });
   });
 
+  it('leaves folded a new line, in the place of one that moved, or with the words of another', async () => {
+    const build = (...lines: string[]) => lines.map((line) => `<details><summary>${line}</summary>Text</details>`).join('\n\n');
+    const view = renderView({ markdown: build('First', 'Second') });
+    const readOpen = () => [...screen.getByRole('article').querySelectorAll('details')].map(({ open }) => open);
+    const second = screen.getByText('Second').closest('details');
+    if (second) second.open = true;
+
+    await view.rerender({ markdown: build('Second', 'Third') });
+    const withThird = readOpen();
+    await view.rerender({ markdown: build('Second', 'Second') });
+
+    expect({ withThird, withSameWords: readOpen() }).toEqual({ withThird: [true, false], withSameWords: [true, false] });
+  });
+
   it('keeps unfolded the same line when another one comes above it, and one whose words change', async () => {
     const build = (...lines: string[]) => lines.map((line) => `<details><summary>${line}</summary>Text</details>`).join('\n\n');
     const view = renderView({ markdown: build('Second') });
