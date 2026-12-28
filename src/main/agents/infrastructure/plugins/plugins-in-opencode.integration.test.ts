@@ -13,10 +13,8 @@ import type { AgentActivity } from '#shared/agent-activity.ts';
 import { ACTIVITY_FILE_VARIABLE } from '../../domain/activity-file.ts';
 import { parseAgentEvent } from '../../domain/agent-event.ts';
 import { buildOpencodeArgs } from '../../domain/opencode-command.ts';
-import { createAgentInbox } from '../agent-inbox.ts';
 import { writeOpencodePlugin } from '../opencode-plugin.ts';
 
-const PROJECT_ID = 'project-1';
 const COMMAND_PROMPT = 'Run the command.';
 const QUESTION_PROMPT = 'Ask me.';
 const QUESTION = 'Which total do you mean?';
@@ -25,8 +23,6 @@ const SUB_AGENT_TASK = 'Count the invitations.';
 const SUB_AGENT_COMMAND_PROMPT = 'Have a sub-agent run the command.';
 // OpenCode writes it before the prompt of each sub-agent.
 const SUB_AGENT_PREFACE = 'You are a subagent spawned by another session.\n';
-// It ends as a file that OpenCode suggests while the user types. Typed in the terminal, the Enter key would pick the file.
-const MESSAGE = 'Fix the count.\n\n1. src/count.ts, line 3: use the total\n2. See @src';
 const PERMISSION = 'Allow once';
 const ENTER_KEY = '\r';
 const ESCAPE_KEY = '\x1b';
@@ -43,60 +39,6 @@ describe('the events of the agent, in the bundled OpenCode', () => {
 
     const event = readEvent();
     assert.deepEqual({ type: event?.type, sessionId: event?.sessionId }, { type: 'idle', sessionId });
-  });
-});
-
-describe('the messages of devaim, in the bundled OpenCode', () => {
-  itParam(
-    'wait while the agent asks for something, then arrive whole once the user ${value.label}',
-    [
-      { label: 'allows the command', firstPrompt: COMMAND_PROMPT, asked: PERMISSION, key: ENTER_KEY, hasRun: true },
-      { label: 'refuses the command', firstPrompt: COMMAND_PROMPT, asked: PERMISSION, key: ESCAPE_KEY, hasRun: false },
-      { label: 'dismisses the question', firstPrompt: QUESTION_PROMPT, asked: QUESTION, key: ESCAPE_KEY, hasRun: false },
-    ],
-    async ({ firstPrompt, asked, key, hasRun }) => {
-      const { inbox, sessionId, terminal, ranFile, model } = await startAgent({ firstPrompt });
-      await terminal.waitFor(asked);
-
-      await inbox.send(PROJECT_ID, { sessionId, text: MESSAGE });
-      await setTimeout(1000);
-      const whileAsked = { hasRun: fs.existsSync(ranFile), hasArrived: model.userTexts.includes(MESSAGE) };
-      terminal.press(key);
-      await waitUntil('the message arrives', () => model.userTexts.includes(MESSAGE));
-
-      assert.deepEqual(
-        {
-          whileAsked,
-          onceAnswered: { hasRun: fs.existsSync(ranFile), arrivals: model.userTexts.filter((text) => text === MESSAGE).length },
-        },
-        { whileAsked: { hasRun: false, hasArrived: false }, onceAnswered: { hasRun, arrivals: 1 } },
-      );
-    },
-    { timeout: TEST_TIMEOUT_MS },
-  );
-
-  it('go to the session that the user wrote in last, not to the one of the project', { timeout: TEST_TIMEOUT_MS }, async () => {
-    const { inbox, createSession, terminal, model } = await startAgent();
-    const idleSessionId = await createSession();
-    await terminal.waitFor(PERMISSION);
-
-    await inbox.send(PROJECT_ID, { sessionId: idleSessionId, text: MESSAGE });
-    await setTimeout(1000);
-    // An idle session would have answered at once.
-    const hasArrivedWhileAsked = model.userTexts.includes(MESSAGE);
-    terminal.press(ENTER_KEY);
-    await waitUntil('the message arrives', () => model.userTexts.includes(MESSAGE));
-
-    assert.equal(hasArrivedWhileAsked, false);
-  });
-
-  it('start an agent that waits for the user', { timeout: TEST_TIMEOUT_MS }, async () => {
-    const { inbox, sessionId, model } = await startAgent({ firstPrompt: 'Say hello.' });
-    await waitUntil('the agent reads its first prompt', () => model.userTexts.includes('Say hello.'));
-
-    await inbox.send(PROJECT_ID, { sessionId, text: MESSAGE });
-
-    await waitUntil('the message arrives', () => model.userTexts.includes(MESSAGE));
   });
 });
 
@@ -197,19 +139,17 @@ async function startAgent({
     waitToAnswer,
   });
   const endsFile = path.join(home, 'ends.txt');
-  const inbox = createAgentInbox({ directory: () => path.join(home, 'inboxes') });
   const config = {
     ...model.config,
     plugins: [
-      ...['agent-event-plugin', 'agent-message-plugin', 'activity-plugin'].map((name) => shipPlugin(name, path.join(home, name))),
+      ...['agent-event-plugin', 'activity-plugin'].map((name) => shipPlugin(name, path.join(home, name))),
       writeOpencodePlugin(path.join(home, 'ends'), buildEndRecorder(endsFile)),
     ],
     permissions: [{ action: 'shell', resource: '*', effect: 'ask' }],
   };
   const env = { ...buildHomeVariables(home), ...model.environment, OPENCODE_CONFIG_CONTENT: JSON.stringify(config) };
   const opencode = createTestOpencode({ binaryPath: BUNDLED_OPENCODE, homedir: home, environment: () => env });
-  const createSession = () => opencode.createSession(worktreePath, null);
-  const sessionId = await createSession();
+  const sessionId = await opencode.createSession(worktreePath, null);
   const activityFile = path.join(home, 'activity.json');
   const activity: AgentActivity = { isWorking: true, isWaitingForUser: false, since: new Date().toISOString() };
   fs.writeFileSync(activityFile, JSON.stringify(activity));
@@ -222,7 +162,7 @@ async function startAgent({
       command: BUNDLED_OPENCODE,
       args: buildOpencodeArgs([worktreePath, '--session', sessionId, '--prompt', firstPrompt]),
       cwd: worktreePath,
-      env: { ...env, ...inbox.open(PROJECT_ID), [ACTIVITY_FILE_VARIABLE]: activityFile },
+      env: { ...env, [ACTIVITY_FILE_VARIABLE]: activityFile },
       cols: 120,
       rows: 40,
     },
@@ -242,7 +182,7 @@ async function startAgent({
       return session === id && end ? [end] : [];
     });
   return {
-    ...{ inbox, sessionId, createSession, ranFile, model, terminal, readEvent, listEnds },
+    ...{ sessionId, model, terminal, readEvent, listEnds },
     isWorking: () => readActivity().isWorking,
     isWaitingForUser: () => readActivity().isWaitingForUser,
   };
