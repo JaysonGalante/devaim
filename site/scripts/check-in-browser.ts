@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { type Page, chromium } from 'playwright';
 import { ANNOTATIONS, toNoteText } from '../annotations.ts';
+import type { Language } from './content-map.ts';
 import { REPOSITORY_ROOT, SITE_ROOT } from './paths.ts';
 import { SITE_BASE } from './repository.ts';
 
@@ -186,6 +187,18 @@ async function checkNotes(page: Page): Promise<void> {
   check('a marker shows a focus ring', ring !== 'none', ring);
 }
 
+// Compared with the files of the help: a page that docs/help/README.md forgets is also missing from the menu of the site.
+async function checkGuideIndex(page: Page, language: Language): Promise<void> {
+  const helpPages = fs.readdirSync(path.join(REPOSITORY_ROOT, 'docs', 'help', language)).filter((file) => file.endsWith('.md'));
+  const guideLinks = await page.locator('.vp-doc li a').evaluateAll((links) => links.map((link) => link.getAttribute('href') ?? ''));
+  const guidePages = guideLinks.map((href) => `${path.basename(href)}.md`);
+  check(
+    `the guide index lists each page of the guide (${language})`,
+    guidePages.sort().join() === helpPages.sort().join(),
+    guidePages.join(', '),
+  );
+}
+
 async function checkPages(page: Page): Promise<void> {
   await page.goto(BASE, { waitUntil: 'networkidle' });
   check('the home shows the markers of its screenshot', (await page.locator('.doc-image__number').count()) === 8);
@@ -200,7 +213,9 @@ async function checkPages(page: Page): Promise<void> {
     `${String(favicon)}: ${faviconType}`,
   );
   await page.goto(`${BASE}guide/`, { waitUntil: 'networkidle' });
-  check('the guide index lists the pages of the guide', (await page.locator('.vp-doc li a').count()) === 10);
+  await checkGuideIndex(page, 'en');
+  await page.goto(`${BASE}fr/guide/`, { waitUntil: 'networkidle' });
+  await checkGuideIndex(page, 'fr');
   await page.goto(`${BASE}fr/guide/getting-started`, { waitUntil: 'networkidle' });
   const frenchNote = (await page.locator('.doc-image__note').first().textContent()) ?? '';
   check(
