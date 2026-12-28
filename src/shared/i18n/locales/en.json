@@ -65,6 +65,7 @@
   "common.save": "Save",
   "common.scheduledTasks": "Scheduled tasks",
   "common.settings": "Settings",
+  "common.suggestionCount": "Suggestions: {count}. Use the arrows, then Enter.",
   "common.tryAgain": "Try again",
   "conversations.answer.dismiss": "Dismiss",
   "conversations.answer.multipleHint": "You can choose several answers.",

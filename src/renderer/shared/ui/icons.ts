@@ -3,6 +3,7 @@ import agentArc from '#renderer/assets/icons/agent-arc.svg?component';
 import agentDot from '#renderer/assets/icons/agent-dot.svg?component';
 import agentPrompt from '#renderer/assets/icons/agent-prompt.svg?component';
 import agentRing from '#renderer/assets/icons/agent-ring.svg?component';
+import at from '#renderer/assets/icons/at.svg?component';
 import arrowLeft from '#renderer/assets/icons/arrow-left.svg?component';
 import arrowRight from '#renderer/assets/icons/arrow-right.svg?component';
 import bell from '#renderer/assets/icons/bell.svg?component';
@@ -14,13 +15,17 @@ import collapseAll from '#renderer/assets/icons/collapse-all.svg?component';
 import comment from '#renderer/assets/icons/comment.svg?component';
 import enter from '#renderer/assets/icons/enter.svg?component';
 import expandAll from '#renderer/assets/icons/expand-all.svg?component';
+import file from '#renderer/assets/icons/file.svg?component';
 import folder from '#renderer/assets/icons/folder.svg?component';
 import folderMove from '#renderer/assets/icons/folder-move.svg?component';
 import folderPlus from '#renderer/assets/icons/folder-plus.svg?component';
 import gear from '#renderer/assets/icons/gear.svg?component';
 import help from '#renderer/assets/icons/help.svg?component';
 import home from '#renderer/assets/icons/home.svg?component';
+import image from '#renderer/assets/icons/image.svg?component';
 import more from '#renderer/assets/icons/more.svg?component';
+import newConversation from '#renderer/assets/icons/new-conversation.svg?component';
+import paperclip from '#renderer/assets/icons/paperclip.svg?component';
 import plus from '#renderer/assets/icons/plus.svg?component';
 import refresh from '#renderer/assets/icons/refresh.svg?component';
 import search from '#renderer/assets/icons/search.svg?component';
@@ -62,6 +67,11 @@ export const ICONS = {
   help,
   refresh,
   more,
+  at,
+  paperclip,
+  file,
+  image,
+  'new-conversation': newConversation,
   'collapse-all': collapseAll,
   'expand-all': expandAll,
 } as const satisfies Record<string, Component>;

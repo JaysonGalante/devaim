@@ -30,6 +30,10 @@ defineExpose({
   focus: () => {
     textarea.value?.focus();
   },
+  readCaret: () => textarea.value?.selectionStart ?? 0,
+  moveCaret: (position) => {
+    textarea.value?.setSelectionRange(position, position);
+  },
 } satisfies TextareaHandle);
 </script>
 

@@ -412,6 +412,30 @@ input[type='checkbox'] {
   border-top: 1px solid var(--border);
 }
 
+// The list of BaseSuggestingTextarea, over its text, so that the text does not move.
+.suggesting {
+  position: relative;
+}
+
+.suggestions {
+  position: absolute;
+  bottom: calc(100% + var(--space-1));
+  z-index: var(--z-index-popover);
+  width: 100%;
+  max-height: min(280px, 40vh);
+  padding: var(--space-1);
+  overflow-y: auto;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--bg-elevated);
+  box-shadow: var(--elevation-overlay);
+}
+
+.suggestions .combobox-group-label {
+  display: block;
+  padding: var(--space-1) var(--space-2);
+}
+
 .combobox-group-label {
   position: sticky;
   top: 0;

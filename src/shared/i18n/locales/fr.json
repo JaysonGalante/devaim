@@ -65,6 +65,7 @@
   "common.save": "Enregistrer",
   "common.scheduledTasks": "Tâches planifiées",
   "common.settings": "Paramètres",
+  "common.suggestionCount": "Suggestions\u00a0: {count}. Utilisez les flèches, puis Entrée.",
   "common.tryAgain": "Réessayer",
   "conversations.answer.dismiss": "Ignorer",
   "conversations.answer.multipleHint": "Vous pouvez choisir plusieurs réponses.",

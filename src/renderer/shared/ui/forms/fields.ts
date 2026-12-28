@@ -19,9 +19,12 @@ export interface TextInputHandle {
   focus(): void;
 }
 
-// What a screen asks of BaseTextarea through its template ref: to give the focus to the field.
+// What a screen asks of BaseTextarea through its template ref: to give the focus to the field, and to read or move the place where the
+// user types, as a number of characters from the start.
 export interface TextareaHandle {
   focus(): void;
+  readCaret(): number;
+  moveCaret(position: number): void;
 }
 
 // What a screen asks of BaseSelect through its template ref: to give the focus to the select, such as the first field
