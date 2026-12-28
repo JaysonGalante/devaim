@@ -1,4 +1,6 @@
 import type { Component } from 'vue';
+import agentArc from '#renderer/assets/icons/agent-arc.svg?component';
+import agentDot from '#renderer/assets/icons/agent-dot.svg?component';
 import agentPrompt from '#renderer/assets/icons/agent-prompt.svg?component';
 import agentRing from '#renderer/assets/icons/agent-ring.svg?component';
 import arrowLeft from '#renderer/assets/icons/arrow-left.svg?component';
@@ -31,7 +33,9 @@ import warning from '#renderer/assets/icons/warning.svg?component';
 // The icons of the window, each drawn from its own file of assets/icons/, under the same name. To replace an icon, replace
 // its file (docs/window/design-system.md#icons).
 export const ICONS = {
-  // The mark of the agent, in two parts: the ring turns while the agent works.
+  // The mark of the agent: the shapes of the logo, in parts that lie on each other. The arc turns while the agent works.
+  'agent-arc': agentArc,
+  'agent-dot': agentDot,
   'agent-prompt': agentPrompt,
   'agent-ring': agentRing,
   chevron,

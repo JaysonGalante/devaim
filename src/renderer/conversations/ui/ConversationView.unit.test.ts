@@ -21,6 +21,7 @@ import {
 import { generateIssue } from '#test-support/generators/issue.ts';
 import { generateModelInfo, generateModelList } from '#test-support/generators/model-list.ts';
 import { generateProject } from '#test-support/generators/project.ts';
+import { findShownIcon } from '#test-support/icons.ts';
 import { listAxeViolations } from '#test-support/render-component.ts';
 import { createScreenApp } from '#test-support/screen-app.ts';
 import { ConversationView } from '../index.ts';
@@ -645,10 +646,10 @@ describe('ConversationView', () => {
   });
 
   describe('the state of the agent', () => {
-    it('is told at each step, and the mark turns while it works', async () => {
+    it('is told at each step, with the mark at work while it works', async () => {
       const { call: openConversation, answers } = answerWhenTold<[string], { conversation: Conversation; changeNumber: number }>();
       const { tell, end } = await openTab({ calls: { openConversation } });
-      const readState = () => [readStatus(), document.querySelector('.is-ring-turning') !== null];
+      const readState = () => [readStatus(), document.querySelector('.mark-arc') !== null];
       const told = [readState()];
       answers[0]?.resolve({ conversation: generateConversation(), changeNumber: 1 });
       await settle();
@@ -679,6 +680,17 @@ describe('ConversationView', () => {
         ['The agent is done.', false],
         ['The agent has stopped. Send a message to start it again.', false],
       ]);
+    });
+
+    it('is on the mark: a full ring at rest, and an arc on a faint ring at work', async () => {
+      await openTab({ conversation: { isWorking: true, entries: [generateAgentStep({ parts: [generateAgentText()] })] } });
+
+      const marks = [...document.querySelectorAll('.agent-mark')].map((mark) =>
+        [...mark.children].map((part) => `${findShownIcon(part) ?? ''}${part.classList.contains('is-faint') ? ', faint' : ''}`),
+      );
+      const atRest = ['agent-ring', 'agent-prompt', 'agent-dot'];
+      // The marks of the banner and of what the agent said, then that of what it does.
+      expect(marks).toEqual([atRest, atRest, ['agent-ring, faint', 'agent-arc', 'agent-prompt', 'agent-dot']]);
     });
 
     it('says nothing of an agent that has not worked since the conversation opened', async () => {
