@@ -2,16 +2,16 @@
 import { computed, shallowRef, useTemplateRef } from 'vue';
 import { AppText, useText } from '#renderer/shared/i18n/index.ts';
 import { BaseErrorMessage, BasePill, BaseStatusMessage } from '#renderer/shared/ui/index.ts';
-import { LanguageDot } from '#renderer/shared/widgets/index.ts';
+import { LanguageDot, useDiffHighlight } from '#renderer/shared/widgets/index.ts';
 import type { DiffOfFile } from '#shared/contract';
+import type { DiffLine } from '#shared/diff-lines.ts';
 import { type Text, rawText, text } from '#shared/i18n/text.ts';
 import type { ReadFailure } from '../domain/changes.ts';
 import type { FileComment } from '../domain/commented-files.ts';
-import { type DiffLine, describeLinesLeft, parseDiff } from '../domain/diff-lines.ts';
+import { describeLinesLeft, parseDiff } from '../domain/diff-lines.ts';
 import { type CommentAction, describeCommentOutcome } from '../domain/review-comments.ts';
 import DiffGrid from './DiffGrid.vue';
 import FilePath from './FilePath.vue';
-import { useDiffHighlight } from './use-diff-highlight.ts';
 import { useFocusFallback } from './use-focus-fallback.ts';
 
 // The diff of the file chosen, with the comments of the user on it. Its screen draws it anew for another file, which then
@@ -40,7 +40,7 @@ const lines = computed<readonly DiffLine[]>(() => {
 });
 const { languageName, tokens } = useDiffHighlight(
   () => path,
-  () => diff,
+  () => diff?.wholeFile,
   () => lines.value,
 );
 // What a screen reader says of the last thing done to a comment.

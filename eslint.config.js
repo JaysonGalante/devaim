@@ -633,7 +633,7 @@ export default tseslint.config(
               from,
               disallow: { to: { module: { origin: 'external', source: THIRD_PARTY_WIDGET_PACKAGES } } },
               message:
-                'Only src/renderer/shared/widgets/ wraps xterm, Milkdown, CodeMirror, Lezer, marked and DOMPurify: use TerminalView, MarkdownView, MarkdownEditor or useCodeHighlighter().',
+                'Only src/renderer/shared/widgets/ wraps xterm, Milkdown, CodeMirror, Lezer, marked and DOMPurify: use TerminalView, MarkdownView, MarkdownEditor or useDiffHighlight().',
             })),
             {
               from: {
