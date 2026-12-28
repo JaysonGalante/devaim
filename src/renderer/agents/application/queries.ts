@@ -24,7 +24,7 @@ export interface AgentData {
   agents: AgentGateway;
 }
 
-// What starting a terminal needs: the terminal of an agent changes agents data.
+// What starting a terminal needs: the terminal of a review changes agents data.
 export interface AgentTerminalData {
   queryClient: QueryClient;
   terminals: TerminalGateway;

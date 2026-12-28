@@ -3,9 +3,9 @@ import type { OpenCodeEvent } from '@opencode/client';
 import type { AgentActivity } from '#shared/agent-activity.ts';
 import type { ACTIVITY_FILE_VARIABLE } from '../../domain/activity-file.ts';
 
-// A plugin of OpenCode that tells devaim whether an agent that it started works, such as that of a review, and whether it waits
-// for the user. It writes it in the file that devaim made for the agent. OpenCode ends the turn of an agent while its sub-agents
-// still work, so an agent works as long as any session of its OpenCode does.
+// A plugin of OpenCode that tells devaim whether a review works, and whether it waits for the user. It writes it in the file that
+// devaim made for the review. OpenCode ends the turn of an agent while its sub-agents still work, so a review works as long as any
+// session of its OpenCode does.
 // OpenCode runs a copy of this file, alone: it can only import Node modules, and types.
 
 // Written again, as the file runs alone. Its type is that of the constant of devaim, so they cannot differ.

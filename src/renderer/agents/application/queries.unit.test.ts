@@ -1088,7 +1088,7 @@ describe('the agents data that the settings, the accounts and the projects decid
   });
 });
 
-const startedTerminal = { sessionId: 'project-1:agent', launchId: 3, replay: '$ ' };
+const startedTerminal = { sessionId: 'project-1:review:functional-review', launchId: 3, replay: '$ ' };
 
 function setUpTerminals(calls: Partial<InvokeApi> = {}) {
   const devaim = createFakeDevaim(calls);

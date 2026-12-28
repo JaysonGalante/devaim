@@ -4,7 +4,8 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
 
-// Typed in the terminal, it ends the turn of the agent. Any other line starts one, as does the first prompt.
+// The OpenCode of a review, in its terminal. This line, typed there, ends the turn of the agent. Any other one starts a turn, as does the
+// first prompt.
 const END_OF_TURN = 'end the turn';
 const FIXTURES_DIRECTORY = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures');
 const args = process.argv.slice(2);
@@ -15,47 +16,33 @@ const effectiveModel = resolveEffectiveModel();
 const eventListeners = [];
 
 process.stdout.write('\x1b[1mopencode\x1b[0m  build agent · demo session\n\n');
-process.stdout.write(`\x1b[36m>\x1b[0m ${prompt ?? args.at(-1) ?? ''}\n\n`);
+process.stdout.write(`\x1b[36m>\x1b[0m ${prompt}\n\n`);
 
 if (process.env.DEVAIM_FAKE_OPENCODE_DESCRIBE_LAUNCH) {
-  process.stdout.write(`Model: ${effectiveModel}\n`);
-  const claudePath = formatHomePath(process.env.OPENCODE_CLAUDE_PATH || 'none');
-  process.stdout.write(`Claude Code: ${claudePath}\n\n`);
+  process.stdout.write(`Model: ${effectiveModel}\n\n`);
 }
 
-if (prompt !== null) {
-  recordPrompt(effectiveModel, prompt);
-}
+recordPrompt(effectiveModel, prompt);
 
-if (prompt !== null && isBlockedByPolicies(effectiveModel, config.policies)) {
+if (isBlockedByPolicies(effectiveModel, config.policies)) {
   process.stdout.write(`ModelUnavailableError: Model unavailable: ${effectiveModel}\n`);
 } else {
   process.stdout.write('Reading .devaim/brief.md and the issue…\nLooking at the code paths that send the invitations…\n');
 }
 
 await loadPlugins();
-if (prompt !== null) sendEvent('session.execution.started');
+sendEvent('session.execution.started');
 
 readline.createInterface({ input: process.stdin }).on('line', (line) => {
   process.stdout.write(`\x1b[36m>\x1b[0m ${line}\n`);
   sendEvent(line === END_OF_TURN ? 'session.execution.succeeded' : 'session.execution.started');
 });
 
-// Runs the plugins of devaim, as OpenCode does. A message that they queue shows as one that the user typed.
+// Runs the plugins of devaim, as OpenCode does.
 async function loadPlugins() {
   for (const url of config.plugins ?? []) {
     const { default: plugin } = await import(new URL('index.ts', `${url}/`).href);
-    plugin.setup({
-      location: { directory: process.cwd() },
-      event: { subscribe: subscribeToEvents },
-      session: {
-        get: async ({ sessionID }) => ({ id: sessionID }),
-        prompt: async ({ text }) => {
-          process.stdout.write(`\x1b[36m>\x1b[0m ${text.replaceAll('\n', '\r\n')}\n`);
-          return { id: 'msg_devaim' };
-        },
-      },
-    });
+    plugin.setup({ event: { subscribe: subscribeToEvents } });
   }
 }
 
@@ -119,11 +106,6 @@ function recordPrompt(model, promptText) {
 function readFlagValue(argv, flag) {
   const index = argv.indexOf(flag);
   return index >= 0 && index + 1 < argv.length ? argv[index + 1] : null;
-}
-
-function formatHomePath(filePath) {
-  const home = process.env.HOME;
-  return home && filePath.startsWith(`${home}/`) ? `~${filePath.slice(home.length)}` : filePath;
 }
 
 function parseJson(raw) {

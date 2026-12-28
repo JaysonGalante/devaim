@@ -39,7 +39,7 @@ export interface TerminalSession {
   // first, and the program of the same kind starts again. show runs once the session is the program's, before its
   // screen is drawn, such as to show the steps the user follows. The screen takes the keyboard focus.
   readonly run: (kind: string, show?: () => void) => Promise<void>;
-  // Starts a program that devaim starts by itself, such as the agent once the setup ends: the keyboard focus stays where it
+  // Starts a program that devaim starts by itself, such as the setup of a new project: the keyboard focus stays where it
   // is, and what the screen shows stays above. Ignored while a program starts or runs.
   readonly start: (kind: string) => Promise<void>;
   // Stops the program, clears the screen and starts the program again, as Restart does.
