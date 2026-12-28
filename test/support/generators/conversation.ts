@@ -76,6 +76,7 @@ export function generatePermissionRequest(overrides: Partial<PermissionRequest> 
     id: `permission-${number}`,
     action: 'shell',
     resources: [`npx vitest run src/count-${number}.ts`],
+    input: { command: `npx vitest run src/count-${number}.ts` },
     allowedForAlways: ['npx vitest *'],
     ...overrides,
   };

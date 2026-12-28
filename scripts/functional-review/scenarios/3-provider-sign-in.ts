@@ -2,7 +2,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Page } from 'playwright';
 import { type DevaimSession, answerNextConfirmation } from '#e2e-support/launch-devaim.ts';
-import { createProjectFromAssignedIssue, startNewProject } from '#e2e-support/project-steps.ts';
+import { createProjectFromAssignedIssue, sendToAgent, startNewProject, waitForAgent } from '#e2e-support/project-steps.ts';
 import type { ReviewScenario } from '../review-kit.ts';
 
 const CLAUDE_KEY = 'sk-ant-api03-functional-review-0123456789';
@@ -103,7 +103,7 @@ export const scenario: ReviewScenario = {
     },
     {
       name: 'The agent receives the Vertex project and the keys',
-      steps: 'Create a bug investigation from the issue #101, then read the **Agent** tab.',
+      steps: 'Create a bug investigation from the issue #101, then ask its agent to describe its launch.',
       expected: 'The agent gets `acme-ai-platform` in `global`, the Claude API key and the OpenRouter key.',
       isIssueTest: true,
       async run({ devaim, capture }) {
@@ -112,11 +112,12 @@ export const scenario: ReviewScenario = {
           issueTitle: 'CSV import ignores the row limit',
           typeLabel: 'domain.projectTypes.bug.label',
         });
-        const terminal = devaim.page.locator('.xterm-rows').filter({ hasText: 'Vertex project' });
-        await terminal.getByText('Vertex project: acme-ai-platform, region: global').waitFor();
-        await terminal.getByText('Claude API key: received').waitFor();
-        await terminal.getByText('OpenRouter key: received').waitFor();
-        await capture('4-agent-receives-credentials', devaim.page.locator('.xterm').filter({ hasText: 'Vertex project' }));
+        const agent = await waitForAgent(devaim.page);
+        await sendToAgent(devaim.page, 'Describe the launch.');
+        await agent.getByText('Vertex project: acme-ai-platform, region: global').waitFor();
+        await agent.getByText('Claude API key: received').waitFor();
+        await agent.getByText('OpenRouter key: received').waitFor();
+        await capture('4-agent-receives-credentials', agent);
       },
     },
     {

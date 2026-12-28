@@ -5,7 +5,7 @@ import { after, describe, it } from 'node:test';
 import type { Locator } from 'playwright';
 import { type DevaimSession, launchDevaim } from './support/launch-devaim.ts';
 import { answerMainProcessCalls, countMainProcessCalls, holdMainProcessCalls } from './support/main-process-calls.ts';
-import { createProjectFromAssignedIssue, findSidebarProject, startNewProject } from './support/project-steps.ts';
+import { createProjectFromAssignedIssue, findAgentMessage, findSidebarProject, startNewProject } from './support/project-steps.ts';
 import { findReview, findReviewButton, findReviewList, findReviewViewer } from './support/review-steps.ts';
 import { addCoreSkillInSettings, openSettingsSection } from './support/settings-steps.ts';
 import { waitForFocus, waitUntil } from './support/wait-until.ts';
@@ -307,7 +307,7 @@ describe('reviews', () => {
     await openSettingsSection(devaim, 'Skills');
 
     await findSidebarProject(devaim, FEATURE_ISSUE_TITLE).click();
-    const agentInput = devaim.page.getByRole('tabpanel', { name: 'Agent' }).getByRole('textbox', { name: 'Terminal input' });
+    const agentInput = findAgentMessage(devaim.page);
     await waitForFocus(agentInput);
     await new Promise((resolve) => setTimeout(resolve, SCREEN_SETTLES_MS));
 

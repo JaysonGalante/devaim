@@ -10,19 +10,14 @@ export interface ProjectSettings {
   readonly isAutoMode: WritableComputedRef<boolean>;
 }
 
-export interface ProjectSettingsOptions {
-  readonly attempt: LastFailure['attempt'];
-  readonly onSaved: () => void;
-}
-
-// What the agent of a project runs with. Each is saved as soon as the user changes it, and goes back when it cannot be.
-export function useProjectSettings(getProject: () => Project, { attempt, onSaved }: ProjectSettingsOptions): ProjectSettings {
+// What the agent of a project runs with. The main process gives it to an agent that runs. Each is saved as soon as the user changes it, and goes back when it cannot be.
+export function useProjectSettings(getProject: () => Project, attempt: LastFailure['attempt']): ProjectSettings {
   const projects = inject(PROJECT_GATEWAY);
   if (!projects) throw new Error('The projects gateway is not provided: createRendererApp() provides it.');
   const data = { queryClient: useQueryClient(), projects };
 
   async function save(changes: ProjectChanges): Promise<void> {
-    if (await attempt(() => updateProject(data, getProject().id, changes))) onSaved();
+    await attempt(() => updateProject(data, getProject().id, changes));
   }
 
   return {

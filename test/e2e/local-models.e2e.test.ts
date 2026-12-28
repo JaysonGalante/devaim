@@ -14,6 +14,7 @@ import {
   findSidebarProject,
   openNewProjectModels,
   openProjectModels,
+  waitForAgent,
 } from './support/project-steps.ts';
 import { openSettingsSection, showSettingsSection } from './support/settings-steps.ts';
 import { waitUntil } from './support/wait-until.ts';
@@ -67,7 +68,6 @@ describe('local models', () => {
       environment: {
         DEVAIM_FAKE_OPENCODE_ACCOUNTS: accountsPath,
         DEVAIM_FAKE_OPENCODE_FREE_MODELS: '1',
-        DEVAIM_FAKE_OPENCODE_DESCRIBE_LAUNCH: '1',
       },
     });
     after(() => devaim.close());
@@ -107,8 +107,8 @@ describe('local models', () => {
     await chooseProjectType(devaim, { workTitle: 'Bulk archive of board cards', typeLabel: 'domain.projectTypes.feature.label' });
     await confirmNewProject(devaim);
 
-    const agent = devaim.page.getByRole('tabpanel', { name: 'Agent' });
-    await agent.getByText('Model: claude-agent/opus#high', { exact: true }).waitFor();
+    const agent = await waitForAgent(devaim.page);
+    await agent.getByText('build · opus · high', { exact: true }).waitFor();
   });
 
   it('refuses to start the agent when its saved Ollama model was deleted, and starts once another model is picked', async () => {
@@ -122,17 +122,17 @@ describe('local models', () => {
     const pillWithWarning = workspace.getByRole('button', { name: /^Agent: /, description: warningText });
     await pillWithWarning.waitFor();
     const modelPicker = await openProjectModels(workspace);
-    await workspace.getByText(warningText, { exact: true }).filter({ visible: true }).waitFor();
+    await workspace.getByRole('dialog').getByText(warningText, { exact: true }).waitFor();
     const descriptionBefore = await readAccessibleDescription(modelPicker);
     await workspace
       .getByRole('tabpanel', { name: 'Agent' })
-      .getByRole('status')
-      .getByText('Could not start: ollama/qwen3:4b is not available. Pick another model.')
+      .getByRole('alert')
+      .getByText('ollama/qwen3:4b is not available. Pick another model.')
       .waitFor();
 
     await modelPicker.selectOption('openai/gpt-5');
 
-    await workspace.getByRole('tabpanel', { name: 'Agent' }).getByText('Looking at the code paths that send the invitations…').waitFor();
+    await waitForAgent(workspace);
     const descriptionAfter = await readAccessibleDescription(modelPicker);
     assert.deepEqual(
       { descriptionBefore, descriptionAfter, pillsWithWarning: await pillWithWarning.count() },

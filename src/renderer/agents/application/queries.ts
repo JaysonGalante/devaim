@@ -421,25 +421,22 @@ function listSessionNames(projects: Project[]): string[][] {
     .sort((left, right) => left.join().localeCompare(right.join()));
 }
 
-// Starts a terminal of the window, of any kind. Starting the terminal of the agent of a project creates an OpenCode
-// session when the project has none yet, and the terminal of a review creates one each time, which the history lists.
-// Before either, the main process lists the models again when the model of the project is missing from those it keeps.
-// The window cannot tell whether it did either, so it always marks the history and the models stale, and also when the
+// Starts an agent of a project. Its first start creates an OpenCode session, and each start of a review creates one too, which the
+// history lists. Before either, the main process lists the models again when the model of the project is missing from those it
+// keeps. The window cannot tell whether it did either, so it always marks the history and the models stale, and also when the
 // start fails, as the main process may fail after.
-export async function startTerminal(
-  { queryClient, terminals }: AgentTerminalData,
-  request: TerminalStartRequest,
-): Promise<TerminalStartResult> {
-  if (!isAgentTerminal(request.kind)) return terminals.startTerminal(request);
+export async function trackAgentStart<Result>(queryClient: QueryClient, start: () => Promise<Result>): Promise<Result> {
   const markAgentData = () => {
     markModelsStale(queryClient);
     return markSessionHistoryStale(queryClient);
   };
-  const result = await runChange(() => terminals.startTerminal(request), markAgentData);
+  const result = await runChange(start, markAgentData);
   await markAgentData();
   return result;
 }
 
-function isAgentTerminal(kind: string): boolean {
-  return kind === 'agent' || kind.startsWith('review:');
+// Starts a terminal of the window, of any kind. The one of a review runs an agent.
+export function startTerminal({ queryClient, terminals }: AgentTerminalData, request: TerminalStartRequest): Promise<TerminalStartResult> {
+  const start = () => terminals.startTerminal(request);
+  return request.kind.startsWith('review:') ? trackAgentStart(queryClient, start) : start();
 }

@@ -22,15 +22,15 @@ Chacun de ces projets a un bouton, qui l'ouvre là où vous agissez :
 
 | Le projet dit               | Son bouton               | Ce qu'il ouvre                                   |
 | --------------------------- | ------------------------ | ------------------------------------------------ |
-| **Vous attend**             | **Répondre**             | Le terminal **Agent**                            |
+| **Vous attend**             | **Répondre**             | L'onglet **Agent**                               |
 | **Une revue vous attend**   | **Répondre**             | L'onglet **Revue**, sur cette revue              |
 | **Échec de l'installation** | **Voir l'installation**  | Le terminal **Installation**                     |
-| **Échec de l'agent**        | **Voir l'erreur**        | Le terminal **Agent**                            |
+| **Échec de l'agent**        | **Voir l'erreur**        | L'onglet **Agent**                               |
 | **CI en échec**             | **Voir l'échec**         | L'onglet **Modifications**, sur cette branche    |
 | **Modifications demandées** | **Lire la revue**        | L'onglet **Modifications**, sur cette branche    |
 | **Investigation terminée**  | **Choisir un correctif** | Le **tableau de bord** de l'investigation de bug |
 | **2 questions ouvertes**    | **Répondre**             | Le **tableau de bord** du projet DRI             |
-| **L'agent a terminé**       | **Lire la réponse**      | Le terminal **Agent**                            |
+| **L'agent a terminé**       | **Lire la réponse**      | L'onglet **Agent**                               |
 
 Quand plusieurs sont vrais, le projet dit le premier de ce tableau.
 

@@ -14,6 +14,7 @@ import {
   openNewProjectModels,
   openProjectModels,
   startNewProject,
+  waitForAgent,
 } from './support/project-steps.ts';
 import { isProcessAlive } from './support/process-tree.ts';
 import { findReview, findReviewButton, findReviewViewer } from './support/review-steps.ts';
@@ -76,20 +77,17 @@ describe('OpenCode 2', () => {
       issueTitle: 'Bulk archive of board cards',
       typeLabel: 'domain.projectTypes.feature.label',
     });
-    await devaim.page.getByRole('tabpanel', { name: 'Agent' }).getByText('Looking at the code paths that send the invitations…').waitFor();
+    await waitForAgent(devaim.page);
     const initialSessionId = devaim.fetchProjectByTitle('Bulk archive of board cards').agentSessionId;
     assert.ok(initialSessionId);
     await devaim.restart();
     await findSidebarProject(devaim, 'Bulk archive of board cards').click();
-    await devaim.page.getByRole('tabpanel', { name: 'Agent' }).getByText('Looking at the code paths that send the invitations…').waitFor();
+    await waitForAgent(devaim.page);
     const workspace = devaim.page.getByRole('region', { name: 'Bulk archive of board cards' });
     await (await openProjectModels(workspace)).selectOption('openai/gpt-5');
     await workspace.getByRole('combobox', { name: 'Effort' }).selectOption('high');
-    // In a small window, the panel is over the banner.
-    await devaim.page.keyboard.press('Escape');
 
-    await devaim.page.getByRole('button', { name: 'Restart agent' }).click();
-
+    // The agent starts again on another provider by itself, once it rests.
     await waitUntil(() => readSessionModel(sessionsPath, initialSessionId)?.providerID === 'openai');
     assert.deepEqual(
       {
@@ -125,9 +123,8 @@ describe('OpenCode 2', () => {
     await chooseProjectType(devaim, { workTitle: 'Bulk archive of board cards', typeLabel: 'domain.projectTypes.feature.label' });
     await confirmNewProject(devaim);
 
-    const agent = devaim.page.getByRole('tabpanel', { name: 'Agent' });
-    await agent.getByText('Model: claude-agent/opus#high', { exact: true }).waitFor();
-    await agent.getByText('Looking at the code paths that send the invitations…').waitFor();
+    const agent = await waitForAgent(devaim.page);
+    await agent.getByText('build · opus · high', { exact: true }).waitFor();
     const agentSessionId = devaim.fetchProjectByTitle('Bulk archive of board cards').agentSessionId;
     assert.ok(agentSessionId);
 
@@ -151,7 +148,8 @@ describe('OpenCode 2', () => {
           { providerID: 'claude-agent', id: 'opus', variant: 'high' },
           { providerID: 'claude-agent', id: 'opus', variant: 'high' },
         ],
-        promptedModels: ['claude-agent/opus#high', 'claude-agent/opus#high'],
+        // That of the review. The agent of the project says above what answers.
+        promptedModels: ['claude-agent/opus#high'],
       },
     );
   });
@@ -181,8 +179,8 @@ describe('OpenCode 2', () => {
     const workspace = devaim.page.getByRole('region', { name: project.issue.title });
     await workspace
       .getByRole('tabpanel', { name: 'Agent' })
-      .getByRole('status')
-      .getByText('Could not start: claude-agent/opus is not available. Pick another model.')
+      .getByRole('alert')
+      .getByText('claude-agent/opus is not available. Pick another model.')
       .waitFor();
     assert.deepEqual(
       {

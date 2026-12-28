@@ -1,0 +1,263 @@
+<script setup lang="ts">
+import { computed, inject, nextTick, shallowRef, useTemplateRef, watch } from 'vue';
+import { DESKTOP_GATEWAY } from '#renderer/desktop/index.ts';
+import { describeIssueReference } from '#renderer/projects/index.ts';
+import { AppText, useText } from '#renderer/shared/i18n/index.ts';
+import { BaseButton, BaseErrorMessage, BaseLinkButton, BaseStatusMessage, BaseWarningText } from '#renderer/shared/ui/index.ts';
+import type { Project } from '#shared/contract';
+import { type Text, text } from '#shared/i18n/text.ts';
+import { useAgentStart } from '../application/use-agent-start.ts';
+import { useConversationActions } from '../application/use-conversation-actions.ts';
+import { useConversation } from '../application/use-conversation.ts';
+import { type TimelineItem, buildTimeline } from '../domain/timeline.ts';
+import AgentMark from './AgentMark.vue';
+import AgentTurn from './AgentTurn.vue';
+import MessageForm from './MessageForm.vue';
+import PermissionCard from './PermissionCard.vue';
+import QuestionCard from './QuestionCard.vue';
+import StartBanner from './StartBanner.vue';
+import UserMessageBubble from './UserMessageBubble.vue';
+import type { MessageFormHandle } from './handles.ts';
+import { useEndInView } from './use-end-in-view.ts';
+
+// The Agent tab: the conversation of a project with its agent, what the agent asks, and where the user writes.
+const { project, canStart } = defineProps<{
+  project: Project;
+  // False while the user does not see the project, or while it moves.
+  canStart: boolean;
+}>();
+// start tells that devaim starts the agent by itself.
+const emit = defineEmits<{ start: [] }>();
+
+const UNFOLDING_MS = 200;
+// The message shows a little after the agent has it.
+const SHOWN_MS = 300;
+
+const render = useText();
+const desktop = inject(DESKTOP_GATEWAY);
+const region = useTemplateRef<HTMLElement>('region');
+const form = useTemplateRef<MessageFormHandle>('form');
+const cards = useTemplateRef<HTMLElement[]>('cards');
+const opened = useConversation(project.id);
+const { conversation, state, error: startError, open, restart, startNew } = opened;
+const { draft, isSending, isStopping, isAnswering, error, failures, send, stop, takeBack, answerPermission, answerQuestions } =
+  useConversationActions(project.id, opened);
+useAgentStart(() => project, opened, {
+  canStart: () => canStart,
+  onStart: () => {
+    emit('start');
+  },
+});
+
+const target = computed(() => (project.issue.source === 'github' ? describeIssueReference(project.issue) : project.issue.title));
+const items = computed((last?: TimelineItem[]) => buildTimeline(conversation.value?.entries ?? [], last));
+const isWorking = computed(() => conversation.value?.isWorking ?? false);
+const requests = computed(() => conversation.value?.requests ?? []);
+const hasWorked = shallowRef(false);
+watch(isWorking, (isNow) => {
+  hasWorked.value ||= isNow;
+});
+
+// The buttons of a request go with it, and Stop goes with the work. The keyboard goes back to the message, unless the user went
+// on elsewhere.
+watch(
+  [requests, isWorking],
+  () => {
+    if (document.activeElement === document.body) form.value?.focus();
+  },
+  { flush: 'post' },
+);
+
+const status = computed((): Text | null => {
+  if (state.value === 'starting') return text('conversations.tab.starting');
+  if (state.value === 'ended') return text('conversations.tab.agentEnded');
+  if (requests.value.length > 0) return text('conversations.tab.waiting');
+  if (isWorking.value) return text('conversations.tab.working');
+  // The conversation says by itself that the user stopped the agent, or that it failed.
+  return hasWorked.value && items.value.at(-1)?.kind === 'agent-turn' ? text('conversations.tab.resting') : null;
+});
+// The state of the agent comes under what was said.
+const { follow, noteGesture, pause, resume, goToEnd, holdCard } = useEndInView(region, () => [conversation.value, status.value]);
+// Each request says again that the agent waits, in the same words.
+const askedCount = shallowRef(0);
+watch(
+  () => requests.value[0]?.id,
+  (id) => {
+    if (id !== undefined) askedCount.value += 1;
+  },
+);
+// The user reads what the agent asks before they answer.
+watch(
+  () => requests.value[0]?.id,
+  () =>
+    nextTick(() => {
+      holdCard(cards.value?.[0] ?? null);
+    }),
+  { flush: 'post' },
+);
+
+// What the user unfolds stays where it is, even while the agent writes. The toggle event comes a little after the click, and the
+// details are drawn after it. A click on a link of the line unfolds nothing.
+function pauseToUnfold({ target: clicked }: MouseEvent): void {
+  if (!(clicked instanceof Element) || !clicked.closest('summary')) return;
+  pause();
+  setTimeout(resume, UNFOLDING_MS);
+}
+
+function resumeOnceDrawn(): void {
+  requestAnimationFrame(resume);
+}
+
+const isTurning = computed(() => state.value === 'starting' || (isWorking.value && requests.value.length === 0));
+
+// The user wants to see the answer, even when they read higher.
+function sendMessage(message: string): void {
+  goToEnd(send(message).then(() => new Promise((resolve) => setTimeout(resolve, SHOWN_MS))));
+}
+
+function openLink(url: string): void {
+  void desktop?.openExternal(url);
+}
+
+defineExpose({
+  focus: () => {
+    form.value?.focus();
+  },
+  hasFocus: () => form.value?.hasFocus() ?? false,
+} satisfies MessageFormHandle);
+</script>
+
+<template>
+  <section class="conversation">
+    <div
+      ref="region"
+      class="conversation-scroll"
+      role="region"
+      tabindex="0"
+      :aria-label="render(text('conversations.tab.conversation'))"
+      @scroll="follow"
+      @wheel.passive="noteGesture"
+      @keydown="noteGesture"
+      @pointerdown="noteGesture"
+      @touchmove.passive="noteGesture"
+      @click.capture="pauseToUnfold"
+      @toggle.capture="resumeOnceDrawn"
+    >
+      <StartBanner v-if="conversation" :target="target" :branch="project.branch" />
+      <template v-for="item in items" :key="item.id">
+        <AgentTurn v-if="item.kind === 'agent-turn'" :turn="item" :is-working="isWorking" @open-link="openLink" />
+        <UserMessageBubble v-else-if="item.kind === 'user-message'" :message="item" />
+        <BaseWarningText v-else-if="item.kind === 'failed-run'" :message="text('conversations.tab.failedRun', { reason: item.reason })" />
+        <p v-else class="conversation-note muted">
+          <AppText :text="item.kind === 'summary' ? text('conversations.tab.summary') : text('conversations.tab.stoppedRun')" />
+        </p>
+      </template>
+      <div v-for="request in requests" :key="request.id" ref="cards">
+        <PermissionCard
+          v-if="request.kind === 'permission'"
+          :request="request"
+          :is-busy="isAnswering"
+          @answer="answerPermission(request.id, $event)"
+        />
+        <QuestionCard v-else :request="request" :is-busy="isAnswering" @answer="answerQuestions(request.id, $event)" />
+      </div>
+      <UserMessageBubble v-for="message in conversation?.waitingMessages" :key="message.id" :message="message">
+        <p class="waiting-note muted">
+          <AppText :text="text('conversations.message.waiting')" />
+          <BaseLinkButton
+            :label="text('conversations.message.cancel')"
+            :aria-label="text('conversations.message.cancelLabel', { message: message.text })"
+            @click="takeBack(message.id)"
+          />
+        </p>
+      </UserMessageBubble>
+      <div class="conversation-status">
+        <AgentMark v-if="isTurning" is-turning />
+        <BaseStatusMessage :message="status" :announcement="askedCount" is-small />
+      </div>
+      <div v-if="startError" class="start-failure">
+        <BaseErrorMessage :error="startError" />
+        <!-- The agent cannot start on a conversation that is gone. -->
+        <BaseButton v-if="startError.key === 'errors.agents.conversationGone'" :label="text('conversations.tab.new')" @click="startNew" />
+        <BaseButton v-else :label="text('conversations.tab.start')" @click="open" />
+      </div>
+    </div>
+    <BaseErrorMessage class="action-failure" :error="error" :announcement="failures" />
+    <MessageForm
+      ref="form"
+      v-model="draft"
+      :is-working="isWorking"
+      :is-sending="isSending"
+      :is-stopping="isStopping"
+      :is-starting="state === 'starting'"
+      @send="sendMessage"
+      @stop="stop"
+      @restart="restart"
+    />
+  </section>
+</template>
+
+<style scoped lang="scss">
+.conversation {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.conversation-scroll {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-height: 0;
+  padding: var(--space-4);
+  overflow-y: auto;
+  // Its size comes from the panel. Otherwise the browser measures the whole conversation again at each word of the agent.
+  contain: strict;
+  container-type: size;
+}
+
+// The edge of the window would cut its ring.
+.conversation-scroll:focus-visible {
+  outline-offset: var(--focus-ring-offset-inset);
+}
+
+// The end of the conversation stays in view by useEndInView().
+.conversation-scroll > * {
+  flex: none;
+  overflow-anchor: none;
+}
+
+.conversation-note {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  text-align: center;
+}
+
+.waiting-note {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: var(--space-1) 0 0;
+  font-size: var(--font-size-xs);
+}
+
+.conversation-status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.start-failure {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.action-failure {
+  margin: 0;
+  padding: var(--space-2) var(--space-4) 0;
+}
+</style>

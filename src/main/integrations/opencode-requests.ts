@@ -10,6 +10,8 @@ export const REQUEST_EVENT_TYPES = [
   'form.created',
   'form.replied',
   'form.cancelled',
+  // It comes before what the tool asks.
+  'session.tool.called',
 ] as const satisfies ReadonlyArray<OpenCodeEvent['type']>;
 
 type RequestEventType = (typeof REQUEST_EVENT_TYPES)[number];
@@ -36,6 +38,8 @@ const OWN_SESSION = 'global';
 // Follows what an agent and its sub-agents ask, until the user answers.
 export function createRequestFollower(): RequestFollower {
   const pending = new Map<string, PendingRequest>();
+  // What each session that works gave to its tools, by call.
+  const inputs = new Map<string, Map<string, Record<string, unknown>>>();
   const open = (request: AgentRequest, details: PendingRequest): ConversationChange[] => {
     pending.set(request.id, details);
     return [{ kind: 'request-asked', request }];
@@ -49,8 +53,18 @@ export function createRequestFollower(): RequestFollower {
     follow({ type, data }) {
       switch (type) {
         case 'permission.asked': {
-          const { id, sessionID, action, resources, save } = data;
-          return open({ kind: 'permission', id, action, resources, allowedForAlways: save ?? [] }, { sessionId: sessionID, fields: [] });
+          const { id, sessionID, action, resources, save, source } = data;
+          const input = (source && inputs.get(sessionID)?.get(buildCallKey(source.messageID, source.id))) ?? {};
+          return open(
+            { kind: 'permission', id, action, resources, input, allowedForAlways: save ?? [] },
+            { sessionId: sessionID, fields: [] },
+          );
+        }
+        case 'session.tool.called': {
+          const { sessionID, assistantMessageID, id, input } = data;
+          const ofSession = inputs.get(sessionID) ?? new Map<string, Record<string, unknown>>();
+          inputs.set(sessionID, ofSession.set(buildCallKey(assistantMessageID, id), input));
+          return [];
         }
         case 'form.created': {
           const { id, sessionID, fields } = data.form;
@@ -69,12 +83,18 @@ export function createRequestFollower(): RequestFollower {
         case 'session.execution.failed':
         case 'session.execution.interrupted':
         case 'session.deleted':
+          inputs.delete(data.sessionID);
           return close([...pending].flatMap(([id, { sessionId }]) => (sessionId === data.sessionID ? [id] : [])));
         default:
           throw new UnreachableCaseError(type);
       }
     },
   };
+}
+
+// Two answers of a model can name their calls the same.
+function buildCallKey(messageId: string, callId: string): string {
+  return `${messageId} ${callId}`;
 }
 
 export function describePermissionAnswer(answer: PermissionAnswer): Pick<PermissionReplyInput, 'decision' | 'message'> {

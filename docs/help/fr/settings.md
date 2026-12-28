@@ -64,7 +64,7 @@ Une clé d'API Claude est facturée à l'usage. Pour une offre Claude Pro, Max o
 
 ![La carte Claude API désactivée : sa clé reste, et Déconnecter reste utilisable](../images/fr/settings-provider-off.png)
 
-Chaque carte de **Paramètres → Fournisseurs de modèles** a un interrupteur en haut à droite, tout comme la carte **Ollama** de **Paramètres → Modèles locaux**. Désactivez un fournisseur pour que les agents, les revues et les tâches planifiées ne l'utilisent plus, sans perdre sa connexion, sa clé ni son lien avec OpenCode. Réactivez-le pour l'utiliser de nouveau. L'interrupteur s'applique aux agents et aux revues qui démarrent ensuite : redémarrez un agent déjà lancé.
+Chaque carte de **Paramètres → Fournisseurs de modèles** a un interrupteur en haut à droite, tout comme la carte **Ollama** de **Paramètres → Modèles locaux**. Désactivez un fournisseur pour que les agents, les revues et les tâches planifiées ne l'utilisent plus, sans perdre sa connexion, sa clé ni son lien avec OpenCode. Réactivez-le pour l'utiliser de nouveau. L'interrupteur s'applique aux agents et aux revues qui démarrent ensuite : cliquez sur **Redémarrer l'agent** dans l'onglet **Agent** d'un projet déjà lancé.
 
 - La carte affiche **Désactivé**, et ses boutons sont estompés, sauf **Déconnecter**.
 - Ses modèles quittent les listes **Modèle** : dans les projets, dans **Paramètres → Langue et agents** et dans les tâches planifiées.
@@ -147,7 +147,7 @@ Voir la page **Notifications** de l'aide.
 
 ![Les paramètres de langue et d'agents](../images/fr/settings-agents.png)
 
-- **Langue de l'application** change la langue de devaim. L'application se recharge tout de suite, et les terminaux continuent de tourner.
+- **Langue de l'application** change la langue de devaim. L'application se recharge tout de suite, et les agents et les terminaux continuent de tourner.
 - **Langue des agents** est la langue dans laquelle les agents rédigent leurs messages et leurs rapports. Le code, les noms de branches et les commits restent en anglais.
 - **Modèle par défaut des nouveaux projets** et **Activer le mode auto dans les nouveaux projets** s'appliquent aux projets que vous créerez ensuite.
 

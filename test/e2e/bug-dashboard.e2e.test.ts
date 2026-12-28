@@ -6,7 +6,7 @@ import type { Locator } from 'playwright';
 import { itParam } from '#test-support/it-param.ts';
 import { type DevaimSession, answerNextConfirmation, launchDevaim } from './support/launch-devaim.ts';
 import { answerMainProcessCalls, countMainProcessCalls, holdMainProcessCalls } from './support/main-process-calls.ts';
-import { createProjectFromAssignedIssue, startNewProject } from './support/project-steps.ts';
+import { createProjectFromAssignedIssue, startNewProject, waitForAgent } from './support/project-steps.ts';
 import { openSettingsSection } from './support/settings-steps.ts';
 import { waitForFocus, waitUntil } from './support/wait-until.ts';
 
@@ -374,14 +374,14 @@ describe('bug dashboard', () => {
     assert.equal(await countReads(), 0);
   });
 
-  it('turns off a connector for the agent, and offers to restart it', async () => {
+  it('turns off a connector for the agent', async () => {
     const devaim = await launchDevaim();
     after(() => devaim.close());
     await openBugDashboardWithFixes(devaim);
 
     await findConnector(devaim, 'GitHub CLI').click();
 
-    await devaim.page.getByRole('button', { name: 'Restart agent' }).waitFor();
+    await waitUntil(() => listDisabledConnectors(devaim).length > 0);
     assert.deepEqual(
       { saved: listDisabledConnectors(devaim), shown: await listConnectorsShown(devaim) },
       { saved: ['cli:gh'], shown: { 'GitHub CLI': false, curl: true } },
@@ -446,9 +446,9 @@ async function openBugDashboardWithFixes(devaim: DevaimSession, fixes: object[] 
 async function openBugDashboard(devaim: DevaimSession, status: { fixes: object[] }): Promise<void> {
   await startNewProject(devaim);
   await createProjectFromAssignedIssue(devaim, { issueTitle: BUG_ISSUE.title, typeLabel: 'domain.projectTypes.bug.label' });
-  await devaim.page.getByRole('tabpanel', { name: 'Agent' }).getByText('Looking at the code paths that send the invitations…').waitFor();
+  await waitForAgent(devaim.page);
   writeInvestigationStatus(devaim, status);
-  await devaim.page
+  await findDashboard(devaim)
     .getByRole('article')
     .nth(status.fixes.length - 1)
     .waitFor();
@@ -468,7 +468,7 @@ function findDashboard(devaim: DevaimSession): Locator {
 }
 
 function findAgentOutput(devaim: DevaimSession): Locator {
-  return devaim.page.getByRole('tabpanel', { name: 'Agent' }).getByRole('region', { name: 'Terminal output' });
+  return devaim.page.getByRole('tabpanel', { name: 'Agent' });
 }
 
 function findFix(devaim: DevaimSession, title: string): Locator {

@@ -479,8 +479,8 @@ describe('the agent of a project', () => {
     await waitUntil('the agent has read what its sub-agent did', () => summarize(running.conversation()).length === 4);
 
     assert.deepEqual(
-      { resources: request.kind === 'permission' && request.resources, requests: running.conversation().requests },
-      { resources: ['printf asked'], requests: [] },
+      { input: request.kind === 'permission' && request.input, requests: running.conversation().requests },
+      { input: ASKED_COMMAND.input, requests: [] },
     );
   });
 
@@ -583,7 +583,7 @@ describe('the agent of a project', () => {
 
       const act = () => start({ sessionId: 'ses_gone' });
 
-      await assert.rejects(act, { message: /OpenCode answered 404 .*Session not found: ses_gone/ });
+      await assert.rejects(act, new UserFacingError('errors.agents.conversationGone'));
     },
     TEST_OPTIONS,
   );

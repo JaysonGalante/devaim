@@ -22,15 +22,15 @@ Each of these projects has one button, which opens it where you act:
 
 | The project says           | Its button          | What it opens                              |
 | -------------------------- | ------------------- | ------------------------------------------ |
-| **Waits for you**          | **Respond**         | The **Agent** terminal                     |
+| **Waits for you**          | **Respond**         | The **Agent** tab                          |
 | **A review waits for you** | **Respond**         | The **Review** tab, on that review         |
 | **Setup failed**           | **See the setup**   | The **Setup** terminal                     |
-| **Agent failed**           | **See the error**   | The **Agent** terminal                     |
+| **Agent failed**           | **See the error**   | The **Agent** tab                          |
 | **CI failed**              | **Review failure**  | The **Changes** tab, on that branch        |
 | **Changes requested**      | **Read the review** | The **Changes** tab, on that branch        |
 | **Investigation done**     | **Pick a fix**      | The **Dashboard** of the bug investigation |
 | **2 open questions**       | **Answer**          | The **Dashboard** of the DRI project       |
-| **Agent finished**         | **Read the answer** | The **Agent** terminal                     |
+| **Agent finished**         | **Read the answer** | The **Agent** tab                          |
 
 When several are true, the project says the first one of this table.
 

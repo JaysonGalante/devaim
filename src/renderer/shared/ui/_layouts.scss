@@ -256,3 +256,28 @@
 .settings-content:focus-visible {
   outline-offset: var(--focus-ring-offset-inset);
 }
+
+// A line that unfolds to its details, drawn by BaseDisclosure. It is green, as what the user can click. The arrow points down
+// while the details show.
+.disclosure-summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-height: var(--target-size-min);
+  color: var(--accent-hover);
+  cursor: pointer;
+  list-style: none;
+}
+
+.disclosure-mark {
+  flex: none;
+  transition: transform var(--duration-fast) var(--easing-standard);
+}
+
+.disclosure[open] > .disclosure-summary > .disclosure-mark {
+  transform: rotate(90deg);
+}
+
+.disclosure-details {
+  margin: var(--space-1) 0 var(--space-2) var(--space-5);
+}

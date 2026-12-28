@@ -18,12 +18,8 @@ export interface ProjectConnectors {
 
 // The connectors of a project: they are read each time isShown() turns true, as the configs of OpenCode and of Claude Code
 // change outside devaim. The project holds those that the user turned off, saved at once. A change starts from what shows,
-// with a change still being saved. So a second switch turned before the first is saved keeps the first. onSaved runs once
-// each change is saved.
-export function useProjectConnectors(
-  projectId: string,
-  { isShown, onSaved }: { isShown: () => boolean; onSaved: () => void },
-): ProjectConnectors {
+// with a change still being saved. So a second switch turned before the first is saved keeps the first.
+export function useProjectConnectors(projectId: string, { isShown }: { isShown: () => boolean }): ProjectConnectors {
   const agents = inject(AGENT_GATEWAY);
   const projects = inject(PROJECT_GATEWAY);
   if (!agents || !projects) throw new Error('The agents and projects gateways are not provided: createRendererApp() provides them.');
@@ -39,7 +35,6 @@ export function useProjectConnectors(
     error: changeError,
   } = useMutation({
     mutationFn: (disabledConnectors: string[]) => updateProject({ queryClient, projects }, projectId, { disabledConnectors }),
-    onSuccess: onSaved,
   });
   const disabledIds = computed(() => (isPending.value ? variables.value : project.value?.disabledConnectors) ?? []);
 

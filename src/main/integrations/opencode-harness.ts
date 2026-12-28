@@ -145,7 +145,7 @@ async function runAgent(
 async function openEvents(api: OpencodeServerApi, timeoutMs: number): Promise<AsyncIterator<OpenCodeEvent>> {
   const subscription = new AbortController();
   const timer = globalThis.setTimeout(() => subscription.abort(), timeoutMs);
-  const types = [...CONVERSATION_EVENT_TYPES, ...REQUEST_EVENT_TYPES, ...WORK_EVENT_TYPES, ...MOVE_EVENT_TYPES];
+  const types = [...new Set([...CONVERSATION_EVENT_TYPES, ...REQUEST_EVENT_TYPES, ...WORK_EVENT_TYPES, ...MOVE_EVENT_TYPES])];
   const events = api.event.subscribe({ types, signal: subscription.signal })[Symbol.asyncIterator]();
   try {
     const { done } = await events.next();

@@ -42,7 +42,7 @@ export const scenario: ReviewScenario = {
           throw new Error('No worktree on dev-103-bulk-archive-board-cards.');
         }
         await expectTabs(devaim, 'Documents', 'Issue, Changes, Git tree');
-        await expectTabs(devaim, 'Terminals', 'Agent, Shell');
+        await expectTabs(devaim, 'Agent and terminals', 'Agent, Shell');
         await capture('1-free-project-from-issue');
       },
     },
@@ -95,7 +95,7 @@ export const scenario: ReviewScenario = {
         await confirmNewProject(devaim);
         await findSidebarProject(devaim, SPIKE.title).getByText('Free project · No issue').waitFor();
         await expectTabs(devaim, 'Documents', 'Changes, Git tree');
-        await expectTabs(devaim, 'Terminals', 'Agent, Shell');
+        await expectTabs(devaim, 'Agent and terminals', 'Agent, Shell');
         const header = devaim.page.locator('.project-workspace:not([hidden]) .workspace-meta');
         await header.getByText('No issue', { exact: true }).waitFor();
         if ((await header.getByRole('button', { name: /No issue/ }).count()) > 0) throw new Error('No issue is a link.');

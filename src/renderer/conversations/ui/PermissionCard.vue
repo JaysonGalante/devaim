@@ -1,0 +1,97 @@
+<script setup lang="ts">
+import { nextTick, shallowRef, useId, useTemplateRef } from 'vue';
+import { BaseButton, BaseCard, BaseField, BaseHint, BaseTextarea, type TextareaHandle } from '#renderer/shared/ui/index.ts';
+import type { PermissionAnswer, PermissionRequest } from '#shared/contract';
+import { text } from '#shared/i18n/text.ts';
+import { describePermission, listPermissionTargets, showHiddenCharacters } from '../domain/requests.ts';
+import RequestTarget from './RequestTarget.vue';
+
+// What the agent asks to do. It never takes the focus by itself: an Enter typed in the message would allow it.
+const { request, isBusy } = defineProps<{ request: PermissionRequest; isBusy: boolean }>();
+const emit = defineEmits<{ answer: [answer: PermissionAnswer] }>();
+
+const titleId = useId();
+const isRefusing = shallowRef(false);
+const reason = shallowRef('');
+const reasonField = useTemplateRef<TextareaHandle>('reasonField');
+const reasonForm = useTemplateRef<HTMLFormElement>('reasonForm');
+
+async function askReason(): Promise<void> {
+  isRefusing.value = true;
+  await nextTick();
+  reasonField.value?.focus();
+  reasonForm.value?.scrollIntoView({ block: 'nearest' });
+}
+</script>
+
+<template>
+  <BaseCard class="request-card tone-warning" :title="describePermission(request)" :title-id="titleId" :title-level="3">
+    <RequestTarget v-for="(target, index) in listPermissionTargets(request)" :key="index" :target="target" />
+    <BaseHint
+      v-if="request.allowedForAlways.length > 0"
+      :message="text('conversations.permission.alwaysHint', { patterns: request.allowedForAlways.map(showHiddenCharacters).join(', ') })"
+    />
+    <div class="request-actions" role="group" :aria-labelledby="titleId">
+      <BaseButton
+        :label="text('conversations.permission.allowOnce')"
+        variant="primary"
+        :is-busy="isBusy"
+        @click="emit('answer', { kind: 'once' })"
+      />
+      <BaseButton
+        v-if="request.allowedForAlways.length > 0"
+        :label="text('conversations.permission.always')"
+        :is-busy="isBusy"
+        @click="emit('answer', { kind: 'always' })"
+      />
+      <BaseButton
+        :label="text('conversations.permission.deny')"
+        :is-busy="isBusy"
+        @click="emit('answer', { kind: 'denied', reason: null })"
+      />
+      <BaseButton
+        v-if="!isRefusing"
+        :label="text('conversations.permission.denyWithReason')"
+        variant="quiet"
+        :is-busy="isBusy"
+        @click="askReason"
+      />
+    </div>
+    <form
+      v-if="isRefusing"
+      ref="reasonForm"
+      class="request-reason"
+      @submit.prevent="emit('answer', { kind: 'denied', reason: reason.trim() })"
+    >
+      <BaseField :label="text('conversations.permission.reason')" is-label-muted>
+        <BaseTextarea ref="reasonField" v-model="reason" rows="2" is-growing />
+      </BaseField>
+      <BaseButton :label="text('conversations.permission.sendReason')" type="submit" :is-busy="isBusy || reason.trim() === ''" />
+    </form>
+  </BaseCard>
+</template>
+
+<style scoped lang="scss">
+.request-card {
+  border-color: var(--tone);
+}
+
+.request-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.request-reason {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.request-reason > :first-child {
+  width: 100%;
+}
+</style>

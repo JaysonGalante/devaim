@@ -149,7 +149,7 @@ export const scenario: ReviewScenario = {
         await card.getByRole('button', { name: 'Send to the agent again' }).waitFor();
         await card.getByText('Chosen', { exact: true }).waitFor();
         await devaim.page
-          .locator('.xterm-rows')
+          .getByRole('article', { name: 'You' })
           .filter({ hasText: `Implement the fix "${PLAIN_FIX.title}"` })
           .waitFor();
         await capture('4-fix-chosen', devaim.page.locator('.fix-list'));
@@ -199,7 +199,7 @@ export const scenario: ReviewScenario = {
         await closeDialog(devaim);
         const chosenFixId = devaim.fetchProject(BUG_ISSUE.number).chosenFixId;
         const sentCount = await devaim.page
-          .locator('.xterm-rows')
+          .getByRole('article', { name: 'You' })
           .filter({ hasText: `Implement the fix "${DETAILED_FIX.title}"` })
           .count();
         if (chosenFixId !== PLAIN_FIX.id) throw new Error(`The chosen fix became ${chosenFixId}.`);

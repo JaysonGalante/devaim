@@ -8,16 +8,16 @@ import { createFakeOpencodeRecord } from '#test-support/fake-opencode-calls.ts';
 import { generateProject } from '#test-support/generators/project.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
 import { type DevaimSession, launchDevaim } from './support/launch-devaim.ts';
-import { findSidebarProject } from './support/project-steps.ts';
+import { findSidebarProject, waitForAgent } from './support/project-steps.ts';
 import { openSettingsSection, showSettingsSection } from './support/settings-steps.ts';
 import { waitUntil } from './support/wait-until.ts';
 
 const OLLAMA_DELAY_MS = 1_000;
 
 describe('the OpenCode processes of devaim', () => {
-  it('are one server when devaim opens, which its agent, Connectors and the history use too', async () => {
+  it('are one server when devaim opens, which Connectors and the history use too, and the one of the agent', async () => {
     const { devaim, countProcesses, countRequests } = await launchWithAgent();
-    await waitForAgent(devaim);
+    await waitForAgent(devaim.page);
     await waitUntil(() => readModelListTime(devaim) !== null);
 
     await openSettingsSection(devaim, 'Connectors');
@@ -44,7 +44,7 @@ describe('the OpenCode processes of devaim', () => {
       settings: { disabledProviderIds: ['anthropic'] },
       environment: { DEVAIM_OLLAMA_URL: await startSlowOllama() },
     });
-    await waitForAgent(devaim);
+    await waitForAgent(devaim.page);
 
     await waitUntil(() => readModelListTime(devaim) !== null);
 
@@ -64,11 +64,11 @@ describe('the OpenCode processes of devaim', () => {
   it('start with the agent before OpenCode has listed its models, once devaim has the list of the last run', async () => {
     const { devaim, countProcesses } = await launchWithAgent({ environment: { DEVAIM_FAKE_OPENCODE_PLUGINS_DELAY_MS: '4000' } });
     await waitUntil(() => readModelListTime(devaim) !== null);
-    await waitForAgent(devaim);
+    await waitForAgent(devaim.page);
     const listOfFirstRun = readModelListTime(devaim);
 
     await devaim.restart();
-    await waitForAgent(devaim);
+    await waitForAgent(devaim.page);
 
     assert.deepEqual(
       { agents: countProcesses().agents, isListedAgain: readModelListTime(devaim) !== listOfFirstRun },
@@ -99,10 +99,11 @@ async function launchWithAgent({
   await findSidebarProject(devaim, project.issue.title).click();
   return {
     devaim,
-    countProcesses: () => ({
-      servers: readCalls().filter(([command]) => command === 'serve').length,
-      agents: readCalls().filter((call) => call.includes('--session')).length,
-    }),
+    // The servers that devaim starts for its own calls, and those that each run an agent: devaim follows the events of these.
+    countProcesses: () => {
+      const agents = readCalls().filter(([, requestedPath]) => requestedPath === '/api/event').length;
+      return { servers: readCalls().filter(([command]) => command === 'serve').length - agents, agents };
+    },
     countRequests: (apiPath: string) => readCalls().filter(([, requestedPath]) => requestedPath === apiPath).length,
   };
 }
@@ -113,10 +114,6 @@ async function startSlowOllama(): Promise<string> {
   after(() => server.close());
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-}
-
-async function waitForAgent({ page }: DevaimSession): Promise<void> {
-  await page.getByRole('tabpanel', { name: 'Agent' }).getByText('Looking at the code paths that send the invitations…').waitFor();
 }
 
 // The time when devaim saved the last list of models that OpenCode gave.

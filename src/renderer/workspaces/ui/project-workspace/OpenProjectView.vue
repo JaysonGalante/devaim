@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, onMounted, useId, useTemplateRef, watch } from 'vue';
+import { computed, onMounted, shallowRef, useId, useTemplateRef, watch } from 'vue';
 import { describeModelWarning, describeSelection, useModelList } from '#renderer/agents/index.ts';
+import { ConversationView, type MessageFormHandle } from '#renderer/conversations/index.ts';
 import { describeIssueReference, useProjectTypes } from '#renderer/projects/index.ts';
-import { BaseSplitPanes, type TitleHandle } from '#renderer/shared/ui/index.ts';
+import { BaseEmptyState, BaseSplitPanes, type TitleHandle } from '#renderer/shared/ui/index.ts';
 import type { Project } from '#shared/contract';
 import { type Text, text } from '#shared/i18n/text.ts';
 import { useLastFailure } from '../../application/use-last-failure.ts';
@@ -18,12 +19,12 @@ import WorkspaceBanners from './WorkspaceBanners.vue';
 import WorkspaceHeader from './WorkspaceHeader.vue';
 import WorkspaceTerminals from './WorkspaceTerminals.vue';
 
-// A project at the place where it lives: its header, its documents, and its terminals, whose programs stop when it goes.
+// A project at the place where it lives: its header, its documents, its agent, and its terminals, whose programs stop when it goes.
 const { project, isShown, lastShow, isMoving, notice } = defineProps<{
   project: Project;
   isShown: boolean;
   // The last time that the project was shown, a new object each time. The tab that it asks for takes the focus, or else the open
-  // terminal.
+  // one beside the documents.
   lastShow: ProjectShow;
   // While the user moves the project, devaim starts nothing in the folder that it leaves.
   isMoving: boolean;
@@ -34,18 +35,28 @@ const emit = defineEmits<{ move: []; closeNotice: [] }>();
 const titleId = useId();
 const header = useTemplateRef<TitleHandle>('header');
 const terminalTabs = useTemplateRef<WorkspaceTerminalsHandle>('terminalTabs');
+const conversation = useTemplateRef<MessageFormHandle>('conversation');
 const projectTypes = useProjectTypes();
 const modelList = useModelList();
 const split = useWorkspaceSplit();
 const { error, failures, dismiss, attempt } = useLastFailure();
-const { tabs, activeTab, sessions, isSetupFailed, isRestartOffered, noteSettingsChange, run, show } = useProjectTerminals(() => project, {
+const canStart = computed(() => isShown && !isMoving);
+// The agent goes on while the user runs the setup again.
+const hasBeenReady = shallowRef(project.status === 'ready');
+watch(
+  () => project.status,
+  (status) => {
+    hasBeenReady.value ||= status === 'ready';
+  },
+);
+const { tabs, activeTab, sessions, isSetupFailed, showAgentStart, run, show } = useProjectTerminals(() => project, {
   findScreen: (tabId) => terminalTabs.value?.findScreen(tabId) ?? null,
-  canStart: () => isShown && !isMoving,
+  findMessage: () => conversation.value,
+  canStart: () => canStart.value,
 });
-const { selection, isAutoMode } = useProjectSettings(() => project, { attempt, onSaved: noteSettingsChange });
+const { selection, isAutoMode } = useProjectSettings(() => project, attempt);
 const { openIssue, openFolder, isDeleting, remove, isSkippingSetup, skipSetup } = useProjectActions(() => project, attempt);
 const statuses = computed(() => ({
-  agent: sessions.agent.status.value,
   shell: sessions.shell.status.value,
   setup: sessions.setup.status.value,
 }));
@@ -95,13 +106,12 @@ function dismissError(): void {
       <template #modelPicker><ModelPanelView v-model="selection" :model-list="modelList" /></template>
     </WorkspaceHeader>
     <WorkspaceBanners
-      :is-restart-offered="isRestartOffered"
       :is-setup-failed="isSetupFailed"
       :is-skipping-setup="isSkippingSetup"
+      :has-agent="hasBeenReady"
       :notice="notice"
       :error="error"
       :failures="failures"
-      @restart-agent="run('agent')"
       @retry-setup="run('setup')"
       @skip-setup="startAnyway"
       @close-notice="closeNotice"
@@ -109,7 +119,7 @@ function dismissError(): void {
     />
     <BaseSplitPanes v-model="split.ratio" @resized="split.keep">
       <template #start>
-        <ProjectDocumentsView :project="project" :is-shown="isShown" :last-show="lastShow" @agent-settings-change="noteSettingsChange" />
+        <ProjectDocumentsView :project="project" :is-shown="isShown" :last-show="lastShow" />
       </template>
       <template #end>
         <WorkspaceTerminals
@@ -117,12 +127,16 @@ function dismissError(): void {
           v-model="activeTab"
           :tabs="tabs"
           :statuses="statuses"
-          :is-agent-waiting="project.status !== 'ready'"
           @show="show"
           @input="(tabId, data) => sessions[tabId].input(data)"
           @resize="(tabId, size) => sessions[tabId].resize(size)"
           @restart="run"
-        />
+        >
+          <template #agent>
+            <BaseEmptyState v-if="!hasBeenReady" :message="text('projects.workspace.waitingForSetup')" />
+            <ConversationView v-else ref="conversation" :project="project" :can-start="canStart" @start="showAgentStart" />
+          </template>
+        </WorkspaceTerminals>
       </template>
     </BaseSplitPanes>
   </section>

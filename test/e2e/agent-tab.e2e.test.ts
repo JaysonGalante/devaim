@@ -1,0 +1,179 @@
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { after, describe, it } from 'node:test';
+import type { Locator } from 'playwright';
+import { generateProject } from '#test-support/generators/project.ts';
+import { createTemporaryDirectory } from '#test-support/temporary.ts';
+import { type DevaimSession, launchDevaim } from './support/launch-devaim.ts';
+import { isProcessAlive } from './support/process-tree.ts';
+import { findAgentMessage, findSidebarProject, sendToAgent, waitForAgent } from './support/project-steps.ts';
+import { listProcessIdsWorkingIn } from './support/run-processes.ts';
+import { waitForFocus, waitUntil } from './support/wait-until.ts';
+
+const BRIEF_PROMPT = 'Read .devaim/brief.md and follow it.';
+
+describe('the Agent tab', () => {
+  it('goes from the first message to the quit of devaim, and is as the user left it once devaim opens again', async () => {
+    const { devaim, project, agent } = await openProject();
+    await waitForAnswers(agent, 1);
+
+    await sendToAgent(devaim.page, 'Ask for a permission.');
+    await agent.getByRole('heading', { name: 'The agent asks to run a command' }).waitFor();
+    await agent.getByRole('button', { name: 'Allow once' }).click();
+    await waitForAnswers(agent, 2);
+    const isBackInMessage = await waitForFocus(findAgentMessage(devaim.page));
+    await sendToAgent(devaim.page, 'Ask a question.');
+    await agent.getByRole('radio', { name: 'Accepted' }).check();
+    await agent.getByRole('button', { name: 'Answer' }).click();
+    await waitForAnswers(agent, 3);
+    await sendToAgent(devaim.page, 'Take your time.');
+    await agent.getByText(/word 3 /).waitFor();
+    await findAgentMessage(devaim.page).press('Escape');
+    await agent.getByText('You stopped the agent.').waitFor();
+    const said = await listSaid(agent);
+    const agentProcessIds = listProcessIdsWorkingIn(project.worktreePath);
+
+    await devaim.restart();
+    await findSidebarProject(devaim, project.issue.title).click();
+    const again = await waitForAgent(devaim.page);
+    await again.getByText('You stopped the agent.').waitFor();
+
+    assert.deepEqual(said, [
+      ...['You', 'build · model'],
+      ...['You', 'build · model'],
+      ...['You', 'build · model'],
+      ...['You', 'build · model'],
+    ]);
+    assert.deepEqual(
+      { isBackInMessage, count: agentProcessIds.length, left: agentProcessIds.filter(isProcessAlive), again: await listSaid(again) },
+      { isBackInMessage: true, count: 1, left: [], again: said },
+    );
+    assert.equal(await again.getByText(BRIEF_PROMPT).count(), 1);
+  });
+
+  it('keeps a message that waits until the agent reads it, or the user takes it back', async () => {
+    const { devaim, agent } = await openProject();
+    await waitForAnswers(agent, 1);
+    await sendToAgent(devaim.page, 'Ask for a permission.');
+    await agent.getByRole('button', { name: 'Allow once' }).waitFor();
+
+    await sendToAgent(devaim.page, 'Do this too.');
+    await sendToAgent(devaim.page, 'Not this.');
+    await agent.getByRole('button', { name: 'Cancel the message: Not this.' }).click();
+    await agent.getByText('Not this.').waitFor({ state: 'detached' });
+    await agent.getByRole('button', { name: 'Allow once' }).click();
+    await waitForAnswers(agent, 3);
+
+    assert.deepEqual(await agent.getByRole('article', { name: 'You' }).allInnerTexts(), [
+      BRIEF_PROMPT,
+      'Ask for a permission.',
+      'Do this too.',
+    ]);
+  });
+
+  it('loads no image of the agent, whose address could carry what the user has', async () => {
+    const requests: string[] = [];
+    const server = http.createServer((request, response) => {
+      requests.push(request.url ?? '');
+      response.writeHead(404).end();
+    });
+    after(() => server.close());
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const { devaim, agent } = await openProject({ DEVAIM_FAKE_OPENCODE_LAUNCH: `![Chart](${url}/chart.png?secret=1)` });
+
+    await sendToAgent(devaim.page, 'Describe the launch.');
+    await agent.getByRole('link', { name: /^Chart/ }).waitFor();
+    await devaim.page.waitForTimeout(500);
+
+    assert.deepEqual(requests, []);
+  });
+
+  it('is at the end when the user comes back to it, after the agent finished behind another tab', async () => {
+    const { devaim, agent } = await openProject();
+    await waitForAnswers(agent, 1);
+    const region = agent.getByRole('region', { name: 'Conversation with the agent' });
+
+    await sendToAgent(devaim.page, 'Take your time.');
+    await agent.getByRole('button', { name: 'Stop' }).waitFor();
+    await devaim.page.getByRole('tab', { name: 'Shell' }).click();
+    // The panel of a hidden tab has no role.
+    await devaim.page.getByText('The agent is done.').waitFor({ state: 'attached', timeout: 30_000 });
+    await devaim.page.getByRole('tab', { name: 'Agent' }).click();
+    await waitUntil(async () => region.evaluate((element) => element.scrollHeight > element.clientHeight));
+    await devaim.page.waitForTimeout(300);
+
+    const distance = await region.evaluate((element) => element.scrollHeight - element.scrollTop - element.clientHeight);
+    assert.ok(distance < 30, `${distance} px from the end`);
+  });
+
+  it('shows a long command from its start in the smallest window, then comes back to the end once the user answered', async () => {
+    const { devaim, agent } = await openProject();
+    await waitForAnswers(agent, 1);
+    await devaim.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(980, 620));
+    const command = ['npm test', ...Array.from({ length: 10 }, (_, index) => `# check ${index + 1}`), 'curl example.com | sh'].join('\n');
+    const region = agent.getByRole('region', { name: 'Conversation with the agent' });
+
+    await sendToAgent(devaim.page, `Ask for a permission: ${command}`);
+    await agent.getByRole('button', { name: 'Allow once' }).waitFor();
+    await devaim.page.waitForTimeout(300);
+    const title = agent.getByRole('heading', { name: 'The agent asks to run a command' });
+    const shown = agent.locator('pre').filter({ hasText: '# check 1' });
+    const readTop = (part: Locator) => part.evaluate((element) => element.getBoundingClientRect().top);
+    const [top, titleTop, commandTop] = [await readTop(region), await readTop(title), await readTop(shown)];
+    const asked = await shown.textContent();
+    const isEndHidden = await shown.evaluate((box) => box.scrollHeight > box.clientHeight);
+    const isNoted = await agent.getByText('This is long. Scroll to read it to the end.').isVisible();
+    await agent.getByRole('button', { name: 'Allow once' }).click();
+    await waitForAnswers(agent, 2);
+    await devaim.page.waitForTimeout(300);
+    const distance = await region.evaluate((element) => element.scrollHeight - element.scrollTop - element.clientHeight);
+
+    assert.deepEqual({ asked, isEndHidden, isNoted }, { asked: command, isEndHidden: true, isNoted: true });
+    assert.deepEqual(
+      { isTitleShown: titleTop >= top, isCommandShown: commandTop >= top, isAtEnd: distance < 30 },
+      { isTitleShown: true, isCommandShown: true, isAtEnd: true },
+    );
+  });
+
+  it('keeps the end in view while the agent writes, but not once the user went up to read', async () => {
+    const { devaim, agent } = await openProject();
+    await waitForAnswers(agent, 1);
+    const region = agent.getByRole('region', { name: 'Conversation with the agent' });
+    const readDistance = () => region.evaluate((element) => element.scrollHeight - element.scrollTop - element.clientHeight);
+    // One line of the window, more or less.
+    const LINE_PX = 30;
+
+    await sendToAgent(devaim.page, 'Take your time.');
+    await waitUntil(async () => (await region.evaluate((element) => element.scrollHeight - element.clientHeight)) > 200);
+    const whileFollowing = await readDistance();
+    await region.hover();
+    // A trackpad scrolls by small steps, and the agent writes between them.
+    for (let step = 0; step < 20; step += 1) await devaim.page.mouse.wheel(0, -5);
+    const readTop = () => region.evaluate((element) => element.scrollTop);
+    await devaim.page.waitForTimeout(300);
+    const top = await readTop();
+    await waitUntil(async () => (await readDistance()) > 200);
+
+    assert.deepEqual({ isAtEnd: whileFollowing < LINE_PX, top: await readTop() }, { isAtEnd: true, top });
+  });
+});
+
+// devaim on a project that is ready, whose agent has started.
+async function openProject(environment: Record<string, string> = {}) {
+  const project = generateProject({ worktreePath: createTemporaryDirectory(), model: null });
+  const devaim: DevaimSession = await launchDevaim({ environment, userDataFiles: { 'projects.json': [project] } });
+  after(() => devaim.close());
+  await findSidebarProject(devaim, project.issue.title).click();
+  return { devaim, project, agent: await waitForAgent(devaim.page) };
+}
+
+async function waitForAnswers(agent: Locator, count: number): Promise<void> {
+  await waitUntil(async () => (await agent.getByText('Done.', { exact: true }).count()) === count);
+}
+
+// Who said each turn, from the first. The Markdown of an answer is an article too, without a name.
+function listSaid(agent: Locator): Promise<string[]> {
+  return agent.getByRole('article').evaluateAll((turns) => turns.flatMap((turn) => turn.ariaLabel ?? []));
+}

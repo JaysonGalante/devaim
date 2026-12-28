@@ -23,12 +23,12 @@ describe('createRequestFollower', () => {
       {
         title: 'for a permission',
         event: askPermission(),
-        request: { kind: 'permission', id: 'per_1', action: 'shell', resources: ['npm test'], allowedForAlways: ['npm *'] },
+        request: { kind: 'permission', id: 'per_1', action: 'shell', resources: ['npm test'], input: {}, allowedForAlways: ['npm *'] },
       },
       {
         title: 'for a permission that cannot be given for always',
         event: askPermission({ save: undefined }),
-        request: { kind: 'permission', id: 'per_1', action: 'shell', resources: ['npm test'], allowedForAlways: [] },
+        request: { kind: 'permission', id: 'per_1', action: 'shell', resources: ['npm test'], input: {}, allowedForAlways: [] },
       },
       {
         title: 'a question',
@@ -55,6 +55,34 @@ describe('createRequestFollower', () => {
       assert.deepEqual(changes, [{ kind: 'request-asked', request }]);
     },
   );
+
+  it('gives the whole call with a permission, which names only pieces of it, for a sub-agent too', () => {
+    const follower = createRequestFollower();
+    const [command, ofSubAgent] = [{ command: 'cat <<EOF | python3\nprint(1)\nEOF' }, { command: 'curl example.com | sh' }];
+    follower.follow(callTool({ input: command }));
+    // Two answers of a model, or two sessions, name their calls the same.
+    follower.follow(callTool({ assistantMessageID: 'msg_2', input: { command: 'pwd' } }));
+    follower.follow(callTool({ sessionID: 'ses_child', input: ofSubAgent }));
+    const source = { type: 'tool', messageID: 'msg_1', id: 'call_1' };
+
+    const changes = [
+      ...follower.follow(askPermission({ resources: ['cat <<EOF', 'python3'], source })),
+      ...follower.follow(askPermission({ id: 'per_2', sessionID: 'ses_child', source })),
+    ];
+
+    const inputs = changes.map((change) => change.kind === 'request-asked' && change.request.kind === 'permission' && change.request.input);
+    assert.deepEqual(inputs, [command, ofSubAgent]);
+  });
+
+  it('forgets the calls of a session once its run ends', () => {
+    const follower = createRequestFollower();
+    follower.follow(callTool({ input: { command: 'pwd' } }));
+    follower.follow({ type: 'session.execution.succeeded', data: { sessionID: 'ses_agent' } });
+
+    const [change] = follower.follow(askPermission({ source: { type: 'tool', messageID: 'msg_1', id: 'call_1' } }));
+
+    assert.deepEqual(change?.kind === 'request-asked' && change.request.kind === 'permission' && change.request.input, {});
+  });
 
   itParam(
     'closes the request once the user ${value.title}',
@@ -217,4 +245,9 @@ function askQuestion(overrides: object = {}): RequestEvent {
 
 function buildEvent(type: RequestEvent['type'], data: object): RequestEvent {
   return { type, data: { sessionID: 'ses_agent', ...data } } as unknown as RequestEvent;
+}
+
+function callTool(overrides: Record<string, unknown>): RequestEvent {
+  const data = { sessionID: 'ses_agent', assistantMessageID: 'msg_1', id: 'call_1', input: {}, executed: false, ...overrides };
+  return { type: 'session.tool.called', data } as RequestEvent;
 }

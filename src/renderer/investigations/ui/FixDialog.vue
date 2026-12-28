@@ -28,6 +28,7 @@ const emit = defineEmits<{ implement: []; close: []; closed: []; openLink: [url:
       class="fix-details"
       :markdown="fix.details"
       :heading-offset="1"
+      are-images-links
       @open-link="emit('openLink', $event)"
     />
     <template v-else>

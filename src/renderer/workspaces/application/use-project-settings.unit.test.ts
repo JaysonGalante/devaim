@@ -17,15 +17,13 @@ async function setUpSettings() {
   const { queryClient, projects } = app.data;
   queryClient.setQueryData(projectsQuery(projects).queryKey, [PROJECT]);
   const project = shallowRef(PROJECT);
-  const onSaved = vi.fn();
   const { failure, settings } = await app.mountComposable(() => {
     const lastFailure = useLastFailure();
-    return { failure: lastFailure, settings: useProjectSettings(() => project.value, { attempt: lastFailure.attempt, onSaved }) };
+    return { failure: lastFailure, settings: useProjectSettings(() => project.value, lastFailure.attempt) };
   });
   return {
     settings,
     failure,
-    onSaved,
     updateProject,
     // Answers a save as the main process does. The project then comes from the cache.
     answer: async (index: number, saved: Partial<Project> | Error) => {
@@ -42,33 +40,31 @@ async function setUpSettings() {
 }
 
 describe('useProjectSettings', () => {
-  it('shows the choice of the user while it is saved, then the project, and tells once it is saved', async () => {
-    const { settings, onSaved, updateProject, answer } = await setUpSettings();
+  it('shows the choice of the user while it is saved, then the project', async () => {
+    const { settings, updateProject, answer } = await setUpSettings();
 
     settings.selection.value = { model: 'a/two', variant: null };
-    const whileSaving = { shown: settings.selection.value, saved: onSaved.mock.calls.length };
+    const whileSaving = settings.selection.value;
     await answer(0, { model: 'a/two', variant: null });
 
-    expect({ whileSaving, shown: settings.selection.value, saved: onSaved.mock.calls.length, calls: updateProject.mock.calls }).toEqual({
-      whileSaving: { shown: { model: 'a/two', variant: null }, saved: 0 },
+    expect({ whileSaving, shown: settings.selection.value, calls: updateProject.mock.calls }).toEqual({
+      whileSaving: { model: 'a/two', variant: null },
       shown: { model: 'a/two', variant: null },
-      saved: 1,
       calls: [[PROJECT.id, { model: 'a/two', variant: null }]],
     });
   });
 
   it('goes back to what is saved when the change fails, and says why', async () => {
-    const { settings, failure, onSaved, answer } = await setUpSettings();
+    const { settings, failure, answer } = await setUpSettings();
 
     settings.isAutoMode.value = true;
     const whileSaving = settings.isAutoMode.value;
     await answer(0, new Error('EACCES'));
 
-    expect({ whileSaving, shown: settings.isAutoMode.value, error: failure.error.value, saved: onSaved.mock.calls.length }).toEqual({
+    expect({ whileSaving, shown: settings.isAutoMode.value, error: failure.error.value }).toEqual({
       whileSaving: true,
       shown: false,
       error: new Error('EACCES'),
-      saved: 0,
     });
   });
 

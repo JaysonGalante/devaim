@@ -9,6 +9,8 @@ import {
   findSidebarProject,
   openNewProjectModels,
   openProjectModels,
+  sendToAgent,
+  waitForAgent,
 } from '#e2e-support/project-steps.ts';
 import { openSettingsSection } from '#e2e-support/settings-steps.ts';
 import type { Project } from '#shared/contract';
@@ -23,6 +25,8 @@ const SESSIONS_PATH = path.join(FAKE_DIRECTORY, 'opencode-sessions.json');
 const FEATURE_ISSUE_TITLE = 'Bulk archive of board cards';
 const OPENCODE_1_SESSION_ID = 'ses_d8c07888cffed3oqGPFTIf5B46';
 const MODEL_REFERENCE = 'anthropic/claude-opus-5-5#high';
+// The agent, the model and the effort, as the Agent tab gives them.
+const OPUS_LINE = 'build · claude-opus-5-5 · high';
 const OPENCODE_1_SESSION_MODEL = { providerID: 'google-vertex-anthropic', id: 'claude-opus-5-5@default', variant: 'high' };
 const CHATGPT_SIGN_IN = {
   id: 'openai',
@@ -55,7 +59,7 @@ export const scenario: ReviewScenario = {
   setup: [
     'devaim starts on demo data, with **Claude Opus 5.5** at the **High** effort as the default model of new projects.',
     'OpenCode is a test double that answers as OpenCode 2 for what devaim uses: the models, the config, the sessions and the sign-ins of its API. It records every command and every call of devaim.',
-    'The agent, the reviews and the scheduled runs print what they received instead of working: the server they run on, the session they open, the model and the plugins.',
+    'The reviews and the scheduled runs print what they received instead of working: the server they run on, the session they open, the model and the plugins.',
     'OpenCode 2 holds a ChatGPT sign-in, as if the user had signed in before.',
   ],
   notes: [
@@ -93,21 +97,16 @@ export const scenario: ReviewScenario = {
       },
     },
     {
-      name: 'The agent starts on a private OpenCode 2 server, with its model and the events plugin in the config',
+      name: 'The agent starts on a private OpenCode 2 server, with its model',
       steps: 'Choose **Feature implementation**, create the project, then read the **Agent** tab.',
-      expected:
-        'The agent runs on a private server and opens a new session with the first prompt. The build agent gets `anthropic/claude-opus-5-5#high`, and the plugin `devaim-agent-events` loads.',
+      expected: 'The agent runs on a private server and opens a new session with the first prompt, on Opus 5.5 at the High effort.',
       isIssueTest: true,
       async run({ devaim, capture }) {
         await chooseProjectType(devaim, { workTitle: FEATURE_ISSUE_TITLE, typeLabel: 'domain.projectTypes.feature.label' });
         await confirmNewProject(devaim);
-        const agent = devaim.page.locator('[id$="-panel-agent"] .xterm');
-        await expectTerminalLines(agent, [
-          'Runs on a private server (--standalone)',
-          'Opens a new session',
-          `Model: ${MODEL_REFERENCE}`,
-          'Plugins: devaim-agent-events',
-        ]);
+        const agent = await waitForAgent(devaim.page);
+        await agent.getByText('Done.', { exact: true }).waitFor();
+        await agent.getByText(OPUS_LINE, { exact: true }).waitFor();
         await capture('2-agent-starts', agent);
       },
     },
@@ -122,12 +121,9 @@ export const scenario: ReviewScenario = {
         recordAgentSession(devaim, OPENCODE_1_SESSION_ID);
         await devaim.restart();
         await findSidebarProject(devaim, FEATURE_ISSUE_TITLE).click();
-        const agent = devaim.page.locator('[id$="-panel-agent"] .xterm');
-        await expectTerminalLines(agent, [
-          'Runs on a private server (--standalone)',
-          `Opens session ${OPENCODE_1_SESSION_ID}`,
-          `Model: ${MODEL_REFERENCE}`,
-        ]);
+        const agent = await waitForAgent(devaim.page);
+        await sendToAgent(devaim.page, 'Go on.');
+        await agent.getByText(OPUS_LINE, { exact: true }).last().waitFor();
         assertRecordedCall([
           'POST',
           `/api/session/${OPENCODE_1_SESSION_ID}/model`,
@@ -138,18 +134,17 @@ export const scenario: ReviewScenario = {
     },
     {
       name: 'A model chosen in the project reaches the resumed session',
-      steps:
-        'In the header of the project, click the model. Choose **GPT-5** at the **High** effort, press Escape, then click **Restart agent** in the banner.',
-      expected: 'The agent resumes the same session, now on `openai/gpt-5` at High, both in the config and in the session.',
+      steps: 'In the header of the project, click the model. Choose **GPT-5** at the **High** effort, press Escape, then send a message.',
+      expected: 'The agent goes on in the same session, now on `openai/gpt-5` at High.',
       isIssueTest: true,
       async run({ devaim, capture }) {
         const header = devaim.page.locator('.project-workspace:visible .workspace-header');
         await (await openProjectModels(header)).selectOption('openai/gpt-5');
         await header.getByRole('combobox', { name: 'Effort' }).selectOption('high');
         await devaim.page.keyboard.press('Escape');
-        await devaim.page.getByRole('button', { name: 'Restart agent' }).click();
-        const agent = devaim.page.locator('[id$="-panel-agent"] .xterm');
-        await expectTerminalLines(agent, [`Opens session ${OPENCODE_1_SESSION_ID}`, 'Model: openai/gpt-5#high']);
+        const agent = await waitForAgent(devaim.page);
+        await sendToAgent(devaim.page, 'Go on.');
+        await agent.getByText('build · gpt-5 · high', { exact: true }).waitFor();
         assertRecordedCall([
           'POST',
           `/api/session/${OPENCODE_1_SESSION_ID}/model`,
@@ -159,8 +154,8 @@ export const scenario: ReviewScenario = {
         await (await openProjectModels(header)).selectOption('anthropic/claude-opus-5-5');
         await header.getByRole('combobox', { name: 'Effort' }).selectOption('high');
         await devaim.page.keyboard.press('Escape');
-        await devaim.page.getByRole('button', { name: 'Restart agent' }).click();
-        await expectTerminalLines(agent, [`Model: ${MODEL_REFERENCE}`]);
+        await sendToAgent(devaim.page, 'Go on.');
+        await agent.getByText(OPUS_LINE, { exact: true }).last().waitFor();
       },
     },
     {

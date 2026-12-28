@@ -75,8 +75,8 @@ export const ANNOTATIONS: Record<string, Marker[]> = {
       x: 90,
       y: 17,
       note: {
-        en: 'The agent of the project, in its terminal. **Shell** opens a shell in the worktree.',
-        fr: 'L’agent du projet, dans son terminal. **Shell** ouvre un shell dans le worktree.',
+        en: 'Your conversation with the agent of the project. **Shell** opens a shell in the worktree.',
+        fr: 'Votre conversation avec l’agent du projet. **Shell** ouvre un shell dans le worktree.',
       },
     },
   ],

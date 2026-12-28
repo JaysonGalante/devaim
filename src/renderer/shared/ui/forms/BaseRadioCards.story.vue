@@ -25,6 +25,9 @@ const hint = computed(() => (state.hasHint ? 'Suggested from the label bug.' : u
         <HstCheckbox v-model="state.disabled" title="disabled" />
       </template>
     </Variant>
+    <Variant title="One under the other">
+      <BaseRadioCards v-model="type" legend="Kind of project" :options="CARDS" is-stacked />
+    </Variant>
     <Variant title="Cards that cannot be chosen">
       <BaseRadioCards
         v-model="freeType"

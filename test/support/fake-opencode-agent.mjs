@@ -9,9 +9,11 @@ const TOKENS = { input: 1000, output: 50, reasoning: 0, cache: { read: 0, write:
 const STOPPED_ERROR = { type: 'aborted', message: 'Step interrupted' };
 const STREAM_HEADERS = { 'content-type': 'text/event-stream', 'cache-control': 'no-cache, no-transform' };
 
-// The words of a message that have the agent ask the user before it answers.
+// The words of a message that have the agent ask the user before it answers. A command can follow the first ones, after a colon.
 const PERMISSION_WORDS = 'Ask for a permission';
 const QUESTION_WORDS = 'Ask a question';
+// The words of a message that have the agent say what devaim gave to its program.
+const LAUNCH_WORDS = 'Describe the launch';
 // The words of a message that have the run of the agent fail.
 const FAILURE_WORDS = 'Fail now';
 const FAILURE = { type: 'provider', message: 'Quota exceeded' };
@@ -31,6 +33,14 @@ const QUESTION_FIELDS = [
     custom: true,
   },
 ];
+
+function chooseWords(text) {
+  if (text.includes(LONG_WORDS)) return LONG_ANSWER;
+  if (!text.includes(LAUNCH_WORDS)) return ANSWER;
+  const claudePath = process.env.OPENCODE_CLAUDE_PATH?.replace(process.env.HOME ?? '', '~') ?? 'none';
+  // The functional review says more of the launch.
+  return [process.env.DEVAIM_FAKE_OPENCODE_LAUNCH?.replaceAll('\n', '\n\n') ?? `Claude Code: ${claudePath}`];
+}
 
 // The agent of the fake OpenCode. It answers "Done." to each message, with the events and the messages of OpenCode 2.5.1.
 export function createFakeAgent({ readSession, messagesPath, model }) {
@@ -74,7 +84,7 @@ export function createFakeAgent({ readSession, messagesPath, model }) {
         break;
       }
       const goesOn = (await askUser(sessionID, text)) && !current.isStopped;
-      if (goesOn) await answer(sessionID, current, text.includes(LONG_WORDS) ? LONG_ANSWER : ANSWER);
+      if (goesOn) await answer(sessionID, current, chooseWords(text));
       if (!goesOn || current.isStopped) outcome = 'interrupted';
     }
     runs.delete(sessionID);
@@ -90,7 +100,12 @@ export function createFakeAgent({ readSession, messagesPath, model }) {
     if (text.includes(PERMISSION_WORDS)) {
       const id = createId('per');
       requests.set(id, { sessionID, resolve });
-      send('permission.asked', { id, sessionID, action: 'shell', resources: ['npm test'], save: ['npm *'] }, { isDurable: false });
+      // OpenCode tells the whole call first, then asks about the pieces that its rules know.
+      const command = text.split(`${PERMISSION_WORDS}: `)[1] ?? 'npm test';
+      const messageID = createId('msg');
+      send('session.tool.called', { sessionID, assistantMessageID: messageID, id: 'call_1', input: { command }, executed: false });
+      const source = { type: 'tool', messageID, id: 'call_1' };
+      send('permission.asked', { id, sessionID, action: 'shell', resources: ['npm test'], save: ['npm *'], source }, { isDurable: false });
       return promise;
     }
     if (text.includes(QUESTION_WORDS)) {

@@ -64,6 +64,7 @@ import {
   setProviderEnabled,
   signInToOpenRouter,
   startTerminal,
+  trackAgentStart,
   updateMcpServer,
   vertexStatusQuery,
 } from './queries.ts';
@@ -1112,8 +1113,21 @@ function requestTerminal(kind: string): TerminalStartRequest {
   return { projectId: kind.includes('install') ? null : 'project-1', kind, cols: 80, rows: 24 };
 }
 
-const AGENT_KINDS = ['agent', 'review:functional-review'];
+const AGENT_KINDS = ['review:functional-review'];
 const OTHER_KINDS = ['shell', 'setup', 'claude-install', 'mcp-auth:github'];
+
+describe('trackAgentStart', () => {
+  it.each([
+    { start: 'succeeds', open: () => Promise.resolve('opened'), outcome: 'opened' },
+    { start: 'fails', open: () => Promise.reject(new Error('No model can be used')), outcome: 'No model can be used' },
+  ])('marks the history and the models stale when the start $start, and answers the same', async ({ open, outcome }) => {
+    const { data, listStale } = setUpTerminals();
+
+    const answer = await trackAgentStart(data.queryClient, open).catch((error: unknown) => (error as Error).message);
+
+    expect({ answer, stale: listStale() }).toEqual({ answer: outcome, stale: ['models', 'sessions'] });
+  });
+});
 
 describe('starting a terminal', () => {
   it.each([...AGENT_KINDS.map((kind) => ({ kind, stale: ['models', 'sessions'] })), ...OTHER_KINDS.map((kind) => ({ kind, stale: [] }))])(
@@ -1153,7 +1167,7 @@ describe('starting a terminal', () => {
       answers[0]?.resolve(generateModelList());
       await vi.waitUntil(() => shown?.isSuccess.value);
 
-      await startTerminal(data, requestTerminal('agent')).catch(() => null);
+      await startTerminal(data, requestTerminal('review:functional-review')).catch(() => null);
 
       expect({ reads: listModels.mock.calls.length, isReading: shown?.isFetching.value }).toEqual({ reads: 2, isReading: true });
     } finally {
@@ -1175,7 +1189,7 @@ describe('starting a terminal', () => {
       answers[0]?.resolve([]);
       await vi.waitUntil(() => shown?.isSuccess.value);
 
-      await startTerminal(data, requestTerminal('agent')).catch(() => null);
+      await startTerminal(data, requestTerminal('review:functional-review')).catch(() => null);
 
       expect({ reads: listSessionHistory.mock.calls.length, isStale: shown?.isStale.value }).toEqual({ reads: 1, isStale: true });
     } finally {

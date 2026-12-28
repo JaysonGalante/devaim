@@ -11,8 +11,6 @@ import type { InvestigationDashboardHandle } from './handles.ts';
 
 // The Dashboard tab of a bug project. The workspace mounts it the first time the tab shows, and keeps it until it closes.
 const { projectId, isShown } = defineProps<{ projectId: string; isShown: boolean }>();
-// agentSettingsChange tells that the user changed what the agent takes only when it restarts.
-const emit = defineEmits<{ agentSettingsChange: [] }>();
 
 const { status, isBeingWritten, error, failures, openLink } = useInvestigation(projectId, () => isShown);
 const { chosenFixId, isSending, failure, implement } = useFixImplementation(projectId);
@@ -53,7 +51,7 @@ async function giveFocusBack(): Promise<void> {
       <AgentStatusMessages :error="error" :failures="failures" :is-being-written="isBeingWritten" />
     </template>
     <template #connectors>
-      <ProjectConnectorsView :project-id="projectId" :is-shown="isShown" @change="emit('agentSettingsChange')" />
+      <ProjectConnectorsView :project-id="projectId" :is-shown="isShown" />
     </template>
   </InvestigationDashboard>
   <FixDialog

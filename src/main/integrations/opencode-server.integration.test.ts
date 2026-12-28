@@ -82,6 +82,11 @@ describe('startOpencodeServerSession', () => {
         body: JSON.stringify({ _tag: 'UnknownError', message: 'The database is locked.' }),
         told: 'The database is locked.',
       },
+      {
+        title: 'the sentence of an error on something else than a session',
+        body: JSON.stringify({ _tag: 'LocationNotFoundError', message: 'The folder is gone.' }),
+        told: 'The folder is gone.',
+      },
       { title: 'the whole error when it has no sentence', body: '{"_tag":"UnknownError"}', told: '{"_tag":"UnknownError"}' },
       { title: 'the whole answer when it is not JSON', body: 'Bad gateway', told: 'Bad gateway' },
     ],

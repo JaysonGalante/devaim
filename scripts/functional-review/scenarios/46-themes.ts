@@ -95,15 +95,14 @@ export const scenario: ReviewScenario = {
     },
     {
       name: 'The terminals follow the theme',
-      steps:
-        'With the **Agent** and **Shell** terminals of the feature project running, choose **Light** in Settings, then come back to the project.',
-      expected: 'Both running terminals are repainted in the light colors, with their sessions still running.',
+      steps: 'With the **Shell** terminal of the feature project running, choose **Light** in Settings, then come back to the project.',
+      expected: 'The running terminal is repainted in the light colors, with its session still running.',
       isIssueTest: true,
       async run({ devaim, capture }) {
         const terminals = await devaim.page
           .locator('.project-workspace:visible .terminal-screen .xterm-scrollable-element')
           .elementHandles();
-        if (terminals.length < 2) throw new Error(`The project shows ${terminals.length} terminals, not 2.`);
+        if (terminals.length === 0) throw new Error('The project shows no terminal.');
         await chooseTheme(devaim, 'light');
         await findSidebarProject(devaim, FEATURE_ISSUE_TITLE).click();
         const backgrounds = await Promise.all(

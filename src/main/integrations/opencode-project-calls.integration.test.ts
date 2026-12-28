@@ -4,6 +4,7 @@ import path from 'node:path';
 import { describe, it } from 'node:test';
 import { setTimeout } from 'node:timers/promises';
 import type { OpencodeGateway } from '#main/agents/application/ports.ts';
+import { UserFacingError } from '#shared/errors.ts';
 import { itParam } from '#test-support/it-param.ts';
 import { BUNDLED_OPENCODE } from '#test-support/opencode-api-spec.ts';
 import { OPENCODE_PROGRAMS, createOpencodeHome, writeMcpConfig } from '#test-support/opencode-home.ts';
@@ -286,9 +287,7 @@ describe('the calls for a project on the helper server', () => {
         [kept],
       );
       await assert.rejects(() => agent.session.get({ sessionID: ofSubAgent }), { name: 'SessionNotFoundError' });
-      await assert.rejects(() => opencode.deleteSession(deleted), {
-        message: `OpenCode answered 404 for /api/session/${deleted}: Session not found: ${deleted}`,
-      });
+      await assert.rejects(() => opencode.deleteSession(deleted), new UserFacingError('errors.agents.conversationGone'));
     },
     OPTIONS,
   );

@@ -4,7 +4,7 @@ import { generateProject } from '#test-support/generators/project.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
 import { readAccessibleDescription } from './support/accessibility-tree.ts';
 import { type DevaimSession, launchDevaim } from './support/launch-devaim.ts';
-import { findSidebarProject, openNewProjectModels, openProjectModels } from './support/project-steps.ts';
+import { findSidebarProject, openNewProjectModels, openProjectModels, waitForAgent } from './support/project-steps.ts';
 import { openSettingsSection } from './support/settings-steps.ts';
 
 const OPUS = { id: 'anthropic/claude-opus-5-5', name: 'Claude Opus 5.5' };
@@ -67,13 +67,13 @@ describe('model provider switches', () => {
     const descriptionBefore = await readAccessibleDescription(modelPicker);
     await workspace
       .getByRole('tabpanel', { name: 'Agent' })
-      .getByRole('status')
-      .getByText(`Could not start: ${OPUS.id} is turned off. Pick another model.`)
+      .getByRole('alert')
+      .getByText(`${OPUS.id} is turned off. Pick another model.`)
       .waitFor();
 
     await modelPicker.selectOption('openai/gpt-5');
 
-    await workspace.getByRole('tabpanel', { name: 'Agent' }).getByText('Looking at the code paths that send the invitations…').waitFor();
+    await waitForAgent(workspace);
     const descriptionAfter = await readAccessibleDescription(modelPicker);
     assert.deepEqual(
       { descriptionBefore, descriptionAfter, pillsWithWarning: await pillWithWarning.count() },

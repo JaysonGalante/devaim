@@ -59,7 +59,8 @@ function drawSection(props: Partial<Props> = {}, { language = 'en' }: { language
 
 // The markup of the section in each state. Its look comes from its classes.
 const NOTES_HTML =
-  '<h4>Added</h4>\n<ul>\n<li>A new feature.</li>\n</ul>\n' + `<p>See the <a href="${CHANGELOG_URL}">full changelog</a>.</p>\n`;
+  '<h4>Added</h4>\n<ul>\n<li>A new feature.</li>\n</ul>\n' +
+  `<p>See the <a href="${CHANGELOG_URL}" title="${CHANGELOG_URL}">full changelog</a>.</p>\n`;
 
 interface ExpectedCard {
   version?: string;

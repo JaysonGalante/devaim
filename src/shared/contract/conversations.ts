@@ -101,6 +101,9 @@ export interface PermissionRequest {
   // What the agent wants to do, such as "shell" or "edit", and on what, such as a command or a path.
   action: string;
   resources: string[];
+  // What the agent gave to its tool, such as the whole command: the resources are only the pieces that the rules are about. Empty when
+  // no tool asks.
+  input: Record<string, unknown>;
   // What an answer for always allows from then on, in the whole repository, such as "npx vitest *". Empty when it cannot.
   allowedForAlways: string[];
 }

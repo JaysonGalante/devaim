@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { after, describe, it } from 'node:test';
 import { itParam } from '#test-support/it-param.ts';
 import { type DevaimSession, launchDevaim } from './support/launch-devaim.ts';
-import { createProjectFromAssignedIssue, startNewProject } from './support/project-steps.ts';
+import { createProjectFromAssignedIssue, startNewProject, waitForAgent } from './support/project-steps.ts';
 import { findReview, findReviewButton } from './support/review-steps.ts';
 import { waitForFocus } from './support/wait-until.ts';
 
@@ -66,7 +66,7 @@ describe('tab strips', () => {
     const devaim = await launchDevaim();
     after(() => devaim.close());
     await createFeatureProject(devaim);
-    await devaim.page.getByRole('tabpanel', { name: 'Agent' }).getByText('Looking at the code paths that send the invitations…').waitFor();
+    await waitForAgent(devaim.page);
     await devaim.page.getByRole('tab', { name: 'Agent', exact: true }).focus();
     await recordFocusPath(devaim);
 

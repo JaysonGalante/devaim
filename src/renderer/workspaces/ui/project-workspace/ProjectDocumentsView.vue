@@ -21,7 +21,6 @@ const { project, isShown, lastShow } = defineProps<{
   // The last time that the project was shown, a new object each time.
   lastShow: ProjectShow;
 }>();
-const emit = defineEmits<{ agentSettingsChange: [] }>();
 
 const tabGroup = useTemplateRef<TabsHandle>('tabGroup');
 const tabs = computed(() => listDocumentTabs(project));
@@ -57,12 +56,7 @@ const isTabShown = (tabId: DocumentTabId) => isShown && activeTab.value === tabI
   >
     <template #dashboard>
       <DriDashboardView v-if="project.type === 'dri'" :project-id="project.id" :is-shown="isTabShown('dashboard')" />
-      <InvestigationDashboardView
-        v-else
-        :project-id="project.id"
-        :is-shown="isTabShown('dashboard')"
-        @agent-settings-change="emit('agentSettingsChange')"
-      />
+      <InvestigationDashboardView v-else :project-id="project.id" :is-shown="isTabShown('dashboard')" />
     </template>
     <template #investigation><InvestigationView :project-id="project.id" :is-shown="isTabShown('investigation')" /></template>
     <template #mockups>

@@ -238,7 +238,10 @@ describe('the stylesheets of the window', () => {
 
     expect(greenTexts).toEqual([
       '.button.refresh-button.is-turning { color: var(--accent-hover) }',
+      '.disclosure-summary { color: var(--accent-hover) }',
       '.folder-row.contains-selection .folder-name { color: var(--accent-hover) }',
+      // The mark of the agent is the logo, not a text.
+      '.mark-ring { color: var(--accent) }',
       '.refresh-button:hover:not(:disabled, [aria-disabled=true]) { color: var(--accent-hover) }',
       '.segment:has(:checked) { color: var(--accent-hover) }',
     ]);
