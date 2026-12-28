@@ -1,13 +1,10 @@
 import { userEvent } from '@testing-library/user-event';
 import { screen, within } from '@testing-library/vue';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { nextTick } from 'vue';
-import { modelsQuery } from '#renderer/agents/index.ts';
-import type { Conversation, ConversationChange, InvokeApi, MessageDraft, Project } from '#shared/contract';
+import type { Conversation, ConversationChange, InvokeApi, MessageDraft } from '#shared/contract';
 import { UserFacingError } from '#shared/errors.ts';
-import type { Language } from '#shared/i18n/languages.ts';
+import { findButton, findField, listAlerts, openTab, readRegion, readStatus, settle } from '#test-support/agent-tab.ts';
 import { answerWhenTold } from '#test-support/answers.ts';
-import { createFakeDevaim } from '#test-support/fake-devaim.ts';
 import {
   generateAgentStep,
   generateAgentText,
@@ -19,89 +16,8 @@ import {
   generateUserMessage,
 } from '#test-support/generators/conversation.ts';
 import { generateIssue } from '#test-support/generators/issue.ts';
-import { generateModelInfo, generateModelList } from '#test-support/generators/model-list.ts';
-import { generateProject } from '#test-support/generators/project.ts';
 import { findShownIcon } from '#test-support/icons.ts';
 import { listAxeViolations } from '#test-support/render-component.ts';
-import { createScreenApp } from '#test-support/screen-app.ts';
-import { ConversationView } from '../index.ts';
-
-const MODELS = generateModelList({ models: ['a/one', 'a/two'].map((id) => generateModelInfo({ id, variants: [] })) });
-
-// The Agent tab of a project whose agent answers its opening at once, unless a test says otherwise.
-async function openTab({
-  conversation = {},
-  calls = {},
-  project: changes = {},
-  canStart = true,
-  language = 'en',
-}: {
-  conversation?: Partial<Conversation>;
-  calls?: Partial<InvokeApi>;
-  project?: Partial<Project>;
-  canStart?: boolean;
-  language?: Language;
-} = {}) {
-  const project = generateProject({ status: 'ready', model: null, ...changes });
-  let changeNumber = 1;
-  const devaim = createFakeDevaim({
-    openConversation: () => Promise.resolve({ conversation: generateConversation(conversation), changeNumber }),
-    sendMessage: () => Promise.resolve(),
-    stopAgent: () => Promise.resolve(),
-    takeBackMessage: () => Promise.resolve(),
-    answerPermission: () => Promise.resolve(),
-    answerQuestions: () => Promise.resolve(),
-    openExternal: () => Promise.resolve(),
-    ...calls,
-  });
-  const app = createScreenApp({ devaim, language });
-  app.data.queryClient.setQueryData(modelsQuery(devaim).queryKey, MODELS);
-  const onStart = vi.fn();
-  let props = { project, canStart, onStart };
-  const { host, mounted } = await app.mountScreen(ConversationView, props);
-  await settle();
-  return {
-    host,
-    devaim,
-    project,
-    onStart,
-    update: async (next: Partial<typeof props>) => {
-      props = { ...props, ...next };
-      mounted.update(props);
-      await settle();
-    },
-    // What the main process tells of the conversation.
-    tell: async (...told: ConversationChange[]) => {
-      const numbered = told.map((change) => ({ changeNumber: (changeNumber += 1), change }));
-      devaim.emit('conversationChanged', { projectId: project.id, changes: numbered });
-      await settle();
-    },
-    unmount: async () => {
-      mounted.unmount();
-      await settle();
-    },
-    end: async () => {
-      devaim.emit('conversationEnded', { projectId: project.id });
-      await settle();
-    },
-  };
-}
-
-// Lets what was answered reach the screen.
-async function settle(): Promise<void> {
-  await new Promise((resolve) => setTimeout(resolve, 0));
-  await nextTick();
-}
-
-const findField = () => screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Message the agent' });
-const findButton = (name: string) => screen.getByRole('button', { name });
-const readStatus = () => screen.getByRole('status').textContent;
-const listAlerts = () =>
-  screen
-    .queryAllByRole('alert')
-    .map(({ textContent }) => textContent)
-    .filter(Boolean);
-const readRegion = () => screen.getByRole('region', { name: 'Conversation with the agent' });
 
 describe('ConversationView', () => {
   describe('what was said', () => {
@@ -736,7 +652,7 @@ describe('ConversationView', () => {
       });
       const before = { alerts: listAlerts(), start: screen.queryByRole('button', { name: 'Start the agent' }) };
 
-      await userEvent.click(findButton('New conversation'));
+      await userEvent.click(within(readRegion()).getByRole('button', { name: 'New conversation' }));
       await settle();
 
       expect({

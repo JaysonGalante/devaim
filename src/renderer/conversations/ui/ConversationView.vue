@@ -4,21 +4,27 @@ import { DESKTOP_GATEWAY } from '#renderer/desktop/index.ts';
 import { describeIssueReference } from '#renderer/projects/index.ts';
 import { AppText, useText } from '#renderer/shared/i18n/index.ts';
 import { BaseButton, BaseErrorMessage, BaseLinkButton, BaseStatusMessage, BaseWarningText } from '#renderer/shared/ui/index.ts';
-import type { Project } from '#shared/contract';
+import type { Project, UserMessage } from '#shared/contract';
+import { DEFAULT_AGENT_ID, isUnstarted } from '#shared/conversation-changes.ts';
 import { type Text, text } from '#shared/i18n/text.ts';
 import { useAgentStart } from '../application/use-agent-start.ts';
 import { useConversationActions } from '../application/use-conversation-actions.ts';
 import { useConversation } from '../application/use-conversation.ts';
+import { useFileSearch } from '../application/use-file-search.ts';
+import { useMessageDraft } from '../application/use-message-draft.ts';
 import { type TimelineItem, buildTimeline } from '../domain/timeline.ts';
 import AgentMark from './AgentMark.vue';
 import AgentTurn from './AgentTurn.vue';
 import MessageForm from './MessageForm.vue';
+import NewConversationDialog from './NewConversationDialog.vue';
 import PermissionCard from './PermissionCard.vue';
 import QuestionCard from './QuestionCard.vue';
 import StartBanner from './StartBanner.vue';
+import StartCard from './StartCard.vue';
 import UserMessageBubble from './UserMessageBubble.vue';
 import type { MessageFormHandle } from './handles.ts';
 import { useEndInView } from './use-end-in-view.ts';
+import { useFileDrop } from './use-file-drop.ts';
 
 // The Agent tab: the conversation of a project with its agent, what the agent asks, and where the user writes.
 const { project, canStart } = defineProps<{
@@ -40,8 +46,26 @@ const form = useTemplateRef<MessageFormHandle>('form');
 const cards = useTemplateRef<HTMLElement[]>('cards');
 const opened = useConversation(project.id);
 const { conversation, state, error: startError, open, restart, startNew } = opened;
-const { draft, isSending, isStopping, isAnswering, error, failures, send, stop, takeBack, answerPermission, answerQuestions } =
-  useConversationActions(project.id, opened);
+const draft = useMessageDraft();
+// The text is a model of the form, which a template takes at the top level only.
+const { text: draftText, uploads, isBlank } = draft;
+const {
+  isSending,
+  isStopping,
+  isAnswering,
+  error,
+  failures,
+  send,
+  startOnBrief,
+  switchAgent,
+  attach,
+  stop,
+  takeBack,
+  answerPermission,
+  answerQuestions,
+} = useConversationActions(project.id, opened, draft);
+const fileQuery = shallowRef<string | null>(null);
+const { files: foundFiles, isSearching } = useFileSearch(project.id, () => fileQuery.value);
 useAgentStart(() => project, opened, {
   canStart: () => canStart,
   onStart: () => {
@@ -110,9 +134,47 @@ function resumeOnceDrawn(): void {
 
 const isTurning = computed(() => state.value === 'starting' || (isWorking.value && requests.value.length === 0));
 
+// Whether devaim asks to start. The answer of the user shows a little after the agent has it.
+const isAnswered = shallowRef(false);
+const isAsking = computed(
+  () => state.value === 'running' && conversation.value !== null && isUnstarted(conversation.value) && !isAnswered.value,
+);
+
 // The user wants to see the answer, even when they read higher.
-function sendMessage(message: string): void {
-  goToEnd(send(message).then(() => new Promise((resolve) => setTimeout(resolve, SHOWN_MS))));
+function say(action: () => Promise<void>): void {
+  isAnswered.value = true;
+  goToEnd(
+    action()
+      .then(() => new Promise<void>((resolve) => setTimeout(resolve, SHOWN_MS)))
+      .finally(() => {
+        isAnswered.value = false;
+      }),
+  );
+}
+
+const isLeaving = shallowRef(false);
+
+// An agent that works stops first, so devaim asks.
+function askNewConversation(): void {
+  if (isWorking.value) isLeaving.value = true;
+  else void startNewConversation();
+}
+
+async function startNewConversation(): Promise<void> {
+  isLeaving.value = false;
+  await startNew();
+  // The user may have gone on elsewhere meanwhile.
+  if (document.activeElement === document.body || form.value?.hasFocus()) form.value?.focus();
+}
+
+const drop = useFileDrop((files) => {
+  void attach(files);
+  form.value?.focus();
+});
+
+// A message can be files alone.
+function nameMessage({ text: words, attachments }: UserMessage): string {
+  return words || attachments.map(({ name }) => name).join(', ');
 }
 
 function openLink(url: string): void {
@@ -128,7 +190,13 @@ defineExpose({
 </script>
 
 <template>
-  <section class="conversation">
+  <section
+    class="conversation"
+    :class="{ 'is-dropping': drop.isOver.value }"
+    @dragover="drop.onDragover"
+    @dragleave="drop.onDragleave"
+    @drop="drop.onDrop"
+  >
     <div
       ref="region"
       class="conversation-scroll"
@@ -166,11 +234,12 @@ defineExpose({
           <AppText :text="text('conversations.message.waiting')" />
           <BaseLinkButton
             :label="text('conversations.message.cancel')"
-            :aria-label="text('conversations.message.cancelLabel', { message: message.text })"
+            :aria-label="text('conversations.message.cancelLabel', { message: nameMessage(message) })"
             @click="takeBack(message.id)"
           />
         </p>
       </UserMessageBubble>
+      <StartCard v-if="isAsking" @start="say(startOnBrief)" />
       <div class="conversation-status">
         <AgentMark v-if="isTurning" is-turning />
         <BaseStatusMessage :message="status" :announcement="askedCount" is-small />
@@ -178,22 +247,41 @@ defineExpose({
       <div v-if="startError" class="start-failure">
         <BaseErrorMessage :error="startError" />
         <!-- The agent cannot start on a conversation that is gone. -->
-        <BaseButton v-if="startError.key === 'errors.agents.conversationGone'" :label="text('conversations.tab.new')" @click="startNew" />
+        <BaseButton
+          v-if="startError.key === 'errors.agents.conversationGone'"
+          :label="text('conversations.tab.new')"
+          @click="startNewConversation"
+        />
         <BaseButton v-else :label="text('conversations.tab.start')" @click="open" />
       </div>
     </div>
     <BaseErrorMessage class="action-failure" :error="error" :announcement="failures" />
     <MessageForm
       ref="form"
-      v-model="draft"
+      v-model="draftText"
+      :uploads="uploads"
+      :is-blank="isBlank"
+      :agents="conversation?.choices.agents ?? []"
+      :agent-id="conversation?.agentId ?? DEFAULT_AGENT_ID"
+      :commands="conversation?.choices.commands ?? []"
+      :files="foundFiles"
+      :is-searching="isSearching"
+      :failures="failures"
       :is-working="isWorking"
       :is-sending="isSending"
       :is-stopping="isStopping"
       :is-starting="state === 'starting'"
-      @send="sendMessage"
+      @send="say(send)"
       @stop="stop"
       @restart="restart"
+      @start-new="askNewConversation"
+      @switch-agent="switchAgent"
+      @search="fileQuery = $event"
+      @mention="draft.mention"
+      @attach="attach"
+      @detach="draft.detach"
     />
+    <NewConversationDialog v-if="isLeaving" @confirm="startNewConversation" @close="isLeaving = false" />
   </section>
 </template>
 
@@ -203,6 +291,10 @@ defineExpose({
   flex: 1;
   flex-direction: column;
   min-height: 0;
+}
+
+.conversation.is-dropping {
+  box-shadow: inset 0 0 0 var(--border-width-thick) var(--accent);
 }
 
 .conversation-scroll {
