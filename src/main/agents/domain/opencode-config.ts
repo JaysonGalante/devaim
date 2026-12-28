@@ -26,6 +26,20 @@ export interface ProviderSelection {
 }
 
 const AGENT_NAMES = ['build', 'plan'];
+const NO_EDIT = { action: 'edit', resource: '*', effect: 'deny' } as const;
+const NO_SUBAGENT = { action: 'subagent', resource: '*', effect: 'deny' } as const;
+// The plan agent changes no file but its own plans, and neither do its sub-agents. OpenCode says so of the agent alone. A rule on
+// everything in the config of the user comes after that: the agent would then ask to edit, and the auto mode would allow it. These rules
+// come last. The explore agent only reads, so the plan agent can ask it to search.
+const READ_ONLY_PERMISSIONS = {
+  plan: [
+    NO_EDIT,
+    { action: 'edit', resource: '~/.opencode/plan/*', effect: 'allow' },
+    NO_SUBAGENT,
+    { action: 'subagent', resource: 'explore', effect: 'allow' },
+  ],
+  explore: [NO_EDIT, NO_SUBAGENT],
+} as const;
 
 export function buildOpencodeConfig({
   model = null,
@@ -34,6 +48,7 @@ export function buildOpencodeConfig({
   instructionsPath = null,
   providerSelection = { providers: {}, policies: [] },
   pluginUrls = [],
+  isForConversation = false,
 }: {
   model?: string | null;
   variant?: string | null;
@@ -41,12 +56,15 @@ export function buildOpencodeConfig({
   instructionsPath?: string | null;
   providerSelection?: ProviderSelection;
   pluginUrls?: string[];
+  // Whether the user can talk with any agent of the config, and not only with the default one.
+  isForConversation?: boolean;
 }): Record<string, unknown> {
   const policies = [...buildLockedModelPolicies(model), ...providerSelection.policies];
   return {
     ...(Object.keys(providerSelection.providers).length > 0 && { providers: providerSelection.providers }),
     ...(policies.length > 0 && { policies }),
-    ...buildModelConfig(model, variant),
+    ...(model && { model: buildModelReference(model, variant) }),
+    ...buildAgentsConfig(model, variant, isForConversation),
     ...buildMcpConfig(connectors),
     ...buildPermissionConfig(connectors),
     ...(instructionsPath && { instructions: [instructionsPath] }),
@@ -66,11 +84,13 @@ export function buildOpencode1McpServer({ disabled, ...server }: McpConfig): Rec
   return disabled === undefined ? server : { ...server, enabled: !disabled };
 }
 
-function buildModelConfig(model: string | null, variant: string | null) {
-  if (!model) return {};
-  const reference = buildModelReference(model, variant);
-  const agentConfig = { model: reference };
-  return { model: reference, agents: Object.fromEntries(AGENT_NAMES.map((name) => [name, agentConfig])) };
+function buildAgentsConfig(model: string | null, variant: string | null, isForConversation: boolean) {
+  const modelConfig = model ? { model: buildModelReference(model, variant) } : {};
+  const agents: Record<string, object> = model ? Object.fromEntries(AGENT_NAMES.map((name) => [name, modelConfig])) : {};
+  if (isForConversation) {
+    for (const [name, permissions] of Object.entries(READ_ONLY_PERMISSIONS)) agents[name] = { ...agents[name], permissions };
+  }
+  return Object.keys(agents).length > 0 ? { agents } : {};
 }
 
 function buildLockedModelPolicies(model: string | null): PolicyStatement[] {
