@@ -22,7 +22,7 @@ import {
 import { findToken, readIssues } from './github.ts';
 import { COMING_SOON_PATH, MANIFEST_PATH, type Manifest } from './manifest.ts';
 import { CONTENT_ROOT, GENERATED_ROOT, REPOSITORY_ROOT } from './paths.ts';
-import { ASSET_PREFIX, GITHUB_URL, SITE_BASE } from './repository.ts';
+import { ASSET_PREFIX, FLAT_LOGO, GITHUB_URL, SITE_BASE } from './repository.ts';
 import { parseRoadmap } from './roadmap.ts';
 import { SITE_TEXTS } from './site-texts.ts';
 
@@ -33,7 +33,7 @@ const PROJECT_TYPES = [
   { type: 'feature', page: 'feature-implementation' },
   { type: 'free', page: 'free-project' },
 ] as const;
-const ICONS = ['build/icon.svg', 'build/icon.png'];
+const LOGOS = ['build/icon.svg', 'build/icon.png', FLAT_LOGO];
 const SHOWCASE_IMAGE = 'bug-dashboard';
 
 const read = (repositoryPath: string) => fs.readFileSync(path.join(REPOSITORY_ROOT, repositoryPath), 'utf8');
@@ -75,7 +75,7 @@ for (const file of files) {
 }
 
 // The images and files that the pages show.
-const assets = files.filter((file) => (file.startsWith('docs/') && !file.endsWith('.md')) || ICONS.includes(file));
+const assets = files.filter((file) => (file.startsWith('docs/') && !file.endsWith('.md')) || LOGOS.includes(file));
 for (const asset of assets) {
   const target = path.join(CONTENT_ROOT, 'public', ASSET_PREFIX, asset);
   fs.mkdirSync(path.dirname(target), { recursive: true });

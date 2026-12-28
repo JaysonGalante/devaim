@@ -4,7 +4,7 @@ import { type DefaultTheme, defineConfig } from 'vitepress';
 import { slugifyHeading } from '../../scripts/docs/markdown.ts';
 import type { Language } from '../scripts/content-map.ts';
 import { readManifest } from '../scripts/manifest.ts';
-import { ASSET_PREFIX, BRANCH, GITHUB_URL, SITE_BASE } from '../scripts/repository.ts';
+import { ASSET_PREFIX, BRANCH, FLAT_LOGO, GITHUB_URL, SITE_BASE } from '../scripts/repository.ts';
 import { SITE_TEXTS } from '../scripts/site-texts.ts';
 import { useDevaimMarkdown } from './markdown.ts';
 
@@ -61,7 +61,7 @@ export default defineConfig({
   cleanUrls: true,
   title: 'devaim',
   description: manifest.texts.en.intro,
-  head: [['link', { rel: 'icon', type: 'image/svg+xml', href: `${SITE_BASE}${ASSET_PREFIX}/build/icon.svg` }]],
+  head: [['link', { rel: 'icon', type: 'image/svg+xml', href: `${SITE_BASE}${ASSET_PREFIX}/${FLAT_LOGO}` }]],
   // A page copied from the repository names its file, so "Edit this page" opens the file, not its copy.
   transformPageData(pageData) {
     const source = manifest.pages[pageData.relativePath];
@@ -77,7 +77,7 @@ export default defineConfig({
     },
   },
   themeConfig: {
-    logo: { src: `/${ASSET_PREFIX}/build/icon.svg`, alt: '' },
+    logo: { src: `/${ASSET_PREFIX}/${FLAT_LOGO}`, alt: '' },
     socialLinks: [{ icon: 'github', link: GITHUB_URL }],
     // filePath is the file of the repository: see transformPageData.
     editLink: { pattern: `${GITHUB_URL}/edit/${BRANCH}/:path`, text: SITE_TEXTS.en.editLink },

@@ -65,6 +65,7 @@ npm run test:e2e     # end-to-end tests in Electron, on demo data, with hidden w
 DEVAIM_E2E_HEADED=1 npm run test:e2e   # the same, with the windows shown
 npm run format       # Prettier
 npm run docs:images  # recaptures the help screenshots, in English and French
+npm run build:icon   # draws the PNG icons of the packages again, after a change of the logo
 npm run dist         # builds the DMG in release/
 npm run dist:linux   # builds the AppImage and the .deb in release/ (on Linux)
 npm ci --prefix site # installs the tools of the docs site, once
