@@ -1,0 +1,39 @@
+// What a theme of the code viewer gives a color to, besides the plain text: the kinds of words of a language.
+export const CODE_VIEWER_TOKEN_KEYS = [
+  'keyword',
+  'string',
+  'number',
+  'comment',
+  'function',
+  'type',
+  'variable',
+  'property',
+  'operator',
+  'punctuation',
+  'tag',
+  'attribute',
+  'constant',
+  'regexp',
+  'meta',
+] as const;
+
+export type CodeViewerTokenKey = (typeof CODE_VIEWER_TOKEN_KEYS)[number];
+
+// The colors of a theme, each as #rrggbb, #rrggbbaa, rgb() or rgba(). The backgrounds of the lines and the tint of the line under
+// the pointer or the keyboard go over the background: they can be translucent.
+export interface CodeViewerPalette {
+  background: string;
+  foreground: string;
+  // The column of the line numbers.
+  gutterBackground: string;
+  gutterForeground: string;
+  lineHighlight: string;
+  addedBackground: string;
+  addedSign: string;
+  removedBackground: string;
+  removedSign: string;
+  // The lines that say where a part of the diff is in the file.
+  hunkBackground: string;
+  hunkForeground: string;
+  tokens: Record<CodeViewerTokenKey, string>;
+}

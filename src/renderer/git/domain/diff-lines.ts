@@ -28,23 +28,30 @@ const LINE_MEANINGS: Readonly<Partial<Record<DiffLineKind, Text>>> = {
   removed: text('projects.changes.removedLine'),
 };
 
-// The lines of the diff of a file, as git writes it. Before the first hunk, a line that starts with "---" or "+++" names the
-// file. After it, the same line removes or adds text, such as an SQL comment.
+// The lines of the diff of a file to draw.
 export function parseDiff(diff: string): ShownDiff {
   const lines: DiffLine[] = [];
+  let left = 0;
+  for (const line of readDiffLines(diff)) {
+    if (lines.length === MAX_DIFF_LINES) left += 1;
+    else lines.push(line);
+  }
+  return { lines, left };
+}
+
+// The lines of the diff of a file, as git writes it. Before the first hunk, a line that starts with "---" or "+++" names the
+// file. After it, the same line removes or adds text, such as an SQL comment.
+export function* readDiffLines(diff: string): Generator<DiffLine> {
   const next = { oldNumber: 0, newNumber: 0 };
   let isInHunk = false;
-  let left = 0;
   for (const line of diff === '' ? [] : diff.replace(/\n$/, '').split('\n')) {
     const hunk = HUNK_START.exec(line);
     if (hunk) Object.assign(next, { oldNumber: Number(hunk[1]), newNumber: Number(hunk[2]) });
     if (hunk || line.startsWith('diff ')) isInHunk = hunk !== null;
-    if (!isInHunk && FILE_NAME_LINE.test(line)) continue;
-    if (lines.length === MAX_DIFF_LINES) left += 1;
-    else if (hunk) lines.push({ kind: 'hunk', text: line, ...NO_NUMBER });
-    else lines.push(isInHunk ? readHunkLine(line, next) : { kind: 'meta', text: line, ...NO_NUMBER });
+    if (hunk) yield { kind: 'hunk', text: line, ...NO_NUMBER };
+    else if (isInHunk) yield readHunkLine(line, next);
+    else if (!FILE_NAME_LINE.test(line)) yield { kind: 'meta', text: line, ...NO_NUMBER };
   }
-  return { lines, left };
 }
 
 // Reads a line of a hunk, and moves the numbers past it.

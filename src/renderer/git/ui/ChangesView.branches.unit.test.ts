@@ -8,6 +8,7 @@ import { findBranchPicker, pickBranch } from '#test-support/branch-picker.ts';
 import { createFakeDevaim } from '#test-support/fake-devaim.ts';
 import { generateBranchChanges, generateBranchCommit, generateProjectBranch } from '#test-support/generators/branch-changes.ts';
 import { generateChangedFile } from '#test-support/generators/changed-file.ts';
+import { generateDiffOfFile } from '#test-support/generators/diff-of-file.ts';
 import { generateProject } from '#test-support/generators/project.ts';
 import { generateBranchPullRequest } from '#test-support/generators/pull-request.ts';
 import { createScreenApp } from '#test-support/screen-app.ts';
@@ -43,7 +44,7 @@ const OPEN_SCREEN = generateBranchPullRequest({
 });
 const OUTSIDE = generateBranchPullRequest({ number: 209, title: 'The app', headRefName: 'dev-103-app', baseRefName: 'dev-103-screen' });
 const FILE = generateChangedFile({ path: 'archive.ts' });
-const DIFF = '@@ -1,2 +1,3 @@\n start();\n+check(cards);\n end();\n';
+const DIFF = generateDiffOfFile('@@ -1,2 +1,3 @@\n start();\n+check(cards);\n end();\n');
 
 beforeEach(() => {
   localStorage.clear();

@@ -2,7 +2,7 @@ import { findProjectBranch } from '#main/projects/domain/tracked-branches.ts';
 import type { SettingsStore } from '#main/settings/application/ports.ts';
 import { findRepository } from '#main/settings/domain/repositories.ts';
 import type { SystemGateway } from '#main/shared/infrastructure/system.ts';
-import type { BranchChanges, ChangedFile, ChangesPlace, DiffScope, Project } from '#shared/contract';
+import type { BranchChanges, ChangedFile, ChangesPlace, DiffOfFile, DiffScope, Project } from '#shared/contract';
 import { UserFacingError } from '#shared/errors.ts';
 
 // The commits to compare: those of a branch, from where it left the branch below it in its stack, while git knows it, or else the
@@ -15,7 +15,7 @@ export interface ComparedCommits {
 
 export interface ChangesGateway {
   fetchChanges(folder: string, compared: ComparedCommits): Promise<BranchChanges>;
-  fetchDiff(folder: string, file: ChangedFile, scope: DiffScope, compared: ComparedCommits): Promise<string>;
+  fetchDiff(folder: string, file: ChangedFile, scope: DiffScope, compared: ComparedCommits): Promise<DiffOfFile>;
 }
 
 export interface ChangesDependencies {
@@ -39,7 +39,7 @@ export async function fetchProjectDiff(
   dependencies: ChangesDependencies,
   project: Project,
   { file, scope, place }: { file: ChangedFile; scope: DiffScope; place?: ChangesPlace },
-): Promise<string> {
+): Promise<DiffOfFile> {
   const { folder, compared } = findPlace(dependencies, project, place);
   return dependencies.gitChanges.fetchDiff(folder, file, scope, compared);
 }

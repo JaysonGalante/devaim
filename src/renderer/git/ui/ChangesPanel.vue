@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { BaseErrorMessage, BaseRefreshButton, BaseSegmentedControl, BaseToolbar, BaseWarningText } from '#renderer/shared/ui/index.ts';
-import type { BranchChanges, BranchCommit, ChangedFile } from '#shared/contract';
+import type { BranchChanges, BranchCommit, ChangedFile, DiffOfFile } from '#shared/contract';
 import { text } from '#shared/i18n/text.ts';
 import type { ReadFailure } from '../domain/changes.ts';
 import {
@@ -47,7 +47,7 @@ const {
   file: FileChoice | undefined;
   // Another number for each branch, view, commit and file that the user goes to: its diff starts at the top.
   place: number;
-  diff: string | undefined;
+  diff: DiffOfFile | undefined;
   diffFailure: ReadFailure;
   // The comments that the diff can show, and how many the user wrote in each file and in each commit.
   comments: readonly FileComment[];

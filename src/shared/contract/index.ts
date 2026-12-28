@@ -1,4 +1,5 @@
 export * from './agents.ts';
+export * from './code-viewer-themes.ts';
 export * from './conversations.ts';
 export * from './devaim-api.ts';
 export * from './git.ts';

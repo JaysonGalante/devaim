@@ -1,6 +1,6 @@
 import { type CommandOptions, runCommand } from '#main/shared/infrastructure/run-command.ts';
 
-export type RunGit = (cwd: string, args: string[], options?: Pick<CommandOptions, 'timeoutMs'>) => Promise<string>;
+export type RunGit = (cwd: string, args: string[], options?: Pick<CommandOptions, 'timeoutMs' | 'maxOutputBytes'>) => Promise<string>;
 
 // devaim reads some messages of git, so they are in English whatever the language of the computer.
 const ENGLISH_MESSAGES_ENV: NodeJS.ProcessEnv = { LC_ALL: '', LC_MESSAGES: 'C', LANGUAGE: 'C' };

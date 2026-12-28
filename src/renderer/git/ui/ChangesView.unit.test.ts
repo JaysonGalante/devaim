@@ -8,8 +8,10 @@ import type { Language } from '#shared/i18n/languages.ts';
 import { answerWhenTold } from '#test-support/answers.ts';
 import { pickBranch } from '#test-support/branch-picker.ts';
 import { createFakeDevaim } from '#test-support/fake-devaim.ts';
+import { readDiffPath } from '#test-support/diff-path.ts';
 import { generateBranchChanges, generateBranchCommit } from '#test-support/generators/branch-changes.ts';
 import { generateChangedFile } from '#test-support/generators/changed-file.ts';
+import { generateDiffOfFile } from '#test-support/generators/diff-of-file.ts';
 import { generateProject } from '#test-support/generators/project.ts';
 import { listAxeViolations } from '#test-support/render-component.ts';
 import { createScreenApp } from '#test-support/screen-app.ts';
@@ -25,7 +27,8 @@ const WITH_SIDE: Project = {
 };
 const FILES = ['one.ts', 'two.ts', 'three.ts', 'four.ts'].map((path) => generateChangedFile({ path }));
 const listed = (files: ChangedFile[]) => generateBranchChanges({ uncommitted: files });
-const DIFF = 'diff --git a/one.ts b/one.ts\n@@ -1 +1 @@\n-old\n+new\n';
+const HUNKS = 'diff --git a/one.ts b/one.ts\n@@ -1 +1 @@\n-old\n+new\n';
+const DIFF = generateDiffOfFile(HUNKS);
 
 // Mounts the tab, shown, on a main process that answers FILES, each with DIFF, or the calls given.
 async function drawChanges({
@@ -204,7 +207,10 @@ describe('ChangesView', () => {
   });
 
   it('starts the diff at its top when another file is chosen, and keeps the scroll when the same one changes', async () => {
-    const diffs = vi.fn().mockResolvedValueOnce(DIFF).mockResolvedValue(`${DIFF}+another\n`);
+    const diffs = vi
+      .fn()
+      .mockResolvedValueOnce(DIFF)
+      .mockResolvedValue(generateDiffOfFile(`${HUNKS}+another\n`));
     await drawChanges({ calls: { fetchDiff: diffs } });
     await userEvent.click(findFile('one.ts'));
     await settle();
@@ -315,7 +321,7 @@ describe('the views of the changes', () => {
       groupsBefore,
       groups: listGroups(),
       current: commits.getByRole('button', { current: true }).textContent,
-      path: host.querySelector('.diff-file')?.textContent.replace(/\s+/g, ' '),
+      path: readDiffPath(host)?.replace(/\s+/g, ' '),
       calls: devaim.fetchDiff.mock.calls,
     }).toEqual({
       names: ['a41d0e2 feat: archive Agent · just now', '3f2a1c9 docs: the page Lea · just now · 19 lines added'],
@@ -329,7 +335,7 @@ describe('the views of the changes', () => {
 
   it('names the commit beside the path in By commit only', async () => {
     const { host } = await drawBranch();
-    const readPath = () => host.querySelector('.diff-file')?.textContent;
+    const readPath = () => readDiffPath(host);
     await userEvent.click(findView('By commit'));
     await userEvent.click(screen.getByRole('button', { name: /docs: the page/ }));
     await userEvent.click(findFile('done.ts'));

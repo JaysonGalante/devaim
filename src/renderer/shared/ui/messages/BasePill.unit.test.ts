@@ -22,6 +22,12 @@ describe('BasePill', () => {
     expect(screen.getByText('MCP').className).toBe(classes);
   });
 
+  it('draws a mark before its label', () => {
+    const { container } = renderComponent(BasePill, { props: { label: rawText('Go') }, slots: { before: '<i>mark</i>' } });
+
+    expect(container.querySelector('.pill')?.innerHTML).toBe('<i>mark</i>Go');
+  });
+
   it('has no accessibility violations', async () => {
     const { container } = renderComponent(BasePill, { props: { label: text('common.running'), tone: 'success' } });
 

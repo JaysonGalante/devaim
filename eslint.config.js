@@ -146,9 +146,9 @@ const SHARED_WIDGET_CLASSES = [
   'doc-editor-root',
 ];
 
-// The third-party code that only shared/widgets wraps: the terminal, the Markdown editor, and the Markdown renderer
-// with its sanitiser.
-const THIRD_PARTY_WIDGET_PACKAGES = ['@xterm/*', '@milkdown/*', '@codemirror/*', 'marked', 'dompurify'];
+// The third-party code that only shared/widgets wraps: the terminal, the Markdown editor, the Markdown renderer with its
+// sanitiser, and what highlights the code.
+const THIRD_PARTY_WIDGET_PACKAGES = ['@xterm/*', '@milkdown/*', '@codemirror/*', '@lezer/*', 'marked', 'dompurify'];
 
 const PRELOAD_API = ['window', 'globalThis'].map((object) => ({
   object,
@@ -633,7 +633,7 @@ export default tseslint.config(
               from,
               disallow: { to: { module: { origin: 'external', source: THIRD_PARTY_WIDGET_PACKAGES } } },
               message:
-                'Only src/renderer/shared/widgets/ wraps xterm, Milkdown, CodeMirror, marked and DOMPurify: use TerminalView, MarkdownView or MarkdownEditor.',
+                'Only src/renderer/shared/widgets/ wraps xterm, Milkdown, CodeMirror, Lezer, marked and DOMPurify: use TerminalView, MarkdownView, MarkdownEditor or useCodeHighlighter().',
             })),
             {
               from: {

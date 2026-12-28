@@ -1,15 +1,16 @@
 # Widgets (`shared/widgets`)
 
-**Scope:** the components that show a terminal or Markdown: the only Vue code that touches xterm, Milkdown, marked and DOMPurify.
+**Scope:** what shows a terminal, Markdown or code in color: the only code of the window that touches xterm, Milkdown, CodeMirror, Lezer, marked and DOMPurify.
 
 **Source of truth:** `src/renderer/shared/widgets/index.ts`, `src/renderer/shared/widgets/widgets.scss`, `src/renderer/terminals/index.ts`, `eslint.config.js`. When they disagree with this page, they win.
 
 ## Rules
 
-- Never import xterm, Milkdown, CodeMirror, marked or DOMPurify outside `src/renderer/shared/widgets/`: lint refuses it ([What lint refuses](#what-lint-refuses)). Only `src/renderer/index.ts` loads their styles.
+- Never import xterm, Milkdown, CodeMirror, Lezer, marked or DOMPurify outside `src/renderer/shared/widgets/`: lint refuses it ([What lint refuses](#what-lint-refuses)). Only `src/renderer/index.ts` loads their styles.
 - Import `shared/widgets` through its `index.ts`.
 - Show a program of the window, such as a sign-in, with `InlineTerminalView` from `terminals/index.ts` ([Terminals of a screen](#terminals-of-a-screen)).
 - Never mount a component as an app of its own inside a widget, such as in a node view of Milkdown: teleport it ([One Vue app](shell.md#one-vue-app)).
+- Color a part of a file from the whole file, never alone ([Code in color](#code-in-color)).
 - Check the sanitising of Markdown in Chromium, not in happy-dom ([Tests](#tests)).
 
 ## Example
@@ -32,6 +33,25 @@ A screen shows a terminal or Markdown with the components of `src/renderer/share
 | Markdown to read                                                     | `MarkdownView`: sanitised by DOMPurify, its tables in a box that scrolls sideways. `headingOffset` moves its headings under those of the screen, and `resolveImageUrl` gives the address of each image, read when the Markdown is drawn. It never follows a link: `openLink` reports a web link, for the screen to open in the browser. When the Markdown changes, the blocks that stay the same stay in the page, with the focus and the selection in them. A new `imageVersion` loads the local images again, for a file that holds another image                                                                                                                                                                                                                         |
 | Markdown to edit                                                     | `MarkdownEditor`, bound with `v-model` to the Markdown, its text box named by `label`. It reports the changes of the user, never a rewrite of the Markdown it is given. The blocks that the user leaves alone keep their Markdown as it is. A new model from outside changes only what differs, so the cursor stays, and an undo does not take it back. `load()` is the change from outside that an undo takes back. `flush()` reports a change at once, as before a save; it flushes before it goes. `focus()` gives it the focus, and `ready` reports it drawn. `showPlace()` moves the cursor too                                                                                                                                                                        |
 
+## Code in color
+
+The diff of **Changes** shows code in color. These parts of `src/renderer/shared/widgets/code/` do it, for any screen:
+
+| Need                                   | Part                                                                                                                                                  |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The language of a file, and its colors | `useCodeHighlighter(path)`: `languageName`, then `highlight`, which gives the tokens of each line of a code. It is `null` until the grammar is loaded |
+| A line of code                         | `CodeTokens`: a `<span>` for each word in color, and no element around the line                                                                       |
+| The colors themselves                  | `useCodeColors()`: CSS custom properties, such as `--code-keyword`. Bind them to the `style` of what holds the code                                   |
+| The dot of a language, beside its name | `LanguageDot`: in the color that GitHub gives it, or grey                                                                                             |
+
+- **The whole file.** A line does not tell its colors alone: it can be in a comment, or in the script of a Vue file. So `fetchDiff()` gives the diff, and the same change with the whole file around it. `useDiffHighlight()` of `git/` colors the two files, then takes the lines shown.
+- **Plain text first.** A code shows without colors until its grammar is loaded, once for each language. It also does on a line over 5,000 characters, after 60,000 words, in an unknown language, and when the grammar fails. Git gives no whole file past 1 MB, for its two versions together.
+- **Never freeze.** Some grammars never end on odd code, and nothing can stop them. So `prepareForGrammar()` hides from them what they cannot read, and `code-language.ts` leaves out Textile and XQuery. Try a new grammar on many random texts first.
+- **The languages.** `code-language.ts` finds one from the name of the file: those of CodeMirror, Angular templates and Terraform. `terraform.ts` is a small grammar of devaim.
+- **Easy to read.** A palette keeps the colors of its author. `buildCodeColors()` lightens or darkens a text under 4.5:1 on one of its backgrounds, as the terminal does.
+- **The palettes.** They are in `src/shared/code-viewer-themes/`, in the format of `CodeViewerPalette`. Devaim Dark and Devaim Light take their backgrounds from `themes.scss`: a test compares them.
+- **No logo.** Never show the logo of a language or of a framework. Many owners forbid it without their permission, such as Go, Java and Docker. Many forbid to change its color too.
+
 ## The place in a document
 
 - `MarkdownView` and `MarkdownEditor` give the place at the top of the page with `readPlace()`, and go to one with `showPlace()`. The handle of both is `MarkdownPlaceHandle`.
@@ -49,7 +69,7 @@ A screen shows a terminal or Markdown with the components of `src/renderer/share
 
 ## What lint refuses
 
-- Outside `shared/widgets`, lint refuses an import of xterm, Milkdown, CodeMirror, marked or DOMPurify, and, in a Vue file, the classes of the widgets. An import of `shared/widgets` goes through its `index.ts`.
+- Outside `shared/widgets`, lint refuses an import of xterm, Milkdown, CodeMirror, Lezer, marked or DOMPurify, and, in a Vue file, the classes of the widgets. An import of `shared/widgets` goes through its `index.ts`.
 
 ## Tests
 

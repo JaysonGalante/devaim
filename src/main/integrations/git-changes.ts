@@ -4,7 +4,7 @@ import type { ChangesGateway, ComparedCommits } from '#main/git/application/proj
 import { COMMIT_LIST_FORMAT, parseCommitList } from '#main/git/domain/commit-list.ts';
 import { parseFileChanges } from '#main/git/domain/file-changes.ts';
 import { buildNewFileDiff } from '#main/git/domain/git-status.ts';
-import type { ChangedFile, CommittedChanges, DiffScope } from '#shared/contract';
+import type { ChangedFile, CommittedChanges, DiffOfFile, DiffScope } from '#shared/contract';
 import { UnreachableCaseError, UserFacingError } from '#shared/errors.ts';
 import type { RunGit } from './git-command.ts';
 import {
@@ -17,11 +17,14 @@ import {
 } from './git-reads.ts';
 
 const MAX_NEW_FILE_PREVIEW_BYTES = 200 * 1024;
+const MAX_WHOLE_FILE_BYTES = 1024 * 1024;
 const MAX_COMMITS = 300;
+const LINES_AROUND_A_CHANGE = 3;
+const EVERY_LINE = 1_000_000;
 // The settings of git on this computer, such as a tool that draws the diffs, do not change what devaim reads. The lines are
 // those of the file.
 const FILE_LIST_OPTIONS = ['--raw', '--numstat', '-z', '--find-renames'];
-const DIFF_OPTIONS = ['--patch', '--unified=3', '--find-renames', '--submodule=short', '--no-ext-diff', '--no-textconv', '--no-color'];
+const DIFF_OPTIONS = ['--patch', '--find-renames', '--submodule=short', '--no-ext-diff', '--no-textconv', '--no-color'];
 const TREE_DIFF = ['diff-tree', '-r', '--root', '--no-commit-id'];
 
 // Reads what changed in a worktree, again and again while the agent works there.
@@ -42,10 +45,12 @@ export function createGitChanges({ runGit }: { runGit?: RunGit } = {}): ChangesG
     },
 
     async fetchDiff(folder, file, scope, compared) {
-      if (file.isUntracked) return readNewFileDiff(folder, file.path);
-      if (scope.kind === 'uncommitted' && compared.headHash !== undefined) return '';
-      const revisions = await listRevisions(git, folder, scope, compared);
-      return git(folder, [...revisions, ...DIFF_OPTIONS, '--', ...listPaths(file)]);
+      if (file.isUntracked) {
+        const diff = readNewFileDiff(folder, file.path);
+        return { hunks: diff, wholeFile: diff };
+      }
+      if (scope.kind === 'uncommitted' && compared.headHash !== undefined) return { hunks: '', wholeFile: null };
+      return readFileDiff(git, folder, await listRevisions(git, folder, scope, compared), file);
     },
   };
 }
@@ -126,6 +131,17 @@ async function listRevisions(git: RunGit, worktreePath: string, scope: DiffScope
     default:
       throw new UnreachableCaseError(scope);
   }
+}
+
+async function readFileDiff(git: RunGit, folder: string, revisions: string[], file: ChangedFile): Promise<DiffOfFile> {
+  const read = (linesAround: number, options?: Parameters<RunGit>[2]) =>
+    git(folder, [...revisions, ...DIFF_OPTIONS, `--unified=${linesAround}`, '--', ...listPaths(file)], options);
+  const [hunks, wholeFile] = await Promise.all([
+    read(LINES_AROUND_A_CHANGE),
+    // Only for the colors: the diff shows without them. A fault of git makes the read above fail too.
+    read(EVERY_LINE, { maxOutputBytes: MAX_WHOLE_FILE_BYTES }).catch(() => null),
+  ]);
+  return { hunks, wholeFile };
 }
 
 // Git shows a rename only when it is given both paths.

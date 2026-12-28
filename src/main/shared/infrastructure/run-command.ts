@@ -6,6 +6,8 @@ export interface CommandOptions {
   cwd?: string;
   env?: NodeJS.ProcessEnv;
   timeoutMs?: number;
+  // A command that writes more is stopped, and fails.
+  maxOutputBytes?: number;
 }
 
 export class CommandTooSlowError extends Error {
@@ -15,9 +17,13 @@ export class CommandTooSlowError extends Error {
   }
 }
 
-export function runCommand(command: string, args: string[], { cwd, env, timeoutMs }: CommandOptions = {}): Promise<string> {
+export function runCommand(
+  command: string,
+  args: string[],
+  { cwd, env, timeoutMs, maxOutputBytes = MAX_OUTPUT_BYTES }: CommandOptions = {},
+): Promise<string> {
   return new Promise((resolve, reject) => {
-    const options = { cwd, env: env ? { ...process.env, ...env } : process.env, maxBuffer: MAX_OUTPUT_BYTES, timeout: timeoutMs };
+    const options = { cwd, env: env ? { ...process.env, ...env } : process.env, maxBuffer: maxOutputBytes, timeout: timeoutMs };
     execFile(command, args, options, (error, stdout, stderr) => {
       const isTooSlow = error?.killed && error.signal === 'SIGTERM' && timeoutMs !== undefined;
       if (isTooSlow) reject(new CommandTooSlowError(command, timeoutMs));

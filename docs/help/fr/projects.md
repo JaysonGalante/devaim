@@ -80,8 +80,10 @@ L'onglet **Modifications** montre ce qui a changé dans le worktree. Le sélecte
 
 Cliquez sur un fichier pour voir son diff :
 
+- Le code est en couleur, dans le langage du fichier. Le nom de ce langage s'affiche à côté du chemin.
 - Chaque ligne a son numéro avant et après la modification.
 - Les flèches et les touches **Page préc.**, **Page suiv.**, **Début** et **Fin** passent d'une ligne à l'autre.
+- Une modification dans un fichier très long, ou dans un langage que devaim ne connaît pas, s'affiche sans couleur.
 
 Vous pouvez commenter une ligne pour l'agent, dans chaque vue :
 

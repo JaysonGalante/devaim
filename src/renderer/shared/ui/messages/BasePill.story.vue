@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { markRaw, reactive } from 'vue';
+import BaseIcon from '../layout/BaseIcon.vue';
 import BasePill from './BasePill.vue';
 import type { Tone } from './tones.ts';
 
@@ -21,6 +22,11 @@ const state = reactive<{ label: string; tone: Tone }>({ label: 'Running', tone: 
         <BasePill v-for="tone in TONES" :key="tone" :label="tone" :tone="tone" />
         <BasePill label="no tone" />
       </div>
+    </Variant>
+    <Variant title="With a mark">
+      <BasePill label="main">
+        <template #before><BaseIcon name="branch" /></template>
+      </BasePill>
     </Variant>
   </Story>
 </template>

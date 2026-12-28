@@ -21,7 +21,16 @@ import type {
   VertexStatus,
 } from './agents.ts';
 import type { NumberedChange, OpenedConversation, PermissionAnswer, QuestionAnswers } from './conversations.ts';
-import type { BranchChanges, ChangedFile, ChangesPlace, DiffScope, GitTree, ProjectBranch, RepositoryPullRequests } from './git.ts';
+import type {
+  BranchChanges,
+  ChangedFile,
+  ChangesPlace,
+  DiffOfFile,
+  DiffScope,
+  GitTree,
+  ProjectBranch,
+  RepositoryPullRequests,
+} from './git.ts';
 import type { ImportItemId, ImportResult, ImportScan } from './imports.ts';
 import type { AssignedIssues, Issue, IssuePreview } from './issues.ts';
 import type { ConfluenceTree, FigmaLink, FigmaMockups, MemoryList, NewMemory } from './knowledge.ts';
@@ -99,7 +108,7 @@ export interface InvokeApi {
   // How many files are not committed yet in each worktree of the project, by its path.
   countUncommittedFiles(projectId: string): Promise<Record<string, number>>;
   fetchChanges(projectId: string, place?: ChangesPlace): Promise<BranchChanges>;
-  fetchDiff(projectId: string, file: ChangedFile, scope: DiffScope, place?: ChangesPlace): Promise<string>;
+  fetchDiff(projectId: string, file: ChangedFile, scope: DiffScope, place?: ChangesPlace): Promise<DiffOfFile>;
   // Without the repositories that are not on GitHub. None when this computer has no GitHub CLI.
   fetchPullRequests(projectId: string): Promise<RepositoryPullRequests[]>;
   // The last ones only, of the branches that every project has in the repository. Null when it is not on GitHub, or when this

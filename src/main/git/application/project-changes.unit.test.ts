@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 import type { BranchChanges, DiffScope } from '#shared/contract';
 import { UserFacingError } from '#shared/errors.ts';
 import { generateChangedFile } from '#test-support/generators/changed-file.ts';
+import { generateDiffOfFile } from '#test-support/generators/diff-of-file.ts';
 import { generateProject } from '#test-support/generators/project.ts';
 import { generateRepository, generateSettings } from '#test-support/generators/settings.ts';
 import { itParam } from '#test-support/it-param.ts';
@@ -34,7 +35,7 @@ function setUpChanges({ isWorktreeGone = false } = {}) {
       },
       fetchDiff: (...parameters: unknown[]) => {
         calls.push(parameters);
-        return Promise.resolve('');
+        return Promise.resolve(generateDiffOfFile(''));
       },
     },
   };

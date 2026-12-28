@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/vue-query';
 import { type Ref, computed, inject, shallowRef, watch } from 'vue';
-import type { ChangesPlace } from '#shared/contract';
+import type { ChangesPlace, DiffOfFile } from '#shared/contract';
 import type { ReadFailure } from '../domain/changes.ts';
 import type { FileChoice } from '../domain/changes-views.ts';
 import { GIT_GATEWAY } from './ports.ts';
@@ -13,7 +13,7 @@ const NO_FILE: FileChoice = { file: { path: '', status: '', isUntracked: false }
 
 export interface ChosenDiff {
   // The diff of the chosen file, as last read. Undefined until read once for that file.
-  readonly diff: Readonly<Ref<string | undefined>>;
+  readonly diff: Readonly<Ref<DiffOfFile | undefined>>;
   readonly failure: Readonly<Ref<ReadFailure>>;
   // Reads the diff again once the files were. isFresh starts another read, rather than wait for the one that runs.
   readonly readAgain: (options: { isFresh: boolean }) => void;
@@ -37,7 +37,7 @@ export function useChosenDiff(
   );
   // The diff and why it fails stay with the file that shows while its change becomes another one, such as once the agent
   // stages, commits or renames it.
-  const last = shallowRef<{ fileKey: string; diff: string }>();
+  const last = shallowRef<{ fileKey: string; diff: DiffOfFile }>();
   // Once the query follows the file: before that, it still has the diff of the one before.
   watch(
     [data, fileKey],
