@@ -94,7 +94,7 @@ Each icon of the window is an SVG file of `src/renderer/assets/icons/`. The logo
 
 `BaseIcon` draws the file in the page, 16 px wide and high. A test reads each file, and says what to change in it: `npx vitest run src/renderer/shared/ui/icons.unit.test.ts`. A file of Lucide, Feather or Heroicons works as it is. The rules of a file:
 
-- It has a `viewBox`, of any size. The icons of devaim are on a grid of 16 × 16, with lines of 1.5 and round ends. On a grid of 24 × 24, a line of 2.25 looks as thick.
+- It has a `viewBox`, of any size. The icons of devaim are on a grid of 16 × 16, with lines of 1.5 and round ends. The mark of the agent has lines of 1.8, as the logo is bold. On a grid of 24 × 24, a line of 2.25 looks as thick.
 - Its colors are `currentColor` or `none`. So the icon takes the color of the text around it, in both themes. Drawing tools often write a fixed color, such as `#000`.
 - It holds shapes only, without an `id`, a `style` or a `color`, and without a `class` on a shape. A `<title>` would show as a second tooltip.
 
@@ -103,6 +103,8 @@ Each icon of the window is an SVG file of `src/renderer/assets/icons/`. The logo
 ## The logo
 
 The logo of devaim has two drawings, of the same mark. When you change one, change the other.
+
+The mark of the agent has the shapes of the flat logo, in the icons `agent-ring`, `agent-arc`, `agent-prompt` and `agent-dot`. When you change the logo, change them too. `AgentMark` of `conversations/` lays them on each other. The ring, the arc and the dot are green, and the chevron has the color of the text.
 
 | Drawing  | File                           | Where it shows                                                                         |
 | -------- | ------------------------------ | -------------------------------------------------------------------------------------- |
@@ -135,7 +137,7 @@ The colors are the tokens of `themes.scss`, for the dark and the light theme. Pi
 | A type of project                                                                        | `--type-bug`, `--type-dri`, `--type-feature`, `--type-free`   |
 
 - A text in the brand green or in sky blue, without a background, is always something to click. `styles.unit.test.ts` lists every use of the sky blue, and every text in green.
-- The mark of the agent is green too, as the logo is. It has no text.
+- The mark of the agent has green shapes too, as the logo has. It has no text.
 - A text in green takes `--accent-hover`. In the light theme, `--accent` is under 4.5:1 on a row that the pointer is over.
 - A link inside a sentence is underlined. The color alone does not tell it from the words around it. Put the sentence in a `<p>`, and `BaseLinkButton` does the rest.
 - Never tell a state by its color alone: add a text, a mark or a weight. The brand green and the success green are close.

@@ -241,7 +241,7 @@ describe('the stylesheets of the window', () => {
       '.disclosure-summary { color: var(--accent-hover) }',
       '.folder-row.contains-selection .folder-name { color: var(--accent-hover) }',
       // The mark of the agent is the logo, not a text.
-      '.mark-ring { color: var(--accent) }',
+      '.mark-ring, .mark-arc, .mark-dot { color: var(--accent) }',
       '.refresh-button:hover:not(:disabled, [aria-disabled=true]) { color: var(--accent-hover) }',
       '.segment:has(:checked) { color: var(--accent-hover) }',
     ]);
