@@ -303,6 +303,85 @@ input[type='checkbox'] {
   font-size: var(--font-size-sm);
 }
 
+// A color, drawn by BaseColorField: the picker, then the name of the color over its code. The border goes around them, as they are one
+// field. In a zoomed window, the words go under the picker.
+.color-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: start;
+  align-items: center;
+  column-gap: var(--space-2-5);
+  padding: var(--space-1-5) var(--space-2);
+  border: 1px solid var(--border-input);
+  border-radius: var(--radius-md);
+  background: var(--bg-input);
+}
+
+.color-field-picker {
+  flex: none;
+  width: var(--control-height-md);
+  height: var(--control-height-md);
+  padding: 0;
+  border: 1px solid var(--border-input);
+  border-radius: var(--radius-sm);
+  background: none;
+  cursor: pointer;
+}
+
+.color-field-picker::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+.color-field-picker::-webkit-color-swatch {
+  border: 0;
+  border-radius: inherit;
+}
+
+// Wide enough for the code of a translucent color.
+.color-field-words {
+  flex: 1 1 9ch;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.color-field-label {
+  overflow-wrap: anywhere;
+  color: var(--text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.color-field-code {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--target-size-min);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-sm);
+}
+
+.color-field-code:focus-visible {
+  outline-offset: var(--focus-ring-offset-inset);
+}
+
+.color-field:has([aria-invalid='true']) {
+  border-color: var(--danger);
+}
+
+.color-field-note {
+  flex-basis: 100%;
+  min-height: 1lh;
+  font-size: var(--font-size-sm);
+}
+
+.color-field-note .form-error {
+  margin: 0;
+  font-size: inherit;
+}
+
 // Options on lines, drawn by BaseRadioList. The radio button covers its line, so it takes the click and shows the focus.
 .radio-list {
   position: relative;

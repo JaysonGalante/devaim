@@ -6,6 +6,7 @@ export { default as BaseCard } from './layout/BaseCard.vue';
 export { default as BaseCheckbox } from './forms/BaseCheckbox.vue';
 export { default as BaseCheckboxGroup } from './forms/BaseCheckboxGroup.vue';
 export { default as BaseCheckboxList } from './forms/BaseCheckboxList.vue';
+export { default as BaseColorField } from './forms/BaseColorField.vue';
 export { default as BaseCombobox } from './forms/BaseCombobox.vue';
 export { default as BaseDialog } from './overlays/BaseDialog.vue';
 export { default as BaseDisclosure } from './layout/BaseDisclosure.vue';
@@ -56,6 +57,7 @@ export type {
   ComboboxGroup,
   RadioCard,
   RadioCardsHandle,
+  RadioListGroup,
   SelectHandle,
   SelectOption,
   SelectOptionGroup,

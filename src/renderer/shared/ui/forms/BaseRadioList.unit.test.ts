@@ -105,6 +105,46 @@ describe('BaseRadioList', () => {
     });
   });
 
+  it.each([
+    { place: 'in sight', top: 50, scrollTop: 30 },
+    { place: 'cut by the bottom', top: 190, scrollTop: 50 },
+    { place: 'cut by the top', top: -10, scrollTop: 20 },
+    { place: 'under the bottom', top: 240, scrollTop: 400 },
+    { place: 'over the top', top: -90, scrollTop: 400 },
+  ])('shows the whole line of an option chosen $place, and moves no more than it needs', async ({ top, scrollTop }) => {
+    vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockReturnValue(500);
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(200);
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      return this.getAttribute('role') === 'radiogroup' ? new DOMRect(0, 0, 100, 200) : new DOMRect(0, top, 100, 30);
+    });
+    const view = renderComponent(BaseRadioList, { props: { ...LIST, modelValue: 'nord', isFiltered: true } });
+    const list = screen.getByRole('radiogroup');
+    list.scrollTop = 30;
+
+    await view.rerender({ modelValue: 'dracula' });
+
+    expect(list.scrollTop).toBe(scrollTop);
+  });
+
+  it('goes to an option that comes, then is chosen, such as a theme that the user has just made', async () => {
+    const isNew = (element: HTMLElement) => element.textContent.includes('Mine');
+    vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (this: HTMLElement) {
+      return isNew(this) ? 700 : 300;
+    });
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(200);
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      if (this.getAttribute('role') === 'radiogroup') return new DOMRect(0, 0, 100, 200);
+      return new DOMRect(0, isNew(this) ? 500 : 100, 100, 30);
+    });
+    const view = renderComponent(BaseRadioList, { props: { ...LIST, modelValue: 'nord' } });
+
+    await view.rerender({ groups: [...GROUPS, { id: 'mine', options: [{ value: 'mine', label: 'Mine' }] }] });
+    const onceThere = screen.getByRole('radiogroup').scrollTop;
+    await view.rerender({ modelValue: 'mine' });
+
+    expect([onceThere, screen.getByRole('radiogroup').scrollTop]).toEqual([200, 600]);
+  });
+
   it('has no accessibility violations', async () => {
     const { container } = renderComponent(BaseRadioList, { props: { ...LIST, modelValue: 'nord' } });
 

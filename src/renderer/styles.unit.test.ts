@@ -473,6 +473,19 @@ describe('the stylesheets of the window', () => {
     ]);
   });
 
+  it('draw the focus of the code of a color inside its field, and a field that holds no color in red', () => {
+    expect(
+      listRules(({ selector }) =>
+        ['.color-field-code:focus-visible', ".color-field:has([aria-invalid='true'])", '.color-field:has([aria-invalid=true])'].includes(
+          selector,
+        ),
+      ),
+    ).toEqual([
+      '.color-field-code:focus-visible { outline-offset: var(--focus-ring-offset-inset) }',
+      '.color-field:has([aria-invalid=true]) { border-color: var(--danger) }',
+    ]);
+  });
+
   it('mark the option chosen in a list with a bar and a bold text too, as its tint alone is too light', () => {
     expect(listRules(({ selector }) => selector === '.radio-list-option:has(:checked)')).toEqual([
       '.radio-list-option:has(:checked) { background: var(--accent-soft) }',
