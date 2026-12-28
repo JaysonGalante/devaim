@@ -13,6 +13,7 @@ import { generateSettings } from '#test-support/generators/settings.ts';
 import { AGENT_GATEWAY, modelsQuery, projectConnectorsQuery, reviewsQuery, sessionHistoryQuery } from './agents/index.ts';
 import type { AppErrorRecord } from './app/error-handler.ts';
 import { useUncaughtErrors } from './app/uncaught-errors.ts';
+import { CODE_VIEWER_THEME_GATEWAY, savedThemesQuery } from './code-viewer-themes/index.ts';
 import { CONFLUENCE_GATEWAY, confluenceTreeQuery } from './confluence/index.ts';
 import { DESKTOP_GATEWAY } from './desktop/index.ts';
 import { CONVERSATION_GATEWAY } from './conversations/index.ts';
@@ -147,11 +148,23 @@ describe('mountRendererApp', () => {
     expect(devaim.logWindowError.mock.calls).toEqual([['unhandledrejection', expect.stringMatching(/^Error: No browser\n/)]]);
   });
 
+  it('keeps the themes of the code that it started with, although no screen shows them', () => {
+    const { data, unmount } = mountWithFakeDevaim();
+    try {
+      const { queryKey } = savedThemesQuery(data.codeViewerThemes);
+
+      expect(data.queryClient.getQueryDefaults(queryKey)).toEqual({ staleTime: Infinity, gcTime: Infinity });
+    } finally {
+      unmount();
+    }
+  });
+
   it('gives the components the gateway of each context', () => {
     const { app, data, unmount } = mountWithFakeDevaim();
     try {
       const provided = app.runWithContext(() => ({
         settings: inject(SETTINGS_GATEWAY),
+        codeViewerThemes: inject(CODE_VIEWER_THEME_GATEWAY),
         projects: inject(PROJECT_GATEWAY),
         issues: inject(ISSUE_GATEWAY),
         agents: inject(AGENT_GATEWAY),
@@ -171,6 +184,7 @@ describe('mountRendererApp', () => {
       }));
 
       expect(provided.settings).toBe(data.settings);
+      expect(provided.codeViewerThemes).toBe(data.codeViewerThemes);
       expect(provided.projects).toBe(data.projects);
       expect(provided.issues).toBe(data.issues);
       expect(provided.agents).toBe(data.agents);

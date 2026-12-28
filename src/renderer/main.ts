@@ -10,6 +10,9 @@ import App from './app/App.vue';
 import { type AppErrorListener, createErrorHandler, listenToWindowErrors, logUnexpectedError } from './app/error-handler.ts';
 import { createAppRouter } from './app/router.ts';
 import { useUncaughtErrors } from './app/uncaught-errors.ts';
+import { connectCodeViewerThemes } from './code-viewer-themes/application/queries.ts';
+import { CODE_VIEWER_THEME_GATEWAY, type CodeViewerThemeGateway } from './code-viewer-themes/index.ts';
+import { createCodeViewerThemeGateway } from './code-viewer-themes/infrastructure/code-viewer-theme-gateway.ts';
 import { connectConfluence } from './confluence/application/queries.ts';
 import { CONFLUENCE_GATEWAY, type ConfluenceGateway } from './confluence/index.ts';
 import { createConfluenceGateway } from './confluence/infrastructure/confluence-gateway.ts';
@@ -65,6 +68,7 @@ import { createUpdateGateway } from './updates/infrastructure/update-gateway.ts'
 
 export interface Gateways {
   readonly settings: SettingsGateway;
+  readonly codeViewerThemes: CodeViewerThemeGateway;
   readonly projects: ProjectGateway;
   readonly issues: IssueGateway;
   readonly agents: AgentGateway;
@@ -106,6 +110,7 @@ export interface RendererAppInstance {
 export function createGateways(devaim?: DevaimApi): Gateways {
   return {
     settings: createSettingsGateway(devaim),
+    codeViewerThemes: createCodeViewerThemeGateway(devaim),
     projects: createProjectGateway(devaim),
     issues: createIssueGateway(devaim),
     agents: createAgentGateway(devaim),
@@ -152,6 +157,7 @@ export function createRendererApp(options: RendererAppOptions = {}): RendererApp
   const changesChoices = createChangesChoiceStore();
   const reviewComments = createReviewCommentStore();
   const seenProjects = createSeenProjectStore();
+  connectCodeViewerThemes(data);
   const disconnects = [
     connectSettings(data),
     connectProjects(data),
@@ -173,6 +179,7 @@ export function createRendererApp(options: RendererAppOptions = {}): RendererApp
   app.use(router);
   app.use(VueQueryPlugin, { queryClient: data.queryClient });
   app.provide(SETTINGS_GATEWAY, data.settings);
+  app.provide(CODE_VIEWER_THEME_GATEWAY, data.codeViewerThemes);
   app.provide(PROJECT_GATEWAY, data.projects);
   app.provide(UNSAVED_TEXT_STORE, unsavedTexts);
   app.provide(ISSUE_GATEWAY, data.issues);

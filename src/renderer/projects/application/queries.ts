@@ -1,4 +1,5 @@
 import { type QueryClient, type QueryKey, queryOptions } from '@tanstack/vue-query';
+import { writeSavedThemes } from '#renderer/code-viewer-themes/index.ts';
 import { type SettingsGateway, markSettingsStale, refreshSettings, writeSettings } from '#renderer/settings/index.ts';
 import { markMatchingStale, watchData } from '#renderer/shared/cache/index.ts';
 import type {
@@ -130,6 +131,7 @@ export async function loadApp({ queryClient, projects }: ProjectData): Promise<A
   queryClient.setQueryData<Project[]>(PROJECTS_KEY, state.projects);
   queryClient.setQueryData<ProjectFolder[]>(FOLDERS_KEY, state.folders);
   queryClient.setQueryData(PROJECT_TYPES_KEY, state.projectTypes);
+  writeSavedThemes(queryClient, state.savedCodeViewerThemes);
   return state;
 }
 

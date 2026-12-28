@@ -1,10 +1,25 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { itParam } from '#test-support/it-param.ts';
-import { type Color, computeContrast, formatOpaqueColor, layColor, mixColors, parseColor } from './color.ts';
+import { type Color, computeContrast, formatHexColor, formatOpaqueColor, layColor, mixColors, parseColor } from './color.ts';
 
 const WHITE: Color = { red: 255, green: 255, blue: 255, alpha: 1 };
 const BLACK: Color = { red: 0, green: 0, blue: 0, alpha: 1 };
+
+describe('formatHexColor', () => {
+  itParam(
+    'writes ${value.color} as ${value.hex}',
+    [
+      { color: '#FA0', hex: '#ffaa00' },
+      { color: 'rgb(1, 20, 255)', hex: '#0114ff' },
+      { color: 'rgba(158, 206, 106, 0.15)', hex: '#9ece6a26' },
+      { color: 'rgba(0, 0, 0, 0)', hex: '#00000000' },
+    ],
+    ({ color, hex }) => {
+      assert.equal(formatHexColor(parseColor(color) ?? WHITE), hex);
+    },
+  );
+});
 
 describe('parseColor', () => {
   itParam(

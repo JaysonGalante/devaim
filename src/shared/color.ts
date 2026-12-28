@@ -33,6 +33,12 @@ export function formatOpaqueColor({ red, green, blue }: Color): string {
   return `rgb(${[red, green, blue].map(Math.round).join(', ')})`;
 }
 
+// A color as #rrggbb, or as #rrggbbaa when it is translucent.
+export function formatHexColor({ red, green, blue, alpha }: Color): string {
+  const channels = [red, green, blue, ...(alpha < 1 ? [alpha * 255] : [])];
+  return `#${channels.map((channel) => Math.round(channel).toString(16).padStart(2, '0')).join('')}`;
+}
+
 // The color that shows where one is over an opaque one.
 export function layColor(over: Color, under: Color): Color {
   return mixColors(under, { ...over, alpha: 1 }, over.alpha);

@@ -1,9 +1,11 @@
 import { QueryClient } from '@tanstack/vue-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { savedThemesQuery } from '#renderer/code-viewer-themes/index.ts';
 import { settingsQuery } from '#renderer/settings/index.ts';
 import type { AppState, InvokeApi } from '#shared/contract';
 import { answerWhenTold } from '#test-support/answers.ts';
 import { createFakeDevaim } from '#test-support/fake-devaim.ts';
+import { generateCodeViewerTheme } from '#test-support/generators/code-viewer-theme.ts';
 import { generateProjectDraft } from '#test-support/generators/project-draft.ts';
 import { generateProjectFolder } from '#test-support/generators/project-folder.ts';
 import { generateProject, generateProjectTypeLabels } from '#test-support/generators/project.ts';
@@ -40,6 +42,7 @@ function generateAppState(overrides: Partial<AppState> = {}): AppState {
     projects: [generateProject(), generateProject()],
     folders: [generateProjectFolder()],
     projectTypes: PROJECT_TYPES,
+    savedCodeViewerThemes: [generateCodeViewerTheme()],
     ...overrides,
   };
 }
@@ -78,6 +81,7 @@ describe('the data the window starts with', () => {
       projects: await queryClient.query(projectsQuery(devaim)),
       folders: await queryClient.query(foldersQuery(devaim)),
       projectTypes: await queryClient.query(projectTypesQuery(devaim)),
+      savedCodeViewerThemes: queryClient.getQueryData(savedThemesQuery(devaim).queryKey),
     };
 
     expect(read).toEqual(state);
