@@ -39,6 +39,7 @@ function drawGrid(first: readonly ReviewComment[] = [], firstDiff = DIFF, canCom
           path: 'one.ts',
           lines: lines.value,
           tokens: [],
+          codeTheme: null,
           comments: comments.value.map((comment) => ({ comment, isAtHome: true })),
           canComment: canComment.value,
           onAct: act,

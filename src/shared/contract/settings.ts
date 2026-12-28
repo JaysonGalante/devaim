@@ -26,6 +26,8 @@ export interface EditableSettings {
   mutedNotificationKinds: NotificationKind[];
   isUpdateCheckAutomatic: boolean;
   theme: Theme;
+  // The id of the theme of the code viewer, or AUTO_CODE_VIEWER_THEME_ID.
+  codeViewerThemeId: string;
   areFreeModelsEnabled: boolean;
 }
 

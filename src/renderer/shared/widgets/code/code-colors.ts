@@ -1,19 +1,23 @@
-import type { CodeViewerPalette } from '#shared/contract';
+import type { CodeViewerTheme } from '#shared/contract';
 import { type Color, computeContrast, formatOpaqueColor, layColor, mixColors, parseColor } from '#shared/color.ts';
 
-// The CSS custom properties that the code is drawn with, such as --code-background and --code-keyword.
-export type CodeColors = Readonly<Record<`--code-${string}`, string>>;
+// The style that the code is drawn with: CSS custom properties, such as --code-background and --code-keyword, and whether its scroll
+// bars are dark.
+export type CodeColors = Readonly<Record<`--code-${string}` | 'color-scheme', string>>;
 
 // WCAG 2.2 AA asks for 4.5, and many themes that people love are under it. The screen rounds each tint that it lays over another
 // color, which can take a little away.
 const MINIMUM_TEXT_CONTRAST = 4.55;
+const MINIMUM_RING_CONTRAST = 3.05;
+// The color of the keyboard focus in the window (themes.scss), for a dark and for a light background.
+const FOCUS_RINGS = { dark: '#4fb9fc', light: '#015f8e' };
 const WHITE: Color = { red: 255, green: 255, blue: 255, alpha: 1 };
 const BLACK: Color = { red: 0, green: 0, blue: 0, alpha: 1 };
 const STEPS = 100;
 
 // The backgrounds are those of the palette. A text that would be hard to read on one of its own gets lighter or darker, as the
 // terminal does (terminal-screen.ts): the palette keeps the color that its author chose.
-export function buildCodeColors(palette: CodeViewerPalette): CodeColors {
+export function buildCodeColors({ appearance, palette }: Pick<CodeViewerTheme, 'appearance' | 'palette'>): CodeColors {
   const background = { ...readColor(palette.background), alpha: 1 };
   const gutter = layColor(readColor(palette.gutterBackground), background);
   const line = readColor(palette.lineHighlight);
@@ -27,7 +31,10 @@ export function buildCodeColors(palette: CodeViewerPalette): CodeColors {
 
   const ofCode = listBackgrounds(background, [background, added, removed]);
   const ofGutter = [...ofCode, ...listBackgrounds(gutter, [gutter, added, removed, hunk])];
+  const ring = raiseContrast(readColor(FOCUS_RINGS[appearance]), ofGutter, MINIMUM_RING_CONTRAST);
   return {
+    'color-scheme': appearance,
+    '--code-focus-ring': formatOpaqueColor(ring),
     '--code-background': formatOpaqueColor(background),
     '--code-gutter': formatOpaqueColor(gutter),
     '--code-line': palette.lineHighlight,
@@ -44,14 +51,14 @@ export function buildCodeColors(palette: CodeViewerPalette): CodeColors {
 }
 
 // The nearest color, on the way to white or to black, that reads well on every background.
-export function raiseContrast(color: Color, backgrounds: readonly Color[]): Color {
+export function raiseContrast(color: Color, backgrounds: readonly Color[], minimum = MINIMUM_TEXT_CONTRAST): Color {
   const [background = BLACK] = backgrounds;
   const start = layColor(color, background);
   const measure = (candidate: Color) => Math.min(...backgrounds.map((under) => computeContrast(candidate, under)));
   const end = measure(WHITE) >= measure(BLACK) ? WHITE : BLACK;
   for (let step = 0; step < STEPS; step += 1) {
     const candidate = roundChannels(mixColors(start, end, step / STEPS));
-    if (measure(candidate) >= MINIMUM_TEXT_CONTRAST) return candidate;
+    if (measure(candidate) >= minimum) return candidate;
   }
   return end;
 }

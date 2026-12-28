@@ -46,3 +46,6 @@ export interface CodeViewerTheme {
   appearance: 'dark' | 'light';
   palette: CodeViewerPalette;
 }
+
+// Stands for the theme of devaim that goes with the theme of the window: Devaim Dark or Devaim Light.
+export const AUTO_CODE_VIEWER_THEME_ID = 'auto';

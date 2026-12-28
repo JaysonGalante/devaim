@@ -13,6 +13,7 @@ import { generateBranchChanges, generateBranchCommit } from '#test-support/gener
 import { generateChangedFile } from '#test-support/generators/changed-file.ts';
 import { generateDiffOfFile } from '#test-support/generators/diff-of-file.ts';
 import { generateProject } from '#test-support/generators/project.ts';
+import { generateSettings } from '#test-support/generators/settings.ts';
 import { listAxeViolations } from '#test-support/render-component.ts';
 import { createScreenApp } from '#test-support/screen-app.ts';
 import { ChangesView } from '../index.ts';
@@ -204,6 +205,25 @@ describe('ChangesView', () => {
         .getAllByRole('row')
         .findIndex((row) => row.tabIndex === 0),
     ).toBe(0);
+  });
+
+  it('takes the theme that the user chose for the code, as soon as they do', async () => {
+    const { devaim } = await drawChanges();
+    await userEvent.click(findFile('one.ts'));
+    const grid = await screen.findByRole('grid');
+    const readBackground = () => grid.style.getPropertyValue('--code-background');
+    devaim.emit('settingsUpdated', generateSettings({ codeViewerThemeId: 'nord' }));
+    await nextTick();
+    const inNord = readBackground();
+
+    devaim.emit('settingsUpdated', generateSettings({ codeViewerThemeId: 'solarized-light' }));
+    await nextTick();
+
+    expect({ inNord, inSolarized: readBackground(), isSameGrid: grid.isConnected }).toEqual({
+      inNord: 'rgb(46, 52, 64)',
+      inSolarized: 'rgb(253, 246, 227)',
+      isSameGrid: true,
+    });
   });
 
   it('starts the diff at its top when another file is chosen, and keeps the scroll when the same one changes', async () => {

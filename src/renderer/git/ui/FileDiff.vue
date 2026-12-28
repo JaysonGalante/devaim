@@ -3,7 +3,7 @@ import { computed, shallowRef, useTemplateRef } from 'vue';
 import { AppText, useText } from '#renderer/shared/i18n/index.ts';
 import { BaseErrorMessage, BasePill, BaseStatusMessage } from '#renderer/shared/ui/index.ts';
 import { LanguageDot, useDiffHighlight } from '#renderer/shared/widgets/index.ts';
-import type { DiffOfFile } from '#shared/contract';
+import type { CodeViewerTheme, DiffOfFile } from '#shared/contract';
 import type { DiffLine } from '#shared/diff-lines.ts';
 import { type Text, rawText, text } from '#shared/i18n/text.ts';
 import type { ReadFailure } from '../domain/changes.ts';
@@ -16,11 +16,12 @@ import { useFocusFallback } from './use-focus-fallback.ts';
 
 // The diff of the file chosen, with the comments of the user on it. Its screen draws it anew for another file, which then
 // starts at its top.
-const { path, commit, diff, failure, message, comments, canComment } = defineProps<{
+const { path, commit, diff, codeTheme, failure, message, comments, canComment } = defineProps<{
   path: string | undefined;
   // The short hash of the commit whose change shows. Undefined for the change of the whole branch, or one not committed yet.
   commit: string | undefined;
   diff: DiffOfFile | undefined;
+  codeTheme: CodeViewerTheme | null;
   failure: ReadFailure;
   // What to say while no file is chosen.
   message: Text | null;
@@ -74,6 +75,7 @@ useFocusFallback(root, () => root.value);
         :path="path"
         :lines="lines"
         :tokens="tokens"
+        :code-theme="codeTheme"
         :comments="comments"
         :can-comment="canComment"
         @act="act"

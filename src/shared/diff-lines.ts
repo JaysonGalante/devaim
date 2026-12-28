@@ -9,6 +9,7 @@ export interface DiffLine {
   readonly newNumber: number | null;
 }
 
+const LINE_SIGNS: Readonly<Partial<Record<DiffLineKind, string>>> = { added: '+', removed: '−' };
 const HUNK_START = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/;
 // The lines that name the file, whose path shows above the diff. The others of a header say more, such as a rename.
 const FILE_NAME_LINE = /^(?:diff |index |--- |\+\+\+ )/;
@@ -27,6 +28,11 @@ export function* readDiffLines(diff: string): Generator<DiffLine> {
     else if (isInHunk) yield readHunkLine(line, next);
     else if (!FILE_NAME_LINE.test(line)) yield { kind: 'meta', text: line, ...NO_NUMBER };
   }
+}
+
+// What shows before the text of a line.
+export function findLineSign(kind: DiffLineKind): string {
+  return LINE_SIGNS[kind] ?? '';
 }
 
 // Reads a line of a hunk, and moves the numbers past it.

@@ -34,6 +34,7 @@ export function generateSettings(overrides: Partial<Settings> = {}): Settings {
     mutedNotificationKinds: [],
     isUpdateCheckAutomatic: true,
     theme: 'system',
+    codeViewerThemeId: 'auto',
     areFreeModelsEnabled: false,
     repositories: [repository],
     defaultRepositoryId: repository.id,

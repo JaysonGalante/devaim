@@ -8,7 +8,6 @@ export interface ShownDiff {
 }
 
 const MAX_DIFF_LINES = 4000;
-const LINE_SIGNS: Readonly<Partial<Record<DiffLineKind, string>>> = { added: '+', removed: '−' };
 const LINE_MEANINGS: Readonly<Partial<Record<DiffLineKind, Text>>> = {
   added: text('projects.changes.addedLine'),
   removed: text('projects.changes.removedLine'),
@@ -29,10 +28,6 @@ export function parseDiff(diff: string): ShownDiff {
 export function countNumberDigits(lines: readonly DiffLine[]): number {
   const highest = lines.reduce((number, line) => Math.max(number, line.oldNumber ?? 0, line.newNumber ?? 0), 0);
   return String(highest).length;
-}
-
-export function findLineSign(kind: DiffLineKind): string {
-  return LINE_SIGNS[kind] ?? '';
 }
 
 // What the sign of a line says to a screen reader.

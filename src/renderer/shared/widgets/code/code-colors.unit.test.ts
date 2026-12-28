@@ -4,9 +4,11 @@ import { BUILT_IN_THEMES } from '#shared/code-viewer-themes/built-in-themes.ts';
 import { DEVAIM_DARK, DEVAIM_LIGHT } from '#shared/code-viewer-themes/devaim-themes.ts';
 import { type Color, formatOpaqueColor, layColor, parseColor } from '#shared/color.ts';
 import { CODE_VIEWER_TOKEN_KEYS, type CodeViewerPalette, type CodeViewerTokenKey } from '#shared/contract';
+import { parseStylesheetPalettes } from '#test-support/stylesheet-palettes.ts';
 import { type CodeColors, buildCodeColors, raiseContrast } from './code-colors.ts';
 
-const MINIMUM = 4.5;
+const MINIMUM_TEXT = 4.5;
+const MINIMUM_RING = 3;
 // Too faint everywhere, on backgrounds that go apart: a dark one, with lines tinted in white and in black.
 const FAINT = generatePalette('#3a3d4a', {
   background: '#282a36',
@@ -55,7 +57,7 @@ const read = (value: string): Color => {
 };
 
 // Each text on each background that it can be on, with the tint of the line under the pointer or without it.
-function listPairs(palette: CodeViewerPalette, colors: CodeColors): Array<{ pair: string; contrast: number }> {
+function listPairs(palette: CodeViewerPalette, colors: CodeColors): Array<{ pair: string; contrast: number; minimum: number }> {
   const { lineHighlight, addedBackground: added, removedBackground: removed, hunkBackground: hunk } = palette;
   const lay = (...layers: string[]) =>
     formatOpaqueColor(layers.reduce<Color>((under, layer) => layColor(read(layer), under), read(palette.background)));
@@ -68,12 +70,17 @@ function listPairs(palette: CodeViewerPalette, colors: CodeColors): Array<{ pair
     [['--code-added-sign'], { added: [added] }],
     [['--code-removed-sign'], { removed: [removed] }],
     [['--code-hunk-text'], { hunk: [hunk] }],
+    [
+      ['--code-focus-ring'],
+      { ...ofCode, gutter: [gutter], 'gutter added': [gutter, added], 'gutter removed': [gutter, removed], 'gutter hunk': [gutter, hunk] },
+    ],
   ];
   return places.flatMap(([texts, backgrounds]) =>
     texts.flatMap((text) =>
       Object.entries(backgrounds).flatMap(([name, layers]) =>
         [layers, [...layers, lineHighlight]].map((shown) => ({
           pair: `${text} on ${name}${shown === layers ? '' : ' under the pointer'}`,
+          minimum: text === '--code-focus-ring' ? MINIMUM_RING : MINIMUM_TEXT,
           contrast: measureContrast(colors[text as keyof CodeColors] ?? '', lay(...shown)),
         })),
       ),
@@ -84,20 +91,22 @@ function listPairs(palette: CodeViewerPalette, colors: CodeColors): Array<{ pair
 describe('the colors of the code', () => {
   it.each([
     ...BUILT_IN_THEMES,
-    { name: 'a faint dark palette', palette: FAINT },
-    { name: 'a faint light palette', palette: FAINT_LIGHT },
-    { name: 'a gutter that stands out', palette: FAINT_GUTTER },
-  ])('read well on each of their backgrounds, with $name', ({ palette }) => {
-    const pairs = listPairs(palette, buildCodeColors(palette));
+    { name: 'a faint dark palette', appearance: 'dark' as const, palette: FAINT },
+    { name: 'a faint light palette', appearance: 'light' as const, palette: FAINT_LIGHT },
+    { name: 'a gutter that stands out', appearance: 'dark' as const, palette: FAINT_GUTTER },
+  ])('read well on each of their backgrounds, with $name', ({ appearance, palette }) => {
+    const pairs = listPairs(palette, buildCodeColors({ appearance, palette }));
 
-    expect({ count: pairs.length, faint: pairs.filter(({ contrast }) => contrast < MINIMUM) }).toEqual({ count: 116, faint: [] });
+    expect({ count: pairs.length, faint: pairs.filter(({ contrast, minimum }) => contrast < minimum) }).toEqual({ count: 130, faint: [] });
   });
 
-  it.each([DEVAIM_DARK, DEVAIM_LIGHT])('are those that $name chose, which read well as they are', ({ palette }) => {
-    const colors = buildCodeColors(palette);
+  it.each([DEVAIM_DARK, DEVAIM_LIGHT])('are those that $name chose, which read well as they are', ({ appearance, palette }) => {
+    const colors = buildCodeColors({ appearance, palette });
 
     const opaque = (value: string) => formatOpaqueColor(read(value));
     expect(colors).toEqual({
+      'color-scheme': appearance,
+      '--code-focus-ring': opaque(parseStylesheetPalettes()[appearance]['--link'] ?? ''),
       '--code-background': opaque(palette.background),
       '--code-gutter': opaque(palette.gutterBackground),
       '--code-line': palette.lineHighlight,
@@ -114,7 +123,9 @@ describe('the colors of the code', () => {
   });
 
   it('refuse a palette with something else than a color, and say what it is', () => {
-    expect(() => buildCodeColors({ ...DEVAIM_DARK.palette, lineHighlight: 'none' })).toThrow('none is not a color of a theme.');
+    expect(() => buildCodeColors({ ...DEVAIM_DARK, palette: { ...DEVAIM_DARK.palette, lineHighlight: 'none' } })).toThrow(
+      'none is not a color of a theme.',
+    );
   });
 });
 

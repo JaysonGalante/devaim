@@ -253,9 +253,25 @@ describe('the stylesheets of the window', () => {
     expect(colors).toEqual(CODE_VIEWER_TOKEN_KEYS.map((key) => `.code-${key} { color: var(--code-${key}) }`).sort());
   });
 
+  // The code gives its own scheme to its scroll bars (buildCodeColors()). What the window draws among its lines takes that of the window.
+  it('give the comments of a diff the text and the scheme of the window, whatever the theme of the code', () => {
+    expect(
+      listRules(
+        ({ file, selector, property }) => file.endsWith('/DiffGrid.vue') && selector === '.comment-row' && property.startsWith('color'),
+      ),
+    ).toEqual(['.comment-row { color-scheme: light dark }', '.comment-row { color: var(--text) }']);
+  });
+
+  it('draw a comment in no color of the code', () => {
+    expect(listRules(({ file, value }) => file.endsWith('/DiffComment.vue') && value.includes('--code-'))).toEqual([]);
+  });
+
   // buildCodeColors() raises each text over the backgrounds that it can be on. Its test checks the contrasts.
   it('draw the lines of a diff in the colors of the code only, each text over the backgrounds that it was checked with', () => {
-    const colors = listRules(({ file, property }) => file.endsWith('/DiffGrid.vue') && /^(?:color|background)/.test(property));
+    const colors = listRules(
+      ({ file, selector, property }) =>
+        file.endsWith('/DiffGrid.vue') && selector !== '.comment-row' && /^(?:color$|background)/.test(property),
+    );
 
     expect(colors).toEqual([
       '.diff-line:hover, .diff-line:focus-visible { background-image: linear-gradient(var(--code-line), var(--code-line)) }',
@@ -292,6 +308,13 @@ describe('the stylesheets of the window', () => {
     const knob = DECLARATIONS.filter(({ selector, property }) => selector === '.switch:checked::after' && property === 'background');
 
     expect(knob.map(({ value }) => value)).toEqual(['var(--on-accent)']);
+  });
+
+  // The ring over the code is the color of the focus, raised over the theme of the code (code-colors.unit.test.ts).
+  it('draw the focus in the color of the window, but over the code', () => {
+    expect(listRules(({ file, property }) => file.endsWith('.vue') && property === '--focus-ring-color')).toEqual([
+      '.diff-line { --focus-ring-color: var(--code-focus-ring) }',
+    ]);
   });
 
   it('draw no outline in another color than the focus, and hide none, but for a drop target and the stage, which rings itself', () => {
@@ -426,7 +449,7 @@ describe('the stylesheets of the window', () => {
     const known = new Set([
       ...DECLARATIONS.map(({ property }) => property),
       ...listInlineCustomProperties(),
-      ...Object.keys(buildCodeColors(DEVAIM_DARK.palette)),
+      ...Object.keys(buildCodeColors(DEVAIM_DARK)),
     ]);
 
     const unknown = DECLARATIONS.flatMap((declaration) =>
