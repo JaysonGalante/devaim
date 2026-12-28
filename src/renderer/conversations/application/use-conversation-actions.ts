@@ -3,6 +3,9 @@ import type { PermissionAnswer, QuestionAnswers } from '#shared/contract';
 import { injectConversations } from './inject-conversations.ts';
 import type { OpenedConversation } from './use-conversation.ts';
 
+// Longer than a double click.
+const NEXT_ANSWER_MS = 500;
+
 export interface ConversationActions {
   // What the user writes. It stays until the agent has it.
   readonly draft: Ref<string>;
@@ -50,7 +53,10 @@ export function useConversationActions(projectId: string, { state, startCount, o
 
   async function answer(action: () => Promise<void>): Promise<void> {
     isAnswering.value = true;
+    const count = failures.value;
     await attempt(action);
+    // The next request takes the place of this one: a second click must not answer it too.
+    if (failures.value === count) await new Promise((resolve) => setTimeout(resolve, NEXT_ANSWER_MS));
     isAnswering.value = false;
   }
 

@@ -110,6 +110,7 @@ Beside the documents are the conversation with the agent (`ConversationView` of 
 - The Agent tab keeps the changes that come before the answer to its opening, then leaves out those that the answer holds (`useConversation()`).
 - What the agent asks never takes the focus: an Enter typed in the message would allow it. Once the user answered, the focus goes back to the message.
 - The end of the conversation stays in view while the agent writes, until the user goes up to read. Their next message brings them back.
+- A card that waits for an answer holds still, so that no other one comes under the mouse (`useEndInView()`).
 - All the terminals are in the page from the start, in hidden tabs: a program can print in a tab that was never open.
 - The shell starts as its tab shows, and again once it ended, under what it printed.
 

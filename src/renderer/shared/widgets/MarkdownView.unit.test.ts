@@ -116,10 +116,20 @@ describe('MarkdownView', () => {
       markdown: '[See https://github.com/acme](https://example.com/a)',
       shown: ['See https://github.com/acme (example.com)', 'https://example.com/a'],
     },
+    {
+      what: 'another address in the words of its image',
+      markdown: '[![https://github.com/acme](x.png)](https://example.com/a)',
+      shown: ['https://github.com/acme (example.com)', 'https://example.com/a'],
+    },
+    {
+      what: 'another address in the words of an image',
+      markdown: '![https://github.com/acme](https://example.com/a.png)',
+      shown: ['https://github.com/acme (example.com)', 'https://example.com/a.png'],
+    },
     { what: 'its own address', markdown: 'https://example.com/a', shown: ['https://example.com/a', 'https://example.com/a'] },
     { what: 'no place on the web', markdown: '[Notes](notes.md "https://github.com")', shown: ['Notes', ''] },
   ])('says where a link goes, with $what', ({ markdown, shown }) => {
-    renderView({ markdown });
+    renderView({ markdown, areImagesLinks: true });
 
     const link = screen.getByRole<HTMLAnchorElement>('link');
     expect([link.textContent, link.title]).toEqual(shown);
@@ -166,6 +176,32 @@ describe('MarkdownView', () => {
     await view.rerender({ markdown: markdown.replace('</summary>1', '</summary>1, then more') + 'unt' });
 
     expect({ atFirst, after: readFolds() }).toEqual({ atFirst: [false, true], after: [true, false] });
+  });
+
+  it('keeps unfolded the same line when another one comes above it, and one whose words change', async () => {
+    const build = (...lines: string[]) => lines.map((line) => `<details><summary>${line}</summary>Text</details>`).join('\n\n');
+    const view = renderView({ markdown: build('Second') });
+    const readOpen = () =>
+      [...screen.getByRole('article').querySelectorAll('details')].map((details) => [
+        details.querySelector('summary')?.textContent,
+        details.open,
+      ]);
+    for (const details of screen.getByRole('article').querySelectorAll('details')) details.open = true;
+
+    await view.rerender({ markdown: build('First', 'Second') });
+    const withAnother = readOpen();
+    await view.rerender({ markdown: build('First', 'Second and last') });
+
+    expect({ withAnother, withOtherWords: readOpen() }).toEqual({
+      withAnother: [
+        ['First', false],
+        ['Second', true],
+      ],
+      withOtherWords: [
+        ['First', false],
+        ['Second and last', true],
+      ],
+    });
   });
 
   it('keeps the boxes of a list of tasks, which nobody can check, and the language of a block of code', () => {

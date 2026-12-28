@@ -22,12 +22,9 @@ export function describePermission({ action }: Pick<PermissionRequest, 'action'>
 export interface PermissionTarget {
   readonly name: string | null;
   readonly text: string;
-  // Whether the user has to scroll to read it all.
-  readonly isLong: boolean;
 }
 
-const LONG_LINES = 12;
-const LONG_CHARACTERS = 1_000;
+const HIDDEN_CHARACTERS = /(\p{RGI_Emoji})|[\p{C}\p{Z}\p{Default_Ignorable_Code_Point}\u2800]/gv;
 
 // The rules of OpenCode are about pieces of a command, without the script that it gets or the end of a pipe, so the whole command
 // shows in their place, with the folder where it runs.
@@ -51,18 +48,16 @@ export function listPermissionTargets({ action, resources, input }: PermissionRe
 }
 
 function buildTarget(name: string | null, value: unknown): PermissionTarget {
-  const shown = foldEmptyLines(showHiddenCharacters(typeof value === 'string' ? value : JSON.stringify(value, null, 2)));
-  return {
-    name: name === null ? null : showHiddenCharacters(name),
-    text: shown,
-    isLong: shown.length > LONG_CHARACTERS || shown.split('\n').length > LONG_LINES,
-  };
+  const shown = typeof value === 'string' ? value : JSON.stringify(value, null, 2);
+  return { name: name === null ? null : showHiddenCharacters(name), text: foldEmptyLines(showHiddenCharacters(shown)) };
 }
 
-// Some characters have no shape, or turn the order of the next ones: a command would read as another one.
+// Some characters have no shape, or turn the order of the next ones: a command would read as another one. An emoji can hold some.
 export function showHiddenCharacters(value: string): string {
-  return value.replace(/[\p{C}\p{Z}\p{Default_Ignorable_Code_Point}\u2800]/gu, (character) =>
-    ' \n\t'.includes(character) ? character : `⟨U+${(character.codePointAt(0) ?? 0).toString(16).toUpperCase().padStart(4, '0')}⟩`,
+  return value.replace(HIDDEN_CHARACTERS, (character: string, emoji: string | undefined) =>
+    emoji !== undefined || ' \n\t'.includes(character)
+      ? character
+      : `⟨U+${(character.codePointAt(0) ?? 0).toString(16).toUpperCase().padStart(4, '0')}⟩`,
   );
 }
 

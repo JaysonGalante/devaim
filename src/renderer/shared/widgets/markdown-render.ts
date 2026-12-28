@@ -56,7 +56,6 @@ export function renderMarkdownFragment(
   for (const element of fragment.querySelectorAll('[class]')) keepLanguageClass(element);
   for (const input of fragment.querySelectorAll('input')) keepTaskMark(input);
   for (const table of fragment.querySelectorAll('table')) wrapTable(table);
-  for (const link of fragment.querySelectorAll('a')) tellAddress(link);
   // The sources are resolved once sanitised: DOMPurify drops the file: addresses of the local images.
   for (const image of fragment.querySelectorAll('img')) {
     if (areImagesLinks) {
@@ -66,6 +65,8 @@ export function renderMarkdownFragment(
     if (resolveImageUrl) resolveImage(image, resolveImageUrl);
     if (imageVersion !== undefined && isLocalFile(image)) image.src = `${image.src}?version=${String(imageVersion)}`;
   }
+  // The words of an image can be those of a link.
+  for (const link of fragment.querySelectorAll('a')) tellAddress(link);
   return fragment;
 }
 
@@ -87,7 +88,8 @@ function tellAddress(link: HTMLAnchorElement): void {
   if (!WEB_ADDRESS.test(link.getAttribute('href') ?? '')) return;
   link.title = link.href;
   const claimed = URL.parse(/https?:\/\/\S+/i.exec(link.textContent)?.[0] ?? '');
-  if (claimed && claimed.host !== link.host) link.append(` (${link.host})`);
+  const place = ` (${link.host})`;
+  if (claimed && claimed.host !== link.host && !link.textContent.endsWith(place)) link.append(place);
 }
 
 // An image that is in a link already, or that is not on the web, leaves its words. One held in the text has its whole content as
@@ -102,7 +104,6 @@ function replaceWithLink(image: HTMLImageElement): void {
   const link = image.ownerDocument.createElement('a');
   link.href = source;
   link.textContent = image.alt ? `${words} (${link.host})` : words;
-  link.title = link.href;
   image.replaceWith(link);
 }
 
@@ -149,13 +150,22 @@ function takeNewVersions(element: HTMLElement, fragment: DocumentFragment): void
   }
 }
 
-// What the user unfolded, or folded, stays so in the new nodes.
+// What the user unfolded, or folded, stays so in the new nodes. Its line tells which one it is, or its place while that line changes.
 function keepUnfolded(element: HTMLElement, fragment: DocumentFragment): void {
-  const shown = element.querySelectorAll('details');
-  for (const [index, details] of fragment.querySelectorAll('details').entries()) {
-    const last = shown[index];
-    if (last) details.open = last.open;
+  const shown = [...element.querySelectorAll('details')];
+  const drawn = [...fragment.querySelectorAll('details')];
+  const left = new Set(shown);
+  for (const [index, details] of drawn.entries()) {
+    const last =
+      [...left].find((one) => readSummary(one) === readSummary(details)) ?? (shown.length === drawn.length ? shown[index] : undefined);
+    if (!last) continue;
+    left.delete(last);
+    details.open = last.open;
   }
+}
+
+function readSummary(details: HTMLDetailsElement): string {
+  return details.querySelector('summary')?.textContent ?? '';
 }
 
 function dropVersion(url: string): string {

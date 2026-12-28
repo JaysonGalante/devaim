@@ -519,6 +519,18 @@ describe('the dialog of a fix', () => {
     });
   });
 
+  it('loads no image of the details, which the agent writes: it shows a link', async () => {
+    const { write } = await openDashboard();
+    await write({ fixes: [{ ...COUNT, details: '![Chart](https://example.com/chart.png)' }] });
+
+    await click(findButton('Details of Count the users of the month'));
+
+    expect({ image: findDialog().queryByRole('img'), link: findDialog().getByRole<HTMLAnchorElement>('link').href }).toEqual({
+      image: null,
+      link: 'https://example.com/chart.png',
+    });
+  });
+
   it('says that the agent removed the fix, keeps what it was to read, and sends nothing until the fix is back', async () => {
     const { devaim, write } = await openDashboard();
     await click(findButton('Details of Count the users of the month'));

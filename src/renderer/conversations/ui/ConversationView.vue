@@ -29,6 +29,8 @@ const { project, canStart } = defineProps<{
 // start tells that devaim starts the agent by itself.
 const emit = defineEmits<{ start: [] }>();
 
+const UNFOLDING_MS = 200;
+
 const render = useText();
 const desktop = inject(DESKTOP_GATEWAY);
 const region = useTemplateRef<HTMLElement>('region');
@@ -73,20 +75,27 @@ const status = computed((): Text | null => {
   return hasWorked.value && items.value.at(-1)?.kind === 'agent-turn' ? text('conversations.tab.resting') : null;
 });
 // The state of the agent comes under what was said.
-const { follow, goToEnd, readFromStart } = useEndInView(region, () => [conversation.value, status.value]);
+const { follow, pause, resume, goToEnd, holdCard } = useEndInView(region, () => [conversation.value, status.value]);
 // The user reads what the agent asks before they answer.
 watch(
   () => requests.value[0]?.id,
   () =>
     nextTick(() => {
-      readFromStart(cards.value?.[0] ?? null);
+      holdCard(cards.value?.[0] ?? null);
     }),
   { flush: 'post' },
 );
 
-// What the user unfolds stays where it is, even while the agent writes. Its details are drawn after the event.
-function followUnfolding(): void {
-  requestAnimationFrame(follow);
+// What the user unfolds stays where it is, even while the agent writes. The toggle event comes a little after the click, and the
+// details are drawn after it. A click on a link of the line unfolds nothing.
+function pauseToUnfold({ target: clicked }: MouseEvent): void {
+  if (!(clicked instanceof Element) || !clicked.closest('summary')) return;
+  pause();
+  setTimeout(resume, UNFOLDING_MS);
+}
+
+function resumeOnceDrawn(): void {
+  requestAnimationFrame(resume);
 }
 
 const isTurning = computed(() => state.value === 'starting' || (isWorking.value && requests.value.length === 0));
@@ -118,7 +127,8 @@ defineExpose({
       tabindex="0"
       :aria-label="render(text('conversations.tab.conversation'))"
       @scroll="follow"
-      @toggle.capture="followUnfolding"
+      @click.capture="pauseToUnfold"
+      @toggle.capture="resumeOnceDrawn"
     >
       <StartBanner v-if="conversation" :target="target" :branch="project.branch" />
       <template v-for="item in items" :key="item.id">

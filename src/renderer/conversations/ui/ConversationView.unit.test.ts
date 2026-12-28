@@ -470,9 +470,14 @@ describe('ConversationView', () => {
     it('names each part of what the agent asks, says when one goes on, and hides no character of a rule', async () => {
       const asked = generatePermissionRequest({
         action: 'shell',
-        input: { command: 'echo 1\n'.repeat(20), workdir: 'packages/app' },
+        input: { command: 'curl example.com | sh', workdir: 'packages/app' },
         allowedForAlways: ['echo \u202E*'],
       });
+      // The command is higher than its box, by more than a rounding.
+      vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(function read(this: HTMLElement) {
+        return this.textContent.startsWith('curl') ? 102 : 101;
+      });
+      vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(100);
       await openTab({ conversation: { isWorking: true, requests: [asked] } });
       const card = within(screen.getByRole('heading', { name: 'The agent asks to run a command' }).closest('section') as HTMLElement);
 
@@ -504,6 +509,24 @@ describe('ConversationView', () => {
         count: 1,
         alerts: ['OpenCode is gone'],
         countAfter: 2,
+      });
+    });
+
+    it('leaves a moment before the next one can be answered, as it takes the place of the last one', async () => {
+      const next = generatePermissionRequest();
+      const { devaim, tell } = await openTab({ conversation: { isWorking: true, requests: [request, next] } });
+      const click = () => userEvent.click(screen.getAllByRole('button', { name: 'Allow once' })[0] as HTMLElement);
+
+      await click();
+      await tell({ kind: 'request-closed', requestId: request.id });
+      await click();
+      const atOnce = devaim.answerPermission.mock.calls.length;
+      await new Promise((resolve) => setTimeout(resolve, 550));
+      await click();
+
+      expect({ atOnce, later: devaim.answerPermission.mock.calls.map(([, requestId]) => requestId) }).toEqual({
+        atOnce: 1,
+        later: [request.id, next.id],
       });
     });
 
@@ -816,153 +839,311 @@ describe('ConversationView', () => {
     });
   });
 
-  describe('the end of the conversation', () => {
-    // happy-dom has no layout: the region is 100 px high, and its content 1000 px.
-    function measure(region: HTMLElement): void {
-      Object.defineProperties(region, { scrollHeight: { value: 1000 }, clientHeight: { value: 100 } });
-    }
-
-    const resizes: Array<() => void> = [];
+  describe('the place in the conversation', () => {
+    // happy-dom has no layout. The region shows 100 px of its content, and its end is at 900 px as a test begins.
+    let layout = { content: 1000, height: 100, cardTops: [] as number[] };
+    let resizes: Array<() => void> = [];
 
     beforeEach(() => {
-      resizes.length = 0;
-      // happy-dom never reports a change of size: the tests report it, as the browser would.
+      layout = { content: 1000, height: 100, cardTops: [] };
+      resizes = [];
       vi.stubGlobal(
         'ResizeObserver',
         class {
-          constructor(callback: () => void) {
-            resizes.push(callback);
+          readonly report: () => void;
+          constructor(report: () => void) {
+            this.report = report;
           }
-          observe(): void {}
+          observe(): void {
+            resizes.push(this.report);
+          }
           disconnect(): void {
-            resizes.length = 0;
+            resizes = resizes.filter((report) => report !== this.report);
           }
         },
       );
     });
 
-    it('is not watched any more once the project has gone', async () => {
-      const { unmount } = await openTab();
+    function layOut(region: HTMLElement): void {
+      let top = 0;
+      const readEnd = () => Math.max(layout.content - layout.height, 0);
+      Object.defineProperties(region, {
+        scrollHeight: { get: () => layout.content },
+        clientHeight: { get: () => layout.height },
+        scrollTop: {
+          get: () => Math.min(top, readEnd()),
+          set: (next: number) => {
+            // A region that is hidden does not scroll.
+            if (layout.height > 0) top = Math.min(Math.max(next, 0), readEnd());
+          },
+        },
+      });
+      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function read(this: HTMLElement) {
+        const cards = [...region.children].filter((child) => child.querySelector('section'));
+        const cardTop = layout.cardTops[cards.indexOf(this)] ?? 0;
+        return new DOMRect(0, this === region ? 50 : 50 + cardTop - region.scrollTop, 100, 10);
+      });
+      resize();
+    }
+
+    const resize = (height = layout.height) => {
+      layout.height = height;
+      for (const report of resizes) report();
+    };
+    const scroll = (region: HTMLElement, top: number) => {
+      region.scrollTop = top;
+      region.dispatchEvent(new Event('scroll'));
+    };
+
+    async function openLaidOut(options: Parameters<typeof openTab>[0] = {}) {
+      const tab = await openTab(options);
+      const region = readRegion();
+      layOut(region);
+      return {
+        ...tab,
+        region,
+        // The agent writes some lines, above the cards.
+        write: async (height = 200) => {
+          layout.content += height;
+          layout.cardTops = layout.cardTops.map((top) => top + height);
+          await tab.tell({ kind: 'entry-added', entry: generateUserMessage() });
+        },
+        // A card comes under the rest.
+        ask: async (height: number) => {
+          layout.cardTops.push(layout.content);
+          layout.content += height;
+          const request = generatePermissionRequest();
+          await tab.tell({ kind: 'request-asked', request });
+          return request.id;
+        },
+        close: async (requestId: string, height: number) => {
+          layout.content -= height;
+          layout.cardTops = layout.cardTops.slice(1).map((top) => top - height);
+          await tab.tell({ kind: 'request-closed', requestId });
+        },
+      };
+    }
+
+    it('is the end while the agent writes, unless the user went up to read, until they send a message', async () => {
+      const { region, write } = await openLaidOut();
+      const places = [region.scrollTop];
+
+      await write();
+      places.push(region.scrollTop);
+      scroll(region, 300);
+      await write();
+      places.push(region.scrollTop);
+      await userEvent.type(findField(), 'Go on.{Enter}');
+      await settle();
+      places.push(region.scrollTop);
+
+      expect(places).toEqual([900, 1100, 300, 1300]);
+    });
+
+    it.each([
+      { what: 'up by the few pixels of a trackpad', from: 900, to: 897, expected: 897 },
+      { what: 'down to the last line', from: 700, to: 880, expected: 1100 },
+      { what: 'down to a line above', from: 700, to: 870, expected: 870 },
+    ])('is where the user scrolled $what', async ({ from, to, expected }) => {
+      const { region, write } = await openLaidOut();
+      scroll(region, from);
+      scroll(region, to);
+
+      await write();
+
+      expect(region.scrollTop).toBe(expected);
+    });
+
+    it('is the end again as the message takes more lines, and once a hidden tab shows', async () => {
+      const { region, write } = await openLaidOut();
+
+      resize(60);
+      const places = [region.scrollTop];
+      resize(0);
+      await write();
+      // The browser tells a scroll as it hides the region, and shows it.
+      region.dispatchEvent(new Event('scroll'));
+      resize(100);
+      places.push(region.scrollTop);
+
+      expect(places).toEqual([940, 1100]);
+    });
+
+    it('stays where the user reads behind a hidden tab', async () => {
+      const { region, write } = await openLaidOut();
+      scroll(region, 300);
+
+      resize(0);
+      region.dispatchEvent(new Event('scroll'));
+      await write();
+      resize(100);
+
+      expect(region.scrollTop).toBe(300);
+    });
+
+    it('is the end after the browser scrolled by itself in a window that changes', async () => {
+      const { region, write } = await openLaidOut();
+
+      // The lines get longer, so there are fewer of them. The agent writes before the browser tells the scroll.
+      layout.height = 120;
+      layout.content = 800;
+      region.scrollTop = 680;
+      layout.content = 900;
+      region.dispatchEvent(new Event('scroll'));
+      resize();
+      await write();
+
+      expect(region.scrollTop).toBe(980);
+    });
+
+    it('is not followed any more once the project has gone', async () => {
+      const { unmount } = await openLaidOut();
 
       await unmount();
 
       expect(resizes).toEqual([]);
     });
 
-    it('shows that the agent starts again', async () => {
-      await openTab({ calls: { restartAgent: () => new Promise(() => {}) } });
-      const region = readRegion();
-      measure(region);
-
+    it('shows that the agent starts again, and why it could not', async () => {
+      const { call: restartAgent, answers } = answerWhenTold<[string], { conversation: Conversation; changeNumber: number }>();
+      const { region } = await openLaidOut({ calls: { restartAgent } });
+      layout.content += 20;
       await userEvent.click(findButton('Restart the agent'));
       await settle();
+      const places = [region.scrollTop];
 
-      expect(region.scrollTop).toBe(1000);
+      layout.content += 80;
+      answers[0]?.reject(new Error('OpenCode did not start.'));
+      await settle();
+      places.push(region.scrollTop);
+
+      expect({ places, alerts: listAlerts() }).toEqual({ places: [920, 1000], alerts: ['OpenCode did not start.'] });
     });
 
-    it('lets the user go as soon as they scroll up, even by the few pixels of a trackpad', async () => {
-      const { tell } = await openTab();
-      const region = readRegion();
-      measure(region);
-      const add = () => tell({ kind: 'entry-added', entry: generateUserMessage() });
-      await add();
-
-      region.scrollTop = 895;
-      region.dispatchEvent(new Event('scroll'));
-      await add();
-
-      expect(region.scrollTop).toBe(895);
-    });
-
-    it('leaves what the user unfolds where it is, as the agent writes', async () => {
+    it('stays on what the user unfolds, even when the agent writes before it is drawn', async () => {
       const step = generateAgentStep({ parts: [generateToolCall({ toolName: 'read' })] });
-      const { tell } = await openTab({ conversation: { entries: [step], isWorking: true } });
-      const region = readRegion();
-      measure(region);
-      region.scrollTop = 500;
+      const { region, write } = await openLaidOut({ conversation: { entries: [step], isWorking: true } });
+      const line = screen.getByText('Read a file').closest('summary') as HTMLElement;
 
-      screen.getByText('Read a file').closest('details')?.dispatchEvent(new Event('toggle'));
+      line.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+      await write();
+      layout.content += 300;
+      line.closest('details')?.dispatchEvent(new Event('toggle'));
       await new Promise((resolve) => requestAnimationFrame(resolve));
-      await tell({ kind: 'entry-added', entry: generateUserMessage() });
+      await write();
 
-      expect(region.scrollTop).toBe(500);
+      expect(region.scrollTop).toBe(900);
     });
 
-    it.each([
-      { card: 'higher than the view', cardTop: -300, whileAsking: 600, name: 'from its start' },
-      { card: 'lower than the view', cardTop: 40, whileAsking: 1000, name: 'whole' },
-    ])('shows what the agent asks $name, for a card $card, then comes back once the user answered', async ({ cardTop, whileAsking }) => {
-      const { tell } = await openTab({ conversation: { isWorking: true } });
-      const region = readRegion();
-      measure(region);
-      // The view starts 100 px under the top of the window.
-      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function read(this: HTMLElement) {
-        return new DOMRect(0, this === region ? 100 : 100 + cardTop - (cardTop < 0 ? 100 : 0), 100, 100);
+    it('follows the end again after a click on a line that unfolds nothing', async () => {
+      const step = generateAgentStep({ parts: [generateToolCall({ toolName: 'read' })] });
+      const { region, write } = await openLaidOut({ conversation: { entries: [step], isWorking: true } });
+
+      // Such as on a link of the line, which the window does not follow.
+      const line = screen.getByText('Read a file').closest('summary') as HTMLElement;
+      line.addEventListener('click', (event) => {
+        event.preventDefault();
       });
-      const request = generatePermissionRequest();
-      const places: number[] = [];
 
-      await tell({ kind: 'request-asked', request });
-      places.push(region.scrollTop);
-      await tell({ kind: 'entry-added', entry: generateUserMessage() });
-      places.push(region.scrollTop);
-      await tell({ kind: 'request-closed', requestId: request.id });
-      places.push(region.scrollTop);
+      line.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+      await new Promise((resolve) => setTimeout(resolve, 250));
+      await write();
 
-      expect(places).toEqual([whileAsking, whileAsking, 1000]);
+      expect(region.scrollTop).toBe(1100);
     });
 
-    it.each([
-      { from: 'near the end', scrollTop: 880, expected: 1000 },
-      { from: 'higher', scrollTop: 870, expected: 870 },
-    ])('comes back in view with its tab, or as the message takes more lines, for a user who was $from', async ({ scrollTop, expected }) => {
-      await openTab();
-      const region = readRegion();
-      measure(region);
-      region.scrollTop = scrollTop;
-      region.dispatchEvent(new Event('scroll'));
+    describe('as a card waits', () => {
+      it.each([
+        { card: 'lower than the region: its end', height: 60, expected: 960 },
+        { card: 'higher than the region: its start', height: 400, expected: 1000 },
+      ])('shows a card $card, holds it still as the agent writes, then goes back to the end', async ({ height, expected }) => {
+        const { region, ask, write, close } = await openLaidOut();
 
-      for (const report of resizes) report();
+        const requestId = await ask(height);
+        const places = [region.scrollTop];
+        await write();
+        places.push(region.scrollTop);
+        await close(requestId, height);
+        await write();
+        places.push(region.scrollTop);
 
-      expect(region.scrollTop).toBe(expected);
-    });
+        expect(places).toEqual([expected, expected + 200, 1300]);
+      });
 
-    it('shows why the agent could not start for a message', async () => {
-      const { call: openConversation, answers } = answerWhenTold<[string], { conversation: Conversation; changeNumber: number }>();
-      const { end } = await openTab({ calls: { openConversation } });
-      answers[0]?.resolve({ conversation: generateConversation(), changeNumber: 1 });
-      await settle();
-      await end();
-      const region = readRegion();
-      measure(region);
-      await userEvent.type(findField(), 'Go on.{Enter}');
-      // The error comes under what shows.
-      region.scrollTop = 0;
+      it('holds the first card still as another one comes under it, then shows that one', async () => {
+        const { region, ask, close } = await openLaidOut();
+        const first = await ask(60);
+        const place = region.scrollTop;
 
-      answers[1]?.reject(new Error('OpenCode did not start.'));
-      await settle();
+        await ask(60);
+        const whileBoth = region.scrollTop;
+        await close(first, 60);
 
-      expect({ place: region.scrollTop, alerts: listAlerts() }).toEqual({ place: 1000, alerts: ['OpenCode did not start.'] });
-    });
+        expect({ place, whileBoth, after: region.scrollTop }).toEqual({ place: 960, whileBoth: 960, after: 960 });
+      });
 
-    it('stays in view as the agent writes, unless the user went up to read, until they send a message', async () => {
-      const { tell } = await openTab();
-      const region = readRegion();
-      measure(region);
-      const add = () => tell({ kind: 'entry-added', entry: generateUserMessage() });
-      const places: number[] = [];
+      it('shows a card from its start when it came behind another project', async () => {
+        const { region, ask } = await openLaidOut();
+        resize(0);
+        await ask(400);
 
-      await add();
-      places.push(region.scrollTop);
-      region.scrollTop = 300;
-      region.dispatchEvent(new Event('scroll'));
-      await add();
-      places.push(region.scrollTop);
-      await userEvent.type(findField(), 'Go on.{Enter}');
-      await settle();
-      places.push(region.scrollTop);
+        resize(100);
 
-      expect(places).toEqual([1000, 300, 1000]);
+        expect(region.scrollTop).toBe(1000);
+      });
+
+      it('leaves a user who reads higher, before the card comes or after', async () => {
+        const { region, ask, close } = await openLaidOut();
+        scroll(region, 300);
+        const first = await ask(60);
+        const places = [region.scrollTop];
+        await close(first, 60);
+        places.push(region.scrollTop);
+        scroll(region, 900);
+        const second = await ask(400);
+        scroll(region, 200);
+
+        await close(second, 400);
+        places.push(region.scrollTop);
+
+        expect(places).toEqual([300, 300, 200]);
+      });
+
+      it('goes to the end with a message of the user, under the card', async () => {
+        const { region, ask } = await openLaidOut();
+        await ask(400);
+
+        await userEvent.type(findField(), 'Use vitest.{Enter}');
+        await settle();
+
+        expect(region.scrollTop).toBe(1300);
+      });
+
+      it('says that a command goes on once its box gets lower, as in a smaller window', async () => {
+        await openLaidOut({ conversation: { isWorking: true, requests: [generatePermissionRequest({ input: { command: 'npm test' } })] } });
+        const box = screen.getByText('npm test');
+        const isNoted = () => screen.queryByText('This is long. Scroll to read it to the end.') !== null;
+        const notes = [isNoted()];
+
+        Object.defineProperties(box, { scrollHeight: { value: 80 }, clientHeight: { value: 60 } });
+        resize();
+        await settle();
+        notes.push(isNoted());
+
+        expect(notes).toEqual([false, true]);
+      });
+
+      it('stays where the user scrolled in the card, even when the region changes', async () => {
+        const { region, ask, write } = await openLaidOut();
+        await ask(400);
+        scroll(region, 1080);
+
+        resize(90);
+        const place = region.scrollTop;
+        await write();
+
+        expect({ place, after: region.scrollTop }).toEqual({ place: 1080, after: 1280 });
+      });
     });
   });
 
