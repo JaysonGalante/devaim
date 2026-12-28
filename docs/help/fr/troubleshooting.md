@@ -31,7 +31,7 @@ Lisez le journal avant de le partager :
 
 **L'agent ne peut pas ouvrir de navigateur.** Ajoutez un connecteur de navigateur dans **Paramètres → Connecteurs**, puis cliquez sur **Redémarrer l'agent** dans l'onglet **Agent**. Le premier démarrage télécharge le connecteur : cela prend une minute.
 
-**L'onglet Agent dit qu'OpenCode n'a plus cette conversation.** Elle a été supprimée en dehors de devaim, par exemple dans OpenCode. Cliquez sur **Nouvelle conversation** : l'agent relit le brief du projet.
+**L'onglet Agent dit qu'OpenCode n'a plus cette conversation.** Elle a été supprimée en dehors de devaim, par exemple dans OpenCode. Cliquez sur **Nouvelle conversation**, puis sur **Commencer** : l'agent relit le brief du projet.
 
 **Un projet n'apparaît pas dans la barre latérale.** Il est peut-être dans un dossier replié. Cliquez sur le bouton avec les deux flèches à côté de **Projets** pour déplier tous les dossiers.
 

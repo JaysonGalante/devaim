@@ -73,9 +73,14 @@ L'onglet **Ticket** affiche `.devaim/issue.md`, que l'agent lit en premier :
 ### La conversation
 
 - **Écrivez à l'agent** dans le champ en bas. **Entrée** envoie, et **Maj+Entrée** passe à la ligne.
+- **Tapez `/`** au début du message pour les commandes et les skills. Les flèches se déplacent dans la liste, **Entrée** en prend un, et **Échap** la ferme. Une commande du dépôt peut lancer un programme sans demander. Lisez-la d'abord dans un dépôt qui n'est pas à vous.
+- **Tapez `@`**, ou cliquez sur **Fichier**, pour un fichier ou un dossier du projet. Il part avec le message si c'est un texte en UTF-8, une image ou un PDF. Pour un autre, l'agent n'a que son nom.
+- **Joignez** des fichiers et des images de votre ordinateur. Cliquez sur **Joindre**, déposez-les sur la conversation, ou collez-les dans le champ. L'agent lit les textes en UTF-8, les images PNG, JPEG, GIF et WebP, et les PDF. Tous les fichiers d'un message peuvent faire 10 Mo ensemble.
+- **Choisissez l'agent** avec le bouton sous le champ. **Build** fait le travail. **Plan** le prépare. Ni lui ni ses sous-agents ne modifient un fichier du projet, même en mode auto, mais ils peuvent quand même lancer des commandes. Une commande `/` peut nommer son propre agent, qui peut modifier des fichiers. Les agents de votre configuration OpenCode y sont aussi.
 - **Envoyez pendant qu'il travaille** : le message attend sous la conversation, et l'agent le lit à sa prochaine étape. **Annuler** le reprend.
 - **Arrêter**, ou **Échap** dans le champ, arrête l'agent et ses sous-agents.
 - **Les lignes en vert s'ouvrent.** Elles montrent ce que l'agent a pensé, quels outils il a utilisés, sur quoi, et ce qu'ils ont donné.
+- **Nouvelle conversation**, sous le champ, repart de zéro. devaim demande **On commence ?** Cliquez sur **Commencer**, et l'agent suit le brief du projet. Ou écrivez votre premier message : l'agent lit le brief, puis fait seulement ce que vous demandez. La dernière conversation reste dans **Paramètres → Historique**.
 - **Une image de l'agent s'affiche comme un lien.** La charger pourrait envoyer au dehors ce que l'agent a lu.
 - **Quand l'agent demande une permission**, une carte montre la commande ou le fichier. **Autoriser une fois** et **Refuser** valent pour cette fois. **Toujours autoriser** vaut pour tout le dépôt. **Refuser et dire pourquoi** laisse l'agent continuer autrement.
 - **Quand l'agent pose une question**, choisissez une réponse, ou écrivez la vôtre. **Ignorer** arrête l'agent.

@@ -171,16 +171,20 @@ devaim saves the last list of models in `model-catalog.json`, in its user data f
 
 The Agent tab of a project shows its conversation with its agent. The reviews still run in terminals:
 
-| Piece                                            | What it does                                                                                                                   |
-| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
-| `src/shared/contract/conversations.ts`           | The conversation in the words of devaim: messages, steps of the agent, thoughts and tool calls                                 |
-| `src/shared/conversation-changes.ts`             | How a change applies to a conversation. The main process and the window share it                                               |
-| `src/main/conversations/`                        | Opens the conversation of a project, starts its agent, and passes on what the user does. Its port, `AgentHarness`, runs agents |
-| `src/renderer/conversations/`                    | The Agent tab: the conversation in turns, the cards of what the agent asks, and the message                                    |
-| `src/main/integrations/opencode-harness.ts`      | The adapter of that port: one OpenCode server for each agent                                                                   |
-| `src/main/integrations/opencode-conversation.ts` | Translates the events and the messages of OpenCode                                                                             |
-| `src/main/integrations/opencode-work.ts`         | Tells when an agent starts to work, and when it stops                                                                          |
-| `src/main/integrations/opencode-requests.ts`     | Follows the permissions and the questions that wait for the user                                                               |
+| Piece                                              | What it does                                                                                                                   |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `src/shared/contract/conversations.ts`             | The conversation in the words of devaim: messages, steps of the agent, thoughts and tool calls                                 |
+| `src/shared/conversation-changes.ts`               | How a change applies to a conversation. The main process and the window share it                                               |
+| `src/main/conversations/`                          | Opens the conversation of a project, starts its agent, and passes on what the user does. Its port, `AgentHarness`, runs agents |
+| `src/renderer/conversations/`                      | The Agent tab: the conversation in turns, the cards of what the agent asks, and the message                                    |
+| `src/main/integrations/opencode-harness.ts`        | The adapter of that port: one OpenCode server for each agent                                                                   |
+| `src/main/integrations/opencode-conversation.ts`   | Translates the events and the messages of OpenCode                                                                             |
+| `src/main/integrations/opencode-choices.ts`        | The agents, the commands and the skills that the user can choose                                                               |
+| `src/main/integrations/opencode-prompt.ts`         | Gives OpenCode a message, with its files and its skill                                                                         |
+| `src/main/integrations/opencode-message-files.ts`  | Refuses files that are too large together, or out of the project                                                               |
+| `src/main/integrations/opencode-command-runner.ts` | Runs a command, stops it, and puts back the model of the user                                                                  |
+| `src/main/integrations/opencode-work.ts`           | Tells when an agent starts to work, and when it stops                                                                          |
+| `src/main/integrations/opencode-requests.ts`       | Follows the permissions and the questions that wait for the user                                                               |
 
 - **A server for each agent.** Each one has the config of its project, as a review has. It is not the helper server, which never runs a prompt.
 - **No type of OpenCode outside the integrations.** Another agent program can then hold the same conversation ([#350](https://github.com/JaysonGalante/devaim/issues/350)).
@@ -199,6 +203,21 @@ The Agent tab of a project shows its conversation with its agent. The reviews st
 - **Refuse.** A refusal without a reason stops the agent. When a sub-agent asked, it stops only the sub-agent, and the agent goes on. When a message waits, the agent goes on and reads it.
 - **Auto mode.** devaim answers each permission by itself (`auto-mode.ts`). It never adds a rule that allows everything: such a rule lifts the denial of a connector turned off. The questions stay for the user.
 - **Change a setting.** Another model or effort of the same provider holds from the next step on. OpenCode reads the provider and the connectors only when it starts. So the agent starts again once it rests, and what the user sends meanwhile waits for it (`apply-settings.ts`).
+
+### What goes with a message
+
+- **A command or a skill.** A message that starts with the name of one runs it (`src/main/conversations/domain/agent-message.ts`). OpenCode keeps the text that a command writes, not what the user typed. A command can also choose another agent, which stays. When it has a model of its own, devaim puts back the one of the project with the next message (`opencode-command-runner.ts`).
+- **A command can take long.** It can run a program before it writes its text. devaim waits for 5 minutes, or until the user stops it.
+- **A file of the project.** The text names it, and it goes with the message. devaim refuses a path out of the project, through a symbolic link too (`opencode-message-files.ts`).
+- **A file of the computer.** devaim reads its type from its content, as its name can lie. It refuses one that no model reads. The window never gets the content back, only the name.
+- **10 MB for all the files of a message.** OpenCode sends their content back in one event. Its client refuses an event over 16 MB, and the agent would end.
+- **The choices come late.** OpenCode loads the folder of the project a little after its start. So devaim reads the agents, the commands and the skills again each time OpenCode says that they changed.
+- **Only a known agent.** OpenCode takes the name of an agent that does not exist, and each run then fails. So devaim refuses one that is not in the choices.
+- **Plan edits no file.** A rule on everything in the config of the user lifts what OpenCode forbids to this agent, and the auto mode would then allow it. A sub-agent has rules of its own, and could edit for it. So devaim forbids both again, after the rules of the user (`opencode-config.ts`). Plan can ask only `explore`, which searches. A command is another matter: OpenCode starts the agent that it names, and devaim cannot see which one.
+
+### A new conversation
+
+The agent of a new project reads its brief at once. After that, a new conversation waits: the window asks **Shall we start?** while nothing was said (`isUnstarted()`). `startOnBrief()` sends the brief alone. A first message tells the agent where the brief is, and the conversation shows only what the user wrote. When the new conversation cannot start, the project keeps the last one.
 
 ### What the window gets of a conversation
 
