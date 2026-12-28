@@ -1,0 +1,8 @@
+@@ -1,5 +1,6 @@
+ -- The themes that each user made
+ SELECT u.name, COUNT(t.id) AS themes
+ FROM users u
+-JOIN themes t ON t.user_id = u.id
++LEFT JOIN themes t ON t.user_id = u.id
++  AND t.appearance = 'dark' AND t.size > 14
+ GROUP BY u.name;

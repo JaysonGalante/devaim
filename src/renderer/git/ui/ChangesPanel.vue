@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { BaseErrorMessage, BaseRefreshButton, BaseSegmentedControl, BaseToolbar, BaseWarningText } from '#renderer/shared/ui/index.ts';
-import type { BranchChanges, BranchCommit, ChangedFile, DiffOfFile } from '#shared/contract';
+import type { BranchChanges, BranchCommit, ChangedFile, CodeViewerTheme, DiffOfFile } from '#shared/contract';
 import { text } from '#shared/i18n/text.ts';
 import type { ReadFailure } from '../domain/changes.ts';
 import {
@@ -30,6 +30,7 @@ const {
   place,
   diff,
   diffFailure,
+  codeTheme,
   comments,
   canComment,
   fileCommentCounts,
@@ -49,6 +50,7 @@ const {
   place: number;
   diff: DiffOfFile | undefined;
   diffFailure: ReadFailure;
+  codeTheme: CodeViewerTheme | null;
   // The comments that the diff can show, and how many the user wrote in each file and in each commit.
   comments: readonly FileComment[];
   canComment: boolean;
@@ -115,6 +117,7 @@ const noDiffMessage = computed(() => {
         :commit="file?.scope.kind === 'commit' ? commit?.shortHash : undefined"
         :diff="diff"
         :failure="diffFailure"
+        :code-theme="codeTheme"
         :message="noDiffMessage"
         :comments="comments"
         :can-comment="canComment"

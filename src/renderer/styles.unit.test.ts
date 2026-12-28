@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { computeContrast } from '#e2e-support/contrast.ts';
-import { DEVAIM_DARK } from '#shared/code-viewer-themes/devaim-palettes.ts';
+import { DEVAIM_DARK } from '#shared/code-viewer-themes/devaim-themes.ts';
 import { CODE_VIEWER_TOKEN_KEYS } from '#shared/contract';
 import { type Palette, type PaletteName, parseStylesheetPalettes } from '#test-support/stylesheet-palettes.ts';
 import {
@@ -247,15 +247,47 @@ describe('the stylesheets of the window', () => {
     ]);
   });
 
+  it('draw the preview of a theme in the same colors as a diff', () => {
+    const colors = listRules(({ file, property }) => file.endsWith('/ThemePreview.vue') && /^(?:color$|background)/.test(property));
+
+    expect(colors).toEqual([
+      '.is-added .preview-sign { color: var(--code-added-sign) }',
+      '.is-added { background: var(--code-added) }',
+      '.is-hunk { background: var(--code-hunk) }',
+      '.is-hunk { color: var(--code-hunk-text) }',
+      '.is-removed .preview-sign { color: var(--code-removed-sign) }',
+      '.is-removed { background: var(--code-removed) }',
+      '.preview-bar { background: var(--bg-elevated) }',
+      '.preview-code { background: var(--code-background) }',
+      '.preview-code { color: var(--code-text) }',
+    ]);
+  });
+
   it('draw each word of a code in the color of its kind', () => {
     const colors = listRules(({ file }) => file === 'src/renderer/shared/widgets/_code.scss');
 
     expect(colors).toEqual(CODE_VIEWER_TOKEN_KEYS.map((key) => `.code-${key} { color: var(--code-${key}) }`).sort());
   });
 
+  // The code gives its own scheme to its scroll bars (buildCodeColors()). What the window draws among its lines takes that of the window.
+  it('give the comments of a diff the text and the scheme of the window, whatever the theme of the code', () => {
+    expect(
+      listRules(
+        ({ file, selector, property }) => file.endsWith('/DiffGrid.vue') && selector === '.comment-row' && property.startsWith('color'),
+      ),
+    ).toEqual(['.comment-row { color-scheme: light dark }', '.comment-row { color: var(--text) }']);
+  });
+
+  it('draw a comment in no color of the code', () => {
+    expect(listRules(({ file, value }) => file.endsWith('/DiffComment.vue') && value.includes('--code-'))).toEqual([]);
+  });
+
   // buildCodeColors() raises each text over the backgrounds that it can be on. Its test checks the contrasts.
   it('draw the lines of a diff in the colors of the code only, each text over the backgrounds that it was checked with', () => {
-    const colors = listRules(({ file, property }) => file.endsWith('/DiffGrid.vue') && /^(?:color|background)/.test(property));
+    const colors = listRules(
+      ({ file, selector, property }) =>
+        file.endsWith('/DiffGrid.vue') && selector !== '.comment-row' && /^(?:color$|background)/.test(property),
+    );
 
     expect(colors).toEqual([
       '.diff-line:hover, .diff-line:focus-visible { background-image: linear-gradient(var(--code-line), var(--code-line)) }',
@@ -292,6 +324,14 @@ describe('the stylesheets of the window', () => {
     const knob = DECLARATIONS.filter(({ selector, property }) => selector === '.switch:checked::after' && property === 'background');
 
     expect(knob.map(({ value }) => value)).toEqual(['var(--on-accent)']);
+  });
+
+  // The ring over the code is the color of the focus, raised over the theme of the code (code-colors.unit.test.ts).
+  it('draw the focus in the color of the window, but over the code', () => {
+    expect(listRules(({ file, property }) => file.endsWith('.vue') && property === '--focus-ring-color')).toEqual([
+      '.diff-line { --focus-ring-color: var(--code-focus-ring) }',
+      '.preview-code { --focus-ring-color: var(--code-focus-ring) }',
+    ]);
   });
 
   it('draw no outline in another color than the focus, and hide none, but for a drop target and the stage, which rings itself', () => {
@@ -419,6 +459,25 @@ describe('the stylesheets of the window', () => {
     expect(looks).toEqual([
       '.icon-button.is-selected, .icon-button.is-selected:hover:not([aria-disabled=true]) { background: var(--accent-soft) }',
       '.icon-button.is-selected, .icon-button.is-selected:hover:not([aria-disabled=true]) { border-color: var(--accent) }',
+    ]);
+  });
+
+  it('let the radio button of a list cover its line, without its own look, and draw its focus inside', () => {
+    expect(listRules(({ selector }) => selector.startsWith('.radio-list-input'))).toEqual([
+      '.radio-list-input { appearance: none }',
+      '.radio-list-input { cursor: pointer }',
+      '.radio-list-input { inset: 0 }',
+      '.radio-list-input { margin: 0 }',
+      '.radio-list-input { position: absolute }',
+      '.radio-list-input:focus-visible { outline-offset: var(--focus-ring-offset-inset) }',
+    ]);
+  });
+
+  it('mark the option chosen in a list with a bar and a bold text too, as its tint alone is too light', () => {
+    expect(listRules(({ selector }) => selector === '.radio-list-option:has(:checked)')).toEqual([
+      '.radio-list-option:has(:checked) { background: var(--accent-soft) }',
+      '.radio-list-option:has(:checked) { box-shadow: inset var(--border-width-thick) 0 0 var(--accent) }',
+      '.radio-list-option:has(:checked) { font-weight: var(--font-weight-semibold) }',
     ]);
   });
 

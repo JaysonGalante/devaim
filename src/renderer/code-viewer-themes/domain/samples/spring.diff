@@ -1,0 +1,11 @@
+@@ -1,8 +1,8 @@
+ @RestController
+ @RequestMapping("/themes")
+ public class ThemeController {
+-    @GetMapping
+-    public ResponseEntity<Theme> find(@RequestParam Long id) {
++    @GetMapping("/{id}")
++    public ResponseEntity<Theme> find(@PathVariable Long id) {
+         return ResponseEntity.of(themes.findById(id));
+     }
+ }

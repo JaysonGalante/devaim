@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { after, describe, it } from 'node:test';
+import type { Locator } from 'playwright';
 import { type DevaimSession, launchDevaim, readFirstWindowBackground } from './support/launch-devaim.ts';
 import { createProjectFromAssignedIssue, findSidebarProject, startNewProject } from './support/project-steps.ts';
 import { chooseTheme, openSettingsSection } from './support/settings-steps.ts';
@@ -13,6 +14,7 @@ const WINDOW_BACKGROUNDS = { dark: '#1E1F22', light: '#F7F8FA' };
 const TEXT_COLORS = { dark: 'rgb(223, 225, 229)', light: 'rgb(31, 35, 40)' };
 const BUG_ISSUE = { number: 101, title: 'CSV import ignores the row limit' };
 const ONE_DARK_BACKGROUND = 'rgb(40, 44, 52)';
+const DARK_KEYWORD = 'rgb(197, 151, 246)';
 
 describe('themes', () => {
   it('shows the saved theme chosen in Settings → Appearance, and the one the user chose when the section opens again', async () => {
@@ -100,6 +102,59 @@ describe('themes', () => {
       { isSameEditor, darkBackground, lightBackground },
       { isSameEditor: true, darkBackground: ONE_DARK_BACKGROUND, lightBackground: 'rgb(255, 255, 255)' },
     );
+  });
+
+  it('shows the code of Changes in the theme chosen for it, whatever the theme of devaim, and after a restart too', async () => {
+    const devaim = await launchDevaim({ settings: { theme: 'dark' } });
+    after(() => devaim.close());
+    await startNewProject(devaim);
+    await createProjectFromAssignedIssue(devaim, { issueTitle: BUG_ISSUE.title, typeLabel: 'domain.projectTypes.bug.label' });
+    fs.writeFileSync(path.join(devaim.fetchProject(BUG_ISSUE.number).worktreePath, 'limit.ts'), 'const limit = 500;\n');
+    const readCode = async () => {
+      await findSidebarProject(devaim, BUG_ISSUE.title).click();
+      await devaim.page.getByRole('tab', { name: 'Changes' }).click();
+      await devaim.page.getByTitle('limit.ts', { exact: true }).first().click();
+      const diff = devaim.page.getByRole('grid');
+      const keyword = diff.getByText('const', { exact: true });
+      await keyword.waitFor();
+      const read = (locator: Locator, name: 'color' | 'backgroundColor' | 'colorScheme') =>
+        locator.evaluate((element, property) => getComputedStyle(element)[property], name);
+      return {
+        background: await read(diff, 'backgroundColor'),
+        scheme: await read(diff, 'colorScheme'),
+        keyword: await read(keyword, 'color'),
+      };
+    };
+
+    await openSettingsSection(devaim, devaim.t('settings.appearance.title'));
+    await devaim.page.getByRole('radio', { name: 'Solarized Light', exact: true }).click();
+    const chosen = await readCode();
+    await devaim.restart();
+    const restarted = await readCode();
+    await openSettingsSection(devaim, devaim.t('settings.appearance.title'));
+    const readPlace = () =>
+      devaim.page.getByRole('radio', { name: 'Solarized Light', exact: true }).evaluate((item) => {
+        const list = item.closest('[role=radiogroup]');
+        const [edges, box] = [list?.getBoundingClientRect(), item.getBoundingClientRect()];
+        return {
+          isInSight: edges !== undefined && box.top >= edges.top && box.bottom <= edges.bottom,
+          scrolls: list !== null && list.scrollHeight > list.clientHeight,
+        };
+      });
+    const opened = await readPlace();
+    const search = devaim.page.getByRole('searchbox', { name: devaim.t('settings.codeThemes.search') });
+    await search.fill('solarized');
+    const searching = await readPlace();
+    await search.fill('');
+    const places = { opened, searching, searched: await readPlace() };
+    await devaim.page.getByRole('radio', { name: devaim.t('settings.codeThemes.auto') }).click();
+
+    const solarized = { background: 'rgb(253, 246, 227)', scheme: 'light', keyword: chosen.keyword };
+    assert.deepEqual({ chosen, restarted }, { chosen: solarized, restarted: solarized });
+    const inSight = { isInSight: true, scrolls: true };
+    assert.deepEqual(places, { opened: inSight, searching: { ...inSight, scrolls: false }, searched: inSight });
+    assert.notEqual(chosen.keyword, DARK_KEYWORD);
+    assert.deepEqual(await readCode(), { background: 'rgb(26, 27, 30)', scheme: 'dark', keyword: DARK_KEYWORD });
   });
 
   it('draws the character under the terminal cursor in the background color', async () => {

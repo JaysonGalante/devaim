@@ -1,4 +1,12 @@
-import { type EditableSettings, type Repository, type SecretName, type SettingsChanges, THEMES, type Theme } from '#shared/contract';
+import {
+  AUTO_CODE_VIEWER_THEME_ID,
+  type EditableSettings,
+  type Repository,
+  type SecretName,
+  type SettingsChanges,
+  THEMES,
+  type Theme,
+} from '#shared/contract';
 import { type Language, isLanguage, resolveLanguage } from '#shared/i18n/languages.ts';
 import { findRepository, resolveRepositories } from './repositories.ts';
 
@@ -28,6 +36,7 @@ const EDITABLE_SETTING_NAMES: Record<keyof EditableSettings, true> = {
   mutedNotificationKinds: true,
   isUpdateCheckAutomatic: true,
   theme: true,
+  codeViewerThemeId: true,
   areFreeModelsEnabled: true,
 };
 
@@ -71,6 +80,7 @@ export function buildEditableSettings(stored: StoredSettings, environment: Setti
     mutedNotificationKinds: stored.mutedNotificationKinds ?? [],
     isUpdateCheckAutomatic: stored.isUpdateCheckAutomatic ?? true,
     theme: resolveTheme(stored),
+    codeViewerThemeId: stored.codeViewerThemeId ?? AUTO_CODE_VIEWER_THEME_ID,
     areFreeModelsEnabled: stored.areFreeModelsEnabled ?? false,
   };
 }

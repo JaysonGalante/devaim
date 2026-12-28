@@ -1,0 +1,9 @@
+@@ -1,5 +1,6 @@
+ /// The theme of the diff, by its id
+ pub fn find_theme(id: &str) -> Option<Theme> {
+-    let fallback = "github-dark";
+-    Some(Theme::build(fallback))
++    let fallback = "tokyo-night";
++    let size = read_size(id) * 14;
++    Some(Theme::build(fallback, size))
+ }

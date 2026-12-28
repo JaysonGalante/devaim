@@ -1,6 +1,6 @@
 import type { Text } from '#shared/i18n/text.ts';
 
-// An option of BaseSelect, BaseRadioGroup or BaseCheckboxGroup: the value it sets, and what the user reads. The groups
+// An option of BaseSelect, BaseRadioGroup, BaseRadioList or BaseCheckboxGroup: the value it sets, and what the user reads. The groups
 // keep the type of their values, such as a theme or the number of a day.
 export interface SelectOption<Value extends string | number> {
   readonly value: Value;
@@ -52,6 +52,14 @@ export interface ComboboxGroup<Option extends { readonly id: string }> {
   readonly label: Text | string;
   readonly isLabelHidden?: boolean;
   readonly options: readonly Option[];
+}
+
+// The options of BaseRadioList under the name of their group. The id tells the group from the others. Without a label, the options stand
+// alone, such as Auto.
+export interface RadioListGroup<Value extends string> {
+  readonly id: string;
+  readonly label?: Text | string;
+  readonly options: readonly SelectOption<Value>[];
 }
 
 // A card of BaseRadioCards: the value it sets, its name and what it is about. A badge says a word on it, such as "Suggested".

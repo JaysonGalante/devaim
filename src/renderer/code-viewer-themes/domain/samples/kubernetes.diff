@@ -1,0 +1,10 @@
+@@ -1,7 +1,8 @@
+ apiVersion: v1
+ kind: Service
+ metadata:
+   name: themes # the API
+ spec:
+-  ports: [{ port: 80 }]
++  ports: [{ port: 80, targetPort: 8080 }]
++  publishNotReadyAddresses: false
+   selector: { app: themes }

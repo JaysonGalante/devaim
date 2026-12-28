@@ -11,7 +11,7 @@
 | Skills                  | Choisir les skills de chaque type de projet, depuis le dépôt, GitHub ou un plugin Claude Code.                                                                                                                                                                             |
 | Notifications           | Choisir les notifications que devaim affiche.                                                                                                                                                                                                                              |
 | Langue et agents        | La langue de l'application et des agents, le modèle par défaut, et le mode auto des nouveaux projets.                                                                                                                                                                      |
-| Apparence               | Le thème de l'application : Système, Sombre ou Clair.                                                                                                                                                                                                                      |
+| Apparence               | Le thème de l'application : Système, Sombre ou Clair. Le thème du code dans **Modifications**.                                                                                                                                                                             |
 | Dépôts                  | Ajouter, modifier et supprimer des dépôts, choisir celui par défaut, et régler le dossier des worktrees, la branche de base et la commande d'installation de chacun.                                                                                                       |
 | Import                  | Récupérer votre configuration Claude Code.                                                                                                                                                                                                                                 |
 | À propos                | Voir la version de devaim, rechercher une nouvelle version et l'installer.                                                                                                                                                                                                 |
@@ -159,6 +159,13 @@ Choisissez le **Thème** de devaim. Il s'applique tout de suite, aux terminaux e
 - **Sombre** et **Clair** gardent ce thème, quel que soit le mode de votre ordinateur.
 
 devaim retient votre choix et s'ouvre dans ce thème. Les deux thèmes respectent le contraste WCAG 2.2 AA.
+
+**Thèmes du code** choisit les couleurs du code dans **Modifications** :
+
+- **Auto** (par défaut) suit le thème de devaim.
+- devaim fournit 32 thèmes, sombres et clairs, comme Dracula, Nord, Tokyo Night et Solarized. Cliquez sur l'un d'eux pour l'appliquer aussitôt.
+- L'aperçu montre le thème sur une petite modification. Sa liste déroulante propose 40 langages et frameworks, avec une recherche.
+- devaim éclaircit ou assombrit les couleurs qui seraient difficiles à lire. Une couleur peut donc différer un peu du thème d'origine.
 
 ## Dépôts
 

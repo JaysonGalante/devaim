@@ -1,0 +1,9 @@
+@@ -1,5 +1,7 @@
+ <!-- The list of the themes -->
+ <section class="themes">
+-  <app-theme [theme]="themes()[0]" />
++  @for (theme of themes(); track theme.id) {
++    <app-theme [theme]="theme" (chosen)="choose(theme.id)" />
++  }
+   <p>{{ themes().length }} themes</p>
+ </section>

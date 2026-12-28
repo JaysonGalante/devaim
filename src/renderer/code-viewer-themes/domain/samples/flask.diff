@@ -1,0 +1,10 @@
+@@ -1,6 +1,6 @@
+ app = Flask(__name__)
+ 
+-@app.route("/themes")
+-def show_theme():
+-    theme = Theme.query.first()
++@app.route("/themes/<int:theme_id>", methods=["GET"])
++def show_theme(theme_id):
++    theme = Theme.query.get_or_404(theme_id)
+     return render_template("theme.html", theme=theme)

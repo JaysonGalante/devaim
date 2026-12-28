@@ -1,0 +1,10 @@
+@@ -1,6 +1,7 @@
+ app = FastAPI(title="Themes")
+ 
+-@app.get("/themes")
++@app.get("/themes/{theme_id}", response_model=Theme)
+ async def read_theme(theme_id: int, q: str | None = None):
+-    assert theme_id in THEMES
++    if theme_id not in THEMES:
++        raise HTTPException(status_code=404)
+     return THEMES[theme_id]

@@ -138,6 +138,7 @@ describe('SettingsView', () => {
         .map((button) => button.textContent),
       current: readCurrentSections(),
       shown: screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent),
+      parts: screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent),
       // Unlike Help, Settings has controls for the keyboard to reach: its content is no stop of its own.
       contentStop: screen.queryByRole('region', { name: 'Apparence' }),
     }).toEqual({
@@ -159,6 +160,7 @@ describe('SettingsView', () => {
       ],
       current: ['Apparence'],
       shown: ['Apparence'],
+      parts: ['Thèmes du code'],
       contentStop: null,
     });
   });

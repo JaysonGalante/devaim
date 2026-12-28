@@ -39,6 +39,12 @@ describe('buildEditableSettings for the theme', () => {
     assert.equal(settings.theme, theme);
   });
 
+  it('keeps the theme of the code that the user chose, and follows the window until then', () => {
+    const [byDefault, chosen] = [{}, { codeViewerThemeId: 'nord' }].map((stored) => buildEditableSettings(stored, environment));
+
+    assert.deepEqual([byDefault?.codeViewerThemeId, chosen?.codeViewerThemeId], ['auto', 'nord']);
+  });
+
   it('follows the system when the saved theme is unknown', () => {
     const settings = buildEditableSettings({ theme: 'sepia' } as never, environment);
 

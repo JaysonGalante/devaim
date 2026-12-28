@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
+import { useChosenTheme } from '#renderer/code-viewer-themes/index.ts';
 import { useAnotherPullRequest } from '../application/use-another-pull-request.ts';
 import { useChanges } from '../application/use-changes.ts';
 import { useCommentSending } from '../application/use-comment-sending.ts';
@@ -45,6 +46,7 @@ const { ready, request, isConfirming, isSending, failure: sendingFailure, sentCo
 const { offer, open: openPullRequest } = usePullRequest(branches, { changes, changesFailure });
 const { isAsked, isAsking, isAnswered, failure: askingFailure, ask } = usePullRequestAsking(projectId, branches, offer);
 const { top, isAsked: isAnotherAsked, failure: anotherFailure, ask: askForAnother } = useAnotherPullRequest(projectId, branches);
+const { theme: codeTheme } = useChosenTheme();
 const isPicking = ref(false);
 const uncommittedCounts = useUncommittedCounts(projectId, () => isShown && isPicking.value);
 const openCount = computed(() => review.comments.value.filter((comment) => isWritten(comment) && !isReady(comment)).length);
@@ -90,6 +92,7 @@ function comment(action: CommentAction): void {
     :place="place"
     :diff="diff"
     :diff-failure="diffFailure"
+    :code-theme="codeTheme"
     :comments="fileComments"
     :can-comment="file !== undefined && canComment(offer, file.scope)"
     :file-comment-counts="fileCounts"

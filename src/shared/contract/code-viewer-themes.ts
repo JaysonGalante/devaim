@@ -37,3 +37,15 @@ export interface CodeViewerPalette {
   hunkForeground: string;
   tokens: Record<CodeViewerTokenKey, string>;
 }
+
+// A theme of the code viewer. The id is that of the settings, and tells the theme from the others.
+export interface CodeViewerTheme {
+  id: string;
+  name: string;
+  // Whether its background is dark or light.
+  appearance: 'dark' | 'light';
+  palette: CodeViewerPalette;
+}
+
+// Stands for the theme of devaim that goes with the theme of the window: Devaim Dark or Devaim Light.
+export const AUTO_CODE_VIEWER_THEME_ID = 'auto';

@@ -1,0 +1,11 @@
+@@ -1,8 +1,8 @@
+ @Controller('themes')
+ export class ThemesController {
+   constructor(private readonly themes: ThemesService) {}
+-  @Get()
+-  find(@Query('id') id: string) {
++  @Get(':id')
++  find(@Param('id') id: string): Promise<Theme> {
+     return this.themes.find(id);
+   }
+ }

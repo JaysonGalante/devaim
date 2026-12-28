@@ -1,0 +1,10 @@
+@@ -1,7 +1,8 @@
+ # The bucket that keeps the themes
+ resource "aws_s3_bucket" "themes" {
+-  bucket = "themes"
++  bucket = "${var.project}-themes"
++  count  = var.is_enabled ? 1 : 0
+   tags = {
+     Name = "themes"
+   }
+ }

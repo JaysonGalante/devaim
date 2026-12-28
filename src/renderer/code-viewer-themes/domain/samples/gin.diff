@@ -1,0 +1,9 @@
+@@ -1,5 +1,7 @@
+ func main() {
+     router := gin.Default()
+-    router.GET("/themes", list)
++    router.GET("/themes/:id", func(c *gin.Context) {
++        c.JSON(http.StatusOK, themes[c.Param("id")])
++    })
+     router.Run(":8080") // blocks
+ }

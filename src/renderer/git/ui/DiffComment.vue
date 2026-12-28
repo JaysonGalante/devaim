@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { AppText } from '#renderer/shared/i18n/index.ts';
+import type { DiffLine } from '#shared/diff-lines.ts';
 import { text } from '#shared/i18n/text.ts';
-import type { DiffLine } from '../domain/diff-lines.ts';
 import { type CommentAction, type ReviewComment as Comment, describeCommentedLine } from '../domain/review-comments.ts';
 import CommentEditor from './CommentEditor.vue';
 import ReviewComment from './ReviewComment.vue';

@@ -1,0 +1,9 @@
+@@ -1,6 +1,7 @@
+ #include <QPushButton>
+ 
+ ThemeWindow::ThemeWindow(QWidget *parent) : QMainWindow(parent) {
+-    auto *button = new QPushButton("Save");
++    auto *button = new QPushButton(tr("Save"), this);
++    connect(button, &QPushButton::clicked, this, &ThemeWindow::save);
+     resize(640, 480);
+ }

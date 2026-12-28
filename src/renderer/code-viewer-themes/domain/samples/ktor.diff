@@ -1,0 +1,11 @@
+@@ -1,8 +1,8 @@
+ fun Application.routes() {
+     routing {
+-        get("/themes") {
+-            val id = call.request.queryParameters["id"]
++        get("/themes/{id}") {
++            val id = call.parameters["id"] ?: return@get
+             call.respond(HttpStatusCode.OK, themes.find(id))
+         }
+     }
+ }

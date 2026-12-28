@@ -11,7 +11,7 @@
 | Skills              | Choose the core skills of each project type, from the repository, GitHub or a Claude Code plugin.                                                                                                                              |
 | Notifications       | Choose which notifications devaim shows.                                                                                                                                                                                       |
 | Language and agents | The language of the app and of the agents, the default model, and auto mode for new projects.                                                                                                                                  |
-| Appearance          | The theme of the app: System, Dark or Light.                                                                                                                                                                                   |
+| Appearance          | The theme of the app: System, Dark or Light. The theme of the code in **Changes**.                                                                                                                                             |
 | Repositories        | Add, edit and remove repositories, choose the default, and configure each repository's worktree folder, base branch and setup command.                                                                                         |
 | Import              | Bring your setup from Claude Code.                                                                                                                                                                                             |
 | About               | See the version of devaim, check for a new release and install it.                                                                                                                                                             |
@@ -159,6 +159,13 @@ Choose the **Theme** of devaim. It applies at once, to the terminals and the Mar
 - **Dark** and **Light** keep that theme whatever the mode of your computer.
 
 devaim remembers your choice and opens in that theme. Both themes meet the WCAG 2.2 AA contrast.
+
+**Code viewer themes** sets the colors of the code in **Changes**:
+
+- **Auto** (the default) follows the theme of devaim.
+- 32 themes come with devaim, dark and light, such as Dracula, Nord, Tokyo Night and Solarized. Click one to apply it at once.
+- The preview shows the theme on a small change. Its dropdown has 40 languages and frameworks, with a search.
+- devaim lightens or darkens the colors that would be hard to read. So a color can differ a little from the original theme.
 
 ## Repositories
 

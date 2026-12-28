@@ -1,0 +1,10 @@
+@@ -1,8 +1,8 @@
+ <?php
+ class ThemeController extends Controller
+ {
+     public function show(int $id): JsonResponse {
+-        $theme = Theme::first();
++        $theme = Theme::where('id', $id)->firstOrFail();
+         return response()->json($theme, 200);
+     }
+ }

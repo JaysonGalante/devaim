@@ -1,0 +1,11 @@
+@@ -1,6 +1,9 @@
+ class ThemeTile extends StatelessWidget {
+   @override
+   Widget build(BuildContext context) {
+-    return Text('Theme');
++    return ListTile(
++      title: Text(theme.name),
++      onTap: () => onChosen(theme.id),
++    );
+   }
+ }

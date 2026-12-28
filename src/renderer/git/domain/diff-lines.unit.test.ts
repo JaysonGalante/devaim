@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { type DiffLineKind, findLineSign } from '#shared/diff-lines.ts';
 import { text } from '#shared/i18n/text.ts';
-import { type DiffLineKind, countNumberDigits, describeLineSign, describeLinesLeft, findLineSign, parseDiff } from './diff-lines.ts';
+import { countNumberDigits, describeLineSign, describeLinesLeft, parseDiff } from './diff-lines.ts';
 
 // Each line as its kind, its number before and after the change, then its text.
 const listLines = (diff: string) =>

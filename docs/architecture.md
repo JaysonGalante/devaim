@@ -96,7 +96,8 @@ src/
     assets/            the images of the window: the logo, and one SVG file per icon in icons/, which BaseIcon draws
     <context>/         bounded contexts matching src/main (settings, projects, issues, agents, reviews, git,
                        confluence, mockups, terminals, scheduling, notifications, skills, memories, migration,
-                       updates), and six with no counterpart there: desktop (the browser, the language of the app,
+                       updates), and seven with no counterpart there: code-viewer-themes (the theme of the code, and
+                       its choice in Settings), desktop (the browser, the language of the app,
                        the platform and what the window remembers), help (the pages of docs/help/), investigations
                        (the dashboard of a bug), dri (the dashboard of a DRI project), overview (where each
                        project stands) and workspaces (the project workspace, and the dialogs that create and

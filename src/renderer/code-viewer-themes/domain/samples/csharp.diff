@@ -1,0 +1,10 @@
+@@ -1,6 +1,7 @@
+ // The theme of the diff, by its id
+ public Theme FindTheme(string id)
+ {
+-    var fallback = "github-dark";
+-    return themes.GetValueOrDefault(id) ?? Build(fallback);
++    var fallback = "tokyo-night";
++    int size = ReadSize(id) * 14;
++    return themes.GetValueOrDefault(id) ?? Build(fallback, size);
+ }

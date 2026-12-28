@@ -1,0 +1,9 @@
+@@ -1,5 +1,6 @@
+ // The theme of the diff, by its id
+ Theme findTheme(const std::string& id) {
+-    auto fallback = "github-dark";
+-    return build(fallback);
++    auto fallback = "tokyo-night";
++    int size = readSize(id) * 14;
++    return build(fallback, size);
+ }

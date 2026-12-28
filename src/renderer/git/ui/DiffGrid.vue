@@ -3,11 +3,13 @@ import { computed, nextTick, shallowRef, useId, useTemplateRef } from 'vue';
 import { useText } from '#renderer/shared/i18n/index.ts';
 import { BaseIconButton } from '#renderer/shared/ui/index.ts';
 import { CodeTokens, type HighlightedLine, useCodeColors } from '#renderer/shared/widgets/index.ts';
+import type { CodeViewerTheme } from '#shared/contract';
+import { type DiffLine, findLineSign } from '#shared/diff-lines.ts';
 import { UnreachableCaseError } from '#shared/errors.ts';
 import { text } from '#shared/i18n/text.ts';
 import { type FileComment, placeComments } from '../domain/commented-files.ts';
 import { createLineFinder, isCommentable, readCommentedLine } from '../domain/commented-line.ts';
-import { type DiffLine, countNumberDigits, describeLineSign, findLineSign } from '../domain/diff-lines.ts';
+import { countNumberDigits, describeLineSign } from '../domain/diff-lines.ts';
 import { type CommentAction, isAdded, isReady } from '../domain/review-comments.ts';
 import DiffComment from './DiffComment.vue';
 import { useLineFocus } from './use-line-focus.ts';
@@ -19,11 +21,13 @@ import { useSteadyComment } from './use-steady-comment.ts';
 // The comments follow the lines in the page, and `order` shows each under its line. So the editor of a comment never moves
 // in the page as lines come and go: the user goes on writing. `reading-flow` gives the Tab key and the screen readers the
 // order that shows.
-const { path, lines, tokens, comments, canComment } = defineProps<{
+const { path, lines, tokens, codeTheme, comments, canComment } = defineProps<{
   path: string;
   lines: readonly DiffLine[];
   // Those of each line, by its index. A line without tokens shows as plain text, such as until its language is loaded.
   tokens: ReadonlyArray<HighlightedLine | undefined>;
+  // Null while the code follows the theme of the window.
+  codeTheme: CodeViewerTheme | null;
   comments: readonly FileComment[];
   // Whether the lines take a new comment. Those already there can always be changed.
   canComment: boolean;
@@ -32,7 +36,7 @@ const emit = defineEmits<{ act: [action: CommentAction] }>();
 
 const render = useText();
 const id = useId();
-const colors = useCodeColors();
+const colors = useCodeColors(() => codeTheme);
 const view = useTemplateRef<HTMLElement>('view');
 const numberWidth = computed(() => `${String(countNumberDigits(lines) + 2)}ch`);
 const { current, focusLine, onLineFocus, onLineKeydown } = useLineFocus(view, () => lines.length);
@@ -201,7 +205,10 @@ function focusEditor(commentId: string): void {
   reading-flow: flex-visual;
 }
 
+// The code can be light in a dark window: the ring of the focus follows the code, on the line and on its button.
 .diff-line {
+  --focus-ring-color: var(--code-focus-ring);
+
   display: flex;
   padding-right: var(--space-3);
   white-space: pre;
@@ -281,13 +288,15 @@ function focusEditor(commentId: string): void {
   opacity: 1;
 }
 
-// As wide as the view, however long the lines are, and in line with their text.
+// As wide as the view, however long the lines are, and in line with their text. It is a part of the window, not of the code.
 .comment-row {
   position: sticky;
   left: 0;
   box-sizing: border-box;
   width: 100cqw;
   padding: var(--space-1-5) var(--space-2-5) var(--space-2) calc(2 * var(--diff-number-width));
+  color: var(--text);
+  color-scheme: light dark;
 }
 
 // In a narrow window, the numbers of the lines would leave no room for the words.

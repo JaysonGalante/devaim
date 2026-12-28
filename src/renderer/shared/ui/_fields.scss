@@ -303,6 +303,59 @@ input[type='checkbox'] {
   font-size: var(--font-size-sm);
 }
 
+// Options on lines, drawn by BaseRadioList. The radio button covers its line, so it takes the click and shows the focus.
+.radio-list {
+  position: relative;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.radio-list-title {
+  margin: 0;
+  padding: var(--space-2) var(--space-3) var(--space-1);
+  color: var(--text-muted);
+  font-size: var(--font-size-sm);
+}
+
+// In a zoomed window, what ends the line goes under its label.
+.radio-list-option {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: var(--space-2);
+  min-height: var(--control-height-md);
+  padding: 0 var(--space-3);
+}
+
+.radio-list-option:hover {
+  background: var(--bg-hover);
+}
+
+.radio-list-option:has(:checked) {
+  background: var(--accent-soft);
+  box-shadow: inset var(--border-width-thick) 0 0 var(--accent);
+  font-weight: var(--font-weight-semibold);
+}
+
+.radio-list-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.radio-list-input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  appearance: none;
+  cursor: pointer;
+}
+
+.radio-list-input:focus-visible {
+  outline-offset: var(--focus-ring-offset-inset);
+}
+
 // A field and the list of what matches it, drawn by BaseCombobox. The last group stays in view, and the others scroll.
 .combobox {
   display: flex;

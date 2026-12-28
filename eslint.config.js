@@ -72,6 +72,8 @@ const SHARED_UI_PATTERN_CLASSES = [
   'field-inline-label',
   'input',
   'input-narrow',
+  'radio-list',
+  'radio-list-option',
   'radio-cards',
   'radio-card',
   'combobox',
@@ -633,7 +635,7 @@ export default tseslint.config(
               from,
               disallow: { to: { module: { origin: 'external', source: THIRD_PARTY_WIDGET_PACKAGES } } },
               message:
-                'Only src/renderer/shared/widgets/ wraps xterm, Milkdown, CodeMirror, Lezer, marked and DOMPurify: use TerminalView, MarkdownView, MarkdownEditor or useCodeHighlighter().',
+                'Only src/renderer/shared/widgets/ wraps xterm, Milkdown, CodeMirror, Lezer, marked and DOMPurify: use TerminalView, MarkdownView, MarkdownEditor or useDiffHighlight().',
             })),
             {
               from: {

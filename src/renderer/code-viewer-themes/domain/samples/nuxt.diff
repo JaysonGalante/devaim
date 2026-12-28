@@ -1,0 +1,9 @@
+@@ -1,6 +1,7 @@
+ <script setup lang="ts">
+ const route = useRoute();
+-const theme = ref('nord');
++const { data: theme } = await useFetch(`/api/themes/${route.params.id}`);
+ </script>
+ <template>
++  <NuxtLink to="/themes">All themes</NuxtLink>
+ </template>

@@ -1,4 +1,4 @@
-import type { DiffLine, DiffLineKind } from './diff-lines.ts';
+import type { DiffLine, DiffLineKind } from '#shared/diff-lines.ts';
 
 type CommentableKind = Exclude<DiffLineKind, 'hunk' | 'meta'>;
 
