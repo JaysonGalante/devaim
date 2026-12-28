@@ -9,7 +9,7 @@ const TOKENS = { input: 1000, output: 50, reasoning: 0, cache: { read: 0, write:
 const STOPPED_ERROR = { type: 'aborted', message: 'Step interrupted' };
 const STREAM_HEADERS = { 'content-type': 'text/event-stream', 'cache-control': 'no-cache, no-transform' };
 
-// The words of a message that have the agent ask the user before it answers.
+// The words of a message that have the agent ask the user before it answers. A command can follow the first ones, after a colon.
 const PERMISSION_WORDS = 'Ask for a permission';
 const QUESTION_WORDS = 'Ask a question';
 // The words of a message that have the agent say what devaim gave to its program.
@@ -100,7 +100,12 @@ export function createFakeAgent({ readSession, messagesPath, model }) {
     if (text.includes(PERMISSION_WORDS)) {
       const id = createId('per');
       requests.set(id, { sessionID, resolve });
-      send('permission.asked', { id, sessionID, action: 'shell', resources: ['npm test'], save: ['npm *'] }, { isDurable: false });
+      // OpenCode tells the whole call first, then asks about the pieces that its rules know.
+      const command = text.split(`${PERMISSION_WORDS}: `)[1] ?? 'npm test';
+      const messageID = createId('msg');
+      send('session.tool.called', { sessionID, assistantMessageID: messageID, id: 'call_1', input: { command }, executed: false });
+      const source = { type: 'tool', messageID, id: 'call_1' };
+      send('permission.asked', { id, sessionID, action: 'shell', resources: ['npm test'], save: ['npm *'], source }, { isDurable: false });
       return promise;
     }
     if (text.includes(QUESTION_WORDS)) {

@@ -601,6 +601,28 @@ describe('ProjectWorkspaceView', () => {
       });
     });
 
+    it('goes back to the agent that runs when the user goes on without a setup that failed again', async () => {
+      const { change, devaim, project } = await openWorkspace();
+      await userEvent.click(screen.getByRole('tab', { name: 'Shell' }));
+      await change({ status: 'setup-failed' });
+      const buttons = ['Go on without it', 'Start the agent anyway'].map((name) => screen.queryByRole('button', { name }) !== null);
+
+      await userEvent.click(screen.getByRole('button', { name: 'Go on without it' }));
+      await settle();
+
+      expect({
+        buttons,
+        changes: devaim.updateProject.mock.calls,
+        selected: readSelected('Agent and terminals'),
+        focused: document.activeElement,
+      }).toEqual({
+        buttons: [true, false],
+        changes: [[project.id, { status: 'ready' }]],
+        selected: 'Agent',
+        focused: findAgentMessage(),
+      });
+    });
+
     it('keeps the focus on Start the agent anyway, busy, and says why when the project cannot be saved', async () => {
       const { call: updateProject, answers } = answerWhenTold<[string, ProjectChanges], Project>();
       const { listStarts } = await openWorkspace({ changes: { status: 'setup-failed' }, calls: { updateProject } });

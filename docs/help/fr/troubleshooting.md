@@ -19,7 +19,7 @@ Lisez le journal avant de le partager :
 - OpenCode n'a pas trouvé `claude` : cliquez sur **Installer**, puis sur **Connecter**.
 - OpenCode a mis plus de deux minutes à vérifier la connexion, ce qui peut arriver lors d'un premier démarrage lent : cliquez de nouveau sur **Connecter**.
 
-**L'installation a échoué.** Lisez l'onglet **Installation**, corrigez la cause, puis cliquez sur **Relancer l'installation**. Cliquez sur **Démarrer l'agent quand même** pour la sauter.
+**L'installation a échoué.** Lisez l'onglet **Installation**, corrigez la cause, puis cliquez sur **Relancer l'installation**. Cliquez sur **Démarrer l'agent quand même**, ou sur **Continuer sans elle** quand l'agent tourne déjà, pour la sauter.
 
 **Trello répond 401.** La clé ou le jeton Trello est faux ou expiré. Créez-en de nouveaux et enregistrez-les dans **Paramètres → Comptes**.
 

@@ -108,6 +108,7 @@ function dismissError(): void {
     <WorkspaceBanners
       :is-setup-failed="isSetupFailed"
       :is-skipping-setup="isSkippingSetup"
+      :has-agent="hasBeenReady"
       :notice="notice"
       :error="error"
       :failures="failures"

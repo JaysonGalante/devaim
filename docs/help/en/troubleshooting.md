@@ -19,7 +19,7 @@ Read the log before you share it:
 - OpenCode did not find `claude`: click **Install**, then **Connect**.
 - OpenCode took more than two minutes to check the login, which can happen on a slow first start: click **Connect** again.
 
-**The setup failed.** Read the **Setup** tab, fix the cause, then click **Retry setup**. Click **Start the agent anyway** to skip it.
+**The setup failed.** Read the **Setup** tab, fix the cause, then click **Retry setup**. Click **Start the agent anyway** to skip it, or **Go on without it** when the agent runs already.
 
 **Trello answers 401.** The Trello key or token is wrong or expired. Create new ones and save them in **Settings → Accounts**.
 

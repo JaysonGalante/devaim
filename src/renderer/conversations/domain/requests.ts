@@ -14,40 +14,61 @@ export function describePermission({ action }: Pick<PermissionRequest, 'action'>
     case 'external_directory':
       return text('conversations.permission.outside');
     default:
-      return text('conversations.permission.other', { action });
+      return text('conversations.permission.other', { action: showHiddenCharacters(action) });
   }
 }
 
-// What the user reads before they answer. The rules of OpenCode are about pieces of a command, without the script that it gets
-// or the end of a pipe, so the whole command shows in their place.
-export function listPermissionTargets({ action, resources, input }: PermissionRequest): string[] {
-  return listTargets(action, resources, input).map(showHiddenCharacters);
+// What the user reads before they answer: a command, or what a tool gets, by its name.
+export interface PermissionTarget {
+  readonly name: string | null;
+  readonly text: string;
+  // Whether the user has to scroll to read it all.
+  readonly isLong: boolean;
 }
 
-function listTargets(action: string, resources: string[], input: Record<string, unknown>): string[] {
-  const command = typeof input.command === 'string' ? [input.command] : [];
+const LONG_LINES = 12;
+const LONG_CHARACTERS = 1_000;
+
+// The rules of OpenCode are about pieces of a command, without the script that it gets or the end of a pipe, so the whole command
+// shows in their place, with the folder where it runs.
+export function listPermissionTargets({ action, resources, input }: PermissionRequest): PermissionTarget[] {
+  const named = (names: string[]) => names.flatMap((name) => (name in input ? [buildTarget(name, input[name])] : []));
+  const pieces = resources.map((resource) => buildTarget(null, resource));
   switch (action) {
     case 'shell':
-      return command.length > 0 ? command : resources;
+      return typeof input.command === 'string' ? [buildTarget(null, input.command), ...named(['workdir'])] : pieces;
     case 'external_directory':
-      return [...resources, ...command];
+      return [...pieces, ...named(['command', 'path', 'workdir'])];
     case 'edit':
     case 'write':
     case 'webfetch':
     case 'websearch':
-      return resources;
+      return pieces;
     // The tools of the MCP servers ask for all that they do at once, as "*".
     default:
-      return Object.keys(input).length > 0 ? [JSON.stringify(input, null, 2)] : resources;
+      return Object.keys(input).length > 0 ? named(Object.keys(input)) : pieces;
   }
 }
 
+function buildTarget(name: string | null, value: unknown): PermissionTarget {
+  const shown = foldEmptyLines(showHiddenCharacters(typeof value === 'string' ? value : JSON.stringify(value, null, 2)));
+  return {
+    name: name === null ? null : showHiddenCharacters(name),
+    text: shown,
+    isLong: shown.length > LONG_CHARACTERS || shown.split('\n').length > LONG_LINES,
+  };
+}
+
 // Some characters have no shape, or turn the order of the next ones: a command would read as another one.
-function showHiddenCharacters(target: string): string {
-  return target.replace(
-    /[^\P{C}\n\t]/gu,
-    (character) => `⟨U+${(character.codePointAt(0) ?? 0).toString(16).toUpperCase().padStart(4, '0')}⟩`,
+export function showHiddenCharacters(value: string): string {
+  return value.replace(/[\p{C}\p{Z}\p{Default_Ignorable_Code_Point}\u2800]/gu, (character) =>
+    ' \n\t'.includes(character) ? character : `⟨U+${(character.codePointAt(0) ?? 0).toString(16).toUpperCase().padStart(4, '0')}⟩`,
   );
+}
+
+// Empty lines in a row would push the end of a command out of view.
+function foldEmptyLines(value: string): string {
+  return value.replace(/\n(?:[ \t]*\n){3,}/g, (lines) => `\n⟨↵ × ${String(lines.split('\n').length - 2)}⟩\n`);
 }
 
 // What the user has chosen and written for a question so far.

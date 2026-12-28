@@ -8,7 +8,7 @@ import { describeToolCalls } from '../domain/tool-calls.ts';
 import ToolCallLine from './ToolCallLine.vue';
 
 // The calls of tools in a row, on one line that unfolds to each of them. One alone is its own line. Once the user has reached it,
-// it stays, with what they read and the keyboard in it: the next calls come under it.
+// it stays, with what they read and the keyboard in it: the next calls fold under it.
 const { calls, isWorking } = defineProps<{ calls: readonly ToolCall[]; isWorking: boolean }>();
 
 const isReached = shallowRef(false);
@@ -16,8 +16,9 @@ const failedCount = computed(() => calls.filter(({ status }) => status === 'fail
 </script>
 
 <template>
-  <div v-if="calls.length === 1 || isReached" @focusin="isReached = true">
-    <ToolCallLine v-for="call in calls" :key="call.id" :call="call" :is-working="isWorking" />
+  <div v-if="calls[0] && (calls.length === 1 || isReached)" @focusin="isReached = true">
+    <ToolCallLine :call="calls[0]" :is-working="isWorking" />
+    <ToolCalls v-if="calls.length > 1" :calls="calls.slice(1)" :is-working="isWorking" />
   </div>
   <BaseDisclosure v-else>
     <template #summary>

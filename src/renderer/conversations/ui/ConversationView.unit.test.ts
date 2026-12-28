@@ -75,6 +75,10 @@ async function openTab({
       devaim.emit('conversationChanged', { projectId: project.id, changes: numbered });
       await settle();
     },
+    unmount: async () => {
+      mounted.unmount();
+      await settle();
+    },
     end: async () => {
       devaim.emit('conversationEnded', { projectId: project.id });
       await settle();
@@ -218,12 +222,14 @@ describe('ConversationView', () => {
       await settle();
 
       await tell({ kind: 'part-added', stepId: step.id, part: next });
+      await tell({ kind: 'part-added', stepId: step.id, part: generateToolCall({ toolName: 'read' }) });
 
       expect({
         output: screen.queryByText('const count = 1;') !== null,
-        lines: screen.getAllByText('Read a file').length,
+        isFirstAlone: screen.getAllByText('Read a file').length === 1,
+        areNextFolded: screen.queryByText('Read 2 files') !== null,
         focused: document.activeElement,
-      }).toEqual({ output: true, lines: 2, focused: line });
+      }).toEqual({ output: true, isFirstAlone: true, areNextFolded: true, focused: line });
     });
 
     it('opens a link of the agent in the browser', async () => {
@@ -461,6 +467,22 @@ describe('ConversationView', () => {
       });
     });
 
+    it('names each part of what the agent asks, says when one goes on, and hides no character of a rule', async () => {
+      const asked = generatePermissionRequest({
+        action: 'shell',
+        input: { command: 'echo 1\n'.repeat(20), workdir: 'packages/app' },
+        allowedForAlways: ['echo \u202E*'],
+      });
+      await openTab({ conversation: { isWorking: true, requests: [asked] } });
+      const card = within(screen.getByRole('heading', { name: 'The agent asks to run a command' }).closest('section') as HTMLElement);
+
+      expect({
+        folder: card.getByText('workdir').nextElementSibling?.textContent,
+        notes: card.queryAllByText('This is long. Scroll to read it to the end.').length,
+        rule: card.queryByText(/whole repository: echo ⟨U\+202E⟩\*/) !== null,
+      }).toEqual({ folder: 'packages/app', notes: 1, rule: true });
+    });
+
     it('offers no answer for always when OpenCode gives none', async () => {
       await openTab({ conversation: { isWorking: true, requests: [generatePermissionRequest({ allowedForAlways: [] })] } });
 
@@ -671,26 +693,53 @@ describe('ConversationView', () => {
 
     it('forgets what went wrong with the last agent once the user starts it again', async () => {
       const { call: stopAgent, answers } = answerWhenTold<[string], undefined>();
-      const { tell } = await openTab({
+      await openTab({
         conversation: { isWorking: true },
-        calls: { stopAgent, restartAgent: () => Promise.resolve({ conversation: generateConversation(), changeNumber: 9 }) },
+        calls: {
+          stopAgent,
+          restartAgent: () => Promise.resolve({ conversation: generateConversation({ isWorking: true }), changeNumber: 9 }),
+        },
       });
       await userEvent.click(findButton('Stop'));
       answers[0]?.reject(new UserFacingError('errors.agents.notStopped'));
       await settle();
       const alerts = [listAlerts()];
-      await userEvent.click(findButton('Stop'));
 
       await userEvent.click(findButton('Restart the agent'));
       await settle();
       alerts.push(listAlerts());
-      // The stop of the last agent fails as its program ends.
-      answers[1]?.reject(new Error('fetch failed'));
-      await settle();
-      alerts.push(listAlerts());
-      await tell({ kind: 'work-changed', isWorking: true });
 
-      expect(alerts).toEqual([['The agent did not stop. Press Stop again, or restart the agent.'], [], []]);
+      expect(alerts).toEqual([['The agent did not stop. Press Stop again, or restart the agent.'], []]);
+    });
+
+    it('says nothing of a stop that fails as the user starts the agent again', async () => {
+      const { call: stopAgent, answers } = answerWhenTold<[string], undefined>();
+      await openTab({
+        conversation: { isWorking: true },
+        calls: { stopAgent, restartAgent: () => Promise.resolve({ conversation: generateConversation(), changeNumber: 9 }) },
+      });
+      await userEvent.click(findButton('Stop'));
+
+      await userEvent.click(findButton('Restart the agent'));
+      await settle();
+      answers[0]?.reject(new Error('fetch failed'));
+      await settle();
+
+      expect(listAlerts()).toEqual([]);
+    });
+
+    it('cannot be started again while a message is on its way, which would go nowhere', async () => {
+      const { call: sendMessage, answers } = answerWhenTold<[string, string], undefined>();
+      await openTab({ calls: { sendMessage } });
+      await userEvent.type(findField(), 'Go on.{Enter}');
+      await settle();
+      const readBusy = () => findButton('Restart the agent').getAttribute('aria-disabled');
+      const whileSending = readBusy();
+
+      answers[0]?.resolve(undefined);
+      await settle();
+
+      expect({ whileSending, after: readBusy() }).toEqual({ whileSending: 'true', after: null });
     });
 
     it('starts an agent that ended with the next message', async () => {
@@ -785,9 +834,82 @@ describe('ConversationView', () => {
             resizes.push(callback);
           }
           observe(): void {}
-          disconnect(): void {}
+          disconnect(): void {
+            resizes.length = 0;
+          }
         },
       );
+    });
+
+    it('is not watched any more once the project has gone', async () => {
+      const { unmount } = await openTab();
+
+      await unmount();
+
+      expect(resizes).toEqual([]);
+    });
+
+    it('shows that the agent starts again', async () => {
+      await openTab({ calls: { restartAgent: () => new Promise(() => {}) } });
+      const region = readRegion();
+      measure(region);
+
+      await userEvent.click(findButton('Restart the agent'));
+      await settle();
+
+      expect(region.scrollTop).toBe(1000);
+    });
+
+    it('lets the user go as soon as they scroll up, even by the few pixels of a trackpad', async () => {
+      const { tell } = await openTab();
+      const region = readRegion();
+      measure(region);
+      const add = () => tell({ kind: 'entry-added', entry: generateUserMessage() });
+      await add();
+
+      region.scrollTop = 895;
+      region.dispatchEvent(new Event('scroll'));
+      await add();
+
+      expect(region.scrollTop).toBe(895);
+    });
+
+    it('leaves what the user unfolds where it is, as the agent writes', async () => {
+      const step = generateAgentStep({ parts: [generateToolCall({ toolName: 'read' })] });
+      const { tell } = await openTab({ conversation: { entries: [step], isWorking: true } });
+      const region = readRegion();
+      measure(region);
+      region.scrollTop = 500;
+
+      screen.getByText('Read a file').closest('details')?.dispatchEvent(new Event('toggle'));
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      await tell({ kind: 'entry-added', entry: generateUserMessage() });
+
+      expect(region.scrollTop).toBe(500);
+    });
+
+    it.each([
+      { card: 'higher than the view', cardTop: -300, whileAsking: 600, name: 'from its start' },
+      { card: 'lower than the view', cardTop: 40, whileAsking: 1000, name: 'whole' },
+    ])('shows what the agent asks $name, for a card $card, then comes back once the user answered', async ({ cardTop, whileAsking }) => {
+      const { tell } = await openTab({ conversation: { isWorking: true } });
+      const region = readRegion();
+      measure(region);
+      // The view starts 100 px under the top of the window.
+      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function read(this: HTMLElement) {
+        return new DOMRect(0, this === region ? 100 : 100 + cardTop - (cardTop < 0 ? 100 : 0), 100, 100);
+      });
+      const request = generatePermissionRequest();
+      const places: number[] = [];
+
+      await tell({ kind: 'request-asked', request });
+      places.push(region.scrollTop);
+      await tell({ kind: 'entry-added', entry: generateUserMessage() });
+      places.push(region.scrollTop);
+      await tell({ kind: 'request-closed', requestId: request.id });
+      places.push(region.scrollTop);
+
+      expect(places).toEqual([whileAsking, whileAsking, 1000]);
     });
 
     it.each([

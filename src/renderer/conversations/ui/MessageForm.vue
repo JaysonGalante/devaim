@@ -58,7 +58,7 @@ defineExpose({
         class="message-restart"
         icon="refresh"
         :label="text('conversations.message.restart')"
-        :is-busy="isStarting"
+        :is-busy="isStarting || isSending"
         @click="emit('restart')"
       />
       <BaseButton

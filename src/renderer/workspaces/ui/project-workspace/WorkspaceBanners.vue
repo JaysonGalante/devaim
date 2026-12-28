@@ -7,6 +7,8 @@ import { type Text, text } from '#shared/i18n/text.ts';
 defineProps<{
   isSetupFailed: boolean;
   isSkippingSetup: boolean;
+  // Whether the agent has started already, before the setup ran again.
+  hasAgent: boolean;
   // What became of the old folder, once the project moved.
   notice: Text | null;
   // Why the last action of the user failed. failures counts them, to say again one in the same words.
@@ -20,7 +22,12 @@ const emit = defineEmits<{ retrySetup: []; skipSetup: []; closeNotice: []; dismi
   <BaseBanner :message="isSetupFailed ? text('projects.workspace.setupFailed') : null" tone="danger">
     <template #actions>
       <BaseButton :label="text('projects.workspace.retrySetup')" @click="emit('retrySetup')" />
-      <BaseButton :label="text('projects.workspace.startAnyway')" variant="quiet" :is-busy="isSkippingSetup" @click="emit('skipSetup')" />
+      <BaseButton
+        :label="hasAgent ? text('projects.workspace.ignoreSetup') : text('projects.workspace.startAnyway')"
+        variant="quiet"
+        :is-busy="isSkippingSetup"
+        @click="emit('skipSetup')"
+      />
     </template>
   </BaseBanner>
   <BaseBanner :message="notice">

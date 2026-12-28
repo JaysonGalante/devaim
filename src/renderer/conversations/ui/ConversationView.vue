@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, inject, shallowRef, useTemplateRef, watch } from 'vue';
+import { computed, inject, nextTick, shallowRef, useTemplateRef, watch } from 'vue';
 import { DESKTOP_GATEWAY } from '#renderer/desktop/index.ts';
 import { describeIssueReference } from '#renderer/projects/index.ts';
 import { AppText, useText } from '#renderer/shared/i18n/index.ts';
@@ -33,6 +33,7 @@ const render = useText();
 const desktop = inject(DESKTOP_GATEWAY);
 const region = useTemplateRef<HTMLElement>('region');
 const form = useTemplateRef<MessageFormHandle>('form');
+const cards = useTemplateRef<HTMLElement[]>('cards');
 const opened = useConversation(project.id);
 const { conversation, state, error: startError, open, restart, startNew } = opened;
 const { draft, isSending, isStopping, isAnswering, error, failures, send, stop, takeBack, answerPermission, answerQuestions } =
@@ -71,8 +72,23 @@ const status = computed((): Text | null => {
   // The conversation says by itself that the user stopped the agent, or that it failed.
   return hasWorked.value && items.value.at(-1)?.kind === 'agent-turn' ? text('conversations.tab.resting') : null;
 });
-// The state of the agent, and why it could not start, come under what was said.
-const { follow, goToEnd } = useEndInView(region, () => [conversation.value, status.value, startError.value]);
+// The state of the agent comes under what was said.
+const { follow, goToEnd, readFromStart } = useEndInView(region, () => [conversation.value, status.value]);
+// The user reads what the agent asks before they answer.
+watch(
+  () => requests.value[0]?.id,
+  () =>
+    nextTick(() => {
+      readFromStart(cards.value?.[0] ?? null);
+    }),
+  { flush: 'post' },
+);
+
+// What the user unfolds stays where it is, even while the agent writes. Its details are drawn after the event.
+function followUnfolding(): void {
+  requestAnimationFrame(follow);
+}
+
 const isTurning = computed(() => state.value === 'starting' || (isWorking.value && requests.value.length === 0));
 
 // The user wants to see the answer, even when they read higher.
@@ -102,6 +118,7 @@ defineExpose({
       tabindex="0"
       :aria-label="render(text('conversations.tab.conversation'))"
       @scroll="follow"
+      @toggle.capture="followUnfolding"
     >
       <StartBanner v-if="conversation" :target="target" :branch="project.branch" />
       <template v-for="item in items" :key="item.id">
@@ -112,7 +129,7 @@ defineExpose({
           <AppText :text="item.kind === 'summary' ? text('conversations.tab.summary') : text('conversations.tab.stoppedRun')" />
         </p>
       </template>
-      <template v-for="request in requests" :key="request.id">
+      <div v-for="request in requests" :key="request.id" ref="cards">
         <PermissionCard
           v-if="request.kind === 'permission'"
           :request="request"
@@ -120,7 +137,7 @@ defineExpose({
           @answer="answerPermission(request.id, $event)"
         />
         <QuestionCard v-else :request="request" :is-busy="isAnswering" @answer="answerQuestions(request.id, $event)" />
-      </template>
+      </div>
       <UserMessageBubble v-for="message in conversation?.waitingMessages" :key="message.id" :message="message">
         <p class="waiting-note muted">
           <AppText :text="text('conversations.message.waiting')" />
@@ -175,6 +192,7 @@ defineExpose({
   overflow-y: auto;
   // Its size comes from the panel. Otherwise the browser measures the whole conversation again at each word of the agent.
   contain: strict;
+  container-type: size;
 }
 
 // The edge of the window would cut its ring.

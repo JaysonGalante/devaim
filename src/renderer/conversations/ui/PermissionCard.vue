@@ -3,7 +3,7 @@ import { nextTick, shallowRef, useId, useTemplateRef } from 'vue';
 import { BaseButton, BaseCard, BaseField, BaseHint, BaseTextarea, type TextareaHandle } from '#renderer/shared/ui/index.ts';
 import type { PermissionAnswer, PermissionRequest } from '#shared/contract';
 import { text } from '#shared/i18n/text.ts';
-import { describePermission, listPermissionTargets } from '../domain/requests.ts';
+import { describePermission, listPermissionTargets, showHiddenCharacters } from '../domain/requests.ts';
 
 // What the agent asks to do. It never takes the focus by itself: an Enter typed in the message would allow it.
 const { request, isBusy } = defineProps<{ request: PermissionRequest; isBusy: boolean }>();
@@ -23,10 +23,14 @@ async function askReason(): Promise<void> {
 
 <template>
   <BaseCard class="request-card tone-warning" :title="describePermission(request)" :title-id="titleId" :title-level="3">
-    <pre v-for="(target, index) in listPermissionTargets(request)" :key="index" class="request-target mono">{{ target }}</pre>
+    <template v-for="(target, index) in listPermissionTargets(request)" :key="index">
+      <p v-if="target.name !== null" class="target-name muted mono">{{ target.name }}</p>
+      <pre class="request-target mono">{{ target.text }}</pre>
+      <BaseHint v-if="target.isLong" :message="text('conversations.permission.long')" />
+    </template>
     <BaseHint
       v-if="request.allowedForAlways.length > 0"
-      :message="text('conversations.permission.alwaysHint', { patterns: request.allowedForAlways.join(', ') })"
+      :message="text('conversations.permission.alwaysHint', { patterns: request.allowedForAlways.map(showHiddenCharacters).join(', ') })"
     />
     <div class="request-actions" role="group" :aria-labelledby="titleId">
       <BaseButton
@@ -68,9 +72,13 @@ async function askReason(): Promise<void> {
   border-color: var(--tone);
 }
 
+.target-name {
+  margin: 0 0 var(--space-1);
+}
+
 .request-target {
-  // Its start stays in view, over the buttons.
-  max-height: 40vh;
+  // A part of the conversation in view, so that the buttons stay near the start of a long command.
+  max-height: max(40cqh, 6rem);
   margin: 0 0 var(--space-2);
   padding: var(--space-2) var(--space-2-5);
   border-radius: var(--radius-md);
