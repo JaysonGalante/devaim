@@ -3,7 +3,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { after, describe, it } from 'node:test';
 import type { Locator } from 'playwright';
-import { AGENT_ACTIVITY_FILE, type AgentActivity } from '#shared/agent-activity.ts';
 import type { InvokeApi, Project, ProjectChanges } from '#shared/contract';
 import { generateIssue } from '#test-support/generators/issue.ts';
 import { generateProject } from '#test-support/generators/project.ts';
@@ -185,7 +184,7 @@ async function launchWith(seeded: readonly SeededProject[]) {
     environment: { DEVAIM_FAKE_GH_PULL_REQUESTS: writePullRequests(home, seeded) },
   });
   after(() => devaim.close());
-  return { devaim, writeFile };
+  return { devaim };
 }
 
 const buildBranch = (title: string) => title.toLowerCase().replaceAll(' ', '-');

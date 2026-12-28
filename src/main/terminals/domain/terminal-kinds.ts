@@ -2,7 +2,7 @@ import { MCP_SERVER_NAME_PATTERN } from '#main/agents/domain/mcp-server-draft.ts
 import { SKILL_NAME_PATTERN } from '#main/skills/domain/core-skills.ts';
 
 export type TerminalTarget =
-  | { scope: 'project'; kind: 'agent' | 'shell' | 'setup' }
+  | { scope: 'project'; kind: 'shell' | 'setup' }
   | { scope: 'review'; reviewId: string }
   | { scope: 'mcp-auth'; serverName: string }
   | { scope: 'global'; kind: GlobalTerminalKind };
@@ -18,7 +18,7 @@ export const GLOBAL_TERMINAL_KINDS = [
 ] as const;
 export type GlobalTerminalKind = (typeof GLOBAL_TERMINAL_KINDS)[number];
 
-const PROJECT_KINDS = ['agent', 'shell', 'setup'] as const;
+const PROJECT_KINDS = ['shell', 'setup'] as const;
 const REVIEW_KIND = new RegExp(`^review:(${SKILL_NAME_PATTERN})$`);
 const MCP_AUTH_KIND = new RegExp(`^mcp-auth:(${MCP_SERVER_NAME_PATTERN})$`);
 

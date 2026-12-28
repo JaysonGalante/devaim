@@ -7,7 +7,7 @@ describe('parseTerminalKind', () => {
   itParam(
     'parses ${value.kind}',
     [
-      { kind: 'agent', expected: { scope: 'project', kind: 'agent' } },
+      { kind: 'shell', expected: { scope: 'project', kind: 'shell' } },
       { kind: 'review:fresh-review', expected: { scope: 'review', reviewId: 'fresh-review' } },
       { kind: 'review:a11y-check', expected: { scope: 'review', reviewId: 'a11y-check' } },
       { kind: 'mcp-auth:datadog', expected: { scope: 'mcp-auth', serverName: 'datadog' } },
@@ -19,7 +19,7 @@ describe('parseTerminalKind', () => {
     },
   );
 
-  itParam('refuses ${value}', ['rm -rf', 'mcp-auth:--help'], (kind) => {
+  itParam('refuses ${value}', ['rm -rf', 'mcp-auth:--help', 'agent'], (kind) => {
     const act = () => parseTerminalKind(kind);
 
     assert.throws(act);

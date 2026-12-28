@@ -3,7 +3,6 @@ import path from 'node:path';
 import { type BrowserWindow, app, clipboard, powerMonitor, safeStorage, shell } from 'electron';
 import type { AppNotification, DevaimEvents, Project, ProjectFolder, ScheduledTask, SkillSync } from '#shared/contract';
 import { resolveOpencodeConfigDirectory } from './agents/domain/opencode-config-directory.ts';
-import { createAgentInbox } from './agents/infrastructure/agent-inbox.ts';
 import { createAgentInstructionsFile } from './agents/infrastructure/agent-instructions-file.ts';
 import { createModelCatalogStore } from './agents/infrastructure/model-catalog-store.ts';
 import { createOpenConversations } from './conversations/application/open-conversations.ts';
@@ -52,8 +51,6 @@ import { createSystemGateway } from './shared/infrastructure/system.ts';
 import { tellActivityOfFileChange } from './terminals/application/project-activities.ts';
 import { createPtySessions } from './terminals/infrastructure/pty-sessions.ts';
 import { writeOpencodePlugin } from './agents/infrastructure/opencode-plugin.ts';
-import agentEventPlugin from './agents/infrastructure/plugins/agent-event-plugin.ts?raw';
-import agentMessagePlugin from './agents/infrastructure/plugins/agent-message-plugin.ts?raw';
 import activityPlugin from './agents/infrastructure/plugins/activity-plugin.ts?raw';
 import { notifyUserOfFileChange } from './notifications/application/notify-user.ts';
 import { createDesktopNotifier } from './notifications/infrastructure/desktop-notifier.ts';
@@ -216,13 +213,7 @@ export function createDependencies({
       runningAppImagePath: process.env.APPIMAGE ?? null,
     }),
     installTarget: { platform: process.platform, isAppImage: process.platform === 'linux' && Boolean(process.env.APPIMAGE) },
-    agentPluginUrls: [
-      writeOpencodePlugin(userDataPath('opencode-plugins', 'devaim-agent-events'), agentEventPlugin),
-      writeOpencodePlugin(userDataPath('opencode-plugins', 'devaim-agent-messages'), agentMessagePlugin),
-      activityPluginUrl,
-    ],
     reviewPluginUrl: activityPluginUrl,
-    agentInbox: createAgentInbox({ directory: () => userDataPath('agent-inbox') }),
     projects,
     folders: createJsonCollection<ProjectFolder>({
       filePath: () => userDataPath('folders.json'),

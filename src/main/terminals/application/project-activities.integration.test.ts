@@ -9,32 +9,30 @@ import { createTemporaryDirectory } from '#test-support/temporary.ts';
 import { fetchProjectActivities, tellActivityOfFileChange, tellProjectActivity } from './project-activities.ts';
 
 const SINCE = '2026-01-05T10:00:00.000Z';
+const REVIEW_FILE = 'reviews/fresh-review.activity.json';
 const WORKING = JSON.stringify({ isWorking: true, isWaitingForUser: false, since: SINCE });
 const WAITING = JSON.stringify({ isWorking: true, isWaitingForUser: true, since: SINCE });
-const TURN_ENDED = JSON.stringify({ type: 'idle', at: SINCE, sessionId: 'ses_main' });
-const SUB_AGENT_ENDED = JSON.stringify({ type: 'idle', at: SINCE, sessionId: 'ses_sub' });
+const LAST_TURN = { endedAt: SINCE, outcome: 'succeeded' } as const;
 
 describe('fetchProjectActivities', () => {
-  it('gives what the agents of each project do, from the files of those that run', () => {
+  it('gives what the reviews of each project do, from the files of those that run', () => {
     const { dependencies } = setUpActivities([
-      { id: 'agent-works', running: ['shell', 'agent'], files: { 'agent-activity.json': WORKING } },
-      { id: 'review-waits', running: ['review:fresh-review'], files: { 'reviews/fresh-review.activity.json': WAITING } },
-      { id: 'only-its-shell', running: ['shell', 'setup'], files: { 'agent-activity.json': WORKING } },
-      { id: 'agent-quit', running: [], files: { 'agent-activity.json': WORKING, 'agent-event.json': TURN_ENDED } },
-      { id: 'sub-agent-ended', running: [], files: { 'agent-event.json': SUB_AGENT_ENDED } },
+      { id: 'review-works', running: ['shell', 'review:fresh-review'], files: { [REVIEW_FILE]: WORKING } },
+      { id: 'review-waits', running: ['review:fresh-review'], files: { [REVIEW_FILE]: WAITING } },
+      { id: 'only-its-shell', running: ['shell', 'setup'], files: { [REVIEW_FILE]: WORKING } },
+      { id: 'review-quit', running: [], files: { [REVIEW_FILE]: WORKING }, lastTurn: LAST_TURN },
       // Its id is the start of another one.
-      { id: 'agent', running: [], files: {} },
+      { id: 'review', running: [], files: {} },
     ]);
 
     const activities = fetchProjectActivities(dependencies);
 
     assert.deepEqual(activities, {
-      'agent-works': { kind: 'working', since: SINCE, reviewId: null },
+      'review-works': { kind: 'working', since: SINCE, reviewId: 'fresh-review' },
       'review-waits': { kind: 'waiting-for-user', since: SINCE, reviewId: 'fresh-review' },
       'only-its-shell': { kind: 'idle', lastTurn: null },
-      'agent-quit': { kind: 'idle', lastTurn: { endedAt: SINCE, outcome: 'succeeded' } },
-      'sub-agent-ended': { kind: 'idle', lastTurn: null },
-      agent: { kind: 'idle', lastTurn: null },
+      'review-quit': { kind: 'idle', lastTurn: LAST_TURN },
+      review: { kind: 'idle', lastTurn: null },
     });
   });
 
@@ -43,14 +41,14 @@ describe('fetchProjectActivities', () => {
     const { dependencies } = setUpActivities([
       { id: 'works', conversation: { ...RESTING_ACTIVITY, workingSince: SINCE } },
       { id: 'waits', conversation: { ...RESTING_ACTIVITY, workingSince: '2026-01-05T09:00:00.000Z', waitingSince: SINCE } },
-      { id: 'rests', conversation: RESTING_ACTIVITY, lastTurn, files: { 'agent-event.json': TURN_ENDED } },
+      { id: 'rests', conversation: RESTING_ACTIVITY, lastTurn },
       {
         id: 'its-review-works',
         conversation: RESTING_ACTIVITY,
         running: ['review:fresh-review'],
-        files: { 'reviews/fresh-review.activity.json': WORKING },
+        files: { [REVIEW_FILE]: WORKING },
       },
-      { id: 'closed', lastTurn, files: { 'agent-event.json': TURN_ENDED } },
+      { id: 'closed', lastTurn },
     ]);
 
     const activities = fetchProjectActivities(dependencies);
@@ -67,8 +65,8 @@ describe('fetchProjectActivities', () => {
   it('gives the other projects when the files of one cannot be read', (context) => {
     const warn = context.mock.method(console, 'warn', () => {});
     const { dependencies } = setUpActivities([
-      { id: 'works', running: ['agent'], files: { 'agent-activity.json': WORKING } },
-      { id: 'unreadable', running: ['agent'], files: {} },
+      { id: 'works', running: ['review:fresh-review'], files: { [REVIEW_FILE]: WORKING } },
+      { id: 'unreadable', running: ['review:fresh-review'], files: {} },
     ]);
     const { read } = dependencies.devaimFiles;
     dependencies.devaimFiles.read = (project, fileName) => {
@@ -79,29 +77,30 @@ describe('fetchProjectActivities', () => {
     const activities = fetchProjectActivities(dependencies);
 
     assert.deepEqual(activities, {
-      works: { kind: 'working', since: SINCE, reviewId: null },
-      unreadable: { kind: 'working', since: null, reviewId: null },
+      works: { kind: 'working', since: SINCE, reviewId: 'fresh-review' },
+      unreadable: { kind: 'working', since: null, reviewId: 'fresh-review' },
     });
-    assert.equal(warn.mock.callCount(), 2);
+    assert.equal(warn.mock.callCount(), 1);
   });
 });
 
 describe('tellActivityOfFileChange', () => {
-  itParam(
-    'tells the window what the agents do once ${value} changes',
-    ['agent-activity.json', 'agent-event.json', 'reviews/fresh-review.activity.json'],
-    (fileName) => {
-      const { dependencies, told } = setUpActivities([{ id: 'project-1', running: ['agent'], files: { 'agent-activity.json': WAITING } }]);
+  it('tells the window what the agents do once the file of a review changes', () => {
+    const { dependencies, told } = setUpActivities([
+      { id: 'project-1', running: ['review:fresh-review'], files: { [REVIEW_FILE]: WAITING } },
+    ]);
 
-      tellActivityOfFileChange(dependencies, { projectId: 'project-1', fileName });
+    tellActivityOfFileChange(dependencies, { projectId: 'project-1', fileName: REVIEW_FILE });
 
-      assert.deepEqual(told, [
-        ['projectActivityChanged', { projectId: 'project-1', activity: { kind: 'waiting-for-user', since: SINCE, reviewId: null } }],
-      ]);
-    },
-  );
+    assert.deepEqual(told, [
+      [
+        'projectActivityChanged',
+        { projectId: 'project-1', activity: { kind: 'waiting-for-user', since: SINCE, reviewId: 'fresh-review' } },
+      ],
+    ]);
+  });
 
-  itParam('tells nothing once ${value} changes', ['issue.md', 'agent-location.json', 'reviews/fresh-review.md'], (fileName) => {
+  itParam('tells nothing once ${value} changes', ['issue.md', 'dri-status.json', 'reviews/fresh-review.md'], (fileName) => {
     const { dependencies, told } = setUpActivities([{ id: 'project-1', running: [], files: {} }]);
 
     tellActivityOfFileChange(dependencies, { projectId: 'project-1', fileName });

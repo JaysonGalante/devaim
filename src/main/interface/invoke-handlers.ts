@@ -105,7 +105,7 @@ import {
   syncCoreSkills,
 } from '#main/skills/application/manage-core-skills.ts';
 import { fetchProjectActivities } from '#main/terminals/application/project-activities.ts';
-import { sendToAgent, startTerminal } from '#main/terminals/application/project-terminals.ts';
+import { startTerminal } from '#main/terminals/application/project-terminals.ts';
 import { checkForUpdate, fetchUpdateState } from '#main/updates/application/check-for-update.ts';
 import { downloadUpdate } from '#main/updates/application/download-update.ts';
 import { resolveProjectRepositoryId } from '#main/settings/domain/repositories.ts';
@@ -234,7 +234,7 @@ export function buildInvokeHandlers(dependencies: Dependencies): InvokeHandlers 
 
     startTerminal: (request) => startTerminal(dependencies, request),
     stopTerminal: (sessionId) => terminals.stop(sessionId),
-    sendToAgent: (projectId, message) => sendToAgent(dependencies, projectId, message),
+    sendToAgent: (projectId, message) => sendMessage(dependencies, projectId, message),
 
     openConversation: (projectId) => openConversation(dependencies, projectId),
     restartAgent: (projectId) => restartAgent(dependencies, projectId),

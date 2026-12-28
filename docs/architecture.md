@@ -14,8 +14,7 @@
 - Never write words in code: a text is a key of the locales ([Wordings](#wordings-in-json-locales-behind-one-i18n-brick)).
 - Add folders to `skills/`; never rename or move one: older releases still sync some of them from GitHub ([Skills of devaim](skills.md)).
 - Make a new call to OpenCode through the helper server. Never start a server for one call ([The helper server of OpenCode](#the-helper-server-of-opencode)).
-- Give a message to the agent of a project with `sendToAgent()`. Never type it in its terminal ([The messages to the agent](#the-messages-to-the-agent)).
-- In a plugin of the agent, import only Node modules and types ([The plugins of the agent](#the-plugins-of-the-agent)).
+- In a plugin of OpenCode, import only Node modules and types ([The plugin of the reviews](#the-plugin-of-the-reviews)).
 - Never give the log a text of the user, or what a call sends or gets ([The log](#the-log)).
 - Keep `@opencode/client` in `devDependencies`. electron-vite bundles the part that the main process uses, 86 KB. In `dependencies`, the app would also ship its packages: 46 MB, mostly `effect`.
 
@@ -144,7 +143,7 @@ devaim keeps one OpenCode server for its own calls, the helper server (`src/main
 - **Replaced, never reloaded.** The next calls go to a new server, and the old one ends after its last call. OpenCode can reload its config on request, but it then forgets the sign-ins that wait for the browser.
 - **The folder of a project.** A call for a project gives its folder to OpenCode, as `location[directory]`. OpenCode then reads the config of that folder, and creates the session there. The projects share the helper, but never their config.
 - **A config read is always fresh.** OpenCode keeps the config of each folder that it reads. It misses an edit of a symlink, of a secret file, or of a folder made again. So `src/main/integrations/opencode-cli.ts` makes it forget the folder before each read, with `debug.location.evict`. A sign-in that waits for the browser stays, unless the folder is the home folder. When OpenCode fails to forget the folder, devaim replaces the helper.
-- **The sign-ins, never kept.** The helper reads them at each call, so a sign-in made in the terminal of an agent shows at once. A new helper lists none at first, so each read waits for its plugins. OpenCode keeps the account of an MCP server among them, under an id that starts with `mcp_`. devaim leaves it out: it is no model provider (`src/main/shared/domain/mcp-account.ts`).
+- **The sign-ins, never kept.** The helper reads them at each call, so a sign-in made elsewhere, such as in the terminal of a review, shows at once. A new helper lists none at first, so each read waits for its plugins. OpenCode keeps the account of an MCP server among them, under an id that starts with `mcp_`. devaim leaves it out: it is no model provider (`src/main/shared/domain/mcp-account.ts`).
 - **One read for the calls made at the same time.** The config of a folder, the sign-ins and the session history go through `shareRead()` (`src/main/integrations/shared-reads.ts`). A call joins a read only until OpenCode is asked. A later call starts its own, so no call gets an answer older than itself.
 - **The session history.** It holds the sessions of the repository and its worktrees, as `opencode session list` does, without those of the sub-agents. OpenCode keeps the project of each folder too. So devaim makes it forget the repository before each read, as for a config.
 - **No MCP server.** Its config turns off the plugin of OpenCode that starts them (`src/main/agents/domain/helper-config.ts`). Otherwise OpenCode starts the MCP servers of each folder that the helper reads. Its config also denies them with a policy, for the servers that a plugin of the user adds. The policy alone is not enough: a policy of the user that allows a server wins over it.
@@ -169,7 +168,7 @@ devaim saves the last list of models in `model-catalog.json`, in its user data f
 
 ## The conversation with an agent
 
-The Agent tab of a project shows its conversation with its agent. The reviews still run in terminals, and so did the agent before [#180](https://github.com/JaysonGalante/devaim/issues/180):
+The Agent tab of a project shows its conversation with its agent. The reviews still run in terminals:
 
 | Piece                                            | What it does                                                                                                                   |
 | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
@@ -182,12 +181,12 @@ The Agent tab of a project shows its conversation with its agent. The reviews st
 | `src/main/integrations/opencode-work.ts`         | Tells when an agent starts to work, and when it stops                                                                          |
 | `src/main/integrations/opencode-requests.ts`     | Follows the permissions and the questions that wait for the user                                                               |
 
-- **A server for each agent.** Each one has the config of its project, as an agent in a terminal has. It is not the helper server, which never runs a prompt.
+- **A server for each agent.** Each one has the config of its project, as a review has. It is not the helper server, which never runs a prompt.
 - **No type of OpenCode outside the integrations.** Another agent program can then hold the same conversation ([#350](https://github.com/JaysonGalante/devaim/issues/350)).
 - **Read once, then followed.** devaim reads the messages of the session when the server starts. From then on, the events tell each change.
 - **The events are the life of the agent.** When they end alone, devaim ends the server, and tells that the agent ended.
 - **One agent at a time.** The next agent of a project starts once the last one has ended. Two of them would write in the same session.
-- **A sub-agent counts.** The agent works as long as one of its sub-agents does, as [in a terminal](#the-activity-of-an-agent).
+- **A sub-agent counts.** The agent works as long as one of its sub-agents does, as [a review does](#the-plugin-of-the-reviews).
 - **No program left behind.** The programs that an agent starts inherit a mark. When devaim closes the agent, it ends the programs that have the mark.
 - **It ends with its project.** A move, the deletion of the project, of its folder or of its session, and the quit of devaim end the agent first (`stopProjectPrograms()`).
 - **Checked on OpenCode itself.** `opencode-harness.integration.test.ts` compares what the events told with what the next start reads.
@@ -196,7 +195,7 @@ The Agent tab of a project shows its conversation with its agent. The reviews st
 
 - **Send.** The agent reads the message at its next step. Until then, the message waits, and the user can take it back.
 - **Stop.** devaim stops the sub-agents first, then the agent. OpenCode starts an agent again when its sub-agent stops, so devaim stops it once more. A message that waits stays, and goes with the next one.
-- **Refuse.** A refusal without a reason stops the agent. When a sub-agent asked, it stops only the sub-agent, and the agent goes on. When a message waits, the agent goes on and reads it, as [in a terminal](#the-messages-to-the-agent).
+- **Refuse.** A refusal without a reason stops the agent. When a sub-agent asked, it stops only the sub-agent, and the agent goes on. When a message waits, the agent goes on and reads it.
 - **Auto mode.** devaim answers each permission by itself (`auto-mode.ts`). It never adds a rule that allows everything: such a rule lifts the denial of a connector turned off. The questions stay for the user.
 - **Change a setting.** Another model or effort of the same provider holds from the next step on. OpenCode reads the provider and the connectors only when it starts. So the agent starts again once it rests, and what the user sends meanwhile waits for it (`apply-settings.ts`).
 
@@ -206,52 +205,30 @@ The Agent tab of a project shows its conversation with its agent. The reviews st
 
 OpenCode can send its events late, such as in its first second. So when devaim knows that a session is about to start, it waits for that start, for 5 seconds at most (`opencode-work.ts`). It does not tell that the agent rests in between.
 
-## The messages to the agent
+### The messages of devaim
 
-Some buttons send a message to the agent of a project, such as **Implement this fix** or **Send 2 comments to the agent**. devaim never types it in the terminal of the agent. The Enter key would answer the permission that the agent may ask for, and the message would be lost.
+Some buttons send a message to the agent of a project, such as **Implement this fix** or **Send 2 comments to the agent**. `sendToAgent()` sends it in the conversation, as one of the user. So it never answers a permission that the agent asks for. When no agent runs, devaim asks to start it first.
 
-When the conversation of the project is open, `sendToAgent()` sends the message there, as one of the user. Otherwise, it goes to the terminal in four steps:
+### What an agent does
 
-1. When an agent starts, devaim empties the inbox of its project, a folder of its user data. The agent gets the path in `DEVAIM_AGENT_INBOX`.
-2. `sendToAgent()` writes the message there, as a file (`src/main/agents/infrastructure/agent-inbox.ts`).
-3. A plugin of devaim takes it inside the agent, and queues it in the session with `ctx.session.prompt()` (`plugins/agent-message-plugin.ts`). OpenCode gives it to the model once the agent can read it.
-4. The plugin answers with another file. Without an answer in 10 seconds, devaim takes the message back, and says so.
+The conversation tells whether its agent works, waits for the user or rests (`src/main/conversations/domain/conversation-activity.ts`). devaim saves how its last turn ended with the project, so the Overview still knows it after a restart.
 
-- **The session.** The message goes to the session that the user wrote in last. A session that the user has just opened in the terminal, and not written in yet, does not count. When the user deleted that session, the message goes to the one of the project.
-- **After a refusal.** When the user refuses a permission or dismisses a question, OpenCode stops the agent, even with a message waiting. The plugin then queues the same message again, and the agent goes on with it. When the agent starts again meanwhile, the message waits until the user writes.
-- **One copy for each folder.** OpenCode loads a copy of the plugin for each folder that it opens. The copies share what they know of the user on `globalThis`.
-- **One owner.** The first process that opens the inbox owns it. An OpenCode that the agent runs in its shell gets the same config and the same variables, and leaves the messages alone.
-- **Out of the worktree.** A repository cannot bring messages of its own.
+The main process puts this together with the reviews that run (`src/main/terminals/application/project-activities.ts`). It tells the window what the agents of a project do, with `projectActivityChanged`. A review that does not run never works, whatever its file says.
 
-## The plugins of the agent
+## The plugin of the reviews
 
-devaim adds plugins to the OpenCode of each agent and of each review. They are in `src/main/agents/infrastructure/plugins/`:
+A review runs OpenCode in a terminal, which stays open after the last answer. So the end of the terminal does not tell that the review is done. A plugin of devaim tells it inside OpenCode, in a file that devaim watches: `.devaim/reviews/<id>.activity.json` (`src/shared/agent-activity.ts`). The plugin is `src/main/agents/infrastructure/plugins/activity-plugin.ts`.
 
-| Plugin                    | Runs in                             | What it does                                                                     |
-| ------------------------- | ----------------------------------- | -------------------------------------------------------------------------------- |
-| `agent-event-plugin.ts`   | The agent of a project              | It writes in `.devaim/` when the agent ends its turn, fails, is stopped or moves |
-| `agent-message-plugin.ts` | The agent of a project              | It takes the messages of devaim ([above](#the-messages-to-the-agent))            |
-| `activity-plugin.ts`      | The agent of a project, each review | It tells whether the agent works ([below](#the-activity-of-an-agent))            |
-
-- **Shipped as they are.** OpenCode reads TypeScript. `src/main/composition-root.ts` takes the source of each file with `?raw`, and `writeOpencodePlugin()` writes it in the user data of devaim. No step compiles it.
+- **Shipped as it is.** OpenCode reads TypeScript. `src/main/composition-root.ts` takes the source of the file with `?raw`, and `writeOpencodePlugin()` writes it in the user data of devaim. No step compiles it.
 - **Alone.** OpenCode runs a copy of the file, out of devaim. So a plugin imports only Node modules. It can import any type, as OpenCode drops the types. `plugins.unit.test.ts` checks it.
-- **Typed by OpenCode.** The events and the calls take their types from `@opencode/client`. When a new version of OpenCode renames an event, the typecheck fails.
-- **Tested in OpenCode.** `plugins-in-opencode.integration.test.ts` runs them in the bundled OpenCode.
-
-### The activity of an agent
-
-OpenCode stays open after the last answer of an agent. So the end of its terminal does not tell that the agent is done. The plugin tells it, in a file that devaim watches (`src/shared/agent-activity.ts`). The file is `.devaim/agent-activity.json` for the agent of a project, and `.devaim/reviews/<id>.activity.json` for a review.
-
-- **Any session counts.** Sub-agents run in the background: OpenCode ends the turn of the agent while they work. So an agent works as long as one session of its OpenCode does.
-- **An agent that waits still works.** The file also says when a permission or a question waits for the user. Those of the sub-agents count too.
-- **A new file for each start.** devaim writes it before OpenCode starts, so the end of the last run never shows. A review works from its start on, and so does a new agent, which reads its brief. An agent that goes on with its session waits for a message.
-- **One owner.** An OpenCode that the agent runs in its shell gets the same variables. The first process that finds the file owns it, and the others leave it alone.
-- **No event of the project.** A review never writes `agent-event.json`. It would tell the user that the agent of the project has finished.
+- **Typed by OpenCode.** The events take their types from `@opencode/client`. When a new version of OpenCode renames an event, the typecheck fails.
+- **Tested in OpenCode.** `plugins-in-opencode.integration.test.ts` runs it in the bundled OpenCode.
+- **Any session counts.** Sub-agents run in the background: OpenCode ends the turn of the agent while they work. So a review works as long as one session of its OpenCode does.
+- **A review that waits still works.** The file also says when a permission or a question waits for the user. Those of the sub-agents count too.
+- **A new file for each start.** devaim writes it before OpenCode starts, so the end of the last run never shows.
+- **One owner.** An OpenCode that the review runs in its shell gets the same variables. The first process that finds the file owns it, and the others leave it alone.
+- **One copy for each folder.** OpenCode loads a copy of the plugin for each folder that it opens. The copies share what they know on `globalThis`.
 - **Commands in the background do not count.** A review can start the app this way, and would never end. A review that waits for such a command shows as finished, then as running again.
-
-An agent whose conversation is open writes no file: the conversation tells what it does (`src/main/conversations/domain/conversation-activity.ts`). devaim saves how its last turn ended with the project, so the Overview still knows it after a restart.
-
-The main process puts all of this together for a project, with the terminals that run (`src/main/terminals/application/project-activities.ts`). It tells the window whether the agents of the project work, wait for the user or rest, with `projectActivityChanged`. An agent that does not run never works, whatever its file says.
 
 ## The log
 

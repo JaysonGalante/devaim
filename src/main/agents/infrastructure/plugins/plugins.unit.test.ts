@@ -8,7 +8,7 @@ import ts from 'typescript';
 const PLUGIN_FILE = /^(?!.*\.test\.ts$).*\.ts$/;
 const LOADERS = new Set(['require', 'createRequire']);
 
-describe('the plugins of the agent', () => {
+describe('the plugins of OpenCode', () => {
   it('load only Node modules once OpenCode dropped their types, as it runs a copy of each file alone', () => {
     const files = fs.readdirSync(import.meta.dirname).filter((name) => PLUGIN_FILE.test(name));
 
@@ -18,10 +18,7 @@ describe('the plugins of the agent', () => {
         .map((load) => `${name}: ${load}`),
     );
 
-    assert.deepEqual(
-      { files, otherLoads },
-      { files: ['activity-plugin.ts', 'agent-event-plugin.ts', 'agent-message-plugin.ts'], otherLoads: [] },
-    );
+    assert.deepEqual({ files, otherLoads }, { files: ['activity-plugin.ts'], otherLoads: [] });
   });
 });
 

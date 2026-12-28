@@ -1,5 +1,4 @@
 import path from 'node:path';
-import { AGENT_EVENT_FILE, AGENT_LOCATION_FILE, isMainAgentEvent, parseAgentEvent } from '#main/agents/domain/agent-event.ts';
 import type { SettingsStore } from '#main/settings/application/ports.ts';
 import { findProjectRepository, findRepositoryById } from '#main/settings/domain/repositories.ts';
 import type { Confirmation } from '#main/shared/infrastructure/confirmation-dialog.ts';
@@ -31,18 +30,7 @@ export type ExtraBranchCleanupWorktreeGateway = Pick<WorktreeGateway, 'deleteWor
   Partial<WorktreeSafetyGateway>;
 
 export async function handleDevaimFileTrackedBranches(dependencies: TrackedBranchesDependencies, change: DevaimFileChange): Promise<void> {
-  if (!dependencies.projects.has(change.projectId)) return;
-  if (change.fileName === BRANCHES_FILE) {
-    await syncTrackedBranchesFromFile(dependencies, change.projectId, change.content);
-    return;
-  }
-  if (change.fileName === AGENT_LOCATION_FILE || change.fileName === AGENT_EVENT_FILE) {
-    const project = dependencies.projects.fetch(change.projectId);
-    const event = parseAgentEvent(change.content);
-    if (event?.type === 'moved' && event.directory && isMainAgentEvent(event, project.agentSessionId)) {
-      await handleAgentSessionMoved(dependencies, change.projectId, event.directory);
-    }
-  }
+  if (change.fileName === BRANCHES_FILE) await syncTrackedBranchesFromFile(dependencies, change.projectId, change.content);
 }
 
 export async function syncTrackedBranchesFromFile(

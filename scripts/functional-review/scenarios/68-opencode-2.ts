@@ -63,7 +63,7 @@ export const scenario: ReviewScenario = {
     'OpenCode 2 holds a ChatGPT sign-in, as if the user had signed in before.',
   ],
   notes: [
-    'The real OpenCode 2.5.1, run by hand on a copy of an OpenCode 1 database in a temporary home, lists the OpenCode 1 sessions, resumes one with its history, and imports the keys and sign-ins of `auth.json`. The plugin was checked the same way, against a local fake model server: it writes `idle` after a finished run and `error` with the message of a failed one.',
+    'The real OpenCode 2.5.1, run by hand on a copy of an OpenCode 1 database in a temporary home, lists the OpenCode 1 sessions, resumes one with its history, and imports the keys and sign-ins of `auth.json`.',
     'The end-to-end test `test/e2e/opencode-2.e2e.test.ts` runs the OpenCode 2 binary bundled with the app, which reads the MCP server of an OpenCode 1 config.',
     'By hand, the real OpenCode 2.5.1 refused to resume an OpenCode 1 session on `google-vertex-anthropic` ("Model unavailable … use google-vertex/… instead"). On resume, devaim moved it to `google-vertex` for a project on the OpenCode default, and to the model of the project otherwise, dropping an effort that the model does not offer.',
   ],
@@ -159,9 +159,10 @@ export const scenario: ReviewScenario = {
       },
     },
     {
-      name: 'A review runs in its own session on a private server, without the events plugin',
+      name: 'A review runs in its own session on a private server, with the plugin that tells how it goes',
       steps: 'In the project, open the **Review** tab and click **Run** on **Functional review**.',
-      expected: 'The review session runs on a private server, in a new session, with the model of the project and no plugin.',
+      expected:
+        'The review session runs on a private server, in a session of its own, with the model of the project and the `devaim-activity` plugin.',
       isIssueTest: true,
       async run({ devaim, capture }) {
         await devaim.page.getByRole('tab', { name: 'Review' }).click();
@@ -172,10 +173,14 @@ export const scenario: ReviewScenario = {
         const session = devaim.page.locator('.review-viewer .xterm');
         await expectTerminalLines(session, [
           'Runs on a private server (--standalone)',
-          'Opens a new session',
           `Model: ${MODEL_REFERENCE}`,
-          'Plugins: none',
+          'Plugins: devaim-activity',
         ]);
+        const opened = await session
+          .getByText(/^Opens session ses_/)
+          .first()
+          .textContent();
+        if (opened?.includes(OPENCODE_1_SESSION_ID)) throw new Error('The review runs in the session of the agent.');
         await capture('4-review-session', devaim.page.locator('.review-viewer'));
       },
     },

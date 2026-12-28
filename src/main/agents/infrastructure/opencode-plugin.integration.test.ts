@@ -8,7 +8,7 @@ import { writeOpencodePlugin } from './opencode-plugin.ts';
 
 describe('writeOpencodePlugin', () => {
   it('writes the plugin as it is, and removes the one that an older devaim wrote', () => {
-    const directory = path.join(createTemporaryDirectory(), 'opencode-plugins', 'devaim-agent-events');
+    const directory = path.join(createTemporaryDirectory(), 'opencode-plugins', 'devaim-activity');
     fs.mkdirSync(directory, { recursive: true });
     fs.writeFileSync(path.join(directory, 'index.js'), 'export default { id: "old" };');
 

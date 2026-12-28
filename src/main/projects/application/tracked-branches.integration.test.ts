@@ -8,14 +8,43 @@ import { addRepository } from '#main/settings/application/manage-repositories.ts
 import type { Project } from '#shared/contract';
 import { createScriptedConfirmation, createTestCollection, createTestSettings } from '#test-support/fakes.ts';
 import { generateProject } from '#test-support/generators/project.ts';
+import { itParam } from '#test-support/it-param.ts';
 import { createDemoRepository, createTemporaryDirectory, runGit } from '#test-support/temporary.ts';
 import { createDevaimFileStore } from '../infrastructure/devaim-files.ts';
 import {
   handleAgentSessionMoved,
+  handleDevaimFileTrackedBranches,
   offerExtraBranchesCleanup,
   removeTrackedBranch,
   syncTrackedBranchesFromFile,
 } from './tracked-branches.ts';
+
+describe('handleDevaimFileTrackedBranches', () => {
+  itParam(
+    'follows ${value.expected} once ${value.fileName} changes',
+    [
+      { fileName: 'branches.json', expected: ['dev-side'] },
+      { fileName: 'dri-status.json', expected: [] },
+    ],
+    async ({ fileName, expected }) => {
+      const root = createTemporaryDirectory();
+      const projects = createTestCollection<Project>(root, 'project');
+      projects.insert(generateProject({ id: 'p1', worktreePath: '/worktrees/main' }));
+      const dependencies = {
+        ...{ settings: createTestSettings(root), projects, devaimFiles: createDevaimFileStore(), notify: () => {} },
+        worktrees: { inspectWorktree: async () => null },
+      } as unknown as Parameters<typeof handleDevaimFileTrackedBranches>[0];
+      const content = JSON.stringify({ branches: [{ branch: 'dev-side', worktreePath: '/worktrees/side' }] });
+
+      await handleDevaimFileTrackedBranches(dependencies, { projectId: 'p1', fileName, content });
+
+      assert.deepEqual(
+        (projects.fetch('p1').branches ?? []).map(({ branch }) => branch),
+        expected,
+      );
+    },
+  );
+});
 
 describe('tracked branches workflow', () => {
   it('tracks branches written to .devaim/branches.json and session.moved events while keeping the project folder', async () => {

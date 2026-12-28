@@ -59,9 +59,9 @@ describe('buildOpencodeConfig', () => {
   });
 
   it('loads the given plugins', () => {
-    const config = buildOpencodeConfig({ model: null, variant: 'high', pluginUrls: ['file:///plugins/devaim-agent-events'] });
+    const config = buildOpencodeConfig({ model: null, variant: 'high', pluginUrls: ['file:///plugins/devaim-activity'] });
 
-    assert.deepEqual(config, { plugins: ['file:///plugins/devaim-agent-events'] });
+    assert.deepEqual(config, { plugins: ['file:///plugins/devaim-activity'] });
   });
 
   it('leaves everything to OpenCode when nothing is chosen', () => {

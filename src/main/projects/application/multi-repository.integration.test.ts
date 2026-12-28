@@ -161,10 +161,9 @@ describe('multi-repository projects', () => {
       },
       memoryFiles: { indexPath: () => path.join(directory, 'user-data', 'memories', 'MEMORY.md') },
       system: createTestSystem(),
-      agentPluginUrls: ['file:///plugin.js'],
     };
     await fetchProjectConnectors(agentDeps, project);
-    await buildProjectConfigContent(agentDeps, project, { pluginUrls: [] });
+    await buildProjectConfigContent(agentDeps, project);
     assert.equal(readMcpPaths[0]?.repoPath, path.join(directory, 'devaim'));
     assert.equal(writtenLines.length, 1);
 
