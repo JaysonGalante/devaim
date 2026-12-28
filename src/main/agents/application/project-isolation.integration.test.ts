@@ -8,7 +8,7 @@ import { generateProject } from '#test-support/generators/project.ts';
 import { itParam } from '#test-support/it-param.ts';
 import { OPENCODE_PROGRAMS, type OpencodeHome, createOpencodeHome, writeMcpConfig } from '#test-support/opencode-home.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
-import { prepareAgentLaunch } from './agent-launch.ts';
+import { prepareAgentSession } from './agent-launch.ts';
 
 const MODELS = [
   generateModelInfo({ id: 'anthropic/claude-opus-5-5', providerId: 'anthropic', variants: ['high', 'max'] }),
@@ -36,9 +36,9 @@ describe('two projects on the helper server', () => {
         disabledConnectors: ['mcp:opencode:beta-docs'],
       });
 
-      const before = await launchTogether(home, [acme, beta]);
+      const before = await prepareTogether(home, [acme, beta]);
       await home.opencode.listModels(OLLAMA_CONFIG);
-      const after = await launchTogether(home, [acme, beta]);
+      const after = await prepareTogether(home, [acme, beta]);
 
       const expected = [
         {
@@ -67,7 +67,7 @@ function createProject(serverNames: string[], overrides: Partial<Project>): Proj
 }
 
 // Prepares the agents of the projects at the same time, then reads what each one gets.
-async function launchTogether({ opencode, startAgentServer }: OpencodeHome, projects: Project[]) {
+async function prepareTogether({ opencode, startAgentServer }: OpencodeHome, projects: Project[]) {
   const directory = createTemporaryDirectory();
   const dependencies = {
     opencode,
@@ -78,18 +78,16 @@ async function launchTogether({ opencode, startAgentServer }: OpencodeHome, proj
     memoryFiles: { indexPath: () => path.join(directory, 'MEMORY.md') },
     system: createTestSystem({ isCommandInstalled: () => false }),
     agentPluginUrls: ['file:///plugins/devaim-agent-events'],
-    agentInbox: { open: () => ({}) },
-    devaimFiles: { buildPath: (_project: Project, file: string) => file, write: () => {} },
-  } as unknown as Parameters<typeof prepareAgentLaunch>[0];
-  const launches = await Promise.all(projects.map((project) => prepareAgentLaunch(dependencies, project, MODELS)));
+  } as unknown as Parameters<typeof prepareAgentSession>[0];
+  const sessions = await Promise.all(projects.map((project) => prepareAgentSession(dependencies, project, MODELS, { pluginUrls: [] })));
   const agent = await startAgentServer();
   return Promise.all(
-    launches.map(async ({ launch, createdSessionId }) => {
-      const config = JSON.parse(launch.env?.OPENCODE_CONFIG_CONTENT ?? '{}') as {
+    sessions.map(async ({ sessionId, configContent }) => {
+      const config = JSON.parse(configContent) as {
         model: string;
         mcp: { servers: Record<string, { disabled: boolean }> };
       };
-      const session = await agent.session.get({ sessionID: createdSessionId ?? '' });
+      const session = await agent.session.get({ sessionID: sessionId });
       return {
         model: config.model,
         isMcpServerOn: Object.fromEntries(Object.entries(config.mcp.servers).map(([name, { disabled }]) => [name, !disabled])),

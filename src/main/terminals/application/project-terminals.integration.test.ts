@@ -8,7 +8,6 @@ import { deleteLocalModel } from '#main/agents/application/agent-services.ts';
 import { fetchModelCatalog } from '#main/agents/application/model-catalog.ts';
 import { clearStaleVariants } from '#main/agents/application/stale-variants.ts';
 import type { SessionModel } from '#main/agents/domain/session-model.ts';
-import { AGENT_FIRST_PROMPT } from '#main/projects/domain/project-brief.ts';
 import {
   type AppNotification,
   type DevaimEvents,
@@ -51,13 +50,8 @@ const CLAUDE_INSTALLER_URL = 'http://127.0.0.1:4000/claude/install.sh';
 
 const ISO_DATE = /\d{4}-\d\d-\d\dT[\d:.]+Z/;
 
-// What the agent of the project project-main gets. It works from its first start on, as it reads its brief.
-const buildAgentLaunch = ({ isWorking }: { isWorking: boolean }) => ({
-  inbox: '/inboxes/project-main',
-  activityFile: '/worktrees/main/.devaim/agent-activity.json',
-  plugins: ['file:///plugins/devaim-agent-events'],
-  written: [{ file: 'agent-activity.json', content: `{"isWorking":${isWorking},"isWaitingForUser":false,"since":"now"}` }],
-});
+// The kind of the terminal of a review whose skill is there.
+const REVIEW = 'review:fresh-review';
 
 describe('startTerminal', () => {
   itParam(
@@ -138,80 +132,20 @@ describe('startTerminal', () => {
     },
   );
 
-  it('creates a session with the project model and saves its id before starting a new agent with the first prompt', async () => {
-    const { dependencies, launches, createdSessions, updatedProjects, events } = setUpTerminals();
-    const project = generateProject({ model: 'claude-agent/opus', variant: 'high', agentSessionId: null });
-    dependencies.projects.insert(project);
-
-    await startTerminal(dependencies, { projectId: project.id, kind: 'agent', cols: 80, rows: 24 });
-
-    const [launch] = launches;
-    assert.deepEqual(
-      {
-        createdSessions,
-        savedSessionId: dependencies.projects.fetch(project.id).agentSessionId,
-        notifiedSessionIds: updatedProjects.map((updated) => updated.agentSessionId),
-        order: events,
-        args: launch?.args,
-      },
-      {
-        createdSessions: [
-          {
-            id: 'ses_created_1',
-            directory: project.worktreePath,
-            model: { providerID: 'claude-agent', id: 'opus', variant: 'high' },
-          },
-        ],
-        savedSessionId: 'ses_created_1',
-        notifiedSessionIds: ['ses_created_1'],
-        order: ['createSession', 'projectUpdated:ses_created_1', 'terminalStart'],
-        args: [project.worktreePath, '--session', 'ses_created_1', '--prompt', AGENT_FIRST_PROMPT, '--standalone'],
-      },
-    );
-  });
-
-  it('creates a session with no model override when the project uses the OpenCode default and saves its id', async () => {
-    const { dependencies, launches, createdSessions } = setUpTerminals();
-    const project = generateProject({ model: null, variant: null, agentSessionId: null });
-    dependencies.projects.insert(project);
-
-    await startTerminal(dependencies, { projectId: project.id, kind: 'agent', cols: 80, rows: 24 });
-
-    assert.deepEqual(
-      {
-        createdSessions,
-        savedSessionId: dependencies.projects.fetch(project.id).agentSessionId,
-        args: launches[0]?.args,
-      },
-      {
-        createdSessions: [{ id: 'ses_created_1', directory: project.worktreePath, model: null }],
-        savedSessionId: 'ses_created_1',
-        args: [project.worktreePath, '--session', 'ses_created_1', '--prompt', AGENT_FIRST_PROMPT, '--standalone'],
-      },
-    );
-  });
-
-  it('rolls back agentSessionId and cleans up the created session when starting the terminal throws', async () => {
+  it('cleans up the created session when starting the terminal throws', async () => {
     const { dependencies, createdSessions, deletedSessions } = setUpTerminals();
     dependencies.terminals.start = () => {
       throw new Error('pty spawn failed');
     };
-    const project = generateProject({ model: 'claude-agent/opus', variant: 'high', agentSessionId: null });
+    const project = generateProject({ model: 'claude-agent/opus', variant: 'high' });
     dependencies.projects.insert(project);
 
     await assert.rejects(
-      () => startTerminal(dependencies, { projectId: project.id, kind: 'agent', cols: 80, rows: 24 }),
+      () => startTerminal(dependencies, { projectId: project.id, kind: REVIEW, cols: 80, rows: 24 }),
       /pty spawn failed/,
     );
 
-    assert.deepEqual(
-      {
-        createdCount: createdSessions.length,
-        savedSessionId: dependencies.projects.fetch(project.id).agentSessionId,
-        deletedSessions,
-      },
-      { createdCount: 1, savedSessionId: null, deletedSessions: ['ses_created_1'] },
-    );
+    assert.deepEqual({ createdCount: createdSessions.length, deletedSessions }, { createdCount: 1, deletedSessions: ['ses_created_1'] });
   });
 
   it('aborts and cleans up the created session when the project moves mid-launch', async () => {
@@ -224,23 +158,16 @@ describe('startTerminal', () => {
       await createGate.promise;
       return createSession(directory, model);
     };
-    const project = generateProject({ model: 'claude-agent/opus', variant: 'high', agentSessionId: null });
+    const project = generateProject({ model: 'claude-agent/opus', variant: 'high' });
     dependencies.projects.insert(project);
 
-    const starting = startTerminal(dependencies, { projectId: project.id, kind: 'agent', cols: 80, rows: 24 });
+    const starting = startTerminal(dependencies, { projectId: project.id, kind: REVIEW, cols: 80, rows: 24 });
     await createStarted.promise;
     dependencies.projects.update(project.id, { worktreePath: '/tmp/moved-worktree' });
     createGate.resolve();
 
     await assert.rejects(() => starting, /moved while starting its terminal/);
-    assert.deepEqual(
-      {
-        launches,
-        savedSessionId: dependencies.projects.fetch(project.id).agentSessionId,
-        deletedSessions,
-      },
-      { launches: [], savedSessionId: null, deletedSessions: ['ses_created_1'] },
-    );
+    assert.deepEqual({ launches, deletedSessions }, { launches: [], deletedSessions: ['ses_created_1'] });
   });
 
   it('shares a single failure across three concurrent starts without creating duplicate sessions', async () => {
@@ -252,9 +179,9 @@ describe('startTerminal', () => {
       await createGate.promise;
       throw new Error('OpenCode server crashed');
     };
-    const project = generateProject({ model: 'claude-agent/opus', variant: 'high', agentSessionId: null });
+    const project = generateProject({ model: 'claude-agent/opus', variant: 'high' });
     dependencies.projects.insert(project);
-    const request = { projectId: project.id, kind: 'agent', cols: 80, rows: 24 };
+    const request = { projectId: project.id, kind: REVIEW, cols: 80, rows: 24 };
 
     const starts = Promise.allSettled([
       startTerminal(dependencies, request),
@@ -269,29 +196,20 @@ describe('startTerminal', () => {
         createAttempts,
         launches,
         statuses: results.map((result) => result.status),
-        savedSessionId: dependencies.projects.fetch(project.id).agentSessionId,
       },
-      { createAttempts: 1, launches: [], statuses: ['rejected', 'rejected', 'rejected'], savedSessionId: null },
+      { createAttempts: 1, launches: [], statuses: ['rejected', 'rejected', 'rejected'] },
     );
   });
 
-  it('creates a dedicated session with the project model for a review without changing the main agent session id', async () => {
-    const { dependencies, launches, createdSessions } = setUpTerminals({ bundledSkillNames: ['fresh-review'] });
+  it('creates a session with the model of the project for a review, and leaves that of the agent', async () => {
+    const { dependencies, createdSessions } = setUpTerminals();
     const project = generateProject({ model: 'claude-agent/opus', variant: 'high', agentSessionId: 'ses_main' });
     dependencies.projects.insert(project);
 
-    await startTerminal(dependencies, { projectId: project.id, kind: 'review:fresh-review', cols: 80, rows: 24 });
+    await startTerminal(dependencies, { projectId: project.id, kind: REVIEW, cols: 80, rows: 24 });
 
-    const [launch] = launches;
-    const sessionIndex = launch?.args.indexOf('--session') ?? -1;
-    const promptIndex = launch?.args.indexOf('--prompt') ?? -1;
     assert.deepEqual(
-      {
-        createdSessions,
-        savedAgentSessionId: dependencies.projects.fetch(project.id).agentSessionId,
-        launchedSessionId: sessionIndex >= 0 ? launch?.args[sessionIndex + 1] : null,
-        hasPrompt: promptIndex >= 0 && Boolean(launch?.args[promptIndex + 1]),
-      },
+      { createdSessions, agentSessionId: dependencies.projects.fetch(project.id).agentSessionId },
       {
         createdSessions: [
           {
@@ -300,16 +218,42 @@ describe('startTerminal', () => {
             model: { providerID: 'claude-agent', id: 'opus', variant: 'high' },
           },
         ],
-        savedAgentSessionId: 'ses_main',
-        launchedSessionId: 'ses_created_1',
-        hasPrompt: true,
+        agentSessionId: 'ses_main',
       },
     );
   });
 
+  itParam(
+    'runs a review on a private OpenCode server, in the folder of the project and in its session, ${value.label}',
+    [
+      { label: 'and asks for each permission', isAutoMode: false, autoArgs: [] },
+      { label: 'and allows each permission in auto mode', isAutoMode: true, autoArgs: ['--auto'] },
+    ],
+    async ({ isAutoMode, autoArgs }) => {
+      const { dependencies, launches } = setUpTerminals();
+      const project = generateProject({ worktreePath: '/worktrees/main', isAutoMode });
+      dependencies.projects.insert(project);
+
+      await startTerminal(dependencies, { projectId: project.id, kind: REVIEW, cols: 80, rows: 24 });
+
+      const [{ command, args, cwd, env } = {}] = launches;
+      const prompt = args?.at(-2) ?? '';
+      assert.deepEqual(
+        { command, args, cwd, apiKey: env?.ANTHROPIC_API_KEY, isPromptOfReview: prompt.includes('Follow the fresh-review instructions') },
+        {
+          command: OPENCODE_BINARY,
+          args: ['/worktrees/main', ...autoArgs, '--session', 'ses_created_1', '--prompt', prompt, '--standalone'],
+          cwd: '/worktrees/main',
+          apiKey: 'sk-ant-demo',
+          isPromptOfReview: true,
+        },
+      );
+    },
+  );
+
   it('refuses to start a review when its skill is missing, without creating a session', async () => {
     const { dependencies, launches, createdSessions } = setUpTerminals();
-    const project = generateProject({ model: 'claude-agent/opus', variant: 'high', agentSessionId: null });
+    const project = generateProject({ model: 'claude-agent/opus', variant: 'high' });
     dependencies.projects.insert(project);
 
     const act = () => startTerminal(dependencies, { projectId: project.id, kind: 'review:functional-review', cols: 80, rows: 24 });
@@ -318,7 +262,7 @@ describe('startTerminal', () => {
     assert.deepEqual({ launches, createdSessions }, { launches: [], createdSessions: [] });
   });
 
-  it('creates only one session when two concurrent starts arrive for a new agent', async () => {
+  it('creates only one session when two concurrent starts arrive for a review', async () => {
     const { dependencies, launches, createdSessions } = setUpTerminals();
     const createGate = Promise.withResolvers<void>();
     const createSession = dependencies.opencode.createSession;
@@ -326,9 +270,9 @@ describe('startTerminal', () => {
       await createGate.promise;
       return createSession(directory, model);
     };
-    const project = generateProject({ model: 'claude-agent/opus', variant: 'high', agentSessionId: null });
+    const project = generateProject({ model: 'claude-agent/opus', variant: 'high' });
     dependencies.projects.insert(project);
-    const request = { projectId: project.id, kind: 'agent', cols: 80, rows: 24 };
+    const request = { projectId: project.id, kind: REVIEW, cols: 80, rows: 24 };
 
     const starts = Promise.all([startTerminal(dependencies, request), startTerminal(dependencies, request)]);
     createGate.resolve();
@@ -340,44 +284,6 @@ describe('startTerminal', () => {
     );
   });
 
-  it('prepares a resumed agent and the model of its session at the same time, and starts it once both are ready', async () => {
-    const { dependencies, launches } = setUpTerminals();
-    const project = generateProject({ agentSessionId: 'ses_main' });
-    dependencies.projects.insert(project);
-    const [configRead, modelSwitch] = [Promise.withResolvers<void>(), Promise.withResolvers<null>()];
-    dependencies.opencode.fetchMcpServers = async () => (configRead.resolve(), {});
-    dependencies.opencode.updateSessionModel = () => modelSwitch.promise;
-
-    const starting = startTerminal(dependencies, { projectId: project.id, kind: 'agent', cols: 80, rows: 24 });
-
-    await configRead.promise;
-    await setImmediate();
-    const launchCountBeforeModel = launches.length;
-    modelSwitch.resolve(null);
-    await starting;
-    assert.deepEqual({ launchCountBeforeModel, launchCount: launches.length }, { launchCountBeforeModel: 0, launchCount: 1 });
-  });
-
-  it('resumes the session of the agent on a private OpenCode server, with the model in the config and in the session', async () => {
-    const { dependencies, launches, alignedSessionIds } = setUpTerminals();
-    const project = generateProject({ model: 'google-vertex/claude-opus-5-5@default', variant: 'high', agentSessionId: 'ses_main' });
-    dependencies.projects.insert(project);
-
-    await startTerminal(dependencies, { projectId: project.id, kind: 'agent', cols: 80, rows: 24 });
-
-    const [launch] = launches;
-    const config = JSON.parse(launch?.env?.OPENCODE_CONFIG_CONTENT ?? '{}') as { agents?: { build?: { model?: string } } };
-    assert.deepEqual(
-      { alignedSessionIds, command: launch?.command, args: launch?.args, agentModel: config.agents?.build?.model },
-      {
-        alignedSessionIds: ['ses_main'],
-        command: OPENCODE_BINARY,
-        args: [project.worktreePath, '--session', 'ses_main', '--standalone'],
-        agentModel: 'google-vertex/claude-opus-5-5@default#high',
-      },
-    );
-  });
-
   it('leaves no session behind when devaim cannot write in the folder of the project', async () => {
     const { dependencies, createdSessions, launches } = setUpTerminals();
     const project = generateProject({ agentSessionId: null });
@@ -386,55 +292,34 @@ describe('startTerminal', () => {
       throw new Error('EACCES: permission denied');
     };
 
-    const act = () => startTerminal(dependencies, { projectId: project.id, kind: 'agent', cols: 80, rows: 24 });
+    const act = () => startTerminal(dependencies, { projectId: project.id, kind: REVIEW, cols: 80, rows: 24 });
 
     await assert.rejects(act, new Error('EACCES: permission denied'));
     assert.deepEqual({ createdSessions, launches }, { createdSessions: [], launches: [] });
   });
 
-  itParam(
-    'gives ${value.label}',
-    [
-      {
-        label: 'the agent the inbox of its project and the plugins of the agent, with a file that says that it waits for a message',
-        kind: 'agent',
-        agentSessionId: 'ses_main',
-        expected: buildAgentLaunch({ isWorking: false }),
-      },
-      {
-        label: 'the agent the same on its first start, with a file that says that it works',
-        kind: 'agent',
-        agentSessionId: null,
-        expected: buildAgentLaunch({ isWorking: true }),
-      },
-      {
-        label: 'a review the plugin of the reviews only, with a file that says that it works',
-        kind: 'review:fresh-review',
-        agentSessionId: 'ses_main',
-        expected: {
-          inbox: undefined,
-          activityFile: '/worktrees/main/.devaim/reviews/fresh-review.activity.json',
-          plugins: ['file:///plugins/devaim-activity'],
-          written: [{ file: 'reviews/fresh-review.activity.json', content: '{"isWorking":true,"isWaitingForUser":false,"since":"now"}' }],
-        },
-      },
-    ],
-    async ({ kind, agentSessionId, expected }) => {
-      const { dependencies, launches, writtenFiles } = setUpTerminals({ bundledSkillNames: ['fresh-review'] });
-      const project = generateProject({ id: 'project-main', worktreePath: '/worktrees/main', agentSessionId });
-      dependencies.projects.insert(project);
+  it('gives a review the plugin of the reviews, with a file that says that it works', async () => {
+    const { dependencies, launches, writtenFiles } = setUpTerminals();
+    const project = generateProject({ worktreePath: '/worktrees/main' });
+    dependencies.projects.insert(project);
 
-      await startTerminal(dependencies, { projectId: project.id, kind, cols: 80, rows: 24 });
+    await startTerminal(dependencies, { projectId: project.id, kind: REVIEW, cols: 80, rows: 24 });
 
-      const env = launches[0]?.env;
-      const { plugins } = JSON.parse(env?.OPENCODE_CONFIG_CONTENT ?? '{}') as { plugins?: string[] };
-      const written = writtenFiles.map(({ file, content }) => ({ file, content: content.replace(ISO_DATE, 'now') }));
-      assert.deepEqual({ inbox: env?.DEVAIM_AGENT_INBOX, activityFile: env?.DEVAIM_ACTIVITY_FILE, plugins, written }, expected);
-    },
-  );
+    const env = launches[0]?.env;
+    const { plugins } = JSON.parse(env?.OPENCODE_CONFIG_CONTENT ?? '{}') as { plugins?: string[] };
+    const written = writtenFiles.map(({ file, content }) => ({ file, content: content.replace(ISO_DATE, 'now') }));
+    assert.deepEqual(
+      { activityFile: env?.DEVAIM_ACTIVITY_FILE, plugins, written },
+      {
+        activityFile: '/worktrees/main/.devaim/reviews/fresh-review.activity.json',
+        plugins: ['file:///plugins/devaim-activity'],
+        written: [{ file: 'reviews/fresh-review.activity.json', content: '{"isWorking":true,"isWaitingForUser":false,"since":"now"}' }],
+      },
+    );
+  });
 
-  it('keeps the session of an agent that runs, when the window cannot be told', async () => {
-    const { dependencies, deletedSessions } = setUpTerminals();
+  it('keeps the session of a review that runs, when the window cannot be told', async () => {
+    const { dependencies, createdSessions, deletedSessions } = setUpTerminals();
     const project = generateProject({ agentSessionId: null });
     dependencies.projects.insert(project);
     const { notify } = dependencies;
@@ -443,100 +328,76 @@ describe('startTerminal', () => {
       notify(event, payload);
     };
 
-    await startTerminal(dependencies, { projectId: project.id, kind: 'agent', cols: 80, rows: 24 }).catch(() => {});
+    await startTerminal(dependencies, { projectId: project.id, kind: REVIEW, cols: 80, rows: 24 }).catch(() => {});
+
+    assert.deepEqual({ deletedSessions, createdCount: createdSessions.length }, { deletedSessions: [], createdCount: 1 });
+  });
+
+  it('tells the window that a review works once it runs, then that nothing does once it ended', async () => {
+    const { dependencies, activities, endSession } = setUpTerminals();
+    const project = generateProject();
+    dependencies.projects.insert(project);
+
+    await startTerminal(dependencies, { projectId: project.id, kind: REVIEW, cols: 80, rows: 24 });
+    endSession(buildSessionId(project.id, REVIEW));
 
     assert.deepEqual(
-      { deletedSessions, agentSessionId: dependencies.projects.fetch(project.id).agentSessionId },
-      { deletedSessions: [], agentSessionId: 'ses_created_1' },
+      activities.map((activity) => (activity.kind === 'idle' ? activity : { kind: activity.kind, reviewId: activity.reviewId })),
+      [
+        { kind: 'working', reviewId: 'fresh-review' },
+        { kind: 'idle', lastTurn: null },
+      ],
     );
   });
 
-  itParam(
-    'tells the window that ${value.label} works once it runs, then that nothing does once it ended',
-    [
-      { label: 'the agent', kind: 'agent', reviewId: null },
-      { label: 'a review', kind: 'review:fresh-review', reviewId: 'fresh-review' },
-    ],
-    async ({ kind, reviewId }) => {
-      const { dependencies, activities, endSession } = setUpTerminals({ bundledSkillNames: ['fresh-review'] });
-      const project = generateProject();
-      dependencies.projects.insert(project);
+  it('refuses to start a review on a model turned off, without a session', async () => {
+    const { dependencies, launches, createdSessions } = setUpTerminals();
+    dependencies.settings.saveDisabledProviderIds(['anthropic']);
+    const project = generateProject({ model: 'anthropic/claude-opus-5-5' });
+    dependencies.projects.insert(project);
 
-      await startTerminal(dependencies, { projectId: project.id, kind, cols: 80, rows: 24 });
-      endSession(buildSessionId(project.id, kind));
+    const act = () => startTerminal(dependencies, { projectId: project.id, kind: REVIEW, cols: 80, rows: 24 });
 
-      assert.deepEqual(
-        activities.map((activity) => (activity.kind === 'idle' ? activity : { kind: activity.kind, reviewId: activity.reviewId })),
-        [
-          { kind: 'working', reviewId },
-          { kind: 'idle', lastTurn: null },
-        ],
-      );
-    },
-  );
+    await assert.rejects(act, new UserFacingError('errors.agents.modelOff', { model: 'anthropic/claude-opus-5-5' }));
+    assert.deepEqual({ launches, createdSessions }, { launches: [], createdSessions: [] });
+  });
 
-  itParam(
-    'refuses to start ${value.label} on a model turned off, and leaves its session alone',
-    [
-      { label: 'the agent', kind: 'agent' },
-      { label: 'a review', kind: 'review:functional-review' },
-    ],
-    async ({ kind }) => {
-      const { dependencies, launches, alignedSessionIds, createdSessions } = setUpTerminals();
-      dependencies.settings.saveDisabledProviderIds(['anthropic']);
-      const project = generateProject({ model: 'anthropic/claude-opus-5-5', agentSessionId: 'ses_main' });
-      dependencies.projects.insert(project);
-
-      const act = () => startTerminal(dependencies, { projectId: project.id, kind, cols: 80, rows: 24 });
-
-      await assert.rejects(act, new UserFacingError('errors.agents.modelOff', { model: 'anthropic/claude-opus-5-5' }));
-      assert.deepEqual({ launches, alignedSessionIds, createdSessions }, { launches: [], alignedSessionIds: [], createdSessions: [] });
-    },
-  );
-
-  it('starts the agent on an available model of another provider while the free models are off', async () => {
+  it('starts a review on an available model of another provider while the free models are off', async () => {
     const { dependencies, launches } = setUpTerminals();
     dependencies.settings.update({ areFreeModelsEnabled: false });
     const project = generateProject({ model: 'anthropic/claude-opus-5-5' });
     dependencies.projects.insert(project);
 
-    await startTerminal(dependencies, { projectId: project.id, kind: 'agent', cols: 80, rows: 24 });
+    await startTerminal(dependencies, { projectId: project.id, kind: REVIEW, cols: 80, rows: 24 });
 
     assert.equal(launches.length, 1);
   });
 
-  it('refuses to start the agent on a free model of OpenCode while the free models are off', async () => {
+  it('refuses to start a review on a free model of OpenCode while the free models are off', async () => {
     const { dependencies, launches } = setUpTerminals();
     dependencies.settings.update({ areFreeModelsEnabled: false });
     const project = generateProject({ model: 'opencode/big-pickle' });
     dependencies.projects.insert(project);
 
-    const act = () => startTerminal(dependencies, { projectId: project.id, kind: 'agent', cols: 80, rows: 24 });
+    const act = () => startTerminal(dependencies, { projectId: project.id, kind: REVIEW, cols: 80, rows: 24 });
 
     await assert.rejects(act, new UserFacingError('errors.agents.modelOff', { model: 'opencode/big-pickle' }));
     assert.deepEqual(launches, []);
   });
 
-  itParam(
-    'refuses to start ${value.label} when the saved model is not available, naming the model',
-    [
-      { label: 'the agent', kind: 'agent' },
-      { label: 'a review', kind: 'review:functional-review' },
-    ],
-    async ({ kind }) => {
-      const { dependencies, launches, alignedSessionIds, createdSessions } = setUpTerminals();
-      const project = generateProject({ model: 'ollama/qwen3:4b', variant: null, agentSessionId: 'ses_main' });
-      dependencies.projects.insert(project);
+  it('refuses to start a review when the saved model is not available, naming the model, without a session', async () => {
+    const { dependencies, launches, createdSessions } = setUpTerminals();
+    const project = generateProject({ model: 'ollama/qwen3:4b', variant: null });
+    dependencies.projects.insert(project);
 
-      const act = () => startTerminal(dependencies, { projectId: project.id, kind, cols: 80, rows: 24 });
+    const act = () => startTerminal(dependencies, { projectId: project.id, kind: REVIEW, cols: 80, rows: 24 });
 
-      await assert.rejects(act, new UserFacingError('errors.agents.modelUnavailable', { model: 'ollama/qwen3:4b' }));
-      assert.deepEqual({ launches, alignedSessionIds, createdSessions }, { launches: [], alignedSessionIds: [], createdSessions: [] });
-    },
-  );
+    await assert.rejects(act, new UserFacingError('errors.agents.modelUnavailable', { model: 'ollama/qwen3:4b' }));
+    assert.deepEqual({ launches, createdSessions }, { launches: [], createdSessions: [] });
+  });
 
   itParam(
-    'waits for the models that OpenCode lists now to start an agent on ${value.title} that the last run did not have',
+    'waits for the models that OpenCode lists now to start a review on ${value.title} that the last run did not have',
     [
       { title: 'a model', lastModel: { id: 'openai/gpt-5', name: 'GPT-5', providerId: 'openai', variants: ['high'] } },
       { title: 'an effort', lastModel: { id: 'claude-agent/opus', name: 'Opus 5.5', providerId: 'claude-agent', variants: ['low'] } },
@@ -549,13 +410,13 @@ describe('startTerminal', () => {
       const project = generateProject({ model: 'claude-agent/opus', variant: 'high' });
       dependencies.projects.insert(project);
 
-      await startTerminal(dependencies, { projectId: project.id, kind: 'agent', cols: 80, rows: 24 });
+      await startTerminal(dependencies, { projectId: project.id, kind: REVIEW, cols: 80, rows: 24 });
 
       assert.equal(launches.length, 1);
     },
   );
 
-  it('refuses to start the agent when the saved effort is not offered by the model', async () => {
+  it('refuses to start a review when the saved effort is not offered by the model', async () => {
     const { dependencies, launches } = setUpTerminals();
     let listCalls = 0;
     const listModels = dependencies.opencode.listModels;
@@ -566,7 +427,7 @@ describe('startTerminal', () => {
     const project = generateProject({ model: 'claude-agent/opus', variant: 'xhigh' });
     dependencies.projects.insert(project);
 
-    const act = () => startTerminal(dependencies, { projectId: project.id, kind: 'agent', cols: 80, rows: 24 });
+    const act = () => startTerminal(dependencies, { projectId: project.id, kind: REVIEW, cols: 80, rows: 24 });
 
     await assert.rejects(act, new UserFacingError('errors.agents.variantUnavailable', { model: 'claude-agent/opus', variant: 'xhigh' }));
     assert.deepEqual({ launches, listCalls }, { launches: [], listCalls: 1 });
@@ -592,7 +453,7 @@ describe('startTerminal', () => {
       localModels: dependencies.localModels,
       savedModelCatalog: dependencies.savedModelCatalog,
     });
-    const starting = startTerminal(dependencies, { projectId: project.id, kind: 'agent', cols: 80, rows: 24 });
+    const starting = startTerminal(dependencies, { projectId: project.id, kind: REVIEW, cols: 80, rows: 24 });
     catalogGate.resolve();
     await Promise.all([cleanup, starting]);
 
@@ -604,7 +465,7 @@ describe('startTerminal', () => {
     );
   });
 
-  it('starts a new project on claude-agent/opus with provider policy locked after an Ollama model is deleted', async () => {
+  it('starts a review on claude-agent/opus with provider policy locked after an Ollama model is deleted', async () => {
     const { dependencies, launches } = setUpTerminals();
     let ollamaModels = [generateOllamaModel({ name: 'qwen3:4b' })];
     dependencies.localModels = {
@@ -626,10 +487,10 @@ describe('startTerminal', () => {
       { ...dependencies, confirmation: createScriptedConfirmation([true]) } as Parameters<typeof deleteLocalModel>[0],
       'qwen3:4b',
     );
-    const project = generateProject({ model: 'claude-agent/opus', variant: 'high', agentSessionId: null });
+    const project = generateProject({ model: 'claude-agent/opus', variant: 'high' });
     dependencies.projects.insert(project);
 
-    await startTerminal(dependencies, { projectId: project.id, kind: 'agent', cols: 80, rows: 24 });
+    await startTerminal(dependencies, { projectId: project.id, kind: REVIEW, cols: 80, rows: 24 });
 
     const [launch] = launches;
     const config = JSON.parse(launch?.env?.OPENCODE_CONFIG_CONTENT ?? '{}') as {
@@ -851,7 +712,7 @@ function describeSetupOutcome(dependencies: TerminalDependencies, projectId: str
   };
 }
 
-function setUpTerminals({ bundledSkillNames }: { bundledSkillNames?: string[] } = {}) {
+function setUpTerminals() {
   const directory = createTemporaryDirectory();
   const launches: TerminalLaunch[] = [];
   const alignedSessionIds: string[] = [];
@@ -863,7 +724,7 @@ function setUpTerminals({ bundledSkillNames }: { bundledSkillNames?: string[] } 
   const runningSessions = new Map<string, Parameters<TerminalSessions['start']>[2]>();
   const activities: ProjectActivity[] = [];
   const dependencies = {
-    ...createTestSkillFinder(directory, { bundledSkillNames }),
+    ...createTestSkillFinder(directory, { bundledSkillNames: ['fresh-review'] }),
     settings: createTestSettings(directory, { repoPath: directory }),
     projects: createTestCollection<Project>(directory, 'project'),
     notifications: createTestCollection<AppNotification>(directory, 'notification'),

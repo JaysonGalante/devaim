@@ -102,12 +102,12 @@ describe('the messages of devaim, in the bundled OpenCode', () => {
 describe('the activity of an agent, in the bundled OpenCode', () => {
   it('goes on while a sub-agent works, although the agent itself has ended its turn', { timeout: TEST_TIMEOUT_MS }, async () => {
     const subAgent = Promise.withResolvers<void>();
-    const { sessionId, model, readEvent, isWorking } = await startAgent({
+    const { sessionId, model, listEnds, isWorking } = await startAgent({
       firstPrompt: SUB_AGENT_PROMPT,
       waitToAnswer: async (text) => (text.includes(SUB_AGENT_TASK) ? subAgent.promise : undefined),
     });
     await waitUntil('the sub-agent works', () => model.userTexts.some((text) => text.includes(SUB_AGENT_TASK)));
-    await waitUntil('the agent ends its turn', () => readEvent()?.sessionId === sessionId);
+    await waitUntil('the agent ends its turn', () => listEnds(sessionId).length > 0);
     await setTimeout(SEVERAL_WRITES_MS);
 
     const isWorkingWithSubAgent = isWorking();
@@ -141,20 +141,20 @@ describe('the activity of an agent, in the bundled OpenCode', () => {
   itParam(
     'says that it waits for the user, until the user ${value.label}',
     [
-      { label: 'allows the command', firstPrompt: COMMAND_PROMPT, asked: PERMISSION, key: ENTER_KEY, end: 'idle' },
-      { label: 'refuses the command', firstPrompt: COMMAND_PROMPT, asked: PERMISSION, key: ESCAPE_KEY, end: 'stopped' },
-      { label: 'answers the question', firstPrompt: QUESTION_PROMPT, asked: QUESTION, key: ENTER_KEY, end: 'idle' },
-      { label: 'dismisses the question', firstPrompt: QUESTION_PROMPT, asked: QUESTION, key: ESCAPE_KEY, end: 'stopped' },
+      { label: 'allows the command', firstPrompt: COMMAND_PROMPT, asked: PERMISSION, key: ENTER_KEY, end: 'succeeded' },
+      { label: 'refuses the command', firstPrompt: COMMAND_PROMPT, asked: PERMISSION, key: ESCAPE_KEY, end: 'interrupted' },
+      { label: 'answers the question', firstPrompt: QUESTION_PROMPT, asked: QUESTION, key: ENTER_KEY, end: 'succeeded' },
+      { label: 'dismisses the question', firstPrompt: QUESTION_PROMPT, asked: QUESTION, key: ESCAPE_KEY, end: 'interrupted' },
       {
         label: 'allows the command of a sub-agent',
         firstPrompt: SUB_AGENT_COMMAND_PROMPT,
         asked: PERMISSION,
         key: ENTER_KEY,
-        end: 'idle',
+        end: 'succeeded',
       },
     ],
     async ({ firstPrompt, asked, key, end }) => {
-      const { sessionId, terminal, isWorking, isWaitingForUser, readEvent } = await startAgent({ firstPrompt });
+      const { sessionId, terminal, isWorking, isWaitingForUser, listEnds } = await startAgent({ firstPrompt });
       await terminal.waitFor(asked);
       await waitUntil('the agent waits for the user', isWaitingForUser);
       const isWorkingWhileItWaits = isWorking();
@@ -163,7 +163,7 @@ describe('the activity of an agent, in the bundled OpenCode', () => {
 
       await waitUntil('the agent waits no more', () => !isWaitingForUser());
       await waitUntil('the agent is done', () => !isWorking());
-      await waitUntil('the plugin writes how the turn ended', () => readEvent()?.sessionId === sessionId && readEvent()?.type === end);
+      await waitUntil('the turn ends', () => listEnds(sessionId).at(-1) === end);
       assert.equal(isWorkingWhileItWaits, true);
     },
     { timeout: TEST_TIMEOUT_MS },
@@ -195,10 +195,14 @@ async function startAgent({
     ],
     waitToAnswer,
   });
+  const endsFile = path.join(home, 'ends.txt');
   const inbox = createAgentInbox({ directory: () => path.join(home, 'inboxes') });
   const config = {
     ...model.config,
-    plugins: ['agent-event-plugin', 'agent-message-plugin', 'activity-plugin'].map((name) => shipPlugin(name, path.join(home, name))),
+    plugins: [
+      ...['agent-event-plugin', 'agent-message-plugin', 'activity-plugin'].map((name) => shipPlugin(name, path.join(home, name))),
+      writeOpencodePlugin(path.join(home, 'ends'), buildEndRecorder(endsFile)),
+    ],
     permissions: [{ action: 'shell', resource: '*', effect: 'ask' }],
   };
   const env = { ...buildHomeVariables(home), ...model.environment, OPENCODE_CONFIG_CONTENT: JSON.stringify(config) };
@@ -230,11 +234,34 @@ async function startAgent({
   const eventFile = path.join(worktreePath, '.devaim', 'agent-event.json');
   const readEvent = () => (fs.existsSync(eventFile) ? parseAgentEvent(fs.readFileSync(eventFile, 'utf8')) : null);
   const readActivity = () => JSON.parse(fs.readFileSync(activityFile, 'utf8')) as AgentActivity;
+  // How each turn of a session ended, from the first.
+  const listEnds = (id: string) =>
+    (fs.existsSync(endsFile) ? fs.readFileSync(endsFile, 'utf8').split('\n') : []).flatMap((line) => {
+      const [session, end] = line.split(' ');
+      return session === id && end ? [end] : [];
+    });
   return {
-    ...{ inbox, sessionId, createSession, ranFile, model, terminal, readEvent },
+    ...{ inbox, sessionId, createSession, ranFile, model, terminal, readEvent, listEnds },
     isWorking: () => readActivity().isWorking,
     isWaitingForUser: () => readActivity().isWaitingForUser,
   };
+}
+
+// A plugin that writes each turn that ends, with its session.
+function buildEndRecorder(file: string): string {
+  return `import fs from 'node:fs';
+export default {
+  id: 'test.ends',
+  setup({ event }) {
+    const types = ['succeeded', 'failed', 'interrupted'].map((end) => 'session.execution.' + end);
+    (async () => {
+      for await (const { type, data } of event.subscribe({ types, signal: new AbortController().signal }))
+        fs.appendFileSync(${JSON.stringify(file)}, data.sessionID + ' ' + type.split('.').at(-1) + '\\n');
+    })();
+    return () => {};
+  },
+};
+`;
 }
 
 // Writes the file of a plugin where OpenCode loads it, as devaim does.
