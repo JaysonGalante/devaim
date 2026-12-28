@@ -13,6 +13,7 @@ const TIME = { created: OPENCODE_EVENT_TIME };
 const STEP = { assistantMessageID: 'msg_step' };
 const TOKENS = { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } };
 const LOST = { type: 'provider.transport', message: 'The connection was lost.' };
+const SILENT = { type: 'provider.unknown', message: ' ' };
 const STOPPED = { type: 'aborted', message: 'Step interrupted' };
 
 describe('describeConversationEvent', () => {
@@ -150,6 +151,11 @@ describe('describeConversationEvent', () => {
         change: { kind: 'entry-added', entry: { kind: 'failed-run', id: 'evt_1', reason: 'The connection was lost.' } },
       },
       {
+        title: 'the kind of a failure that has no message',
+        event: generateConversationEvent('session.execution.failed', { error: SILENT }),
+        change: { kind: 'entry-added', entry: { kind: 'failed-run', id: 'evt_1', reason: 'provider.unknown' } },
+      },
+      {
         title: 'a summary of what came before',
         event: generateConversationEvent('session.compaction.ended', { reason: 'auto', text: 'The user fixes a count.' }),
         change: { kind: 'entry-added', entry: { kind: 'summary', id: 'evt_1' } },
@@ -248,6 +254,7 @@ describe('describeSessionMessage', () => {
     'gives ${value.failure} as the failure of a step with ${value.title}',
     [
       { title: 'a lost connection', error: LOST, failure: 'The connection was lost.' },
+      { title: 'a failure that has no message', error: SILENT, failure: 'provider.unknown' },
       { title: 'a stop of the user', error: STOPPED, failure: null },
     ],
     ({ error, failure }) => {
@@ -269,6 +276,11 @@ describe('describeSessionMessage', () => {
         title: 'a run that failed',
         message: { id: 'msg_1', type: 'idle', outcome: 'failed', error: LOST, time: TIME },
         entry: { kind: 'failed-run', id: 'msg_1', reason: 'The connection was lost.' },
+      },
+      {
+        title: 'the kind of a failure that has no message',
+        message: { id: 'msg_1', type: 'idle', outcome: 'failed', error: SILENT, time: TIME },
+        entry: { kind: 'failed-run', id: 'msg_1', reason: 'provider.unknown' },
       },
       {
         title: 'a summary',

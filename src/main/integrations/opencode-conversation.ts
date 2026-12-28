@@ -81,7 +81,7 @@ export function describeConversationEvent(event: ConversationEvent): Conversatio
     case 'session.execution.interrupted':
       return { kind: 'entry-added', entry: { kind: 'stopped-run', id: event.id } };
     case 'session.execution.failed':
-      return { kind: 'entry-added', entry: { kind: 'failed-run', id: event.id, reason: data.error.message } };
+      return { kind: 'entry-added', entry: { kind: 'failed-run', id: event.id, reason: explainError(data.error) } };
     case 'session.compaction.ended':
       return { kind: 'entry-added', entry: { kind: 'summary', id: event.id } };
     default:
@@ -142,7 +142,7 @@ function describeRunEnd({ id, outcome, error }: Extract<SessionMessageInfo, { ty
     case 'interrupted':
       return { kind: 'stopped-run', id };
     case 'failed':
-      return { kind: 'failed-run', id, reason: error?.message ?? '' };
+      return { kind: 'failed-run', id, reason: error === undefined ? '' : explainError(error) };
     default:
       throw new UnreachableCaseError(outcome);
   }
@@ -189,7 +189,12 @@ function describeToolState(state: ToolState): Pick<ToolCall, 'status' | 'input' 
 }
 
 function describeFailure(error: AssistantMessage['error']): string | null {
-  return error === undefined || error.type === STOPPED_ERROR ? null : error.message;
+  return error === undefined || error.type === STOPPED_ERROR ? null : explainError(error);
+}
+
+// A provider can fail with no message. The type then says at least what kind of failure it is.
+function explainError({ type, message }: { type: string; message: string }): string {
+  return message.trim() === '' ? type : message;
 }
 
 function addPart({ assistantMessageID }: { assistantMessageID: string }, part: AgentStepPart): ConversationChange {
