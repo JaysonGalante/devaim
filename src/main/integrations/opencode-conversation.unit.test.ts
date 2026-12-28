@@ -4,7 +4,13 @@ import type { SessionInboxInfo, SessionMessageInfo } from '@opencode/client';
 import type { ConversationChange, ConversationEntry } from '#shared/contract';
 import { OPENCODE_EVENT_TIME, generateConversationEvent } from '#test-support/generators/opencode-api.ts';
 import { itParam } from '#test-support/it-param.ts';
-import { type ConversationEvent, describeConversationEvent, describeSessionMessage, listWaitingMessages } from './opencode-conversation.ts';
+import {
+  type ConversationEvent,
+  buildMessageMetadata,
+  describeConversationEvent,
+  describeSessionMessage,
+  listWaitingMessages,
+} from './opencode-conversation.ts';
 
 const NOW = '2026-12-27T10:00:00.000Z';
 const SOON = '2026-12-27T10:00:01.000Z';
@@ -26,7 +32,12 @@ describe('describeConversationEvent', () => {
           inboxID: 'msg_1',
           item: { type: 'user', payload: { text: 'Fix the count.' }, delivery: 'steer' },
         }),
-        change: { kind: 'message-sent', message: { kind: 'user-message', id: 'msg_1', text: 'Fix the count.' } },
+        change: { kind: 'message-sent', message: { kind: 'user-message', id: 'msg_1', text: 'Fix the count.', attachments: [] } },
+      },
+      {
+        title: 'another agent for the next message',
+        event: generateConversationEvent('session.agent.selected', { agent: 'plan', previous: 'build' }),
+        change: { kind: 'agent-switched', agentId: 'plan' },
       },
       {
         title: 'a message that the agent reads',
@@ -195,7 +206,47 @@ describe('describeSessionMessage', () => {
   it('gives a message of the user', () => {
     const entry = describeSessionMessage({ id: 'msg_1', type: 'user', text: 'Fix the count.', time: TIME });
 
-    assert.deepEqual(entry, { kind: 'user-message', id: 'msg_1', text: 'Fix the count.' });
+    assert.deepEqual(entry, { kind: 'user-message', id: 'msg_1', text: 'Fix the count.', attachments: [] });
+  });
+
+  it('gives what the user wrote alone, when devaim added something for the agent', () => {
+    const entry = describeSessionMessage({
+      id: 'msg_1',
+      type: 'user',
+      text: 'Read the brief first. Fix the count.',
+      metadata: buildMessageMetadata('Fix the count.'),
+      time: TIME,
+    });
+
+    assert.deepEqual(entry, { kind: 'user-message', id: 'msg_1', text: 'Fix the count.', attachments: [] });
+  });
+
+  it('gives the name of what came with a message, without its content, and leaves out the files that the text names', () => {
+    const file = { data: 'ZXhwb3J0IHt9Cg==', source: { type: 'inline' as const } };
+
+    const entry = describeSessionMessage({
+      id: 'msg_1',
+      type: 'user',
+      text: 'Fix @count.ts',
+      files: [
+        { ...file, mime: 'text/plain', name: 'count.ts', mention: { start: 4, end: 13, text: '@count.ts' } },
+        { ...file, mime: 'text/plain', name: 'log.txt' },
+        { ...file, mime: 'image/png', name: 'screen.png' },
+        { ...file, mime: 'application/pdf' },
+      ],
+      time: TIME,
+    });
+
+    assert.deepEqual(entry, {
+      kind: 'user-message',
+      id: 'msg_1',
+      text: 'Fix @count.ts',
+      attachments: [
+        { kind: 'file', name: 'log.txt' },
+        { kind: 'image', name: 'screen.png' },
+        { kind: 'file', name: 'application/pdf' },
+      ],
+    });
   });
 
   it('gives a step with its parts in order, and the texts and the thoughts numbered as their events number them', () => {
@@ -320,7 +371,7 @@ describe('listWaitingMessages', () => {
 
     const waiting = listWaitingMessages(inbox);
 
-    assert.deepEqual(waiting, [{ kind: 'user-message', id: 'msg_1', text: 'Fix the count.' }]);
+    assert.deepEqual(waiting, [{ kind: 'user-message', id: 'msg_1', text: 'Fix the count.', attachments: [] }]);
   });
 });
 

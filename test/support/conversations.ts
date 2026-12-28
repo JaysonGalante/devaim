@@ -4,6 +4,7 @@ import type { SessionModel } from '#main/agents/domain/session-model.ts';
 import type { ConversationDependencies } from '#main/conversations/application/open-conversation.ts';
 import { createOpenConversations } from '#main/conversations/application/open-conversations.ts';
 import type { AgentHandlers, AgentLaunch } from '#main/conversations/application/ports.ts';
+import type { AgentMessage } from '#main/conversations/domain/agent-message.ts';
 import { createOpencodeDatabaseGate } from '#main/integrations/opencode-database-gate.ts';
 import { createOpencodeHarness } from '#main/integrations/opencode-harness.ts';
 import type { Conversation, EndedTurn, ModelInfo, NumberedChange, PermissionAnswer, Project } from '#shared/contract';
@@ -63,9 +64,9 @@ export function setUpConversations(overrides: Partial<Project> = {}, models: Mod
         runningCount += 1;
         return {
           ...agent,
-          async send(text: string) {
+          async send(message: AgentMessage) {
             if (areMessagesRefused) throw new Error('The agent refused the message.');
-            await agent.send(text);
+            await agent.send(message);
           },
           async stop() {
             stopCount += 1;

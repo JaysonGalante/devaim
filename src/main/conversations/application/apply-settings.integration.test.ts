@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 import type { ModelInfo, Project } from '#shared/contract';
 import { UserFacingError } from '#shared/errors.ts';
 import { OPUS, setUpConversations, summarizeEntries } from '#test-support/conversations.ts';
+import { generateMessageDraft } from '#test-support/generators/conversation.ts';
 import { generateConversation, generatePermissionRequest } from '#test-support/generators/conversation.ts';
 import { generateModelInfo } from '#test-support/generators/model-list.ts';
 import { generateProject } from '#test-support/generators/project.ts';
@@ -36,7 +37,7 @@ describe('applyAgentSettings', () => {
       const { dependencies, project, launches, listener, change } = await openProject();
 
       await change(changes);
-      await sendMessage(dependencies, project.id, 'Say hello.');
+      await sendMessage(dependencies, project.id, generateMessageDraft({ text: 'Say hello.' }));
       await waitUntil('the agent answers', () => listener.conversation().entries.length === 4 && !listener.conversation().isWorking);
 
       const step = listener.conversation().entries.at(-1);
@@ -64,7 +65,7 @@ describe('applyAgentSettings', () => {
 
       await change(changes);
       // It waits for the new agent.
-      await sendMessage(dependencies, project.id, 'Say hello.');
+      await sendMessage(dependencies, project.id, generateMessageDraft({ text: 'Say hello.' }));
       const { conversation } = await openConversation(dependencies, project.id);
 
       const { policies = [] } = JSON.parse(launches[1]?.configContent ?? '{}') as { policies?: { effect: string; resource: string }[] };
@@ -83,7 +84,7 @@ describe('applyAgentSettings', () => {
 
   it('waits until the agent rests before it starts it again', TEST_OPTIONS, async () => {
     const { dependencies, project, launches, listener, change } = await openProject();
-    await sendMessage(dependencies, project.id, 'Take your time.');
+    await sendMessage(dependencies, project.id, generateMessageDraft({ text: 'Take your time.' }));
     await waitUntil('the agent writes', () => listener.conversation().entries.length === 4);
 
     const opened = dependencies.openConversations.find(project.id);
@@ -97,12 +98,12 @@ describe('applyAgentSettings', () => {
 
   it('allows what already waits once the user turns the auto mode on, then each request, never for good', TEST_OPTIONS, async () => {
     const { dependencies, project, listener, permissionAnswers, change } = await openProject();
-    await sendMessage(dependencies, project.id, 'Ask for a permission.');
+    await sendMessage(dependencies, project.id, generateMessageDraft({ text: 'Ask for a permission.' }));
     await waitUntil('the agent asks', () => listener.conversation().requests.length === 1);
 
     await change({ isAutoMode: true });
     await waitUntil('the agent is done', () => !listener.conversation().isWorking);
-    await sendMessage(dependencies, project.id, 'Ask for a permission.');
+    await sendMessage(dependencies, project.id, generateMessageDraft({ text: 'Ask for a permission.' }));
     await waitUntil('the agent is done again', () => !listener.conversation().isWorking);
 
     assert.deepEqual(permissionAnswers, [{ kind: 'once' }, { kind: 'once' }]);
@@ -116,7 +117,7 @@ describe('applyAgentSettings', () => {
 
   it('leaves the model to the next agent once one is due, as the one that runs has another provider', TEST_OPTIONS, async () => {
     const { dependencies, project, launches, listener, switchedModels, change } = await openProject();
-    await sendMessage(dependencies, project.id, 'Take your time.');
+    await sendMessage(dependencies, project.id, generateMessageDraft({ text: 'Take your time.' }));
     await waitUntil('the agent writes', () => listener.conversation().entries.length === 4);
 
     await change({ model: GPT.id, variant: null });

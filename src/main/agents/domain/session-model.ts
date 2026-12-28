@@ -37,7 +37,7 @@ function parseModelReference(modelId: string, variant: string | null): SessionMo
   };
 }
 
-function isSameSessionModel(first: SessionModel, second: SessionModel): boolean {
+export function isSameSessionModel(first: SessionModel, second: SessionModel): boolean {
   return (
     first.providerID === second.providerID &&
     first.id === second.id &&

@@ -3,7 +3,7 @@ import { screen, within } from '@testing-library/vue';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 import { modelsQuery } from '#renderer/agents/index.ts';
-import type { Conversation, ConversationChange, InvokeApi, Project } from '#shared/contract';
+import type { Conversation, ConversationChange, InvokeApi, MessageDraft, Project } from '#shared/contract';
 import { UserFacingError } from '#shared/errors.ts';
 import type { Language } from '#shared/i18n/languages.ts';
 import { answerWhenTold } from '#test-support/answers.ts';
@@ -245,7 +245,7 @@ describe('ConversationView', () => {
 
   describe('the message', () => {
     it('goes once with Enter, and leaves the field once the agent has it', async () => {
-      const { call: sendMessage, answers } = answerWhenTold<[string, string], undefined>();
+      const { call: sendMessage, answers } = answerWhenTold<[string, MessageDraft], undefined>();
       const { devaim, project } = await openTab({ calls: { sendMessage } });
 
       await userEvent.type(findField(), 'Fix the count.{Shift>}{Enter}{/Shift}Then test it.{Enter}{Enter}');
@@ -256,7 +256,7 @@ describe('ConversationView', () => {
 
       expect({ whileSending, sent: devaim.sendMessage.mock.calls, after: findField().value }).toEqual({
         whileSending: 'Fix the count.\nThen test it.',
-        sent: [[project.id, 'Fix the count.\nThen test it.']],
+        sent: [[project.id, { text: 'Fix the count.\nThen test it.', files: [] }]],
         after: '',
       });
     });
@@ -271,7 +271,7 @@ describe('ConversationView', () => {
     });
 
     it('can be sent again after a failure, whose reason goes, or is said again in the same words', async () => {
-      const { call: sendMessage, answers } = answerWhenTold<[string, string], undefined>();
+      const { call: sendMessage, answers } = answerWhenTold<[string, MessageDraft], undefined>();
       const { devaim } = await openTab({ calls: { sendMessage } });
       const failSending = async (index: number) => {
         await userEvent.type(findField(), index === 0 ? 'Go on.{Enter}' : '{Enter}');
@@ -292,7 +292,7 @@ describe('ConversationView', () => {
     });
 
     it('keeps what the user writes while an earlier message is on its way', async () => {
-      const { call: sendMessage, answers } = answerWhenTold<[string, string], undefined>();
+      const { call: sendMessage, answers } = answerWhenTold<[string, MessageDraft], undefined>();
       await openTab({ calls: { sendMessage } });
       await userEvent.type(findField(), 'One{Enter}');
       await settle();
@@ -330,7 +330,7 @@ describe('ConversationView', () => {
       expect({ whileStarting, starts: answers.length, sent: devaim.sendMessage.mock.calls, field: findField().value }).toEqual({
         whileStarting: 0,
         starts: 1,
-        sent: [[project.id, 'Go on.']],
+        sent: [[project.id, { text: 'Go on.', files: [] }]],
         field: '',
       });
     });
@@ -534,7 +534,7 @@ describe('ConversationView', () => {
         isInMessage: true,
         answers: 1,
         sentAtOnce: 0,
-        sent: [[project.id, 'Not finished.']],
+        sent: [[project.id, { text: 'Not finished.', files: [] }]],
       });
     });
 
@@ -809,7 +809,7 @@ describe('ConversationView', () => {
     });
 
     it('cannot be started again while a message is on its way, which would go nowhere', async () => {
-      const { call: sendMessage, answers } = answerWhenTold<[string, string], undefined>();
+      const { call: sendMessage, answers } = answerWhenTold<[string, MessageDraft], undefined>();
       await openTab({ calls: { sendMessage } });
       await userEvent.type(findField(), 'Go on.{Enter}');
       await settle();
@@ -831,7 +831,7 @@ describe('ConversationView', () => {
 
       expect({ starts: devaim.openConversation.mock.calls.length, sent: devaim.sendMessage.mock.calls }).toEqual({
         starts: 2,
-        sent: [[project.id, 'Go on.']],
+        sent: [[project.id, { text: 'Go on.', files: [] }]],
       });
     });
 

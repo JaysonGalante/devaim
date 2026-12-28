@@ -7,6 +7,7 @@ import path from 'node:path';
 import { setTimeout } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { createFakeAgent } from './fake-opencode-agent.mjs';
+import { expandCommand, findFiles, listAgents, listCommands, listSkills } from './fake-opencode-folder.mjs';
 
 const FIXTURES_DIRECTORY = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures');
 const PLUGINS_DELAY_MS = Number(process.env.DEVAIM_FAKE_OPENCODE_PLUGINS_DELAY_MS ?? 300);
@@ -31,13 +32,21 @@ const loadedFolders = new Map();
 let claudeConnectedAt = null;
 let claudeProblem;
 
-const SESSION_ROUTE = /^(GET|POST|DELETE) \/api\/session\/([^/]+)(\/(?:model|move))?$/;
-const CONVERSATION_ROUTE = /^(GET|POST) \/api\/session\/([^/]+)\/(message|inbox|prompt|interrupt)$/;
+const SESSION_ROUTE = /^(GET|POST|DELETE) \/api\/session\/([^/]+)(\/(?:model|move|agent))?$/;
+const CONVERSATION_ROUTE = /^(GET|POST) \/api\/session\/([^/]+)\/(message|inbox|prompt|command|interrupt)$/;
 const INBOX_ROUTE = /^DELETE \/api\/session\/([^/]+)\/inbox\/([^/]+)$/;
 const REQUEST_ROUTE = /^(POST|DELETE) \/api\/session\/([^/]+)\/(permission|form)\/([^/]+?)(\/reply)?$/;
 const CREDENTIAL_ROUTE = /^DELETE \/api\/credential\/([^/]+)$/;
 const INTEGRATION_ROUTE = /^(GET|POST|DELETE) \/api\/integration\/([^/]+)(?:\/connect\/(key|oauth)(?:\/([^/]+)(\/complete)?)?)?$/;
-const POLLED_ROUTES = new Set(['GET /api/plugin', 'GET /api/model', `GET /api/integration/${CLAUDE_AGENT_ID}`]);
+// What devaim reads again and again says nothing of what the user did.
+const POLLED_ROUTES = new Set([
+  'GET /api/plugin',
+  'GET /api/model',
+  'GET /api/agent',
+  'GET /api/command',
+  'GET /api/skill',
+  `GET /api/integration/${CLAUDE_AGENT_ID}`,
+]);
 const oauthAttempts = new Map();
 let oauthAttemptSequence = 0;
 const agent = createFakeAgent({
@@ -49,6 +58,10 @@ const agent = createFakeAgent({
 const ROUTES = {
   'GET /api/plugin': ({ location }) => ({ location, data: hasWaited(PLUGINS_DELAY_MS) ? PLUGINS : [] }),
   'GET /api/model': ({ location }) => ({ location, data: listVisibleModels() }),
+  'GET /api/agent': ({ location }) => ({ location, data: listAgents(location.directory) }),
+  'GET /api/command': ({ location }) => ({ location, data: listCommands(location.directory) }),
+  'GET /api/skill': ({ location }) => ({ location, data: listSkills(location.directory) }),
+  'GET /api/fs/find': ({ location, query }) => ({ location, data: findFiles(location.directory, query) }),
   'GET /api/location': ({ location }) => describeLocation(location.directory),
   'GET /api/session': ({ query }) => listSessions(query),
   'POST /api/session': ({ body }) => createSession(body),
@@ -308,6 +321,11 @@ function answerSessionRoute(route, body) {
     const { model } = JSON.parse(body);
     session.model = { ...model, variant: model.variant ?? 'default' };
     session.time = { ...session.time, updated: Date.now() };
+  } else if (subPath === '/agent') {
+    // OpenCode 2.5.1 takes any name, even that of no agent
+    const { agent: name } = JSON.parse(body);
+    agent.tellSwitch(sessionId, { agent: name, ...(session.agent && { previous: session.agent }) });
+    session.agent = name;
   } else {
     const { directory } = JSON.parse(body);
     session.location = { directory };
@@ -319,12 +337,30 @@ function answerSessionRoute(route, body) {
 
 function answerConversationRoute(route, body, _location, query) {
   const [, method, rawSessionId, subject] = route.match(CONVERSATION_ROUTE) ?? [];
-  if (!rawSessionId || (method === 'POST') !== ['prompt', 'interrupt'].includes(subject)) return undefined;
+  if (!rawSessionId || (method === 'POST') !== ['prompt', 'command', 'interrupt'].includes(subject)) return undefined;
   const sessionId = decodeURIComponent(rawSessionId);
   if (!readSessions().some(({ id }) => id === sessionId)) return sessionNotFound(sessionId);
-  if (subject === 'prompt') return agent.prompt(sessionId, JSON.parse(body));
+  if (subject === 'prompt') return answerPrompt(sessionId, JSON.parse(body));
+  if (subject === 'command') return answerCommand(sessionId, JSON.parse(body));
   if (subject === 'interrupt') return agent.interrupt(sessionId, { resume: query.get('resume') === 'true' });
   return subject === 'inbox' ? agent.listInbox(sessionId) : agent.listMessages(sessionId, query);
+}
+
+function answerPrompt(sessionId, prompt) {
+  const { directory } = readSessions().find(({ id }) => id === sessionId).location;
+  const missing = (prompt.files ?? []).find(({ uri }) => uri.startsWith('file:') && !fs.existsSync(fileURLToPath(uri)));
+  if (!missing) return agent.prompt(sessionId, prompt, listSkills(directory));
+  const message = `Unable to read attachment: ${missing.uri}`;
+  return new ErrorAnswer(400, { _tag: 'InvalidRequestError', message, field: 'files' });
+}
+
+// A command writes a message of the user, and OpenCode answers nothing of it
+function answerCommand(sessionId, { name, text, files }) {
+  const { directory } = readSessions().find(({ id }) => id === sessionId).location;
+  const message = expandCommand(directory, name, text);
+  if (message === null) return new ErrorAnswer(404, { _tag: 'CommandNotFoundError', command: name, message: `Command not found: ${name}` });
+  const answer = answerPrompt(sessionId, { text: message, files });
+  return answer instanceof ErrorAnswer ? answer : null;
 }
 
 // OpenCode 2.5.1 answers the same for a message that the agent has read

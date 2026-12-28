@@ -1,5 +1,13 @@
 import type { OpenCodeEvent, SessionInboxInfo, SessionMessageInfo } from '@opencode/client';
-import type { AgentStep, AgentStepPart, ConversationChange, ConversationEntry, ToolCall, UserMessage } from '#shared/contract';
+import type {
+  AgentStep,
+  AgentStepPart,
+  ConversationChange,
+  ConversationEntry,
+  MessageAttachment,
+  ToolCall,
+  UserMessage,
+} from '#shared/contract';
 import { UnreachableCaseError } from '#shared/errors.ts';
 
 // The events of OpenCode that change a conversation.
@@ -7,6 +15,7 @@ export const CONVERSATION_EVENT_TYPES = [
   'session.inbox.enqueued',
   'session.inbox.delivered',
   'session.inbox.cancelled',
+  'session.agent.selected',
   'session.step.started',
   'session.step.failed',
   'session.text.started',
@@ -28,6 +37,7 @@ type ConversationEventType = (typeof CONVERSATION_EVENT_TYPES)[number];
 type EventOf<Type extends ConversationEventType> = Pick<Extract<OpenCodeEvent, { type: Type }>, 'type' | 'id' | 'created' | 'data'>;
 export type ConversationEvent = { [Type in ConversationEventType]: EventOf<Type> }[ConversationEventType];
 
+type UserPayload = Omit<Extract<SessionMessageInfo, { type: 'user' }>, 'id' | 'time' | 'type'>;
 type AssistantMessage = Extract<SessionMessageInfo, { type: 'assistant' }>;
 type AssistantContent = AssistantMessage['content'][number];
 type ToolState = Extract<AssistantContent, { type: 'tool' }>['state'];
@@ -41,11 +51,13 @@ export function describeConversationEvent(event: ConversationEvent): Conversatio
   switch (type) {
     case 'session.inbox.enqueued':
       if (data.item.type !== 'user') return null;
-      return { kind: 'message-sent', message: buildUserMessage(data.inboxID, data.item.payload.text) };
+      return { kind: 'message-sent', message: buildUserMessage(data.inboxID, data.item.payload) };
     case 'session.inbox.delivered':
       return { kind: 'message-read', messageId: data.inboxID };
     case 'session.inbox.cancelled':
       return { kind: 'message-taken-back', messageId: data.inboxID };
+    case 'session.agent.selected':
+      return { kind: 'agent-switched', agentId: data.agent };
     case 'session.step.started':
       return { kind: 'entry-added', entry: buildStep(data.assistantMessageID, data) };
     case 'session.step.failed': {
@@ -95,7 +107,7 @@ export function describeSessionMessage(message: SessionMessageInfo): Conversatio
   const { type } = message;
   switch (type) {
     case 'user':
-      return buildUserMessage(message.id, message.text);
+      return buildUserMessage(message.id, message);
     case 'assistant':
       return { ...buildStep(message.id, message), parts: describeContent(message), failure: describeFailure(message.error) };
     case 'idle':
@@ -116,11 +128,27 @@ export function describeSessionMessage(message: SessionMessageInfo): Conversatio
 }
 
 export function listWaitingMessages(inbox: readonly SessionInboxInfo[]): UserMessage[] {
-  return inbox.flatMap((item) => (item.type === 'user' ? [buildUserMessage(item.id, item.payload.text)] : []));
+  return inbox.flatMap((item) => (item.type === 'user' ? [buildUserMessage(item.id, item.payload)] : []));
 }
 
-function buildUserMessage(id: string, text: string): UserMessage {
-  return { kind: 'user-message', id, text };
+// What OpenCode keeps with a message that says more than what the user wrote, such as where the brief is.
+export function buildMessageMetadata(writtenText: string) {
+  return { devaim: { writtenText } };
+}
+
+function buildUserMessage(id: string, { text, files = [], metadata }: UserPayload): UserMessage {
+  // The text already says the name of a file that it mentions.
+  const attachments = files.filter(({ mention }) => mention === undefined).map(describeAttachment);
+  return { kind: 'user-message', id, text: readWrittenText(metadata) ?? text, attachments };
+}
+
+function describeAttachment({ mime, name }: NonNullable<UserPayload['files']>[number]): MessageAttachment {
+  return { kind: mime.startsWith('image/') ? 'image' : 'file', name: name ?? mime };
+}
+
+function readWrittenText(metadata: UserPayload['metadata']): string | null {
+  const { writtenText } = (metadata?.devaim ?? {}) as Partial<ReturnType<typeof buildMessageMetadata>['devaim']>;
+  return typeof writtenText === 'string' ? writtenText : null;
 }
 
 function buildStep(id: string, { agent, model }: Pick<AssistantMessage, 'agent' | 'model'>): AgentStep {

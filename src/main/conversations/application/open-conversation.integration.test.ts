@@ -4,12 +4,13 @@ import { setTimeout } from 'node:timers/promises';
 import { UserFacingError } from '#shared/errors.ts';
 import { text } from '#shared/i18n/text.ts';
 import { OPUS, setUpConversations, summarizeEntries } from '#test-support/conversations.ts';
+import { generateMessageDraft } from '#test-support/generators/conversation.ts';
 import { generateProject } from '#test-support/generators/project.ts';
 import { itParam } from '#test-support/it-param.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
 import { waitUntil } from '#test-support/wait-until.ts';
 import { RESTING_ACTIVITY } from '../domain/conversation-activity.ts';
-import { sendMessage } from './act-on-conversation.ts';
+import { sendMessage, startOnBrief } from './act-on-conversation.ts';
 import { type ConversationDependencies, openConversation, restartAgent, startNewConversation } from './open-conversation.ts';
 
 const BRIEF_PROMPT = 'Read .devaim/brief.md and follow it.';
@@ -193,7 +194,7 @@ describe('openConversation', () => {
     const numbersBefore = [...listener.changeNumbers];
 
     const { changeNumber } = await openConversation(dependencies, project.id);
-    await sendMessage(dependencies, project.id, 'Say hello.');
+    await sendMessage(dependencies, project.id, generateMessageDraft({ text: 'Say hello.' }));
     await waitUntil('the agent answers', () => listener.turns.length === 2);
 
     const numbersAfter = listener.changeNumbers.slice(numbersBefore.length);
@@ -208,7 +209,7 @@ describe('openConversation', () => {
     const { dependencies, project, launches, listener, countRunning } = setUpConversations();
     await openConversation(dependencies, project.id);
     await listener.waitForAnswer();
-    await sendMessage(dependencies, project.id, 'Take your time.');
+    await sendMessage(dependencies, project.id, generateMessageDraft({ text: 'Take your time.' }));
     await waitUntil('the agent writes', () => listener.conversation().entries.length === 4);
 
     const { conversation } = await restartAgent(dependencies, project.id);
@@ -244,18 +245,18 @@ describe('openConversation', () => {
     assert.equal(launches.length, 2);
   });
 
-  it('says that the conversation is gone once the user deleted it elsewhere, then starts a new one', TEST_OPTIONS, async () => {
+  it('says that the conversation is gone once the user deleted it elsewhere, then gives a new one that waits', TEST_OPTIONS, async () => {
     const { dependencies, project, launches, updates, listener } = setUpConversations({ agentSessionId: 'ses_gone' });
 
     await assert.rejects(() => openConversation(dependencies, project.id), new UserFacingError('errors.agents.conversationGone'));
     const kept = dependencies.projects.fetch(project.id).agentSessionId;
-    await startNewConversation(dependencies, project.id);
-    await listener.waitForAnswer();
+    const { conversation } = await startNewConversation(dependencies, project.id);
+    await setTimeout(LATE_CHANGE_MS);
 
     const { agentSessionId } = dependencies.projects.fetch(project.id);
     assert.deepEqual(
-      { kept, sessions: launches.map(({ sessionId }) => sessionId), updates, said: summarizeEntries(listener.conversation()) },
-      { kept: 'ses_gone', sessions: ['ses_gone', agentSessionId], updates: [null, agentSessionId], said: [BRIEF_PROMPT, 'Done.'] },
+      { kept, sessions: launches.map(({ sessionId }) => sessionId), updates, entries: conversation.entries, turns: listener.turns },
+      { kept: 'ses_gone', sessions: ['ses_gone', agentSessionId], updates: [null, agentSessionId], entries: [], turns: [] },
     );
     assert.notEqual(agentSessionId, 'ses_gone');
   });
@@ -264,7 +265,7 @@ describe('openConversation', () => {
     const { dependencies, project, launches, listener, countRunning, deletedSessions } = setUpConversations();
     await openConversation(dependencies, project.id);
     await listener.waitForAnswer();
-    await sendMessage(dependencies, project.id, 'Take your time.');
+    await sendMessage(dependencies, project.id, generateMessageDraft({ text: 'Take your time.' }));
     await waitUntil('the agent writes', () => listener.conversation().entries.length === 4);
 
     await startNewConversation(dependencies, project.id);
@@ -277,12 +278,71 @@ describe('openConversation', () => {
     );
   });
 
+  it('has the agent of a new conversation read the brief as the user asks, or with their first message', TEST_OPTIONS, async () => {
+    const { dependencies, project, listener, launches } = setUpConversations();
+    await openConversation(dependencies, project.id);
+    await listener.waitForAnswer();
+    const messages: string[] = [];
+
+    for (const answer of [() => startOnBrief(dependencies, project.id), () => say(dependencies, project.id, 'Only count the tests.')]) {
+      await startNewConversation(dependencies, project.id);
+      const turnCount = listener.turns.length;
+      await answer();
+      await waitUntil('the agent answers', () => listener.turns.length > turnCount);
+      const { conversation } = await openConversation(dependencies, project.id);
+      messages.push(...summarizeEntries(conversation));
+    }
+
+    assert.deepEqual(messages, [BRIEF_PROMPT, 'Done.', 'Only count the tests.', 'Done.']);
+    assert.equal(new Set(launches.map(({ sessionId }) => sessionId)).size, 3);
+  });
+
+  it('still waits for the user in a new conversation once devaim starts again', TEST_OPTIONS, async () => {
+    const { dependencies, project } = setUpConversations();
+    await startNewConversation(dependencies, project.id);
+    await dependencies.openConversations.close([project.id]);
+
+    const { conversation } = await openConversation(dependencies, project.id);
+
+    assert.deepEqual(conversation.entries, []);
+  });
+
+  it('waits for the user once they deleted the conversation of a project that has had a turn', TEST_OPTIONS, async () => {
+    const { dependencies, project, listener } = setUpConversations({
+      lastTurn: { endedAt: '2026-12-27T10:00:00.000Z', outcome: 'succeeded' },
+    });
+
+    await openConversation(dependencies, project.id);
+    await setTimeout(LATE_CHANGE_MS);
+
+    const { conversation } = await openConversation(dependencies, project.id);
+    assert.deepEqual({ entries: conversation.entries, turns: listener.turns }, { entries: [], turns: [] });
+  });
+
+  it('keeps the last conversation when a new one cannot start', TEST_OPTIONS, async () => {
+    const { dependencies, project, listener, variables, countRunning } = setUpConversations();
+    await openConversation(dependencies, project.id);
+    await listener.waitForAnswer();
+    const { agentSessionId } = dependencies.projects.fetch(project.id);
+    variables.DEVAIM_FAKE_OPENCODE_FAILING_ROUTE = 'GET /api/event';
+
+    await assert.rejects(() => startNewConversation(dependencies, project.id));
+    delete variables.DEVAIM_FAKE_OPENCODE_FAILING_ROUTE;
+    const kept = dependencies.projects.fetch(project.id).agentSessionId;
+    const { conversation } = await openConversation(dependencies, project.id);
+
+    assert.deepEqual(
+      { kept, said: summarizeEntries(conversation), running: countRunning() },
+      { kept: agentSessionId, said: [BRIEF_PROMPT, 'Done.'], running: 1 },
+    );
+  });
+
   it('tells why a turn failed', TEST_OPTIONS, async () => {
     const { dependencies, project, listener } = setUpConversations();
     await openConversation(dependencies, project.id);
     await listener.waitForAnswer();
 
-    await sendMessage(dependencies, project.id, 'Fail now.');
+    await sendMessage(dependencies, project.id, generateMessageDraft({ text: 'Fail now.' }));
     await waitUntil('the turn ends', () => listener.turns.length === 2);
 
     assert.deepEqual(listener.turns.at(-1), { outcome: 'failed', reason: 'Quota exceeded' });
@@ -297,7 +357,7 @@ describe('openConversation', () => {
     await openConversation(dependencies, project.id);
     const turnCount = listener.turns.length;
 
-    await assert.rejects(() => sendMessage(dependencies, project.id, 'Say hello.'));
+    await assert.rejects(() => sendMessage(dependencies, project.id, generateMessageDraft({ text: 'Say hello.' })));
     await setTimeout(LATE_CHANGE_MS);
 
     assert.deepEqual(
@@ -315,7 +375,7 @@ describe('openConversation', () => {
     const { agentSessionId } = dependencies.projects.fetch(project.id);
     variables.DEVAIM_FAKE_OPENCODE_CRASHING_ROUTE = `POST /api/session/${agentSessionId}/interrupt`;
     const { agent } = await openAgent(dependencies, project.id);
-    await agent.send('Take your time.');
+    await agent.send({ text: 'Take your time.' });
     await waitUntil('the agent writes', () => listener.conversation().entries.length === 4);
 
     await assert.rejects(() => agent.stop());
@@ -378,6 +438,10 @@ describe('createOpenConversations', () => {
     });
   });
 });
+
+function say(dependencies: ConversationDependencies, projectId: string, text: string): Promise<void> {
+  return sendMessage(dependencies, projectId, generateMessageDraft({ text }));
+}
 
 // The agent of a conversation that is open, or about to be.
 async function openAgent(dependencies: ConversationDependencies, projectId: string) {

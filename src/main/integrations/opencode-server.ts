@@ -3,6 +3,8 @@ import { randomBytes } from 'node:crypto';
 import readline from 'node:readline';
 import {
   ClientError,
+  type AgentApi,
+  type CommandApi,
   type ConfigApi,
   type EventApi,
   type IntegrationApi,
@@ -11,6 +13,7 @@ import {
   OpenCode,
   type PluginApi,
   type SessionApi,
+  type SkillApi,
 } from '@opencode/client';
 import type { ExternalLoginResult } from '#main/agents/application/ports.ts';
 import { waitAtMost } from '#main/shared/infrastructure/wait-at-most.ts';
@@ -22,6 +25,9 @@ const MODEL_LIST_TIMEOUT_MS = 15_000;
 const MODEL_LIST_SETTLE_MS = 1_000;
 const MODEL_LIST_POLL_MS = 100;
 export const REQUEST_TIMEOUT_MS = 10_000;
+// A command can run a program before it answers, such as the tests of the repository.
+const COMMAND_TIMEOUT_MS = 300_000;
+const COMMAND_PATH = /^\/api\/session\/[^/]+\/command$/;
 const PLUGINS_TIMEOUT_MS = 30_000;
 const PLUGINS_POLL_MS = 100;
 const PROVIDER_MODELS_TIMEOUT_MS = 120_000;
@@ -31,6 +37,9 @@ const ERROR_OUTPUT_TIMEOUT_MS = 1_000;
 const MAX_ERROR_OUTPUT_CHARS = 2_000;
 const EVENTS_PATH = '/api/event';
 const NULL_BODY_STATUSES = new Set([204, 205]);
+// What OpenCode says of a file of a message that it cannot read, with the address of the file, which ends with its name.
+const BROKEN_IMAGE = /^Image could not be decoded: (.+)$/;
+const UNREADABLE_FILE = /^Unable to read attachment: .*\/([^/]+)\/?$/;
 
 type OpencodeClient = ReturnType<typeof OpenCode.make>;
 
@@ -49,9 +58,16 @@ export interface ModelListApi {
 // come for as long as the server runs.
 export interface OpencodeServerApi extends ModelListApi {
   config: Pick<ConfigApi, 'get'>;
+  agent: Pick<AgentApi, 'list'>;
+  command: Pick<CommandApi, 'list'>;
+  skill: Pick<SkillApi, 'list'>;
+  file: Pick<OpencodeClient['file'], 'find'>;
   location: Pick<OpencodeClient['location'], 'get'>;
   debug: { location: Pick<OpencodeClient['debug']['location'], 'evict'> };
-  session: Pick<SessionApi, 'list' | 'create' | 'get' | 'switchModel' | 'move' | 'remove' | 'prompt' | 'interrupt'> & {
+  session: Pick<
+    SessionApi,
+    'list' | 'create' | 'get' | 'switchModel' | 'switchAgent' | 'move' | 'remove' | 'prompt' | 'command' | 'interrupt'
+  > & {
     inbox: Pick<SessionApi['inbox'], 'list' | 'cancel'>;
     form: Pick<SessionApi['form'], 'reply' | 'cancel'>;
   };
@@ -191,26 +207,36 @@ function readUrl(input: RequestInfo | URL): URL {
   return new URL(input instanceof Request ? input.url : input);
 }
 
+// How long devaim waits for the answer to a call, in milliseconds.
+export function findTimeLimit(apiPath: string): number {
+  return COMMAND_PATH.test(apiPath) ? COMMAND_TIMEOUT_MS : REQUEST_TIMEOUT_MS;
+}
+
 // Every other call devaim makes answers JSON at once, so the time limit covers the whole answer, read here. An answer other
 // than a success fails with its status and what OpenCode says of it.
 async function fetchWithinTime(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   const url = readUrl(input);
   const apiPath = `${url.pathname}${url.search}`;
+  const timeoutMs = findTimeLimit(url.pathname);
   try {
-    const timeLimit = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
+    const timeLimit = AbortSignal.timeout(timeoutMs);
     const response = await fetch(input, { ...init, signal: init?.signal ? AbortSignal.any([init.signal, timeLimit]) : timeLimit });
     const body = await response.text();
     if (!response.ok) throw describeFailure(response.status, apiPath, readErrorBody(body));
     return new Response(NULL_BODY_STATUSES.has(response.status) ? null : body, response);
   } catch (error) {
     if ((error as Error).name !== 'TimeoutError') throw error;
-    throw new OpencodeTimeoutError(`OpenCode did not answer ${apiPath} within ${REQUEST_TIMEOUT_MS / 1000} seconds.`);
+    throw new OpencodeTimeoutError(`OpenCode did not answer ${apiPath} within ${timeoutMs / 1000} seconds.`);
   }
 }
 
 // The user can delete a session outside devaim, such as in OpenCode.
 function describeFailure(status: number, apiPath: string, { tag, message }: ErrorBody): Error {
   if (tag === 'SessionNotFoundError') return new UserFacingError('errors.agents.conversationGone');
+  if (tag === 'CommandNotFoundError') return new UserFacingError('errors.agents.commandGone', { command: message.replace(/^.*: /, '') });
+  const address = message.match(UNREADABLE_FILE)?.[1];
+  const file = address === undefined ? message.match(BROKEN_IMAGE)?.[1] : decodeURIComponent(address);
+  if (file !== undefined) return new UserFacingError('errors.agents.fileUnreadable', { file });
   return new Error(`OpenCode answered ${status} for ${apiPath}: ${message}`);
 }
 

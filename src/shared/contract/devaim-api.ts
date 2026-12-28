@@ -20,7 +20,7 @@ import type {
   SessionSummary,
   VertexStatus,
 } from './agents.ts';
-import type { NumberedChange, OpenedConversation, PermissionAnswer, QuestionAnswers } from './conversations.ts';
+import type { FoundFile, MessageDraft, NumberedChange, OpenedConversation, PermissionAnswer, QuestionAnswers } from './conversations.ts';
 import type {
   BranchChanges,
   ChangedFile,
@@ -134,9 +134,15 @@ export interface InvokeApi {
   openConversation(projectId: string): Promise<OpenedConversation>;
   // Ends the agent, whatever it does, and starts it again on the same conversation.
   restartAgent(projectId: string): Promise<OpenedConversation>;
-  // Leaves the conversation of the project for a new one, whose agent reads the brief. OpenCode keeps the last one.
+  // Leaves the conversation of the project for a new one, which is empty until the user starts it. OpenCode keeps the last one.
   startNewConversation(projectId: string): Promise<OpenedConversation>;
-  sendMessage(projectId: string, text: string): Promise<void>;
+  // Starts an empty conversation: the agent reads the brief, and follows it.
+  startOnBrief(projectId: string): Promise<void>;
+  // The first message of a conversation also tells the agent where the brief is.
+  sendMessage(projectId: string, draft: MessageDraft): Promise<void>;
+  // The agent of the config that reads the next message.
+  switchAgent(projectId: string, agentId: string): Promise<void>;
+  findProjectFiles(projectId: string, query: string): Promise<FoundFile[]>;
   takeBackMessage(projectId: string, messageId: string): Promise<void>;
   stopAgent(projectId: string): Promise<void>;
   answerPermission(projectId: string, requestId: string, answer: PermissionAnswer): Promise<void>;
@@ -304,7 +310,10 @@ const INVOKE_METHOD_SET: Record<keyof InvokeApi, true> = {
   openConversation: true,
   restartAgent: true,
   startNewConversation: true,
+  startOnBrief: true,
   sendMessage: true,
+  switchAgent: true,
+  findProjectFiles: true,
   takeBackMessage: true,
   stopAgent: true,
   answerPermission: true,

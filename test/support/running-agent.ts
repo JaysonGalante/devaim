@@ -8,6 +8,9 @@ export function createIdleAgent(overrides: Partial<RunningAgent> = {}): RunningA
   return {
     conversation: generateConversation(),
     send: doNothing,
+    runCommand: doNothing,
+    switchAgent: doNothing,
+    findFiles: async () => [],
     switchModel: doNothing,
     takeBack: doNothing,
     stop: doNothing,

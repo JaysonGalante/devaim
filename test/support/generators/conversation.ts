@@ -3,6 +3,7 @@ import type {
   AgentText,
   AgentThought,
   Conversation,
+  MessageDraft,
   PermissionRequest,
   QuestionRequest,
   ToolCall,
@@ -11,7 +12,15 @@ import type {
 import { generateNumber } from './sequence.ts';
 
 export function generateConversation(overrides: Partial<Conversation> = {}): Conversation {
-  return { entries: [], waitingMessages: [], requests: [], isWorking: false, ...overrides };
+  return {
+    entries: [],
+    waitingMessages: [],
+    requests: [],
+    isWorking: false,
+    agentId: 'build',
+    choices: { agents: [], commands: [] },
+    ...overrides,
+  };
 }
 
 export function generateUserMessage(overrides: Partial<UserMessage> = {}): UserMessage {
@@ -20,8 +29,13 @@ export function generateUserMessage(overrides: Partial<UserMessage> = {}): UserM
     kind: 'user-message',
     id: `message-${number}`,
     text: `Fix the count ${number}.`,
+    attachments: [],
     ...overrides,
   };
+}
+
+export function generateMessageDraft(overrides: Partial<MessageDraft> = {}): MessageDraft {
+  return { text: `Fix the count ${generateNumber()}.`, files: [], ...overrides };
 }
 
 export function generateAgentStep(overrides: Partial<AgentStep> = {}): AgentStep {

@@ -43,7 +43,11 @@ import { syncConfluence } from '#main/confluence/application/sync-confluence.ts'
 import {
   answerPermission,
   answerQuestions,
+  findProjectFiles,
   sendMessage,
+  sendToAgent,
+  startOnBrief,
+  switchAgent,
   stopAgent,
   takeBackMessage,
 } from '#main/conversations/application/act-on-conversation.ts';
@@ -234,12 +238,15 @@ export function buildInvokeHandlers(dependencies: Dependencies): InvokeHandlers 
 
     startTerminal: (request) => startTerminal(dependencies, request),
     stopTerminal: (sessionId) => terminals.stop(sessionId),
-    sendToAgent: (projectId, message) => sendMessage(dependencies, projectId, message),
+    sendToAgent: (projectId, message) => sendToAgent(dependencies, projectId, message),
 
     openConversation: (projectId) => openConversation(dependencies, projectId),
     restartAgent: (projectId) => restartAgent(dependencies, projectId),
     startNewConversation: (projectId) => startNewConversation(dependencies, projectId),
-    sendMessage: (projectId, message) => sendMessage(dependencies, projectId, message),
+    startOnBrief: (projectId) => startOnBrief(dependencies, projectId),
+    sendMessage: (projectId, draft) => sendMessage(dependencies, projectId, draft),
+    switchAgent: (projectId, agentId) => switchAgent(dependencies, projectId, agentId),
+    findProjectFiles: (projectId, query) => findProjectFiles(dependencies, projectId, query),
     takeBackMessage: (projectId, messageId) => takeBackMessage(dependencies, projectId, messageId),
     stopAgent: (projectId) => stopAgent(dependencies, projectId),
     answerPermission: (projectId, requestId, answer) => answerPermission(dependencies, projectId, { requestId, answer }),

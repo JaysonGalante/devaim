@@ -74,7 +74,7 @@ export function useConversationActions(projectId: string, { state, startCount, o
       // Otherwise, the conversation says why the agent could not start.
       if (state.value === 'running') {
         await attempt(async () => {
-          await conversations.sendMessage(projectId, message);
+          await conversations.sendMessage(projectId, { text: message, files: [] });
           // The user can have written more meanwhile.
           if (draft.value.trim() === message) draft.value = '';
         });

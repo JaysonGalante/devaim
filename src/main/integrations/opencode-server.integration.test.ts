@@ -8,7 +8,13 @@ import { itParam } from '#test-support/it-param.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
 import { createTestOpencode } from '#test-support/test-opencode.ts';
 import { createOpencodeDatabaseGate } from './opencode-database-gate.ts';
-import { OpencodeTimeoutError, fetchSettledModelList, startOpencodeServerSession, waitForPlugins } from './opencode-server.ts';
+import {
+  OpencodeTimeoutError,
+  fetchSettledModelList,
+  startOpencodeServerSession,
+  waitForPlugins,
+  findTimeLimit,
+} from './opencode-server.ts';
 
 describe('startOpencodeServerSession', () => {
   it('ends the server on close, which waits until its process has ended', async () => {
@@ -202,4 +208,21 @@ describe('createOpencodeCli integration auth', () => {
     const afterOAuth = await opencode.listProviderAccounts();
     assert.equal(afterOAuth.find((account) => account.id === 'github-copilot')?.connections[0]?.type, 'credential');
   });
+});
+
+describe('findTimeLimit', () => {
+  itParam(
+    'gives ${value.limit} ms to ${value.apiPath}',
+    [
+      { apiPath: '/api/session/ses_1/prompt', limit: 10_000 },
+      { apiPath: '/api/command', limit: 10_000 },
+      // It can run the tests of the repository first.
+      { apiPath: '/api/session/ses_1/command', limit: 300_000 },
+    ],
+    ({ apiPath, limit }) => {
+      const found = findTimeLimit(apiPath);
+
+      assert.equal(found, limit);
+    },
+  );
 });
