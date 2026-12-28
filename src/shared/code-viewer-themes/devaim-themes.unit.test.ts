@@ -4,16 +4,16 @@ import { parseColor } from '#shared/color.ts';
 import type { CodeViewerPalette } from '#shared/contract';
 import { itParam } from '#test-support/it-param.ts';
 import { parseStylesheetPalettes } from '#test-support/stylesheet-palettes.ts';
-import { DEVAIM_DARK, DEVAIM_LIGHT } from './devaim-palettes.ts';
+import { DEVAIM_DARK, DEVAIM_LIGHT } from './devaim-themes.ts';
 
 const TINT_ALPHA = 0.14;
 
-describe('the palettes of devaim', () => {
+describe('the themes of devaim', () => {
   itParam(
     'have the backgrounds and the text of the ${value.name} theme of the window',
     [
-      { name: 'dark' as const, palette: DEVAIM_DARK },
-      { name: 'light' as const, palette: DEVAIM_LIGHT },
+      { name: 'dark' as const, palette: DEVAIM_DARK.palette },
+      { name: 'light' as const, palette: DEVAIM_LIGHT.palette },
     ],
     ({ name, palette }) => {
       const window = parseStylesheetPalettes()[name];

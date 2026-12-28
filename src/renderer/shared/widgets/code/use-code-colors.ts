@@ -1,5 +1,5 @@
 import { type Ref, computed, onScopeDispose, shallowRef } from 'vue';
-import { DEVAIM_DARK, DEVAIM_LIGHT } from '#shared/code-viewer-themes/devaim-palettes.ts';
+import { DEVAIM_DARK, DEVAIM_LIGHT } from '#shared/code-viewer-themes/devaim-themes.ts';
 import { isDarkScheme, onColorSchemeChanged } from '../color-scheme.ts';
 import { type CodeColors, buildCodeColors } from './code-colors.ts';
 
@@ -11,5 +11,5 @@ export function useCodeColors(): Readonly<Ref<CodeColors>> {
       isDark.value = isDarkScheme();
     }),
   );
-  return computed(() => buildCodeColors(isDark.value ? DEVAIM_DARK : DEVAIM_LIGHT));
+  return computed(() => buildCodeColors((isDark.value ? DEVAIM_DARK : DEVAIM_LIGHT).palette));
 }

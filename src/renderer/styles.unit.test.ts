@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { computeContrast } from '#e2e-support/contrast.ts';
-import { DEVAIM_DARK } from '#shared/code-viewer-themes/devaim-palettes.ts';
+import { DEVAIM_DARK } from '#shared/code-viewer-themes/devaim-themes.ts';
 import { CODE_VIEWER_TOKEN_KEYS } from '#shared/contract';
 import { type Palette, type PaletteName, parseStylesheetPalettes } from '#test-support/stylesheet-palettes.ts';
 import {
@@ -426,7 +426,7 @@ describe('the stylesheets of the window', () => {
     const known = new Set([
       ...DECLARATIONS.map(({ property }) => property),
       ...listInlineCustomProperties(),
-      ...Object.keys(buildCodeColors(DEVAIM_DARK)),
+      ...Object.keys(buildCodeColors(DEVAIM_DARK.palette)),
     ]);
 
     const unknown = DECLARATIONS.flatMap((declaration) =>

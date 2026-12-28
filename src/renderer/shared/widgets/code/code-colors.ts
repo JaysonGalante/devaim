@@ -4,8 +4,9 @@ import { type Color, computeContrast, formatOpaqueColor, layColor, mixColors, pa
 // The CSS custom properties that the code is drawn with, such as --code-background and --code-keyword.
 export type CodeColors = Readonly<Record<`--code-${string}`, string>>;
 
-// WCAG 2.2 AA asks for it, and many themes that people love are under it.
-const MINIMUM_TEXT_CONTRAST = 4.5;
+// WCAG 2.2 AA asks for 4.5, and many themes that people love are under it. The screen rounds each tint that it lays over another
+// color, which can take a little away.
+const MINIMUM_TEXT_CONTRAST = 4.55;
 const WHITE: Color = { red: 255, green: 255, blue: 255, alpha: 1 };
 const BLACK: Color = { red: 0, green: 0, blue: 0, alpha: 1 };
 const STEPS = 100;

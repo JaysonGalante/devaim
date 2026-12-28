@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { effectScope } from 'vue';
-import { DEVAIM_DARK, DEVAIM_LIGHT } from '#shared/code-viewer-themes/devaim-palettes.ts';
+import { DEVAIM_DARK, DEVAIM_LIGHT } from '#shared/code-viewer-themes/devaim-themes.ts';
 import { buildCodeColors } from './code-colors.ts';
 import { useCodeColors } from './use-code-colors.ts';
 
@@ -32,8 +32,8 @@ describe('the colors of the code on screen', () => {
     scope.stop();
 
     expect({ atFirst, onceLight, listeners: listeners.size }).toEqual({
-      atFirst: buildCodeColors(DEVAIM_DARK),
-      onceLight: buildCodeColors(DEVAIM_LIGHT),
+      atFirst: buildCodeColors(DEVAIM_DARK.palette),
+      onceLight: buildCodeColors(DEVAIM_LIGHT.palette),
       listeners: 0,
     });
   });

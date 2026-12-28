@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { computeContrast as measureContrast } from '#e2e-support/contrast.ts';
-import { DEVAIM_DARK, DEVAIM_LIGHT } from '#shared/code-viewer-themes/devaim-palettes.ts';
+import { BUILT_IN_THEMES } from '#shared/code-viewer-themes/built-in-themes.ts';
+import { DEVAIM_DARK, DEVAIM_LIGHT } from '#shared/code-viewer-themes/devaim-themes.ts';
 import { type Color, formatOpaqueColor, layColor, parseColor } from '#shared/color.ts';
 import { CODE_VIEWER_TOKEN_KEYS, type CodeViewerPalette, type CodeViewerTokenKey } from '#shared/contract';
 import { type CodeColors, buildCodeColors, raiseContrast } from './code-colors.ts';
@@ -82,8 +83,7 @@ function listPairs(palette: CodeViewerPalette, colors: CodeColors): Array<{ pair
 
 describe('the colors of the code', () => {
   it.each([
-    { name: 'Devaim Dark', palette: DEVAIM_DARK },
-    { name: 'Devaim Light', palette: DEVAIM_LIGHT },
+    ...BUILT_IN_THEMES,
     { name: 'a faint dark palette', palette: FAINT },
     { name: 'a faint light palette', palette: FAINT_LIGHT },
     { name: 'a gutter that stands out', palette: FAINT_GUTTER },
@@ -93,10 +93,7 @@ describe('the colors of the code', () => {
     expect({ count: pairs.length, faint: pairs.filter(({ contrast }) => contrast < MINIMUM) }).toEqual({ count: 116, faint: [] });
   });
 
-  it.each([
-    { name: 'Devaim Dark', palette: DEVAIM_DARK },
-    { name: 'Devaim Light', palette: DEVAIM_LIGHT },
-  ])('are those that $name chose, which read well as they are', ({ palette }) => {
+  it.each([DEVAIM_DARK, DEVAIM_LIGHT])('are those that $name chose, which read well as they are', ({ palette }) => {
     const colors = buildCodeColors(palette);
 
     const opaque = (value: string) => formatOpaqueColor(read(value));
@@ -117,7 +114,7 @@ describe('the colors of the code', () => {
   });
 
   it('refuse a palette with something else than a color, and say what it is', () => {
-    expect(() => buildCodeColors({ ...DEVAIM_DARK, lineHighlight: 'none' })).toThrow('none is not a color of a theme.');
+    expect(() => buildCodeColors({ ...DEVAIM_DARK.palette, lineHighlight: 'none' })).toThrow('none is not a color of a theme.');
   });
 });
 
@@ -127,13 +124,13 @@ describe('raiseContrast', () => {
 
     const raised = raiseContrast(read('#777777'), [background]);
 
-    expect(formatOpaqueColor(raised)).toBe('rgb(118, 118, 118)');
+    expect(formatOpaqueColor(raised)).toBe('rgb(117, 117, 117)');
   });
 
   it('starts from a translucent color as it shows', () => {
     const raised = raiseContrast(read('#00000080'), [read('#ffffff')]);
 
-    expect(formatOpaqueColor(raised)).toBe('rgb(118, 118, 118)');
+    expect(formatOpaqueColor(raised)).toBe('rgb(117, 117, 117)');
   });
 
   it('keeps the hue of a color', () => {
