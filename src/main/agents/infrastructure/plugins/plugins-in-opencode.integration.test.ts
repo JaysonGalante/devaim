@@ -11,7 +11,6 @@ import { createTemporaryDirectory } from '#test-support/temporary.ts';
 import { createTestOpencode } from '#test-support/test-opencode.ts';
 import type { AgentActivity } from '#shared/agent-activity.ts';
 import { ACTIVITY_FILE_VARIABLE } from '../../domain/activity-file.ts';
-import { parseAgentEvent } from '../../domain/agent-event.ts';
 import { buildOpencodeArgs } from '../../domain/opencode-command.ts';
 import { writeOpencodePlugin } from '../opencode-plugin.ts';
 
@@ -30,17 +29,6 @@ const STEP_TIMEOUT_MS = 30_000;
 // More than the plugins take to write what the same event tells them.
 const SEVERAL_WRITES_MS = 500;
 const TEST_TIMEOUT_MS = 90_000;
-
-describe('the events of the agent, in the bundled OpenCode', () => {
-  it('tell devaim that the agent ended its turn', { timeout: TEST_TIMEOUT_MS }, async () => {
-    const { sessionId, readEvent } = await startAgent({ firstPrompt: 'Say hello.' });
-
-    await waitUntil('the plugin writes an event', () => readEvent() !== null);
-
-    const event = readEvent();
-    assert.deepEqual({ type: event?.type, sessionId: event?.sessionId }, { type: 'idle', sessionId });
-  });
-});
 
 describe('the activity of an agent, in the bundled OpenCode', () => {
   it('goes on while a sub-agent works, although the agent itself has ended its turn', { timeout: TEST_TIMEOUT_MS }, async () => {
@@ -142,7 +130,7 @@ async function startAgent({
   const config = {
     ...model.config,
     plugins: [
-      ...['agent-event-plugin', 'activity-plugin'].map((name) => shipPlugin(name, path.join(home, name))),
+      shipPlugin('activity-plugin', path.join(home, 'activity-plugin')),
       writeOpencodePlugin(path.join(home, 'ends'), buildEndRecorder(endsFile)),
     ],
     permissions: [{ action: 'shell', resource: '*', effect: 'ask' }],
@@ -172,8 +160,6 @@ async function startAgent({
     waitFor: (words: string) => waitUntil(`the terminal shows "${words}"`, () => output.includes(words)),
     press: (key: string) => terminals.write('agent', key),
   };
-  const eventFile = path.join(worktreePath, '.devaim', 'agent-event.json');
-  const readEvent = () => (fs.existsSync(eventFile) ? parseAgentEvent(fs.readFileSync(eventFile, 'utf8')) : null);
   const readActivity = () => JSON.parse(fs.readFileSync(activityFile, 'utf8')) as AgentActivity;
   // How each turn of a session ended, from the first.
   const listEnds = (id: string) =>
@@ -182,7 +168,7 @@ async function startAgent({
       return session === id && end ? [end] : [];
     });
   return {
-    ...{ sessionId, model, terminal, readEvent, listEnds },
+    ...{ sessionId, model, terminal, listEnds },
     isWorking: () => readActivity().isWorking,
     isWaitingForUser: () => readActivity().isWaitingForUser,
   };

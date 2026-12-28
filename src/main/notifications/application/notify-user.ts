@@ -1,5 +1,4 @@
 import crypto from 'node:crypto';
-import { AGENT_EVENT_FILE, isMainAgentEvent, parseAgentEvent } from '#main/agents/domain/agent-event.ts';
 import type { ProjectRepository } from '#main/projects/application/ports.ts';
 import { INVESTIGATION_STATUS_FILE, isInvestigationDone } from '#main/projects/domain/investigation-status.ts';
 import type { SettingsStore } from '#main/settings/application/ports.ts';
@@ -44,13 +43,6 @@ export function notifyUserOfFileChange(
   const project = dependencies.projects.fetch(change.projectId);
   if (change.fileName === INVESTIGATION_STATUS_FILE && isInvestigationDone(change.content) && !isInvestigationDone(previousContent)) {
     notifyUser(dependencies, buildInvestigationDoneNotificationDraft(project));
-  }
-  if (change.fileName === AGENT_EVENT_FILE) {
-    const event = parseAgentEvent(change.content);
-    // A turn that the user stopped is no news to them.
-    if (!event || !isMainAgentEvent(event, project.agentSessionId)) return;
-    if (event.type === 'idle') notifyUser(dependencies, buildAgentDoneNotificationDraft(project));
-    if (event.type === 'error') notifyUser(dependencies, buildAgentErrorNotificationDraft(project, event.message));
   }
 }
 

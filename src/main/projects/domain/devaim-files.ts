@@ -1,6 +1,4 @@
-import { AGENT_EVENT_FILE, AGENT_LOCATION_FILE } from '#main/agents/domain/agent-event.ts';
 import { SKILL_NAME_PATTERN } from '#main/skills/domain/core-skills.ts';
-import { AGENT_ACTIVITY_FILE } from '#shared/agent-activity.ts';
 import { FUNCTIONAL_REVIEW_ID } from '#shared/review-report.ts';
 import { INVESTIGATION_STATUS_FILE } from './investigation-status.ts';
 import { BRANCHES_FILE } from './tracked-branches.ts';
@@ -16,9 +14,6 @@ export const WATCHED_FILES = [
   INVESTIGATION_STATUS_FILE,
   'dri-status.json',
   BRANCHES_FILE,
-  AGENT_EVENT_FILE,
-  AGENT_LOCATION_FILE,
-  AGENT_ACTIVITY_FILE,
 ];
 const WATCHED_PATTERNS = [new RegExp(`^reviews/${SKILL_NAME_PATTERN}\\.(?:md|activity\\.json)$`), /^confluence\/pages\/\d+\.md$/];
 const EDITABLE_FILES = ['investigation.md', `reviews/${FUNCTIONAL_REVIEW_ID}.md`];

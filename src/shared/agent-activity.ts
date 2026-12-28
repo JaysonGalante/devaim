@@ -1,7 +1,7 @@
 import { parseStatusFile, toStatusDate } from './status-file.ts';
 
-// What a file of the .devaim folder holds while the OpenCode of an agent is open: that of a project, or that of a review, whose
-// file is next to its report. devaim writes it when the agent starts, then a plugin of devaim does, inside OpenCode.
+// What a file of the .devaim folder holds while the OpenCode of a review is open, next to its report. devaim writes it when the
+// review starts, then a plugin of devaim does, inside OpenCode.
 export interface AgentActivity {
   // Whether the agent works, or one of its sub-agents.
   readonly isWorking: boolean;
@@ -14,9 +14,6 @@ export interface AgentActivity {
   readonly owner?: number;
 }
 
-// The one of the agent of a project.
-export const AGENT_ACTIVITY_FILE = 'agent-activity.json';
-
 const REVIEW_ACTIVITY_EXTENSION = '.activity.json';
 
 export function buildReviewActivityFile(reviewId: string): string {
@@ -24,7 +21,7 @@ export function buildReviewActivityFile(reviewId: string): string {
 }
 
 export function isActivityFile(fileName: string): boolean {
-  return fileName === AGENT_ACTIVITY_FILE || fileName.endsWith(REVIEW_ACTIVITY_EXTENSION);
+  return fileName.endsWith(REVIEW_ACTIVITY_EXTENSION);
 }
 
 // An agent works until its file says otherwise: the plugin may not have written yet, or not run at all.

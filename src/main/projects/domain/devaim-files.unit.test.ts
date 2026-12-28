@@ -36,7 +36,7 @@ describe('assertReadableByUser', () => {
 describe('isWatchedDevaimFile', () => {
   itParam(
     'watches ${value}',
-    ['dri-status.json', 'agent-activity.json', 'reviews/fresh-review.md', 'reviews/a11y-check.md', 'reviews/a11y-check.activity.json'],
+    ['dri-status.json', 'reviews/fresh-review.md', 'reviews/a11y-check.md', 'reviews/a11y-check.activity.json'],
     (relativePath) => {
       const isWatched = isWatchedDevaimFile(relativePath);
 

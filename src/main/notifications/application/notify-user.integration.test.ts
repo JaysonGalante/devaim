@@ -129,42 +129,6 @@ describe('notifyUserOfFileChange', () => {
     },
   );
 
-  itParam(
-    '${value.label}',
-    [
-      {
-        label: 'notifies an event of the main agent',
-        content: '{"type":"error","at":"t2","sessionId":"ses_main","message":"Quota"}',
-        expectedTitleKeys: ['notifications.agentError.title'],
-      },
-      {
-        label: 'stays quiet on an event of a sub-agent',
-        content: '{"type":"idle","at":"t2","sessionId":"ses_child"}',
-        expectedTitleKeys: [],
-      },
-      {
-        label: 'stays quiet on a turn that the user stopped',
-        content: '{"type":"stopped","at":"t2","sessionId":"ses_main"}',
-        expectedTitleKeys: [],
-      },
-    ],
-    ({ content, expectedTitleKeys }) => {
-      const { dependencies } = setUpNotifications();
-      const project = generateProject({ agentSessionId: 'ses_main' });
-      dependencies.projects.insert(project);
-
-      notifyUserOfFileChange(dependencies, {
-        change: { projectId: project.id, fileName: 'agent-event.json', content },
-        previousContent: null,
-      });
-
-      assert.deepEqual(
-        dependencies.notifications.fetchAll().map(({ title }) => title.key),
-        expectedTitleKeys,
-      );
-    },
-  );
-
   it('stays quiet when the project was deleted', () => {
     const { dependencies } = setUpNotifications();
 
