@@ -77,9 +77,8 @@ async function prepareTogether({ opencode, startAgentServer }: OpencodeHome, pro
     agentInstructions: { write: () => null },
     memoryFiles: { indexPath: () => path.join(directory, 'MEMORY.md') },
     system: createTestSystem({ isCommandInstalled: () => false }),
-    agentPluginUrls: ['file:///plugins/devaim-agent-events'],
   } as unknown as Parameters<typeof prepareAgentSession>[0];
-  const sessions = await Promise.all(projects.map((project) => prepareAgentSession(dependencies, project, MODELS, { pluginUrls: [] })));
+  const sessions = await Promise.all(projects.map((project) => prepareAgentSession(dependencies, project, MODELS)));
   const agent = await startAgentServer();
   return Promise.all(
     sessions.map(async ({ sessionId, configContent }) => {

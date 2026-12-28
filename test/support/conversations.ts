@@ -56,8 +56,6 @@ export function setUpConversations(overrides: Partial<Project> = {}, models: Mod
     agentInstructions: { write: () => null },
     memoryFiles: { indexPath: () => path.join(home, 'MEMORY.md') },
     system: createTestSystem({ isCommandInstalled: () => false }),
-    // Those of the agent in its terminal, which this one must not get.
-    agentPluginUrls: ['file:///plugins/devaim-agent-events'],
     harness: {
       async start(launch: AgentLaunch, handlers: AgentHandlers) {
         launches.push(launch);

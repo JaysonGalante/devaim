@@ -51,7 +51,6 @@ function setUpScheduler({ runningTaskIds = [] as string[] } = {}) {
     },
     agentInstructions: { write: () => null },
     memoryFiles: { indexPath: () => path.join(directory, 'memories', 'MEMORY.md') },
-    agentPluginUrls: ['file:///plugins/devaim-agent-events.js'],
     taskProcesses: {
       isRunning: (taskId: string) => runningTaskIds.includes(taskId),
       start: ({ taskId, args, notice }: { taskId: string; args: string[]; notice: { key: string } | null }) => {

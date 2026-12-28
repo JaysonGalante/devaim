@@ -29,12 +29,11 @@ import {
 import { generateOllamaModel } from '#test-support/generators/ollama-model.ts';
 import { generateProject } from '#test-support/generators/project.ts';
 import { itParam } from '#test-support/it-param.ts';
-import { createIdleAgent, createIdleConversation } from '#test-support/running-agent.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
 import { createTestOpencode } from '#test-support/test-opencode.ts';
 import { createPtySessions } from '../infrastructure/pty-sessions.ts';
 import type { TerminalSessions } from './ports.ts';
-import { sendToAgent, startTerminal, stopProjectPrograms } from './project-terminals.ts';
+import { startTerminal, stopProjectPrograms } from './project-terminals.ts';
 
 type TerminalDependencies = Parameters<typeof startTerminal>[0];
 type PtySessions = ReturnType<typeof createPtySessions>;
@@ -608,64 +607,6 @@ describe('stopProjectPrograms', () => {
   });
 });
 
-describe('sendToAgent', () => {
-  itParam(
-    'gives the message to the agent, and types nothing in its terminal, when ${value.label}',
-    [
-      { label: 'the project has a session', agentSessionId: 'ses_main' },
-      { label: 'the user deleted the session of the project', agentSessionId: null },
-    ],
-    async ({ agentSessionId }) => {
-      const { dependencies, project, sent, written } = setUpAgent({ runningKinds: ['agent'], agentSessionId });
-
-      await sendToAgent(dependencies, project.id, 'Fix the count.');
-
-      assert.deepEqual(
-        { sent, written },
-        { sent: [{ projectId: project.id, message: { sessionId: agentSessionId, text: 'Fix the count.' } }], written: [] },
-      );
-    },
-  );
-
-  it('gives the message to the agent of an open conversation', async () => {
-    const { dependencies, project, sent } = setUpAgent({ runningKinds: ['shell'] });
-    const heard: string[] = [];
-    const agent = createIdleAgent({ send: async (text) => void heard.push(text) });
-    const opened = createIdleConversation(agent);
-
-    await sendToAgent({ ...dependencies, openConversations: { find: async () => opened } }, project.id, 'Fix the count.');
-
-    assert.deepEqual({ heard, sent }, { heard: ['Fix the count.'], sent: [] });
-  });
-
-  it('asks to start the agent when only the shell of the project runs', async () => {
-    const { dependencies, project, sent } = setUpAgent({ runningKinds: ['shell'] });
-
-    await assert.rejects(sendToAgent(dependencies, project.id, 'Fix the count.'), new UserFacingError('errors.terminals.agentNotRunning'));
-
-    assert.deepEqual(sent, []);
-  });
-});
-
-function setUpAgent({ runningKinds, agentSessionId = 'ses_main' }: { runningKinds: string[]; agentSessionId?: string | null }) {
-  const project = generateProject({ agentSessionId });
-  const projects = createTestCollection<Project>(createTemporaryDirectory(), 'project');
-  projects.insert(project);
-  const running = runningKinds.map((kind) => buildSessionId(project.id, kind));
-  const sent: unknown[] = [];
-  const written: string[] = [];
-  const dependencies = {
-    projects,
-    terminals: {
-      isRunning: (sessionId: string) => running.includes(sessionId),
-      write: (_sessionId: string, data: string) => written.push(data) > 0,
-    },
-    agentInbox: { send: async (projectId: string, message: unknown) => void sent.push({ projectId, message }) },
-    openConversations: createClosedConversations(),
-  };
-  return { dependencies, project, sent, written };
-}
-
 function setUpSetupTerminal(setupCommand: string) {
   const directory = createTemporaryDirectory();
   const terminals = createPtySessions();
@@ -715,11 +656,8 @@ function describeSetupOutcome(dependencies: TerminalDependencies, projectId: str
 function setUpTerminals() {
   const directory = createTemporaryDirectory();
   const launches: TerminalLaunch[] = [];
-  const alignedSessionIds: string[] = [];
   const createdSessions: Array<{ id: string; directory: string; model: SessionModel | null }> = [];
   const deletedSessions: string[] = [];
-  const updatedProjects: Project[] = [];
-  const events: string[] = [];
   const writtenFiles: Array<{ file: string; content: string }> = [];
   const runningSessions = new Map<string, Parameters<TerminalSessions['start']>[2]>();
   const activities: ProjectActivity[] = [];
@@ -731,11 +669,6 @@ function setUpTerminals() {
     desktopNotifier: { isWindowFocused: () => false, show: () => {} },
     notify: <Event extends keyof DevaimEvents>(event: Event, payload: DevaimEvents[Event]) => {
       if (event === 'projectActivityChanged') activities.push((payload as DevaimEvents['projectActivityChanged']).activity);
-      if (event === 'projectUpdated') {
-        const project = payload as Project;
-        updatedProjects.push(project);
-        events.push(`projectUpdated:${project.agentSessionId ?? 'null'}`);
-      }
     },
     system: createTestSystem({ isCommandInstalled: () => false }),
     opencode: {
@@ -754,7 +687,6 @@ function setUpTerminals() {
         { id: 'claude-agent/opus', name: 'Opus 5.5', providerId: 'claude-agent', variants: ['low', 'medium', 'high', 'max'] },
       ],
       createSession: async (sessionDirectory: string, model: SessionModel | null) => {
-        events.push('createSession');
         const id = `ses_created_${createdSessions.length + 1}`;
         createdSessions.push({ id, directory: sessionDirectory, model });
         return id;
@@ -762,17 +694,12 @@ function setUpTerminals() {
       deleteSession: async (sessionId: string) => {
         deletedSessions.push(sessionId);
       },
-      updateSessionModel: async (sessionId: string) => {
-        alignedSessionIds.push(sessionId);
-        return null;
-      },
     },
     claude: { readMcpServers: () => ({}), findExecutable: () => CLAUDE_EXECUTABLE, installerUrl: CLAUDE_INSTALLER_URL },
     localModels: { isRunning: async () => false },
     savedModelCatalog: createTestModelCatalogStore(),
     agentInstructions: { write: () => null },
     memoryFiles: { indexPath: () => path.join(directory, 'memories', 'MEMORY.md') },
-    agentPluginUrls: ['file:///plugins/devaim-agent-events'],
     reviewPluginUrl: 'file:///plugins/devaim-activity',
     openConversations: createClosedConversations(),
     devaimFiles: {
@@ -780,13 +707,11 @@ function setUpTerminals() {
       write: (_project: Project, file: string, content: string) => void writtenFiles.push({ file, content }),
       read: (_project: Project, file: string) => writtenFiles.findLast((written) => written.file === file)?.content ?? null,
     },
-    agentInbox: { open: (projectId: string) => ({ DEVAIM_AGENT_INBOX: `/inboxes/${projectId}` }) },
     terminals: {
       isRunning: (sessionId: string) => runningSessions.has(sessionId),
       listRunning: (prefix: string) => [...runningSessions.keys()].filter((sessionId) => sessionId.startsWith(prefix)),
       attach: () => ({ launchId: 1, replay: '' }),
       start: (sessionId: string, launch: TerminalLaunch, handlers: Parameters<TerminalSessions['start']>[2]) => {
-        events.push('terminalStart');
         runningSessions.set(sessionId, handlers);
         launches.push(launch);
         return { launchId: 1, replay: '' };
@@ -798,10 +723,7 @@ function setUpTerminals() {
     runningSessions.delete(sessionId);
     handlers?.onExit(1, { exitCode: 0, isStoppedByDevaim: false });
   };
-  return {
-    ...{ dependencies, launches, alignedSessionIds, createdSessions, deletedSessions, updatedProjects, events, writtenFiles },
-    ...{ activities, endSession },
-  };
+  return { dependencies, launches, createdSessions, deletedSessions, writtenFiles, activities, endSession };
 }
 
 function setUpTerminalsOnNewDatabase() {

@@ -79,14 +79,13 @@ describe('devaim-owned memory sharing in agent instructions', () => {
       agentInstructions: createAgentInstructionsFile(() => instructionsPath),
       memoryFiles,
       system: createSystemGateway(),
-      agentPluginUrls: ['file:///plugin.js'],
     };
 
     const openaiProject = generateProject({ repositoryId: defaultRepo.id, model: 'openai/gpt-5' });
     const geminiProject = generateProject({ repositoryId: 'repo-2', model: 'google/gemini-2.5-pro' });
 
-    const firstConfig = JSON.parse(await buildProjectConfigContent(dependencies, openaiProject, { pluginUrls: [] }));
-    const secondConfig = JSON.parse(await buildProjectConfigContent(dependencies, geminiProject, { pluginUrls: [] }));
+    const firstConfig = JSON.parse(await buildProjectConfigContent(dependencies, openaiProject));
+    const secondConfig = JSON.parse(await buildProjectConfigContent(dependencies, geminiProject));
     const sharedConfig = JSON.parse(await buildSharedConfigContent(dependencies));
 
     assert.deepEqual(firstConfig.instructions, [instructionsPath]);

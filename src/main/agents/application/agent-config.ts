@@ -27,8 +27,6 @@ export interface AgentConfigDependencies {
   agentInstructions: AgentInstructionsFile;
   memoryFiles: Pick<MemoryFileStore, 'indexPath'>;
   system: SystemGateway;
-  // The plugins that devaim adds to the agent of a project, and not to its reviews.
-  agentPluginUrls: string[];
 }
 
 export async function fetchProjectConnectors(
@@ -47,7 +45,7 @@ export async function fetchProjectConnectors(
 export async function buildProjectConfigContent(
   dependencies: AgentConfigDependencies,
   project: Project,
-  { pluginUrls }: { pluginUrls: string[] },
+  pluginUrls: string[] = [],
 ): Promise<string> {
   const [connectors, providerSelection] = await Promise.all([
     fetchProjectConnectors(dependencies, project),

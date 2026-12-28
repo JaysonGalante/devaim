@@ -5,7 +5,7 @@ import { describe, it, mock } from 'node:test';
 import type { AgentActivity } from '#shared/agent-activity.ts';
 import { itParam } from '#test-support/it-param.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
-import { ACTIVITY_FILE_VARIABLE } from '../../domain/agent-event.ts';
+import { ACTIVITY_FILE_VARIABLE } from '../../domain/activity-file.ts';
 import plugin from './activity-plugin.ts';
 
 type Plugin = typeof plugin;
@@ -184,14 +184,14 @@ describe('the plugin that tells whether an agent works', () => {
     assert.deepEqual([onceFailed, readActivity(file).isWorking], [true, false]);
   });
 
-  it('starts from what devaim wrote, such as an agent that does nothing until the user writes', async () => {
+  it('starts from what the file says, and changes it only once something happens', async () => {
     const file = writeActivityFile({ ...START, isWorking: false });
     await runPlugin(plugin, file, []);
-    const beforeMessage = readActivity(file);
+    const beforeStart = readActivity(file);
 
     await runPlugin(plugin, file, [REVIEW_STARTS]);
 
-    assert.deepEqual([beforeMessage, readActivity(file).isWorking], [{ ...START, isWorking: false, owner: process.pid }, true]);
+    assert.deepEqual([beforeStart, readActivity(file).isWorking], [{ ...START, isWorking: false, owner: process.pid }, true]);
   });
 
   it('follows the sessions that work already in the folder that OpenCode loads later', async () => {

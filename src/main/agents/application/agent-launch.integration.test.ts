@@ -5,7 +5,9 @@ import { setImmediate } from 'node:timers/promises';
 import { createTestModelCatalogStore, createTestSettings, createTestSystem } from '#test-support/fakes.ts';
 import { generateModelInfo } from '#test-support/generators/model-list.ts';
 import { generateProject } from '#test-support/generators/project.ts';
+import { itParam } from '#test-support/it-param.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
+import type { SessionModel } from '../domain/session-model.ts';
 import { prepareAgentSession } from './agent-launch.ts';
 
 const OPUS = generateModelInfo({ id: 'google-vertex/claude-opus-5-5@default', providerId: 'google-vertex', variants: ['high'] });
@@ -15,7 +17,7 @@ describe('prepareAgentSession', () => {
     const { dependencies, alignedSessionIds } = setUp();
     const project = generateProject({ model: OPUS.id, variant: 'high', agentSessionId: 'ses_main' });
 
-    const { sessionId, configContent, isNew } = await prepareAgentSession(dependencies, project, [OPUS], { pluginUrls: [] });
+    const { sessionId, configContent, isNew } = await prepareAgentSession(dependencies, project, [OPUS]);
 
     const config = JSON.parse(configContent) as { agents?: { build?: { model?: string } } };
     assert.deepEqual(
@@ -26,27 +28,62 @@ describe('prepareAgentSession', () => {
 
   it('prepares the config and the model of the session at the same time, and is ready once both are', async () => {
     const { dependencies } = setUp();
-    const [configRead, modelSwitch] = [Promise.withResolvers<void>(), Promise.withResolvers<null>()];
-    dependencies.opencode.fetchMcpServers = async () => (configRead.resolve(), {});
-    dependencies.opencode.updateSessionModel = () => modelSwitch.promise;
+    const [configRead, modelSwitch] = [Promise.withResolvers<void>(), Promise.withResolvers<void>()];
+    const started: string[] = [];
+    dependencies.opencode.fetchMcpServers = async () => {
+      started.push('config');
+      await configRead.promise;
+      return {};
+    };
+    dependencies.opencode.updateSessionModel = async () => {
+      started.push('model');
+      await modelSwitch.promise;
+      return null;
+    };
     let isReady = false;
 
-    const preparing = prepareAgentSession(dependencies, generateProject({ agentSessionId: 'ses_main' }), [OPUS], { pluginUrls: [] }).then(
-      () => (isReady = true),
-    );
-    await configRead.promise;
+    const preparing = prepareAgentSession(dependencies, generateProject({ agentSessionId: 'ses_main' }), [OPUS]).then(() => {
+      isReady = true;
+    });
+    await setImmediate();
+    const startedTogether = started.toSorted();
+    configRead.resolve();
     await setImmediate();
     const isReadyBeforeModel = isReady;
-    modelSwitch.resolve(null);
+    modelSwitch.resolve();
     await preparing;
 
-    assert.deepEqual({ isReadyBeforeModel, isReady }, { isReadyBeforeModel: false, isReady: true });
+    assert.deepEqual({ startedTogether, isReadyBeforeModel }, { startedTogether: ['config', 'model'], isReadyBeforeModel: false });
   });
+
+  itParam(
+    'starts a session for a project without one, on ${value.label}',
+    [
+      {
+        label: 'its model',
+        choice: { model: OPUS.id, variant: 'high' },
+        model: { providerID: 'google-vertex', id: 'claude-opus-5-5@default', variant: 'high' },
+      },
+      { label: 'the model that OpenCode picks', choice: { model: null, variant: null }, model: null },
+    ],
+    async ({ choice, model }) => {
+      const { dependencies, createdSessions } = setUp();
+      const project = generateProject({ ...choice, agentSessionId: null });
+
+      const { sessionId, isNew } = await prepareAgentSession(dependencies, project, [OPUS]);
+
+      assert.deepEqual(
+        { sessionId, isNew, createdSessions },
+        { sessionId: 'ses_new', isNew: true, createdSessions: [{ directory: project.worktreePath, model }] },
+      );
+    },
+  );
 });
 
 function setUp() {
   const directory = createTemporaryDirectory();
   const alignedSessionIds: string[] = [];
+  const createdSessions: Array<{ directory: string; model: SessionModel | null }> = [];
   const dependencies = {
     settings: createTestSettings(directory),
     claude: { readMcpServers: () => ({}) },
@@ -58,11 +95,15 @@ function setUp() {
     opencode: {
       environment: () => ({}),
       fetchMcpServers: async () => ({}),
+      async createSession(sessionDirectory: string, model: SessionModel | null) {
+        createdSessions.push({ directory: sessionDirectory, model });
+        return 'ses_new';
+      },
       async updateSessionModel(sessionId: string) {
         alignedSessionIds.push(sessionId);
         return null;
       },
     },
   } as unknown as Parameters<typeof prepareAgentSession>[0];
-  return { dependencies, alignedSessionIds };
+  return { dependencies, alignedSessionIds, createdSessions };
 }

@@ -127,6 +127,7 @@ export interface InvokeApi {
 
   startTerminal(request: TerminalStartRequest): Promise<TerminalStartResult>;
   stopTerminal(sessionId: string): Promise<void>;
+  // A message of devaim, such as a fix to implement. The agent reads it as one of the user.
   sendToAgent(projectId: string, message: string): Promise<void>;
 
   // Starts the agent of the project, unless it runs. The changes then come with conversationChanged.

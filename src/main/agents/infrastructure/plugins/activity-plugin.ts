@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import type { OpenCodeEvent } from '@opencode/client';
 import type { AgentActivity } from '#shared/agent-activity.ts';
-import type { ACTIVITY_FILE_VARIABLE } from '../../domain/agent-event.ts';
+import type { ACTIVITY_FILE_VARIABLE } from '../../domain/activity-file.ts';
 
 // A plugin of OpenCode that tells devaim whether an agent that it started works, such as that of a review, and whether it waits
 // for the user. It writes it in the file that devaim made for the agent. OpenCode ends the turn of an agent while its sub-agents

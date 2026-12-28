@@ -44,7 +44,7 @@ async function startConversation(dependencies: ConversationDependencies, project
   const fetchProject = () => dependencies.projects.fetch(projectId);
   const models = await assertModelCanBeUsed(dependencies, fetchProject);
   const project = fetchProject();
-  const session = await prepareAgentSession(dependencies, project, models, { pluginUrls: [] });
+  const session = await prepareAgentSession(dependencies, project, models);
   return session.isNew ? startOnBrief(dependencies, project, session) : startAgent(dependencies, project, session);
 }
 

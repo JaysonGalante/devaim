@@ -1,7 +1,5 @@
 export const AGENT_EVENT_FILE = 'agent-event.json';
 export const AGENT_LOCATION_FILE = 'agent-location.json';
-// The variable that gives a program of OpenCode the path of its activity file (src/shared/agent-activity.ts).
-export const ACTIVITY_FILE_VARIABLE = 'DEVAIM_ACTIVITY_FILE';
 
 export interface AgentEvent {
   // A turn is stopped by the user, with Escape or by refusing a permission or a question, or cut by OpenCode.
