@@ -35,6 +35,11 @@ export function describeLineSign(kind: DiffLineKind): Text | null {
   return LINE_MEANINGS[kind] ?? null;
 }
 
+// What shows the lines of a long diff that do not show yet.
+export function describeHiddenLines(count: number): Text {
+  return count === 1 ? text('projects.changes.showMoreLine') : text('projects.changes.showMoreLines', { count });
+}
+
 export function describeLinesLeft(count: number): Text {
   return count === 1 ? text('projects.changes.moreLine') : text('projects.changes.moreLines', { count });
 }

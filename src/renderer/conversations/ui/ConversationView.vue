@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed, inject, nextTick, provide, shallowRef, useTemplateRef, watch } from 'vue';
+import { useChosenTheme } from '#renderer/code-viewer-themes/index.ts';
 import { DESKTOP_GATEWAY } from '#renderer/desktop/index.ts';
 import { describeIssueReference } from '#renderer/projects/index.ts';
 import { AppText, useText } from '#renderer/shared/i18n/index.ts';
-import { listNamedMedia } from '#renderer/shared/widgets/index.ts';
+import { listNamedMedia, useDarkScheme } from '#renderer/shared/widgets/index.ts';
 import { BaseButton, BaseErrorMessage, BaseLinkButton, BaseStatusMessage, BaseWarningText } from '#renderer/shared/ui/index.ts';
 import type { Project, UserMessage } from '#shared/contract';
 import { DEFAULT_AGENT_ID, isUnstarted } from '#shared/conversation-changes.ts';
@@ -14,6 +15,7 @@ import { useConversation } from '../application/use-conversation.ts';
 import { useFileSearch } from '../application/use-file-search.ts';
 import { useMessageDraft } from '../application/use-message-draft.ts';
 import { useNamedMedia } from '../application/use-named-media.ts';
+import type { ChangedFilePlace } from '../domain/edited-files.ts';
 import { type TimelineItem, buildTimeline } from '../domain/timeline.ts';
 import AgentMark from './AgentMark.vue';
 import AgentTurn from './AgentTurn.vue';
@@ -36,7 +38,7 @@ const { project, canStart } = defineProps<{
   canStart: boolean;
 }>();
 // start tells that devaim starts the agent by itself.
-const emit = defineEmits<{ start: [] }>();
+const emit = defineEmits<{ start: []; openInChanges: [file: ChangedFilePlace] }>();
 
 const UNFOLDING_MS = 200;
 // The message shows a little after the agent has it.
@@ -44,6 +46,8 @@ const SHOWN_MS = 300;
 
 const render = useText();
 const desktop = inject(DESKTOP_GATEWAY);
+const isDark = useDarkScheme();
+const { theme: codeTheme } = useChosenTheme(() => isDark.value);
 const region = useTemplateRef<HTMLElement>('region');
 const form = useTemplateRef<MessageFormHandle>('form');
 const cards = useTemplateRef<HTMLElement[]>('cards');
@@ -141,7 +145,7 @@ watch(
 // What the user unfolds stays where it is, even while the agent writes. The toggle event comes a little after the click, and the
 // details are drawn after it. A click on a link of the line unfolds nothing.
 function pauseToUnfold({ target: clicked }: MouseEvent): void {
-  if (!(clicked instanceof Element) || !clicked.closest('summary')) return;
+  if (!(clicked instanceof Element) || !clicked.closest('summary, [aria-expanded]')) return;
   pause();
   setTimeout(resume, UNFOLDING_MS);
 }
@@ -235,11 +239,13 @@ defineExpose({
       <template v-for="item in items" :key="item.id">
         <AgentTurn
           v-if="item.kind === 'agent-turn'"
-          :project-id="project.id"
+          :project="project"
           :turn="item"
           :is-working="isWorking"
+          :code-theme="codeTheme"
           :named-media="namedMedia.find(item)"
           @open-link="openLink"
+          @open-in-changes="emit('openInChanges', $event)"
         />
         <UserMessageBubble v-else-if="item.kind === 'user-message'" :project-id="project.id" :message="item" />
         <BaseWarningText v-else-if="item.kind === 'failed-run'" :message="text('conversations.tab.failedRun', { reason: item.reason })" />

@@ -42,7 +42,8 @@ export async function openTab({
   const app = createScreenApp({ devaim, language });
   app.data.queryClient.setQueryData(modelsQuery(devaim).queryKey, MODELS);
   const onStart = vi.fn();
-  let props = { project, canStart, onStart };
+  const onOpenInChanges = vi.fn();
+  let props = { project, canStart, onStart, onOpenInChanges };
   const { host, mounted } = await app.mountScreen(ConversationView, props);
   await settle();
   return {
@@ -50,6 +51,7 @@ export async function openTab({
     devaim,
     project,
     onStart,
+    onOpenInChanges,
     update: async (next: Partial<typeof props>) => {
       props = { ...props, ...next };
       mounted.update(props);

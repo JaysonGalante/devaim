@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { type DiffLineKind, findLineSign } from '#shared/diff-lines.ts';
 import { text } from '#shared/i18n/text.ts';
-import { countNumberDigits, describeLineSign, describeLinesLeft, parseDiff } from './diff-lines.ts';
+import { countNumberDigits, describeHiddenLines, describeLineSign, describeLinesLeft, parseDiff } from './diff-lines.ts';
 
 // Each line as its kind, its number before and after the change, then its text.
 const listLines = (diff: string) =>
@@ -137,5 +137,14 @@ describe('the words of a diff', () => {
     { count: 2, expected: text('projects.changes.moreLines', { count: 2 }) },
   ])('says how many lines are left: $count', ({ count, expected }) => {
     expect(describeLinesLeft(count)).toEqual(expected);
+  });
+});
+
+describe('describeHiddenLines', () => {
+  it.each([
+    { count: 1, expected: text('projects.changes.showMoreLine') },
+    { count: 2, expected: text('projects.changes.showMoreLines', { count: 2 }) },
+  ])('offers the lines that do not show yet: $count', ({ count, expected }) => {
+    expect(describeHiddenLines(count)).toEqual(expected);
   });
 });

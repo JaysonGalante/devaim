@@ -3,30 +3,33 @@ import { computed } from 'vue';
 import { AppText } from '#renderer/shared/i18n/index.ts';
 import { BaseDisclosure, BaseWarningText } from '#renderer/shared/ui/index.ts';
 import { MarkdownView } from '#renderer/shared/widgets/index.ts';
-import type { AgentThought } from '#shared/contract';
+import type { AgentThought, CodeViewerTheme } from '#shared/contract';
 import { type Text, text } from '#shared/i18n/text.ts';
+import type { ChangedFilePlace, ProjectFolders } from '../domain/edited-files.ts';
 import { type ShownMedia, showConversationMedia } from '../domain/shown-media.ts';
 import type { AgentTurn, ToolCallGroup } from '../domain/timeline.ts';
 import AgentMark from './AgentMark.vue';
+import EditedFileView from './EditedFileView.vue';
 import MediaList from './MediaList.vue';
 import ToolCalls from './ToolCalls.vue';
 
 // What the agent said and did in a row, signed with the mark and with what answered.
-const { projectId, turn, isWorking } = defineProps<{
-  projectId: string;
+const { project, turn, isWorking, codeTheme } = defineProps<{
+  project: ProjectFolders & { id: string };
   turn: AgentTurn;
   isWorking: boolean;
+  codeTheme: CodeViewerTheme;
   // What the agent names in this turn.
   namedMedia: readonly ShownMedia[];
 }>();
-const emit = defineEmits<{ openLink: [url: string] }>();
+const emit = defineEmits<{ openLink: [url: string]; openInChanges: [file: ChangedFilePlace] }>();
 
 const SECOND_MS = 1000;
 const signature = computed(() => [turn.agentName, turn.model.slice(turn.model.indexOf('/') + 1), turn.variant].filter(Boolean).join(' · '));
 
 // What the tools gave shows without unfolding their calls.
 function listMedia({ calls }: ToolCallGroup): ShownMedia[] {
-  return calls.flatMap(({ media }) => media.map((one) => showConversationMedia(projectId, one)));
+  return calls.flatMap(({ media }) => media.map((one) => showConversationMedia(project.id, one)));
 }
 
 function describeThought({ startedAt, endedAt }: AgentThought): Text {
@@ -59,6 +62,13 @@ function describeThought({ startedAt, endedAt }: AgentThought): Text {
         <ToolCalls :calls="block.calls" :is-working="isWorking" />
         <MediaList :media="listMedia(block)" />
       </template>
+      <EditedFileView
+        v-else-if="block.kind === 'edited-file'"
+        :edit="block.edit"
+        :project="project"
+        :code-theme="codeTheme"
+        @open-in-changes="emit('openInChanges', $event)"
+      />
       <BaseWarningText v-else :message="text('conversations.tab.brokenAnswer', { reason: block.reason })" />
     </template>
     <MediaList :media="namedMedia" />

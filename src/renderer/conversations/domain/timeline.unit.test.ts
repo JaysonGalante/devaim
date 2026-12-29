@@ -4,6 +4,7 @@ import {
   generateAgentStep,
   generateAgentText,
   generateAgentThought,
+  generateFileEdit,
   generateToolCall,
   generateUserMessage,
 } from '#test-support/generators/conversation.ts';
@@ -48,6 +49,21 @@ describe('buildTimeline()', () => {
       { kind: 'tool-calls', id: `${first.id}:${calls[0].id}`, calls },
       { ...thought, id: `${last.id}:${thought.id}` },
       { kind: 'tool-calls', id: `${last.id}:${lastCall.id}`, calls: [lastCall] },
+    ]);
+  });
+
+  it('takes the files that a call changed out of the calls that fold, each in a block of its own', () => {
+    const edits = [generateFileEdit(), generateFileEdit()] as const;
+    const calls = [generateToolCall(), generateToolCall({ toolName: 'patch', edits: [...edits] }), generateToolCall()] as const;
+    const step = generateAgentStep({ parts: [...calls] });
+
+    const [turn] = buildTimeline([step]);
+
+    expect(turn?.kind === 'agent-turn' && turn.blocks).toEqual([
+      { kind: 'tool-calls', id: `${step.id}:${calls[0].id}`, calls: [calls[0]] },
+      { kind: 'edited-file', id: `${step.id}:${calls[1].id}:0`, edit: edits[0] },
+      { kind: 'edited-file', id: `${step.id}:${calls[1].id}:1`, edit: edits[1] },
+      { kind: 'tool-calls', id: `${step.id}:${calls[2].id}`, calls: [calls[2]] },
     ]);
   });
 

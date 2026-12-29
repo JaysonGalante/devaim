@@ -9,6 +9,7 @@ import {
   generateAgentStep,
   generateAgentText,
   generateAgentThought,
+  generateFileEdit,
   generateConversation,
   generatePermissionRequest,
   generateQuestionRequest,
@@ -1039,6 +1040,20 @@ describe('ConversationView', () => {
       layout.content += 300;
       line.closest('details')?.dispatchEvent(new Event('toggle'));
       await new Promise((resolve) => requestAnimationFrame(resolve));
+      await write();
+
+      expect(region.scrollTop).toBe(900);
+    });
+
+    it('stays on the lines of a long diff as the user asks for all of them', async () => {
+      const diff = ['@@ -0,0 +1,30 @@', ...Array.from({ length: 30 }, (_, index) => `+line ${String(index)}`)].join('\n');
+      const call = generateToolCall({ toolName: 'edit', status: 'done', edits: [generateFileEdit({ diff })] });
+      const step = generateAgentStep({ parts: [call] });
+      const { region, write } = await openLaidOut({ conversation: { entries: [step], isWorking: true } });
+
+      screen.getByRole('button', { name: 'Show 14 more lines' }).dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      layout.content += 300;
+      await new Promise((resolve) => setTimeout(resolve, 250));
       await write();
 
       expect(region.scrollTop).toBe(900);

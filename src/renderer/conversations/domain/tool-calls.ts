@@ -9,6 +9,7 @@ const FAMILIES = new Map<string, ToolFamily>([
   ['glob', 'searched'],
   ['grep', 'searched'],
   ['edit', 'edited'],
+  ['patch', 'edited'],
   ['write', 'wrote'],
   ['shell', 'ran'],
   ['webfetch', 'web'],
