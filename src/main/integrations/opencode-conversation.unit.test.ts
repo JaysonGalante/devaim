@@ -7,8 +7,8 @@ import { itParam } from '#test-support/it-param.ts';
 import {
   type ConversationEvent,
   buildMessageMetadata,
-  describeConversationEvent,
-  describeSessionMessage,
+  createConversationFollower,
+  describeSessionMessages,
   listWaitingMessages,
 } from './opencode-conversation.ts';
 
@@ -21,8 +21,19 @@ const TOKENS = { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 }
 const LOST = { type: 'provider.transport', message: 'The connection was lost.' };
 const SILENT = { type: 'provider.unknown', message: ' ' };
 const STOPPED = { type: 'aborted', message: 'Step interrupted' };
+const DIRECTORY = '/worktrees/project';
+const PLACE = { sessionID: 'ses_1', directory: DIRECTORY };
+const EDIT_METADATA = {
+  files: [
+    { file: 'count.ts', patch: '--- count.ts\n+++ count.ts\n@@ -1,1 +1,1 @@\n-1\n+2\n', status: 'modified', additions: 1, deletions: 1 },
+  ],
+};
+const COUNT_DIFF = { kind: 'changed', diff: '@@ -1,1 +1,1 @@\n-1\n+2\n', lines: { added: 1, removed: 1 } };
 
-describe('describeConversationEvent', () => {
+const describeEvent = (event: ConversationEvent) => createConversationFollower(() => DIRECTORY).follow(event);
+const describeMessage = (message: SessionMessageInfo) => describeSessionMessages([message], PLACE)[0] ?? null;
+
+describe('createConversationFollower', () => {
   itParam(
     'tells of ${value.title}',
     [
@@ -32,7 +43,10 @@ describe('describeConversationEvent', () => {
           inboxID: 'msg_1',
           item: { type: 'user', payload: { text: 'Fix the count.' }, delivery: 'steer' },
         }),
-        change: { kind: 'message-sent', message: { kind: 'user-message', id: 'msg_1', text: 'Fix the count.', attachments: [] } },
+        change: {
+          kind: 'message-sent',
+          message: { kind: 'user-message', id: 'msg_1', text: 'Fix the count.', attachments: [], request: null },
+        },
       },
       {
         title: 'another agent for the next message',
@@ -104,7 +118,17 @@ describe('describeConversationEvent', () => {
         change: {
           kind: 'part-added',
           stepId: 'msg_step',
-          part: { kind: 'tool-call', id: 'call_1', toolName: 'read', status: 'being-written', input: {}, output: '', media: [] },
+          part: {
+            kind: 'tool-call',
+            id: 'call_1',
+            toolName: 'read',
+            status: 'being-written',
+            input: {},
+            output: '',
+            media: [],
+            edits: [],
+            subAgentId: null,
+          },
         },
       },
       {
@@ -140,9 +164,11 @@ describe('describeConversationEvent', () => {
             status: 'done',
             output: 'Read 2 lines\nExit code: 0',
             media: [
-              { kind: 'image', id: 'msg_step/call_1/1', name: null },
-              { kind: 'video', id: 'msg_step/call_1/3', name: 'demo.mp4' },
+              { kind: 'image', id: 'ses_1/msg_step/call_1/1', name: null },
+              { kind: 'video', id: 'ses_1/msg_step/call_1/3', name: 'demo.mp4' },
             ],
+            edits: [],
+            subAgentId: null,
           },
         },
       },
@@ -159,7 +185,7 @@ describe('describeConversationEvent', () => {
           kind: 'tool-call-changed',
           stepId: 'msg_step',
           toolCallId: 'call_1',
-          changes: { status: 'failed', output: 'No such file.', media: [{ kind: 'image', id: 'msg_step/call_1/0', name: null }] },
+          changes: { status: 'failed', output: 'No such file.', media: [{ kind: 'image', id: 'ses_1/msg_step/call_1/0', name: null }] },
         },
       },
       {
@@ -184,7 +210,7 @@ describe('describeConversationEvent', () => {
       },
     ] satisfies { title: string; event: ConversationEvent; change: ConversationChange }[],
     ({ event, change }) => {
-      const described = describeConversationEvent(event);
+      const described = describeEvent(event);
 
       assert.deepEqual(described, change);
     },
@@ -206,36 +232,171 @@ describe('describeConversationEvent', () => {
       },
     ],
     ({ event }) => {
-      const described = describeConversationEvent(event);
+      const described = describeEvent(event);
 
       assert.equal(described, null);
     },
   );
+
+  it('tells which files a call changed, by what the agent asked, in the folder where it works then', () => {
+    let directory = DIRECTORY;
+    const follower = createConversationFollower(() => directory);
+    const callTool = (name: string, input: Record<string, unknown>, text: string) => {
+      const call = { ...STEP, id: 'call_1' };
+      follower.follow(generateConversationEvent('session.tool.input.started', { ...call, name }));
+      follower.follow(generateConversationEvent('session.tool.called', { ...call, input, executed: false }));
+      return follower.follow(
+        generateConversationEvent('session.tool.success', {
+          ...call,
+          content: [{ type: 'text', text }],
+          metadata: EDIT_METADATA,
+          executed: false,
+        }),
+      );
+    };
+
+    const written = callTool('write', { path: 'new.ts', content: '1\n' }, 'Created file successfully: new.ts');
+    directory = '/worktrees/other';
+    const edited = callTool('edit', { path: 'count.ts' }, 'Edited count.ts');
+
+    assert.deepEqual([written, edited].map(readEdits), [
+      [{ kind: 'added', path: '/worktrees/project/new.ts', diff: '@@ -0,0 +1,1 @@\n+1\n', lines: { added: 1, removed: 0 } }],
+      [{ ...COUNT_DIFF, path: '/worktrees/other/count.ts' }],
+    ]);
+  });
+
+  itParam(
+    'gives the sub-agent of a call: ${value.title}',
+    [
+      { title: 'one that the agent asked', name: 'subagent', metadata: { sessionID: 'ses_2', status: 'running' }, expected: 'ses_2' },
+      { title: 'none for another tool', name: 'crm_find', metadata: { sessionID: 'ses_2' }, expected: null },
+      { title: 'none when OpenCode does not name it', name: 'subagent', metadata: { status: 'running' }, expected: null },
+    ],
+    ({ name, metadata: given, expected }) => {
+      const metadata = given as Record<string, string>;
+      const follower = createConversationFollower(() => DIRECTORY);
+      const call = { ...STEP, id: 'call_1' };
+      const content: [{ type: 'text'; text: string }] = [{ type: 'text', text: 'It works.' }];
+      follower.follow(generateConversationEvent('session.tool.input.started', { ...call, name }));
+
+      const told = follower.follow(generateConversationEvent('session.tool.success', { ...call, content, metadata, executed: false }));
+      const read = describeMessage(
+        buildAssistantMessage({
+          content: [{ type: 'tool', id: 'call_1', name, time: TIME, state: { status: 'completed', input: {}, content, metadata } }],
+        }),
+      );
+
+      const [part] = read?.kind === 'agent-step' ? read.parts : [];
+      assert.deepEqual(
+        {
+          told: told?.kind === 'tool-call-changed' ? told.changes.subAgentId : undefined,
+          read: part?.kind === 'tool-call' ? part.subAgentId : undefined,
+        },
+        { told: expected, read: expected },
+      );
+    },
+  );
+
+  it('forgets the calls of the last step, as the next one can name its own the same', () => {
+    const follower = createConversationFollower(() => DIRECTORY);
+    const call = { ...STEP, id: 'call_1' };
+    const model = { providerID: 'anthropic', id: 'claude-sonnet-5-6' };
+    follower.follow(generateConversationEvent('session.tool.input.started', { ...call, name: 'write' }));
+    follower.follow(
+      generateConversationEvent('session.tool.called', { ...call, input: { path: 'new.ts', content: '1' }, executed: false }),
+    );
+    follower.follow(generateConversationEvent('session.step.started', { ...STEP, agent: 'build', model, started: OPENCODE_EVENT_TIME }));
+
+    const ended = follower.follow(
+      generateConversationEvent('session.tool.success', { ...call, content: [{ type: 'text', text: 'Read.' }], executed: false }),
+    );
+
+    assert.deepEqual(readEdits(ended), []);
+  });
 });
 
-describe('describeSessionMessage', () => {
-  it('gives a message of the user', () => {
-    const entry = describeSessionMessage({ id: 'msg_1', type: 'user', text: 'Fix the count.', time: TIME });
+describe('describeSessionMessages', () => {
+  it('gives the files that the agent changed, in the folder where it worked then', () => {
+    const edit = (id: string) =>
+      buildAssistantMessage({
+        id,
+        content: [
+          {
+            type: 'tool',
+            id: 'call_1',
+            name: 'edit',
+            time: TIME,
+            state: { status: 'completed', input: {}, content: [{ type: 'text', text: 'Edited.' }], metadata: EDIT_METADATA },
+          },
+        ],
+      });
+    const move = (from: string, to: string): SessionMessageInfo => ({
+      id: `msg_${to}`,
+      type: 'location-switched',
+      time: TIME,
+      location: { directory: `/worktrees/${to}` },
+      previous: { location: { directory: `/worktrees/${from}` } },
+    });
 
-    assert.deepEqual(entry, { kind: 'user-message', id: 'msg_1', text: 'Fix the count.', attachments: [] });
+    const entries = describeSessionMessages(
+      [edit('msg_1'), move('first', 'second'), edit('msg_2'), move('second', 'project'), edit('msg_3')],
+      PLACE,
+    );
+    const unmoved = describeSessionMessages([edit('msg_1')], PLACE);
+
+    assert.deepEqual(
+      [entries, unmoved].map((list) => list.flatMap(listEditedPaths)),
+      [['/worktrees/first/count.ts', '/worktrees/second/count.ts', '/worktrees/project/count.ts'], ['/worktrees/project/count.ts']],
+    );
+  });
+
+  it('gives a message of the user', () => {
+    const entry = describeMessage({ id: 'msg_1', type: 'user', text: 'Fix the count.', time: TIME });
+
+    assert.deepEqual(entry, { kind: 'user-message', id: 'msg_1', text: 'Fix the count.', attachments: [], request: null });
   });
 
   it('gives what the user wrote alone, when devaim added something for the agent', () => {
-    const entry = describeSessionMessage({
+    const entry = describeMessage({
       id: 'msg_1',
       type: 'user',
       text: 'Read the brief first. Fix the count.',
-      metadata: buildMessageMetadata('Fix the count.'),
+      metadata: buildMessageMetadata({ writtenText: 'Fix the count.' }),
       time: TIME,
     });
 
-    assert.deepEqual(entry, { kind: 'user-message', id: 'msg_1', text: 'Fix the count.', attachments: [] });
+    assert.deepEqual(entry, { kind: 'user-message', id: 'msg_1', text: 'Fix the count.', attachments: [], request: null });
+  });
+
+  itParam(
+    'gives what the user asked with a button of devaim: ${value.title}',
+    [
+      { title: 'a fix', request: { kind: 'fix', subject: 'Count the users' }, expected: { kind: 'fix', subject: 'Count the users' } },
+      { title: 'the start', request: { kind: 'start', subject: null }, expected: { kind: 'start', subject: null } },
+      { title: 'nothing for a kind of another version', request: { kind: 'dance', subject: null }, expected: null },
+      { title: 'nothing for what is not one', request: 'fix', expected: null },
+    ],
+    ({ request, expected }) => {
+      const metadata = { devaim: { request } } satisfies Record<string, object>;
+
+      const entry = describeMessage({ id: 'msg_1', type: 'user', text: 'Implement it.', metadata, time: TIME });
+
+      assert.deepEqual(entry, { kind: 'user-message', id: 'msg_1', text: 'Implement it.', attachments: [], request: expected });
+    },
+  );
+
+  it('gives the work of a sub-agent as its agent wrote it', () => {
+    const text = 'You are a subagent spawned by another session.\nCount the invitations.';
+
+    const entry = describeMessage({ id: 'msg_1', type: 'user', text, time: TIME });
+
+    assert.deepEqual(entry, { kind: 'user-message', id: 'msg_1', text: 'Count the invitations.', attachments: [], request: null });
   });
 
   it('gives what came with a message, without its content, and leaves out the files that the text names, but for the media', () => {
     const file = { data: 'ZXhwb3J0IHt9Cg==', source: { type: 'inline' as const } };
 
-    const entry = describeSessionMessage({
+    const entry = describeMessage({
       id: 'msg_1',
       type: 'user',
       text: 'Fix @count.ts',
@@ -254,16 +415,17 @@ describe('describeSessionMessage', () => {
       id: 'msg_1',
       text: 'Fix @count.ts',
       attachments: [
-        { kind: 'image', id: 'msg_1/0', name: 'home.png' },
+        { kind: 'image', id: 'ses_1/msg_1/0', name: 'home.png' },
         { kind: 'file', name: 'log.txt' },
-        { kind: 'image', id: 'msg_1/3', name: 'screen.png' },
+        { kind: 'image', id: 'ses_1/msg_1/3', name: 'screen.png' },
         { kind: 'file', name: 'application/pdf' },
       ],
+      request: null,
     });
   });
 
   it('gives a step with its parts in order, and the texts and the thoughts numbered as their events number them', () => {
-    const entry = describeSessionMessage(
+    const entry = describeMessage(
       buildAssistantMessage({
         content: [
           { type: 'reasoning', text: 'I look.', time: { created: OPENCODE_EVENT_TIME + 1000, completed: OPENCODE_EVENT_TIME + 6000 } },
@@ -280,7 +442,17 @@ describe('describeSessionMessage', () => {
       parts: [
         { kind: 'thought', id: 'thought-0', text: 'I look.', startedAt: SOON, endedAt: LATER },
         { kind: 'text', id: 'text-0', text: 'First.' },
-        { kind: 'tool-call', id: 'call_1', toolName: 'read', status: 'being-written', input: {}, output: '', media: [] },
+        {
+          kind: 'tool-call',
+          id: 'call_1',
+          toolName: 'read',
+          status: 'being-written',
+          input: {},
+          output: '',
+          media: [],
+          edits: [],
+          subAgentId: null,
+        },
         { kind: 'text', id: 'text-1', text: 'Second.' },
         { kind: 'thought', id: 'thought-1', text: 'I still look.', startedAt: NOW, endedAt: null },
       ],
@@ -305,11 +477,22 @@ describe('describeSessionMessage', () => {
         content: [{ type: 'tool', id: 'call_1', name: 'read', time: TIME, state: structuredClone(state) as never }],
       });
 
-      const entry = describeSessionMessage(message);
+      const entry = describeMessage(message);
 
       assert.deepEqual(entry, {
         ...buildStep(),
-        parts: [{ kind: 'tool-call', id: 'call_1', toolName: 'read', input: { path: 'count.ts' }, media: [], ...expected }],
+        parts: [
+          {
+            kind: 'tool-call',
+            id: 'call_1',
+            toolName: 'read',
+            input: { path: 'count.ts' },
+            media: [],
+            edits: [],
+            subAgentId: null,
+            ...expected,
+          },
+        ],
       });
     },
   );
@@ -322,7 +505,7 @@ describe('describeSessionMessage', () => {
       { title: 'a stop of the user', error: STOPPED, failure: null },
     ],
     ({ error, failure }) => {
-      const entry = describeSessionMessage(buildAssistantMessage({ error }));
+      const entry = describeMessage(buildAssistantMessage({ error }));
 
       assert.deepEqual(entry, { ...buildStep(), failure });
     },
@@ -368,7 +551,7 @@ describe('describeSessionMessage', () => {
       },
     ] satisfies { title: string; message: SessionMessageInfo; entry: ConversationEntry | null }[],
     ({ message, entry }) => {
-      const described = describeSessionMessage(message);
+      const described = describeMessage(message);
 
       assert.deepEqual(described, entry);
     },
@@ -384,7 +567,7 @@ describe('listWaitingMessages', () => {
 
     const waiting = listWaitingMessages(inbox);
 
-    assert.deepEqual(waiting, [{ kind: 'user-message', id: 'msg_1', text: 'Fix the count.', attachments: [] }]);
+    assert.deepEqual(waiting, [{ kind: 'user-message', id: 'msg_1', text: 'Fix the count.', attachments: [], request: null }]);
   });
 });
 
@@ -413,4 +596,13 @@ function buildAssistantMessage(overrides: Partial<Extract<SessionMessageInfo, { 
     time: TIME,
     ...overrides,
   };
+}
+
+function readEdits(change: ConversationChange | null) {
+  return change?.kind === 'tool-call-changed' ? change.changes.edits : null;
+}
+
+function listEditedPaths(entry: ConversationEntry): string[] {
+  if (entry.kind !== 'agent-step') return [];
+  return entry.parts.flatMap((part) => (part.kind === 'tool-call' ? part.edits.map(({ path }) => path) : []));
 }

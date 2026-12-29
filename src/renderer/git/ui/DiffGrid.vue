@@ -178,6 +178,10 @@ function focusEditor(commentId: string): void {
 </template>
 
 <style scoped lang="scss">
+@use './diff-line' as *;
+
+@include diff-line-colors;
+
 .diff-view {
   flex: 1;
   overflow: auto;
@@ -223,46 +227,9 @@ function focusEditor(commentId: string): void {
   outline-offset: var(--focus-ring-offset-inset);
 }
 
-.diff-number,
-.diff-sign {
-  flex: none;
-  color: var(--code-gutter-text);
-  user-select: none;
-}
-
 .diff-number {
   width: var(--diff-number-width);
   text-align: right;
-}
-
-.diff-sign {
-  width: 3ch;
-  text-align: center;
-}
-
-.is-added {
-  background-color: var(--code-added);
-}
-
-.is-removed {
-  background-color: var(--code-removed);
-}
-
-.is-added .diff-sign {
-  color: var(--code-added-sign);
-}
-
-.is-removed .diff-sign {
-  color: var(--code-removed-sign);
-}
-
-.is-hunk {
-  background-color: var(--code-hunk);
-  color: var(--code-hunk-text);
-}
-
-.is-meta {
-  color: var(--code-note-text);
 }
 
 // The button to comment on a line covers its sign, and takes no room. It stays in view when the diff scrolls to the side.

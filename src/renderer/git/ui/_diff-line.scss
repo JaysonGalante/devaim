@@ -1,0 +1,39 @@
+// The colors of the lines of a diff, by what changed, on an element that has those of the code (useCodeColors()).
+@mixin diff-line-colors {
+  .diff-number,
+  .diff-sign {
+    flex: none;
+    color: var(--code-gutter-text);
+    user-select: none;
+  }
+
+  .diff-sign {
+    width: 3ch;
+    text-align: center;
+  }
+
+  .is-added {
+    background-color: var(--code-added);
+  }
+
+  .is-removed {
+    background-color: var(--code-removed);
+  }
+
+  .is-added .diff-sign {
+    color: var(--code-added-sign);
+  }
+
+  .is-removed .diff-sign {
+    color: var(--code-removed-sign);
+  }
+
+  .is-hunk {
+    background-color: var(--code-hunk);
+    color: var(--code-hunk-text);
+  }
+
+  .is-meta {
+    color: var(--code-note-text);
+  }
+}

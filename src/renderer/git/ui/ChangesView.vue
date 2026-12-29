@@ -21,11 +21,11 @@ import SendDialog from './SendDialog.vue';
 // The Changes tab of a project, whose workspace mounts it the first time the tab shows, and keeps it until it closes.
 // isShown tells whether the user sees it: the changes are read again and again only then.
 // lastShow is a new object each time that the tab shows. Its item is the worktree of the branch to show, when the window asks for
-// one, such as the one whose CI failed. It becomes the branch chosen, as if the user had picked it.
+// one, such as the one whose CI failed. It becomes the branch chosen, as if the user had picked it. Its file is one to open there.
 const { projectId, isShown, lastShow } = defineProps<{
   projectId: string;
   isShown: boolean;
-  lastShow?: { readonly item?: string | null } | null;
+  lastShow?: { readonly item?: string | null; readonly file?: string | null } | null;
 }>();
 
 const branches = useProjectBranches(projectId, () => isShown);
@@ -35,6 +35,7 @@ const {
   changesFailure,
   comments: review,
   choice,
+  askedFile,
   diff,
   diffFailure,
   isWaiting: isWaitingForChanges,
@@ -59,6 +60,7 @@ watch(
   () => lastShow,
   (show) => {
     if (show?.item) chosenKey.value = show.item;
+    if (show?.file) askedFile.open(show.file);
   },
   { immediate: true },
 );
@@ -91,6 +93,7 @@ function comment(action: CommentAction): void {
     :commit="commit"
     :groups="groups"
     :file="file"
+    :unchanged-path="askedFile.unchangedPath.value"
     :place="place"
     :diff="diff"
     :diff-failure="diffFailure"

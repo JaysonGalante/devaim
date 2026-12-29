@@ -4,10 +4,6 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
-### Added
-
-- You can export a theme of the code to a file, and import one that someone gives you.
-
 ## [0.11.0] - 2026-12-29
 
 ### Added
@@ -20,11 +16,15 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 - In **Changes**, the name of the language shows beside the path of the file, with a dot in its color.
 - **Settings → Appearance** has 32 themes for the code of **Changes**, such as Dracula, Nord, Tokyo Night and Solarized. A preview shows each one in 40 languages and frameworks. **Auto**, the default, follows the light or dark theme of devaim.
 - You can change the colors of each theme of the code, and make your own. A theme that you changed can go back to its own colors.
+- You can export a theme of the code to a file, and import one that someone gives you.
 - The **Agent** tab shows your conversation with the agent, in place of a terminal. The answers are formatted text, and each thought or tool opens to its details.
 - When the agent asks for a permission, a card shows the whole command, with **Allow once**, **Always allow**, **Deny** and **Deny and say why**. A question shows its options.
 - In your message, type `/` for the commands and the skills, and `@` for the files of the project. **Attach** adds files and pictures of your computer, and so does a drop or a paste.
 - The conversation shows the pictures, the videos and the sounds that you send, that a tool gives, or that the agent names. An image of the web loads only when you click.
 - A message takes videos and sounds.
+- In the **Agent** tab, each file that the agent changes shows its diff. **Open in Changes** opens it in the **Changes** tab.
+- A sub-agent is one line, which opens to what it was asked, what it does and its answer.
+- A message that devaim writes for you, such as **Implement this fix**, is one line that opens to its text.
 - A button under your message chooses the agent: **Build**, **Plan**, or one of your OpenCode config.
 - **New conversation** starts again from nothing. devaim asks **Shall we start?** before the agent does anything. The last conversation stays in **Settings → History**.
 

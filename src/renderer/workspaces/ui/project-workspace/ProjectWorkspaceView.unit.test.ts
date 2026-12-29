@@ -12,7 +12,17 @@ import { text } from '#shared/i18n/text.ts';
 import { answerWhenTold } from '#test-support/answers.ts';
 import { findBranchPicker, pickBranch } from '#test-support/branch-picker.ts';
 import { createFakeDevaim } from '#test-support/fake-devaim.ts';
-import { generateAgentStep, generateAgentText, generateConversation } from '#test-support/generators/conversation.ts';
+import { readDiffPath } from '#test-support/diff-path.ts';
+import { generateBranchChanges } from '#test-support/generators/branch-changes.ts';
+import { generateChangedFile } from '#test-support/generators/changed-file.ts';
+import { generateDiffOfFile } from '#test-support/generators/diff-of-file.ts';
+import {
+  generateAgentStep,
+  generateAgentText,
+  generateConversation,
+  generateFileEdit,
+  generateToolCall,
+} from '#test-support/generators/conversation.ts';
 import { generateConnector } from '#test-support/generators/connectors.ts';
 import { generateModelInfo, generateModelList } from '#test-support/generators/model-list.ts';
 import { generateProject, generateProjectTypeLabels } from '#test-support/generators/project.ts';
@@ -81,6 +91,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   localStorage.clear();
   document.head.replaceChildren();
@@ -814,6 +825,71 @@ describe('ProjectWorkspaceView', () => {
 
         expect(readBranch()).toBe('screen');
       });
+    });
+  });
+
+  describe('file that the agent changed', () => {
+    const OTHER = '/worktrees/screen';
+    const FILES = ['one.ts', 'two.ts'].map((path) => generateChangedFile({ path }));
+
+    async function openWithEdits() {
+      const edits = ['one.ts', 'two.ts'].map((name) => generateFileEdit({ path: `${OTHER}/${name}` }));
+      const step = generateAgentStep({ parts: [generateToolCall({ toolName: 'patch', status: 'done', edits })] });
+      return openWorkspace({
+        changes: { repositoryId: 'default', branches: [{ branch: 'screen', worktreePath: OTHER, repositoryId: 'default' }] },
+        calls: {
+          openConversation: () => Promise.resolve({ conversation: generateConversation({ entries: [step] }), changeNumber: 1 }),
+          fetchChanges: () => Promise.resolve(generateBranchChanges({ uncommitted: FILES })),
+          fetchDiff: () => Promise.resolve(generateDiffOfFile('@@ -1 +1 @@\n-old\n+new\n')),
+          fetchBranches: () => Promise.resolve([]),
+          fetchPullRequests: () => Promise.resolve([]),
+        },
+      });
+    }
+    const openFile = async (file: string) => {
+      await userEvent.click(screen.getByRole('button', { name: `Open in Changes: screen/${file}` }));
+      await settle();
+    };
+
+    it('opens in the Changes tab on its branch, each time, and stays as the user leaves it once the project shows again', async () => {
+      const { host, show, hide } = await openWithEdits();
+      const paths = [];
+
+      for (const file of ['one.ts', 'two.ts', 'one.ts']) {
+        await openFile(file);
+        paths.push(readDiffPath(host));
+      }
+      const opened = { tab: readSelected('Documents'), branch: findBranchPicker().getAttribute('aria-label') };
+      await userEvent.click(within(screen.getByRole('group', { name: 'Changed files' })).getByTitle('two.ts'));
+      await hide();
+      await show();
+
+      expect({ paths, opened, atTheEnd: readDiffPath(host) }).toEqual({
+        paths: ['one.ts', 'two.ts', 'one.ts'],
+        opened: { tab: 'Changes', branch: 'Pull request or branch, screen' },
+        atTheEnd: 'two.ts',
+      });
+    });
+  });
+
+  it('reads the work of a sub-agent again only while the conversation is the open tab', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const call = generateToolCall({ toolName: 'subagent', status: 'done', subAgentId: 'ses_2' });
+    const entries = [generateAgentStep({ parts: [call] })];
+    const conversation = generateConversation({ entries, isWorking: true, workingSubAgentIds: ['ses_2'] });
+    const readSubAgent = vi.fn<InvokeApi['readSubAgent']>().mockResolvedValue([]);
+    await openWorkspace({ calls: { openConversation: () => Promise.resolve({ conversation, changeNumber: 1 }), readSubAgent } });
+    await userEvent.click(screen.getByText('Asked a sub-agent'));
+    await vi.advanceTimersByTimeAsync(2100);
+    const whileOpen = readSubAgent.mock.calls.length;
+
+    await userEvent.click(screen.getByRole('tab', { name: 'Shell' }));
+    const { length: before } = readSubAgent.mock.calls;
+    await vi.advanceTimersByTimeAsync(5000);
+
+    expect({ isReadWhileOpen: whileOpen > 1, behindTheShell: readSubAgent.mock.calls.length - before }).toEqual({
+      isReadWhileOpen: true,
+      behindTheShell: 0,
     });
   });
 

@@ -140,7 +140,7 @@ describe('the pull request, in Changes', () => {
 
     expect({ before, sent: devaim.sendToAgent.mock.calls, after: readCard() }).toEqual({
       before: 'No pull request yetAsk the agent to open the pull request',
-      sent: [[PROJECT.id, buildOpeningRequest(null)]],
+      sent: [[PROJECT.id, buildOpeningRequest(null), { kind: 'pull-request', subject: null }]],
       after: 'You asked the agent to open the pull request.Ask again',
     });
   });

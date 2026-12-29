@@ -7,6 +7,7 @@ import {
   findChosenCommit,
   findChosenFile,
   findDefaultView,
+  findLatestChange,
   listFileGroups,
 } from '../domain/changes-views.ts';
 import { type ReviewComment, findPlace, followCommit, isOnCommit } from '../domain/review-comments.ts';
@@ -23,6 +24,10 @@ export interface ChangesChoice {
   // The file the user chose, while it is listed. A commit shows its first file until then.
   readonly file: Readonly<Ref<FileChoice | undefined>>;
   readonly chooseFile: (file: FileChoice) => void;
+  // Shows a file by its path, in the view of the user when it lists the latest changes. False when nothing changes in the file.
+  readonly openFile: (path: string) => boolean;
+  // Shows no file.
+  readonly closeFile: () => void;
   // Tells the file that shows from the one before, in the same place. It stays when the agent renames the file. Null while no
   // file shows.
   readonly fileKey: Readonly<Ref<string | null>>;
@@ -92,6 +97,13 @@ export function useChangesChoice(
     return `${String(place.value)} ${listedFile.value ? 'chosen' : file.value.file.path}`;
   });
 
+  function chooseFile(nextFile: FileChoice): void {
+    // The first file of a commit shows before it is chosen: a click on it moves nothing, but the next view keeps it.
+    const isShown = nextFile.file === file.value?.file && nextFile.scope === file.value.scope;
+    chosenFile.value = nextFile;
+    if (!isShown) place.value += 1;
+  }
+
   return {
     view,
     commit,
@@ -104,11 +116,18 @@ export function useChangesChoice(
       chosenCommit.value = nextCommit;
       place.value += 1;
     },
-    chooseFile: (nextFile) => {
-      // The first file of a commit shows before it is chosen: a click on it moves nothing, but the next view keeps it.
-      const isShown = nextFile.file === file.value?.file && nextFile.scope === file.value.scope;
-      chosenFile.value = nextFile;
-      if (!isShown) place.value += 1;
+    chooseFile,
+    openFile: (path) => {
+      const found = changes.value && view.value ? findLatestChange(changes.value, view.value, path) : null;
+      if (!found) return false;
+      if (found.view !== view.value) view.value = found.view;
+      chooseFile(found.choice);
+      return true;
+    },
+    closeFile: () => {
+      if (view.value === 'commits') view.value = 'branch';
+      chosenFile.value = null;
+      place.value += 1;
     },
   };
 }

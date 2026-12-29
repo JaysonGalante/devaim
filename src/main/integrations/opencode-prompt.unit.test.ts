@@ -11,6 +11,14 @@ describe('buildPrompt', () => {
     assert.deepEqual(prompt, { text: 'Fix the count.' });
   });
 
+  it('keeps what the user asked with a button of devaim', () => {
+    const request = { kind: 'fix', subject: 'Count the users' } as const;
+
+    const prompt = buildPrompt({ text: 'Implement it.', request }, '/worktrees/main');
+
+    assert.deepEqual(prompt, { text: 'Implement it.', metadata: { devaim: { request } } });
+  });
+
   it('says where the text names each file and the skill, and what the user wrote', () => {
     const text = 'Read the brief first. /count @src/a b.ts';
 

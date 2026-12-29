@@ -1,3 +1,5 @@
+import type { LineCount } from './git.ts';
+
 // The conversation of a project with its agent, in the words of devaim. No type of the program that runs the agent is here,
 // such as OpenCode, so that another program can hold the same conversation.
 export interface Conversation {
@@ -9,6 +11,8 @@ export interface Conversation {
   requests: AgentRequest[];
   // Whether the agent works, or one of its sub-agents.
   isWorking: boolean;
+  // The sub-agents that work now. The agent can go on, or wait for them.
+  workingSubAgentIds: string[];
   // The agent of the config that reads the next message, such as "build" or "plan".
   agentId: string;
   choices: MessageChoices;
@@ -74,6 +78,16 @@ export interface UserMessage {
   text: string;
   // What came with the message, but for the files that the text names, unless the window can show them.
   attachments: MessageAttachment[];
+  // What the user asked with a button of devaim, which wrote the text for the agent. Null for their own words.
+  request: DevaimRequest | null;
+}
+
+export type DevaimRequestKind = 'start' | 'fix' | 'comments' | 'pull-request' | 'another-pull-request';
+
+export interface DevaimRequest {
+  kind: DevaimRequestKind;
+  // What it is about, such as the title of the fix or the name of the branch. Null when the kind says it all.
+  subject: string | null;
 }
 
 export type MessageAttachment = { kind: 'file'; name: string } | ConversationMedia;
@@ -140,6 +154,21 @@ export interface ToolCall {
   output: string;
   // The pictures, the videos and the sounds that it gave, such as a screenshot.
   media: ConversationMedia[];
+  // The files that it changed. Empty until it is done, and for a tool that changes none.
+  edits: FileEdit[];
+  // The sub-agent that it gave some work to, once it has started. Its conversation is apart: readSubAgent() gives it.
+  subAgentId: string | null;
+}
+
+// What a tool changed in one file.
+export interface FileEdit {
+  // The agent can write a whole file over another one. Nothing then tells what changed: the diff has all its lines, as lines that stay.
+  kind: 'added' | 'changed' | 'deleted' | 'overwritten';
+  // The whole path, as the agent can work in several folders.
+  path: string;
+  // The hunks of the diff, as git writes them. Empty when no line changed.
+  diff: string;
+  lines: LineCount;
 }
 
 export type ToolCallStatus = 'being-written' | 'running' | 'done' | 'failed';
@@ -217,7 +246,7 @@ export type ConversationChange =
       kind: 'tool-call-changed';
       stepId: string;
       toolCallId: string;
-      changes: Partial<Pick<ToolCall, 'status' | 'input' | 'output' | 'media'>>;
+      changes: Partial<Pick<ToolCall, 'status' | 'input' | 'output' | 'media' | 'edits' | 'subAgentId'>>;
     }
   | { kind: 'step-failed'; stepId: string; failure: string }
   // The user sent a message, which waits until the agent reads it or the user takes it back.
@@ -228,6 +257,7 @@ export type ConversationChange =
   // The user answered it, or the agent stopped meanwhile.
   | { kind: 'request-closed'; requestId: string }
   | { kind: 'work-changed'; isWorking: boolean }
+  | { kind: 'sub-agents-changed'; workingSubAgentIds: string[] }
   // The user chose another agent of the config, or a command did.
   | { kind: 'agent-switched'; agentId: string }
   | { kind: 'choices-changed'; choices: MessageChoices };

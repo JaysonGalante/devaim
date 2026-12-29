@@ -14,7 +14,7 @@ import { type DocumentTabId, type ProjectShow, findAskedTab, listDocumentTabs } 
 // The documents of a project, each in its tab: a tab is drawn the first time that it shows, then kept. The ones that read
 // only while the user sees them are told so. The Mockups and the Review tabs are also told each time that they show. They
 // take the focus when the user clicks the tab, but not when the project shows: the terminal beside has it. When the project opens on
-// a document, the focus goes there. The Review and the Changes tabs are told which item to open, once.
+// a document, the focus goes there. The Review and the Changes tabs are told which item to open, once, and the Changes tab which file.
 const { project, isShown, lastShow } = defineProps<{
   project: Project;
   isShown: boolean;
@@ -25,7 +25,7 @@ const { project, isShown, lastShow } = defineProps<{
 const tabGroup = useTemplateRef<TabsHandle>('tabGroup');
 const tabs = computed(() => listDocumentTabs(project));
 const activeTab = shallowRef<DocumentTabId>(tabs.value[0]?.id ?? 'changes');
-const lastShows = shallowReactive<Partial<Record<DocumentTabId, { isFocusKept: boolean; item?: string | null }>>>({});
+const lastShows = shallowReactive<Partial<Record<DocumentTabId, { isFocusKept: boolean; item?: string | null; file?: string }>>>({});
 
 watch(
   () => lastShow,
@@ -36,7 +36,7 @@ watch(
       lastShows[activeTab.value] = { isFocusKept: true };
       return;
     }
-    lastShows[activeTab.value] = { isFocusKept: false, item: lastShow.place?.item };
+    lastShows[activeTab.value] = { isFocusKept: false, item: lastShow.place?.item, file: lastShow.place?.file };
     await nextTick();
     tabGroup.value?.takeFocus();
   },

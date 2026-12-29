@@ -135,10 +135,7 @@ describe('bug dashboard', () => {
     await card.getByRole('button', { name: 'Implement this fix' }).click();
 
     await card.getByRole('button', { name: 'Send to the agent again' }).waitFor();
-    await findAgentOutput(devaim)
-      .getByText(/Implement the fix "Check the limit for each batch"/)
-      .first()
-      .waitFor();
+    await findAgentOutput(devaim).getByText('Check the limit for each batch').first().waitFor();
     assert.deepEqual(
       { chosenFixId: devaim.fetchProject(BUG_ISSUE.number).chosenFixId, chosen: await card.getByText('Chosen', { exact: true }).count() },
       { chosenFixId: PLAIN_FIX.id, chosen: 1 },
@@ -309,10 +306,7 @@ describe('bug dashboard', () => {
     await dialog.getByRole('article').getByText(rewritten.details).waitFor();
     await dialog.getByRole('button', { name: 'Implement this fix' }).click();
 
-    await findAgentOutput(devaim)
-      .getByText(/Implement the fix "Count the invitations sent this month"/)
-      .first()
-      .waitFor();
+    await findAgentOutput(devaim).getByText('Count the invitations sent this month').first().waitFor();
     assert.equal(await devaim.page.getByRole('dialog').count(), 0);
   });
 
@@ -335,7 +329,7 @@ describe('bug dashboard', () => {
     const outcome = {
       chosenFixId: devaim.fetchProject(BUG_ISSUE.number).chosenFixId,
       sendAgainButtons: await devaim.page.getByRole('button', { name: 'Send to the agent again' }).count(),
-      sentMessages: await findAgentOutput(devaim).getByText('Implement the fix').count(),
+      sentMessages: await findAgentOutput(devaim).getByText('Implement this fix').count(),
       isTitleFocused: await waitForFocus(findDashboard(devaim).getByRole('heading', { name: 'Possible fixes' })),
     };
     assert.deepEqual(outcome, { chosenFixId: null, sendAgainButtons: 0, sentMessages: 0, isTitleFocused: true });

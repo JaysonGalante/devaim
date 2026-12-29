@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, shallowRef, useId, useTemplateRef, watch } from 'vue';
 import { describeModelWarning, describeSelection, useModelList } from '#renderer/agents/index.ts';
-import { ConversationView, type MessageFormHandle } from '#renderer/conversations/index.ts';
+import { type ChangedFilePlace, ConversationView, type MessageFormHandle } from '#renderer/conversations/index.ts';
 import { describeIssueReference, useProjectTypes } from '#renderer/projects/index.ts';
 import { BaseEmptyState, BaseSplitPanes, type TitleHandle } from '#renderer/shared/ui/index.ts';
 import type { Project } from '#shared/contract';
@@ -63,6 +63,14 @@ const statuses = computed(() => ({
 
 onMounted(showTerminal);
 watch(() => lastShow, showTerminal, { flush: 'post' });
+// How the documents show: as the window asked last, or on what the user opens from the conversation.
+const documentShow = shallowRef<ProjectShow>(lastShow);
+watch(
+  () => lastShow,
+  (show) => {
+    documentShow.value = show;
+  },
+);
 
 function showTerminal(): void {
   const isDocumentAsked = findAskedTab(listDocumentTabs(project), lastShow) !== null;
@@ -72,6 +80,10 @@ function showTerminal(): void {
 // The banner goes with the button that had the focus.
 async function startAnyway(): Promise<void> {
   if (await skipSetup()) await show('agent', { isFocusKept: false });
+}
+
+function openInChanges({ worktreePath, path }: ChangedFilePlace): void {
+  documentShow.value = { place: { tab: 'changes', item: worktreePath, file: path } };
 }
 
 function closeNotice(): void {
@@ -119,7 +131,7 @@ function dismissError(): void {
     />
     <BaseSplitPanes v-model="split.ratio" @resized="split.keep">
       <template #start>
-        <ProjectDocumentsView :project="project" :is-shown="isShown" :last-show="lastShow" />
+        <ProjectDocumentsView :project="project" :is-shown="isShown" :last-show="documentShow" />
       </template>
       <template #end>
         <WorkspaceTerminals
@@ -134,7 +146,15 @@ function dismissError(): void {
         >
           <template #agent>
             <BaseEmptyState v-if="!hasBeenReady" :message="text('projects.workspace.waitingForSetup')" />
-            <ConversationView v-else ref="conversation" :project="project" :can-start="canStart" @start="showAgentStart" />
+            <ConversationView
+              v-else
+              ref="conversation"
+              :project="project"
+              :is-shown="isShown && activeTab === 'agent'"
+              :can-start="canStart"
+              @start="showAgentStart"
+              @open-in-changes="openInChanges"
+            />
           </template>
         </WorkspaceTerminals>
       </template>

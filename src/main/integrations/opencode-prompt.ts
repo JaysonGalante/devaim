@@ -5,12 +5,12 @@ import { findMention } from '#shared/message-mentions.ts';
 import { buildMessageMetadata } from './opencode-conversation.ts';
 
 // A message as OpenCode takes it. The directory is the one of the project.
-export function buildPrompt({ text, writtenText, files = [], skillId }: AgentMessage, directory: string) {
+export function buildPrompt({ text, writtenText, request, files = [], skillId }: AgentMessage, directory: string) {
   return {
     text,
     ...(files.length > 0 && { files: buildFiles(files, text, directory) }),
     ...(skillId !== undefined && { skills: [{ id: skillId, ...buildMention(text, `/${skillId}`) }] }),
-    ...(writtenText !== undefined && { metadata: buildMessageMetadata(writtenText) }),
+    ...((writtenText !== undefined || request) && { metadata: buildMessageMetadata({ writtenText, request }) }),
   };
 }
 

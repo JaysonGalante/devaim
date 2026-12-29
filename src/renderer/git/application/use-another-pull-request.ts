@@ -36,7 +36,10 @@ export function useAnotherPullRequest(
   const { mutate, error, submittedAt } = useMutation({
     mutationFn: async (branch: BranchEntry) => {
       const { value: askedEnd } = stackEnd;
-      await terminals.sendToAgent(projectId, buildAnotherRequest(describeRequestedBranch(branch)));
+      await terminals.sendToAgent(projectId, buildAnotherRequest(describeRequestedBranch(branch)), {
+        kind: 'another-pull-request',
+        subject: branch.name,
+      });
       lastAsked.value = askedEnd;
     },
   });

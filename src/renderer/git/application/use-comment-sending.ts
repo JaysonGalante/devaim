@@ -47,7 +47,7 @@ export function useCommentSending(
   const lastSent = shallowRef<{ count: number; place: number; left: readonly ReviewComment[] } | null>(null);
   const { mutate, variables, isPending, error, submittedAt } = useMutation({
     mutationFn: async (sent: CommentRequest) => {
-      await terminals.sendToAgent(projectId, sent.message);
+      await terminals.sendToAgent(projectId, sent.message, { kind: 'comments', subject: hasSeveral.value ? sent.branch.name : null });
       forget(sent.comments);
       lastSent.value = { count: sent.comments.length, place: place.value, left: comments.value };
     },

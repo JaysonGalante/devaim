@@ -287,17 +287,22 @@ describe('the stylesheets of the window', () => {
 
   // buildCodeColors() raises each text over the backgrounds that it can be on. Its test checks the contrasts.
   it('draw the lines of a diff in the colors of the code only, each text over the backgrounds that it was checked with', () => {
-    const colors = listRules(
-      ({ file, selector, property }) =>
-        file.endsWith('/DiffGrid.vue') && selector !== '.comment-row' && /^(?:color$|background)/.test(property),
-    );
+    const listColors = (name: string) =>
+      listRules(
+        ({ file, selector, property }) =>
+          file.endsWith(`/${name}`) && !['.comment-row', '.diff-note'].includes(selector) && /^(?:color$|background)/.test(property),
+      );
+
+    const colors = [...listColors('DiffGrid.vue'), ...listColors('DiffLines.vue'), ...new Set(listColors('_diff-line.scss'))];
 
     expect(colors).toEqual([
       '.diff-line:hover, .diff-line:focus-visible { background-image: linear-gradient(var(--code-line), var(--code-line)) }',
       '.diff-lines { background: linear-gradient(to right, var(--code-gutter) calc(2 * var(--diff-number-width)), transparent 0) }',
-      '.diff-number, .diff-sign { color: var(--code-gutter-text) }',
       '.diff-view { background: var(--code-background) }',
       '.diff-view { color: var(--code-text) }',
+      '.diff-block { background: var(--code-background) }',
+      '.diff-block { color: var(--code-text) }',
+      '.diff-number, .diff-sign { color: var(--code-gutter-text) }',
       '.is-added .diff-sign { color: var(--code-added-sign) }',
       '.is-added { background-color: var(--code-added) }',
       '.is-hunk { background-color: var(--code-hunk) }',

@@ -183,6 +183,8 @@ The Agent tab of a project shows its conversation with its agent. The reviews st
 | `src/main/integrations/opencode-prompt.ts`         | Gives OpenCode a message, with its files and its skill                                                                         |
 | `src/main/integrations/opencode-message-files.ts`  | Refuses files that are too large together, or out of the project                                                               |
 | `src/main/integrations/opencode-media.ts`          | Names the pictures, the videos and the sounds of the conversation, and reads their content                                     |
+| `src/main/integrations/opencode-edits.ts`          | Tells which files a tool changed, with their diffs                                                                             |
+| `src/main/integrations/opencode-sub-agents.ts`     | Tells whether a session is the one of a sub-agent                                                                              |
 | `src/main/interface/answer-media-request.ts`       | Gives the window what it loads from an address of devaim                                                                       |
 | `src/main/integrations/opencode-command-runner.ts` | Runs a command, stops it, and puts back the model of the user                                                                  |
 | `src/main/integrations/opencode-work.ts`           | Tells when an agent starts to work, and when it stops                                                                          |
@@ -217,6 +219,14 @@ The Agent tab of a project shows its conversation with its agent. The reviews st
 - **Only a known agent.** OpenCode takes the name of an agent that does not exist, and each run then fails. So devaim refuses one that is not in the choices.
 - **Plan edits no file.** A rule on everything in the config of the user lifts what OpenCode forbids to this agent, and the auto mode would then allow it. A sub-agent has rules of its own, and could edit for it. So devaim forbids both again, after the rules of the user (`opencode-config.ts`). Plan can ask only `explore`, which searches. A command is another matter: OpenCode starts the agent that it names, and devaim cannot see which one.
 
+### The work of the agent
+
+- **The files that it changed.** A tool call holds the edits of its files (`FileEdit`). The path is whole, as the agent can move to another worktree. OpenCode gives the diff of an edit. For a file written whole, it gives only the content, so devaim builds the diff from it. Nothing then tells what a file written over another one replaced.
+- **Open in Changes.** The conversation names the worktree and the file, and the workspace opens the **Changes** tab there. The files of `.devaim/` have no link, as git ignores them.
+- **A sub-agent has a conversation of its own.** OpenCode has it work in the background, so the call of the tool ends as it starts. The call holds its id, and `sub-agents-changed` tells which ones work.
+- **Read when the user looks.** The window reads the work of a sub-agent as its line unfolds, then each second while it works and the tab shows (`useSubAgent()`). The events of its session do not reach the window, but for what it asks the user.
+- **No session of another project.** OpenCode has the sessions of all the projects. So devaim reads one only when it works for the agent of this project.
+
 ### The media of a conversation
 
 The conversation shows the pictures, the videos and the sounds that the user sent, that a tool gave, and that the agent names.
@@ -241,6 +251,8 @@ OpenCode can send its events late, such as in its first second. So when devaim k
 ### The messages of devaim
 
 Some buttons send a message to the agent of a project, such as **Implement this fix** or **Send 2 comments to the agent**. `sendToAgent()` sends it in the conversation, as one of the user. So it never answers a permission that the agent asks for. When no agent runs, devaim asks to start it first.
+
+OpenCode keeps what the user asked with the message (`DevaimRequest`). So the conversation shows one line, such as **Implement this fix**, which unfolds to the text. To add such a button, add its kind to `DevaimRequestKind`: the types then ask for its label.
 
 ### What an agent does
 

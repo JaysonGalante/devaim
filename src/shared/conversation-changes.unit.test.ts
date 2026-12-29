@@ -164,6 +164,14 @@ describe('applyConversationChange', () => {
     assert.deepEqual(changed, generateConversation({ isWorking }));
   });
 
+  it('tells which sub-agents work', () => {
+    const working = generateConversation({ workingSubAgentIds: ['ses_2'] });
+
+    const changed = applyConversationChange(working, { kind: 'sub-agents-changed', workingSubAgentIds: ['ses_2', 'ses_3'] });
+
+    assert.deepEqual(changed, generateConversation({ workingSubAgentIds: ['ses_2', 'ses_3'] }));
+  });
+
   it('keeps the entries and the parts that do not change, so that the window does not draw them again', () => {
     const message = generateUserMessage();
     const text = generateAgentText();

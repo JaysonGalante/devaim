@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed, inject, nextTick, provide, shallowRef, useTemplateRef, watch } from 'vue';
+import { useChosenTheme } from '#renderer/code-viewer-themes/index.ts';
 import { DESKTOP_GATEWAY } from '#renderer/desktop/index.ts';
 import { describeIssueReference } from '#renderer/projects/index.ts';
 import { AppText, useText } from '#renderer/shared/i18n/index.ts';
-import { listNamedMedia } from '#renderer/shared/widgets/index.ts';
+import { listNamedMedia, useDarkScheme } from '#renderer/shared/widgets/index.ts';
 import { BaseButton, BaseErrorMessage, BaseLinkButton, BaseStatusMessage, BaseWarningText } from '#renderer/shared/ui/index.ts';
 import type { Project, UserMessage } from '#shared/contract';
 import { DEFAULT_AGENT_ID, isUnstarted } from '#shared/conversation-changes.ts';
@@ -14,6 +15,8 @@ import { useConversation } from '../application/use-conversation.ts';
 import { useFileSearch } from '../application/use-file-search.ts';
 import { useMessageDraft } from '../application/use-message-draft.ts';
 import { useNamedMedia } from '../application/use-named-media.ts';
+import { describeRequest } from '../domain/devaim-requests.ts';
+import type { ChangedFilePlace } from '../domain/edited-files.ts';
 import { type TimelineItem, buildTimeline } from '../domain/timeline.ts';
 import AgentMark from './AgentMark.vue';
 import AgentTurn from './AgentTurn.vue';
@@ -25,25 +28,30 @@ import StartBanner from './StartBanner.vue';
 import StartCard from './StartCard.vue';
 import UserMessageBubble from './UserMessageBubble.vue';
 import type { MessageFormHandle } from './handles.ts';
-import { AGENT_RUN_COUNT } from './media-loads.ts';
+import { AGENT_RUN_COUNT, IS_CONVERSATION_SHOWN } from './conversation-state.ts';
 import { useEndInView } from './use-end-in-view.ts';
 import { useFileDrop } from './use-file-drop.ts';
 
 // The Agent tab: the conversation of a project with its agent, what the agent asks, and where the user writes.
-const { project, canStart } = defineProps<{
+const { project, isShown, canStart } = defineProps<{
   project: Project;
+  // Whether the user sees the tab.
+  isShown: boolean;
   // False while the user does not see the project, or while it moves.
   canStart: boolean;
 }>();
 // start tells that devaim starts the agent by itself.
-const emit = defineEmits<{ start: [] }>();
+const emit = defineEmits<{ start: []; openInChanges: [file: ChangedFilePlace] }>();
 
 const UNFOLDING_MS = 200;
+const NO_SUB_AGENTS: readonly string[] = [];
 // The message shows a little after the agent has it.
 const SHOWN_MS = 300;
 
 const render = useText();
 const desktop = inject(DESKTOP_GATEWAY);
+const isDark = useDarkScheme();
+const { theme: codeTheme } = useChosenTheme(() => isDark.value);
 const region = useTemplateRef<HTMLElement>('region');
 const form = useTemplateRef<MessageFormHandle>('form');
 const cards = useTemplateRef<HTMLElement[]>('cards');
@@ -79,6 +87,8 @@ useAgentStart(() => project, opened, {
 const target = computed(() => (project.issue.source === 'github' ? describeIssueReference(project.issue) : project.issue.title));
 const items = computed((last?: TimelineItem[]) => buildTimeline(conversation.value?.entries ?? [], last));
 const isWorking = computed(() => conversation.value?.isWorking ?? false);
+// The same list until it changes, so that a word of the agent draws no other turn again.
+const workingSubAgentIds = computed(() => conversation.value?.workingSubAgentIds ?? NO_SUB_AGENTS);
 const turns = computed(() => items.value.filter((item) => item.kind === 'agent-turn'));
 const namedMedia = useNamedMedia(project.id, {
   readTurns: () => turns.value,
@@ -87,6 +97,10 @@ const namedMedia = useNamedMedia(project.id, {
 });
 const runCount = shallowRef(0);
 provide(AGENT_RUN_COUNT, runCount);
+provide(
+  IS_CONVERSATION_SHOWN,
+  computed(() => isShown),
+);
 watch(state, (next) => {
   if (next === 'running') runCount.value += 1;
 });
@@ -141,7 +155,7 @@ watch(
 // What the user unfolds stays where it is, even while the agent writes. The toggle event comes a little after the click, and the
 // details are drawn after it. A click on a link of the line unfolds nothing.
 function pauseToUnfold({ target: clicked }: MouseEvent): void {
-  if (!(clicked instanceof Element) || !clicked.closest('summary')) return;
+  if (!(clicked instanceof Element) || !clicked.closest('summary, [aria-expanded]')) return;
   pause();
   setTimeout(resume, UNFOLDING_MS);
 }
@@ -191,7 +205,8 @@ const drop = useFileDrop((files) => {
 });
 
 // A message can be files alone.
-function nameMessage({ text: words, attachments }: UserMessage): string {
+function nameMessage({ text: words, attachments, request }: UserMessage): string {
+  if (request) return render(describeRequest(request));
   return (
     words || attachments.map(({ kind, name }) => name ?? render(text(`conversations.media.${kind === 'file' ? 'image' : kind}`))).join(', ')
   );
@@ -235,11 +250,14 @@ defineExpose({
       <template v-for="item in items" :key="item.id">
         <AgentTurn
           v-if="item.kind === 'agent-turn'"
-          :project-id="project.id"
+          :project="project"
           :turn="item"
           :is-working="isWorking"
+          :working-sub-agent-ids="workingSubAgentIds"
+          :code-theme="codeTheme"
           :named-media="namedMedia.find(item)"
           @open-link="openLink"
+          @open-in-changes="emit('openInChanges', $event)"
         />
         <UserMessageBubble v-else-if="item.kind === 'user-message'" :project-id="project.id" :message="item" />
         <BaseWarningText v-else-if="item.kind === 'failed-run'" :message="text('conversations.tab.failedRun', { reason: item.reason })" />

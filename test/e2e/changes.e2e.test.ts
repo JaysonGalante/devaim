@@ -628,7 +628,7 @@ describe('Changes, the comments for the agent', () => {
     await send.click();
     await findPanel(devaim).getByText('2 comments sent to the agent.').waitFor();
 
-    const output = findAgentOutput(devaim);
+    const output = await openSentComments(devaim);
     for (const words of ['1. archive.ts, line 2', 'Name each missing card.', '2. archive.ts, line 3, in the commit', 'Only once.']) {
       await output.getByText(words).first().waitFor();
     }
@@ -927,7 +927,7 @@ describe('Changes, the pull request', () => {
 
     await findCard(devaim).getByRole('button', { name: 'Ask the agent to open the pull request' }).click();
     await findCard(devaim).getByText('You asked the agent to open the pull request.').waitFor();
-    await findAgentOutput(devaim).getByText('Open the pull request of your branch on GitHub.').first().waitFor();
+    await findAgentOutput(devaim).getByText('Open the pull request').first().waitFor();
     runGit(worktreePath, 'branch', '-m', 'feat/bulk-archive');
     github.answer([{ headRefName: 'feat/bulk-archive', isDraft: true, reviewDecision: 'REVIEW_REQUIRED' }]);
     await findRefresh(devaim).click();
@@ -1007,7 +1007,7 @@ describe('Changes, a stack of pull requests', () => {
     const updated = await dialog.getByRole('listitem').allInnerTexts();
     await dialog.getByRole('button', { name: 'Send and update 2 branches' }).click();
     await findPanel(devaim).getByText('1 comment sent to the agent.').waitFor();
-    await findAgentOutput(devaim).getByText(`Merge \`dev-screen\` into \`dev-help\`, in the worktree ${help}.`).first().waitFor();
+    await (await openSentComments(devaim)).getByText(`Merge \`dev-screen\` into \`dev-help\`, in the worktree ${help}.`).first().waitFor();
 
     // devaim opens on the branch chosen last.
     github.answer([]);
@@ -1051,7 +1051,7 @@ describe('Changes, a stack of pull requests', () => {
     const isKept = await findPanel(devaim).getByRole('button', { name: 'Send 1 comment to the agent' }).isVisible();
     await findPanel(devaim).getByRole('button', { name: 'Send 1 comment to the agent' }).click();
     await dialog.getByRole('button', { name: 'Send anyway' }).click();
-    await findAgentOutput(devaim).getByText('`dev-mobile` (pull request #209), which has no worktree').first().waitFor();
+    await (await openSentComments(devaim)).getByText('`dev-mobile` (pull request #209), which has no worktree').first().waitFor();
 
     assert.deepEqual({ files, isKept }, { files: ['A Added mobile.ts'], isKept: true });
   });
@@ -1256,6 +1256,12 @@ function findEditor(devaim: DevaimSession): Locator {
 
 function findAgentOutput(devaim: DevaimSession): Locator {
   return devaim.page.getByRole('tabpanel', { name: 'Agent' });
+}
+
+// Unfolds the message that gave the comments to the agent, and gives where it is.
+async function openSentComments(devaim: DevaimSession): Promise<Locator> {
+  await findAgentOutput(devaim).getByText('Your comments on the changes').click();
+  return findAgentOutput(devaim);
 }
 
 // Comments a line with the keyboard.

@@ -27,6 +27,7 @@ const {
   commit,
   groups,
   file,
+  unchangedPath,
   place,
   diff,
   diffFailure,
@@ -46,6 +47,8 @@ const {
   commit: BranchCommit | undefined;
   groups: readonly FileGroup[];
   file: FileChoice | undefined;
+  // A file that the window asked to show, where nothing changes.
+  unchangedPath: string | null;
   // Another number for each branch, view, commit and file that the user goes to: its diff starts at the top.
   place: number;
   diff: DiffOfFile | undefined;
@@ -75,6 +78,7 @@ const view = defineModel<ChangesViewId | null>('view', { required: true });
 const missingBase = computed(() => (changes && view.value ? describeMissingBase(view.value, changes) : null));
 const noDiffMessage = computed(() => {
   if (!changes || !view.value) return null;
+  if (unchangedPath !== null) return text('projects.changes.fileUnchanged', { file: unchangedPath });
   if (isOutside && view.value === 'uncommitted') return text('projects.changes.outsideUncommitted');
   return describeNoDiff(view.value, changes, commit);
 });

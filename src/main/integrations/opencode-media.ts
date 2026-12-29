@@ -3,38 +3,54 @@ import type { MediaContent } from '#main/conversations/application/ports.ts';
 import type { ConversationMedia } from '#shared/contract';
 import { findMediaKind } from '#shared/media-types.ts';
 import { OpencodeMessageGoneError, type OpencodeServerApi } from './opencode-server.ts';
+import { isSessionOfAgent } from './opencode-sub-agents.ts';
 
 type SentFile = NonNullable<Extract<SessionMessageInfo, { type: 'user' }>['files']>[number];
 type ToolCallContent = Extract<Extract<SessionMessageInfo, { type: 'assistant' }>['content'][number], { type: 'tool' }>;
 type SessionReader = Pick<OpencodeServerApi, 'session'>;
 type ToolOutput = Extract<ToolCallContent['state'], { status: 'completed' }>['content'];
 
+// Where OpenCode keeps a call of a tool.
+export interface CallPlace {
+  sessionID: string;
+  assistantMessageID: string;
+  id: string;
+}
+
 // The content of a file that a tool gives is in its address.
 const HELD_CONTENT = /^data:[^,]*,/;
 const IN_BASE64 = /^data:[^,]*;base64,/;
 
-// The id of a media file tells where OpenCode keeps it: the message, then the call of the tool that gave it, then its rank there.
+// The id of a media file tells where OpenCode keeps it: the session, the message, then the call of the tool that gave it, then its rank
+// there.
 const buildId = (...parts: string[]) => parts.map(encodeURIComponent).join('/');
 
-export function describeSentMedia(messageId: string, { mime, name }: SentFile, rank: number): ConversationMedia | null {
+export function describeSentMedia(
+  { sessionID, messageID }: { sessionID: string; messageID: string },
+  { mime, name }: SentFile,
+  rank: number,
+): ConversationMedia | null {
   const kind = findMediaKind(mime);
-  return kind && { kind, id: buildId(messageId, String(rank)), name: name ?? null };
+  return kind && { kind, id: buildId(sessionID, messageID, String(rank)), name: name ?? null };
 }
 
 export function listToolMedia(
-  { assistantMessageID, id }: { assistantMessageID: string; id: string },
+  { sessionID, assistantMessageID, id }: CallPlace,
   output: readonly ToolOutput[number][] = [],
 ): ConversationMedia[] {
   return output.flatMap((part, rank) => {
     const kind = part.type === 'file' && part.uri.startsWith('data:') ? findMediaKind(part.mime) : null;
-    return kind && part.type === 'file' ? [{ kind, id: buildId(assistantMessageID, id, String(rank)), name: part.name ?? null }] : [];
+    return kind && part.type === 'file'
+      ? [{ kind, id: buildId(sessionID, assistantMessageID, id, String(rank)), name: part.name ?? null }]
+      : [];
   });
 }
 
-// Null when the conversation does not hold it, such as after the user took back the message.
-export async function readMedia(api: SessionReader, sessionID: string, mediaId: string): Promise<MediaContent | null> {
-  const [messageID, ...place] = readId(mediaId);
-  const message = messageID ? await findMessage(api, sessionID, messageID) : null;
+// Null when neither the agent of this session nor its sub-agents hold it, such as after the user took back the message.
+export async function readMedia(api: SessionReader, agentSessionID: string, mediaId: string): Promise<MediaContent | null> {
+  const [sessionID, messageID, ...place] = readId(mediaId);
+  if (!sessionID || !messageID || !(await isSessionOfAgent(api, sessionID, agentSessionID))) return null;
+  const message = await findMessage(api, sessionID, messageID);
   const file = message && findFile(message, place);
   return file && findMediaKind(file.mimeType) ? file : null;
 }

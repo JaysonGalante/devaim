@@ -44,6 +44,7 @@ import {
   answerPermission,
   answerQuestions,
   findProjectFiles,
+  readSubAgent,
   sendMessage,
   sendToAgent,
   startOnBrief,
@@ -255,7 +256,7 @@ export function buildInvokeHandlers(dependencies: Dependencies): InvokeHandlers 
 
     startTerminal: (request) => startTerminal(dependencies, request),
     stopTerminal: (sessionId) => terminals.stop(sessionId),
-    sendToAgent: (projectId, message) => sendToAgent(dependencies, projectId, message),
+    sendToAgent: (projectId, message, request) => sendToAgent(dependencies, projectId, { text: message, request }),
 
     openConversation: (projectId) => openConversation(dependencies, projectId),
     restartAgent: (projectId) => restartAgent(dependencies, projectId),
@@ -265,6 +266,7 @@ export function buildInvokeHandlers(dependencies: Dependencies): InvokeHandlers 
     switchAgent: (projectId, agentId) => switchAgent(dependencies, projectId, agentId),
     findProjectFiles: (projectId, query) => findProjectFiles(dependencies, projectId, query),
     findProjectMedia: (projectId, names) => findProjectMedia(dependencies, projectId, names),
+    readSubAgent: (projectId, subAgentId) => readSubAgent(dependencies, projectId, subAgentId),
     takeBackMessage: (projectId, messageId) => takeBackMessage(dependencies, projectId, messageId),
     stopAgent: (projectId) => stopAgent(dependencies, projectId),
     answerPermission: (projectId, requestId, answer) => answerPermission(dependencies, projectId, { requestId, answer }),

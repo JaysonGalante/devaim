@@ -146,6 +146,23 @@ export function findChosenFile(groups: readonly FileGroup[], { file, scope }: Fi
   );
 }
 
+// The latest change of a file, and the view that shows it: the one of the user, or else the whole branch. A commit can be older than what
+// is not committed yet.
+export function findLatestChange(
+  changes: BranchChanges,
+  view: ChangesViewId,
+  path: string,
+): { readonly view: ChangesViewId; readonly choice: FileChoice } | null {
+  const views: ChangesViewId[] = view === 'uncommitted' ? ['uncommitted', 'branch'] : ['branch'];
+  for (const candidate of views) {
+    for (const { files, scope } of listFileGroups(candidate, changes, undefined)) {
+      const file = files.find((one) => one.path === path);
+      if (file) return { view: candidate, choice: { file, scope } };
+    }
+  }
+  return null;
+}
+
 // A commit that the user chose or commented on, as the last read lists it. An amend and a rebase change its hash, and keep the
 // time it was written. An agent can write several commits in one second: their subject then tells them apart, and their hash
 // tells those of the same subject. The only commit of that second is taken for it, as an amend can change its subject.

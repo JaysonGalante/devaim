@@ -170,7 +170,13 @@ describe('the branches, in Changes', () => {
       sent: devaim.sendToAgent.mock.calls,
       said: screen.getByText('You asked the agent for another pull request.').tagName,
     }).toEqual({
-      sent: [[PROJECT.id, buildAnotherRequest({ name: 'dev-103-screen', worktreePath: SCREEN, number: 204 })]],
+      sent: [
+        [
+          PROJECT.id,
+          buildAnotherRequest({ name: 'dev-103-screen', worktreePath: SCREEN, number: 204 }),
+          { kind: 'another-pull-request', subject: 'dev-103-screen' },
+        ],
+      ],
       said: 'P',
     });
   });

@@ -5,11 +5,13 @@ import type {
   ConversationEntry,
   ConversationSummary,
   FailedRun,
+  FileEdit,
   StoppedRun,
   ToolCall,
   UserMessage,
 } from '#shared/contract';
 import { UnreachableCaseError } from '#shared/errors.ts';
+import { canFold } from './tool-calls.ts';
 
 // What the Agent tab shows of a conversation, from the oldest to the latest.
 export type TimelineItem = UserMessage | AgentTurn | StoppedRun | FailedRun | ConversationSummary;
@@ -21,13 +23,28 @@ export interface AgentTurn extends Pick<AgentStep, 'agentName' | 'model' | 'vari
   readonly blocks: readonly TurnBlock[];
 }
 
-export type TurnBlock = AgentText | AgentThought | ToolCallGroup | BrokenAnswer;
+export type TurnBlock = AgentText | AgentThought | ToolCallGroup | EditedFile | SubAgentCall | BrokenAnswer;
 
-// The calls in a row, which fold to one line.
+// The calls in a row, which fold to one line. A call that shows by itself once it is done is alone.
 export interface ToolCallGroup {
   readonly kind: 'tool-calls';
   readonly id: string;
   readonly calls: readonly ToolCall[];
+}
+
+// A file that a tool changed, which shows by itself, among the calls that fold.
+export interface EditedFile {
+  readonly kind: 'edited-file';
+  readonly id: string;
+  readonly edit: FileEdit;
+}
+
+// A sub-agent that the agent gave some work to, which shows by itself too.
+export interface SubAgentCall {
+  readonly kind: 'sub-agent';
+  readonly id: string;
+  readonly subAgentId: string;
+  readonly call: ToolCall;
 }
 
 // An answer that broke off, such as on a lost connection.
@@ -88,7 +105,9 @@ function listBlocks({ id: stepId, parts, failure }: AgentStep): TurnBlock[] {
         // OpenCode begins some of them, and writes nothing in them.
         return part.text.trim() === '' ? [] : [{ ...part, id }];
       case 'tool-call':
-        return [{ kind: 'tool-calls', id, calls: [part] }];
+        if (part.subAgentId !== null) return [{ kind: 'sub-agent', id, subAgentId: part.subAgentId, call: part }];
+        if (part.edits.length === 0) return [{ kind: 'tool-calls', id, calls: [part] }];
+        return part.edits.map((edit, rank) => ({ kind: 'edited-file', id: `${id}:${String(rank)}`, edit }));
       default:
         throw new UnreachableCaseError(part);
     }
@@ -99,6 +118,7 @@ function listBlocks({ id: stepId, parts, failure }: AgentStep): TurnBlock[] {
 function groupToolCalls(blocks: TurnBlock[], block: TurnBlock): TurnBlock[] {
   const last = blocks.at(-1);
   if (last?.kind !== 'tool-calls' || block.kind !== 'tool-calls') return [...blocks, block];
+  if (![...last.calls, ...block.calls].every(canFold)) return [...blocks, block];
   return [...blocks.slice(0, -1), { ...last, calls: [...last.calls, ...block.calls] }];
 }
 

@@ -4,7 +4,7 @@ import { AppText, useText } from '#renderer/shared/i18n/index.ts';
 import { BaseButton, BaseDialog, BaseIcon, BaseLinkButton } from '#renderer/shared/ui/index.ts';
 import { type Text, text } from '#shared/i18n/text.ts';
 import type { ShownMedia } from '../domain/shown-media.ts';
-import { AGENT_RUN_COUNT } from './media-loads.ts';
+import { AGENT_RUN_COUNT } from './conversation-state.ts';
 
 // A picture, a video or a sound of the conversation. A click opens a picture large. One from the web loads only once the user asks for
 // it, with its address in sight: that address can carry out what the agent has read.

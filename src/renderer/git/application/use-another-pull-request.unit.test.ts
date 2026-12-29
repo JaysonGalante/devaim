@@ -52,7 +52,13 @@ describe('useAnotherPullRequest', () => {
     await settle();
 
     expect({ calls: call.mock.calls, whileAsked, onceAsked, onceOpened: readState() }).toEqual({
-      calls: [['project-1', buildAnotherRequest({ name: 'dev-1', worktreePath: OWN, number: 1 })]],
+      calls: [
+        [
+          'project-1',
+          buildAnotherRequest({ name: 'dev-1', worktreePath: OWN, number: 1 }),
+          { kind: 'another-pull-request', subject: 'dev-1' },
+        ],
+      ],
       whileAsked: { isAsked: false, error: null },
       onceAsked: { isAsked: true, error: null },
       onceOpened: { isAsked: false, error: null },

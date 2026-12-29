@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { SessionMessageInfo } from '@opencode/client';
 import { itParam } from '#test-support/it-param.ts';
-import { describeSessionMessage } from './opencode-conversation.ts';
+import { describeSessionMessages } from './opencode-conversation.ts';
 import { readMedia } from './opencode-media.ts';
 
 const TIME = { created: 1 };
@@ -28,7 +28,7 @@ describe('readMedia', () => {
   it('names the media of a tool that failed, as the conversation is read again', () => {
     const message = buildFailedCall('data:image/svg+xml,a');
 
-    assert.deepEqual(listMediaIds(message), ['msg_1/call_1/0']);
+    assert.deepEqual(listMediaIds(message), ['ses_1/msg_1/call_1/0']);
   });
 });
 
@@ -57,7 +57,7 @@ function buildFailedCall(uri: string): SessionMessageInfo {
 }
 
 function listMediaIds(message: SessionMessageInfo): string[] {
-  const entry = describeSessionMessage(message);
+  const [entry] = describeSessionMessages([message], { sessionID: 'ses_1', directory: '/worktree' });
   if (entry?.kind !== 'agent-step') return [];
   return entry.parts.flatMap((part) => (part.kind === 'tool-call' ? part.media.map(({ id }) => id) : []));
 }

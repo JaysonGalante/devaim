@@ -23,7 +23,7 @@ export function useFixImplementation(projectId: string): FixImplementation {
   const project = useProject(projectId);
   const { mutate, variables, isPending, error } = useMutation({
     mutationFn: async (fix: InvestigationFix) => {
-      await terminals.sendToAgent(projectId, buildFixMessage(fix));
+      await terminals.sendToAgent(projectId, buildFixMessage(fix), { kind: 'fix', subject: fix.title || null });
       await updateProject({ queryClient, projects }, projectId, { chosenFixId: fix.id });
     },
   });

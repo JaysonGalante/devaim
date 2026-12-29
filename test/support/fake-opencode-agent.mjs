@@ -25,6 +25,13 @@ const LONG_WORDS = 'Take your time';
 // The words of a message that have a tool give a screenshot, before the agent answers.
 const SCREENSHOT_WORDS = 'Take a screenshot';
 const SCREENSHOT = 'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGPwOjkFK2IYWhIAP69pwZC7ue8AAAAASUVORK5CYII=';
+// The words of a message that have the agent change a line of a file, before it answers.
+const EDIT_WORDS = 'Change the total';
+const EDITED_FILE = 'src/total.ts';
+const [LINE_BEFORE, LINE_AFTER] = ['export const total = 1;', 'export const total = 2;'];
+// The words of a message that have the agent give some work to a sub-agent, before it answers.
+const SUB_AGENT_WORDS = 'Ask a sub-agent';
+const SUB_AGENT_WORK = 'Count the invitations.';
 // What follows these words in a message is what the agent answers.
 const SAY_WORDS = 'Say: ';
 const IMAGE_TYPES = { '.png': 'image/png', '.jpg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp' };
@@ -74,7 +81,7 @@ function describeSkill(id, knownSkills) {
 }
 
 // The agent of the fake OpenCode. It answers "Done." to each message, with the events and the messages of OpenCode 2.5.1.
-export function createFakeAgent({ readSession, messagesPath, model }) {
+export function createFakeAgent({ readSession, createSession, messagesPath, model }) {
   const followers = new Set();
   const inboxes = new Map();
   // The sessions that work, with whether the user stopped them.
@@ -115,7 +122,7 @@ export function createFakeAgent({ readSession, messagesPath, model }) {
         break;
       }
       const goesOn = (await askUser(sessionID, text)) && !current.isStopped;
-      if (goesOn) await answer(sessionID, current, chooseWords(text), { hasScreenshot: text.includes(SCREENSHOT_WORDS) });
+      if (goesOn) await answer(sessionID, current, chooseWords(text), text);
       if (!goesOn || current.isStopped) outcome = 'interrupted';
     }
     runs.delete(sessionID);
@@ -158,25 +165,75 @@ export function createFakeAgent({ readSession, messagesPath, model }) {
     return true;
   };
 
-  const takeScreenshot = (step) => {
-    const call = { ...step, id: 'call_shot' };
-    const [name, input] = ['shot_screenshot', { page: 'home' }];
-    const content = [
-      { type: 'text', text: 'Here is the page.' },
-      { type: 'file', uri: `data:image/png;base64,${SCREENSHOT}`, mime: 'image/png' },
-    ];
+  // Gives the call as the message keeps it.
+  const callTool = (step, { id, name, input, use }) => {
+    const call = { ...step, id };
     const created = send('session.tool.input.started', { ...call, name });
     send('session.tool.called', { ...call, input, executed: false });
-    const completed = send('session.tool.success', { ...call, content, executed: false });
-    return { type: 'tool', id: call.id, name, time: { created, completed }, state: { status: 'completed', input, content } };
+    const { content, metadata = {} } = use();
+    const completed = send('session.tool.success', { ...call, content, metadata, executed: false });
+    return { type: 'tool', id, name, time: { created, completed }, state: { status: 'completed', input, content, metadata } };
   };
 
-  const answer = async (sessionID, current, words, { hasScreenshot }) => {
+  const TOOLS = {
+    [SCREENSHOT_WORDS]: () => ({
+      id: 'call_shot',
+      name: 'shot_screenshot',
+      input: { page: 'home' },
+      use: () => ({
+        content: [
+          { type: 'text', text: 'Here is the page.' },
+          { type: 'file', uri: `data:image/png;base64,${SCREENSHOT}`, mime: 'image/png' },
+        ],
+      }),
+    }),
+    [EDIT_WORDS]: (sessionID) => ({
+      id: 'call_edit',
+      name: 'edit',
+      input: { path: EDITED_FILE, oldString: LINE_BEFORE, newString: LINE_AFTER },
+      use() {
+        fs.writeFileSync(path.join(readSession(sessionID).location.directory, EDITED_FILE), `${LINE_AFTER}\n`);
+        const patch = `--- ${EDITED_FILE}\n+++ ${EDITED_FILE}\n@@ -1,1 +1,1 @@\n-${LINE_BEFORE}\n+${LINE_AFTER}\n`;
+        return {
+          content: [{ type: 'text', text: `Edited ${EDITED_FILE} (1 replacement)` }],
+          metadata: { files: [{ file: EDITED_FILE, patch, status: 'modified', additions: 1, deletions: 1 }] },
+        };
+      },
+    }),
+    // As in OpenCode 2.5.1, the sub-agent works in the background, in a session of its own.
+    [SUB_AGENT_WORDS]: (sessionID) => ({
+      id: 'call_sub_agent',
+      name: 'subagent',
+      input: { description: 'Count', prompt: SUB_AGENT_WORK, agent: 'explore' },
+      use() {
+        const { data: child } = createSession({ parentID: sessionID });
+        give(child.id, { text: `You are a subagent spawned by another session.\n${SUB_AGENT_WORK}` });
+        return {
+          content: [{ type: 'text', text: 'The subagent is working in the background.' }],
+          metadata: { sessionID: child.id, status: 'running' },
+        };
+      },
+    }),
+  };
+
+  // Gives a session something to work on.
+  const give = (sessionID, payload) => {
+    const item = { type: 'user', payload, delivery: 'steer' };
+    const id = createId('msg');
+    const created = send('session.inbox.enqueued', { sessionID, inboxID: id, item });
+    const message = { id, sessionID, time: { created }, ...item };
+    openInbox(sessionID).push(message);
+    // OpenCode answers the call before the agent starts
+    if (!runs.has(sessionID)) setImmediate(() => void run(sessionID));
+    return message;
+  };
+
+  const answer = async (sessionID, current, words, asked) => {
     const step = { sessionID, assistantMessageID: createId('msg') };
     const session = readSession(sessionID);
     const used = { agent: session?.agent ?? 'build', model: session?.model ?? model };
     const created = send('session.step.started', { ...step, ...used, started: Date.now() });
-    const calls = hasScreenshot ? [takeScreenshot(step)] : [];
+    const calls = Object.entries(TOOLS).flatMap(([said, describe]) => (asked.includes(said) ? [callTool(step, describe(sessionID))] : []));
     send('session.text.started', { ...step, ordinal: 0 });
     let text = '';
     for (const delta of words) {
@@ -228,15 +285,8 @@ export function createFakeAgent({ readSession, messagesPath, model }) {
         ...(skills && { skills: skills.map(({ id, mention }) => ({ ...describeSkill(id, knownSkills), ...(mention && { mention }) })) }),
         ...(metadata && { metadata }),
       };
-      const item = { type: 'user', payload, delivery: 'steer' };
       if (text.includes(SKILLS_WORDS)) send('skill.updated', {}, { isDurable: false });
-      const id = createId('msg');
-      const created = send('session.inbox.enqueued', { sessionID, inboxID: id, item });
-      const message = { id, sessionID, time: { created }, ...item };
-      openInbox(sessionID).push(message);
-      // OpenCode answers the call before the agent starts
-      if (!runs.has(sessionID)) setImmediate(() => void run(sessionID));
-      return { data: message };
+      return { data: give(sessionID, payload) };
     },
 
     tellSwitch: (sessionID, data) => void send('session.agent.selected', { sessionID, ...data }),
