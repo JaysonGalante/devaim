@@ -31,6 +31,8 @@ describe('the OpenCode processes of devaim', () => {
   it('are one server when devaim opens on Settings → Model providers', async () => {
     const { devaim, countProcesses } = await launchWithAgent();
     await runUntilModelsAreListed(devaim, () => openSettingsSection(devaim, 'Model providers'));
+    // The agent starts once the models are listed. Until devaim follows its events, its server counts as one of devaim.
+    await waitUntil(() => countProcesses().agents === 1);
     const { servers: serversOfFirstRun } = countProcesses();
 
     await runUntilModelsAreListed(devaim, () => devaim.restart());
