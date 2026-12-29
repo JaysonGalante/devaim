@@ -909,6 +909,7 @@
   "scheduling.taskDialog.when": "When",
   "scheduling.tasks.autoApproves": "auto-approves permissions",
   "scheduling.tasks.deleteConfirm": "Delete the scheduled task \"{name}\"?",
+  "scheduling.tasks.deleteStopsRun": "It is running now. devaim stops the run.",
   "scheduling.tasks.deleteTask": "Delete task",
   "scheduling.tasks.description": "Tasks run with OpenCode while devaim is open. A run missed while the app was closed shows as missed.",
   "scheduling.tasks.effort": "{variant} effort",

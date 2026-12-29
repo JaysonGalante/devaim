@@ -7,6 +7,7 @@ import { fetchModelCatalog } from '#main/agents/application/model-catalog.ts';
 import type { AppNotification, Project, ScheduledTask } from '#shared/contract';
 import { STOP_GRACE_MS } from '#main/shared/infrastructure/process-groups.ts';
 import { UserFacingError, describeError } from '#shared/errors.ts';
+import { text } from '#shared/i18n/text.ts';
 import { FAKE_BIN_DIRECTORY } from '#test-support/fake-binaries.ts';
 import {
   createFakeProgramRunner,
@@ -458,6 +459,26 @@ describe('deleteTask', () => {
       assert.deepEqual(
         { isRunning: taskProcesses.isRunning(task.id), titleKeys: listNotificationTitleKeys(dependencies) },
         { isRunning: false, titleKeys: [] },
+      );
+    },
+  );
+
+  itParam(
+    'asks to confirm the deletion of a task that ${value.state}, and says that its run stops: ${value.saysThatTheRunStops}',
+    [
+      { state: 'runs', runningTaskIds: ['task-to-delete'], saysThatTheRunStops: true },
+      { state: 'does not run while another one does', runningTaskIds: ['other-task'], saysThatTheRunStops: false },
+    ],
+    async ({ runningTaskIds, saysThatTheRunStops }) => {
+      const { dependencies } = setUpScheduler({ runningTaskIds });
+      const confirmation = createScriptedConfirmation([false]);
+      dependencies.tasks.insert(generateScheduledTask({ id: 'task-to-delete' }));
+
+      await deleteTask({ ...dependencies, confirmation }, 'task-to-delete');
+
+      assert.deepEqual(
+        confirmation.requests.map(({ message, details }) => ({ messageKey: message.key, details })),
+        [{ messageKey: 'scheduling.tasks.deleteConfirm', details: saysThatTheRunStops ? [text('scheduling.tasks.deleteStopsRun')] : [] }],
       );
     },
   );

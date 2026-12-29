@@ -73,6 +73,7 @@ export async function deleteTask({ tasks, taskProcesses, confirmation }: TaskDep
   const task = tasks.fetch(taskId);
   const isConfirmed = await confirmation.confirm({
     message: text('scheduling.tasks.deleteConfirm', { name: task.name }),
+    details: taskProcesses.isRunning(taskId) ? [text('scheduling.tasks.deleteStopsRun')] : [],
     confirmLabel: text('scheduling.tasks.deleteTask'),
   });
   if (!isConfirmed) return false;

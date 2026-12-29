@@ -909,6 +909,7 @@
   "scheduling.taskDialog.when": "Quand",
   "scheduling.tasks.autoApproves": "approuve automatiquement les permissions",
   "scheduling.tasks.deleteConfirm": "Supprimer la tâche planifiée «\u00a0{name}\u00a0»\u00a0?",
+  "scheduling.tasks.deleteStopsRun": "Elle est en cours d'exécution. devaim l'arrête.",
   "scheduling.tasks.deleteTask": "Supprimer la tâche",
   "scheduling.tasks.description": "Les tâches s'exécutent avec OpenCode tant que devaim est ouvert. Une exécution manquée pendant que l'application était fermée apparaît comme manquée.",
   "scheduling.tasks.effort": "effort {variant}",

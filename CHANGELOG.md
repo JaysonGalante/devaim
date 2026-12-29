@@ -40,7 +40,7 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 
 ### Fixed
 
-- Deleting a scheduled task that runs stops its run, with every program it started. The run went on with nothing to show it, then devaim showed an error.
+- Deleting a scheduled task that runs stops its run, with every program it started. The run went on with nothing to show it, then devaim showed an error. The confirmation says that the run stops.
 
 ## [0.10.0] - 2026-12-27
 

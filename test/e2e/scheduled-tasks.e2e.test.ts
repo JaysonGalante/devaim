@@ -336,14 +336,14 @@ describe('scheduled tasks', () => {
         hasStartedPrograms: runProcessIds.length > 0,
         survivingProcessIds: runProcessIds.filter(isProcessAlive),
         lastLogLine: readLastLogLine(),
-        asked: (await listShownConfirmations(devaim.app)).map(({ message }) => message),
+        asked: (await listShownConfirmations(devaim.app)).map(({ message, detail }) => ({ message, detail })),
         stored: readStoredTasks(devaim),
       },
       {
         hasStartedPrograms: true,
         survivingProcessIds: [],
         lastLogLine: 'Stopped to delete the task.',
-        asked: ['Delete the scheduled task "Weekly digest"?'],
+        asked: [{ message: 'Delete the scheduled task "Weekly digest"?', detail: 'It is running now. devaim stops the run.' }],
         stored: [],
       },
     );
