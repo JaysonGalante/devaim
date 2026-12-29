@@ -48,9 +48,11 @@ describe('terminals', () => {
     await devaim.page.keyboard.type('y');
     await devaim.page.keyboard.press('Enter');
 
-    const echoedLine = terminal.getByText(/^x/).first();
-    await echoedLine.waitFor();
-    assert.equal((await echoedLine.textContent())?.trim(), 'xy');
+    // The terminal shows what is typed, then the program writes it back. xterm measures its letters in a hidden element, such as "xxxx": only
+    // a whole line tells them apart.
+    const lines = terminal.getByText(/^xy\s*$/);
+    await lines.nth(1).waitFor();
+    assert.equal(await lines.count(), 2);
   });
 
   it('moves the focus from a review session to the next control with Ctrl+Tab', async () => {
