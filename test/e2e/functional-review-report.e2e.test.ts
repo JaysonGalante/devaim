@@ -4,6 +4,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { after, describe, it } from 'node:test';
 import type { Locator } from 'playwright';
+import { waitForDevaimFile } from './support/devaim-files.ts';
+import { readImageWidth } from './support/images.ts';
 import { type DevaimSession, answerNextConfirmation, launchDevaim } from './support/launch-devaim.ts';
 import { answerMainProcessCalls } from './support/main-process-calls.ts';
 import {
@@ -44,6 +46,8 @@ const LONG_REPORT = `# Functional review of #103\n\n${Array.from({ length: 80 },
 const NEAR_TOP_PX = 50;
 // More than the pause before a save.
 const SAVE_SETTLES_MS = 1500;
+// From the .devaim folder.
+const REPORT_FILE = 'reviews/functional-review.md';
 
 describe('functional review report', () => {
   it('shows the report as Markdown, with its screenshot', async () => {
@@ -55,9 +59,7 @@ describe('functional review report', () => {
 
     const report = findReviewViewer(devaim).getByRole('article');
     await report.getByRole('heading', { name: 'Functional review of #103', level: 1 }).waitFor();
-    const screenshotWidth = await report
-      .getByRole('img', { name: 'The bulk archive button' })
-      .evaluate(async (image: HTMLImageElement) => (await image.decode(), image.naturalWidth));
+    const screenshotWidth = await readImageWidth(report.getByRole('img', { name: 'The bulk archive button' }));
     assert.equal(screenshotWidth, 8);
   });
 
@@ -115,10 +117,7 @@ describe('functional review report', () => {
     await editor.locator('img[src$="/functional-review/Pasted-image.png"]').waitFor();
     await viewer.getByRole('button', { name: 'Preview', exact: true }).click();
 
-    const pastedWidth = await viewer
-      .getByRole('article')
-      .locator('img[src*="/functional-review/Pasted-image.png"]')
-      .evaluate(async (image: HTMLImageElement) => (await image.decode(), image.naturalWidth));
+    const pastedWidth = await readImageWidth(viewer.getByRole('article').locator('img[src*="/functional-review/Pasted-image.png"]'));
     assert.equal(pastedWidth, 8);
     assert.match(readReport(devaim, FEATURE_ISSUE.title), /!\[[^\]]*\]\(functional-review\/Pasted-image\.png\)/);
   });
@@ -437,7 +436,9 @@ describe('functional review report', () => {
     const devaim = await launchDevaim();
     after(() => devaim.close());
     await createFeatureProjectWithReport(devaim);
-    writeReportText(devaim, FEATURE_ISSUE.title, '# Report\n\nNo screenshot yet.\n');
+    await waitForDevaimFile(devaim.page, REPORT_FILE, () =>
+      writeReportText(devaim, FEATURE_ISSUE.title, '# Report\n\nNo screenshot yet.\n'),
+    );
     await openFunctionalReviewReport(devaim);
     const viewer = findReviewViewer(devaim);
     await viewer.getByText('No screenshot yet.', { exact: true }).waitFor();
@@ -565,7 +566,7 @@ describe('functional review report', () => {
 
 async function createFeatureProjectWithReport(devaim: DevaimSession): Promise<void> {
   await createFeatureProject(devaim);
-  writeReport(devaim, FEATURE_ISSUE.title);
+  await waitForDevaimFile(devaim.page, REPORT_FILE, () => writeReport(devaim, FEATURE_ISSUE.title));
 }
 
 async function createFeatureProject(devaim: DevaimSession): Promise<void> {
