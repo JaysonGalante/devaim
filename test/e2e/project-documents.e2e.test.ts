@@ -4,6 +4,7 @@ import path from 'node:path';
 import { after, describe, it } from 'node:test';
 import type { Locator } from 'playwright';
 import type { MessageKey } from '#shared/i18n/text.ts';
+import { waitForDevaimFile } from './support/devaim-files.ts';
 import { type DevaimSession, answerNextConfirmation, launchDevaim } from './support/launch-devaim.ts';
 import { answerMainProcessCalls, countMainProcessCalls, holdMainProcessCalls } from './support/main-process-calls.ts';
 import { createProjectFromAssignedIssue, findSidebarProject, startNewProject } from './support/project-steps.ts';
@@ -124,7 +125,7 @@ describe('Issue and Decisions', () => {
 
   it('say why the file cannot be read, and read it again as the tab shows', async () => {
     const devaim = await launchWithProject(FEATURE);
-    writeFile(devaim, FEATURE, 'decisions.md', '# Decisions\n');
+    await waitForDevaimFile(devaim.page, 'decisions.md', () => writeFile(devaim, FEATURE, 'decisions.md', '# Decisions\n'));
     await answerMainProcessCalls(devaim.app, 'readDevaimFile', [{ error: 'EACCES: permission denied' }]);
 
     const panel = await openTab(devaim, 'Decisions');

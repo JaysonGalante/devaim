@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, describe, it } from 'node:test';
+import { readImageWidth } from './support/images.ts';
 import { launchDevaim } from './support/launch-devaim.ts';
 import { chooseProjectType, confirmNewProject, nameWork, startNewProject } from './support/project-steps.ts';
 
@@ -38,7 +39,7 @@ describe('Trello card and Confluence page rendering', () => {
     const article = devaim.page.getByRole('tabpanel', { name: 'Issue' }).getByRole('article');
     const image = article.getByRole('img', { name: 'card-shot.png' });
     await image.waitFor();
-    const imageWidth = await image.evaluate(async (img: HTMLImageElement) => (await img.decode(), img.naturalWidth));
+    const imageWidth = await readImageWidth(image);
     assert.equal(imageWidth, 8);
 
     const layout = await article.evaluate((element) => {
@@ -63,7 +64,7 @@ describe('Trello card and Confluence page rendering', () => {
     await devaim.page.getByRole('button', { name: devaim.t('projects.workspace.refreshIssue') }).click();
     const refreshedImage = article.getByRole('img', { name: 'refreshed-shot.png' });
     await refreshedImage.waitFor();
-    const refreshedWidth = await refreshedImage.evaluate(async (img: HTMLImageElement) => (await img.decode(), img.naturalWidth));
+    const refreshedWidth = await readImageWidth(refreshedImage);
     assert.equal(refreshedWidth, 8);
   });
 
@@ -101,7 +102,7 @@ describe('Trello card and Confluence page rendering', () => {
     const reader = devaim.page.getByRole('tabpanel', { name: 'Dashboard' }).getByRole('article');
     const image = reader.getByRole('img', { name: 'Reminder diagram' });
     await image.waitFor();
-    const imageWidth = await image.evaluate(async (img: HTMLImageElement) => (await img.decode(), img.naturalWidth));
+    const imageWidth = await readImageWidth(image);
     assert.equal(imageWidth, 8);
 
     await reader.getByRole('columnheader', { name: 'Permission' }).waitFor();

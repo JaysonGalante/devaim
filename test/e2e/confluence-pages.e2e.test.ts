@@ -5,6 +5,8 @@ import { after, describe, it } from 'node:test';
 import type { Locator } from 'playwright';
 import type { FakeConfluenceAttachment, FakeConfluencePage } from '#test-support/fake-services.ts';
 import { itParam } from '#test-support/it-param.ts';
+import { waitForDevaimFile } from './support/devaim-files.ts';
+import { readImageWidth } from './support/images.ts';
 import { type DevaimSession, answerNextConfirmation, launchDevaim, listShownConfirmations } from './support/launch-devaim.ts';
 import { answerMainProcessCalls, countMainProcessCalls, holdMainProcessCalls } from './support/main-process-calls.ts';
 import { createProjectFromAssignedIssue, startNewProject } from './support/project-steps.ts';
@@ -273,7 +275,7 @@ describe('Confluence pages', () => {
   });
 
   it('says why a page cannot be read, in place of the page before', async () => {
-    const devaim = await launchWithPages();
+    const devaim = await launchWithPages(undefined, { awaitedPage: 'Rights' });
     // The page that the first sync copied can be read once more meanwhile.
     const failure = { error: 'EACCES: permission denied' };
     await answerMainProcessCalls(devaim.app, 'readDevaimFile', [failure, failure]);
@@ -564,16 +566,23 @@ describe('Confluence pages', () => {
 });
 
 // A DRI project linked to the root page. changePages can change what Confluence holds first.
-async function launchWithPages(changePages: (devaim: DevaimSession) => void = () => {}, { isCopied = true } = {}): Promise<DevaimSession> {
+// awaitedPage is one whose copy the window must have before the test goes on.
+async function launchWithPages(
+  changePages: (devaim: DevaimSession) => void = () => {},
+  { isCopied = true, awaitedPage }: { isCopied?: boolean; awaitedPage?: PageTitle } = {},
+): Promise<DevaimSession> {
   const devaim = await launchDevaim();
   after(() => devaim.close());
   changePages(devaim);
   await startNewProject(devaim);
-  await createProjectFromAssignedIssue(devaim, {
-    issueTitle: DRI_ISSUE.title,
-    typeLabel: 'domain.projectTypes.dri.label',
-    confluencePageUrl: buildPageUrl(devaim, '100'),
-  });
+  const createProject = () =>
+    createProjectFromAssignedIssue(devaim, {
+      issueTitle: DRI_ISSUE.title,
+      typeLabel: 'domain.projectTypes.dri.label',
+      confluencePageUrl: buildPageUrl(devaim, '100'),
+    });
+  if (awaitedPage) await waitForDevaimFile(devaim.page, `confluence/pages/${PAGE_IDS[awaitedPage]}.md`, createProject);
+  else await createProject();
   if (isCopied) await findReader(devaim).waitFor();
   return devaim;
 }
@@ -614,13 +623,6 @@ function writePage(devaim: DevaimSession, title: PageTitle, markdown: string): v
 
 function writeImage(devaim: DevaimSession, title: PageTitle, fileName: string, content: string): void {
   fs.writeFileSync(findCopyPath(devaim, `media/${PAGE_IDS[title]}/${fileName}`), Buffer.from(content, 'base64'));
-}
-
-function readImageWidth(image: Locator): Promise<number> {
-  return image.evaluate(async (element: HTMLImageElement) => {
-    await element.decode();
-    return element.naturalWidth;
-  });
 }
 
 function waitForSave(devaim: DevaimSession, title: PageTitle, words: string): Promise<void> {
