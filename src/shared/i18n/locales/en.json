@@ -296,6 +296,8 @@
   "dri.mockups.position": "{current} / {total}",
   "dri.mockups.previous": "Previous mockup",
   "dri.mockups.title": "Mockups",
+  "errors.about.licensesMissing": "Third-party licenses are not available yet. Run npm run build first.",
+  "errors.about.licensesNotOpened": "Could not open third-party licenses: {message}",
   "errors.agents.agentEnded": "The agent ended before it got the message. Try again.",
   "errors.agents.agentGone": "OpenCode no longer has the agent {agent}. Choose another one.",
   "errors.agents.commandGone": "OpenCode no longer has the command /{command}.",

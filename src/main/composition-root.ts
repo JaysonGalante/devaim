@@ -164,6 +164,7 @@ export function createDependencies({
     settings,
     secrets,
     logFolder,
+    thirdPartyLicensesPaths: { resourcesPath: process.resourcesPath, appPath: app.getAppPath() },
     windowTheme: createWindowTheme(window, process.platform),
     notify,
     git,
