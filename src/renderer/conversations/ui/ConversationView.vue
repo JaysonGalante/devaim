@@ -28,13 +28,15 @@ import StartBanner from './StartBanner.vue';
 import StartCard from './StartCard.vue';
 import UserMessageBubble from './UserMessageBubble.vue';
 import type { MessageFormHandle } from './handles.ts';
-import { AGENT_RUN_COUNT } from './media-loads.ts';
+import { AGENT_RUN_COUNT, IS_CONVERSATION_SHOWN } from './conversation-state.ts';
 import { useEndInView } from './use-end-in-view.ts';
 import { useFileDrop } from './use-file-drop.ts';
 
 // The Agent tab: the conversation of a project with its agent, what the agent asks, and where the user writes.
-const { project, canStart } = defineProps<{
+const { project, isShown, canStart } = defineProps<{
   project: Project;
+  // Whether the user sees the tab.
+  isShown: boolean;
   // False while the user does not see the project, or while it moves.
   canStart: boolean;
 }>();
@@ -95,6 +97,10 @@ const namedMedia = useNamedMedia(project.id, {
 });
 const runCount = shallowRef(0);
 provide(AGENT_RUN_COUNT, runCount);
+provide(
+  IS_CONVERSATION_SHOWN,
+  computed(() => isShown),
+);
 watch(state, (next) => {
   if (next === 'running') runCount.value += 1;
 });

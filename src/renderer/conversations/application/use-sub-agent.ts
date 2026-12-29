@@ -14,12 +14,18 @@ export interface SubAgentWork {
   readonly error: Readonly<Ref<Error | null>>;
 }
 
-// The work of a sub-agent, read while the user looks at it.
-export function useSubAgent(projectId: string, subAgentId: string, isWorking: () => boolean): SubAgentWork {
+// The work of a sub-agent, read while the user looks at it. countRuns() tells how many times an agent of the project began to run: only one
+// that runs gives it.
+export function useSubAgent(
+  projectId: string,
+  subAgentId: string,
+  { isWorking, isShown, countRuns }: { isWorking: () => boolean; isShown: () => boolean; countRuns: () => number },
+): SubAgentWork {
   const conversations = injectConversations();
   const { data, error, refetch } = useQuery(
     computed(() => ({
       ...subAgentQuery(conversations, projectId, subAgentId),
+      enabled: isShown(),
       refetchInterval: isWorking() ? READ_INTERVAL_MS : (false as const),
       refetchIntervalInBackground: true,
       gcTime: 0,
@@ -27,7 +33,9 @@ export function useSubAgent(projectId: string, subAgentId: string, isWorking: ()
     })),
   );
   // Its answer comes after the last read.
-  watch(isWorking, () => void refetch());
+  watch([isWorking, countRuns], () => {
+    if (isShown()) void refetch();
+  });
   return {
     items: computed<TimelineItem[] | undefined>((last) => data.value && buildTimeline(data.value, last)),
     error: computed(() => (data.value === undefined ? error.value : null)),

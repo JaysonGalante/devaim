@@ -1,12 +1,11 @@
 <script setup lang="ts">
 import { computed, useTemplateRef } from 'vue';
 import { AppText } from '#renderer/shared/i18n/index.ts';
-import { BaseButton, BaseErrorMessage, BaseStatusMessage } from '#renderer/shared/ui/index.ts';
+import { BaseButton, BaseErrorMessage, BaseStatusMessage, useFocusFallback } from '#renderer/shared/ui/index.ts';
 import { type Text, text } from '#shared/i18n/text.ts';
 import type { ReadFailure } from '../domain/changes.ts';
 import type { PullRequestOffer } from '../domain/pull-requests.ts';
 import PullRequestCard from './PullRequestCard.vue';
-import { useFocusFallback } from './use-focus-fallback.ts';
 
 // The pull request of the branch, and the button that sends the comments of the user to the agent. The bar takes no room while
 // it has nothing to show.

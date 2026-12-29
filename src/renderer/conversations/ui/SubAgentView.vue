@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, inject } from 'vue';
 import { AppText, useText } from '#renderer/shared/i18n/index.ts';
 import { BaseAsyncContent, BaseWarningText } from '#renderer/shared/ui/index.ts';
 import type { CodeViewerTheme } from '#shared/contract';
@@ -8,6 +8,7 @@ import { useSubAgent } from '../application/use-sub-agent.ts';
 import type { ChangedFilePlace, ProjectFolders } from '../domain/edited-files.ts';
 import type { ShownMedia } from '../domain/shown-media.ts';
 import AgentTurn from './AgentTurn.vue';
+import { AGENT_RUN_COUNT, IS_CONVERSATION_SHOWN } from './conversation-state.ts';
 
 // What a sub-agent was asked, did and answered, to read only. What it asks the user shows at the end of the conversation, with the
 // requests of the agent.
@@ -22,11 +23,17 @@ const emit = defineEmits<{ openLink: [url: string]; openInChanges: [file: Change
 const NO_MEDIA: readonly ShownMedia[] = [];
 const render = useText();
 const isWorking = computed(() => workingSubAgentIds.includes(subAgentId));
-const { items, error } = useSubAgent(project.id, subAgentId, () => isWorking.value);
+const isShown = inject(IS_CONVERSATION_SHOWN, null);
+const runCount = inject(AGENT_RUN_COUNT, null);
+const { items, error } = useSubAgent(project.id, subAgentId, {
+  isWorking: () => isWorking.value,
+  isShown: () => isShown?.value ?? true,
+  countRuns: () => runCount?.value ?? 0,
+});
 </script>
 
 <template>
-  <section class="sub-agent" :aria-label="render(text('conversations.subAgent.work'))">
+  <div class="sub-agent" role="group" :aria-label="render(text('conversations.subAgent.work'))">
     <BaseAsyncContent :is-loading="items === undefined && error === null" :error="error">
       <div class="sub-agent-items">
         <template v-for="item in items" :key="item.id">
@@ -56,7 +63,7 @@ const { items, error } = useSubAgent(project.id, subAgentId, () => isWorking.val
         </template>
       </div>
     </BaseAsyncContent>
-  </section>
+  </div>
 </template>
 
 <style scoped lang="scss">

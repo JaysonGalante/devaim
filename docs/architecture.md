@@ -224,7 +224,7 @@ The Agent tab of a project shows its conversation with its agent. The reviews st
 - **The files that it changed.** A tool call holds the edits of its files (`FileEdit`). The path is whole, as the agent can move to another worktree. OpenCode gives the diff of an edit. For a file written whole, it gives only the content, so devaim builds the diff from it. Nothing then tells what a file written over another one replaced.
 - **Open in Changes.** The conversation names the worktree and the file, and the workspace opens the **Changes** tab there. The files of `.devaim/` have no link, as git ignores them.
 - **A sub-agent has a conversation of its own.** OpenCode has it work in the background, so the call of the tool ends as it starts. The call holds its id, and `sub-agents-changed` tells which ones work.
-- **Read when the user looks.** The window reads the work of a sub-agent as its line unfolds, then each second while it works (`useSubAgent()`). The events of its session do not reach the window, but for what it asks the user.
+- **Read when the user looks.** The window reads the work of a sub-agent as its line unfolds, then each second while it works and the tab shows (`useSubAgent()`). The events of its session do not reach the window, but for what it asks the user.
 - **No session of another project.** OpenCode has the sessions of all the projects. So devaim reads one only when it works for the agent of this project.
 
 ### The media of a conversation

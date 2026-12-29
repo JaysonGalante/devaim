@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, useTemplateRef } from 'vue';
 import { AppText } from '#renderer/shared/i18n/index.ts';
-import { BaseDisclosure, BaseWarningText } from '#renderer/shared/ui/index.ts';
+import { BaseDisclosure, BaseWarningText, useFocusFallback } from '#renderer/shared/ui/index.ts';
 import { MarkdownView } from '#renderer/shared/widgets/index.ts';
 import type { AgentThought, CodeViewerTheme } from '#shared/contract';
 import { type Text, text } from '#shared/i18n/text.ts';
@@ -36,6 +36,9 @@ const {
 const emit = defineEmits<{ openLink: [url: string]; openInChanges: [file: ChangedFilePlace] }>();
 
 const SECOND_MS = 1000;
+const root = useTemplateRef<HTMLElement>('root');
+// The line of a tool can have the keyboard as its card takes its place. The keyboard then goes on from the conversation.
+useFocusFallback(root, () => root.value?.closest<HTMLElement>('[role="region"]'));
 const signature = computed(() => [turn.agentName, turn.model.slice(turn.model.indexOf('/') + 1), turn.variant].filter(Boolean).join(' · '));
 
 // What the tools gave shows without unfolding their calls.
@@ -51,7 +54,7 @@ function describeThought({ startedAt, endedAt }: AgentThought): Text {
 </script>
 
 <template>
-  <article class="agent-turn" :aria-label="signature">
+  <article ref="root" class="agent-turn" :aria-label="signature">
     <header class="turn-header">
       <AgentMark />
       <strong><AppText :text="author" /></strong>

@@ -16,7 +16,7 @@ describe('listFileEdits', () => {
       { file: 'empty.ts', patch: '--- empty.ts\n+++ empty.ts\n', status: 'added', additions: 0, deletions: 0 },
     ];
 
-    const edits = listFileEdits(buildCall({ metadata: { files } }), DIRECTORY);
+    const edits = listFileEdits(buildCall({ toolName: 'patch', metadata: { files } }), DIRECTORY);
 
     assert.deepEqual(edits, [
       { kind: 'changed', path: '/worktrees/project/src/count.ts', diff: HUNKS, lines: { added: 1, removed: 1 } },
@@ -57,6 +57,7 @@ describe('listFileEdits', () => {
   itParam(
     'gives nothing for ${value.title}',
     [
+      { title: 'a tool of a connector, whatever it says of files', call: { toolName: 'jira_search', metadata: { files: [FILE] } } },
       { title: 'a tool that says nothing of files', call: { metadata: undefined } },
       { title: 'files that are not in a list', call: { metadata: { files: 'count.ts' } } },
       { title: 'a file without its diff', call: { metadata: { files: [{ ...FILE, patch: undefined }, null, 'count.ts'] } } },

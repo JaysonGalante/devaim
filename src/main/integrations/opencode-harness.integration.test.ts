@@ -293,7 +293,6 @@ describe('the agent of a project', () => {
     subAgent.resolve();
     await waitUntil('the agent is done', () => !first.conversation().isWorking);
     const atTheEnd = await first.agent.readSubAgent(subAgentId);
-    const workingAtTheEnd = first.conversation().workingSubAgentIds;
     await first.agent.close();
 
     const second = await start();
@@ -303,7 +302,8 @@ describe('the agent of a project', () => {
       { said: atTheEnd.map(summarizeEntry), edits: listEdits({ ...first.conversation(), entries: atTheEnd }).map((edit) => edit.path) },
       { said: [`user: ${SUB_AGENT_EDIT_TASK}`, 'general: ', 'general: Done.'], edits: [path.join(worktree, 'count.ts')] },
     );
-    assert.deepEqual({ asked, workingAtTheEnd, read }, { asked: atTheEnd[0], workingAtTheEnd: [], read: atTheEnd });
+    // The agent itself, which works at the same time, is not one of them.
+    assert.deepEqual({ asked, working: first.subAgentChanges, read }, { asked: atTheEnd[0], working: [[subAgentId], []], read: atTheEnd });
   });
 
   for (const { name, binaryPath } of OPENCODE_PROGRAMS) {
@@ -1112,6 +1112,8 @@ interface StartedAgent {
   conversation(): Conversation;
   // What devaim was told of its work, in order.
   workChanges: boolean[];
+  // The sub-agents that work, each time that devaim was told of them.
+  subAgentChanges: string[][];
   directories: string[];
   countEnds(): number;
 }
@@ -1149,10 +1151,12 @@ async function setUp(
     let endCount = 0;
     const directories: string[] = [];
     const workChanges: boolean[] = [];
+    const subAgentChanges: string[][] = [];
     const onChange = (change: ConversationChange) => {
       assert.ok(conversation, 'No change comes before the conversation.');
       conversation = applyConversationChange(conversation, change);
       if (change.kind === 'work-changed') workChanges.push(change.isWorking);
+      if (change.kind === 'sub-agents-changed') subAgentChanges.push(change.workingSubAgentIds);
     };
     const agent = await harness.start(
       { directory: worktree, sessionId, configContent, ...launch },
@@ -1160,7 +1164,14 @@ async function setUp(
     );
     after(() => agent.close());
     conversation = agent.conversation;
-    return { agent, conversation: () => conversation ?? agent.conversation, workChanges, directories, countEnds: () => endCount };
+    return {
+      agent,
+      conversation: () => conversation ?? agent.conversation,
+      workChanges,
+      subAgentChanges,
+      directories,
+      countEnds: () => endCount,
+    };
   };
   return { start, home, worktree, sessionId, model, variables };
 }

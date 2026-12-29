@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, shallowRef } from 'vue';
+import { computed, nextTick, shallowRef } from 'vue';
 import { AppText, useText } from '#renderer/shared/i18n/index.ts';
 import { BaseLinkButton } from '#renderer/shared/ui/index.ts';
 import { useCodeColors } from '#renderer/shared/widgets/index.ts';
@@ -24,6 +24,13 @@ const parsed = computed(() => {
 });
 const hiddenCount = computed(() => Math.max(0, parsed.value.lines.length - FIRST_LINES));
 const shownLines = computed(() => (isWhole.value ? parsed.value.lines : parsed.value.lines.slice(0, FIRST_LINES)));
+// Once the lines above it go, the button could be far from what the user sees.
+async function toggle({ currentTarget }: MouseEvent): Promise<void> {
+  isWhole.value = !isWhole.value;
+  await nextTick();
+  if (!isWhole.value && currentTarget instanceof Element) currentTarget.scrollIntoView({ block: 'nearest' });
+}
+
 const numberWidth = computed(() => `${String(countNumberDigits(parsed.value.lines) + 2)}ch`);
 </script>
 
@@ -43,7 +50,7 @@ const numberWidth = computed(() => `${String(countNumberDigits(parsed.value.line
       <BaseLinkButton
         :label="isWhole ? text('projects.changes.showFewerLines') : describeHiddenLines(hiddenCount)"
         :aria-expanded="isWhole"
-        @click="isWhole = !isWhole"
+        @click="toggle"
       />
     </p>
   </div>

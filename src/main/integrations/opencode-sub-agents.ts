@@ -7,10 +7,11 @@ type SessionReader = { session: Pick<OpencodeServerApi['session'], 'get'> };
 // The session of a sub-agent, which works for the agent of the other one. It fails for any other session: OpenCode has those of all the
 // projects.
 export async function fetchSubAgentSession(api: SessionReader, subAgentID: string, agentSessionID: string): Promise<SessionInfo> {
-  if (subAgentID === agentSessionID || !(await isSessionOfAgent(api, subAgentID, agentSessionID))) {
+  const session = await api.session.get({ sessionID: subAgentID });
+  if (session.parentID === undefined || !(await isSessionOfAgent(api, session.parentID, agentSessionID))) {
     throw new UserFacingError('errors.agents.conversationGone');
   }
-  return api.session.get({ sessionID: subAgentID });
+  return session;
 }
 
 // Whether a session is the one of the agent, or of a sub-agent. A sub-agent can have sub-agents too.

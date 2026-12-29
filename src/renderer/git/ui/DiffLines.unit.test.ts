@@ -1,6 +1,6 @@
 import { userEvent } from '@testing-library/user-event';
 import { screen } from '@testing-library/vue';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { DEVAIM_DARK } from '#shared/code-viewer-themes/devaim-themes.ts';
 import { listAxeViolations, renderComponent } from '#test-support/render-component.ts';
 import DiffLines from './DiffLines.vue';
@@ -51,6 +51,18 @@ describe('DiffLines', () => {
       whenOpen: { label: 'Show fewer lines', isExpanded: 'true' },
       isExpanded: 'false',
     });
+  });
+
+  it('keeps its button in view once the lines above it go', async () => {
+    const scrollIntoView = vi.spyOn(HTMLElement.prototype, 'scrollIntoView').mockReturnValue(undefined);
+    drawDiff(buildLongDiff(40));
+    const button = screen.getByRole('button');
+
+    await userEvent.click(button);
+    const onOpen = scrollIntoView.mock.contexts.length;
+    await userEvent.click(button);
+
+    expect({ onOpen, onFold: scrollIntoView.mock.contexts }).toEqual({ onOpen: 0, onFold: [button] });
   });
 
   it('says how many lines it never draws, once the user asks for all of them', async () => {

@@ -11,6 +11,8 @@ export interface DoneCall {
 }
 
 const WRITE_TOOL = 'write';
+// OpenCode has "patch" in place of the others for some models, such as those of OpenAI.
+const DIFF_TOOLS: ReadonlySet<string> = new Set(['edit', 'patch']);
 // What "write" says of a file that was not there. It says "Wrote file" of one that it wrote over.
 const CREATED_FILE = /^Created file\b/;
 const FIRST_HUNK = /^@@ /m;
@@ -20,6 +22,7 @@ const EDIT_KINDS: Record<FileDiffInfo['status'], FileEdit['kind']> = { added: 'a
 // or a whole one out of it. Of what "write" does, it gives no diff: only what the agent wrote.
 export function listFileEdits({ toolName, input, metadata, output }: DoneCall, directory: string): FileEdit[] {
   if (toolName === WRITE_TOOL) return describeWrittenFile(input, output, directory);
+  if (!DIFF_TOOLS.has(toolName)) return [];
   const files: unknown[] = Array.isArray(metadata?.files) ? metadata.files : [];
   return files.filter(isFileDiff).map(({ file, patch, status, additions, deletions }) => ({
     kind: EDIT_KINDS[status],
@@ -56,7 +59,7 @@ function readHunks(patch: string): string {
   return start < 0 ? '' : patch.slice(start);
 }
 
-// A tool of a connector can give files of another kind.
+// What a tool says of itself has no type, and a plugin can take the place of one.
 function isFileDiff(value: unknown): value is FileDiffInfo {
   const { file, patch, status, additions, deletions } = (value ?? {}) as Partial<Record<keyof FileDiffInfo, unknown>>;
   return (

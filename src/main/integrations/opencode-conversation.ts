@@ -68,7 +68,14 @@ const STOPPED_ERROR = 'aborted';
 const SUB_AGENT_TOOL = 'subagent';
 // What OpenCode writes before the work that an agent gives to its sub-agent.
 const SUB_AGENT_GREETING = /^You are a subagent spawned by another session\.\n/;
-const REQUEST_KINDS: readonly DevaimRequestKind[] = ['start', 'fix', 'comments', 'pull-request', 'another-pull-request'];
+// An object, so that the types ask for each kind.
+const REQUEST_KINDS: Record<DevaimRequestKind, true> = {
+  start: true,
+  fix: true,
+  comments: true,
+  'pull-request': true,
+  'another-pull-request': true,
+};
 const UNKNOWN_CALL: AskedCall = { toolName: '', input: {} };
 
 // Follows the events of one conversation. readDirectory gives the folder where the agent works now.
@@ -226,8 +233,11 @@ function readWrittenText(metadata: UserPayload['metadata']): string | null {
 // Another version of devaim can write other kinds: the message then shows whole, as the user's own.
 function readRequest(metadata: UserPayload['metadata']): DevaimRequest | null {
   const { kind, subject } = (readDevaimMetadata(metadata).request ?? {}) as Partial<Record<keyof DevaimRequest, unknown>>;
-  const known = REQUEST_KINDS.find((one) => one === kind);
-  return known ? { kind: known, subject: typeof subject === 'string' ? subject : null } : null;
+  return isRequestKind(kind) ? { kind, subject: typeof subject === 'string' ? subject : null } : null;
+}
+
+function isRequestKind(kind: unknown): kind is DevaimRequestKind {
+  return typeof kind === 'string' && Object.hasOwn(REQUEST_KINDS, kind);
 }
 
 function readDevaimMetadata(metadata: UserPayload['metadata']): Record<string, unknown> {

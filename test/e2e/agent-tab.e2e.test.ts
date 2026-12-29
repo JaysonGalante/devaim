@@ -21,7 +21,7 @@ const PICTURE_WIDTH = 8;
 const SOUND_SECONDS = 4;
 const BRIEF_PROMPT = 'Read .devaim/brief.md and follow it.';
 // The line of that message, which devaim writes for the user.
-const BRIEF_LINE = 'devaim sent\nStart on the brief';
+const BRIEF_LINE = 'devaim sent Start on the brief';
 // What a project adds to OpenCode, and a file of its own.
 const PROJECT_CONFIG = {
   '.opencode/commands/greet.md': '---\ndescription: Greets\n---\nGreet $ARGUMENTS now.\n',
@@ -345,7 +345,7 @@ async function listMessages(agent: Locator): Promise<string> {
 async function readWork(agent: Locator) {
   const line = agent.getByText('Asked a sub-agent');
   await line.click();
-  const work = agent.getByRole('region', { name: 'Work of the sub-agent' });
+  const work = agent.getByRole('group', { name: 'Work of the sub-agent' });
   await work.getByText('Done.', { exact: true }).waitFor();
   const rows = await agent.getByRole('table', { name: 'Diff of src/total.ts' }).getByRole('row').allInnerTexts();
   const shown = {

@@ -50,6 +50,7 @@ export { default as BaseToolbar } from './layout/BaseToolbar.vue';
 export { default as BaseViewHeader } from './layout/BaseViewHeader.vue';
 export { default as BaseWarningCard } from './messages/BaseWarningCard.vue';
 export { default as BaseWarningText } from './messages/BaseWarningText.vue';
+export { useFocusFallback } from './layout/use-focus-fallback.ts';
 export { useKeptFocus } from './layout/use-kept-focus.ts';
 export type { ButtonHandle, ButtonSize, ButtonVariant } from './actions/buttons.ts';
 export type {

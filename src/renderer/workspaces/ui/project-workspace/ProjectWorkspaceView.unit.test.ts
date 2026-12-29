@@ -91,6 +91,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   localStorage.clear();
   document.head.replaceChildren();
@@ -868,6 +869,27 @@ describe('ProjectWorkspaceView', () => {
         opened: { tab: 'Changes', branch: 'Pull request or branch, screen' },
         atTheEnd: 'two.ts',
       });
+    });
+  });
+
+  it('reads the work of a sub-agent again only while the conversation is the open tab', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const call = generateToolCall({ toolName: 'subagent', status: 'done', subAgentId: 'ses_2' });
+    const entries = [generateAgentStep({ parts: [call] })];
+    const conversation = generateConversation({ entries, isWorking: true, workingSubAgentIds: ['ses_2'] });
+    const readSubAgent = vi.fn<InvokeApi['readSubAgent']>().mockResolvedValue([]);
+    await openWorkspace({ calls: { openConversation: () => Promise.resolve({ conversation, changeNumber: 1 }), readSubAgent } });
+    await userEvent.click(screen.getByText('Asked a sub-agent'));
+    await vi.advanceTimersByTimeAsync(2100);
+    const whileOpen = readSubAgent.mock.calls.length;
+
+    await userEvent.click(screen.getByRole('tab', { name: 'Shell' }));
+    const { length: before } = readSubAgent.mock.calls;
+    await vi.advanceTimersByTimeAsync(5000);
+
+    expect({ isReadWhileOpen: whileOpen > 1, behindTheShell: readSubAgent.mock.calls.length - before }).toEqual({
+      isReadWhileOpen: true,
+      behindTheShell: 0,
     });
   });
 

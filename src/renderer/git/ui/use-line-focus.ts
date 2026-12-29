@@ -1,5 +1,5 @@
 import { type Ref, computed, shallowRef } from 'vue';
-import { useFocusFallback } from './use-focus-fallback.ts';
+import { useFocusFallback } from '#renderer/shared/ui/index.ts';
 
 export interface LineFocus {
   // The line that the Tab key goes to: the last one with the focus.

@@ -23,9 +23,8 @@ const label = computed(() => joinTexts([describeEdit(edit), rawText(place.value.
       <FilePath class="mono" :path="place.shownPath" :title="edit.path" />
       <LineCounts :lines="edit.lines" />
     </template>
-    <template #link>
+    <template v-if="place.inChanges" #link>
       <BaseLinkButton
-        v-if="place.inChanges"
         :label="text('conversations.edit.openInChanges')"
         :aria-label="text('conversations.edit.openInChangesLabel', { file: place.shownPath })"
         @click="emit('openInChanges', place.inChanges)"

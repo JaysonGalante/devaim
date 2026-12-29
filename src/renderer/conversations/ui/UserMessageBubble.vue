@@ -25,9 +25,12 @@ const media = computed(() => message.attachments.flatMap((file) => (file.kind ==
   <article class="user-message" :aria-label="render(text('conversations.tab.you'))">
     <BaseDisclosure v-if="message.request">
       <template #summary>
-        <span class="muted"><AppText :text="text('conversations.request.sent')" /></span>
-        <strong><AppText :text="describeRequestKind(message.request)" /></strong>
-        <span v-if="message.request.subject !== null" class="request-subject">· {{ message.request.subject }}</span>
+        <!-- One text, which wraps as a sentence does in a narrow panel. -->
+        <span class="request-line"
+          ><span class="muted"><AppText :text="text('conversations.request.sent')" /></span>{{ ' '
+          }}<strong><AppText :text="describeRequestKind(message.request)" /></strong
+          ><template v-if="message.request.subject !== null">{{ ` · ${message.request.subject}` }}</template></span
+        >
       </template>
       <p class="user-text">{{ message.text }}</p>
     </BaseDisclosure>
@@ -48,10 +51,9 @@ const media = computed(() => message.attachments.flatMap((file) => (file.kind ==
   background: var(--bg-elevated);
 }
 
-.request-subject {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.request-line {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .user-files {

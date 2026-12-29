@@ -150,6 +150,7 @@ function dismissError(): void {
               v-else
               ref="conversation"
               :project="project"
+              :is-shown="isShown && activeTab === 'agent'"
               :can-start="canStart"
               @start="showAgentStart"
               @open-in-changes="openInChanges"

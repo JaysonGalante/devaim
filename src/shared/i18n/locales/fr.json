@@ -140,7 +140,7 @@
   "conversations.subAgent.failed": "Le sous-agent s'est arrêté sur une erreur\u00a0: {reason}",
   "conversations.subAgent.name": "Sous-agent",
   "conversations.subAgent.stopped": "Le sous-agent a été arrêté.",
-  "conversations.subAgent.summary": "À partir d'ici, le sous-agent travaille à partir d'un résumé de ce qui précède.",
+  "conversations.subAgent.summary": "À partir d'ici, le sous-agent travaille avec un résumé de ce qui précède.",
   "conversations.subAgent.work": "Travail du sous-agent",
   "conversations.suggestions.commands": "Commandes",
   "conversations.suggestions.files": "Fichiers du projet",

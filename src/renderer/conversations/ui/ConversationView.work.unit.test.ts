@@ -1,18 +1,27 @@
 import { userEvent } from '@testing-library/user-event';
 import { screen, within } from '@testing-library/vue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { Component } from 'vue';
 import type { ConversationEntry, FileEdit, InvokeApi } from '#shared/contract';
 import { UserFacingError } from '#shared/errors.ts';
-import { openTab, settle } from '#test-support/agent-tab.ts';
+import { openTab, readRegion, settle } from '#test-support/agent-tab.ts';
 import {
   generateAgentStep,
   generateAgentText,
+  generateConversation,
   generateFileEdit,
   generatePermissionRequest,
   generateToolCall,
   generateUserMessage,
 } from '#test-support/generators/conversation.ts';
 import { listAxeViolations } from '#test-support/render-component.ts';
+
+// The lines of sub-agents that the window draws again.
+const draws = vi.hoisted((): string[] => []);
+vi.mock('./SubAgentLine.vue', async (importOriginal) => {
+  const { default: line } = await importOriginal<{ default: Component }>();
+  return { default: { ...line, updated: () => void draws.push('SubAgentLine') } };
+});
 
 const WORKTREE = '/worktrees/project';
 const OTHER_WORKTREE = '/worktrees/other';
@@ -34,7 +43,7 @@ const openEdits = (...edits: FileEdit[]) =>
     conversation: { entries: [generateAgentStep({ parts: [generateToolCall({ toolName: 'edit', status: 'done', edits })] })] },
   });
 
-const findCard = (name: string) => screen.getByRole('region', { name });
+const findCard = (name: string) => screen.getByRole('group', { name });
 
 describe('the files that the agent changed', () => {
   it('show what changed in them at once, with their path in the project', async () => {
@@ -56,6 +65,13 @@ describe('the files that the agent changed', () => {
     await settle();
 
     expect({ isFolded, isShown: screen.queryByText('const total = 3;') !== null }).toEqual({ isFolded: true, isShown: true });
+  });
+
+  it('keep no room for a link that they do not have', async () => {
+    await openEdits(CHANGED, { ...CHANGED, path: `${WORKTREE}/.devaim/investigation.md` });
+
+    const countParts = (name: string) => findCard(name).childElementCount;
+    expect(countParts('Edited src/count.ts') - countParts('Edited .devaim/investigation.md')).toBe(1);
   });
 
   it('are a line alone when no line changed', async () => {
@@ -91,15 +107,52 @@ describe('the files that the agent changed', () => {
 
     await tell({ kind: 'tool-call-changed', stepId: step.id, toolCallId: 'call-edit', changes: { status: 'done', edits: [CHANGED] } });
 
-    expect({ whileRunning, isCall: screen.queryByText('Edited a file') !== null, card: findCard('Edited src/count.ts').tagName }).toEqual({
+    expect({
+      whileRunning,
+      isCall: screen.queryByText('Edited a file') !== null,
+      card: findCard('Edited src/count.ts').isConnected,
+    }).toEqual({
       whileRunning: [true, true],
       isCall: false,
-      card: 'SECTION',
+      card: true,
     });
   });
 
-  it('have no accessibility violations', async () => {
-    const { host } = await openEdits(CHANGED, ADDED, { ...ADDED, kind: 'overwritten', path: `${WORKTREE}/src/old.ts` });
+  it('leave the other calls as the user unfolded them, with the keyboard, once a tool is done', async () => {
+    const calls = [
+      generateToolCall({ id: 'call-edit', toolName: 'edit', status: 'running' }),
+      generateToolCall({ status: 'done', output: 'const sent = 1;' }),
+      generateToolCall({ toolName: 'shell', status: 'done' }),
+    ];
+    const step = generateAgentStep({ parts: calls });
+    const { tell } = await openTab({ project: PROJECT, conversation: { entries: [step], isWorking: true } });
+    await userEvent.click(screen.getByText('Read a file · Ran a command'));
+    await settle();
+    const line = screen.getByText('Read a file').closest('summary') as HTMLElement;
+    await userEvent.click(line);
+    line.focus();
+    await settle();
+
+    await tell({ kind: 'tool-call-changed', stepId: step.id, toolCallId: 'call-edit', changes: { status: 'done', edits: [CHANGED] } });
+
+    expect({ output: screen.queryByText('const sent = 1;', { selector: 'pre' }) !== null, focused: document.activeElement }).toEqual({
+      output: true,
+      focused: line,
+    });
+  });
+
+  it('leave the keyboard in the conversation when their line had it as the tool ran', async () => {
+    const step = generateAgentStep({ parts: [generateToolCall({ id: 'call-edit', toolName: 'edit', status: 'running' })] });
+    const { tell } = await openTab({ project: PROJECT, conversation: { entries: [step], isWorking: true } });
+    screen.getByText('Edited a file').closest('summary')?.focus();
+
+    await tell({ kind: 'tool-call-changed', stepId: step.id, toolCallId: 'call-edit', changes: { status: 'done', edits: [CHANGED] } });
+
+    expect(document.activeElement).toBe(readRegion());
+  });
+
+  it('have no accessibility violations, even twice the same file', async () => {
+    const { host } = await openEdits(CHANGED, CHANGED, ADDED, { ...ADDED, kind: 'overwritten', path: `${WORKTREE}/src/old.ts` });
 
     expect(await listAxeViolations(host)).toEqual([]);
   });
@@ -123,17 +176,33 @@ describe('a sub-agent', () => {
     entries = [ASKED, ANSWERED],
     readSubAgent = () => Promise.resolve(entries),
     isWorking = false,
-  }: { entries?: ConversationEntry[]; readSubAgent?: InvokeApi['readSubAgent']; isWorking?: boolean } = {}) =>
-    openTab({
+    after = [],
+  }: {
+    entries?: ConversationEntry[];
+    readSubAgent?: InvokeApi['readSubAgent'];
+    isWorking?: boolean;
+    // What was said after the sub-agent began.
+    after?: ConversationEntry[];
+  } = {}) => {
+    const conversation = {
+      entries: [generateAgentStep({ parts: [CALL] }), ...after],
+      isWorking,
+      workingSubAgentIds: isWorking ? ['ses_2'] : [],
+    };
+    return openTab({
       project: PROJECT,
-      conversation: { entries: [generateAgentStep({ parts: [CALL] })], isWorking, workingSubAgentIds: isWorking ? ['ses_2'] : [] },
-      calls: { readSubAgent },
+      conversation,
+      calls: {
+        readSubAgent,
+        restartAgent: () => Promise.resolve({ conversation: generateConversation(conversation), changeNumber: 100 }),
+      },
     });
+  };
   const unfold = async () => {
     await userEvent.click(screen.getByText('Asked a sub-agent'));
     await settle();
   };
-  const findWork = () => within(screen.getByRole('region', { name: 'Work of the sub-agent' }));
+  const findWork = () => within(screen.getByRole('group', { name: 'Work of the sub-agent' }));
 
   afterEach(() => {
     vi.useRealTimers();
@@ -176,6 +245,26 @@ describe('a sub-agent', () => {
     expect({ whileWorking, after: screen.queryByText('Running') !== null }).toEqual({ whileWorking: true, after: false });
   });
 
+  it('is not drawn again as the agent writes further down', async () => {
+    const step = generateAgentStep({ parts: [generateAgentText({ id: 'text-now', text: 'I ' })] });
+    const { tell } = await openSubAgent({ isWorking: true, after: [generateUserMessage(), step] });
+    draws.length = 0;
+
+    for (const text of ['go ', 'on.']) await tell({ kind: 'text-added', stepId: step.id, partId: 'text-now', text });
+    const whileWriting = draws.length;
+    await tell({ kind: 'sub-agents-changed', workingSubAgentIds: [] });
+
+    expect({ whileWriting, onceDone: draws.length }).toEqual({ whileWriting: 0, onceDone: 1 });
+  });
+
+  it('runs no more once the agent has ended with it', async () => {
+    const { end } = await openSubAgent({ isWorking: true });
+
+    await end();
+
+    expect(screen.queryByText('Running')).toBeNull();
+  });
+
   it('is followed while it works and the user looks at it, up to its answer', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const entries: ConversationEntry[] = [ASKED];
@@ -199,6 +288,40 @@ describe('a sub-agent', () => {
     });
   });
 
+  it('is read again only while the user sees the conversation, and at once as they come back', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { devaim, update } = await openSubAgent({ isWorking: true });
+    await unfold();
+    await update({ isShown: false });
+    const { length: readsBefore } = devaim.readSubAgent.mock.calls;
+
+    await vi.advanceTimersByTimeAsync(5000);
+    const whileHidden = devaim.readSubAgent.mock.calls.length - readsBefore;
+    await update({ isShown: true });
+
+    expect({ whileHidden, onceShown: devaim.readSubAgent.mock.calls.length - readsBefore }).toEqual({ whileHidden: 0, onceShown: 1 });
+  });
+
+  it('is read once the agent runs again, when it could not be before', async () => {
+    const readSubAgent = vi
+      .fn<InvokeApi['readSubAgent']>()
+      .mockRejectedValueOnce(new UserFacingError('errors.terminals.agentNotRunning'))
+      .mockResolvedValue([ASKED, ANSWERED]);
+    const { end } = await openSubAgent({ readSubAgent });
+    await end();
+    await unfold();
+    const whenEnded = findWork().queryAllByRole('alert').length;
+
+    await userEvent.click(screen.getByRole('button', { name: 'Restart the agent' }));
+    await settle();
+
+    expect({ whenEnded, alerts: findWork().queryAllByRole('alert').length, answer: findWork().getByText('12').tagName }).toEqual({
+      whenEnded: 1,
+      alerts: 0,
+      answer: 'STRONG',
+    });
+  });
+
   it('says why it stopped', async () => {
     await openSubAgent({
       entries: [
@@ -211,7 +334,7 @@ describe('a sub-agent', () => {
 
     await unfold();
 
-    const work = screen.getByRole('region', { name: 'Work of the sub-agent' }).textContent;
+    const work = screen.getByRole('group', { name: 'Work of the sub-agent' }).textContent;
     expect(
       ['works from a summary', 'The sub-agent was stopped.', 'The sub-agent stopped on an error: Quota exceeded'].map((words) =>
         work.includes(words),
@@ -268,7 +391,7 @@ describe('a message that devaim wrote for the user', () => {
 
     expect({ isFolded, line: line.textContent.replaceAll(/\s+/g, ' ').trim(), isShown: screen.queryByText(FIX.text) !== null }).toEqual({
       isFolded: true,
-      line: 'devaim sentImplement this fix· Count the users',
+      line: 'devaim sent Implement this fix · Count the users',
       isShown: true,
     });
   });
@@ -281,7 +404,7 @@ describe('a message that devaim wrote for the user', () => {
   ] as const)('says what each button asks: $label', async ({ kind, label }) => {
     await openTab({ conversation: { entries: [generateUserMessage({ request: { kind, subject: null } })] } });
 
-    expect(screen.getByText(label).closest('summary')?.textContent.trim()).toBe(`devaim sent${label}`);
+    expect(screen.getByText(label).closest('summary')?.textContent.trim()).toBe(`devaim sent ${label}`);
   });
 
   it('can be taken back by what the user asked, while it waits', async () => {

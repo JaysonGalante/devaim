@@ -18,12 +18,14 @@ export async function openTab({
   conversation = {},
   calls = {},
   project: changes = {},
+  isShown = true,
   canStart = true,
   language = 'en',
 }: {
   conversation?: Partial<Conversation>;
   calls?: Partial<InvokeApi>;
   project?: Partial<Project>;
+  isShown?: boolean;
   canStart?: boolean;
   language?: Language;
 } = {}) {
@@ -43,7 +45,7 @@ export async function openTab({
   app.data.queryClient.setQueryData(modelsQuery(devaim).queryKey, MODELS);
   const onStart = vi.fn();
   const onOpenInChanges = vi.fn();
-  let props = { project, canStart, onStart, onOpenInChanges };
+  let props = { project, isShown, canStart, onStart, onOpenInChanges };
   const { host, mounted } = await app.mountScreen(ConversationView, props);
   await settle();
   return {

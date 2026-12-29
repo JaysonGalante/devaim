@@ -11,6 +11,7 @@ import type {
   UserMessage,
 } from '#shared/contract';
 import { UnreachableCaseError } from '#shared/errors.ts';
+import { canFold } from './tool-calls.ts';
 
 // What the Agent tab shows of a conversation, from the oldest to the latest.
 export type TimelineItem = UserMessage | AgentTurn | StoppedRun | FailedRun | ConversationSummary;
@@ -24,7 +25,7 @@ export interface AgentTurn extends Pick<AgentStep, 'agentName' | 'model' | 'vari
 
 export type TurnBlock = AgentText | AgentThought | ToolCallGroup | EditedFile | SubAgentCall | BrokenAnswer;
 
-// The calls in a row, which fold to one line.
+// The calls in a row, which fold to one line. A call that shows by itself once it is done is alone.
 export interface ToolCallGroup {
   readonly kind: 'tool-calls';
   readonly id: string;
@@ -117,6 +118,7 @@ function listBlocks({ id: stepId, parts, failure }: AgentStep): TurnBlock[] {
 function groupToolCalls(blocks: TurnBlock[], block: TurnBlock): TurnBlock[] {
   const last = blocks.at(-1);
   if (last?.kind !== 'tool-calls' || block.kind !== 'tool-calls') return [...blocks, block];
+  if (![...last.calls, ...block.calls].every(canFold)) return [...blocks, block];
   return [...blocks.slice(0, -1), { ...last, calls: [...last.calls, ...block.calls] }];
 }
 
