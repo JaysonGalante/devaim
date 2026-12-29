@@ -31,7 +31,8 @@ export function usePullRequestAsking(
   const isAnswered = shallowRef(false);
   const { mutate, variables, isPending, error, submittedAt } = useMutation({
     mutationFn: async (askedKey: string) => {
-      await terminals.sendToAgent(projectId, buildRequest());
+      const subject = hasSeveral.value ? (chosen.value?.name ?? null) : null;
+      await terminals.sendToAgent(projectId, buildRequest(), { kind: 'pull-request', subject });
       askedKeys.value = [...askedKeys.value, askedKey];
     },
   });

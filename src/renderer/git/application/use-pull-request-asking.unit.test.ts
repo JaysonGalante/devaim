@@ -75,7 +75,7 @@ describe('usePullRequestAsking', () => {
     await settle();
 
     expect({ calls: call.mock.calls, whileAsked, onceAsked, onceOpened, afterThePullRequest, onTheNextOne: readState() }).toEqual({
-      calls: [['project-1', buildOpeningRequest(null)]],
+      calls: [['project-1', buildOpeningRequest(null), { kind: 'pull-request', subject: null }]],
       whileAsked: { ...NOTHING, isAsking: true },
       onceAsked: { ...NOTHING, isAsked: true },
       onceOpened: { ...NOTHING, isAnswered: true },
@@ -106,6 +106,7 @@ describe('usePullRequestAsking', () => {
             { name: SIDE.branch, worktreePath: SIDE.worktreePath, number: null },
             { name: 'dev-1', worktreePath: OWN, number: null },
           ),
+          { kind: 'pull-request', subject: 'dev-1-side' },
         ],
       ],
       elsewhere: NOTHING,

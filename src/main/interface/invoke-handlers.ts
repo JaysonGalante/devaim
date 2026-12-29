@@ -256,7 +256,7 @@ export function buildInvokeHandlers(dependencies: Dependencies): InvokeHandlers 
 
     startTerminal: (request) => startTerminal(dependencies, request),
     stopTerminal: (sessionId) => terminals.stop(sessionId),
-    sendToAgent: (projectId, message) => sendToAgent(dependencies, projectId, message),
+    sendToAgent: (projectId, message, request) => sendToAgent(dependencies, projectId, { text: message, request }),
 
     openConversation: (projectId) => openConversation(dependencies, projectId),
     restartAgent: (projectId) => restartAgent(dependencies, projectId),

@@ -32,6 +32,7 @@ export function generateUserMessage(overrides: Partial<UserMessage> = {}): UserM
     id: `message-${number}`,
     text: `Fix the count ${number}.`,
     attachments: [],
+    request: null,
     ...overrides,
   };
 }

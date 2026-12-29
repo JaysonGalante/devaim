@@ -78,6 +78,16 @@ export interface UserMessage {
   text: string;
   // What came with the message, but for the files that the text names, unless the window can show them.
   attachments: MessageAttachment[];
+  // What the user asked with a button of devaim, which wrote the text for the agent. Null for their own words.
+  request: DevaimRequest | null;
+}
+
+export type DevaimRequestKind = 'start' | 'fix' | 'comments' | 'pull-request' | 'another-pull-request';
+
+export interface DevaimRequest {
+  kind: DevaimRequestKind;
+  // What it is about, such as the title of the fix or the name of the branch. Null when the kind says it all.
+  subject: string | null;
 }
 
 export type MessageAttachment = { kind: 'file'; name: string } | ConversationMedia;

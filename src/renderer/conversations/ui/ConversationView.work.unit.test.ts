@@ -254,3 +254,47 @@ describe('a sub-agent', () => {
     expect(await listAxeViolations(host)).toEqual([]);
   });
 });
+
+describe('a message that devaim wrote for the user', () => {
+  const FIX = generateUserMessage({ text: 'Implement the fix (id 2).', request: { kind: 'fix', subject: 'Count the users' } });
+
+  it('is a line that says what the user asked, and unfolds to the text that the agent reads', async () => {
+    await openTab({ conversation: { entries: [FIX] } });
+    const isFolded = screen.queryByText(FIX.text) === null;
+    const line = screen.getByText('Implement this fix').closest('summary') as HTMLElement;
+
+    await userEvent.click(line);
+    await settle();
+
+    expect({ isFolded, line: line.textContent.replaceAll(/\s+/g, ' ').trim(), isShown: screen.queryByText(FIX.text) !== null }).toEqual({
+      isFolded: true,
+      line: 'devaim sentImplement this fix· Count the users',
+      isShown: true,
+    });
+  });
+
+  it.each([
+    { kind: 'start', label: 'Start on the brief' },
+    { kind: 'comments', label: 'Your comments on the changes' },
+    { kind: 'pull-request', label: 'Open the pull request' },
+    { kind: 'another-pull-request', label: 'Open another pull request' },
+  ] as const)('says what each button asks: $label', async ({ kind, label }) => {
+    await openTab({ conversation: { entries: [generateUserMessage({ request: { kind, subject: null } })] } });
+
+    expect(screen.getByText(label).closest('summary')?.textContent.trim()).toBe(`devaim sent${label}`);
+  });
+
+  it('can be taken back by what the user asked, while it waits', async () => {
+    const { devaim, project } = await openTab({ conversation: { waitingMessages: [FIX], isWorking: true } });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel the message: Implement this fix · Count the users' }));
+
+    expect(devaim.takeBackMessage.mock.calls).toEqual([[project.id, FIX.id]]);
+  });
+
+  it('has no accessibility violations', async () => {
+    const { host } = await openTab({ conversation: { entries: [FIX] } });
+
+    expect(await listAxeViolations(host)).toEqual([]);
+  });
+});

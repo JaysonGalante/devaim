@@ -300,7 +300,13 @@ describe('a fix', () => {
       wasChosen: findFix('Count the users of the month').queryByText('Chosen') !== null,
       isFocused: document.activeElement === again,
     }).toEqual({
-      sent: [[project.id, expect.stringContaining('Implement the fix "Check each batch" (id batch)')]],
+      sent: [
+        [
+          project.id,
+          expect.stringContaining('Implement the fix "Check each batch" (id batch)'),
+          { kind: 'fix', subject: 'Check each batch' },
+        ],
+      ],
       saved: [[project.id, { chosenFixId: 'batch' }]],
       isChosen: true,
       wasChosen: false,

@@ -70,7 +70,7 @@ describe('useCommentSending', () => {
     await settle();
 
     expect({ calls: call.mock.calls, forgotten: forget.mock.calls, whileSent, after: readState() }).toEqual({
-      calls: [['project-1', buildCommentsRequest(READY, null)]],
+      calls: [['project-1', buildCommentsRequest(READY, null), { kind: 'comments', subject: null }]],
       forgotten: [[READY]],
       whileSent: { ready: 2, isSending: true, error: null, sent: 0, forgotten: 0 },
       after: { ready: 0, isSending: false, error: null, sent: 2 },
@@ -109,7 +109,10 @@ describe('useCommentSending', () => {
     sending.send();
     await settle();
 
-    expect(call.mock.lastCall?.[1]).toBe(buildCommentsRequest(READY, { ...shown, number: null }));
+    expect(call.mock.lastCall?.slice(1)).toEqual([
+      buildCommentsRequest(READY, { ...shown, number: null }),
+      { kind: 'comments', subject: shown.name },
+    ]);
   });
 
   it('waits for the user when others are stacked on it, then asks to update them', async () => {

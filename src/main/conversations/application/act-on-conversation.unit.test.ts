@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import type { Conversation } from '#shared/contract';
+import type { Conversation, DevaimRequest } from '#shared/contract';
 import { UserFacingError } from '#shared/errors.ts';
 import { generateConversation, generateMessageDraft, generateUserMessage } from '#test-support/generators/conversation.ts';
 import { itParam } from '#test-support/it-param.ts';
@@ -25,6 +25,7 @@ const UNSTARTED = generateConversation({
   choices: { agents: [{ id: 'plan', name: 'Plan', description: '' }], commands: [{ kind: 'command', name: 'greet', description: '' }] },
 });
 const STARTED = generateConversation({ ...UNSTARTED, entries: [generateUserMessage()] });
+const FIX: DevaimRequest = { kind: 'fix', subject: 'The new fix' };
 type Dependencies = Parameters<typeof sendMessage>[0];
 
 const ACTIONS: { title: string; act(dependencies: Dependencies): Promise<void>; call: [keyof RunningAgent, ...unknown[]] }[] = [
@@ -40,8 +41,8 @@ const ACTIONS: { title: string; act(dependencies: Dependencies): Promise<void>; 
   },
   {
     title: 'a message of devaim as it is, even when it starts as a command',
-    act: (dependencies) => sendToAgent(dependencies, PROJECT_ID, '/greet the new fix'),
-    call: ['send', { text: '/greet the new fix' }],
+    act: (dependencies) => sendToAgent(dependencies, PROJECT_ID, { text: '/greet the new fix', request: FIX }),
+    call: ['send', { text: '/greet the new fix', request: FIX }],
   },
   { title: 'another agent', act: (dependencies) => switchAgent(dependencies, PROJECT_ID, 'plan'), call: ['switchAgent', 'plan'] },
   {
@@ -82,7 +83,11 @@ describe('startOnBrief', () => {
   itParam(
     'gives the brief to the agent of ${value.title}',
     [
-      { title: 'a new conversation', conversation: UNSTARTED, calls: [['send', { text: 'Read .devaim/brief.md and follow it.' }]] },
+      {
+        title: 'a new conversation',
+        conversation: UNSTARTED,
+        calls: [['send', { text: 'Read .devaim/brief.md and follow it.', request: { kind: 'start', subject: null } }]],
+      },
       { title: 'no conversation where the user has said something', conversation: STARTED, calls: [] },
     ],
     async ({ conversation, calls: expected }) => {

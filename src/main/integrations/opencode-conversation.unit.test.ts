@@ -43,7 +43,10 @@ describe('createConversationFollower', () => {
           inboxID: 'msg_1',
           item: { type: 'user', payload: { text: 'Fix the count.' }, delivery: 'steer' },
         }),
-        change: { kind: 'message-sent', message: { kind: 'user-message', id: 'msg_1', text: 'Fix the count.', attachments: [] } },
+        change: {
+          kind: 'message-sent',
+          message: { kind: 'user-message', id: 'msg_1', text: 'Fix the count.', attachments: [], request: null },
+        },
       },
       {
         title: 'another agent for the next message',
@@ -350,7 +353,7 @@ describe('describeSessionMessages', () => {
   it('gives a message of the user', () => {
     const entry = describeMessage({ id: 'msg_1', type: 'user', text: 'Fix the count.', time: TIME });
 
-    assert.deepEqual(entry, { kind: 'user-message', id: 'msg_1', text: 'Fix the count.', attachments: [] });
+    assert.deepEqual(entry, { kind: 'user-message', id: 'msg_1', text: 'Fix the count.', attachments: [], request: null });
   });
 
   it('gives what the user wrote alone, when devaim added something for the agent', () => {
@@ -358,19 +361,36 @@ describe('describeSessionMessages', () => {
       id: 'msg_1',
       type: 'user',
       text: 'Read the brief first. Fix the count.',
-      metadata: buildMessageMetadata('Fix the count.'),
+      metadata: buildMessageMetadata({ writtenText: 'Fix the count.' }),
       time: TIME,
     });
 
-    assert.deepEqual(entry, { kind: 'user-message', id: 'msg_1', text: 'Fix the count.', attachments: [] });
+    assert.deepEqual(entry, { kind: 'user-message', id: 'msg_1', text: 'Fix the count.', attachments: [], request: null });
   });
+
+  itParam(
+    'gives what the user asked with a button of devaim: ${value.title}',
+    [
+      { title: 'a fix', request: { kind: 'fix', subject: 'Count the users' }, expected: { kind: 'fix', subject: 'Count the users' } },
+      { title: 'the start', request: { kind: 'start', subject: null }, expected: { kind: 'start', subject: null } },
+      { title: 'nothing for a kind of another version', request: { kind: 'dance', subject: null }, expected: null },
+      { title: 'nothing for what is not one', request: 'fix', expected: null },
+    ],
+    ({ request, expected }) => {
+      const metadata = { devaim: { request } } satisfies Record<string, object>;
+
+      const entry = describeMessage({ id: 'msg_1', type: 'user', text: 'Implement it.', metadata, time: TIME });
+
+      assert.deepEqual(entry, { kind: 'user-message', id: 'msg_1', text: 'Implement it.', attachments: [], request: expected });
+    },
+  );
 
   it('gives the work of a sub-agent as its agent wrote it', () => {
     const text = 'You are a subagent spawned by another session.\nCount the invitations.';
 
     const entry = describeMessage({ id: 'msg_1', type: 'user', text, time: TIME });
 
-    assert.deepEqual(entry, { kind: 'user-message', id: 'msg_1', text: 'Count the invitations.', attachments: [] });
+    assert.deepEqual(entry, { kind: 'user-message', id: 'msg_1', text: 'Count the invitations.', attachments: [], request: null });
   });
 
   it('gives what came with a message, without its content, and leaves out the files that the text names, but for the media', () => {
@@ -400,6 +420,7 @@ describe('describeSessionMessages', () => {
         { kind: 'image', id: 'ses_1/msg_1/3', name: 'screen.png' },
         { kind: 'file', name: 'application/pdf' },
       ],
+      request: null,
     });
   });
 
@@ -546,7 +567,7 @@ describe('listWaitingMessages', () => {
 
     const waiting = listWaitingMessages(inbox);
 
-    assert.deepEqual(waiting, [{ kind: 'user-message', id: 'msg_1', text: 'Fix the count.', attachments: [] }]);
+    assert.deepEqual(waiting, [{ kind: 'user-message', id: 'msg_1', text: 'Fix the count.', attachments: [], request: null }]);
   });
 });
 

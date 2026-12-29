@@ -6,7 +6,15 @@ import { setTimeout } from 'node:timers/promises';
 import { buildOpencodeConfig } from '#main/agents/domain/opencode-config.ts';
 import type { RunningAgent } from '#main/conversations/application/ports.ts';
 import type { AgentMessage } from '#main/conversations/domain/agent-message.ts';
-import type { AgentRequest, Conversation, ConversationChange, ConversationEntry, ConversationMedia, FileEdit } from '#shared/contract';
+import type {
+  AgentRequest,
+  Conversation,
+  ConversationChange,
+  ConversationEntry,
+  ConversationMedia,
+  DevaimRequest,
+  FileEdit,
+} from '#shared/contract';
 import { applyConversationChange } from '#shared/conversation-changes.ts';
 import { UserFacingError } from '#shared/errors.ts';
 import { MAX_MESSAGE_FILES_BYTES } from '#shared/message-files.ts';
@@ -136,12 +144,13 @@ describe('the agent of a project', () => {
       const first = await start();
       const whenNew = first.conversation();
       await say(first, 'Say hello.');
-      await say(first, 'Say it again.');
+      await say(first, 'Say it again.', { request: { kind: 'fix', subject: 'The count' } });
       await first.agent.close();
 
       const second = await start();
 
       assert.deepEqual(withoutChoices(whenNew), withoutChoices(generateConversation()));
+      assert.deepEqual(listRequests(first.conversation()), [null, { kind: 'fix', subject: 'The count' }]);
       assert.deepEqual(summarize(first.conversation()), ['user: Say hello.', 'build: Done.', 'user: Say it again.', 'build: Done.']);
       assert.deepEqual(withoutChoices(second.agent.conversation), withoutChoices(first.conversation()));
     },
@@ -1201,6 +1210,10 @@ function listEdits({ entries }: Conversation): FileEdit[] {
   return entries.flatMap((entry) =>
     entry.kind === 'agent-step' ? entry.parts.flatMap((part) => (part.kind === 'tool-call' ? part.edits : [])) : [],
   );
+}
+
+function listRequests({ entries }: Conversation): (DevaimRequest | null)[] {
+  return entries.flatMap((entry) => (entry.kind === 'user-message' ? [entry.request] : []));
 }
 
 function findSubAgent({ entries }: Conversation): string | null {

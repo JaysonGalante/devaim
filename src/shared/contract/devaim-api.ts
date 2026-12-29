@@ -23,6 +23,7 @@ import type {
 import type { AddedCodeViewerTheme, CodeViewerTheme, NewCodeViewerTheme } from './code-viewer-themes.ts';
 import type {
   ConversationEntry,
+  DevaimRequest,
   FoundFile,
   MessageDraft,
   NumberedChange,
@@ -138,8 +139,8 @@ export interface InvokeApi {
 
   startTerminal(request: TerminalStartRequest): Promise<TerminalStartResult>;
   stopTerminal(sessionId: string): Promise<void>;
-  // A message of devaim, such as a fix to implement. The agent reads it as one of the user.
-  sendToAgent(projectId: string, message: string): Promise<void>;
+  // A message that devaim wrote for the user, such as a fix to implement. The agent reads it as one of the user.
+  sendToAgent(projectId: string, message: string, request: DevaimRequest): Promise<void>;
 
   // Starts the agent of the project, unless it runs. The changes then come with conversationChanged.
   openConversation(projectId: string): Promise<OpenedConversation>;

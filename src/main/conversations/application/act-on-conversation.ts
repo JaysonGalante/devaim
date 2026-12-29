@@ -1,8 +1,7 @@
-import { AGENT_FIRST_PROMPT } from '#main/projects/domain/project-brief.ts';
 import type { ConversationEntry, FoundFile, MessageDraft, PermissionAnswer, QuestionAnswers } from '#shared/contract';
 import { isUnstarted } from '#shared/conversation-changes.ts';
 import { UserFacingError } from '#shared/errors.ts';
-import { buildOutgoingMessage } from '../domain/agent-message.ts';
+import { type AgentMessage, FIRST_MESSAGE, buildOutgoingMessage } from '../domain/agent-message.ts';
 import type { OpenConversation, OpenConversations } from './open-conversations.ts';
 
 interface ActingDependencies {
@@ -17,15 +16,19 @@ export async function sendMessage(dependencies: ActingDependencies, projectId: s
 }
 
 // A message of devaim, such as a fix to implement. It says all that the agent needs, and names no command.
-export async function sendToAgent(dependencies: ActingDependencies, projectId: string, text: string): Promise<void> {
+export async function sendToAgent(
+  dependencies: ActingDependencies,
+  projectId: string,
+  message: Required<Pick<AgentMessage, 'text' | 'request'>>,
+): Promise<void> {
   const { agent } = await findRestedConversation(dependencies, projectId);
-  await agent.send({ text });
+  await agent.send(message);
 }
 
 export async function startOnBrief(dependencies: ActingDependencies, projectId: string): Promise<void> {
   const { agent, read } = await findRestedConversation(dependencies, projectId);
   // The user can have written a message just before.
-  if (isUnstarted(read().conversation)) await agent.send({ text: AGENT_FIRST_PROMPT });
+  if (isUnstarted(read().conversation)) await agent.send(FIRST_MESSAGE);
 }
 
 // OpenCode takes the name of an agent that does not exist, and each run then fails.

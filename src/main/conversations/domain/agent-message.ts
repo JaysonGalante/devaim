@@ -1,6 +1,6 @@
 import { isUtf8 } from 'node:buffer';
-import { buildFirstMessage } from '#main/projects/domain/project-brief.ts';
-import type { CommandChoice, Conversation, DraftFile, MessageDraft } from '#shared/contract';
+import { AGENT_FIRST_PROMPT, buildFirstMessage } from '#main/projects/domain/project-brief.ts';
+import type { CommandChoice, Conversation, DevaimRequest, DraftFile, MessageDraft } from '#shared/contract';
 import { isUnstarted } from '#shared/conversation-changes.ts';
 import { UserFacingError } from '#shared/errors.ts';
 
@@ -10,6 +10,8 @@ export interface AgentMessage {
   // What the user wrote, when devaim added something to the text. The conversation shows it alone.
   writtenText?: string;
   files?: MessageFile[];
+  // What the user asked with a button of devaim, which wrote the text.
+  request?: DevaimRequest;
   // The skill that the text names, such as "/review".
   skillId?: string;
 }
@@ -28,6 +30,9 @@ export type MessageFile =
   | { kind: 'upload'; name: string; mimeType: string; content: string };
 
 export type OutgoingMessage = { kind: 'message'; message: AgentMessage } | { kind: 'command'; command: AgentCommand };
+
+// What starts a conversation on the brief of the project.
+export const FIRST_MESSAGE: AgentMessage = { text: AGENT_FIRST_PROMPT, request: { kind: 'start', subject: null } };
 
 // What the user can answer with files alone, such as a picture.
 const ANSWER_IN_FILES = 'See the files that come with this message.';

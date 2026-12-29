@@ -1,10 +1,10 @@
 import type { AgentConfigDependencies } from '#main/agents/application/agent-config.ts';
 import { type AgentSession, assertModelCanBeUsed, prepareAgentSession } from '#main/agents/application/agent-launch.ts';
 import type { ProjectRepository } from '#main/projects/application/ports.ts';
-import { AGENT_FIRST_PROMPT } from '#main/projects/domain/project-brief.ts';
 import type { Conversation, DevaimEvents, EndedTurn, OpenedConversation, Project } from '#shared/contract';
 import { EMPTY_CONVERSATION, applyConversationChange } from '#shared/conversation-changes.ts';
 import { type Text, text } from '#shared/i18n/text.ts';
+import { type AgentMessage, FIRST_MESSAGE } from '../domain/agent-message.ts';
 import { RESTING_ACTIVITY, findEndedTurn, followActivity } from '../domain/conversation-activity.ts';
 import { createAutoMode } from './auto-mode.ts';
 import type { OpenConversation, OpenConversations } from './open-conversations.ts';
@@ -62,7 +62,7 @@ async function startConversation(
   // To create a project says to start on it. Once an agent has worked on it, the user says it again, such as after they deleted its
   // conversation.
   const isFirstConversation = project.lastTurn === undefined;
-  return startSession(dependencies, project, session, { firstPrompt: isBriefGiven && isFirstConversation ? AGENT_FIRST_PROMPT : null });
+  return startSession(dependencies, project, session, { firstMessage: isBriefGiven && isFirstConversation ? FIRST_MESSAGE : null });
 }
 
 // A session that does not start, or does not get its first message, is no use: the next opening makes another one.
@@ -70,13 +70,13 @@ async function startSession(
   dependencies: ConversationDependencies,
   project: Project,
   session: AgentSession,
-  { firstPrompt }: { firstPrompt: string | null },
+  { firstMessage }: { firstMessage: AgentMessage | null },
 ): Promise<OpenConversation> {
   let opened: OpenConversation | null = null;
   try {
     saveAgentSession(dependencies, project, session.sessionId);
     opened = await startAgent(dependencies, project, session);
-    if (firstPrompt !== null) await opened.agent.send({ text: firstPrompt });
+    if (firstMessage) await opened.agent.send(firstMessage);
     return opened;
   } catch (error) {
     await opened?.agent.close();

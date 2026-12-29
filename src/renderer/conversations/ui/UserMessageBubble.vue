@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { useText } from '#renderer/shared/i18n/index.ts';
+import { AppText, useText } from '#renderer/shared/i18n/index.ts';
+import { BaseDisclosure } from '#renderer/shared/ui/index.ts';
 import type { UserMessage } from '#shared/contract';
 import { text } from '#shared/i18n/text.ts';
+import { describeRequestKind } from '../domain/devaim-requests.ts';
 import { showConversationMedia } from '../domain/shown-media.ts';
 import AttachmentList from './AttachmentList.vue';
 import MediaList from './MediaList.vue';
 
-// A message of the user, on the side of the window that is theirs.
+// A message of the user, on the side of the window that is theirs. One that devaim wrote for them is a line, which unfolds to its text.
 const { projectId, message } = defineProps<{ projectId: string; message: UserMessage }>();
 
 const render = useText();
@@ -21,7 +23,15 @@ const media = computed(() => message.attachments.flatMap((file) => (file.kind ==
 
 <template>
   <article class="user-message" :aria-label="render(text('conversations.tab.you'))">
-    <p v-if="message.text" class="user-text">{{ message.text }}</p>
+    <BaseDisclosure v-if="message.request">
+      <template #summary>
+        <span class="muted"><AppText :text="text('conversations.request.sent')" /></span>
+        <strong><AppText :text="describeRequestKind(message.request)" /></strong>
+        <span v-if="message.request.subject !== null" class="request-subject">· {{ message.request.subject }}</span>
+      </template>
+      <p class="user-text">{{ message.text }}</p>
+    </BaseDisclosure>
+    <p v-else-if="message.text" class="user-text">{{ message.text }}</p>
     <MediaList class="user-files" :media="media" />
     <AttachmentList class="user-files" :files="files" />
     <slot />
@@ -36,6 +46,12 @@ const media = computed(() => message.attachments.flatMap((file) => (file.kind ==
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--bg-elevated);
+}
+
+.request-subject {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .user-files {

@@ -1,9 +1,12 @@
 import type { OpenCodeEvent, SessionInboxInfo, SessionMessageInfo } from '@opencode/client';
+import type { AgentMessage } from '#main/conversations/domain/agent-message.ts';
 import type {
   AgentStep,
   AgentStepPart,
   ConversationChange,
   ConversationEntry,
+  DevaimRequest,
+  DevaimRequestKind,
   MessageAttachment,
   ToolCall,
   UserMessage,
@@ -65,6 +68,7 @@ const STOPPED_ERROR = 'aborted';
 const SUB_AGENT_TOOL = 'subagent';
 // What OpenCode writes before the work that an agent gives to its sub-agent.
 const SUB_AGENT_GREETING = /^You are a subagent spawned by another session\.\n/;
+const REQUEST_KINDS: readonly DevaimRequestKind[] = ['start', 'fix', 'comments', 'pull-request', 'another-pull-request'];
 const UNKNOWN_CALL: AskedCall = { toolName: '', input: {} };
 
 // Follows the events of one conversation. readDirectory gives the folder where the agent works now.
@@ -193,9 +197,9 @@ export function listWaitingMessages(inbox: readonly SessionInboxInfo[]): UserMes
   );
 }
 
-// What OpenCode keeps with a message that says more than what the user wrote, such as where the brief is.
-export function buildMessageMetadata(writtenText: string) {
-  return { devaim: { writtenText } };
+// What OpenCode keeps with a message that says more than what the user wrote, such as where the brief is, or that devaim wrote for them.
+export function buildMessageMetadata({ writtenText, request }: Pick<AgentMessage, 'writtenText' | 'request'>) {
+  return { devaim: { ...(writtenText !== undefined && { writtenText }), ...(request && { request: { ...request } }) } };
 }
 
 function buildUserMessage(place: { sessionID: string; messageID: string }, { text, files = [], metadata }: UserPayload): UserMessage {
@@ -210,12 +214,24 @@ function buildUserMessage(place: { sessionID: string; messageID: string }, { tex
     id: place.messageID,
     text: readWrittenText(metadata) ?? text.replace(SUB_AGENT_GREETING, ''),
     attachments,
+    request: readRequest(metadata),
   };
 }
 
 function readWrittenText(metadata: UserPayload['metadata']): string | null {
-  const { writtenText } = (metadata?.devaim ?? {}) as Partial<ReturnType<typeof buildMessageMetadata>['devaim']>;
+  const { writtenText } = readDevaimMetadata(metadata);
   return typeof writtenText === 'string' ? writtenText : null;
+}
+
+// Another version of devaim can write other kinds: the message then shows whole, as the user's own.
+function readRequest(metadata: UserPayload['metadata']): DevaimRequest | null {
+  const { kind, subject } = (readDevaimMetadata(metadata).request ?? {}) as Partial<Record<keyof DevaimRequest, unknown>>;
+  const known = REQUEST_KINDS.find((one) => one === kind);
+  return known ? { kind: known, subject: typeof subject === 'string' ? subject : null } : null;
+}
+
+function readDevaimMetadata(metadata: UserPayload['metadata']): Record<string, unknown> {
+  return (metadata?.devaim ?? {}) as Record<string, unknown>;
 }
 
 function buildStep(id: string, { agent, model }: Pick<AssistantMessage, 'agent' | 'model'>): AgentStep {

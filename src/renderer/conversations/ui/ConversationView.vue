@@ -15,6 +15,7 @@ import { useConversation } from '../application/use-conversation.ts';
 import { useFileSearch } from '../application/use-file-search.ts';
 import { useMessageDraft } from '../application/use-message-draft.ts';
 import { useNamedMedia } from '../application/use-named-media.ts';
+import { describeRequest } from '../domain/devaim-requests.ts';
 import type { ChangedFilePlace } from '../domain/edited-files.ts';
 import { type TimelineItem, buildTimeline } from '../domain/timeline.ts';
 import AgentMark from './AgentMark.vue';
@@ -198,7 +199,8 @@ const drop = useFileDrop((files) => {
 });
 
 // A message can be files alone.
-function nameMessage({ text: words, attachments }: UserMessage): string {
+function nameMessage({ text: words, attachments, request }: UserMessage): string {
+  if (request) return render(describeRequest(request));
   return (
     words || attachments.map(({ kind, name }) => name ?? render(text(`conversations.media.${kind === 'file' ? 'image' : kind}`))).join(', ')
   );
