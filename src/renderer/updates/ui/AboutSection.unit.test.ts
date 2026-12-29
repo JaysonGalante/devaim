@@ -38,6 +38,7 @@ interface Props {
   isChecking: boolean;
   checkError: Error | null;
   download: InstallerDownload | null;
+  licensesError: Error | null;
   automaticCheckError: Error | null;
   isUpdateCheckAutomatic: boolean;
 }
@@ -50,6 +51,7 @@ function drawSection(props: Partial<Props> = {}, { language = 'en' }: { language
     isChecking: false,
     checkError: null,
     download: null,
+    licensesError: null,
     automaticCheckError: null,
     isUpdateCheckAutomatic: true,
     ...props,
@@ -93,6 +95,11 @@ function writeSection({
     `<div class="form-actions"><button class="button button-primary" type="button"${release?.buttonAttributes ?? ''}>Download and install</button>`,
     '<button class="link-button" type="button">See the release on GitHub</button>',
     `<p class="field-hint${release?.isStatusError ? ' form-error' : ''}" role="status">${release?.status ?? ''}</p></div></div>`,
+    '</section>',
+    '<section class="card"><div class="card-header"><h3 class="card-title">Third-party licenses</h3></div>',
+    '<p class="field-hint">devaim is released under the MIT License and ships open-source packages.</p>',
+    '<div class="form-actions"><button class="button button-small" type="button">Open third-party licenses</button>',
+    '<p class="field-hint form-error" role="status"></p></div>',
     '</section></div>',
   ].join('');
 }
@@ -216,7 +223,7 @@ describe('AboutSection', () => {
   it('says why the check of the window failed rather than why a read failed', () => {
     drawSection({ state: UP_TO_DATE, checkError: new Error('gh crashed'), readError: new Error('The store is locked') });
 
-    expect(screen.getAllByRole('status').map(({ textContent }) => textContent)).toEqual(['', 'gh crashed']);
+    expect(screen.getAllByRole('status').map(({ textContent }) => textContent)).toEqual(['', 'gh crashed', '']);
   });
 
   it('shows the switch of the automatic check as the settings hold it, named by its label and described by its hint', () => {
@@ -341,9 +348,20 @@ describe('AboutSection', () => {
       checked: screen.getByText(/^Vérifié/).textContent,
     }).toEqual({
       heading: 'À propos',
-      statuses: ['', 'devaim 0.7.0 est disponible.', 'Téléchargement de 110\u202fMo…'],
+      statuses: ['', 'devaim 0.7.0 est disponible.', 'Téléchargement de 110\u202fMo…', ''],
       checked: 'Vérifié il y a 2 heures',
     });
+  });
+
+  it('emits openLicenses and shows any licenses error', async () => {
+    const view = drawSection({ licensesError: new UserFacingError('errors.about.licensesMissing') });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Open third-party licenses' }));
+
+    expect({
+      opens: view.emitted('openLicenses'),
+      error: screen.getByText('Third-party licenses are not available yet. Run npm run build first.').className,
+    }).toEqual({ opens: [[]], error: 'field-hint form-error' });
   });
 
   it('fails on a check whose status it does not know, naming the check', () => {

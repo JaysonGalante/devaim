@@ -103,6 +103,7 @@ import { fetchSettings } from '#main/settings/application/fetch-settings.ts';
 import { updateSettings } from '#main/settings/application/update-settings.ts';
 import { openExternalUrl } from '#main/shared/infrastructure/external-url.ts';
 import { openFolder } from '#main/shared/infrastructure/open-folder.ts';
+import { openThirdPartyLicenses } from '#main/shared/infrastructure/open-third-party-licenses.ts';
 import {
   addCoreSkill,
   listCoreSkills,
@@ -316,5 +317,6 @@ export function buildInvokeHandlers(dependencies: Dependencies): InvokeHandlers 
 
     openExternal: (url) => openExternalUrl(url),
     openLogFolder: () => openFolder(folderOpener, dependencies.logFolder, 'errors.log.folderGone'),
+    openThirdPartyLicenses: () => openThirdPartyLicenses(folderOpener, dependencies.thirdPartyLicensesPaths),
   };
 }

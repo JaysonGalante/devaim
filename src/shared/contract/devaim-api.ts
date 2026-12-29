@@ -217,6 +217,7 @@ export interface InvokeApi {
 
   openExternal(url: string): Promise<void>;
   openLogFolder(): Promise<void>;
+  openThirdPartyLicenses(): Promise<void>;
   listNotifications(): Promise<AppNotification[]>;
   markNotificationsRead(): Promise<AppNotification[]>;
   deleteNotifications(): Promise<void>;
@@ -390,6 +391,7 @@ const INVOKE_METHOD_SET: Record<keyof InvokeApi, true> = {
   applyImport: true,
   openExternal: true,
   openLogFolder: true,
+  openThirdPartyLicenses: true,
   listNotifications: true,
   markNotificationsRead: true,
   deleteNotifications: true,

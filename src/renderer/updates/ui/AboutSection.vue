@@ -21,16 +21,17 @@ import type { InstallerDownload } from '../domain/installer-download.ts';
 // and the Updates card: the outcome of the last check and when it ran, and, when it found a newer release, its notes,
 // the download of its installer and a link to its page. Until the state is read, the card says only why the read
 // failed.
-const { state, readError, readAt, isChecking, checkError, download, automaticCheckError } = defineProps<{
+const { state, readError, readAt, isChecking, checkError, download, licensesError, automaticCheckError } = defineProps<{
   state: UpdateState | undefined;
   readError: Error | null;
   readAt: number;
   isChecking: boolean;
   checkError: Error | null;
   download: InstallerDownload | null;
+  licensesError: Error | null;
   automaticCheckError: Error | null;
 }>();
-const emit = defineEmits<{ checkNow: []; download: []; openRelease: []; openLink: [url: string] }>();
+const emit = defineEmits<{ checkNow: []; download: []; openRelease: []; openLicenses: []; openLink: [url: string] }>();
 const isUpdateCheckAutomatic = defineModel<boolean>('isUpdateCheckAutomatic', { required: true });
 
 const language = useLanguage();
@@ -114,6 +115,13 @@ function describeCheck(lastCheck: UpdateCheck | null): Text {
           <BaseStatusMessage :message="downloadStatus" is-small :is-error="download?.status === 'failed'" />
         </BaseFormActions>
       </div>
+    </BaseCard>
+    <BaseCard :title="text('settings.about.licenses')">
+      <BaseHint :message="text('settings.about.licensesHint')" />
+      <BaseFormActions>
+        <BaseButton :label="text('settings.about.openLicenses')" @click="emit('openLicenses')" />
+        <BaseStatusMessage :message="licensesError && describeError(licensesError)" is-small is-error />
+      </BaseFormActions>
     </BaseCard>
   </div>
 </template>

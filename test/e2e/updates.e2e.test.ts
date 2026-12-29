@@ -218,6 +218,21 @@ describe('updates', () => {
 
     assert.deepEqual(readsPerShow, [1, 2]);
   });
+
+  it('opens THIRD-PARTY-LICENSES.txt from Settings → About', async () => {
+    const devaim = await launchDevaim({ environment: { DEVAIM_FAKE_RELEASE_VERSION: RUNNING_VERSION } });
+    after(() => devaim.close());
+    await openSettingsSection(devaim, 'About');
+
+    await devaim.page.getByRole('button', { name: 'Open third-party licenses' }).click();
+
+    await waitUntil(async () => (await listOpenedPaths(devaim.app)).length === 1);
+    const openedPaths = await listOpenedPaths(devaim.app);
+    assert.deepEqual(
+      openedPaths.map((openedPath) => path.basename(openedPath)),
+      ['THIRD-PARTY-LICENSES.txt'],
+    );
+  });
 });
 
 // The switch is named by its label alone: its hint describes it.
