@@ -4,6 +4,8 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-29
+
 ### Added
 
 - **Overview**, the house at the bottom of the sidebar, shows all your projects by what you have to do with them. It has three groups: **Needs your attention**, **Agent working** and **Ready / In review**. They follow the agents, the CI and the reviews by themselves.
@@ -375,6 +377,7 @@ First release.
 - Help pages with walkthroughs and screenshots, in the app and in `docs/help`.
 - A macOS DMG for Apple silicon. It is not signed or notarized yet.
 
+[0.11.0]: ../../releases/tag/v0.11.0
 [0.10.0]: ../../releases/tag/v0.10.0
 [0.9.0]: ../../releases/tag/v0.9.0
 [0.8.0]: ../../releases/tag/v0.8.0
