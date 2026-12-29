@@ -38,6 +38,21 @@ export function describeRetries(runs: RerunState): string | null {
   ].join('\n');
 }
 
+// The tests that Node counts as passed, though no run up to then ran and passed them. When Node skips a suite that passed,
+// it numbers the tests of its nested suites later than before. With `itParam`, a failed test can then take the key of one
+// of them. Every run counts, as a later one can record such a test as if it had just passed. A test whose name changes
+// between two runs, and a test file without any test, also end up here.
+export function findUnprovenTests(runs: RerunState): Array<Omit<RetriedTest, 'run'>> {
+  const unproven = runs.flatMap((run, index) =>
+    Object.entries(run).filter(([key, test]) => !hasPassed(runs.slice(0, index + 1), key, test.name)),
+  );
+  return [...new Map(unproven)].map(([key, { name }]) => ({ name, file: findTestFile(key) }));
+}
+
+function hasPassed(runs: RerunState, key: string, name: string): boolean {
+  return runs.some((run, attempt) => run[key]?.name === name && run[key].passed_on_attempt === attempt);
+}
+
 // A key is `<test file>:<line>:<column>`, or `<test file>::<helper>:<line>:<column>` when a helper such as `itParam`
 // defines the test. The next tests of the same place end with `:(1)`, `:(2)`…
 function findTestFile(key: string): string {

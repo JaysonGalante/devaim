@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { itParam } from '#test-support/it-param.ts';
-import { type RerunState, describeRetries, findRetriedTests } from './retried-tests.ts';
+import { type RerunState, describeRetries, findRetriedTests, findUnprovenTests } from './retried-tests.ts';
 
 describe('findRetriedTests', () => {
   it('gives each test that passed after the first run, with the run where it passed', () => {
@@ -110,6 +110,63 @@ describe('describeRetries', () => {
     const retries = describeRetries([passedAtOnce, passedAtOnce, passedAtOnce]);
 
     assert.equal(retries, 'The end-to-end tests ran 3 times, but no test failed, then passed. Read in the log why the runs failed.');
+  });
+});
+
+describe('findUnprovenTests', () => {
+  const file = 'test/e2e/shell.e2e.test.ts';
+  const place = `${file}::test/support/it-param.ts:11:31`;
+
+  it('gives none when a run passed each test', () => {
+    const firstRun = { [place]: generatePass({ name: 'dark' }), [`${place}:(2)`]: generatePass({ name: 'wide' }) };
+    const secondRun = { ...firstRun, [`${place}:(1)`]: generatePass({ name: 'light', attempt: 1 }) };
+
+    const tests = findUnprovenTests([firstRun, secondRun, secondRun]);
+
+    assert.deepEqual(tests, []);
+  });
+
+  it('gives a test that failed, then counts as passed in the first run', () => {
+    const firstRun = { [place]: generatePass({ name: 'dark' }) };
+    const secondRun = { ...firstRun, [`${place}:(1)`]: generatePass({ name: 'never passes' }) };
+
+    const tests = findUnprovenTests([firstRun, secondRun]);
+
+    assert.deepEqual(tests, [{ name: 'never passes', file }]);
+  });
+
+  it('gives it after one more run too, which copies the wrong pass', () => {
+    const key = `${place}:(1)`;
+    const secondRun = { [key]: generatePass({ name: 'never passes' }) };
+    const thirdRun = { [key]: generatePass({ name: 'never passes', attempt: 1 }) };
+
+    const tests = findUnprovenTests([{}, secondRun, thirdRun]);
+
+    assert.deepEqual(tests, [{ name: 'never passes', file }]);
+  });
+
+  it('gives it when a later run records it as if it had just passed', () => {
+    const key = `${place}:(1)`;
+    const secondRun = { [key]: generatePass({ name: 'never passes' }) };
+    const thirdRun = { [key]: generatePass({ name: 'never passes', attempt: 2 }) };
+
+    const tests = findUnprovenTests([{}, secondRun, thirdRun]);
+
+    assert.deepEqual(tests, [{ name: 'never passes', file }]);
+  });
+
+  it('gives a suite too', () => {
+    const suite = generatePass({ name: 'the sidebar', children: [generatePass({})] });
+
+    const tests = findUnprovenTests([{}, { [`${file}:9:1`]: suite }]);
+
+    assert.deepEqual(tests, [{ name: 'the sidebar', file }]);
+  });
+
+  it('gives a test that has the key of another one', () => {
+    const tests = findUnprovenTests([{ [place]: generatePass({ name: 'dark' }) }, { [place]: generatePass({ name: 'never passes' }) }]);
+
+    assert.deepEqual(tests, [{ name: 'never passes', file }]);
   });
 });
 
