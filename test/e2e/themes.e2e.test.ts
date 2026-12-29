@@ -3,7 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { after, describe, it } from 'node:test';
 import type { Locator } from 'playwright';
-import { type DevaimSession, launchDevaim, readFirstWindowBackground } from './support/launch-devaim.ts';
+import type { MessageKey } from '#shared/i18n/text.ts';
+import { type DevaimSession, answerNextConfirmation, launchDevaim, readFirstWindowBackground } from './support/launch-devaim.ts';
 import { createProjectFromAssignedIssue, findSidebarProject, startNewProject } from './support/project-steps.ts';
 import { chooseTheme, openSettingsSection } from './support/settings-steps.ts';
 
@@ -155,6 +156,48 @@ describe('themes', () => {
     assert.deepEqual(places, { opened: inSight, searching: { ...inSight, scrolls: false }, searched: inSight });
     assert.notEqual(chosen.keyword, DARK_KEYWORD);
     assert.deepEqual(await readCode(), { background: 'rgb(26, 27, 30)', scheme: 'dark', keyword: DARK_KEYWORD });
+  });
+
+  it('keeps the colors that the user gives to a theme, and the themes that the user makes', async (context) => {
+    const devaim = await launchDevaim({ settings: { theme: 'dark', codeViewerThemeId: 'nord' } });
+    context.after(() => devaim.close());
+    const { t } = devaim;
+    const click = (key: MessageKey) => devaim.page.getByRole('button', { name: t(key), exact: true }).click();
+    const findColor = (key: MessageKey) => devaim.page.getByRole('textbox', { name: t(key), exact: true });
+    const findTitle = () => devaim.page.getByRole('heading', { level: 4 });
+    const waitForTitle = (words: string) => findTitle().filter({ hasText: words }).waitFor();
+    const folder = path.join(devaim.rootPath, 'user-data', 'code-viewer-themes');
+    const listFiles = () => fs.readdirSync(folder).sort();
+
+    await openSettingsSection(devaim, t('settings.appearance.title'));
+    await findColor('settings.codeThemes.color.background').fill('#000000');
+    await click('settings.codeThemes.saveChanges');
+    await findTitle().getByText(t('settings.codeThemes.modified'), { exact: true }).waitFor();
+    await click('settings.codeThemes.newTheme');
+    await devaim.page.getByRole('textbox', { name: t('common.name'), exact: true }).fill('My Midnight');
+    await devaim.page.keyboard.press('Enter');
+    await waitForTitle('My Midnight');
+    const files = listFiles();
+    fs.writeFileSync(path.join(folder, 'broken.devaim-codeviewer-theme'), '{');
+    await devaim.restart();
+    await openSettingsSection(devaim, t('settings.appearance.title'));
+    await waitForTitle('My Midnight');
+    const restarted = await findColor('settings.codeThemes.color.background').inputValue();
+    await answerNextConfirmation(devaim.app, true);
+    await click('settings.codeThemes.delete');
+    await waitForTitle('Devaim Dark');
+    await devaim.page.getByRole('radio', { name: /^Nord/ }).click();
+    await waitForTitle('Nord');
+    const nord = await findColor('settings.codeThemes.color.background').inputValue();
+    await click('settings.codeThemes.reset');
+    await findTitle().getByText(t('settings.codeThemes.modified'), { exact: true }).waitFor({ state: 'hidden' });
+
+    assert.deepEqual(
+      { files, restarted, nord },
+      { files: ['my-midnight.devaim-codeviewer-theme', 'nord.devaim-codeviewer-theme'], restarted: '#000000', nord: '#000000' },
+    );
+    assert.equal(await findColor('settings.codeThemes.color.background').inputValue(), '#2e3440');
+    assert.deepEqual(listFiles(), ['broken.devaim-codeviewer-theme']);
   });
 
   it('draws the character under the terminal cursor in the background color', async () => {

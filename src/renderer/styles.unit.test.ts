@@ -252,14 +252,17 @@ describe('the stylesheets of the window', () => {
 
     expect(colors).toEqual([
       '.is-added .preview-sign { color: var(--code-added-sign) }',
-      '.is-added { background: var(--code-added) }',
-      '.is-hunk { background: var(--code-hunk) }',
+      '.is-added { background-color: var(--code-added) }',
+      '.is-hunk { background-color: var(--code-hunk) }',
       '.is-hunk { color: var(--code-hunk-text) }',
       '.is-removed .preview-sign { color: var(--code-removed-sign) }',
-      '.is-removed { background: var(--code-removed) }',
+      '.is-removed { background-color: var(--code-removed) }',
       '.preview-bar { background: var(--bg-elevated) }',
       '.preview-code { background: var(--code-background) }',
       '.preview-code { color: var(--code-text) }',
+      '.preview-line:hover, .preview-code:not(:hover) .is-pointed { background-image: linear-gradient(var(--code-line), var(--code-line)) }',
+      '.preview-lines { background: linear-gradient(to right, var(--code-gutter) 5ch, transparent 0) }',
+      '.preview-number { color: var(--code-gutter-text) }',
     ]);
   });
 
@@ -299,7 +302,7 @@ describe('the stylesheets of the window', () => {
       '.is-added { background-color: var(--code-added) }',
       '.is-hunk { background-color: var(--code-hunk) }',
       '.is-hunk { color: var(--code-hunk-text) }',
-      '.is-meta { color: var(--code-gutter-text) }',
+      '.is-meta { color: var(--code-note-text) }',
       '.is-removed .diff-sign { color: var(--code-removed-sign) }',
       '.is-removed { background-color: var(--code-removed) }',
     ]);
@@ -470,6 +473,19 @@ describe('the stylesheets of the window', () => {
       '.radio-list-input { margin: 0 }',
       '.radio-list-input { position: absolute }',
       '.radio-list-input:focus-visible { outline-offset: var(--focus-ring-offset-inset) }',
+    ]);
+  });
+
+  it('draw the focus of the code of a color inside its field, and a field that holds no color in red', () => {
+    expect(
+      listRules(({ selector }) =>
+        ['.color-field-code:focus-visible', ".color-field:has([aria-invalid='true'])", '.color-field:has([aria-invalid=true])'].includes(
+          selector,
+        ),
+      ),
+    ).toEqual([
+      '.color-field-code:focus-visible { outline-offset: var(--focus-ring-offset-inset) }',
+      '.color-field:has([aria-invalid=true]) { border-color: var(--danger) }',
     ]);
   });
 

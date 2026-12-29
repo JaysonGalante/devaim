@@ -20,6 +20,7 @@ import type {
   SessionSummary,
   VertexStatus,
 } from './agents.ts';
+import type { CodeViewerTheme, NewCodeViewerTheme } from './code-viewer-themes.ts';
 import type { FoundFile, MessageDraft, NumberedChange, OpenedConversation, PermissionAnswer, QuestionAnswers } from './conversations.ts';
 import type {
   BranchChanges,
@@ -62,6 +63,7 @@ export interface AppState {
   projects: Project[];
   folders: ProjectFolder[];
   projectTypes: ProjectTypeLabels;
+  savedCodeViewerThemes: CodeViewerTheme[];
 }
 
 export interface InvokeApi {
@@ -189,6 +191,15 @@ export interface InvokeApi {
   writeMemory(fileName: string, content: string): Promise<void>;
   createMemory(memory: NewMemory): Promise<string>;
   deleteMemory(fileName: string): Promise<boolean>;
+  // The themes of the code that the user made, and those of devaim that the user changed. The window has the others. Each change
+  // gives them all again.
+  listSavedCodeViewerThemes(): Promise<CodeViewerTheme[]>;
+  saveCodeViewerTheme(theme: CodeViewerTheme): Promise<CodeViewerTheme[]>;
+  // Gives its own colors back to a theme of devaim.
+  resetCodeViewerTheme(themeId: string): Promise<CodeViewerTheme[]>;
+  createCodeViewerTheme(theme: NewCodeViewerTheme): Promise<{ id: string; themes: CodeViewerTheme[] }>;
+  // Null when the user does not confirm. The settings go back to Auto when they had this theme.
+  deleteCodeViewerTheme(themeId: string): Promise<CodeViewerTheme[] | null>;
   listSessionHistory(): Promise<SessionSummary[]>;
   deleteSession(sessionId: string, title: Text): Promise<boolean>;
   scanImport(): Promise<ImportScan>;
@@ -357,6 +368,11 @@ const INVOKE_METHOD_SET: Record<keyof InvokeApi, true> = {
   writeMemory: true,
   createMemory: true,
   deleteMemory: true,
+  listSavedCodeViewerThemes: true,
+  saveCodeViewerTheme: true,
+  resetCodeViewerTheme: true,
+  createCodeViewerTheme: true,
+  deleteCodeViewerTheme: true,
   listSessionHistory: true,
   deleteSession: true,
   scanImport: true,

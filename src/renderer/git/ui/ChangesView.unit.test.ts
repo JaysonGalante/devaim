@@ -3,6 +3,8 @@ import { screen, within } from '@testing-library/vue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 import { projectsQuery } from '#renderer/projects/index.ts';
+import { buildCodeColors } from '#renderer/shared/widgets/code/code-colors.ts';
+import { DEVAIM_LIGHT } from '#shared/code-viewer-themes/devaim-themes.ts';
 import type { BranchChanges, ChangedFile, ChangesPlace, InvokeApi, Project } from '#shared/contract';
 import type { Language } from '#shared/i18n/languages.ts';
 import { answerWhenTold } from '#test-support/answers.ts';
@@ -212,6 +214,7 @@ describe('ChangesView', () => {
     await userEvent.click(findFile('one.ts'));
     const grid = await screen.findByRole('grid');
     const readBackground = () => grid.style.getPropertyValue('--code-background');
+    const inLightWindow = readBackground();
     devaim.emit('settingsUpdated', generateSettings({ codeViewerThemeId: 'nord' }));
     await nextTick();
     const inNord = readBackground();
@@ -219,7 +222,8 @@ describe('ChangesView', () => {
     devaim.emit('settingsUpdated', generateSettings({ codeViewerThemeId: 'solarized-light' }));
     await nextTick();
 
-    expect({ inNord, inSolarized: readBackground(), isSameGrid: grid.isConnected }).toEqual({
+    expect({ inLightWindow, inNord, inSolarized: readBackground(), isSameGrid: grid.isConnected }).toEqual({
+      inLightWindow: buildCodeColors(DEVAIM_LIGHT)['--code-background'],
       inNord: 'rgb(46, 52, 64)',
       inSolarized: 'rgb(253, 246, 227)',
       isSameGrid: true,

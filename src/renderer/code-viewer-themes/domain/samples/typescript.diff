@@ -4,6 +4,6 @@
 -  const fallback = 'github-dark';
 -  return themes.get(id) ?? build(fallback);
 +  const fallback = 'tokyo-night';
-+  const size = readSize(id) * 14;
++  const size = themes.size * 14;
 +  return themes.get(id) ?? build(fallback, size);
  }

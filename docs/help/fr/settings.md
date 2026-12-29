@@ -164,8 +164,19 @@ devaim retient votre choix et s'ouvre dans ce thème. Les deux thèmes respecten
 
 - **Auto** (par défaut) suit le thème de devaim.
 - devaim fournit 32 thèmes, sombres et clairs, comme Dracula, Nord, Tokyo Night et Solarized. Cliquez sur l'un d'eux pour l'appliquer aussitôt.
-- L'aperçu montre le thème sur une petite modification. Sa liste déroulante propose 40 langages et frameworks, avec une recherche.
+- L'aperçu montre le thème sur une petite modification. Sa liste déroulante propose 40 langages et frameworks, avec une recherche. Certaines couleurs n'apparaissent que dans certains langages, comme **Texte** en HTML.
 - devaim éclaircit ou assombrit les couleurs qui seraient difficiles à lire. Une couleur peut donc différer un peu du thème d'origine.
+
+Pour modifier un thème, choisissez-le. Sous **Auto**, vous modifiez **Devaim Dark** ou **Devaim Light**, celui qui s'affiche.
+
+1. Sous l'aperçu, cliquez sur une couleur, ou écrivez son code, comme `#1a1b26`. Dans un code à huit chiffres, les deux derniers sont son opacité. **Plus de couleurs** contient les autres. Le fond des numéros de ligne suit **Fond**, jusqu'à ce que vous le changiez.
+2. Cliquez sur **Enregistrer**. Jusque-là, seul l'aperçu a vos couleurs, et le thème indique **Non enregistré**. Vous pouvez regarder d'autres thèmes entre-temps, mais vous perdez ces modifications si vous fermez devaim.
+
+- **Annuler les modifications** oublie les couleurs que vous n'avez pas enregistrées.
+- **Rétablir l'original** rend à un thème de devaim ses propres couleurs.
+- **Nouveau thème** crée un thème à vous. Il part des couleurs affichées.
+- **Supprimer le thème** supprime un thème à vous, après votre confirmation. Le code revient à **Auto**.
+- Sous une couleur, **Affichée en** donne la couleur que devaim dessine à sa place, pour rester facile à lire.
 
 ## Dépôts
 

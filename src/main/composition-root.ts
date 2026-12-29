@@ -33,6 +33,7 @@ import { createOpencodeCli } from './integrations/opencode-cli.ts';
 import { createOpencodeDatabaseGate } from './integrations/opencode-database-gate.ts';
 import { createOpencodeHarness } from './integrations/opencode-harness.ts';
 import { TRELLO_API_URL, createTrelloClient } from './integrations/trello-client.ts';
+import { createThemeFileStore } from './code-viewer-themes/infrastructure/theme-file-store.ts';
 import { createMemoryFileStore } from './memories/infrastructure/memory-file-store.ts';
 import { createClaudeCodeSource } from './migration/infrastructure/claude-code-source.ts';
 import { createOpencodeConfigTarget } from './migration/infrastructure/opencode-config-target.ts';
@@ -231,6 +232,7 @@ export function createDependencies({
     agentInstructions: createAgentInstructionsFile(() => userDataPath('agent-instructions.md')),
     confluenceMirror: createConfluenceMirror(devaimFiles),
     createConfluenceGateway: createConfluenceClient,
+    themeFiles: createThemeFileStore({ directory: () => userDataPath('code-viewer-themes') }),
     memoryFiles: createMemoryFileStore({ directory: () => userDataPath('memories') }),
     taskProcesses: createTaskProcessRunner({
       binaryPath: opencodeBinaryPath,

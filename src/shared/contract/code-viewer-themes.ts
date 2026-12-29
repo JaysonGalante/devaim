@@ -38,6 +38,23 @@ export interface CodeViewerPalette {
   tokens: Record<CodeViewerTokenKey, string>;
 }
 
+export type CodeViewerSurfaceKey = Exclude<keyof CodeViewerPalette, 'tokens'>;
+
+// The colors of a theme besides those of the words.
+export const CODE_VIEWER_SURFACE_KEYS = Object.keys({
+  background: true,
+  foreground: true,
+  gutterBackground: true,
+  gutterForeground: true,
+  lineHighlight: true,
+  addedBackground: true,
+  addedSign: true,
+  removedBackground: true,
+  removedSign: true,
+  hunkBackground: true,
+  hunkForeground: true,
+} satisfies Record<CodeViewerSurfaceKey, true>) as CodeViewerSurfaceKey[];
+
 // A theme of the code viewer. The id is that of the settings, and tells the theme from the others.
 export interface CodeViewerTheme {
   id: string;
@@ -46,6 +63,11 @@ export interface CodeViewerTheme {
   appearance: 'dark' | 'light';
   palette: CodeViewerPalette;
 }
+
+export const MAX_CODE_VIEWER_THEME_NAME_LENGTH = 60;
+
+// A theme that the user makes. devaim gives it its id.
+export type NewCodeViewerTheme = Omit<CodeViewerTheme, 'id'>;
 
 // Stands for the theme of devaim that goes with the theme of the window: Devaim Dark or Devaim Light.
 export const AUTO_CODE_VIEWER_THEME_ID = 'auto';

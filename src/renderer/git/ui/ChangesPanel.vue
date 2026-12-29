@@ -50,7 +50,7 @@ const {
   place: number;
   diff: DiffOfFile | undefined;
   diffFailure: ReadFailure;
-  codeTheme: CodeViewerTheme | null;
+  codeTheme: CodeViewerTheme;
   // The comments that the diff can show, and how many the user wrote in each file and in each commit.
   comments: readonly FileComment[];
   canComment: boolean;

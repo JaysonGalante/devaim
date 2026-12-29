@@ -13,6 +13,7 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 - **Changes** shows the code in color, for more than 120 languages, such as TypeScript, Vue, Python and Terraform. The colors stay easy to read on the lines added and removed.
 - In **Changes**, the name of the language shows beside the path of the file, with a dot in its color.
 - **Settings → Appearance** has 32 themes for the code of **Changes**, such as Dracula, Nord, Tokyo Night and Solarized. A preview shows each one in 40 languages and frameworks. **Auto**, the default, follows the light or dark theme of devaim.
+- You can change the colors of each theme of the code, and make your own. A theme that you changed can go back to its own colors.
 - The **Agent** tab shows your conversation with the agent, in place of a terminal. The answers are formatted text, and each thought or tool opens to its details.
 - When the agent asks for a permission, a card shows the whole command, with **Allow once**, **Always allow**, **Deny** and **Deny and say why**. A question shows its options.
 - In your message, type `/` for the commands and the skills, and `@` for the files of the project. **Attach** adds files and pictures of your computer, and so does a drop or a paste.

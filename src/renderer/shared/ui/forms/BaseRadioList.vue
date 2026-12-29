@@ -21,13 +21,35 @@ const render = useText();
 const id = useId();
 const list = useTemplateRef<HTMLElement>('list');
 
+const findChosenLine = () => list.value?.querySelector(':checked')?.parentElement;
+
 function scrollToStart(): void {
-  if (!list.value) return;
-  const chosen = isFiltered ? null : list.value.querySelector(':checked')?.parentElement;
-  list.value.scrollTop = chosen ? chosen.offsetTop - list.value.clientHeight / 2 : 0;
+  if (list.value) list.value.scrollTop = 0;
+  if (!isFiltered) scrollToChosen();
 }
+
+function scrollToChosen(): void {
+  const line = findChosenLine();
+  if (list.value && line) list.value.scrollTop = line.offsetTop - list.value.clientHeight / 2;
+}
+
 onMounted(scrollToStart);
-watch(() => groups, scrollToStart, { flush: 'post' });
+watch([() => groups.flatMap(({ options }) => options.map((option) => option.value)).join('\n'), () => isFiltered], scrollToStart, {
+  flush: 'post',
+});
+
+// The screen can choose too, such as a theme that the user has just made. A line cut by an edge moves by what is hidden only: the next
+// click of a double click must not reach another line.
+watch(
+  value,
+  () => {
+    const [edges, box] = [list.value, findChosenLine()].map((element) => element?.getBoundingClientRect());
+    if (!list.value || !edges || !box) return;
+    if (box.bottom < edges.top || box.top > edges.bottom) scrollToChosen();
+    else list.value.scrollTop += Math.min(0, box.top - edges.top) + Math.max(0, box.bottom - edges.bottom);
+  },
+  { flush: 'post' },
+);
 </script>
 
 <template>

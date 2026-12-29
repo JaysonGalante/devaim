@@ -13,7 +13,13 @@ import { generateProjectTypeLabels } from '#test-support/generators/project.ts';
 import { generateSettings } from '#test-support/generators/settings.ts';
 import { listAxeViolations } from '#test-support/render-component.ts';
 
-const STATE: AppState = { settings: generateSettings(), projects: [], folders: [], projectTypes: generateProjectTypeLabels() };
+const STATE: AppState = {
+  settings: generateSettings(),
+  projects: [],
+  folders: [],
+  projectTypes: generateProjectTypeLabels(),
+  savedCodeViewerThemes: [],
+};
 
 afterEach(() => {
   localStorage.clear();

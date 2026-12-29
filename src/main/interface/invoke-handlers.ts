@@ -59,6 +59,7 @@ import { fetchPullRequests } from '#main/git/application/fetch-pull-requests.ts'
 import { fetchRepositoryPullRequests } from '#main/git/application/fetch-repository-pull-requests.ts';
 import { fetchProjectChanges, fetchProjectDiff } from '#main/git/application/project-changes.ts';
 import { fetchAssignedIssues } from '#main/issues/application/fetch-issue.ts';
+import { createTheme, deleteTheme, listSavedThemes, resetTheme, saveTheme } from '#main/code-viewer-themes/application/manage-themes.ts';
 import { createMemory, deleteMemory, listMemories, readMemory, writeMemory } from '#main/memories/application/manage-memories.ts';
 import { applyImport, scanImport } from '#main/migration/application/import-settings.ts';
 import { fetchFigmaMockups, listFigmaLinks } from '#main/mockups/application/figma-mockups.ts';
@@ -135,7 +136,13 @@ export function buildInvokeHandlers(dependencies: Dependencies): InvokeHandlers 
         }
         return synced;
       });
-      return { settings: currentSettings, projects: allProjects, folders: folders.fetchAll(), projectTypes: PROJECT_TYPES };
+      return {
+        settings: currentSettings,
+        projects: allProjects,
+        folders: folders.fetchAll(),
+        projectTypes: PROJECT_TYPES,
+        savedCodeViewerThemes: listSavedThemes(dependencies),
+      };
     },
     fetchSettings: () => fetchSettings(dependencies),
     listProjects: () => listProjects(dependencies),
@@ -290,6 +297,11 @@ export function buildInvokeHandlers(dependencies: Dependencies): InvokeHandlers 
     deleteMcpServer: (name) => deleteMcpServer(dependencies, name),
     listRecommendedConnectors: () => listRecommendedConnectors(dependencies),
     addRecommendedConnector: (connectorId) => addRecommendedConnector(dependencies, connectorId),
+    listSavedCodeViewerThemes: () => listSavedThemes(dependencies),
+    saveCodeViewerTheme: (theme) => saveTheme(dependencies, theme),
+    resetCodeViewerTheme: (themeId) => resetTheme(dependencies, themeId),
+    createCodeViewerTheme: (theme) => createTheme(dependencies, theme),
+    deleteCodeViewerTheme: (themeId) => deleteTheme(dependencies, themeId),
     listMemories: () => listMemories(dependencies),
     readMemory: (fileName) => readMemory(dependencies, fileName),
     writeMemory: (fileName, content) => writeMemory(dependencies, fileName, content),

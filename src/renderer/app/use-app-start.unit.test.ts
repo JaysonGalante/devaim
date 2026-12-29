@@ -15,6 +15,7 @@ const STATE: AppState = {
   projects: [generateProject({ id: 'latest' }), generateProject({ id: 'older' })],
   folders: [],
   projectTypes: generateProjectTypeLabels(),
+  savedCodeViewerThemes: [],
 };
 
 afterEach(() => {
