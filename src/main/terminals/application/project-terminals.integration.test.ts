@@ -577,14 +577,14 @@ describe('startTerminal', () => {
     );
   });
 
-  it('signs in to the Claude plan with the Claude Code that devaim found, even out of the PATH', async () => {
+  it('signs in to Claude Code with the executable that devaim found, even out of the PATH', async () => {
     const { dependencies, launches } = setUpTerminals();
 
     await startTerminal(dependencies, { projectId: null, kind: 'claude-login', cols: 80, rows: 24 });
 
     assert.deepEqual(
       launches.map(({ command, args }) => ({ command, args })),
-      [{ command: CLAUDE_EXECUTABLE, args: ['auth', 'login', '--claudeai'] }],
+      [{ command: CLAUDE_EXECUTABLE, args: ['auth', 'login'] }],
     );
   });
 });

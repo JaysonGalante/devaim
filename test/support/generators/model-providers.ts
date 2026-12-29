@@ -22,14 +22,13 @@ export function generateVertexStatus(overrides: Partial<VertexStatus> = {}): Ver
   return { isGcloudInstalled: true, isSignedIn: false, projectId: '', location: 'us-east5', ...overrides };
 }
 
-// The Claude plan with Claude Code installed and signed in with a Max plan, not connected yet: Connect is offered.
+// Claude Code installed and signed in with a Max plan, not connected yet: Connect is offered.
 export function generateClaudeSubscription(overrides: Partial<ClaudeSubscriptionSetup> = {}): ClaudeSubscriptionSetup {
   return {
     state: 'not-connected',
     isConnecting: false,
     connectProblem: null,
     plan: 'max',
-    isSignedInWithoutPlan: false,
     planOverridingVariable: null,
     canDisconnect: false,
     steps: [

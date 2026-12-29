@@ -32,7 +32,6 @@ const SETUP: ClaudeSubscriptionSetup = {
   isConnecting: false,
   connectProblem: null,
   plan: null,
-  isSignedInWithoutPlan: false,
   planOverridingVariable: null,
   canDisconnect: false,
   steps: [INSTALLED, { kind: 'sign-in', isDone: false, isActionOffered: true }, { kind: 'connect', isDone: false, isActionOffered: false }],
@@ -428,22 +427,6 @@ describe('describeClaudeSteps', () => {
       isDone: true,
       note: text('settings.claudeSubscription.plan', { plan: 'Max' }),
       button: null,
-    });
-  });
-
-  it('says that Claude Code is signed in without a plan, and offers to sign in again, even when the step offers nothing', () => {
-    const [, signIn] = describeClaudeSteps({
-      ...SETUP,
-      isSignedInWithoutPlan: true,
-      steps: [INSTALLED, { kind: 'sign-in', isDone: false, isActionOffered: false }],
-    });
-
-    expect(signIn).toEqual({
-      kind: 'sign-in',
-      title: text('settings.claudeSubscription.signInStep'),
-      isDone: false,
-      note: text('settings.claudeSubscription.noPlan'),
-      button: 'sign-in',
     });
   });
 

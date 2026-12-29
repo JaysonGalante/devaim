@@ -1032,7 +1032,6 @@
   "settings.claudeSubscription.installLabel": "Installer Claude Code pour l'abonnement Claude",
   "settings.claudeSubscription.installStep": "Installer Claude Code",
   "settings.claudeSubscription.logOutInAccounts": "Se déconnecter de Claude Code dans Comptes",
-  "settings.claudeSubscription.noPlan": "Claude Code n'est pas connecté avec une offre Claude.",
   "settings.claudeSubscription.plan": "Offre {plan}",
   "settings.claudeSubscription.signIn": "Se connecter",
   "settings.claudeSubscription.signInLabel": "Se connecter à Claude Code pour l'abonnement Claude",

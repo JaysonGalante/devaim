@@ -36,9 +36,8 @@ const steps = (install: [boolean, boolean], signIn: [boolean, boolean], connect:
   { kind: 'connect', isDone: connect[0], isActionOffered: connect[1] },
 ];
 const CLAUDE_INSTALL = generateClaudeSubscription({ plan: null, steps: steps([false, true], [false, false], [false, false]) });
-const CLAUDE_NO_PLAN = generateClaudeSubscription({
+const CLAUDE_SIGN_IN = generateClaudeSubscription({
   plan: null,
-  isSignedInWithoutPlan: true,
   steps: steps([true, false], [false, true], [false, false]),
 });
 const CLAUDE_CONNECT = generateClaudeSubscription();
@@ -356,8 +355,6 @@ function buildExpectedSection(
       isDone: boolean,
       isOffered: boolean,
     ): Array<HTMLElement | null> => {
-      if (kind === 'sign-in' && setup.isSignedInWithoutPlan)
-        return [element('span', { class: 'muted' }, t('settings.claudeSubscription.noPlan')), signIn()];
       if (kind === 'sign-in' && isDone && setup.plan)
         return [
           element(
@@ -675,9 +672,9 @@ describe('ModelProvidersView', () => {
 
   it.each<{ label: string; calls: Partial<InvokeApi>; turnedOff?: readonly string[]; state: ExpectedState }>([
     {
-      label: 'with Vertex AI connected, Claude Code signed in without a plan, and no Mistral key',
-      calls: { fetchVertexStatus: () => Promise.resolve(VERTEX_CONNECTED), fetchClaudeSubscription: () => Promise.resolve(CLAUDE_NO_PLAN) },
-      state: { vertex: VERTEX_CONNECTED, claude: CLAUDE_NO_PLAN, providers: LIST },
+      label: 'with Vertex AI connected, Claude Code waiting for sign-in, and no Mistral key',
+      calls: { fetchVertexStatus: () => Promise.resolve(VERTEX_CONNECTED), fetchClaudeSubscription: () => Promise.resolve(CLAUDE_SIGN_IN) },
+      state: { vertex: VERTEX_CONNECTED, claude: CLAUDE_SIGN_IN, providers: LIST },
     },
     {
       label: 'without the Google Cloud CLI, with Claude Code signed out, and the warning of OpenCode, as the user approved',
@@ -745,7 +742,7 @@ describe('ModelProvidersView', () => {
 
 describe('ModelProvidersView: the names', () => {
   it.each<Language>(['en', 'fr'])('gives each button a name of its own, which starts with what it shows, in %s', async (language) => {
-    const { section } = await drawProviders({ fetchClaudeSubscription: () => Promise.resolve(CLAUDE_NO_PLAN) }, { language });
+    const { section } = await drawProviders({ fetchClaudeSubscription: () => Promise.resolve(CLAUDE_SIGN_IN) }, { language });
 
     const names = within(section())
       .getAllByRole('button')
@@ -1543,7 +1540,7 @@ describe('ModelProvidersView: the Claude plan', () => {
       button: 'Sign in',
       kind: 'claude-login',
       steps: 'Your browser opens. Sign in with the Claude account of your plan, then come back here.',
-      setup: CLAUDE_NO_PLAN,
+      setup: CLAUDE_SIGN_IN,
     },
   ])(
     'runs $kind in the terminal under the card of the Claude plan, and reads everything again once it ends',

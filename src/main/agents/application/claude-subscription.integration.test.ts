@@ -105,9 +105,9 @@ describe('fetchClaudeSubscription', () => {
       },
       {
         claudeCode: 'signed-in-with-api-key',
-        label: 'offers to sign in with a Claude plan when Claude Code uses an API key',
+        label: 'accepts Claude Code signed in with an API key and offers to connect OpenCode',
         opencodeAccounts: [],
-        expected: { state: 'not-connected', plan: null, offeredSteps: ['sign-in'] },
+        expected: { state: 'not-connected', plan: null, offeredSteps: ['connect'] },
       },
       {
         claudeCode: 'signed-in',

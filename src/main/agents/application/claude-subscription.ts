@@ -39,7 +39,6 @@ export async function fetchClaudeSubscription({
   return buildClaudeSubscriptionSetup({
     isInstalled: account.isInstalled,
     isSignedIn: account.isLoggedIn,
-    authMethod: account.authMethod ?? null,
     plan: account.plan ?? null,
     isConnected,
     isConnecting: claudeConnection.running !== null,

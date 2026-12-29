@@ -9,15 +9,14 @@ type SetupState = Parameters<typeof buildClaudeSubscriptionSetup>[0];
 const MISSING: SetupState = {
   isInstalled: false,
   isSignedIn: false,
-  authMethod: null,
   plan: null,
   isConnected: false,
   isConnecting: false,
   connectProblem: null,
   variables: {},
 };
-const SIGNED_OUT: SetupState = { ...MISSING, isInstalled: true, authMethod: 'none' };
-const SIGNED_IN: SetupState = { ...SIGNED_OUT, isSignedIn: true, authMethod: 'claude.ai', plan: 'max' };
+const SIGNED_OUT: SetupState = { ...MISSING, isInstalled: true };
+const SIGNED_IN: SetupState = { ...SIGNED_OUT, isSignedIn: true, plan: 'max' };
 const CONNECTED: SetupState = { ...SIGNED_IN, isConnected: true };
 
 describe('buildClaudeSubscriptionSetup', () => {
@@ -62,7 +61,7 @@ describe('buildClaudeSubscriptionSetup', () => {
       },
       {
         label: 'asks to sign in again when Claude Code was logged out after the connection',
-        state: { ...CONNECTED, isSignedIn: false, authMethod: 'none', plan: null },
+        state: { ...CONNECTED, isSignedIn: false, plan: null },
         expected: [
           { kind: 'install', isDone: true, isActionOffered: false },
           { kind: 'sign-in', isDone: false, isActionOffered: true },
@@ -107,7 +106,7 @@ describe('buildClaudeSubscriptionSetup', () => {
       { label: 'once connected with a plan', state: CONNECTED, expected: 'connected' },
       {
         label: 'when Claude Code was logged out after the connection',
-        state: { ...CONNECTED, isSignedIn: false, authMethod: 'none', plan: null },
+        state: { ...CONNECTED, isSignedIn: false, plan: null },
         expected: 'signed-out',
       },
     ] as const,
@@ -139,30 +138,27 @@ describe('buildClaudeSubscriptionSetup', () => {
     },
   );
 
-  itParam(
-    'asks to sign in with a Claude plan when Claude Code is signed in ${value.label}',
-    [
-      { label: 'with an API key', authMethod: 'api_key', plan: null },
-      { label: 'through a third-party provider', authMethod: 'third_party', plan: null },
-      { label: 'to claude.ai without a plan', authMethod: 'claude.ai', plan: null },
-    ],
-    ({ authMethod, plan }) => {
-      const setup = buildClaudeSubscriptionSetup({ ...CONNECTED, authMethod, plan });
-
-      assert.deepEqual(
-        { state: setup.state, isSignedInWithoutPlan: setup.isSignedInWithoutPlan, signIn: setup.steps[1] },
-        { state: 'signed-out', isSignedInWithoutPlan: true, signIn: { kind: 'sign-in', isDone: false, isActionOffered: true } },
-      );
-    },
-  );
-
-  it('takes a long-lived token of a plan as a plan login', () => {
-    const setup = buildClaudeSubscriptionSetup({ ...CONNECTED, authMethod: 'oauth_token', plan: 'pro' });
+  it('accepts a signed-in Claude Code without a plan, and offers to connect OpenCode', () => {
+    const setup = buildClaudeSubscriptionSetup({ ...SIGNED_IN, plan: null });
 
     assert.deepEqual(
-      { state: setup.state, isSignedInWithoutPlan: setup.isSignedInWithoutPlan },
-      { state: 'connected', isSignedInWithoutPlan: false },
+      { state: setup.state, plan: setup.plan, steps: setup.steps },
+      {
+        state: 'not-connected',
+        plan: null,
+        steps: [
+          { kind: 'install', isDone: true, isActionOffered: false },
+          { kind: 'sign-in', isDone: true, isActionOffered: false },
+          { kind: 'connect', isDone: false, isActionOffered: true },
+        ],
+      },
     );
+  });
+
+  it('stays connected when Claude Code is signed in without a plan', () => {
+    const setup = buildClaudeSubscriptionSetup({ ...CONNECTED, plan: null });
+
+    assert.deepEqual({ state: setup.state, plan: setup.plan }, { state: 'connected', plan: null });
   });
 
   itParam(

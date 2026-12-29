@@ -116,7 +116,6 @@ export interface ClaudeSubscriptionSetup {
   isConnecting: boolean;
   connectProblem: TranslatableText | null;
   plan: string | null;
-  isSignedInWithoutPlan: boolean;
   planOverridingVariable: string | null;
   canDisconnect: boolean;
   steps: ClaudeSubscriptionStep[];
