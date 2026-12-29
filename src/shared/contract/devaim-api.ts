@@ -21,7 +21,15 @@ import type {
   VertexStatus,
 } from './agents.ts';
 import type { CodeViewerTheme, NewCodeViewerTheme } from './code-viewer-themes.ts';
-import type { FoundFile, MessageDraft, NumberedChange, OpenedConversation, PermissionAnswer, QuestionAnswers } from './conversations.ts';
+import type {
+  FoundFile,
+  MessageDraft,
+  NumberedChange,
+  OpenedConversation,
+  PermissionAnswer,
+  ProjectMedia,
+  QuestionAnswers,
+} from './conversations.ts';
 import type {
   BranchChanges,
   ChangedFile,
@@ -145,6 +153,8 @@ export interface InvokeApi {
   // The agent of the config that reads the next message.
   switchAgent(projectId: string, agentId: string): Promise<void>;
   findProjectFiles(projectId: string, query: string): Promise<FoundFile[]>;
+  // The pictures, the videos and the sounds of the folder of the project, among the files that the agent names.
+  findProjectMedia(projectId: string, names: string[]): Promise<ProjectMedia[]>;
   takeBackMessage(projectId: string, messageId: string): Promise<void>;
   stopAgent(projectId: string): Promise<void>;
   answerPermission(projectId: string, requestId: string, answer: PermissionAnswer): Promise<void>;
@@ -325,6 +335,7 @@ const INVOKE_METHOD_SET: Record<keyof InvokeApi, true> = {
   sendMessage: true,
   switchAgent: true,
   findProjectFiles: true,
+  findProjectMedia: true,
   takeBackMessage: true,
   stopAgent: true,
   answerPermission: true,

@@ -11,8 +11,10 @@ import { logFailedCall } from './diagnostics/application/log-failed-call.ts';
 import { createUncaughtErrorHandler } from './diagnostics/application/uncaught-error.ts';
 import { END_LINE, type RunningSystem, describeStart } from './diagnostics/domain/describe-start.ts';
 import { showStartFailure } from './diagnostics/infrastructure/start-failure-box.ts';
+import { openMedia } from './conversations/application/conversation-media.ts';
 import { buildInvokeHandlers } from './interface/invoke-handlers.ts';
 import { registerIpc } from './interface/register-ipc.ts';
+import { allowMediaScheme, registerMediaScheme } from './interface/register-media-scheme.ts';
 import { migrateLegacyClaudeMemories } from './memories/application/migrate-claude-memories.ts';
 import { startTaskScheduler, stopTasksOnQuit } from './scheduling/application/scheduled-tasks.ts';
 import { buildTaskView } from './scheduling/domain/scheduled-task.ts';
@@ -31,6 +33,7 @@ import { startUpdateCheck } from './updates/application/check-for-update.ts';
 const isHeadless = process.env.DEVAIM_HEADLESS === '1';
 
 app.setName('devaim');
+allowMediaScheme();
 if (isHeadless) app.dock?.hide();
 if (process.env.DEVAIM_USER_DATA) app.setPath('userData', process.env.DEVAIM_USER_DATA);
 const { log, secrets, logFolder } = createDiagnostics();
@@ -75,6 +78,7 @@ function start(): void {
     fetchAppLanguage: () => dependencies.settings.fetchAppLanguage(),
     onFailedCall: (method, error) => logFailedCall(log, method, error),
   });
+  registerMediaScheme((address) => openMedia(dependencies, address));
   const { confirmation } = dependencies;
   onUncaughtError = createUncaughtErrorHandler({ confirmation, restart: restartDevaim });
   const onDeadPage = createDeadPageHandler({ confirmation, reload: () => window.webContents.reload(), quit: () => app.quit() });

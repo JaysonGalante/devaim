@@ -10,7 +10,7 @@ const { message } = defineProps<{ message: UserMessage }>();
 
 const render = useText();
 const files = computed(() =>
-  message.attachments.map(({ kind, name }, index) => ({ id: `file-${String(index)}`, name, isImage: kind === 'image' })),
+  message.attachments.map(({ kind, name }, index) => ({ id: `file-${String(index)}`, name: name ?? '', isImage: kind === 'image' })),
 );
 </script>
 

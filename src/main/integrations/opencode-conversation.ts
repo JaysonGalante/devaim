@@ -9,6 +9,7 @@ import type {
   UserMessage,
 } from '#shared/contract';
 import { UnreachableCaseError } from '#shared/errors.ts';
+import { describeSentMedia, listToolMedia } from './opencode-media.ts';
 
 // The events of OpenCode that change a conversation.
 export const CONVERSATION_EVENT_TYPES = [
@@ -83,13 +84,21 @@ export function describeConversationEvent(event: ConversationEvent): Conversatio
     case 'session.reasoning.ended':
       return endText(event, buildThoughtId(data.ordinal), data);
     case 'session.tool.input.started':
-      return addPart(data, { kind: 'tool-call', id: data.id, toolName: data.name, status: 'being-written', input: {}, output: '' });
+      return addPart(data, {
+        kind: 'tool-call',
+        id: data.id,
+        toolName: data.name,
+        status: 'being-written',
+        input: {},
+        output: '',
+        media: [],
+      });
     case 'session.tool.called':
       return changeToolCall(data, { status: 'running', input: data.input });
     case 'session.tool.success':
-      return changeToolCall(data, { status: 'done', output: joinTexts(data.content) });
+      return changeToolCall(data, { status: 'done', output: joinTexts(data.content), media: listToolMedia(data, data.content) });
     case 'session.tool.failed':
-      return changeToolCall(data, { status: 'failed', output: data.error.message });
+      return changeToolCall(data, { status: 'failed', output: data.error.message, media: listToolMedia(data, data.content) });
     case 'session.execution.interrupted':
       return { kind: 'entry-added', entry: { kind: 'stopped-run', id: event.id } };
     case 'session.execution.failed':
@@ -137,13 +146,13 @@ export function buildMessageMetadata(writtenText: string) {
 }
 
 function buildUserMessage(id: string, { text, files = [], metadata }: UserPayload): UserMessage {
-  // The text already says the name of a file that it mentions.
-  const attachments = files.filter(({ mention }) => mention === undefined).map(describeAttachment);
+  const attachments = files.flatMap((file, rank): MessageAttachment[] => {
+    const media = describeSentMedia(id, file, rank);
+    if (media) return [media];
+    // The text already says the name of a file that it mentions.
+    return file.mention === undefined ? [{ kind: 'file', name: file.name ?? file.mime }] : [];
+  });
   return { kind: 'user-message', id, text: readWrittenText(metadata) ?? text, attachments };
-}
-
-function describeAttachment({ mime, name }: NonNullable<UserPayload['files']>[number]): MessageAttachment {
-  return { kind: mime.startsWith('image/') ? 'image' : 'file', name: name ?? mime };
 }
 
 function readWrittenText(metadata: UserPayload['metadata']): string | null {
@@ -178,7 +187,7 @@ function describeRunEnd({ id, outcome, error }: Extract<SessionMessageInfo, { ty
 
 // OpenCode numbers the texts of a step in its events, and its thoughts apart. The message that it keeps has them in the
 // same order, without their numbers.
-function describeContent({ content, time }: AssistantMessage): AgentStepPart[] {
+function describeContent({ id: assistantMessageID, content, time }: AssistantMessage): AgentStepPart[] {
   let textCount = 0;
   let thoughtCount = 0;
   return content.map((part) => {
@@ -194,23 +203,32 @@ function describeContent({ content, time }: AssistantMessage): AgentStepPart[] {
           endedAt: part.time?.completed === undefined ? null : formatTime(part.time.completed),
         };
       case 'tool':
-        return { kind: 'tool-call', id: part.id, toolName: part.name, ...describeToolState(part.state) };
+        return {
+          kind: 'tool-call',
+          id: part.id,
+          toolName: part.name,
+          media: [],
+          ...describeToolState({ assistantMessageID, id: part.id }, part.state),
+        };
       default:
         throw new UnreachableCaseError(part);
     }
   });
 }
 
-function describeToolState(state: ToolState): Pick<ToolCall, 'status' | 'input' | 'output'> {
+function describeToolState(
+  place: { assistantMessageID: string; id: string },
+  state: ToolState,
+): Pick<ToolCall, 'status' | 'input' | 'output'> & Partial<Pick<ToolCall, 'media'>> {
   switch (state.status) {
     case 'streaming':
       return { status: 'being-written', input: {}, output: '' };
     case 'running':
       return { status: 'running', input: state.input, output: '' };
     case 'completed':
-      return { status: 'done', input: state.input, output: joinTexts(state.content) };
+      return { status: 'done', input: state.input, output: joinTexts(state.content), media: listToolMedia(place, state.content) };
     case 'error':
-      return { status: 'failed', input: state.input, output: state.error.message };
+      return { status: 'failed', input: state.input, output: state.error.message, media: listToolMedia(place, state.content) };
     default:
       throw new UnreachableCaseError(state);
   }
@@ -244,7 +262,6 @@ function changeToolCall(
   return { kind: 'tool-call-changed', stepId: assistantMessageID, toolCallId: id, changes };
 }
 
-// A tool can also give files, such as an image that it read: the conversation shows only what it says.
 function joinTexts(output: ToolOutput): string {
   return output.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('\n');
 }

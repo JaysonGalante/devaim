@@ -6,6 +6,7 @@ import type {
   FoundFile,
   NumberedChange,
   PermissionAnswer,
+  ProjectMedia,
   QuestionAnswers,
 } from '#shared/contract';
 import type { Text } from '#shared/i18n/text.ts';
@@ -42,6 +43,8 @@ export interface RunningAgent {
   switchAgent(agentId: string): Promise<void>;
   // The files and the folders of the project that match, the best ones first.
   findFiles(query: string): Promise<FoundFile[]>;
+  // The content of a picture, a video or a sound of the conversation. Null when the conversation does not hold it.
+  readMedia(mediaId: string): Promise<MediaContent | null>;
   // From the next step on. The model is one of the provider that the config of the agent allows.
   switchModel(model: SessionModel): Promise<void>;
   // Takes back a message that the agent has not read.
@@ -55,6 +58,25 @@ export interface RunningAgent {
   answerQuestions(requestId: string, answers: QuestionAnswers | null): Promise<void>;
   // Ends the agent, and the programs that it left running.
   close(): Promise<void>;
+}
+
+export interface MediaContent {
+  mimeType: string;
+  content: Buffer;
+}
+
+// The pictures, the videos and the sounds of the folder of a project.
+export interface ProjectMediaFiles {
+  // Finds one by the name that the agent gives it: a path from the folder, or a whole one. Null for what is not there, and for what a
+  // link leads to out of the folder.
+  find(folderPath: string, name: string): Promise<FoundProjectMedia | null>;
+}
+
+export interface FoundProjectMedia {
+  media: ProjectMedia;
+  mimeType: string;
+  filePath: string;
+  size: number;
 }
 
 // Hears what happens in the conversations.

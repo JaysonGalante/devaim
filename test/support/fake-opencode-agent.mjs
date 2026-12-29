@@ -22,6 +22,12 @@ const SKILLS_WORDS = 'Change the skills';
 const FAILURE = { type: 'provider', message: 'Quota exceeded' };
 // The words of a message that have the agent write a long answer, so that a test can stop it.
 const LONG_WORDS = 'Take your time';
+// The words of a message that have a tool give a screenshot, before the agent answers.
+const SCREENSHOT_WORDS = 'Take a screenshot';
+const SCREENSHOT = 'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGPwOjkFK2IYWhIAP69pwZC7ue8AAAAASUVORK5CYII=';
+// What follows these words in a message is what the agent answers.
+const SAY_WORDS = 'Say: ';
+const IMAGE_TYPES = { '.png': 'image/png', '.jpg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp' };
 const LONG_ANSWER = Array.from({ length: 500 }, (_, index) => `word ${index} `);
 const QUESTION_FIELDS = [
   {
@@ -39,6 +45,7 @@ const QUESTION_FIELDS = [
 
 function chooseWords(text) {
   if (text.includes(LONG_WORDS)) return LONG_ANSWER;
+  if (text.includes(SAY_WORDS)) return [text.slice(text.indexOf(SAY_WORDS) + SAY_WORDS.length)];
   if (!text.includes(LAUNCH_WORDS)) return ANSWER;
   const claudePath = process.env.OPENCODE_CLAUDE_PATH?.replace(process.env.HOME ?? '', '~') ?? 'none';
   // The functional review says more of the launch.
@@ -55,7 +62,7 @@ function readFile({ uri, name, mention }) {
   const content = isFolder ? Buffer.from(fs.readdirSync(filePath).join('\n')) : fs.readFileSync(filePath);
   return {
     data: content.toString('base64'),
-    mime: isFolder ? 'application/x-directory' : 'text/plain',
+    mime: isFolder ? 'application/x-directory' : (IMAGE_TYPES[path.extname(filePath)] ?? 'text/plain'),
     source: { type: 'uri', uri },
     ...common,
   };
@@ -108,7 +115,7 @@ export function createFakeAgent({ readSession, messagesPath, model }) {
         break;
       }
       const goesOn = (await askUser(sessionID, text)) && !current.isStopped;
-      if (goesOn) await answer(sessionID, current, chooseWords(text));
+      if (goesOn) await answer(sessionID, current, chooseWords(text), { hasScreenshot: text.includes(SCREENSHOT_WORDS) });
       if (!goesOn || current.isStopped) outcome = 'interrupted';
     }
     runs.delete(sessionID);
@@ -151,11 +158,25 @@ export function createFakeAgent({ readSession, messagesPath, model }) {
     return true;
   };
 
-  const answer = async (sessionID, current, words) => {
+  const takeScreenshot = (step) => {
+    const call = { ...step, id: 'call_shot' };
+    const [name, input] = ['shot_screenshot', { page: 'home' }];
+    const content = [
+      { type: 'text', text: 'Here is the page.' },
+      { type: 'file', uri: `data:image/png;base64,${SCREENSHOT}`, mime: 'image/png' },
+    ];
+    const created = send('session.tool.input.started', { ...call, name });
+    send('session.tool.called', { ...call, input, executed: false });
+    const completed = send('session.tool.success', { ...call, content, executed: false });
+    return { type: 'tool', id: call.id, name, time: { created, completed }, state: { status: 'completed', input, content } };
+  };
+
+  const answer = async (sessionID, current, words, { hasScreenshot }) => {
     const step = { sessionID, assistantMessageID: createId('msg') };
     const session = readSession(sessionID);
     const used = { agent: session?.agent ?? 'build', model: session?.model ?? model };
     const created = send('session.step.started', { ...step, ...used, started: Date.now() });
+    const calls = hasScreenshot ? [takeScreenshot(step)] : [];
     send('session.text.started', { ...step, ordinal: 0 });
     let text = '';
     for (const delta of words) {
@@ -173,7 +194,7 @@ export function createFakeAgent({ readSession, messagesPath, model }) {
       time: { created, completed },
       type: 'assistant',
       ...used,
-      content: [{ type: 'text', text }],
+      content: [...calls, { type: 'text', text }],
       finish: current.isStopped ? 'error' : 'stop',
       cost: 0,
       tokens: TOKENS,
@@ -252,6 +273,8 @@ export function createFakeAgent({ readSession, messagesPath, model }) {
     },
 
     listInbox: (sessionID) => ({ data: openInbox(sessionID) }),
+
+    findMessage: (sessionID, messageID) => (readMessages()[sessionID] ?? []).find(({ id }) => id === messageID),
 
     // As in OpenCode 2.5.1, a cursor holds its order, and the last page gives one too, to an empty page.
     listMessages(sessionID, query) {

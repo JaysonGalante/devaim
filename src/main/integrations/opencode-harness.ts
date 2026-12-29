@@ -18,6 +18,7 @@ import {
 import { CHOICE_EVENT_TYPES, readChoices } from './opencode-choices.ts';
 import type { OpencodeDatabaseGate } from './opencode-database-gate.ts';
 import { createCommandRunner } from './opencode-command-runner.ts';
+import { readMedia } from './opencode-media.ts';
 import { checkMessageFiles } from './opencode-message-files.ts';
 import { buildPrompt } from './opencode-prompt.ts';
 import { type OpencodeServerApi, REQUEST_TIMEOUT_MS, startOpencodeServerSession } from './opencode-server.ts';
@@ -163,6 +164,7 @@ async function runAgent(
       const found = data.filter(({ path }) => path !== PROJECT_FOLDER && hasLettersInOrder(path, query));
       return found.map(({ type, path }) => ({ kind: type === 'directory' ? 'folder' : 'file', path }));
     },
+    readMedia: (mediaId) => readMedia(api, sessionId, mediaId),
     async switchModel(model) {
       command.noteModel(model);
       await api.session.switchModel({ sessionID: sessionId, model });

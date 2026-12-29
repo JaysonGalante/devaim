@@ -460,7 +460,7 @@ describe('the message of the Agent tab', () => {
     });
 
     it('name a message that has no text, for who takes it back', async () => {
-      const message = generateUserMessage({ text: '', attachments: [{ kind: 'image', name: 'screen.png' }] });
+      const message = generateUserMessage({ text: '', attachments: [{ kind: 'image', id: 'msg_1/0', name: 'screen.png' }] });
       await openTab({ conversation: started({ waitingMessages: [message] }) });
 
       expect(findButton('Cancel the message: screen.png')).toBeDefined();
@@ -516,13 +516,13 @@ describe('the message of the Agent tab', () => {
     });
 
     it('show by name with a message that was sent', async () => {
-      const message = generateUserMessage({ text: 'See this.', attachments: [{ kind: 'image', name: 'screen.png' }] });
+      const message = generateUserMessage({ text: 'See this.', attachments: [{ kind: 'file', name: 'notes.txt' }] });
       await openTab({ conversation: started({ entries: [message] }) });
 
       const list = within(readRegion()).getByRole('list', { name: 'Attached files' });
 
       expect({ text: list.textContent.trim(), buttons: within(list).queryAllByRole('button').length }).toEqual({
-        text: 'screen.png',
+        text: 'notes.txt',
         buttons: 0,
       });
     });

@@ -34,6 +34,7 @@ let claudeProblem;
 
 const SESSION_ROUTE = /^(GET|POST|DELETE) \/api\/session\/([^/]+)(\/(?:model|move|agent))?$/;
 const CONVERSATION_ROUTE = /^(GET|POST) \/api\/session\/([^/]+)\/(message|inbox|prompt|command|interrupt)$/;
+const MESSAGE_ROUTE = /^GET \/api\/session\/([^/]+)\/message\/([^/]+)$/;
 const INBOX_ROUTE = /^DELETE \/api\/session\/([^/]+)\/inbox\/([^/]+)$/;
 const REQUEST_ROUTE = /^(POST|DELETE) \/api\/session\/([^/]+)\/(permission|form)\/([^/]+?)(\/reply)?$/;
 const CREDENTIAL_ROUTE = /^DELETE \/api\/credential\/([^/]+)$/;
@@ -115,6 +116,7 @@ function answerRouteWithParameters(route, body, location, query) {
   for (const answerRoute of [
     answerSessionRoute,
     answerConversationRoute,
+    answerMessageRoute,
     answerInboxRoute,
     answerRequestRoute,
     answerCredentialRoute,
@@ -361,6 +363,16 @@ function answerCommand(sessionId, { name, text, files }) {
   if (message === null) return new ErrorAnswer(404, { _tag: 'CommandNotFoundError', command: name, message: `Command not found: ${name}` });
   const answer = answerPrompt(sessionId, { text: message, files });
   return answer instanceof ErrorAnswer ? answer : null;
+}
+
+function answerMessageRoute(route) {
+  const [, sessionId, messageId] = route.match(MESSAGE_ROUTE)?.map(decodeURIComponent) ?? [];
+  if (!sessionId) return undefined;
+  if (!readSessions().some(({ id }) => id === sessionId)) return sessionNotFound(sessionId);
+  const data = agent.findMessage(sessionId, messageId);
+  if (data) return { data };
+  const message = `Message not found: ${messageId}`;
+  return new ErrorAnswer(404, { _tag: 'MessageNotFoundError', sessionID: sessionId, messageID: messageId, message });
 }
 
 // OpenCode 2.5.1 answers the same for a message that the agent has read

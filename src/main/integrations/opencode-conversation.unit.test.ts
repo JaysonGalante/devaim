@@ -104,7 +104,7 @@ describe('describeConversationEvent', () => {
         change: {
           kind: 'part-added',
           stepId: 'msg_step',
-          part: { kind: 'tool-call', id: 'call_1', toolName: 'read', status: 'being-written', input: {}, output: '' },
+          part: { kind: 'tool-call', id: 'call_1', toolName: 'read', status: 'being-written', input: {}, output: '', media: [] },
         },
       },
       {
@@ -118,7 +118,7 @@ describe('describeConversationEvent', () => {
         },
       },
       {
-        title: 'what a tool says, without its files',
+        title: 'what a tool says, and the media that it gives, without their content',
         event: generateConversationEvent('session.tool.success', {
           ...STEP,
           id: 'call_1',
@@ -126,6 +126,9 @@ describe('describeConversationEvent', () => {
             { type: 'text', text: 'Read 2 lines' },
             { type: 'file', uri: 'data:image/png;base64,AAAA', mime: 'image/png' },
             { type: 'text', text: 'Exit code: 0' },
+            { type: 'file', uri: 'data:video/mp4,', mime: 'video/mp4', name: 'demo.mp4' },
+            { type: 'file', uri: 'data:application/pdf;base64,AAAA', mime: 'application/pdf' },
+            { type: 'file', uri: 'file:///worktree/home.png', mime: 'image/png' },
           ],
           executed: false,
         }),
@@ -133,7 +136,14 @@ describe('describeConversationEvent', () => {
           kind: 'tool-call-changed',
           stepId: 'msg_step',
           toolCallId: 'call_1',
-          changes: { status: 'done', output: 'Read 2 lines\nExit code: 0' },
+          changes: {
+            status: 'done',
+            output: 'Read 2 lines\nExit code: 0',
+            media: [
+              { kind: 'image', id: 'msg_step/call_1/1', name: null },
+              { kind: 'video', id: 'msg_step/call_1/3', name: 'demo.mp4' },
+            ],
+          },
         },
       },
       {
@@ -142,13 +152,14 @@ describe('describeConversationEvent', () => {
           ...STEP,
           id: 'call_1',
           error: { type: 'tool.execution', message: 'No such file.' },
+          content: [{ type: 'file', uri: 'data:image/png;base64,AAAA', mime: 'image/png' }],
           executed: false,
         }),
         change: {
           kind: 'tool-call-changed',
           stepId: 'msg_step',
           toolCallId: 'call_1',
-          changes: { status: 'failed', output: 'No such file.' },
+          changes: { status: 'failed', output: 'No such file.', media: [{ kind: 'image', id: 'msg_step/call_1/0', name: null }] },
         },
       },
       {
@@ -221,7 +232,7 @@ describe('describeSessionMessage', () => {
     assert.deepEqual(entry, { kind: 'user-message', id: 'msg_1', text: 'Fix the count.', attachments: [] });
   });
 
-  it('gives the name of what came with a message, without its content, and leaves out the files that the text names', () => {
+  it('gives what came with a message, without its content, and leaves out the files that the text names, but for the media', () => {
     const file = { data: 'ZXhwb3J0IHt9Cg==', source: { type: 'inline' as const } };
 
     const entry = describeSessionMessage({
@@ -229,6 +240,7 @@ describe('describeSessionMessage', () => {
       type: 'user',
       text: 'Fix @count.ts',
       files: [
+        { ...file, mime: 'image/png', name: 'home.png', mention: { start: 0, end: 3, text: '@home.png' } },
         { ...file, mime: 'text/plain', name: 'count.ts', mention: { start: 4, end: 13, text: '@count.ts' } },
         { ...file, mime: 'text/plain', name: 'log.txt' },
         { ...file, mime: 'image/png', name: 'screen.png' },
@@ -242,8 +254,9 @@ describe('describeSessionMessage', () => {
       id: 'msg_1',
       text: 'Fix @count.ts',
       attachments: [
+        { kind: 'image', id: 'msg_1/0', name: 'home.png' },
         { kind: 'file', name: 'log.txt' },
-        { kind: 'image', name: 'screen.png' },
+        { kind: 'image', id: 'msg_1/3', name: 'screen.png' },
         { kind: 'file', name: 'application/pdf' },
       ],
     });
@@ -267,7 +280,7 @@ describe('describeSessionMessage', () => {
       parts: [
         { kind: 'thought', id: 'thought-0', text: 'I look.', startedAt: SOON, endedAt: LATER },
         { kind: 'text', id: 'text-0', text: 'First.' },
-        { kind: 'tool-call', id: 'call_1', toolName: 'read', status: 'being-written', input: {}, output: '' },
+        { kind: 'tool-call', id: 'call_1', toolName: 'read', status: 'being-written', input: {}, output: '', media: [] },
         { kind: 'text', id: 'text-1', text: 'Second.' },
         { kind: 'thought', id: 'thought-1', text: 'I still look.', startedAt: NOW, endedAt: null },
       ],
@@ -296,7 +309,7 @@ describe('describeSessionMessage', () => {
 
       assert.deepEqual(entry, {
         ...buildStep(),
-        parts: [{ kind: 'tool-call', id: 'call_1', toolName: 'read', input: { path: 'count.ts' }, ...expected }],
+        parts: [{ kind: 'tool-call', id: 'call_1', toolName: 'read', input: { path: 'count.ts' }, media: [], ...expected }],
       });
     },
   );
