@@ -50,7 +50,8 @@ The diff of **Changes** shows code in color. These parts of `src/renderer/shared
 - **The languages.** `code-language.ts` finds one from the name of the file: those of CodeMirror, Angular templates and Terraform. `terraform.ts` is a small grammar of devaim.
 - **Easy to read.** A palette keeps the colors of its author. `buildCodeColors()` lightens or darkens a text under 4.5:1 on one of its backgrounds, as the terminal does.
 - **The themes.** `BUILT_IN_THEMES`, of `src/shared/code-viewer-themes/`, holds the 32 themes that devaim ships. Devaim Dark and Devaim Light take their backgrounds from `themes.scss`: a test compares them. Add a theme there, and its author and license to `NOTICE.md`. A test checks its contrast.
-- **The theme chosen.** `useChosenTheme()`, of `code-viewer-themes/`, gives the one of the settings, or `null` for Auto. A view passes it down to what calls `useCodeColors()`.
+- **The theme chosen.** `useChosenTheme(isDark)`, of `code-viewer-themes/`, gives the one of the settings, in the colors that the user saved. For Auto, it is Devaim Dark or Devaim Light: give it `useDarkScheme()`. A view passes the theme down to what calls `useCodeColors()`.
+- **The themes of the user.** `src/main/code-viewer-themes/` keeps the themes that the user made or changed, each in a `.devaim-codeviewer-theme` file of the user data. `checkTheme()` checks each value. A file that cannot be read is left out, and the log says why.
 - **The focus.** The code can be light in a dark window. Set `--focus-ring-color` to `var(--code-focus-ring)` on what takes the focus over it. What the window draws among the lines, such as a comment, sets `color` and `color-scheme` back.
 - **No logo.** Never show the logo of a language or of a framework. Many owners forbid it without their permission, such as Go, Java and Docker. Many forbid to change its color too.
 

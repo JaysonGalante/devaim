@@ -164,8 +164,19 @@ devaim remembers your choice and opens in that theme. Both themes meet the WCAG 
 
 - **Auto** (the default) follows the theme of devaim.
 - 32 themes come with devaim, dark and light, such as Dracula, Nord, Tokyo Night and Solarized. Click one to apply it at once.
-- The preview shows the theme on a small change. Its dropdown has 40 languages and frameworks, with a search.
+- The preview shows the theme on a small change. Its dropdown has 40 languages and frameworks, with a search. Some colors show in some languages only, such as **Text** in HTML.
 - devaim lightens or darkens the colors that would be hard to read. So a color can differ a little from the original theme.
+
+To change a theme, choose it. Under **Auto**, you change **Devaim Dark** or **Devaim Light**, the one that shows.
+
+1. Under the preview, click a color, or write its code, such as `#1a1b26`. In a code with eight digits, the last two are its opacity. **More colors** has the other ones. The background of the line numbers follows **Background**, until you change it.
+2. Click **Save changes**. Until then, only the preview has your colors, and the theme says **Unsaved**. You can look at other themes meanwhile, but you lose these changes if you close devaim.
+
+- **Discard changes** forgets the colors that you did not save.
+- **Reset to default** gives a theme of devaim its own colors back.
+- **New theme** makes a theme of yours. It starts with the colors on show.
+- **Delete theme** deletes a theme of yours, once you confirm. The code goes back to **Auto**.
+- Under a color, **Shown as** gives the color that devaim draws in its place, to stay easy to read.
 
 ## Repositories
 

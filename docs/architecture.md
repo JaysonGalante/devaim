@@ -74,7 +74,7 @@ src/
     i18n/              the translate function and the English and French JSON locales, keyed by area
     code-viewer-themes/ the colors of the code that the window shows
   main/                the Electron main process
-    <context>/         agents, confluence, conversations, diagnostics (the log), git, issues,
+    <context>/         agents, code-viewer-themes, confluence, conversations, diagnostics (the log), git, issues,
                        memories, migration, mockups, notifications, projects, reviews, scheduling,
                        settings, skills, terminals, updates, and shared (the adapters every context uses)
       domain/          pure rules, no I/O
@@ -96,9 +96,8 @@ src/
     assets/            the images of the window: the logo, and one SVG file per icon in icons/, which BaseIcon draws
     <context>/         bounded contexts matching src/main (settings, projects, issues, agents, reviews, git,
                        confluence, mockups, terminals, scheduling, notifications, skills, memories, migration,
-                       updates), and seven with no counterpart there: code-viewer-themes (the theme of the code, and
-                       its choice in Settings), desktop (the browser, the language of the app,
-                       the platform and what the window remembers), help (the pages of docs/help/), investigations
+                       updates, code-viewer-themes), and six with no counterpart there: desktop (the browser,
+                       the language of the app, the platform and what the window remembers), help (the pages of docs/help/), investigations
                        (the dashboard of a bug), dri (the dashboard of a DRI project), overview (where each
                        project stands) and workspaces (the project workspace, and the dialogs that create and
                        move a project)
