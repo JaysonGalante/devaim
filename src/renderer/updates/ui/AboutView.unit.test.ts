@@ -237,6 +237,27 @@ describe('AboutView', () => {
     expect(openExternal.mock.calls).toEqual([[RELEASE.url], [CHANGELOG_URL]]);
   });
 
+  it('opens third-party licenses and shows why opening failed', async () => {
+    const openThirdPartyLicenses = vi
+      .fn<() => Promise<void>>()
+      .mockResolvedValueOnce()
+      .mockRejectedValueOnce(new UserFacingError('errors.about.licensesMissing'));
+    const app = createScreenApp({
+      devaim: createFakeDevaim({ fetchUpdateState: () => Promise.resolve(UP_TO_DATE), openThirdPartyLicenses }),
+    });
+    writeSettings(app.data.queryClient, SETTINGS);
+    await app.mountScreen(AboutView, {});
+
+    const button = screen.getByRole('button', { name: 'Open third-party licenses' });
+    await userEvent.click(button);
+    await userEvent.click(button);
+
+    await vi.waitFor(() => {
+      expect(screen.getByText('Third-party licenses are not available yet. Run npm run build first.')).toBeTruthy();
+    });
+    expect(openThirdPartyLicenses.mock.calls.length).toBe(2);
+  });
+
   it('has no accessibility violations', async () => {
     const app = createScreenApp({ devaim: createFakeDevaim({ fetchUpdateState: () => Promise.resolve(AVAILABLE) }) });
     writeSettings(app.data.queryClient, SETTINGS);

@@ -26,6 +26,10 @@ export interface Updates {
   readonly downloadInstaller: () => void;
   // Opens the page of the release the last check found in the browser.
   readonly openRelease: () => void;
+  // Why the last attempt to open third-party licenses failed, until the next attempt starts.
+  readonly licensesError: Readonly<Ref<Error | null>>;
+  // Opens THIRD-PARTY-LICENSES.txt in the system viewer.
+  readonly openLicenses: () => void;
   // Opens a web address of the release notes in the browser.
   readonly openLink: (url: string) => void;
 }
@@ -38,6 +42,7 @@ export function useUpdates(): Updates {
   const desktop = inject(DESKTOP_GATEWAY);
   if (!desktop) throw new Error('The desktop gateway is not provided: createRendererApp() provides it.');
   const queryClient = useQueryClient();
+  const licensesError = ref<Error | null>(null);
   const stateQuery = updateStateQuery(updates);
   const { data: state, error: readError, dataUpdatedAt } = useQuery(stateQuery);
   // The checks that ended since the last check of the window failed. Each check writes the state it ends with, the
@@ -86,6 +91,7 @@ export function useUpdates(): Updates {
       if (downloadFailure.value) return { status: 'failed', error: downloadFailure.value };
       return nextStep.value ? { status: 'done', nextStep: nextStep.value } : null;
     }),
+    licensesError,
     checkNow: () => {
       check();
     },
@@ -97,6 +103,12 @@ export function useUpdates(): Updates {
     openRelease: () => {
       const found = state.value?.check;
       if (found?.status === 'available') void desktop.openExternal(found.release.url);
+    },
+    openLicenses: () => {
+      licensesError.value = null;
+      void desktop.openThirdPartyLicenses().catch((error: unknown) => {
+        licensesError.value = error instanceof Error ? error : new Error(String(error));
+      });
     },
     openLink: (url) => {
       void desktop.openExternal(url);

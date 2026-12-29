@@ -407,4 +407,26 @@ describe('useUpdates', () => {
 
     expect(openExternal.mock.calls).toEqual([]);
   });
+
+  it('opens third-party licenses and exposes why it failed until the next attempt', async () => {
+    const openThirdPartyLicenses = vi
+      .fn<() => Promise<void>>()
+      .mockRejectedValueOnce(new UserFacingError('errors.about.licensesMissing'))
+      .mockResolvedValueOnce();
+    const app = createScreenApp({
+      devaim: createFakeDevaim({ fetchUpdateState: () => Promise.resolve(UP_TO_DATE), openThirdPartyLicenses }),
+    });
+    const { openLicenses, licensesError } = await readUpdatesIn(app);
+
+    openLicenses();
+    await vi.waitFor(() => {
+      expect(licensesError.value).toEqual(new UserFacingError('errors.about.licensesMissing'));
+    });
+
+    openLicenses();
+    await vi.waitFor(() => {
+      expect(licensesError.value).toBeNull();
+    });
+    expect(openThirdPartyLicenses.mock.calls.length).toBe(2);
+  });
 });
