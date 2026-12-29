@@ -10,7 +10,7 @@ import type {
 } from '#shared/contract';
 import { UnreachableCaseError } from '#shared/errors.ts';
 import { listFileEdits } from './opencode-edits.ts';
-import { describeSentMedia, listToolMedia } from './opencode-media.ts';
+import { type CallPlace, describeSentMedia, listToolMedia } from './opencode-media.ts';
 
 // The events of OpenCode that change a conversation.
 export const CONVERSATION_EVENT_TYPES = [
@@ -44,7 +44,13 @@ type AssistantMessage = Extract<SessionMessageInfo, { type: 'assistant' }>;
 type AssistantContent = AssistantMessage['content'][number];
 type ToolState = Extract<AssistantContent, { type: 'tool' }>['state'];
 type ToolOutput = Extract<ToolState, { status: 'completed' }>['content'];
-type CallPlace = { assistantMessageID: string; id: string };
+
+// Where the messages of a session come from, to describe them.
+export interface SessionPlace {
+  sessionID: string;
+  // The folder where its agent works now. It can have worked in other ones before.
+  directory: string;
+}
 
 // What the agent asked of a tool. OpenCode does not say it again as the tool ends.
 type AskedCall = Pick<ToolCall, 'toolName' | 'input'>;
@@ -56,6 +62,9 @@ export interface ConversationFollower {
 
 // The error of a step that the user stopped: the end of the run tells it.
 const STOPPED_ERROR = 'aborted';
+const SUB_AGENT_TOOL = 'subagent';
+// What OpenCode writes before the work that an agent gives to its sub-agent.
+const SUB_AGENT_GREETING = /^You are a subagent spawned by another session\.\n/;
 const UNKNOWN_CALL: AskedCall = { toolName: '', input: {} };
 
 // Follows the events of one conversation. readDirectory gives the folder where the agent works now.
@@ -81,7 +90,7 @@ function describeConversationEvent(
   switch (type) {
     case 'session.inbox.enqueued':
       if (data.item.type !== 'user') return null;
-      return { kind: 'message-sent', message: buildUserMessage(data.inboxID, data.item.payload) };
+      return { kind: 'message-sent', message: buildUserMessage({ sessionID: data.sessionID, messageID: data.inboxID }, data.item.payload) };
     case 'session.inbox.delivered':
       return { kind: 'message-read', messageId: data.inboxID };
     case 'session.inbox.cancelled':
@@ -122,6 +131,7 @@ function describeConversationEvent(
         output: '',
         media: [],
         edits: [],
+        subAgentId: null,
       });
     case 'session.tool.called':
       return changeToolCall(data, { status: 'running', input: data.input });
@@ -140,24 +150,26 @@ function describeConversationEvent(
   }
 }
 
-// What the messages that OpenCode keeps show in the conversation. The directory is the one where the agent works now: it can have
-// worked in other ones before.
-export function describeSessionMessages(messages: readonly SessionMessageInfo[], directory: string): ConversationEntry[] {
+// What the messages that OpenCode keeps show in the conversation.
+export function describeSessionMessages(
+  messages: readonly SessionMessageInfo[],
+  { sessionID, directory }: SessionPlace,
+): ConversationEntry[] {
   let current = messages.find((message) => message.type === 'location-switched')?.previous?.location.directory ?? directory;
   return messages.flatMap((message) => {
     if (message.type === 'location-switched') current = message.location.directory;
-    return describeSessionMessage(message, current) ?? [];
+    return describeSessionMessage(message, { sessionID, directory: current }) ?? [];
   });
 }
 
 // Null for what the user need not see, such as a switch of model, which the next step names.
-function describeSessionMessage(message: SessionMessageInfo, directory: string): ConversationEntry | null {
+function describeSessionMessage(message: SessionMessageInfo, place: SessionPlace): ConversationEntry | null {
   const { type } = message;
   switch (type) {
     case 'user':
-      return buildUserMessage(message.id, message);
+      return buildUserMessage({ sessionID: place.sessionID, messageID: message.id }, message);
     case 'assistant':
-      return { ...buildStep(message.id, message), parts: describeContent(message, directory), failure: describeFailure(message.error) };
+      return { ...buildStep(message.id, message), parts: describeContent(message, place), failure: describeFailure(message.error) };
     case 'idle':
       return describeRunEnd(message);
     case 'compaction':
@@ -176,7 +188,9 @@ function describeSessionMessage(message: SessionMessageInfo, directory: string):
 }
 
 export function listWaitingMessages(inbox: readonly SessionInboxInfo[]): UserMessage[] {
-  return inbox.flatMap((item) => (item.type === 'user' ? [buildUserMessage(item.id, item.payload)] : []));
+  return inbox.flatMap((item) =>
+    item.type === 'user' ? [buildUserMessage({ sessionID: item.sessionID, messageID: item.id }, item.payload)] : [],
+  );
 }
 
 // What OpenCode keeps with a message that says more than what the user wrote, such as where the brief is.
@@ -184,14 +198,19 @@ export function buildMessageMetadata(writtenText: string) {
   return { devaim: { writtenText } };
 }
 
-function buildUserMessage(id: string, { text, files = [], metadata }: UserPayload): UserMessage {
+function buildUserMessage(place: { sessionID: string; messageID: string }, { text, files = [], metadata }: UserPayload): UserMessage {
   const attachments = files.flatMap((file, rank): MessageAttachment[] => {
-    const media = describeSentMedia(id, file, rank);
+    const media = describeSentMedia(place, file, rank);
     if (media) return [media];
     // The text already says the name of a file that it mentions.
     return file.mention === undefined ? [{ kind: 'file', name: file.name ?? file.mime }] : [];
   });
-  return { kind: 'user-message', id, text: readWrittenText(metadata) ?? text, attachments };
+  return {
+    kind: 'user-message',
+    id: place.messageID,
+    text: readWrittenText(metadata) ?? text.replace(SUB_AGENT_GREETING, ''),
+    attachments,
+  };
 }
 
 function readWrittenText(metadata: UserPayload['metadata']): string | null {
@@ -226,7 +245,7 @@ function describeRunEnd({ id, outcome, error }: Extract<SessionMessageInfo, { ty
 
 // OpenCode numbers the texts of a step in its events, and its thoughts apart. The message that it keeps has them in the
 // same order, without their numbers.
-function describeContent({ id: assistantMessageID, content, time }: AssistantMessage, directory: string): AgentStepPart[] {
+function describeContent({ id: assistantMessageID, content, time }: AssistantMessage, place: SessionPlace): AgentStepPart[] {
   let textCount = 0;
   let thoughtCount = 0;
   return content.map((part) => {
@@ -248,7 +267,8 @@ function describeContent({ id: assistantMessageID, content, time }: AssistantMes
           toolName: part.name,
           media: [],
           edits: [],
-          ...describeToolState({ assistantMessageID, id: part.id }, part, directory),
+          subAgentId: null,
+          ...describeToolState({ sessionID: place.sessionID, assistantMessageID, id: part.id }, part, place.directory),
         };
       default:
         throw new UnreachableCaseError(part);
@@ -260,7 +280,7 @@ function describeToolState(
   place: CallPlace,
   { name: toolName, state }: { name: string; state: ToolState },
   directory: string,
-): Pick<ToolCall, 'status' | 'input' | 'output'> & Partial<Pick<ToolCall, 'media' | 'edits'>> {
+): Pick<ToolCall, 'status' | 'input' | 'output'> & Partial<Pick<ToolCall, 'media' | 'edits' | 'subAgentId'>> {
   switch (state.status) {
     case 'streaming':
       return { status: 'being-written', input: {}, output: '' };
@@ -279,10 +299,16 @@ function describeDoneCall(
   place: CallPlace,
   { toolName, input, content, metadata }: AskedCall & { content: ToolOutput; metadata?: Record<string, unknown> },
   directory: string,
-): Pick<ToolCall, 'status' | 'output' | 'media' | 'edits'> {
+): Pick<ToolCall, 'status' | 'output' | 'media' | 'edits' | 'subAgentId'> {
   const output = joinTexts(content);
   const edits = listFileEdits({ toolName, input, metadata, output }, directory);
-  return { status: 'done', output, media: listToolMedia(place, content), edits };
+  return { status: 'done', output, media: listToolMedia(place, content), edits, subAgentId: findSubAgent(toolName, metadata) };
+}
+
+// The tool is done as soon as the sub-agent has started: OpenCode has each one work in the background.
+function findSubAgent(toolName: string, metadata: Record<string, unknown> | undefined): string | null {
+  const sessionID = toolName === SUB_AGENT_TOOL ? metadata?.sessionID : null;
+  return typeof sessionID === 'string' ? sessionID : null;
 }
 
 function describeFailure(error: AssistantMessage['error']): string | null {
@@ -307,7 +333,7 @@ function endText(
 }
 
 function changeToolCall(
-  { assistantMessageID, id }: CallPlace,
+  { assistantMessageID, id }: Pick<CallPlace, 'assistantMessageID' | 'id'>,
   changes: Extract<ConversationChange, { kind: 'tool-call-changed' }>['changes'],
 ): ConversationChange {
   return { kind: 'tool-call-changed', stepId: assistantMessageID, toolCallId: id, changes };

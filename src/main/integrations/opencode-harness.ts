@@ -31,6 +31,7 @@ import {
   createRequestFollower,
   describePermissionAnswer,
 } from './opencode-requests.ts';
+import { fetchSubAgentSession } from './opencode-sub-agents.ts';
 import { WORK_EVENT_TYPES, type WorkFollower, createWorkFollower } from './opencode-work.ts';
 
 const MOVE_EVENT_TYPES = ['session.moved'] as const;
@@ -168,6 +169,11 @@ async function runAgent(
       return found.map(({ type, path }) => ({ kind: type === 'directory' ? 'folder' : 'file', path }));
     },
     readMedia: (mediaId) => readMedia(api, sessionId, mediaId),
+    async readSubAgent(subAgentId) {
+      const { location } = await fetchSubAgentSession(api, subAgentId, sessionId);
+      const place = { sessionID: subAgentId, directory: location.directory };
+      return describeSessionMessages(await listMessages(api, subAgentId), place);
+    },
     async switchModel(model) {
       command.noteModel(model);
       await api.session.switchModel({ sessionID: sessionId, model });
@@ -232,7 +238,11 @@ function createEventHandler(
       if (change) onChange(change);
     }
     if (isOneOf([...REQUEST_EVENT_TYPES, ...WORK_EVENT_TYPES], event)) requests.follow(event).forEach(onChange);
-    if (isOneOf(WORK_EVENT_TYPES, event)) work.follow(event);
+    if (isOneOf(WORK_EVENT_TYPES, event)) {
+      work.follow(event);
+      const workingSubAgentIds = work.listWorkingSessions().filter((id) => id !== sessionId);
+      if (event.data.sessionID !== sessionId) onChange({ kind: 'sub-agents-changed', workingSubAgentIds });
+    }
     if (isOneOf(CHOICE_EVENT_TYPES, event)) onOtherChoices();
     if (isOneOf(MOVE_EVENT_TYPES, event) && event.data.sessionID === sessionId) onMove(event.data.location.directory);
     // The user writes the other messages, and starts the agent.
@@ -326,11 +336,12 @@ async function readConversation(
   const messages = await listMessages(api, sessionID);
   const inbox = await api.session.inbox.list({ sessionID });
   return {
-    entries: describeSessionMessages(messages, location.directory),
+    entries: describeSessionMessages(messages, { sessionID, directory: location.directory }),
     waitingMessages: listWaitingMessages(inbox),
     // The server has just started, so nothing runs in it, and nothing waits for the user.
     requests: [],
     isWorking: false,
+    workingSubAgentIds: [],
     agentId: agent ?? DEFAULT_AGENT_ID,
   };
 }

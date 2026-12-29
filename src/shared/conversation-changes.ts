@@ -9,6 +9,7 @@ export const EMPTY_CONVERSATION: Conversation = {
   waitingMessages: [],
   requests: [],
   isWorking: false,
+  workingSubAgentIds: [],
   agentId: DEFAULT_AGENT_ID,
   choices: { agents: [], commands: [] },
 };
@@ -51,6 +52,8 @@ export function applyConversationChange(conversation: Conversation, change: Conv
       return { ...conversation, requests: conversation.requests.filter(({ id }) => id !== change.requestId) };
     case 'work-changed':
       return { ...conversation, isWorking: change.isWorking };
+    case 'sub-agents-changed':
+      return { ...conversation, workingSubAgentIds: change.workingSubAgentIds };
     case 'agent-switched':
       return { ...conversation, agentId: change.agentId };
     case 'choices-changed':

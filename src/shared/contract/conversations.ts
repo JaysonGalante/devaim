@@ -11,6 +11,8 @@ export interface Conversation {
   requests: AgentRequest[];
   // Whether the agent works, or one of its sub-agents.
   isWorking: boolean;
+  // The sub-agents that work now. The agent can go on, or wait for them.
+  workingSubAgentIds: string[];
   // The agent of the config that reads the next message, such as "build" or "plan".
   agentId: string;
   choices: MessageChoices;
@@ -144,6 +146,8 @@ export interface ToolCall {
   media: ConversationMedia[];
   // The files that it changed. Empty until it is done, and for a tool that changes none.
   edits: FileEdit[];
+  // The sub-agent that it gave some work to, once it has started. Its conversation is apart: readSubAgent() gives it.
+  subAgentId: string | null;
 }
 
 // What a tool changed in one file.
@@ -232,7 +236,7 @@ export type ConversationChange =
       kind: 'tool-call-changed';
       stepId: string;
       toolCallId: string;
-      changes: Partial<Pick<ToolCall, 'status' | 'input' | 'output' | 'media' | 'edits'>>;
+      changes: Partial<Pick<ToolCall, 'status' | 'input' | 'output' | 'media' | 'edits' | 'subAgentId'>>;
     }
   | { kind: 'step-failed'; stepId: string; failure: string }
   // The user sent a message, which waits until the agent reads it or the user takes it back.
@@ -243,6 +247,7 @@ export type ConversationChange =
   // The user answered it, or the agent stopped meanwhile.
   | { kind: 'request-closed'; requestId: string }
   | { kind: 'work-changed'; isWorking: boolean }
+  | { kind: 'sub-agents-changed'; workingSubAgentIds: string[] }
   // The user chose another agent of the config, or a command did.
   | { kind: 'agent-switched'; agentId: string }
   | { kind: 'choices-changed'; choices: MessageChoices };

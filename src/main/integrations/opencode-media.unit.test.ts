@@ -28,7 +28,7 @@ describe('readMedia', () => {
   it('names the media of a tool that failed, as the conversation is read again', () => {
     const message = buildFailedCall('data:image/svg+xml,a');
 
-    assert.deepEqual(listMediaIds(message), ['msg_1/call_1/0']);
+    assert.deepEqual(listMediaIds(message), ['ses_1/msg_1/call_1/0']);
   });
 });
 
@@ -57,7 +57,7 @@ function buildFailedCall(uri: string): SessionMessageInfo {
 }
 
 function listMediaIds(message: SessionMessageInfo): string[] {
-  const [entry] = describeSessionMessages([message], '/worktree');
+  const [entry] = describeSessionMessages([message], { sessionID: 'ses_1', directory: '/worktree' });
   if (entry?.kind !== 'agent-step') return [];
   return entry.parts.flatMap((part) => (part.kind === 'tool-call' ? part.media.map(({ id }) => id) : []));
 }

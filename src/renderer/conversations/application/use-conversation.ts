@@ -111,6 +111,6 @@ export function useConversation(projectId: string): OpenedConversation {
 
   // An agent that has ended works no more, and asks nothing.
   function rest(): void {
-    if (conversation.value) conversation.value = { ...conversation.value, isWorking: false, requests: [] };
+    if (conversation.value) conversation.value = { ...conversation.value, isWorking: false, workingSubAgentIds: [], requests: [] };
   }
 }

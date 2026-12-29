@@ -22,6 +22,7 @@ const LOST = { type: 'provider.transport', message: 'The connection was lost.' }
 const SILENT = { type: 'provider.unknown', message: ' ' };
 const STOPPED = { type: 'aborted', message: 'Step interrupted' };
 const DIRECTORY = '/worktrees/project';
+const PLACE = { sessionID: 'ses_1', directory: DIRECTORY };
 const EDIT_METADATA = {
   files: [
     { file: 'count.ts', patch: '--- count.ts\n+++ count.ts\n@@ -1,1 +1,1 @@\n-1\n+2\n', status: 'modified', additions: 1, deletions: 1 },
@@ -30,7 +31,7 @@ const EDIT_METADATA = {
 const COUNT_DIFF = { kind: 'changed', diff: '@@ -1,1 +1,1 @@\n-1\n+2\n', lines: { added: 1, removed: 1 } };
 
 const describeEvent = (event: ConversationEvent) => createConversationFollower(() => DIRECTORY).follow(event);
-const describeMessage = (message: SessionMessageInfo) => describeSessionMessages([message], DIRECTORY)[0] ?? null;
+const describeMessage = (message: SessionMessageInfo) => describeSessionMessages([message], PLACE)[0] ?? null;
 
 describe('createConversationFollower', () => {
   itParam(
@@ -114,7 +115,17 @@ describe('createConversationFollower', () => {
         change: {
           kind: 'part-added',
           stepId: 'msg_step',
-          part: { kind: 'tool-call', id: 'call_1', toolName: 'read', status: 'being-written', input: {}, output: '', media: [], edits: [] },
+          part: {
+            kind: 'tool-call',
+            id: 'call_1',
+            toolName: 'read',
+            status: 'being-written',
+            input: {},
+            output: '',
+            media: [],
+            edits: [],
+            subAgentId: null,
+          },
         },
       },
       {
@@ -150,10 +161,11 @@ describe('createConversationFollower', () => {
             status: 'done',
             output: 'Read 2 lines\nExit code: 0',
             media: [
-              { kind: 'image', id: 'msg_step/call_1/1', name: null },
-              { kind: 'video', id: 'msg_step/call_1/3', name: 'demo.mp4' },
+              { kind: 'image', id: 'ses_1/msg_step/call_1/1', name: null },
+              { kind: 'video', id: 'ses_1/msg_step/call_1/3', name: 'demo.mp4' },
             ],
             edits: [],
+            subAgentId: null,
           },
         },
       },
@@ -170,7 +182,7 @@ describe('createConversationFollower', () => {
           kind: 'tool-call-changed',
           stepId: 'msg_step',
           toolCallId: 'call_1',
-          changes: { status: 'failed', output: 'No such file.', media: [{ kind: 'image', id: 'msg_step/call_1/0', name: null }] },
+          changes: { status: 'failed', output: 'No such file.', media: [{ kind: 'image', id: 'ses_1/msg_step/call_1/0', name: null }] },
         },
       },
       {
@@ -250,6 +262,38 @@ describe('createConversationFollower', () => {
     ]);
   });
 
+  itParam(
+    'gives the sub-agent of a call: ${value.title}',
+    [
+      { title: 'one that the agent asked', name: 'subagent', metadata: { sessionID: 'ses_2', status: 'running' }, expected: 'ses_2' },
+      { title: 'none for another tool', name: 'crm_find', metadata: { sessionID: 'ses_2' }, expected: null },
+      { title: 'none when OpenCode does not name it', name: 'subagent', metadata: { status: 'running' }, expected: null },
+    ],
+    ({ name, metadata: given, expected }) => {
+      const metadata = given as Record<string, string>;
+      const follower = createConversationFollower(() => DIRECTORY);
+      const call = { ...STEP, id: 'call_1' };
+      const content: [{ type: 'text'; text: string }] = [{ type: 'text', text: 'It works.' }];
+      follower.follow(generateConversationEvent('session.tool.input.started', { ...call, name }));
+
+      const told = follower.follow(generateConversationEvent('session.tool.success', { ...call, content, metadata, executed: false }));
+      const read = describeMessage(
+        buildAssistantMessage({
+          content: [{ type: 'tool', id: 'call_1', name, time: TIME, state: { status: 'completed', input: {}, content, metadata } }],
+        }),
+      );
+
+      const [part] = read?.kind === 'agent-step' ? read.parts : [];
+      assert.deepEqual(
+        {
+          told: told?.kind === 'tool-call-changed' ? told.changes.subAgentId : undefined,
+          read: part?.kind === 'tool-call' ? part.subAgentId : undefined,
+        },
+        { told: expected, read: expected },
+      );
+    },
+  );
+
   it('forgets the calls of the last step, as the next one can name its own the same', () => {
     const follower = createConversationFollower(() => DIRECTORY);
     const call = { ...STEP, id: 'call_1' };
@@ -293,9 +337,9 @@ describe('describeSessionMessages', () => {
 
     const entries = describeSessionMessages(
       [edit('msg_1'), move('first', 'second'), edit('msg_2'), move('second', 'project'), edit('msg_3')],
-      DIRECTORY,
+      PLACE,
     );
-    const unmoved = describeSessionMessages([edit('msg_1')], DIRECTORY);
+    const unmoved = describeSessionMessages([edit('msg_1')], PLACE);
 
     assert.deepEqual(
       [entries, unmoved].map((list) => list.flatMap(listEditedPaths)),
@@ -321,6 +365,14 @@ describe('describeSessionMessages', () => {
     assert.deepEqual(entry, { kind: 'user-message', id: 'msg_1', text: 'Fix the count.', attachments: [] });
   });
 
+  it('gives the work of a sub-agent as its agent wrote it', () => {
+    const text = 'You are a subagent spawned by another session.\nCount the invitations.';
+
+    const entry = describeMessage({ id: 'msg_1', type: 'user', text, time: TIME });
+
+    assert.deepEqual(entry, { kind: 'user-message', id: 'msg_1', text: 'Count the invitations.', attachments: [] });
+  });
+
   it('gives what came with a message, without its content, and leaves out the files that the text names, but for the media', () => {
     const file = { data: 'ZXhwb3J0IHt9Cg==', source: { type: 'inline' as const } };
 
@@ -343,9 +395,9 @@ describe('describeSessionMessages', () => {
       id: 'msg_1',
       text: 'Fix @count.ts',
       attachments: [
-        { kind: 'image', id: 'msg_1/0', name: 'home.png' },
+        { kind: 'image', id: 'ses_1/msg_1/0', name: 'home.png' },
         { kind: 'file', name: 'log.txt' },
-        { kind: 'image', id: 'msg_1/3', name: 'screen.png' },
+        { kind: 'image', id: 'ses_1/msg_1/3', name: 'screen.png' },
         { kind: 'file', name: 'application/pdf' },
       ],
     });
@@ -369,7 +421,17 @@ describe('describeSessionMessages', () => {
       parts: [
         { kind: 'thought', id: 'thought-0', text: 'I look.', startedAt: SOON, endedAt: LATER },
         { kind: 'text', id: 'text-0', text: 'First.' },
-        { kind: 'tool-call', id: 'call_1', toolName: 'read', status: 'being-written', input: {}, output: '', media: [], edits: [] },
+        {
+          kind: 'tool-call',
+          id: 'call_1',
+          toolName: 'read',
+          status: 'being-written',
+          input: {},
+          output: '',
+          media: [],
+          edits: [],
+          subAgentId: null,
+        },
         { kind: 'text', id: 'text-1', text: 'Second.' },
         { kind: 'thought', id: 'thought-1', text: 'I still look.', startedAt: NOW, endedAt: null },
       ],
@@ -398,7 +460,18 @@ describe('describeSessionMessages', () => {
 
       assert.deepEqual(entry, {
         ...buildStep(),
-        parts: [{ kind: 'tool-call', id: 'call_1', toolName: 'read', input: { path: 'count.ts' }, media: [], edits: [], ...expected }],
+        parts: [
+          {
+            kind: 'tool-call',
+            id: 'call_1',
+            toolName: 'read',
+            input: { path: 'count.ts' },
+            media: [],
+            edits: [],
+            subAgentId: null,
+            ...expected,
+          },
+        ],
       });
     },
   );

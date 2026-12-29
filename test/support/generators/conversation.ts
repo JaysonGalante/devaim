@@ -18,6 +18,7 @@ export function generateConversation(overrides: Partial<Conversation> = {}): Con
     waitingMessages: [],
     requests: [],
     isWorking: false,
+    workingSubAgentIds: [],
     agentId: 'build',
     choices: { agents: [], commands: [] },
     ...overrides,
@@ -81,6 +82,7 @@ export function generateToolCall(overrides: Partial<ToolCall> = {}): ToolCall {
     output: '',
     media: [],
     edits: [],
+    subAgentId: null,
     ...overrides,
   };
 }

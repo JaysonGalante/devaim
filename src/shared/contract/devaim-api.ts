@@ -22,6 +22,7 @@ import type {
 } from './agents.ts';
 import type { AddedCodeViewerTheme, CodeViewerTheme, NewCodeViewerTheme } from './code-viewer-themes.ts';
 import type {
+  ConversationEntry,
   FoundFile,
   MessageDraft,
   NumberedChange,
@@ -155,6 +156,8 @@ export interface InvokeApi {
   findProjectFiles(projectId: string, query: string): Promise<FoundFile[]>;
   // The pictures, the videos and the sounds of the folder of the project, among the files that the agent names.
   findProjectMedia(projectId: string, names: string[]): Promise<ProjectMedia[]>;
+  // What a sub-agent of the project was asked, said and did so far.
+  readSubAgent(projectId: string, subAgentId: string): Promise<ConversationEntry[]>;
   takeBackMessage(projectId: string, messageId: string): Promise<void>;
   stopAgent(projectId: string): Promise<void>;
   answerPermission(projectId: string, requestId: string, answer: PermissionAnswer): Promise<void>;
@@ -341,6 +344,7 @@ const INVOKE_METHOD_SET: Record<keyof InvokeApi, true> = {
   switchAgent: true,
   findProjectFiles: true,
   findProjectMedia: true,
+  readSubAgent: true,
   takeBackMessage: true,
   stopAgent: true,
   answerPermission: true,

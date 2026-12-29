@@ -9,6 +9,7 @@ import {
   answerPermission,
   answerQuestions,
   findProjectFiles,
+  readSubAgent,
   sendMessage,
   sendToAgent,
   startOnBrief,
@@ -104,6 +105,18 @@ describe('switchAgent', () => {
     );
 
     assert.deepEqual(calls, []);
+  });
+});
+
+describe('readSubAgent', () => {
+  it('gives what the agent of the project knows of its sub-agent', async () => {
+    const entries = [generateUserMessage()];
+    const agent = createIdleAgent({ readSubAgent: async (subAgentId) => (subAgentId === 'ses_2' ? entries : []) });
+    const openConversations = { find: async () => createIdleConversation(agent) };
+
+    const read = await readSubAgent({ openConversations }, PROJECT_ID, 'ses_2');
+
+    assert.equal(read, entries);
   });
 });
 

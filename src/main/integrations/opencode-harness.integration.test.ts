@@ -270,6 +270,33 @@ describe('the agent of a project', () => {
     assert.deepEqual(summarize(running.conversation()), [`user: ${SUB_AGENT_PROMPT}`, 'build: ', 'build: Done.', 'build: Done.']);
   });
 
+  it('gives what its sub-agent was asked, said and did, as it works and after a restart', TEST_OPTIONS, async () => {
+    const subAgent = Promise.withResolvers<void>();
+    const { start, worktree } = await setUp(BUNDLED_PROGRAM.binaryPath, {
+      waitToAnswer: async (text) => (text.includes(SUB_AGENT_EDIT_TASK) ? subAgent.promise : undefined),
+    });
+    const first = await start();
+    await first.agent.send({ text: EDIT_BY_WORKER_PROMPT });
+    await waitUntil('the agent has a sub-agent', () => findSubAgent(first.conversation()) !== null);
+    const subAgentId = findSubAgent(first.conversation()) ?? '';
+    await waitUntil('the sub-agent works', () => first.conversation().workingSubAgentIds.includes(subAgentId));
+    const [asked] = await first.agent.readSubAgent(subAgentId);
+    subAgent.resolve();
+    await waitUntil('the agent is done', () => !first.conversation().isWorking);
+    const atTheEnd = await first.agent.readSubAgent(subAgentId);
+    const workingAtTheEnd = first.conversation().workingSubAgentIds;
+    await first.agent.close();
+
+    const second = await start();
+    const read = await second.agent.readSubAgent(subAgentId);
+
+    assert.deepEqual(
+      { said: atTheEnd.map(summarizeEntry), edits: listEdits({ ...first.conversation(), entries: atTheEnd }).map((edit) => edit.path) },
+      { said: [`user: ${SUB_AGENT_EDIT_TASK}`, 'general: ', 'general: Done.'], edits: [path.join(worktree, 'count.ts')] },
+    );
+    assert.deepEqual({ asked, workingAtTheEnd, read }, { asked: atTheEnd[0], workingAtTheEnd: [], read: atTheEnd });
+  });
+
   for (const { name, binaryPath } of OPENCODE_PROGRAMS) {
     itParam(
       `asks the user, then \${value.title}, in ${name}`,
@@ -671,15 +698,18 @@ describe('the agent of a project', () => {
   );
 
   it('gives nothing for a media file that the conversation does not hold', TEST_OPTIONS, async () => {
-    const { start } = await setUp(BUNDLED_PROGRAM.binaryPath);
+    const { start, sessionId } = await setUp(BUNDLED_PROGRAM.binaryPath);
     const running = await start();
     await say(running, READ_PROMPT, { files: [{ ...LARGE_UPLOAD, content: 'QUJD' }] });
     const [message, step] = running.conversation().entries;
 
     const read = await Promise.all(
-      ['', 'msg_missing/0', `${message?.id}/0`, `${message?.id}/7`, `${step?.id}/call/0`, `${step?.id}/0`, '%E0%A4%A'].map(
-        running.agent.readMedia,
-      ),
+      [
+        ...['', '%E0%A4%A', sessionId, `ses_gone/${message?.id}/0`],
+        ...['msg_missing/0', `${message?.id}/0`, `${message?.id}/7`, `${step?.id}/call/0`, `${step?.id}/0`].map(
+          (place) => `${sessionId}/${place}`,
+        ),
+      ].map(running.agent.readMedia),
     );
 
     assert.deepEqual(new Set(read), new Set([null]));
@@ -1171,6 +1201,11 @@ function listEdits({ entries }: Conversation): FileEdit[] {
   return entries.flatMap((entry) =>
     entry.kind === 'agent-step' ? entry.parts.flatMap((part) => (part.kind === 'tool-call' ? part.edits : [])) : [],
   );
+}
+
+function findSubAgent({ entries }: Conversation): string | null {
+  const parts = entries.flatMap((entry) => (entry.kind === 'agent-step' ? entry.parts : []));
+  return parts.map((part) => (part.kind === 'tool-call' ? part.subAgentId : null)).find((id) => id !== null) ?? null;
 }
 
 function countStops({ entries }: Conversation): number {

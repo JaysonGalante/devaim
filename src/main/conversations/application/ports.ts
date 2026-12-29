@@ -2,6 +2,7 @@ import type { SessionModel } from '#main/agents/domain/session-model.ts';
 import type {
   Conversation,
   ConversationChange,
+  ConversationEntry,
   EndedTurn,
   FoundFile,
   NumberedChange,
@@ -45,6 +46,8 @@ export interface RunningAgent {
   findFiles(query: string): Promise<FoundFile[]>;
   // The content of a picture, a video or a sound of the conversation. Null when the conversation does not hold it.
   readMedia(mediaId: string): Promise<MediaContent | null>;
+  // What a sub-agent was asked, said and did so far. It fails for a session of another agent.
+  readSubAgent(subAgentId: string): Promise<ConversationEntry[]>;
   // From the next step on. The model is one of the provider that the config of the agent allows.
   switchModel(model: SessionModel): Promise<void>;
   // Takes back a message that the agent has not read.

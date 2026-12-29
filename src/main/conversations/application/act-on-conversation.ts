@@ -1,5 +1,5 @@
 import { AGENT_FIRST_PROMPT } from '#main/projects/domain/project-brief.ts';
-import type { FoundFile, MessageDraft, PermissionAnswer, QuestionAnswers } from '#shared/contract';
+import type { ConversationEntry, FoundFile, MessageDraft, PermissionAnswer, QuestionAnswers } from '#shared/contract';
 import { isUnstarted } from '#shared/conversation-changes.ts';
 import { UserFacingError } from '#shared/errors.ts';
 import { buildOutgoingMessage } from '../domain/agent-message.ts';
@@ -39,6 +39,10 @@ export async function switchAgent(dependencies: ActingDependencies, projectId: s
 
 export async function findProjectFiles(dependencies: ActingDependencies, projectId: string, query: string): Promise<FoundFile[]> {
   return (await findConversation(dependencies, projectId)).agent.findFiles(query);
+}
+
+export async function readSubAgent(dependencies: ActingDependencies, projectId: string, subAgentId: string): Promise<ConversationEntry[]> {
+  return (await findConversation(dependencies, projectId)).agent.readSubAgent(subAgentId);
 }
 
 export async function takeBackMessage(dependencies: ActingDependencies, projectId: string, messageId: string): Promise<void> {
