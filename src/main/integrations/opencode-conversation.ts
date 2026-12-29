@@ -9,6 +9,7 @@ import type {
   UserMessage,
 } from '#shared/contract';
 import { UnreachableCaseError } from '#shared/errors.ts';
+import { listFileEdits } from './opencode-edits.ts';
 import { describeSentMedia, listToolMedia } from './opencode-media.ts';
 
 // The events of OpenCode that change a conversation.
@@ -43,11 +44,39 @@ type AssistantMessage = Extract<SessionMessageInfo, { type: 'assistant' }>;
 type AssistantContent = AssistantMessage['content'][number];
 type ToolState = Extract<AssistantContent, { type: 'tool' }>['state'];
 type ToolOutput = Extract<ToolState, { status: 'completed' }>['content'];
+type CallPlace = { assistantMessageID: string; id: string };
+
+// What the agent asked of a tool. OpenCode does not say it again as the tool ends.
+type AskedCall = Pick<ToolCall, 'toolName' | 'input'>;
+
+export interface ConversationFollower {
+  // What the event changes in the conversation. Null for nothing.
+  follow(event: ConversationEvent): ConversationChange | null;
+}
 
 // The error of a step that the user stopped: the end of the run tells it.
 const STOPPED_ERROR = 'aborted';
+const UNKNOWN_CALL: AskedCall = { toolName: '', input: {} };
 
-export function describeConversationEvent(event: ConversationEvent): ConversationChange | null {
+// Follows the events of one conversation. readDirectory gives the folder where the agent works now.
+export function createConversationFollower(readDirectory: () => string): ConversationFollower {
+  // The calls of the step that runs.
+  const calls = new Map<string, AskedCall>();
+  const findCall = (id: string) => calls.get(id) ?? UNKNOWN_CALL;
+  return {
+    follow(event) {
+      if (event.type === 'session.step.started') calls.clear();
+      if (event.type === 'session.tool.input.started') calls.set(event.data.id, { toolName: event.data.name, input: {} });
+      if (event.type === 'session.tool.called') calls.set(event.data.id, { ...findCall(event.data.id), input: event.data.input });
+      return describeConversationEvent(event, { findCall, directory: readDirectory() });
+    },
+  };
+}
+
+function describeConversationEvent(
+  event: ConversationEvent,
+  { findCall, directory }: { findCall: (id: string) => AskedCall; directory: string },
+): ConversationChange | null {
   const { type, data } = event;
   switch (type) {
     case 'session.inbox.enqueued':
@@ -92,11 +121,12 @@ export function describeConversationEvent(event: ConversationEvent): Conversatio
         input: {},
         output: '',
         media: [],
+        edits: [],
       });
     case 'session.tool.called':
       return changeToolCall(data, { status: 'running', input: data.input });
     case 'session.tool.success':
-      return changeToolCall(data, { status: 'done', output: joinTexts(data.content), media: listToolMedia(data, data.content) });
+      return changeToolCall(data, describeDoneCall(data, { ...findCall(data.id), ...data }, directory));
     case 'session.tool.failed':
       return changeToolCall(data, { status: 'failed', output: data.error.message, media: listToolMedia(data, data.content) });
     case 'session.execution.interrupted':
@@ -110,15 +140,24 @@ export function describeConversationEvent(event: ConversationEvent): Conversatio
   }
 }
 
-// What a message that OpenCode keeps shows in the conversation. Null for what the user need not see, such as a switch of
-// model, which the next step names.
-export function describeSessionMessage(message: SessionMessageInfo): ConversationEntry | null {
+// What the messages that OpenCode keeps show in the conversation. The directory is the one where the agent works now: it can have
+// worked in other ones before.
+export function describeSessionMessages(messages: readonly SessionMessageInfo[], directory: string): ConversationEntry[] {
+  let current = messages.find((message) => message.type === 'location-switched')?.previous?.location.directory ?? directory;
+  return messages.flatMap((message) => {
+    if (message.type === 'location-switched') current = message.location.directory;
+    return describeSessionMessage(message, current) ?? [];
+  });
+}
+
+// Null for what the user need not see, such as a switch of model, which the next step names.
+function describeSessionMessage(message: SessionMessageInfo, directory: string): ConversationEntry | null {
   const { type } = message;
   switch (type) {
     case 'user':
       return buildUserMessage(message.id, message);
     case 'assistant':
-      return { ...buildStep(message.id, message), parts: describeContent(message), failure: describeFailure(message.error) };
+      return { ...buildStep(message.id, message), parts: describeContent(message, directory), failure: describeFailure(message.error) };
     case 'idle':
       return describeRunEnd(message);
     case 'compaction':
@@ -187,7 +226,7 @@ function describeRunEnd({ id, outcome, error }: Extract<SessionMessageInfo, { ty
 
 // OpenCode numbers the texts of a step in its events, and its thoughts apart. The message that it keeps has them in the
 // same order, without their numbers.
-function describeContent({ id: assistantMessageID, content, time }: AssistantMessage): AgentStepPart[] {
+function describeContent({ id: assistantMessageID, content, time }: AssistantMessage, directory: string): AgentStepPart[] {
   let textCount = 0;
   let thoughtCount = 0;
   return content.map((part) => {
@@ -208,7 +247,8 @@ function describeContent({ id: assistantMessageID, content, time }: AssistantMes
           id: part.id,
           toolName: part.name,
           media: [],
-          ...describeToolState({ assistantMessageID, id: part.id }, part.state),
+          edits: [],
+          ...describeToolState({ assistantMessageID, id: part.id }, part, directory),
         };
       default:
         throw new UnreachableCaseError(part);
@@ -217,21 +257,32 @@ function describeContent({ id: assistantMessageID, content, time }: AssistantMes
 }
 
 function describeToolState(
-  place: { assistantMessageID: string; id: string },
-  state: ToolState,
-): Pick<ToolCall, 'status' | 'input' | 'output'> & Partial<Pick<ToolCall, 'media'>> {
+  place: CallPlace,
+  { name: toolName, state }: { name: string; state: ToolState },
+  directory: string,
+): Pick<ToolCall, 'status' | 'input' | 'output'> & Partial<Pick<ToolCall, 'media' | 'edits'>> {
   switch (state.status) {
     case 'streaming':
       return { status: 'being-written', input: {}, output: '' };
     case 'running':
       return { status: 'running', input: state.input, output: '' };
     case 'completed':
-      return { status: 'done', input: state.input, output: joinTexts(state.content), media: listToolMedia(place, state.content) };
+      return { input: state.input, ...describeDoneCall(place, { toolName, ...state }, directory) };
     case 'error':
       return { status: 'failed', input: state.input, output: state.error.message, media: listToolMedia(place, state.content) };
     default:
       throw new UnreachableCaseError(state);
   }
+}
+
+function describeDoneCall(
+  place: CallPlace,
+  { toolName, input, content, metadata }: AskedCall & { content: ToolOutput; metadata?: Record<string, unknown> },
+  directory: string,
+): Pick<ToolCall, 'status' | 'output' | 'media' | 'edits'> {
+  const output = joinTexts(content);
+  const edits = listFileEdits({ toolName, input, metadata, output }, directory);
+  return { status: 'done', output, media: listToolMedia(place, content), edits };
 }
 
 function describeFailure(error: AssistantMessage['error']): string | null {
@@ -256,7 +307,7 @@ function endText(
 }
 
 function changeToolCall(
-  { assistantMessageID, id }: { assistantMessageID: string; id: string },
+  { assistantMessageID, id }: CallPlace,
   changes: Extract<ConversationChange, { kind: 'tool-call-changed' }>['changes'],
 ): ConversationChange {
   return { kind: 'tool-call-changed', stepId: assistantMessageID, toolCallId: id, changes };

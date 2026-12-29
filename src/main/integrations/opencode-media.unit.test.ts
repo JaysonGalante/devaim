@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { SessionMessageInfo } from '@opencode/client';
 import { itParam } from '#test-support/it-param.ts';
-import { describeSessionMessage } from './opencode-conversation.ts';
+import { describeSessionMessages } from './opencode-conversation.ts';
 import { readMedia } from './opencode-media.ts';
 
 const TIME = { created: 1 };
@@ -57,7 +57,7 @@ function buildFailedCall(uri: string): SessionMessageInfo {
 }
 
 function listMediaIds(message: SessionMessageInfo): string[] {
-  const entry = describeSessionMessage(message);
+  const [entry] = describeSessionMessages([message], '/worktree');
   if (entry?.kind !== 'agent-step') return [];
   return entry.parts.flatMap((part) => (part.kind === 'tool-call' ? part.media.map(({ id }) => id) : []));
 }

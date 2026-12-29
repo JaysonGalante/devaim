@@ -6,7 +6,7 @@ import { setTimeout } from 'node:timers/promises';
 import { buildOpencodeConfig } from '#main/agents/domain/opencode-config.ts';
 import type { RunningAgent } from '#main/conversations/application/ports.ts';
 import type { AgentMessage } from '#main/conversations/domain/agent-message.ts';
-import type { AgentRequest, Conversation, ConversationChange, ConversationEntry, ConversationMedia } from '#shared/contract';
+import type { AgentRequest, Conversation, ConversationChange, ConversationEntry, ConversationMedia, FileEdit } from '#shared/contract';
 import { applyConversationChange } from '#shared/conversation-changes.ts';
 import { UserFacingError } from '#shared/errors.ts';
 import { MAX_MESSAGE_FILES_BYTES } from '#shared/message-files.ts';
@@ -44,6 +44,8 @@ const QUESTION_PROMPT = 'Ask a question.';
 const SUB_AGENT_PERMISSION_PROMPT = 'Ask a sub-agent to run a command.';
 const SUB_AGENT_COMMAND_TASK = 'Run the command.';
 const EDIT_PROMPT = 'Change the count.';
+const WRITE_PROMPT = 'Write a new file.';
+const OVERWRITE_PROMPT = 'Write the whole count again.';
 const EDIT_BY_WORKER_PROMPT = 'Have a worker change the count.';
 const EDIT_BY_SEARCHER_PROMPT = 'Have a searcher change the count.';
 const SUB_AGENT_EDIT_TASK = 'Change it now.';
@@ -104,6 +106,8 @@ const TOOL_CALLS: ToolCall[] = [
   { text: READ_PROMPT, tool: 'read', input: { path: 'count.ts' } },
   { text: READ_VIDEO_PROMPT, tool: 'read', input: { path: 'clip.mp4' } },
   { text: EDIT_PROMPT, ...EDIT_CALL },
+  { text: WRITE_PROMPT, tool: 'write', input: { path: 'src/new.ts', content: 'export const sent = 1;\n' } },
+  { text: OVERWRITE_PROMPT, tool: 'write', input: { path: 'count.ts', content: 'export const count = 3;\n' } },
   { text: `You are a subagent spawned by another session.\n${SUB_AGENT_EDIT_TASK}`, ...EDIT_CALL },
   { text: EDIT_BY_WORKER_PROMPT, tool: 'subagent', input: { description: 'Edit', prompt: SUB_AGENT_EDIT_TASK, agent: 'general' } },
   { text: EDIT_BY_SEARCHER_PROMPT, tool: 'subagent', input: { description: 'Edit', prompt: SUB_AGENT_EDIT_TASK, agent: 'explore' } },
@@ -166,6 +170,40 @@ describe('the agent of a project', () => {
     },
     TEST_OPTIONS,
   );
+
+  it('tells which files its tools changed, in the folder where it worked then', TEST_OPTIONS, async () => {
+    const { start, home, worktree } = await setUp(BUNDLED_PROGRAM.binaryPath);
+    const otherWorktree = path.join(home, OTHER_WORKTREE);
+    writeFiles(otherWorktree, { 'count.ts': 'export const count = 1;\n' });
+    const first = await start();
+    for (const prompt of [EDIT_PROMPT, WRITE_PROMPT, OVERWRITE_PROMPT, MOVE_PROMPT, EDIT_PROMPT]) await say(first, prompt);
+    await first.agent.close();
+
+    const second = await start();
+
+    const changed = {
+      kind: 'changed',
+      diff: '@@ -1,1 +1,1 @@\n-export const count = 1;\n+export const count = 2;\n',
+      lines: { added: 1, removed: 1 },
+    };
+    assert.deepEqual(listEdits(first.conversation()), [
+      { ...changed, path: path.join(worktree, 'count.ts') },
+      {
+        kind: 'added',
+        path: path.join(worktree, 'src/new.ts'),
+        diff: '@@ -0,0 +1,1 @@\n+export const sent = 1;\n',
+        lines: { added: 1, removed: 0 },
+      },
+      {
+        kind: 'overwritten',
+        path: path.join(worktree, 'count.ts'),
+        diff: '@@ -1,1 +1,1 @@\n export const count = 3;\n',
+        lines: { added: 0, removed: 0 },
+      },
+      { ...changed, path: path.join(otherWorktree, 'count.ts') },
+    ]);
+    assert.deepEqual(withoutChoices(second.agent.conversation), withoutChoices(first.conversation()));
+  });
 
   itParam(
     'tells ${value.title}, then stops working',
@@ -755,6 +793,19 @@ describe('the agent of a project', () => {
     );
   });
 
+  it('finds the files of the folder where it went, after a restart too', TEST_OPTIONS, async () => {
+    const { start, home } = await setUp(BUNDLED_PROGRAM.binaryPath);
+    writeFiles(path.join(home, OTHER_WORKTREE), { 'total.ts': 'export const total = 1;\n' });
+    const first = await start();
+    await say(first, MOVE_PROMPT);
+    await first.agent.close();
+
+    const second = await start();
+    const files = await second.agent.findFiles('total');
+
+    assert.deepEqual(files, [{ kind: 'file', path: 'total.ts' }]);
+  });
+
   it('stays in its folder when its sub-agent moves to another one', TEST_OPTIONS, async () => {
     const { start, home, model } = await setUp(BUNDLED_PROGRAM.binaryPath);
     fs.mkdirSync(path.join(home, OTHER_WORKTREE));
@@ -1114,6 +1165,12 @@ function listMedia({ entries }: Conversation): ConversationMedia[] {
     if (entry.kind === 'user-message') return entry.attachments.flatMap((file) => (file.kind === 'file' ? [] : [file]));
     return entry.kind === 'agent-step' ? entry.parts.flatMap((part) => (part.kind === 'tool-call' ? part.media : [])) : [];
   });
+}
+
+function listEdits({ entries }: Conversation): FileEdit[] {
+  return entries.flatMap((entry) =>
+    entry.kind === 'agent-step' ? entry.parts.flatMap((part) => (part.kind === 'tool-call' ? part.edits : [])) : [],
+  );
 }
 
 function countStops({ entries }: Conversation): number {

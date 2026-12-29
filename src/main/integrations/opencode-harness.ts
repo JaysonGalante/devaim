@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { setTimeout } from 'node:timers/promises';
 import { isDeepStrictEqual } from 'node:util';
-import type { OpenCodeEvent, SessionMessageInfo } from '@opencode/client';
+import type { OpenCodeEvent, SessionInfo, SessionMessageInfo } from '@opencode/client';
 import type { AgentHandlers, AgentHarness, RunningAgent } from '#main/conversations/application/ports.ts';
 import type { MessageFile } from '#main/conversations/domain/agent-message.ts';
 import { DEVAIM_TERMINAL_OWNER_ENV, endOwnedProcesses } from '#main/shared/infrastructure/process-groups.ts';
@@ -11,8 +11,9 @@ import { DEFAULT_AGENT_ID, EMPTY_CONVERSATION } from '#shared/conversation-chang
 import { UserFacingError } from '#shared/errors.ts';
 import {
   CONVERSATION_EVENT_TYPES,
-  describeConversationEvent,
-  describeSessionMessage,
+  type ConversationFollower,
+  createConversationFollower,
+  describeSessionMessages,
   listWaitingMessages,
 } from './opencode-conversation.ts';
 import { CHOICE_EVENT_TYPES, readChoices } from './opencode-choices.ts';
@@ -72,7 +73,7 @@ export function createOpencodeHarness({
       const env = { ...environment(), OPENCODE_CONFIG_CONTENT: configContent };
       const server = await startAgentServer({ binaryPath, cwd: directory, env, databaseGate });
       try {
-        return await runAgent(server, { directory, sessionId, eventsTimeoutMs, stopTimeoutMs }, handlers);
+        return await runAgent(server, { sessionId, eventsTimeoutMs, stopTimeoutMs }, handlers);
       } catch (error) {
         await server.end();
         throw error;
@@ -96,18 +97,15 @@ async function startAgentServer(options: Parameters<typeof startOpencodeServerSe
 
 async function runAgent(
   { api, end }: AgentServer,
-  {
-    directory: startDirectory,
-    sessionId,
-    eventsTimeoutMs,
-    stopTimeoutMs,
-  }: { directory: string; sessionId: string; eventsTimeoutMs: number; stopTimeoutMs: number },
+  { sessionId, eventsTimeoutMs, stopTimeoutMs }: { sessionId: string; eventsTimeoutMs: number; stopTimeoutMs: number },
   { onChange, onMove, onEnd }: AgentHandlers,
 ): Promise<RunningAgent> {
   const events = await openEvents(api, eventsTimeoutMs);
-  let directory = startDirectory;
+  const session = await api.session.get({ sessionID: sessionId });
+  // The agent goes on where it was, which can be another worktree than the one of the project.
+  let { directory } = session.location;
   const choices = await readChoicesIfAny(api, directory);
-  const conversation = { ...(await readConversation(api, sessionId)), choices };
+  const conversation = { ...(await readConversation(api, session)), choices };
   let isClosed = false;
   const tell = (change: ConversationChange) => {
     if (!isClosed) onChange(change);
@@ -150,7 +148,12 @@ async function runAgent(
       throw error;
     }
   };
-  const handle = createEventHandler(sessionId, { requests, work }, { onChange: tell, onMove: move, onOtherChoices: refreshChoices });
+  const messages = createConversationFollower(() => directory);
+  const handle = createEventHandler(
+    sessionId,
+    { messages, requests, work },
+    { onChange: tell, onMove: move, onOtherChoices: refreshChoices },
+  );
   void followEvents(events, handle).then(() => handleEnd('it sends no more events'), handleEnd);
   return {
     conversation,
@@ -220,12 +223,12 @@ async function followEvents(events: AsyncIterator<OpenCodeEvent>, handle: (event
 // sub-agents too.
 function createEventHandler(
   sessionId: string,
-  { requests, work }: { requests: RequestFollower; work: WorkFollower },
+  { messages, requests, work }: { messages: ConversationFollower; requests: RequestFollower; work: WorkFollower },
   { onChange, onMove, onOtherChoices }: Pick<AgentHandlers, 'onChange' | 'onMove'> & { onOtherChoices(): void },
 ): (event: OpenCodeEvent) => void {
   return (event) => {
     if (isOneOf(CONVERSATION_EVENT_TYPES, event) && event.data.sessionID === sessionId) {
-      const change = describeConversationEvent(event);
+      const change = messages.follow(event);
       if (change) onChange(change);
     }
     if (isOneOf([...REQUEST_EVENT_TYPES, ...WORK_EVENT_TYPES], event)) requests.follow(event).forEach(onChange);
@@ -316,11 +319,14 @@ async function readChoicesIfAny(api: OpencodeServerApi, directory: string): Prom
   }
 }
 
-async function readConversation(api: OpencodeServerApi, sessionID: string): Promise<Omit<Conversation, 'choices'>> {
+async function readConversation(
+  api: OpencodeServerApi,
+  { id: sessionID, agent, location }: SessionInfo,
+): Promise<Omit<Conversation, 'choices'>> {
   const messages = await listMessages(api, sessionID);
-  const [inbox, { agent }] = await Promise.all([api.session.inbox.list({ sessionID }), api.session.get({ sessionID })]);
+  const inbox = await api.session.inbox.list({ sessionID });
   return {
-    entries: messages.flatMap((message) => describeSessionMessage(message) ?? []),
+    entries: describeSessionMessages(messages, location.directory),
     waitingMessages: listWaitingMessages(inbox),
     // The server has just started, so nothing runs in it, and nothing waits for the user.
     requests: [],

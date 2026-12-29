@@ -1,3 +1,5 @@
+import type { LineCount } from './git.ts';
+
 // The conversation of a project with its agent, in the words of devaim. No type of the program that runs the agent is here,
 // such as OpenCode, so that another program can hold the same conversation.
 export interface Conversation {
@@ -140,6 +142,19 @@ export interface ToolCall {
   output: string;
   // The pictures, the videos and the sounds that it gave, such as a screenshot.
   media: ConversationMedia[];
+  // The files that it changed. Empty until it is done, and for a tool that changes none.
+  edits: FileEdit[];
+}
+
+// What a tool changed in one file.
+export interface FileEdit {
+  // The agent can write a whole file over another one. Nothing then tells what changed: the diff has all its lines, as lines that stay.
+  kind: 'added' | 'changed' | 'deleted' | 'overwritten';
+  // The whole path, as the agent can work in several folders.
+  path: string;
+  // The hunks of the diff, as git writes them. Empty when no line changed.
+  diff: string;
+  lines: LineCount;
 }
 
 export type ToolCallStatus = 'being-written' | 'running' | 'done' | 'failed';
@@ -217,7 +232,7 @@ export type ConversationChange =
       kind: 'tool-call-changed';
       stepId: string;
       toolCallId: string;
-      changes: Partial<Pick<ToolCall, 'status' | 'input' | 'output' | 'media'>>;
+      changes: Partial<Pick<ToolCall, 'status' | 'input' | 'output' | 'media' | 'edits'>>;
     }
   | { kind: 'step-failed'; stepId: string; failure: string }
   // The user sent a message, which waits until the agent reads it or the user takes it back.

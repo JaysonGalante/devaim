@@ -3,6 +3,7 @@ import type {
   AgentText,
   AgentThought,
   Conversation,
+  FileEdit,
   MessageDraft,
   PermissionRequest,
   QuestionRequest,
@@ -79,6 +80,19 @@ export function generateToolCall(overrides: Partial<ToolCall> = {}): ToolCall {
     input: { path: `src/count-${number}.ts` },
     output: '',
     media: [],
+    edits: [],
+    ...overrides,
+  };
+}
+
+// The agent changed one line of a file.
+export function generateFileEdit(overrides: Partial<FileEdit> = {}): FileEdit {
+  const number = generateNumber();
+  return {
+    kind: 'changed',
+    path: `/worktrees/project/src/count-${number}.ts`,
+    diff: `@@ -1,2 +1,2 @@\n-export const sent = ${number};\n+export const sent = ${number + 1};\n export const accepted = 2;\n`,
+    lines: { added: 1, removed: 1 },
     ...overrides,
   };
 }
