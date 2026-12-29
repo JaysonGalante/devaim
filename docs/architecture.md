@@ -182,6 +182,8 @@ The Agent tab of a project shows its conversation with its agent. The reviews st
 | `src/main/integrations/opencode-choices.ts`        | The agents, the commands and the skills that the user can choose                                                               |
 | `src/main/integrations/opencode-prompt.ts`         | Gives OpenCode a message, with its files and its skill                                                                         |
 | `src/main/integrations/opencode-message-files.ts`  | Refuses files that are too large together, or out of the project                                                               |
+| `src/main/integrations/opencode-media.ts`          | Names the pictures, the videos and the sounds of the conversation, and reads their content                                     |
+| `src/main/interface/answer-media-request.ts`       | Gives the window what it loads from an address of devaim                                                                       |
 | `src/main/integrations/opencode-command-runner.ts` | Runs a command, stops it, and puts back the model of the user                                                                  |
 | `src/main/integrations/opencode-work.ts`           | Tells when an agent starts to work, and when it stops                                                                          |
 | `src/main/integrations/opencode-requests.ts`       | Follows the permissions and the questions that wait for the user                                                               |
@@ -209,11 +211,21 @@ The Agent tab of a project shows its conversation with its agent. The reviews st
 - **A command or a skill.** A message that starts with the name of one runs it (`src/main/conversations/domain/agent-message.ts`). OpenCode keeps the text that a command writes, not what the user typed. A command can also choose another agent, which stays. When it has a model of its own, devaim puts back the one of the project with the next message (`opencode-command-runner.ts`).
 - **A command can take long.** It can run a program before it writes its text. devaim waits for 5 minutes, or until the user stops it.
 - **A file of the project.** The text names it, and it goes with the message. devaim refuses a path out of the project, through a symbolic link too (`opencode-message-files.ts`).
-- **A file of the computer.** devaim reads its type from its content, as its name can lie. It refuses one that no model reads. The window never gets the content back, only the name.
+- **A file of the computer.** devaim reads its type from its content, as its name can lie. It refuses one that no model reads. When the model of the project does not read one, such as a video, OpenCode tells the agent.
 - **10 MB for all the files of a message.** They stay in the conversation, so each step of the agent sends them to the model again.
 - **The choices come late.** OpenCode loads the folder of the project a little after its start. So devaim reads the agents, the commands and the skills again each time OpenCode says that they changed.
 - **Only a known agent.** OpenCode takes the name of an agent that does not exist, and each run then fails. So devaim refuses one that is not in the choices.
 - **Plan edits no file.** A rule on everything in the config of the user lifts what OpenCode forbids to this agent, and the auto mode would then allow it. A sub-agent has rules of its own, and could edit for it. So devaim forbids both again, after the rules of the user (`opencode-config.ts`). Plan can ask only `explore`, which searches. A command is another matter: OpenCode starts the agent that it names, and devaim cannot see which one.
+
+### The media of a conversation
+
+The conversation shows the pictures, the videos and the sounds that the user sent, that a tool gave, and that the agent names.
+
+- **Addresses, not contents.** The conversation holds the id and the name of each one. The window loads it from `devaim-media:`, a scheme that only the main process answers (`src/shared/media-address.ts`). A player asks for one part at a time, so that the user can move in a video.
+- **What can show.** `src/shared/media-types.ts` lists the types. Another file stays a name.
+- **A file of the project.** The agent names it in an image, in a link or in the font of code. devaim shows it only when it is there, and once in each turn. It never follows a link out of the folder (`project-media-files.ts`). It looks again when the agent rests, as the agent can make the file later.
+- **The web waits for a click.** An address can carry out what the agent has read. So devaim shows the whole address, and loads it only when the user asks ([#387](https://github.com/JaysonGalante/devaim/issues/387)).
+- **The policy of the window.** `src/renderer/index.html` lets pictures, videos and sounds come from `devaim-media:`. A drawing in SVG runs nothing.
 
 ### A new conversation
 
