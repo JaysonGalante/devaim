@@ -13,6 +13,12 @@ import { findAgentMessage, findSidebarProject, sendToAgent, waitForAgent } from 
 import { listProcessIdsWorkingIn } from './support/run-processes.ts';
 import { waitForFocus, waitUntil } from './support/wait-until.ts';
 
+const PICTURE = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGPwOjkFK2IYWhIAP69pwZC7ue8AAAAASUVORK5CYII=',
+  'base64',
+);
+const PICTURE_WIDTH = 8;
+const SOUND_SECONDS = 4;
 const BRIEF_PROMPT = 'Read .devaim/brief.md and follow it.';
 // What a project adds to OpenCode, and a file of its own.
 const PROJECT_CONFIG = {
@@ -58,6 +64,32 @@ describe('the Agent tab', () => {
       { isBackInMessage: true, count: 1, left: [], again: said },
     );
     assert.equal(await again.getByText(BRIEF_PROMPT).count(), 1);
+  });
+
+  it('shows the media that a tool gives and that the agent names, and gives them again once devaim opens again', async () => {
+    const { devaim, project, agent } = await openProject();
+    await waitForAnswers(agent, 1);
+    fs.writeFileSync(path.join(project.worktreePath, 'my home.png'), PICTURE);
+    fs.writeFileSync(path.join(project.worktreePath, 'beep.wav'), buildSound(SOUND_SECONDS));
+
+    await sendToAgent(devaim.page, 'Take a screenshot. Say: I made `my home.png`, `beep.wav` and `gone.png`.');
+    const shown = await readMedia(agent);
+    const heard = await agent.getByLabel('beep.wav').evaluate(moveInSound, SOUND_SECONDS / 2);
+    await agent.getByRole('button', { name: 'Enlarge my home.png' }).click();
+    const large = devaim.page.getByRole('dialog', { name: 'my home.png' }).getByRole('img', { name: 'my home.png' });
+    const largeWidth = await large.evaluate(readWidth);
+    await devaim.page.keyboard.press('Escape');
+    await large.waitFor({ state: 'detached' });
+
+    await devaim.restart();
+    await findSidebarProject(devaim, project.issue.title).click();
+    const again = await waitForAgent(devaim.page);
+
+    const pictures = { 'Enlarge Image': PICTURE_WIDTH, 'Enlarge my home.png': PICTURE_WIDTH };
+    assert.deepEqual(
+      { shown, heard, largeWidth, again: await readMedia(again) },
+      { shown: pictures, heard: { duration: SOUND_SECONDS, place: SOUND_SECONDS / 2 }, largeWidth: PICTURE_WIDTH, again: pictures },
+    );
   });
 
   it('keeps a message that waits until the agent reads it, or the user takes it back', async () => {
@@ -268,4 +300,50 @@ async function listMessages(agent: Locator): Promise<string> {
 // Who said each turn, from the first. The Markdown of an answer is an article too, without a name.
 function listSaid(agent: Locator): Promise<string[]> {
   return agent.getByRole('article').evaluateAll((turns) => turns.flatMap((turn) => turn.ariaLabel ?? []));
+}
+
+// Silence in WAV, 8,000 numbers of one byte for each second.
+function buildSound(seconds: number): Buffer {
+  const rate = 8000;
+  const header = Buffer.from('RIFF\0\0\0\0WAVEfmt \0\0\0\0\x01\0\x01\0\0\0\0\0\0\0\0\0\x01\0\x08\0data\0\0\0\0', 'latin1');
+  const size = rate * seconds;
+  for (const [place, value] of [
+    [4, 36 + size],
+    [16, 16],
+    [24, rate],
+    [28, rate],
+    [40, size],
+  ] as const)
+    header.writeUInt32LE(value, place);
+  return Buffer.concat([header, Buffer.alloc(size, 128)]);
+}
+
+// The width of each picture that the conversation shows, once it is loaded.
+async function readMedia(agent: Locator): Promise<Record<string, number>> {
+  await agent.getByRole('button', { name: 'Enlarge my home.png' }).waitFor();
+  const buttons = await agent.getByRole('button', { name: /^Enlarge / }).all();
+  return Object.fromEntries(
+    await Promise.all(
+      buttons.map(
+        async (button) => [(await button.getAttribute('aria-label')) ?? '', await button.locator('img').evaluate(readWidth)] as const,
+      ),
+    ),
+  );
+}
+
+// These run in the window.
+async function readWidth(image: SVGElement | HTMLElement): Promise<number> {
+  const picture = image as HTMLImageElement;
+  picture.scrollIntoView();
+  await picture.decode();
+  return picture.naturalWidth;
+}
+
+async function moveInSound(element: SVGElement | HTMLElement, place: number): Promise<{ duration: number; place: number }> {
+  const sound = element as HTMLAudioElement;
+  if (sound.readyState < 1) await new Promise((resolve, reject) => Object.assign(sound, { onloadedmetadata: resolve, onerror: reject }));
+  const moved = new Promise((resolve) => sound.addEventListener('seeked', resolve, { once: true }));
+  sound.currentTime = place;
+  await moved;
+  return { duration: sound.duration, place: sound.currentTime };
 }

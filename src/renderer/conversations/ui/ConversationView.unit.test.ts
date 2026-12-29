@@ -1,7 +1,7 @@
 import { userEvent } from '@testing-library/user-event';
 import { screen, within } from '@testing-library/vue';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Conversation, ConversationChange, InvokeApi, MessageDraft } from '#shared/contract';
+import type { Conversation, ConversationChange, InvokeApi, MessageDraft, ProjectMedia } from '#shared/contract';
 import { UserFacingError } from '#shared/errors.ts';
 import { findButton, findField, listAlerts, openTab, readRegion, readStatus, settle } from '#test-support/agent-tab.ts';
 import { answerWhenTold } from '#test-support/answers.ts';
@@ -912,6 +912,21 @@ describe('ConversationView', () => {
       places.push(region.scrollTop);
 
       expect(places).toEqual([900, 1100, 300, 1300]);
+    });
+
+    it('is still the end once the pictures that the agent names come', async () => {
+      const { call: findProjectMedia, answers } = answerWhenTold<[string, string[]], ProjectMedia[]>();
+      const text = generateAgentText({ text: 'See `home.png`.' });
+      const { region } = await openLaidOut({
+        conversation: { entries: [generateAgentStep({ parts: [text] })] },
+        calls: { findProjectMedia },
+      });
+
+      layout.content += 200;
+      answers[0]?.resolve([{ kind: 'image', path: 'home.png', version: 1 }]);
+      await settle();
+
+      expect(region.scrollTop).toBe(1100);
     });
 
     it.each([

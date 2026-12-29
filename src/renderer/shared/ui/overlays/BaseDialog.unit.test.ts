@@ -277,7 +277,7 @@ describe('BaseDialog', () => {
     expect({ isOpen: isOpen.value, dialog: screen.queryAllByRole('dialog').length }).toEqual({ isOpen: true, dialog: 1 });
   });
 
-  it.each<DialogSize>(['wide', 'narrow'])('has no accessibility violations, %s', async (size) => {
+  it.each<DialogSize>(['wide', 'narrow', 'picture'])('has no accessibility violations, %s', async (size) => {
     const { opener } = renderDialog({ size, isForm: true, describedBy: ['move-summary'] });
     await userEvent.click(opener());
 
