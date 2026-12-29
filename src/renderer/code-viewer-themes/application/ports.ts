@@ -7,6 +7,8 @@ export const CODE_VIEWER_THEME_METHODS = [
   'resetCodeViewerTheme',
   'createCodeViewerTheme',
   'deleteCodeViewerTheme',
+  'importCodeViewerTheme',
+  'exportCodeViewerTheme',
 ] as const;
 
 export type CodeViewerThemeGateway = Pick<DevaimApi, (typeof CODE_VIEWER_THEME_METHODS)[number]>;

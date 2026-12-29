@@ -30,6 +30,8 @@ export interface ThemeEditor {
   // The main process asks the user first.
   readonly remove: () => void;
   readonly creation: ThemeCreation;
+  // Shows a theme that has just been added.
+  readonly showAdded: (themeId: string) => void;
 }
 
 // The dialog of a new theme, which starts with the colors on show.
@@ -90,6 +92,11 @@ export function useThemeEditor({ shown, choose }: Pick<ChosenTheme, 'shown' | 'c
       if (changing.variables.value?.theme.id === left) forgetError();
     },
   );
+  const showAdded = (themeId: string) => {
+    // One that had this id can have left a draft, when its file went outside devaim.
+    drafts.forget(themeId);
+    choose(themeId);
+  };
   const run = (kind: ThemeChange['kind']) => () => {
     changing.mutate({ kind, theme: theme.value });
   };
@@ -115,11 +122,10 @@ export function useThemeEditor({ shown, choose }: Pick<ChosenTheme, 'shown' | 'c
     reset: run('reset'),
     remove: run('remove'),
     creation: useThemeCreation(data, theme, (id, name) => {
-      // One that had this id can have left a draft, when its file went outside devaim.
-      drafts.forget(id);
-      choose(id);
+      showAdded(id);
       tell(text('settings.codeThemes.created', { name }));
     }),
+    showAdded,
   };
 }
 

@@ -476,6 +476,13 @@ describe('the stylesheets of the window', () => {
     ]);
   });
 
+  it('let the header and the messages of the themes of the code take several lines', () => {
+    expect(listRules(({ file, property }) => file.endsWith('/CodeViewerThemesView.vue') && /wrap$/.test(property))).toEqual([
+      '.file-outcome { overflow-wrap: anywhere }',
+      '.themes-header { flex-wrap: wrap }',
+    ]);
+  });
+
   it('draw the focus of the code of a color inside its field, and a field that holds no color in red', () => {
     expect(
       listRules(({ selector }) =>

@@ -2,11 +2,12 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { after, describe, it } from 'node:test';
-import type { Locator } from 'playwright';
+import type { ElectronApplication, Locator } from 'playwright';
 import type { MessageKey } from '#shared/i18n/text.ts';
 import { type DevaimSession, answerNextConfirmation, launchDevaim, readFirstWindowBackground } from './support/launch-devaim.ts';
 import { createProjectFromAssignedIssue, findSidebarProject, startNewProject } from './support/project-steps.ts';
 import { chooseTheme, openSettingsSection } from './support/settings-steps.ts';
+import { waitUntil } from './support/wait-until.ts';
 
 type Scheme = 'dark' | 'light';
 
@@ -200,6 +201,65 @@ describe('themes', () => {
     assert.deepEqual(listFiles(), ['broken.devaim-codeviewer-theme']);
   });
 
+  it('exports a theme to a file, and imports it beside the one that it came from', async (context) => {
+    const devaim = await launchDevaim({ settings: { theme: 'dark', codeViewerThemeId: 'nord' } });
+    context.after(() => devaim.close());
+    const { app, page, t } = devaim;
+    const filePath = path.join(devaim.rootPath, 'shared.devaim-codeviewer-theme');
+    // The dialogs of the system, which no test can click.
+    await app.evaluate(({ dialog }, chosen) => {
+      Object.assign(dialog, {
+        showSaveDialog: () => Promise.resolve({ canceled: false, filePath: chosen }),
+        showOpenDialog: () => Promise.resolve({ canceled: false, filePaths: [chosen] }),
+      });
+    }, filePath);
+    const click = (key: MessageKey) => page.getByRole('button', { name: t(key), exact: true }).click();
+    const keyword = page.getByRole('textbox', { name: t('settings.codeThemes.color.keyword'), exact: true });
+
+    await openSettingsSection(devaim, t('settings.appearance.title'));
+    await keyword.fill('#ff5c8a');
+    await click('settings.codeThemes.export');
+    await page.getByText(t('settings.codeThemes.exported', { name: 'Nord', path: filePath })).waitFor();
+    await click('settings.codeThemes.import');
+    await page.getByRole('heading', { level: 4, name: 'Nord 2' }).waitFor();
+    const imported = await keyword.inputValue();
+    fs.writeFileSync(filePath, fs.readFileSync(filePath, 'utf8').replace('#ff5c8a', 'pink'));
+    await click('settings.codeThemes.import');
+    await page
+      .getByRole('alert')
+      .filter({ hasText: t('errors.codeThemes.notAColor', { place: 'palette.tokens.keyword' }) })
+      .waitFor();
+
+    assert.equal(imported, '#ff5c8a');
+    assert.deepEqual(fs.readdirSync(path.join(devaim.rootPath, 'user-data', 'code-viewer-themes')), ['nord-2.devaim-codeviewer-theme']);
+  });
+
+  // Some dialogs of Linux give a file that is there without a question (electron/electron#56118).
+  it('asks before an export replaces a file, on Linux', { skip: process.platform !== 'linux' }, async (context) => {
+    const devaim = await launchDevaim({ settings: { theme: 'dark', codeViewerThemeId: 'nord' } });
+    context.after(() => devaim.close());
+    const { app, page, t } = devaim;
+    const filePath = path.join(devaim.rootPath, 'nord.devaim-codeviewer-theme');
+    fs.writeFileSync(filePath, 'Mine');
+    await app.evaluate(({ dialog }, chosen) => {
+      Object.assign(dialog, { showSaveDialog: () => Promise.resolve({ canceled: false, filePath: chosen }) });
+    }, filePath);
+    const exportButton = page.getByRole('button', { name: t('settings.codeThemes.export'), exact: true });
+
+    await openSettingsSection(devaim, t('settings.appearance.title'));
+    await answerNextConfirmation(app, false);
+    await exportButton.click();
+    await waitUntil(async () => (await countShownConfirmations(app)) === 1);
+    await exportButton.and(page.locator(':not([aria-disabled])')).waitFor();
+    const kept = fs.readFileSync(filePath, 'utf8');
+    await answerNextConfirmation(app, true);
+    await exportButton.click();
+    await page.getByText(t('settings.codeThemes.exported', { name: 'Nord', path: filePath })).waitFor();
+
+    assert.equal(kept, 'Mine');
+    assert.match(fs.readFileSync(filePath, 'utf8'), /"id": "nord"/);
+  });
+
   it('draws the character under the terminal cursor in the background color', async () => {
     const devaim = await launchDevaim({ settings: { theme: 'light' } });
     after(() => devaim.close());
@@ -247,4 +307,8 @@ async function readCursorColors(devaim: DevaimSession) {
     await output.elementHandle(),
   );
   return colors.jsonValue();
+}
+
+function countShownConfirmations(app: ElectronApplication): Promise<number> {
+  return app.evaluate(() => (globalThis as unknown as { shownConfirmations: unknown[] }).shownConfirmations.length);
 }

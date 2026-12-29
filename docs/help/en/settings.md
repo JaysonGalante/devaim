@@ -176,6 +176,8 @@ To change a theme, choose it. Under **Auto**, you change **Devaim Dark** or **De
 - **Reset to default** gives a theme of devaim its own colors back.
 - **New theme** makes a theme of yours. It starts with the colors on show.
 - **Delete theme** deletes a theme of yours, once you confirm. The code goes back to **Auto**.
+- **Export…** writes the theme on show to a file, including the colors that you did not save. Send it to someone, or keep it.
+- **Import…** adds the theme of such a file, and chooses it. It never replaces another theme: when the name is taken, the new one gets a number, such as **Nord 2**. devaim says why it refuses a file.
 - Under a color, **Shown as** gives the color that devaim draws in its place, to stay easy to read.
 
 ## Repositories
