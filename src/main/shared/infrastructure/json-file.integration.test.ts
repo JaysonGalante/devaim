@@ -30,4 +30,15 @@ describe('writeJsonFile', () => {
 
     assert.equal(fs.statSync(filePath).mode & 0o777, 0o600);
   });
+
+  it('leaves nothing beside the file when the write fails, and the file as it was', () => {
+    const folder = createTemporaryDirectory();
+    fs.mkdirSync(path.join(folder, 'opencode.json'));
+
+    assert.throws(() => {
+      writeJsonFile(path.join(folder, 'opencode.json'), {});
+    });
+
+    assert.deepEqual(fs.readdirSync(folder), ['opencode.json']);
+  });
 });

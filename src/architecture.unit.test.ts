@@ -27,6 +27,7 @@ const TEXT_RENDERERS: Record<string, string> = {
   'src/renderer/shared/i18n/text-renderer.ts': 'holds the renderer of the window language for the Vue components',
   'src/main/notifications/infrastructure/desktop-notifier.ts': 'shows the desktop notifications',
   'src/main/shared/infrastructure/confirmation-dialog.ts': 'shows the native confirmation dialog',
+  'src/main/shared/infrastructure/file-dialogs.ts': 'shows the native dialogs that choose a file',
   'src/main/diagnostics/infrastructure/start-failure-box.ts': 'says why devaim could not start',
   'src/main/scheduling/infrastructure/task-process-runner.ts': 'writes the run logs the user reads',
   'src/main/agents/domain/reviews.ts': 'writes the review prompt in English, for the model',

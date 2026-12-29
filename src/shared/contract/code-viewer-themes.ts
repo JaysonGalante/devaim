@@ -69,5 +69,12 @@ export const MAX_CODE_VIEWER_THEME_NAME_LENGTH = 60;
 // A theme that the user makes. devaim gives it its id.
 export type NewCodeViewerTheme = Omit<CodeViewerTheme, 'id'>;
 
+// A theme that the user has just made or imported, and all those that they made or changed.
+export interface AddedCodeViewerTheme {
+  id: string;
+  name: string;
+  themes: CodeViewerTheme[];
+}
+
 // Stands for the theme of devaim that goes with the theme of the window: Devaim Dark or Devaim Light.
 export const AUTO_CODE_VIEWER_THEME_ID = 'auto';

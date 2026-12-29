@@ -1,7 +1,7 @@
 import { type QueryClient, queryOptions } from '@tanstack/vue-query';
 import { type SettingsGateway, markSettingsStale, refreshSettings } from '#renderer/settings/index.ts';
 import { markStale, runChange } from '#renderer/shared/cache/index.ts';
-import type { CodeViewerTheme, NewCodeViewerTheme } from '#shared/contract';
+import type { AddedCodeViewerTheme, CodeViewerTheme, NewCodeViewerTheme } from '#shared/contract';
 import type { CodeViewerThemeGateway } from './ports.ts';
 
 export interface ThemeData {
@@ -37,6 +37,14 @@ export async function createTheme({ queryClient, codeViewerThemes }: ThemeData, 
   const { id, themes } = await runThemeChange(queryClient, () => codeViewerThemes.createCodeViewerTheme(theme));
   writeSavedThemes(queryClient, themes);
   return id;
+}
+
+// The theme that the user imported. Null when they chose no file.
+export async function importTheme({ queryClient, codeViewerThemes }: ThemeData): Promise<Pick<AddedCodeViewerTheme, 'id' | 'name'> | null> {
+  const added = await runThemeChange(queryClient, () => codeViewerThemes.importCodeViewerTheme());
+  if (added === null) return null;
+  writeSavedThemes(queryClient, added.themes);
+  return { id: added.id, name: added.name };
 }
 
 // False when the user does not confirm. The settings can go back to Auto: the window reads them again.

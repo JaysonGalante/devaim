@@ -5,3 +5,9 @@ export interface ThemeFileStore {
   write(themeId: string, content: string): void;
   remove(themeId: string): void;
 }
+
+// The files that the user chooses, anywhere on the computer.
+export interface UserFiles {
+  read(filePath: string): string;
+  write(filePath: string, content: string): void;
+}

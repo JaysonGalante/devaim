@@ -20,7 +20,7 @@ import type {
   SessionSummary,
   VertexStatus,
 } from './agents.ts';
-import type { CodeViewerTheme, NewCodeViewerTheme } from './code-viewer-themes.ts';
+import type { AddedCodeViewerTheme, CodeViewerTheme, NewCodeViewerTheme } from './code-viewer-themes.ts';
 import type {
   FoundFile,
   MessageDraft,
@@ -207,7 +207,11 @@ export interface InvokeApi {
   saveCodeViewerTheme(theme: CodeViewerTheme): Promise<CodeViewerTheme[]>;
   // Gives its own colors back to a theme of devaim.
   resetCodeViewerTheme(themeId: string): Promise<CodeViewerTheme[]>;
-  createCodeViewerTheme(theme: NewCodeViewerTheme): Promise<{ id: string; themes: CodeViewerTheme[] }>;
+  createCodeViewerTheme(theme: NewCodeViewerTheme): Promise<AddedCodeViewerTheme>;
+  // Both ask for the file with a dialog of the system, and answer null when the user closes it, or keeps the
+  // file that the export would replace. The export gives the path of the file.
+  importCodeViewerTheme(): Promise<AddedCodeViewerTheme | null>;
+  exportCodeViewerTheme(theme: CodeViewerTheme): Promise<string | null>;
   // Null when the user does not confirm. The settings go back to Auto when they had this theme.
   deleteCodeViewerTheme(themeId: string): Promise<CodeViewerTheme[] | null>;
   listSessionHistory(): Promise<SessionSummary[]>;
@@ -384,6 +388,8 @@ const INVOKE_METHOD_SET: Record<keyof InvokeApi, true> = {
   saveCodeViewerTheme: true,
   resetCodeViewerTheme: true,
   createCodeViewerTheme: true,
+  importCodeViewerTheme: true,
+  exportCodeViewerTheme: true,
   deleteCodeViewerTheme: true,
   listSessionHistory: true,
   deleteSession: true,

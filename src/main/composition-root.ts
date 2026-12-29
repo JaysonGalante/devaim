@@ -1,6 +1,6 @@
 import os from 'node:os';
 import path from 'node:path';
-import { type BrowserWindow, app, clipboard, powerMonitor, safeStorage, shell } from 'electron';
+import { type BrowserWindow, app, clipboard, dialog, powerMonitor, safeStorage, shell } from 'electron';
 import type { AppNotification, DevaimEvents, Project, ProjectFolder, ScheduledTask, SkillSync } from '#shared/contract';
 import { resolveOpencodeConfigDirectory } from './agents/domain/opencode-config-directory.ts';
 import { createAgentInstructionsFile } from './agents/infrastructure/agent-instructions-file.ts';
@@ -35,6 +35,7 @@ import { createOpencodeDatabaseGate } from './integrations/opencode-database-gat
 import { createOpencodeHarness } from './integrations/opencode-harness.ts';
 import { TRELLO_API_URL, createTrelloClient } from './integrations/trello-client.ts';
 import { createThemeFileStore } from './code-viewer-themes/infrastructure/theme-file-store.ts';
+import { createUserFiles } from './code-viewer-themes/infrastructure/user-files.ts';
 import { createMemoryFileStore } from './memories/infrastructure/memory-file-store.ts';
 import { createClaudeCodeSource } from './migration/infrastructure/claude-code-source.ts';
 import { createOpencodeConfigTarget } from './migration/infrastructure/opencode-config-target.ts';
@@ -47,6 +48,7 @@ import type { SettingsStore } from './settings/application/ports.ts';
 import { createSettingsStore } from './settings/infrastructure/settings-store.ts';
 import { createWindowTheme } from './settings/infrastructure/window-theme.ts';
 import { createConfirmationDialog } from './shared/infrastructure/confirmation-dialog.ts';
+import { createFileDialogs } from './shared/infrastructure/file-dialogs.ts';
 import { openExternalUrl } from './shared/infrastructure/external-url.ts';
 import { createJsonCollection } from './shared/infrastructure/json-collection.ts';
 import { createSystemGateway } from './shared/infrastructure/system.ts';
@@ -102,6 +104,7 @@ export function createDependencies({
   const userDataPath = (...segments: string[]) => path.join(app.getPath('userData'), ...segments);
   const system = createSystemGateway();
   const fetchLanguage = () => settings.fetchAppLanguage();
+  const confirmation = createConfirmationDialog(window, fetchLanguage);
   const notify = <Event extends keyof DevaimEvents>(event: Event, payload: DevaimEvents[Event]) => {
     // Electron writes an error for each event sent to a page that ended, which would push the reason out of the log.
     if (!window.isDestroyed() && !window.webContents.isCrashed()) window.webContents.send(event, payload);
@@ -235,6 +238,8 @@ export function createDependencies({
     agentInstructions: createAgentInstructionsFile(() => userDataPath('agent-instructions.md')),
     confluenceMirror: createConfluenceMirror(devaimFiles),
     createConfluenceGateway: createConfluenceClient,
+    userFiles: createUserFiles(),
+    fileDialogs: createFileDialogs({ dialog, window, confirmation, platform: process.platform, fetchLanguage }),
     themeFiles: createThemeFileStore({ directory: () => userDataPath('code-viewer-themes') }),
     memoryFiles: createMemoryFileStore({ directory: () => userDataPath('memories') }),
     taskProcesses: createTaskProcessRunner({
@@ -249,7 +254,7 @@ export function createDependencies({
       baseUrl: process.env.DEVAIM_OPENROUTER_URL || OPENROUTER_URL,
       openBrowser: (url) => shell.openExternal(url),
     }),
-    confirmation: createConfirmationDialog(window, fetchLanguage),
+    confirmation,
     accounts: { claude, github, trello, figma, fetchGoogleCloudAccounts: googleCloud.fetchAccounts },
     variables: process.env,
     claudeConnection: createClaudeConnectionState(),

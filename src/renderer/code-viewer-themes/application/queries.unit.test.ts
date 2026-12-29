@@ -5,7 +5,16 @@ import type { InvokeApi } from '#shared/contract';
 import { createFakeDevaim } from '#test-support/fake-devaim.ts';
 import { generateCodeViewerTheme } from '#test-support/generators/code-viewer-theme.ts';
 import { generateSettings } from '#test-support/generators/settings.ts';
-import { connectCodeViewerThemes, createTheme, deleteTheme, resetTheme, saveTheme, savedThemesQuery, writeSavedThemes } from './queries.ts';
+import {
+  connectCodeViewerThemes,
+  createTheme,
+  deleteTheme,
+  importTheme,
+  resetTheme,
+  saveTheme,
+  savedThemesQuery,
+  writeSavedThemes,
+} from './queries.ts';
 
 const [MINE, OTHER] = [generateCodeViewerTheme({ id: 'mine' }), generateCodeViewerTheme({ id: 'other' })];
 
@@ -43,7 +52,7 @@ describe('the themes that the user made or changed', () => {
     const { devaim, data, readThemes } = setUpThemes({
       saveCodeViewerTheme: () => Promise.resolve([OTHER]),
       resetCodeViewerTheme: () => Promise.resolve([]),
-      createCodeViewerTheme: () => Promise.resolve({ id: 'other', themes: [MINE, OTHER] }),
+      createCodeViewerTheme: () => Promise.resolve({ id: 'other', name: 'Other', themes: [MINE, OTHER] }),
     });
 
     await saveTheme(data, OTHER);
@@ -54,6 +63,17 @@ describe('the themes that the user made or changed', () => {
 
     expect({ saved, reset, id, created: readThemes() }).toEqual({ saved: [OTHER], reset: [], id: 'other', created: [MINE, OTHER] });
     expect([devaim.saveCodeViewerTheme.mock.calls, devaim.resetCodeViewerTheme.mock.calls]).toEqual([[[OTHER]], [['nord']]]);
+  });
+
+  it('get the one that the user imports, and stay when they choose no file', async () => {
+    const answers = [null, { id: 'other', name: 'Other', themes: [MINE, OTHER] }];
+    const { data, readThemes } = setUpThemes({ importCodeViewerTheme: () => Promise.resolve(answers.shift() ?? null) });
+
+    const none = [await importTheme(data), readThemes()];
+    const added = await importTheme(data);
+
+    expect(none).toEqual([null, [MINE]]);
+    expect([added, readThemes()]).toEqual([{ id: 'other', name: 'Other' }, [MINE, OTHER]]);
   });
 
   it('lose one, and the settings are read again, once the user confirms', async () => {
@@ -72,6 +92,7 @@ describe('the themes that the user made or changed', () => {
     { name: 'save', change: (data: ThemesData) => saveTheme(data, MINE) },
     { name: 'reset', change: (data: ThemesData) => resetTheme(data, 'nord') },
     { name: 'creation', change: (data: ThemesData) => createTheme(data, MINE) },
+    { name: 'import', change: (data: ThemesData) => importTheme(data) },
     { name: 'deletion', change: (data: ThemesData) => deleteTheme(data, 'mine') },
   ])('are read again after a $name that fails, as it can be half done', async ({ change }) => {
     const fail = () => Promise.reject(new Error('Disk full'));
@@ -80,6 +101,7 @@ describe('the themes that the user made or changed', () => {
       resetCodeViewerTheme: fail,
       createCodeViewerTheme: fail,
       deleteCodeViewerTheme: fail,
+      importCodeViewerTheme: fail,
     });
 
     await expect(change(data)).rejects.toThrow('Disk full');

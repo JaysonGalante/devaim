@@ -3,7 +3,7 @@ import { screen, within } from '@testing-library/vue';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { isProxy, nextTick } from 'vue';
 import { writeSettings } from '#renderer/settings/index.ts';
-import type { CodeViewerTheme, InvokeApi, Settings, SettingsChanges } from '#shared/contract';
+import type { AddedCodeViewerTheme, CodeViewerTheme, InvokeApi, Settings, SettingsChanges } from '#shared/contract';
 import { type Color, formatOpaqueColor, parseColor } from '#shared/color.ts';
 import { changePaletteColor, readPaletteColor } from '#shared/code-viewer-themes/palette.ts';
 import { BUILT_IN_THEMES } from '#shared/code-viewer-themes/built-in-themes.ts';
@@ -33,7 +33,8 @@ function keepThemes(saved: CodeViewerTheme[]): Partial<InvokeApi> {
     saveCodeViewerTheme: (theme) => Promise.resolve(answer([...without(theme.id), theme])),
     resetCodeViewerTheme: (themeId) => Promise.resolve(answer(without(themeId))),
     deleteCodeViewerTheme: (themeId) => Promise.resolve(answer(without(themeId))),
-    createCodeViewerTheme: (theme) => Promise.resolve({ id: 'created', themes: answer([...themes, { ...theme, id: 'created' }]) }),
+    createCodeViewerTheme: (theme) =>
+      Promise.resolve({ id: 'created', name: theme.name, themes: answer([...themes, { ...theme, id: 'created' }]) }),
   };
 }
 
@@ -687,7 +688,7 @@ describe('a theme of the user', () => {
   });
 
   it('says that it is created, once, however often the user asks, under a name of 60 characters at most', async () => {
-    const answers: Array<(created: { id: string; themes: CodeViewerTheme[] }) => void> = [];
+    const answers: Array<(created: AddedCodeViewerTheme) => void> = [];
     const { devaim } = await drawThemes({ calls: { createCodeViewerTheme: () => new Promise((resolve) => answers.push(resolve)) } });
     await click('New theme');
     const field = screen.getByRole<HTMLInputElement>('textbox', { name: 'Name' });
@@ -701,7 +702,7 @@ describe('a theme of the user', () => {
       within(dialog).getByRole('button', { name: 'Create theme' }).getAttribute('aria-disabled'),
       dialog.querySelector('[aria-busy=true]') !== null || dialog.getAttribute('aria-busy') === 'true',
     ];
-    answers[0]?.({ id: 'mine', themes: [generateCodeViewerTheme({ id: 'mine', name: 'Mine' })] });
+    answers[0]?.({ id: 'mine', name: 'Mine', themes: [generateCodeViewerTheme({ id: 'mine', name: 'Mine' })] });
     await settle();
 
     expect({ isBusy, maxLength: field.maxLength, count: devaim.createCodeViewerTheme.mock.calls.length, said: listSaid() }).toEqual({
@@ -717,7 +718,9 @@ describe('a theme of the user', () => {
     const { app } = await drawThemes({
       settings: { codeViewerThemeId: 'created' },
       saved: [gone],
-      calls: { createCodeViewerTheme: (theme) => Promise.resolve({ id: 'created', themes: [{ ...theme, id: 'created' }] }) },
+      calls: {
+        createCodeViewerTheme: (theme) => Promise.resolve({ id: 'created', name: theme.name, themes: [{ ...theme, id: 'created' }] }),
+      },
     });
     await changeColor('Keyword', '#ff0000');
     writeSavedThemes(app.data.queryClient, []);

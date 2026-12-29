@@ -60,7 +60,15 @@ import { fetchPullRequests } from '#main/git/application/fetch-pull-requests.ts'
 import { fetchRepositoryPullRequests } from '#main/git/application/fetch-repository-pull-requests.ts';
 import { fetchProjectChanges, fetchProjectDiff } from '#main/git/application/project-changes.ts';
 import { fetchAssignedIssues } from '#main/issues/application/fetch-issue.ts';
-import { createTheme, deleteTheme, listSavedThemes, resetTheme, saveTheme } from '#main/code-viewer-themes/application/manage-themes.ts';
+import {
+  createTheme,
+  deleteTheme,
+  exportTheme,
+  importTheme,
+  listSavedThemes,
+  resetTheme,
+  saveTheme,
+} from '#main/code-viewer-themes/application/manage-themes.ts';
 import { createMemory, deleteMemory, listMemories, readMemory, writeMemory } from '#main/memories/application/manage-memories.ts';
 import { applyImport, scanImport } from '#main/migration/application/import-settings.ts';
 import { fetchFigmaMockups, listFigmaLinks } from '#main/mockups/application/figma-mockups.ts';
@@ -304,6 +312,8 @@ export function buildInvokeHandlers(dependencies: Dependencies): InvokeHandlers 
     saveCodeViewerTheme: (theme) => saveTheme(dependencies, theme),
     resetCodeViewerTheme: (themeId) => resetTheme(dependencies, themeId),
     createCodeViewerTheme: (theme) => createTheme(dependencies, theme),
+    importCodeViewerTheme: () => importTheme(dependencies),
+    exportCodeViewerTheme: (theme) => exportTheme(dependencies, theme),
     deleteCodeViewerTheme: (themeId) => deleteTheme(dependencies, themeId),
     listMemories: () => listMemories(dependencies),
     readMemory: (fileName) => readMemory(dependencies, fileName),

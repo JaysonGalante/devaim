@@ -15,13 +15,28 @@ export function writeFileAtomically(filePath: string, content: string): void {
   const targetPath = existingFile?.path ?? filePath;
   fs.mkdirSync(path.dirname(targetPath), { recursive: true });
   const temporaryPath = `${targetPath}.${process.pid}.tmp`;
-  fs.writeFileSync(temporaryPath, content, { mode: existingFile?.mode });
-  if (existingFile) fs.chmodSync(temporaryPath, existingFile.mode);
-  fs.renameSync(temporaryPath, targetPath);
+  try {
+    fs.writeFileSync(temporaryPath, content, { mode: existingFile?.mode });
+    if (existingFile) fs.chmodSync(temporaryPath, existingFile.mode);
+    fs.renameSync(temporaryPath, targetPath);
+  } catch (error) {
+    // Such as on a full disk: the folder can be one of the user.
+    removeIfPossible(temporaryPath);
+    throw error;
+  }
 }
 
 export function readTextFile(filePath: string): string | null {
   return fs.existsSync(filePath) ? fs.readFileSync(filePath, 'utf8') : null;
+}
+
+// Never hides the error that came first.
+function removeIfPossible(filePath: string): void {
+  try {
+    fs.rmSync(filePath, { force: true });
+  } catch {
+    // It stays, as in a folder that is closed meanwhile.
+  }
 }
 
 function findExistingFile(filePath: string): { path: string; mode: number } | null {

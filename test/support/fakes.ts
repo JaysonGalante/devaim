@@ -5,6 +5,7 @@ import type { ModelCatalogStore, SavedModelCatalog } from '#main/agents/applicat
 import { createTaskProcessRunner } from '#main/scheduling/infrastructure/task-process-runner.ts';
 import { type SecretEncryption, createSettingsStore } from '#main/settings/infrastructure/settings-store.ts';
 import type { ConfirmationRequest } from '#main/shared/infrastructure/confirmation-dialog.ts';
+import type { FileDialogs } from '#main/shared/infrastructure/file-dialogs.ts';
 import { type Collection, createJsonCollection } from '#main/shared/infrastructure/json-collection.ts';
 import { type SystemGateway, createSystemGateway } from '#main/shared/infrastructure/system.ts';
 import { createBundledSkills } from '#main/skills/infrastructure/bundled-skills.ts';
@@ -29,6 +30,16 @@ export function createScriptedConfirmation(answers: boolean[] = []) {
       return answers.shift() ?? true;
     },
   };
+}
+
+// The dialogs of the files, which give the paths in turn, then null as when the user closes them.
+export function createScriptedFileDialogs(paths: Array<string | null> = []) {
+  const requests: unknown[] = [];
+  const answer = (request: unknown) => {
+    requests.push(request);
+    return Promise.resolve(paths.shift() ?? null);
+  };
+  return { requests, chooseFile: answer, chooseDestination: answer } satisfies FileDialogs & { requests: unknown[] };
 }
 
 export function createTestSettings(directory: string, changes: SettingsChanges = {}) {

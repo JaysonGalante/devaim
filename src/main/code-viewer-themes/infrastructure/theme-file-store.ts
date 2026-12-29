@@ -2,8 +2,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { readTextFile, writeFileAtomically } from '#main/shared/infrastructure/json-file.ts';
 import type { ThemeFileStore } from '../application/ports.ts';
+import { THEME_FILE_EXTENSION } from '../domain/theme-file.ts';
 
-const EXTENSION = '.devaim-codeviewer-theme';
+const EXTENSION = `.${THEME_FILE_EXTENSION}`;
 
 export function createThemeFileStore({ directory }: { directory: () => string }): ThemeFileStore {
   const buildPath = (themeId: string) => path.join(directory(), `${themeId}${EXTENSION}`);
