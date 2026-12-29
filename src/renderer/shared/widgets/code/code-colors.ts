@@ -1,5 +1,6 @@
 import type { CodeViewerTheme } from '#shared/contract';
-import { type Color, computeContrast, formatOpaqueColor, layColor, mixColors, parseColor } from '#shared/color.ts';
+import { type Color, computeContrast, formatHexColor, formatOpaqueColor, layColor, mixColors, parseColor } from '#shared/color.ts';
+import { PALETTE_KEYS, type PaletteKey, readPaletteColor } from '#shared/code-viewer-themes/palette.ts';
 
 // The style that the code is drawn with: CSS custom properties, such as --code-background and --code-keyword, and whether its scroll
 // bars are dark.
@@ -14,6 +15,14 @@ const FOCUS_RINGS = { dark: '#4fb9fc', light: '#015f8e' };
 const WHITE: Color = { red: 255, green: 255, blue: 255, alpha: 1 };
 const BLACK: Color = { red: 0, green: 0, blue: 0, alpha: 1 };
 const STEPS = 100;
+// The custom properties of the texts that are not words of a language.
+const SURFACE_TEXTS: Readonly<Partial<Record<PaletteKey, `--code-${string}`>>> = {
+  foreground: '--code-text',
+  gutterForeground: '--code-gutter-text',
+  addedSign: '--code-added-sign',
+  removedSign: '--code-removed-sign',
+  hunkForeground: '--code-hunk-text',
+};
 
 // The backgrounds are those of the palette. A text that would be hard to read on one of its own gets lighter or darker, as the
 // terminal does (terminal-screen.ts): the palette keeps the color that its author chose.
@@ -30,8 +39,13 @@ export function buildCodeColors({ appearance, palette }: Pick<CodeViewerTheme, '
   const writeText = (color: string, backgrounds: Color[]) => formatOpaqueColor(raiseContrast(readColor(color), backgrounds));
 
   const ofCode = listBackgrounds(background, [background, added, removed]);
-  const ofGutter = [...ofCode, ...listBackgrounds(gutter, [gutter, added, removed, hunk])];
-  const ring = raiseContrast(readColor(FOCUS_RINGS[appearance]), ofGutter, MINIMUM_RING_CONTRAST);
+  // The header of a part of the diff has no number.
+  const ofNumbers = listBackgrounds(gutter, [gutter, added, removed]);
+  const ring = raiseContrast(
+    readColor(FOCUS_RINGS[appearance]),
+    [...ofCode, ...ofNumbers, ...listBackgrounds(gutter, [hunk])],
+    MINIMUM_RING_CONTRAST,
+  );
   return {
     'color-scheme': appearance,
     '--code-focus-ring': formatOpaqueColor(ring),
@@ -42,12 +56,31 @@ export function buildCodeColors({ appearance, palette }: Pick<CodeViewerTheme, '
     '--code-removed': palette.removedBackground,
     '--code-hunk': palette.hunkBackground,
     '--code-text': writeText(palette.foreground, ofCode),
-    '--code-gutter-text': writeText(palette.gutterForeground, ofGutter),
+    '--code-gutter-text': writeText(palette.gutterForeground, ofNumbers),
+    // The same color over the code: one color could not read well on a dark gutter and on a light code.
+    '--code-note-text': writeText(palette.gutterForeground, ofCode),
     '--code-added-sign': writeText(palette.addedSign, listBackgrounds(background, [added])),
     '--code-removed-sign': writeText(palette.removedSign, listBackgrounds(background, [removed])),
     '--code-hunk-text': writeText(palette.hunkForeground, listBackgrounds(background, [hunk])),
     ...Object.fromEntries(Object.entries(palette.tokens).map(([key, color]) => [`--code-${key}`, writeText(color, ofCode)])),
   };
+}
+
+// The texts that a theme draws in another color than its own, to stay easy to read, with the color that shows.
+export function listRaisedColors(theme: Pick<CodeViewerTheme, 'appearance' | 'palette'>): ReadonlyMap<PaletteKey, string> {
+  const colors = buildCodeColors(theme);
+  const background = { ...readColor(theme.palette.background), alpha: 1 };
+  const raised = PALETTE_KEYS.flatMap((key): Array<[PaletteKey, string]> => {
+    const shown = colors[findTextProperty(key)];
+    if (shown === undefined) return [];
+    const own = layColor(readColor(readPaletteColor(theme.palette, key)), background);
+    return shown === formatOpaqueColor(own) ? [] : [[key, formatHexColor(readColor(shown))]];
+  });
+  return new Map(raised);
+}
+
+function findTextProperty(key: PaletteKey): `--code-${string}` {
+  return SURFACE_TEXTS[key] ?? `--code-${key}`;
 }
 
 // The nearest color, on the way to white or to black, that reads well on every background.

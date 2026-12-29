@@ -10,11 +10,13 @@ import SamplePicker from './SamplePicker.vue';
 
 // A small change in the colors of a theme, as Changes would show it, and the choice of its language.
 const { theme, sample } = defineProps<{
-  // Null for the theme of devaim that goes with the theme of the window.
-  theme: CodeViewerTheme | null;
+  theme: CodeViewerTheme;
   sample: CodeSample;
 }>();
 const emit = defineEmits<{ chooseSample: [id: string] }>();
+
+// The line that shows the tint of the pointer while the pointer is elsewhere, such as on the field of that color.
+const POINTED_LINE = 1;
 
 const render = useText();
 const lines = computed(() => [...readDiffLines(sample.diff)]);
@@ -34,9 +36,17 @@ const { tokens } = useDiffHighlight(
     </div>
     <!-- A long line scrolls sideways: the keyboard needs the focus here for it. -->
     <div class="preview-code" :style="colors" tabindex="0" role="group" :aria-label="sample.name">
-      <div v-for="(line, index) in lines" :key="index" :class="['preview-line', `is-${line.kind}`]">
-        <span class="preview-sign">{{ findLineSign(line.kind) }}</span>
-        <span><CodeTokens :tokens="tokens[index] ?? [{ text: line.text, key: null }]" /></span>
+      <div class="preview-lines">
+        <div
+          v-for="(line, index) in lines"
+          :key="index"
+          :class="['preview-line', `is-${line.kind}`, { 'is-pointed': index === POINTED_LINE }]"
+        >
+          <span class="preview-number">{{ line.oldNumber }}</span>
+          <span class="preview-number">{{ line.newNumber }}</span>
+          <span class="preview-sign">{{ findLineSign(line.kind) }}</span>
+          <span><CodeTokens :tokens="tokens[index] ?? [{ text: line.text, key: null }]" /></span>
+        </div>
       </div>
     </div>
   </section>
@@ -77,12 +87,30 @@ const { tokens } = useDiffHighlight(
   outline-offset: var(--focus-ring-offset-inset);
 }
 
-.preview-line {
-  display: flex;
+// As wide as the longest line, so the tint of each line goes to the end. The gutter is under the lines: their tint shows over it too.
+.preview-lines {
   width: max-content;
   min-width: 100%;
+  background: linear-gradient(to right, var(--code-gutter) 5ch, transparent 0);
+}
+
+.preview-line {
+  display: flex;
   min-height: calc(1em * var(--line-height-relaxed));
   white-space: pre;
+}
+
+.preview-line:hover,
+.preview-code:not(:hover) .is-pointed {
+  background-image: linear-gradient(var(--code-line), var(--code-line));
+}
+
+.preview-number {
+  flex: none;
+  width: 2.5ch;
+  color: var(--code-gutter-text);
+  text-align: right;
+  user-select: none;
 }
 
 .preview-sign {
@@ -92,7 +120,7 @@ const { tokens } = useDiffHighlight(
 }
 
 .is-added {
-  background: var(--code-added);
+  background-color: var(--code-added);
 }
 
 .is-added .preview-sign {
@@ -100,7 +128,7 @@ const { tokens } = useDiffHighlight(
 }
 
 .is-removed {
-  background: var(--code-removed);
+  background-color: var(--code-removed);
 }
 
 .is-removed .preview-sign {
@@ -108,7 +136,7 @@ const { tokens } = useDiffHighlight(
 }
 
 .is-hunk {
-  background: var(--code-hunk);
+  background-color: var(--code-hunk);
   color: var(--code-hunk-text);
 }
 </style>

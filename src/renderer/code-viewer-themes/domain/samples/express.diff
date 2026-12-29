@@ -4,7 +4,7 @@
  // Gives a theme by its id
 -app.get('/themes', (req, res) => {
 -  const theme = themes.first();
-+app.get('/themes/:id', async (req, res) => {
-+  const theme = await themes.find(req.params.id);
++app.get(/^\/themes\/(\w+)$/, async (req, res) => {
++  const theme = await themes.find(req.params[0]);
    res.status(200).json(theme);
  });

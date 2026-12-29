@@ -30,7 +30,19 @@ describe('the colors of a theme', () => {
       ),
       ['light', 'dark', 'dark'],
     );
-    assert.deepEqual(lit, { ...DEVAIM_DARK, appearance: 'light', palette: { ...palette, background: '#fdf6e3' } });
+    assert.deepEqual(lit, {
+      ...DEVAIM_DARK,
+      appearance: 'light',
+      palette: { ...palette, background: '#fdf6e3', gutterBackground: '#fdf6e3' },
+    });
+  });
+
+  it('keep the background that the user gave to the line numbers', () => {
+    const apart = changeThemeColor(DEVAIM_DARK, 'gutterBackground', '#111111');
+
+    const { background, gutterBackground } = changeThemeColor(apart, 'background', '#000000').palette;
+
+    assert.deepEqual([background, gutterBackground], ['#000000', '#111111']);
   });
 
   it('are the same however they are written, and not once one changes', () => {

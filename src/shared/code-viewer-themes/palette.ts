@@ -28,10 +28,14 @@ export function isSamePalette(one: CodeViewerPalette, other: CodeViewerPalette):
   return PALETTE_KEYS.every((key) => normalizeColor(readPaletteColor(one, key)) === normalizeColor(readPaletteColor(other, key)));
 }
 
-// The theme with another color. Its background says whether it is dark or light.
+// The theme with another color. Its background says whether it is dark or light, and that of the line numbers follows it while both are
+// the same, as in every theme of devaim: a strip in the old color would stay beside the code.
 export function changeThemeColor(theme: CodeViewerTheme, key: PaletteKey, color: string): CodeViewerTheme {
   const palette = changePaletteColor(theme.palette, key, color);
-  return { ...theme, appearance: key === 'background' ? findAppearance(color) : theme.appearance, palette };
+  if (key !== 'background') return { ...theme, palette };
+  const { background, gutterBackground } = theme.palette;
+  const isPlainGutter = normalizeColor(background) === normalizeColor(gutterBackground);
+  return { ...theme, appearance: findAppearance(color), palette: isPlainGutter ? { ...palette, gutterBackground: color } : palette };
 }
 
 export function findAppearance(background: string): CodeViewerTheme['appearance'] {

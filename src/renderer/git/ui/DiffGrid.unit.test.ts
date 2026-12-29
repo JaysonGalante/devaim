@@ -2,6 +2,7 @@ import { userEvent } from '@testing-library/user-event';
 import { fireEvent, screen, within } from '@testing-library/vue';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { computed, defineComponent, h, nextTick, shallowRef } from 'vue';
+import { DEVAIM_DARK } from '#shared/code-viewer-themes/devaim-themes.ts';
 import { generateCommentedLine, generateReviewComment } from '#test-support/generators/review-comment.ts';
 import { listAxeViolations, renderComponent } from '#test-support/render-component.ts';
 import { parseDiff } from '../domain/diff-lines.ts';
@@ -39,7 +40,7 @@ function drawGrid(first: readonly ReviewComment[] = [], firstDiff = DIFF, canCom
           path: 'one.ts',
           lines: lines.value,
           tokens: [],
-          codeTheme: null,
+          codeTheme: DEVAIM_DARK,
           comments: comments.value.map((comment) => ({ comment, isAtHome: true })),
           canComment: canComment.value,
           onAct: act,

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { createCodeHighlighter } from '#renderer/shared/widgets/code/code-highlighter.ts';
 import { findCodeLanguage } from '#renderer/shared/widgets/code/code-language.ts';
+import { CODE_VIEWER_TOKEN_KEYS } from '#shared/contract';
 import { readDiffLines } from '#shared/diff-lines.ts';
 import { readDiffSides } from '#shared/diff-sides.ts';
 import type { Text } from '#shared/i18n/text.ts';
@@ -50,6 +52,18 @@ describe('the samples of code', () => {
     });
 
     expect(faults).toEqual([[], []]);
+  });
+
+  it('use each kind of word, and plain text, between them, so that each color of a theme shows on one', async () => {
+    const used = await Promise.all(
+      SAMPLES.map(async ({ path, diff }) => {
+        const support = await findCodeLanguage(path)?.load();
+        const lines = support ? createCodeHighlighter(support)(readDiffSides(diff).after) : [];
+        return lines.flat().flatMap(({ text: words, key }) => (words.trim() === '' ? [] : [key ?? 'text']));
+      }),
+    );
+
+    expect([...new Set(used.flat())].sort()).toEqual([...CODE_VIEWER_TOKEN_KEYS, 'text'].sort());
   });
 
   it('are found by their id, and the first one stands for an unknown one', () => {

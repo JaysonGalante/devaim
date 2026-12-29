@@ -1,6 +1,7 @@
 import { userEvent } from '@testing-library/user-event';
 import { screen, within } from '@testing-library/vue';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { DEVAIM_DARK } from '#shared/code-viewer-themes/devaim-themes.ts';
 import type { CodeViewerTheme, DiffOfFile } from '#shared/contract';
 import type { Language } from '#shared/i18n/languages.ts';
 import { type Text, text } from '#shared/i18n/text.ts';
@@ -16,7 +17,7 @@ interface DiffProps {
   path: string | undefined;
   commit: string | undefined;
   diff: DiffOfFile | undefined;
-  codeTheme: CodeViewerTheme | null;
+  codeTheme: CodeViewerTheme;
   failure: ReadFailure;
   message: Text | null;
   comments: readonly FileComment[];
@@ -27,7 +28,7 @@ const PROPS: DiffProps = {
   path: 'src/one.ts',
   commit: undefined,
   diff: DIFF,
-  codeTheme: null,
+  codeTheme: DEVAIM_DARK,
   failure: { error: null, count: 0 },
   message: null,
   comments: [],

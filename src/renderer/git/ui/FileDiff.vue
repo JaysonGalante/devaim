@@ -21,7 +21,7 @@ const { path, commit, diff, codeTheme, failure, message, comments, canComment } 
   // The short hash of the commit whose change shows. Undefined for the change of the whole branch, or one not committed yet.
   commit: string | undefined;
   diff: DiffOfFile | undefined;
-  codeTheme: CodeViewerTheme | null;
+  codeTheme: CodeViewerTheme;
   failure: ReadFailure;
   // What to say while no file is chosen.
   message: Text | null;

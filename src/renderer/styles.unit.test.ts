@@ -252,14 +252,17 @@ describe('the stylesheets of the window', () => {
 
     expect(colors).toEqual([
       '.is-added .preview-sign { color: var(--code-added-sign) }',
-      '.is-added { background: var(--code-added) }',
-      '.is-hunk { background: var(--code-hunk) }',
+      '.is-added { background-color: var(--code-added) }',
+      '.is-hunk { background-color: var(--code-hunk) }',
       '.is-hunk { color: var(--code-hunk-text) }',
       '.is-removed .preview-sign { color: var(--code-removed-sign) }',
-      '.is-removed { background: var(--code-removed) }',
+      '.is-removed { background-color: var(--code-removed) }',
       '.preview-bar { background: var(--bg-elevated) }',
       '.preview-code { background: var(--code-background) }',
       '.preview-code { color: var(--code-text) }',
+      '.preview-line:hover, .preview-code:not(:hover) .is-pointed { background-image: linear-gradient(var(--code-line), var(--code-line)) }',
+      '.preview-lines { background: linear-gradient(to right, var(--code-gutter) 5ch, transparent 0) }',
+      '.preview-number { color: var(--code-gutter-text) }',
     ]);
   });
 
@@ -299,7 +302,7 @@ describe('the stylesheets of the window', () => {
       '.is-added { background-color: var(--code-added) }',
       '.is-hunk { background-color: var(--code-hunk) }',
       '.is-hunk { color: var(--code-hunk-text) }',
-      '.is-meta { color: var(--code-gutter-text) }',
+      '.is-meta { color: var(--code-note-text) }',
       '.is-removed .diff-sign { color: var(--code-removed-sign) }',
       '.is-removed { background-color: var(--code-removed) }',
     ]);

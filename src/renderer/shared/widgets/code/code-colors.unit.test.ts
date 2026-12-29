@@ -5,7 +5,7 @@ import { DEVAIM_DARK, DEVAIM_LIGHT } from '#shared/code-viewer-themes/devaim-the
 import { type Color, formatOpaqueColor, layColor, parseColor } from '#shared/color.ts';
 import { CODE_VIEWER_TOKEN_KEYS, type CodeViewerPalette, type CodeViewerTokenKey } from '#shared/contract';
 import { parseStylesheetPalettes } from '#test-support/stylesheet-palettes.ts';
-import { type CodeColors, buildCodeColors, raiseContrast } from './code-colors.ts';
+import { type CodeColors, buildCodeColors, listRaisedColors, raiseContrast } from './code-colors.ts';
 
 const MINIMUM_TEXT = 4.5;
 const MINIMUM_RING = 3;
@@ -65,8 +65,8 @@ function listPairs(palette: CodeViewerPalette, colors: CodeColors): Array<{ pair
   const gutter = palette.gutterBackground;
   const places: Array<[string[], Record<string, string[]>]> = [
     [['--code-text', ...CODE_VIEWER_TOKEN_KEYS.map((key) => `--code-${key}`)], ofCode],
-    [['--code-gutter-text'], { ...ofCode, gutter: [gutter], 'gutter added': [gutter, added], 'gutter removed': [gutter, removed] }],
-    [['--code-gutter-text'], { 'gutter hunk': [gutter, hunk] }],
+    [['--code-note-text'], ofCode],
+    [['--code-gutter-text'], { gutter: [gutter], 'gutter added': [gutter, added], 'gutter removed': [gutter, removed] }],
     [['--code-added-sign'], { added: [added] }],
     [['--code-removed-sign'], { removed: [removed] }],
     [['--code-hunk-text'], { hunk: [hunk] }],
@@ -97,7 +97,15 @@ describe('the colors of the code', () => {
   ])('read well on each of their backgrounds, with $name', ({ appearance, palette }) => {
     const pairs = listPairs(palette, buildCodeColors({ appearance, palette }));
 
-    expect({ count: pairs.length, faint: pairs.filter(({ contrast, minimum }) => contrast < minimum) }).toEqual({ count: 130, faint: [] });
+    expect({ count: pairs.length, faint: pairs.filter(({ contrast, minimum }) => contrast < minimum) }).toEqual({ count: 128, faint: [] });
+  });
+
+  it('read well beside a gutter that is dark while the code is light', () => {
+    const palette = { ...FAINT_LIGHT, gutterBackground: '#1a1b26' };
+
+    const texts = listPairs(palette, buildCodeColors({ appearance: 'light', palette })).filter(({ minimum }) => minimum === MINIMUM_TEXT);
+
+    expect({ count: texts.length, faint: texts.filter(({ contrast, minimum }) => contrast < minimum) }).toEqual({ count: 114, faint: [] });
   });
 
   it.each([DEVAIM_DARK, DEVAIM_LIGHT])('are those that $name chose, which read well as they are', ({ appearance, palette }) => {
@@ -115,6 +123,7 @@ describe('the colors of the code', () => {
       '--code-hunk': palette.hunkBackground,
       '--code-text': opaque(palette.foreground),
       '--code-gutter-text': opaque(palette.gutterForeground),
+      '--code-note-text': opaque(palette.gutterForeground),
       '--code-added-sign': opaque(palette.addedSign),
       '--code-removed-sign': opaque(palette.removedSign),
       '--code-hunk-text': opaque(palette.hunkForeground),
@@ -126,6 +135,39 @@ describe('the colors of the code', () => {
     expect(() => buildCodeColors({ ...DEVAIM_DARK, palette: { ...DEVAIM_DARK.palette, lineHighlight: 'none' } })).toThrow(
       'none is not a color of a theme.',
     );
+  });
+});
+
+describe('the colors that show in the place of others', () => {
+  it('are those of the texts that would be hard to read, and none of a theme that reads well', () => {
+    const raised = listRaisedColors({
+      appearance: 'dark',
+      palette: {
+        ...DEVAIM_DARK.palette,
+        gutterForeground: '#333333',
+        background: '#1a1b1e80',
+        lineHighlight: '#33333310',
+        tokens: { ...DEVAIM_DARK.palette.tokens, comment: '#444444', regexp: '#ffffff' },
+      },
+    });
+
+    expect([...raised.keys()]).toEqual(['gutterForeground', 'comment']);
+    expect(raised.get('comment')).toMatch(/^#[\da-f]{6}$/);
+    expect([DEVAIM_DARK, DEVAIM_LIGHT].map((theme) => listRaisedColors(theme).size)).toEqual([0, 0]);
+  });
+
+  it('count a translucent text as it shows over the background', () => {
+    const palette = { ...DEVAIM_DARK.palette, foreground: '#ffffffcc' };
+
+    expect(listRaisedColors({ appearance: 'dark', palette }).size).toBe(0);
+  });
+
+  it('are those that the code is drawn with', () => {
+    const nord = BUILT_IN_THEMES.find(({ id }) => id === 'nord') ?? DEVAIM_DARK;
+
+    const raised = listRaisedColors(nord).get('comment') ?? '';
+
+    expect(formatOpaqueColor(read(raised))).toBe(buildCodeColors(nord)['--code-comment']);
   });
 });
 

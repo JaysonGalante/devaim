@@ -26,8 +26,7 @@ const { path, lines, tokens, codeTheme, comments, canComment } = defineProps<{
   lines: readonly DiffLine[];
   // Those of each line, by its index. A line without tokens shows as plain text, such as until its language is loaded.
   tokens: ReadonlyArray<HighlightedLine | undefined>;
-  // Null while the code follows the theme of the window.
-  codeTheme: CodeViewerTheme | null;
+  codeTheme: CodeViewerTheme;
   comments: readonly FileComment[];
   // Whether the lines take a new comment. Those already there can always be changed.
   canComment: boolean;
@@ -263,7 +262,7 @@ function focusEditor(commentId: string): void {
 }
 
 .is-meta {
-  color: var(--code-gutter-text);
+  color: var(--code-note-text);
 }
 
 // The button to comment on a line covers its sign, and takes no room. It stays in view when the diff scrolls to the side.
