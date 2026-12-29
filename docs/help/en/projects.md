@@ -73,9 +73,14 @@ The **Issue** tab shows `.devaim/issue.md`, which the agent reads first:
 ### The conversation
 
 - **Write to the agent** in the field at the bottom. **Enter** sends, and **Shift+Enter** starts a new line.
+- **Type `/`** at the start of the message for the commands and the skills. The arrows move in the list, **Enter** takes one, and **Escape** closes it. A command of the repository can run a program without asking. Read it first in a repository that is not yours.
+- **Type `@`**, or click **File**, for a file or a folder of the project. It goes with the message when it is a text in UTF-8, a picture or a PDF. Of another one, the agent gets only the name.
+- **Attach** files and pictures of your computer: with the button, a drop on the conversation, or a paste in the field. The agent reads texts in UTF-8, PNG, JPEG, GIF and WebP pictures, and PDF files. All the files of a message can take 10 MB together.
+- **Choose the agent** with the button under the field. **Build** does the work. **Plan** prepares it. Neither it nor its sub-agents edit a file of the project, even in auto mode, but they can still run commands. A `/` command can name an agent of its own, which can edit. The agents of your OpenCode config are there too.
 - **Send while it works**: the message waits under the conversation, and the agent reads it at its next step. **Cancel** takes it back.
 - **Stop**, or **Escape** in the field, stops the agent and its sub-agents.
 - **The lines in green open.** They show what the agent thought, which tools it used, on what, and what they gave.
+- **New conversation**, under the field, starts again from nothing. devaim asks **Shall we start?** Click **Start**, and the agent follows the brief of the project. Or write your first message: the agent reads the brief, then does only what you ask. The last conversation stays in **Settings → History**.
 - **An image of the agent shows as a link.** To load one could send out what the agent has read.
 - **When the agent asks for a permission**, a card shows the command or the file. **Allow once** and **Deny** are for this time. **Always allow** holds for the whole repository. **Deny and say why** lets the agent go on another way.
 - **When the agent asks a question**, choose an answer, or write your own. **Dismiss** stops the agent.

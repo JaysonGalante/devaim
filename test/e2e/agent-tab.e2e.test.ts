@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
+import path from 'node:path';
 import { after, describe, it } from 'node:test';
 import type { Locator } from 'playwright';
 import { generateProject } from '#test-support/generators/project.ts';
@@ -12,6 +14,12 @@ import { listProcessIdsWorkingIn } from './support/run-processes.ts';
 import { waitForFocus, waitUntil } from './support/wait-until.ts';
 
 const BRIEF_PROMPT = 'Read .devaim/brief.md and follow it.';
+// What a project adds to OpenCode, and a file of its own.
+const PROJECT_CONFIG = {
+  '.opencode/commands/greet.md': '---\ndescription: Greets\n---\nGreet $ARGUMENTS now.\n',
+  '.opencode/skills/count/SKILL.md': '---\nname: count\ndescription: Counts\n---\nCount each one once.\n',
+  'src/total.ts': 'export const total = 1;\n',
+};
 
 describe('the Agent tab', () => {
   it('goes from the first message to the quit of devaim, and is as the user left it once devaim opens again', async () => {
@@ -70,6 +78,80 @@ describe('the Agent tab', () => {
       'Ask for a permission.',
       'Do this too.',
     ]);
+  });
+
+  it('takes a command, a skill, files and another agent, and shows the same once devaim opens again', async () => {
+    const { devaim, project, agent } = await openProject({}, PROJECT_CONFIG);
+    await waitForAnswers(agent, 1);
+    const field = findAgentMessage(devaim.page);
+
+    await field.pressSequentially('/gre');
+    await agent.getByRole('option', { name: /greet/ }).waitFor();
+    await field.press('Enter');
+    await field.pressSequentially('Eve');
+    await field.press('Enter');
+    await waitForAnswers(agent, 2);
+    await agent.getByRole('button', { name: 'Reads the next message: Build' }).click();
+    await devaim.page.getByRole('radio', { name: 'Plan' }).check();
+    await devaim.page.keyboard.press('Escape');
+    await agent.getByRole('button', { name: 'Reads the next message: Plan' }).waitFor();
+    await field.pressSequentially('/count in @tot');
+    await agent.getByRole('option', { name: /total\.ts/ }).click();
+    await agent.locator('input[type="file"]').setInputFiles({ name: 'notes.txt', mimeType: '', buffer: Buffer.from('Twice.') });
+    await agent.getByRole('button', { name: 'Remove notes.txt' }).waitFor();
+    await field.press('Enter');
+    await waitForAnswers(agent, 3);
+    const said = await listMessages(agent);
+    await devaim.restart();
+    await findSidebarProject(devaim, project.issue.title).click();
+    const again = await waitForAgent(devaim.page);
+    await waitForAnswers(again, 3);
+
+    assert.deepEqual(said, [BRIEF_PROMPT, 'Greet Eve now.', '/count in @src/total.ts', 'notes.txt'].join('\n'));
+    assert.deepEqual(
+      {
+        said: await listMessages(again),
+        signed: (await listSaid(again)).at(-1),
+        plan: await again.getByRole('button', { name: 'Reads the next message: Plan' }).count(),
+      },
+      { said, signed: 'plan · model', plan: 1 },
+    );
+  });
+
+  it('asks whether to start in a new conversation, even once devaim opens again, and starts as the user answers', async () => {
+    const { devaim, project, agent } = await openProject();
+    await waitForAnswers(agent, 1);
+    await sendToAgent(devaim.page, 'Take your time.');
+    await agent.getByRole('button', { name: 'Stop' }).waitFor();
+
+    await agent.getByRole('button', { name: 'New conversation' }).click();
+    await devaim.page.getByRole('dialog').getByRole('button', { name: 'New conversation' }).click();
+    await agent.getByRole('heading', { name: 'Shall we start?' }).waitFor();
+    const isWriting = await waitForFocus(findAgentMessage(devaim.page));
+    await devaim.restart();
+    await findSidebarProject(devaim, project.issue.title).click();
+    const again = await waitForAgent(devaim.page);
+    await again.getByRole('heading', { name: 'Shall we start?' }).waitFor();
+    const saidBefore = await listMessages(again);
+    await sendToAgent(devaim.page, 'yes');
+    await waitForAnswers(again, 1);
+    const saidAfter = await listMessages(again);
+    // Otherwise devaim asks before it stops an agent that still works.
+    await again.getByText('The agent is done.').waitFor();
+    await again.getByRole('button', { name: 'New conversation' }).click();
+    await again.getByRole('button', { name: 'Start', exact: true }).click();
+    await waitForAnswers(again, 1);
+
+    assert.deepEqual(
+      {
+        isWriting,
+        saidBefore,
+        saidAfter,
+        onStart: await listMessages(again),
+        asks: await again.getByRole('heading', { name: 'Shall we start?' }).count(),
+      },
+      { isWriting: true, saidBefore: '', saidAfter: 'yes', onStart: BRIEF_PROMPT, asks: 0 },
+    );
   });
 
   it('loads no image of the agent, whose address could carry what the user has', async () => {
@@ -161,8 +243,13 @@ describe('the Agent tab', () => {
 });
 
 // devaim on a project that is ready, whose agent has started.
-async function openProject(environment: Record<string, string> = {}) {
-  const project = generateProject({ worktreePath: createTemporaryDirectory(), model: null });
+async function openProject(environment: Record<string, string> = {}, files: Record<string, string> = {}) {
+  const worktreePath = createTemporaryDirectory();
+  for (const [filePath, content] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(worktreePath, filePath)), { recursive: true });
+    fs.writeFileSync(path.join(worktreePath, filePath), content);
+  }
+  const project = generateProject({ worktreePath, model: null });
   const devaim: DevaimSession = await launchDevaim({ environment, userDataFiles: { 'projects.json': [project] } });
   after(() => devaim.close());
   await findSidebarProject(devaim, project.issue.title).click();
@@ -171,6 +258,11 @@ async function openProject(environment: Record<string, string> = {}) {
 
 async function waitForAnswers(agent: Locator, count: number): Promise<void> {
   await waitUntil(async () => (await agent.getByText('Done.', { exact: true }).count()) === count);
+}
+
+// What the user said, with the names of their files.
+async function listMessages(agent: Locator): Promise<string> {
+  return (await agent.getByRole('article', { name: 'You' }).allInnerTexts()).join('\n').replace(/\n+/g, '\n');
 }
 
 // Who said each turn, from the first. The Markdown of an answer is an article too, without a name.

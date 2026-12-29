@@ -1,13 +1,10 @@
 import { userEvent } from '@testing-library/user-event';
 import { screen, within } from '@testing-library/vue';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { nextTick } from 'vue';
-import { modelsQuery } from '#renderer/agents/index.ts';
-import type { Conversation, ConversationChange, InvokeApi, Project } from '#shared/contract';
+import type { Conversation, ConversationChange, InvokeApi, MessageDraft } from '#shared/contract';
 import { UserFacingError } from '#shared/errors.ts';
-import type { Language } from '#shared/i18n/languages.ts';
+import { findButton, findField, listAlerts, openTab, readRegion, readStatus, settle } from '#test-support/agent-tab.ts';
 import { answerWhenTold } from '#test-support/answers.ts';
-import { createFakeDevaim } from '#test-support/fake-devaim.ts';
 import {
   generateAgentStep,
   generateAgentText,
@@ -19,89 +16,8 @@ import {
   generateUserMessage,
 } from '#test-support/generators/conversation.ts';
 import { generateIssue } from '#test-support/generators/issue.ts';
-import { generateModelInfo, generateModelList } from '#test-support/generators/model-list.ts';
-import { generateProject } from '#test-support/generators/project.ts';
 import { findShownIcon } from '#test-support/icons.ts';
 import { listAxeViolations } from '#test-support/render-component.ts';
-import { createScreenApp } from '#test-support/screen-app.ts';
-import { ConversationView } from '../index.ts';
-
-const MODELS = generateModelList({ models: ['a/one', 'a/two'].map((id) => generateModelInfo({ id, variants: [] })) });
-
-// The Agent tab of a project whose agent answers its opening at once, unless a test says otherwise.
-async function openTab({
-  conversation = {},
-  calls = {},
-  project: changes = {},
-  canStart = true,
-  language = 'en',
-}: {
-  conversation?: Partial<Conversation>;
-  calls?: Partial<InvokeApi>;
-  project?: Partial<Project>;
-  canStart?: boolean;
-  language?: Language;
-} = {}) {
-  const project = generateProject({ status: 'ready', model: null, ...changes });
-  let changeNumber = 1;
-  const devaim = createFakeDevaim({
-    openConversation: () => Promise.resolve({ conversation: generateConversation(conversation), changeNumber }),
-    sendMessage: () => Promise.resolve(),
-    stopAgent: () => Promise.resolve(),
-    takeBackMessage: () => Promise.resolve(),
-    answerPermission: () => Promise.resolve(),
-    answerQuestions: () => Promise.resolve(),
-    openExternal: () => Promise.resolve(),
-    ...calls,
-  });
-  const app = createScreenApp({ devaim, language });
-  app.data.queryClient.setQueryData(modelsQuery(devaim).queryKey, MODELS);
-  const onStart = vi.fn();
-  let props = { project, canStart, onStart };
-  const { host, mounted } = await app.mountScreen(ConversationView, props);
-  await settle();
-  return {
-    host,
-    devaim,
-    project,
-    onStart,
-    update: async (next: Partial<typeof props>) => {
-      props = { ...props, ...next };
-      mounted.update(props);
-      await settle();
-    },
-    // What the main process tells of the conversation.
-    tell: async (...told: ConversationChange[]) => {
-      const numbered = told.map((change) => ({ changeNumber: (changeNumber += 1), change }));
-      devaim.emit('conversationChanged', { projectId: project.id, changes: numbered });
-      await settle();
-    },
-    unmount: async () => {
-      mounted.unmount();
-      await settle();
-    },
-    end: async () => {
-      devaim.emit('conversationEnded', { projectId: project.id });
-      await settle();
-    },
-  };
-}
-
-// Lets what was answered reach the screen.
-async function settle(): Promise<void> {
-  await new Promise((resolve) => setTimeout(resolve, 0));
-  await nextTick();
-}
-
-const findField = () => screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Message the agent' });
-const findButton = (name: string) => screen.getByRole('button', { name });
-const readStatus = () => screen.getByRole('status').textContent;
-const listAlerts = () =>
-  screen
-    .queryAllByRole('alert')
-    .map(({ textContent }) => textContent)
-    .filter(Boolean);
-const readRegion = () => screen.getByRole('region', { name: 'Conversation with the agent' });
 
 describe('ConversationView', () => {
   describe('what was said', () => {
@@ -245,7 +161,7 @@ describe('ConversationView', () => {
 
   describe('the message', () => {
     it('goes once with Enter, and leaves the field once the agent has it', async () => {
-      const { call: sendMessage, answers } = answerWhenTold<[string, string], undefined>();
+      const { call: sendMessage, answers } = answerWhenTold<[string, MessageDraft], undefined>();
       const { devaim, project } = await openTab({ calls: { sendMessage } });
 
       await userEvent.type(findField(), 'Fix the count.{Shift>}{Enter}{/Shift}Then test it.{Enter}{Enter}');
@@ -256,7 +172,7 @@ describe('ConversationView', () => {
 
       expect({ whileSending, sent: devaim.sendMessage.mock.calls, after: findField().value }).toEqual({
         whileSending: 'Fix the count.\nThen test it.',
-        sent: [[project.id, 'Fix the count.\nThen test it.']],
+        sent: [[project.id, { text: 'Fix the count.\nThen test it.', files: [] }]],
         after: '',
       });
     });
@@ -271,7 +187,7 @@ describe('ConversationView', () => {
     });
 
     it('can be sent again after a failure, whose reason goes, or is said again in the same words', async () => {
-      const { call: sendMessage, answers } = answerWhenTold<[string, string], undefined>();
+      const { call: sendMessage, answers } = answerWhenTold<[string, MessageDraft], undefined>();
       const { devaim } = await openTab({ calls: { sendMessage } });
       const failSending = async (index: number) => {
         await userEvent.type(findField(), index === 0 ? 'Go on.{Enter}' : '{Enter}');
@@ -292,7 +208,7 @@ describe('ConversationView', () => {
     });
 
     it('keeps what the user writes while an earlier message is on its way', async () => {
-      const { call: sendMessage, answers } = answerWhenTold<[string, string], undefined>();
+      const { call: sendMessage, answers } = answerWhenTold<[string, MessageDraft], undefined>();
       await openTab({ calls: { sendMessage } });
       await userEvent.type(findField(), 'One{Enter}');
       await settle();
@@ -330,7 +246,7 @@ describe('ConversationView', () => {
       expect({ whileStarting, starts: answers.length, sent: devaim.sendMessage.mock.calls, field: findField().value }).toEqual({
         whileStarting: 0,
         starts: 1,
-        sent: [[project.id, 'Go on.']],
+        sent: [[project.id, { text: 'Go on.', files: [] }]],
         field: '',
       });
     });
@@ -534,7 +450,7 @@ describe('ConversationView', () => {
         isInMessage: true,
         answers: 1,
         sentAtOnce: 0,
-        sent: [[project.id, 'Not finished.']],
+        sent: [[project.id, { text: 'Not finished.', files: [] }]],
       });
     });
 
@@ -736,7 +652,7 @@ describe('ConversationView', () => {
       });
       const before = { alerts: listAlerts(), start: screen.queryByRole('button', { name: 'Start the agent' }) };
 
-      await userEvent.click(findButton('New conversation'));
+      await userEvent.click(within(readRegion()).getByRole('button', { name: 'New conversation' }));
       await settle();
 
       expect({
@@ -809,7 +725,7 @@ describe('ConversationView', () => {
     });
 
     it('cannot be started again while a message is on its way, which would go nowhere', async () => {
-      const { call: sendMessage, answers } = answerWhenTold<[string, string], undefined>();
+      const { call: sendMessage, answers } = answerWhenTold<[string, MessageDraft], undefined>();
       await openTab({ calls: { sendMessage } });
       await userEvent.type(findField(), 'Go on.{Enter}');
       await settle();
@@ -831,7 +747,7 @@ describe('ConversationView', () => {
 
       expect({ starts: devaim.openConversation.mock.calls.length, sent: devaim.sendMessage.mock.calls }).toEqual({
         starts: 2,
-        sent: [[project.id, 'Go on.']],
+        sent: [[project.id, { text: 'Go on.', files: [] }]],
       });
     });
 

@@ -2,13 +2,12 @@ import { type Ref, shallowRef, watch } from 'vue';
 import type { PermissionAnswer, QuestionAnswers } from '#shared/contract';
 import { injectConversations } from './inject-conversations.ts';
 import type { OpenedConversation } from './use-conversation.ts';
+import type { MessageDraftState } from './use-message-draft.ts';
 
 // Longer than a double click.
 const NEXT_ANSWER_MS = 500;
 
 export interface ConversationActions {
-  // What the user writes. It stays until the agent has it.
-  readonly draft: Ref<string>;
   readonly isSending: Readonly<Ref<boolean>>;
   readonly isStopping: Readonly<Ref<boolean>>;
   // Whether an answer is on its way.
@@ -16,8 +15,12 @@ export interface ConversationActions {
   // Why the last action failed. failures counts them, to say again one in the same words.
   readonly error: Readonly<Ref<unknown>>;
   readonly failures: Readonly<Ref<number>>;
-  // Starts the agent first, when it does not run.
-  readonly send: (message: string) => Promise<void>;
+  // Sends the draft. Starts the agent first, when it does not run.
+  readonly send: () => Promise<void>;
+  // Starts an empty conversation on the brief of the project.
+  readonly startOnBrief: () => Promise<void>;
+  readonly switchAgent: (agentId: string) => Promise<void>;
+  readonly attach: (files: readonly File[]) => Promise<void>;
   readonly stop: () => Promise<void>;
   readonly takeBack: (messageId: string) => Promise<void>;
   readonly answerPermission: (requestId: string, answer: PermissionAnswer) => Promise<void>;
@@ -25,9 +28,12 @@ export interface ConversationActions {
 }
 
 // What the user does in the conversation of a project. The conversation shows the outcome, as a change of the main process.
-export function useConversationActions(projectId: string, { state, startCount, open }: OpenedConversation): ConversationActions {
+export function useConversationActions(
+  projectId: string,
+  { state, startCount, open }: OpenedConversation,
+  draft: MessageDraftState,
+): ConversationActions {
   const conversations = injectConversations();
-  const draft = shallowRef('');
   const isSending = shallowRef(false);
   const isStopping = shallowRef(false);
   const isAnswering = shallowRef(false);
@@ -60,27 +66,37 @@ export function useConversationActions(projectId: string, { state, startCount, o
     isAnswering.value = false;
   }
 
+  // One message at a time, so that they arrive in order. The agent starts first, when it does not run.
+  async function sendOnce(action: () => Promise<void>): Promise<void> {
+    if (isSending.value) return;
+    isSending.value = true;
+    await open();
+    // Otherwise, the conversation says why the agent could not start.
+    if (state.value === 'running') await attempt(action);
+    isSending.value = false;
+  }
+
   return {
-    draft,
     isSending,
     isStopping,
     isAnswering,
     error,
     failures,
-    send: async (message) => {
-      if (isSending.value) return;
-      isSending.value = true;
-      await open();
-      // Otherwise, the conversation says why the agent could not start.
-      if (state.value === 'running') {
-        await attempt(async () => {
-          await conversations.sendMessage(projectId, message);
-          // The user can have written more meanwhile.
-          if (draft.value.trim() === message) draft.value = '';
-        });
-      }
-      isSending.value = false;
+    send: () => {
+      const building = draft.build();
+      // Its failure shows once the message goes, or not at all when another one is on its way.
+      building.catch(() => {});
+      return sendOnce(async () => {
+        const message = await building;
+        // The user removed its only file while devaim read it.
+        if (message.text === '' && message.files.length === 0) return;
+        await conversations.sendMessage(projectId, message);
+        draft.forget(message);
+      });
     },
+    startOnBrief: () => sendOnce(() => conversations.startOnBrief(projectId)),
+    switchAgent: (agentId) => attempt(() => conversations.switchAgent(projectId, agentId)),
+    attach: (files) => attempt(() => draft.attach(files)),
     stop: async () => {
       if (isStopping.value) return;
       isStopping.value = true;

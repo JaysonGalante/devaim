@@ -12,7 +12,7 @@ import {
 } from '#test-support/generators/conversation.ts';
 import { itParam } from '#test-support/it-param.ts';
 import type { ConversationChange } from './contract/index.ts';
-import { applyConversationChange } from './conversation-changes.ts';
+import { applyConversationChange, isUnstarted } from './conversation-changes.ts';
 
 const ENDED_AT = '2026-12-27T10:00:07.000Z';
 
@@ -35,6 +35,14 @@ describe('applyConversationChange', () => {
     const changed = applyConversationChange(generateConversation({ entries: [step, message] }), { kind: 'entry-added', entry: again });
 
     assert.deepEqual(changed.entries, [message, again]);
+  });
+
+  it('takes the agent that reads the next message', () => {
+    const conversation = generateConversation({ entries: [generateAgentStep({ agentName: 'build' })], agentId: 'build' });
+
+    const changed = applyConversationChange(conversation, { kind: 'agent-switched', agentId: 'plan' });
+
+    assert.deepEqual(changed, { ...conversation, agentId: 'plan' });
   });
 
   it('adds a part at the end of its step', () => {
@@ -186,6 +194,31 @@ describe('applyConversationChange', () => {
       const changed = applyConversationChange(conversation, change);
 
       assert.equal(changed, conversation);
+    },
+  );
+});
+
+describe('isUnstarted', () => {
+  itParam(
+    'is ${value.expected} for ${value.title}',
+    [
+      { title: 'a new conversation', conversation: generateConversation(), expected: true },
+      {
+        title: 'one where the user said something',
+        conversation: generateConversation({ entries: [generateUserMessage()] }),
+        expected: false,
+      },
+      { title: 'one that has just got its first message', conversation: generateConversation({ isWorking: true }), expected: false },
+      {
+        title: 'one whose first message waits',
+        conversation: generateConversation({ waitingMessages: [generateUserMessage()] }),
+        expected: false,
+      },
+    ],
+    ({ conversation, expected }) => {
+      const isNew = isUnstarted(conversation);
+
+      assert.equal(isNew, expected);
     },
   );
 });

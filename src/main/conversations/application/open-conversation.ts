@@ -30,32 +30,53 @@ export async function restartAgent(dependencies: ConversationDependencies, proje
   return openConversation(dependencies, projectId);
 }
 
-// Leaves the conversation of the project for a new one. OpenCode keeps the last one, unless it is what is gone.
+// Leaves the conversation of the project for a new one, where nothing runs until the user says so. OpenCode keeps the last one, unless it
+// is what is gone. The project does too, when the new one cannot start.
 export async function startNewConversation(dependencies: ConversationDependencies, projectId: string): Promise<OpenedConversation> {
-  const { projects, notify, openConversations } = dependencies;
-  openConversations.restart(projectId, () => {
-    notify('projectUpdated', projects.update(projectId, { agentSessionId: null }));
-    return startConversation(dependencies, projectId);
+  const { projects, openConversations } = dependencies;
+  openConversations.restart(projectId, async () => {
+    const { agentSessionId: lastSessionId } = projects.fetch(projectId);
+    changeAgentSession(dependencies, projectId, null);
+    try {
+      return await startConversation(dependencies, projectId, { isBriefGiven: false });
+    } catch (error) {
+      if (projects.has(projectId) && projects.fetch(projectId).agentSessionId === null) {
+        changeAgentSession(dependencies, projectId, lastSessionId);
+      }
+      throw error;
+    }
   });
   return openConversation(dependencies, projectId);
 }
 
-async function startConversation(dependencies: ConversationDependencies, projectId: string): Promise<OpenConversation> {
+async function startConversation(
+  dependencies: ConversationDependencies,
+  projectId: string,
+  { isBriefGiven = true }: { isBriefGiven?: boolean } = {},
+): Promise<OpenConversation> {
   const fetchProject = () => dependencies.projects.fetch(projectId);
   const models = await assertModelCanBeUsed(dependencies, fetchProject);
   const project = fetchProject();
   const session = await prepareAgentSession(dependencies, project, models);
-  return session.isNew ? startOnBrief(dependencies, project, session) : startAgent(dependencies, project, session);
+  if (!session.isNew) return startAgent(dependencies, project, session);
+  // To create a project says to start on it. Once an agent has worked on it, the user says it again, such as after they deleted its
+  // conversation.
+  const isFirstConversation = project.lastTurn === undefined;
+  return startSession(dependencies, project, session, { firstPrompt: isBriefGiven && isFirstConversation ? AGENT_FIRST_PROMPT : null });
 }
 
-// The first message has the agent read the brief of the project. A session that does not get it is no use: the next opening
-// makes another one.
-async function startOnBrief(dependencies: ConversationDependencies, project: Project, session: AgentSession): Promise<OpenConversation> {
+// A session that does not start, or does not get its first message, is no use: the next opening makes another one.
+async function startSession(
+  dependencies: ConversationDependencies,
+  project: Project,
+  session: AgentSession,
+  { firstPrompt }: { firstPrompt: string | null },
+): Promise<OpenConversation> {
   let opened: OpenConversation | null = null;
   try {
     saveAgentSession(dependencies, project, session.sessionId);
     opened = await startAgent(dependencies, project, session);
-    await opened.agent.send(AGENT_FIRST_PROMPT);
+    if (firstPrompt !== null) await opened.agent.send({ text: firstPrompt });
     return opened;
   } catch (error) {
     await opened?.agent.close();
@@ -154,14 +175,17 @@ function assertProjectStayed(latest: Project, project: Project): void {
   if (latest.worktreePath !== project.worktreePath) throw new Error(`Project ${project.id} moved while its agent was starting.`);
 }
 
-function saveAgentSession({ projects, notify }: ConversationDependencies, { id }: Project, sessionId: string): void {
-  if (projects.fetch(id).agentSessionId) throw new Error(`Project ${id} already has an agent session.`);
-  notify('projectUpdated', projects.update(id, { agentSessionId: sessionId }));
+function saveAgentSession(dependencies: ConversationDependencies, { id }: Project, sessionId: string): void {
+  if (dependencies.projects.fetch(id).agentSessionId) throw new Error(`Project ${id} already has an agent session.`);
+  changeAgentSession(dependencies, id, sessionId);
 }
 
-function forgetAgentSession({ projects, notify, opencode }: ConversationDependencies, projectId: string, sessionId: string): void {
-  if (projects.has(projectId) && projects.fetch(projectId).agentSessionId === sessionId) {
-    notify('projectUpdated', projects.update(projectId, { agentSessionId: null }));
-  }
+function forgetAgentSession(dependencies: ConversationDependencies, projectId: string, sessionId: string): void {
+  const { projects, opencode } = dependencies;
+  if (projects.has(projectId) && projects.fetch(projectId).agentSessionId === sessionId) changeAgentSession(dependencies, projectId, null);
   opencode.deleteSession(sessionId).catch(() => {});
+}
+
+function changeAgentSession({ projects, notify }: ConversationDependencies, projectId: string, agentSessionId: string | null): void {
+  notify('projectUpdated', projects.update(projectId, { agentSessionId }));
 }

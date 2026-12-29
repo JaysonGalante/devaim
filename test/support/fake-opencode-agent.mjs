@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { setTimeout } from 'node:timers/promises';
+import { fileURLToPath } from 'node:url';
 
 // Long enough for a test to see the agent work.
 const STEP_MS = 20;
@@ -16,6 +17,8 @@ const QUESTION_WORDS = 'Ask a question';
 const LAUNCH_WORDS = 'Describe the launch';
 // The words of a message that have the run of the agent fail.
 const FAILURE_WORDS = 'Fail now';
+// The words of a message that have OpenCode say that its skills changed.
+const SKILLS_WORDS = 'Change the skills';
 const FAILURE = { type: 'provider', message: 'Quota exceeded' };
 // The words of a message that have the agent write a long answer, so that a test can stop it.
 const LONG_WORDS = 'Take your time';
@@ -40,6 +43,27 @@ function chooseWords(text) {
   const claudePath = process.env.OPENCODE_CLAUDE_PATH?.replace(process.env.HOME ?? '', '~') ?? 'none';
   // The functional review says more of the launch.
   return [process.env.DEVAIM_FAKE_OPENCODE_LAUNCH?.replaceAll('\n', '\n\n') ?? `Claude Code: ${claudePath}`];
+}
+
+// As in OpenCode 2.5.1, a message keeps the content of its files.
+function readFile({ uri, name, mention }) {
+  const [, mime, data] = uri.match(/^data:([^;]+);base64,(.*)$/s) ?? [];
+  const common = { ...(name && { name }), ...(mention && { mention }) };
+  if (mime) return { data, mime, source: { type: 'inline' }, ...common };
+  const filePath = fileURLToPath(uri);
+  const isFolder = fs.statSync(filePath).isDirectory();
+  const content = isFolder ? Buffer.from(fs.readdirSync(filePath).join('\n')) : fs.readFileSync(filePath);
+  return {
+    data: content.toString('base64'),
+    mime: isFolder ? 'application/x-directory' : 'text/plain',
+    source: { type: 'uri', uri },
+    ...common,
+  };
+}
+
+function describeSkill(id, knownSkills) {
+  const { name = id, content = '' } = knownSkills.find((skill) => skill.id === id) ?? {};
+  return { id, name, text: content };
 }
 
 // The agent of the fake OpenCode. It answers "Done." to each message, with the events and the messages of OpenCode 2.5.1.
@@ -129,7 +153,8 @@ export function createFakeAgent({ readSession, messagesPath, model }) {
 
   const answer = async (sessionID, current, words) => {
     const step = { sessionID, assistantMessageID: createId('msg') };
-    const used = { agent: 'build', model: readSession(sessionID)?.model ?? model };
+    const session = readSession(sessionID);
+    const used = { agent: session?.agent ?? 'build', model: session?.model ?? model };
     const created = send('session.step.started', { ...step, ...used, started: Date.now() });
     send('session.text.started', { ...step, ordinal: 0 });
     let text = '';
@@ -174,9 +199,16 @@ export function createFakeAgent({ readSession, messagesPath, model }) {
       response.on('close', () => followers.delete(response));
     },
 
-    prompt(sessionID, { text }) {
+    prompt(sessionID, { text, files, skills, metadata }, knownSkills = []) {
       if (process.env.DEVAIM_FAKE_OPENCODE_LOSES_EVENTS) for (const response of followers) response.end();
-      const item = { type: 'user', payload: { text }, delivery: 'steer' };
+      const payload = {
+        text,
+        ...(files && { files: files.map(readFile) }),
+        ...(skills && { skills: skills.map(({ id, mention }) => ({ ...describeSkill(id, knownSkills), ...(mention && { mention }) })) }),
+        ...(metadata && { metadata }),
+      };
+      const item = { type: 'user', payload, delivery: 'steer' };
+      if (text.includes(SKILLS_WORDS)) send('skill.updated', {}, { isDurable: false });
       const id = createId('msg');
       const created = send('session.inbox.enqueued', { sessionID, inboxID: id, item });
       const message = { id, sessionID, time: { created }, ...item };
@@ -185,6 +217,8 @@ export function createFakeAgent({ readSession, messagesPath, model }) {
       if (!runs.has(sessionID)) setImmediate(() => void run(sessionID));
       return { data: message };
     },
+
+    tellSwitch: (sessionID, data) => void send('session.agent.selected', { sessionID, ...data }),
 
     // As in OpenCode 2.5.1, a refusal stops the agent, unless it has a reason that the agent can read.
     replyToPermission: (sessionID, requestID, { decision, message }) =>

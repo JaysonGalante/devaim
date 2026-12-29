@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { generateOllamaModel } from '#test-support/generators/ollama-model.ts';
+import { itParam } from '#test-support/it-param.ts';
 import { buildConnectors } from './connectors.ts';
 import { buildLocalProviders } from './local-models.ts';
 import { buildOpencodeConfig } from './opencode-config.ts';
@@ -63,6 +64,33 @@ describe('buildOpencodeConfig', () => {
 
     assert.deepEqual(config, { plugins: ['file:///plugins/devaim-activity'] });
   });
+
+  itParam(
+    'keeps the plan agent of a conversation, and the only sub-agent that it can ask, from changing files, with ${value.title}',
+    [
+      { title: 'no model', model: null, modelConfig: null },
+      { title: 'a model', model: 'claude-agent/opus', modelConfig: { model: 'claude-agent/opus' } },
+    ],
+    ({ model, modelConfig }) => {
+      const { agents } = buildOpencodeConfig({ model, isForConversation: true });
+
+      const noEdit = { action: 'edit', resource: '*', effect: 'deny' };
+      const noSubagent = { action: 'subagent', resource: '*', effect: 'deny' };
+      assert.deepEqual(agents, {
+        ...(modelConfig && { build: modelConfig }),
+        plan: {
+          ...modelConfig,
+          permissions: [
+            noEdit,
+            { action: 'edit', resource: '~/.opencode/plan/*', effect: 'allow' },
+            noSubagent,
+            { action: 'subagent', resource: 'explore', effect: 'allow' },
+          ],
+        },
+        explore: { permissions: [noEdit, noSubagent] },
+      });
+    },
+  );
 
   it('leaves everything to OpenCode when nothing is chosen', () => {
     const config = buildOpencodeConfig({ model: null, variant: 'high' });

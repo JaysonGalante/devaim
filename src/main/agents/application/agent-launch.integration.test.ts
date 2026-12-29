@@ -26,6 +26,22 @@ describe('prepareAgentSession', () => {
     );
   });
 
+  itParam(
+    'keeps the plan agent from editing in ${value.title}',
+    [
+      { title: 'a new session', agentSessionId: null },
+      { title: 'a session that goes on', agentSessionId: 'ses_main' },
+    ],
+    async ({ agentSessionId }) => {
+      const { dependencies } = setUp();
+
+      const { configContent } = await prepareAgentSession(dependencies, generateProject({ agentSessionId }), [OPUS]);
+
+      const { agents } = JSON.parse(configContent) as { agents?: { plan?: { permissions?: unknown[] } } };
+      assert.deepEqual(agents?.plan?.permissions?.[0], { action: 'edit', resource: '*', effect: 'deny' });
+    },
+  );
+
   it('prepares the config and the model of the session at the same time, and is ready once both are', async () => {
     const { dependencies } = setUp();
     const [configRead, modelSwitch] = [Promise.withResolvers<void>(), Promise.withResolvers<void>()];

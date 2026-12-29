@@ -3,3 +3,9 @@ export interface MessageFormHandle {
   focus(): void;
   hasFocus(): boolean;
 }
+
+// The template ref of MessageField: startFile() lists the files of the project, as an "@" that the user types.
+export interface MessageFieldHandle {
+  focus(): void;
+  startFile(): Promise<void>;
+}

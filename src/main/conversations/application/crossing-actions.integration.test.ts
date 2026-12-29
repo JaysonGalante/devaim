@@ -4,6 +4,7 @@ import { setTimeout } from 'node:timers/promises';
 import type { Project } from '#shared/contract';
 import { OPUS, setUpConversations, summarizeEntries } from '#test-support/conversations.ts';
 import { generateModelInfo } from '#test-support/generators/model-list.ts';
+import { generateMessageDraft } from '#test-support/generators/conversation.ts';
 import { itParam } from '#test-support/it-param.ts';
 import { waitUntil } from '#test-support/wait-until.ts';
 import { sendMessage, stopAgent } from './act-on-conversation.ts';
@@ -34,7 +35,7 @@ describe('the actions of the user that cross each other', () => {
         await setTimeout(CLICK_MS);
       }
 
-      await sendMessage(dependencies, project.id, LONG_PROMPT);
+      await sendMessage(dependencies, project.id, generateMessageDraft({ text: LONG_PROMPT }));
       await Promise.all(stops);
       await setTimeout(LATE_STOP_MS);
 
@@ -55,7 +56,7 @@ describe('the actions of the user that cross each other', () => {
 
     const stopping = stopAgent(dependencies, project.id);
     await setTimeout(CLICK_MS);
-    await Promise.all([stopping, sendMessage(dependencies, project.id, 'Say hello.')]);
+    await Promise.all([stopping, sendMessage(dependencies, project.id, generateMessageDraft({ text: 'Say hello.' }))]);
     await waitUntil('the next agent answers', () => summarizeEntries(listener.conversation()).at(-1) === 'Done.');
 
     assert.deepEqual(
@@ -68,7 +69,7 @@ describe('the actions of the user that cross each other', () => {
     const { dependencies, project, listener } = await openWorkingProject({ failingRoute: 'interrupt' });
 
     const stopping = assert.rejects(() => stopAgent(dependencies, project.id));
-    await sendMessage(dependencies, project.id, 'Do this instead.');
+    await sendMessage(dependencies, project.id, generateMessageDraft({ text: 'Do this instead.' }));
     await stopping;
     await waitUntil('the message waits', () => listener.conversation().waitingMessages.length > 0);
 
@@ -81,7 +82,7 @@ describe('the actions of the user that cross each other', () => {
   it('stop an agent whose message is still on its way', TEST_OPTIONS, async () => {
     const { dependencies, project, listener } = await openWorkingProject({ slowRoute: 'prompt', isWorking: false });
 
-    const sending = sendMessage(dependencies, project.id, LONG_PROMPT);
+    const sending = sendMessage(dependencies, project.id, generateMessageDraft({ text: LONG_PROMPT }));
     await setTimeout(CLICK_MS);
     await stopAgent(dependencies, project.id);
     await sending;
@@ -97,7 +98,7 @@ describe('the actions of the user that cross each other', () => {
     const { dependencies, project, launches, listener, change } = await openWorkingProject({ slowRoute: 'prompt', isWorking: false });
     const launchesBefore = launches.length;
 
-    const sending = sendMessage(dependencies, project.id, 'Say hello.');
+    const sending = sendMessage(dependencies, project.id, generateMessageDraft({ text: 'Say hello.' }));
     await setTimeout(CLICK_MS);
     await change({ model: GPT.id, variant: null });
     await sending;
@@ -168,7 +169,7 @@ async function openWorkingProject({
     await openConversation(dependencies, project.id);
   }
   if (isWorking) {
-    await sendMessage(dependencies, project.id, LONG_PROMPT);
+    await sendMessage(dependencies, project.id, generateMessageDraft({ text: LONG_PROMPT }));
     await waitUntil('the agent writes', () => listener.conversation().entries.length === 4);
   }
   const change = async (changes: Partial<Project>) => {

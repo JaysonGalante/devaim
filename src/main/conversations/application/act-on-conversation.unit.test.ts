@@ -1,21 +1,48 @@
 import assert from 'node:assert/strict';
-import { describe } from 'node:test';
+import { describe, it } from 'node:test';
+import type { Conversation } from '#shared/contract';
 import { UserFacingError } from '#shared/errors.ts';
+import { generateConversation, generateMessageDraft, generateUserMessage } from '#test-support/generators/conversation.ts';
 import { itParam } from '#test-support/it-param.ts';
 import { createIdleAgent, createIdleConversation } from '#test-support/running-agent.ts';
-import { answerPermission, answerQuestions, sendMessage, stopAgent, takeBackMessage } from './act-on-conversation.ts';
+import {
+  answerPermission,
+  answerQuestions,
+  findProjectFiles,
+  sendMessage,
+  sendToAgent,
+  startOnBrief,
+  stopAgent,
+  switchAgent,
+  takeBackMessage,
+} from './act-on-conversation.ts';
 import type { OpenConversations } from './open-conversations.ts';
 import type { RunningAgent } from './ports.ts';
 
 const PROJECT_ID = 'project-1';
+const UNSTARTED = generateConversation({
+  choices: { agents: [{ id: 'plan', name: 'Plan', description: '' }], commands: [{ kind: 'command', name: 'greet', description: '' }] },
+});
+const STARTED = generateConversation({ ...UNSTARTED, entries: [generateUserMessage()] });
 type Dependencies = Parameters<typeof sendMessage>[0];
 
 const ACTIONS: { title: string; act(dependencies: Dependencies): Promise<void>; call: [keyof RunningAgent, ...unknown[]] }[] = [
   {
     title: 'a message of the user',
-    act: (dependencies) => sendMessage(dependencies, PROJECT_ID, 'Fix the count.'),
-    call: ['send', 'Fix the count.'],
+    act: (dependencies) => sendMessage(dependencies, PROJECT_ID, generateMessageDraft({ text: 'Fix the count.' })),
+    call: ['send', { text: 'Fix the count.' }],
   },
+  {
+    title: 'a command of the user',
+    act: (dependencies) => sendMessage(dependencies, PROJECT_ID, generateMessageDraft({ text: '/greet Eve' })),
+    call: ['runCommand', { name: 'greet', words: 'Eve' }],
+  },
+  {
+    title: 'a message of devaim as it is, even when it starts as a command',
+    act: (dependencies) => sendToAgent(dependencies, PROJECT_ID, '/greet the new fix'),
+    call: ['send', { text: '/greet the new fix' }],
+  },
+  { title: 'another agent', act: (dependencies) => switchAgent(dependencies, PROJECT_ID, 'plan'), call: ['switchAgent', 'plan'] },
   {
     title: 'a message to take back',
     act: (dependencies) => takeBackMessage(dependencies, PROJECT_ID, 'msg_1'),
@@ -50,15 +77,62 @@ describe('the actions on a conversation', () => {
   });
 });
 
+describe('startOnBrief', () => {
+  itParam(
+    'gives the brief to the agent of ${value.title}',
+    [
+      { title: 'a new conversation', conversation: UNSTARTED, calls: [['send', { text: 'Read .devaim/brief.md and follow it.' }]] },
+      { title: 'no conversation where the user has said something', conversation: STARTED, calls: [] },
+    ],
+    async ({ conversation, calls: expected }) => {
+      const { dependencies, calls } = setUp(conversation);
+
+      await startOnBrief(dependencies, PROJECT_ID);
+
+      assert.deepEqual(calls, expected);
+    },
+  );
+});
+
+describe('switchAgent', () => {
+  it('refuses an agent that OpenCode does not have, as each run would then fail', async () => {
+    const { dependencies, calls } = setUp();
+
+    await assert.rejects(
+      () => switchAgent(dependencies, PROJECT_ID, 'gone'),
+      new UserFacingError('errors.agents.agentGone', { agent: 'gone' }),
+    );
+
+    assert.deepEqual(calls, []);
+  });
+});
+
+describe('findProjectFiles', () => {
+  it('gives what the agent finds in the folder of the project', async () => {
+    const { dependencies, calls } = setUp();
+
+    const found = await findProjectFiles(dependencies, PROJECT_ID, 'count');
+
+    assert.deepEqual({ found, calls }, { found: [{ kind: 'file', path: 'src/count.ts' }], calls: [['findFiles', 'count']] });
+  });
+});
+
 // The conversation of the project, whose agent keeps the calls that it gets.
-function setUp() {
+function setUp(conversation: Conversation = STARTED) {
   const calls: unknown[][] = [];
   const keep =
     (method: keyof RunningAgent) =>
     async (...args: unknown[]) =>
       void calls.push([method, ...args]);
   const agent = createIdleAgent({
+    conversation,
     send: keep('send'),
+    runCommand: keep('runCommand'),
+    switchAgent: keep('switchAgent'),
+    async findFiles(query) {
+      calls.push(['findFiles', query]);
+      return [{ kind: 'file', path: 'src/count.ts' }];
+    },
     takeBack: keep('takeBack'),
     stop: keep('stop'),
     answerPermission: keep('answerPermission'),

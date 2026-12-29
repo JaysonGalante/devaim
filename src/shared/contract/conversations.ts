@@ -9,6 +9,48 @@ export interface Conversation {
   requests: AgentRequest[];
   // Whether the agent works, or one of its sub-agents.
   isWorking: boolean;
+  // The agent of the config that reads the next message, such as "build" or "plan".
+  agentId: string;
+  choices: MessageChoices;
+}
+
+// What the user can choose for a message in this project. OpenCode finds it in the config of the user and of the repository.
+export interface MessageChoices {
+  // The agents that talk with the user, without those that only another agent asks.
+  agents: AgentChoice[];
+  commands: CommandChoice[];
+}
+
+export interface AgentChoice {
+  id: string;
+  name: string;
+  description: string;
+}
+
+// What a message can start with, after a "/".
+export interface CommandChoice {
+  // A command gives the agent a text that is ready, and a skill its instructions.
+  kind: 'command' | 'skill';
+  name: string;
+  description: string;
+}
+
+// What the user sends. The text names the files of the project, such as "@src/count.ts", and each one also comes in the files.
+export interface MessageDraft {
+  text: string;
+  files: DraftFile[];
+}
+
+export type DraftFile =
+  // Its path starts from the folder of the project.
+  | { kind: 'project-file'; path: string }
+  // A file from outside the project, or a picture that the user pasted. Its content is in base64.
+  | { kind: 'upload'; name: string; content: string };
+
+// A file of the project that matches what the user types. Its path starts from the folder of the project.
+export interface FoundFile {
+  kind: 'file' | 'folder';
+  path: string;
 }
 
 // What the window gets when it opens a conversation. A change with this number or a lower one is in it already.
@@ -28,7 +70,16 @@ export type ConversationEntry = UserMessage | AgentStep | StoppedRun | FailedRun
 export interface UserMessage {
   kind: 'user-message';
   id: string;
+  // What the user wrote, without what devaim added for the agent.
   text: string;
+  // What came with the message, but for the files that the text names.
+  attachments: MessageAttachment[];
+}
+
+// The window gets no content: it can be long, and the user has it.
+export interface MessageAttachment {
+  kind: 'file' | 'image';
+  name: string;
 }
 
 // One answer of the model. When it calls tools, another step follows, which reads what they gave.
@@ -153,4 +204,7 @@ export type ConversationChange =
   | { kind: 'request-asked'; request: AgentRequest }
   // The user answered it, or the agent stopped meanwhile.
   | { kind: 'request-closed'; requestId: string }
-  | { kind: 'work-changed'; isWorking: boolean };
+  | { kind: 'work-changed'; isWorking: boolean }
+  // The user chose another agent of the config, or a command did.
+  | { kind: 'agent-switched'; agentId: string }
+  | { kind: 'choices-changed'; choices: MessageChoices };

@@ -148,6 +148,15 @@ const SCENARIOS: Record<ApiCall, Scenario> = {
     },
     saw: { chosen: CLAUDE_OPUS, withoutVariant: { ...GPT_5, variant: 'default' }, missing: 'SessionNotFoundError' },
   },
+  'session.switchAgent': {
+    run: async (api) => {
+      const { id, agent } = await api.session.create();
+      await api.session.switchAgent({ sessionID: id, agent: 'plan' });
+      const chosen = (await api.session.get({ sessionID: id })).agent;
+      return { atFirst: agent, chosen, missing: await readFailure(api.session.switchAgent({ sessionID: MISSING_SESSION, agent: 'plan' })) };
+    },
+    saw: { atFirst: undefined, chosen: 'plan', missing: 'SessionNotFoundError' },
+  },
   'session.move': {
     run: async (api) => {
       const { id } = await api.session.create();
@@ -178,6 +187,44 @@ const SCENARIOS: Record<ApiCall, Scenario> = {
       return { type, text: 'text' in payload && payload.text, delivery, missing };
     },
     saw: { type: 'user', text: 'Say hello.', delivery: 'steer', missing: 'SessionNotFoundError' },
+  },
+  'session.command': {
+    run: async (api) => {
+      const { id } = await api.session.create();
+      await api.session.command({ sessionID: id, name: 'review', text: 'the tests' });
+      return {
+        unknown: await readFailure(api.session.command({ sessionID: id, name: 'nope', text: '' })),
+        missing: await readFailure(api.session.command({ sessionID: MISSING_SESSION, name: 'review', text: '' })),
+      };
+    },
+    saw: { unknown: 'CommandNotFoundError', missing: 'SessionNotFoundError' },
+  },
+  'agent.list': {
+    run: async (api) => (await api.agent.list()).data.map(({ id, mode, hidden }) => `${id} ${mode}${hidden ? ' hidden' : ''}`),
+    saw: ['build primary', 'general subagent', 'title primary hidden', 'plan primary'],
+  },
+  'command.list': {
+    run: async (api) => (await api.command.list()).data.map(({ name }) => name),
+    saw: ['init', 'review'],
+  },
+  'skill.list': {
+    run: async (api, project) => {
+      writeFile(project, '.opencode/skills/count/SKILL.md', '---\nname: count\ndescription: Counts\n---\nCount.\n');
+      const { data } = await api.skill.list({ location: { directory: project } });
+      return data.map(({ id, description }) => ({ id, description }));
+    },
+    saw: [{ id: 'count', description: 'Counts' }],
+  },
+  'file.find': {
+    run: async (api, project) => {
+      writeFile(project, 'src/count.ts', '');
+      const search = (query: string) => api.file.find({ location: { directory: project }, query, limit: 2 });
+      return [await search('src'), await search('')].map(({ data }) => data.map((entry) => `${entry.type} ${entry.path}`));
+    },
+    saw: [
+      ['directory src/', 'file src/count.ts'],
+      ['directory /', 'directory src/'],
+    ],
   },
   'session.inbox.list': {
     run: async (api) => {
@@ -627,6 +674,12 @@ describe('createOpencodeSpecChecker', () => {
     },
   );
 });
+
+function writeFile(directory: string, filePath: string, content: string): void {
+  const file = path.join(directory, filePath);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, content);
+}
 
 async function startFakeOpencode(env: Record<string, string> = {}): Promise<{
   api: OpencodeServerApi;

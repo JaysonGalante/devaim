@@ -1,7 +1,23 @@
 import type { AgentStep, AgentStepPart, Conversation, ConversationChange } from './contract/index.ts';
 import { UnreachableCaseError } from './errors.ts';
 
-export const EMPTY_CONVERSATION: Conversation = { entries: [], waitingMessages: [], requests: [], isWorking: false };
+// The agent of the config that OpenCode gives a session until the user chooses another one.
+export const DEFAULT_AGENT_ID = 'build';
+
+export const EMPTY_CONVERSATION: Conversation = {
+  entries: [],
+  waitingMessages: [],
+  requests: [],
+  isWorking: false,
+  agentId: DEFAULT_AGENT_ID,
+  choices: { agents: [], commands: [] },
+};
+
+// Nothing was said yet, and nothing is about to be: the user has not started the conversation. OpenCode tells of the first message a
+// little after it has it, but the agent works from then on.
+export function isUnstarted({ entries, waitingMessages, isWorking }: Conversation): boolean {
+  return entries.length === 0 && waitingMessages.length === 0 && !isWorking;
+}
 
 // The conversation once something changed in it. The main process and the window both follow a conversation this way. What
 // does not change stays the same object, so the window draws only the rest. A change of what is not there changes nothing.
@@ -35,6 +51,10 @@ export function applyConversationChange(conversation: Conversation, change: Conv
       return { ...conversation, requests: conversation.requests.filter(({ id }) => id !== change.requestId) };
     case 'work-changed':
       return { ...conversation, isWorking: change.isWorking };
+    case 'agent-switched':
+      return { ...conversation, agentId: change.agentId };
+    case 'choices-changed':
+      return { ...conversation, choices: change.choices };
     default:
       throw new UnreachableCaseError(change);
   }

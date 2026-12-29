@@ -45,7 +45,7 @@ export async function fetchProjectConnectors(
 export async function buildProjectConfigContent(
   dependencies: AgentConfigDependencies,
   project: Project,
-  pluginUrls: string[] = [],
+  { pluginUrls = [], isForConversation = false }: { pluginUrls?: string[]; isForConversation?: boolean } = {},
 ): Promise<string> {
   const [connectors, providerSelection] = await Promise.all([
     fetchProjectConnectors(dependencies, project),
@@ -58,6 +58,7 @@ export async function buildProjectConfigContent(
       connectors,
       instructionsPath: writeAgentInstructions(dependencies),
       pluginUrls,
+      isForConversation,
       providerSelection,
     }),
   );

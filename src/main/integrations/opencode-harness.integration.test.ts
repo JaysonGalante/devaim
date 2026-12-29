@@ -3,15 +3,19 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { after, describe, it } from 'node:test';
 import { setTimeout } from 'node:timers/promises';
+import { buildOpencodeConfig } from '#main/agents/domain/opencode-config.ts';
 import type { RunningAgent } from '#main/conversations/application/ports.ts';
+import type { AgentMessage } from '#main/conversations/domain/agent-message.ts';
 import type { AgentRequest, Conversation, ConversationChange, ConversationEntry } from '#shared/contract';
 import { applyConversationChange } from '#shared/conversation-changes.ts';
 import { UserFacingError } from '#shared/errors.ts';
+import { MAX_MESSAGE_FILES_BYTES } from '#shared/message-files.ts';
+import { generateConversation } from '#test-support/generators/conversation.ts';
 import { itParam } from '#test-support/it-param.ts';
 import { BUNDLED_OPENCODE, buildHomeVariables } from '#test-support/opencode-api-spec.ts';
 import { OPENCODE_PROGRAMS } from '#test-support/opencode-home.ts';
 import { type Refusal, type ToolCall, startStubModel } from '#test-support/stub-model.ts';
-import { createTemporaryDirectory } from '#test-support/temporary.ts';
+import { createTemporaryDirectory, runGit } from '#test-support/temporary.ts';
 import { createTestOpencode } from '#test-support/test-opencode.ts';
 import { waitUntil } from '#test-support/wait-until.ts';
 import { createOpencodeDatabaseGate } from './opencode-database-gate.ts';
@@ -31,6 +35,10 @@ const PERMISSION_PROMPT = 'Ask for a permission.';
 const QUESTION_PROMPT = 'Ask a question.';
 const SUB_AGENT_PERMISSION_PROMPT = 'Ask a sub-agent to run a command.';
 const SUB_AGENT_COMMAND_TASK = 'Run the command.';
+const EDIT_PROMPT = 'Change the count.';
+const EDIT_BY_WORKER_PROMPT = 'Have a worker change the count.';
+const EDIT_BY_SEARCHER_PROMPT = 'Have a searcher change the count.';
+const SUB_AGENT_EDIT_TASK = 'Change it now.';
 const LONG_PROMPT = 'Take your time.';
 const LEAVE_PROMPT = 'Leave a program running.';
 const MOVE_PROMPT = 'Go to the other worktree.';
@@ -38,6 +46,8 @@ const SUB_AGENT_MOVE_PROMPT = 'Send a sub-agent to the other worktree.';
 const SUB_AGENT_MOVE_TASK = 'Work in the other worktree.';
 const OTHER_WORKTREE = 'other-worktree';
 const PID_FILE = 'left.pid';
+// OpenCode asks the model for the title of a new session too.
+const TITLE_REQUEST = 'Reply with only the title.';
 // More than devaim takes to hear of a crash, and to end what it left.
 const LATE_END_MS = 500;
 // More than OpenCode takes to start an agent again after the end of its sub-agent.
@@ -46,6 +56,7 @@ const LATE_START_MS = 300;
 const START_WAIT_MS = 4_500;
 
 const MOVE_CALL = { tool: 'execute', input: { code: `return tools.opencode.session.move({ directory: '../${OTHER_WORKTREE}' });` } };
+const EDIT_CALL = { tool: 'edit', input: { path: 'count.ts', oldString: '1', newString: '2' } };
 const ASKED_COMMAND = { tool: 'shell', input: { command: 'printf asked', description: 'Say it' } };
 const QUESTION = {
   question: 'Which total do you mean?',
@@ -56,6 +67,19 @@ const QUESTION = {
   ],
 };
 const ASKING_CONFIG = { permissions: [{ action: 'shell', resource: 'printf *', effect: 'ask' }] };
+
+const LARGE_UPLOAD = {
+  kind: 'upload',
+  name: 'log.txt',
+  mimeType: 'text/plain',
+  content: Buffer.alloc(MAX_MESSAGE_FILES_BYTES / 2 + 1, 'a').toString('base64'),
+} as const;
+// What a project adds to OpenCode.
+const PROJECT_CONFIG = {
+  '.opencode/agents/writer.md': '---\ndescription: Writes the docs\nmode: primary\n---\nYou write the docs.\n',
+  '.opencode/commands/greet.md': '---\ndescription: Greets\n---\nGreet $ARGUMENTS now.\n',
+  '.opencode/skills/count/SKILL.md': '---\nname: count\ndescription: Counts\n---\nCount each one once.\n',
+};
 
 const TOOL_CALLS: ToolCall[] = [
   { text: MOVE_PROMPT, ...MOVE_CALL },
@@ -70,6 +94,10 @@ const TOOL_CALLS: ToolCall[] = [
     input: { description: 'Run', prompt: SUB_AGENT_COMMAND_TASK, agent: 'general' },
   },
   { text: READ_PROMPT, tool: 'read', input: { path: 'count.ts' } },
+  { text: EDIT_PROMPT, ...EDIT_CALL },
+  { text: `You are a subagent spawned by another session.\n${SUB_AGENT_EDIT_TASK}`, ...EDIT_CALL },
+  { text: EDIT_BY_WORKER_PROMPT, tool: 'subagent', input: { description: 'Edit', prompt: SUB_AGENT_EDIT_TASK, agent: 'general' } },
+  { text: EDIT_BY_SEARCHER_PROMPT, tool: 'subagent', input: { description: 'Edit', prompt: SUB_AGENT_EDIT_TASK, agent: 'explore' } },
   { text: UNKNOWN_TOOL_PROMPT, tool: 'count', input: { path: 'count.ts' } },
   { text: SUB_AGENT_PROMPT, tool: 'subagent', input: { description: 'Count', prompt: SUB_AGENT_TASK, agent: 'general' } },
   {
@@ -100,9 +128,9 @@ describe('the agent of a project', () => {
 
       const second = await start();
 
-      assert.deepEqual(whenNew, { entries: [], waitingMessages: [], requests: [], isWorking: false });
+      assert.deepEqual(withoutChoices(whenNew), withoutChoices(generateConversation()));
       assert.deepEqual(summarize(first.conversation()), ['user: Say hello.', 'build: Done.', 'user: Say it again.', 'build: Done.']);
-      assert.deepEqual(second.agent.conversation, first.conversation());
+      assert.deepEqual(withoutChoices(second.agent.conversation), withoutChoices(first.conversation()));
     },
     TEST_OPTIONS,
   );
@@ -125,7 +153,7 @@ describe('the agent of a project', () => {
       const call = step?.kind === 'agent-step' ? step.parts.find((part) => part.kind === 'tool-call') : undefined;
       assert.deepEqual({ status: call?.status, input: call?.input }, { status, input: { path: 'count.ts' } });
       assert.match(call?.output ?? '', output);
-      assert.deepEqual(second.agent.conversation, first.conversation());
+      assert.deepEqual(withoutChoices(second.agent.conversation), withoutChoices(first.conversation()));
     },
     TEST_OPTIONS,
   );
@@ -160,9 +188,9 @@ describe('the agent of a project', () => {
       waitToAnswer: async (text) => (text === 'Say hello.' ? answer.promise : undefined),
     });
     const first = await start();
-    await first.agent.send('Say hello.');
+    await first.agent.send({ text: 'Say hello.' });
     await waitUntil('the agent works', () => model.userTexts.includes('Say hello.'));
-    await first.agent.send('Wait for me.');
+    await first.agent.send({ text: 'Wait for me.' });
     await first.agent.close();
     answer.resolve();
 
@@ -180,7 +208,7 @@ describe('the agent of a project', () => {
       waitToAnswer: async (text) => (text.includes(SUB_AGENT_TASK) ? subAgent.promise : undefined),
     });
     const running = await start();
-    await running.agent.send(SUB_AGENT_PROMPT);
+    await running.agent.send({ text: SUB_AGENT_PROMPT });
     await waitUntil('the agent has answered', () => summarize(running.conversation()).includes('build: Done.'));
     await waitUntil('the sub-agent works', () => model.userTexts.some((text) => text.includes(SUB_AGENT_TASK)));
 
@@ -256,7 +284,7 @@ describe('the agent of a project', () => {
     async ({ binaryPath }) => {
       const { start } = await setUp(binaryPath, { waitToAnswer: waitForeverOn(LONG_PROMPT) });
       const running = await start();
-      await running.agent.send(LONG_PROMPT);
+      await running.agent.send({ text: LONG_PROMPT });
       await waitUntil('the agent has read the message', () => running.conversation().entries.length > 0);
 
       await running.agent.stop();
@@ -303,11 +331,316 @@ describe('the agent of a project', () => {
     assert.deepEqual({ models, ends: running.countEnds() }, { models: ['stub/model', 'stub/other'], ends: 0 });
   });
 
+  itParam(
+    'gives the agents that talk with the user, the commands and the skills, and tells those that come later, in ${value.name}',
+    OPENCODE_PROGRAMS,
+    async ({ binaryPath }) => {
+      const { start, worktree } = await setUp(binaryPath, { folder: PROJECT_CONFIG });
+      const running = await start();
+      const listAgents = () => running.conversation().choices.agents.map(({ id }) => id);
+      const findCommand = (name: string) => running.conversation().choices.commands.find((command) => command.name === name);
+      // OpenCode loads the folder a little after its start.
+      await waitUntil('the choices of the project come', () => listAgents().includes('writer') && Boolean(findCommand('count')));
+
+      writeFiles(worktree, { '.opencode/commands/late.md': '---\ndescription: Comes later\n---\nLate.\n' });
+      if (binaryPath === BUNDLED_PROGRAM.binaryPath) await waitUntil('the new command comes', () => Boolean(findCommand('late')));
+
+      assert.deepEqual(listAgents().toSorted(), ['build', 'plan', 'writer']);
+      assert.deepEqual(
+        [findCommand('greet'), findCommand('count')],
+        [
+          { kind: 'command', name: 'greet', description: 'Greets' },
+          { kind: 'skill', name: 'count', description: 'Counts' },
+        ],
+      );
+    },
+    TEST_OPTIONS,
+  );
+
+  itParam(
+    'answers as the agent that the user chose, and still does after its next start, in ${value.name}',
+    OPENCODE_PROGRAMS,
+    async ({ binaryPath }) => {
+      const { start } = await setUp(binaryPath);
+      const first = await start();
+      await first.agent.switchAgent('plan');
+      await say(first, 'Say hello.');
+      await first.agent.close();
+
+      const second = await start();
+
+      const { agentId } = first.conversation();
+      assert.deepEqual(
+        { said: summarize(first.conversation()), agentId, kept: second.agent.conversation.agentId },
+        { said: ['user: Say hello.', 'plan: Done.'], agentId: 'plan', kept: 'plan' },
+      );
+    },
+    TEST_OPTIONS,
+  );
+
+  itParam(
+    'reads a command, a skill, the files of the project and those of the user, in ${value.name}',
+    OPENCODE_PROGRAMS,
+    async ({ binaryPath }) => {
+      const { start } = await setUp(binaryPath, { folder: PROJECT_CONFIG });
+      const running = await start();
+      await waitUntil('the choices of the project come', () =>
+        running.conversation().choices.commands.some(({ name }) => name === 'count'),
+      );
+      const answered = (count: number) =>
+        waitUntil('the agent answers', () => running.conversation().entries.length === count && !running.conversation().isWorking);
+
+      await running.agent.runCommand({ name: 'greet', words: 'Eve and Bob' });
+      await answered(2);
+      await running.agent.send({ text: '/count the invitations', skillId: 'count' });
+      await answered(4);
+      await running.agent.send({
+        text: 'Read the brief first. See @count.ts',
+        writtenText: 'See @count.ts',
+        files: [
+          { kind: 'project-file', path: 'count.ts' },
+          { kind: 'upload', name: 'notes.txt', mimeType: 'text/plain', content: Buffer.from('Count twice.').toString('base64') },
+        ],
+      });
+      await answered(6);
+      await running.agent.close();
+      const again = await start();
+
+      const messages = running.conversation().entries.flatMap((entry) => (entry.kind === 'user-message' ? [entry] : []));
+      assert.deepEqual(
+        messages.map(({ text, attachments }) => ({ text, attachments })),
+        [
+          { text: 'Greet Eve and Bob now.', attachments: [] },
+          { text: '/count the invitations', attachments: [] },
+          { text: 'See @count.ts', attachments: [{ kind: 'file', name: 'notes.txt' }] },
+        ],
+      );
+      assert.deepEqual(again.agent.conversation.entries, running.conversation().entries);
+    },
+    TEST_OPTIONS,
+  );
+
+  it('gives the model the instructions of a skill, and the content of the files with the text', TEST_OPTIONS, async () => {
+    const { start, model } = await setUp(BUNDLED_PROGRAM.binaryPath, { folder: PROJECT_CONFIG });
+    const running = await start();
+    await waitUntil('the skill comes', () => running.conversation().choices.commands.some(({ name }) => name === 'count'));
+
+    await say(running, '/count the invitations', { skillId: 'count' });
+    await say(running, 'Read the brief first. See @count.ts', {
+      writtenText: 'See @count.ts',
+      files: [
+        { kind: 'project-file', path: 'count.ts' },
+        { kind: 'upload', name: 'notes.txt', mimeType: 'text/plain', content: Buffer.from('Count twice.').toString('base64') },
+      ],
+    });
+
+    const [skill = '', files = ''] = model.userTexts.filter((text) => /invitations|brief/.test(text) && !text.includes(TITLE_REQUEST));
+    assert.match(skill, /Count each one once\.[\s\S]*\/count the invitations/);
+    assert.match(files, /^Read the brief first\. See @count\.ts/);
+    assert.match(files, /export const count = 1;/);
+    assert.match(files, /Count twice\./);
+  });
+
+  itParam(
+    'refuses ${value.title}, and says which one, in ${value.name}',
+    OPENCODE_PROGRAMS.flatMap((program) => [
+      {
+        ...program,
+        title: 'a file that is gone',
+        act: (agent: RunningAgent) => agent.send({ text: 'See @gone file.ts', files: [{ kind: 'project-file', path: 'gone file.ts' }] }),
+        error: new UserFacingError('errors.agents.fileUnreadable', { file: 'gone file.ts' }),
+      },
+      {
+        ...program,
+        title: 'files that are too large together',
+        act: (agent: RunningAgent) => agent.send({ text: 'See this.', files: [LARGE_UPLOAD, LARGE_UPLOAD] }),
+        error: new UserFacingError('errors.agents.filesTooLarge'),
+      },
+      {
+        ...program,
+        title: 'a command that is gone',
+        act: (agent: RunningAgent) => agent.runCommand({ name: 'nope', words: '' }),
+        error: new UserFacingError('errors.agents.commandGone', { command: 'nope' }),
+      },
+    ]),
+    async ({ binaryPath, act, error }) => {
+      const { start } = await setUp(binaryPath);
+      const running = await start();
+
+      await assert.rejects(() => act(running.agent), error);
+      await setTimeout(LATE_START_MS);
+
+      assert.deepEqual(
+        { entries: running.conversation().entries, isWorking: running.conversation().isWorking },
+        { entries: [], isWorking: false },
+      );
+    },
+    TEST_OPTIONS,
+  );
+
+  itParam(
+    'finds the files and the folders of the project, in ${value.name}',
+    OPENCODE_PROGRAMS,
+    async ({ binaryPath }) => {
+      const { start, worktree } = await setUp(binaryPath, { folder: { 'src/invitations/total.ts': '' } });
+      // As each project has. Elsewhere, OpenCode finds nothing for no words.
+      runGit(worktree, 'init', '-q');
+      const { agent } = await start();
+
+      const all = await agent.findFiles('');
+      const found = await agent.findFiles('invitations');
+      const [close, far] = [await agent.findFiles('SrcTot'), await agent.findFiles('alice')];
+
+      assert.deepEqual(
+        all.map(({ path: filePath }) => filePath).toSorted(),
+        ['count.ts', 'src/', 'src/invitations/', 'src/invitations/total.ts'],
+        'The project itself is no choice.',
+      );
+      assert.deepEqual(
+        { far, isFound: close.some(({ path: filePath }) => filePath === 'src/invitations/total.ts') },
+        { far: [], isFound: true },
+      );
+      assert.deepEqual(
+        found.toSorted((one, other) => one.path.length - other.path.length),
+        [
+          { kind: 'folder', path: 'src/invitations/' },
+          { kind: 'file', path: 'src/invitations/total.ts' },
+        ],
+      );
+    },
+    TEST_OPTIONS,
+  );
+
+  itParam(
+    'changes no file as the plan agent ${value.how}, and asks for nothing, with a rule of the user that says to ${value.effect} for everything',
+    ['ask', 'allow'].flatMap((effect) => [
+      { effect, how: 'by itself', prompt: EDIT_PROMPT, calls: ['edit failed'] },
+      { effect, how: 'through a sub-agent that works', prompt: EDIT_BY_WORKER_PROMPT, calls: ['subagent failed'] },
+      { effect, how: 'through a sub-agent that searches', prompt: EDIT_BY_SEARCHER_PROMPT, calls: ['subagent done'] },
+    ]),
+    async ({ effect, prompt, calls }) => {
+      const permissions = [{ action: '*', resource: '*', effect }];
+      const { start, home, worktree } = await setUp(BUNDLED_PROGRAM.binaryPath, {
+        config: buildOpencodeConfig({ isForConversation: true }),
+      });
+      writeFiles(home, { '.config/opencode/opencode.json': JSON.stringify({ permissions }) });
+      const running = await start();
+      await running.agent.switchAgent('plan');
+
+      await say(running, prompt);
+
+      const parts = running.conversation().entries.flatMap((entry) => (entry.kind === 'agent-step' ? entry.parts : []));
+      assert.deepEqual(
+        parts.flatMap((part) => (part.kind === 'tool-call' ? [`${part.toolName} ${part.status}`] : [])),
+        calls,
+      );
+      assert.equal(fs.readFileSync(path.join(worktree, 'count.ts'), 'utf8'), 'export const count = 1;\n');
+    },
+    TEST_OPTIONS,
+  );
+
+  it('goes on with the most that a message can take, which OpenCode sends back whole', TEST_OPTIONS, async () => {
+    const { start } = await setUp(BUNDLED_PROGRAM.binaryPath);
+    const running = await start();
+    // The model gets a PDF as a file. A text of this size would be too long for it.
+    const content = Buffer.concat([Buffer.from('%PDF-1.7'), Buffer.alloc(MAX_MESSAGE_FILES_BYTES - 8)]).toString('base64');
+
+    await say(running, 'See this.', { files: [{ kind: 'upload', name: 'report.pdf', mimeType: 'application/pdf', content }] });
+
+    assert.deepEqual(
+      { said: summarize(running.conversation()), ends: running.countEnds() },
+      { said: ['user: See this.', 'build: Done.'], ends: 0 },
+    );
+  });
+
+  it('names a picture that OpenCode cannot read', TEST_OPTIONS, async () => {
+    const { start } = await setUp(BUNDLED_PROGRAM.binaryPath);
+    const { agent } = await start();
+    const content = Buffer.from(`\x89PNG\r\n\x1a\n${'broken'.repeat(20)}`, 'latin1').toString('base64');
+
+    const act = () => agent.send({ text: 'See this.', files: [{ kind: 'upload', name: '50% off.png', mimeType: 'image/png', content }] });
+
+    await assert.rejects(act, new UserFacingError('errors.agents.fileUnreadable', { file: '50% off.png' }));
+  });
+
+  it('goes back to its model after a command that has another one, unless the user chose one since', TEST_OPTIONS, async () => {
+    const { start } = await setUp(BUNDLED_PROGRAM.binaryPath, {
+      folder: { '.opencode/commands/other.md': '---\ndescription: Another model\nmodel: stub/other\n---\nSay it $ARGUMENTS.\n' },
+    });
+    const running = await start();
+    await waitUntil('the command comes', () => running.conversation().choices.commands.some(({ name }) => name === 'other'));
+    await running.agent.switchModel({ providerID: 'stub', id: 'model' });
+    const answered = (count: number) =>
+      waitUntil('the agent answers', () => running.conversation().entries.length === count && !running.conversation().isWorking);
+
+    await running.agent.runCommand({ name: 'other', words: 'once' });
+    await answered(2);
+    await say(running, 'Go on.');
+    await running.agent.runCommand({ name: 'other', words: 'twice' });
+    await answered(6);
+    await running.agent.switchModel({ providerID: 'stub', id: 'other' });
+    await say(running, 'Go on again.');
+
+    const models = running.conversation().entries.flatMap((entry) => (entry.kind === 'agent-step' ? [entry.model] : []));
+    assert.deepEqual(models, ['stub/other', 'stub/model', 'stub/other', 'stub/other']);
+  });
+
+  it('stops waiting for a command that runs a program first, as the user stops it', TEST_OPTIONS, async () => {
+    const { start } = await setUp(BUNDLED_PROGRAM.binaryPath, {
+      folder: { '.opencode/commands/slow.md': '---\ndescription: Slow\n---\nThe tests say: !`sleep 30`\n' },
+    });
+    const running = await start();
+    await waitUntil('the command comes', () => running.conversation().choices.commands.some(({ name }) => name === 'slow'));
+
+    const running30Seconds = running.agent.runCommand({ name: 'slow', words: '' });
+    const outcome = assert.rejects(running30Seconds, new UserFacingError('errors.agents.commandStopped', { command: 'slow' }));
+    await waitUntil('the agent works', () => running.conversation().isWorking);
+    await setTimeout(LATE_START_MS);
+    await running.agent.stop();
+
+    await outcome;
+    assert.deepEqual(
+      { entries: running.conversation().entries, isWorking: running.conversation().isWorking },
+      { entries: [], isWorking: false },
+    );
+  });
+
+  it('says nothing in the log of the choices that it reads as devaim closes it', TEST_OPTIONS, async (context) => {
+    const { start, variables } = await setUp(FAKE_PROGRAM.binaryPath);
+    // The agent closes while OpenCode still answers.
+    variables.DEVAIM_FAKE_OPENCODE_SLOW_ROUTE = 'GET /api/skill';
+    const running = await start();
+    const warn = context.mock.method(console, 'warn', () => {});
+
+    await say(running, 'Change the skills.');
+    await running.agent.close();
+    await setTimeout(LATE_END_MS);
+
+    assert.deepEqual(
+      warn.mock.calls.map(({ arguments: words }) => words),
+      [],
+    );
+  });
+
+  it('tells that it ended when devaim closes it before a command gave its message', TEST_OPTIONS, async () => {
+    const { start } = await setUp(BUNDLED_PROGRAM.binaryPath, {
+      folder: { '.opencode/commands/slow.md': '---\ndescription: Slow\n---\nThe tests say: !`sleep 30`\n' },
+    });
+    const running = await start();
+    await waitUntil('the command comes', () => running.conversation().choices.commands.some(({ name }) => name === 'slow'));
+
+    const outcome = assert.rejects(running.agent.runCommand({ name: 'slow', words: '' }), new UserFacingError('errors.agents.agentEnded'));
+    await setTimeout(LATE_START_MS);
+    await running.agent.close();
+
+    await outcome;
+  });
+
   it('tells the user when it does not stop', TEST_OPTIONS, async () => {
     const { start, variables } = await setUp(FAKE_PROGRAM.binaryPath, { stopTimeoutMs: 200 });
     variables.DEVAIM_FAKE_OPENCODE_IGNORES_STOP = '1';
     const running = await start();
-    await running.agent.send(LONG_PROMPT);
+    await running.agent.send({ text: LONG_PROMPT });
     await waitUntil('the agent writes', () => running.conversation().entries.length === 2);
 
     await assert.rejects(() => running.agent.stop(), new UserFacingError('errors.agents.notStopped'));
@@ -361,11 +694,11 @@ describe('the agent of a project', () => {
       const waitToAnswer = waitForeverOn(SUB_AGENT_TASK, LONG_PROMPT, 'background-result');
       const { start, model } = await setUp(BUNDLED_PROGRAM.binaryPath, { waitToAnswer });
       const running = await start();
-      await running.agent.send(SUB_AGENT_PROMPT);
+      await running.agent.send({ text: SUB_AGENT_PROMPT });
       await waitUntil('the agent has answered', () => summarize(running.conversation()).includes('build: Done.'));
       await waitUntil('the sub-agent works', () => model.userTexts.some((text) => text.includes(SUB_AGENT_TASK)));
       if (isAgentWorking) {
-        await running.agent.send(LONG_PROMPT);
+        await running.agent.send({ text: LONG_PROMPT });
         await waitUntil('the agent works too', () => model.userTexts.includes(LONG_PROMPT));
       }
 
@@ -389,7 +722,7 @@ describe('the agent of a project', () => {
       const { start } = await setUp(binaryPath);
       const running = await start();
       const request = await askUser(running, PERMISSION_PROMPT);
-      await running.agent.send('Forget me.');
+      await running.agent.send({ text: 'Forget me.' });
       await waitUntil('the message waits', () => running.conversation().waitingMessages.length === 1);
 
       await running.agent.takeBack(running.conversation().waitingMessages[0]?.id ?? '');
@@ -421,7 +754,7 @@ describe('the agent of a project', () => {
         const { start } = await setUp(binaryPath);
         const running = await start();
         const request = await askUser(running, prompt);
-        await running.agent.send('Do this instead.');
+        await running.agent.send({ text: 'Do this instead.' });
         await waitUntil('the message waits', () => running.conversation().waitingMessages.length === 1);
 
         await refuse(running.agent, request.id);
@@ -437,7 +770,7 @@ describe('the agent of a project', () => {
     const { start } = await setUp(BUNDLED_PROGRAM.binaryPath);
     const running = await start();
     const request = await askUser(running, PERMISSION_PROMPT);
-    await running.agent.send('Do this instead.');
+    await running.agent.send({ text: 'Do this instead.' });
     await waitUntil('the message waits', () => running.conversation().waitingMessages.length === 1);
 
     await running.agent.answerPermission(request.id, { kind: 'denied', reason: 'Use another command.' });
@@ -503,7 +836,7 @@ describe('the agent of a project', () => {
     variables.DEVAIM_FAKE_OPENCODE_CRASHING_ROUTE = `POST /api/session/${sessionId}/interrupt`;
     const running = await start();
     const request = await askUser(running, PERMISSION_PROMPT);
-    await running.agent.send('Do this instead.');
+    await running.agent.send({ text: 'Do this instead.' });
 
     // devaim starts the agent again for the message that waits, and OpenCode crashes.
     await assert.rejects(() => running.agent.answerPermission(request.id, { kind: 'denied', reason: null }));
@@ -519,7 +852,7 @@ describe('the agent of a project', () => {
     const { start, sessionId, variables } = await setUp(FAKE_PROGRAM.binaryPath);
     variables.DEVAIM_FAKE_OPENCODE_CRASHING_ROUTE = `POST /api/session/${sessionId}/prompt`;
     const running = await start();
-    await assert.rejects(() => running.agent.send('Say hello.'));
+    await assert.rejects(() => running.agent.send({ text: 'Say hello.' }), new UserFacingError('errors.agents.agentEnded'));
 
     await running.agent.close();
     await setTimeout(LATE_END_MS);
@@ -533,10 +866,10 @@ describe('the agent of a project', () => {
     const running = await start();
 
     // The server can end before it answers.
-    await running.agent.send('Say hello.').catch(() => {});
+    await running.agent.send({ text: 'Say hello.' }).catch(() => {});
     await waitUntil('devaim hears of the end', () => running.countEnds() > 0);
 
-    await assert.rejects(() => running.agent.send('Say it again.'), { message: 'fetch failed' });
+    await assert.rejects(() => running.agent.send({ text: 'Say it again.' }), new UserFacingError('errors.agents.agentEnded'));
   });
 
   it('does not wait for ever for a server that sends no event', TEST_OPTIONS, async () => {
@@ -602,14 +935,26 @@ interface StartedAgent {
 // A project with a session, in a home of its own, on a model that calls a tool when a prompt says so.
 async function setUp(
   binaryPath: string,
-  { waitToAnswer, ...timeouts }: { waitToAnswer?: (text: string) => Promise<void>; eventsTimeoutMs?: number; stopTimeoutMs?: number } = {},
+  {
+    waitToAnswer,
+    folder = {},
+    config = ASKING_CONFIG,
+    ...timeouts
+  }: {
+    waitToAnswer?: (text: string) => Promise<void>;
+    // The files of the project, by path.
+    folder?: Record<string, string>;
+    config?: Record<string, unknown>;
+    eventsTimeoutMs?: number;
+    stopTimeoutMs?: number;
+  } = {},
 ) {
   const home = createTemporaryDirectory();
   const worktree = path.join(home, 'worktree');
   fs.mkdirSync(worktree);
-  fs.writeFileSync(path.join(worktree, 'count.ts'), 'export const count = 1;\n');
+  writeFiles(worktree, { 'count.ts': 'export const count = 1;\n', ...folder });
   const model = await startStubModel({ toolCalls: TOOL_CALLS, refusals: REFUSALS, waitToAnswer });
-  const configContent = JSON.stringify({ ...model.config, ...ASKING_CONFIG });
+  const configContent = JSON.stringify({ ...model.config, ...config });
   const variables: Record<string, string> = { ...buildHomeVariables(home), ...model.environment };
   const environment = () => variables;
   const opencode = createTestOpencode({ binaryPath, homedir: home, environment, fetchInitialConfigContent: async () => configContent });
@@ -636,16 +981,24 @@ async function setUp(
   return { start, home, worktree, sessionId, model, variables };
 }
 
+function writeFiles(directory: string, files: Record<string, string>): void {
+  for (const [filePath, content] of Object.entries(files)) {
+    const file = path.join(directory, filePath);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, content);
+  }
+}
+
 // Sends a message, and waits until the agent has done what it asks.
-async function say({ agent, conversation }: StartedAgent, text: string): Promise<void> {
+async function say({ agent, conversation }: StartedAgent, text: string, more: Partial<AgentMessage> = {}): Promise<void> {
   const { length } = conversation().entries;
-  await agent.send(text);
+  await agent.send({ text, ...more });
   await waitUntil(`the agent answers "${text}"`, () => conversation().entries.length > length + 1 && !conversation().isWorking);
 }
 
 // Sends a message that has the agent ask something, and gives what it asks.
 async function askUser({ agent, conversation }: StartedAgent, text: string): Promise<AgentRequest> {
-  await agent.send(text);
+  await agent.send({ text });
   await waitUntil('the agent asks', () => conversation().requests.length > 0);
   const [request] = conversation().requests;
   assert.ok(request);
@@ -655,6 +1008,11 @@ async function askUser({ agent, conversation }: StartedAgent, text: string): Pro
 // The model never answers a message with one of these texts.
 function waitForeverOn(...texts: string[]): (text: string) => Promise<void> {
   return (text) => (texts.some((one) => text.includes(one)) ? new Promise(() => {}) : Promise.resolve());
+}
+
+// OpenCode gives them a little after its start, with changes of their own.
+function withoutChoices({ choices: _choices, ...said }: Conversation) {
+  return said;
 }
 
 function countStops({ entries }: Conversation): number {

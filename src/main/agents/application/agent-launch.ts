@@ -50,12 +50,12 @@ export async function prepareAgentSession(
   const { agentSessionId } = project;
   if (agentSessionId) {
     const [configContent] = await Promise.all([
-      buildProjectConfigContent(dependencies, project),
+      buildProjectConfigContent(dependencies, project, { isForConversation: true }),
       alignResumedSessionModel(dependencies, project, models),
     ]);
     return { sessionId: agentSessionId, configContent, isNew: false };
   }
-  const configContent = await buildProjectConfigContent(dependencies, project);
+  const configContent = await buildProjectConfigContent(dependencies, project, { isForConversation: true });
   const sessionId = await dependencies.opencode.createSession(project.worktreePath, buildSessionModel(project, models ?? []));
   return { sessionId, configContent, isNew: true };
 }
@@ -67,7 +67,7 @@ export async function prepareReviewLaunch(
   models: ModelInfo[] | null,
 ): Promise<PreparedOpencodeLaunch> {
   const prompt = resolveReviewPrompt(dependencies, project, reviewId);
-  const configContent = await buildProjectConfigContent(dependencies, project, [dependencies.reviewPluginUrl]);
+  const configContent = await buildProjectConfigContent(dependencies, project, { pluginUrls: [dependencies.reviewPluginUrl] });
   // The file comes before the session: when devaim cannot write it, no session stays behind.
   const activityEnv = openActivity(dependencies, project, buildReviewActivityFile(reviewId));
   const createdSessionId = await dependencies.opencode.createSession(project.worktreePath, buildSessionModel(project, models ?? []));

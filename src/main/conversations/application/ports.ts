@@ -1,6 +1,15 @@
 import type { SessionModel } from '#main/agents/domain/session-model.ts';
-import type { Conversation, ConversationChange, EndedTurn, NumberedChange, PermissionAnswer, QuestionAnswers } from '#shared/contract';
+import type {
+  Conversation,
+  ConversationChange,
+  EndedTurn,
+  FoundFile,
+  NumberedChange,
+  PermissionAnswer,
+  QuestionAnswers,
+} from '#shared/contract';
 import type { Text } from '#shared/i18n/text.ts';
+import type { AgentCommand, AgentMessage } from '../domain/agent-message.ts';
 
 // A program that runs the agents of the projects, such as OpenCode.
 export interface AgentHarness {
@@ -25,8 +34,14 @@ export interface AgentHandlers {
 export interface RunningAgent {
   // What the session holds when the agent starts.
   conversation: Conversation;
-  // Resolves once the agent has the message, which it reads at its next step. The agent works from the call on.
-  send(text: string): Promise<void>;
+  // Resolves once the agent has the message, which it reads at its next step. The agent works from the moment devaim has checked the
+  // files of the message.
+  send(message: AgentMessage): Promise<void>;
+  runCommand(command: AgentCommand): Promise<void>;
+  // From the next step on. The agent is one of the choices of the conversation: an unknown one breaks each run.
+  switchAgent(agentId: string): Promise<void>;
+  // The files and the folders of the project that match, the best ones first.
+  findFiles(query: string): Promise<FoundFile[]>;
   // From the next step on. The model is one of the provider that the config of the agent allows.
   switchModel(model: SessionModel): Promise<void>;
   // Takes back a message that the agent has not read.

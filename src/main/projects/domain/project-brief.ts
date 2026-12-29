@@ -5,6 +5,16 @@ import { PROJECT_TYPES } from './project-types.ts';
 
 export const AGENT_FIRST_PROMPT = 'Read .devaim/brief.md and follow it.';
 
+// What the agent reads when the user answers "Shall we start?" with words of their own, in a conversation where it has not read the brief.
+export function buildFirstMessage(writtenText: string): string {
+  return [
+    'Read .devaim/brief.md first: it says what this project is about. devaim asked me "Shall we start?", and here is my answer.',
+    'If it says yes, follow the brief. Otherwise, do only what it says:',
+    '',
+    writtenText,
+  ].join('\n');
+}
+
 export interface BriefSkill {
   name: string;
   skillPath: string | null;
