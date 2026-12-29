@@ -34,6 +34,9 @@ const isHeadless = process.env.DEVAIM_HEADLESS === '1';
 
 app.setName('devaim');
 allowMediaScheme();
+// The graphics card can fail to decode a video, and the window then stops being drawn: an AMD card does with X11. The processor is fast
+// enough for the videos of a conversation.
+if (process.platform === 'linux') app.commandLine.appendSwitch('disable-accelerated-video-decode');
 if (isHeadless) app.dock?.hide();
 if (process.env.DEVAIM_USER_DATA) app.setPath('userData', process.env.DEVAIM_USER_DATA);
 const { log, secrets, logFolder } = createDiagnostics();

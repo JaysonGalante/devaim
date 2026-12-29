@@ -92,6 +92,18 @@ describe('the Agent tab', () => {
     );
   });
 
+  it(
+    'has the processor decode the videos on Linux, where the graphics card can stop the window',
+    { skip: process.platform !== 'linux' },
+    async () => {
+      const { devaim } = await openProject();
+
+      const isOnProcessor = await devaim.app.evaluate(({ app }) => app.commandLine.hasSwitch('disable-accelerated-video-decode'));
+
+      assert.equal(isOnProcessor, true);
+    },
+  );
+
   it('keeps a message that waits until the agent reads it, or the user takes it back', async () => {
     const { devaim, agent } = await openProject();
     await waitForAnswers(agent, 1);

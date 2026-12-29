@@ -225,6 +225,7 @@ The conversation shows the pictures, the videos and the sounds that the user sen
 - **What can show.** `src/shared/media-types.ts` lists the types. Another file stays a name.
 - **A file of the project.** The agent names it in an image, in a link or in the font of code. devaim shows it only when it is there, and once in each turn. It never follows a link out of the folder (`project-media-files.ts`). It looks again when the agent rests, as the agent can make the file later.
 - **The web waits for a click.** An address can carry out what the agent has read. So devaim shows the whole address, and loads it only when the user asks ([#387](https://github.com/JaysonGalante/devaim/issues/387)).
+- **The processor decodes the videos on Linux.** Some graphics cards end the process that draws the window, which then looks frozen (`main.ts`).
 - **The policy of the window.** `src/renderer/index.html` lets pictures, videos and sounds come from `devaim-media:`. A drawing in SVG runs nothing.
 
 ### A new conversation
