@@ -17,6 +17,8 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 - The **Agent** tab shows your conversation with the agent, in place of a terminal. The answers are formatted text, and each thought or tool opens to its details.
 - When the agent asks for a permission, a card shows the whole command, with **Allow once**, **Always allow**, **Deny** and **Deny and say why**. A question shows its options.
 - In your message, type `/` for the commands and the skills, and `@` for the files of the project. **Attach** adds files and pictures of your computer, and so does a drop or a paste.
+- The conversation shows the pictures, the videos and the sounds that you send, that a tool gives, or that the agent names. An image of the web loads only when you click.
+- A message takes videos and sounds.
 - A button under your message chooses the agent: **Build**, **Plan**, or one of your OpenCode config.
 - **New conversation** starts again from nothing. devaim asks **Shall we start?** before the agent does anything. The last conversation stays in **Settings → History**.
 
