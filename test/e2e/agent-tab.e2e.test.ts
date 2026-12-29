@@ -6,7 +6,7 @@ import path from 'node:path';
 import { after, describe, it } from 'node:test';
 import type { Locator } from 'playwright';
 import { generateProject } from '#test-support/generators/project.ts';
-import { createTemporaryDirectory } from '#test-support/temporary.ts';
+import { createTemporaryDirectory, runGit } from '#test-support/temporary.ts';
 import { type DevaimSession, launchDevaim } from './support/launch-devaim.ts';
 import { isProcessAlive } from './support/process-tree.ts';
 import { findAgentMessage, findSidebarProject, sendToAgent, waitForAgent } from './support/project-steps.ts';
@@ -20,6 +20,8 @@ const PICTURE = Buffer.from(
 const PICTURE_WIDTH = 8;
 const SOUND_SECONDS = 4;
 const BRIEF_PROMPT = 'Read .devaim/brief.md and follow it.';
+// The line of that message, which devaim writes for the user.
+const BRIEF_LINE = 'devaim sent\nStart on the brief';
 // What a project adds to OpenCode, and a file of its own.
 const PROJECT_CONFIG = {
   '.opencode/commands/greet.md': '---\ndescription: Greets\n---\nGreet $ARGUMENTS now.\n',
@@ -63,7 +65,8 @@ describe('the Agent tab', () => {
       { isBackInMessage, count: agentProcessIds.length, left: agentProcessIds.filter(isProcessAlive), again: await listSaid(again) },
       { isBackInMessage: true, count: 1, left: [], again: said },
     );
-    assert.equal(await again.getByText(BRIEF_PROMPT).count(), 1);
+    await again.getByText('Start on the brief').click();
+    await again.getByText(BRIEF_PROMPT).waitFor();
   });
 
   it('shows the media that a tool gives and that the agent names, and gives them again once devaim opens again', async () => {
@@ -104,6 +107,35 @@ describe('the Agent tab', () => {
     },
   );
 
+  it('shows what the agent and its sub-agent did, also once devaim opens again, and opens a file in Changes', async () => {
+    const { devaim, project, agent } = await openProject({}, PROJECT_CONFIG);
+    for (const args of [
+      ['init', '-q', '-b', 'dev'],
+      ['add', '.'],
+      ['-c', 'user.name=Agent', '-c', 'user.email=agent@example.com', 'commit', '-q', '-m', 'Start'],
+    ])
+      runGit(project.worktreePath, ...args);
+    await waitForAnswers(agent, 1);
+
+    await sendToAgent(devaim.page, 'Change the total. Ask a sub-agent.');
+    await waitForAnswers(agent, 2);
+    await agent.getByRole('button', { name: 'Open in Changes: src/total.ts' }).click();
+    const changes = devaim.page.getByRole('tabpanel', { name: 'Changes' });
+    await changes.getByRole('grid', { name: 'Diff of src/total.ts' }).getByText('export const total = 2;').waitFor();
+    const work = await readWork(agent);
+    await devaim.restart();
+    await findSidebarProject(devaim, project.issue.title).click();
+    const again = await waitForAgent(devaim.page);
+    await waitForAnswers(again, 2);
+
+    assert.deepEqual(work, {
+      edit: ['1−export const total = 1;', '1+export const total = 2;'],
+      subAgent: ['Count the invitations.', 'Done.'],
+      running: 0,
+    });
+    assert.deepEqual(await readWork(again), work);
+  });
+
   it('keeps a message that waits until the agent reads it, or the user takes it back', async () => {
     const { devaim, agent } = await openProject();
     await waitForAnswers(agent, 1);
@@ -118,7 +150,7 @@ describe('the Agent tab', () => {
     await waitForAnswers(agent, 3);
 
     assert.deepEqual(await agent.getByRole('article', { name: 'You' }).allInnerTexts(), [
-      BRIEF_PROMPT,
+      BRIEF_LINE,
       'Ask for a permission.',
       'Do this too.',
     ]);
@@ -151,7 +183,7 @@ describe('the Agent tab', () => {
     const again = await waitForAgent(devaim.page);
     await waitForAnswers(again, 3);
 
-    assert.deepEqual(said, [BRIEF_PROMPT, 'Greet Eve now.', '/count in @src/total.ts', 'notes.txt'].join('\n'));
+    assert.deepEqual(said, [BRIEF_LINE, 'Greet Eve now.', '/count in @src/total.ts', 'notes.txt'].join('\n'));
     assert.deepEqual(
       {
         said: await listMessages(again),
@@ -194,7 +226,7 @@ describe('the Agent tab', () => {
         onStart: await listMessages(again),
         asks: await again.getByRole('heading', { name: 'Shall we start?' }).count(),
       },
-      { isWriting: true, saidBefore: '', saidAfter: 'yes', onStart: BRIEF_PROMPT, asks: 0 },
+      { isWriting: true, saidBefore: '', saidAfter: 'yes', onStart: BRIEF_LINE, asks: 0 },
     );
   });
 
@@ -307,6 +339,22 @@ async function waitForAnswers(agent: Locator, count: number): Promise<void> {
 // What the user said, with the names of their files.
 async function listMessages(agent: Locator): Promise<string> {
   return (await agent.getByRole('article', { name: 'You' }).allInnerTexts()).join('\n').replace(/\n+/g, '\n');
+}
+
+// The lines of the only file that the agent changed, and what its sub-agent was asked and answered, once it is done.
+async function readWork(agent: Locator) {
+  const line = agent.getByText('Asked a sub-agent');
+  await line.click();
+  const work = agent.getByRole('region', { name: 'Work of the sub-agent' });
+  await work.getByText('Done.', { exact: true }).waitFor();
+  const rows = await agent.getByRole('table', { name: 'Diff of src/total.ts' }).getByRole('row').allInnerTexts();
+  const shown = {
+    edit: rows.map((row) => row.replace(/\s*\n\s*/g, '')),
+    subAgent: await work.getByText(/^(?:Count the invitations|Done)\.$/).allInnerTexts(),
+    running: await agent.getByText('Running', { exact: true }).count(),
+  };
+  await line.click();
+  return shown;
 }
 
 // Who said each turn, from the first. The Markdown of an answer is an article too, without a name.

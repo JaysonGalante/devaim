@@ -927,7 +927,7 @@ describe('Changes, the pull request', () => {
 
     await findCard(devaim).getByRole('button', { name: 'Ask the agent to open the pull request' }).click();
     await findCard(devaim).getByText('You asked the agent to open the pull request.').waitFor();
-    await findAgentOutput(devaim).getByText('Open the pull request of your branch on GitHub.').first().waitFor();
+    await findAgentOutput(devaim).getByText('Open the pull request').first().waitFor();
     runGit(worktreePath, 'branch', '-m', 'feat/bulk-archive');
     github.answer([{ headRefName: 'feat/bulk-archive', isDraft: true, reviewDecision: 'REVIEW_REQUIRED' }]);
     await findRefresh(devaim).click();

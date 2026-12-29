@@ -52,6 +52,7 @@ const oauthAttempts = new Map();
 let oauthAttemptSequence = 0;
 const agent = createFakeAgent({
   readSession: (sessionId) => readSessions().find(({ id }) => id === sessionId),
+  createSession: (body) => createSession(JSON.stringify(body)),
   messagesPath: path.join(path.dirname(findSessionsPath()), 'fake-messages.json'),
   model: readConfiguredModel(),
 });

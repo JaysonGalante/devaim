@@ -198,7 +198,7 @@ describe('project workspace', () => {
       await waitUntil(async () => (await workspace.getByText('Done.', { exact: true }).count()) === 2);
 
       assert.deepEqual(await workspace.getByRole('article', { name: 'You' }).allInnerTexts(), [
-        'Read .devaim/brief.md and follow it.',
+        'devaim sent\nStart on the brief',
         'Say it again.',
       ]);
     });
