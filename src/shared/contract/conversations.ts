@@ -72,14 +72,30 @@ export interface UserMessage {
   id: string;
   // What the user wrote, without what devaim added for the agent.
   text: string;
-  // What came with the message, but for the files that the text names.
+  // What came with the message, but for the files that the text names, unless the window can show them.
   attachments: MessageAttachment[];
 }
 
-// The window gets no content: it can be long, and the user has it.
-export interface MessageAttachment {
-  kind: 'file' | 'image';
-  name: string;
+export type MessageAttachment = { kind: 'file'; name: string } | ConversationMedia;
+
+// What the window shows or plays.
+export type MediaKind = 'image' | 'video' | 'audio';
+
+// A picture, a video or a sound that the conversation holds. The window gets no content, which can be long: it loads it from the
+// address of its id, as it shows it.
+export interface ConversationMedia {
+  kind: MediaKind;
+  id: string;
+  // Null when nothing names it, such as the screenshot of a connector.
+  name: string | null;
+}
+
+// One of the folder of the project. Its path starts from there.
+export interface ProjectMedia {
+  kind: MediaKind;
+  path: string;
+  // Another number once the file changed.
+  version: number;
 }
 
 // One answer of the model. When it calls tools, another step follows, which reads what they gave.
@@ -122,6 +138,8 @@ export interface ToolCall {
   input: Record<string, unknown>;
   // What the tool gave, or why it failed.
   output: string;
+  // The pictures, the videos and the sounds that it gave, such as a screenshot.
+  media: ConversationMedia[];
 }
 
 export type ToolCallStatus = 'being-written' | 'running' | 'done' | 'failed';
@@ -195,7 +213,12 @@ export type ConversationChange =
   | { kind: 'text-added'; stepId: string; partId: string; text: string }
   // A text or a thought is whole.
   | { kind: 'text-ended'; stepId: string; partId: string; text: string; endedAt: string }
-  | { kind: 'tool-call-changed'; stepId: string; toolCallId: string; changes: Partial<Pick<ToolCall, 'status' | 'input' | 'output'>> }
+  | {
+      kind: 'tool-call-changed';
+      stepId: string;
+      toolCallId: string;
+      changes: Partial<Pick<ToolCall, 'status' | 'input' | 'output' | 'media'>>;
+    }
   | { kind: 'step-failed'; stepId: string; failure: string }
   // The user sent a message, which waits until the agent reads it or the user takes it back.
   | { kind: 'message-sent'; message: UserMessage }

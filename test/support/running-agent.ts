@@ -11,6 +11,7 @@ export function createIdleAgent(overrides: Partial<RunningAgent> = {}): RunningA
     runCommand: doNothing,
     switchAgent: doNothing,
     findFiles: async () => [],
+    readMedia: async () => null,
     switchModel: doNothing,
     takeBack: doNothing,
     stop: doNothing,

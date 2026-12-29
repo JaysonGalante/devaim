@@ -5,6 +5,7 @@ export type { HighlightedLine } from './code/code-highlighter.ts';
 export { CodeTokens } from './code/code-tokens.ts';
 export { listRaisedColors } from './code/code-colors.ts';
 export { nameCodeLanguage } from './code/code-language.ts';
+export { listNamedMedia } from './markdown-media.ts';
 export { default as LanguageDot } from './code/LanguageDot.vue';
 export { useCodeColors } from './code/use-code-colors.ts';
 export { useDiffHighlight } from './code/use-diff-highlight.ts';

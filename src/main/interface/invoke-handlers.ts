@@ -52,6 +52,7 @@ import {
   takeBackMessage,
 } from '#main/conversations/application/act-on-conversation.ts';
 import { applyAgentSettings } from '#main/conversations/application/apply-settings.ts';
+import { findProjectMedia } from '#main/conversations/application/conversation-media.ts';
 import { openConversation, restartAgent, startNewConversation } from '#main/conversations/application/open-conversation.ts';
 import { fetchGitTree } from '#main/git/application/fetch-git-tree.ts';
 import { countUncommittedFiles, fetchProjectBranches } from '#main/git/application/fetch-branches.ts';
@@ -254,6 +255,7 @@ export function buildInvokeHandlers(dependencies: Dependencies): InvokeHandlers 
     sendMessage: (projectId, draft) => sendMessage(dependencies, projectId, draft),
     switchAgent: (projectId, agentId) => switchAgent(dependencies, projectId, agentId),
     findProjectFiles: (projectId, query) => findProjectFiles(dependencies, projectId, query),
+    findProjectMedia: (projectId, names) => findProjectMedia(dependencies, projectId, names),
     takeBackMessage: (projectId, messageId) => takeBackMessage(dependencies, projectId, messageId),
     stopAgent: (projectId) => stopAgent(dependencies, projectId),
     answerPermission: (projectId, requestId, answer) => answerPermission(dependencies, projectId, { requestId, answer }),

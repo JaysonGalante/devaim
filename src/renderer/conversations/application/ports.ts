@@ -9,6 +9,7 @@ export const CONVERSATION_METHODS = [
   'sendMessage',
   'switchAgent',
   'findProjectFiles',
+  'findProjectMedia',
   'takeBackMessage',
   'stopAgent',
   'answerPermission',

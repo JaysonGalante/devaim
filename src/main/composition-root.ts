@@ -7,6 +7,7 @@ import { createAgentInstructionsFile } from './agents/infrastructure/agent-instr
 import { createModelCatalogStore } from './agents/infrastructure/model-catalog-store.ts';
 import { createOpenConversations } from './conversations/application/open-conversations.ts';
 import { createConversationListener } from './conversations/application/tell-conversations.ts';
+import { createProjectMediaFiles } from './conversations/infrastructure/project-media-files.ts';
 import { createConfluenceMirror } from './confluence/infrastructure/confluence-mirror.ts';
 import { createLog } from './diagnostics/application/log.ts';
 import { type SecretRemover, createSecretRemover, listSecretVariables } from './diagnostics/domain/remove-secrets.ts';
@@ -178,6 +179,7 @@ export function createDependencies({
     opencode,
     harness: createOpencodeHarness({ binaryPath: opencodeBinaryPath, environment: providerEnvironment, databaseGate }),
     openConversations,
+    projectMediaFiles: createProjectMediaFiles(),
     conversationListener,
     devaimFiles,
     reportImages: createReportImageFiles(devaimFiles),

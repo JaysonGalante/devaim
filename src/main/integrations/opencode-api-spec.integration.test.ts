@@ -4,6 +4,7 @@ import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import { before, describe, it } from 'node:test';
+import { isDeepStrictEqual } from 'node:util';
 import { OpenCode, type OpenCodeEvent } from '@opencode/client';
 import { parseMcpServers } from '#main/agents/domain/opencode-mcp-servers.ts';
 import { FAKE_OPENCODE } from '#test-support/fake-binaries.ts';
@@ -288,6 +289,20 @@ const SCENARIOS: Record<ApiCall, Scenario> = {
       return { answered: await readFailure(api.permission.reply(reply)), again: await readFailure(api.permission.reply(reply)) };
     },
     saw: { answered: null, again: 'PermissionNotFoundError' },
+  },
+  'session.message.get': {
+    run: async (api) => {
+      const { id } = await api.session.create();
+      await runPrompts(api, id, ['Say hello.'], 'session.execution.succeeded');
+      const { data: messages } = await api.message.list({ sessionID: id, order: 'asc', limit: 2 });
+      const found = await Promise.all(messages.map((message) => api.session.message.get({ sessionID: id, messageID: message.id })));
+      return {
+        areSame: isDeepStrictEqual(found, messages),
+        missing: await readFailure(api.session.message.get({ sessionID: id, messageID: 'msg_missing' })),
+        missingSession: await readFailure(api.session.message.get({ sessionID: MISSING_SESSION, messageID: 'msg_missing' })),
+      };
+    },
+    saw: { areSame: true, missing: 'MessageNotFoundError', missingSession: 'SessionNotFoundError' },
   },
   'message.list': {
     run: async (api) => {

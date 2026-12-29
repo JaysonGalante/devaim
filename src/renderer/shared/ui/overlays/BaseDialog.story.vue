@@ -8,7 +8,7 @@ import BaseField from '../forms/BaseField.vue';
 import BaseTextInput from '../forms/BaseTextInput.vue';
 import type { DialogSize } from './overlays.ts';
 
-const SIZES = markRaw<DialogSize[]>(['narrow', 'wide']);
+const SIZES = markRaw<DialogSize[]>(['narrow', 'wide', 'picture']);
 const state = reactive<{ isOpen: boolean; isFormOpen: boolean; size: DialogSize; name: string }>({
   isOpen: false,
   isFormOpen: false,

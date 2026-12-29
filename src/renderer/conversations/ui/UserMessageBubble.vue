@@ -3,20 +3,26 @@ import { computed } from 'vue';
 import { useText } from '#renderer/shared/i18n/index.ts';
 import type { UserMessage } from '#shared/contract';
 import { text } from '#shared/i18n/text.ts';
+import { showConversationMedia } from '../domain/shown-media.ts';
 import AttachmentList from './AttachmentList.vue';
+import MediaList from './MediaList.vue';
 
 // A message of the user, on the side of the window that is theirs.
-const { message } = defineProps<{ message: UserMessage }>();
+const { projectId, message } = defineProps<{ projectId: string; message: UserMessage }>();
 
 const render = useText();
 const files = computed(() =>
-  message.attachments.map(({ kind, name }, index) => ({ id: `file-${String(index)}`, name, isImage: kind === 'image' })),
+  message.attachments.flatMap((file, index) =>
+    file.kind === 'file' ? [{ id: `file-${String(index)}`, name: file.name, isImage: false }] : [],
+  ),
 );
+const media = computed(() => message.attachments.flatMap((file) => (file.kind === 'file' ? [] : [showConversationMedia(projectId, file)])));
 </script>
 
 <template>
   <article class="user-message" :aria-label="render(text('conversations.tab.you'))">
     <p v-if="message.text" class="user-text">{{ message.text }}</p>
+    <MediaList class="user-files" :media="media" />
     <AttachmentList class="user-files" :files="files" />
     <slot />
   </article>

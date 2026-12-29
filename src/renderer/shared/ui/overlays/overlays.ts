@@ -1,8 +1,8 @@
 import type { Text } from '#shared/i18n/text.ts';
 
-// The size of a dialog: wide for a form or a report, narrow for a question or a short message. steps is the one of
-// BaseStepDialog: its height stays the same from one step to the next.
-export type DialogSize = 'wide' | 'narrow' | 'steps';
+// The size of a dialog: wide for a form or a report, narrow for a question or a short message, picture for one
+// that takes the place it needs. steps is the one of BaseStepDialog: its height stays the same from one step to the next.
+export type DialogSize = 'wide' | 'narrow' | 'picture' | 'steps';
 
 // A key that does something in a dialog, as its footer shows it: "↑↓" and "Navigate".
 export interface KeyHint {

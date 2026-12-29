@@ -6,7 +6,7 @@ import { setTimeout } from 'node:timers/promises';
 import { buildOpencodeConfig } from '#main/agents/domain/opencode-config.ts';
 import type { RunningAgent } from '#main/conversations/application/ports.ts';
 import type { AgentMessage } from '#main/conversations/domain/agent-message.ts';
-import type { AgentRequest, Conversation, ConversationChange, ConversationEntry } from '#shared/contract';
+import type { AgentRequest, Conversation, ConversationChange, ConversationEntry, ConversationMedia } from '#shared/contract';
 import { applyConversationChange } from '#shared/conversation-changes.ts';
 import { UserFacingError } from '#shared/errors.ts';
 import { MAX_MESSAGE_FILES_BYTES } from '#shared/message-files.ts';
@@ -28,6 +28,11 @@ const READ_PROMPT = 'Read the file.';
 const READ_VIDEO_PROMPT = 'Watch the video.';
 // Its client refuses an event over 16 MB, where the content takes a third more, and OpenCode a file over 20 MB.
 const LARGE_VIDEO_BYTES = 15 * 1024 * 1024;
+const SMALL_VIDEO = Buffer.concat([Buffer.from('\0\0\0\x18ftypmp42', 'latin1'), Buffer.alloc(100, 7)]);
+const SMALL_PICTURE = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGPwOjkFK2IYWhIAP69pwZC7ue8AAAAASUVORK5CYII=',
+  'base64',
+);
 const UNKNOWN_TOOL_PROMPT = 'Call a tool that does not exist.';
 const SUB_AGENT_PROMPT = 'Ask a sub-agent.';
 const SUB_AGENT_TASK = 'Count the invitations.';
@@ -575,6 +580,73 @@ describe('the agent of a project', () => {
     assert.equal(running.countEnds(), 0);
   });
 
+  itParam(
+    'gives the content of the media that the conversation holds, on ${value.name}',
+    [
+      { ...FAKE_PROGRAM, prompt: 'Take a screenshot.', given: { mimeType: 'image/png', isPicture: true } },
+      { ...BUNDLED_PROGRAM, prompt: READ_VIDEO_PROMPT, given: { mimeType: 'video/mp4', isPicture: false } },
+    ],
+    async ({ binaryPath, prompt, given }) => {
+      const { start, worktree } = await setUp(binaryPath);
+      fs.writeFileSync(path.join(worktree, 'clip.mp4'), SMALL_VIDEO);
+      const running = await start();
+      const sent = { name: 'pasted.png', mimeType: 'image/png', content: SMALL_PICTURE.toString('base64') };
+
+      await say(running, prompt, { files: [{ kind: 'upload', ...sent }] });
+
+      const [attached, fromTool] = listMedia(running.conversation());
+      const read = await Promise.all([attached, fromTool].map((media) => running.agent.readMedia(media?.id ?? '')));
+      assert.deepEqual(read[0], { mimeType: 'image/png', content: SMALL_PICTURE });
+      assert.equal(read[1]?.mimeType, given.mimeType);
+      if (!given.isPicture) assert.deepEqual(read[1]?.content, SMALL_VIDEO);
+      // The next start of the agent names them the same way.
+      await running.agent.close();
+      const again = await start();
+      assert.deepEqual(listMedia(again.conversation()), [attached, fromTool]);
+      assert.deepEqual(await again.agent.readMedia(attached?.id ?? ''), read[0]);
+    },
+    TEST_OPTIONS,
+  );
+
+  itParam(
+    'gives the content of a picture that waits, and nothing once the user took it back, on ${value.name}',
+    [FAKE_PROGRAM, BUNDLED_PROGRAM],
+    async ({ binaryPath }) => {
+      const { start } = await setUp(binaryPath, { waitToAnswer: waitForeverOn(LONG_PROMPT) });
+      const running = await start();
+      await running.agent.send({ text: LONG_PROMPT });
+      await waitUntil('the agent works', () => running.conversation().entries.length > 0 && running.conversation().isWorking);
+      const content = SMALL_PICTURE.toString('base64');
+      await running.agent.send({ text: 'And this.', files: [{ kind: 'upload', name: 'pasted.png', mimeType: 'image/png', content }] });
+      await waitUntil('the message waits', () => running.conversation().waitingMessages.length > 0);
+      const [message] = running.conversation().waitingMessages;
+      const [media] = message?.attachments ?? [];
+      const id = media && 'id' in media ? media.id : '';
+
+      const waiting = await running.agent.readMedia(id);
+      await running.agent.takeBack(message?.id ?? '');
+      const takenBack = await running.agent.readMedia(id);
+
+      assert.deepEqual([waiting, takenBack], [{ mimeType: 'image/png', content: SMALL_PICTURE }, null]);
+    },
+    TEST_OPTIONS,
+  );
+
+  it('gives nothing for a media file that the conversation does not hold', TEST_OPTIONS, async () => {
+    const { start } = await setUp(BUNDLED_PROGRAM.binaryPath);
+    const running = await start();
+    await say(running, READ_PROMPT, { files: [{ ...LARGE_UPLOAD, content: 'QUJD' }] });
+    const [message, step] = running.conversation().entries;
+
+    const read = await Promise.all(
+      ['', 'msg_missing/0', `${message?.id}/0`, `${message?.id}/7`, `${step?.id}/call/0`, `${step?.id}/0`, '%E0%A4%A'].map(
+        running.agent.readMedia,
+      ),
+    );
+
+    assert.deepEqual(new Set(read), new Set([null]));
+  });
+
   it('names a picture that OpenCode cannot read', TEST_OPTIONS, async () => {
     const { start } = await setUp(BUNDLED_PROGRAM.binaryPath);
     const { agent } = await start();
@@ -1035,6 +1107,13 @@ function waitForeverOn(...texts: string[]): (text: string) => Promise<void> {
 // OpenCode gives them a little after its start, with changes of their own.
 function withoutChoices({ choices: _choices, ...said }: Conversation) {
   return said;
+}
+
+function listMedia({ entries }: Conversation): ConversationMedia[] {
+  return entries.flatMap((entry) => {
+    if (entry.kind === 'user-message') return entry.attachments.flatMap((file) => (file.kind === 'file' ? [] : [file]));
+    return entry.kind === 'agent-step' ? entry.parts.flatMap((part) => (part.kind === 'tool-call' ? part.media : [])) : [];
+  });
 }
 
 function countStops({ entries }: Conversation): number {

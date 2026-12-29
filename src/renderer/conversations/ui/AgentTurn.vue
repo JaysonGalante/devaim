@@ -5,16 +5,29 @@ import { BaseDisclosure, BaseWarningText } from '#renderer/shared/ui/index.ts';
 import { MarkdownView } from '#renderer/shared/widgets/index.ts';
 import type { AgentThought } from '#shared/contract';
 import { type Text, text } from '#shared/i18n/text.ts';
-import type { AgentTurn } from '../domain/timeline.ts';
+import { type ShownMedia, showConversationMedia } from '../domain/shown-media.ts';
+import type { AgentTurn, ToolCallGroup } from '../domain/timeline.ts';
 import AgentMark from './AgentMark.vue';
+import MediaList from './MediaList.vue';
 import ToolCalls from './ToolCalls.vue';
 
 // What the agent said and did in a row, signed with the mark and with what answered.
-const { turn, isWorking } = defineProps<{ turn: AgentTurn; isWorking: boolean }>();
+const { projectId, turn, isWorking } = defineProps<{
+  projectId: string;
+  turn: AgentTurn;
+  isWorking: boolean;
+  // What the agent names in this turn.
+  namedMedia: readonly ShownMedia[];
+}>();
 const emit = defineEmits<{ openLink: [url: string] }>();
 
 const SECOND_MS = 1000;
 const signature = computed(() => [turn.agentName, turn.model.slice(turn.model.indexOf('/') + 1), turn.variant].filter(Boolean).join(' · '));
+
+// What the tools gave shows without unfolding their calls.
+function listMedia({ calls }: ToolCallGroup): ShownMedia[] {
+  return calls.flatMap(({ media }) => media.map((one) => showConversationMedia(projectId, one)));
+}
 
 function describeThought({ startedAt, endedAt }: AgentThought): Text {
   if (endedAt === null) return isWorking ? text('conversations.tab.thinking') : text('conversations.tab.thought');
@@ -42,9 +55,13 @@ function describeThought({ startedAt, endedAt }: AgentThought): Text {
         <template #summary><AppText :text="describeThought(block)" /></template>
         <p class="thought-text muted">{{ block.text }}</p>
       </BaseDisclosure>
-      <ToolCalls v-else-if="block.kind === 'tool-calls'" :calls="block.calls" :is-working="isWorking" />
+      <template v-else-if="block.kind === 'tool-calls'">
+        <ToolCalls :calls="block.calls" :is-working="isWorking" />
+        <MediaList :media="listMedia(block)" />
+      </template>
       <BaseWarningText v-else :message="text('conversations.tab.brokenAnswer', { reason: block.reason })" />
     </template>
+    <MediaList :media="namedMedia" />
   </article>
 </template>
 

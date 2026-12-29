@@ -134,7 +134,7 @@ const LIBRARY_CLASS = /^(?:ProseMirror|cm-|crepe|milkdown|xterm)/;
 const BUILT_CLASSES = new Map([
   ['`button-${', ['button-danger-quiet', 'button-primary', 'button-quiet']],
   ['`code-${', CODE_VIEWER_TOKEN_KEYS.map((key) => `code-${key}`).sort()],
-  ['`dialog-${', ['dialog-narrow', 'dialog-steps', 'dialog-wide']],
+  ['`dialog-${', ['dialog-narrow', 'dialog-picture', 'dialog-steps', 'dialog-wide']],
   ['`${item.kind}-row`', ['folder-row']],
   ['`group-${', ['group-attention', 'group-ready', 'group-working']],
   ['`icon-button-${', ['icon-button-danger', 'icon-button-primary']],

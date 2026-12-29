@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, inject, nextTick, shallowRef, useTemplateRef, watch } from 'vue';
+import { computed, inject, nextTick, provide, shallowRef, useTemplateRef, watch } from 'vue';
 import { DESKTOP_GATEWAY } from '#renderer/desktop/index.ts';
 import { describeIssueReference } from '#renderer/projects/index.ts';
 import { AppText, useText } from '#renderer/shared/i18n/index.ts';
+import { listNamedMedia } from '#renderer/shared/widgets/index.ts';
 import { BaseButton, BaseErrorMessage, BaseLinkButton, BaseStatusMessage, BaseWarningText } from '#renderer/shared/ui/index.ts';
 import type { Project, UserMessage } from '#shared/contract';
 import { DEFAULT_AGENT_ID, isUnstarted } from '#shared/conversation-changes.ts';
@@ -12,6 +13,7 @@ import { useConversationActions } from '../application/use-conversation-actions.
 import { useConversation } from '../application/use-conversation.ts';
 import { useFileSearch } from '../application/use-file-search.ts';
 import { useMessageDraft } from '../application/use-message-draft.ts';
+import { useNamedMedia } from '../application/use-named-media.ts';
 import { type TimelineItem, buildTimeline } from '../domain/timeline.ts';
 import AgentMark from './AgentMark.vue';
 import AgentTurn from './AgentTurn.vue';
@@ -23,6 +25,7 @@ import StartBanner from './StartBanner.vue';
 import StartCard from './StartCard.vue';
 import UserMessageBubble from './UserMessageBubble.vue';
 import type { MessageFormHandle } from './handles.ts';
+import { AGENT_RUN_COUNT } from './media-loads.ts';
 import { useEndInView } from './use-end-in-view.ts';
 import { useFileDrop } from './use-file-drop.ts';
 
@@ -76,6 +79,17 @@ useAgentStart(() => project, opened, {
 const target = computed(() => (project.issue.source === 'github' ? describeIssueReference(project.issue) : project.issue.title));
 const items = computed((last?: TimelineItem[]) => buildTimeline(conversation.value?.entries ?? [], last));
 const isWorking = computed(() => conversation.value?.isWorking ?? false);
+const turns = computed(() => items.value.filter((item) => item.kind === 'agent-turn'));
+const namedMedia = useNamedMedia(project.id, {
+  readTurns: () => turns.value,
+  readNames: listNamedMedia,
+  isWorking: () => isWorking.value,
+});
+const runCount = shallowRef(0);
+provide(AGENT_RUN_COUNT, runCount);
+watch(state, (next) => {
+  if (next === 'running') runCount.value += 1;
+});
 const requests = computed(() => conversation.value?.requests ?? []);
 const hasWorked = shallowRef(false);
 watch(isWorking, (isNow) => {
@@ -101,7 +115,11 @@ const status = computed((): Text | null => {
   return hasWorked.value && items.value.at(-1)?.kind === 'agent-turn' ? text('conversations.tab.resting') : null;
 });
 // The state of the agent comes under what was said.
-const { follow, noteGesture, pause, resume, goToEnd, holdCard } = useEndInView(region, () => [conversation.value, status.value]);
+const { follow, noteGesture, pause, resume, goToEnd, holdCard } = useEndInView(region, () => [
+  conversation.value,
+  status.value,
+  turns.value.map(namedMedia.find),
+]);
 // Each request says again that the agent waits, in the same words.
 const askedCount = shallowRef(0);
 watch(
@@ -174,7 +192,9 @@ const drop = useFileDrop((files) => {
 
 // A message can be files alone.
 function nameMessage({ text: words, attachments }: UserMessage): string {
-  return words || attachments.map(({ name }) => name).join(', ');
+  return (
+    words || attachments.map(({ kind, name }) => name ?? render(text(`conversations.media.${kind === 'file' ? 'image' : kind}`))).join(', ')
+  );
 }
 
 function openLink(url: string): void {
@@ -213,8 +233,15 @@ defineExpose({
     >
       <StartBanner v-if="conversation" :target="target" :branch="project.branch" />
       <template v-for="item in items" :key="item.id">
-        <AgentTurn v-if="item.kind === 'agent-turn'" :turn="item" :is-working="isWorking" @open-link="openLink" />
-        <UserMessageBubble v-else-if="item.kind === 'user-message'" :message="item" />
+        <AgentTurn
+          v-if="item.kind === 'agent-turn'"
+          :project-id="project.id"
+          :turn="item"
+          :is-working="isWorking"
+          :named-media="namedMedia.find(item)"
+          @open-link="openLink"
+        />
+        <UserMessageBubble v-else-if="item.kind === 'user-message'" :project-id="project.id" :message="item" />
         <BaseWarningText v-else-if="item.kind === 'failed-run'" :message="text('conversations.tab.failedRun', { reason: item.reason })" />
         <p v-else class="conversation-note muted">
           <AppText :text="item.kind === 'summary' ? text('conversations.tab.summary') : text('conversations.tab.stoppedRun')" />
@@ -229,7 +256,7 @@ defineExpose({
         />
         <QuestionCard v-else :request="request" :is-busy="isAnswering" @answer="answerQuestions(request.id, $event)" />
       </div>
-      <UserMessageBubble v-for="message in conversation?.waitingMessages" :key="message.id" :message="message">
+      <UserMessageBubble v-for="message in conversation?.waitingMessages" :key="message.id" :project-id="project.id" :message="message">
         <p class="waiting-note muted">
           <AppText :text="text('conversations.message.waiting')" />
           <BaseLinkButton

@@ -70,6 +70,7 @@ export interface OpencodeServerApi extends ModelListApi {
     'list' | 'create' | 'get' | 'switchModel' | 'switchAgent' | 'move' | 'remove' | 'prompt' | 'command' | 'interrupt'
   > & {
     inbox: Pick<SessionApi['inbox'], 'list' | 'cancel'>;
+    message: Pick<SessionApi['message'], 'get'>;
     form: Pick<SessionApi['form'], 'reply' | 'cancel'>;
   };
   permission: Pick<OpencodeClient['permission'], 'reply'>;
@@ -92,6 +93,11 @@ export interface OpencodeServerSession {
 // OpenCode gave no answer, or did not load, within the time that devaim waits. A new server may do better.
 export class OpencodeTimeoutError extends Error {
   override readonly name = 'OpencodeTimeoutError';
+}
+
+// The session does not hold the message, such as one that the user took back.
+export class OpencodeMessageGoneError extends Error {
+  override readonly name = 'OpencodeMessageGoneError';
 }
 
 interface ServerOptions {
@@ -240,6 +246,7 @@ async function fetchWithinTime(input: RequestInfo | URL, init?: RequestInit): Pr
 function describeFailure(status: number, apiPath: string, { tag, message }: ErrorBody): Error {
   if (tag === 'SessionNotFoundError') return new UserFacingError('errors.agents.conversationGone');
   if (tag === 'CommandNotFoundError') return new UserFacingError('errors.agents.commandGone', { command: message.replace(/^.*: /, '') });
+  if (tag === 'MessageNotFoundError') return new OpencodeMessageGoneError(message);
   const address = message.match(UNREADABLE_FILE)?.[1];
   const file = address === undefined ? message.match(BROKEN_IMAGE)?.[1] : decodeURIComponent(address);
   if (file !== undefined) return new UserFacingError('errors.agents.fileUnreadable', { file });

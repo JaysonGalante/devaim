@@ -78,6 +78,7 @@ export function generateToolCall(overrides: Partial<ToolCall> = {}): ToolCall {
     status: 'running',
     input: { path: `src/count-${number}.ts` },
     output: '',
+    media: [],
     ...overrides,
   };
 }

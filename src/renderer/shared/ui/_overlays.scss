@@ -21,6 +21,13 @@
   width: min(440px, calc(100vw - 32px));
 }
 
+// As wide as the picture that it shows, up to the window.
+.dialog-picture {
+  width: fit-content;
+  min-width: min(440px, calc(100vw - 32px));
+  max-width: calc(100vw - 32px);
+}
+
 .dialog::backdrop {
   background: var(--backdrop);
 }
@@ -34,6 +41,7 @@
 
 .dialog-title {
   font-size: var(--font-size-xl);
+  overflow-wrap: anywhere;
 }
 
 .dialog-footer {
