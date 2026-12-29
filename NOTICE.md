@@ -2,6 +2,14 @@
 
 devaim ships what other people made. This file says where it comes from, and under which license.
 
+## Bundled npm packages
+
+Each packaged build of devaim includes `THIRD-PARTY-LICENSES.txt` in its resources folder. It lists every runtime npm package shipped with devaim, with its license text.
+
+`npm run build` generates that file through `scripts/licenses/generate.ts`. `npm test` checks every runtime package in `package-lock.json` against the allowed permissive licenses.
+
+Electron ships its own notices in `LICENSE` and `LICENSES.chromium.html`.
+
 ## The colors of the languages
 
 `src/renderer/shared/widgets/code/language-colors.ts` has the colors of [Linguist](https://github.com/github-linguist/linguist), which GitHub uses to name the languages of a repository. Copyright (c) 2017 GitHub, Inc. Its license is [MIT](#the-mit-license).
