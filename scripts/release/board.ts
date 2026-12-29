@@ -171,11 +171,6 @@ export async function runBoardCommand(
   }
 }
 
-// The report as a warning command of GitHub Actions, which needs %, CR and LF escaped.
-export function formatWorkflowWarning(text: string): string {
-  return `::warning title=Board not updated::${text.replaceAll('%', '%25').replaceAll('\r', '%0D').replaceAll('\n', '%0A')}`;
-}
-
 function describeRelease(version: string, { isOptionAdded, moved }: { isOptionAdded: boolean; moved: number[] }): string {
   const option = isOptionAdded
     ? `Added the option ${version} to the Release field.`

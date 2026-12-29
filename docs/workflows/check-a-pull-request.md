@@ -2,7 +2,7 @@
 
 **Scope:** what to check before you push a pull request of devaim, and how to review it. It covers the tiers of checks, the end-to-end tests, the planted mistakes, the review and the body of the pull request.
 
-**Source of truth:** `.github/workflows/ci.yml`, `.github/workflows/pages.yml`, `.github/workflows/release-publish.yml`, `package.json` (`scripts`), `scripts/docs/docs.unit.test.ts`. When they disagree with this page, they win.
+**Source of truth:** `.github/workflows/ci.yml`, `.github/workflows/pages.yml`, `.github/workflows/release-publish.yml`, `scripts/release/check-retried-tests.ts`, `scripts/release/list-retried-tests.ts`, `package.json` (`scripts`), `scripts/docs/docs.unit.test.ts`. When they disagree with this page, they win.
 
 ## Rules
 
@@ -22,7 +22,7 @@
 | ---------------------------------------------------------------------------------------------------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | Each pull request                                                                                          | **CI**              | `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm run build` and `npm test`, which includes the docs test   |
 | A pull request that changes a file listed in `pages.yml`, such as `docs/`, `site/` or the texts of the app | **Pages**           | The build of the docs site, which fails on a dead link: its content, typecheck, unit tests and pages                        |
-| Each release                                                                                               | **Publish release** | The installers, then every end-to-end test against the Linux `.deb`. A failed test stops the release before it is published |
+| Each release                                                                                               | **Publish release** | The installers, then every end-to-end test against the Linux `.deb`. One test that fails 6 times in a row stops the release |
 
 Pull requests do not run the end-to-end tests: they are slow and expensive. CI does not run the browser checks of the docs site either. Run them by hand: in `site/`, `npm run build`, then `npm run check:browser` ([The docs site](../../site/README.md)).
 
@@ -75,7 +75,24 @@ node --test --test-concurrency=1 --test-timeout=120000 test/e2e/memories.e2e.tes
 ```
 
 - Run them alone. When other heavy checks share the processor, they get slow, and some fail on a timeout.
-- **Publish release** runs every file before each release. A failure there leaves the version unpublished. Fix it in a new pull request: the next **Release** run then publishes the version ([Releases](git-flow-and-releases.md#releases)).
+- **Publish release** runs every file before each release, and runs a failed test again ([Flaky tests in a release](#flaky-tests-in-a-release)).
+
+### Flaky tests in a release
+
+A flaky test fails, then passes, on the same code. One flaky test does not stop a release:
+
+1. **Publish release** runs each failed test again, up to 5 times. The tests that passed do not run again.
+2. When every test has passed, the release goes out.
+3. A test that fails 6 times in a row leaves the version unpublished. Fix it in a new pull request: the next **Release** run then publishes the version ([Releases](git-flow-and-releases.md#releases)).
+4. The summary of the run lists each test that passed only after a retry, with its file and the run where it passed. The same list shows as a warning on the run.
+
+Read that list after each release, and open an issue for each test on it. A real fault of devaim that shows only sometimes can pass too.
+
+- An error after the last test of a file fails the first run only: its tests have passed, so they do not run again. When no test is on the list, the summary says so. Then read the log.
+- The end-to-end tests stop after 3 hours, with their retries, and the release with them. A test that times out while devaim starts can leave the app open. Its file then never ends, and no retry starts.
+- `npm run test:e2e` runs each test once, so that you see a flaky test when you write it.
+- The job needs Node 26.15.1 or later. An older one can count a test of `itParam` as passed when it fails each time.
+- Node 26.15.1 can still do it in a file that has a suite inside a suite. The release then stops, and the log names the tests. Take the nested suites out of that file.
 
 ## Planted mistakes
 

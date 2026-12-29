@@ -13,7 +13,6 @@ import {
   findLastReleasedAt,
   findReleaseDates,
   findReleasedIssues,
-  formatWorkflowWarning,
   markReleasedIssues,
   runBoardCommand,
   updateIssueRelease,
@@ -596,12 +595,4 @@ describe('runBoardCommand', () => {
       assert.match(report.text, /^Unknown command ".*"\. Use "release <version>" or "issue <number>"\.$/);
     },
   );
-});
-
-describe('formatWorkflowWarning', () => {
-  it('escapes what GitHub Actions reads as the end of a command', () => {
-    const warning = formatWorkflowWarning('100% refused\r\nby GitHub');
-
-    assert.equal(warning, '::warning title=Board not updated::100%25 refused%0D%0Aby GitHub');
-  });
 });
