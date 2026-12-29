@@ -22,7 +22,7 @@ export interface AgentTurn extends Pick<AgentStep, 'agentName' | 'model' | 'vari
   readonly blocks: readonly TurnBlock[];
 }
 
-export type TurnBlock = AgentText | AgentThought | ToolCallGroup | EditedFile | BrokenAnswer;
+export type TurnBlock = AgentText | AgentThought | ToolCallGroup | EditedFile | SubAgentCall | BrokenAnswer;
 
 // The calls in a row, which fold to one line.
 export interface ToolCallGroup {
@@ -36,6 +36,14 @@ export interface EditedFile {
   readonly kind: 'edited-file';
   readonly id: string;
   readonly edit: FileEdit;
+}
+
+// A sub-agent that the agent gave some work to, which shows by itself too.
+export interface SubAgentCall {
+  readonly kind: 'sub-agent';
+  readonly id: string;
+  readonly subAgentId: string;
+  readonly call: ToolCall;
 }
 
 // An answer that broke off, such as on a lost connection.
@@ -96,6 +104,7 @@ function listBlocks({ id: stepId, parts, failure }: AgentStep): TurnBlock[] {
         // OpenCode begins some of them, and writes nothing in them.
         return part.text.trim() === '' ? [] : [{ ...part, id }];
       case 'tool-call':
+        if (part.subAgentId !== null) return [{ kind: 'sub-agent', id, subAgentId: part.subAgentId, call: part }];
         if (part.edits.length === 0) return [{ kind: 'tool-calls', id, calls: [part] }];
         return part.edits.map((edit, rank) => ({ kind: 'edited-file', id: `${id}:${String(rank)}`, edit }));
       default:

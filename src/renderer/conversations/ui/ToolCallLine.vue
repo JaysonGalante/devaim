@@ -6,12 +6,12 @@ import type { ToolCall } from '#shared/contract';
 import { text } from '#shared/i18n/text.ts';
 import { describeToolCalls, describeToolTarget } from '../domain/tool-calls.ts';
 
-// One call of a tool: what it did and on what, over what the agent asked and what the tool gave.
-const { call, isWorking } = defineProps<{ call: ToolCall; isWorking: boolean }>();
+// One call of a tool: what it did and on what. It unfolds to what the agent asked and what the tool gave, unless the slot has more to
+// say.
+const { call, isRunning } = defineProps<{ call: ToolCall; isRunning: boolean }>();
+defineSlots<{ default?(): unknown }>();
 
 const target = computed(() => describeToolTarget(call));
-// After a crash of the agent, a call keeps its last status.
-const isRunning = computed(() => isWorking && (call.status === 'running' || call.status === 'being-written'));
 </script>
 
 <template>
@@ -22,12 +22,14 @@ const isRunning = computed(() => isWorking && (call.status === 'running' || call
       <BasePill v-if="isRunning" :label="text('conversations.tool.running')" />
       <BasePill v-if="call.status === 'failed'" :label="text('conversations.tool.failed')" tone="danger" />
     </template>
-    <p class="muted"><AppText :text="text('conversations.tool.input')" /></p>
-    <pre class="tool-text mono">{{ JSON.stringify(call.input, null, 2) }}</pre>
-    <p class="muted">
-      <AppText :text="call.output === '' ? text('conversations.tool.nothingGiven') : text('conversations.tool.output')" />
-    </p>
-    <pre v-if="call.output !== ''" class="tool-text mono">{{ call.output }}</pre>
+    <slot>
+      <p class="muted"><AppText :text="text('conversations.tool.input')" /></p>
+      <pre class="tool-text mono">{{ JSON.stringify(call.input, null, 2) }}</pre>
+      <p class="muted">
+        <AppText :text="call.output === '' ? text('conversations.tool.nothingGiven') : text('conversations.tool.output')" />
+      </p>
+      <pre v-if="call.output !== ''" class="tool-text mono">{{ call.output }}</pre>
+    </slot>
   </BaseDisclosure>
 </template>
 

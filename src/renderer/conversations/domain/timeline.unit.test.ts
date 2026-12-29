@@ -67,6 +67,18 @@ describe('buildTimeline()', () => {
     ]);
   });
 
+  it('takes a sub-agent out of the calls that fold, but for a call that has not started one', () => {
+    const calls = [generateToolCall({ toolName: 'subagent', subAgentId: 'ses_2' }), generateToolCall({ toolName: 'subagent' })] as const;
+    const step = generateAgentStep({ parts: [...calls] });
+
+    const [turn] = buildTimeline([step]);
+
+    expect(turn?.kind === 'agent-turn' && turn.blocks).toEqual([
+      { kind: 'sub-agent', id: `${step.id}:${calls[0].id}`, subAgentId: 'ses_2', call: calls[0] },
+      { kind: 'tool-calls', id: `${step.id}:${calls[1].id}`, calls: [calls[1]] },
+    ]);
+  });
+
   it('gives each block an id of its own, as two answers name their texts the same', () => {
     const steps = [1, 2].map(() => generateAgentStep({ parts: [generateAgentText({ id: 'text-0' })] }));
 

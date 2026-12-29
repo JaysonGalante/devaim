@@ -41,6 +41,7 @@ const { project, canStart } = defineProps<{
 const emit = defineEmits<{ start: []; openInChanges: [file: ChangedFilePlace] }>();
 
 const UNFOLDING_MS = 200;
+const NO_SUB_AGENTS: readonly string[] = [];
 // The message shows a little after the agent has it.
 const SHOWN_MS = 300;
 
@@ -83,6 +84,8 @@ useAgentStart(() => project, opened, {
 const target = computed(() => (project.issue.source === 'github' ? describeIssueReference(project.issue) : project.issue.title));
 const items = computed((last?: TimelineItem[]) => buildTimeline(conversation.value?.entries ?? [], last));
 const isWorking = computed(() => conversation.value?.isWorking ?? false);
+// The same list until it changes, so that a word of the agent draws no other turn again.
+const workingSubAgentIds = computed(() => conversation.value?.workingSubAgentIds ?? NO_SUB_AGENTS);
 const turns = computed(() => items.value.filter((item) => item.kind === 'agent-turn'));
 const namedMedia = useNamedMedia(project.id, {
   readTurns: () => turns.value,
@@ -242,6 +245,7 @@ defineExpose({
           :project="project"
           :turn="item"
           :is-working="isWorking"
+          :working-sub-agent-ids="workingSubAgentIds"
           :code-theme="codeTheme"
           :named-media="namedMedia.find(item)"
           @open-link="openLink"

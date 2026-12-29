@@ -11,13 +11,24 @@ import type { AgentTurn, ToolCallGroup } from '../domain/timeline.ts';
 import AgentMark from './AgentMark.vue';
 import EditedFileView from './EditedFileView.vue';
 import MediaList from './MediaList.vue';
+import SubAgentLine from './SubAgentLine.vue';
 import ToolCalls from './ToolCalls.vue';
 
 // What the agent said and did in a row, signed with the mark and with what answered.
-const { project, turn, isWorking, codeTheme } = defineProps<{
+const {
+  project,
+  turn,
+  author = text('common.agent'),
+  isWorking,
+  workingSubAgentIds,
+  codeTheme,
+} = defineProps<{
   project: ProjectFolders & { id: string };
   turn: AgentTurn;
+  // Who the turn is from, when it is not the agent of the project.
+  author?: Text;
   isWorking: boolean;
+  workingSubAgentIds: readonly string[];
   codeTheme: CodeViewerTheme;
   // What the agent names in this turn.
   namedMedia: readonly ShownMedia[];
@@ -43,7 +54,7 @@ function describeThought({ startedAt, endedAt }: AgentThought): Text {
   <article class="agent-turn" :aria-label="signature">
     <header class="turn-header">
       <AgentMark />
-      <strong><AppText :text="text('common.agent')" /></strong>
+      <strong><AppText :text="author" /></strong>
       <span class="muted">{{ signature }}</span>
     </header>
     <template v-for="block in turn.blocks" :key="block.id">
@@ -67,6 +78,16 @@ function describeThought({ startedAt, endedAt }: AgentThought): Text {
         :edit="block.edit"
         :project="project"
         :code-theme="codeTheme"
+        @open-in-changes="emit('openInChanges', $event)"
+      />
+      <SubAgentLine
+        v-else-if="block.kind === 'sub-agent'"
+        :project="project"
+        :call="block.call"
+        :sub-agent-id="block.subAgentId"
+        :working-sub-agent-ids="workingSubAgentIds"
+        :code-theme="codeTheme"
+        @open-link="emit('openLink', $event)"
         @open-in-changes="emit('openInChanges', $event)"
       />
       <BaseWarningText v-else :message="text('conversations.tab.brokenAnswer', { reason: block.reason })" />

@@ -35,6 +35,11 @@ export function describeToolTarget({ input }: ToolCall): string | null {
   return field === undefined ? null : String(input[field]);
 }
 
+// After a crash of the agent, a call keeps its last status: it runs only while the agent works.
+export function isRunning({ status }: ToolCall, isWorking: boolean): boolean {
+  return isWorking && (status === 'running' || status === 'being-written');
+}
+
 function findFamily(toolName: string): ToolFamily {
   return FAMILIES.get(toolName) ?? 'used';
 }
