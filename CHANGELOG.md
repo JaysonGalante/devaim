@@ -4,6 +4,10 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Added
+
+- You can export a theme of the code to a file, and import one that someone gives you.
+
 ## [0.11.0] - 2026-12-29
 
 ### Added

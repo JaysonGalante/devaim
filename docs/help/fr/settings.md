@@ -176,6 +176,8 @@ Pour modifier un thème, choisissez-le. Sous **Auto**, vous modifiez **Devaim Da
 - **Rétablir l'original** rend à un thème de devaim ses propres couleurs.
 - **Nouveau thème** crée un thème à vous. Il part des couleurs affichées.
 - **Supprimer le thème** supprime un thème à vous, après votre confirmation. Le code revient à **Auto**.
+- **Exporter…** écrit le thème affiché dans un fichier, y compris les couleurs que vous n'avez pas enregistrées. Envoyez-le à quelqu'un, ou gardez-le.
+- **Importer…** ajoute le thème d'un tel fichier, et le choisit. Il ne remplace jamais un autre thème : si le nom est pris, le nouveau reçoit un numéro, comme **Nord 2**. devaim dit pourquoi il refuse un fichier.
 - Sous une couleur, **Affichée en** donne la couleur que devaim dessine à sa place, pour rester facile à lire.
 
 ## Dépôts
