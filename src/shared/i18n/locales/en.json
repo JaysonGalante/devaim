@@ -305,7 +305,7 @@
   "errors.agents.fileNotAttached": "devaim could not attach {file}. It takes files, not folders.",
   "errors.agents.fileTooLarge": "{file} was not attached: the files of a message can take 10 MB together.",
   "errors.agents.fileUnreadable": "devaim could not read {file}. Remove it from the message, then send it again.",
-  "errors.agents.fileUnsupported": "The agent cannot read {file}. It reads texts in UTF-8, images (PNG, JPEG, GIF, WebP) and PDF files.",
+  "errors.agents.fileUnsupported": "The agent cannot read {file}. It takes texts in UTF-8, images (PNG, JPEG, GIF, WebP), PDF files, videos (MP4, MOV, WebM) and sounds (MP3, WAV, M4A, OGG, FLAC, AAC).",
   "errors.agents.filesTooLarge": "The files of a message can take 10 MB together. Remove one, then send the message again.",
   "errors.agents.modelOff": "{model} is turned off. Pick another model.",
   "errors.agents.modelUnavailable": "{model} is not available. Pick another model.",

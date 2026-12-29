@@ -305,7 +305,7 @@
   "errors.agents.fileNotAttached": "devaim n'a pas pu joindre {file}. Il prend des fichiers, pas des dossiers.",
   "errors.agents.fileTooLarge": "{file} n'a pas été joint\u00a0: les fichiers d'un message peuvent faire 10 Mo ensemble.",
   "errors.agents.fileUnreadable": "devaim n'a pas pu lire {file}. Retirez-le du message, puis envoyez-le de nouveau.",
-  "errors.agents.fileUnsupported": "L'agent ne peut pas lire {file}. Il lit les textes en UTF-8, les images (PNG, JPEG, GIF, WebP) et les PDF.",
+  "errors.agents.fileUnsupported": "L'agent ne peut pas lire {file}. Il prend les textes en UTF-8, les images (PNG, JPEG, GIF, WebP), les PDF, les vidéos (MP4, MOV, WebM) et les sons (MP3, WAV, M4A, OGG, FLAC, AAC).",
   "errors.agents.filesTooLarge": "Les fichiers d'un message peuvent faire 10 Mo ensemble. Retirez-en un, puis renvoyez le message.",
   "errors.agents.modelOff": "{model} est désactivé. Choisissez un autre modèle.",
   "errors.agents.modelUnavailable": "{model} n'est pas disponible. Choisissez un autre modèle.",
