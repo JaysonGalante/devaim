@@ -13,6 +13,11 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 - **Changes** shows the code in color, for more than 120 languages, such as TypeScript, Vue, Python and Terraform. The colors stay easy to read on the lines added and removed.
 - In **Changes**, the name of the language shows beside the path of the file, with a dot in its color.
 - **Settings → Appearance** has 32 themes for the code of **Changes**, such as Dracula, Nord, Tokyo Night and Solarized. A preview shows each one in 40 languages and frameworks. **Auto**, the default, follows the light or dark theme of devaim.
+- The **Agent** tab shows your conversation with the agent, in place of a terminal. The answers are formatted text, and each thought or tool opens to its details.
+- When the agent asks for a permission, a card shows the whole command, with **Allow once**, **Always allow**, **Deny** and **Deny and say why**. A question shows its options.
+- In your message, type `/` for the commands and the skills, and `@` for the files of the project. **Attach** adds files and pictures of your computer, and so does a drop or a paste.
+- A button under your message chooses the agent: **Build**, **Plan**, or one of your OpenCode config.
+- **New conversation** starts again from nothing. devaim asks **Shall we start?** before the agent does anything. The last conversation stays in **Settings → History**.
 
 ### Changed
 
@@ -21,6 +26,8 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 - devaim has a new logo: a chevron and a dot in the middle of a green target, with soft colors.
 - On Linux, devaim installs its icon in the usual sizes, from 16 to 512 pixels, and no longer in one large size only.
 - The search of an issue, a card, a session or a memory ignores the accents and the apostrophes: "resume" finds "résumé".
+- A message sent while the agent works waits for its next step, and **Cancel** takes it back.
+- A change of the model, the effort, the auto mode or a connector applies by itself, without a restart of the agent by hand.
 
 ## [0.10.0] - 2026-12-27
 
