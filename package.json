@@ -8,7 +8,7 @@
   "scripts": {
     "dev": "electron-vite dev -w",
     "start": "npm run build && electron .",
-    "build": "electron-vite build",
+    "build": "electron-vite build && node scripts/licenses/generate.ts",
     "typecheck": "vue-tsc --noEmit",
     "lint": "eslint .",
     "test": "npm run test:unit && npm run test:integration",
@@ -128,6 +128,12 @@
       "!node_modules/@opencode/cli-linux-x64-baseline/**",
       "!node_modules/@opencode/cli-linux-x64-musl/**",
       "!node_modules/@opencode/cli-linux-x64-baseline-musl/**"
+    ],
+    "extraResources": [
+      {
+        "from": "out/THIRD-PARTY-LICENSES.txt",
+        "to": "THIRD-PARTY-LICENSES.txt"
+      }
     ],
     "asarUnpack": [
       "node_modules/node-pty/**/*",
