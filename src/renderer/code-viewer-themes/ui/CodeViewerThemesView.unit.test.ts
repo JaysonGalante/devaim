@@ -5,6 +5,7 @@ import { isProxy, nextTick } from 'vue';
 import { writeSettings } from '#renderer/settings/index.ts';
 import type { AddedCodeViewerTheme, CodeViewerTheme, InvokeApi, Settings, SettingsChanges } from '#shared/contract';
 import { type Color, formatOpaqueColor, parseColor } from '#shared/color.ts';
+import { UserFacingError, encodeErrorMessage } from '#shared/errors.ts';
 import { changePaletteColor, readPaletteColor } from '#shared/code-viewer-themes/palette.ts';
 import { BUILT_IN_THEMES } from '#shared/code-viewer-themes/built-in-themes.ts';
 import type { Language } from '#shared/i18n/languages.ts';
@@ -790,6 +791,153 @@ describe('a theme of the user', () => {
     await click('Delete theme');
 
     expect([readTitle(), findColor('Keyword').value, listSaid()]).toEqual(['MineCustomDarkUnsaved', '#ff0000', []]);
+  });
+});
+
+describe('the files of the themes', () => {
+  const MINE = generateCodeViewerTheme({ id: 'mine', name: 'Mine' });
+
+  it('give the theme that the user imports, which becomes the chosen one, without the colors of an old draft', async () => {
+    const { app } = await drawThemes({
+      settings: { codeViewerThemeId: 'mine' },
+      saved: [MINE],
+      calls: { importCodeViewerTheme: () => Promise.resolve({ id: 'mine', name: 'Mine', themes: [MINE] }) },
+    });
+    await changeColor('Keyword', '#ff0000');
+    writeSavedThemes(app.data.queryClient, []);
+    await nextTick();
+
+    await click('Import…');
+
+    expect({ customs: listThemes(/^Custom/), chosen: listChosen(), title: readTitle(), said: listSaid() }).toEqual({
+      customs: ['Mine'],
+      chosen: ['Mine'],
+      title: 'MineCustomDark',
+      said: ['The theme Mine is imported.'],
+    });
+  });
+
+  it('get the theme on show, with the colors that are not saved, and say where it went, also once the user looks at another theme', async () => {
+    const { devaim } = await drawThemes({
+      settings: { codeViewerThemeId: 'nord' },
+      saved: [RED_NORD],
+      calls: { exportCodeViewerTheme: () => Promise.resolve('/home/me/{name} nord.devaim-codeviewer-theme') },
+    });
+    await changeColor('Background', '#000000');
+
+    await click('Export…');
+    const said = listSaid();
+    await userEvent.click(screen.getByRole('radio', { name: 'Dracula' }));
+    await settle();
+
+    const palette = { ...RED_NORD.palette, background: '#000000', gutterBackground: '#000000' };
+    expect(devaim.exportCodeViewerTheme.mock.calls).toEqual([[{ ...NORD, palette }]]);
+    // The line stays: the list would move under the pointer if it went.
+    const words = 'The theme Nord is exported to /home/me/{name} nord.devaim-codeviewer-theme';
+    expect({ said, onDracula: listSaid() }).toEqual({ said: [words], onDracula: [words] });
+  });
+
+  it('say again where the theme went when the user exports it again', async () => {
+    await drawThemes({ calls: { exportCodeViewerTheme: () => Promise.resolve('/home/me/theme') } });
+    const findWords = () => screen.getByText('The theme Devaim Light is exported to /home/me/theme').firstChild;
+    await click('Export…');
+    const first = findWords();
+
+    await click('Export…');
+
+    // A new text, as a screen reader does not say the same one again.
+    expect(findWords()).not.toBe(first);
+  });
+
+  it('get a theme as the user saved it, which Electron can copy', async () => {
+    const { devaim } = await drawThemes({
+      settings: { codeViewerThemeId: 'nord' },
+      saved: [RED_NORD],
+      calls: { exportCodeViewerTheme: () => Promise.resolve(null) },
+    });
+
+    await click('Export…');
+
+    const [theme] = devaim.exportCodeViewerTheme.mock.calls[0] ?? [];
+    expect([theme, isProxy(theme), isProxy(theme?.palette.tokens)]).toEqual([RED_NORD, false, false]);
+  });
+
+  it('say the name of the theme that was exported, although the user chose another one meanwhile', async () => {
+    const answers: Array<(path: string) => void> = [];
+    await drawThemes({
+      settings: { codeViewerThemeId: 'nord' },
+      calls: { exportCodeViewerTheme: () => new Promise((resolve) => answers.push(resolve)) },
+    });
+    await click('Export…');
+    await userEvent.click(screen.getByRole('radio', { name: 'Dracula' }));
+
+    answers[0]?.('/home/me/nord');
+    await settle();
+
+    const line = screen.getByText('The theme Nord is exported to /home/me/nord');
+    expect(line.classList.contains('visually-hidden')).toBe(false);
+  });
+
+  it.each(['Import…', 'Export…'])('change nothing and say nothing when the user closes the dialog of %s', async (name) => {
+    await drawThemes({
+      settings: { codeViewerThemeId: 'nord' },
+      calls: { importCodeViewerTheme: () => Promise.resolve(null), exportCodeViewerTheme: () => Promise.resolve(null) },
+    });
+
+    await click(name);
+
+    expect([listChosen(), listSaid(), screen.queryAllByRole('alert')]).toEqual([['Nord'], [], []]);
+  });
+
+  it('say no more that a theme is imported once the user deletes it', async () => {
+    await drawThemes({ calls: { importCodeViewerTheme: () => Promise.resolve({ id: 'mine', name: 'Mine', themes: [MINE] }) } });
+    await click('Import…');
+
+    await click('Delete theme');
+
+    expect(listSaid()).toEqual(['The theme Mine is deleted.']);
+  });
+
+  it('ask for one file at a time', async () => {
+    const { devaim } = await drawThemes({
+      calls: { importCodeViewerTheme: () => new Promise(() => undefined), exportCodeViewerTheme: () => new Promise(() => undefined) },
+    });
+
+    await click('Import…');
+    await click('Import…');
+    await click('Export…');
+
+    expect([devaim.importCodeViewerTheme.mock.calls.length, devaim.exportCodeViewerTheme.mock.calls.length]).toEqual([1, 0]);
+  });
+
+  it('say why a file is refused, each time, in view, and no more once the next one is taken', async () => {
+    const refusal = new Error(encodeErrorMessage(new UserFacingError('errors.codeThemes.notAColor', { place: 'palette.background' })));
+    const answers = [
+      () => Promise.reject(refusal),
+      () => Promise.reject(refusal),
+      () => Promise.resolve({ id: 'mine', name: 'Mine', themes: [MINE] }),
+    ];
+    const scrollIntoView = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => undefined);
+    await drawThemes({
+      calls: {
+        importCodeViewerTheme: () => answers.shift()?.() ?? Promise.resolve(null),
+        listSavedCodeViewerThemes: () => Promise.resolve([]),
+      },
+    });
+
+    await click('Import…');
+    const alert = screen.getByRole('alert');
+    const said = [alert.textContent.trim(), scrollIntoView.mock.calls.length > 0];
+    await click('Import…');
+    const isSaidAgain = screen.getByRole('alert') !== alert;
+    await click('Import…');
+
+    expect({ said, isSaidAgain, after: screen.queryAllByRole('alert').length, chosen: listChosen() }).toEqual({
+      said: ['devaim cannot use this theme: palette.background is not a color, such as #1a1b26, in its file.', true],
+      isSaidAgain: true,
+      after: 0,
+      chosen: ['Mine'],
+    });
   });
 });
 
