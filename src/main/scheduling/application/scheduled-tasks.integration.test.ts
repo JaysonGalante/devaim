@@ -17,10 +17,11 @@ import {
   createTestSystem,
 } from '#test-support/fakes.ts';
 import { generateScheduledTask } from '#test-support/generators/scheduled-task.ts';
+import { itParam } from '#test-support/it-param.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
 import { createTestOpencode } from '#test-support/test-opencode.ts';
 import { createTaskProcessRunner } from '../infrastructure/task-process-runner.ts';
-import { runTask, startTaskScheduler, stopTasksOnQuit } from './scheduled-tasks.ts';
+import { deleteTask, runTask, startTaskScheduler, stopTasksOnQuit } from './scheduled-tasks.ts';
 
 type TaskDependencies = Parameters<typeof startTaskScheduler>[0];
 
@@ -114,13 +115,15 @@ describe('startTaskScheduler', () => {
 
   it('marks a due run whose project was deleted as failed, and notifies an error', async () => {
     const { dependencies, startedTaskIds } = setUpScheduler();
-    const task = generateScheduledTask({ schedule: buildDueSchedule(), projectId: 'deleted-project' });
+    const dueAt = new Date(Date.now() - 60 * 1000).toISOString();
+    const task = generateScheduledTask({ schedule: { kind: 'once', at: dueAt }, projectId: 'deleted-project' });
     dependencies.tasks.insert(task);
 
     await runSchedulerOnce(dependencies);
 
     assert.deepEqual(startedTaskIds, []);
-    assert.equal(dependencies.tasks.fetch(task.id).lastRun?.status, 'failed');
+    const { status, scheduledFor } = dependencies.tasks.fetch(task.id).lastRun ?? {};
+    assert.deepEqual({ status, scheduledFor }, { status: 'failed', scheduledFor: dueAt });
     assert.deepEqual(
       dependencies.notifications.fetchAll().map(({ kind, title }) => ({ kind, titleKey: title.key })),
       [{ kind: 'error', titleKey: 'notifications.taskFailed.title' }],
@@ -374,6 +377,105 @@ describe('runTask', () => {
         notifications: [{ kind: 'scheduled-task', titleKey: 'notifications.taskStopped.title' }],
         shownNotifications: [],
       },
+    );
+  });
+});
+
+describe('deleteTask', () => {
+  it('stops the run of the task without waiting for its end, and says nothing once it ends', async () => {
+    const { dependencies } = setUpScheduler();
+    const taskProcesses = createFakeProgramRunner('exec sleep 60');
+    const events: string[] = [];
+    const deletingDependencies = { ...dependencies, taskProcesses, notify: (event: string) => events.push(event) };
+    const task = generateScheduledTask();
+    dependencies.tasks.insert(task);
+    await runTask(deletingDependencies, task.id);
+    const eventsOfTheStart = events.splice(0);
+    const logPath = dependencies.tasks.fetch(task.id).lastRun?.logPath ?? '';
+
+    const isDeleted = await deleteTask(deletingDependencies, task.id);
+    const isStillEnding = taskProcesses.isRunning(task.id);
+    // Waits for the stop that the deletion started. Without one, the log would say that devaim quit.
+    await taskProcesses.close();
+
+    assert.deepEqual(
+      { eventsOfTheStart, isDeleted, isStillEnding, log: taskProcesses.readLogTail(logPath), tasks: dependencies.tasks.fetchAll(), events },
+      {
+        eventsOfTheStart: ['taskUpdated'],
+        isDeleted: true,
+        isStillEnding: true,
+        log: '\nStopped to delete the task.\n',
+        tasks: [],
+        events: [],
+      },
+    );
+  });
+
+  it('stops a run that starts while devaim asks to confirm the deletion', async () => {
+    const { dependencies } = setUpScheduler();
+    const taskProcesses = createFakeProgramRunner('exec sleep 60');
+    const task = generateScheduledTask();
+    dependencies.tasks.insert(task);
+    let logPath = '';
+    const confirm = async () => {
+      await runTask({ ...dependencies, taskProcesses }, task.id);
+      logPath = dependencies.tasks.fetch(task.id).lastRun?.logPath ?? '';
+      return true;
+    };
+
+    await deleteTask({ ...dependencies, taskProcesses, confirmation: { confirm } }, task.id);
+    await taskProcesses.close();
+
+    assert.equal(taskProcesses.readLogTail(logPath), '\nStopped to delete the task.\n');
+  });
+
+  itParam(
+    'never starts, nor records, the run of a task deleted while devaim ${value.step}',
+    [
+      { step: 'waits for the database of OpenCode', model: null },
+      { step: 'looks for a model that is not available', model: 'ollama/qwen3:4b' },
+    ],
+    async ({ model }) => {
+      const { dependencies } = setUpScheduler();
+      const taskProcesses = createFakeProgramRunner('exec sleep 60');
+      const { promise: waiting, resolve: startWaiting } = Promise.withResolvers<void>();
+      const { promise: ready, resolve: getReady } = Promise.withResolvers<void>();
+      const wait = () => {
+        startWaiting();
+        return ready;
+      };
+      const opencode = { waitForDatabase: wait, listModels: () => wait().then(() => []) } as unknown as TaskDependencies['opencode'];
+      const deletingDependencies = { ...dependencies, taskProcesses, opencode };
+      const task = generateScheduledTask({ model });
+      dependencies.tasks.insert(task);
+      const starting = runTask(deletingDependencies, task.id);
+      await waiting;
+
+      await deleteTask(deletingDependencies, task.id);
+      getReady();
+      await starting;
+
+      assert.deepEqual(
+        { isRunning: taskProcesses.isRunning(task.id), titleKeys: listNotificationTitleKeys(dependencies) },
+        { isRunning: false, titleKeys: [] },
+      );
+    },
+  );
+
+  it('leaves the task and its run alone when the user does not confirm', async () => {
+    const { dependencies } = setUpScheduler();
+    const taskProcesses = createFakeProgramRunner('exec sleep 60');
+    const task = generateScheduledTask();
+    dependencies.tasks.insert(task);
+    await runTask({ ...dependencies, taskProcesses }, task.id);
+
+    const isDeleted = await deleteTask({ ...dependencies, taskProcesses, confirmation: createScriptedConfirmation([false]) }, task.id);
+    // The quit is what stops the run, unless something else did before.
+    await taskProcesses.close();
+
+    assert.deepEqual(
+      { isDeleted, stopCause: dependencies.tasks.fetch(task.id).lastRun?.stopCause },
+      { isDeleted: false, stopCause: 'quit' },
     );
   });
 });

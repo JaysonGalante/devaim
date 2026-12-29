@@ -38,6 +38,10 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 - A message sent while the agent works waits for its next step, and **Cancel** takes it back.
 - A change of the model, the effort, the auto mode or a connector applies by itself, without a restart of the agent by hand.
 
+### Fixed
+
+- Deleting a scheduled task that runs stops its run, with every program it started. The run went on with nothing to show it, then devaim showed an error.
+
 ## [0.10.0] - 2026-12-27
 
 ### Added

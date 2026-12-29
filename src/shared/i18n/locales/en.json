@@ -864,6 +864,7 @@
   "scheduling.log.stoppedByDeletion": "Stopped to delete the project.",
   "scheduling.log.stoppedByMove": "Stopped to move the project.",
   "scheduling.log.stoppedByQuit": "Stopped because devaim quit.",
+  "scheduling.log.stoppedByTaskDeletion": "Stopped to delete the task.",
   "scheduling.schedule.daily": "Every day at {time}",
   "scheduling.schedule.friday": "Friday",
   "scheduling.schedule.fridayShort": "Fri",

@@ -28,4 +28,5 @@ Les tâches s'exécutent tant que devaim est ouvert. Une exécution manquée pen
 
 - Quitter devaim arrête une tâche en cours et tous les programmes qu'elle a lancés. Sa dernière exécution apparaît comme **Arrêtée**, son journal se termine par la raison, et une notification derrière la cloche vous rappelle de la relancer.
 - Supprimer le projet dans lequel une tâche s'exécute, ou le dossier qui contient ce projet, arrête l'exécution de la même façon, sans notification.
+- Supprimer une tâche en cours arrête aussi son exécution, avec tous les programmes qu'elle a lancés. La tâche quitte la liste aussitôt, et son journal se ferme.
 - Si devaim se ferme de façon inattendue pendant une exécution, après un plantage ou une fermeture forcée, il ne peut plus la suivre : elle apparaît comme **Interrompue** à la prochaine ouverture de devaim.

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { generateScheduledTask } from '#test-support/generators/scheduled-task.ts';
 import { itParam } from '#test-support/it-param.ts';
-import { buildRunArgs, buildTaskView, findDueRun } from './scheduled-task.ts';
+import { buildRunArgs, buildTaskView, describeStopCause, findDueRun } from './scheduled-task.ts';
 
 describe('findDueRun', () => {
   const mondayNoonTask = generateScheduledTask({
@@ -66,6 +66,23 @@ describe('buildRunArgs', () => {
         'Flip the release flags.',
         '--standalone',
       ]);
+    },
+  );
+});
+
+describe('describeStopCause', () => {
+  itParam(
+    'gives the reason of a run stopped by ${value.cause}',
+    [
+      { cause: 'quit', key: 'scheduling.log.stoppedByQuit' },
+      { cause: 'project-move', key: 'scheduling.log.stoppedByMove' },
+      { cause: 'project-deletion', key: 'scheduling.log.stoppedByDeletion' },
+      { cause: 'task-deletion', key: 'scheduling.log.stoppedByTaskDeletion' },
+    ] as const,
+    ({ cause, key }) => {
+      const reason = describeStopCause(cause);
+
+      assert.equal(reason.key, key);
     },
   );
 });

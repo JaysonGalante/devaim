@@ -1,6 +1,7 @@
 import { buildOpencodeArgs } from '#main/agents/domain/opencode-command.ts';
 import { buildModelReference } from '#main/agents/domain/opencode-config.ts';
 import type { ScheduledTask, TaskFields, TaskStopCause, TaskView } from '#shared/contract';
+import { UnreachableCaseError } from '#shared/errors.ts';
 import { type TranslatableText, text } from '#shared/i18n/text.ts';
 import { computeLatestDueRunAt, computeNextRunAt } from './schedule.ts';
 
@@ -53,7 +54,16 @@ export function buildRunArgs(task: ScheduledTask): string[] {
 }
 
 export function describeStopCause(cause: TaskStopCause): TranslatableText {
-  if (cause === 'quit') return text('scheduling.log.stoppedByQuit');
-  if (cause === 'project-move') return text('scheduling.log.stoppedByMove');
-  return text('scheduling.log.stoppedByDeletion');
+  switch (cause) {
+    case 'quit':
+      return text('scheduling.log.stoppedByQuit');
+    case 'project-move':
+      return text('scheduling.log.stoppedByMove');
+    case 'project-deletion':
+      return text('scheduling.log.stoppedByDeletion');
+    case 'task-deletion':
+      return text('scheduling.log.stoppedByTaskDeletion');
+    default:
+      throw new UnreachableCaseError(cause);
+  }
 }

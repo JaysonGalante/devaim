@@ -28,4 +28,5 @@ Tasks run while devaim is open. A run missed while it was closed shows as **Miss
 
 - Quitting devaim stops a running task and every program it started. Its last run shows as **Stopped**, its log ends with the reason, and a notification behind the bell reminds you to run it again.
 - Deleting the project that a task runs in, or the folder that holds the project, stops the run the same way, without a notification.
+- Deleting a task that runs stops its run too, with every program it started. The task leaves the list at once, and its log closes.
 - If devaim ends unexpectedly during a run, after a crash or a force quit, it can no longer follow the run: the run shows as **Interrupted** the next time devaim opens.
