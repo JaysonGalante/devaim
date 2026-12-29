@@ -4,6 +4,7 @@ import type { BranchChanges } from '#shared/contract';
 import type { ReadFailure } from '../domain/changes.ts';
 import { GIT_GATEWAY } from './ports.ts';
 import { changesQuery } from './queries.ts';
+import { type AskedFile, useAskedFile } from './use-asked-file.ts';
 import { type ChangesChoice, useChangesChoice } from './use-changes-choice.ts';
 import { type ChosenDiff, useChosenDiff } from './use-chosen-diff.ts';
 import type { BranchesOfProject } from './use-project-branches.ts';
@@ -21,6 +22,7 @@ export interface ChangesOfProject {
   readonly changesFailure: Readonly<Ref<ReadFailure>>;
   readonly comments: ReviewComments;
   readonly choice: ChangesChoice;
+  readonly askedFile: AskedFile;
   readonly diff: ChosenDiff['diff'];
   readonly diffFailure: ChosenDiff['failure'];
   readonly isWaiting: WaitedRead['isWaiting'];
@@ -68,6 +70,10 @@ export function useChanges(
     if (nextChanges?.committed) comments.follow(nextChanges.committed.commits);
   });
   const choice = useChangesChoice(projectId, changes, chosenKey, comments.comments);
+  const askedFile = useAskedFile(
+    { changes, readAt: changesRead.dataUpdatedAt, readAgain: () => void changesRead.refetch({ cancelRefetch: false }) },
+    choice,
+  );
   const { diff, failure: diffFailure, readAgain, sayFailureAgain: sayDiffFailureAgain } = useChosenDiff(projectId, choice, place);
   // The diff is read again after each read of the changes that works, never on its own: the file may be gone by then. A diff
   // read before Refresh may be older than the click, so Refresh starts another one.
@@ -84,6 +90,7 @@ export function useChanges(
     changesFailure,
     comments,
     choice,
+    askedFile,
     diff,
     diffFailure,
     isWaiting,

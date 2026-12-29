@@ -589,6 +589,7 @@
   "projects.changes.emptyCommit": "This commit changes no file.",
   "projects.changes.everyBranchHasOne": "Every branch has a pull request.",
   "projects.changes.fileNotCommitted": "1 file not committed",
+  "projects.changes.fileUnchanged": "Nothing changes in {file} on this branch, or git ignores this file.",
   "projects.changes.filesLabel": "Changed files",
   "projects.changes.filesNotCommitted": "{count} files not committed",
   "projects.changes.filesOfCommit": "Files in {commit}",

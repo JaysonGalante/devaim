@@ -17,9 +17,9 @@ export interface ProjectPlace {
 }
 
 // How the window shows a project, a new object each time, and where it opens, if the window says so. The project may not have this
-// tab, such as the dashboard of a feature: it then stays as the user left it.
+// tab, such as the dashboard of a feature: it then stays as the user left it. The file is one of the changes of the branch.
 export interface ProjectShow {
-  readonly place?: { readonly tab: string; readonly item: string | null } | null;
+  readonly place?: { readonly tab: string; readonly item: string | null; readonly file?: string } | null;
 }
 
 export interface WorkspaceTab<Id extends string> {
