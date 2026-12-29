@@ -80,6 +80,9 @@ The **Issue** tab shows `.devaim/issue.md`, which the agent reads first:
 - **Send while it works**: the message waits under the conversation, and the agent reads it at its next step. **Cancel** takes it back.
 - **Stop**, or **Escape** in the field, stops the agent and its sub-agents.
 - **The lines in green open.** They show what the agent thought, which tools it used, on what, and what they gave.
+- **When the agent changes a file**, the conversation shows the lines that changed. **Open in Changes** opens the file in the **Changes** tab, on its branch. A new file is a line that opens.
+- **When the agent asks a sub-agent**, a line says so, with **Running** while it works. Open it to follow what the sub-agent does, and to read its answer. What it asks you shows at the end of the conversation.
+- **When you click a button such as Implement this fix**, devaim writes the message for you. It shows as one line. Open it to read the whole text.
 - **New conversation**, under the field, starts again from nothing. devaim asks **Shall we start?** Click **Start**, and the agent follows the brief of the project. Or write your first message: the agent reads the brief, then does only what you ask. The last conversation stays in **Settings → History**.
 - **Pictures, videos and sounds** show in the conversation. They are those that you send, and those that a tool gives, such as a screenshot. Those of the project show too, once the agent names them. Click a picture to see it large.
 - **Nothing from the web loads by itself.** An address can send out what the agent has read. devaim shows it, and you click **Load it from** to see the picture.

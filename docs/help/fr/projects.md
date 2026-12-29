@@ -80,6 +80,9 @@ L'onglet **Ticket** affiche `.devaim/issue.md`, que l'agent lit en premier :
 - **Envoyez pendant qu'il travaille** : le message attend sous la conversation, et l'agent le lit à sa prochaine étape. **Annuler** le reprend.
 - **Arrêter**, ou **Échap** dans le champ, arrête l'agent et ses sous-agents.
 - **Les lignes en vert s'ouvrent.** Elles montrent ce que l'agent a pensé, quels outils il a utilisés, sur quoi, et ce qu'ils ont donné.
+- **Quand l'agent modifie un fichier**, la conversation montre les lignes qui changent. **Ouvrir dans Modifications** ouvre le fichier dans l'onglet **Modifications**, sur sa branche. Un nouveau fichier est une ligne qui s'ouvre.
+- **Quand l'agent interroge un sous-agent**, une ligne le dit, avec **En cours** pendant qu'il travaille. Ouvrez-la pour suivre ce que fait le sous-agent, et pour lire sa réponse. Ce qu'il vous demande s'affiche à la fin de la conversation.
+- **Quand vous cliquez sur un bouton comme Implémenter ce correctif**, devaim écrit le message pour vous. Il s'affiche en une ligne. Ouvrez-la pour lire tout le texte.
 - **Nouvelle conversation**, sous le champ, repart de zéro. devaim demande **On commence ?** Cliquez sur **Commencer**, et l'agent suit le brief du projet. Ou écrivez votre premier message : l'agent lit le brief, puis fait seulement ce que vous demandez. La dernière conversation reste dans **Paramètres → Historique**.
 - **Les images, les vidéos et les sons** s'affichent dans la conversation. Ce sont ceux que vous envoyez, et ceux qu'un outil donne, comme une capture d'écran. Ceux du projet s'affichent aussi, quand l'agent les nomme. Cliquez sur une image pour la voir en grand.
 - **Rien du web ne se charge tout seul.** Une adresse peut envoyer dehors ce que l'agent a lu. devaim l'affiche, et vous cliquez sur **Charger depuis** pour voir l'image.
