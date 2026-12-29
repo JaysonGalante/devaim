@@ -40,7 +40,7 @@ Everyone but the maintainer signs the [Contributor License Agreement](../../CLA.
 
 Every two days, the **Release** workflow checks the **Unreleased** section of `CHANGELOG.md`. When it has entries, it moves them under the next version (minor when something is added, patch for fixes only), bumps `package.json`, and opens or updates the `main-release` pull request with the `automerge` label, with the `SKILLS_SYNC_TOKEN` secret so that CI runs on it. A major version is bumped by hand.
 
-Once the Automerge workflow merges it, it starts **Publish release**. That workflow builds the macOS and Linux installers, runs the project tests against the packaged Linux app, and publishes the GitHub release, tagged `v<version>`, with the changelog entries as notes. If a release pull request merged without a release, the next **Release** run starts **Publish release** again.
+Once the Automerge workflow merges it, it starts **Publish release**. That workflow builds the macOS and Linux installers, runs the project tests against the packaged Linux app, and publishes the GitHub release, tagged `v<version>`, with the changelog entries as notes. A failed end-to-end test runs again first, up to 5 times ([Flaky tests in a release](check-a-pull-request.md#flaky-tests-in-a-release)). If a release pull request merged without a release, the next **Release** run starts **Publish release** again.
 
 - Run **Release** by hand from the Actions tab to release now, or with **dry_run** to see the next version and its notes.
 - **Publish release** run by hand keeps **dry_run** on by default: it builds the installers of `main` and keeps them on the run. With **dry_run** off, it publishes the version of `main`, and rebuilds a version already tagged from its tag.

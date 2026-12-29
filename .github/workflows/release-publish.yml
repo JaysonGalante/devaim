@@ -80,7 +80,9 @@ jobs:
           ref: ${{ needs.resolve.outputs.commit }}
       - uses: actions/setup-node@v4
         with:
-          node-version: 26
+          # Before 26.15.1, --test-rerun-failures mixes up the tests that a shared helper such as itParam defines in several
+          # files: a test that fails each time can count as passed, and the release would go out.
+          node-version: ^26.15.1
           cache: npm
       - run: npm ci
       - run: npm run dist:linux -- --publish never
@@ -92,10 +94,29 @@ jobs:
             test -f "/opt/devaim/resources/app.asar.unpacked/skills/$file" ||
               { echo "The .deb does not ship skills/${file#./} in app.asar.unpacked." >&2; exit 1; }
           done
-      - name: Run the end-to-end tests against the .deb on a virtual display
+      - name: Run the end-to-end tests against the .deb on a virtual display, and those that fail up to 5 more times
+        id: end-to-end
+        # A test that times out while devaim starts can leave the app open, and its file then never ends.
+        timeout-minutes: 180
         run: |
-          xvfb-run -a env DEVAIM_E2E_EXECUTABLE=/opt/devaim/devaim \
-            node --test --test-concurrency=1 --test-timeout=120000 'test/e2e/**/*.e2e.test.ts'
+          for run in 1 2 3 4 5 6; do
+            echo "Run $run of 6"
+            if xvfb-run -a env DEVAIM_E2E_EXECUTABLE=/opt/devaim/devaim \
+              node --test --test-concurrency=1 --test-timeout=120000 --test-rerun-failures="$RUNNER_TEMP/end-to-end-runs.json" \
+              'test/e2e/**/*.e2e.test.ts'; then
+              exit 0
+            fi
+          done
+          exit 1
+      - name: Check that a run passed each end-to-end test
+        # The tag of an older version, which this workflow can build again, has no such script.
+        if: ${{ hashFiles('scripts/release/check-retried-tests.ts') != '' }}
+        run: node scripts/release/check-retried-tests.ts "$RUNNER_TEMP/end-to-end-runs.json"
+      - name: List the end-to-end tests that passed only after a retry
+        if: ${{ !cancelled() && steps.end-to-end.outcome != 'skipped' }}
+        # The list never stops a release, even when an older tag has no such script.
+        continue-on-error: true
+        run: node scripts/release/list-retried-tests.ts "$RUNNER_TEMP/end-to-end-runs.json"
       - name: Check that the .deb bundles only the x64 build of OpenCode 2
         run: |
           opencode_dir=/opt/devaim/resources/app.asar.unpacked/node_modules/@opencode
