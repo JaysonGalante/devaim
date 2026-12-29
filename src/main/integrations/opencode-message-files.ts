@@ -4,7 +4,7 @@ import type { MessageFile } from '#main/conversations/domain/agent-message.ts';
 import { UserFacingError } from '#shared/errors.ts';
 import { MAX_MESSAGE_FILES_BYTES } from '#shared/message-files.ts';
 
-// Refuses the files that would end the agent, as they are too large together, and those that are not in the project.
+// Refuses the files that are too large together, and those that are not in the project.
 export async function checkMessageFiles(files: readonly MessageFile[], directory: string): Promise<void> {
   const sizes = await Promise.all(files.map((file) => measureFile(file, directory)));
   const total = sizes.reduce((sum, size) => sum + size, 0);

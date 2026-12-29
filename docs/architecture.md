@@ -179,6 +179,7 @@ The Agent tab of a project shows its conversation with its agent. The reviews st
 | `src/renderer/conversations/`                      | The Agent tab: the conversation in turns, the cards of what the agent asks, and the message                                    |
 | `src/main/integrations/opencode-harness.ts`        | The adapter of that port: one OpenCode server for each agent                                                                   |
 | `src/main/integrations/opencode-conversation.ts`   | Translates the events and the messages of OpenCode                                                                             |
+| `src/main/integrations/opencode-event-stream.ts`   | Takes the content of the files out of the events, whose client refuses one over 16 MB                                          |
 | `src/main/integrations/opencode-choices.ts`        | The agents, the commands and the skills that the user can choose                                                               |
 | `src/main/integrations/opencode-prompt.ts`         | Gives OpenCode a message, with its files and its skill                                                                         |
 | `src/main/integrations/opencode-message-files.ts`  | Refuses files that are too large together, or out of the project                                                               |
@@ -210,7 +211,7 @@ The Agent tab of a project shows its conversation with its agent. The reviews st
 - **A command can take long.** It can run a program before it writes its text. devaim waits for 5 minutes, or until the user stops it.
 - **A file of the project.** The text names it, and it goes with the message. devaim refuses a path out of the project, through a symbolic link too (`opencode-message-files.ts`).
 - **A file of the computer.** devaim reads its type from its content, as its name can lie. It refuses one that no model reads. The window never gets the content back, only the name.
-- **10 MB for all the files of a message.** OpenCode sends their content back in one event. Its client refuses an event over 16 MB, and the agent would end.
+- **10 MB for all the files of a message.** They stay in the conversation, so each step of the agent sends them to the model again.
 - **The choices come late.** OpenCode loads the folder of the project a little after its start. So devaim reads the agents, the commands and the skills again each time OpenCode says that they changed.
 - **Only a known agent.** OpenCode takes the name of an agent that does not exist, and each run then fails. So devaim refuses one that is not in the choices.
 - **Plan edits no file.** A rule on everything in the config of the user lifts what OpenCode forbids to this agent, and the auto mode would then allow it. A sub-agent has rules of its own, and could edit for it. So devaim forbids both again, after the rules of the user (`opencode-config.ts`). Plan can ask only `explore`, which searches. A command is another matter: OpenCode starts the agent that it names, and devaim cannot see which one.

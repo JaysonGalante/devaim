@@ -25,6 +25,9 @@ const FAKE_PROGRAM = OPENCODE_PROGRAMS[0]!;
 const BUNDLED_PROGRAM = { name: 'the bundled OpenCode', binaryPath: BUNDLED_OPENCODE };
 const TEST_OPTIONS = { timeout: 60_000 };
 const READ_PROMPT = 'Read the file.';
+const READ_VIDEO_PROMPT = 'Watch the video.';
+// Its client refuses an event over 16 MB, where the content takes a third more, and OpenCode a file over 20 MB.
+const LARGE_VIDEO_BYTES = 15 * 1024 * 1024;
 const UNKNOWN_TOOL_PROMPT = 'Call a tool that does not exist.';
 const SUB_AGENT_PROMPT = 'Ask a sub-agent.';
 const SUB_AGENT_TASK = 'Count the invitations.';
@@ -94,6 +97,7 @@ const TOOL_CALLS: ToolCall[] = [
     input: { description: 'Run', prompt: SUB_AGENT_COMMAND_TASK, agent: 'general' },
   },
   { text: READ_PROMPT, tool: 'read', input: { path: 'count.ts' } },
+  { text: READ_VIDEO_PROMPT, tool: 'read', input: { path: 'clip.mp4' } },
   { text: EDIT_PROMPT, ...EDIT_CALL },
   { text: `You are a subagent spawned by another session.\n${SUB_AGENT_EDIT_TASK}`, ...EDIT_CALL },
   { text: EDIT_BY_WORKER_PROMPT, tool: 'subagent', input: { description: 'Edit', prompt: SUB_AGENT_EDIT_TASK, agent: 'general' } },
@@ -551,6 +555,24 @@ describe('the agent of a project', () => {
       { said: summarize(running.conversation()), ends: running.countEnds() },
       { said: ['user: See this.', 'build: Done.'], ends: 0 },
     );
+  });
+
+  it('goes on after it read a video larger than what the client of OpenCode takes in one event', TEST_OPTIONS, async () => {
+    const { start, worktree } = await setUp(BUNDLED_PROGRAM.binaryPath);
+    fs.writeFileSync(
+      path.join(worktree, 'clip.mp4'),
+      Buffer.concat([Buffer.from('\0\0\0\x18ftypmp42', 'latin1'), Buffer.alloc(LARGE_VIDEO_BYTES)]),
+    );
+    const running = await start();
+
+    await say(running, READ_VIDEO_PROMPT);
+
+    const parts = running.conversation().entries.flatMap((entry) => (entry.kind === 'agent-step' ? entry.parts : []));
+    assert.deepEqual(
+      parts.map((part) => (part.kind === 'tool-call' ? `${part.toolName} ${part.status}: ${part.output}` : part.kind)),
+      ['read done: Video read successfully', 'text'],
+    );
+    assert.equal(running.countEnds(), 0);
   });
 
   it('names a picture that OpenCode cannot read', TEST_OPTIONS, async () => {

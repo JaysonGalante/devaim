@@ -19,6 +19,7 @@ import type { ExternalLoginResult } from '#main/agents/application/ports.ts';
 import { waitAtMost } from '#main/shared/infrastructure/wait-at-most.ts';
 import { UserFacingError } from '#shared/errors.ts';
 import type { OpencodeDatabaseGate } from './opencode-database-gate.ts';
+import { dropFileContents } from './opencode-event-stream.ts';
 
 export const READY_TIMEOUT_MS = 30_000;
 const MODEL_LIST_TIMEOUT_MS = 15_000;
@@ -198,9 +199,14 @@ function buildServerApi(url: string, password: string): OpencodeServerApi {
   const client = OpenCode.make({
     baseUrl: url,
     headers: { authorization: `Basic ${Buffer.from(`opencode:${password}`).toString('base64')}` },
-    fetch: (input, init) => (readUrl(input).pathname === EVENTS_PATH ? fetch(input, init) : fetchWithinTime(input, init)),
+    fetch: (input, init) => (readUrl(input).pathname === EVENTS_PATH ? fetchEvents(input, init) : fetchWithinTime(input, init)),
   });
   return rejectWithOwnErrors(client);
+}
+
+async function fetchEvents(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  const response = await fetch(input, init);
+  return response.body ? new Response(dropFileContents(response.body), response) : response;
 }
 
 function readUrl(input: RequestInfo | URL): URL {
