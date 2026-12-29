@@ -79,13 +79,13 @@ export const scenario: ReviewScenario = {
       name: 'Each model provider has a switch, on by default, and the free models are off',
       steps: 'Open **Settings → Model providers**, then **Settings → Local models**.',
       expected:
-        'Vertex AI, Claude subscription and each of the other providers have a switch at the top right of their card, named "Use" and the provider for screen readers, all on. So does **Ollama**, in **Local models**. **OpenCode free models**, at the top, is off, and says that they send prompts to third parties.',
+        'Vertex AI, Claude Code (via OpenCode) and each of the other providers have a switch at the top right of their card, named "Use" and the provider for screen readers, all on. So does **Ollama**, in **Local models**. **OpenCode free models**, at the top, is off, and says that they send prompts to third parties.',
       isIssueTest: true,
       async run({ devaim, capture }) {
         await openModelProviders(devaim);
         const switches = devaim.page.locator('.settings-section:visible').getByRole('switch');
         const names = await switches.evaluateAll((elements) => elements.map((element) => element.getAttribute('aria-label') ?? ''));
-        for (const name of ['Use Vertex AI', 'Use Claude subscription', 'Use ChatGPT', 'Use Claude API', 'Use DeepSeek'])
+        for (const name of ['Use Vertex AI', 'Use Claude Code (via OpenCode)', 'Use ChatGPT', 'Use Claude API', 'Use DeepSeek'])
           if (!names.includes(name)) throw new Error(`No ${name} switch among ${names.join(', ')}.`);
         await expectAllChecked(devaim.page.locator('.settings-section:visible').getByRole('switch', { name: /^Use / }));
         const freeModels = devaim.page.getByRole('switch', { name: /^OpenCode free models/ });

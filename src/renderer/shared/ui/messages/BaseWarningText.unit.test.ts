@@ -19,7 +19,7 @@ describe('BaseWarningText', () => {
     }).toEqual({
       tag: 'P',
       classes: 'banner banner-inline',
-      text: 'ANTHROPIC_API_KEY est défini\u00a0: Claude Code facture cette clé au lieu de votre offre.',
+      text: 'ANTHROPIC_API_KEY est défini\u00a0: Claude Code utilise cette clé au lieu de sa connexion enregistrée.',
     });
   });
 

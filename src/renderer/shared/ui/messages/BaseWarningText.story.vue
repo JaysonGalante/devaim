@@ -4,6 +4,6 @@ import BaseWarningText from './BaseWarningText.vue';
 
 <template>
   <Story title="Messages/BaseWarningText">
-    <BaseWarningText message="ANTHROPIC_API_KEY is set: Claude Code bills this key instead of the Claude plan." />
+    <BaseWarningText message="ANTHROPIC_API_KEY is set: Claude Code uses this key instead of its saved login." />
   </Story>
 </template>

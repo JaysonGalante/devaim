@@ -40,7 +40,7 @@ describe('BaseHint', () => {
       text: line?.textContent,
       isButtonInLine: screen.getByRole('button').parentElement === line,
     }).toEqual({
-      text: "devaim n'enregistre aucun jeton Claude\u00a0: la connexion reste dans Claude Code. Se déconnecter de Claude Code dans Comptes",
+      text: "devaim n'enregistre aucun jeton Claude\u00a0: l'authentification reste dans Claude Code et OpenCode. Se déconnecter de Claude Code dans Comptes",
       isButtonInLine: true,
     });
   });

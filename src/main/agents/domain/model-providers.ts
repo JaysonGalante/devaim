@@ -41,8 +41,8 @@ const FEATURED_PROVIDERS: FeaturedProvider[] = [
   },
   {
     id: 'claude-agent',
-    label: 'Claude subscription',
-    company: 'Anthropic',
+    label: 'Claude Code (via OpenCode)',
+    company: 'OpenCode',
     connectMethod: 'claude-code',
     hint: 'domain.providers.claudeAgent.hint',
     keyPageUrl: null,

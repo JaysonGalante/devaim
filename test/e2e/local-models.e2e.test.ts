@@ -86,7 +86,9 @@ describe('local models', () => {
     await row.waitFor({ state: 'detached' });
 
     const modelSelect = await openNewProjectModels(devaim, 'Bulk archive of board cards');
-    await modelSelect.locator('optgroup[label="Claude subscription"] option', { hasText: 'Opus 5.5' }).waitFor({ state: 'attached' });
+    await modelSelect
+      .locator('optgroup[label="Claude Code (via OpenCode)"] option', { hasText: 'Opus 5.5' })
+      .waitFor({ state: 'attached' });
     const effortSelect = devaim.page.getByRole('dialog').getByRole('combobox', { name: 'Effort' });
     await effortSelect.locator('option', { hasText: 'High' }).waitFor({ state: 'attached' });
 

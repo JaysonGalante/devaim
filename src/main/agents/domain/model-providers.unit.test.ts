@@ -49,7 +49,7 @@ describe('buildModelProviders', () => {
     assert.deepEqual(providers[0], { ...providers[0], id: 'google-vertex', connectMethod: 'google-cloud', canLogOut: false });
   });
 
-  it('offers the Claude subscription through Claude Code right before the Claude API, signed in once OpenCode holds the login', () => {
+  it('offers Claude Code (via OpenCode) right before the Claude API, signed in once OpenCode holds the login', () => {
     const providers = buildModelProviders({
       ...CONNECTED_STATE,
       accounts: [
@@ -61,8 +61,8 @@ describe('buildModelProviders', () => {
 
     assert.deepEqual(providers[claudeApiIndex - 1], {
       id: 'claude-agent',
-      label: 'Claude subscription',
-      company: 'Anthropic',
+      label: 'Claude Code (via OpenCode)',
+      company: 'OpenCode',
       connectMethod: 'claude-code',
       hint: 'domain.providers.claudeAgent.hint',
       keyPageUrl: null,
@@ -71,7 +71,7 @@ describe('buildModelProviders', () => {
     });
   });
 
-  it('points the Claude API to the Claude subscription for the Pro, Max and Ultra plans', () => {
+  it('points the Claude API to Claude Code (via OpenCode) for existing Claude Code logins', () => {
     const providers = buildModelProviders(CONNECTED_STATE);
 
     assert.equal(providers.find((provider) => provider.id === 'anthropic')?.hint, 'domain.providers.anthropic.hint');
