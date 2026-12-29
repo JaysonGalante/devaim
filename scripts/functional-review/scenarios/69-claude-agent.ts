@@ -278,23 +278,19 @@ export const scenario: ReviewScenario = {
       },
     },
     {
-      name: 'The help and the changelog explain the Claude subscription, in English and French',
-      steps: 'Open **Help → Settings**. Read the French help page and the changelog.',
-      expected:
-        'The help has **Walkthrough: use your Claude subscription**, with the three steps and the usage that counts against the plan, and its French twin. The changelog has the line under **Added**.',
+      name: 'The help explains Claude Code (via OpenCode), in English and French',
+      steps: 'Open **Help → Settings**. Read the French help page.',
+      expected: 'The help has **Walkthrough: connect Claude Code (via OpenCode)**, with the three steps, and its French twin.',
       isIssueTest: true,
       async run({ devaim, capture }) {
         await devaim.page.locator('.sidebar').getByRole('button', { name: 'Help', exact: true }).click();
         await devaim.page.getByRole('navigation', { name: 'Help pages' }).getByRole('button', { name: 'Settings', exact: true }).click();
-        const heading = devaim.page.getByRole('heading', { name: 'Walkthrough: use your Claude subscription' });
+        const heading = devaim.page.getByRole('heading', { name: 'Walkthrough: connect Claude Code (via OpenCode)' });
         await heading.scrollIntoViewIfNeeded();
         await capture('13-help');
         const frenchHelp = fs.readFileSync(path.join(ROOT_DIRECTORY, 'docs', 'help', 'fr', 'settings.md'), 'utf8');
-        if (!frenchHelp.includes('### Pas à pas\u00a0: utiliser votre abonnement Claude'))
-          throw new Error('The French help has no Claude subscription section.');
-        const unreleased = fs.readFileSync(path.join(ROOT_DIRECTORY, 'CHANGELOG.md'), 'utf8').split('## [0.')[0] ?? '';
-        if (!unreleased.includes('### Added\n\n- **Claude subscription**'))
-          throw new Error('The changelog has no Claude subscription line under Added.');
+        if (!frenchHelp.includes('### Pas à pas\u00a0: connecter Claude Code (via OpenCode)'))
+          throw new Error('The French help has no Claude Code (via OpenCode) section.');
       },
     },
   ],

@@ -1,24 +1,24 @@
 # Settings
 
-| Section             | What you do there                                                                                                                                                                                                              |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Accounts            | Check your Claude Code, GitHub and Google accounts. Add your Figma, Trello and Confluence tokens.                                                                                                                              |
-| Model providers     | Connect Vertex AI with your Google account, use your Claude plan through Claude Code, sign in to ChatGPT, GitHub Copilot or OpenRouter, or save a key from the clipboard. Turn a provider off, or the OpenCode free models on. |
-| Local models        | Install and start Ollama, download a model, and delete the ones you no longer use.                                                                                                                                             |
-| Connectors          | See the MCP servers, add, edit or delete one in your global OpenCode config, log in to a remote one, or add a browser connector.                                                                                               |
-| Memories            | Read, edit, create and delete your devaim memories. Share them across all projects and models.                                                                                                                                 |
-| History             | Find and delete the agent sessions.                                                                                                                                                                                            |
-| Skills              | Choose the core skills of each project type, from the repository, GitHub or a Claude Code plugin.                                                                                                                              |
-| Notifications       | Choose which notifications devaim shows.                                                                                                                                                                                       |
-| Language and agents | The language of the app and of the agents, the default model, and auto mode for new projects.                                                                                                                                  |
-| Appearance          | The theme of the app: System, Dark or Light. The theme of the code in **Changes**.                                                                                                                                             |
-| Repositories        | Add, edit and remove repositories, choose the default, and configure each repository's worktree folder, base branch and setup command.                                                                                         |
-| Import              | Bring your setup from Claude Code.                                                                                                                                                                                             |
-| About               | See the version of devaim, check for a new release and install it.                                                                                                                                                             |
+| Section             | What you do there                                                                                                                                              |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Accounts            | Check your Claude Code, GitHub and Google accounts. Add your Figma, Trello and Confluence tokens.                                                              |
+| Model providers     | Connect Vertex AI, Claude Code (via OpenCode), ChatGPT, GitHub Copilot or OpenRouter, or save an API key. Turn a provider off, or the OpenCode free models on. |
+| Local models        | Install and start Ollama, download a model, and delete the ones you no longer use.                                                                             |
+| Connectors          | See the MCP servers, add, edit or delete one in your global OpenCode config, log in to a remote one, or add a browser connector.                               |
+| Memories            | Read, edit, create and delete your devaim memories. Share them across all projects and models.                                                                 |
+| History             | Find and delete the agent sessions.                                                                                                                            |
+| Skills              | Choose the core skills of each project type, from the repository, GitHub or a Claude Code plugin.                                                              |
+| Notifications       | Choose which notifications devaim shows.                                                                                                                       |
+| Language and agents | The language of the app and of the agents, the default model, and auto mode for new projects.                                                                  |
+| Appearance          | The theme of the app: System, Dark or Light. The theme of the code in **Changes**.                                                                             |
+| Repositories        | Add, edit and remove repositories, choose the default, and configure each repository's worktree folder, base branch and setup command.                         |
+| Import              | Bring your setup from Claude Code.                                                                                                                             |
+| About               | See the version of devaim, check for a new release and install it.                                                                                             |
 
 ## Connect a model provider
 
-![Vertex AI connected with a Google sign-in, and the Claude subscription connected through Claude Code](../images/en/settings-providers.png)
+![Vertex AI connected with a Google sign-in, and Claude Code connected through OpenCode](../images/en/settings-providers.png)
 
 ### Walkthrough: connect Vertex AI
 
@@ -32,21 +32,21 @@ Vertex AI gives the agents Claude and Gemini through your company Google Cloud p
 
 Your account needs the Vertex AI User role on the project, and the models must be turned on in Model Garden. Ask your Google Cloud admin if a step fails.
 
-### Walkthrough: use your Claude subscription
+### Walkthrough: connect Claude Code (via OpenCode)
 
-![The Claude subscription card, signed in to Claude Code with a Max plan and connected](../images/en/settings-claude-subscription.png)
+![The Claude Code (via OpenCode) card, signed in to Claude Code and connected](../images/en/settings-claude-subscription.png)
 
-With a Claude Pro, Max or Ultra plan, the agents run Claude through your Claude Code login. The usage of the agents counts against the limits of your plan, like your own Claude Code sessions.
+If you use Claude Code, OpenCode's `claude-agent` provider can reuse your local Claude Code installation. Usage follows your Claude Code account.
 
 1. Open **Settings → Model providers**.
 2. **Install Claude Code.** If the step is not checked, click **Install**. devaim runs the installer of Anthropic, which puts `claude` in `~/.local/bin`.
-3. **Sign in to Claude Code.** Click **Sign in**. Your browser opens: sign in with the Claude account of your plan, then come back to devaim. The step shows your plan, for example **Plan: Max**.
+3. **Sign in to Claude Code.** Click **Sign in**. Follow the steps of `claude auth login` in the terminal, then come back to devaim. When Claude Code reports a plan, the step shows it, for example **Plan: Max**.
 4. **Connect the agents to Claude Code.** Click **Connect**. OpenCode checks your login and loads the Claude models: it can take a minute.
-5. The card shows **Connected**. Pick a model under **Claude subscription** in a project, in **Settings → Language and agents** or in a scheduled task.
+5. The card shows **Connected**. Pick a model under **Claude Code (via OpenCode)** in a project, in **Settings → Language and agents** or in a scheduled task.
 
-devaim stores no Claude token: the login stays in Claude Code. devaim finds `claude` on your PATH, in `~/.local/bin` or in the global folder of npm, and gives its path to OpenCode. **Disconnect** stops the agents from using your plan and keeps Claude Code signed in. To log out of Claude Code, click **Log out** in **Settings → Accounts**.
+devaim stores no Claude token: authentication stays in Claude Code and OpenCode. devaim finds `claude` on your PATH, in `~/.local/bin` or in the global folder of npm, and gives its path to OpenCode. **Disconnect** stops the agents from using Claude Code through OpenCode and keeps Claude Code signed in. To log out of Claude Code, click **Log out** in **Settings → Accounts**.
 
-A Claude API key that you save in devaim only serves the Claude API models. If `ANTHROPIC_API_KEY` or `ANTHROPIC_AUTH_TOKEN` is set where devaim starts, Claude Code bills that key instead of your plan, and the card says so.
+A Claude API key that you save in devaim only serves the Claude API models. If `ANTHROPIC_API_KEY` or `ANTHROPIC_AUTH_TOKEN` is set where devaim starts, Claude Code uses that key instead of its saved login, and the card says so.
 
 ### The other providers
 
@@ -58,7 +58,7 @@ A Claude API key that you save in devaim only serves the Claude API models. If `
 
 devaim saves the keys in the system keychain and never shows them. **Disconnect** deletes the key.
 
-A Claude API key is billed per use. For a Claude Pro, Max or Ultra plan, use the Claude subscription instead.
+A Claude API key is billed per use. To reuse an existing Claude Code login through OpenCode, use **Claude Code (via OpenCode)** instead.
 
 ### Turn a provider off
 
