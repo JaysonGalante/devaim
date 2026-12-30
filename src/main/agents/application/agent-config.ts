@@ -45,7 +45,11 @@ export async function fetchProjectConnectors(
 export async function buildProjectConfigContent(
   dependencies: AgentConfigDependencies,
   project: Project,
-  { pluginUrls = [], isForConversation = false }: { pluginUrls?: string[]; isForConversation?: boolean } = {},
+  {
+    pluginUrls = [],
+    toolInstructionPaths = [],
+    isForConversation = false,
+  }: { pluginUrls?: string[]; toolInstructionPaths?: string[]; isForConversation?: boolean } = {},
 ): Promise<string> {
   const [connectors, providerSelection] = await Promise.all([
     fetchProjectConnectors(dependencies, project),
@@ -56,7 +60,7 @@ export async function buildProjectConfigContent(
       model: project.model,
       variant: project.variant,
       connectors,
-      instructionsPath: writeAgentInstructions(dependencies),
+      instructionPaths: [...writeAgentInstructions(dependencies), ...toolInstructionPaths],
       pluginUrls,
       isForConversation,
       providerSelection,
@@ -72,7 +76,7 @@ export async function buildSharedConfigContent(
     buildOpencodeConfig({
       model,
       variant,
-      instructionsPath: writeAgentInstructions(dependencies),
+      instructionPaths: writeAgentInstructions(dependencies),
       providerSelection: await buildProviderSelection(dependencies),
     }),
   );
@@ -98,13 +102,14 @@ export async function buildProviderSelection({ settings, localModels }: Provider
   };
 }
 
-function writeAgentInstructions({ settings, agentInstructions, memoryFiles, system }: AgentConfigDependencies): string | null {
+function writeAgentInstructions({ settings, agentInstructions, memoryFiles, system }: AgentConfigDependencies): string[] {
   const { agentLanguage, shareMemoriesWithAgents } = settings.fetch();
   const memoryIndexPath = memoryFiles.indexPath();
-  return agentInstructions.write(
+  const instructionsPath = agentInstructions.write(
     buildAgentInstructionLines({
       agentLanguage,
       memoryIndexPath: shareMemoriesWithAgents && system.fileExists(memoryIndexPath) ? memoryIndexPath : null,
     }),
   );
+  return instructionsPath === null ? [] : [instructionsPath];
 }

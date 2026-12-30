@@ -104,6 +104,13 @@ export interface LocalModelGateway {
   listPullingModels(): string[];
 }
 
+// A tool that a plugin of devaim gives the agent. The config of OpenCode names both.
+export interface PluginTool {
+  pluginUrl: string;
+  // The file that tells the agent when to use it.
+  instructionsPath: string;
+}
+
 export interface AgentInstructionsFile {
   write(lines: string[]): string | null;
 }

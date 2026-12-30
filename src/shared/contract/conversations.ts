@@ -13,9 +13,17 @@ export interface Conversation {
   isWorking: boolean;
   // The sub-agents that work now. The agent can go on, or wait for them.
   workingSubAgentIds: string[];
+  // The steps of the work, as the agent last gave them. Empty until it gives some.
+  todoList: TodoItem[];
   // The agent of the config that reads the next message, such as "build" or "plan".
   agentId: string;
   choices: MessageChoices;
+}
+
+// A step of the work, as the agent planned it. An AgentStep is something else: one answer of the model.
+export interface TodoItem {
+  title: string;
+  status: 'pending' | 'active' | 'done';
 }
 
 // What the user can choose for a message in this project. OpenCode finds it in the config of the user and of the repository.
@@ -258,6 +266,7 @@ export type ConversationChange =
   | { kind: 'request-closed'; requestId: string }
   | { kind: 'work-changed'; isWorking: boolean }
   | { kind: 'sub-agents-changed'; workingSubAgentIds: string[] }
+  | { kind: 'todo-list-changed'; todoList: TodoItem[] }
   // The user chose another agent of the config, or a command did.
   | { kind: 'agent-switched'; agentId: string }
   | { kind: 'choices-changed'; choices: MessageChoices };

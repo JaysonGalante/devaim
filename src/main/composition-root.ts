@@ -54,8 +54,10 @@ import { createJsonCollection } from './shared/infrastructure/json-collection.ts
 import { createSystemGateway } from './shared/infrastructure/system.ts';
 import { tellActivityOfFileChange } from './terminals/application/project-activities.ts';
 import { createPtySessions } from './terminals/infrastructure/pty-sessions.ts';
-import { writeOpencodePlugin } from './agents/infrastructure/opencode-plugin.ts';
+import { writeOpencodePlugin, writeOpencodeTool } from './agents/infrastructure/opencode-plugin.ts';
 import activityPlugin from './agents/infrastructure/plugins/activity-plugin.ts?raw';
+import todoInstructions from './agents/infrastructure/plugins/todo-instructions.md?raw';
+import todoPlugin from './agents/infrastructure/plugins/todo-plugin.ts?raw';
 import { notifyUserOfFileChange } from './notifications/application/notify-user.ts';
 import { createDesktopNotifier } from './notifications/infrastructure/desktop-notifier.ts';
 import { createBundledSkills } from './skills/infrastructure/bundled-skills.ts';
@@ -111,7 +113,6 @@ export function createDependencies({
   };
   const devaimFiles = createDevaimFileStore();
   const terminals = createPtySessions();
-  const activityPluginUrl = writeOpencodePlugin(userDataPath('opencode-plugins', 'devaim-activity'), activityPlugin);
   const notifications = createJsonCollection<AppNotification>({
     filePath: () => userDataPath('notifications.json'),
     itemLabel: 'notification',
@@ -220,7 +221,8 @@ export function createDependencies({
       runningAppImagePath: process.env.APPIMAGE ?? null,
     }),
     installTarget: { platform: process.platform, isAppImage: process.platform === 'linux' && Boolean(process.env.APPIMAGE) },
-    reviewPluginUrl: activityPluginUrl,
+    reviewPluginUrl: writeOpencodePlugin(userDataPath('opencode-plugins', 'devaim-activity'), activityPlugin),
+    todoTool: writeOpencodeTool(userDataPath('opencode-plugins', 'devaim-todo'), { source: todoPlugin, instructions: todoInstructions }),
     projects,
     folders: createJsonCollection<ProjectFolder>({
       filePath: () => userDataPath('folders.json'),

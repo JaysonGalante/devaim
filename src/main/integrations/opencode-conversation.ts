@@ -1,4 +1,5 @@
 import type { OpenCodeEvent, SessionInboxInfo, SessionMessageInfo } from '@opencode/client';
+import { TODO_TOOL } from '#main/agents/domain/todo-tool.ts';
 import type { AgentMessage } from '#main/conversations/domain/agent-message.ts';
 import type {
   AgentStep,
@@ -14,6 +15,7 @@ import type {
 import { UnreachableCaseError } from '#shared/errors.ts';
 import { listFileEdits } from './opencode-edits.ts';
 import { type CallPlace, describeSentMedia, listToolMedia } from './opencode-media.ts';
+import { parseTodoList } from './opencode-todo-list.ts';
 
 // The events of OpenCode that change a conversation.
 export const CONVERSATION_EVENT_TYPES = [
@@ -41,6 +43,8 @@ export const CONVERSATION_EVENT_TYPES = [
 type ConversationEventType = (typeof CONVERSATION_EVENT_TYPES)[number];
 type EventOf<Type extends ConversationEventType> = Pick<Extract<OpenCodeEvent, { type: Type }>, 'type' | 'id' | 'created' | 'data'>;
 export type ConversationEvent = { [Type in ConversationEventType]: EventOf<Type> }[ConversationEventType];
+
+type ToolEvent = Extract<ConversationEvent, { type: `session.tool.${string}` }>;
 
 type UserPayload = Omit<Extract<SessionMessageInfo, { type: 'user' }>, 'id' | 'time' | 'type'>;
 type AssistantMessage = Extract<SessionMessageInfo, { type: 'assistant' }>;
@@ -88,9 +92,20 @@ export function createConversationFollower(readDirectory: () => string): Convers
       if (event.type === 'session.step.started') calls.clear();
       if (event.type === 'session.tool.input.started') calls.set(event.data.id, { toolName: event.data.name, input: {} });
       if (event.type === 'session.tool.called') calls.set(event.data.id, { ...findCall(event.data.id), input: event.data.input });
+      if (isToolEvent(event) && findCall(event.data.id).toolName === TODO_TOOL) return describeTodoEvent(event);
       return describeConversationEvent(event, { findCall, directory: readDirectory() });
     },
   };
+}
+
+// The calls that keep the to-do list do not show in the conversation: the list does.
+function describeTodoEvent(event: ToolEvent): ConversationChange | null {
+  const todoList = event.type === 'session.tool.called' ? parseTodoList(event.data.input) : null;
+  return todoList && { kind: 'todo-list-changed', todoList };
+}
+
+function isToolEvent(event: ConversationEvent): event is ToolEvent {
+  return event.type.startsWith('session.tool.');
 }
 
 function describeConversationEvent(
@@ -274,7 +289,8 @@ function describeRunEnd({ id, outcome, error }: Extract<SessionMessageInfo, { ty
 function describeContent({ id: assistantMessageID, content, time }: AssistantMessage, place: SessionPlace): AgentStepPart[] {
   let textCount = 0;
   let thoughtCount = 0;
-  return content.map((part) => {
+  const shown = content.filter((part) => part.type !== 'tool' || part.name !== TODO_TOOL);
+  return shown.map((part) => {
     switch (part.type) {
       case 'text':
         return { kind: 'text', id: buildTextId(textCount++), text: part.text };

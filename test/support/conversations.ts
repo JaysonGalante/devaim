@@ -55,6 +55,7 @@ export function setUpConversations(overrides: Partial<Project> = {}, models: Mod
     localModels: { isRunning: async () => false },
     savedModelCatalog: createTestModelCatalogStore(),
     agentInstructions: { write: () => null },
+    todoTool: { pluginUrl: 'file:///plugins/devaim-todo', instructionsPath: '/plugins/devaim-todo/instructions.md' },
     memoryFiles: { indexPath: () => path.join(home, 'MEMORY.md') },
     system: createTestSystem({ isCommandInstalled: () => false }),
     harness: {

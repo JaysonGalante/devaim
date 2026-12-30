@@ -7,6 +7,7 @@ import { generateModelInfo } from '#test-support/generators/model-list.ts';
 import { generateProject } from '#test-support/generators/project.ts';
 import { itParam } from '#test-support/it-param.ts';
 import { OPENCODE_PROGRAMS, type OpencodeHome, createOpencodeHome, writeMcpConfig } from '#test-support/opencode-home.ts';
+import { shipTodoTool } from '#test-support/opencode-plugins.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
 import { prepareAgentSession } from './agent-launch.ts';
 
@@ -77,6 +78,7 @@ async function prepareTogether({ opencode, startAgentServer }: OpencodeHome, pro
     agentInstructions: { write: () => null },
     memoryFiles: { indexPath: () => path.join(directory, 'MEMORY.md') },
     system: createTestSystem({ isCommandInstalled: () => false }),
+    todoTool: shipTodoTool(path.join(createTemporaryDirectory(), 'devaim-todo')),
   } as unknown as Parameters<typeof prepareAgentSession>[0];
   const sessions = await Promise.all(projects.map((project) => prepareAgentSession(dependencies, project, MODELS)));
   const agent = await startAgentServer();

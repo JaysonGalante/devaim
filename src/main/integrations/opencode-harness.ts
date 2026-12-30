@@ -32,6 +32,7 @@ import {
   describePermissionAnswer,
 } from './opencode-requests.ts';
 import { fetchSubAgentSession } from './opencode-sub-agents.ts';
+import { describeTodoList } from './opencode-todo-list.ts';
 import { WORK_EVENT_TYPES, type WorkFollower, createWorkFollower } from './opencode-work.ts';
 
 const MOVE_EVENT_TYPES = ['session.moved'] as const;
@@ -342,6 +343,7 @@ async function readConversation(
     requests: [],
     isWorking: false,
     workingSubAgentIds: [],
+    todoList: describeTodoList(messages),
     agentId: agent ?? DEFAULT_AGENT_ID,
   };
 }

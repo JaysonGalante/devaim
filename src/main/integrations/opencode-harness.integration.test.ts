@@ -14,6 +14,7 @@ import type {
   ConversationMedia,
   DevaimRequest,
   FileEdit,
+  TodoItem,
 } from '#shared/contract';
 import { applyConversationChange } from '#shared/conversation-changes.ts';
 import { UserFacingError } from '#shared/errors.ts';
@@ -22,6 +23,7 @@ import { generateConversation } from '#test-support/generators/conversation.ts';
 import { itParam } from '#test-support/it-param.ts';
 import { BUNDLED_OPENCODE, buildHomeVariables } from '#test-support/opencode-api-spec.ts';
 import { OPENCODE_PROGRAMS } from '#test-support/opencode-home.ts';
+import { shipTodoTool } from '#test-support/opencode-plugins.ts';
 import { type Refusal, type ToolCall, startStubModel } from '#test-support/stub-model.ts';
 import { createTemporaryDirectory, runGit } from '#test-support/temporary.ts';
 import { createTestOpencode } from '#test-support/test-opencode.ts';
@@ -44,6 +46,7 @@ const SMALL_PICTURE = Buffer.from(
 const UNKNOWN_TOOL_PROMPT = 'Call a tool that does not exist.';
 const SUB_AGENT_PROMPT = 'Ask a sub-agent.';
 const SUB_AGENT_TASK = 'Count the invitations.';
+const TODO_PROMPT = 'Plan the work.';
 const RETRIED_PROMPT = 'Answer at the second try.';
 const REFUSED_PROMPT = 'Never answer.';
 // The fake OpenCode asks when it reads these words. The bundled one asks as its model calls a tool.
@@ -99,6 +102,11 @@ const PROJECT_CONFIG = {
   '.opencode/skills/count/SKILL.md': '---\nname: count\ndescription: Counts\n---\nCount each one once.\n',
 };
 
+const TODO_LIST: TodoItem[] = [
+  { title: 'Read the count', status: 'done' },
+  { title: 'Change it', status: 'active' },
+];
+
 const TOOL_CALLS: ToolCall[] = [
   { text: MOVE_PROMPT, ...MOVE_CALL },
   { text: `You are a subagent spawned by another session.\n${SUB_AGENT_MOVE_TASK}`, ...MOVE_CALL },
@@ -119,6 +127,7 @@ const TOOL_CALLS: ToolCall[] = [
   { text: `You are a subagent spawned by another session.\n${SUB_AGENT_EDIT_TASK}`, ...EDIT_CALL },
   { text: EDIT_BY_WORKER_PROMPT, tool: 'subagent', input: { description: 'Edit', prompt: SUB_AGENT_EDIT_TASK, agent: 'general' } },
   { text: EDIT_BY_SEARCHER_PROMPT, tool: 'subagent', input: { description: 'Edit', prompt: SUB_AGENT_EDIT_TASK, agent: 'explore' } },
+  { text: TODO_PROMPT, tool: 'todo', input: { steps: TODO_LIST } },
   { text: UNKNOWN_TOOL_PROMPT, tool: 'count', input: { path: 'count.ts' } },
   { text: SUB_AGENT_PROMPT, tool: 'subagent', input: { description: 'Count', prompt: SUB_AGENT_TASK, agent: 'general' } },
   {
@@ -179,6 +188,36 @@ describe('the agent of a project', () => {
     },
     TEST_OPTIONS,
   );
+
+  it('tells the steps of its work from its first message on, in place of the calls that keep them', TEST_OPTIONS, async () => {
+    const { start } = await setUp(BUNDLED_PROGRAM.binaryPath, { config: buildTodoConfig() });
+    const first = await start();
+    await say(first, TODO_PROMPT);
+    await first.agent.close();
+
+    const second = await start();
+
+    assert.deepEqual(first.conversation().todoList, TODO_LIST);
+    assert.deepEqual(summarize(first.conversation()), ['user: Plan the work.', 'build: ', 'build: Done.']);
+    assert.deepEqual(listCalls(first.conversation()), []);
+    assert.deepEqual(withoutChoices(second.agent.conversation), withoutChoices(first.conversation()));
+  });
+
+  it('knows when to keep its list, and gives it to no sub-agent, whose steps are not those of the work', TEST_OPTIONS, async () => {
+    const { start, model } = await setUp(BUNDLED_PROGRAM.binaryPath, { config: buildTodoConfig() });
+    const started = await start();
+
+    await say(started, SUB_AGENT_PROMPT);
+
+    const describeLaunch = (words: string) => {
+      const launch = model.launches.find(({ userText }) => userText.endsWith(words));
+      return { hasTool: launch?.tools.includes('todo'), hasInstructions: launch?.instructions.includes('# The steps of your work') };
+    };
+    assert.deepEqual(
+      { agent: describeLaunch(SUB_AGENT_PROMPT), subAgent: describeLaunch(SUB_AGENT_TASK) },
+      { agent: { hasTool: true, hasInstructions: true }, subAgent: { hasTool: false, hasInstructions: true } },
+    );
+  });
 
   it('tells which files its tools changed, in the folder where it worked then', TEST_OPTIONS, async () => {
     const { start, home, worktree } = await setUp(BUNDLED_PROGRAM.binaryPath);
@@ -1208,6 +1247,16 @@ function waitForeverOn(...texts: string[]): (text: string) => Promise<void> {
 // OpenCode gives them a little after its start, with changes of their own.
 function withoutChoices({ choices: _choices, ...said }: Conversation) {
   return said;
+}
+
+function buildTodoConfig(): Record<string, unknown> {
+  const { pluginUrl, instructionsPath } = shipTodoTool(path.join(createTemporaryDirectory(), 'devaim-todo'));
+  return { plugins: [pluginUrl], instructions: [instructionsPath] };
+}
+
+function listCalls({ entries }: Conversation): string[] {
+  const parts = entries.flatMap((entry) => (entry.kind === 'agent-step' ? entry.parts : []));
+  return parts.flatMap((part) => (part.kind === 'tool-call' ? [part.toolName] : []));
 }
 
 function listMedia({ entries }: Conversation): ConversationMedia[] {

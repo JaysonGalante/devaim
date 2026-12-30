@@ -1,4 +1,4 @@
-import type { AgentStep, AgentStepPart, Conversation, ConversationChange } from './contract/index.ts';
+import type { AgentStep, AgentStepPart, Conversation, ConversationChange, TodoItem } from './contract/index.ts';
 import { UnreachableCaseError } from './errors.ts';
 
 // The agent of the config that OpenCode gives a session until the user chooses another one.
@@ -10,6 +10,7 @@ export const EMPTY_CONVERSATION: Conversation = {
   requests: [],
   isWorking: false,
   workingSubAgentIds: [],
+  todoList: [],
   agentId: DEFAULT_AGENT_ID,
   choices: { agents: [], commands: [] },
 };
@@ -54,6 +55,8 @@ export function applyConversationChange(conversation: Conversation, change: Conv
       return { ...conversation, isWorking: change.isWorking };
     case 'sub-agents-changed':
       return { ...conversation, workingSubAgentIds: change.workingSubAgentIds };
+    case 'todo-list-changed':
+      return { ...conversation, todoList: change.todoList };
     case 'agent-switched':
       return { ...conversation, agentId: change.agentId };
     case 'choices-changed':
@@ -84,7 +87,13 @@ function readMessage(conversation: Conversation, messageId: string): Conversatio
     ...conversation,
     entries: [...conversation.entries, message],
     waitingMessages: conversation.waitingMessages.filter((one) => one !== message),
+    todoList: dropDoneList(conversation.todoList),
   };
+}
+
+// A list that is all done was about what the user asked before.
+export function dropDoneList(todoList: TodoItem[]): TodoItem[] {
+  return todoList.length > 0 && todoList.every(({ status }) => status === 'done') ? [] : todoList;
 }
 
 function changePart(

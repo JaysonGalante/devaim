@@ -7,6 +7,7 @@ import {
   generateConversation,
   generatePermissionRequest,
   generateQuestionRequest,
+  generateTodoItem,
   generateToolCall,
   generateUserMessage,
 } from '#test-support/generators/conversation.ts';
@@ -170,6 +171,29 @@ describe('applyConversationChange', () => {
     const changed = applyConversationChange(working, { kind: 'sub-agents-changed', workingSubAgentIds: ['ses_2', 'ses_3'] });
 
     assert.deepEqual(changed, generateConversation({ workingSubAgentIds: ['ses_2', 'ses_3'] }));
+  });
+
+  it('takes the last steps of the work, and keeps them with the next message while one is left', () => {
+    const [first, second] = [generateUserMessage(), generateUserMessage()];
+    const todoList = [generateTodoItem({ status: 'done' }), generateTodoItem({ status: 'active' })];
+    const doneList = todoList.map((step) => ({ ...step, status: 'done' as const }));
+    const conversation = generateConversation({ waitingMessages: [first, second] });
+    const steps: ConversationChange[][] = [
+      [{ kind: 'todo-list-changed', todoList }],
+      [{ kind: 'message-read', messageId: first.id }],
+      [{ kind: 'todo-list-changed', todoList: doneList }],
+      [{ kind: 'message-read', messageId: second.id }],
+    ];
+
+    const lists = steps.map(
+      (_, index) =>
+        steps
+          .slice(0, index + 1)
+          .flat()
+          .reduce(applyConversationChange, conversation).todoList,
+    );
+
+    assert.deepEqual(lists, [todoList, todoList, doneList, []]);
   });
 
   it('keeps the entries and the parts that do not change, so that the window does not draw them again', () => {

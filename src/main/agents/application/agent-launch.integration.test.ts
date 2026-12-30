@@ -12,6 +12,8 @@ import { prepareAgentSession } from './agent-launch.ts';
 
 const OPUS = generateModelInfo({ id: 'google-vertex/claude-opus-5-5@default', providerId: 'google-vertex', variants: ['high'] });
 
+const TODO_TOOL = { pluginUrl: 'file:///plugins/devaim-todo', instructionsPath: '/plugins/devaim-todo/instructions.md' };
+
 describe('prepareAgentSession', () => {
   it('goes on with the session of the project, with its model in the config and in the session', async () => {
     const { dependencies, alignedSessionIds } = setUp();
@@ -27,7 +29,7 @@ describe('prepareAgentSession', () => {
   });
 
   itParam(
-    'keeps the plan agent from editing in ${value.title}',
+    'gives the agent its to-do list, and keeps the plan agent from editing, in ${value.title}',
     [
       { title: 'a new session', agentSessionId: null },
       { title: 'a session that goes on', agentSessionId: 'ses_main' },
@@ -37,8 +39,19 @@ describe('prepareAgentSession', () => {
 
       const { configContent } = await prepareAgentSession(dependencies, generateProject({ agentSessionId }), [OPUS]);
 
-      const { agents } = JSON.parse(configContent) as { agents?: { plan?: { permissions?: unknown[] } } };
-      assert.deepEqual(agents?.plan?.permissions?.[0], { action: 'edit', resource: '*', effect: 'deny' });
+      const { agents, plugins, instructions } = JSON.parse(configContent) as {
+        agents?: { plan?: { permissions?: unknown[] } };
+        plugins?: string[];
+        instructions?: string[];
+      };
+      assert.deepEqual(
+        { plugins, instructions, planRule: agents?.plan?.permissions?.[0] },
+        {
+          plugins: [TODO_TOOL.pluginUrl],
+          instructions: [TODO_TOOL.instructionsPath],
+          planRule: { action: 'edit', resource: '*', effect: 'deny' },
+        },
+      );
     },
   );
 
@@ -108,6 +121,7 @@ function setUp() {
     agentInstructions: { write: () => null },
     memoryFiles: { indexPath: () => path.join(directory, 'MEMORY.md') },
     system: createTestSystem({ isCommandInstalled: () => false }),
+    todoTool: TODO_TOOL,
     opencode: {
       environment: () => ({}),
       fetchMcpServers: async () => ({}),

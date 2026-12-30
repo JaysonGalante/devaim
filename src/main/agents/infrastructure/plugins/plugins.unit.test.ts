@@ -18,7 +18,7 @@ describe('the plugins of OpenCode', () => {
         .map((load) => `${name}: ${load}`),
     );
 
-    assert.deepEqual({ files, otherLoads }, { files: ['activity-plugin.ts'], otherLoads: [] });
+    assert.deepEqual({ files, otherLoads }, { files: ['activity-plugin.ts', 'todo-plugin.ts'], otherLoads: [] });
   });
 });
 

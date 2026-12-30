@@ -4,6 +4,7 @@ import { after } from 'node:test';
 
 interface ChatRequest {
   messages?: Array<{ role: string; content: string | Array<{ text?: string }> }>;
+  tools?: Array<{ function: { name: string } }>;
 }
 
 // What the model asks a tool of OpenCode to do, once the text of the user is this one.
@@ -27,6 +28,8 @@ export interface StubModel {
   environment: Record<string, string>;
   // The last text of the user in each request, in order.
   userTexts: string[];
+  // What came with each of these texts: the instructions, and the names of the tools.
+  launches: Array<{ userText: string; instructions: string; tools: string[] }>;
 }
 
 // A model on this computer that OpenCode talks to, so that a test sends nothing anywhere. It answers "Done." to each
@@ -40,16 +43,21 @@ export async function startStubModel({
   refusals?: Refusal[];
   waitToAnswer?: (text: string) => Promise<void>;
 }): Promise<StubModel> {
+  const launches: StubModel['launches'] = [];
   const userTexts: string[] = [];
   const refusalsLeft = refusals.map((refusal) => ({ ...refusal }));
   const server = http.createServer((request, response) => {
     let body = '';
     request.on('data', (chunk: Buffer) => (body += chunk.toString()));
     request.on('end', async () => {
-      const { messages = [] } = JSON.parse(body || '{}') as ChatRequest;
+      const { messages = [], tools = [] } = JSON.parse(body || '{}') as ChatRequest;
       const last = messages.at(-1);
       const text = last?.role === 'user' ? readText(last.content) : null;
-      if (text !== null) userTexts.push(text);
+      if (text !== null) {
+        userTexts.push(text);
+        const instructions = messages.filter(({ role }) => role === 'system').map(({ content }) => readText(content));
+        launches.push({ userText: text, instructions: instructions.join('\n'), tools: tools.map((tool) => tool.function.name) });
+      }
       if (text !== null) await waitToAnswer(text);
       const refusal = refusalsLeft.find((one) => one.text === text && one.count > 0);
       if (refusal) {
@@ -85,7 +93,12 @@ export async function startStubModel({
     settings: { baseURL, apiKey: 'none' },
     models: { model: { name: 'Stub model' }, other: { name: 'Other stub model' } },
   };
-  return { config: { model: 'stub/model', providers: { stub: provider } }, environment: { OPENCODE_DISABLE_FREE_MODELS: '1' }, userTexts };
+  return {
+    config: { model: 'stub/model', providers: { stub: provider } },
+    environment: { OPENCODE_DISABLE_FREE_MODELS: '1' },
+    userTexts,
+    launches,
+  };
 }
 
 function readText(content: string | Array<{ text?: string }>): string {

@@ -4,7 +4,7 @@ import path from 'node:path';
 import { describe, it } from 'node:test';
 import { pathToFileURL } from 'node:url';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
-import { writeOpencodePlugin } from './opencode-plugin.ts';
+import { writeOpencodePlugin, writeOpencodeTool } from './opencode-plugin.ts';
 
 describe('writeOpencodePlugin', () => {
   it('writes the plugin as it is, and removes the one that an older devaim wrote', () => {
@@ -17,6 +17,19 @@ describe('writeOpencodePlugin', () => {
     assert.deepEqual(
       { url, files: fs.readdirSync(directory), source: fs.readFileSync(path.join(directory, 'index.ts'), 'utf8') },
       { url: pathToFileURL(directory).href, files: ['index.ts'], source: 'export default { id: "new" };' },
+    );
+  });
+});
+
+describe('writeOpencodeTool', () => {
+  it('writes the plugin, with the instructions of its tool beside it', () => {
+    const directory = path.join(createTemporaryDirectory(), 'devaim-todo');
+
+    const { pluginUrl, instructionsPath } = writeOpencodeTool(directory, { source: 'export default {};', instructions: 'Use it.' });
+
+    assert.deepEqual(
+      { pluginUrl, files: fs.readdirSync(directory).sort(), instructions: fs.readFileSync(instructionsPath, 'utf8') },
+      { pluginUrl: pathToFileURL(directory).href, files: ['index.ts', 'instructions.md'], instructions: 'Use it.' },
     );
   });
 });

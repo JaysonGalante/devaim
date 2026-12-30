@@ -7,6 +7,7 @@ import type {
   MessageDraft,
   PermissionRequest,
   QuestionRequest,
+  TodoItem,
   ToolCall,
   UserMessage,
 } from '#shared/contract';
@@ -19,6 +20,7 @@ export function generateConversation(overrides: Partial<Conversation> = {}): Con
     requests: [],
     isWorking: false,
     workingSubAgentIds: [],
+    todoList: [],
     agentId: 'build',
     choices: { agents: [], commands: [] },
     ...overrides,
@@ -98,6 +100,10 @@ export function generateFileEdit(overrides: Partial<FileEdit> = {}): FileEdit {
     lines: { added: 1, removed: 1 },
     ...overrides,
   };
+}
+
+export function generateTodoItem(overrides: Partial<TodoItem> = {}): TodoItem {
+  return { title: `Check file ${generateNumber()}`, status: 'pending', ...overrides };
 }
 
 // The agent asks to run the tests of a file.
