@@ -35,6 +35,7 @@ const {
   diff,
   diffFailure,
   viewed,
+  viewedCheckFailed,
   isViewed,
   codeTheme,
   comments,
@@ -60,6 +61,7 @@ const {
   diff: DiffOfFile | undefined;
   diffFailure: ReadFailure;
   viewed: { marked: boolean; canToggle: boolean };
+  viewedCheckFailed: boolean;
   isViewed: (file: FileChoice) => boolean;
   codeTheme: CodeViewerTheme;
   // The comments that the diff can show, and how many the user wrote in each file and in each commit.
@@ -133,6 +135,7 @@ const noDiffMessage = computed(() => {
           :chosen="file"
           :file-count="files.fileCount.value"
           :progress="files.progress.value"
+          :viewed-check-failed="viewedCheckFailed"
           :has-folders="files.hasFolders.value"
           :has-expanded="files.hasExpanded.value"
           @choose="emit('chooseFile', $event)"

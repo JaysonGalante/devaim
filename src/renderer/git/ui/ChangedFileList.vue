@@ -8,11 +8,12 @@ import type { FileChoice } from '../domain/changes-views.ts';
 import ChangedFileGroup from './ChangedFileGroup.vue';
 import type { ShownFileGroup } from './use-file-pane.ts';
 
-const { groups, chosen, fileCount, progress, hasFolders, hasExpanded } = defineProps<{
+const { groups, chosen, fileCount, progress, viewedCheckFailed, hasFolders, hasExpanded } = defineProps<{
   groups: readonly ShownFileGroup[];
   chosen: FileChoice | undefined;
   fileCount: number;
   progress: { marked: number; total: number };
+  viewedCheckFailed: boolean;
   hasFolders: boolean;
   hasExpanded: boolean;
 }>();
@@ -56,6 +57,7 @@ useKeptFocus(list);
         @click="layout = layout === 'tree' ? 'flat' : 'tree'"
       />
     </div>
+    <BaseStatusMessage :message="fileCount > 0 ? progressText : null" is-visually-hidden />
     <div v-if="fileCount > 0" class="viewed-progress">
       <div class="progress-label">
         <AppText :text="text('projects.changes.reviewProgress')" />
@@ -70,6 +72,7 @@ useKeptFocus(list);
       />
     </div>
     <div ref="list" class="file-groups" role="group" tabindex="-1" :aria-label="render(text('projects.changes.filesLabel'))">
+      <BaseStatusMessage class="filter-result" is-small :message="viewedCheckFailed ? text('projects.changes.viewedCheckFailed') : null" />
       <BaseStatusMessage
         class="filter-result"
         is-small

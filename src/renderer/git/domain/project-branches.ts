@@ -52,7 +52,7 @@ function listTrackedEntries({ project, branches, pullRequests }: BranchFacts): B
   const all = [{ branch, worktreePath: ownWorktree, repositoryId, isAgentActive: !isAgentElsewhere }, ...extras];
   const named = all.map((entry) => {
     const read = branches?.find(({ worktreePath }) => worktreePath === entry.worktreePath);
-    return { ...entry, read, name: read?.name ?? entry.branch, repositoryId: read?.repositoryId ?? entry.repositoryId };
+    return { ...entry, read, name: read?.name || entry.branch, repositoryId: read?.repositoryId ?? entry.repositoryId };
   });
   return named.map(({ worktreePath, name, repositoryId: ownRepository, isAgentActive, read }) => ({
     key: worktreePath,

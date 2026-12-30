@@ -123,7 +123,7 @@ Cliquez sur un fichier pour voir son diff :
 - Une modification dans un fichier très long, ou dans un langage que devaim ne connaît pas, s'affiche sans couleur.
 
 Cochez **Relu** dans l'en-tête du diff pour marquer la version relue. La progression compte les fichiers qui correspondent au filtre, même dans les dossiers repliés.
-Les marques restent sur cet ordinateur quand vous fermez devaim.
+Les marques restent sur cet ordinateur quand vous fermez devaim. Si une actualisation détecte une nouvelle modification, le fichier redevient non relu.
 
 Vous pouvez commenter une ligne pour l'agent, dans chaque vue :
 

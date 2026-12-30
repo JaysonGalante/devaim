@@ -39,6 +39,7 @@ const {
   diff,
   diffFailure,
   viewed,
+  viewedCheckFailed,
   isWaiting: isWaitingForChanges,
   refresh: refreshChanges,
 } = useChanges(projectId, branches, () => isShown);
@@ -101,6 +102,7 @@ function comment(action: CommentAction): void {
     :diff="diff"
     :diff-failure="diffFailure"
     :viewed="viewed.chosen.value"
+    :viewed-check-failed="viewedCheckFailed"
     :is-viewed="viewed.isViewed"
     :code-theme="codeTheme"
     :comments="fileComments"

@@ -79,6 +79,7 @@ useFocusFallback(root, () => root.value);
         :label="text('projects.changes.viewed')"
         :model-value="viewed.marked"
         :disabled="!viewed.canToggle"
+        keep-focus-when-disabled
         @update:model-value="emit('viewed', $event)"
       />
     </div>

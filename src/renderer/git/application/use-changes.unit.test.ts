@@ -352,7 +352,7 @@ describe('what the commits are compared with', () => {
 
   it('can become another branch: the files and the diff stay until they are read again, so that an editor stays open', async () => {
     const { changes, reads, diffs, place } = await setUpPlace(ON_BRANCH);
-    reads.answers[0]?.resolve(withCommitted(ONE));
+    reads.answers[0]?.resolve({ ...withCommitted(ONE), baseBranch: 'dev-0' });
     await settle();
     changes.choice.chooseFile({ file: ONE, scope: COMMITTED });
     await settle();
@@ -378,7 +378,7 @@ describe('what the commits are compared with', () => {
       meanwhile: before,
       after: { ...before, files: [ONE, TWO], diff: '+second' },
       firstDiff: [PROJECT.id, ONE, COMMITTED, ON_BRANCH],
-      lastDiff: [PROJECT.id, ONE, COMMITTED, ON_BASE],
+      lastDiff: [PROJECT.id, ONE, COMMITTED, { ...ON_BASE, stackedOn: { name: 'dev' } }],
     });
   });
 

@@ -25,13 +25,14 @@ export async function fetchProjectBranches(dependencies: BranchesDependencies, p
   const currentSettings = settings.fetch();
   const entries = await listCurrentBranches(git, project, currentSettings);
   const histories = await Promise.all(
-    entries.map(async ({ branch, worktreePath, repositoryId }) => {
+    entries.map(async ({ branch, worktreePath, repositoryId, checkedOutBranch }) => {
       const { baseBranch, path: repositoryPath } = findRepository(currentSettings, repositoryId);
       const isGone = !system.fileExists(worktreePath);
       const { commits, moves } = isGone ? { commits: [], moves: [] } : await gitBranches.fetchHistory(worktreePath, { branch, baseBranch });
       return {
         worktreePath,
         name: branch,
+        checkedOutBranch,
         repositoryId,
         repositoryName: nameRepository(repositoryPath),
         baseBranch,
@@ -44,9 +45,11 @@ export async function fetchProjectBranches(dependencies: BranchesDependencies, p
   // A project can work on the base branch of its repository. It is stacked on none, whatever was merged there, nor any on it.
   const stackable = histories.filter(({ name, baseBranch }) => name !== baseBranch);
   return histories.map((history) => {
-    const { commits, moves: _, ...branch } = history;
+    const { commits, moves: _, checkedOutBranch, ...branch } = history;
     return {
       ...branch,
+      // The recorded name is useful for display, but does not identify a detached worktree's changes.
+      name: branch.isGone ? branch.name : (checkedOutBranch ?? ''),
       commits: commits.filter(({ parents }) => parents.length < 2).map(({ hash, committedAt }) => ({ hash, committedAt })),
       stackedOn: (stackable.includes(history) ? findBranchBelow(history, stackable) : null)?.worktreePath ?? null,
     };

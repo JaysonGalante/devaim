@@ -1,23 +1,28 @@
 import { userEvent } from '@testing-library/user-event';
 import { screen, within } from '@testing-library/vue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { nextTick } from 'vue';
+import { nextTick, shallowRef } from 'vue';
 import { projectsQuery } from '#renderer/projects/index.ts';
 import { buildCodeColors } from '#renderer/shared/widgets/code/code-colors.ts';
 import { DEVAIM_LIGHT } from '#shared/code-viewer-themes/devaim-themes.ts';
-import type { BranchChanges, ChangedFile, ChangesPlace, InvokeApi, Project } from '#shared/contract';
+import type { BranchChanges, ChangedFile, ChangesPlace, InvokeApi, Project, RepositoryPullRequests } from '#shared/contract';
 import type { Language } from '#shared/i18n/languages.ts';
 import { answerWhenTold } from '#test-support/answers.ts';
 import { pickBranch } from '#test-support/branch-picker.ts';
 import { createFakeDevaim } from '#test-support/fake-devaim.ts';
 import { readDiffPath } from '#test-support/diff-path.ts';
-import { generateBranchChanges, generateBranchCommit } from '#test-support/generators/branch-changes.ts';
+import { generateBranchChanges, generateBranchCommit, generateProjectBranch } from '#test-support/generators/branch-changes.ts';
 import { generateChangedFile } from '#test-support/generators/changed-file.ts';
 import { generateDiffOfFile } from '#test-support/generators/diff-of-file.ts';
 import { generateProject } from '#test-support/generators/project.ts';
+import { generateBranchPullRequest } from '#test-support/generators/pull-request.ts';
 import { generateSettings } from '#test-support/generators/settings.ts';
 import { listAxeViolations } from '#test-support/render-component.ts';
 import { createScreenApp } from '#test-support/screen-app.ts';
+import { useViewedFiles } from '../application/use-viewed-files.ts';
+import { type FileChoice, listFileGroups } from '../domain/changes-views.ts';
+import { listBranchEntries } from '../domain/project-branches.ts';
+import { fingerprintDiff, reviewBranchKey, viewedFileKey } from '../domain/viewed-files.ts';
 import { ChangesView } from '../index.ts';
 
 const MINUTE_MS = 60 * 1000;
@@ -42,7 +47,7 @@ async function drawChanges({
   const devaim = createFakeDevaim({
     fetchChanges: () => Promise.resolve(listed(FILES)),
     fetchDiff: () => Promise.resolve(DIFF),
-    fetchBranches: () => Promise.resolve([]),
+    fetchBranches: () => Promise.resolve([generateProjectBranch({ name: project.branch, worktreePath: project.worktreePath })]),
     countUncommittedFiles: () => Promise.resolve({}),
     fetchPullRequests: () => Promise.resolve([]),
     ...calls,
@@ -51,7 +56,7 @@ async function drawChanges({
   app.data.queryClient.setQueryData(projectsQuery(devaim).queryKey, [project]);
   const { host, mounted } = await app.mountScreen(ChangesView, { projectId: PROJECT.id, isShown: true });
   await settle();
-  return { host, devaim, mounted };
+  return { host, devaim, mounted, queryClient: app.data.queryClient };
 }
 
 // Lets what was answered reach the screen, and the focus move.
@@ -72,12 +77,23 @@ const findFile = (path: string) => findList().getByTitle(path);
 const findDiff = () => screen.getByRole('grid');
 const findLine = () => within(findDiff()).getAllByRole('row')[1] as HTMLElement;
 const findViewed = () => screen.getByRole<HTMLInputElement>('checkbox', { name: 'Viewed' });
+const viewedIsDisabled = () => findViewed().getAttribute('aria-disabled') === 'true';
 const readProgress = () => screen.getByRole('progressbar', { name: 'Review progress' }).getAttribute('aria-valuetext');
+const readSavedMarks = () => localStorage.getItem(`changesViewed:${PROJECT.id}`);
+
+async function seedMarks(name: string, files: readonly ChangedFile[], scope: FileChoice['scope'] = { kind: 'uncommitted' }): Promise<void> {
+  const branch = reviewBranchKey({ key: OWN, name });
+  const revision = await fingerprintDiff(DIFF);
+  localStorage.setItem(
+    `changesViewed:${PROJECT.id}`,
+    JSON.stringify(files.map((file) => [viewedFileKey(branch, { file, scope }), { revision }])),
+  );
+}
 
 async function openForReview(path: string): Promise<void> {
   await userEvent.click(findFile(path));
   await vi.waitFor(() => {
-    expect(findViewed().disabled).toBe(false);
+    expect(viewedIsDisabled()).toBe(false);
   });
 }
 
@@ -114,6 +130,826 @@ describe('ChangesView', () => {
     expect(screen.getByRole('searchbox', { name: 'Filter changed files' })).toBeDefined();
     expect(findList().getByRole('treeitem', { name: 'Modified tests/setup.ts' })).toBe(findFile('tests/setup.ts'));
     expect(findList().getByRole('treeitem', { name: 'Modified src/setup.ts' })).toBe(findFile('src/setup.ts'));
+  });
+
+  it('announces matching progress without saying the entire folder is Viewed', async () => {
+    const files = ['src/one.ts', 'src/two.ts'].map((path) => generateChangedFile({ path }));
+    await drawChanges({ calls: { fetchChanges: () => Promise.resolve(listed(files)) } });
+    await openForReview('src/one.ts');
+    await userEvent.click(findViewed());
+
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Filter changed files' }), 'one.ts');
+
+    expect(readProgress()).toBe('1 / 1 viewed');
+    expect(screen.getAllByRole('status').some((status) => status.textContent === '1 / 1 viewed')).toBe(true);
+    expect(within(findList().getByRole('treeitem', { name: /^src / })).queryByRole('img', { name: 'All files viewed' })).toBeNull();
+  });
+
+  it('leaves a replacement mark intact when an answer belongs to its previous mark', async () => {
+    const branch = listBranchEntries({ project: PROJECT, branches: [], pullRequests: [] })[0];
+    if (!branch) throw new Error('Expected the project branch.');
+    const file = generateChangedFile({ path: 'one.ts' });
+    const choice = { file, scope: { kind: 'uncommitted' } } as const;
+    const groups = listFileGroups('uncommitted', listed([file]), undefined);
+    const viewed = await createScreenApp().mountComposable(() =>
+      useViewedFiles(
+        PROJECT.id,
+        shallowRef(branch),
+        shallowRef(choice),
+        {
+          diff: shallowRef(DIFF),
+          failed: shallowRef(false),
+          comparisonBase: shallowRef(undefined),
+          readAt: shallowRef(0),
+          commits: shallowRef(undefined),
+        },
+        () => Promise.resolve(true),
+      ),
+    );
+    await vi.waitUntil(() => viewed.chosen.value.canToggle);
+    await viewed.setViewed(true);
+    const [previous] = viewed.planChecks(branch, groups, []).checks;
+    if (!previous) throw new Error('Expected a pending check.');
+    await viewed.setViewed(false);
+    await viewed.setViewed(true);
+
+    viewed.finishChecks([{ check: previous, revision: 'a stale result with a different patch' }], []);
+
+    expect(viewed.isViewed(choice)).toBe(true);
+  });
+
+  it('bounds Viewed checks and starts another check when one finishes', async () => {
+    const files = ['a.ts', 'b.ts', 'c.ts', 'd.ts', 'e.ts'].map((path) => generateChangedFile({ path }));
+    await seedMarks(PROJECT.branch, files);
+    const pending = answerWhenTold<[string], ReturnType<typeof generateDiffOfFile>>();
+
+    await drawChanges({
+      calls: {
+        fetchChanges: () => Promise.resolve(listed(files)),
+        fetchDiff: (_, file) => pending.call(file.path),
+      },
+    });
+
+    expect(pending.call.mock.calls).toEqual([['a.ts'], ['b.ts'], ['c.ts']]);
+    pending.answers[0]?.resolve(DIFF);
+    await vi.waitFor(() => {
+      expect(pending.call.mock.calls).toEqual([['a.ts'], ['b.ts'], ['c.ts'], ['d.ts']]);
+    });
+    for (const answer of pending.answers) answer.resolve(DIFF);
+    await vi.waitFor(() => {
+      expect(pending.call.mock.calls).toEqual([['a.ts'], ['b.ts'], ['c.ts'], ['d.ts'], ['e.ts']]);
+    });
+    pending.answers[4]?.resolve(DIFF);
+    await vi.waitFor(() => {
+      expect(readProgress()).toBe('5 / 5 viewed');
+    });
+  });
+
+  it('forgets a mark if a patch disappears and comes back unchanged', async () => {
+    let files = FILES;
+    await drawChanges({ calls: { fetchChanges: () => Promise.resolve(listed(files)) } });
+    await openForReview('one.ts');
+    await userEvent.click(findViewed());
+    await openForReview('two.ts');
+
+    files = FILES.filter(({ path }) => path !== 'one.ts');
+    await readAgain();
+
+    await vi.waitFor(() => {
+      expect(readSavedMarks()).toBeNull();
+    });
+    files = FILES;
+    await readAgain();
+    await openForReview('one.ts');
+    expect(findViewed().checked).toBe(false);
+  });
+
+  it('keeps the incoming branch mark when the branch name arrives before its files', async () => {
+    const old = generateChangedFile({ path: 'old.ts' });
+    const newer = generateChangedFile({ path: 'newer.ts' });
+    let name = PROJECT.branch;
+    let files = Promise.resolve(listed([old]));
+    const changes = answerWhenTold<[], BranchChanges>();
+    await seedMarks('dev-other', [newer]);
+    const saved = readSavedMarks();
+    const { devaim } = await drawChanges({
+      calls: {
+        fetchChanges: () => files,
+        fetchBranches: () => Promise.resolve([generateProjectBranch({ worktreePath: OWN, name })]),
+      },
+    });
+    files = changes.call();
+    name = 'dev-other';
+    devaim.fetchBranches.mockClear();
+
+    await readAgain();
+
+    expect(devaim.fetchBranches.mock.calls.length).toBeGreaterThan(0);
+    expect(findFile(old.path)).toBeDefined();
+    expect(readSavedMarks()).toBe(saved);
+    changes.answers[0]?.resolve(listed([newer]));
+    await vi.waitFor(() => {
+      expect(readProgress()).toBe('1 / 1 viewed');
+    });
+  });
+
+  it('keeps the outgoing branch mark when files arrive before the picker learns the branch name', async () => {
+    const old = generateChangedFile({ path: 'old.ts' });
+    const newer = generateChangedFile({ path: 'newer.ts' });
+    let name = PROJECT.branch;
+    let files = [old];
+    // The picker Refresh sees an older branch read. The separate verification must start a fresh read.
+    const picker = answerWhenTold<[], ReturnType<typeof generateProjectBranch>[]>();
+    let holdPicker = false;
+    await seedMarks(PROJECT.branch, [old]);
+    const saved = readSavedMarks();
+    await drawChanges({
+      calls: {
+        fetchChanges: () => Promise.resolve(listed(files)),
+        fetchBranches: () => {
+          if (holdPicker) {
+            holdPicker = false;
+            return picker.call();
+          }
+          return Promise.resolve([generateProjectBranch({ worktreePath: OWN, name })]);
+        },
+      },
+    });
+    await vi.waitFor(() => {
+      expect(readProgress()).toBe('1 / 1 viewed');
+    });
+    files = [newer];
+    name = 'dev-other';
+    holdPicker = true;
+
+    await readAgain();
+
+    await screen.findByText('Some viewed files could not be checked. Changes will try again.');
+    expect(findFile(newer.path)).toBeDefined();
+    expect(readSavedMarks()).toBe(saved);
+    picker.answers[0]?.resolve([generateProjectBranch({ worktreePath: OWN, name })]);
+  });
+
+  it.each([false, true])('keeps a saved mark while reopening against another base (file listed: %s)', async (isListed) => {
+    const file = generateChangedFile({ path: 'committed.ts' });
+    const uncommitted = [generateChangedFile({ path: 'draft.ts' })];
+    const base = 'dev-lower';
+    const pullRequests: RepositoryPullRequests[] = [
+      { repositoryId: 'default', pullRequests: [generateBranchPullRequest({ headRefName: PROJECT.branch, baseRefName: base })] },
+    ];
+    const github = answerWhenTold<[], RepositoryPullRequests[]>();
+    let stackedDiff = DIFF;
+    const calls: Partial<InvokeApi> = {
+      fetchChanges: (_, place) => {
+        const stacked = place?.stackedOn?.name === base;
+        const files = stacked || isListed ? [file] : [];
+        return Promise.resolve(
+          generateBranchChanges({
+            baseBranch: stacked ? base : 'dev',
+            uncommitted,
+            committed: { files, commits: [], hasOlderCommits: false },
+          }),
+        );
+      },
+      fetchDiff: (_, __, ___, place) =>
+        Promise.resolve(place?.stackedOn?.name === base ? stackedDiff : generateDiffOfFile('different base')),
+    };
+    const { mounted } = await drawChanges({ calls: { ...calls, fetchPullRequests: () => Promise.resolve(pullRequests) } });
+    await openForReview(file.path);
+    await userEvent.click(findViewed());
+    const saved = readSavedMarks();
+    expect(saved).toContain(base);
+    mounted.unmount();
+    await nextTick();
+
+    const { devaim } = await drawChanges({ calls: { ...calls, fetchPullRequests: github.call } });
+
+    await userEvent.click(screen.getByRole('radio', { name: 'Whole branch' }));
+
+    await vi.waitFor(() => {
+      expect(devaim.fetchBranches.mock.calls.length).toBeGreaterThanOrEqual(3);
+    });
+    await settle();
+    expect(readSavedMarks()).toBe(saved);
+    expect(readProgress()).toBe(isListed ? '0 / 2 viewed' : '0 / 1 viewed');
+    github.answers[0]?.resolve(pullRequests);
+    await vi.waitFor(() => {
+      expect(readProgress()).toBe('1 / 2 viewed');
+    });
+
+    stackedDiff = generateDiffOfFile(HUNKS.replace('+new', '+changed on the original base'));
+    await readAgain();
+    await vi.waitFor(() => {
+      expect(readSavedMarks()).toBeNull();
+    });
+  });
+
+  it('reads and marks the listed comparison even if the stacked ref becomes available before opening the file', async () => {
+    const file = generateChangedFile({ path: 'committed.ts' });
+    const base = 'dev-lower';
+    const pullRequests: RepositoryPullRequests[] = [
+      { repositoryId: 'default', pullRequests: [generateBranchPullRequest({ headRefName: PROJECT.branch, baseRefName: base })] },
+    ];
+    let refExists = false;
+    const { devaim } = await drawChanges({
+      calls: {
+        fetchPullRequests: () => Promise.resolve(pullRequests),
+        fetchChanges: (_, place) =>
+          Promise.resolve(
+            generateBranchChanges({
+              baseBranch: refExists && place?.stackedOn?.name === base ? base : 'dev',
+              committed: { files: [file], commits: [], hasOlderCommits: false },
+            }),
+          ),
+        fetchDiff: (_, __, ___, place) =>
+          Promise.resolve(refExists && place?.stackedOn?.name === base ? generateDiffOfFile(HUNKS.replace('+new', '+stacked')) : DIFF),
+      },
+    });
+    await vi.waitFor(() => {
+      expect(devaim.fetchChanges).toHaveBeenCalledWith(PROJECT.id, { worktreePath: OWN, stackedOn: { name: base } });
+    });
+    refExists = true;
+
+    await openForReview(file.path);
+    await userEvent.click(findViewed());
+
+    expect(devaim.fetchDiff).toHaveBeenCalledExactlyOnceWith(
+      PROJECT.id,
+      file,
+      { kind: 'committed' },
+      {
+        worktreePath: OWN,
+        stackedOn: { name: 'dev' },
+      },
+    );
+    expect(within(findDiff()).getByText('new')).toBeDefined();
+    const saved = readSavedMarks();
+    expect(saved).toContain('"comparisonBase":"dev"');
+    await readAgain();
+    await vi.waitFor(() => {
+      expect(within(findDiff()).getByText('stacked')).toBeDefined();
+      expect(readProgress()).toBe('0 / 1 viewed');
+    });
+    expect(readSavedMarks()).toBe(saved);
+  });
+
+  it.each([false, true])(
+    'discards a held comparison after the file list reports a different base (old patch changed: %s)',
+    async (edited) => {
+      const file = generateChangedFile({ path: 'committed.ts' });
+      const base = 'dev-lower';
+      const pullRequest = generateBranchPullRequest({ headRefName: PROJECT.branch, baseRefName: base });
+      const old = answerWhenTold<[], ReturnType<typeof generateDiffOfFile>>();
+      const replacement = answerWhenTold<[], ReturnType<typeof generateDiffOfFile>>();
+      const stacked = generateDiffOfFile(HUNKS.replace('+new', '+stacked patch'));
+      let refExists = false;
+      let held = false;
+      let stackedReads = 0;
+      await drawChanges({
+        calls: {
+          fetchPullRequests: () => Promise.resolve([{ repositoryId: 'default', pullRequests: [pullRequest] }]),
+          fetchChanges: () =>
+            Promise.resolve(
+              generateBranchChanges({
+                baseBranch: refExists ? base : 'dev',
+                committed: { files: [file], commits: [], hasOlderCommits: false },
+              }),
+            ),
+          fetchDiff: (_, __, ___, place) => {
+            if (place?.stackedOn?.name === base) {
+              return ++stackedReads === 1 ? Promise.resolve(stacked) : replacement.call();
+            }
+            return held ? old.call() : Promise.resolve(DIFF);
+          },
+        },
+      });
+      await openForReview(file.path);
+      await userEvent.click(findViewed());
+      const saved = readSavedMarks();
+      expect(saved).toContain('"comparisonBase":"dev"');
+      held = true;
+      await readAgain();
+      await vi.waitFor(() => {
+        expect(old.answers).toHaveLength(1);
+      });
+
+      refExists = true;
+      await readAgain();
+      await vi.waitFor(() => {
+        expect(within(findDiff()).getByText('stacked patch')).toBeDefined();
+      });
+      expect(readProgress()).toBe('0 / 1 viewed');
+      old.answers[0]?.resolve(edited ? generateDiffOfFile(HUNKS.replace('+new', '+edited old patch')) : DIFF);
+      await vi.waitFor(() => {
+        expect(replacement.answers).toHaveLength(1);
+      });
+
+      expect(readProgress()).toBe('0 / 1 viewed');
+      expect(readSavedMarks()).toBe(saved);
+      replacement.answers[0]?.resolve(stacked);
+    },
+  );
+
+  it('discards a changed patch read across a checkout in the same worktree', async () => {
+    let name = PROJECT.branch;
+    let hold = false;
+    const answer = answerWhenTold<[], ReturnType<typeof generateDiffOfFile>>();
+    await drawChanges({
+      calls: {
+        fetchBranches: () => Promise.resolve([generateProjectBranch({ worktreePath: OWN, name })]),
+        fetchDiff: (_, file) => (hold && file.path === 'one.ts' ? answer.call() : Promise.resolve(DIFF)),
+      },
+    });
+    await openForReview('one.ts');
+    await userEvent.click(findViewed());
+    await openForReview('two.ts');
+    const saved = readSavedMarks();
+    hold = true;
+    await readAgain();
+    await vi.waitFor(() => {
+      expect(answer.answers).toHaveLength(1);
+    });
+
+    name = 'dev-other';
+    answer.answers[0]?.resolve(generateDiffOfFile(HUNKS.replace('+new', '+different branch')));
+
+    await screen.findByText('Some viewed files could not be checked. Changes will try again.');
+    expect(readSavedMarks()).toBe(saved);
+  });
+
+  it('finishes verification of the open commit diff after moving to the next file', async () => {
+    const first = generateChangedFile({ path: 'first.ts' });
+    const second = generateChangedFile({ path: 'second.ts' });
+    const commit = generateBranchCommit({ subject: 'Demo commit', files: [first, second] });
+    const changes = generateBranchChanges({ committed: { files: [first, second], commits: [commit], hasOlderCommits: false } });
+    const answer = answerWhenTold<[], ReturnType<typeof generateDiffOfFile>>();
+    await seedMarks(PROJECT.branch, [first], { kind: 'commit', hash: commit.hash });
+    await drawChanges({
+      calls: {
+        fetchChanges: () => Promise.resolve(changes),
+        fetchDiff: (_, file) => (file.path === first.path ? answer.call() : Promise.resolve(DIFF)),
+      },
+    });
+    await userEvent.click(screen.getByRole('radio', { name: 'By commit' }));
+    await userEvent.click(screen.getByRole('button', { name: /Demo commit/ }));
+    await vi.waitFor(() => {
+      expect(answer.answers).toHaveLength(1);
+    });
+
+    await openForReview(second.path);
+    answer.answers[0]?.resolve(DIFF);
+
+    await vi.waitFor(() => {
+      expect(readProgress()).toBe('1 / 2 viewed');
+    });
+    expect(answer.call).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the old patch visible but cannot mark it while reading its replacement', async () => {
+    let hold = false;
+    const answer = answerWhenTold<[], ReturnType<typeof generateDiffOfFile>>();
+    await drawChanges({ calls: { fetchDiff: () => (hold ? answer.call() : Promise.resolve(DIFF)) } });
+    await openForReview('one.ts');
+    hold = true;
+
+    await readAgain();
+
+    expect(answer.answers).toHaveLength(1);
+    expect(within(findDiff()).getByText('new')).toBeDefined();
+    expect(viewedIsDisabled()).toBe(true);
+    expect(readSavedMarks()).toBeNull();
+    answer.answers[0]?.resolve(generateDiffOfFile(HUNKS.replace('+new', '+different')));
+    await vi.waitFor(() => {
+      expect(viewedIsDisabled()).toBe(false);
+    });
+  });
+
+  it('cannot re-mark the old patch while a refresh still waits for the branch check', async () => {
+    const branch = generateProjectBranch({ name: PROJECT.branch, worktreePath: OWN });
+    const held = answerWhenTold<[], (typeof branch)[]>();
+    let waitingForSweep = false;
+    let refreshReads = 0;
+    const { devaim } = await drawChanges({
+      calls: {
+        fetchBranches: () => (waitingForSweep && ++refreshReads === 2 ? held.call() : Promise.resolve([branch])),
+        fetchDiff: () => Promise.resolve(waitingForSweep ? generateDiffOfFile(HUNKS.replace('+new', '+edited')) : DIFF),
+      },
+    });
+    await openForReview('one.ts');
+    await userEvent.click(findViewed());
+    devaim.fetchDiff.mockClear();
+    waitingForSweep = true;
+
+    await readAgain();
+
+    expect(held.answers).toHaveLength(1);
+    expect(devaim.fetchDiff).not.toHaveBeenCalled();
+    expect(within(findDiff()).getByText('new')).toBeDefined();
+    await userEvent.click(findViewed());
+    expect(viewedIsDisabled()).toBe(true);
+    expect(readSavedMarks()).toBeNull();
+    held.answers[0]?.resolve([branch]);
+    await vi.waitFor(() => {
+      expect(viewedIsDisabled()).toBe(false);
+    });
+  });
+
+  it('can mark a slow new diff after an automatic file-list read shares it', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
+    const held = answerWhenTold<[], ReturnType<typeof generateDiffOfFile>>();
+    const drawing = drawChanges({ calls: { fetchDiff: held.call } });
+    await vi.advanceTimersByTimeAsync(10);
+    const { devaim } = await drawing;
+    findFile('one.ts').click();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(held.answers).toHaveLength(1);
+    const before = devaim.fetchChanges.mock.calls.length;
+
+    await vi.advanceTimersByTimeAsync(6_100);
+    held.answers[0]?.resolve(DIFF);
+
+    expect(devaim.fetchChanges.mock.calls.length).toBeGreaterThan(before);
+    expect(held.answers).toHaveLength(1);
+    await vi.waitFor(() => {
+      expect(viewedIsDisabled()).toBe(false);
+    });
+  });
+
+  it.each([false, true])('shares a slow commit checkout check only while the commit list is unchanged (%s)', async (changed) => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
+    const file = generateChangedFile({ path: 'committed.ts' });
+    const commit = generateBranchCommit({ subject: 'Demo commit', files: [file] });
+    const later = generateBranchCommit({ hash: 'later', subject: 'New detached commit', files: [] });
+    const branch = generateProjectBranch({ name: PROJECT.branch, worktreePath: OWN });
+    const held = answerWhenTold<[], (typeof branch)[]>();
+    let commits = [commit];
+    let hold = false;
+    const drawing = drawChanges({
+      calls: {
+        fetchBranches: () => (hold ? held.call() : Promise.resolve([branch])),
+        fetchChanges: () => Promise.resolve(generateBranchChanges({ committed: { files: [file], commits, hasOlderCommits: false } })),
+      },
+    });
+    await vi.advanceTimersByTimeAsync(10);
+    const { devaim } = await drawing;
+    screen.getByRole('radio', { name: 'By commit' }).click();
+    await vi.advanceTimersByTimeAsync(1);
+    hold = true;
+    screen.getByRole('button', { name: /Demo commit/ }).click();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(held.answers).toHaveLength(1);
+    const before = devaim.fetchChanges.mock.calls.length;
+    if (changed) commits = [commit, later];
+
+    await vi.advanceTimersByTimeAsync(6_100);
+    held.answers[0]?.resolve([branch]);
+
+    expect(devaim.fetchChanges.mock.calls.length).toBeGreaterThan(before);
+    if (changed) {
+      expect(held.answers.length).toBeGreaterThan(1);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(viewedIsDisabled()).toBe(true);
+      for (const answer of held.answers.slice(1)) answer.resolve([{ ...branch, name: '' }]);
+      await vi.waitFor(() => {
+        expect(screen.getByText('Some viewed files could not be checked. Changes will try again.')).toBeDefined();
+      });
+      expect(viewedIsDisabled()).toBe(true);
+    } else {
+      expect(held.answers).toHaveLength(1);
+      await vi.waitFor(() => {
+        expect(viewedIsDisabled()).toBe(false);
+      });
+    }
+  });
+
+  it('refuses to save a Viewed commit when an unchanged poll shared a checkout check from before detaching', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
+    const file = generateChangedFile({ path: 'committed.ts' });
+    const commit = generateBranchCommit({ subject: 'Demo commit', files: [file] });
+    const changes = generateBranchChanges({ committed: { files: [file], commits: [commit], hasOlderCommits: false } });
+    const branch = generateProjectBranch({ name: PROJECT.branch, worktreePath: OWN });
+    const held = answerWhenTold<[], (typeof branch)[]>();
+    const readBranch = vi.fn<InvokeApi['fetchBranches']>().mockResolvedValue([branch]);
+    const drawing = drawChanges({ calls: { fetchChanges: () => Promise.resolve(changes), fetchBranches: readBranch } });
+    await vi.advanceTimersByTimeAsync(10);
+    const { devaim } = await drawing;
+    screen.getByRole('radio', { name: 'By commit' }).click();
+    await vi.advanceTimersByTimeAsync(1);
+    readBranch.mockImplementationOnce(held.call);
+    screen.getByRole('button', { name: /Demo commit/ }).click();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(held.answers).toHaveLength(1);
+    const before = devaim.fetchChanges.mock.calls.length;
+    readBranch.mockResolvedValue([{ ...branch, name: '' }]);
+    await vi.advanceTimersByTimeAsync(6_100);
+    expect(devaim.fetchChanges.mock.calls.length).toBeGreaterThan(before);
+    held.answers[0]?.resolve([branch]);
+    await vi.waitFor(() => {
+      expect(viewedIsDisabled()).toBe(false);
+    });
+
+    findViewed().click();
+
+    await vi.waitFor(() => {
+      expect(screen.getByText('Some viewed files could not be checked. Changes will try again.')).toBeDefined();
+    });
+    expect(findViewed().checked).toBe(false);
+    expect(viewedIsDisabled()).toBe(true);
+    expect(readSavedMarks()).toBeNull();
+  });
+
+  it('saves the Viewed action for its original commit file after opening another diff', async () => {
+    const files = ['first.ts', 'second.ts'].map((path) => generateChangedFile({ path }));
+    const commit = generateBranchCommit({ subject: 'Demo commit', files });
+    const changes = generateBranchChanges({ committed: { files, commits: [commit], hasOlderCommits: false } });
+    const branch = generateProjectBranch({ name: PROJECT.branch, worktreePath: OWN });
+    const held = answerWhenTold<[], (typeof branch)[]>();
+    const readBranch = vi.fn<InvokeApi['fetchBranches']>().mockResolvedValue([branch]);
+    await drawChanges({ calls: { fetchChanges: () => Promise.resolve(changes), fetchBranches: readBranch } });
+    await userEvent.click(screen.getByRole('radio', { name: 'By commit' }));
+    await userEvent.click(screen.getByRole('button', { name: /Demo commit/ }));
+    await openForReview('first.ts');
+    readBranch.mockImplementationOnce(held.call);
+    await userEvent.click(findViewed());
+    expect(held.answers).toHaveLength(1);
+    expect(readProgress()).toBe('0 / 2 viewed');
+
+    await openForReview('second.ts');
+    held.answers[0]?.resolve([branch]);
+
+    await vi.waitFor(() => {
+      expect(readProgress()).toBe('1 / 2 viewed');
+    });
+    expect(within(findFile('first.ts')).getByRole('img', { name: 'Viewed' })).toBeDefined();
+    expect(findViewed().checked).toBe(false);
+    expect(readSavedMarks()).toContain('first.ts');
+  });
+
+  it.each([false, true])(
+    'replaces an older diff after refreshing a pull request outside the project (already Viewed: %s)',
+    async (viewed) => {
+      const outside = generateBranchPullRequest({ number: 209, baseRefName: PROJECT.branch });
+      const file = generateChangedFile({ path: 'committed.ts' });
+      const other = generateChangedFile({ path: 'other.ts' });
+      const changes = generateBranchChanges({ committed: { files: [file, other], commits: [], hasOlderCommits: false } });
+      const held = answerWhenTold<[], ReturnType<typeof generateDiffOfFile>>();
+      const replacement = viewed ? DIFF : generateDiffOfFile(HUNKS.replace('+new', '+fresh'));
+      const diff = vi.fn<InvokeApi['fetchDiff']>().mockResolvedValue(replacement);
+      const { devaim } = await drawChanges({
+        project: WITH_SIDE,
+        calls: {
+          fetchDiff: diff,
+          fetchChanges: () => Promise.resolve(changes),
+          fetchPullRequests: () => Promise.resolve([{ repositoryId: 'default', pullRequests: [outside] }]),
+        },
+      });
+      await pickBranch('#209');
+      if (viewed) {
+        await openForReview(file.path);
+        await userEvent.click(findViewed());
+        await openForReview(other.path);
+      }
+      diff.mockImplementationOnce(held.call);
+      devaim.fetchDiff.mockClear();
+      await userEvent.click(findFile(file.path));
+      await vi.waitFor(() => {
+        expect(held.answers).toHaveLength(1);
+      });
+
+      await readAgain();
+      held.answers[0]?.resolve(generateDiffOfFile(HUNKS.replace('+new', '+older read')));
+
+      await vi.waitFor(() => {
+        expect(devaim.fetchDiff).toHaveBeenCalledTimes(2);
+        expect(viewedIsDisabled()).toBe(false);
+      });
+      expect(within(findDiff()).getByText(viewed ? 'new' : 'fresh')).toBeDefined();
+      if (viewed) {
+        expect(findViewed().checked).toBe(true);
+        await userEvent.click(findViewed());
+        expect(findViewed().checked).toBe(false);
+      }
+      expect(viewedIsDisabled()).toBe(false);
+      await userEvent.click(findViewed());
+      expect(findViewed().checked).toBe(true);
+    },
+  );
+
+  it.each([false, true])('keeps the review of a pull request that gains a worktree (initially behind: %s)', async (behind) => {
+    const pullRequest = generateBranchPullRequest({ number: 209, baseRefName: PROJECT.branch });
+    const file = generateChangedFile({ path: 'committed.ts' });
+    const changes = generateBranchChanges({ committed: { files: [file], commits: [], hasOlderCommits: false } });
+    const worktreePath = '/worktrees/pull-request';
+    const local = { branch: pullRequest.headRefName, worktreePath, repositoryId: 'default', isAgentActive: false };
+    let localDiff = behind ? generateDiffOfFile(HUNKS.replace('+new', '+older local patch')) : DIFF;
+    const { devaim, queryClient } = await drawChanges({
+      project: WITH_SIDE,
+      calls: {
+        fetchPullRequests: () => Promise.resolve([{ repositoryId: 'default', pullRequests: [pullRequest] }]),
+        fetchChanges: (_, place) => Promise.resolve(place?.outside || place?.worktreePath === worktreePath ? changes : listed([])),
+        fetchDiff: (_, __, ___, place) => Promise.resolve(place?.worktreePath === worktreePath ? localDiff : DIFF),
+        fetchBranches: () =>
+          Promise.resolve([
+            generateProjectBranch({ name: PROJECT.branch, worktreePath: OWN }),
+            generateProjectBranch({ name: local.branch, worktreePath }),
+          ]),
+      },
+    });
+    await pickBranch('#209');
+    await openForReview(file.path);
+    await userEvent.click(findViewed());
+    expect(readProgress()).toBe('1 / 1 viewed');
+    const savedOutside = readSavedMarks();
+
+    queryClient.setQueryData(projectsQuery(devaim).queryKey, [{ ...WITH_SIDE, branches: [...(WITH_SIDE.branches ?? []), local] }]);
+    if (behind) {
+      await vi.waitFor(() => {
+        expect(within(findDiff()).getByText('older local patch')).toBeDefined();
+      });
+      await settle();
+      expect(readProgress()).toBe('0 / 1 viewed');
+      expect(readSavedMarks()).toBe(savedOutside);
+      localDiff = DIFF;
+      await readAgain();
+    }
+
+    await vi.waitFor(() => {
+      expect(devaim.fetchDiff).toHaveBeenCalledWith(PROJECT.id, file, { kind: 'committed' }, expect.objectContaining({ worktreePath }));
+      expect(readProgress()).toBe('1 / 1 viewed');
+    });
+    expect(findViewed().checked).toBe(true);
+    await userEvent.click(findViewed());
+    expect(readSavedMarks()).toBeNull();
+  });
+
+  it('can mark an outside-PR file again after unmarking it during overlapping refreshes', async () => {
+    const pullRequest = generateBranchPullRequest({ number: 209, baseRefName: PROJECT.branch });
+    const file = generateChangedFile({ path: 'committed.ts' });
+    const changes = generateBranchChanges({ committed: { files: [file], commits: [], hasOlderCommits: false } });
+    const held = answerWhenTold<[], ReturnType<typeof generateDiffOfFile>>();
+    const readDiff = vi.fn<InvokeApi['fetchDiff']>().mockResolvedValue(DIFF);
+    const { devaim } = await drawChanges({
+      project: WITH_SIDE,
+      calls: {
+        fetchChanges: (_, place) => Promise.resolve(place?.outside ? changes : listed([])),
+        fetchPullRequests: () => Promise.resolve([{ repositoryId: 'default', pullRequests: [pullRequest] }]),
+        fetchDiff: readDiff,
+      },
+    });
+    await pickBranch('#209');
+    await openForReview(file.path);
+    await userEvent.click(findViewed());
+    readDiff.mockImplementationOnce(held.call);
+    devaim.fetchDiff.mockClear();
+    await readAgain();
+    await vi.waitFor(() => {
+      expect(held.answers).toHaveLength(1);
+    });
+
+    await readAgain();
+    await userEvent.click(findViewed());
+    held.answers[0]?.resolve(generateDiffOfFile(HUNKS.replace('+new', '+old read')));
+
+    await vi.waitFor(() => {
+      expect(devaim.fetchDiff).toHaveBeenCalledTimes(2);
+      expect(viewedIsDisabled()).toBe(false);
+    });
+    expect(within(findDiff()).getByText('new')).toBeDefined();
+    await userEvent.click(findViewed());
+    expect(findViewed().checked).toBe(true);
+  });
+
+  it('cannot count or re-mark a cached patch when the selected replacement times out', async () => {
+    const held = answerWhenTold<[], ReturnType<typeof generateDiffOfFile>>();
+    let stall = false;
+    await drawChanges({ calls: { fetchDiff: () => (stall ? held.call() : Promise.resolve(DIFF)) } });
+    await openForReview('one.ts');
+    await userEvent.click(findViewed());
+    const saved = readSavedMarks();
+    stall = true;
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+    findRefresh().click();
+    await vi.advanceTimersByTimeAsync(50);
+    expect(held.answers).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(15_100);
+
+    expect(readProgress()).toBe('0 / 4 viewed');
+    expect(viewedIsDisabled()).toBe(true);
+    expect(within(findDiff()).getByText('new')).toBeDefined();
+    expect(screen.getByText('Some viewed files could not be checked. Changes will try again.')).toBeDefined();
+    expect(readSavedMarks()).toBe(saved);
+    held.answers[0]?.resolve(DIFF);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(findViewed().checked).toBe(false);
+  });
+
+  it('excludes a failed selected check from progress and retries the saved mark', async () => {
+    let fail = false;
+    await drawChanges({ calls: { fetchDiff: () => (fail ? Promise.reject(new Error('held Git failure')) : Promise.resolve(DIFF)) } });
+    await openForReview('one.ts');
+    await userEvent.click(findViewed());
+    const saved = readSavedMarks();
+    fail = true;
+
+    await readAgain();
+
+    await screen.findByText('held Git failure');
+    await vi.waitFor(() => {
+      expect(readProgress()).toBe('0 / 4 viewed');
+    });
+    expect(findViewed().checked).toBe(false);
+    expect(readSavedMarks()).toBe(saved);
+    fail = false;
+    await readAgain();
+    await vi.waitFor(() => {
+      expect(findViewed().checked).toBe(true);
+    });
+  });
+
+  it('excludes a previously verified mark if opening its diff fails between refreshes', async () => {
+    let fail = false;
+    await drawChanges({
+      calls: {
+        fetchDiff: (_, file) =>
+          fail && file.path === 'one.ts' ? Promise.reject(new Error('Cannot open this diff')) : Promise.resolve(DIFF),
+      },
+    });
+    await openForReview('one.ts');
+    await userEvent.click(findViewed());
+    await openForReview('two.ts');
+    const saved = readSavedMarks();
+    fail = true;
+
+    await userEvent.click(findFile('one.ts'));
+
+    await screen.findByText('Cannot open this diff');
+    expect(readProgress()).toBe('0 / 4 viewed');
+    expect(readSavedMarks()).toBe(saved);
+  });
+
+  it('excludes a previously verified mark if its open patch cannot be tied to the current branch', async () => {
+    let canReadBranch = true;
+    await drawChanges({
+      calls: {
+        fetchBranches: () =>
+          canReadBranch
+            ? Promise.resolve([generateProjectBranch({ worktreePath: OWN, name: PROJECT.branch })])
+            : Promise.reject(new Error('Cannot read the current branch')),
+      },
+    });
+    await openForReview('one.ts');
+    await userEvent.click(findViewed());
+    await openForReview('two.ts');
+    const saved = readSavedMarks();
+    canReadBranch = false;
+
+    await userEvent.click(findFile('one.ts'));
+
+    await screen.findByText('Some viewed files could not be checked. Changes will try again.');
+    expect(readProgress()).toBe('0 / 4 viewed');
+    expect(readSavedMarks()).toBe(saved);
+  });
+
+  it('recovers a different review when an abandoned diff never answers', async () => {
+    const first = generateChangedFile({ path: 'first.ts' });
+    const second = generateChangedFile({ path: 'second.ts' });
+    const alreadyOpen = generateChangedFile({ path: 'open.ts' });
+    const commit = generateBranchCommit({ subject: 'Demo commit', files: [alreadyOpen, second] });
+    const changes = generateBranchChanges({
+      uncommitted: [first],
+      committed: { files: [alreadyOpen, second], commits: [commit], hasOlderCommits: false },
+    });
+    const held = answerWhenTold<[], ReturnType<typeof generateDiffOfFile>>();
+    let stall = false;
+    await seedMarks(PROJECT.branch, [second], { kind: 'commit', hash: commit.hash });
+    const { devaim } = await drawChanges({
+      calls: {
+        fetchChanges: () => Promise.resolve(changes),
+        fetchDiff: (_, file) => (stall && file.path === first.path ? held.call() : Promise.resolve(DIFF)),
+      },
+    });
+    await openForReview(first.path);
+    await userEvent.click(findViewed());
+    stall = true;
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+    findRefresh().click();
+    await vi.advanceTimersByTimeAsync(50);
+    expect(held.answers).toHaveLength(1);
+    screen.getByRole('radio', { name: 'By commit' }).click();
+    await vi.advanceTimersByTimeAsync(0);
+    screen.getByRole('button', { name: /Demo commit/ }).click();
+    await vi.advanceTimersByTimeAsync(15_100);
+
+    expect(devaim.fetchDiff).toHaveBeenCalledWith(PROJECT.id, second, { kind: 'commit', hash: commit.hash }, { worktreePath: OWN });
+    await vi.waitFor(() => {
+      expect(readProgress()).toBe('1 / 2 viewed');
+    });
+    expect(held.answers).toHaveLength(1);
+    held.answers[0]?.resolve(generateDiffOfFile(HUNKS.replace('+new', '+late')));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(readSavedMarks()).toContain(first.path);
   });
 
   it('updates viewed files and folders, with progress based on matches rather than folds', async () => {
@@ -154,9 +990,96 @@ describe('ChangesView', () => {
     await nextTick();
     await drawChanges();
 
+    await vi.waitFor(() => {
+      expect(readProgress()).toBe('1 / 4 viewed');
+    });
     await openForReview('one.ts');
 
     expect({ checked: findViewed().checked, progress: readProgress() }).toEqual({ checked: true, progress: '1 / 4 viewed' });
+  });
+
+  it('clears a filtered, unopened mark on refresh when an edit leaves the line counts unchanged', async () => {
+    const hidden = generateChangedFile({ path: 'src/one.ts', lines: { added: 1, removed: 1 } });
+    const shown = generateChangedFile({ path: 'two.ts', lines: hidden.lines });
+    let hiddenDiff = DIFF;
+    const { devaim } = await drawChanges({
+      calls: {
+        fetchChanges: () => Promise.resolve(listed([hidden, shown])),
+        fetchDiff: (_, file) => Promise.resolve(file.path === hidden.path ? hiddenDiff : DIFF),
+      },
+    });
+    await openForReview(hidden.path);
+    await userEvent.click(findViewed());
+    await openForReview(shown.path);
+    await userEvent.click(findViewed());
+    const filter = screen.getByRole('searchbox', { name: 'Filter changed files' });
+    await userEvent.type(filter, shown.path);
+    hiddenDiff = generateDiffOfFile(HUNKS.replace('+new', '+different'));
+    devaim.fetchDiff.mockClear();
+
+    await readAgain();
+    await vi.waitFor(() => {
+      expect(devaim.fetchDiff).toHaveBeenCalledWith(PROJECT.id, hidden, { kind: 'uncommitted' }, { worktreePath: OWN });
+      expect(localStorage.getItem(`changesViewed:${PROJECT.id}`)?.includes(hidden.path)).toBe(false);
+    });
+    await userEvent.clear(filter);
+
+    expect({
+      checks: devaim.fetchDiff.mock.calls.filter(([, file]) => file.path === hidden.path).length,
+      progress: readProgress(),
+      shownIsStillViewed: findViewed().checked,
+    }).toEqual({ checks: 1, progress: '1 / 2 viewed', shownIsStillViewed: true });
+  });
+
+  it('retries a failed check without forgetting the saved mark', async () => {
+    let failed = false;
+    await drawChanges({
+      calls: { fetchDiff: (_, file) => (failed && file.path === 'one.ts' ? Promise.reject(new Error('EACCES')) : Promise.resolve(DIFF)) },
+    });
+    await openForReview('one.ts');
+    await userEvent.click(findViewed());
+    await openForReview('two.ts');
+    failed = true;
+    await readAgain();
+    const notice = await screen.findByText('Some viewed files could not be checked. Changes will try again.');
+    const whileFailed = readProgress();
+    failed = false;
+
+    await readAgain();
+
+    await vi.waitFor(() => {
+      expect({ whileFailed, progress: readProgress(), notice: notice.textContent }).toEqual({
+        whileFailed: '0 / 4 viewed',
+        progress: '1 / 4 viewed',
+        notice: '',
+      });
+    });
+  });
+
+  it('ignores a delayed recheck from the view the user left', async () => {
+    let hold = false;
+    const delayed = answerWhenTold<[], ReturnType<typeof generateDiffOfFile>>();
+    const { devaim } = await drawChanges({
+      calls: { fetchDiff: (_, file) => (hold && file.path === 'one.ts' ? delayed.call() : Promise.resolve(DIFF)) },
+    });
+    await openForReview('one.ts');
+    await userEvent.click(findViewed());
+    await openForReview('two.ts');
+    hold = true;
+    await readAgain();
+    await vi.waitFor(() => {
+      expect(delayed.answers).toHaveLength(1);
+    });
+
+    await userEvent.click(screen.getByRole('radio', { name: 'Whole branch' }));
+    hold = false;
+    delayed.answers[0]?.resolve(generateDiffOfFile(HUNKS.replace('+new', '+old result')));
+    await vi.waitFor(() => {
+      expect(devaim.fetchDiff.mock.calls.filter(([, file]) => file.path === 'one.ts')).toHaveLength(3);
+    });
+    await settle();
+
+    expect(readProgress()).toBe('1 / 4 viewed');
   });
 
   it('navigates a compressed folder by keyboard and keeps the selected diff when the tree is folded', async () => {

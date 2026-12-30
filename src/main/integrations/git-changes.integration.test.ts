@@ -361,6 +361,26 @@ describe('the changes of a stacked branch', () => {
 
     assert.equal(readHunks(diff), '@@ -1 +1,2 @@\n lower\n+and upper\n');
   });
+
+  it('keeps the diff on the base of its file list as another base appears or disappears', async () => {
+    const { upper, changes } = await createStack();
+    const incomingBase = { baseBranch: 'dev', stackedOn: { name: 'incoming' } };
+    const listed = await changes.fetchChanges(upper, incomingBase);
+    const file = generateChangedFile({ path: 'lower.ts', status: 'A' });
+    runGit(upper, 'branch', 'incoming', 'dev-feature');
+
+    const fallback = await changes.fetchDiff(upper, file, COMMITTED, { ...incomingBase, stackedOn: { name: listed.baseBranch } });
+    const stacked = await changes.fetchDiff(upper, file, COMMITTED, incomingBase);
+    runGit(upper, 'branch', '-D', 'incoming');
+
+    assert.equal(listed.baseBranch, 'dev');
+    assert.match(fallback.hunks, /^\+lower$/m);
+    assert.equal(stacked.hunks, '');
+    await assert.rejects(
+      changes.fetchDiff(upper, file, COMMITTED, incomingBase),
+      new UserFacingError('errors.git.branchStartNotFound', { branch: 'incoming' }),
+    );
+  });
 });
 
 describe('the changes of a pull request outside the project', () => {

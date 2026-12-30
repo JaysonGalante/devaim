@@ -29,7 +29,7 @@ export interface BranchCommit {
 // A branch of a project, as its worktree has it.
 export interface ProjectBranch {
   worktreePath: string;
-  // The branch that the worktree is on: the agent can rename it, or go to another one.
+  // The current branch, or an empty name if Git cannot identify it. A missing worktree keeps its recorded name.
   name: string;
   repositoryId: string;
   // The folder of the repository.

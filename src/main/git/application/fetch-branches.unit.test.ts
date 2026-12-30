@@ -27,12 +27,19 @@ const HISTORIES: Record<string, Pick<BranchHistory, 'commits' | 'moves'>> = {
   '/worktrees/api': { commits: [], moves: [] },
 };
 
-function setUpBranches() {
+function setUpBranches(detached?: string) {
   const asked: unknown[] = [];
+  const checkedOut: Record<string, string> = {
+    '/worktrees/shop': 'dev-1',
+    '/worktrees/side': 'feat/renamed',
+    '/worktrees/api': 'main-1-api',
+  };
   const dependencies = {
     settings: { fetch: () => generateSettings({ repositories: [SHOP, API], defaultRepositoryId: SHOP.id }) },
     system: { fileExists: (filePath: string) => filePath in HISTORIES },
-    git: { fetchCurrentBranch: (worktreePath: string) => Promise.resolve(worktreePath === '/worktrees/side' ? 'feat/renamed' : null) },
+    git: {
+      fetchCurrentBranch: (worktreePath: string) => Promise.resolve(worktreePath === detached ? null : (checkedOut[worktreePath] ?? null)),
+    },
     gitBranches: {
       fetchHistory: (worktreePath: string, branch: object) => {
         asked.push({ worktreePath, ...branch });
@@ -81,5 +88,21 @@ describe('the branches of a project', () => {
     const counts = await countUncommittedFiles(dependencies, PROJECT);
 
     assert.deepEqual(counts, { '/worktrees/shop': 15, '/worktrees/side': 15, '/worktrees/api': 14 });
+  });
+
+  it('distinguish a detached worktree from one on its recorded branch', async () => {
+    const { dependencies } = setUpBranches(PROJECT.worktreePath);
+
+    const branches = await fetchProjectBranches(dependencies, PROJECT);
+
+    assert.deepEqual(
+      branches.map(({ name, isGone }) => ({ name, isGone })),
+      [
+        { name: '', isGone: false },
+        { name: 'feat/renamed', isGone: false },
+        { name: 'main-1-api', isGone: false },
+        { name: 'dev-1-gone', isGone: true },
+      ],
+    );
   });
 });

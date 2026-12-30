@@ -1,4 +1,4 @@
-import type { BranchChanges, BranchCommit, ChangedFile, DiffScope, LineCount } from '#shared/contract';
+import type { BranchChanges, BranchCommit, ChangedFile, ChangesPlace, DiffScope, LineCount } from '#shared/contract';
 import { type Text, joinTexts, text } from '#shared/i18n/text.ts';
 import { UnreachableCaseError } from '#shared/errors.ts';
 import { type CommitIdentity, type ReviewComment, findPlace, isOnCommit } from './review-comments.ts';
@@ -14,6 +14,12 @@ export interface ChangesViewOption {
 export interface FileChoice {
   readonly file: ChangedFile;
   readonly scope: DiffScope;
+}
+
+// A branch-wide diff uses the same base as the file list, including when that list fell back to the repository base.
+export function placeForDiff(place: ChangesPlace, scope: DiffScope, comparisonBase: string): ChangesPlace {
+  if (scope.kind !== 'committed' || place.stackedOn?.name === comparisonBase) return place;
+  return { ...place, stackedOn: { name: comparisonBase } };
 }
 
 // Files under one title, whose diffs show the same kind of change.

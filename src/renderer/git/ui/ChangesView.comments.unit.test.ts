@@ -7,7 +7,7 @@ import type { BranchChanges, BranchCommit, ChangedFile, InvokeApi } from '#share
 import { pickBranch } from '#test-support/branch-picker.ts';
 import { createFakeDevaim } from '#test-support/fake-devaim.ts';
 import { readDiffPath } from '#test-support/diff-path.ts';
-import { generateBranchChanges, generateBranchCommit } from '#test-support/generators/branch-changes.ts';
+import { generateBranchChanges, generateBranchCommit, generateProjectBranch } from '#test-support/generators/branch-changes.ts';
 import { generateChangedFile } from '#test-support/generators/changed-file.ts';
 import { generateDiffOfFile } from '#test-support/generators/diff-of-file.ts';
 import { generateProject } from '#test-support/generators/project.ts';
@@ -50,7 +50,11 @@ async function drawChanges(calls: Partial<InvokeApi> = {}) {
   const devaim = createFakeDevaim({
     fetchChanges: () => Promise.resolve(CHANGES),
     fetchDiff: () => Promise.resolve(DIFF),
-    fetchBranches: () => Promise.resolve([]),
+    fetchBranches: () =>
+      Promise.resolve([
+        generateProjectBranch({ name: PROJECT.branch, worktreePath: OWN }),
+        generateProjectBranch({ name: 'dev-1-side', worktreePath: SIDE }),
+      ]),
     countUncommittedFiles: () => Promise.resolve({}),
     fetchPullRequests: () => Promise.resolve([]),
     sendToAgent: () => Promise.resolve(),
@@ -116,6 +120,33 @@ const listCounts = () =>
     });
 
 describe('the comments for the agent', () => {
+  it('keeps an unchanged comment-only Viewed mark when Whole branch omits the row', async () => {
+    let changes = generateBranchChanges({ uncommitted: [DRAFT] });
+    await drawChanges({ fetchChanges: () => Promise.resolve(changes) });
+    await chooseView('Uncommitted');
+    await chooseFile(DRAFT.path);
+    await add('Retain a comment against this file.');
+    const commit = generateBranchCommit({ files: [DRAFT] });
+    changes = generateBranchChanges({ committed: { files: [DRAFT], commits: [commit], hasOlderCommits: false } });
+    await readAgain();
+    await chooseView('Uncommitted');
+    const checkbox = () => screen.getByRole<HTMLInputElement>('checkbox', { name: 'Viewed' });
+    await vi.waitFor(() => {
+      expect(findFiles().getByRole('tree', { name: /^Other files with comments/ })).toBeDefined();
+      expect(checkbox().disabled).toBe(false);
+    });
+    await userEvent.click(checkbox());
+    const saved = localStorage.getItem(`changesViewed:${PROJECT.id}`);
+    expect(saved).not.toBeNull();
+
+    await chooseView('Whole branch');
+
+    expect(findFiles().queryByRole('tree', { name: /^Other files with comments/ })).toBeNull();
+    expect(localStorage.getItem(`changesViewed:${PROJECT.id}`)).toBe(saved);
+    await chooseView('Uncommitted');
+    expect(checkbox().checked).toBe(true);
+  });
+
   it('shows descendant comments on the folder when it is folded', async () => {
     const files = ['src/ui/row.vue', 'src/domain/rows.ts'].map((path) => generateChangedFile({ path }));
     await drawChanges({ fetchChanges: () => Promise.resolve(generateBranchChanges({ uncommitted: files })) });
