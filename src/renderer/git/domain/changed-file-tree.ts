@@ -1,0 +1,92 @@
+import type { ChangedFile } from '#shared/contract';
+import { type ChangedFileRow, listFileRows } from './changes.ts';
+
+export type FileLayout = 'tree' | 'flat';
+
+export interface FileEntry extends ChangedFileRow {
+  readonly kind: 'file';
+  readonly name: string;
+  readonly commentCount: number;
+}
+
+export interface FolderEntry {
+  readonly kind: 'folder';
+  readonly key: string;
+  readonly name: string;
+  readonly path: string;
+  readonly children: readonly TreeEntry[];
+  readonly fileCount: number;
+  readonly commentCount: number;
+}
+
+export type TreeEntry = FolderEntry | FileEntry;
+
+interface Directory {
+  readonly folders: Map<string, Directory>;
+  readonly files: FileEntry[];
+}
+
+function directory(): Directory {
+  return { folders: new Map(), files: [] };
+}
+
+// Keep the incoming order for Flat. Tree uses the same file entries under their own folders.
+export function listFileEntries(files: readonly ChangedFile[], commentCounts: ReadonlyMap<ChangedFile, number>): FileEntry[] {
+  return listFileRows(files).map((row) => ({
+    ...row,
+    kind: 'file',
+    name: row.file.path.slice(row.file.path.lastIndexOf('/') + 1),
+    commentCount: commentCounts.get(row.file) ?? 0,
+  }));
+}
+
+export function buildFileTree(files: readonly FileEntry[]): TreeEntry[] {
+  const root = directory();
+  for (const entry of files) {
+    let parent = root;
+    for (const name of entry.file.path.split('/').slice(0, -1)) {
+      let child = parent.folders.get(name);
+      if (!child) {
+        child = directory();
+        parent.folders.set(name, child);
+      }
+      parent = child;
+    }
+    parent.files.push(entry);
+  }
+  return listChildren(root, '');
+}
+
+function listChildren({ folders, files }: Directory, prefix: string): TreeEntry[] {
+  return [
+    ...[...folders].sort(([first], [second]) => first.localeCompare(second)).map(([name, child]) => compressFolder(child, name, prefix)),
+    ...[...files].sort((first, second) => first.name.localeCompare(second.name)),
+  ];
+}
+
+function compressFolder(directory: Directory, name: string, prefix: string): FolderEntry {
+  // Use the start of the chain as its key, so a change to its tail can keep the fold and keyboard focus.
+  const key = `\0folder:${prefix}${name}`;
+  let end = directory;
+  let label = name;
+  for (let only = findOnlyFolder(end); only; only = findOnlyFolder(end)) {
+    const [nextName, next] = only;
+    label += `/${nextName}`;
+    end = next;
+  }
+  const path = `${prefix}${label}`;
+  const children = listChildren(end, `${path}/`);
+  return {
+    kind: 'folder',
+    key,
+    name: label,
+    path,
+    children,
+    fileCount: children.reduce((count, child) => count + (child.kind === 'folder' ? child.fileCount : 1), 0),
+    commentCount: children.reduce((count, child) => count + child.commentCount, 0),
+  };
+}
+
+function findOnlyFolder({ files, folders }: Directory): [string, Directory] | undefined {
+  return files.length === 0 && folders.size === 1 ? folders.entries().next().value : undefined;
+}
