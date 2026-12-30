@@ -30,8 +30,8 @@ const render = useText();
 const language = useLanguage();
 
 const isTurning = computed(() => state === 'starting' || state === 'working');
-const isWaiting = computed(() => state === 'waiting');
-const progress = computed(() => describeProgress(todoList, state === 'working' || isWaiting.value));
+const activity = computed(() => (state === 'working' || state === 'waiting' ? state : 'resting'));
+const progress = computed(() => describeProgress(todoList, activity.value !== 'resting'));
 const hasFacts = computed(() => fileCount > 0 || usage.contextTokens !== null || usage.cost > 0);
 const canMinimize = computed(() => todoList.length > 0 || hasFacts.value);
 </script>
@@ -42,7 +42,7 @@ const canMinimize = computed(() => todoList.length > 0 || hasFacts.value);
       <AgentMark :is-turning="isTurning" />
       <BaseStatusMessage class="run-state" :message="describeRunState(state)" :announcement="askedCount" is-strong />
       <template v-if="isMinimized && progress">
-        <TodoSteps class="line-steps" :steps="todoList" :is-waiting="isWaiting" is-small />
+        <TodoSteps class="line-steps" :steps="todoList" :activity="activity" is-small />
         <span class="run-detail muted">
           <span aria-hidden="true"><AppText :text="progress.short" /></span>
           <span class="visually-hidden"><AppText :text="progress.label" /></span>
@@ -68,7 +68,7 @@ const canMinimize = computed(() => todoList.length > 0 || hasFacts.value);
       />
     </div>
     <template v-if="!isMinimized">
-      <TodoSteps v-if="todoList.length > 0" :steps="todoList" :is-waiting="isWaiting" />
+      <TodoSteps v-if="todoList.length > 0" :steps="todoList" :activity="activity" />
       <RunFacts v-if="hasFacts" :file-count="fileCount" :usage="usage" :is-short="false" @open-changes="emit('openChanges')">
         <template #lineCounts><slot name="lineCounts" /></template>
       </RunFacts>

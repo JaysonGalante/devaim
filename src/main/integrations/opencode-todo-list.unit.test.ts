@@ -46,6 +46,13 @@ describe('describeTodoList', () => {
       { title: 'the list before one that the tool refused', messages: [ask(), call(STARTED), call('Done')], expected: STARTED },
       { title: 'the list that is not done, once the user said more', messages: [ask(), call(STARTED), ask()], expected: STARTED },
       { title: 'no list once the user said more, after one that is done', messages: [ask(), call(DONE), ask()], expected: [] },
+      { title: 'the list that a stop left', messages: [ask(), call(STARTED), end('interrupted')], expected: STARTED },
+      { title: 'no list once the user said more after a stop', messages: [ask(), call(STARTED), end('interrupted'), ask()], expected: [] },
+      {
+        title: 'the list that is not done after a failure',
+        messages: [ask(), call(STARTED), end('interrupted'), end('failed'), ask()],
+        expected: STARTED,
+      },
       { title: 'the list of its own tool only', messages: [ask(), call(STARTED, 'crm_todo')], expected: [] },
     ],
     ({ messages, expected }) => {
@@ -58,6 +65,10 @@ describe('describeTodoList', () => {
 
 function ask(): SessionMessageInfo {
   return { type: 'user', id: 'msg_user', time: TIME, text: 'Fix the count.' } as SessionMessageInfo;
+}
+
+function end(outcome: string): SessionMessageInfo {
+  return { type: 'idle', id: 'msg_end', time: TIME, outcome } as unknown as SessionMessageInfo;
 }
 
 function call(steps: unknown, name = 'todo'): SessionMessageInfo {

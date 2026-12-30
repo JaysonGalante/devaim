@@ -1,13 +1,14 @@
 import type { TodoItem } from '#shared/contract';
 import type { TODO_TOOL } from '../../domain/todo-tool.ts';
 
-// A plugin of OpenCode that gives the agent of a project a to-do list, as OpenCode has none. The tool keeps nothing: devaim reads its
-// calls in the conversation, and shows the list above it. A model seldom calls a tool that its instructions do not name:
+// A plugin of OpenCode that gives the agent of a project a to-do list. The one of OpenCode, todowrite, is experimental and off by
+// default: the plugin takes its place when the user turned it on. The tool keeps nothing: devaim reads its calls in the conversation, and shows the list above it. A model seldom calls a tool that its instructions do not name:
 // todo-instructions.md says when to. The config of OpenCode names that file, as what a plugin adds to them does not reach Claude.
 // OpenCode runs a copy of this file, alone: it can only import Node modules, and types.
 
 // Written again, as the file runs alone. Its type is that of the constant of devaim, so they cannot differ.
 const TOOL_NAME: typeof TODO_TOOL = 'todo';
+const OPENCODE_TOOL_NAME = 'todowrite';
 const STATUSES: ReadonlyArray<TodoItem['status']> = ['pending', 'active', 'done'];
 
 const DESCRIPTION = `Keeps the list of the steps of your work. The user follows it above the conversation.
@@ -73,6 +74,7 @@ export default {
       return known;
     };
     await session.hook('context', async ({ sessionID, tools }) => {
+      delete tools[OPENCODE_TOOL_NAME];
       if (await isSubAgent(sessionID)) delete tools[TOOL_NAME];
     });
   },

@@ -230,19 +230,22 @@ describe('the agent of a project', () => {
     },
   );
 
-  it('knows when to keep its list, and gives it to no sub-agent, whose steps are not those of the work', TEST_OPTIONS, async () => {
-    const { start, model } = await setUp(BUNDLED_PROGRAM.binaryPath, { config: buildTodoConfig() });
+  it('knows when to keep its only list, and gives it to no sub-agent, whose steps are not those of the work', TEST_OPTIONS, async () => {
+    const { start, model } = await setUp(BUNDLED_PROGRAM.binaryPath, { config: { ...buildTodoConfig(), experimental: { todo: true } } });
     const started = await start();
 
     await say(started, SUB_AGENT_PROMPT);
 
     const describeLaunch = (words: string) => {
       const launch = model.launches.find(({ userText }) => userText.endsWith(words));
-      return { hasTool: launch?.tools.includes('todo'), hasInstructions: launch?.instructions.includes('# The steps of your work') };
+      return {
+        tools: launch?.tools.filter((name) => name.startsWith('todo')),
+        hasInstructions: launch?.instructions.includes('# The steps of your work'),
+      };
     };
     assert.deepEqual(
       { agent: describeLaunch(SUB_AGENT_PROMPT), subAgent: describeLaunch(SUB_AGENT_TASK) },
-      { agent: { hasTool: true, hasInstructions: true }, subAgent: { hasTool: false, hasInstructions: true } },
+      { agent: { tools: ['todo'], hasInstructions: true }, subAgent: { tools: [], hasInstructions: true } },
     );
   });
 

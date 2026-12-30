@@ -28,6 +28,8 @@ export interface AgentRun {
   startedAt: string;
   // Null while the agent works.
   endedAt: string | null;
+  // The last entry of the conversation as the work began. Null for none.
+  entryBefore: string | null;
 }
 
 export interface ConversationUsage {

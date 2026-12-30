@@ -16,13 +16,20 @@ export async function fetchSubAgentSession(api: SessionReader, subAgentID: strin
   return session;
 }
 
-// What each sub-agent of a session costs, by its session, with the sub-agents of these.
+// What each sub-agent of a session costs, by its session, with the sub-agents of these. One read at a time, as there can be hundreds.
 export async function fetchSubAgentCosts(api: SessionLister, sessionID: string): Promise<Map<string, number>> {
-  const subAgents = await readPages((cursor) =>
-    api.session.list({ limit: PAGE_SIZE, ...(cursor === undefined ? { parentID: sessionID } : { cursor }) }),
-  );
-  const others = await Promise.all(subAgents.map(({ id }) => fetchSubAgentCosts(api, id)));
-  return new Map([...subAgents.map(({ id, cost }) => [id, cost] as const), ...others.flatMap((costs) => [...costs])]);
+  const costs = new Map<string, number>();
+  const parents = [sessionID];
+  for (const parentID of parents) {
+    const subAgents = await readPages((cursor) =>
+      api.session.list({ limit: PAGE_SIZE, ...(cursor === undefined ? { parentID } : { cursor }) }),
+    );
+    for (const { id, cost } of subAgents) {
+      costs.set(id, cost);
+      parents.push(id);
+    }
+  }
+  return costs;
 }
 
 // Whether a session is the one of the agent, or of a sub-agent. A sub-agent can have sub-agents too.

@@ -5,6 +5,7 @@ import { findButton, openTab, readStatus, settle } from '#test-support/agent-tab
 import { generateBranchChanges } from '#test-support/generators/branch-changes.ts';
 import { generateChangedFile } from '#test-support/generators/changed-file.ts';
 import {
+  generateAgentRun,
   generateAgentStep,
   generatePermissionRequest,
   generateTodoItem,
@@ -29,13 +30,15 @@ const CHANGES = generateBranchChanges({
 });
 // A run at work in each part of the header.
 const FULL = {
-  conversation: { isWorking: true, lastRun: { startedAt: STARTED_AT, endedAt: null }, todoList: TODO_LIST, usage: USAGE },
+  conversation: { isWorking: true, lastRun: generateAgentRun({ startedAt: STARTED_AT }), todoList: TODO_LIST, usage: USAGE },
   calls: { fetchChanges: () => Promise.resolve(CHANGES) },
 };
 
 const findHeader = () => screen.getByRole('region', { name: 'Work of the agent' });
 const readHeader = () => findHeader().textContent.replaceAll(/\s+/g, ' ').trim();
 const readTime = () => within(findHeader()).getByText(/^\d+ min \d+ sec$/).textContent;
+// Without what is for screen readers only.
+const readOwnText = ({ childNodes }: Node) => [...childNodes].flatMap((node) => (node instanceof Text ? [node.data] : [])).join('');
 const listSteps = () => within(findHeader()).queryAllByRole('listitem');
 
 afterEach(() => {
@@ -73,6 +76,15 @@ describe('the header of the Agent tab', () => {
     expect({ whenDone, steps: listSteps() }).toEqual({ whenDone: true, steps: [] });
   });
 
+  it('is on no step while the agent rests, even when it left some', async () => {
+    await openTab({ ...FULL, conversation: { ...FULL.conversation, isWorking: false } });
+
+    expect({
+      current: listSteps().filter((step) => step.getAttribute('aria-current') !== null),
+      progress: within(findHeader()).queryByText('1 of 3 steps done') !== null,
+    }).toEqual({ current: [], progress: true });
+  });
+
   it('counts the time of the work each second, and keeps it once the agent rests', async () => {
     vi.useFakeTimers({ now: Date.parse(STARTED_AT) + 71_000, toFake: ['Date', 'setInterval', 'clearInterval'] });
     const { tell } = await openTab(FULL);
@@ -101,7 +113,7 @@ describe('the header of the Agent tab', () => {
   });
 
   it.each([
-    { title: 'the context and the cost', usage: USAGE, expected: ['38% of context', 'Cost:$0.42'] },
+    { title: 'the context and the cost', usage: USAGE, expected: ['38% of context', '$0.42'] },
     { title: 'no cost for a plan', usage: { ...USAGE, cost: 0 }, expected: ['38% of context'] },
     {
       title: 'the tokens alone past the limit',
@@ -112,7 +124,29 @@ describe('the header of the Agent tab', () => {
     await openTab({ conversation: { usage } });
 
     const facts = within(findHeader()).queryAllByText(/of context$|^\$/);
-    expect(facts.map(({ textContent }) => textContent)).toEqual(expected);
+    expect(facts.map(readOwnText)).toEqual(expected);
+  });
+
+  it.each([
+    { contextTokens: 158_000, isNearlyFull: false },
+    { contextTokens: 160_000, isNearlyFull: true },
+  ])(
+    'warns once the context is nearly full, for $contextTokens tokens of 200,000: $isNearlyFull',
+    async ({ contextTokens, isNearlyFull }) => {
+      await openTab({ conversation: { usage: { ...USAGE, contextTokens } } });
+
+      expect(findHeader().querySelector('.is-nearly-full') !== null).toBe(isNearlyFull);
+    },
+  );
+
+  it('tells the tokens of the context to those who cannot point at it', async () => {
+    await openTab({ conversation: { usage: USAGE } });
+
+    expect(
+      within(findHeader())
+        .queryByText(/^The model holds 76K of 200K tokens\./)
+        ?.classList.contains('visually-hidden'),
+    ).toBe(true);
   });
 
   it('is a line with the state alone while there is nothing else to tell', async () => {

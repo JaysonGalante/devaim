@@ -98,6 +98,19 @@ describe('createUsageFollower', () => {
     assert.deepEqual({ told, readCount }, { told: [{ ...UNUSED, contextLimit: 1000 }], readCount: 2 });
   });
 
+  it('keeps the limit when an older read, from before OpenCode listed its models, ends last', async () => {
+    const early = Promise.withResolvers<Map<string, number>>();
+    const answers = [early.promise, Promise.resolve(LIMITS)];
+    let readCount = 0;
+    const { follow, told } = setUp({ readContextLimits: () => answers[readCount++] ?? Promise.resolve(LIMITS) });
+
+    await follow(startStep(OPUS), listModels());
+    early.resolve(new Map());
+    await follow(spend('agent', 1));
+
+    assert.deepEqual(told.at(-1), { contextTokens: null, contextLimit: 1000, cost: 1 });
+  });
+
   it('gives no limit for a model that says none', async () => {
     const { follow, told } = setUp({ readContextLimits: async () => new Map([['anthropic/claude-opus-5-5', 0]]) });
 

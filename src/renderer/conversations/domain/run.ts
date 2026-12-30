@@ -11,14 +11,13 @@ const NEARLY_FULL = 0.8;
 
 export function findRunState(
   agent: AgentState,
-  { requests, isWorking, entries }: Pick<Conversation, 'requests' | 'isWorking' | 'entries'>,
-  // Since the window opened the conversation. What ended before is no news.
-  hasWorked: boolean,
+  { requests, isWorking, entries, lastRun }: Pick<Conversation, 'requests' | 'isWorking' | 'entries' | 'lastRun'>,
 ): RunState {
   if (agent !== 'running') return agent;
   if (requests.length > 0) return 'waiting';
   if (isWorking) return 'working';
-  return hasWorked ? findRunEnd(entries.at(-1)) : 'ready';
+  // What ended before this agent started is no news.
+  return lastRun ? findRunEnd(entries.at(-1)) : 'ready';
 }
 
 function findRunEnd(last: ConversationEntry | undefined): RunState {

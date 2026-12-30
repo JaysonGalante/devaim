@@ -4,11 +4,17 @@ import { BaseIcon } from '#renderer/shared/ui/index.ts';
 import type { TodoItem } from '#shared/contract';
 import { text } from '#shared/i18n/text.ts';
 
-// The steps of the work: a bar for each one, and its title under it. A step that is done has a check, and the one of now is in bold.
+// The steps of the work: a bar for each one, and its title under it. A step that is done has a check, and the one of now is in bold:
+// there is none while the agent rests.
 // Small, they are the bars alone, for the eyes only: what is beside them must say the step.
-defineProps<{ steps: readonly TodoItem[]; isWaiting: boolean; isSmall?: boolean }>();
+const { steps, activity } = defineProps<{
+  steps: readonly TodoItem[];
+  activity: 'working' | 'waiting' | 'resting';
+  isSmall?: boolean;
+}>();
 
 const render = useText();
+const isNow = ({ status }: TodoItem) => status === 'active' && activity !== 'resting';
 </script>
 
 <template>
@@ -17,16 +23,16 @@ const render = useText();
       v-for="(step, index) in steps"
       :key="index"
       class="step-bar"
-      :class="{ 'is-done': step.status === 'done', 'is-active': step.status === 'active', 'is-waiting': isWaiting }"
+      :class="{ 'is-done': step.status === 'done', 'is-active': isNow(step), 'is-waiting': activity === 'waiting' }"
     />
   </span>
   <ol v-else class="todo-steps" :aria-label="render(text('conversations.run.steps'))">
-    <li v-for="(step, index) in steps" :key="index" class="todo-step" :aria-current="step.status === 'active' ? 'step' : undefined">
+    <li v-for="(step, index) in steps" :key="index" class="todo-step" :aria-current="isNow(step) ? 'step' : undefined">
       <span
         class="step-bar"
-        :class="{ 'is-done': step.status === 'done', 'is-active': step.status === 'active', 'is-waiting': isWaiting }"
+        :class="{ 'is-done': step.status === 'done', 'is-active': isNow(step), 'is-waiting': activity === 'waiting' }"
       />
-      <span class="step-title" :class="{ 'is-now': step.status === 'active', muted: step.status === 'pending' }">
+      <span class="step-title" :class="{ 'is-now': isNow(step), muted: step.status !== 'done' && !isNow(step) }">
         <template v-if="step.status === 'done'">
           <BaseIcon class="step-check" name="check" />
           <span class="visually-hidden">{{ render(text('conversations.run.stepDone')) }}</span>

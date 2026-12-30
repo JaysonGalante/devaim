@@ -53,7 +53,7 @@ const cost = computed(() => (usage.cost > 0 ? formatCost(usage.cost, language) :
         aria-hidden="true"
       />
       <AppText :text="context.label" />
-      <span v-if="isShort && context.share !== null" class="visually-hidden">{{ render(text('conversations.run.contextShort')) }}</span>
+      <span v-if="context.share !== null" class="visually-hidden">{{ render(context.hint) }}</span>
     </span>
     <span v-if="cost" class="run-cost" :title="render(text('conversations.run.costHint'))">
       <span class="visually-hidden">{{ render(text('conversations.run.cost')) }}</span>

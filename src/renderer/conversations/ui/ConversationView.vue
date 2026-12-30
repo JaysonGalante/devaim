@@ -209,13 +209,7 @@ defineExpose({
     @dragleave="drop.onDragleave"
     @drop="drop.onDrop"
   >
-    <RunHeaderView
-      :project-id="project.id"
-      :agent="state"
-      :conversation="conversation"
-      :is-shown="isShown"
-      @open-changes="emit('openChanges')"
-    />
+    <RunHeaderView :project="project" :agent="state" :conversation="conversation" :is-shown="isShown" @open-changes="emit('openChanges')" />
     <div
       ref="region"
       class="conversation-scroll"

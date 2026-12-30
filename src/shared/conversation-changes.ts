@@ -54,7 +54,7 @@ export function applyConversationChange(conversation: Conversation, change: Conv
     case 'request-closed':
       return { ...conversation, requests: conversation.requests.filter(({ id }) => id !== change.requestId) };
     case 'work-changed':
-      return { ...conversation, isWorking: change.isWorking, lastRun: followRun(conversation.lastRun, change) };
+      return { ...conversation, isWorking: change.isWorking, lastRun: followRun(conversation, change) };
     case 'sub-agents-changed':
       return { ...conversation, workingSubAgentIds: change.workingSubAgentIds };
     case 'todo-list-changed':
@@ -70,8 +70,12 @@ export function applyConversationChange(conversation: Conversation, change: Conv
   }
 }
 
-function followRun(run: AgentRun | null, { isWorking, at }: { isWorking: boolean; at: string }): AgentRun | null {
-  return isWorking ? { startedAt: at, endedAt: null } : run && { ...run, endedAt: run.endedAt ?? at };
+// A work that brought no entry was none, such as a message that OpenCode refused.
+function followRun({ lastRun, entries }: Conversation, { isWorking, at }: { isWorking: boolean; at: string }): AgentRun | null {
+  const lastEntry = entries.at(-1)?.id ?? null;
+  if (isWorking) return { startedAt: at, endedAt: null, entryBefore: lastEntry };
+  if (!lastRun || lastRun.entryBefore === lastEntry) return null;
+  return { ...lastRun, endedAt: lastRun.endedAt ?? at };
 }
 
 function endText(part: AgentStepPart, { text, endedAt }: { text: string; endedAt: string }): AgentStepPart {
@@ -95,11 +99,12 @@ function readMessage(conversation: Conversation, messageId: string): Conversatio
     ...conversation,
     entries: [...conversation.entries, message],
     waitingMessages: conversation.waitingMessages.filter((one) => one !== message),
-    todoList: dropDoneList(conversation.todoList),
+    todoList: conversation.entries.at(-1)?.kind === 'stopped-run' ? [] : dropDoneList(conversation.todoList),
   };
 }
 
-// A list that is all done was about what the user asked before.
+// A list that is all done was about what the user asked before. After a stop, so is one with steps left: the agent gives it again if it
+// goes on.
 export function dropDoneList(todoList: TodoItem[]): TodoItem[] {
   return todoList.length > 0 && todoList.every(({ status }) => status === 'done') ? [] : todoList;
 }

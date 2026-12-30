@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
+  generateAgentRun,
   generateAgentStep,
   generateConversation,
   generatePermissionRequest,
   generateTodoItem,
   generateUserMessage,
 } from '#test-support/generators/conversation.ts';
-import type { TodoItem } from '#shared/contract';
+import type { Conversation, TodoItem } from '#shared/contract';
 import { renderEnglish } from '#shared/i18n/render-text.ts';
 import { describeProgress, findContextShare, findRunState, isNearlyFull } from './run.ts';
 
@@ -32,13 +33,13 @@ describe('findRunState', () => {
     { title: 'a message without an answer', agent: 'running', conversation: { entries: [generateUserMessage()] }, expected: 'ready' },
     { title: 'a new conversation', agent: 'running', conversation: {}, expected: 'ready' },
   ] as const)('is $expected after $title', ({ agent, conversation, expected }) => {
-    const state = findRunState(agent, generateConversation(conversation as Parameters<typeof generateConversation>[0]), true);
+    const state = findRunState(agent, generateConversation({ lastRun: generateAgentRun(), ...(conversation as Partial<Conversation>) }));
 
     expect(state).toBe(expected);
   });
 
-  it.each([generateAgentStep(), STOP, FAILURE])('is ready when what ended is from before the window opened: $kind', (entry) => {
-    const state = findRunState('running', generateConversation({ entries: [entry] }), false);
+  it.each([generateAgentStep(), STOP, FAILURE])('is ready when what ended is from before this agent started: $kind', (entry) => {
+    const state = findRunState('running', generateConversation({ entries: [entry], lastRun: null }));
 
     expect(state).toBe('ready');
   });

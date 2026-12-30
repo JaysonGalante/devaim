@@ -40,6 +40,7 @@ export async function openTab({
     answerPermission: () => Promise.resolve(),
     answerQuestions: () => Promise.resolve(),
     openExternal: () => Promise.resolve(),
+    fetchBranches: () => Promise.resolve([]),
     fetchChanges: () => Promise.resolve(generateBranchChanges()),
     ...calls,
   });

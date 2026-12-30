@@ -233,14 +233,14 @@ The Agent tab of a project shows its conversation with its agent. The reviews st
 
 `RunHeaderView` shows it over the conversation. The end of the conversation says nothing of it.
 
-- **The steps come from a tool of devaim.** OpenCode has no to-do list. So a plugin gives the agent the tool `todo` (`src/main/agents/infrastructure/plugins/todo-plugin.ts`). It is [shipped as the one of the reviews](#the-plugin-of-the-reviews).
+- **The steps come from a tool of devaim.** The to-do list of OpenCode, `todowrite`, is experimental and off by default. So a plugin gives the agent the tool `todo`, and takes the other one away (`src/main/agents/infrastructure/plugins/todo-plugin.ts`). It is [shipped as the one of the reviews](#the-plugin-of-the-reviews).
 - **The agent is told to use it.** Without the instructions of `todo-instructions.md`, the models that we tried never called the tool. The config of OpenCode names this file. What a plugin adds to the instructions does not reach Claude.
-- **The calls of the tool do not show.** The adapter tells `todo-list-changed` in their place. A list that is all done goes away with the next message.
+- **The calls of the tool do not show.** The adapter tells `todo-list-changed` in their place. A list that is all done goes away with the next message. After a stop, so does one with steps left.
 - **The steps are those of the agent alone.** The plugin takes the tool away from a sub-agent.
 - **The context is what the last answer leaves.** It has what the model read and what it answered. A summary empties it until the next answer. When a model uses more than its known limit, the limit is wrong: only the tokens then show.
 - **The cost has the sub-agents.** Each one is a session with a cost of its own. With a Claude plan, OpenCode gives 0, so no cost shows.
 - **The conversation opens first.** The limit of the model and the cost of the sub-agents come a little later, with `usage-changed`.
-- **The files are those of git.** `useChangesSummary()` reads what **Changes** reads. The edits of the conversation miss those of the commands and of the sub-agents.
+- **The files are those of git.** `useChangesSummary()` shares the reads of **Changes** for the branch of the project, compared with the branch below it in a stack. The edits of the conversation miss those of the commands and of the sub-agents.
 - **The time is that of the last work since the agent started.** It has the time that the agent waited for the user.
 
 ### The media of a conversation

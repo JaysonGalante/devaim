@@ -1,4 +1,5 @@
 import type {
+  AgentRun,
   AgentStep,
   AgentText,
   AgentThought,
@@ -103,6 +104,11 @@ export function generateFileEdit(overrides: Partial<FileEdit> = {}): FileEdit {
     lines: { added: 1, removed: 1 },
     ...overrides,
   };
+}
+
+// The agent works since then, unless the test says when it stopped.
+export function generateAgentRun(overrides: Partial<AgentRun> = {}): AgentRun {
+  return { startedAt: '2026-12-27T10:00:00.000Z', endedAt: null, entryBefore: null, ...overrides };
 }
 
 export function generateWorkChange(isWorking: boolean, at = '2026-12-27T10:00:00.000Z'): ConversationChange {

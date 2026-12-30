@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, shallowRef, watch } from 'vue';
 import { LineCounts, useChangesSummary } from '#renderer/git/index.ts';
-import type { Conversation } from '#shared/contract';
+import type { Conversation, Project } from '#shared/contract';
 import { EMPTY_CONVERSATION } from '#shared/conversation-changes.ts';
 import { useMinimizedRun } from '../application/use-minimized-run.ts';
 import { useRunTime } from '../application/use-run-time.ts';
@@ -11,12 +11,12 @@ import RunHeader from './RunHeader.vue';
 
 // The header of the Agent tab, for one project.
 const {
-  projectId,
+  project,
   agent,
   conversation: opened,
   isShown,
 } = defineProps<{
-  projectId: string;
+  project: Project;
   agent: AgentState;
   // Null until it is open.
   conversation: Conversation | null;
@@ -25,21 +25,16 @@ const {
 const emit = defineEmits<{ openChanges: [] }>();
 
 const conversation = computed(() => opened ?? EMPTY_CONVERSATION);
-const isMinimized = useMinimizedRun(projectId);
-const changes = useChangesSummary(projectId, { isShown: () => isShown, isWorking: () => conversation.value.isWorking });
+// The same value until it changes, so that a word of the agent does not set up the reads again.
+const isWorking = computed(() => conversation.value.isWorking);
+const isMinimized = useMinimizedRun(project.id);
+const changes = useChangesSummary(() => project, { isShown: () => isShown, isWorking: () => isWorking.value });
 const time = useRunTime(
   () => conversation.value.lastRun,
   () => isShown,
 );
 
-const hasWorked = shallowRef(false);
-watch(
-  () => conversation.value.isWorking,
-  (isNow) => {
-    hasWorked.value ||= isNow;
-  },
-);
-const state = computed(() => findRunState(agent, conversation.value, hasWorked.value));
+const state = computed(() => findRunState(agent, conversation.value));
 
 // Each request says again that the agent waits, in the same words.
 const askedCount = shallowRef(0);

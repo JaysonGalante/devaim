@@ -3,6 +3,8 @@ import { TODO_TOOL } from '#main/agents/domain/todo-tool.ts';
 import type { TodoItem } from '#shared/contract';
 import { dropDoneList } from '#shared/conversation-changes.ts';
 
+type AssistantContent = Extract<SessionMessageInfo, { type: 'assistant' }>['content'][number];
+
 // An object, so that the types ask for each status.
 const STATUSES: Record<TodoItem['status'], true> = { pending: true, active: true, done: true };
 
@@ -13,14 +15,22 @@ export function parseTodoList({ steps }: Record<string, unknown>): TodoItem[] | 
 
 // The list as the messages that OpenCode keeps leave it.
 export function describeTodoList(messages: readonly SessionMessageInfo[]): TodoItem[] {
-  return messages.reduce<TodoItem[]>((list, message) => {
-    if (message.type === 'user') return dropDoneList(list);
-    if (message.type !== 'assistant') return list;
-    return message.content.reduce((last, part) => {
-      if (part.type !== 'tool' || part.name !== TODO_TOOL || part.state.status === 'streaming') return last;
-      return parseTodoList(part.state.input) ?? last;
-    }, list);
-  }, []);
+  let list: TodoItem[] = [];
+  let isStopped = false;
+  for (const message of messages) {
+    if (message.type === 'idle') isStopped = message.outcome === 'interrupted';
+    if (message.type === 'user') {
+      list = isStopped ? [] : dropDoneList(list);
+      isStopped = false;
+    }
+    if (message.type === 'assistant') list = message.content.reduce(readCall, list);
+  }
+  return list;
+}
+
+function readCall(last: TodoItem[], part: AssistantContent): TodoItem[] {
+  if (part.type !== 'tool' || part.name !== TODO_TOOL || part.state.status === 'streaming') return last;
+  return parseTodoList(part.state.input) ?? last;
 }
 
 function isTodoItem(value: unknown): value is TodoItem {

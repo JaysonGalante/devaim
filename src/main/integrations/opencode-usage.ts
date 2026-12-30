@@ -70,8 +70,15 @@ export function createUsageFollower(
   };
   const tellLimit = () => tell({ contextLimit: (model && limits.get(buildModelKey(model))) || null });
   const tellCost = () => tell({ cost: [...costs.values()].reduce((total, cost) => total + cost, 0) });
+  let readCount = 0;
   const refreshLimit = async () => {
-    if (model && !limits.has(buildModelKey(model))) limits = await readContextLimits();
+    if (model && !limits.has(buildModelKey(model))) {
+      const count = (readCount += 1);
+      const known = await readContextLimits();
+      // OpenCode may have listed no model yet for an older read, which can end last.
+      if (count !== readCount) return;
+      limits = known;
+    }
     tellLimit();
   };
 
