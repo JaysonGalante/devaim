@@ -84,6 +84,22 @@ describe('buildEditableSettings for the model providers', () => {
   });
 });
 
+describe('buildEditableSettings for the steps of the agents', () => {
+  itParam(
+    'shows them: ${value.expected}, when the user chose ${value.stored}',
+    [
+      { stored: undefined, expected: true },
+      { stored: true, expected: true },
+      { stored: false, expected: false },
+    ],
+    ({ stored, expected }) => {
+      const settings = buildEditableSettings({ areAgentStepsShown: stored }, { homedir: '/h', locale: 'en-US', variables: {} });
+
+      assert.equal(settings.areAgentStepsShown, expected);
+    },
+  );
+});
+
 describe('assertEditableSettings', () => {
   it('refuses unknown settings', () => {
     const act = () => assertEditableSettings({ savedSecrets: {} } as never);

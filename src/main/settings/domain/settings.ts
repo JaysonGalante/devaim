@@ -30,6 +30,7 @@ const EDITABLE_SETTING_NAMES: Record<keyof EditableSettings, true> = {
   agentLanguage: true,
   shareMemoriesWithAgents: true,
   defaultAutoMode: true,
+  areAgentStepsShown: true,
   appLanguage: true,
   vertexProjectId: true,
   vertexLocation: true,
@@ -73,6 +74,7 @@ export function buildEditableSettings(stored: StoredSettings, environment: Setti
     agentLanguage: stored.agentLanguage ?? '',
     shareMemoriesWithAgents: stored.shareMemoriesWithAgents ?? false,
     defaultAutoMode: stored.defaultAutoMode ?? false,
+    areAgentStepsShown: stored.areAgentStepsShown ?? true,
     appLanguage: resolveAppLanguage(stored, environment.locale),
     vertexProjectId:
       stored.vertexProjectId ?? environment.variables.GOOGLE_VERTEX_PROJECT ?? environment.variables.GOOGLE_CLOUD_PROJECT ?? '',

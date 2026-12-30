@@ -9,7 +9,10 @@ import { readAccessibleDescription } from './support/accessibility-tree.ts';
 import { type DevaimSession, answerNextConfirmation, launchDevaim } from './support/launch-devaim.ts';
 import { openSettingsSection } from './support/settings-steps.ts';
 
-type AgentSettings = Pick<Settings, 'appLanguage' | 'agentLanguage' | 'defaultModel' | 'defaultVariant' | 'defaultAutoMode'>;
+type AgentSettings = Pick<
+  Settings,
+  'appLanguage' | 'agentLanguage' | 'defaultModel' | 'defaultVariant' | 'defaultAutoMode' | 'areAgentStepsShown'
+>;
 
 describe('Settings → Language and agents', () => {
   it('shows the saved languages, default model, effort and auto mode, saves what the user chooses, and shows it when the section opens again', async () => {
@@ -26,6 +29,7 @@ describe('Settings → Language and agents', () => {
     const afterModelChange = await readForm(devaim);
     await findEffort(devaim).selectOption('max');
     await findAutoMode(devaim).check();
+    await findSteps(devaim).uncheck();
     await findSaveButton(devaim).click();
     await devaim.page.getByText(devaim.t('settings.agents.saved'), { exact: true }).waitFor();
     const stored = readStoredSettings(devaim);
@@ -43,6 +47,7 @@ describe('Settings → Language and agents', () => {
           efforts: ['Default', 'Low', 'Medium', 'High'],
           isEffortOff: false,
           isAutoModeOn: false,
+          areStepsShown: true,
         },
         afterModelChange: {
           appLanguage: 'en',
@@ -52,6 +57,7 @@ describe('Settings → Language and agents', () => {
           efforts: ['Default', 'High', 'Max'],
           isEffortOff: false,
           isAutoModeOn: false,
+          areStepsShown: true,
         },
         stored: {
           appLanguage: 'en',
@@ -59,6 +65,7 @@ describe('Settings → Language and agents', () => {
           defaultModel: 'anthropic/claude-opus-5-5',
           defaultVariant: 'max',
           defaultAutoMode: true,
+          areAgentStepsShown: false,
         },
         shownAgain: {
           appLanguage: 'en',
@@ -68,6 +75,7 @@ describe('Settings → Language and agents', () => {
           efforts: ['Default', 'High', 'Max'],
           isEffortOff: false,
           isAutoModeOn: true,
+          areStepsShown: false,
         },
       },
     );
@@ -151,6 +159,7 @@ describe('Settings → Language and agents', () => {
           defaultModel: 'openai/gpt-5',
           defaultVariant: 'high',
           defaultAutoMode: true,
+          areAgentStepsShown: true,
         },
       },
     );
@@ -189,6 +198,7 @@ describe('Settings → Language and agents', () => {
           efforts: ['Default', 'High'],
           isEffortOff: false,
           isAutoModeOn: false,
+          areStepsShown: true,
           option: devaim.t('shared.modelPicker.notListed', { model: 'openai/gpt-4o' }),
           description: warning,
         },
@@ -200,6 +210,7 @@ describe('Settings → Language and agents', () => {
           efforts: ['Default', 'Low', 'Medium', 'High'],
           isEffortOff: false,
           isAutoModeOn: false,
+          areStepsShown: true,
           option: 'GPT-5',
           description: undefined,
           isWarningShown: false,
@@ -238,6 +249,10 @@ function findAutoMode({ page, t }: DevaimSession) {
   return page.getByRole('checkbox', { name: t('settings.agents.autoMode'), exact: true });
 }
 
+function findSteps({ page, t }: DevaimSession) {
+  return page.getByRole('checkbox', { name: t('settings.agents.steps'), exact: true });
+}
+
 function findSaveButton({ page, t }: DevaimSession) {
   return page.getByRole('button', { name: t('common.save'), exact: true });
 }
@@ -251,6 +266,7 @@ async function readForm(devaim: DevaimSession) {
     efforts: await findEffort(devaim).getByRole('option').allTextContents(),
     isEffortOff: await findEffort(devaim).isDisabled(),
     isAutoModeOn: await findAutoMode(devaim).isChecked(),
+    areStepsShown: await findSteps(devaim).isChecked(),
   };
 }
 
@@ -266,5 +282,6 @@ function readStoredSettings(devaim: DevaimSession): AgentSettings {
     defaultModel: settings.defaultModel ?? null,
     defaultVariant: settings.defaultVariant ?? null,
     defaultAutoMode: settings.defaultAutoMode ?? false,
+    areAgentStepsShown: settings.areAgentStepsShown ?? true,
   };
 }

@@ -28,6 +28,7 @@ export function generateSettings(overrides: Partial<Settings> = {}): Settings {
     agentLanguage: '',
     shareMemoriesWithAgents: false,
     defaultAutoMode: false,
+    areAgentStepsShown: true,
     appLanguage: 'en',
     vertexProjectId: '',
     vertexLocation: '',

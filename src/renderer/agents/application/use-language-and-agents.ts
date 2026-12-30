@@ -9,12 +9,13 @@ import { type ModelSelection, describeModelChoices } from '../domain/model-choic
 import { useModelList } from './use-model-list.ts';
 
 // What the form of Settings → Language and agents shows: the language of the app, the language of the agents, the
-// default model with its effort, and whether new projects start in auto mode.
+// default model with its effort, whether new projects start in auto mode, and whether the agents keep their steps.
 export interface LanguageAndAgentsForm {
   readonly appLanguage: Language;
   readonly agentLanguage: string;
   readonly model: ModelSelection;
   readonly isAutoModeOn: boolean;
+  readonly areStepsShown: boolean;
 }
 
 export interface LanguageAndAgents {
@@ -22,6 +23,7 @@ export interface LanguageAndAgents {
   readonly agentLanguage: WritableComputedRef<string | undefined>;
   readonly model: WritableComputedRef<ModelSelection | undefined>;
   readonly isAutoModeOn: WritableComputedRef<boolean | undefined>;
+  readonly areStepsShown: WritableComputedRef<boolean | undefined>;
   // The models the main process lists, or none until it lists them or when it cannot.
   readonly modelList: Readonly<Ref<ModelList>>;
   // That the last save was saved, or why it was not, until the next save ends.
@@ -31,7 +33,7 @@ export interface LanguageAndAgents {
 
 // The settings of the form, by the rule of the forms of Settings (useSettingsForm()): each field follows the settings,
 // even when another screen or the main process changes them, such as an import from Claude Code, until the user
-// changes it, and keeps the user's choice until it is saved. A save sends the five values the form shows; once it
+// changes it, and keeps the user's choice until it is saved. A save sends the six values the form shows; once it
 // succeeds, the fields it saved follow the settings again, and a new language of the app reloads the window.
 export function useLanguageAndAgents(): LanguageAndAgents {
   const windowLanguage = useLanguage();
@@ -43,6 +45,7 @@ export function useLanguageAndAgents(): LanguageAndAgents {
       agentLanguage: settings.agentLanguage,
       model: { model: settings.defaultModel, variant: settings.defaultVariant },
       isAutoModeOn: settings.defaultAutoMode,
+      areStepsShown: settings.areAgentStepsShown,
     }),
     toChanges: (form) => toSettingsChanges(form, modelList.value),
     isSent: IS_SENT,
@@ -58,6 +61,7 @@ export function useLanguageAndAgents(): LanguageAndAgents {
     agentLanguage: field('agentLanguage'),
     model: field('model'),
     isAutoModeOn: field('isAutoModeOn'),
+    areStepsShown: field('areStepsShown'),
     modelList,
     status: computed(
       () => lastSave.value && (lastSave.value.isSaved ? text('settings.agents.saved') : describeError(lastSave.value.error)),
@@ -73,6 +77,7 @@ function toSettingsChanges(form: LanguageAndAgentsForm, modelList: ModelList): S
     appLanguage: form.appLanguage,
     agentLanguage: form.agentLanguage,
     defaultAutoMode: form.isAutoModeOn,
+    areAgentStepsShown: form.areStepsShown,
     defaultModel: model,
     defaultVariant: variant,
   };
@@ -84,4 +89,5 @@ const IS_SENT: SentComparisons<LanguageAndAgentsForm> = {
   agentLanguage: (change, sent) => change === sent,
   model: (change, sent) => change.model === sent.model && change.variant === sent.variant,
   isAutoModeOn: (change, sent) => change === sent,
+  areStepsShown: (change, sent) => change === sent,
 };

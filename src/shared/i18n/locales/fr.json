@@ -1031,6 +1031,8 @@
   "settings.agents.sameAsMessages": "Comme mes messages",
   "settings.agents.saved": "Enregistré. Cela s'applique aux agents démarrés à partir de maintenant.",
   "settings.agents.spanish": "Espagnol",
+  "settings.agents.steps": "Afficher les étapes du travail de l'agent",
+  "settings.agents.stepsHint": "L'agent donne ses étapes, et le haut de l'onglet Agent les montre. Avec certains modèles, cela demande quelques requêtes de plus.",
   "settings.agents.title": "Langue et agents",
   "settings.appearance.dark": "Sombre",
   "settings.appearance.light": "Clair",

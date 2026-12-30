@@ -29,6 +29,7 @@ function readForm() {
     model: screen.getByRole<HTMLSelectElement>('combobox', { name: 'Model' }).value,
     effort: screen.getByRole<HTMLSelectElement>('combobox', { name: 'Effort' }).value,
     isAutoModeOn: screen.getByRole<HTMLInputElement>('checkbox', { name: 'Turn on auto mode in new projects' }).checked,
+    areStepsShown: screen.getByRole<HTMLInputElement>('checkbox', { name: "Show the steps of the agent's work" }).checked,
   };
 }
 
@@ -70,6 +71,7 @@ describe('LanguageAndAgentsView', () => {
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Model' }), 'Claude Opus 5.5');
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Effort' }), 'Max');
     await userEvent.click(screen.getByRole('checkbox', { name: 'Turn on auto mode in new projects' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: "Show the steps of the agent's work" }));
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     await screen.findByText('Saved. It applies to agents started from now on.');
@@ -80,12 +82,20 @@ describe('LanguageAndAgentsView', () => {
             appLanguage: 'en',
             agentLanguage: 'Spanish',
             defaultAutoMode: true,
+            areAgentStepsShown: false,
             defaultModel: 'anthropic/claude-opus-5-5',
             defaultVariant: 'max',
           },
         ],
       ],
-      form: { appLanguage: 'en', agentLanguage: 'Spanish', model: 'anthropic/claude-opus-5-5', effort: 'max', isAutoModeOn: true },
+      form: {
+        appLanguage: 'en',
+        agentLanguage: 'Spanish',
+        model: 'anthropic/claude-opus-5-5',
+        effort: 'max',
+        isAutoModeOn: true,
+        areStepsShown: false,
+      },
     });
   });
 
@@ -102,10 +112,26 @@ describe('LanguageAndAgentsView', () => {
 
     await vi.waitFor(() => {
       expect(devaim.updateSettings.mock.calls).toEqual([
-        [{ appLanguage: 'en', agentLanguage: 'Spanish', defaultAutoMode: true, defaultModel: 'openai/gpt-5', defaultVariant: 'high' }],
+        [
+          {
+            appLanguage: 'en',
+            agentLanguage: 'Spanish',
+            defaultAutoMode: true,
+            areAgentStepsShown: true,
+            defaultModel: 'openai/gpt-5',
+            defaultVariant: 'high',
+          },
+        ],
       ]);
     });
-    expect(afterImport).toEqual({ appLanguage: 'en', agentLanguage: 'Spanish', model: 'openai/gpt-5', effort: 'high', isAutoModeOn: true });
+    expect(afterImport).toEqual({
+      appLanguage: 'en',
+      agentLanguage: 'Spanish',
+      model: 'openai/gpt-5',
+      effort: 'high',
+      isAutoModeOn: true,
+      areStepsShown: true,
+    });
   });
 
   it('keeps a default model OpenCode does not list in the list while the user picks another model and effort, until they are saved', async () => {

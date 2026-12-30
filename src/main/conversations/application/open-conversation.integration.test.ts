@@ -46,6 +46,27 @@ describe('openConversation', () => {
     assert.deepEqual(updates, [agentSessionId]);
   });
 
+  it(
+    'drops the steps that the last agent left once the user turned them off, and has them again once they are on',
+    TEST_OPTIONS,
+    async () => {
+      const { dependencies, project, listener } = setUpConversations();
+      await openConversation(dependencies, project.id);
+      await listener.waitForAnswer();
+      const { agent } = await dependencies.openConversations.find(project.id)!;
+      await agent.send({ text: 'Plan the work.' });
+      await waitUntil('the agent gives its steps', () => listener.conversation().todoList.length > 0 && !listener.conversation().isWorking);
+      const reopenWith = async (areAgentStepsShown: boolean) => {
+        dependencies.settings.update({ areAgentStepsShown });
+        return (await restartAgent(dependencies, project.id)).conversation.todoList.length;
+      };
+
+      const counts = [await reopenWith(false), await reopenWith(true)];
+
+      assert.deepEqual(counts, [0, 3]);
+    },
+  );
+
   it('gives what was said before to an agent that starts again, and sends it nothing', TEST_OPTIONS, async () => {
     const { dependencies, project, launches, listener } = setUpConversations();
     await openConversation(dependencies, project.id);
@@ -64,6 +85,24 @@ describe('openConversation', () => {
       },
       { launchCount: 2, isSameSession: true, changeCount },
     );
+  });
+
+  it('tells the window that the steps are gone when an agent starts again by itself, and takes no other ones', TEST_OPTIONS, async () => {
+    const { dependencies, project, listener } = setUpConversations();
+    await openConversation(dependencies, project.id);
+    await listener.waitForAnswer();
+    const { agent, restartOnceIdle } = await dependencies.openConversations.find(project.id)!;
+    await agent.send({ text: 'Plan the work.' });
+    await waitUntil('the agent gives its steps', () => listener.conversation().todoList.length > 0 && !listener.conversation().isWorking);
+    dependencies.settings.update({ areAgentStepsShown: false });
+
+    restartOnceIdle();
+    const next = await dependencies.openConversations.find(project.id)!;
+    const onceStarted = listener.conversation().todoList.length;
+    await next.agent.send({ text: 'Plan the work.' });
+    await waitUntil('the agent answers again', () => listener.conversation().entries.length === 6 && !listener.conversation().isWorking);
+
+    assert.deepEqual({ onceStarted, later: listener.conversation().todoList.length }, { onceStarted: 0, later: 0 });
   });
 
   it('gives the conversation as it is now while the agent runs, without another agent', TEST_OPTIONS, async () => {

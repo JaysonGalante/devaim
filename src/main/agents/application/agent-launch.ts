@@ -29,6 +29,8 @@ export interface PreparedOpencodeLaunch {
 export interface AgentSession {
   sessionId: string;
   configContent: string;
+  // Whether the agent keeps the steps of its work.
+  hasSteps: boolean;
   // The agent has not read the brief of the project yet.
   isNew: boolean;
 }
@@ -55,17 +57,21 @@ export async function prepareAgentSession(
 ): Promise<AgentSession> {
   const { agentSessionId } = project;
   const { pluginUrl, instructionsPath } = dependencies.todoTool;
-  const configOptions = { pluginUrls: [pluginUrl], toolInstructionPaths: [instructionsPath], isForConversation: true };
+  const hasSteps = dependencies.settings.fetch().areAgentStepsShown;
+  const configOptions = {
+    ...(hasSteps && { pluginUrls: [pluginUrl], toolInstructionPaths: [instructionsPath] }),
+    isForConversation: true,
+  };
   if (agentSessionId) {
     const [configContent] = await Promise.all([
       buildProjectConfigContent(dependencies, project, configOptions),
       alignResumedSessionModel(dependencies, project, models),
     ]);
-    return { sessionId: agentSessionId, configContent, isNew: false };
+    return { sessionId: agentSessionId, configContent, hasSteps, isNew: false };
   }
   const configContent = await buildProjectConfigContent(dependencies, project, configOptions);
   const sessionId = await dependencies.opencode.createSession(project.worktreePath, buildSessionModel(project, models ?? []));
-  return { sessionId, configContent, isNew: true };
+  return { sessionId, configContent, hasSteps, isNew: true };
 }
 
 export async function prepareReviewLaunch(

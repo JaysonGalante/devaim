@@ -5,7 +5,7 @@ import {
   prepareAgentSession,
 } from '#main/agents/application/agent-launch.ts';
 import type { ProjectRepository } from '#main/projects/application/ports.ts';
-import type { Conversation, DevaimEvents, EndedTurn, OpenedConversation, Project } from '#shared/contract';
+import type { Conversation, ConversationChange, DevaimEvents, EndedTurn, OpenedConversation, Project } from '#shared/contract';
 import { EMPTY_CONVERSATION, applyConversationChange } from '#shared/conversation-changes.ts';
 import { type Text, text } from '#shared/i18n/text.ts';
 import { type AgentMessage, FIRST_MESSAGE } from '../domain/agent-message.ts';
@@ -92,7 +92,7 @@ async function startSession(
 async function startAgent(
   dependencies: ConversationDependencies,
   project: Project,
-  { sessionId, configContent }: AgentSession,
+  { sessionId, configContent, hasSteps }: AgentSession,
 ): Promise<OpenConversation> {
   const { projects, harness, openConversations, conversationListener } = dependencies;
   assertProjectStayed(projects.fetch(project.id), project);
@@ -104,20 +104,24 @@ async function startAgent(
     restart = 'started';
     openConversations.restart(project.id, () => startConversation(dependencies, project.id));
   };
+  const show = (change: ConversationChange) => {
+    opened = { conversation: applyConversationChange(opened.conversation, change), changeNumber: openConversations.numberChange() };
+    conversationListener.onChange(project.id, { change, changeNumber: opened.changeNumber });
+    followConversation(dependencies, project.id, opened.conversation);
+    restartIfDue();
+  };
   const autoMode = createAutoMode({
     isOn: () => projects.fetch(project.id).isAutoMode,
     allow: (requestId) => agent.answerPermission(requestId, { kind: 'once' }),
-    show(change) {
-      opened = { conversation: applyConversationChange(opened.conversation, change), changeNumber: openConversations.numberChange() };
-      conversationListener.onChange(project.id, { change, changeNumber: opened.changeNumber });
-      followConversation(dependencies, project.id, opened.conversation);
-      restartIfDue();
-    },
+    show,
   });
   const agent = await harness.start(
     { directory: project.worktreePath, sessionId, configContent },
     {
-      onChange: autoMode.follow,
+      onChange(change) {
+        // Without the tool, a model can still copy a call that it made before.
+        if (hasSteps || change.kind !== 'todo-list-changed') autoMode.follow(change);
+      },
       onMove: (directory) => conversationListener.onMove(project.id, directory),
       onEnd() {
         if (opened.conversation.isWorking) {
@@ -132,6 +136,8 @@ async function startAgent(
   openConversations.keepActivity(project.id, RESTING_ACTIVITY);
   // The last agent may have worked until its end.
   conversationListener.onActivityChange(project.id);
+  // The user turned the steps off since the last agent left some. The window still shows them when this agent starts by itself.
+  if (!hasSteps && agent.conversation.todoList.length > 0) show({ kind: 'todo-list-changed', todoList: [] });
   return {
     agent,
     read: () => opened,

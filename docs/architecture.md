@@ -236,6 +236,7 @@ The Agent tab of a project shows its conversation with its agent. The reviews st
 - **The steps come from a tool of devaim.** The to-do list of OpenCode, `todowrite`, is experimental and off by default. So a plugin gives the agent the tool `todo`, and takes the other one away (`src/main/agents/infrastructure/plugins/todo-plugin.ts`). It is [shipped as the one of the reviews](#the-plugin-of-the-reviews).
 - **The agent is told to use it.** Without the instructions of `todo-instructions.md`, the models that we tried never called the tool. The config of OpenCode names this file. What a plugin adds to the instructions does not reach Claude.
 - **The calls of the tool do not show.** The adapter tells `todo-list-changed` in their place. A list that is all done goes away with the next message. After a stop, so does one with steps left.
+- **The user can turn the steps off.** An agent that starts then gets neither the plugin nor its instructions, so the steps cost nothing (`areAgentStepsShown`).
 - **The steps are those of the agent alone.** The plugin takes the tool away from a sub-agent.
 - **The context is what the last answer leaves.** It has what the model read and what it answered. A summary empties it until the next answer. When a model uses more than its known limit, the limit is wrong: only the tokens then show.
 - **The cost has the sub-agents.** Each one is a session with a cost of its own. With a Claude plan, OpenCode gives 0, so no cost shows.

@@ -1031,6 +1031,8 @@
   "settings.agents.sameAsMessages": "Same as my messages",
   "settings.agents.saved": "Saved. It applies to agents started from now on.",
   "settings.agents.spanish": "Spanish",
+  "settings.agents.steps": "Show the steps of the agent's work",
+  "settings.agents.stepsHint": "The agent gives its steps, and the top of the Agent tab shows them. With some models, this takes a few more requests.",
   "settings.agents.title": "Language and agents",
   "settings.appearance.dark": "Dark",
   "settings.appearance.light": "Light",
