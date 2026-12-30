@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useTemplateRef } from 'vue';
 import { useText } from '#renderer/shared/i18n/index.ts';
-import { BaseIconButton, BaseStatusMessage, BaseTextInput, useKeptFocus } from '#renderer/shared/ui/index.ts';
+import { BaseField, BaseIconButton, BaseStatusMessage, BaseTextInput, useKeptFocus } from '#renderer/shared/ui/index.ts';
 import { text } from '#shared/i18n/text.ts';
 import type { FileLayout, FolderEntry } from '../domain/changed-file-tree.ts';
 import type { FileChoice } from '../domain/changes-views.ts';
@@ -31,14 +31,14 @@ useKeptFocus(list);
 <template>
   <div class="file-pane">
     <div class="file-controls">
-      <BaseTextInput
-        v-model="query"
-        class="file-filter"
-        type="search"
-        is-narrow
-        :label="text('projects.changes.filterFiles')"
-        :placeholder="text(fileCount === 1 ? 'projects.changes.filterOneFile' : 'projects.changes.filterFileCount', { count: fileCount })"
-      />
+      <BaseField class="file-filter" :label="text('projects.changes.filterFiles')" is-label-muted>
+        <BaseTextInput
+          v-model="query"
+          type="search"
+          is-narrow
+          :placeholder="text(fileCount === 1 ? 'projects.changes.filterOneFile' : 'projects.changes.filterFileCount', { count: fileCount })"
+        />
+      </BaseField>
       <BaseIconButton
         v-if="layout === 'tree'"
         size="small"
@@ -75,6 +75,7 @@ useKeptFocus(list);
 
 <style scoped lang="scss">
 .file-pane {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
 }
@@ -82,7 +83,8 @@ useKeptFocus(list);
 .file-controls {
   display: flex;
   flex: none;
-  align-items: center;
+  flex-wrap: wrap;
+  align-items: flex-end;
   justify-content: flex-end;
   gap: var(--space-1);
   padding: var(--space-2) var(--space-3);
@@ -90,9 +92,9 @@ useKeptFocus(list);
 }
 
 .file-filter {
-  flex: 1;
+  flex: 1 1 7rem;
   min-width: 0;
-  padding-inline: var(--space-2);
+  overflow-wrap: anywhere;
 }
 
 .filter-result:not(:empty) {

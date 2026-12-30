@@ -30,6 +30,17 @@ async function setUpChoice(first?: BranchChanges, projectId = 'project-1') {
 }
 
 describe('the view', () => {
+  it('remembers the file layout of the project when it opens again', async () => {
+    const { choice } = await setUpChoice(FULL);
+
+    choice.layout.value = 'flat';
+
+    expect({
+      later: (await setUpChoice(FULL)).choice.layout.value,
+      otherProject: (await setUpChoice(FULL, 'project-2')).choice.layout.value,
+    }).toEqual({ later: 'flat', otherProject: 'tree' });
+  });
+
   it('is not known until the changes are read, then follows the branch while the user chose none', async () => {
     const { changes, choice } = await setUpChoice();
     const views = [choice.view.value];

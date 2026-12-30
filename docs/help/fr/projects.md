@@ -113,7 +113,7 @@ L'onglet **Modifications** montre ce qui a changé dans le worktree. Le sélecte
 
 L'arborescence raccourcit les suites de dossiers. Les commandes au-dessus des fichiers replient ou déplient tous les dossiers, ou affichent une liste de chemins.
 Un dossier replié affiche le nombre total de commentaires sur ses fichiers. Le filtre cherche dans les noms et chemins, puis ouvre les dossiers des fichiers trouvés.
-Effacez le filtre pour rétablir les dossiers repliés.
+Effacez le filtre pour rétablir les dossiers repliés. Le projet retient votre choix d'arborescence ou de liste à plat.
 
 Cliquez sur un fichier pour voir son diff :
 

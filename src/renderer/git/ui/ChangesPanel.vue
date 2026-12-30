@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, shallowRef } from 'vue';
+import { computed } from 'vue';
 import { BaseErrorMessage, BaseRefreshButton, BaseSegmentedControl, BaseToolbar, BaseWarningText } from '#renderer/shared/ui/index.ts';
 import type { BranchChanges, BranchCommit, ChangedFile, CodeViewerTheme, DiffOfFile } from '#shared/contract';
 import { text } from '#shared/i18n/text.ts';
@@ -78,8 +78,7 @@ const emit = defineEmits<{
 // What is above the views: the choice of the branch, and what the user does with it.
 defineSlots<{ default?(): unknown }>();
 const view = defineModel<ChangesViewId | null>('view', { required: true });
-
-const layout = shallowRef<FileLayout>('tree');
+const layout = defineModel<FileLayout>('layout', { required: true });
 const files = useFilePane(
   () => groups,
   () => fileCommentCounts,
@@ -151,6 +150,11 @@ const noDiffMessage = computed(() => {
 </template>
 
 <style scoped lang="scss">
+.changes-panel {
+  container-type: inline-size;
+  overflow: auto;
+}
+
 // In a narrow window, the refresh button goes below the views.
 .views-toolbar {
   flex-wrap: wrap;
@@ -185,5 +189,23 @@ const noDiffMessage = computed(() => {
 .files {
   flex: 1;
   min-height: 0;
+}
+
+@container (max-width: 440px) {
+  .changes-body {
+    grid-template-columns: minmax(0, 1fr);
+    // At high zoom, let the pane scroll and leave room for file rows below the wrapped controls.
+    grid-template-rows: minmax(24rem, 0.6fr) minmax(12rem, 1fr);
+    min-height: 36rem;
+  }
+
+  .changes-lists {
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .commits {
+    max-height: 5rem;
+  }
 }
 </style>

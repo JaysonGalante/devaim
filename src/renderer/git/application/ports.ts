@@ -1,5 +1,6 @@
 import type { InjectionKey } from 'vue';
 import type { DevaimApi } from '#shared/contract';
+import type { FileLayout } from '../domain/changed-file-tree.ts';
 import type { ChangesViewId } from '../domain/changes-views.ts';
 import type { ReviewComment } from '../domain/review-comments.ts';
 
@@ -17,12 +18,14 @@ export type GitGateway = Pick<DevaimApi, (typeof GIT_METHODS)[number]>;
 
 export const GIT_GATEWAY: InjectionKey<GitGateway> = Symbol('GitGateway');
 
-// Keeps on this computer what the user chose in the changes of a project: the view, and the key of a branch.
+// Keeps the view, file layout, and branch chosen for a project on this computer.
 export interface ChangesChoiceStore {
   readView(projectId: string): ChangesViewId | null;
   writeView(projectId: string, view: ChangesViewId): void;
   readBranch(projectId: string): string | null;
   writeBranch(projectId: string, key: string): void;
+  readLayout(projectId: string): FileLayout;
+  writeLayout(projectId: string, layout: FileLayout): void;
   // Forgets what was chosen for a project, once it is deleted.
   forgetProject(projectId: string): void;
 }

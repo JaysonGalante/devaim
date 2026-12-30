@@ -89,6 +89,30 @@ describe('Changes', () => {
     );
   });
 
+  it('keeps the file list usable at 200% zoom in a narrow window', async () => {
+    const devaim = await launchWithProject();
+    const files = ['first.ts', 'second.ts'].map((filePath) => generateChangedFile({ path: filePath }));
+    await openChanges(devaim, files);
+    await devaim.app.evaluate(({ BrowserWindow }) => {
+      const window = BrowserWindow.getAllWindows()[0];
+      if (!window) throw new Error('Expected the project window.');
+      window.setContentSize(980, 900);
+      window.webContents.setZoomFactor(2);
+    });
+    await devaim.page.waitForFunction(() => Math.abs(window.innerWidth - 490) <= 4);
+    const list = findPanel(devaim).getByRole('group', { name: 'Changed files' });
+    await findFile(devaim, 'first.ts').waitFor();
+
+    const { listHeight, rowHeight } = await list.evaluate((element) => ({
+      listHeight: element.clientHeight,
+      rowHeight: element.querySelector('[data-row]')?.getBoundingClientRect().height ?? 0,
+    }));
+
+    assert.ok(rowHeight > 0 && listHeight >= rowHeight, `Expected a full file row in the list, got ${rowHeight} px in ${listHeight} px.`);
+    await findFile(devaim, 'first.ts').click();
+    assert.equal(await findFile(devaim, 'first.ts').getAttribute('aria-current'), 'true');
+  });
+
   it('tells what each letter means', async () => {
     const devaim = await launchWithProject();
     await openChanges(devaim, [

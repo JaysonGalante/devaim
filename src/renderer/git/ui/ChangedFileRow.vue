@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from 'vue';
 import { useText } from '#renderer/shared/i18n/index.ts';
 import { BaseIcon } from '#renderer/shared/ui/index.ts';
 import { text } from '#shared/i18n/text.ts';
@@ -15,6 +16,9 @@ const { row, groupId, isChosen, isTree } = defineProps<{
   isTree?: boolean;
 }>();
 const render = useText();
+const spokenPath = computed(() =>
+  isTree && row.entry.kind === 'file' && row.entry.file.path !== row.entry.name ? row.entry.file.path : undefined,
+);
 </script>
 
 <template>
@@ -54,7 +58,8 @@ const render = useText();
         :title="render(describeFileStatus(row.entry.file))"
         >{{ row.entry.file.status }}</span
       >
-      <FilePath class="path" :path="isTree ? row.entry.name : row.entry.file.path" />
+      <FilePath class="path" :path="isTree ? row.entry.name : row.entry.file.path" :aria-hidden="spokenPath !== undefined || undefined" />
+      <span v-if="spokenPath !== undefined" class="visually-hidden">{{ spokenPath }}</span>
       <CommentCount v-if="row.entry.commentCount > 0" :count="row.entry.commentCount" />
       <LineCounts v-if="row.entry.file.lines" :lines="row.entry.file.lines" />
     </template>
@@ -67,18 +72,28 @@ const render = useText();
 .file-item {
   @include list-item;
 
+  --file-indent: var(--space-3);
+
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
   min-height: var(--target-size-min);
   padding: var(--space-1) var(--space-3);
-  padding-inline-start: calc(var(--space-3) + min(var(--depth), 7) * var(--space-3));
+  padding-inline-start: calc(var(--space-3) + min(var(--depth), 7) * var(--file-indent));
   font-family: var(--font-mono);
   font-size: var(--font-size-sm);
 }
 
 .path {
-  flex: 1;
+  flex: 1 1 9ch;
+  min-width: min(100%, 8ch);
+}
+
+@container (max-width: 260px) {
+  .file-item {
+    --file-indent: var(--space-1);
+  }
 }
 
 .folder-item {

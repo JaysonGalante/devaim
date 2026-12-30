@@ -78,10 +78,39 @@ afterEach(() => {
 });
 
 describe('ChangesView', () => {
+  it('folds folders in both Git file groups', async () => {
+    const draft = generateChangedFile({ path: 'src/draft.ts' });
+    const done = generateChangedFile({ path: 'docs/done.md' });
+    const changes = generateBranchChanges({
+      uncommitted: [draft],
+      committed: { files: [done], commits: [], hasOlderCommits: false },
+    });
+    await drawChanges({ calls: { fetchChanges: () => Promise.resolve(changes) } });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Collapse all folders' }));
+
+    expect(
+      findList()
+        .getAllByRole('treeitem', { expanded: false })
+        .map((row) => row.getAttribute('title')),
+    ).toEqual(['src', 'docs']);
+    expect([findList().queryByTitle(draft.path), findList().queryByTitle(done.path)]).toEqual([null, null]);
+  });
+
+  it('exposes a visible filter label and distinguishes files with the same basename', async () => {
+    const files = ['tests/setup.ts', 'src/setup.ts'].map((path) => generateChangedFile({ path }));
+    await drawChanges({ calls: { fetchChanges: () => Promise.resolve(listed(files)) } });
+
+    expect(screen.getByText('Filter changed files').tagName).toBe('LABEL');
+    expect(screen.getByRole('searchbox', { name: 'Filter changed files' })).toBeDefined();
+    expect(findList().getByRole('treeitem', { name: 'Modified tests/setup.ts' })).toBe(findFile('tests/setup.ts'));
+    expect(findList().getByRole('treeitem', { name: 'Modified src/setup.ts' })).toBe(findFile('src/setup.ts'));
+  });
+
   it('navigates a compressed folder by keyboard and keeps the selected diff when the tree is folded', async () => {
     const files = ['src/feature/z.ts', 'readme.md', 'src/feature/a.ts'].map((path) => generateChangedFile({ path }));
     const { host } = await drawChanges({ calls: { fetchChanges: () => Promise.resolve(listed(files)) } });
-    const folder = findList().getByRole('treeitem', { name: /src\/feature/ });
+    const folder = findList().getByRole('treeitem', { name: /^src\/feature / });
     folder.focus();
 
     await userEvent.keyboard('{ArrowRight}{Enter}');
@@ -130,7 +159,7 @@ describe('ChangesView', () => {
   it('reveals search matches, keeps the query in Flat, and restores the original folds on clear', async () => {
     const files = ['src/feature/z.ts', 'readme.md', 'src/feature/a.ts'].map((path) => generateChangedFile({ path }));
     await drawChanges({ calls: { fetchChanges: () => Promise.resolve(listed(files)) } });
-    await userEvent.click(findList().getByRole('treeitem', { name: /src\/feature/ }));
+    await userEvent.click(findList().getByRole('treeitem', { name: /^src\/feature / }));
     const filter = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Filter changed files' });
 
     await userEvent.type(filter, 'FEATURE/Z');
@@ -149,7 +178,7 @@ describe('ChangesView', () => {
         .getAllByRole('treeitem')
         .map((row) => row.getAttribute('title')),
       expanded: findList()
-        .getByRole('treeitem', { name: /src\/feature/ })
+        .getByRole('treeitem', { name: /^src\/feature / })
         .getAttribute('aria-expanded'),
     }).toEqual({
       inTree: ['src/feature', 'src/feature/z.ts'],

@@ -41,7 +41,7 @@ const {
   isWaiting: isWaitingForChanges,
   refresh: refreshChanges,
 } = useChanges(projectId, branches, () => isShown);
-const { view, commit, groups, file, place, chooseCommit, chooseFile } = choice;
+const { view, layout, commit, groups, file, place, chooseCommit, chooseFile } = choice;
 const { fileComments, fileCounts, commitCounts } = useCommentedFiles(changes, review.comments, choice);
 const sending = useCommentSending(projectId, review, { branches, place, isShown: () => isShown });
 const { ready, request, isConfirming, isSending, failure: sendingFailure, sentCount } = sending;
@@ -87,6 +87,7 @@ function comment(action: CommentAction): void {
 <template>
   <ChangesPanel
     v-model:view="view"
+    v-model:layout="layout"
     :changes="changes"
     :changes-failure="changesFailure"
     :read-at="github.readAt.value"

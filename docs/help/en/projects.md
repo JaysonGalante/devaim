@@ -113,7 +113,7 @@ The **Changes** tab shows what changed in the worktree. The control at the top g
 
 The file tree shortens chains of folders. Use the controls above the files to fold or unfold all folders, or to show a flat list of paths.
 A folded folder shows the total number of comments on its files. The filter finds filenames and paths, and opens the folders of matching files.
-Clearing the filter restores the previous folds.
+Clearing the filter restores the previous folds. The project remembers your choice of tree or flat list.
 
 Click a file to see its diff:
 
