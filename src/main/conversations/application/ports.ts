@@ -7,6 +7,7 @@ import type {
   FoundFile,
   NumberedChange,
   PermissionAnswer,
+  PlanResultReference,
   ProjectMedia,
   QuestionAnswers,
 } from '#shared/contract';
@@ -23,10 +24,13 @@ export interface AgentLaunch {
   directory: string;
   sessionId: string;
   configContent: string;
+  // An earlier server owned these queued results. Take them back before the new server accepts input.
+  queuedPlanResults?: readonly PlanResultReference[];
 }
 
 export interface AgentHandlers {
   onChange(change: ConversationChange): void;
+  onPlanResult?(result: PlanResultReference, isQueued: boolean): void;
   // The agent goes on in another folder, such as another worktree.
   onMove(directory: string): void;
   // The agent ended by itself, such as after a crash. close() does not call it.
@@ -37,8 +41,8 @@ export interface RunningAgent {
   // What the session holds when the agent starts.
   conversation: Conversation;
   // Resolves once the agent has the message, which it reads at its next step. The agent works from the moment devaim has checked the
-  // files of the message.
-  send(message: AgentMessage): Promise<void>;
+  // files of the message. beforeSend records a request after those checks and before handing it to the agent.
+  send(message: AgentMessage, beforeSend?: () => void): Promise<void>;
   runCommand(command: AgentCommand): Promise<void>;
   // From the next step on. The agent is one of the choices of the conversation: an unknown one breaks each run.
   switchAgent(agentId: string): Promise<void>;
@@ -52,6 +56,8 @@ export interface RunningAgent {
   switchModel(model: SessionModel): Promise<void>;
   // Takes back a message that the agent has not read.
   takeBack(messageId: string): Promise<void>;
+  // Drops a queued implementation. False if its message was already delivered.
+  cancelImplementation(implementationId: string): Promise<boolean>;
   // Resolves once the agent and its sub-agents have stopped. The messages that wait stay. What starts meanwhile stops too.
   stop(): Promise<void>;
   // Answers what the agent asks, or one of its sub-agents. It fails once the request is closed. An agent that stops on a denial

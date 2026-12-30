@@ -4,6 +4,7 @@ import { type Text, joinTexts, rawText, text } from '#shared/i18n/text.ts';
 const LABELS: Record<DevaimRequestKind, Text> = {
   start: text('conversations.request.start'),
   fix: text('conversations.request.fix'),
+  'implement-plan': text('conversations.plan.implementation'),
   comments: text('conversations.request.comments'),
   'pull-request': text('conversations.request.pullRequest'),
   'another-pull-request': text('conversations.request.anotherPullRequest'),

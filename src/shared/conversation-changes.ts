@@ -1,4 +1,13 @@
-import type { AgentRun, AgentStep, AgentStepPart, Conversation, ConversationChange, TodoItem } from './contract/index.ts';
+import type {
+  AgentRun,
+  AgentStep,
+  AgentStepPart,
+  Conversation,
+  ConversationChange,
+  ImplementationState,
+  TodoItem,
+  UserMessage,
+} from './contract/index.ts';
 import { UnreachableCaseError } from './errors.ts';
 
 // The agent of the config that OpenCode gives a session until the user chooses another one.
@@ -23,6 +32,20 @@ export function isUnstarted({ entries, waitingMessages, isWorking }: Conversatio
   return entries.length === 0 && waitingMessages.length === 0 && !isWorking;
 }
 
+export function findImplementationRequest(conversation: Conversation, implementationId: string): ImplementationState | 'queued' | null {
+  const { entries, waitingMessages } = conversation;
+  const states = conversation.implementations;
+  if (states && Object.hasOwn(states, implementationId)) return states[implementationId]!;
+  const isRequest = ({ request }: Conversation['waitingMessages'][number]) =>
+    request?.kind === 'implement-plan' && request.implementationId === implementationId;
+  if (entries.some((entry) => entry.kind === 'user-message' && isRequest(entry))) return 'delivered';
+  return waitingMessages.some(isRequest) ? 'queued' : null;
+}
+
+export function hasQueuedImplementation(waitingMessages: readonly UserMessage[]): boolean {
+  return waitingMessages.some(({ request }) => request?.kind === 'implement-plan');
+}
+
 // The conversation once something changed in it. The main process and the window both follow a conversation this way. What
 // does not change stays the same object, so the window draws only the rest. A change of what is not there changes nothing.
 export function applyConversationChange(conversation: Conversation, change: ConversationChange): Conversation {
@@ -43,6 +66,8 @@ export function applyConversationChange(conversation: Conversation, change: Conv
       );
     case 'step-failed':
       return changeStep(conversation, change.stepId, (step) => ({ ...step, failure: change.failure }));
+    case 'implementation-changed':
+      return { ...conversation, implementations: { ...conversation.implementations, [change.implementationId]: change.state } };
     case 'message-sent':
       return { ...conversation, waitingMessages: [...conversation.waitingMessages, change.message] };
     case 'message-read':

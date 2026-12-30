@@ -37,12 +37,20 @@ export const CONVERSATION_EVENT_TYPES = [
   'session.tool.failed',
   'session.execution.interrupted',
   'session.execution.failed',
+  'session.execution.succeeded',
   'session.compaction.ended',
 ] as const satisfies ReadonlyArray<OpenCodeEvent['type']>;
 
 type ConversationEventType = (typeof CONVERSATION_EVENT_TYPES)[number];
 type EventOf<Type extends ConversationEventType> = Pick<Extract<OpenCodeEvent, { type: Type }>, 'type' | 'id' | 'created' | 'data'>;
 export type ConversationEvent = { [Type in ConversationEventType]: EventOf<Type> }[ConversationEventType];
+
+export function isEventOfType<Event extends { type: OpenCodeEvent['type'] }, Type extends Event['type']>(
+  types: readonly Type[],
+  event: Event,
+): event is Extract<Event, { type: Type }> {
+  return (types as readonly Event['type'][]).includes(event.type);
+}
 
 type ToolEvent = Extract<ConversationEvent, { type: `session.tool.${string}` }>;
 
@@ -69,11 +77,12 @@ export interface ConversationFollower {
 
 // The error of a step that the user stopped: the end of the run tells it.
 const STOPPED_ERROR = 'aborted';
-const SUB_AGENT_TOOL = 'subagent';
+export const SUB_AGENT_TOOL = 'subagent';
 // What OpenCode writes before the work that an agent gives to its sub-agent.
 const SUB_AGENT_GREETING = /^You are a subagent spawned by another session\.\n/;
 // An object, so that the types ask for each kind.
-const REQUEST_KINDS: Record<DevaimRequestKind, true> = {
+type SimpleRequestKind = Exclude<DevaimRequestKind, 'implement-plan'>;
+const REQUEST_KINDS: Record<SimpleRequestKind, true> = {
   start: true,
   fix: true,
   comments: true,
@@ -169,6 +178,8 @@ function describeConversationEvent(
       return { kind: 'entry-added', entry: { kind: 'stopped-run', id: event.id } };
     case 'session.execution.failed':
       return { kind: 'entry-added', entry: { kind: 'failed-run', id: event.id, reason: explainError(data.error) } };
+    case 'session.execution.succeeded':
+      return null;
     case 'session.compaction.ended':
       return { kind: 'entry-added', entry: { kind: 'summary', id: event.id } };
     default:
@@ -246,12 +257,15 @@ function readWrittenText(metadata: UserPayload['metadata']): string | null {
 }
 
 // Another version of devaim can write other kinds: the message then shows whole, as the user's own.
-function readRequest(metadata: UserPayload['metadata']): DevaimRequest | null {
-  const { kind, subject } = (readDevaimMetadata(metadata).request ?? {}) as Partial<Record<keyof DevaimRequest, unknown>>;
+export function readRequest(metadata: UserPayload['metadata']): DevaimRequest | null {
+  const { kind, subject, implementationId } = (readDevaimMetadata(metadata).request ?? {}) as Record<string, unknown>;
+  if (kind === 'implement-plan') {
+    return typeof implementationId === 'string' ? { kind, subject: null, implementationId } : null;
+  }
   return isRequestKind(kind) ? { kind, subject: typeof subject === 'string' ? subject : null } : null;
 }
 
-function isRequestKind(kind: unknown): kind is DevaimRequestKind {
+function isRequestKind(kind: unknown): kind is SimpleRequestKind {
   return typeof kind === 'string' && Object.hasOwn(REQUEST_KINDS, kind);
 }
 

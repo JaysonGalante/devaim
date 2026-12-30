@@ -7,6 +7,7 @@ import { parseProviderSignInMethods } from '#main/agents/domain/provider-sign-in
 import type { ProviderOAuthStatus } from '#shared/contract';
 import { type OpencodeDatabaseGate, createOpencodeDatabaseGate } from './opencode-database-gate.ts';
 import { createOpencodeHelperServer } from './opencode-helper-server.ts';
+import { readQueuedImplementation } from './opencode-implementation.ts';
 import { connectExternalLogin, fetchSettledModelList, startOpencodeServerSession, waitForPlugins } from './opencode-server.ts';
 import { createSharedReads } from './shared-reads.ts';
 
@@ -110,6 +111,10 @@ export function createOpencodeCli({
 
     async moveSession(sessionId, directory) {
       await helper.use((api) => api.session.move({ sessionID: sessionId, directory }));
+    },
+
+    hasQueuedImplementation(sessionID) {
+      return helper.use((api) => readQueuedImplementation(api, sessionID));
     },
 
     listProviderAccounts() {

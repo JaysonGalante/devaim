@@ -231,9 +231,10 @@ export function createFakeAgent({ readSession, createSession, messagesPath, mode
   };
 
   // Gives a session something to work on.
-  const give = (sessionID, payload) => {
-    const item = { type: 'user', payload, delivery: 'steer' };
-    const id = createId('msg');
+  const give = (sessionID, payload, { id = createId('msg'), delivery = 'steer' } = {}) => {
+    const queued = openInbox(sessionID).find((message) => message.id === id);
+    if (queued) return queued;
+    const item = { type: 'user', payload, delivery };
     const created = send('session.inbox.enqueued', { sessionID, inboxID: id, item });
     const message = { id, sessionID, time: { created }, ...item };
     openInbox(sessionID).push(message);
@@ -292,17 +293,7 @@ export function createFakeAgent({ readSession, createSession, messagesPath, mode
       response.on('close', () => followers.delete(response));
     },
 
-    prompt(sessionID, { text, files, skills, metadata }, knownSkills = []) {
-      if (process.env.DEVAIM_FAKE_OPENCODE_LOSES_EVENTS) for (const response of followers) response.end();
-      const payload = {
-        text,
-        ...(files && { files: files.map(readFile) }),
-        ...(skills && { skills: skills.map(({ id, mention }) => ({ ...describeSkill(id, knownSkills), ...(mention && { mention }) })) }),
-        ...(metadata && { metadata }),
-      };
-      if (text.includes(SKILLS_WORDS)) send('skill.updated', {}, { isDurable: false });
-      return { data: give(sessionID, payload) };
-    },
+    prompt,
 
     tellSwitch: (sessionID, data) => void send('session.agent.selected', { sessionID, ...data }),
 
@@ -353,4 +344,16 @@ export function createFakeAgent({ readSession, createSession, messagesPath, mode
       return { data, cursor: { next } };
     },
   };
+
+  function prompt(sessionID, { id, delivery, text, files, skills, metadata }, knownSkills = []) {
+    if (process.env.DEVAIM_FAKE_OPENCODE_LOSES_EVENTS) for (const response of followers) response.end();
+    const payload = {
+      text,
+      ...(files && { files: files.map(readFile) }),
+      ...(skills && { skills: skills.map(({ id, mention }) => ({ ...describeSkill(id, knownSkills), ...(mention && { mention }) })) }),
+      ...(metadata && { metadata }),
+    };
+    if (text.includes(SKILLS_WORDS)) send('skill.updated', {}, { isDurable: false });
+    return { data: give(sessionID, payload, { id, delivery }) };
+  }
 }

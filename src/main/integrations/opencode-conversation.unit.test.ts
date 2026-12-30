@@ -11,6 +11,7 @@ import {
   describeSessionMessages,
   listWaitingMessages,
 } from './opencode-conversation.ts';
+import { followImplementationExecutions } from './opencode-implementation-state.ts';
 
 const NOW = '2026-12-27T10:00:00.000Z';
 const SOON = '2026-12-27T10:00:01.000Z';
@@ -315,6 +316,42 @@ describe('createConversationFollower', () => {
       [null, { kind: 'todo-list-changed', todoList: steps }, null, null],
       [null, null, null, null],
     ]);
+  });
+
+  it('keeps the approved implementation linked when its first step is retried', () => {
+    // Queue an app-authored request behind an unrelated step.
+    const request = { kind: 'implement-plan', subject: null, implementationId: 'approved-plan' } as const;
+    const changes: string[] = [];
+    const follower = followImplementationExecutions(PLACE.sessionID, [], (id, state) => changes.push(`${id}: ${state}`));
+    follower.expectDelivery('msg_approval', request.implementationId);
+    assert.equal(follower.isAwaitingDelivery(), true);
+    follower.follow(
+      generateConversationEvent('session.inbox.enqueued', {
+        inboxID: 'msg_approval',
+        item: {
+          type: 'user',
+          delivery: 'queue',
+          payload: { text: 'Implement the approved plan.', metadata: buildMessageMetadata({ request }) },
+        },
+      }),
+    );
+    const step = {
+      assistantMessageID: 'msg_implementation',
+      agent: 'build',
+      model: { providerID: 'anthropic', id: 'claude-sonnet-5-6' },
+      started: OPENCODE_EVENT_TIME,
+    };
+    follower.follow(generateConversationEvent('session.step.started', { ...step, ...STEP }));
+    assert.deepEqual(changes.slice(), []);
+
+    // Deliver the request, start its step, then restart that same step.
+    follower.follow(generateConversationEvent('session.inbox.delivered', { inboxID: 'msg_approval' }));
+    assert.equal(follower.isAwaitingDelivery(), false);
+    assert.equal(follower.isActive(), true);
+    follower.follow(generateConversationEvent('session.step.started', step));
+    follower.follow(generateConversationEvent('session.step.started', step));
+
+    assert.deepEqual(changes, ['approved-plan: delivered', 'approved-plan: started']);
   });
 
   it('forgets the calls of the last step, as the next one can name its own the same', () => {

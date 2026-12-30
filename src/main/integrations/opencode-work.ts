@@ -28,6 +28,8 @@ export interface WorkFollower {
   start(sessionId: string, send: () => Promise<unknown>): Promise<void>;
   // OpenCode is about to start the session by itself, such as an agent that reads the answer of its sub-agent.
   expectStart(sessionId: string): void;
+  // An approved child result keeps the agent working while its next turn starts.
+  expectImplementationStart(sessionId: string): void;
   // Resolves once the session starts to work, or after a while when it does not.
   waitForStart(sessionId: string): Promise<void>;
 }
@@ -79,35 +81,44 @@ export function createWorkFollower(onChange: (isWorking: boolean) => void): Work
   return {
     isWorking: () => isWorking,
     listWorkingSessions: () => [...workingSessions],
-
-    follow({ type, data: { sessionID } }) {
-      if (type === 'session.execution.started') {
-        workingSessions.add(sessionID);
-        for (const { sessionId, resolve } of waiting) if (sessionId === sessionID) resolve();
-      } else workingSessions.delete(sessionID);
-      tellSoon();
-    },
-
-    async start(sessionId, send) {
-      if (workingSessions.has(sessionId)) {
-        await send();
-        return;
-      }
-      tell(true);
-      const started = waitForStart(sessionId);
-      const sending = send();
-      bridge(async () => {
-        await sending;
-        await started;
-      }).catch(() => {});
-      await sending;
-    },
-
+    follow,
+    start,
     bridge,
     waitForStart,
-
-    expectStart(sessionId) {
-      if (!workingSessions.has(sessionId)) void bridge(() => waitForStart(sessionId));
-    },
+    expectStart,
+    expectImplementationStart,
   };
+
+  function follow({ type, data: { sessionID } }: WorkEvent): void {
+    if (type === 'session.execution.started') {
+      workingSessions.add(sessionID);
+      for (const { sessionId, resolve } of waiting) if (sessionId === sessionID) resolve();
+    } else workingSessions.delete(sessionID);
+    tellSoon();
+  }
+
+  async function start(sessionId: string, send: () => Promise<unknown>): Promise<void> {
+    if (workingSessions.has(sessionId)) {
+      await send();
+      return;
+    }
+    tell(true);
+    const started = waitForStart(sessionId);
+    const sending = send();
+    bridge(async () => {
+      await sending;
+      await started;
+    }).catch(() => {});
+    await sending;
+  }
+
+  function expectStart(sessionId: string, onPending?: () => void): void {
+    if (workingSessions.has(sessionId)) return;
+    onPending?.();
+    void bridge(() => waitForStart(sessionId));
+  }
+
+  function expectImplementationStart(sessionId: string): void {
+    expectStart(sessionId, () => tell(true));
+  }
 }

@@ -7,6 +7,7 @@
 ## Rules
 
 - Write each test as Arrange, Act, Assert, with a blank line between the sections ([How a test is written](#how-a-test-is-written)).
+- When a test covers several scenarios, start each scenario block with a short comment that says what it checks.
 - Use `itParam` for cases that differ only by their data, and the `generate…` functions of `test/support/generators/` for the data.
 - Find what the window shows by its role and its accessible name, never by a CSS class of devaim: the architecture test refuses those classes in the end-to-end tests.
 - In an end-to-end test, look for a text inside its card, or among the visible ones, with `filter({ visible: true })`. A section shown before stays in the page, hidden, and `getByText()` finds its texts too.

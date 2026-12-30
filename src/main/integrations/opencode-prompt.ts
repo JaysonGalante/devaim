@@ -4,10 +4,14 @@ import type { AgentCommand, AgentMessage, MessageFile } from '#main/conversation
 import { findMention } from '#shared/message-mentions.ts';
 import { buildMessageMetadata } from './opencode-conversation.ts';
 
+export const implementationMessageId = (id: string): string => `msg_${id}`;
+
 // A message as OpenCode takes it. The directory is the one of the project.
 export function buildPrompt({ text, writtenText, request, files = [], skillId }: AgentMessage, directory: string) {
   return {
     text,
+    // A retry of the same approval does not enqueue a second message. Do not steer a turn already in progress.
+    ...(request?.kind === 'implement-plan' && { id: implementationMessageId(request.implementationId), delivery: 'queue' as const }),
     ...(files.length > 0 && { files: buildFiles(files, text, directory) }),
     ...(skillId !== undefined && { skills: [{ id: skillId, ...buildMention(text, `/${skillId}`) }] }),
     ...((writtenText !== undefined || request) && { metadata: buildMessageMetadata({ writtenText, request }) }),
