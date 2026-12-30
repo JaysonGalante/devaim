@@ -99,10 +99,10 @@ async function readAgain(): Promise<void> {
 // Each file of the list with the count of its comments, under the title of its group.
 const listCounts = () =>
   findFiles()
-    .queryAllByRole('list')
+    .queryAllByRole('tree')
     .map((list) => {
       const title = document.getElementById(list.getAttribute('aria-labelledby') ?? '')?.textContent ?? '';
-      const files = within(list).getAllByRole('button');
+      const files = within(list).getAllByRole('treeitem');
       return `${title}: ${files
         .map(
           (file) =>
@@ -116,6 +116,38 @@ const listCounts = () =>
     });
 
 describe('the comments for the agent', () => {
+  it('shows descendant comments on the folder when it is folded', async () => {
+    const files = ['src/ui/row.vue', 'src/domain/rows.ts'].map((path) => generateChangedFile({ path }));
+    await drawChanges({ fetchChanges: () => Promise.resolve(generateBranchChanges({ uncommitted: files })) });
+    await chooseFile('src/ui/row.vue');
+    await add('Name the row.');
+    await chooseFile('src/domain/rows.ts');
+    await add('Keep the order.');
+
+    await userEvent.click(findFiles().getByRole('treeitem', { name: /^src / }));
+
+    const folder = findFiles().getByRole('treeitem', { expanded: false });
+    expect(within(folder).getByRole('img', { name: '2 comments' }).textContent.trim()).toBe('2');
+  });
+
+  it('keeps the open comment editor when the search hides its file', async () => {
+    const { host } = await drawChanges();
+    await chooseFile(DRAFT.path);
+    await write('Keep these words.');
+    const editor = screen.getByRole<HTMLTextAreaElement>('textbox');
+
+    const filter = screen.getByRole('searchbox', { name: 'Filter changed files' });
+    await userEvent.type(filter, 'missing file');
+
+    expect({
+      path: readDiffPath(host),
+      editor: screen.getByRole('textbox') === editor,
+      words: editor.value,
+      present: findFiles().queryByTitle(DRAFT.path),
+      message: screen.getByText('No files match the filter.').textContent,
+    }).toEqual({ path: DRAFT.path, editor: true, words: 'Keep these words.', present: null, message: 'No files match the filter.' });
+  });
+
   it('go to it in one message, with the commit of one written in By commit, then leave the tab', async () => {
     const { host, devaim } = await drawChanges();
     const atFirst = readSend();
@@ -531,7 +563,7 @@ describe('a comment being written', () => {
       words: editor.value,
       path: readDiffPath(host),
       files: findFiles()
-        .getAllByRole('button')
+        .getAllByRole('treeitem')
         .map((file) => file.title),
       title: editor.labels[0]?.textContent,
     }).toEqual({ isSame: true, words: 'Say how', ...expected });

@@ -3,6 +3,7 @@ import { computed } from 'vue';
 import { BaseErrorMessage, BaseRefreshButton, BaseSegmentedControl, BaseToolbar, BaseWarningText } from '#renderer/shared/ui/index.ts';
 import type { BranchChanges, BranchCommit, ChangedFile, CodeViewerTheme, DiffOfFile } from '#shared/contract';
 import { text } from '#shared/i18n/text.ts';
+import type { FileLayout } from '../domain/changed-file-tree.ts';
 import type { ReadFailure } from '../domain/changes.ts';
 import {
   CHANGES_VIEWS,
@@ -17,6 +18,7 @@ import type { CommentAction } from '../domain/review-comments.ts';
 import ChangedFileList from './ChangedFileList.vue';
 import CommitList from './CommitList.vue';
 import FileDiff from './FileDiff.vue';
+import { useFilePane } from './use-file-pane.ts';
 
 // What changed in a branch, in the view chosen, and the diff of the file chosen. When a read fails, what was last read stays, with the
 // reason above it.
@@ -24,6 +26,7 @@ const {
   changes,
   changesFailure,
   readAt,
+  branchKey,
   commit,
   groups,
   file,
@@ -44,6 +47,7 @@ const {
   changesFailure: ReadFailure;
   // The time beside Refresh: when GitHub was last read, as the files are read again every few seconds.
   readAt: number;
+  branchKey: string;
   commit: BranchCommit | undefined;
   groups: readonly FileGroup[];
   file: FileChoice | undefined;
@@ -74,6 +78,14 @@ const emit = defineEmits<{
 // What is above the views: the choice of the branch, and what the user does with it.
 defineSlots<{ default?(): unknown }>();
 const view = defineModel<ChangesViewId | null>('view', { required: true });
+const layout = defineModel<FileLayout>('layout', { required: true });
+const files = useFilePane(
+  () => groups,
+  () => fileCommentCounts,
+  () => branchKey,
+  layout,
+);
+const { query } = files;
 
 const missingBase = computed(() => (changes && view.value ? describeMissingBase(view.value, changes) : null));
 const noDiffMessage = computed(() => {
@@ -108,11 +120,17 @@ const noDiffMessage = computed(() => {
           @choose="emit('chooseCommit', $event)"
         />
         <ChangedFileList
+          v-model="layout"
+          v-model:query="query"
           class="files"
-          :groups="groups"
-          :comment-counts="fileCommentCounts"
+          :groups="files.shown.value"
           :chosen="file"
+          :file-count="files.fileCount.value"
+          :has-folders="files.hasFolders.value"
+          :has-expanded="files.hasExpanded.value"
           @choose="emit('chooseFile', $event)"
+          @toggle="files.toggle"
+          @toggle-all="files.toggleAll"
         />
       </div>
       <FileDiff
@@ -132,6 +150,11 @@ const noDiffMessage = computed(() => {
 </template>
 
 <style scoped lang="scss">
+.changes-panel {
+  container-type: inline-size;
+  overflow: auto;
+}
+
 // In a narrow window, the refresh button goes below the views.
 .views-toolbar {
   flex-wrap: wrap;
@@ -166,5 +189,23 @@ const noDiffMessage = computed(() => {
 .files {
   flex: 1;
   min-height: 0;
+}
+
+@container (max-width: 440px) {
+  .changes-body {
+    grid-template-columns: minmax(0, 1fr);
+    // At high zoom, let the pane scroll and leave room for file rows below the wrapped controls.
+    grid-template-rows: minmax(24rem, 0.6fr) minmax(12rem, 1fr);
+    min-height: 36rem;
+  }
+
+  .changes-lists {
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .commits {
+    max-height: 5rem;
+  }
 }
 </style>

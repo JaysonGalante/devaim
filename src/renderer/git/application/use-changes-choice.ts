@@ -1,5 +1,6 @@
 import { type Ref, type WritableComputedRef, computed, inject, shallowRef, watch } from 'vue';
 import type { BranchChanges, BranchCommit } from '#shared/contract';
+import type { FileLayout } from '../domain/changed-file-tree.ts';
 import {
   type ChangesViewId,
   type FileChoice,
@@ -16,6 +17,7 @@ import { CHANGES_CHOICE_STORE } from './ports.ts';
 export interface ChangesChoice {
   // The view the user chose for the project, or else the one that the branch calls for. Null until its changes are read.
   readonly view: WritableComputedRef<ChangesViewId | null>;
+  readonly layout: WritableComputedRef<FileLayout>;
   // The commit the user chose, while the branch has it, or while it has comments: a squash does not close their editors.
   readonly commit: Readonly<Ref<BranchCommit | undefined>>;
   readonly chooseCommit: (commit: BranchCommit) => void;
@@ -47,6 +49,7 @@ export function useChangesChoice(
   const choices = inject(CHANGES_CHOICE_STORE);
   if (!choices) throw new Error('The store of the choices is not provided: createRendererApp() provides it.');
   const chosenView = shallowRef(choices.readView(projectId));
+  const chosenLayout = shallowRef(choices.readLayout(projectId));
   const defaultView = shallowRef<ChangesViewId | null>(null);
   const chosenCommit = shallowRef<BranchCommit | null>(null);
   const chosenFile = shallowRef<FileChoice | null>(null);
@@ -73,6 +76,13 @@ export function useChangesChoice(
       chosenView.value = nextView;
       choices.writeView(projectId, nextView);
       place.value += 1;
+    },
+  });
+  const layout = computed({
+    get: () => chosenLayout.value,
+    set: (next: FileLayout) => {
+      chosenLayout.value = next;
+      choices.writeLayout(projectId, next);
     },
   });
   const listedCommit = computed(() =>
@@ -106,6 +116,7 @@ export function useChangesChoice(
 
   return {
     view,
+    layout,
     commit,
     groups,
     file,

@@ -83,10 +83,34 @@ describe('Changes', () => {
       { linesOfOld, files: await listFiles(devaim), linesOfNew: await listLines(devaim) },
       {
         linesOfOld: ['||| @@ -1 +1,2 @@', '1|1|| export const isOld = true;', '|2|+| // A line of the agent'],
-        files: ['M Modified old.ts', 'U New new.ts'],
+        files: ['U New new.ts', 'M Modified old.ts'],
         linesOfNew: ['||| @@ -0,0 +1 @@', '|1|+| export const isNew = true;'],
       },
     );
+  });
+
+  it('keeps the file list usable at 200% zoom in a narrow window', async () => {
+    const devaim = await launchWithProject();
+    const files = ['first.ts', 'second.ts'].map((filePath) => generateChangedFile({ path: filePath }));
+    await openChanges(devaim, files);
+    await devaim.app.evaluate(({ BrowserWindow }) => {
+      const window = BrowserWindow.getAllWindows()[0];
+      if (!window) throw new Error('Expected the project window.');
+      window.setContentSize(980, 900);
+      window.webContents.setZoomFactor(2);
+    });
+    await devaim.page.waitForFunction(() => Math.abs(window.innerWidth - 490) <= 4);
+    const list = findPanel(devaim).getByRole('group', { name: 'Changed files' });
+    await findFile(devaim, 'first.ts').waitFor();
+
+    const { listHeight, rowHeight } = await list.evaluate((element) => ({
+      listHeight: element.clientHeight,
+      rowHeight: element.querySelector('[data-row]')?.getBoundingClientRect().height ?? 0,
+    }));
+
+    assert.ok(rowHeight > 0 && listHeight >= rowHeight, `Expected a full file row in the list, got ${rowHeight} px in ${listHeight} px.`);
+    await findFile(devaim, 'first.ts').click();
+    assert.equal(await findFile(devaim, 'first.ts').getAttribute('aria-current'), 'true');
   });
 
   it('tells what each letter means', async () => {
@@ -102,10 +126,10 @@ describe('Changes', () => {
 
     assert.deepEqual(await listFiles(devaim), [
       'A Added added.ts',
-      'D Deleted deleted.ts',
-      'R Renamed renamed.ts',
       'C Copied copied.ts',
+      'D Deleted deleted.ts',
       'T T other.ts',
+      'R Renamed renamed.ts',
     ]);
   });
 
@@ -129,7 +153,7 @@ describe('Changes', () => {
     await findRefresh(devaim).click();
     await findDiff(devaim).getByText('second').waitFor();
 
-    assert.deepEqual({ hasMessage, files: await listFiles(devaim) }, { hasMessage: true, files: ['M Modified one.ts', 'U New kept.ts'] });
+    assert.deepEqual({ hasMessage, files: await listFiles(devaim) }, { hasMessage: true, files: ['U New kept.ts', 'M Modified one.ts'] });
   });
 
   it('stays where the user is in the diff when the agent stages the file', async () => {
@@ -545,6 +569,7 @@ describe('Changes, kept in place', () => {
     const devaim = await launchWithProject();
     const longPath = `src/${'folder/'.repeat(20)}end.ts`;
     await openChanges(devaim, [generateChangedFile({ path: '.editorconfig' }), generateChangedFile({ path: longPath })]);
+    await findPanel(devaim).getByRole('button', { name: 'Show flat file list' }).click();
     await findFile(devaim, longPath).waitFor();
 
     assert.deepEqual(
@@ -590,12 +615,12 @@ describe('Changes, kept in place', () => {
       generateChangedFile({ path: 'two.ts', status: 'U', isUntracked: true }),
     ]);
 
-    await findPanel(devaim).getByRole('button', { name: 'New two.ts', exact: true }).click();
+    await findPanel(devaim).getByRole('treeitem', { name: 'New two.ts', exact: true }).click();
 
     const current = findPanel(devaim).locator('[aria-current="true"]');
     assert.deepEqual(
       {
-        modified: await findPanel(devaim).getByRole('button', { name: 'Modified one.ts', exact: true }).count(),
+        modified: await findPanel(devaim).getByRole('treeitem', { name: 'Modified one.ts', exact: true }).count(),
         current: await current.getAttribute('title'),
       },
       { modified: 1, current: 'two.ts' },
@@ -1335,11 +1360,11 @@ function findFiles(devaim: DevaimSession): Locator {
 // Each group of files as its title, its count and its files, with the lines that git counts.
 function listGroups(devaim: DevaimSession): Promise<string[]> {
   return findFiles(devaim)
-    .getByRole('list')
+    .getByRole('tree')
     .evaluateAll((lists) =>
       lists.map((list) => {
         const title = document.getElementById(list.getAttribute('aria-labelledby') ?? '');
-        const files = [...list.querySelectorAll('button')].map((button) =>
+        const files = [...list.querySelectorAll('[role="treeitem"]:not([aria-expanded])')].map((button) =>
           [...button.children]
             .slice(1)
             .map((part) => part.textContent.trim())
@@ -1360,12 +1385,14 @@ function findFile(devaim: DevaimSession, filePath: string): Locator {
 // Each file of the list: its letter, what the letter means, then its path.
 function listFiles(devaim: DevaimSession): Promise<string[]> {
   return findFiles(devaim)
-    .getByRole('button')
+    .getByRole('treeitem')
     .evaluateAll((buttons) =>
-      buttons.map((button) => {
-        const [letter, filePath] = button.children;
-        return `${letter?.textContent} ${letter?.getAttribute('title')} ${filePath?.textContent}`;
-      }),
+      buttons
+        .filter((button) => !button.hasAttribute('aria-expanded'))
+        .map((button) => {
+          const [letter] = button.children;
+          return `${letter?.textContent} ${letter?.getAttribute('title')} ${button.getAttribute('title')}`;
+        }),
     );
 }
 
