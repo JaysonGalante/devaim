@@ -4,10 +4,6 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
-### Changed
-
-- **Settings** groups its 13 screens into 7 entries with icons and subtitles, with **About** pinned at the bottom. **Models**, **Agent** and **Accounts & Import** switch between screens with tabs at the top.
-
 ## [0.11.0] - 2026-12-29
 
 ### Added
@@ -41,6 +37,7 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 - The search of an issue, a card, a session or a memory ignores the accents and the apostrophes: "resume" finds "résumé".
 - A message sent while the agent works waits for its next step, and **Cancel** takes it back.
 - A change of the model, the effort, the auto mode or a connector applies by itself, without a restart of the agent by hand.
+- **Settings** groups its 13 screens into 7 entries with icons and subtitles, with **About** pinned at the bottom. **Models**, **Agent** and **Accounts & Import** switch between screens with tabs at the top.
 
 ### Fixed
 
