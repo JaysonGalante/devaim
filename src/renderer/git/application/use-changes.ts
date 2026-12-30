@@ -9,6 +9,7 @@ import { type ChangesChoice, useChangesChoice } from './use-changes-choice.ts';
 import { type ChosenDiff, useChosenDiff } from './use-chosen-diff.ts';
 import type { BranchesOfProject } from './use-project-branches.ts';
 import { type ReviewComments, useReviewComments } from './use-review-comments.ts';
+import { type ViewedFiles, useViewedFiles } from './use-viewed-files.ts';
 import { type WaitedRead, useWaitedRead } from './use-waited-read.ts';
 
 // How long after a read the changes are read again while the tab shows, as nothing tells what the agent changes.
@@ -25,6 +26,7 @@ export interface ChangesOfProject {
   readonly askedFile: AskedFile;
   readonly diff: ChosenDiff['diff'];
   readonly diffFailure: ChosenDiff['failure'];
+  readonly viewed: ViewedFiles;
   readonly isWaiting: WaitedRead['isWaiting'];
   readonly refresh: WaitedRead['refresh'];
 }
@@ -75,7 +77,8 @@ export function useChanges(
     { changes, readAt: changesRead.dataUpdatedAt, readAgain: () => void changesRead.refetch({ cancelRefetch: false }) },
     choice,
   );
-  const { diff, failure: diffFailure, readAgain, sayFailureAgain: sayDiffFailureAgain } = useChosenDiff(projectId, choice, place);
+  const { diff, liveDiff, failure: diffFailure, readAgain, sayFailureAgain: sayDiffFailureAgain } = useChosenDiff(projectId, choice, place);
+  const viewed = useViewedFiles(projectId, chosen, choice.file, liveDiff);
   // The diff is read again after each read of the changes that works, never on its own: the file may be gone by then. A diff
   // read before Refresh may be older than the click, so Refresh starts another one.
   let isDiffOutdated = false;
@@ -94,6 +97,7 @@ export function useChanges(
     askedFile,
     diff,
     diffFailure,
+    viewed,
     isWaiting,
     refresh: () => {
       isDiffOutdated = true;

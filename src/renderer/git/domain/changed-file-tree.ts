@@ -97,6 +97,33 @@ export function filterFileTree(entries: readonly TreeEntry[], matches: ReadonlyS
   });
 }
 
+export function listViewedEntries(entries: readonly TreeEntry[], isViewed: (file: FileEntry) => boolean): ReadonlySet<string> {
+  const viewed = new Set<string>();
+  function visit(entry: TreeEntry): boolean {
+    const marked = entry.kind === 'file' ? isViewed(entry) : entry.children.map(visit).every(Boolean);
+    if (marked) viewed.add(entry.key);
+    return marked;
+  }
+  entries.forEach(visit);
+  return viewed;
+}
+
+export function countViewedFiles(
+  groups: readonly { readonly key: string; readonly files: readonly FileEntry[] }[],
+  viewed: ReadonlyMap<string, ReadonlySet<string>>,
+): { marked: number; total: number } {
+  let total = 0;
+  let marked = 0;
+  for (const { key, files } of groups) {
+    total += files.length;
+    const entries = viewed.get(key);
+    for (const file of files) {
+      if (entries?.has(file.key)) marked += 1;
+    }
+  }
+  return { marked, total };
+}
+
 function listChildren({ folders, files }: Directory, prefix: string): TreeEntry[] {
   return [
     ...[...folders].sort(([first], [second]) => first.localeCompare(second)).map(([name, child]) => compressFolder(child, name, prefix)),

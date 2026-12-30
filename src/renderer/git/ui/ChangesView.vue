@@ -38,6 +38,7 @@ const {
   askedFile,
   diff,
   diffFailure,
+  viewed,
   isWaiting: isWaitingForChanges,
   refresh: refreshChanges,
 } = useChanges(projectId, branches, () => isShown);
@@ -99,6 +100,8 @@ function comment(action: CommentAction): void {
     :place="place"
     :diff="diff"
     :diff-failure="diffFailure"
+    :viewed="viewed.chosen.value"
+    :is-viewed="viewed.isViewed"
     :code-theme="codeTheme"
     :comments="fileComments"
     :can-comment="file !== undefined && canComment(offer, file.scope)"
@@ -109,6 +112,7 @@ function comment(action: CommentAction): void {
     :is-reading="isWaitingForChanges || github.isWaiting.value"
     @choose-commit="chooseCommit"
     @choose-file="chooseFile"
+    @viewed="viewed.setViewed"
     @comment="comment"
     @refresh="refresh"
   >

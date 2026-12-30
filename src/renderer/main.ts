@@ -20,7 +20,7 @@ import { DESKTOP_GATEWAY, type DesktopGateway, WINDOW_PREFERENCES } from './desk
 import { createDesktopGateway } from './desktop/infrastructure/desktop-gateway.ts';
 import { createWindowPreferences } from './desktop/infrastructure/window-preferences.ts';
 import { connectGit } from './git/application/queries.ts';
-import { CHANGES_CHOICE_STORE, REVIEW_COMMENT_STORE } from './git/application/ports.ts';
+import { CHANGES_CHOICE_STORE, REVIEW_COMMENT_STORE, VIEWED_FILE_STORE } from './git/application/ports.ts';
 import { RUN_HEADER_STORE } from './conversations/application/ports.ts';
 import { CONVERSATION_GATEWAY, type ConversationGateway } from './conversations/index.ts';
 import { createConversationGateway } from './conversations/infrastructure/conversation-gateway.ts';
@@ -29,6 +29,7 @@ import { GIT_GATEWAY, type GitGateway } from './git/index.ts';
 import { createChangesChoiceStore } from './git/infrastructure/changes-choice-store.ts';
 import { createGitGateway } from './git/infrastructure/git-gateway.ts';
 import { createReviewCommentStore } from './git/infrastructure/review-comment-store.ts';
+import { createViewedFileStore } from './git/infrastructure/viewed-file-store.ts';
 import { ISSUE_GATEWAY, type IssueGateway } from './issues/index.ts';
 import { createIssueGateway } from './issues/infrastructure/issue-gateway.ts';
 import { MEMORY_GATEWAY, type MemoryGateway } from './memories/index.ts';
@@ -158,13 +159,14 @@ export function createRendererApp(options: RendererAppOptions = {}): RendererApp
   const unsavedTexts = createUnsavedTextStore();
   const changesChoices = createChangesChoiceStore();
   const reviewComments = createReviewCommentStore();
+  const viewedFiles = createViewedFileStore();
   const seenProjects = createSeenProjectStore();
   const runHeaders = createRunHeaderStore();
   connectCodeViewerThemes(data);
   const disconnects = [
     connectSettings(data),
     connectProjects(data),
-    forgetDeletedProjects(data, [unsavedTexts, changesChoices, reviewComments, seenProjects, runHeaders]),
+    forgetDeletedProjects(data, [unsavedTexts, changesChoices, reviewComments, viewedFiles, seenProjects, runHeaders]),
     connectAgents(data),
     connectReviews(data),
     connectGit(data),
@@ -191,6 +193,7 @@ export function createRendererApp(options: RendererAppOptions = {}): RendererApp
   app.provide(GIT_GATEWAY, data.git);
   app.provide(CHANGES_CHOICE_STORE, changesChoices);
   app.provide(REVIEW_COMMENT_STORE, reviewComments);
+  app.provide(VIEWED_FILE_STORE, viewedFiles);
   app.provide(SEEN_PROJECT_STORE, seenProjects);
   app.provide(CONFLUENCE_GATEWAY, data.confluence);
   app.provide(MOCKUP_GATEWAY, data.mockups);

@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/vue-query';
+import { useQuery, useQueryClient } from '@tanstack/vue-query';
 import { type Ref, computed, inject, shallowRef, watch } from 'vue';
 import type { ChangesPlace, DiffOfFile } from '#shared/contract';
 import type { ReadFailure } from '../domain/changes.ts';
@@ -14,6 +14,8 @@ const NO_FILE: FileChoice = { file: { path: '', status: '', isUntracked: false }
 export interface ChosenDiff {
   // The diff of the chosen file, as last read. Undefined until read once for that file.
   readonly diff: Readonly<Ref<DiffOfFile | undefined>>;
+  // A diff read for the exact query key, not the previous patch kept on screen during an edit or move.
+  readonly liveDiff: Readonly<Ref<DiffOfFile | undefined>>;
   readonly failure: Readonly<Ref<ReadFailure>>;
   // Reads the diff again once the files were. isFresh starts another read, rather than wait for the one that runs.
   readonly readAgain: (options: { isFresh: boolean }) => void;
@@ -28,11 +30,14 @@ export function useChosenDiff(
 ): ChosenDiff {
   const git = inject(GIT_GATEWAY);
   if (!git) throw new Error('The git gateway is not provided: createRendererApp() provides it.');
-  const { data, error, isFetching, refetch } = useQuery(
+  const cache = useQueryClient();
+  const query = computed(() => diffQuery(git, projectId, file.value ?? NO_FILE, place.value ?? undefined));
+  const { data, error, isFetching, isSuccess, refetch } = useQuery(
     computed(() => ({
-      ...diffQuery(git, projectId, file.value ?? NO_FILE, place.value ?? undefined),
+      ...query.value,
       enabled: file.value !== undefined && place.value !== null,
       gcTime: 0,
+      shallow: true,
     })),
   );
   // The diff and why it fails stay with the file that shows while its change becomes another one, such as once the agent
@@ -51,6 +56,9 @@ export function useChosenDiff(
 
   return {
     diff: computed(() => (file.value ? (data.value ?? lastDiff.value) : undefined)),
+    liveDiff: computed(() =>
+      file.value && place.value && isSuccess.value && cache.getQueryData(query.value.queryKey) === data.value ? data.value : undefined,
+    ),
     failure,
     readAgain: ({ isFresh }) => {
       if (!file.value) return;

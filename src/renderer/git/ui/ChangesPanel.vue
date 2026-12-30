@@ -34,6 +34,8 @@ const {
   place,
   diff,
   diffFailure,
+  viewed,
+  isViewed,
   codeTheme,
   comments,
   canComment,
@@ -57,6 +59,8 @@ const {
   place: number;
   diff: DiffOfFile | undefined;
   diffFailure: ReadFailure;
+  viewed: { marked: boolean; canToggle: boolean };
+  isViewed: (file: FileChoice) => boolean;
   codeTheme: CodeViewerTheme;
   // The comments that the diff can show, and how many the user wrote in each file and in each commit.
   comments: readonly FileComment[];
@@ -72,6 +76,7 @@ const {
 const emit = defineEmits<{
   chooseCommit: [commit: BranchCommit];
   chooseFile: [file: FileChoice];
+  viewed: [marked: boolean];
   comment: [action: CommentAction];
   refresh: [];
 }>();
@@ -84,6 +89,7 @@ const files = useFilePane(
   () => fileCommentCounts,
   () => branchKey,
   layout,
+  (file) => isViewed(file),
 );
 const { query } = files;
 
@@ -126,6 +132,7 @@ const noDiffMessage = computed(() => {
           :groups="files.shown.value"
           :chosen="file"
           :file-count="files.fileCount.value"
+          :progress="files.progress.value"
           :has-folders="files.hasFolders.value"
           :has-expanded="files.hasExpanded.value"
           @choose="emit('chooseFile', $event)"
@@ -134,7 +141,7 @@ const noDiffMessage = computed(() => {
         />
       </div>
       <FileDiff
-        :key="place"
+        :place="place"
         :path="file?.file.path"
         :commit="file?.scope.kind === 'commit' ? commit?.shortHash : undefined"
         :diff="diff"
@@ -143,7 +150,9 @@ const noDiffMessage = computed(() => {
         :message="noDiffMessage"
         :comments="comments"
         :can-comment="canComment"
+        :viewed="viewed"
         @comment="emit('comment', $event)"
+        @viewed="emit('viewed', $event)"
       />
     </div>
   </div>

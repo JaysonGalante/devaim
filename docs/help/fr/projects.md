@@ -122,6 +122,9 @@ Cliquez sur un fichier pour voir son diff :
 - Les flèches et les touches **Page préc.**, **Page suiv.**, **Début** et **Fin** passent d'une ligne à l'autre.
 - Une modification dans un fichier très long, ou dans un langage que devaim ne connaît pas, s'affiche sans couleur.
 
+Cochez **Relu** dans l'en-tête du diff pour marquer la version relue. La progression compte les fichiers qui correspondent au filtre, même dans les dossiers repliés.
+Les marques restent sur cet ordinateur quand vous fermez devaim.
+
 Vous pouvez commenter une ligne pour l'agent, dans chaque vue :
 
 1. Passez le pointeur sur la ligne et cliquez sur **+**, ou appuyez sur **Entrée** sur la ligne.

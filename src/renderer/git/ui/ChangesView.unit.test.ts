@@ -49,9 +49,9 @@ async function drawChanges({
   });
   const app = createScreenApp({ devaim, language });
   app.data.queryClient.setQueryData(projectsQuery(devaim).queryKey, [project]);
-  const { host } = await app.mountScreen(ChangesView, { projectId: PROJECT.id, isShown: true });
+  const { host, mounted } = await app.mountScreen(ChangesView, { projectId: PROJECT.id, isShown: true });
   await settle();
-  return { host, devaim };
+  return { host, devaim, mounted };
 }
 
 // Lets what was answered reach the screen, and the focus move.
@@ -71,6 +71,15 @@ const findList = () => within(screen.getByRole('group', { name: 'Changed files' 
 const findFile = (path: string) => findList().getByTitle(path);
 const findDiff = () => screen.getByRole('grid');
 const findLine = () => within(findDiff()).getAllByRole('row')[1] as HTMLElement;
+const findViewed = () => screen.getByRole<HTMLInputElement>('checkbox', { name: 'Viewed' });
+const readProgress = () => screen.getByRole('progressbar', { name: 'Review progress' }).getAttribute('aria-valuetext');
+
+async function openForReview(path: string): Promise<void> {
+  await userEvent.click(findFile(path));
+  await vi.waitFor(() => {
+    expect(findViewed().disabled).toBe(false);
+  });
+}
 
 afterEach(() => {
   localStorage.clear();
@@ -105,6 +114,49 @@ describe('ChangesView', () => {
     expect(screen.getByRole('searchbox', { name: 'Filter changed files' })).toBeDefined();
     expect(findList().getByRole('treeitem', { name: 'Modified tests/setup.ts' })).toBe(findFile('tests/setup.ts'));
     expect(findList().getByRole('treeitem', { name: 'Modified src/setup.ts' })).toBe(findFile('src/setup.ts'));
+  });
+
+  it('updates viewed files and folders, with progress based on matches rather than folds', async () => {
+    const files = ['src/a.ts', 'src/b.ts', 'readme.md'].map((path) => generateChangedFile({ path }));
+    await drawChanges({ calls: { fetchChanges: () => Promise.resolve(listed(files)) } });
+    await openForReview('src/a.ts');
+    await userEvent.click(findViewed());
+    const first = readProgress();
+    const oneViewed = within(findFile('src/a.ts')).getByRole('img', { name: 'Viewed' }).getAttribute('aria-label');
+    const folder = findList().getByRole('treeitem', { name: /^src / });
+    const someViewed = within(folder).queryByRole('img', { name: 'All files viewed' });
+    await openForReview('src/b.ts');
+    await userEvent.click(findViewed());
+    const allViewed = within(folder).getByRole('img', { name: 'All files viewed' }).getAttribute('aria-label');
+    await userEvent.click(folder);
+    const folded = readProgress();
+
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Filter changed files' }), 'src/');
+    const filtered = readProgress();
+    await userEvent.click(findViewed());
+
+    expect({ first, oneViewed, someViewed, allViewed, folded, filtered, unmarked: readProgress() }).toEqual({
+      first: '1 / 3 viewed',
+      oneViewed: 'Viewed',
+      someViewed: null,
+      allViewed: 'All files viewed',
+      folded: '2 / 3 viewed',
+      filtered: '2 / 2 viewed',
+      unmarked: '1 / 2 viewed',
+    });
+  });
+
+  it('remembers the viewed patch when reopening the project', async () => {
+    const { mounted } = await drawChanges();
+    await openForReview('one.ts');
+    await userEvent.click(findViewed());
+    mounted.unmount();
+    await nextTick();
+    await drawChanges();
+
+    await openForReview('one.ts');
+
+    expect({ checked: findViewed().checked, progress: readProgress() }).toEqual({ checked: true, progress: '1 / 4 viewed' });
   });
 
   it('navigates a compressed folder by keyboard and keeps the selected diff when the tree is folded', async () => {

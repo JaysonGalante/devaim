@@ -21,7 +21,7 @@ export function viewedFileKey(branch: string, { file, scope }: FileChoice): stri
 }
 
 // Keep a compact fingerprint of the Git preview, independent of the text read only for syntax coloring.
-export async function fingerprintDiff({ hunks }: DiffOfFile): Promise<string> {
+export async function fingerprintDiff({ hunks }: Pick<DiffOfFile, 'hunks'>): Promise<string> {
   const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(hunks));
   return new Uint8Array(hash).toHex();
 }
