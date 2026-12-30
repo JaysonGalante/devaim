@@ -2,7 +2,7 @@
 import { computed, shallowRef, useId, useTemplateRef } from 'vue';
 import { BaseSubsectionHeader } from '#renderer/shared/ui/index.ts';
 import type { FileLayout, FolderEntry, TreeRow } from '../domain/changed-file-tree.ts';
-import type { FileChoice } from '../domain/changes-views.ts';
+import { type FileChoice, matchesFileChoice } from '../domain/changes-views.ts';
 import ChangedFileRow from './ChangedFileRow.vue';
 import type { ShownFileGroup } from './use-file-pane.ts';
 
@@ -20,7 +20,7 @@ const isTree = computed(() => layout === 'tree');
 const tabStop = computed(() => shown.rows.find(({ entry }) => entry.key === focused.value) ?? shown.rows.find(isChosen) ?? shown.rows[0]);
 
 function isChosen({ entry }: TreeRow): boolean {
-  return entry.kind === 'file' && entry.file === chosen?.file && shown.group.scope === chosen.scope;
+  return entry.kind === 'file' && matchesFileChoice(chosen, entry.file, shown.group.scope);
 }
 
 function activate({ entry }: TreeRow): void {

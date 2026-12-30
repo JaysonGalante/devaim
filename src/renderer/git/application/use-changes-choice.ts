@@ -10,6 +10,7 @@ import {
   findDefaultView,
   findLatestChange,
   listFileGroups,
+  matchesFileChoice,
 } from '../domain/changes-views.ts';
 import { type ReviewComment, findPlace, followCommit, isOnCommit } from '../domain/review-comments.ts';
 import { CHANGES_CHOICE_STORE } from './ports.ts';
@@ -109,7 +110,7 @@ export function useChangesChoice(
 
   function chooseFile(nextFile: FileChoice): void {
     // The first file of a commit shows before it is chosen: a click on it moves nothing, but the next view keeps it.
-    const isShown = nextFile.file === file.value?.file && nextFile.scope === file.value.scope;
+    const isShown = matchesFileChoice(file.value, nextFile.file, nextFile.scope);
     chosenFile.value = nextFile;
     if (!isShown) place.value += 1;
   }
