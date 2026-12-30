@@ -130,6 +130,24 @@ describe('the comments for the agent', () => {
     expect(within(folder).getByRole('img', { name: '2 comments' }).textContent.trim()).toBe('2');
   });
 
+  it('keeps the open comment editor when the search hides its file', async () => {
+    const { host } = await drawChanges();
+    await chooseFile(DRAFT.path);
+    await write('Keep these words.');
+    const editor = screen.getByRole<HTMLTextAreaElement>('textbox');
+
+    const filter = screen.getByRole('searchbox', { name: 'Filter changed files' });
+    await userEvent.type(filter, 'missing file');
+
+    expect({
+      path: readDiffPath(host),
+      editor: screen.getByRole('textbox') === editor,
+      words: editor.value,
+      present: findFiles().queryByTitle(DRAFT.path),
+      message: screen.getByText('No files match the filter.').textContent,
+    }).toEqual({ path: DRAFT.path, editor: true, words: 'Keep these words.', present: null, message: 'No files match the filter.' });
+  });
+
   it('go to it in one message, with the commit of one written in By commit, then leave the tab', async () => {
     const { host, devaim } = await drawChanges();
     const atFirst = readSend();

@@ -67,13 +67,7 @@ function move(event: KeyboardEvent): void {
 
 <template>
   <section>
-    <BaseSubsectionHeader
-      class="group-header"
-      :title="shown.group.title"
-      :title-id="titleId"
-      :title-level="2"
-      :count="shown.group.files.length"
-    />
+    <BaseSubsectionHeader class="group-header" :title="shown.group.title" :title-id="titleId" :title-level="2" :count="shown.matchCount" />
     <ul v-if="isTree" ref="list" class="file-list" role="tree" :aria-labelledby="titleId" @keydown="move">
       <li v-for="row in shown.rows" :key="row.entry.key" role="none">
         <ChangedFileRow

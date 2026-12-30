@@ -83,6 +83,20 @@ export function listFolders(entries: readonly TreeEntry[]): FolderEntry[] {
   return entries.flatMap((entry) => (entry.kind === 'folder' ? [entry, ...listFolders(entry.children)] : []));
 }
 
+export function matchFileEntries(files: readonly FileEntry[], query: string): readonly FileEntry[] {
+  const wanted = query.trim().toLowerCase();
+  return wanted ? files.filter(({ file }) => file.path.toLowerCase().includes(wanted)) : files;
+}
+
+// Keep the names, keys and totals of real folders when only some of their files match.
+export function filterFileTree(entries: readonly TreeEntry[], matches: ReadonlySet<FileEntry>): TreeEntry[] {
+  return entries.flatMap((entry): TreeEntry[] => {
+    if (entry.kind === 'file') return matches.has(entry) ? [entry] : [];
+    const children = filterFileTree(entry.children, matches);
+    return children.length > 0 ? [{ ...entry, children }] : [];
+  });
+}
+
 function listChildren({ folders, files }: Directory, prefix: string): TreeEntry[] {
   return [
     ...[...folders].sort(([first], [second]) => first.localeCompare(second)).map(([name, child]) => compressFolder(child, name, prefix)),

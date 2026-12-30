@@ -86,6 +86,7 @@ const files = useFilePane(
   () => branchKey,
   layout,
 );
+const { query } = files;
 
 const missingBase = computed(() => (changes && view.value ? describeMissingBase(view.value, changes) : null));
 const noDiffMessage = computed(() => {
@@ -121,9 +122,11 @@ const noDiffMessage = computed(() => {
         />
         <ChangedFileList
           v-model="layout"
+          v-model:query="query"
           class="files"
           :groups="files.shown.value"
           :chosen="file"
+          :file-count="files.fileCount.value"
           :has-folders="files.hasFolders.value"
           :has-expanded="files.hasExpanded.value"
           @choose="emit('chooseFile', $event)"

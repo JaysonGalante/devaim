@@ -111,6 +111,10 @@ L'onglet **Modifications** montre ce qui a changé dans le worktree. Le sélecte
 - **Toute la branche** liste les mêmes fichiers, puis ceux que les commits de la branche modifient depuis son départ de la branche de base.
 - **Par commit** liste les commits de la branche, le plus récent en dernier, sans les commits de fusion. Choisissez un commit pour voir ses fichiers.
 
+L'arborescence raccourcit les suites de dossiers. Les commandes au-dessus des fichiers replient ou déplient tous les dossiers, ou affichent une liste de chemins.
+Un dossier replié affiche le nombre total de commentaires sur ses fichiers. Le filtre cherche dans les noms et chemins, puis ouvre les dossiers des fichiers trouvés.
+Effacez le filtre pour rétablir les dossiers repliés.
+
 Cliquez sur un fichier pour voir son diff :
 
 - Le code est en couleur, dans le langage du fichier. Le nom de ce langage s'affiche à côté du chemin.

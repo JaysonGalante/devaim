@@ -127,6 +127,38 @@ describe('ChangesView', () => {
     });
   });
 
+  it('reveals search matches, keeps the query in Flat, and restores the original folds on clear', async () => {
+    const files = ['src/feature/z.ts', 'readme.md', 'src/feature/a.ts'].map((path) => generateChangedFile({ path }));
+    await drawChanges({ calls: { fetchChanges: () => Promise.resolve(listed(files)) } });
+    await userEvent.click(findList().getByRole('treeitem', { name: /src\/feature/ }));
+    const filter = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Filter changed files' });
+
+    await userEvent.type(filter, 'FEATURE/Z');
+    const inTree = findList()
+      .getAllByRole('treeitem')
+      .map((row) => row.getAttribute('title'));
+    await userEvent.click(screen.getByRole('button', { name: 'Show flat file list' }));
+    const inFlat = findList().getByRole('button').textContent;
+    await userEvent.click(screen.getByRole('button', { name: 'Show file tree' }));
+    await userEvent.clear(filter);
+
+    expect({
+      inTree,
+      inFlat,
+      afterClear: findList()
+        .getAllByRole('treeitem')
+        .map((row) => row.getAttribute('title')),
+      expanded: findList()
+        .getByRole('treeitem', { name: /src\/feature/ })
+        .getAttribute('aria-expanded'),
+    }).toEqual({
+      inTree: ['src/feature', 'src/feature/z.ts'],
+      inFlat: 'Msrc/feature/z.ts',
+      afterClear: ['src/feature', 'readme.md'],
+      expanded: 'false',
+    });
+  });
+
   it('has no accessibility issue, with the files, a diff and two errors', async () => {
     const reads = vi.fn().mockResolvedValueOnce(listed(FILES)).mockRejectedValue(new Error('fatal: not a git repository'));
     const { host } = await drawChanges({

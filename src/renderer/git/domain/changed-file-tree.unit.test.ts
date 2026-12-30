@@ -1,12 +1,36 @@
 import { describe, expect, it } from 'vitest';
 import { generateChangedFile } from '#test-support/generators/changed-file.ts';
-import { type TreeEntry, buildFileTree, listFileEntries } from './changed-file-tree.ts';
+import { type TreeEntry, buildFileTree, filterFileTree, listFileEntries, matchFileEntries } from './changed-file-tree.ts';
 
 function labels(entries: readonly TreeEntry[]): unknown[] {
   return entries.map((entry) => (entry.kind === 'folder' ? [entry.name, labels(entry.children)] : entry.name));
 }
 
 describe('the changed file tree', () => {
+  it('filters by filename or path segment without recompressing matching ancestors', () => {
+    const matched = generateChangedFile({ path: 'src/ui/row.vue' });
+    const model = generateChangedFile({ path: 'src/domain/rows.ts' });
+    const files = [matched, model, generateChangedFile({ path: 'lib/row.vue' })];
+    const entries = listFileEntries(files, new Map([[model, 2]]));
+    const tree = buildFileTree(entries);
+
+    const matchingPath = matchFileEntries(entries, ' SRC/UI ');
+    const matchingName = matchFileEntries(entries, 'ROW.VUE');
+    const filtered = filterFileTree(tree, new Set(matchingPath));
+
+    expect({
+      matchingPath: matchingPath.map(({ file }) => file.path),
+      matchingName: matchingName.map(({ file }) => file.path),
+      tree: labels(filtered),
+      foldedTotals: filtered[0],
+    }).toEqual({
+      matchingPath: [matched.path],
+      matchingName: [matched.path, 'lib/row.vue'],
+      tree: [['src', [['ui', ['row.vue']]]]],
+      foldedTotals: expect.objectContaining({ name: 'src', fileCount: 2, commentCount: 2 }) as unknown,
+    });
+  });
+
   it('compresses directory chains up to a split or a directory with a file', () => {
     const files = ['src/renderer/git/ui/list.vue', 'README.md', 'src/renderer/git/index.ts', 'src/renderer/git/domain/changes.ts'].map(
       (path) => generateChangedFile({ path }),
