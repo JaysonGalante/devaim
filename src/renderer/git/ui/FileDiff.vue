@@ -30,6 +30,7 @@ const { path, commit, diff, codeTheme, failure, message, comments, canComment, p
   viewed?: { marked: boolean; canToggle: boolean };
 }>();
 const emit = defineEmits<{ comment: [action: CommentAction]; viewed: [marked: boolean] }>();
+defineSlots<{ stepper?(): unknown }>();
 
 const render = useText();
 const root = useTemplateRef<HTMLElement>('root');
@@ -67,21 +68,24 @@ useFocusFallback(root, () => root.value);
   <div ref="root" class="file-diff" tabindex="-1">
     <div v-if="path !== undefined" class="diff-header">
       <p class="diff-file">
-        <FilePath :path="path" :title="path" />
+        <FilePath :path="path" :title="path" emphasize-name />
         <span v-if="commit">{{ ` · ${commit}` }}</span>
         <BasePill v-if="languageName !== null" class="language" :label="rawText(languageName)">
           <template #before><LanguageDot :language="languageName" /></template>
         </BasePill>
       </p>
-      <BaseCheckbox
-        v-if="viewed"
-        class="viewed-control"
-        :label="text('projects.changes.viewed')"
-        :model-value="viewed.marked"
-        :disabled="!viewed.canToggle"
-        keep-focus-when-disabled
-        @update:model-value="emit('viewed', $event)"
-      />
+      <div v-if="viewed || $slots.stepper" class="diff-controls">
+        <BaseCheckbox
+          v-if="viewed"
+          class="viewed-control"
+          :label="text('projects.changes.viewed')"
+          :model-value="viewed.marked"
+          :disabled="!viewed.canToggle"
+          keep-focus-when-disabled
+          @update:model-value="emit('viewed', $event)"
+        />
+        <slot name="stepper" />
+      </div>
     </div>
     <BaseErrorMessage :key="failure.count" :error="failure.error" />
     <BaseStatusMessage :message="outcome?.message ?? null" :announcement="outcome?.count" is-visually-hidden />
@@ -119,6 +123,7 @@ useFocusFallback(root, () => root.value);
 .diff-header {
   display: flex;
   flex: none;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
@@ -129,6 +134,8 @@ useFocusFallback(root, () => root.value);
 
 .diff-file {
   display: flex;
+  flex: 1 1 11rem;
+  flex-wrap: wrap;
   align-items: center;
   min-width: 0;
   margin: 0;
@@ -136,6 +143,20 @@ useFocusFallback(root, () => root.value);
   font-family: var(--font-mono);
   font-size: var(--font-size-sm);
   white-space: pre;
+}
+
+.diff-file .file-path {
+  min-width: min(100%, 8ch);
+}
+
+.diff-controls {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  max-width: 100%;
 }
 
 .viewed-control {

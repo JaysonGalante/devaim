@@ -125,6 +125,8 @@ Cliquez sur un fichier pour voir son diff :
 Cochez **Relu** dans l'en-tête du diff pour marquer la version relue. La progression compte les fichiers qui correspondent au filtre, même dans les dossiers repliés.
 Les marques restent sur cet ordinateur quand vous fermez devaim. Si une actualisation détecte une nouvelle modification, le fichier redevient non relu.
 
+Dans l'en-tête du diff, **Fichier précédent** et **Fichier suivant** suivent l'ordre des fichiers visibles. Ces commandes se désactivent si le fichier sélectionné est masqué.
+
 Vous pouvez commenter une ligne pour l'agent, dans chaque vue :
 
 1. Passez le pointeur sur la ligne et cliquez sur **+**, ou appuyez sur **Entrée** sur la ligne.

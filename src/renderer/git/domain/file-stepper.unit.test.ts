@@ -6,6 +6,20 @@ import { listFileGroups } from './changes-views.ts';
 import { findFileStep } from './file-stepper.ts';
 
 describe('the file stepper', () => {
+  it('distinguishes the same file object when it belongs to different scopes', () => {
+    const file = generateChangedFile({ path: 'same.ts' });
+    const changes = generateBranchChanges({
+      uncommitted: [file],
+      committed: { files: [file], commits: [], hasOlderCommits: false },
+    });
+    const groups = listFileGroups('branch', changes, undefined);
+    const shown = groups.map((group) => ({ group, rows: listTreeRows(listFileEntries(group.files, new Map()), () => false) }));
+
+    const steps = groups.map(({ scope }) => findFileStep(shown, { file, scope }));
+
+    expect(steps.map(({ position }) => position)).toEqual([1, 2]);
+  });
+
   it('uses the visual order of open folders across groups, including the first and last positions', () => {
     const hidden = generateChangedFile({ path: 'src/agent/hidden.ts' });
     const root = generateChangedFile({ path: 'z.ts' });

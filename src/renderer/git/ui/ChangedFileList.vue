@@ -6,6 +6,7 @@ import { text } from '#shared/i18n/text.ts';
 import type { FileLayout, FolderEntry } from '../domain/changed-file-tree.ts';
 import type { FileChoice } from '../domain/changes-views.ts';
 import ChangedFileGroup from './ChangedFileGroup.vue';
+import type { ChangedFileListHandle } from './handles.ts';
 import type { ShownFileGroup } from './use-file-pane.ts';
 
 const { groups, chosen, fileCount, progress, viewedCheckFailed, hasFolders, hasExpanded } = defineProps<{
@@ -28,7 +29,14 @@ const query = defineModel<string>('query', { required: true });
 const render = useText();
 const list = useTemplateRef<HTMLElement>('list');
 const progressText = computed(() => text('projects.changes.viewedCount', progress));
+const revealOptions = { block: 'nearest', inline: 'nearest', container: 'nearest' } as const;
 useKeptFocus(list);
+
+defineExpose({
+  revealChoice() {
+    list.value?.querySelector('[aria-current="true"]')?.scrollIntoView(revealOptions);
+  },
+} satisfies ChangedFileListHandle);
 </script>
 
 <template>
