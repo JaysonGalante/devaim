@@ -19,13 +19,14 @@ describe('BaseCheckbox', () => {
     expect(checkbox.checked).toBe(true);
   });
 
-  it('reports the new state when the user clicks its label', async () => {
+  it('reports a click on its label and keeps the model state until the caller accepts it', async () => {
     const onUpdate = vi.fn();
     renderComponent(BaseCheckbox, { props: { ...AUTO_APPROVE, modelValue: false, 'onUpdate:modelValue': onUpdate } });
 
     await userEvent.click(screen.getByText('Auto-approve tool permissions'));
 
     expect(onUpdate).toHaveBeenLastCalledWith(true);
+    expect(screen.getByRole<HTMLInputElement>('checkbox', { name: 'Auto-approve tool permissions' }).checked).toBe(false);
   });
 
   it('is described by nothing when it has no hint', () => {
@@ -40,6 +41,23 @@ describe('BaseCheckbox', () => {
 
     await userEvent.click(screen.getByRole('checkbox', { name: 'Auto-approve tool permissions' }));
 
+    expect(onUpdate).not.toHaveBeenCalled();
+  });
+
+  it('can keep a disabled checkbox in the tab order without accepting clicks or Space', async () => {
+    const onUpdate = vi.fn();
+    renderComponent(BaseCheckbox, {
+      props: { ...AUTO_APPROVE, modelValue: false, disabled: true, keepFocusWhenDisabled: true, 'onUpdate:modelValue': onUpdate },
+    });
+    const checkbox = screen.getByRole<HTMLInputElement>('checkbox', { name: 'Auto-approve tool permissions' });
+
+    await userEvent.tab();
+    await userEvent.keyboard(' ');
+    await userEvent.click(screen.getByText('Auto-approve tool permissions'));
+
+    expect(document.activeElement).toBe(checkbox);
+    expect(checkbox.getAttribute('aria-disabled')).toBe('true');
+    expect(checkbox.checked).toBe(false);
     expect(onUpdate).not.toHaveBeenCalled();
   });
 

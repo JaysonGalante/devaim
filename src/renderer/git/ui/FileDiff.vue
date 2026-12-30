@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, shallowRef, useTemplateRef } from 'vue';
+import { computed, shallowRef, useTemplateRef, watch } from 'vue';
 import { AppText, useText } from '#renderer/shared/i18n/index.ts';
-import { BaseErrorMessage, BasePill, BaseStatusMessage, useFocusFallback } from '#renderer/shared/ui/index.ts';
+import { BaseCheckbox, BaseErrorMessage, BasePill, BaseStatusMessage, useFocusFallback } from '#renderer/shared/ui/index.ts';
 import { LanguageDot, useDiffHighlight } from '#renderer/shared/widgets/index.ts';
 import type { CodeViewerTheme, DiffOfFile } from '#shared/contract';
 import type { DiffLine } from '#shared/diff-lines.ts';
@@ -13,9 +13,8 @@ import { type CommentAction, describeCommentOutcome } from '../domain/review-com
 import DiffGrid from './DiffGrid.vue';
 import FilePath from './FilePath.vue';
 
-// The diff of the file chosen, with the comments of the user on it. Its screen draws it anew for another file, which then
-// starts at its top.
-const { path, commit, diff, codeTheme, failure, message, comments, canComment } = defineProps<{
+// The header stays while another file's diff grid starts at its top.
+const { path, commit, diff, codeTheme, failure, message, comments, canComment, place, viewed } = defineProps<{
   path: string | undefined;
   // The short hash of the commit whose change shows. Undefined for the change of the whole branch, or one not committed yet.
   commit: string | undefined;
@@ -27,8 +26,10 @@ const { path, commit, diff, codeTheme, failure, message, comments, canComment } 
   comments: readonly FileComment[];
   // Whether its lines take a new comment.
   canComment: boolean;
+  place?: number;
+  viewed?: { marked: boolean; canToggle: boolean };
 }>();
-const emit = defineEmits<{ comment: [action: CommentAction] }>();
+const emit = defineEmits<{ comment: [action: CommentAction]; viewed: [marked: boolean] }>();
 
 const render = useText();
 const root = useTemplateRef<HTMLElement>('root');
@@ -45,6 +46,12 @@ const { languageName, tokens } = useDiffHighlight(
 );
 // What a screen reader says of the last thing done to a comment.
 const outcome = shallowRef<{ message: Text; count: number } | null>(null);
+watch(
+  () => place,
+  () => {
+    outcome.value = null;
+  },
+);
 
 function act(action: CommentAction): void {
   const said = describeCommentOutcome(action.kind);
@@ -58,19 +65,31 @@ useFocusFallback(root, () => root.value);
 
 <template>
   <div ref="root" class="file-diff" tabindex="-1">
-    <p v-if="path !== undefined" class="diff-file">
-      <FilePath :path="path" :title="path" />
-      <span v-if="commit">{{ ` · ${commit}` }}</span>
-      <BasePill v-if="languageName !== null" class="language" :label="rawText(languageName)">
-        <template #before><LanguageDot :language="languageName" /></template>
-      </BasePill>
-    </p>
+    <div v-if="path !== undefined" class="diff-header">
+      <p class="diff-file">
+        <FilePath :path="path" :title="path" />
+        <span v-if="commit">{{ ` · ${commit}` }}</span>
+        <BasePill v-if="languageName !== null" class="language" :label="rawText(languageName)">
+          <template #before><LanguageDot :language="languageName" /></template>
+        </BasePill>
+      </p>
+      <BaseCheckbox
+        v-if="viewed"
+        class="viewed-control"
+        :label="text('projects.changes.viewed')"
+        :model-value="viewed.marked"
+        :disabled="!viewed.canToggle"
+        keep-focus-when-disabled
+        @update:model-value="emit('viewed', $event)"
+      />
+    </div>
     <BaseErrorMessage :key="failure.count" :error="failure.error" />
     <BaseStatusMessage :message="outcome?.message ?? null" :announcement="outcome?.count" is-visually-hidden />
     <template v-if="path !== undefined && diff !== undefined">
       <p v-if="lines.length === 0" class="diff-message"><AppText :text="text('projects.changes.noLine')" /></p>
       <DiffGrid
         v-if="lines.length > 0 || comments.length > 0"
+        :key="place"
         :path="path"
         :lines="lines"
         :tokens="tokens"
@@ -97,24 +116,37 @@ useFocusFallback(root, () => root.value);
   outline-offset: var(--focus-ring-offset-inset);
 }
 
-.diff-file {
+.diff-header {
   display: flex;
   flex: none;
   align-items: center;
-  margin: 0;
+  justify-content: space-between;
+  gap: var(--space-2);
   padding: var(--space-1-5) var(--space-3);
   border-bottom: 1px solid var(--border);
   background: var(--bg-elevated);
+}
+
+.diff-file {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  margin: 0;
   color: var(--text-muted);
   font-family: var(--font-mono);
   font-size: var(--font-size-sm);
   white-space: pre;
 }
 
+.viewed-control {
+  flex: none;
+  font-size: var(--font-size-sm);
+}
+
 // No taller than the path: the header has the same height for a file whose language devaim does not know.
 .language {
   flex: none;
-  margin: calc(-1 * var(--space-0-5)) 0 calc(-1 * var(--space-0-5)) auto;
+  margin: calc(-1 * var(--space-0-5)) 0 calc(-1 * var(--space-0-5)) var(--space-2);
   font-family: var(--font-ui);
 }
 

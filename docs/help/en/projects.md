@@ -122,6 +122,9 @@ Click a file to see its diff:
 - The arrow keys, **Page Up**, **Page Down**, **Home** and **End** move between the lines.
 - A change in a very long file, or in a language that devaim does not know, shows without colors.
 
+Check **Viewed** in the diff header to mark the version you reviewed. The progress bar counts the files that match your filter, even in folded folders.
+Marks stay on this computer when you close devaim. When a refresh finds a different patch, the file becomes unviewed.
+
 You can comment on a line for the agent, in any view:
 
 1. Move the pointer over the line and click **+**, or press **Enter** on the line.

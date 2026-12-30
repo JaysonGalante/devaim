@@ -19,6 +19,7 @@ import {
 const MAX_NEW_FILE_PREVIEW_BYTES = 200 * 1024;
 const MAX_WHOLE_FILE_BYTES = 1024 * 1024;
 const MAX_COMMITS = 300;
+const DIFF_READ_TIMEOUT_MS = 10_000;
 const LINES_AROUND_A_CHANGE = 3;
 const EVERY_LINE = 1_000_000;
 // The settings of git on this computer, such as a tool that draws the diffs, do not change what devaim reads. The lines are
@@ -50,7 +51,13 @@ export function createGitChanges({ runGit }: { runGit?: RunGit } = {}): ChangesG
         return { hunks: diff, wholeFile: diff };
       }
       if (scope.kind === 'uncommitted' && compared.headHash !== undefined) return { hunks: '', wholeFile: null };
-      return readFileDiff(git, folder, await listRevisions(git, folder, scope, compared), file);
+      // The comparison base and both patch previews share one deadline.
+      const deadline = performance.now() + DIFF_READ_TIMEOUT_MS;
+      const gitForDiff: RunGit = (folder, args, options) => {
+        const remaining = Math.max(1, Math.ceil(deadline - performance.now()));
+        return git(folder, args, { ...options, timeoutMs: Math.min(options?.timeoutMs ?? remaining, remaining) });
+      };
+      return readFileDiff(gitForDiff, folder, await listRevisions(gitForDiff, folder, scope, compared), file);
     },
   };
 }
@@ -121,8 +128,14 @@ async function listRevisions(git: RunGit, worktreePath: string, scope: DiffScope
     case 'uncommitted':
       return ['diff', 'HEAD'];
     case 'committed': {
-      const { baseBranch, commit } = await findStart(git, worktreePath, compared);
-      if (commit === null) throw new UserFacingError('errors.git.branchStartNotFound', { branch: baseBranch });
+      const requestedBase = compared.stackedOn?.name ?? compared.baseBranch;
+      // The window names the base of its file list. Preserve the repository base's origin-first rule,
+      // and don't let a missing stacked ref make its diff silently use the repository base instead.
+      const stackedOn = requestedBase === compared.baseBranch ? undefined : compared.stackedOn;
+      const { baseBranch, commit } = await findStart(git, worktreePath, { ...compared, stackedOn });
+      if (commit === null || baseBranch !== requestedBase) {
+        throw new UserFacingError('errors.git.branchStartNotFound', { branch: requestedBase });
+      }
       return [...TREE_DIFF, commit, compared.headHash ?? 'HEAD'];
     }
     case 'commit':

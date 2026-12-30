@@ -9,11 +9,12 @@ import CommentCount from './CommentCount.vue';
 import FilePath from './FilePath.vue';
 import LineCounts from './LineCounts.vue';
 
-const { row, groupId, isChosen, isTree } = defineProps<{
+const { row, groupId, isChosen, isTree, isViewed } = defineProps<{
   row: TreeRow;
   groupId: string;
   isChosen: boolean;
   isTree?: boolean;
+  isViewed: boolean;
 }>();
 const render = useText();
 const spokenPath = computed(() =>
@@ -24,7 +25,7 @@ const spokenPath = computed(() =>
 <template>
   <button
     type="button"
-    :class="['file-item', { 'is-selected': isChosen, 'folder-item': row.entry.kind === 'folder' }]"
+    :class="['file-item', { 'is-selected': isChosen, 'folder-item': row.entry.kind === 'folder', 'is-viewed': isViewed }]"
     :style="{ '--depth': row.level - 1 }"
     :title="row.entry.kind === 'folder' ? row.entry.path : row.entry.file.path"
     :data-item="`${groupId}\0${row.entry.key}`"
@@ -63,6 +64,13 @@ const spokenPath = computed(() =>
       <CommentCount v-if="row.entry.commentCount > 0" :count="row.entry.commentCount" />
       <LineCounts v-if="row.entry.file.lines" :lines="row.entry.file.lines" />
     </template>
+    <span
+      v-if="isViewed"
+      class="viewed-mark"
+      role="img"
+      :aria-label="render(text(row.entry.kind === 'folder' ? 'projects.changes.folderViewed' : 'projects.changes.viewed'))"
+      ><BaseIcon name="check"
+    /></span>
   </button>
 </template>
 
@@ -103,6 +111,16 @@ const spokenPath = computed(() =>
 .folder-count {
   flex: none;
   font-size: var(--font-size-xs);
+}
+
+.is-viewed .path {
+  color: var(--text-muted);
+}
+
+.viewed-mark {
+  display: inline-flex;
+  flex: none;
+  color: var(--success);
 }
 
 .file-status {

@@ -75,6 +75,7 @@ function move(event: KeyboardEvent): void {
           :row="row"
           :group-id="shown.group.id"
           :is-chosen="isChosen(row)"
+          :is-viewed="shown.viewed.has(row.entry.key)"
           is-tree
           :aria-expanded="row.isExpanded"
           :aria-level="row.level"
@@ -88,7 +89,13 @@ function move(event: KeyboardEvent): void {
     </ul>
     <ul v-else class="file-list" role="list" :aria-labelledby="titleId">
       <li v-for="row in shown.rows" :key="row.entry.key">
-        <ChangedFileRow :row="row" :group-id="shown.group.id" :is-chosen="isChosen(row)" @click="activate(row)" />
+        <ChangedFileRow
+          :row="row"
+          :group-id="shown.group.id"
+          :is-chosen="isChosen(row)"
+          :is-viewed="shown.viewed.has(row.entry.key)"
+          @click="activate(row)"
+        />
       </li>
     </ul>
   </section>

@@ -5,6 +5,7 @@ import { isSame, watchData } from '#renderer/shared/cache/index.ts';
 import type { ChangesPlace, Project, Settings } from '#shared/contract';
 import type { FileChoice } from '../domain/changes-views.ts';
 import type { GitGateway } from './ports.ts';
+import { readWithinReviewDeadline } from './viewed-queries.ts';
 
 // What connectGit() watches: the git data of a project depends on the project, the repositories and the GitHub account.
 export interface GitSources {
@@ -70,10 +71,14 @@ export function changesQuery(git: GitGateway, projectId: string, place?: Changes
   return queryOptions({ queryKey: buildChangesKey(projectId, place), queryFn: () => git.fetchChanges(projectId, place) });
 }
 
-export function diffQuery(git: GitGateway, projectId: string, choice: FileChoice, place?: ChangesPlace) {
+export function diffQuery(git: GitGateway, projectId: string, choice: FileChoice, place?: ChangesPlace, branch?: string) {
   return queryOptions({
-    queryKey: buildDiffKey(projectId, choice, place),
-    queryFn: () => git.fetchDiff(projectId, choice.file, choice.scope, place),
+    queryKey: [...buildDiffKey(projectId, choice, place), ...(branch === undefined ? [] : [branch])],
+    queryFn: async () => {
+      const startedAt = performance.now();
+      const diff = await readWithinReviewDeadline(git.fetchDiff(projectId, choice.file, choice.scope, place));
+      return { diff, startedAt };
+    },
   });
 }
 

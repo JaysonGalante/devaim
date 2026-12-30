@@ -95,6 +95,11 @@ input[type='checkbox'] {
   cursor: pointer;
 }
 
+.checkbox-option:has(> input[aria-disabled='true']) {
+  color: var(--text-muted);
+  cursor: default;
+}
+
 // A segmented control: radio buttons drawn as the parts of one box. Each radio button covers its part, so it takes the click
 // and shows the focus.
 .segmented-control {

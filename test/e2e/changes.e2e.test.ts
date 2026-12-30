@@ -133,6 +133,167 @@ describe('Changes', () => {
     ]);
   });
 
+  it('keeps a saved Viewed mark when a refresh reads the worktree with HEAD detached', async () => {
+    const devaim = await launchWithProject();
+    const { branch, worktreePath } = devaim.fetchProject(ISSUE.number);
+    const name = 'reviewed.ts';
+    const file = path.join(worktreePath, name);
+    fs.writeFileSync(file, 'base\n');
+    commit(worktreePath, name);
+    fs.writeFileSync(file, 'reviewed\n');
+    await openChanges(devaim);
+    await chooseView(devaim, 'Uncommitted');
+    await findFile(devaim, name).click();
+    const panel = findPanel(devaim);
+    const viewed = panel.getByRole('checkbox', { name: 'Viewed' });
+    await viewed.check();
+    runGit(worktreePath, 'switch', '--detach', 'HEAD');
+    fs.writeFileSync(file, 'base\n');
+
+    await findRefresh(devaim).click();
+
+    await findFile(devaim, name).waitFor({ state: 'detached' });
+    await panel.getByText('Some viewed files could not be checked. Changes will try again.').waitFor();
+    runGit(worktreePath, 'switch', branch);
+    fs.writeFileSync(file, 'reviewed\n');
+    await findRefresh(devaim).click();
+    await findFile(devaim, name).click();
+    await waitUntil(() => viewed.isChecked());
+    assert.equal(await viewed.isChecked(), true);
+  });
+
+  it('keeps focus on Viewed while an automatic poll checks the open patch', async () => {
+    const devaim = await launchWithProject();
+    const { worktreePath } = devaim.fetchProject(ISSUE.number);
+    const name = 'reviewed.ts';
+    const file = path.join(worktreePath, name);
+    fs.writeFileSync(file, 'original\n');
+    commit(worktreePath, name);
+    fs.writeFileSync(file, 'updated\n');
+    await openChanges(devaim);
+    await chooseView(devaim, 'Uncommitted');
+    await findFile(devaim, name).click();
+    const viewed = findPanel(devaim).getByRole('checkbox', { name: 'Viewed' });
+    const unavailable = devaim.page.locator(':disabled, [aria-disabled="true"]');
+    const available = devaim.page.locator(':enabled:not([aria-disabled="true"])');
+    await viewed.and(available).waitFor();
+    const release = await holdMainProcessCalls(devaim.app, 'fetchDiff');
+    await viewed.focus();
+
+    await viewed.and(unavailable).waitFor();
+    const hasFocusWhileWaiting = await viewed.evaluate((checkbox) => checkbox === document.activeElement);
+    await devaim.page.keyboard.press('Space');
+    const checkedWhileWaiting = await viewed.isChecked();
+    await release();
+    await viewed.and(available).waitFor();
+    await devaim.page.keyboard.press('Space');
+
+    assert.deepEqual(
+      { hasFocusWhileWaiting, checkedWhileWaiting, checkedAfterPoll: await viewed.isChecked() },
+      { hasFocusWhileWaiting: true, checkedWhileWaiting: false, checkedAfterPoll: true },
+    );
+  });
+
+  it('does not save a detached commit as Viewed on the recorded branch', async () => {
+    const devaim = await launchWithProject();
+    const { worktreePath } = devaim.fetchProject(ISSUE.number);
+    runGit(worktreePath, 'switch', '--detach', 'HEAD');
+    const name = 'detached.ts';
+    fs.writeFileSync(path.join(worktreePath, name), 'detached\n');
+    commit(worktreePath, name, 'feat: detached commit');
+    await openChanges(devaim);
+    await chooseView(devaim, 'By commit');
+
+    await findCommits(devaim)
+      .getByRole('button', { name: /detached commit/ })
+      .click();
+
+    const panel = findPanel(devaim);
+    const viewed = panel.getByRole('checkbox', { name: 'Viewed' });
+    await findDiff(devaim).getByText('detached', { exact: true }).waitFor();
+    await panel.getByText('Some viewed files could not be checked. Changes will try again.').waitFor();
+    assert.equal(await viewed.isDisabled(), true);
+    assert.equal(await viewed.isChecked(), false);
+  });
+
+  it('checks the checkout again before an already-open commit can be marked after a poll', async () => {
+    const devaim = await launchWithProject();
+    const { branch, worktreePath } = devaim.fetchProject(ISSUE.number);
+    const marked = 'marked.ts';
+    const open = 'open.ts';
+    const detached = 'detached.ts';
+    for (const name of [marked, open]) fs.writeFileSync(path.join(worktreePath, name), `${name}\n`);
+    runGit(worktreePath, 'add', marked);
+    commit(worktreePath, open, 'feat: named commit');
+    await openChanges(devaim);
+    await chooseView(devaim, 'By commit');
+    await findCommits(devaim)
+      .getByRole('button', { name: /named commit/ })
+      .click();
+    const panel = findPanel(devaim);
+    const viewed = panel.getByRole('checkbox', { name: 'Viewed' });
+    const progress = panel.getByRole('progressbar', { name: 'Review progress' });
+    const available = devaim.page.locator(':enabled:not([aria-disabled="true"])');
+    await findFile(devaim, marked).click();
+    await viewed.click();
+    await waitUntil(async () => (await progress.getAttribute('aria-valuetext')) === '1 / 2 viewed');
+    assert.equal(await progress.getAttribute('aria-valuetext'), '1 / 2 viewed');
+    await findFile(devaim, open).click();
+    await viewed.and(available).waitFor();
+
+    runGit(worktreePath, 'switch', '--detach', 'HEAD');
+    fs.writeFileSync(path.join(worktreePath, detached), 'detached\n');
+    commit(worktreePath, detached, 'feat: detached commit');
+    await findCommits(devaim)
+      .getByRole('button', { name: /detached commit/ })
+      .waitFor();
+
+    await panel.getByText('Some viewed files could not be checked. Changes will try again.').waitFor();
+    await waitUntil(async () => (await progress.getAttribute('aria-valuetext')) === '0 / 2 viewed');
+    assert.equal(await progress.getAttribute('aria-valuetext'), '0 / 2 viewed');
+    assert.equal(await findFile(devaim, open).getAttribute('aria-current'), 'true');
+    assert.equal(await viewed.isDisabled(), true);
+    runGit(worktreePath, 'switch', branch);
+    await findRefresh(devaim).click();
+    await viewed.and(available).waitFor();
+    await waitUntil(async () => (await progress.getAttribute('aria-valuetext')) === '1 / 2 viewed');
+    assert.equal(await progress.getAttribute('aria-valuetext'), '1 / 2 viewed');
+  });
+
+  it('clears the viewed mark of a folded file when its patch changes at the same line count', async () => {
+    const devaim = await launchWithProject();
+    const { worktreePath } = devaim.fetchProject(ISSUE.number);
+    const hidden = 'viewed-files/hidden.ts';
+    const shown = 'shown.ts';
+    fs.mkdirSync(path.join(worktreePath, 'viewed-files'));
+    for (const file of [hidden, shown]) fs.writeFileSync(path.join(worktreePath, file), 'before\n');
+    commit(worktreePath, hidden);
+    commit(worktreePath, shown);
+    for (const file of [hidden, shown]) fs.writeFileSync(path.join(worktreePath, file), 'after\n');
+    await openChanges(devaim);
+    await chooseView(devaim, 'Uncommitted');
+    const panel = findPanel(devaim);
+    const progress = panel.getByRole('progressbar', { name: 'Review progress' });
+    const viewed = panel.getByRole('checkbox', { name: 'Viewed' });
+    await findFile(devaim, hidden).click();
+    await viewed.check();
+    await findFile(devaim, shown).click();
+    await viewed.check();
+    const folder = panel.getByRole('treeitem', { name: /^viewed-files/ });
+    await folder.click();
+    await findFile(devaim, hidden).waitFor({ state: 'detached' });
+
+    fs.writeFileSync(path.join(worktreePath, hidden), 'again\n');
+    await findRefresh(devaim).click();
+    await waitUntil(async () => (await progress.getAttribute('aria-valuetext')) === '1 / 2 viewed');
+
+    assert.equal(await viewed.isChecked(), true);
+    await folder.click();
+    await findFile(devaim, hidden).click();
+    await findDiff(devaim).getByText('again').waitFor();
+    assert.equal(await viewed.isChecked(), false);
+  });
+
   it('drops the diff of a file once committed, and shows it again when the file changes again', async () => {
     const devaim = await launchWithProject();
     const { worktreePath } = devaim.fetchProject(ISSUE.number);
@@ -366,7 +527,7 @@ describe('Changes, the lines of a diff', () => {
       .evaluate((row) => row.getBoundingClientRect().height);
     const pageLines = await findDiff(devaim).evaluate((diff, height) => Math.floor(diff.clientHeight / height), rowHeight);
 
-    await devaim.page.keyboard.press('Tab');
+    await findDiff(devaim).getByRole('row').first().focus();
     const first = await readFocused();
     for (let line = 1; line < pageLines; line += 1) await devaim.page.keyboard.press('ArrowDown');
     const atTheEdge = await readScroll();

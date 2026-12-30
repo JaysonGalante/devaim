@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { useTemplateRef } from 'vue';
-import { useText } from '#renderer/shared/i18n/index.ts';
+import { computed, useTemplateRef } from 'vue';
+import { AppText, useText } from '#renderer/shared/i18n/index.ts';
 import { BaseField, BaseIconButton, BaseStatusMessage, BaseTextInput, useKeptFocus } from '#renderer/shared/ui/index.ts';
 import { text } from '#shared/i18n/text.ts';
 import type { FileLayout, FolderEntry } from '../domain/changed-file-tree.ts';
@@ -8,10 +8,12 @@ import type { FileChoice } from '../domain/changes-views.ts';
 import ChangedFileGroup from './ChangedFileGroup.vue';
 import type { ShownFileGroup } from './use-file-pane.ts';
 
-const { groups, chosen, fileCount, hasFolders, hasExpanded } = defineProps<{
+const { groups, chosen, fileCount, progress, viewedCheckFailed, hasFolders, hasExpanded } = defineProps<{
   groups: readonly ShownFileGroup[];
   chosen: FileChoice | undefined;
   fileCount: number;
+  progress: { marked: number; total: number };
+  viewedCheckFailed: boolean;
   hasFolders: boolean;
   hasExpanded: boolean;
 }>();
@@ -25,6 +27,7 @@ const query = defineModel<string>('query', { required: true });
 
 const render = useText();
 const list = useTemplateRef<HTMLElement>('list');
+const progressText = computed(() => text('projects.changes.viewedCount', progress));
 useKeptFocus(list);
 </script>
 
@@ -54,7 +57,22 @@ useKeptFocus(list);
         @click="layout = layout === 'tree' ? 'flat' : 'tree'"
       />
     </div>
+    <BaseStatusMessage :message="fileCount > 0 ? progressText : null" is-visually-hidden />
+    <div v-if="fileCount > 0" class="viewed-progress">
+      <div class="progress-label">
+        <AppText :text="text('projects.changes.reviewProgress')" />
+        <AppText :text="progressText" />
+      </div>
+      <progress
+        class="progress-meter"
+        :value="progress.marked"
+        :max="Math.max(1, progress.total)"
+        :aria-label="render(text('projects.changes.reviewProgress'))"
+        :aria-valuetext="render(progressText)"
+      />
+    </div>
     <div ref="list" class="file-groups" role="group" tabindex="-1" :aria-label="render(text('projects.changes.filesLabel'))">
+      <BaseStatusMessage class="filter-result" is-small :message="viewedCheckFailed ? text('projects.changes.viewedCheckFailed') : null" />
       <BaseStatusMessage
         class="filter-result"
         is-small
@@ -88,7 +106,36 @@ useKeptFocus(list);
   justify-content: flex-end;
   gap: var(--space-1);
   padding: var(--space-2) var(--space-3);
+}
+
+.viewed-progress {
+  flex: none;
   border-bottom: 1px solid var(--border);
+}
+
+.progress-label {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-1);
+  padding: 0 var(--space-3) var(--space-1);
+  color: var(--text-muted);
+  font-size: var(--font-size-xs);
+}
+
+.progress-meter {
+  display: block;
+  width: 100%;
+  height: var(--space-0-5);
+  accent-color: var(--success);
+}
+
+.progress-meter::-webkit-progress-bar {
+  background: var(--bg-elevated);
+}
+
+.progress-meter::-webkit-progress-value {
+  background: var(--success);
 }
 
 .file-filter {

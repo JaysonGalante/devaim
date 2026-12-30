@@ -145,7 +145,9 @@ describe('the git data of a project', () => {
 
     const read = [await queryClient.query(options(devaim) as never), await queryClient.query(options(devaim) as never)];
 
-    expect(read).toEqual([{ answer: 'first' }, { answer: 'second' }]);
+    const answers = [{ answer: 'first' }, { answer: 'second' }];
+    if (method === 'fetchDiff') expect(read).toMatchObject(answers.map((diff) => ({ diff })));
+    else expect(read).toEqual(answers);
     expect(answer.mock.calls).toEqual([args, args]);
   });
 

@@ -3,6 +3,7 @@ import type { DevaimApi } from '#shared/contract';
 import type { FileLayout } from '../domain/changed-file-tree.ts';
 import type { ChangesViewId } from '../domain/changes-views.ts';
 import type { ReviewComment } from '../domain/review-comments.ts';
+import type { ViewedMark } from '../domain/viewed-files.ts';
 
 export const GIT_METHODS = [
   'fetchBranches',
@@ -41,3 +42,11 @@ export interface ReviewCommentStore {
 }
 
 export const REVIEW_COMMENT_STORE: InjectionKey<ReviewCommentStore> = Symbol('ReviewCommentStore');
+
+export interface ViewedFileStore {
+  read(projectId: string): ReadonlyMap<string, ViewedMark>;
+  write(projectId: string, marks: ReadonlyMap<string, ViewedMark>): void;
+  forgetProject(projectId: string): void;
+}
+
+export const VIEWED_FILE_STORE: InjectionKey<ViewedFileStore> = Symbol('ViewedFileStore');

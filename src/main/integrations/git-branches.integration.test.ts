@@ -220,7 +220,7 @@ describe('the branches of a project, on real git', () => {
     assert.deepEqual(branches, ['b on the base: b1, m1', 'c on the base: c1, m1']);
   });
 
-  it('have no commit when git does not know their base branch, nor in the middle of nothing', async () => {
+  it('keep the commits on detached HEAD without claiming the recorded branch is checked out', async () => {
     const project = setUpProject();
     project.addBranch('a', 'origin/dev');
     project.commitTo('a', 'a1');
@@ -230,7 +230,7 @@ describe('the branches of a project, on real git', () => {
 
     const orphan = await project.describeBranches();
 
-    assert.deepEqual({ detached, orphan }, { detached: ['a on the base: a1'], orphan: ['alone on the base: '] });
+    assert.deepEqual({ detached, orphan }, { detached: [' on the base: a1'], orphan: ['alone on the base: '] });
   });
 
   it('count each file that is not committed yet', async () => {

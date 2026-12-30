@@ -5,19 +5,22 @@ import {
   type FolderEntry,
   type TreeRow,
   buildFileTree,
+  countViewedFiles,
   filterFileTree,
   listFileEntries,
   listFolders,
   listTreeRows,
+  listViewedEntries,
   matchFileEntries,
 } from '../domain/changed-file-tree.ts';
-import type { FileGroup } from '../domain/changes-views.ts';
+import type { FileChoice, FileGroup } from '../domain/changes-views.ts';
 
 export interface ShownFileGroup {
   readonly group: FileGroup;
   readonly key: string;
   readonly matchCount: number;
   readonly rows: readonly TreeRow[];
+  readonly viewed: ReadonlySet<string>;
 }
 
 export function useFilePane(
@@ -25,6 +28,7 @@ export function useFilePane(
   commentCounts: () => ReadonlyMap<ChangedFile, number>,
   branchKey: () => string,
   layout: Readonly<Ref<FileLayout>>,
+  isViewed: (file: FileChoice) => boolean,
 ) {
   const query = shallowRef('');
   const search = computed(() => query.value.trim().toLowerCase());
@@ -58,11 +62,19 @@ export function useFilePane(
     }),
   );
   const fileCount = computed(() => trees.value.reduce((sum, { files }) => sum + files.length, 0));
+  const viewed = computed(
+    () =>
+      new Map(
+        trees.value.map(({ key, group, tree }) => [key, listViewedEntries(tree, ({ file }) => isViewed({ file, scope: group.scope }))]),
+      ),
+  );
+  const progress = computed(() => countViewedFiles(matching.value, viewed.value));
   const shown = computed<readonly ShownFileGroup[]>(() =>
     matching.value.map(({ group, key, files, tree }) => ({
       group,
       key,
       matchCount: files.length,
+      viewed: viewed.value.get(key) ?? new Set<string>(),
       rows: listTreeRows(layout.value === 'tree' ? tree : files, (folder) => currentFolds.value.has(folderKey(key, folder))),
     })),
   );
@@ -85,7 +97,7 @@ export function useFilePane(
     }
     currentFolds.value = next;
   }
-  return { query, fileCount, shown, hasFolders, hasExpanded, toggle, toggleAll };
+  return { query, fileCount, progress, shown, hasFolders, hasExpanded, toggle, toggleAll };
 }
 
 function folderKey(groupKey: string, { key }: FolderEntry): string {

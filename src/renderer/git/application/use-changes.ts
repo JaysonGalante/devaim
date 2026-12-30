@@ -1,7 +1,9 @@
-import { useQuery } from '@tanstack/vue-query';
+import { useQuery, useQueryClient } from '@tanstack/vue-query';
 import { type Ref, computed, inject, shallowRef, watch } from 'vue';
 import type { BranchChanges } from '#shared/contract';
 import type { ReadFailure } from '../domain/changes.ts';
+import { placeForDiff } from '../domain/changes-views.ts';
+import { reviewBranchKey } from '../domain/viewed-files.ts';
 import { GIT_GATEWAY } from './ports.ts';
 import { changesQuery } from './queries.ts';
 import { type AskedFile, useAskedFile } from './use-asked-file.ts';
@@ -9,7 +11,10 @@ import { type ChangesChoice, useChangesChoice } from './use-changes-choice.ts';
 import { type ChosenDiff, useChosenDiff } from './use-chosen-diff.ts';
 import type { BranchesOfProject } from './use-project-branches.ts';
 import { type ReviewComments, useReviewComments } from './use-review-comments.ts';
+import { type ViewedFiles, useViewedFiles } from './use-viewed-files.ts';
+import { useViewedRefresh } from './use-viewed-refresh.ts';
 import { type WaitedRead, useWaitedRead } from './use-waited-read.ts';
+import { isReviewBranchCurrent } from './viewed-queries.ts';
 
 // How long after a read the changes are read again while the tab shows, as nothing tells what the agent changes.
 const READ_INTERVAL_MS = 5000;
@@ -25,6 +30,8 @@ export interface ChangesOfProject {
   readonly askedFile: AskedFile;
   readonly diff: ChosenDiff['diff'];
   readonly diffFailure: ChosenDiff['failure'];
+  readonly viewed: ViewedFiles;
+  readonly viewedCheckFailed: Readonly<Ref<boolean>>;
   readonly isWaiting: WaitedRead['isWaiting'];
   readonly refresh: WaitedRead['refresh'];
 }
@@ -38,6 +45,7 @@ export function useChanges(
 ): ChangesOfProject {
   const git = inject(GIT_GATEWAY);
   if (!git) throw new Error('The git gateway is not provided: createRendererApp() provides it.');
+  const cache = useQueryClient();
 
   // Neither the changes nor a diff outlives its branch, its file or the tab: another one never shows them first. The branch of the
   // project can show what the header of the conversation last read, until this read ends.
@@ -75,16 +83,78 @@ export function useChanges(
     { changes, readAt: changesRead.dataUpdatedAt, readAgain: () => void changesRead.refetch({ cancelRefetch: false }) },
     choice,
   );
-  const { diff, failure: diffFailure, readAgain, sayFailureAgain: sayDiffFailureAgain } = useChosenDiff(projectId, choice, place);
+  const branch = computed(() => (chosen.value ? reviewBranchKey(chosen.value) : undefined));
+  const readDiffAfter = shallowRef(0);
+  const comparisonBase = computed(() => {
+    const data = changesRead.data.value;
+    if (!place.value || !data?.committed || cache.getQueryData(changesQuery(git, projectId, place.value).queryKey) !== data) {
+      return undefined;
+    }
+    return data.baseBranch;
+  });
+  const diffPlace = computed(() => {
+    const scope = choice.file.value?.scope;
+    if (!place.value || !scope) return null;
+    if (scope.kind !== 'committed') return place.value;
+    const base = comparisonBase.value;
+    return base === undefined ? null : placeForDiff(place.value, scope, base);
+  });
+  const {
+    diff,
+    liveDiff,
+    liveFailure,
+    isReading: isReadingDiff,
+    failure: diffFailure,
+    readAgain,
+    sayFailureAgain: sayDiffFailureAgain,
+  } = useChosenDiff(projectId, choice, diffPlace, branch, readDiffAfter);
+  const { failure: changesFailure, isWaiting, refresh } = useWaitedRead({ ...changesRead, data: changes }, chosenKey);
+  const viewed = useViewedFiles(
+    projectId,
+    chosen,
+    choice.file,
+    {
+      diff: computed(() => (isWaiting.value ? undefined : liveDiff.value)),
+      failed: liveFailure,
+      comparisonBase,
+      readAt: changesRead.dataUpdatedAt,
+      commits: computed(() => changesRead.data.value?.committed?.commits),
+    },
+    (branch) => isReviewBranchCurrent(git, projectId, branch),
+  );
   // The diff is read again after each read of the changes that works, never on its own: the file may be gone by then. A diff
   // read before Refresh may be older than the click, so Refresh starts another one.
   let isDiffOutdated = false;
+  let deferredDiff: { fileKey: string | null; isFresh: boolean } | undefined;
   watch(changesRead.dataUpdatedAt, () => {
-    if (isShown()) readAgain({ isFresh: isDiffOutdated });
+    deferredDiff = undefined;
+    const file = choice.file.value;
+    if (isShown() && file) {
+      // A periodic read may share a diff already running. Don't disqualify that read just because the list finished first.
+      if (isDiffOutdated || !isReadingDiff()) readDiffAfter.value = performance.now();
+      // The review sweep owns the read of a marked file even if the user steps away during it.
+      if (viewed.hasMark(file)) deferredDiff = { fileKey: choice.fileKey.value, isFresh: isDiffOutdated };
+      else readAgain({ isFresh: isDiffOutdated });
+    }
     isDiffOutdated = false;
   });
-
-  const { failure: changesFailure, isWaiting, refresh } = useWaitedRead({ ...changesRead, data: changes }, chosenKey);
+  const viewedCheckFailed = useViewedRefresh(git, projectId, viewed, choice, {
+    place,
+    isShown,
+    changes: changesRead.data,
+    readAt: changesRead.dataUpdatedAt,
+    branch: chosen,
+    refreshOpenDiff: () => {
+      readAgain({ isFresh: false });
+    },
+    refreshUnmarkedOpenDiff: () => {
+      const file = choice.file.value;
+      if (!deferredDiff || !file || deferredDiff.fileKey !== choice.fileKey.value || viewed.hasMark(file)) return;
+      // The sweep no longer owns this read if the user unmarked the file while an older read was running.
+      if (liveDiff.value === undefined) readAgain({ isFresh: deferredDiff.isFresh });
+      deferredDiff = undefined;
+    },
+  });
 
   return {
     changes,
@@ -94,8 +164,11 @@ export function useChanges(
     askedFile,
     diff,
     diffFailure,
+    viewed,
+    viewedCheckFailed: computed(() => viewedCheckFailed.value || viewed.openCheckFailed.value),
     isWaiting,
     refresh: () => {
+      readDiffAfter.value = performance.now();
       isDiffOutdated = true;
       sayDiffFailureAgain();
       return refresh();

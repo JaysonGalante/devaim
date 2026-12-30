@@ -39,10 +39,10 @@ export function useBranchFacts(projects: Readonly<Ref<readonly Project[]>>): Bra
 
   function findBranchFacts(project: Project): Pick<ProjectFacts, 'branches' | 'hasHadPullRequest'> {
     const known = branches.byKey().get(project.id)?.data;
-    const onBaseBranch = new Set(known?.flatMap(({ worktreePath, name, baseBranch }) => (name === baseBranch ? [worktreePath] : [])));
+    const basesByWorktree = new Map(known?.map(({ worktreePath, baseBranch }) => [worktreePath, baseBranch]));
     // The repositories also give the pull requests of the other projects, which have no worktree in this one.
     const entries = listBranchEntries({ project, branches: known, pullRequests: pullRequests.value }).filter(
-      ({ worktreePath }) => worktreePath !== null && !onBaseBranch.has(worktreePath),
+      ({ worktreePath, name }) => worktreePath !== null && name !== basesByWorktree.get(worktreePath),
     );
     const hasPullRequest = (repositoryId: string | undefined, name: string) =>
       pullRequests.value.some(
