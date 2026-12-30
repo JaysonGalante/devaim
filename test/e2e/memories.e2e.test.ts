@@ -29,8 +29,7 @@ describe('devaim-owned memories', () => {
     const userDataMemories = path.join(devaim.rootPath, 'user-data', 'memories');
     const claudeDir = path.join(devaim.rootPath, 'home', '.claude');
 
-    await devaim.page.getByRole('button', { name: 'Settings', exact: true }).click();
-    await devaim.page.getByRole('navigation', { name: 'Settings sections' }).getByRole('button', { name: 'Memories' }).click();
+    await openSettingsSection(devaim, 'Memories');
 
     await devaim.page.getByText(userDataMemories, { exact: true }).waitFor();
     await devaim.page.getByRole('button', { name: 'New memory' }).click();
@@ -66,8 +65,7 @@ describe('devaim-owned memories', () => {
     const claudeMemoryContent = '---\nname: feedback_ci\ndescription: Keep CI green\ntype: feedback\n---\n\nRun tests locally.\n';
     fs.writeFileSync(path.join(claudeMemoryDir, 'feedback_ci.md'), claudeMemoryContent);
 
-    await devaim.page.getByRole('button', { name: 'Settings', exact: true }).click();
-    await devaim.page.getByRole('navigation', { name: 'Settings sections' }).getByRole('button', { name: 'Import' }).click();
+    await openSettingsSection(devaim, 'Import');
 
     await devaim.page.getByRole('listitem').filter({ hasText: 'Memories' }).getByText('1', { exact: true }).waitFor();
     await answerNextConfirmation(devaim.app, true);
@@ -82,7 +80,7 @@ describe('devaim-owned memories', () => {
     await devaim.page.getByRole('button', { name: devaim.t('settings.import.importSelected') }).click();
     await devaim.page.getByText(devaim.t('settings.import.result', { imported: 0, skipped: 1 }), { exact: true }).waitFor();
 
-    await devaim.page.getByRole('navigation', { name: 'Settings sections' }).getByRole('button', { name: 'Memories' }).click();
+    await showSettingsSection(devaim, 'Memories');
     await devaim.page
       .getByRole('list', { name: 'Memories' })
       .getByRole('button', { name: /feedback_ci/ })

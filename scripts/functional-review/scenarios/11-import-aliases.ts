@@ -1,5 +1,6 @@
 import type { DevaimSession } from '#e2e-support/launch-devaim.ts';
 import { createProjectFromAssignedIssue, startNewProject } from '#e2e-support/project-steps.ts';
+import { openSettingsSection } from '#e2e-support/settings-steps.ts';
 import type { ReviewScenario } from '../review-kit.ts';
 
 const BUG_ISSUE_TITLE = 'CSV import ignores the row limit';
@@ -60,8 +61,7 @@ export const scenario: ReviewScenario = {
       expected: 'The provider cards are listed, Vertex AI first.',
       isIssueTest: true,
       async run({ devaim }) {
-        await devaim.page.getByRole('button', { name: 'Settings', exact: true }).click();
-        await devaim.page.getByRole('navigation', { name: 'Settings sections' }).getByRole('button', { name: 'Model providers' }).click();
+        await openSettingsSection(devaim, 'Model providers');
         await devaim.page.locator('.provider-card').first().waitFor();
         const firstTitle = await devaim.page.locator('.settings-section:visible .card .card-title').first().innerText();
         if (firstTitle !== 'Vertex AI') throw new Error(`The first provider is ${firstTitle}.`);

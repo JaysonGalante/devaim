@@ -152,7 +152,7 @@ describe('Claude Code (via OpenCode)', () => {
       .waitFor();
   });
 
-  it('opens Settings → Accounts from the card, with the focus on Accounts', async () => {
+  it('opens Settings → Accounts from the card, with the focus on Accounts & Import', async () => {
     const devaim = await launchDevaim({ claudeCode: 'signed-in' });
     after(() => devaim.close());
     await openSettingsSection(devaim, 'Model providers');
@@ -160,7 +160,7 @@ describe('Claude Code (via OpenCode)', () => {
     await findClaudeSubscriptionCard(devaim.page).getByRole('button', { name: 'Log out of Claude Code in Accounts' }).click();
 
     await devaim.page.getByRole('heading', { name: 'Accounts', level: 2 }).waitFor();
-    await devaim.page.waitForFunction(() => document.activeElement?.textContent === 'Accounts');
+    await devaim.page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Accounts & Import');
   });
 
   it('names the two Claude groups of the model list Claude API and Claude Code (via OpenCode)', async () => {

@@ -9,11 +9,11 @@ import { openSettingsSection, showSettingsSection } from './support/settings-ste
 import { waitForFocus, waitUntil } from './support/wait-until.ts';
 
 describe('Settings', () => {
-  it('opens on its first section, then on the last one shown, also after another view and after a restart', async () => {
+  it('opens on its first section (Models → Model providers), then on the last one shown, also after another view and after a restart', async () => {
     const devaim = await launchDevaim();
     after(() => devaim.close());
     await openView(devaim, 'common.settings');
-    await findHeading(devaim, 'Accounts').waitFor();
+    await findHeading(devaim, 'Model providers').waitFor();
     const first = await readCurrentSections(devaim);
 
     await showSettingsSection(devaim, 'Notifications');
@@ -28,7 +28,7 @@ describe('Settings', () => {
 
     assert.deepEqual(
       { first, isHiddenByHelp, afterHelp, afterRestart: await readCurrentSections(devaim) },
-      { first: ['Accounts'], isHiddenByHelp: true, afterHelp: ['Notifications'], afterRestart: ['Notifications'] },
+      { first: ['Models'], isHiddenByHelp: true, afterHelp: ['Notifications'], afterRestart: ['Notifications'] },
     );
   });
 
@@ -97,7 +97,7 @@ describe('Settings', () => {
     );
   });
 
-  it('shows Accounts from the link of the Claude plan, with the focus on its name in the navigation', async () => {
+  it('shows Accounts from the link of Claude Code (via OpenCode), with the focus on Accounts & Import in the navigation', async () => {
     const devaim = await launchDevaim();
     after(() => devaim.close());
     await openSettingsSection(devaim, 'Model providers');
@@ -106,9 +106,23 @@ describe('Settings', () => {
 
     await findHeading(devaim, 'Accounts').waitFor();
     assert.deepEqual(
-      { current: await readCurrentSections(devaim), isFocused: await waitForFocus(findSection(devaim, 'Accounts')) },
-      { current: ['Accounts'], isFocused: true },
+      { current: await readCurrentSections(devaim), isFocused: await waitForFocus(findSection(devaim, 'Accounts & Import')) },
+      { current: ['Accounts & Import'], isFocused: true },
     );
+  });
+
+  it('switches between in-page sub-tabs and remembers the last sub-tab of a group', async () => {
+    const devaim = await launchDevaim();
+    after(() => devaim.close());
+    await openSettingsSection(devaim, 'Local models');
+    await findHeading(devaim, 'Local models').waitFor();
+
+    await showSettingsSection(devaim, 'Appearance');
+    await findHeading(devaim, 'Appearance').waitFor();
+    await findSection(devaim, 'Models').click();
+    await findHeading(devaim, 'Local models').waitFor();
+
+    assert.deepEqual(await readCurrentSections(devaim), ['Models']);
   });
 
   // Settings opens for the first time: its navigation is drawn after the dialog asked for it.
@@ -158,7 +172,10 @@ function findSection(devaim: DevaimSession, name: string): Locator {
 }
 
 function readCurrentSections(devaim: DevaimSession): Promise<string[]> {
-  return findNavigation(devaim).getByRole('button').and(devaim.page.locator('[aria-current="page"]')).allTextContents();
+  return findNavigation(devaim)
+    .getByRole('button')
+    .and(devaim.page.locator('[aria-current="page"]'))
+    .evaluateAll((buttons) => buttons.map((button) => button.getAttribute('aria-label') ?? button.textContent ?? ''));
 }
 
 function findHeading(devaim: DevaimSession, name: string): Locator {

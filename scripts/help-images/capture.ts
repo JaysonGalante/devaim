@@ -13,7 +13,7 @@ import {
   nameWork,
   startNewProject,
 } from '#e2e-support/project-steps.ts';
-import { addCoreSkillInSettings, openSettingsSection } from '#e2e-support/settings-steps.ts';
+import { addCoreSkillInSettings, openSettingsSection, showSettingsSection } from '#e2e-support/settings-steps.ts';
 import { LANGUAGES, type Language } from '#shared/i18n/languages.ts';
 import { NEWER_VERSION } from '#test-support/fake-release.ts';
 import { createUnmanagedTemporaryDirectory, removeTemporaryDirectory } from '#test-support/temporary.ts';
@@ -216,22 +216,12 @@ async function captureLanguage(language: Language): Promise<void> {
     await page.getByText(demo.scheduledTaskName).first().waitFor();
     await capture('scheduled-tasks');
 
-    await page.getByRole('button', { name: t('common.settings'), exact: true }).click();
-    await page
-      .getByRole('navigation', { name: t('settings.view.navLabel') })
-      .getByRole('button', { name: t('common.connectors') })
-      .click();
+    await openSettingsSection(devaim, t('common.connectors'));
     await page.getByText(t('settings.connectors.recommendedTitle')).waitFor();
     await capture('settings-connectors');
-    await page
-      .getByRole('navigation', { name: t('settings.view.navLabel') })
-      .getByRole('button', { name: t('settings.agents.title') })
-      .click();
+    await showSettingsSection(devaim, t('settings.agents.title'));
     await capture('settings-agents');
-    await page
-      .getByRole('navigation', { name: t('settings.view.navLabel') })
-      .getByRole('button', { name: t('settings.providers.title') })
-      .click();
+    await showSettingsSection(devaim, t('settings.providers.title'));
     await page.getByRole('button', { name: t('settings.providers.signInWithGoogle') }).click();
     await page.getByRole('article', { name: 'Vertex AI', exact: true }).getByText(t('common.connected'), { exact: true }).waitFor();
     const claudeSubscriptionCard = page.locator('article.card', {

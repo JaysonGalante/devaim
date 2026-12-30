@@ -13,7 +13,7 @@ import {
   listShownConfirmations,
 } from './support/launch-devaim.ts';
 import { answerMainProcessCalls, countMainProcessCalls, holdMainProcessCalls } from './support/main-process-calls.ts';
-import { showSettingsSection } from './support/settings-steps.ts';
+import { openSettingsSection, showSettingsSection } from './support/settings-steps.ts';
 import { waitForFocus, waitUntil } from './support/wait-until.ts';
 
 // ChatGPT, signed in to OpenCode in the browser.
@@ -34,8 +34,7 @@ function readSettings(devaim: DevaimSession): Partial<Settings> {
 }
 
 async function openModelProviders(devaim: DevaimSession): Promise<void> {
-  await devaim.page.getByRole('button', { name: 'Settings', exact: true }).click();
-  await devaim.page.getByRole('navigation', { name: 'Settings sections' }).getByRole('button', { name: 'Model providers' }).click();
+  await openSettingsSection(devaim, 'Model providers');
 }
 
 function findProviderCard(devaim: DevaimSession, name: string) {
@@ -73,9 +72,7 @@ describe('model providers', () => {
   it('keeps the provider cards and says why when OpenCode cannot list its sign-ins', async () => {
     const devaim = await launchDevaim({ environment: { DEVAIM_OPENCODE_BIN: '/nonexistent/opencode' } });
     after(() => devaim.close());
-    await devaim.page.getByRole('button', { name: 'Settings', exact: true }).click();
-
-    await devaim.page.getByRole('navigation', { name: 'Settings sections' }).getByRole('button', { name: 'Model providers' }).click();
+    await openSettingsSection(devaim, 'Model providers');
 
     await devaim.page
       .getByRole('status')
