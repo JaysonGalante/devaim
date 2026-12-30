@@ -314,6 +314,41 @@ describe('scheduled tasks', () => {
     );
   });
 
+  it('ends the run of a task deleted while it runs, with every program it started, and asks nothing more', async () => {
+    const task = generateScheduledTask({ name: 'Weekly digest', isEnabled: false });
+    const devaim = await launchWithTasks([task], { environment: { DEVAIM_FAKE_OPENCODE_RUN_HANGS: '1' } });
+    const processIdsBefore = listProcessTree(devaim.app.process());
+    await startRun(devaim, task);
+    await findCard(devaim, task.name).getByText('Running', { exact: true }).waitFor();
+    const logPath = readStoredTasks(devaim)[0]?.lastRun?.logPath;
+    assert.ok(logPath);
+    const runProcessIds = listProcessTree(devaim.app.process()).filter((processId) => !processIdsBefore.includes(processId));
+    after(() => killSurvivors(runProcessIds));
+
+    await answerNextConfirmation(devaim.app, true);
+    await findButton(devaim, task.name, 'Delete').click();
+    await findCard(devaim, task.name).waitFor({ state: 'detached' });
+    const readLastLogLine = () => fs.readFileSync(logPath, 'utf8').trimEnd().split('\n').at(-1);
+    await waitUntil(() => readLastLogLine() === 'Stopped to delete the task.');
+
+    assert.deepEqual(
+      {
+        hasStartedPrograms: runProcessIds.length > 0,
+        survivingProcessIds: runProcessIds.filter(isProcessAlive),
+        lastLogLine: readLastLogLine(),
+        asked: (await listShownConfirmations(devaim.app)).map(({ message, detail }) => ({ message, detail })),
+        stored: readStoredTasks(devaim),
+      },
+      {
+        hasStartedPrograms: true,
+        survivingProcessIds: [],
+        lastLogLine: 'Stopped to delete the task.',
+        asked: [{ message: 'Delete the scheduled task "Weekly digest"?', detail: 'It is running now. devaim stops the run.' }],
+        stored: [],
+      },
+    );
+  });
+
   it('warns that the model of a task is turned off or not listed, until it can run again', async () => {
     const turnedOff = generateScheduledTask({ name: 'Turned off', model: OPUS.id, isEnabled: false });
     const unlisted = generateScheduledTask({ name: 'Not listed', model: 'anthropic/claude-old', isEnabled: false });

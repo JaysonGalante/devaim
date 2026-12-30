@@ -12,7 +12,7 @@ import type { Collection } from '#main/shared/infrastructure/json-collection.ts'
 import { STOP_GRACE_MS } from '#main/shared/infrastructure/process-groups.ts';
 import { waitAtMost } from '#main/shared/infrastructure/wait-at-most.ts';
 import type { Notify } from '#main/terminals/application/project-terminals.ts';
-import type { ScheduledTask, TaskFields, TaskStopCause, TaskView } from '#shared/contract';
+import type { ScheduledTask, TaskFields, TaskRun, TaskStopCause, TaskView } from '#shared/contract';
 import { UserFacingError } from '#shared/errors.ts';
 import { type TranslatableText, text } from '#shared/i18n/text.ts';
 import { assertTaskFields, buildRunArgs, buildScheduledTask, buildTaskView, findDueRun, isRescheduled } from '../domain/scheduled-task.ts';
@@ -69,14 +69,18 @@ export function updateTask({ tasks }: TaskDependencies, taskId: string, changes:
   return buildTaskView(task, new Date());
 }
 
-export async function deleteTask({ tasks, confirmation }: TaskDependencies, taskId: string): Promise<boolean> {
+export async function deleteTask({ tasks, taskProcesses, confirmation }: TaskDependencies, taskId: string): Promise<boolean> {
   const task = tasks.fetch(taskId);
   const isConfirmed = await confirmation.confirm({
     message: text('scheduling.tasks.deleteConfirm', { name: task.name }),
+    details: taskProcesses.isRunning(taskId) ? [text('scheduling.tasks.deleteStopsRun')] : [],
     confirmLabel: text('scheduling.tasks.deleteTask'),
   });
-  if (isConfirmed) tasks.remove(taskId);
-  return isConfirmed;
+  if (!isConfirmed) return false;
+  // Once the task is gone, no run of it can start. The stop goes on alone: a run can take a while to end.
+  tasks.remove(taskId);
+  void taskProcesses.stop(taskId, 'task-deletion');
+  return true;
 }
 
 export async function runTask(dependencies: TaskDependencies, taskId: string): Promise<void> {
@@ -114,16 +118,21 @@ export async function runTask(dependencies: TaskDependencies, taskId: string): P
   const configContent = await buildSharedConfigContent(dependencies, { model: task.model, variant });
   const cwd = project ? project.worktreePath : repoPath;
   await dependencies.opencode.waitForDatabase();
+  // The user can delete the task while the run gets ready.
+  if (!tasks.has(taskId)) return;
 
   taskProcesses.start(
     { taskId, args: buildRunArgs({ ...task, variant }), cwd, configContent, logPath, notice },
     ({ exitCode, errorMessage, stopCause }) => {
       const status = stopCause ? 'stopped' : errorMessage || exitCode !== 0 ? 'failed' : 'succeeded';
-      const finishedTask = tasks.update(taskId, {
-        lastRun: { status, ...(stopCause && { stopCause }), startedAt, finishedAt: new Date().toISOString(), exitCode, logPath },
+      recordRunEnd(dependencies, taskId, {
+        status,
+        ...(stopCause && { stopCause }),
+        startedAt,
+        finishedAt: new Date().toISOString(),
+        exitCode,
+        logPath,
       });
-      notifyTask(dependencies, finishedTask);
-      notifyUserOfRunEnd(dependencies, finishedTask);
     },
   );
   notifyTask(dependencies, tasks.update(taskId, { lastRun: { status: 'running', startedAt, logPath } }));
@@ -185,11 +194,15 @@ function recordRunFailedBeforeStart(
   { reason, startedAt, logPath }: { reason: TranslatableText; startedAt: string; logPath: string },
 ): void {
   dependencies.taskProcesses.writeLog(logPath, reason);
-  const failedTask = dependencies.tasks.update(taskId, {
-    lastRun: { status: 'failed', startedAt, finishedAt: new Date().toISOString(), exitCode: null, logPath },
-  });
-  notifyTask(dependencies, failedTask);
-  notifyUserOfRunEnd(dependencies, failedTask);
+  recordRunEnd(dependencies, taskId, { status: 'failed', startedAt, finishedAt: new Date().toISOString(), exitCode: null, logPath });
+}
+
+// Records nothing for a task that the user deleted during its run.
+function recordRunEnd(dependencies: TaskDependencies, taskId: string, lastRun: TaskRun): void {
+  if (!dependencies.tasks.has(taskId)) return;
+  const endedTask = dependencies.tasks.update(taskId, { lastRun });
+  notifyTask(dependencies, endedTask);
+  notifyUserOfRunEnd(dependencies, endedTask);
 }
 
 // The file of the tasks can be damaged. Their screen says why, and devaim looks at the file again at the next check.
@@ -246,16 +259,15 @@ async function stopStartingRuns(dependencies: TaskDependencies, startingRuns: Ma
 }
 
 function recordRunThatDidNotStart(dependencies: TaskDependencies, { taskId, scheduledFor }: StartingRun, error: unknown): void {
-  if (!dependencies.tasks.has(taskId) || dependencies.taskProcesses.isRunning(taskId)) return;
+  if (dependencies.taskProcesses.isRunning(taskId)) return;
   const finishedAt = new Date().toISOString();
-  const endedTask = dependencies.tasks.update(taskId, {
-    lastRun:
-      error instanceof QuitInProgressError
-        ? { status: 'stopped', stopCause: 'quit', scheduledFor, finishedAt }
-        : { status: 'failed', scheduledFor, finishedAt },
-  });
-  notifyTask(dependencies, endedTask);
-  notifyUserOfRunEnd(dependencies, endedTask);
+  recordRunEnd(
+    dependencies,
+    taskId,
+    error instanceof QuitInProgressError
+      ? { status: 'stopped', stopCause: 'quit', scheduledFor, finishedAt }
+      : { status: 'failed', scheduledFor, finishedAt },
+  );
 }
 
 function notifyTask({ notify }: TaskDependencies, task: ScheduledTask): void {
