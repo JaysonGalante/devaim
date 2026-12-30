@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, nextTick, useTemplateRef } from 'vue';
 import { BaseErrorMessage, BaseRefreshButton, BaseSegmentedControl, BaseToolbar, BaseWarningText } from '#renderer/shared/ui/index.ts';
 import type { BranchChanges, BranchCommit, ChangedFile, CodeViewerTheme, DiffOfFile } from '#shared/contract';
 import { text } from '#shared/i18n/text.ts';
@@ -14,10 +14,13 @@ import {
   describeNoDiff,
 } from '../domain/changes-views.ts';
 import type { FileComment } from '../domain/commented-files.ts';
+import { findFileStep } from '../domain/file-stepper.ts';
 import type { CommentAction } from '../domain/review-comments.ts';
 import ChangedFileList from './ChangedFileList.vue';
 import CommitList from './CommitList.vue';
 import FileDiff from './FileDiff.vue';
+import FileStepper from './FileStepper.vue';
+import type { ChangedFileListHandle } from './handles.ts';
 import { useFilePane } from './use-file-pane.ts';
 
 // What changed in a branch, in the view chosen, and the diff of the file chosen. When a read fails, what was last read stays, with the
@@ -94,6 +97,14 @@ const files = useFilePane(
   (file) => isViewed(file),
 );
 const { query } = files;
+const filePane = useTemplateRef<ChangedFileListHandle>('file-pane');
+const step = computed(() => (file ? findFileStep(files.shown.value, file) : null));
+
+async function stepTo(choice: FileChoice): Promise<void> {
+  emit('chooseFile', choice);
+  await nextTick();
+  filePane.value?.revealChoice();
+}
 
 const missingBase = computed(() => (changes && view.value ? describeMissingBase(view.value, changes) : null));
 const noDiffMessage = computed(() => {
@@ -128,6 +139,7 @@ const noDiffMessage = computed(() => {
           @choose="emit('chooseCommit', $event)"
         />
         <ChangedFileList
+          ref="file-pane"
           v-model="layout"
           v-model:query="query"
           class="files"
@@ -156,7 +168,11 @@ const noDiffMessage = computed(() => {
         :viewed="viewed"
         @comment="emit('comment', $event)"
         @viewed="emit('viewed', $event)"
-      />
+      >
+        <template #stepper>
+          <FileStepper v-if="step" :step="step" @choose="stepTo" />
+        </template>
+      </FileDiff>
     </div>
   </div>
 </template>

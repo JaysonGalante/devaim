@@ -359,7 +359,7 @@ describe('the comments for the agent', () => {
   it('say when one is kept or deleted, again and again', async () => {
     const { host } = await drawChanges();
     await chooseFile('draft.ts');
-    const findSaid = () => host.querySelector('.file-diff [role="status"]');
+    const findSaid = () => host.querySelector('.file-diff > [role="status"]');
     const atFirst = findSaid()?.textContent;
     await add('One.');
     const [region, words] = [findSaid(), findSaid()?.firstChild];

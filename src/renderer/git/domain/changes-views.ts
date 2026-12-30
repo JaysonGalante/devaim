@@ -30,6 +30,10 @@ export interface FileGroup {
   readonly files: readonly ChangedFile[];
 }
 
+export function matchesFileChoice(choice: FileChoice | undefined, file: ChangedFile, scope: DiffScope): boolean {
+  return choice?.file === file && choice.scope === scope;
+}
+
 export const CHANGES_VIEWS: readonly ChangesViewOption[] = [
   { value: 'uncommitted', label: text('projects.changes.viewUncommitted') },
   { value: 'branch', label: text('projects.changes.viewBranch') },

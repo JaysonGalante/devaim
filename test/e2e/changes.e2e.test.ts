@@ -294,6 +294,33 @@ describe('Changes', () => {
     assert.equal(await viewed.isChecked(), false);
   });
 
+  it('steps through the visible tree and keeps the keyboard on Next at the boundary', async () => {
+    const devaim = await launchWithProject();
+    const files = ['src/z.ts', 'readme.md', 'src/m.md', 'src/a.ts'].map((filePath) => generateChangedFile({ path: filePath }));
+    await openChanges(devaim, files);
+    await findFile(devaim, 'src/a.ts').click();
+    const stepper = findPanel(devaim).getByRole('group', { name: 'Navigate changed files' });
+    const next = stepper.getByRole('button', { name: 'Next file' });
+    const previous = stepper.getByRole('button', { name: 'Previous file' });
+    const filter = findPanel(devaim).getByRole('searchbox', { name: 'Filter changed files' });
+    await filter.fill('.ts');
+    assert.equal(await previous.getAttribute('aria-disabled'), 'true');
+
+    await next.press('Enter');
+    await stepper.getByText('2 / 2').waitFor();
+    assert.equal(await findFile(devaim, 'src/z.ts').getAttribute('aria-current'), 'true');
+    assert.equal(await next.getAttribute('aria-disabled'), 'true');
+    assert.equal(await waitForFocus(next), true);
+
+    await filter.clear();
+    await next.press('Enter');
+    await stepper.getByText('4 / 4').waitFor();
+    assert.equal(await findFile(devaim, 'readme.md').getAttribute('aria-current'), 'true');
+    await previous.click();
+    await stepper.getByText('3 / 4').waitFor();
+    assert.equal(await findFile(devaim, 'src/z.ts').getAttribute('aria-current'), 'true');
+  });
+
   it('drops the diff of a file once committed, and shows it again when the file changes again', async () => {
     const devaim = await launchWithProject();
     const { worktreePath } = devaim.fetchProject(ISSUE.number);

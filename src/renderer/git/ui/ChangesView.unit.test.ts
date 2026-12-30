@@ -145,6 +145,20 @@ describe('ChangesView', () => {
     expect(within(findList().getByRole('treeitem', { name: /^src / })).queryByRole('img', { name: 'All files viewed' })).toBeNull();
   });
 
+  it('reveals the newly selected row when stepping', async () => {
+    const scroll = vi.spyOn(HTMLElement.prototype, 'scrollIntoView');
+    await drawChanges();
+    await userEvent.click(findFile('one.ts'));
+    const next = screen.getByRole('button', { name: 'Next file' });
+    scroll.mockClear();
+
+    await userEvent.click(next);
+
+    expect(scroll.mock.contexts).toEqual([findFile('three.ts')]);
+    expect(scroll).toHaveBeenCalledExactlyOnceWith({ block: 'nearest', inline: 'nearest', container: 'nearest' });
+    expect(document.activeElement).toBe(next);
+  });
+
   it('leaves a replacement mark intact when an answer belongs to its previous mark', async () => {
     const branch = listBranchEntries({ project: PROJECT, branches: [], pullRequests: [] })[0];
     if (!branch) throw new Error('Expected the project branch.');
@@ -496,7 +510,7 @@ describe('ChangesView', () => {
       expect(answer.answers).toHaveLength(1);
     });
 
-    await openForReview(second.path);
+    await userEvent.click(screen.getByRole('button', { name: 'Next file' }));
     answer.answers[0]?.resolve(DIFF);
 
     await vi.waitFor(() => {
@@ -950,6 +964,74 @@ describe('ChangesView', () => {
     held.answers[0]?.resolve(generateDiffOfFile(HUNKS.replace('+new', '+late')));
     await vi.advanceTimersByTimeAsync(0);
     expect(readSavedMarks()).toContain(first.path);
+  });
+
+  it('steps across groups in the visible order and keeps keyboard focus at the end', async () => {
+    const root = generateChangedFile({ path: 'root.ts' });
+    const files = ['src/z.ts', 'last.ts', 'src/a.ts'].map((path) => generateChangedFile({ path }));
+    const changes = generateBranchChanges({ uncommitted: [root], committed: { files, commits: [], hasOlderCommits: false } });
+    const { host } = await drawChanges({ calls: { fetchChanges: () => Promise.resolve(changes) } });
+    await userEvent.click(findFile(root.path));
+    const stepper = within(screen.getByRole('group', { name: 'Navigate changed files' }));
+    const next = stepper.getByRole('button', { name: 'Next file' });
+    const previous = stepper.getByRole('button', { name: 'Previous file' });
+    const first = previous.getAttribute('aria-disabled');
+    next.focus();
+
+    await userEvent.keyboard('{Enter}');
+    const second = readDiffPath(host);
+    await userEvent.keyboard('{Enter}');
+    const third = readDiffPath(host);
+    await userEvent.keyboard('{Enter}');
+    const last = readDiffPath(host);
+    await userEvent.keyboard('{Enter}');
+
+    expect({
+      first,
+      second,
+      third,
+      last,
+      current: readDiffPath(host),
+      position: stepper.getByText('4 / 4').textContent,
+      disabled: next.getAttribute('aria-disabled'),
+      focus: document.activeElement,
+    }).toEqual({
+      first: 'true',
+      second: 'src/a.ts',
+      third: 'src/z.ts',
+      last: 'last.ts',
+      current: 'last.ts',
+      position: '4 / 4',
+      disabled: 'true',
+      focus: next,
+    });
+  });
+
+  it('pauses stepping when the selected file is folded or filtered out', async () => {
+    const files = ['src/one.ts', 'two.ts'].map((path) => generateChangedFile({ path }));
+    const { host } = await drawChanges({ calls: { fetchChanges: () => Promise.resolve(listed(files)) } });
+    await userEvent.click(findFile('src/one.ts'));
+    const stepper = within(screen.getByRole('group', { name: 'Navigate changed files' }));
+    const next = stepper.getByRole('button', { name: 'Next file' });
+    const folder = findList().getByRole('treeitem', { name: /^src / });
+    const filter = screen.getByRole('searchbox', { name: 'Filter changed files' });
+
+    await userEvent.click(folder);
+    const folded = next.getAttribute('aria-disabled');
+    await userEvent.type(filter, 'two');
+    const hidden = stepper.getByText('File hidden').textContent;
+    await userEvent.click(next);
+    const current = readDiffPath(host);
+    await userEvent.clear(filter);
+    await userEvent.click(findList().getByRole('treeitem', { name: /^src / }));
+    await userEvent.click(next);
+
+    expect({ folded, hidden, current, after: readDiffPath(host) }).toEqual({
+      folded: 'true',
+      hidden: 'File hidden',
+      current: 'src/one.ts',
+      after: 'two.ts',
+    });
   });
 
   it('updates viewed files and folders, with progress based on matches rather than folds', async () => {

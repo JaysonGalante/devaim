@@ -125,6 +125,8 @@ Click a file to see its diff:
 Check **Viewed** in the diff header to mark the version you reviewed. The progress bar counts the files that match your filter, even in folded folders.
 Marks stay on this computer when you close devaim. When a refresh finds a different patch, the file becomes unviewed.
 
+Use **Previous file** and **Next file** in the diff header to follow the visible file order. The controls pause while the selected file is hidden.
+
 You can comment on a line for the agent, in any view:
 
 1. Move the pointer over the line and click **+**, or press **Enter** on the line.

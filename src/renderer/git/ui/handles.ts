@@ -7,3 +7,7 @@ export interface GitTreeHandle {
   // nothing when the user moved the focus meanwhile.
   focusAfterRemoval(worktreePath: string | null): void;
 }
+
+export interface ChangedFileListHandle {
+  revealChoice(): void;
+}
