@@ -151,7 +151,7 @@ function buildGlobalCommand(
 ): { command: string; args: string[]; env?: Record<string, string> } {
   const commands: Record<GlobalTerminalKind, { command: string; args: string[]; env?: Record<string, string> }> = {
     'claude-install': buildClaudeInstallCommand(process.platform, claude.installerUrl),
-    'claude-login': { command: claude.findExecutable() ?? 'claude', args: ['auth', 'login', '--claudeai'] },
+    'claude-login': { command: claude.findExecutable() ?? 'claude', args: ['auth', 'login'] },
     'gh-login': { command: 'gh', args: ['auth', 'login'] },
     'gcloud-install': buildInstallCommand('gcloud-install', process.platform),
     'gcloud-login': { command: 'gcloud', args: ['auth', 'application-default', 'login'] },

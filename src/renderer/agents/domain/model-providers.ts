@@ -96,7 +96,7 @@ export interface ClaudeStep {
   readonly kind: ClaudeSubscriptionStepKind;
   readonly title: Text;
   readonly isDone: boolean;
-  // A line before the button, or in its place: the Claude plan, or that Claude Code is signed in without one.
+  // A line in place of the button: the Claude plan when Claude Code reports one.
   readonly note: Text | null;
   readonly button: ClaudeStepButton | null;
 }
@@ -271,8 +271,6 @@ function describeClaudeStepTitle(kind: ClaudeSubscriptionStepKind): Text {
 }
 
 function describeClaudeStepAction(step: ClaudeSubscriptionStep, setup: ClaudeSubscriptionSetup): Pick<ClaudeStep, 'note' | 'button'> {
-  if (step.kind === 'sign-in' && setup.isSignedInWithoutPlan)
-    return { note: text('settings.claudeSubscription.noPlan'), button: 'sign-in' };
   if (step.kind === 'sign-in' && step.isDone && setup.plan)
     return { note: text('settings.claudeSubscription.plan', { plan: capitalize(setup.plan) }), button: null };
   return { note: null, button: step.isActionOffered ? step.kind : null };

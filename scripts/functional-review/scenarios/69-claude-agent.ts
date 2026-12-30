@@ -60,15 +60,17 @@ export const scenario: ReviewScenario = {
   accessibility: { label: 'Settings → Model providers', open: openModelProviders, selector: '.settings-section' },
   cases: [
     {
-      name: 'Model providers offers the Claude subscription, above the Claude API',
+      name: 'Model providers offers Claude Code (via OpenCode), above the Claude API',
       steps: 'Open **Settings → Model providers**.',
       expected:
-        'Under Vertex AI, the **Claude subscription** card of Anthropic says it is for Claude Pro, Max or Ultra through the Claude Code login, and shows three steps. Only **Install Claude Code** has a button. The Claude API card comes later, under **Other providers**.',
+        'Under Vertex AI, the **Claude Code (via OpenCode)** card says it uses your existing Claude Code installation through OpenCode, and shows three steps. Only **Install Claude Code** has a button. The Claude API card comes later, under **Other providers**.',
       isIssueTest: true,
       async run({ devaim, capture }) {
         await openModelProviders(devaim);
         const card = findClaudeSubscriptionCard(devaim.page);
-        await card.getByText('Claude Pro, Max or Ultra through your Claude Code login.', { exact: false }).waitFor();
+        await card
+          .getByText("Use your existing Claude Code installation through OpenCode's claude-agent provider.", { exact: false })
+          .waitFor();
         await expectStepButtons(card, ['Install']);
         await expectAbove(card, findProviderCard(devaim.page, 'Claude API'));
         await capture('1-claude-code-missing', card);
@@ -76,13 +78,13 @@ export const scenario: ReviewScenario = {
     },
     {
       name: 'Install Claude Code in a terminal of devaim',
-      steps: 'Click **Install** in the **Claude subscription** card.',
+      steps: 'Click **Install** in the **Claude Code (via OpenCode)** card.',
       expected:
         'The terminal under the cards runs the installer of Anthropic, which puts `claude` in `~/.local/bin`. The first step is checked, and **Sign in** appears.',
       isIssueTest: true,
       async run({ devaim, capture }) {
         const card = findClaudeSubscriptionCard(devaim.page);
-        await card.getByRole('button', { name: 'Install Claude Code for the Claude subscription', exact: true }).click();
+        await card.getByRole('button', { name: 'Install Claude Code', exact: true }).click();
         await devaim.page.locator('.inline-terminal').getByText('Claude Code successfully installed!').waitFor();
         await expectStepButtons(card, ['Sign in']);
         await capture('2-claude-code-installed', devaim.page.locator('.settings-section:visible'));
@@ -92,11 +94,11 @@ export const scenario: ReviewScenario = {
       name: 'Sign in to Claude Code with claude auth login, and see the plan',
       steps: 'Click **Sign in** in the card.',
       expected:
-        'The terminal runs `claude auth login --claudeai` with the `claude` of `~/.local/bin`. The second step is checked with **Plan: Max**, and **Connect** appears.',
+        'The terminal runs `claude auth login` with the `claude` of `~/.local/bin`. The second step is checked with **Plan: Max**, and **Connect** appears.',
       isIssueTest: true,
       async run({ devaim, capture }) {
         const card = findClaudeSubscriptionCard(devaim.page);
-        await card.getByRole('button', { name: 'Sign in to Claude Code for the Claude subscription', exact: true }).click();
+        await card.getByRole('button', { name: 'Sign in to Claude Code', exact: true }).click();
         await devaim.page.locator('.inline-terminal').getByText('Login successful.').waitFor();
         await card.getByText('Plan: Max', { exact: true }).waitFor();
         await expectStepButtons(card, ['Connect']);
@@ -111,25 +113,25 @@ export const scenario: ReviewScenario = {
       isIssueTest: true,
       async run({ devaim, capture }) {
         const card = findClaudeSubscriptionCard(devaim.page);
-        await card.getByRole('button', { name: 'Connect the Claude subscription', exact: true }).click();
-        await card.getByRole('button', { name: 'Connecting… to the Claude subscription', exact: true }).waitFor();
+        await card.getByRole('button', { name: 'Connect Claude Code (via OpenCode)', exact: true }).click();
+        await card.getByRole('button', { name: 'Connecting… to Claude Code (via OpenCode)', exact: true }).waitFor();
         await capture('4-connecting', card);
         await card.getByText('Connected', { exact: true }).waitFor();
-        await card.getByRole('button', { name: 'Disconnect the Claude subscription', exact: true }).waitFor();
+        await card.getByRole('button', { name: 'Disconnect Claude Code (via OpenCode)', exact: true }).waitFor();
         assertRecordedCall(['POST', '/api/integration/claude-agent/connect/external', JSON.stringify({ methodID: 'claude-login' })]);
         await capture('4-connected', card);
       },
     },
     {
-      name: 'The model pickers group the Claude models under Claude subscription, with their efforts',
+      name: 'The model pickers group the Claude models under Claude Code (via OpenCode), with their efforts',
       steps: 'Click **New project** and pick the issue #103. Open the pill of the agent, then pick **Opus 5.5** in **Model**.',
       expected:
-        'The list has a **Claude subscription** group with Haiku 5.5, Opus 5.5 and Sonnet 5.5. The **Effort** list offers Low, Medium, High, Xhigh and Max.',
+        'The list has a **Claude Code (via OpenCode)** group with Haiku 5.5, Opus 5.5 and Sonnet 5.5. The **Effort** list offers Low, Medium, High, Xhigh and Max.',
       isIssueTest: true,
       async run({ devaim, capture }) {
         const modelSelect = await openNewProjectModels(devaim, FEATURE_ISSUE_TITLE);
         const dialog = devaim.page.getByRole('dialog');
-        const group = modelSelect.locator('optgroup[label="Claude subscription"]');
+        const group = modelSelect.locator('optgroup[label="Claude Code (via OpenCode)"]');
         await group.locator('option', { hasText: 'Opus 5.5' }).waitFor({ state: 'attached' });
         const models = await group.locator('option').allTextContents();
         if (models.join(', ') !== 'Haiku 5.5, Opus 5.5, Sonnet 5.5') throw new Error(`The group holds ${models.join(', ')}.`);
@@ -189,16 +191,17 @@ export const scenario: ReviewScenario = {
       },
     },
     {
-      name: 'The Claude API card points the Claude plans to the Claude subscription',
+      name: 'The Claude API card points existing Claude Code logins to Claude Code (via OpenCode)',
       steps: 'Open **Settings → Model providers** and read the **Claude API** card.',
-      expected:
-        'It no longer says that Anthropic forbids the Claude Pro or Max sign-in. It says that the key is pay as you go, and points the Pro, Max and Ultra plans to **Claude subscription**.',
+      expected: 'It says that the key is pay as you go, and points existing Claude Code logins to **Claude Code (via OpenCode)**.',
       isIssueTest: true,
       async run({ devaim, capture }) {
         await openModelProviders(devaim);
         const card = findProviderCard(devaim.page, 'Claude API');
         await card
-          .getByText('Pay as you go with an API key. For a Claude Pro, Max or Ultra plan, use Claude subscription instead.')
+          .getByText(
+            'Pay as you go with an API key. To use an existing Claude Code login through OpenCode, use Claude Code (via OpenCode) instead.',
+          )
           .waitFor();
         if ((await devaim.page.getByText('does not allow Claude Pro', { exact: false }).count()) > 0)
           throw new Error('The page still says that Anthropic does not allow the Claude Pro sign-in.');
@@ -207,13 +210,15 @@ export const scenario: ReviewScenario = {
     },
     {
       name: 'devaim stores no Claude token',
-      steps: 'Read the **Claude subscription** card, the settings of devaim and what devaim sent to OpenCode.',
+      steps: 'Read the **Claude Code (via OpenCode)** card, the settings of devaim and what devaim sent to OpenCode.',
       expected:
-        'The card says that the login stays in Claude Code. The keys and secrets that devaim saved hold nothing for Claude, and devaim sent OpenCode no key, only the `claude-login` method.',
+        'The card says that authentication stays in Claude Code and OpenCode. The keys and secrets that devaim saved hold nothing for Claude, and devaim sent OpenCode no key, only the `claude-login` method.',
       isIssueTest: true,
       async run({ devaim, capture }) {
         const card = findClaudeSubscriptionCard(devaim.page);
-        await card.getByText('devaim stores no Claude token: the login stays in Claude Code.', { exact: false }).waitFor();
+        await card
+          .getByText('devaim stores no Claude token: authentication stays in Claude Code and OpenCode.', { exact: false })
+          .waitFor();
         const { providerKeys = {}, secrets = {} } = JSON.parse(
           fs.readFileSync(path.join(devaim.rootPath, 'user-data', 'settings.json'), 'utf8'),
         ) as {
@@ -237,8 +242,8 @@ export const scenario: ReviewScenario = {
       async run({ devaim, capture }) {
         const card = findClaudeSubscriptionCard(devaim.page);
         await answerNextConfirmation(devaim.app, true);
-        await card.getByRole('button', { name: 'Disconnect the Claude subscription', exact: true }).click();
-        await card.getByRole('button', { name: 'Connect the Claude subscription', exact: true }).waitFor();
+        await card.getByRole('button', { name: 'Disconnect Claude Code (via OpenCode)', exact: true }).click();
+        await card.getByRole('button', { name: 'Connect Claude Code (via OpenCode)', exact: true }).waitFor();
         await card.getByText('Plan: Max', { exact: true }).waitFor();
         await openSettingsSection(devaim, 'Accounts');
         const claudeAccount = devaim.page.locator('.card', { has: devaim.page.getByRole('heading', { name: 'Claude', exact: true }) });
@@ -253,7 +258,7 @@ export const scenario: ReviewScenario = {
       steps:
         'Copy a Claude API key and click **Paste key from clipboard** on the **Claude API** card. Add the task **Key check** on Opus 5.5, open **Scheduled tasks**, click **Run now** on it, then **Log**.',
       expected:
-        'OpenCode gets the key in its config, for the Claude API models, and the environment of OpenCode, which the `claude` of the Claude subscription inherits, holds no `ANTHROPIC_API_KEY`. So Claude Code bills the plan, not the key.',
+        'OpenCode gets the key in its config, for the Claude API models, and the environment of OpenCode, which the `claude` of Claude Code (via OpenCode) inherits, holds no `ANTHROPIC_API_KEY`. So Claude Code uses its saved login, not the key.',
       isIssueTest: true,
       async run({ devaim, capture }) {
         await openModelProviders(devaim);
@@ -273,23 +278,19 @@ export const scenario: ReviewScenario = {
       },
     },
     {
-      name: 'The help and the changelog explain the Claude subscription, in English and French',
-      steps: 'Open **Help → Settings**. Read the French help page and the changelog.',
-      expected:
-        'The help has **Walkthrough: use your Claude subscription**, with the three steps and the usage that counts against the plan, and its French twin. The changelog has the line under **Added**.',
+      name: 'The help explains Claude Code (via OpenCode), in English and French',
+      steps: 'Open **Help → Settings**. Read the French help page.',
+      expected: 'The help has **Walkthrough: connect Claude Code (via OpenCode)**, with the three steps, and its French twin.',
       isIssueTest: true,
       async run({ devaim, capture }) {
         await devaim.page.locator('.sidebar').getByRole('button', { name: 'Help', exact: true }).click();
         await devaim.page.getByRole('navigation', { name: 'Help pages' }).getByRole('button', { name: 'Settings', exact: true }).click();
-        const heading = devaim.page.getByRole('heading', { name: 'Walkthrough: use your Claude subscription' });
+        const heading = devaim.page.getByRole('heading', { name: 'Walkthrough: connect Claude Code (via OpenCode)' });
         await heading.scrollIntoViewIfNeeded();
         await capture('13-help');
         const frenchHelp = fs.readFileSync(path.join(ROOT_DIRECTORY, 'docs', 'help', 'fr', 'settings.md'), 'utf8');
-        if (!frenchHelp.includes('### Pas à pas\u00a0: utiliser votre abonnement Claude'))
-          throw new Error('The French help has no Claude subscription section.');
-        const unreleased = fs.readFileSync(path.join(ROOT_DIRECTORY, 'CHANGELOG.md'), 'utf8').split('## [0.')[0] ?? '';
-        if (!unreleased.includes('### Added\n\n- **Claude subscription**'))
-          throw new Error('The changelog has no Claude subscription line under Added.');
+        if (!frenchHelp.includes('### Pas à pas\u00a0: connecter Claude Code (via OpenCode)'))
+          throw new Error('The French help has no Claude Code (via OpenCode) section.');
       },
     },
   ],
@@ -297,11 +298,11 @@ export const scenario: ReviewScenario = {
 
 async function openModelProviders(devaim: DevaimSession): Promise<void> {
   await openSettingsSection(devaim, 'Model providers');
-  await findClaudeSubscriptionCard(devaim.page).getByRole('heading', { name: 'Claude subscription' }).waitFor();
+  await findClaudeSubscriptionCard(devaim.page).getByRole('heading', { name: 'Claude Code (via OpenCode)' }).waitFor();
 }
 
 function findClaudeSubscriptionCard(page: Page): Locator {
-  return page.locator('article.card', { has: page.getByRole('heading', { name: 'Claude subscription', exact: true }) });
+  return page.locator('article.card', { has: page.getByRole('heading', { name: 'Claude Code (via OpenCode)', exact: true }) });
 }
 
 function findProviderCard(page: Page, label: string): Locator {
@@ -316,7 +317,8 @@ async function expectStepButtons(card: Locator, labels: string[]): Promise<void>
 
 async function expectAbove(upper: Locator, lower: Locator): Promise<void> {
   const [upperBox, lowerBox] = await Promise.all([upper.boundingBox(), lower.boundingBox()]);
-  if (!upperBox || !lowerBox || upperBox.y >= lowerBox.y) throw new Error('The Claude subscription card is not above the Claude API card.');
+  if (!upperBox || !lowerBox || upperBox.y >= lowerBox.y)
+    throw new Error('The Claude Code (via OpenCode) card is not above the Claude API card.');
 }
 
 async function expectLines(place: Locator, lines: string[]): Promise<void> {

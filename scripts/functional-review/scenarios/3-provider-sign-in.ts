@@ -134,12 +134,14 @@ export const scenario: ReviewScenario = {
     {
       name: 'The Claude API card has no Claude account sign-in',
       steps: 'Read the Claude API card.',
-      expected: 'It points the Claude Pro, Max and Ultra plans to Claude subscription, and only offers a key.',
+      expected: 'It points existing Claude Code logins to Claude Code (via OpenCode), and only offers a key.',
       isIssueTest: true,
       async run({ devaim }) {
         const card = findProviderCard(devaim.page, 'Claude API');
         await card
-          .getByText('Pay as you go with an API key. For a Claude Pro, Max or Ultra plan, use Claude subscription instead.')
+          .getByText(
+            'Pay as you go with an API key. To use an existing Claude Code login through OpenCode, use Claude Code (via OpenCode) instead.',
+          )
           .waitFor();
         if ((await card.getByRole('button', { name: /^Sign in/ }).count()) > 0) throw new Error('The Claude API card offers a sign-in.');
       },

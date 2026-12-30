@@ -36,9 +36,8 @@ const steps = (install: [boolean, boolean], signIn: [boolean, boolean], connect:
   { kind: 'connect', isDone: connect[0], isActionOffered: connect[1] },
 ];
 const CLAUDE_INSTALL = generateClaudeSubscription({ plan: null, steps: steps([false, true], [false, false], [false, false]) });
-const CLAUDE_NO_PLAN = generateClaudeSubscription({
+const CLAUDE_SIGN_IN = generateClaudeSubscription({
   plan: null,
-  isSignedInWithoutPlan: true,
   steps: steps([true, false], [false, true], [false, false]),
 });
 const CLAUDE_CONNECT = generateClaudeSubscription();
@@ -90,8 +89,8 @@ const PROVIDERS: ModelProvider[] = [
   }),
   generateModelProvider({
     id: 'claude-agent',
-    label: 'Claude subscription',
-    company: 'Anthropic',
+    label: 'Claude Code (via OpenCode)',
+    company: 'OpenCode',
     connectMethod: 'claude-code',
     hint: 'domain.providers.claudeAgent.hint',
   }),
@@ -356,8 +355,6 @@ function buildExpectedSection(
       isDone: boolean,
       isOffered: boolean,
     ): Array<HTMLElement | null> => {
-      if (kind === 'sign-in' && setup.isSignedInWithoutPlan)
-        return [element('span', { class: 'muted' }, t('settings.claudeSubscription.noPlan')), signIn()];
       if (kind === 'sign-in' && isDone && setup.plan)
         return [
           element(
@@ -383,7 +380,7 @@ function buildExpectedSection(
         'div',
         { class: 'card-header' },
         element('h3', { id: 'claude-title', class: 'card-title', tabindex: '-1' }, label),
-        element('span', { class: 'muted' }, 'Anthropic'),
+        element('span', { class: 'muted' }, 'OpenCode'),
         setup.state === 'connected'
           ? pill(t('common.connected'), 'success')
           : setup.state === 'signed-out'
@@ -675,9 +672,14 @@ describe('ModelProvidersView', () => {
 
   it.each<{ label: string; calls: Partial<InvokeApi>; turnedOff?: readonly string[]; state: ExpectedState }>([
     {
-      label: 'with Vertex AI connected, Claude Code signed in without a plan, and no Mistral key',
-      calls: { fetchVertexStatus: () => Promise.resolve(VERTEX_CONNECTED), fetchClaudeSubscription: () => Promise.resolve(CLAUDE_NO_PLAN) },
-      state: { vertex: VERTEX_CONNECTED, claude: CLAUDE_NO_PLAN, providers: LIST },
+      label: 'with Vertex AI connected, Claude Code waiting for sign-in, and no Mistral key',
+      calls: { fetchVertexStatus: () => Promise.resolve(VERTEX_CONNECTED), fetchClaudeSubscription: () => Promise.resolve(CLAUDE_SIGN_IN) },
+      state: { vertex: VERTEX_CONNECTED, claude: CLAUDE_SIGN_IN, providers: LIST },
+    },
+    {
+      label: 'with Claude Code signed in without a plan, offering Connect with no plan note',
+      calls: { fetchClaudeSubscription: () => Promise.resolve({ ...CLAUDE_CONNECT, plan: null }) },
+      state: { vertex: VERTEX_SIGNED_OUT, claude: { ...CLAUDE_CONNECT, plan: null }, providers: LIST },
     },
     {
       label: 'without the Google Cloud CLI, with Claude Code signed out, and the warning of OpenCode, as the user approved',
@@ -745,7 +747,7 @@ describe('ModelProvidersView', () => {
 
 describe('ModelProvidersView: the names', () => {
   it.each<Language>(['en', 'fr'])('gives each button a name of its own, which starts with what it shows, in %s', async (language) => {
-    const { section } = await drawProviders({ fetchClaudeSubscription: () => Promise.resolve(CLAUDE_NO_PLAN) }, { language });
+    const { section } = await drawProviders({ fetchClaudeSubscription: () => Promise.resolve(CLAUDE_SIGN_IN) }, { language });
 
     const names = within(section())
       .getAllByRole('button')
@@ -833,7 +835,7 @@ describe('ModelProvidersView: the switches', () => {
 
   it.each([
     { card: 'of Vertex AI', name: 'Use Vertex AI', providerId: 'google-vertex' },
-    { card: 'of the Claude plan', name: 'Use Claude subscription', providerId: 'claude-agent' },
+    { card: 'of Claude Code (via OpenCode)', name: 'Use Claude Code (via OpenCode)', providerId: 'claude-agent' },
     { card: 'of a provider', name: 'Use Claude API', providerId: 'anthropic' },
   ])(
     'saves the switch $card, unavailable with its card as before while saved, then gives it the focus back and tells the models changed',
@@ -866,7 +868,7 @@ describe('ModelProvidersView: the switches', () => {
 
   it.each([
     { label: 'under the card of Vertex AI', name: 'Use Vertex AI' },
-    { label: 'under the card of the Claude plan', name: 'Use Claude subscription' },
+    { label: 'under the card of Claude Code (via OpenCode)', name: 'Use Claude Code (via OpenCode)' },
     { label: 'in the card of a provider', name: 'Use ChatGPT' },
   ])('says again $label why a switch was not saved, when it fails again: the reason goes while it saves', async ({ name }) => {
     const { call, answers } = answerWhenTold<[string, boolean], Settings>();
@@ -893,7 +895,7 @@ describe('ModelProvidersView: the switches', () => {
 
   it.each([
     { label: 'under the card of Vertex AI', name: 'Use Vertex AI', providerId: 'google-vertex' },
-    { label: 'under the card of the Claude plan', name: 'Use Claude subscription', providerId: 'claude-agent' },
+    { label: 'under the card of Claude Code (via OpenCode)', name: 'Use Claude Code (via OpenCode)', providerId: 'claude-agent' },
     { label: 'in the card of another provider', name: 'Use ChatGPT', providerId: 'openai' },
   ])(
     'says why the switch of a provider was not saved $label, in view, turns it back and gives it the focus back',
@@ -1378,7 +1380,7 @@ describe('ModelProvidersView: the Claude plan', () => {
       connectClaudeSubscription: call,
       fetchClaudeSubscription: () => Promise.resolve(CLAUDE_CONNECT),
     });
-    const connect = () => findProviderButton('Claude subscription', /^Connect/);
+    const connect = () => findProviderButton('Claude Code (via OpenCode)', /^Connect/);
 
     await userEvent.click(connect());
     await userEvent.click(connect());
@@ -1389,7 +1391,7 @@ describe('ModelProvidersView: the Claude plan', () => {
     };
     answers[0]?.resolve(CLAUDE_CONNECTED);
 
-    const title = () => screen.getByRole('heading', { level: 3, name: 'Claude subscription' });
+    const title = () => screen.getByRole('heading', { level: 3, name: 'Claude Code (via OpenCode)' });
     expect({
       whileConnecting,
       isTitleFocused: await waitForFocus(title),
@@ -1416,7 +1418,7 @@ describe('ModelProvidersView: the Claude plan', () => {
       connectClaudeSubscription: () => Promise.reject(failure),
       fetchClaudeSubscription: () => Promise.resolve(CLAUDE_PROBLEM),
     });
-    const connect = () => findProviderButton('Claude subscription', 'Connect');
+    const connect = () => findProviderButton('Claude Code (via OpenCode)', 'Connect');
 
     await userEvent.click(connect());
     await screen.findByText(/^Claude Code is not signed in for OpenCode/);
@@ -1439,7 +1441,7 @@ describe('ModelProvidersView: the Claude plan', () => {
       connectClaudeSubscription: () => Promise.reject(new UserFacingError('errors.claudeSubscription.claudeCodeSignedOut')),
       fetchClaudeSubscription: () => Promise.resolve(CLAUDE_PROBLEM),
     });
-    await userEvent.click(findProviderButton('Claude subscription', 'Connect'));
+    await userEvent.click(findProviderButton('Claude Code (via OpenCode)', 'Connect'));
     const failure = await screen.findByText(/^Claude Code is not signed in for OpenCode/);
 
     await readModelProvidersAgain(app.data.queryClient);
@@ -1466,7 +1468,7 @@ describe('ModelProvidersView: the Claude plan', () => {
 
     expect({
       whileConnecting,
-      isTitleFocused: await waitForFocus(() => screen.getByRole('heading', { level: 3, name: 'Claude subscription' })),
+      isTitleFocused: await waitForFocus(() => screen.getByRole('heading', { level: 3, name: 'Claude Code (via OpenCode)' })),
     }).toEqual({
       whileConnecting: describeExpected({
         ...LOADED,
@@ -1484,10 +1486,10 @@ describe('ModelProvidersView: the Claude plan', () => {
       disconnectClaudeSubscription: () => Promise.resolve(CLAUDE_CONNECT),
     });
 
-    await userEvent.click(findProviderButton('Claude subscription', 'Disconnect'));
+    await userEvent.click(findProviderButton('Claude Code (via OpenCode)', 'Disconnect'));
 
     expect({
-      isTitleFocused: await waitForFocus(() => screen.getByRole('heading', { level: 3, name: 'Claude subscription' })),
+      isTitleFocused: await waitForFocus(() => screen.getByRole('heading', { level: 3, name: 'Claude Code (via OpenCode)' })),
       markup: describeSection(section()),
     }).toEqual({
       isTitleFocused: true,
@@ -1498,7 +1500,7 @@ describe('ModelProvidersView: the Claude plan', () => {
   it('keeps the focus on Disconnect while the agents are disconnected, and ignores a second press', async () => {
     const { call } = answerWhenTold<[], ClaudeSubscriptionSetup>();
     await drawProviders({ fetchClaudeSubscription: () => Promise.resolve(CLAUDE_CONNECTED), disconnectClaudeSubscription: call });
-    const disconnect = findProviderButton('Claude subscription', 'Disconnect');
+    const disconnect = findProviderButton('Claude Code (via OpenCode)', 'Disconnect');
 
     await userEvent.click(disconnect);
     await userEvent.click(disconnect);
@@ -1516,7 +1518,7 @@ describe('ModelProvidersView: the Claude plan', () => {
       fetchClaudeSubscription: () => Promise.resolve(CLAUDE_CONNECTED),
       disconnectClaudeSubscription: () => Promise.reject(failure),
     });
-    const disconnect = () => findProviderButton('Claude subscription', 'Disconnect');
+    const disconnect = () => findProviderButton('Claude Code (via OpenCode)', 'Disconnect');
 
     await userEvent.click(disconnect());
     const reason = await screen.findByRole('alert');
@@ -1542,8 +1544,8 @@ describe('ModelProvidersView: the Claude plan', () => {
     {
       button: 'Sign in',
       kind: 'claude-login',
-      steps: 'Your browser opens. Sign in with the Claude account of your plan, then come back here.',
-      setup: CLAUDE_NO_PLAN,
+      steps: 'Follow the steps in the terminal to sign in to Claude Code, then come back here.',
+      setup: CLAUDE_SIGN_IN,
     },
   ])(
     'runs $kind in the terminal under the card of the Claude plan, and reads everything again once it ends',
@@ -1551,7 +1553,7 @@ describe('ModelProvidersView: the Claude plan', () => {
       const { devaim, section } = await drawProviders({ fetchClaudeSubscription: () => Promise.resolve(setup) });
       const terminal = section().querySelectorAll('[role="region"]')[1];
 
-      await userEvent.click(findProviderButton('Claude subscription', button));
+      await userEvent.click(findProviderButton('Claude Code (via OpenCode)', button));
       await vi.waitUntil(() => devaim.startTerminal.mock.calls.length === 1);
       const shownSteps = terminal?.querySelector('p')?.textContent;
       devaim.emit('terminalExit', { sessionId: `global:${kind}`, launchId: 1, exitCode: 0 });
@@ -1581,7 +1583,7 @@ describe('ModelProvidersView: the Claude plan', () => {
 });
 
 // A card of each read, whose button has the focus while the read fails.
-const FOCUSED_CARDS = { vertex: 'Vertex AI', claude: 'Claude subscription', providers: 'Claude API' };
+const FOCUSED_CARDS = { vertex: 'Vertex AI', claude: 'Claude Code (via OpenCode)', providers: 'Claude API' };
 
 describe('ModelProvidersView: the reads', () => {
   it('keeps the cards, and the focus, while the section reads again, as the user approved', async () => {

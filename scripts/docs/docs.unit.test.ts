@@ -74,7 +74,7 @@ const WRITTEN_FILES = [...MARKDOWN_FILES, 'CHANGELOG.md'];
 // added up. Neither may grow. Lower them when you shorten a sentence. Old CHANGELOG entries stay as they were released.
 const KNOWN_LONG_SENTENCES = new Map([
   ['CHANGELOG.md', { count: 40, extraWords: 586 }],
-  ['README.md', { count: 4, extraWords: 31 }],
+  ['README.md', { count: 4, extraWords: 29 }],
   ['docs/architecture.md', { count: 1, extraWords: 1 }],
   ['docs/coding-guidelines.md', { count: 9, extraWords: 67 }],
   ['docs/help/en/bug-investigation.md', { count: 1, extraWords: 6 }],
@@ -83,7 +83,7 @@ const KNOWN_LONG_SENTENCES = new Map([
   ['docs/help/en/getting-started.md', { count: 5, extraWords: 40 }],
   ['docs/help/en/projects.md', { count: 9, extraWords: 67 }],
   ['docs/help/en/scheduled-tasks.md', { count: 2, extraWords: 7 }],
-  ['docs/help/en/settings.md', { count: 11, extraWords: 63 }],
+  ['docs/help/en/settings.md', { count: 10, extraWords: 59 }],
   ['docs/help/en/troubleshooting.md', { count: 5, extraWords: 30 }],
   ['docs/help/fr/bug-investigation.md', { count: 1, extraWords: 5 }],
   ['docs/help/fr/dri-project.md', { count: 1, extraWords: 3 }],
@@ -92,7 +92,7 @@ const KNOWN_LONG_SENTENCES = new Map([
   ['docs/help/fr/getting-started.md', { count: 6, extraWords: 45 }],
   ['docs/help/fr/projects.md', { count: 9, extraWords: 101 }],
   ['docs/help/fr/scheduled-tasks.md', { count: 2, extraWords: 10 }],
-  ['docs/help/fr/settings.md', { count: 14, extraWords: 93 }],
+  ['docs/help/fr/settings.md', { count: 13, extraWords: 89 }],
   ['docs/help/fr/troubleshooting.md', { count: 5, extraWords: 32 }],
   ['docs/index.md', { count: 1, extraWords: 2 }],
   ['docs/skills.md', { count: 3, extraWords: 51 }],

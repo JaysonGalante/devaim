@@ -54,7 +54,7 @@ describe('model providers', () => {
     await devaim.page.getByText('Connected', { exact: true }).filter({ visible: true }).waitFor();
   });
 
-  it('opens the terminal of the Google sign-in under the Vertex AI card, above the Claude subscription', async () => {
+  it('opens the terminal of the Google sign-in under the Vertex AI card, above Claude Code (via OpenCode)', async () => {
     const devaim = await launchDevaim({ settings: { vertexProjectId: 'acme-ai-platform' } });
     after(() => devaim.close());
     await openModelProviders(devaim);
@@ -63,7 +63,9 @@ describe('model providers', () => {
 
     const terminal = devaim.page.getByRole('region', { name: 'Terminal', exact: true }).filter({ hasText: 'Your browser has been opened' });
     await terminal.waitFor();
-    const claudeCard = devaim.page.getByRole('article').filter({ has: devaim.page.getByRole('heading', { name: 'Claude subscription' }) });
+    const claudeCard = devaim.page
+      .getByRole('article')
+      .filter({ has: devaim.page.getByRole('heading', { name: 'Claude Code (via OpenCode)' }) });
     const [terminalBox, claudeCardBox] = await Promise.all([terminal.boundingBox(), claudeCard.boundingBox()]);
     assert.equal((terminalBox?.y ?? Infinity) < (claudeCardBox?.y ?? 0), true);
   });

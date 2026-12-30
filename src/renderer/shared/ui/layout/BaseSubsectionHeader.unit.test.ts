@@ -76,7 +76,7 @@ describe('BaseSubsectionHeader', () => {
         ];
       });
       renderComponent(Screen);
-      const heading = screen.getByRole('heading', { level: 3, name: 'Claude subscription' });
+      const heading = screen.getByRole('heading', { level: 3, name: 'Claude Code (via OpenCode)' });
 
       await userEvent.click(screen.getByRole('button', { name: 'Focus' }));
 

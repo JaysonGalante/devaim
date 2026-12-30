@@ -103,7 +103,7 @@ describe('BaseArticleCard', () => {
 
       await userEvent.click(screen.getByRole('button', { name: 'Focus' }));
 
-      expect(document.activeElement === screen.getByRole('heading', { level: 3, name: 'Claude subscription' })).toBe(isFocused);
+      expect(document.activeElement === screen.getByRole('heading', { level: 3, name: 'Claude Code (via OpenCode)' })).toBe(isFocused);
     },
   );
 

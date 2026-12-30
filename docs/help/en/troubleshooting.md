@@ -13,9 +13,9 @@ Read the log before you share it:
 
 **Vertex AI stopped working after a while.** Your Google sign-in expired. In **Settings → Model providers**, click **Sign in again** under **Vertex AI**.
 
-**Connect fails under Claude subscription.** The card says what OpenCode found. The usual causes:
+**Connect fails under Claude Code (via OpenCode).** The card says what OpenCode found. The usual causes:
 
-- Claude Code is signed out, or signed in without a Claude plan, for example with an API key: click **Sign in**, then **Connect**.
+- Claude Code is signed out: click **Sign in**, then **Connect**.
 - OpenCode did not find `claude`: click **Install**, then **Connect**.
 - OpenCode took more than two minutes to check the login, which can happen on a slow first start: click **Connect** again.
 

@@ -37,8 +37,8 @@ const emit = defineEmits<{ install: []; signIn: []; connect: []; disconnect: [];
 // What the switch shows.
 const shownIsOn = defineModel<boolean>('switch', { required: true });
 
-// The company of the plan, the same in every language.
-const ANTHROPIC = 'Anthropic';
+// The integration origin shown on the card, the same in every language.
+const PROVIDER_ORIGIN = 'OpenCode';
 
 const state = computed(() => describeClaudeState(setup.state));
 const steps = computed(() => describeClaudeSteps(setup));
@@ -54,7 +54,7 @@ defineExpose({
 <template>
   <BaseArticleCard ref="card" :title="text('domain.providers.claudeAgent.label')" is-named-by-title is-title-focusable>
     <template #actions>
-      <span class="muted">{{ ANTHROPIC }}</span>
+      <span class="muted">{{ PROVIDER_ORIGIN }}</span>
       <BasePill :label="state.label" :tone="state.tone" />
       <BasePill v-if="!isOn" :label="text('settings.providers.off')" tone="neutral" />
       <ProviderSwitch v-model="shownIsOn" :provider="text('domain.providers.claudeAgent.label')" :is-saving="isSwitchSaving" />

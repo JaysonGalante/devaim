@@ -67,7 +67,11 @@ describe('BaseSelect', () => {
       ),
       value: select.value,
     }).toEqual({
-      children: ['Par défaut (OpenCode)', { group: 'openai', options: ['GPT-5'] }, { group: 'Abonnement Claude', options: ['Opus 5.5'] }],
+      children: [
+        'Par défaut (OpenCode)',
+        { group: 'openai', options: ['GPT-5'] },
+        { group: 'Claude Code (via OpenCode)', options: ['Opus 5.5'] },
+      ],
       value: 'claude-agent/opus',
     });
   });
