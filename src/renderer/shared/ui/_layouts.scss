@@ -216,20 +216,38 @@
 .settings-body {
   display: grid;
   flex: 1;
-  grid-template-columns: 210px minmax(0, 1fr);
+  grid-template-columns: 232px minmax(0, 1fr);
   min-height: 0;
 }
 
 .settings-nav {
   display: flex;
   flex-direction: column;
-  gap: var(--space-0-5);
+  gap: var(--space-2);
   padding: var(--space-3) var(--space-2);
   border-right: 1px solid var(--border);
   overflow-y: auto;
 }
 
+.settings-nav-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+}
+
+.settings-nav-footer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  margin-top: auto;
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--border);
+}
+
 .settings-nav-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2-5);
   padding: var(--space-2) var(--space-2-5);
   border: 0;
   border-radius: var(--radius-md);
@@ -240,17 +258,72 @@
   cursor: pointer;
 }
 
+.settings-nav-item.has-description {
+  align-items: flex-start;
+}
+
+.settings-nav-icon {
+  flex: none;
+  color: var(--text-muted);
+}
+
+.settings-nav-item.has-description .settings-nav-icon {
+  margin-top: var(--space-0-5);
+}
+
+.settings-nav-copy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  min-width: 0;
+}
+
+.settings-nav-title {
+  min-width: 0;
+}
+
+.settings-nav-description {
+  color: var(--text-muted);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-regular);
+  line-height: var(--line-height-normal);
+}
+
 .settings-nav-item:hover {
   background: var(--bg-hover);
 }
 
 .settings-nav-item.is-selected {
   background: var(--accent-soft);
+  box-shadow: inset var(--border-width-thick) 0 0 var(--accent);
+  color: var(--text-strong);
+  font-weight: var(--font-weight-semibold);
+}
+
+.settings-nav-item.is-selected .settings-nav-icon {
+  color: var(--text-strong);
 }
 
 .settings-content {
   overflow-y: auto;
   min-height: 0;
+}
+
+.settings-content:has(> .settings-section-slot:not([hidden]) > .tab-group) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.settings-section-slot:has(> .tab-group) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.settings-section-slot:has(> .tab-group) > .tab-group > .tab-body > .tab-panel {
+  overflow-y: auto;
 }
 
 .settings-content:focus-visible {
