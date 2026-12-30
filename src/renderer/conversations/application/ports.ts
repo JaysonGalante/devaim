@@ -7,6 +7,7 @@ export const CONVERSATION_METHODS = [
   'startNewConversation',
   'startOnBrief',
   'sendMessage',
+  'approveFeaturePlan',
   'switchAgent',
   'findProjectFiles',
   'findProjectMedia',

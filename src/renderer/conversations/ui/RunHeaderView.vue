@@ -6,7 +6,7 @@ import { EMPTY_CONVERSATION } from '#shared/conversation-changes.ts';
 import { useMinimizedRun } from '../application/use-minimized-run.ts';
 import { useRunTime } from '../application/use-run-time.ts';
 import type { AgentState } from '../domain/agent-start.ts';
-import { findRunState } from '../domain/run.ts';
+import { type PlanProgress, findRunState } from '../domain/run.ts';
 import RunHeader from './RunHeader.vue';
 
 // The header of the Agent tab, for one project.
@@ -14,12 +14,14 @@ const {
   project,
   agent,
   conversation: opened,
+  planProgress,
   isShown,
 } = defineProps<{
   project: Project;
   agent: AgentState;
   // Null until it is open.
   conversation: Conversation | null;
+  planProgress: PlanProgress | null;
   isShown: boolean;
 }>();
 const emit = defineEmits<{ openChanges: [] }>();
@@ -53,10 +55,12 @@ watch(
     :asked-count="askedCount"
     :time="time"
     :todo-list="conversation.todoList"
+    :plan-progress="planProgress"
     :usage="conversation.usage"
     :file-count="changes?.fileCount ?? 0"
     @open-changes="emit('openChanges')"
   >
+    <template #actions><slot name="actions" /></template>
     <template #lineCounts><LineCounts v-if="changes" :lines="changes.lines" /></template>
   </RunHeader>
 </template>

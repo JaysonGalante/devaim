@@ -5,9 +5,11 @@ import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import { after, describe, it } from 'node:test';
 import type { Locator } from 'playwright';
+import type { ProjectType } from '#shared/contract';
 import { generateProject } from '#test-support/generators/project.ts';
 import { createTemporaryDirectory, runGit } from '#test-support/temporary.ts';
 import { type DevaimSession, launchDevaim } from './support/launch-devaim.ts';
+import { answerMainProcessCalls, holdMainProcessCalls } from './support/main-process-calls.ts';
 import { isProcessAlive } from './support/process-tree.ts';
 import { findAgentMessage, findSidebarProject, sendToAgent, waitForAgent, waitForRest } from './support/project-steps.ts';
 import { listProcessIdsWorkingIn } from './support/run-processes.ts';
@@ -166,6 +168,167 @@ describe('the Agent tab', () => {
         isLower: true,
       },
     );
+  });
+
+  it('advances an approved feature plan when its request starts, even with an outdated task list', async () => {
+    // Open a feature project with a two-PR plan.
+    const planFile = '.devaim/plan.md';
+    const { devaim, project, agent } = await openProject(
+      {},
+      { ...PROJECT_CONFIG, [planFile]: '# First plan\n\n- PR 1: Change the total.\n- PR 2: Update the guide.\n' },
+      'feature',
+    );
+    commitAll(project.worktreePath);
+    await waitForAnswers(agent, 1);
+    const milestones = agent.getByRole('list', { name: 'Plan milestones' });
+    const activeStep = (list: Locator) => list.getByRole('listitem').and(list.locator('[aria-current="step"]'));
+    const review = agent.getByRole('button', { name: 'Review plan' });
+    const dialog = devaim.page.getByRole('dialog', { name: 'Review plan' });
+    const approve = dialog.getByRole('button', { name: 'Approve and implement' });
+
+    // Neither source work nor an ordinary chat reply approves the plan.
+    await sendToAgent(devaim.page, 'Plan the work for approval. Change the total.');
+    await waitForAnswers(agent, 2);
+    await sendToAgent(devaim.page, 'Yes.');
+    await waitForAnswers(agent, 3);
+    const beforeApproval = await activeStep(milestones).innerText();
+
+    // A review opened on a superseded revision cannot approve it.
+    await review.click();
+    await dialog.getByRole('heading', { name: 'First plan' }).waitFor();
+    fs.writeFileSync(path.join(project.worktreePath, planFile), '# Revised plan\n\n- PR 1: Update the accounting rules.\n');
+    await approve.click();
+    await dialog.getByText('The plan changed. Close this review and open the latest plan.').waitFor();
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+
+    // Approval is complete while the implementation request waits behind another turn.
+    await sendToAgent(devaim.page, 'Ask for a permission.');
+    const allow = agent.getByRole('button', { name: 'Allow once' });
+    await allow.waitFor();
+    await review.click();
+    await dialog.getByRole('heading', { name: 'Revised plan' }).waitFor();
+    await approve.click();
+    await dialog.waitFor({ state: 'hidden' });
+    const cancelName = 'Cancel the message: Implement the approved plan';
+    const cancelImplementation = agent.getByRole('button', { name: cancelName });
+    await cancelImplementation.waitFor();
+    await milestones.getByRole('listitem').filter({ hasText: 'Get plan approval' }).getByText('Done:', { exact: true }).waitFor();
+    const activeWhileQueued = await activeStep(milestones).count();
+
+    // Approving another revision replaces the queued request and sends that exact snapshot.
+    const approvalArticle = agent
+      .getByRole('article', { name: 'You' })
+      .filter({ has: devaim.page.getByRole('button', { name: cancelName }) });
+    const implementationLabel = approvalArticle.getByText('Implement the approved plan', { exact: true });
+    await implementationLabel.click();
+    const superseded = approvalArticle.getByText('Update the accounting rules.', { exact: false });
+    await superseded.waitFor();
+    const latestPlan = '# Final approved plan\n\n- PR 1: Use exact decimal totals.\n- PR 2: Explain the new rules.\n';
+    fs.writeFileSync(path.join(project.worktreePath, planFile), latestPlan);
+    await review.click();
+    await dialog.getByRole('heading', { name: 'Final approved plan' }).waitFor();
+    await approve.click();
+    await dialog.waitFor({ state: 'hidden' });
+    await superseded.waitFor({ state: 'detached' });
+    await waitUntil(async () => (await cancelImplementation.count()) === 1);
+    await implementationLabel.click();
+    const sentPlan = await approvalArticle.getByText('The user approved the plan below in devaim.', { exact: false }).textContent();
+    assert.equal(sentPlan?.slice(sentPlan.indexOf('\n\n') + 2), latestPlan);
+
+    // The corresponding turn starts implementation; a stale list cannot undo it.
+    await allow.click();
+    await waitForAnswers(agent, 5);
+    await activeStep(milestones).getByText('Implement the approved plan').waitFor();
+    await sendToAgent(devaim.page, 'Plan the work for approval.');
+    await waitForAnswers(agent, 6);
+    await activeStep(milestones).getByText('Implement the approved plan').waitFor();
+
+    // The current milestones survive a restart and an outdated task list.
+    await devaim.restart();
+    await findSidebarProject(devaim, project.issue.title).click();
+    const reopened = await waitForAgent(devaim.page);
+    const reopenedMilestones = reopened.getByRole('list', { name: 'Plan milestones' });
+    await activeStep(reopenedMilestones).getByText('Implement the approved plan').waitFor();
+
+    // Active agent tasks keep their own indicator while the plan milestone stays independent.
+    await sendToAgent(devaim.page, 'Plan the work. Take your time.');
+    const tasks = reopened.getByRole('list', { name: 'Tasks reported by the agent' });
+    await activeStep(tasks).getByText('Change the count').waitFor();
+
+    // The compact header keeps both sets of steps and the current task.
+    await reopened.getByRole('button', { name: 'Minimize the work of the agent' }).click();
+    await reopened.getByText('2 of 2', { exact: true }).waitFor();
+    await reopened.getByText('Tasks: 2 of 3', { exact: true }).waitFor();
+    await reopened.getByRole('button', { name: 'Expand the work of the agent' }).click();
+
+    // Changing the plan while the agent is busy makes the new revision await approval.
+    fs.writeFileSync(path.join(project.worktreePath, planFile), '# New export plan\n\n- PR 1: Use the new export format.\n');
+    await activeStep(reopenedMilestones).getByText('Get plan approval').waitFor();
+    await findAgentMessage(devaim.page).press('Escape');
+
+    // Neither pre-approval activity nor a queued implementation activates implementation.
+    assert.deepEqual({ beforeApproval, activeWhileQueued }, { beforeApproval: 'Get plan approval', activeWhileQueued: 0 });
+  });
+
+  it('requires Build and keeps plan review usable through Escape and a failed send', async () => {
+    // A feature plan is ready, but the user selected the read-only agent.
+    const markdown = '<!-- Fail now. -->\n';
+    const { devaim, agent, project } = await openProject({}, { '.devaim/plan.md': markdown }, 'feature');
+    const planFile = path.join(project.worktreePath, '.devaim/plan.md');
+    await waitForAnswers(agent, 1);
+    const pickAgent = async (current: string, next: string) => {
+      await agent.getByRole('button', { name: `Reads the next message: ${current}` }).click();
+      await devaim.page.getByRole('radio', { name: next }).check();
+      await devaim.page.keyboard.press('Escape');
+      await agent.getByRole('button', { name: `Reads the next message: ${next}` }).waitFor();
+    };
+    const review = agent.getByRole('button', { name: 'Review plan' });
+    const dialog = devaim.page.getByRole('dialog', { name: 'Review plan' });
+    const approve = dialog.getByRole('button', { name: 'Approve and implement' });
+    const cancel = dialog.getByRole('button', { name: 'Cancel' });
+
+    // The approval rejects Plan without sending an implementation request.
+    await pickAgent('Build', 'Plan');
+    await review.click();
+    // Markdown hides the comment, but the source shown in the approval still contains it.
+    assert.equal(await dialog.locator('pre').textContent(), markdown);
+    await approve.click();
+    await dialog.getByText('Switch to Build before approving or retrying the plan.').waitFor();
+    await cancel.click();
+    assert.equal(
+      await agent.getByRole('article', { name: 'You' }).filter({ hasText: 'devaim sent Implement the approved plan' }).count(),
+      0,
+    );
+
+    // Escape and removal of the file cannot hide the error from a pending approval.
+    await pickAgent('Plan', 'Build');
+    await answerMainProcessCalls(devaim.app, 'approveFeaturePlan', [{ error: 'Could not send this approval.' }]);
+    const release = await holdMainProcessCalls(devaim.app, 'approveFeaturePlan');
+    await review.click();
+    await approve.click();
+    await waitUntil(async () => (await approve.getAttribute('aria-disabled')) === 'true');
+    await devaim.page.keyboard.press('Escape');
+    fs.writeFileSync(planFile, '');
+    await agent.getByRole('list', { name: 'Plan milestones' }).waitFor({ state: 'hidden' });
+    await release();
+    await dialog.getByText('Could not send this approval.', { exact: false }).waitFor();
+    await cancel.click();
+
+    // The dialog reopens, and a delivered implementation that fails can be retried.
+    fs.writeFileSync(planFile, markdown);
+    await review.click();
+    await approve.click();
+    await agent.getByText('Implementation interrupted', { exact: true }).waitFor();
+    await review.click();
+    await dialog.getByRole('button', { name: 'Retry implementation request' }).waitFor();
+
+    // Reopening retains the failure on this attempt and still offers the typed retry.
+    await devaim.restart();
+    await findSidebarProject(devaim, project.issue.title).click();
+    const reopened = await waitForAgent(devaim.page);
+    await reopened.getByText('Implementation interrupted', { exact: true }).waitFor();
+    await reopened.getByRole('button', { name: 'Review plan' }).click();
+    await devaim.page.getByRole('dialog', { name: 'Review plan' }).getByRole('button', { name: 'Retry implementation request' }).waitFor();
   });
 
   it('keeps a message that waits until the agent reads it, or the user takes it back', async () => {
@@ -351,13 +514,13 @@ describe('the Agent tab', () => {
 });
 
 // devaim on a project that is ready, whose agent has started.
-async function openProject(environment: Record<string, string> = {}, files: Record<string, string> = {}) {
+async function openProject(environment: Record<string, string> = {}, files: Record<string, string> = {}, type?: ProjectType) {
   const worktreePath = createTemporaryDirectory();
   for (const [filePath, content] of Object.entries(files)) {
     fs.mkdirSync(path.dirname(path.join(worktreePath, filePath)), { recursive: true });
     fs.writeFileSync(path.join(worktreePath, filePath), content);
   }
-  const project = generateProject({ worktreePath, model: null });
+  const project = generateProject({ worktreePath, model: null, ...(type && { type }) });
   const devaim: DevaimSession = await launchDevaim({ environment, userDataFiles: { 'projects.json': [project] } });
   after(() => devaim.close());
   await findSidebarProject(devaim, project.issue.title).click();

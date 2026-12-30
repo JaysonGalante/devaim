@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { generateProject } from '#test-support/generators/project.ts';
 import { itParam } from '#test-support/it-param.ts';
+import { buildDevaimFilePath } from './devaim-files.ts';
 import { buildInvestigationTemplate, buildProjectBrief } from './project-brief.ts';
 
 describe('buildProjectBrief', () => {
@@ -133,6 +134,15 @@ describe('buildProjectBrief', () => {
     });
 
     assert.match(brief, /- `feature-fundamentals`: `\/skills\/feature-fundamentals\/SKILL\.md`/);
+  });
+
+  it('keeps feature plan revisions in the primary worktree when the agent moves', () => {
+    const project = generateProject({ type: 'feature', worktreePath: '/worktrees/primary project' });
+
+    const brief = buildProjectBrief(project, { skills: [] });
+
+    assert.ok(brief.includes(JSON.stringify(buildDevaimFilePath(project, 'plan.md'))));
+    assert.match(brief, /update that same file even when working in another worktree/);
   });
 });
 

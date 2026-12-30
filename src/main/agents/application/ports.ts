@@ -2,6 +2,7 @@ import type {
   AccountsSummary,
   ModelInfo,
   OllamaModel,
+  Project,
   ProviderOAuthAttempt,
   ProviderOAuthStatus,
   ProviderSignInMethod,
@@ -114,4 +115,8 @@ export interface PluginTool {
 
 export interface AgentInstructionsFile {
   write(lines: string[]): string | null;
+}
+
+export interface FeaturePlanInstructionsFile {
+  write(project: Project): string;
 }

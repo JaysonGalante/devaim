@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, it } from 'node:test';
 import { setTimeout } from 'node:timers/promises';
+import { buildDevaimFilePath } from '#main/projects/domain/devaim-files.ts';
 import { findImplementationRequest } from '#shared/conversation-changes.ts';
 import { UserFacingError } from '#shared/errors.ts';
 import { text } from '#shared/i18n/text.ts';
@@ -87,6 +90,34 @@ describe('openConversation', () => {
       },
       { launchCount: 2, isSameSession: true, changeCount },
     );
+  });
+
+  it('gives existing feature sessions the current approval instructions with a read-only brief directory', TEST_OPTIONS, async () => {
+    // The feature and its edited brief predate the workflow in the Agent tab.
+    const { dependencies, project, launches, listener, featureInstructionsDirectory } = setUpConversations({ type: 'feature' });
+    const brief = '# My brief\n\nPropose a plan in chat and wait for permission.\n';
+    const briefPath = buildDevaimFilePath(project, 'brief.md');
+    fs.mkdirSync(path.dirname(briefPath));
+    fs.writeFileSync(briefPath, brief);
+    await openConversation(dependencies, project.id);
+    await listener.waitForAnswer();
+    // Reopening the session reads the new instructions from app data and changes neither the brief nor its worktree.
+    fs.chmodSync(path.dirname(briefPath), 0o555);
+    try {
+      await restartAgent(dependencies, project.id);
+    } finally {
+      fs.chmodSync(path.dirname(briefPath), 0o755);
+    }
+    const planPath = buildDevaimFilePath(project, 'plan.md');
+    const instructionsPath = path.join(featureInstructionsDirectory, `${encodeURIComponent(project.id)}.md`);
+    const config = JSON.parse(launches[1]!.configContent) as { instructions: string[] };
+    assert.equal(launches[1]?.sessionId, launches[0]?.sessionId);
+    assert.ok(config.instructions.includes(instructionsPath));
+    const instructions = fs.readFileSync(instructionsPath, 'utf8');
+    assert.ok(instructions.includes(JSON.stringify(planPath)));
+    assert.match(instructions, /Wait for the \*\*Approve and implement\*\* request/);
+    assert.equal(fs.readFileSync(briefPath, 'utf8'), brief);
+    assert.deepEqual(fs.readdirSync(path.dirname(briefPath)), ['brief.md']);
   });
 
   it('recovers a lost implementation without assigning it the outcome of a later turn', TEST_OPTIONS, async () => {

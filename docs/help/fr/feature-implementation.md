@@ -4,9 +4,13 @@
 
 1. **Créez le projet.** Dans **Nouveau projet**, choisissez le ticket, puis **Développement de fonctionnalité**.
 2. **Répondez aux questions.** Dans l'onglet **Agent**, l'agent vous interroge sur chaque décision ouverte, une à la fois, avec sa réponse recommandée. Vos réponses vont dans l'onglet **Décisions**.
-3. **Approuvez le plan.** L'agent propose un plan et attend votre accord avant de modifier le code.
+3. **Approuvez le plan.** Dans **Agent**, choisissez **Build** avant de demander à l'agent d'enregistrer le plan. Cliquez sur **Relire le plan**, puis sur **Approuver et implémenter**. Les étapes indiquent votre approbation et le début de l'implémentation. Un plan révisé demande une nouvelle approbation. Après un arrêt ou un échec, ouvrez le plan et cliquez sur **Renvoyer la demande d'implémentation**.
 4. **Suivez la pile.** L'onglet **Arbre Git** affiche vos pull requests et leur statut de revue.
 5. **Lancez les revues.** Dans l'onglet **Revue**, lancez chaque revue, puis lisez son rapport. Publiez le rapport de la revue fonctionnelle sur le ticket.
+
+La fenêtre de relecture affiche le texte exact du plan sous l'aperçu. L'approbation d'un plan révisé remplace la demande précédente si elle est en attente. Si l'agent l'a déjà reçue, arrêtez-le ou attendez la fin de son travail et de celui de ses sous-agents. Avant de déplacer le projet, retirez toute demande d'implémentation en attente.
+
+Après la réouverture, une demande peut rester en attente dans une conversation au repos. Cliquez sur **Relire le plan**, puis sur **Reprendre l'implémentation en attente**.
 
 ## Décisions
 
