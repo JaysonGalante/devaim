@@ -53,6 +53,7 @@ import {
   takeBackMessage,
 } from '#main/conversations/application/act-on-conversation.ts';
 import { applyAgentSettings } from '#main/conversations/application/apply-settings.ts';
+import { approveFeaturePlan as approveReviewedPlan } from '#main/conversations/application/approve-feature-plan.ts';
 import { findProjectMedia } from '#main/conversations/application/conversation-media.ts';
 import { openConversation, restartAgent, startNewConversation } from '#main/conversations/application/open-conversation.ts';
 import { fetchGitTree } from '#main/git/application/fetch-git-tree.ts';
@@ -86,7 +87,7 @@ import {
   suggestBranches,
   updateProject,
 } from '#main/projects/application/manage-projects.ts';
-import { moveProject } from '#main/projects/application/move-project.ts';
+import { moveProject as moveProjectWorktree } from '#main/projects/application/move-project.ts';
 import { openProjectFolder } from '#main/projects/application/open-project-folder.ts';
 import { writeProjectBrief } from '#main/projects/application/project-context.ts';
 import { removeTrackedBranch, syncTrackedBranchesFromFile } from '#main/projects/application/tracked-branches.ts';
@@ -125,12 +126,16 @@ import { startTerminal } from '#main/terminals/application/project-terminals.ts'
 import { checkForUpdate, fetchUpdateState } from '#main/updates/application/check-for-update.ts';
 import { downloadUpdate } from '#main/updates/application/download-update.ts';
 import { resolveProjectRepositoryId } from '#main/settings/domain/repositories.ts';
-import type { InvokeHandlers } from '#shared/contract';
+import type { InvokeHandlers, MoveProjectDraft } from '#shared/contract';
+import { UserFacingError } from '#shared/errors.ts';
 
 export function buildInvokeHandlers(dependencies: Dependencies): InvokeHandlers {
   const { settings, secrets, projects, folders, devaimFiles, devaimWatcher, git, terminals, localModels, notify } = dependencies;
   const fetchProject = (projectId: string) => projects.fetch(projectId);
   const folderOpener = { system: dependencies.system, openPath: (folder: string) => shell.openPath(folder) };
+  // The queued request contains the current primary path. A move and approval cannot overlap.
+  const moving = new Set<string>();
+  const approvals = new Map<string, number>();
 
   return {
     loadApp() {
@@ -180,22 +185,7 @@ export function buildInvokeHandlers(dependencies: Dependencies): InvokeHandlers 
     suggestBranches: (issue, repositoryId) => suggestBranches(dependencies, issue, repositoryId),
     fetchAssignedIssues: () => fetchAssignedIssues(dependencies),
     createProject: (draft) => createProject(dependencies, draft),
-    moveProject: (projectId, draft) =>
-      moveProject(
-        {
-          ...dependencies,
-          runSetupCommand: async ({ command, cwd }) => {
-            await runCommand(dependencies.system.userShell, ['-l', '-c', command], { cwd });
-          },
-          writeBrief: (project) => writeProjectBrief(dependencies, project),
-          stopRunningTasks: (id) => stopRunningTasksForProject(dependencies, id),
-          restartTasks: (taskIds) => {
-            for (const taskId of taskIds) void runTask(dependencies, taskId).catch(() => {});
-          },
-        },
-        projectId,
-        draft,
-      ),
+    moveProject,
     async updateProject(projectId, changes) {
       const before = fetchProject(projectId);
       const project = updateProject(dependencies, projectId, changes);
@@ -263,6 +253,7 @@ export function buildInvokeHandlers(dependencies: Dependencies): InvokeHandlers 
     startNewConversation: (projectId) => startNewConversation(dependencies, projectId),
     startOnBrief: (projectId) => startOnBrief(dependencies, projectId),
     sendMessage: (projectId, draft) => sendMessage(dependencies, projectId, draft),
+    approveFeaturePlan,
     switchAgent: (projectId, agentId) => switchAgent(dependencies, projectId, agentId),
     findProjectFiles: (projectId, query) => findProjectFiles(dependencies, projectId, query),
     findProjectMedia: (projectId, names) => findProjectMedia(dependencies, projectId, names),
@@ -331,4 +322,41 @@ export function buildInvokeHandlers(dependencies: Dependencies): InvokeHandlers 
     openLogFolder: () => openFolder(folderOpener, dependencies.logFolder, 'errors.log.folderGone'),
     openThirdPartyLicenses: () => openThirdPartyLicenses(folderOpener, dependencies.thirdPartyLicensesPaths),
   };
+
+  async function moveProject(projectId: string, draft: MoveProjectDraft) {
+    if (approvals.has(projectId)) throw new UserFacingError('errors.agents.planApprovalSending');
+    if (moving.has(projectId)) throw new UserFacingError('errors.projects.moveInProgress');
+    moving.add(projectId);
+    try {
+      return await moveProjectWorktree(
+        {
+          ...dependencies,
+          runSetupCommand: async ({ command, cwd }) => {
+            await runCommand(dependencies.system.userShell, ['-l', '-c', command], { cwd });
+          },
+          writeBrief: (project) => writeProjectBrief(dependencies, project),
+          stopRunningTasks: (id) => stopRunningTasksForProject(dependencies, id),
+          restartTasks: (taskIds) => {
+            for (const taskId of taskIds) void runTask(dependencies, taskId).catch(() => {});
+          },
+        },
+        projectId,
+        draft,
+      );
+    } finally {
+      moving.delete(projectId);
+    }
+  }
+
+  async function approveFeaturePlan(projectId: string, sessionId: string, reviewedPlan: string): Promise<void> {
+    if (moving.has(projectId)) throw new UserFacingError('errors.projects.moveInProgress');
+    approvals.set(projectId, (approvals.get(projectId) ?? 0) + 1);
+    try {
+      await approveReviewedPlan(dependencies, projectId, sessionId, reviewedPlan);
+    } finally {
+      const remaining = approvals.get(projectId)! - 1;
+      if (remaining === 0) approvals.delete(projectId);
+      else approvals.set(projectId, remaining);
+    }
+  }
 }

@@ -4,6 +4,7 @@ import path from 'node:path';
 import { after, describe, it } from 'node:test';
 import { setTimeout } from 'node:timers/promises';
 import { buildOpencodeConfig } from '#main/agents/domain/opencode-config.ts';
+import { approveFeaturePlan } from '#main/conversations/application/approve-feature-plan.ts';
 import type { AgentHandlers, AgentLaunch, RunningAgent } from '#main/conversations/application/ports.ts';
 import type { AgentMessage } from '#main/conversations/domain/agent-message.ts';
 import type {
@@ -19,12 +20,15 @@ import type {
 } from '#shared/contract';
 import { applyConversationChange, findImplementationRequest } from '#shared/conversation-changes.ts';
 import { UserFacingError } from '#shared/errors.ts';
+import { FEATURE_PLAN_FILE, featurePlanRevision } from '#shared/feature-plan.ts';
 import { MAX_MESSAGE_FILES_BYTES } from '#shared/message-files.ts';
 import { generateConversation } from '#test-support/generators/conversation.ts';
+import { generateProject } from '#test-support/generators/project.ts';
 import { itParam } from '#test-support/it-param.ts';
 import { BUNDLED_OPENCODE, buildHomeVariables } from '#test-support/opencode-api-spec.ts';
 import { OPENCODE_PROGRAMS } from '#test-support/opencode-home.ts';
 import { shipTodoTool } from '#test-support/opencode-plugins.ts';
+import { createIdleConversation } from '#test-support/running-agent.ts';
 import { type Refusal, STUB_LIMIT, STUB_TOKENS, type ToolCall, startStubModel } from '#test-support/stub-model.ts';
 import { createTemporaryDirectory, runGit } from '#test-support/temporary.ts';
 import { createTestOpencode } from '#test-support/test-opencode.ts';
@@ -526,6 +530,83 @@ describe('the agent of a project', () => {
       'the approval is retryable once the conversation rests',
       () => !running.conversation().isWorking && findImplementationRequest(running.conversation(), implementationId) === 'interrupted',
     );
+    await running.agent.switchAgent('plan');
+  });
+
+  it('makes a stopped approval retryable before its inbox cleanup succeeds', TEST_OPTIONS, async (context) => {
+    // An approved child leaves a result in the parent inbox while unrelated chat waits for permission.
+    const childReply = Promise.withResolvers<void>();
+    const { start, model, observeInbox, sessionId, worktree } = await setUp(BUNDLED_PROGRAM.binaryPath, {
+      waitToAnswer: async (words) => {
+        if (words.endsWith(SUB_AGENT_TASK)) await childReply.promise;
+      },
+    });
+    let result: PlanResultReference | undefined;
+    const running = await start({}, (reference, isQueued) => {
+      if (isQueued) result = reference;
+    });
+    const implementationId = 'c61bf832-59e7-48d3-83fd-5336dee2ad32';
+    const plan = '# Invitations plan\n\nCount the invitations.\n';
+    const revision = await featurePlanRevision(plan);
+    let project = generateProject({
+      type: 'feature',
+      agentSessionId: sessionId,
+      worktreePath: worktree,
+      planApproval: { sessionId, revision, implementationId },
+    });
+    const opened = createIdleConversation(running.agent, { read: () => ({ conversation: running.conversation(), changeNumber: 1 }) });
+    const approvalDependencies: Parameters<typeof approveFeaturePlan>[0] = {
+      projects: {
+        fetch: () => project,
+        update: (_id, changes) => (project = { ...project, ...changes }),
+      },
+      openConversations: { find: async () => opened },
+      notify: () => {},
+      devaimFiles: { read: (_project, file) => (file === FEATURE_PLAN_FILE ? plan : null) },
+    };
+    await running.agent.send({ text: SUB_AGENT_PROMPT, request: { kind: 'implement-plan', subject: null, implementationId } });
+    await waitUntil(
+      'the approved parent answers before the child',
+      () => summarize(running.conversation()).includes('build: Done.') && running.conversation().workingSubAgentIds.length > 0,
+    );
+    const permission = await askUser(running, PERMISSION_PROMPT);
+    childReply.resolve();
+    await waitUntil('the approved result reaches the inbox', () => result !== undefined);
+    const readInbox = await observeInbox();
+    const fetch = globalThis.fetch;
+    let failures = 0;
+    context.mock.method(globalThis, 'fetch', (input: RequestInfo | URL, init?: RequestInit) => {
+      const method = init?.method ?? (input instanceof Request ? input.method : 'GET');
+      const url = new URL(input instanceof Request ? input.url : input);
+      if (method === 'DELETE' && url.pathname.endsWith(`/inbox/${result?.inboxId}`) && failures < 2) {
+        failures += 1;
+        return Promise.resolve(new Response('Inbox unavailable', { status: 500 }));
+      }
+      return fetch(input, init);
+    });
+
+    // Refusal makes the approval retryable. A send while cancellation still fails leaves the inbox untouched.
+    await running.agent.answerPermission(permission.id, { kind: 'denied', reason: null });
+    await waitUntil('the refusal ends and the first cancellation fails', () => !running.conversation().isWorking && failures === 1);
+    assert.equal(findImplementationRequest(running.conversation(), implementationId), 'interrupted');
+    const message = 'Continue the ordinary chat.';
+    await assert.rejects(running.agent.send({ text: message }), /Inbox unavailable/);
+    assert.ok((await readInbox()).some(({ id }) => id === result?.inboxId));
+    assert.ok(!model.userTexts.includes(message));
+
+    // Retrying the reviewed plan clears the old result before starting a new implementation.
+    await approveFeaturePlan(approvalDependencies, project.id, sessionId, plan);
+    const retry = project.planApproval;
+    assert.ok(retry);
+    assert.equal(retry.revision, revision);
+    assert.notEqual(retry.implementationId, implementationId);
+    await waitUntil(
+      'the new implementation finishes',
+      () => findImplementationRequest(running.conversation(), retry.implementationId) === 'finished',
+    );
+    assert.ok(!(await readInbox()).some(({ id }) => id === result?.inboxId));
+    assert.ok(!model.userTexts.some((words) => words.includes('background-result')));
+    assert.equal(findImplementationRequest(running.conversation(), implementationId), 'interrupted');
     await running.agent.switchAgent('plan');
   });
 

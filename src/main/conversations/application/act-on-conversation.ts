@@ -73,7 +73,7 @@ export async function answerQuestions(
 }
 
 // A stop would stop what comes with a message too. Another agent can start just after it.
-async function findRestedConversation(dependencies: ActingDependencies, projectId: string): Promise<OpenConversation> {
+export async function findRestedConversation(dependencies: ActingDependencies, projectId: string): Promise<OpenConversation> {
   await (await findConversation(dependencies, projectId)).waitForStop();
   return findConversation(dependencies, projectId);
 }

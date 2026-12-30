@@ -152,6 +152,7 @@ export interface InvokeApi {
   startOnBrief(projectId: string): Promise<void>;
   // The first message of a conversation also tells the agent where the brief is.
   sendMessage(projectId: string, draft: MessageDraft): Promise<void>;
+  approveFeaturePlan(projectId: string, sessionId: string, reviewedPlan: string): Promise<void>;
   // The agent of the config that reads the next message.
   switchAgent(projectId: string, agentId: string): Promise<void>;
   findProjectFiles(projectId: string, query: string): Promise<FoundFile[]>;
@@ -342,6 +343,7 @@ const INVOKE_METHOD_SET: Record<keyof InvokeApi, true> = {
   startNewConversation: true,
   startOnBrief: true,
   sendMessage: true,
+  approveFeaturePlan: true,
   switchAgent: true,
   findProjectFiles: true,
   findProjectMedia: true,

@@ -65,9 +65,9 @@ export function setUpConversations(overrides: Partial<Project> = {}, models: Mod
         runningCount += 1;
         return {
           ...agent,
-          async send(message: AgentMessage) {
+          async send(message: AgentMessage, beforeSend?: () => void) {
             if (areMessagesRefused) throw new Error('The agent refused the message.');
-            await agent.send(message);
+            await agent.send(message, beforeSend);
           },
           async stop() {
             stopCount += 1;

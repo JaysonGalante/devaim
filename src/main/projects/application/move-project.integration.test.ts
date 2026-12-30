@@ -73,6 +73,22 @@ describe('moveProject', () => {
     assert.equal(await dependencies.worktrees.branchExists({ repoPath: secondRepo.repoPath, branch: 'main-101-setup-fail' }), false);
   });
 
+  it('leaves the project in place while an implementation with its old plan path is queued', async () => {
+    // The feature has a queued implementation even if nobody is viewing its conversation.
+    const { dependencies, project, secondRepo, secondRepoId, movedSessions, setupCommands } = await setUpMoveScenario({
+      hasQueuedPlan: true,
+    });
+    dependencies.projects.update(project.id, { type: 'feature' });
+    const draft = { repositoryId: secondRepoId, branch: 'main-101-plan' };
+
+    // Refuse the move before creating the destination, running setup, or moving the session.
+    await assert.rejects(() => moveProject(dependencies, project.id, draft), new UserFacingError('errors.projects.movePlanQueued'));
+    assert.equal(dependencies.projects.fetch(project.id).worktreePath, project.worktreePath);
+    assert.equal(fs.existsSync(path.join(secondRepo.worktreeDir, '101-plan')), false);
+    assert.deepEqual(setupCommands, []);
+    assert.deepEqual(movedSessions, []);
+  });
+
   it('keeps the old worktree and branch and explains why when there are uncommitted changes or unpushed commits', async () => {
     const { dependencies, project, secondRepoId } = await setUpMoveScenario({ confirmDeleteOld: true });
     fs.writeFileSync(path.join(project.worktreePath, 'local.txt'), 'unpushed\n');
@@ -123,10 +139,12 @@ async function setUpMoveScenario({
   confirmDeleteOld = true,
   failMoveSession = false,
   failSetup = false,
+  hasQueuedPlan = false,
 }: {
   confirmDeleteOld?: boolean;
   failMoveSession?: boolean;
   failSetup?: boolean;
+  hasQueuedPlan?: boolean;
 }) {
   const root = createTemporaryDirectory();
   const firstRoot = path.join(root, 'first');
@@ -191,6 +209,7 @@ async function setUpMoveScenario({
     worktrees: git,
     system: { fileExists: (filePath: string) => fs.existsSync(filePath) },
     opencode: {
+      hasQueuedImplementation: async () => hasQueuedPlan,
       async moveSession(sessionId: string, directory: string) {
         if (failMoveSession) throw new Error('session move failed');
         movedSessions.push({ sessionId, directory, endedAgents: [...openConversations.endedProjectIds] });

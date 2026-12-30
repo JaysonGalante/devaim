@@ -3,7 +3,7 @@ import path from 'node:path';
 import { readTextFile, writeFileAtomically } from '#main/shared/infrastructure/json-file.ts';
 import type { Project } from '#shared/contract';
 import type { DevaimFileStore } from '../application/ports.ts';
-import { DEVAIM_DIR } from '../domain/devaim-files.ts';
+import { DEVAIM_DIR, buildDevaimFilePath as buildPath } from '../domain/devaim-files.ts';
 
 // The files that devaim and the agent share, in the .devaim folder of the worktree of each project.
 export function createDevaimFileStore(): DevaimFileStore {
@@ -18,10 +18,6 @@ export function createDevaimFileStore(): DevaimFileStore {
     deleteDirectory: (project, relativePath) => fs.rmSync(buildPath(project, relativePath), { recursive: true, force: true }),
     copyDirectory,
   };
-}
-
-function buildPath(project: Project, relativePath: string): string {
-  return path.join(project.worktreePath, DEVAIM_DIR, relativePath);
 }
 
 // The flag is that of Node: w writes over the file, wx fails when there is one.

@@ -35,7 +35,7 @@ export interface MoveProjectDependencies {
   devaimWatcher: DevaimFileWatcher;
   worktrees: MoveWorktreeGateway;
   system: Pick<SystemGateway, 'fileExists'>;
-  opencode: Pick<OpencodeGateway, 'moveSession'>;
+  opencode: Pick<OpencodeGateway, 'moveSession' | 'hasQueuedImplementation'>;
   confirmation: Confirmation;
   terminals: ProjectTerminals;
   openConversations: ProjectConversations;
@@ -86,6 +86,13 @@ export async function moveProject(
   }
 
   const oldRepository = findProjectRepository(settings, project);
+  if (
+    project.type === 'feature' &&
+    project.agentSessionId &&
+    (await dependencies.opencode.hasQueuedImplementation(project.agentSessionId))
+  ) {
+    throw new UserFacingError('errors.projects.movePlanQueued');
+  }
   const oldWorktreePath = project.worktreePath;
   const oldBranch = project.branch;
   const hadBranchBefore = await dependencies.worktrees.branchExists({ repoPath: targetRepository.path, branch });

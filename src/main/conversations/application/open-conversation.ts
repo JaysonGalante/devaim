@@ -5,8 +5,16 @@ import {
   prepareAgentSession,
 } from '#main/agents/application/agent-launch.ts';
 import type { ProjectRepository } from '#main/projects/application/ports.ts';
-import type { Conversation, ConversationChange, DevaimEvents, EndedTurn, OpenedConversation, Project } from '#shared/contract';
-import { EMPTY_CONVERSATION, applyConversationChange } from '#shared/conversation-changes.ts';
+import type {
+  Conversation,
+  ConversationChange,
+  DevaimEvents,
+  EndedTurn,
+  OpenedConversation,
+  PlanResultReference,
+  Project,
+} from '#shared/contract';
+import { EMPTY_CONVERSATION, applyConversationChange, findImplementationRequest } from '#shared/conversation-changes.ts';
 import { type Text, text } from '#shared/i18n/text.ts';
 import { type AgentMessage, FIRST_MESSAGE } from '../domain/agent-message.ts';
 import { RESTING_ACTIVITY, findEndedTurn, followActivity } from '../domain/conversation-activity.ts';
@@ -95,17 +103,22 @@ async function startAgent(
   { sessionId, configContent, hasSteps }: AgentSession,
 ): Promise<OpenConversation> {
   const { projects, harness, openConversations, conversationListener } = dependencies;
-  assertProjectStayed(projects.fetch(project.id), project);
+  const latest = projects.fetch(project.id);
+  assertProjectStayed(latest, project);
   let opened: OpenedConversation = { conversation: EMPTY_CONVERSATION, changeNumber: openConversations.numberChange() };
   let restart: 'none' | 'due' | 'started' = 'none';
   let stopping: Promise<void> | null = null;
+  let hasEnded = false;
   const restartIfDue = () => {
-    if (restart !== 'due' || opened.conversation.isWorking) return;
+    if (restart !== 'due' || hasEnded || stopping || opened.conversation.isWorking) return;
     restart = 'started';
     openConversations.restart(project.id, () => startConversation(dependencies, project.id));
   };
   const show = (change: ConversationChange) => {
     opened = { conversation: applyConversationChange(opened.conversation, change), changeNumber: openConversations.numberChange() };
+    if (change.kind === 'implementation-changed' && (change.state === 'finished' || change.state === 'interrupted')) {
+      saveImplementationOutcome(dependencies, project.id, sessionId, change.implementationId, change.state);
+    }
     conversationListener.onChange(project.id, { change, changeNumber: opened.changeNumber });
     followConversation(dependencies, project.id, opened.conversation);
     restartIfDue();
@@ -116,23 +129,23 @@ async function startAgent(
     show,
   });
   const agent = await harness.start(
-    { directory: project.worktreePath, sessionId, configContent },
+    {
+      directory: project.worktreePath,
+      sessionId,
+      configContent,
+      ...(latest.queuedPlanResults?.length && { queuedPlanResults: latest.queuedPlanResults }),
+    },
     {
       onChange(change) {
         // Without the tool, a model can still copy a call that it made before.
         if (hasSteps || change.kind !== 'todo-list-changed') autoMode.follow(change);
       },
+      onPlanResult: (result, isQueued) => saveQueuedPlanResult(projects, project.id, sessionId, result, isQueued),
       onMove: (directory) => conversationListener.onMove(project.id, directory),
-      onEnd() {
-        if (opened.conversation.isWorking) {
-          const turn: EndedTurn = { endedAt: new Date().toISOString(), outcome: 'failed' };
-          endTurn(dependencies, project.id, turn, text('notifications.agentError.ended'));
-        }
-        openConversations.forget(project.id);
-      },
+      onEnd,
     },
   );
-  opened = { ...opened, conversation: agent.conversation };
+  opened = { ...opened, conversation: restoreImplementation(dependencies, project.id, sessionId, agent.conversation) };
   openConversations.keepActivity(project.id, RESTING_ACTIVITY);
   // The last agent may have worked until its end.
   conversationListener.onActivityChange(project.id);
@@ -142,16 +155,92 @@ async function startAgent(
     agent,
     read: () => opened,
     hasRestart: () => restart !== 'none',
-    restartOnceIdle() {
-      if (restart === 'none') restart = 'due';
-      restartIfDue();
-    },
-    stop() {
-      stopping ??= agent.stop().finally(() => (stopping = null));
-      return stopping;
-    },
+    restartOnceIdle,
+    stop,
     waitForStop: async () => stopping?.catch(() => {}),
   };
+
+  function restartOnceIdle(): void {
+    if (restart === 'none') restart = 'due';
+    restartIfDue();
+  }
+
+  function stop(): Promise<void> {
+    stopping ??= agent.stop().finally(() => {
+      stopping = null;
+      restartIfDue();
+    });
+    return stopping;
+  }
+
+  function onEnd(): void {
+    hasEnded = true;
+    const saved = findSessionApproval(projects, project.id, sessionId);
+    if (saved) {
+      const { implementationId } = saved.approval;
+      const state = findImplementationRequest(opened.conversation, implementationId);
+      if (state === 'started' || state === 'delivered') show({ kind: 'implementation-changed', implementationId, state: 'interrupted' });
+    }
+    if (opened.conversation.isWorking) {
+      const turn: EndedTurn = { endedAt: new Date().toISOString(), outcome: 'failed' };
+      endTurn(dependencies, project.id, turn, text('notifications.agentError.ended'));
+    }
+    openConversations.forget(project.id);
+  }
+}
+
+function saveQueuedPlanResult(
+  projects: ProjectRepository,
+  projectId: string,
+  sessionId: string,
+  result: PlanResultReference,
+  isQueued: boolean,
+): void {
+  if (!projects.has(projectId)) return;
+  const project = projects.fetch(projectId);
+  if (project.agentSessionId !== sessionId) return;
+  const queued = project.queuedPlanResults ?? [];
+  const isSame = ({ sessionId, inboxId }: PlanResultReference) => sessionId === result.sessionId && inboxId === result.inboxId;
+  if (isQueued === queued.some(isSame)) return;
+  const next = isQueued ? [...queued, result] : queued.filter((one) => !isSame(one));
+  projects.update(projectId, { queuedPlanResults: next.length ? next : undefined });
+}
+
+function restoreImplementation(
+  dependencies: ConversationDependencies,
+  projectId: string,
+  sessionId: string,
+  conversation: Conversation,
+): Conversation {
+  const saved = findSessionApproval(dependencies.projects, projectId, sessionId);
+  if (!saved) return conversation;
+  const { implementationId, outcome } = saved.approval;
+  // A new server has no running turn. An earlier delivered request without an observed outcome was interrupted.
+  if (!outcome && findImplementationRequest(conversation, implementationId) !== 'delivered') return conversation;
+  const state = outcome ?? 'interrupted';
+  saveImplementationOutcome(dependencies, projectId, sessionId, implementationId, state);
+  return applyConversationChange(conversation, { kind: 'implementation-changed', implementationId, state });
+}
+
+function saveImplementationOutcome(
+  { projects, notify }: ConversationDependencies,
+  projectId: string,
+  sessionId: string,
+  implementationId: string,
+  outcome: 'finished' | 'interrupted',
+): void {
+  const saved = findSessionApproval(projects, projectId, sessionId);
+  if (!saved) return;
+  const { project, approval } = saved;
+  if (project.agentSessionId !== sessionId || approval.implementationId !== implementationId) return;
+  if (approval.outcome !== outcome) notify('projectUpdated', projects.update(projectId, { planApproval: { ...approval, outcome } }));
+}
+
+function findSessionApproval(projects: ProjectRepository, projectId: string, sessionId: string) {
+  if (!projects.has(projectId)) return;
+  const project = projects.fetch(projectId);
+  const approval = project.planApproval;
+  if (approval?.sessionId === sessionId) return { project, approval };
 }
 
 // Tells when the agent begins to do something else.
