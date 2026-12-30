@@ -1,20 +1,16 @@
 # Paramètres
 
-| Section                 | Ce que vous y faites                                                                                                                                                                         |
-| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Comptes                 | Vérifier vos comptes Claude Code, GitHub et Google. Ajouter vos jetons Figma, Trello et Confluence.                                                                                          |
-| Fournisseurs de modèles | Connecter Vertex AI, Claude Code (via OpenCode), ChatGPT, GitHub Copilot ou OpenRouter, ou enregistrer une clé d'API. Désactiver un fournisseur, ou activer les modèles gratuits d'OpenCode. |
-| Modèles locaux          | Installer et démarrer Ollama, télécharger un modèle, et supprimer ceux que vous n'utilisez plus.                                                                                             |
-| Connecteurs             | Voir les serveurs MCP, en ajouter, modifier ou supprimer un dans votre configuration globale d'OpenCode, vous connecter à un serveur distant, ou ajouter un connecteur de navigateur.        |
-| Mémoires                | Lire, modifier, créer et supprimer vos mémoires devaim. Les partager entre tous les projets et modèles.                                                                                      |
-| Historique              | Retrouver et supprimer les sessions d'agent.                                                                                                                                                 |
-| Skills                  | Choisir les skills de chaque type de projet, depuis le dépôt, GitHub ou un plugin Claude Code.                                                                                               |
-| Notifications           | Choisir les notifications que devaim affiche.                                                                                                                                                |
-| Langue et agents        | La langue de l'application et des agents, le modèle par défaut, et le mode auto des nouveaux projets.                                                                                        |
-| Apparence               | Le thème de l'application : Système, Sombre ou Clair. Le thème du code dans **Modifications**.                                                                                               |
-| Dépôts                  | Ajouter, modifier et supprimer des dépôts, choisir celui par défaut, et régler le dossier des worktrees, la branche de base et la commande d'installation de chacun.                         |
-| Import                  | Récupérer votre configuration Claude Code.                                                                                                                                                   |
-| À propos                | Voir la version de devaim, rechercher une nouvelle version et l'installer.                                                                                                                   |
+Les paramètres regroupent leurs écrans en sept entrées dans la liste de gauche, avec **À propos** épinglé en bas. **Modèles**, **Agent** et **Comptes et import** passent d'un écran à l'autre par des onglets en haut.
+
+| Section           | Onglets                                                     | Ce que vous y faites                                                                                                                                                 |
+| ----------------- | ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Modèles           | Fournisseurs de modèles, Modèles locaux                     | Connecter Vertex AI, Claude Code (via OpenCode), ChatGPT, GitHub Copilot, OpenRouter ou des clés d'API. Installer et gérer Ollama et les modèles locaux.             |
+| Agent             | Langue et agents, Connecteurs, Skills, Mémoires, Historique | Régler les langues, le modèle par défaut et le mode auto. Gérer les serveurs MCP, les skills, les mémoires et l'historique des sessions.                             |
+| Dépôts            | —                                                           | Ajouter, modifier et supprimer des dépôts, choisir celui par défaut, et régler le dossier des worktrees, la branche de base et la commande d'installation de chacun. |
+| Comptes et import | Comptes, Import                                             | Vérifier vos comptes Claude Code, GitHub et Google, et ajouter vos jetons Figma, Trello et Confluence. Récupérer votre configuration Claude Code.                    |
+| Apparence         | —                                                           | Choisir le thème de l'application (Système, Sombre ou Clair) et le thème du code dans **Modifications**.                                                             |
+| Notifications     | —                                                           | Choisir les notifications que devaim affiche.                                                                                                                        |
+| À propos          | —                                                           | Voir la version de devaim, rechercher une nouvelle version, ouvrir les licences tierces et installer les mises à jour.                                               |
 
 ## Connecter un fournisseur de modèles
 
@@ -24,7 +20,7 @@
 
 Vertex AI donne aux agents Claude et Gemini via le projet Google Cloud de votre entreprise. Vous vous connectez avec votre compte Google : aucune clé à copier, et l'utilisation est facturée à l'entreprise.
 
-1. Ouvrez **Paramètres → Fournisseurs de modèles**.
+1. Ouvrez **Paramètres → Modèles → Fournisseurs de modèles**.
 2. **Installer la Google Cloud CLI.** Si l'étape n'est pas cochée, cliquez sur **Installer** et attendez la fin de l'installation. Sous Linux, l'installation demande votre mot de passe.
 3. **Se connecter avec votre compte Google.** Cliquez sur **Se connecter avec Google**. Votre navigateur s'ouvre : connectez-vous avec votre compte d'entreprise, puis revenez dans devaim.
 4. **Choisir le projet Google Cloud.** Saisissez l'**ID du projet** et la **Région** (`global` par défaut), puis cliquez sur **Enregistrer**.
@@ -38,13 +34,13 @@ Votre compte doit avoir le rôle Utilisateur Vertex AI sur le projet, et les mod
 
 Si vous utilisez Claude Code, le fournisseur `claude-agent` d'OpenCode peut réutiliser votre installation Claude Code locale. L'utilisation suit votre compte Claude Code.
 
-1. Ouvrez **Paramètres → Fournisseurs de modèles**.
+1. Ouvrez **Paramètres → Modèles → Fournisseurs de modèles**.
 2. **Installer Claude Code.** Si l'étape n'est pas cochée, cliquez sur **Installer**. devaim lance l'installateur d'Anthropic, qui place `claude` dans `~/.local/bin`.
 3. **Se connecter à Claude Code.** Cliquez sur **Se connecter**. Suivez les étapes de `claude auth login` dans le terminal, puis revenez dans devaim. Quand Claude Code indique une offre, l'étape l'affiche, par exemple **Offre Max**.
 4. **Connecter les agents à Claude Code.** Cliquez sur **Connecter**. OpenCode vérifie votre connexion et charge les modèles Claude : cela peut prendre une minute.
-5. La carte affiche **Connecté**. Choisissez un modèle sous **Claude Code (via OpenCode)** dans un projet, dans **Paramètres → Langue et agents** ou dans une tâche planifiée.
+5. La carte affiche **Connecté**. Choisissez un modèle sous **Claude Code (via OpenCode)** dans un projet, dans **Paramètres → Agent → Langue et agents** ou dans une tâche planifiée.
 
-devaim n'enregistre aucun jeton Claude : l'authentification reste dans Claude Code et OpenCode. devaim trouve `claude` dans votre PATH, dans `~/.local/bin` ou dans le dossier global de npm, et donne son chemin à OpenCode. **Déconnecter** empêche les agents d'utiliser Claude Code via OpenCode et garde Claude Code connecté. Pour vous déconnecter de Claude Code, cliquez sur **Se déconnecter** dans **Paramètres → Comptes**.
+devaim n'enregistre aucun jeton Claude : l'authentification reste dans Claude Code et OpenCode. devaim trouve `claude` dans votre PATH, dans `~/.local/bin` ou dans le dossier global de npm, et donne son chemin à OpenCode. **Déconnecter** empêche les agents d'utiliser Claude Code via OpenCode et garde Claude Code connecté. Pour vous déconnecter de Claude Code, cliquez sur **Se déconnecter** dans **Paramètres → Comptes et import → Comptes**.
 
 Une clé d'API Claude enregistrée dans devaim ne sert qu'aux modèles de Claude API. Si `ANTHROPIC_API_KEY` ou `ANTHROPIC_AUTH_TOKEN` est défini là où devaim démarre, Claude Code utilise cette clé au lieu de sa connexion enregistrée, et la carte l'indique.
 
@@ -64,10 +60,10 @@ Une clé d'API Claude est facturée à l'usage. Pour réutiliser une connexion C
 
 ![La carte Claude API désactivée : sa clé reste, et Déconnecter reste utilisable](../images/fr/settings-provider-off.png)
 
-Chaque carte de **Paramètres → Fournisseurs de modèles** a un interrupteur en haut à droite, tout comme la carte **Ollama** de **Paramètres → Modèles locaux**. Désactivez un fournisseur pour que les agents, les revues et les tâches planifiées ne l'utilisent plus, sans perdre sa connexion, sa clé ni son lien avec OpenCode. Réactivez-le pour l'utiliser de nouveau. L'interrupteur s'applique aux agents et aux revues qui démarrent ensuite : cliquez sur **Redémarrer l'agent** dans l'onglet **Agent** d'un projet déjà lancé.
+Chaque carte de **Paramètres → Modèles → Fournisseurs de modèles** a un interrupteur en haut à droite, tout comme la carte **Ollama** de **Paramètres → Modèles → Modèles locaux**. Désactivez un fournisseur pour que les agents, les revues et les tâches planifiées ne l'utilisent plus, sans perdre sa connexion, sa clé ni son lien avec OpenCode. Réactivez-le pour l'utiliser de nouveau. L'interrupteur s'applique aux agents et aux revues qui démarrent ensuite : cliquez sur **Redémarrer l'agent** dans l'onglet **Agent** d'un projet déjà lancé.
 
 - La carte affiche **Désactivé**, et ses boutons sont estompés, sauf **Déconnecter**.
-- Ses modèles quittent les listes **Modèle** : dans les projets, dans **Paramètres → Langue et agents** et dans les tâches planifiées.
+- Ses modèles quittent les listes **Modèle** : dans les projets, dans **Paramètres → Agent → Langue et agents** et dans les tâches planifiées.
 - Le modèle par défaut ou une tâche planifiée qui utilise l'un de ses modèles indique « *modèle* est désactivé. Choisissez un autre modèle, ou réactivez _fournisseur_ dans les paramètres ». Dans l'en-tête d'un projet, le modèle a une icône d'avertissement, et son panneau dit la même chose. L'agent d'un tel projet ne démarre pas : choisissez un autre modèle dans l'en-tête du projet, et l'agent démarre dessus. Une exécution planifiée sur un tel modèle ne démarre pas non plus : elle s'affiche en **Échec**, et son **Journal** dit pourquoi.
 
 Une règle `provider.use` dans votre propre config OpenCode, dans la config OpenCode d'un dépôt ou venant de votre organisation l'emporte sur l'interrupteur : OpenCode peut alors encore proposer ce fournisseur aux agents. devaim garde ses modèles hors des listes et garde la clé qu'il a enregistrée pour lui loin d'OpenCode.
@@ -80,7 +76,7 @@ Claude in Chrome ne fonctionne que dans les applications Claude : les agents Op
 
 ![Les connecteurs de navigateur recommandés](../images/fr/settings-connectors.png)
 
-1. Ouvrez **Paramètres → Connecteurs**.
+1. Ouvrez **Paramètres → Agent → Connecteurs**.
 2. Sous **Recommandé : contrôle du navigateur**, cliquez sur **Ajouter** à côté de l'un d'eux :
    - **Navigateur (Playwright)** : l'agent ouvre sa propre fenêtre de navigateur. Il n'utilise pas vos connexions : c'est donc le choix sûr pour les tests.
    - **Chrome (DevTools)** : l'agent pilote une fenêtre Chrome et lit la page, la console et le réseau.
@@ -88,7 +84,7 @@ Claude in Chrome ne fonctionne que dans les applications Claude : les agents Op
 
 ### Ajouter, modifier et supprimer des serveurs MCP
 
-Dans **Paramètres → Connecteurs**, **Ajouter un serveur MCP** ajoute une commande locale ou un serveur distant `https://` à votre configuration globale d'OpenCode (`~/.config/opencode/opencode.json` ou `opencode.jsonc`).
+Dans **Paramètres → Agent → Connecteurs**, **Ajouter un serveur MCP** ajoute une commande locale ou un serveur distant `https://` à votre configuration globale d'OpenCode (`~/.config/opencode/opencode.json` ou `opencode.jsonc`).
 
 - Chaque connecteur défini dans votre configuration globale d'OpenCode dispose de **Modifier** et **Supprimer** dans la liste.
 - **Modifier** change le nom du connecteur et sa commande ou son URL tout en conservant ce que le formulaire n'affiche pas : les variables d'environnement, les en-têtes, son état activé/désactivé et toute autre clé, ainsi que le reste du fichier et l'ordre des autres connecteurs.
@@ -117,7 +113,7 @@ devaim livre une copie de chaque skill intégré, et ces copies changent quand d
 - `fresh-review` fait relire la pull request par des agents qui n'ont jamais vu le travail : un ingénieur junior et un ingénieur senior, plus un product designer, un architecte et un PM quand le changement en a besoin.
 - `investigate-bug`, `functional-review`, `accessibility-check` et `ui-regression-hunt` sont des méthodes pour n'importe quel dépôt et n'importe quel modèle : quand un outil manque, comme un navigateur, ils disent ce qu'ils n'ont pas pu vérifier. Quand le dépôt du projet a sa propre copie dans `.claude/skills/<nom>`, devaim utilise celle-ci à la place.
 
-**Paramètres → Skills** affiche **Livré avec devaim** pour les fundamentals et `fresh-review`.
+**Paramètres → Agent → Skills** affiche **Livré avec devaim** pour les fundamentals et `fresh-review`.
 
 Un skill intégré ne peut pas être retiré : désactivez-le avec son interrupteur, et réactivez-le quand vous voulez. Un skill désactivé reste dans la liste et sort des briefs et de l'onglet **Revue**. Les skills que vous ajoutez ont **Retirer** à la place.
 
@@ -129,7 +125,7 @@ Un skill que vous ajoutez vient de l'un de ces trois endroits :
 
 ### Pas à pas : ajouter un skill depuis GitHub
 
-1. Ouvrez **Paramètres → Skills**.
+1. Ouvrez **Paramètres → Agent → Skills**.
 2. Sous le type de projet, ouvrez **Ajouter un skill** et saisissez le **Nom** du skill, par exemple `bug-triage`.
 3. Choisissez **Un dépôt GitHub** comme **Source**. Pour un projet de fonctionnalité, choisissez aussi son **Utilisation**.
 4. Saisissez le **Dépôt** (`propriétaire/nom`) et le **Dossier** qui contient `SKILL.md`. Laissez la **Branche** vide pour la branche par défaut du dépôt.
@@ -137,7 +133,7 @@ Un skill que vous ajoutez vient de l'un de ces trois endroits :
 
 Les nouveaux projets reçoivent les skills dans leur brief, et l'onglet **Revue** des projets de fonctionnalité suit les skills de revue tout de suite.
 
-Dans **Paramètres → Skills**, devaim cherche les skills du dépôt dans le clone principal. Chaque projet utilise ceux de son propre worktree : un skill ajouté sur une branche n'apparaît que dans les projets de cette branche.
+Dans **Paramètres → Agent → Skills**, devaim cherche les skills du dépôt dans le clone principal. Chaque projet utilise ceux de son propre worktree : un skill ajouté sur une branche n'apparaît que dans les projets de cette branche.
 
 ## Notifications
 
