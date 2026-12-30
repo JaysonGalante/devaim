@@ -465,7 +465,7 @@ describe('ConversationView', () => {
       await tell({ kind: 'request-closed', requestId: request.id });
 
       expect({ status: readStatus(), isSaidAgain: readWords() !== first }).toEqual({
-        status: 'The agent waits for you.',
+        status: 'Waiting for you',
         isSaidAgain: true,
       });
     });
@@ -589,13 +589,13 @@ describe('ConversationView', () => {
       told.push(readState());
 
       expect(told).toEqual([
-        ['The agent starts…', true],
-        ['', false],
-        ['The agent works…', true],
-        ['The agent waits for you.', false],
-        ['The agent works…', true],
-        ['The agent works…', true],
-        ['The agent is done.', false],
+        ['Starting…', true],
+        ['Ready', false],
+        ['Working…', true],
+        ['Waiting for you', false],
+        ['Working…', true],
+        ['Working…', true],
+        ['Done', false],
         ['The agent has stopped. Send a message to start it again.', false],
       ]);
     });
@@ -607,14 +607,14 @@ describe('ConversationView', () => {
         [...mark.children].map((part) => `${findShownIcon(part) ?? ''}${part.classList.contains('is-faint') ? ', faint' : ''}`),
       );
       const atRest = ['agent-ring', 'agent-prompt', 'agent-dot'];
-      // The marks of the banner and of what the agent said, then that of what it does.
-      expect(marks).toEqual([atRest, atRest, ['agent-ring, faint', 'agent-arc', 'agent-prompt', 'agent-dot']]);
+      // The mark of what the agent does, then those of the banner and of what it said.
+      expect(marks).toEqual([['agent-ring, faint', 'agent-arc', 'agent-prompt', 'agent-dot'], atRest, atRest]);
     });
 
-    it('says nothing of an agent that has not worked since the conversation opened', async () => {
+    it('is ready for an agent that has not worked since the conversation opened', async () => {
       await openTab({ conversation: { entries: [generateAgentStep({ parts: [generateAgentText()] })] } });
 
-      expect(readStatus()).toBe('');
+      expect(readStatus()).toBe('Ready');
     });
 
     it('leaves the keyboard where the user put it as the agent begins to work', async () => {
@@ -686,7 +686,7 @@ describe('ConversationView', () => {
         after: readStatus(),
         stop: screen.queryByRole('button', { name: 'Stop' }),
         isSaid: screen.queryByText('Fix the count.') !== null,
-      }).toEqual({ whileStarting: ['The agent starts…', 'true'], calls: [[project.id]], after: '', stop: null, isSaid: true });
+      }).toEqual({ whileStarting: ['Starting…', 'true'], calls: [[project.id]], after: 'Ready', stop: null, isSaid: true });
     });
 
     it('forgets what went wrong with the last agent once the user starts it again', async () => {
@@ -1015,20 +1015,16 @@ describe('ConversationView', () => {
       expect(resizes).toEqual([]);
     });
 
-    it('shows that the agent starts again, and why it could not', async () => {
+    it('shows why the agent could not start again', async () => {
       const { call: restartAgent, answers } = answerWhenTold<[string], { conversation: Conversation; changeNumber: number }>();
       const { region } = await openLaidOut({ calls: { restartAgent } });
-      layout.content += 20;
       await userEvent.click(findButton('Restart the agent'));
-      await settle();
-      const places = [region.scrollTop];
 
       layout.content += 80;
       answers[0]?.reject(new Error('OpenCode did not start.'));
       await settle();
-      places.push(region.scrollTop);
 
-      expect({ places, alerts: listAlerts() }).toEqual({ places: [920, 1000], alerts: ['OpenCode did not start.'] });
+      expect({ place: region.scrollTop, alerts: listAlerts() }).toEqual({ place: 980, alerts: ['OpenCode did not start.'] });
     });
 
     it('stays on what the user unfolds, even when the agent writes before it is drawn', async () => {

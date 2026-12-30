@@ -195,7 +195,22 @@ export function describeMissingBase(view: ChangesViewId, { baseBranch, committed
   return view === 'uncommitted' || committed ? null : text('errors.git.branchStartNotFound', { branch: baseBranch });
 }
 
+// How much a branch changes: what its commits do, and what is not committed yet.
+export interface ChangesSummary {
+  readonly fileCount: number;
+  readonly lines: LineCount;
+}
+
+export function summarizeChanges({ uncommitted, committed }: BranchChanges): ChangesSummary {
+  const files = [...(committed?.files ?? []), ...uncommitted];
+  return { fileCount: new Set(files.map(({ path }) => path)).size, lines: countLines(files) };
+}
+
 export function countCommitLines({ files }: BranchCommit): LineCount {
+  return countLines(files);
+}
+
+function countLines(files: readonly ChangedFile[]): LineCount {
   return files.reduce(
     (total, { lines }) => ({ added: total.added + (lines?.added ?? 0), removed: total.removed + (lines?.removed ?? 0) }),
     { added: 0, removed: 0 },

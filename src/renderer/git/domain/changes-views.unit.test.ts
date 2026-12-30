@@ -15,6 +15,7 @@ import {
   findChosenFile,
   findDefaultView,
   listFileGroups,
+  summarizeChanges,
 } from './changes-views.ts';
 
 const DRAFT = generateChangedFile({ path: 'draft.ts' });
@@ -286,6 +287,19 @@ describe('the count of the lines', () => {
     ];
 
     expect(countCommitLines(generateBranchCommit({ files }))).toEqual({ added: 20, removed: 4 });
+  });
+
+  it.each([
+    { title: 'a branch without a commit', committed: null, expected: { fileCount: 1, lines: { added: 2, removed: 0 } } },
+    {
+      title: 'a file that is committed, then changed again',
+      committed: { files: [generateChangedFile({ path: 'a.ts', lines: { added: 5, removed: 3 } })], commits: [], hasOlderCommits: false },
+      expected: { fileCount: 1, lines: { added: 7, removed: 3 } },
+    },
+  ])('sums up what a branch changes, committed or not: $title', ({ committed, expected }) => {
+    const uncommitted = [generateChangedFile({ path: 'a.ts', lines: { added: 2, removed: 0 } })];
+
+    expect(summarizeChanges(generateBranchChanges({ uncommitted, committed }))).toEqual(expected);
   });
 
   it.each([

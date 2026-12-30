@@ -175,7 +175,7 @@ The Agent tab of a project shows its conversation with its agent. The reviews st
 | `src/shared/contract/conversations.ts`             | The conversation in the words of devaim: messages, steps of the agent, thoughts and tool calls                                 |
 | `src/shared/conversation-changes.ts`               | How a change applies to a conversation. The main process and the window share it                                               |
 | `src/main/conversations/`                          | Opens the conversation of a project, starts its agent, and passes on what the user does. Its port, `AgentHarness`, runs agents |
-| `src/renderer/conversations/`                      | The Agent tab: the conversation in turns, the cards of what the agent asks, and the message                                    |
+| `src/renderer/conversations/`                      | The Agent tab: what the agent does, the conversation in turns, the cards of what it asks, and the message                      |
 | `src/main/integrations/opencode-harness.ts`        | The adapter of that port: one OpenCode server for each agent                                                                   |
 | `src/main/integrations/opencode-conversation.ts`   | Translates the events and the messages of OpenCode                                                                             |
 | `src/main/integrations/opencode-event-stream.ts`   | Takes the content of the files out of the events, whose client refuses one over 16 MB                                          |
@@ -184,10 +184,12 @@ The Agent tab of a project shows its conversation with its agent. The reviews st
 | `src/main/integrations/opencode-message-files.ts`  | Refuses files that are too large together, or out of the project                                                               |
 | `src/main/integrations/opencode-media.ts`          | Names the pictures, the videos and the sounds of the conversation, and reads their content                                     |
 | `src/main/integrations/opencode-edits.ts`          | Tells which files a tool changed, with their diffs                                                                             |
-| `src/main/integrations/opencode-sub-agents.ts`     | Tells whether a session is the one of a sub-agent                                                                              |
+| `src/main/integrations/opencode-sub-agents.ts`     | Tells whether a session is the one of a sub-agent, and what the sub-agents cost                                                |
 | `src/main/interface/answer-media-request.ts`       | Gives the window what it loads from an address of devaim                                                                       |
 | `src/main/integrations/opencode-command-runner.ts` | Runs a command, stops it, and puts back the model of the user                                                                  |
 | `src/main/integrations/opencode-work.ts`           | Tells when an agent starts to work, and when it stops                                                                          |
+| `src/main/integrations/opencode-todo-list.ts`      | Reads the steps of the work in the calls of the tool `todo`                                                                    |
+| `src/main/integrations/opencode-usage.ts`          | Follows the tokens and the cost of a conversation                                                                              |
 | `src/main/integrations/opencode-requests.ts`       | Follows the permissions and the questions that wait for the user                                                               |
 
 - **A server for each agent.** Each one has the config of its project, as a review has. It is not the helper server, which never runs a prompt.
@@ -226,6 +228,20 @@ The Agent tab of a project shows its conversation with its agent. The reviews st
 - **A sub-agent has a conversation of its own.** OpenCode has it work in the background, so the call of the tool ends as it starts. The call holds its id, and `sub-agents-changed` tells which ones work.
 - **Read when the user looks.** The window reads the work of a sub-agent as its line unfolds, then each second while it works and the tab shows (`useSubAgent()`). The events of its session do not reach the window, but for what it asks the user.
 - **No session of another project.** OpenCode has the sessions of all the projects. So devaim reads one only when it works for the agent of this project.
+
+### What the header of the Agent tab tells
+
+`RunHeaderView` shows it over the conversation. The end of the conversation says nothing of it.
+
+- **The steps come from a tool of devaim.** OpenCode has no to-do list. So a plugin gives the agent the tool `todo` (`src/main/agents/infrastructure/plugins/todo-plugin.ts`). It is [shipped as the one of the reviews](#the-plugin-of-the-reviews).
+- **The agent is told to use it.** Without the instructions of `todo-instructions.md`, the models that we tried never called the tool. The config of OpenCode names this file. What a plugin adds to the instructions does not reach Claude.
+- **The calls of the tool do not show.** The adapter tells `todo-list-changed` in their place. A list that is all done goes away with the next message.
+- **The steps are those of the agent alone.** The plugin takes the tool away from a sub-agent.
+- **The context is what the last answer leaves.** It has what the model read and what it answered. A summary empties it until the next answer. When a model uses more than its known limit, the limit is wrong: only the tokens then show.
+- **The cost has the sub-agents.** Each one is a session with a cost of its own. With a Claude plan, OpenCode gives 0, so no cost shows.
+- **The conversation opens first.** The limit of the model and the cost of the sub-agents come a little later, with `usage-changed`.
+- **The files are those of git.** `useChangesSummary()` reads what **Changes** reads. The edits of the conversation miss those of the commands and of the sub-agents.
+- **The time is that of the last work since the agent started.** It has the time that the agent waited for the user.
 
 ### The media of a conversation
 

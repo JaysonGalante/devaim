@@ -870,6 +870,19 @@ describe('ProjectWorkspaceView', () => {
         atTheEnd: 'two.ts',
       });
     });
+
+    it('is among those that the header of the conversation counts, which opens the branch of the project', async () => {
+      await openWithEdits();
+      await openFile('one.ts');
+
+      await userEvent.click(screen.getByRole('button', { name: '2 files changed, open Changes' }));
+      await settle();
+
+      expect({ tab: readSelected('Documents'), isOnOther: findBranchPicker().getAttribute('aria-label')?.endsWith('screen') }).toEqual({
+        tab: 'Changes',
+        isOnOther: false,
+      });
+    });
   });
 
   it('reads the work of a sub-agent again only while the conversation is the open tab', async () => {

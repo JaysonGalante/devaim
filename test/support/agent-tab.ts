@@ -6,6 +6,7 @@ import { ConversationView } from '#renderer/conversations/index.ts';
 import type { Conversation, ConversationChange, InvokeApi, Project } from '#shared/contract';
 import type { Language } from '#shared/i18n/languages.ts';
 import { createFakeDevaim } from './fake-devaim.ts';
+import { generateBranchChanges } from './generators/branch-changes.ts';
 import { generateConversation } from './generators/conversation.ts';
 import { generateModelInfo, generateModelList } from './generators/model-list.ts';
 import { generateProject } from './generators/project.ts';
@@ -39,13 +40,15 @@ export async function openTab({
     answerPermission: () => Promise.resolve(),
     answerQuestions: () => Promise.resolve(),
     openExternal: () => Promise.resolve(),
+    fetchChanges: () => Promise.resolve(generateBranchChanges()),
     ...calls,
   });
   const app = createScreenApp({ devaim, language });
   app.data.queryClient.setQueryData(modelsQuery(devaim).queryKey, MODELS);
   const onStart = vi.fn();
   const onOpenInChanges = vi.fn();
-  let props = { project, isShown, canStart, onStart, onOpenInChanges };
+  const onOpenChanges = vi.fn();
+  let props = { project, isShown, canStart, onStart, onOpenInChanges, onOpenChanges };
   const { host, mounted } = await app.mountScreen(ConversationView, props);
   await settle();
   return {
@@ -54,6 +57,7 @@ export async function openTab({
     project,
     onStart,
     onOpenInChanges,
+    onOpenChanges,
     update: async (next: Partial<typeof props>) => {
       props = { ...props, ...next };
       mounted.update(props);

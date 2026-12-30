@@ -32,6 +32,13 @@ const [LINE_BEFORE, LINE_AFTER] = ['export const total = 1;', 'export const tota
 // The words of a message that have the agent give some work to a sub-agent, before it answers.
 const SUB_AGENT_WORDS = 'Ask a sub-agent';
 const SUB_AGENT_WORK = 'Count the invitations.';
+// The words of a message that have the agent give the steps of its work, before it answers.
+const TODO_WORDS = 'Plan the work';
+const TODO_STEPS = [
+  { title: 'Read the count', status: 'done' },
+  { title: 'Change the count', status: 'active' },
+  { title: 'Run the tests', status: 'pending' },
+];
 // What follows these words in a message is what the agent answers.
 const SAY_WORDS = 'Say: ';
 const IMAGE_TYPES = { '.png': 'image/png', '.jpg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp' };
@@ -176,6 +183,13 @@ export function createFakeAgent({ readSession, createSession, messagesPath, mode
   };
 
   const TOOLS = {
+    // As the tool of the plugin of devaim.
+    [TODO_WORDS]: () => ({
+      id: 'call_todo',
+      name: 'todo',
+      input: { steps: TODO_STEPS },
+      use: () => ({ content: [{ type: 'text', text: 'The user sees these steps.' }] }),
+    }),
     [SCREENSHOT_WORDS]: () => ({
       id: 'call_shot',
       name: 'shot_screenshot',

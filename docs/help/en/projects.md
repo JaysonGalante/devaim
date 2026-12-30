@@ -91,6 +91,18 @@ The **Issue** tab shows `.devaim/issue.md`, which the agent reads first:
 - **Restart the agent**, the arrow under the field, starts it again on the same conversation. Use it after a change in **Settings**, or when **Stop** does not work.
 - **Plugins of OpenCode** that change how it looks in a terminal have no effect in this tab.
 
+### The work of the agent
+
+The top of the **Agent** tab tells what the agent does, wherever you are in the conversation:
+
+- **The state**: the agent works, waits for you, or is done. Beside it is how long its work has lasted, with the time that it waited for you.
+- **The steps** of its work, for a task of 3 steps or more. A step that is done has a check, and the one of now is in bold. Some models never give their steps.
+- **The files** that the branch of the project changes, with the lines added and removed. Click them to open **Changes**.
+- **The context**: how much of the conversation the model holds. When it is full, the agent goes on from a summary.
+- **The cost** of the conversation, with its sub-agents, at the prices that OpenCode knows. It does not show with a free model or with a Claude plan.
+
+The arrow on the right minimizes all this to one line. Each project remembers your choice.
+
 ## Changes
 
 The **Changes** tab shows what changed in the worktree. The control at the top gives three views:

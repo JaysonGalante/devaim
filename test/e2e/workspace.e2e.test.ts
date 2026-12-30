@@ -26,6 +26,7 @@ import {
   sendToAgent,
   startNewProject,
   waitForAgent,
+  waitForRest,
 } from './support/project-steps.ts';
 import { listProcessIdsWorkingIn } from './support/run-processes.ts';
 import { waitForFocus, waitUntil } from './support/wait-until.ts';
@@ -171,7 +172,7 @@ describe('project workspace', () => {
       await workspace.getByRole('button', { name: 'Allow once' }).waitFor();
 
       await workspace.getByRole('switch', { name: 'Auto mode' }).click();
-      await workspace.getByText('The agent is done.').waitFor();
+      await waitForRest(workspace);
       await sendToAgent(workspace, 'Ask for a permission.');
       await waitUntil(async () => (await workspace.getByText('Done.', { exact: true }).count()) === 3);
 
