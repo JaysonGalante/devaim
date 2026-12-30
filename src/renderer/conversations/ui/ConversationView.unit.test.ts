@@ -15,6 +15,7 @@ import {
   generateQuestionRequest,
   generateToolCall,
   generateUserMessage,
+  generateWorkChange,
 } from '#test-support/generators/conversation.ts';
 import { generateIssue } from '#test-support/generators/issue.ts';
 import { findShownIcon } from '#test-support/icons.ts';
@@ -91,7 +92,7 @@ describe('ConversationView', () => {
       const { tell } = await openTab({ conversation: { entries, isWorking: true } });
       const whileWorking = screen.queryByText('Running') !== null;
 
-      await tell({ kind: 'work-changed', isWorking: false });
+      await tell(generateWorkChange(false));
 
       expect({ whileWorking, after: screen.queryByText('Running') !== null }).toEqual({ whileWorking: true, after: false });
     });
@@ -289,7 +290,7 @@ describe('ConversationView', () => {
       const { devaim, project, tell } = await openTab({ conversation: { isWorking: true } });
 
       await userEvent.click(findButton('Stop'));
-      await tell({ kind: 'work-changed', isWorking: false });
+      await tell(generateWorkChange(false));
 
       expect({
         calls: devaim.stopAgent.mock.calls,
@@ -304,7 +305,7 @@ describe('ConversationView', () => {
 
       await userEvent.type(findField(), 'x{Escape}');
       const whileResting = devaim.stopAgent.mock.calls.length;
-      await tell({ kind: 'work-changed', isWorking: true });
+      await tell(generateWorkChange(true));
       await userEvent.type(findField(), '{Escape}{Escape}');
 
       expect({ whileResting, whileWorking: devaim.stopAgent.mock.calls.length, field: findField().value }).toEqual({
@@ -575,11 +576,11 @@ describe('ConversationView', () => {
       const step = generateAgentStep({ parts: [generateAgentText()] });
 
       for (const change of [
-        { kind: 'work-changed', isWorking: true },
+        generateWorkChange(true),
         { kind: 'request-asked', request },
         { kind: 'request-closed', requestId: request.id },
         { kind: 'entry-added', entry: step },
-        { kind: 'work-changed', isWorking: false },
+        generateWorkChange(false),
       ] satisfies ConversationChange[]) {
         await tell(change);
         told.push(readState());
@@ -620,7 +621,7 @@ describe('ConversationView', () => {
       const { tell } = await openTab();
       findButton('Restart the agent').focus();
 
-      await tell({ kind: 'work-changed', isWorking: true });
+      await tell(generateWorkChange(true));
 
       expect(document.activeElement).toBe(findButton('Restart the agent'));
     });

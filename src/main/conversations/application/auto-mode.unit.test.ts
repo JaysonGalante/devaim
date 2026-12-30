@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { setImmediate } from 'node:timers/promises';
 import type { ConversationChange } from '#shared/contract';
-import { generatePermissionRequest, generateQuestionRequest } from '#test-support/generators/conversation.ts';
+import { generatePermissionRequest, generateQuestionRequest, generateWorkChange } from '#test-support/generators/conversation.ts';
 import { itParam } from '#test-support/it-param.ts';
 import { createAutoMode } from './auto-mode.ts';
 
@@ -38,7 +38,7 @@ describe('createAutoMode', () => {
   );
 
   it('passes on every other change', () => {
-    const change: ConversationChange = { kind: 'work-changed', isWorking: true };
+    const change: ConversationChange = generateWorkChange(true);
     const { autoMode, shown } = setUp();
 
     autoMode.follow(change);

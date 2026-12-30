@@ -3,6 +3,7 @@ import type {
   AgentText,
   AgentThought,
   Conversation,
+  ConversationChange,
   FileEdit,
   MessageDraft,
   PermissionRequest,
@@ -21,6 +22,8 @@ export function generateConversation(overrides: Partial<Conversation> = {}): Con
     isWorking: false,
     workingSubAgentIds: [],
     todoList: [],
+    lastRun: null,
+    usage: { contextTokens: null, contextLimit: null, cost: 0 },
     agentId: 'build',
     choices: { agents: [], commands: [] },
     ...overrides,
@@ -100,6 +103,10 @@ export function generateFileEdit(overrides: Partial<FileEdit> = {}): FileEdit {
     lines: { added: 1, removed: 1 },
     ...overrides,
   };
+}
+
+export function generateWorkChange(isWorking: boolean, at = '2026-12-27T10:00:00.000Z'): ConversationChange {
+  return { kind: 'work-changed', isWorking, at };
 }
 
 export function generateTodoItem(overrides: Partial<TodoItem> = {}): TodoItem {

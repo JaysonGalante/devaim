@@ -1,8 +1,10 @@
 import type { SessionInfo } from '@opencode/client';
 import { UserFacingError } from '#shared/errors.ts';
+import { PAGE_SIZE, readPages } from './opencode-pages.ts';
 import type { OpencodeServerApi } from './opencode-server.ts';
 
 type SessionReader = { session: Pick<OpencodeServerApi['session'], 'get'> };
+type SessionLister = { session: Pick<OpencodeServerApi['session'], 'list'> };
 
 // The session of a sub-agent, which works for the agent of the other one. It fails for any other session: OpenCode has those of all the
 // projects.
@@ -12,6 +14,15 @@ export async function fetchSubAgentSession(api: SessionReader, subAgentID: strin
     throw new UserFacingError('errors.agents.conversationGone');
   }
   return session;
+}
+
+// What each sub-agent of a session costs, by its session, with the sub-agents of these.
+export async function fetchSubAgentCosts(api: SessionLister, sessionID: string): Promise<Map<string, number>> {
+  const subAgents = await readPages((cursor) =>
+    api.session.list({ limit: PAGE_SIZE, ...(cursor === undefined ? { parentID: sessionID } : { cursor }) }),
+  );
+  const others = await Promise.all(subAgents.map(({ id }) => fetchSubAgentCosts(api, id)));
+  return new Map([...subAgents.map(({ id, cost }) => [id, cost] as const), ...others.flatMap((costs) => [...costs])]);
 }
 
 // Whether a session is the one of the agent, or of a sub-agent. A sub-agent can have sub-agents too.

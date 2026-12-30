@@ -24,7 +24,7 @@ import { itParam } from '#test-support/it-param.ts';
 import { BUNDLED_OPENCODE, buildHomeVariables } from '#test-support/opencode-api-spec.ts';
 import { OPENCODE_PROGRAMS } from '#test-support/opencode-home.ts';
 import { shipTodoTool } from '#test-support/opencode-plugins.ts';
-import { type Refusal, type ToolCall, startStubModel } from '#test-support/stub-model.ts';
+import { type Refusal, STUB_LIMIT, STUB_TOKENS, type ToolCall, startStubModel } from '#test-support/stub-model.ts';
 import { createTemporaryDirectory, runGit } from '#test-support/temporary.ts';
 import { createTestOpencode } from '#test-support/test-opencode.ts';
 import { waitUntil } from '#test-support/wait-until.ts';
@@ -158,10 +158,10 @@ describe('the agent of a project', () => {
 
       const second = await start();
 
-      assert.deepEqual(withoutChoices(whenNew), withoutChoices(generateConversation()));
+      assert.deepEqual(whatIsSaid(whenNew), whatIsSaid(generateConversation()));
       assert.deepEqual(listRequests(first.conversation()), [null, { kind: 'fix', subject: 'The count' }]);
       assert.deepEqual(summarize(first.conversation()), ['user: Say hello.', 'build: Done.', 'user: Say it again.', 'build: Done.']);
-      assert.deepEqual(withoutChoices(second.agent.conversation), withoutChoices(first.conversation()));
+      assert.deepEqual(whatIsSaid(second.agent.conversation), whatIsSaid(first.conversation()));
     },
     TEST_OPTIONS,
   );
@@ -184,7 +184,7 @@ describe('the agent of a project', () => {
       const call = step?.kind === 'agent-step' ? step.parts.find((part) => part.kind === 'tool-call') : undefined;
       assert.deepEqual({ status: call?.status, input: call?.input }, { status, input: { path: 'count.ts' } });
       assert.match(call?.output ?? '', output);
-      assert.deepEqual(withoutChoices(second.agent.conversation), withoutChoices(first.conversation()));
+      assert.deepEqual(whatIsSaid(second.agent.conversation), whatIsSaid(first.conversation()));
     },
     TEST_OPTIONS,
   );
@@ -200,8 +200,35 @@ describe('the agent of a project', () => {
     assert.deepEqual(first.conversation().todoList, TODO_LIST);
     assert.deepEqual(summarize(first.conversation()), ['user: Plan the work.', 'build: ', 'build: Done.']);
     assert.deepEqual(listCalls(first.conversation()), []);
-    assert.deepEqual(withoutChoices(second.agent.conversation), withoutChoices(first.conversation()));
+    assert.deepEqual(whatIsSaid(second.agent.conversation), whatIsSaid(first.conversation()));
   });
+
+  it(
+    'tells what it uses of its model, and what it costs with its sub-agents, which its next start reads the same',
+    TEST_OPTIONS,
+    async () => {
+      const { start } = await setUp(BUNDLED_PROGRAM.binaryPath);
+      const first = await start();
+      await say(first, 'Say hello.');
+      const afterOneAnswer = first.conversation().usage;
+      await say(first, SUB_AGENT_PROMPT);
+      await first.agent.close();
+
+      const second = await start();
+      await waitUntil('OpenCode lists its models', () => second.conversation().usage.contextLimit !== null);
+      await waitUntil('devaim knows each cost', () => second.conversation().usage.cost === first.conversation().usage.cost);
+
+      const contextTokens = STUB_TOKENS.input + STUB_TOKENS.output;
+      assert.equal(afterOneAnswer.contextTokens, contextTokens);
+      assert.ok(first.conversation().usage.cost > second.agent.conversation.usage.cost, 'The sub-agent costs something too.');
+      assert.deepEqual(second.conversation().usage, first.conversation().usage);
+      assert.deepEqual(first.conversation().usage, {
+        contextTokens,
+        contextLimit: STUB_LIMIT.context,
+        cost: first.conversation().usage.cost,
+      });
+    },
+  );
 
   it('knows when to keep its list, and gives it to no sub-agent, whose steps are not those of the work', TEST_OPTIONS, async () => {
     const { start, model } = await setUp(BUNDLED_PROGRAM.binaryPath, { config: buildTodoConfig() });
@@ -250,7 +277,7 @@ describe('the agent of a project', () => {
       },
       { ...changed, path: path.join(otherWorktree, 'count.ts') },
     ]);
-    assert.deepEqual(withoutChoices(second.agent.conversation), withoutChoices(first.conversation()));
+    assert.deepEqual(whatIsSaid(second.agent.conversation), whatIsSaid(first.conversation()));
   });
 
   itParam(
@@ -1244,8 +1271,9 @@ function waitForeverOn(...texts: string[]): (text: string) => Promise<void> {
   return (text) => (texts.some((one) => text.includes(one)) ? new Promise(() => {}) : Promise.resolve());
 }
 
-// OpenCode gives them a little after its start, with changes of their own.
-function withoutChoices({ choices: _choices, ...said }: Conversation) {
+// OpenCode gives the choices and the limit of the model a little after its start, with changes of their own. The time of the last work is
+// that of one start.
+function whatIsSaid({ choices: _choices, usage: _usage, lastRun: _lastRun, ...said }: Conversation) {
   return said;
 }
 

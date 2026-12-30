@@ -10,6 +10,7 @@ import {
   generateTodoItem,
   generateToolCall,
   generateUserMessage,
+  generateWorkChange,
 } from '#test-support/generators/conversation.ts';
 import { itParam } from '#test-support/it-param.ts';
 import type { ConversationChange } from './contract/index.ts';
@@ -159,10 +160,25 @@ describe('applyConversationChange', () => {
     assert.deepEqual(changed, generateConversation({ requests: [first, third] }));
   });
 
-  itParam('tells that the agent works: ${value}', [true, false], (isWorking) => {
-    const changed = applyConversationChange(generateConversation({ isWorking: !isWorking }), { kind: 'work-changed', isWorking });
+  it('tells whether the agent works, and since when until when it last did', () => {
+    const [first, second, third] = [10, 11, 12].map((hour) => `2026-12-27T${hour}:00:00.000Z`) as [string, string, string];
+    const changes = [generateWorkChange(true, first), generateWorkChange(false, second), generateWorkChange(true, third)];
 
-    assert.deepEqual(changed, generateConversation({ isWorking }));
+    const states = changes.map((_, index) => changes.slice(0, index + 1).reduce(applyConversationChange, generateConversation()));
+
+    assert.deepEqual(states, [
+      generateConversation({ isWorking: true, lastRun: { startedAt: first, endedAt: null } }),
+      generateConversation({ isWorking: false, lastRun: { startedAt: first, endedAt: second } }),
+      generateConversation({ isWorking: true, lastRun: { startedAt: third, endedAt: null } }),
+    ]);
+  });
+
+  it('takes what the conversation uses of its model', () => {
+    const usage = { contextTokens: 76_000, contextLimit: 200_000, cost: 0.42 };
+
+    const changed = applyConversationChange(generateConversation(), { kind: 'usage-changed', usage });
+
+    assert.deepEqual(changed, generateConversation({ usage }));
   });
 
   it('tells which sub-agents work', () => {

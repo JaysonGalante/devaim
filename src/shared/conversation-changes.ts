@@ -1,4 +1,4 @@
-import type { AgentStep, AgentStepPart, Conversation, ConversationChange, TodoItem } from './contract/index.ts';
+import type { AgentRun, AgentStep, AgentStepPart, Conversation, ConversationChange, TodoItem } from './contract/index.ts';
 import { UnreachableCaseError } from './errors.ts';
 
 // The agent of the config that OpenCode gives a session until the user chooses another one.
@@ -9,8 +9,10 @@ export const EMPTY_CONVERSATION: Conversation = {
   waitingMessages: [],
   requests: [],
   isWorking: false,
+  lastRun: null,
   workingSubAgentIds: [],
   todoList: [],
+  usage: { contextTokens: null, contextLimit: null, cost: 0 },
   agentId: DEFAULT_AGENT_ID,
   choices: { agents: [], commands: [] },
 };
@@ -52,11 +54,13 @@ export function applyConversationChange(conversation: Conversation, change: Conv
     case 'request-closed':
       return { ...conversation, requests: conversation.requests.filter(({ id }) => id !== change.requestId) };
     case 'work-changed':
-      return { ...conversation, isWorking: change.isWorking };
+      return { ...conversation, isWorking: change.isWorking, lastRun: followRun(conversation.lastRun, change) };
     case 'sub-agents-changed':
       return { ...conversation, workingSubAgentIds: change.workingSubAgentIds };
     case 'todo-list-changed':
       return { ...conversation, todoList: change.todoList };
+    case 'usage-changed':
+      return { ...conversation, usage: change.usage };
     case 'agent-switched':
       return { ...conversation, agentId: change.agentId };
     case 'choices-changed':
@@ -64,6 +68,10 @@ export function applyConversationChange(conversation: Conversation, change: Conv
     default:
       throw new UnreachableCaseError(change);
   }
+}
+
+function followRun(run: AgentRun | null, { isWorking, at }: { isWorking: boolean; at: string }): AgentRun | null {
+  return isWorking ? { startedAt: at, endedAt: null } : run && { ...run, endedAt: run.endedAt ?? at };
 }
 
 function endText(part: AgentStepPart, { text, endedAt }: { text: string; endedAt: string }): AgentStepPart {

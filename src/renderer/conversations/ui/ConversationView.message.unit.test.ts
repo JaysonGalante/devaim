@@ -5,7 +5,7 @@ import type { Conversation, FoundFile, InvokeApi, MessageChoices, MessageDraft }
 import { MAX_MESSAGE_FILES_BYTES } from '#shared/message-files.ts';
 import { findButton, findField, listAlerts, openTab, readRegion, settle } from '#test-support/agent-tab.ts';
 import { answerWhenTold } from '#test-support/answers.ts';
-import { generateConversation, generateUserMessage } from '#test-support/generators/conversation.ts';
+import { generateConversation, generateUserMessage, generateWorkChange } from '#test-support/generators/conversation.ts';
 import { listAxeViolations } from '#test-support/render-component.ts';
 
 const CHOICES: MessageChoices = {
@@ -638,7 +638,7 @@ describe('the message of the Agent tab', () => {
       await userEvent.dblClick(findButton('Start'));
       await settle();
       const onceStarted = isAsking();
-      await tell({ kind: 'work-changed', isWorking: true });
+      await tell(generateWorkChange(true));
       await waitFor(SHOWN_MS);
 
       expect({ afterEnter, onceStarted, starts: devaim.startOnBrief.mock.calls, whileItWorks: isAsking() }).toEqual({

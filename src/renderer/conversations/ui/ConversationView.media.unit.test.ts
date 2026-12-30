@@ -11,6 +11,7 @@ import {
   generateConversation,
   generateToolCall,
   generateUserMessage,
+  generateWorkChange,
 } from '#test-support/generators/conversation.ts';
 import { listAxeViolations } from '#test-support/render-component.ts';
 
@@ -81,7 +82,7 @@ describe('the media of the conversation', () => {
     await settle();
     const before = listMedia();
 
-    await tell({ kind: 'work-changed', isWorking: false });
+    await tell(generateWorkChange(false));
     await settle();
 
     expect({ before, after: listMedia(), calls: findProjectMedia.mock.calls.length }).toEqual({
@@ -139,7 +140,7 @@ describe('the media of the conversation', () => {
     await tell({ kind: 'entry-added', entry: generateAgentStep({ parts: [generateAgentText({ text: 'Done.' })] }) });
 
     isMade = true;
-    await tell({ kind: 'work-changed', isWorking: false });
+    await tell(generateWorkChange(false));
     await settle();
 
     expect(listMedia()).toEqual(['shots/home.png']);
@@ -151,7 +152,7 @@ describe('the media of the conversation', () => {
       conversation: { ...answered(generateAgentText({ text: 'I will make `shots/home.png`.' })), isWorking: true },
       calls: { findProjectMedia },
     });
-    await tell({ kind: 'work-changed', isWorking: false });
+    await tell(generateWorkChange(false));
 
     answers[1]?.resolve([HOME]);
     await settle();
@@ -246,7 +247,7 @@ describe('the media of the conversation', () => {
     const before = listMedia();
 
     version = 2;
-    await tell({ kind: 'work-changed', isWorking: false });
+    await tell(generateWorkChange(false));
     await settle();
 
     expect({ before, after: listMedia() }).toEqual({ before: [expect.stringContaining('devaim cannot show')], after: ['shots/home.png'] });

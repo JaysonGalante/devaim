@@ -282,7 +282,7 @@ function listSessions(query) {
   const direction = query.get('order') === 'asc' ? 1 : -1;
   const sessions = readSessions()
     .filter((session) => !project || !session.projectID || session.projectID === project)
-    .filter((session) => query.get('parentID') !== 'null' || !session.parentID)
+    .filter((session) => !query.has('parentID') || (session.parentID ?? 'null') === query.get('parentID'))
     .sort((first, second) => direction * (first.time.updated - second.time.updated));
   return { data: sessions.slice(0, Number(query.get('limit') ?? DEFAULT_SESSION_COUNT)), cursor: {} };
 }

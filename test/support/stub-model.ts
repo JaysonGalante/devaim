@@ -2,6 +2,11 @@ import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { after } from 'node:test';
 
+// What the model holds, in tokens, what each answer uses of it, and the price in dollars of a million of them.
+export const STUB_LIMIT = { context: 100_000, output: 10_000 };
+export const STUB_TOKENS = { input: 900, output: 100 };
+const STUB_PRICE = { input: 1000, output: 1000 };
+
 interface ChatRequest {
   messages?: Array<{ role: string; content: string | Array<{ text?: string }> }>;
   tools?: Array<{ function: { name: string } }>;
@@ -91,7 +96,7 @@ export async function startStubModel({
     name: 'Stub',
     package: 'aisdk:@ai-sdk/openai-compatible',
     settings: { baseURL, apiKey: 'none' },
-    models: { model: { name: 'Stub model' }, other: { name: 'Other stub model' } },
+    models: { model: { name: 'Stub model', cost: [STUB_PRICE], limit: STUB_LIMIT }, other: { name: 'Other stub model' } },
   };
   return {
     config: { model: 'stub/model', providers: { stub: provider } },
@@ -106,11 +111,13 @@ function readText(content: string | Array<{ text?: string }>): string {
 }
 
 function buildAnswer(delta: object, finishReason: string): string {
-  const chunk = (choice: object) =>
-    `data: ${JSON.stringify({ id: 'stub', object: 'chat.completion.chunk', created: 0, model: 'model', choices: [{ index: 0, ...choice }] })}\n\n`;
+  const chunk = (choice: object, more: object = {}) =>
+    `data: ${JSON.stringify({ id: 'stub', object: 'chat.completion.chunk', created: 0, model: 'model', choices: [{ index: 0, ...choice }], ...more })}\n\n`;
+  const { input, output } = STUB_TOKENS;
+  const usage = { prompt_tokens: input, completion_tokens: output, total_tokens: input + output };
   return [
     chunk({ delta: { role: 'assistant', ...delta }, finish_reason: null }),
-    chunk({ delta: {}, finish_reason: finishReason }),
+    chunk({ delta: {}, finish_reason: finishReason }, { usage }),
     'data: [DONE]\n\n',
   ].join('');
 }
