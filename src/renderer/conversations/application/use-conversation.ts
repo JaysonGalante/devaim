@@ -111,6 +111,9 @@ export function useConversation(projectId: string): OpenedConversation {
 
   // An agent that has ended works no more, and asks nothing.
   function rest(): void {
-    if (conversation.value) conversation.value = { ...conversation.value, isWorking: false, workingSubAgentIds: [], requests: [] };
+    if (!conversation.value) return;
+    const at = new Date().toISOString();
+    const rested = applyConversationChange(conversation.value, { kind: 'work-changed', isWorking: false, at });
+    conversation.value = { ...rested, workingSubAgentIds: [], requests: [] };
   }
 }

@@ -120,6 +120,8 @@ const CONTRAST_RULES: Array<{ foregrounds: Color[]; backgrounds: Color[]; minimu
     backgrounds: [...tokens('--bg', '--bg-sidebar', '--bg-elevated'), ...SELECTED_ROWS],
     minimum: NON_TEXT_CONTRAST,
   },
+  // The context that the model uses, against what is left of it, in the header of the Agent tab.
+  { foregrounds: tokens('--text-muted', '--warning'), backgrounds: tokens('--border-strong'), minimum: NON_TEXT_CONTRAST },
   { foregrounds: tokens('--switch-knob'), backgrounds: tokens('--switch-track'), minimum: NON_TEXT_CONTRAST },
 ];
 

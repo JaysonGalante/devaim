@@ -89,6 +89,11 @@ export async function waitForAgent(scope: Page | Locator): Promise<Locator> {
   return agent;
 }
 
+// Waits until the agent has answered, and rests.
+export async function waitForRest(agent: Locator): Promise<void> {
+  await agent.getByRole('region', { name: 'Work of the agent' }).getByRole('status').getByText('Done', { exact: true }).waitFor();
+}
+
 // Where the user writes to the agent.
 export function findAgentMessage(scope: Page | Locator): Locator {
   return scope.getByRole('tabpanel', { name: 'Agent' }).getByRole('textbox', { name: 'Message the agent' });

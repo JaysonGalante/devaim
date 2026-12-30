@@ -82,6 +82,10 @@ async function startAnyway(): Promise<void> {
   if (await skipSetup()) await show('agent', { isFocusKept: false });
 }
 
+function openChanges(): void {
+  documentShow.value = { place: { tab: 'changes', item: project.worktreePath } };
+}
+
 function openInChanges({ worktreePath, path }: ChangedFilePlace): void {
   documentShow.value = { place: { tab: 'changes', item: worktreePath, file: path } };
 }
@@ -153,6 +157,7 @@ function dismissError(): void {
               :is-shown="isShown && activeTab === 'agent'"
               :can-start="canStart"
               @start="showAgentStart"
+              @open-changes="openChanges"
               @open-in-changes="openInChanges"
             />
           </template>

@@ -45,7 +45,7 @@ export function buildOpencodeConfig({
   model = null,
   variant = null,
   connectors = [],
-  instructionsPath = null,
+  instructionPaths = [],
   providerSelection = { providers: {}, policies: [] },
   pluginUrls = [],
   isForConversation = false,
@@ -53,7 +53,8 @@ export function buildOpencodeConfig({
   model?: string | null;
   variant?: string | null;
   connectors?: Connector[];
-  instructionsPath?: string | null;
+  // The files that the agent reads before it starts.
+  instructionPaths?: string[];
   providerSelection?: ProviderSelection;
   pluginUrls?: string[];
   // Whether the user can talk with any agent of the config, and not only with the default one.
@@ -67,7 +68,7 @@ export function buildOpencodeConfig({
     ...buildAgentsConfig(model, variant, isForConversation),
     ...buildMcpConfig(connectors),
     ...buildPermissionConfig(connectors),
-    ...(instructionsPath && { instructions: [instructionsPath] }),
+    ...(instructionPaths.length > 0 && { instructions: instructionPaths }),
     ...(pluginUrls.length > 0 && { plugins: pluginUrls }),
   };
 }

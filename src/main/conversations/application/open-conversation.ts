@@ -1,5 +1,9 @@
-import type { AgentConfigDependencies } from '#main/agents/application/agent-config.ts';
-import { type AgentSession, assertModelCanBeUsed, prepareAgentSession } from '#main/agents/application/agent-launch.ts';
+import {
+  type AgentSession,
+  type AgentSessionDependencies,
+  assertModelCanBeUsed,
+  prepareAgentSession,
+} from '#main/agents/application/agent-launch.ts';
 import type { ProjectRepository } from '#main/projects/application/ports.ts';
 import type { Conversation, DevaimEvents, EndedTurn, OpenedConversation, Project } from '#shared/contract';
 import { EMPTY_CONVERSATION, applyConversationChange } from '#shared/conversation-changes.ts';
@@ -10,7 +14,7 @@ import { createAutoMode } from './auto-mode.ts';
 import type { OpenConversation, OpenConversations } from './open-conversations.ts';
 import type { AgentHarness, ConversationListener } from './ports.ts';
 
-export interface ConversationDependencies extends AgentConfigDependencies {
+export interface ConversationDependencies extends AgentSessionDependencies {
   projects: ProjectRepository;
   harness: AgentHarness;
   openConversations: OpenConversations;

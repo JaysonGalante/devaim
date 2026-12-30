@@ -9,7 +9,7 @@ import { generateProject } from '#test-support/generators/project.ts';
 import { createTemporaryDirectory, runGit } from '#test-support/temporary.ts';
 import { type DevaimSession, launchDevaim } from './support/launch-devaim.ts';
 import { isProcessAlive } from './support/process-tree.ts';
-import { findAgentMessage, findSidebarProject, sendToAgent, waitForAgent } from './support/project-steps.ts';
+import { findAgentMessage, findSidebarProject, sendToAgent, waitForAgent, waitForRest } from './support/project-steps.ts';
 import { listProcessIdsWorkingIn } from './support/run-processes.ts';
 import { waitForFocus, waitUntil } from './support/wait-until.ts';
 
@@ -109,12 +109,7 @@ describe('the Agent tab', () => {
 
   it('shows what the agent and its sub-agent did, also once devaim opens again, and opens a file in Changes', async () => {
     const { devaim, project, agent } = await openProject({}, PROJECT_CONFIG);
-    for (const args of [
-      ['init', '-q', '-b', 'dev'],
-      ['add', '.'],
-      ['-c', 'user.name=Agent', '-c', 'user.email=agent@example.com', 'commit', '-q', '-m', 'Start'],
-    ])
-      runGit(project.worktreePath, ...args);
+    commitAll(project.worktreePath);
     await waitForAnswers(agent, 1);
 
     await sendToAgent(devaim.page, 'Change the total. Ask a sub-agent.');
@@ -134,6 +129,43 @@ describe('the Agent tab', () => {
       running: 0,
     });
     assert.deepEqual(await readWork(again), work);
+  });
+
+  it('tells the work of the agent over the conversation, on one line once the user minimizes it, even when devaim opens again', async () => {
+    const { devaim, project, agent } = await openProject({}, PROJECT_CONFIG);
+    commitAll(project.worktreePath);
+    await waitForAnswers(agent, 1);
+
+    await sendToAgent(devaim.page, 'Plan the work. Change the total.');
+    await waitForAnswers(agent, 2);
+    await waitForRest(agent);
+    const header = agent.getByRole('region', { name: 'Work of the agent' });
+    await header.getByRole('button', { name: '1 file changed, open Changes' }).waitFor();
+    const expanded = await readHeader(header);
+    const { height } = (await header.boundingBox()) ?? { height: 0 };
+    await header.getByRole('button', { name: 'Minimize the work of the agent' }).click();
+    await devaim.restart();
+    await findSidebarProject(devaim, project.issue.title).click();
+    const again = (await waitForAgent(devaim.page)).getByRole('region', { name: 'Work of the agent' });
+    await again.getByRole('button', { name: '1 file changed, open Changes' }).waitFor();
+    const minimized = await readHeader(again);
+    const { height: lineHeight } = (await again.boundingBox()) ?? { height };
+    await again.getByRole('button', { name: '1 file changed, open Changes' }).click();
+    await devaim.page.getByRole('tabpanel', { name: 'Changes' }).getByTitle('src/total.ts').waitFor();
+
+    assert.deepEqual(
+      { expanded, minimized, isLower: lineHeight < height / 2 },
+      {
+        expanded: {
+          steps: ['Done: Read the count', 'Change the count', 'Run the tests'],
+          state: 'Done',
+          hasProgress: true,
+          hasContext: true,
+        },
+        minimized: { steps: [], state: 'Ready', hasProgress: true, hasContext: true },
+        isLower: true,
+      },
+    );
   });
 
   it('keeps a message that waits until the agent reads it, or the user takes it back', async () => {
@@ -213,7 +245,7 @@ describe('the Agent tab', () => {
     await waitForAnswers(again, 1);
     const saidAfter = await listMessages(again);
     // Otherwise devaim asks before it stops an agent that still works.
-    await again.getByText('The agent is done.').waitFor();
+    await waitForRest(again);
     await again.getByRole('button', { name: 'New conversation' }).click();
     await again.getByRole('button', { name: 'Start', exact: true }).click();
     await waitForAnswers(again, 1);
@@ -257,7 +289,7 @@ describe('the Agent tab', () => {
     await agent.getByRole('button', { name: 'Stop' }).waitFor();
     await devaim.page.getByRole('tab', { name: 'Shell' }).click();
     // The panel of a hidden tab has no role.
-    await devaim.page.getByText('The agent is done.').waitFor({ state: 'attached', timeout: 30_000 });
+    await devaim.page.getByText('Done', { exact: true }).waitFor({ state: 'attached', timeout: 30_000 });
     await devaim.page.getByRole('tab', { name: 'Agent' }).click();
     await waitUntil(async () => region.evaluate((element) => element.scrollHeight > element.clientHeight));
     await devaim.page.waitForTimeout(300);
@@ -334,6 +366,27 @@ async function openProject(environment: Record<string, string> = {}, files: Reco
 
 async function waitForAnswers(agent: Locator, count: number): Promise<void> {
   await waitUntil(async () => (await agent.getByText('Done.', { exact: true }).count()) === count);
+}
+
+function commitAll(worktreePath: string): void {
+  for (const args of [
+    ['init', '-q', '-b', 'dev'],
+    ['add', '.'],
+    ['-c', 'user.name=Agent', '-c', 'user.email=agent@example.com', 'commit', '-q', '-m', 'Start'],
+  ])
+    runGit(worktreePath, ...args);
+}
+
+// What the header tells, but for the files.
+async function readHeader(header: Locator) {
+  const steps = await header.getByRole('listitem').allInnerTexts();
+  return {
+    steps: steps.map((step) => step.replace(/\s+/g, ' ')),
+    state: await header.getByRole('status').innerText(),
+    hasProgress: (await header.getByText('1 of 3 steps done').count()) === 1,
+    // Nothing says how much the model of the fake OpenCode holds.
+    hasContext: (await header.getByText('1.1K tokens of context').count()) === 1,
+  };
 }
 
 // What the user said, with the names of their files.

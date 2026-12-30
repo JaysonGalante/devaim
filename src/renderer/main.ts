@@ -21,8 +21,10 @@ import { createDesktopGateway } from './desktop/infrastructure/desktop-gateway.t
 import { createWindowPreferences } from './desktop/infrastructure/window-preferences.ts';
 import { connectGit } from './git/application/queries.ts';
 import { CHANGES_CHOICE_STORE, REVIEW_COMMENT_STORE } from './git/application/ports.ts';
+import { RUN_HEADER_STORE } from './conversations/application/ports.ts';
 import { CONVERSATION_GATEWAY, type ConversationGateway } from './conversations/index.ts';
 import { createConversationGateway } from './conversations/infrastructure/conversation-gateway.ts';
+import { createRunHeaderStore } from './conversations/infrastructure/run-header-store.ts';
 import { GIT_GATEWAY, type GitGateway } from './git/index.ts';
 import { createChangesChoiceStore } from './git/infrastructure/changes-choice-store.ts';
 import { createGitGateway } from './git/infrastructure/git-gateway.ts';
@@ -157,11 +159,12 @@ export function createRendererApp(options: RendererAppOptions = {}): RendererApp
   const changesChoices = createChangesChoiceStore();
   const reviewComments = createReviewCommentStore();
   const seenProjects = createSeenProjectStore();
+  const runHeaders = createRunHeaderStore();
   connectCodeViewerThemes(data);
   const disconnects = [
     connectSettings(data),
     connectProjects(data),
-    forgetDeletedProjects(data, [unsavedTexts, changesChoices, reviewComments, seenProjects]),
+    forgetDeletedProjects(data, [unsavedTexts, changesChoices, reviewComments, seenProjects, runHeaders]),
     connectAgents(data),
     connectReviews(data),
     connectGit(data),
@@ -193,6 +196,7 @@ export function createRendererApp(options: RendererAppOptions = {}): RendererApp
   app.provide(MOCKUP_GATEWAY, data.mockups);
   app.provide(TERMINAL_GATEWAY, data.terminals);
   app.provide(CONVERSATION_GATEWAY, data.conversations);
+  app.provide(RUN_HEADER_STORE, runHeaders);
   app.provide(SCHEDULING_GATEWAY, data.scheduling);
   app.provide(NOTIFICATION_GATEWAY, data.notifications);
   app.provide(SKILL_GATEWAY, data.skills);

@@ -21,6 +21,7 @@ import type { OpencodeDatabaseGate } from './opencode-database-gate.ts';
 import { createCommandRunner } from './opencode-command-runner.ts';
 import { readMedia } from './opencode-media.ts';
 import { checkMessageFiles } from './opencode-message-files.ts';
+import { PAGE_SIZE, readPages } from './opencode-pages.ts';
 import { buildPrompt } from './opencode-prompt.ts';
 import { type OpencodeServerApi, REQUEST_TIMEOUT_MS, startOpencodeServerSession } from './opencode-server.ts';
 import {
@@ -31,12 +32,19 @@ import {
   createRequestFollower,
   describePermissionAnswer,
 } from './opencode-requests.ts';
-import { fetchSubAgentSession } from './opencode-sub-agents.ts';
+import { fetchSubAgentCosts, fetchSubAgentSession } from './opencode-sub-agents.ts';
+import { describeTodoList } from './opencode-todo-list.ts';
+import {
+  USAGE_EVENT_TYPES,
+  type UsageFollower,
+  buildModelKey,
+  createUsageFollower,
+  describeUsage,
+  findLastModel,
+} from './opencode-usage.ts';
 import { WORK_EVENT_TYPES, type WorkFollower, createWorkFollower } from './opencode-work.ts';
 
 const MOVE_EVENT_TYPES = ['session.moved'] as const;
-// The most that OpenCode gives in one answer.
-const PAGE_SIZE = 200;
 // A server that ends takes a few milliseconds. devaim kills one that hangs.
 const CLOSE_TIMEOUT_MS = 1_500;
 const STOP_TIMEOUT_MS = 10_000;
@@ -106,13 +114,14 @@ async function runAgent(
   // The agent goes on where it was, which can be another worktree than the one of the project.
   let { directory } = session.location;
   const choices = await readChoicesIfAny(api, directory);
-  const conversation = { ...(await readConversation(api, session)), choices };
+  const sessionMessages = await listMessages(api, sessionId);
+  const conversation = { ...(await readConversation(api, session, sessionMessages)), choices };
   let isClosed = false;
   const tell = (change: ConversationChange) => {
     if (!isClosed) onChange(change);
   };
   const requests = createRequestFollower();
-  const work = createWorkFollower((isWorking) => tell({ kind: 'work-changed', isWorking }));
+  const work = createWorkFollower((isWorking) => tell({ kind: 'work-changed', isWorking, at: new Date().toISOString() }));
   // The events end with the server. When they end alone, devaim ends the server, as it could not follow the agent any more.
   const handleEnd = async (reason: unknown) => {
     if (isClosed) return;
@@ -130,6 +139,19 @@ async function runAgent(
       if (!isClosed) console.warn('Could not read the choices of OpenCode again:', error);
     },
   });
+  const warnOfUsage = (error: unknown) => {
+    if (!isClosed) console.warn('Could not read what the conversation uses:', error);
+  };
+  const usage = createUsageFollower(
+    sessionId,
+    { usage: conversation.usage, model: findLastModel(sessionMessages) },
+    {
+      readContextLimits: () => readContextLimits(api, directory),
+      readSubAgentCosts: () => fetchSubAgentCosts(api, sessionId),
+      onChange: (next) => tell({ kind: 'usage-changed', usage: next }),
+      onFailure: warnOfUsage,
+    },
+  );
   const command = createCommandRunner(api, sessionId);
   const move = (nextDirectory: string) => {
     directory = nextDirectory;
@@ -152,10 +174,12 @@ async function runAgent(
   const messages = createConversationFollower(() => directory);
   const handle = createEventHandler(
     sessionId,
-    { messages, requests, work },
+    { messages, requests, work, usage },
     { onChange: tell, onMove: move, onOtherChoices: refreshChoices },
   );
   void followEvents(events, handle).then(() => handleEnd('it sends no more events'), handleEnd);
+  // The conversation opens without them.
+  usage.complete().catch(warnOfUsage);
   return {
     conversation,
     send: (message) => give(message, () => api.session.prompt({ sessionID: sessionId, ...buildPrompt(message, directory) })),
@@ -209,7 +233,14 @@ async function openEvents(api: OpencodeServerApi, timeoutMs: number): Promise<As
   const subscription = new AbortController();
   const timer = globalThis.setTimeout(() => subscription.abort(), timeoutMs);
   const types = [
-    ...new Set([...CONVERSATION_EVENT_TYPES, ...REQUEST_EVENT_TYPES, ...WORK_EVENT_TYPES, ...MOVE_EVENT_TYPES, ...CHOICE_EVENT_TYPES]),
+    ...new Set([
+      ...CONVERSATION_EVENT_TYPES,
+      ...REQUEST_EVENT_TYPES,
+      ...WORK_EVENT_TYPES,
+      ...USAGE_EVENT_TYPES,
+      ...MOVE_EVENT_TYPES,
+      ...CHOICE_EVENT_TYPES,
+    ]),
   ];
   const events = api.event.subscribe({ types, signal: subscription.signal })[Symbol.asyncIterator]();
   try {
@@ -229,7 +260,12 @@ async function followEvents(events: AsyncIterator<OpenCodeEvent>, handle: (event
 // sub-agents too.
 function createEventHandler(
   sessionId: string,
-  { messages, requests, work }: { messages: ConversationFollower; requests: RequestFollower; work: WorkFollower },
+  {
+    messages,
+    requests,
+    work,
+    usage,
+  }: { messages: ConversationFollower; requests: RequestFollower; work: WorkFollower; usage: UsageFollower },
   { onChange, onMove, onOtherChoices }: Pick<AgentHandlers, 'onChange' | 'onMove'> & { onOtherChoices(): void },
 ): (event: OpenCodeEvent) => void {
   return (event) => {
@@ -243,6 +279,7 @@ function createEventHandler(
       const workingSubAgentIds = work.listWorkingSessions().filter((id) => id !== sessionId);
       if (event.data.sessionID !== sessionId) onChange({ kind: 'sub-agents-changed', workingSubAgentIds });
     }
+    if (isOneOf(USAGE_EVENT_TYPES, event)) usage.follow(event);
     if (isOneOf(CHOICE_EVENT_TYPES, event)) onOtherChoices();
     if (isOneOf(MOVE_EVENT_TYPES, event) && event.data.sessionID === sessionId) onMove(event.data.location.directory);
     // The user writes the other messages, and starts the agent.
@@ -331,9 +368,9 @@ async function readChoicesIfAny(api: OpencodeServerApi, directory: string): Prom
 
 async function readConversation(
   api: OpencodeServerApi,
-  { id: sessionID, agent, location }: SessionInfo,
+  { id: sessionID, agent, location, cost }: SessionInfo,
+  messages: readonly SessionMessageInfo[],
 ): Promise<Omit<Conversation, 'choices'>> {
-  const messages = await listMessages(api, sessionID);
   const inbox = await api.session.inbox.list({ sessionID });
   return {
     entries: describeSessionMessages(messages, { sessionID, directory: location.directory }),
@@ -341,21 +378,23 @@ async function readConversation(
     // The server has just started, so nothing runs in it, and nothing waits for the user.
     requests: [],
     isWorking: false,
+    lastRun: null,
     workingSubAgentIds: [],
+    todoList: describeTodoList(messages),
+    usage: describeUsage(messages, cost),
     agentId: agent ?? DEFAULT_AGENT_ID,
   };
 }
 
-// OpenCode gives a cursor on the last page too: only a page that is not full tells the end.
-async function listMessages(api: OpencodeServerApi, sessionID: string): Promise<SessionMessageInfo[]> {
-  const messages: SessionMessageInfo[] = [];
-  let page = await api.message.list({ sessionID, limit: PAGE_SIZE, order: 'asc' });
-  messages.push(...page.data);
-  while (page.data.length === PAGE_SIZE && page.cursor.next) {
-    page = await api.message.list({ sessionID, limit: PAGE_SIZE, cursor: page.cursor.next });
-    messages.push(...page.data);
-  }
-  return messages;
+async function readContextLimits(api: OpencodeServerApi, directory: string): Promise<Map<string, number>> {
+  const { data } = await api.model.list({ location: { directory } });
+  return new Map(data.map(({ providerID, id, limit }) => [buildModelKey({ providerID, id }), limit.context]));
+}
+
+function listMessages(api: OpencodeServerApi, sessionID: string): Promise<SessionMessageInfo[]> {
+  return readPages((cursor) =>
+    api.message.list({ sessionID, limit: PAGE_SIZE, ...(cursor === undefined ? { order: 'asc' } : { cursor }) }),
+  );
 }
 
 function isOneOf<Type extends OpenCodeEvent['type']>(

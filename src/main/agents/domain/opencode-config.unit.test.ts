@@ -13,7 +13,7 @@ describe('buildOpencodeConfig', () => {
     const config = buildOpencodeConfig({
       model: 'anthropic/claude-opus-5-5',
       variant: 'high',
-      instructionsPath: '/tmp/instructions.md',
+      instructionPaths: ['/tmp/instructions.md'],
       providerSelection: { providers, policies: [] },
     });
 

@@ -91,6 +91,18 @@ L'onglet **Ticket** affiche `.devaim/issue.md`, que l'agent lit en premier :
 - **Redémarrer l'agent**, la flèche sous le champ, le relance sur la même conversation. Utilisez-la après un changement dans les **Paramètres**, ou quand **Arrêter** ne marche pas.
 - **Les plugins d'OpenCode** qui changent son apparence dans un terminal n'ont aucun effet dans cet onglet.
 
+### Le travail de l'agent
+
+Le haut de l'onglet **Agent** dit ce que fait l'agent, où que vous soyez dans la conversation :
+
+- **L'état** : l'agent travaille, vous attend, ou a terminé. À côté, il y a la durée de son travail, avec le temps où il vous a attendu.
+- **Les étapes** de son travail, pour une tâche d'au moins 3 étapes. Une étape faite a une coche, et celle en cours est en gras. Certains modèles ne donnent jamais leurs étapes.
+- **Les fichiers** que la branche du projet modifie, avec les lignes ajoutées et supprimées. Cliquez dessus pour ouvrir **Modifications**.
+- **Le contexte** : quelle part de la conversation le modèle garde. Quand il est plein, l'agent continue à partir d'un résumé.
+- **Le coût** de la conversation, avec ses sous-agents, aux prix qu'OpenCode connaît. Il ne s'affiche pas avec un modèle gratuit, ni avec un abonnement Claude.
+
+La flèche à droite réduit tout cela à une ligne. Chaque projet retient votre choix.
+
 ## Modifications
 
 L'onglet **Modifications** montre ce qui a changé dans le worktree. Le sélecteur en haut propose trois vues :

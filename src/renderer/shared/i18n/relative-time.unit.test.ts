@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Language } from '#shared/i18n/languages.ts';
 import { createTextRenderer } from '#shared/i18n/render-text.ts';
-import { type RelativeTimeStyle, formatDuration, formatRelativeTime } from './relative-time.ts';
+import { type RelativeTimeStyle, formatDuration, formatElapsedTime, formatRelativeTime } from './relative-time.ts';
 
 const NOW = Date.parse('2026-12-19T12:00:00.000Z');
 const SECOND_MS = 1000;
@@ -72,3 +72,18 @@ describe('formatDuration', () => {
 function drawIn(language: Language, isoDate: string, style?: RelativeTimeStyle): string {
   return createTextRenderer(language)(formatRelativeTime(isoDate, language, NOW, style));
 }
+
+describe('formatElapsedTime', () => {
+  it.each([
+    { elapsedMs: 900, english: '0 sec', french: '0 s' },
+    { elapsedMs: 12 * SECOND_MS, english: '12 sec', french: '12 s' },
+    { elapsedMs: 72 * SECOND_MS, english: '1 min 12 sec', french: '1 min 12 s' },
+    { elapsedMs: 2 * HOUR_MS + 5 * MINUTE_MS + 40 * SECOND_MS, english: '2 hr 5 min', french: '2 h 5 min' },
+  ])('says $english, or $french, for $elapsedMs ms', ({ elapsedMs, english, french }) => {
+    const [inEnglish, inFrench] = (['en', 'fr'] as const).map((language) =>
+      createTextRenderer(language)(formatElapsedTime(elapsedMs, language)).replaceAll(/[\u00a0\u202f]/g, ' '),
+    );
+
+    expect({ inEnglish, inFrench }).toEqual({ inEnglish: english, inFrench: french });
+  });
+});

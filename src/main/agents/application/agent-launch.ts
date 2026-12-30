@@ -11,6 +11,7 @@ import { buildReview, buildReviewPrompt } from '../domain/reviews.ts';
 import { buildSessionModel } from '../domain/session-model.ts';
 import { type AgentConfigDependencies, buildProjectConfigContent } from './agent-config.ts';
 import { fetchModelCatalogForCheck, findTurnedOffSwitchNow } from './model-catalog.ts';
+import type { PluginTool } from './ports.ts';
 import { alignResumedSessionModel } from './resumed-session.ts';
 
 export interface TerminalLaunch {
@@ -36,6 +37,11 @@ interface ActivityFileDependencies {
   devaimFiles: Pick<DevaimFileStore, 'buildPath' | 'write'>;
 }
 
+export interface AgentSessionDependencies extends AgentConfigDependencies {
+  // The to-do list of the agent.
+  todoTool: PluginTool;
+}
+
 export interface ReviewLaunchDependencies extends AgentConfigDependencies, SkillFinderDependencies, ActivityFileDependencies {
   // The plugin that tells devaim whether a review works.
   reviewPluginUrl: string;
@@ -43,19 +49,21 @@ export interface ReviewLaunchDependencies extends AgentConfigDependencies, Skill
 
 // The session of the project, with the model that the project has now, or a new one when it has none yet.
 export async function prepareAgentSession(
-  dependencies: AgentConfigDependencies,
+  dependencies: AgentSessionDependencies,
   project: Project,
   models: ModelInfo[] | null,
 ): Promise<AgentSession> {
   const { agentSessionId } = project;
+  const { pluginUrl, instructionsPath } = dependencies.todoTool;
+  const configOptions = { pluginUrls: [pluginUrl], toolInstructionPaths: [instructionsPath], isForConversation: true };
   if (agentSessionId) {
     const [configContent] = await Promise.all([
-      buildProjectConfigContent(dependencies, project, { isForConversation: true }),
+      buildProjectConfigContent(dependencies, project, configOptions),
       alignResumedSessionModel(dependencies, project, models),
     ]);
     return { sessionId: agentSessionId, configContent, isNew: false };
   }
-  const configContent = await buildProjectConfigContent(dependencies, project, { isForConversation: true });
+  const configContent = await buildProjectConfigContent(dependencies, project, configOptions);
   const sessionId = await dependencies.opencode.createSession(project.worktreePath, buildSessionModel(project, models ?? []));
   return { sessionId, configContent, isNew: true };
 }

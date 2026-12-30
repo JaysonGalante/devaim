@@ -10,7 +10,7 @@
 - Every item has an issue. Open one before you add an item.
 - When an issue closes, remove its row.
 
-Last update: 2026-12-27.
+Last update: 2026-12-30.
 
 ## Overview
 
@@ -18,14 +18,16 @@ devaim finishes its foundation first. Then it makes the loop from ticket to pull
 
 The first gate is met. The window is in Vue 3 ([#133](https://github.com/JaysonGalante/devaim/issues/133)), and devaim starts fewer OpenCode processes ([#136](https://github.com/JaysonGalante/devaim/issues/136)). So **Next** has started, while the rest of **Now** goes on.
 
+The second gate is met too. The user can review the changes and comment on them ([#154](https://github.com/JaysonGalante/devaim/issues/154)). devaim drives the agent through the OpenCode API, in its own Agent tab ([#180](https://github.com/JaysonGalante/devaim/issues/180)). So **Later** has started.
+
 ```mermaid
 flowchart LR
     accTitle: The three phases of the roadmap
-    accDescr: Now, the foundation, comes first. Next, the smarter loop, has started, as #133 and #136 are done. Later, more agents, starts once #154 and #180 ship.
+    accDescr: Now, the foundation, comes first. Next, the smarter loop, has started, as #133 and #136 are done. Later, more agents, has started, as #154 and #180 are done.
     now["<b>Now: Foundation</b><br/>Make it fast and correct"]
     gate1{"#133 and #136<br/>done"}
     next["<b>Next: Smarter loop</b><br/>Close the loop from ticket to PR"]
-    gate2{"#154 and #180<br/>ship"}
+    gate2{"#154 and #180<br/>done"}
     later["<b>Later: More agents</b><br/>More agents, more places"]
     now --> gate1 --> next --> gate2 --> later
 ```
@@ -51,7 +53,6 @@ This phase makes each project close the loop by itself: plan, code, review, fix,
 
 | Issue                                                      | What                                                                           | Idea from OpenChamber           |
 | ---------------------------------------------------------- | ------------------------------------------------------------------------------ | ------------------------------- |
-| [#154](https://github.com/JaysonGalante/devaim/issues/154) | Review the changes and send comments to the agent from the Changes tab         | Yes                             |
 | [#227](https://github.com/JaysonGalante/devaim/issues/227) | Send failing CI checks and PR review comments to the agent in one click        | Yes                             |
 | [#228](https://github.com/JaysonGalante/devaim/issues/228) | A guided tour of a large diff, next to the four reviews                        | Changes walkthrough             |
 | [#156](https://github.com/JaysonGalante/devaim/issues/156) | Approve the spec before a feature project writes code                          |                                 |
@@ -66,11 +67,10 @@ This phase makes each project close the loop by itself: plan, code, review, fix,
 
 ## Later: More agents
 
-This phase grows devaim from one agent per ticket to several agents and machines. Most items need [#180](https://github.com/JaysonGalante/devaim/issues/180) first.
+This phase grows devaim from one agent per ticket to several agents and machines. Most items build on the Agent tab of [#180](https://github.com/JaysonGalante/devaim/issues/180).
 
 | Issue                                                                                                                                                                                                                                      | What                                                                | Idea from OpenChamber |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------- | --------------------- |
-| [#180](https://github.com/JaysonGalante/devaim/issues/180)                                                                                                                                                                                 | Drive the agent through the OpenCode API, in a native Vue Agent tab | Yes                   |
 | [#157](https://github.com/JaysonGalante/devaim/issues/157)                                                                                                                                                                                 | Run a project on two models and keep the best run                   | Multi-run and Fusion  |
 | [#214](https://github.com/JaysonGalante/devaim/issues/214)                                                                                                                                                                                 | Sync the Board with the GitHub project of a repository              |                       |
 | [#342](https://github.com/JaysonGalante/devaim/issues/342)                                                                                                                                                                                 | Support several code hosts, starting with GitLab                    |                       |

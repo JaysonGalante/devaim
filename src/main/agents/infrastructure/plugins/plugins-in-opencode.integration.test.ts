@@ -6,6 +6,7 @@ import { setTimeout } from 'node:timers/promises';
 import { createPtySessions } from '#main/terminals/infrastructure/pty-sessions.ts';
 import { itParam } from '#test-support/it-param.ts';
 import { BUNDLED_OPENCODE, buildHomeVariables } from '#test-support/opencode-api-spec.ts';
+import { shipPlugin } from '#test-support/opencode-plugins.ts';
 import { startStubModel } from '#test-support/stub-model.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
 import { createTestOpencode } from '#test-support/test-opencode.ts';
@@ -189,11 +190,6 @@ export default {
   },
 };
 `;
-}
-
-// Writes the file of a plugin where OpenCode loads it, as devaim does.
-function shipPlugin(name: string, directory: string): string {
-  return writeOpencodePlugin(directory, fs.readFileSync(path.join(import.meta.dirname, `${name}.ts`), 'utf8'));
 }
 
 // Fails after a while: a loop without an end would keep the test file alive after its test timed out.

@@ -5,10 +5,10 @@ import { DESKTOP_GATEWAY } from '#renderer/desktop/index.ts';
 import { describeIssueReference } from '#renderer/projects/index.ts';
 import { AppText, useText } from '#renderer/shared/i18n/index.ts';
 import { listNamedMedia, useDarkScheme } from '#renderer/shared/widgets/index.ts';
-import { BaseButton, BaseErrorMessage, BaseLinkButton, BaseStatusMessage, BaseWarningText } from '#renderer/shared/ui/index.ts';
+import { BaseButton, BaseErrorMessage, BaseLinkButton, BaseWarningText } from '#renderer/shared/ui/index.ts';
 import type { Project, UserMessage } from '#shared/contract';
 import { DEFAULT_AGENT_ID, isUnstarted } from '#shared/conversation-changes.ts';
-import { type Text, text } from '#shared/i18n/text.ts';
+import { text } from '#shared/i18n/text.ts';
 import { useAgentStart } from '../application/use-agent-start.ts';
 import { useConversationActions } from '../application/use-conversation-actions.ts';
 import { useConversation } from '../application/use-conversation.ts';
@@ -18,12 +18,12 @@ import { useNamedMedia } from '../application/use-named-media.ts';
 import { describeRequest } from '../domain/devaim-requests.ts';
 import type { ChangedFilePlace } from '../domain/edited-files.ts';
 import { type TimelineItem, buildTimeline } from '../domain/timeline.ts';
-import AgentMark from './AgentMark.vue';
 import AgentTurn from './AgentTurn.vue';
 import MessageForm from './MessageForm.vue';
 import NewConversationDialog from './NewConversationDialog.vue';
 import PermissionCard from './PermissionCard.vue';
 import QuestionCard from './QuestionCard.vue';
+import RunHeaderView from './RunHeaderView.vue';
 import StartBanner from './StartBanner.vue';
 import StartCard from './StartCard.vue';
 import UserMessageBubble from './UserMessageBubble.vue';
@@ -32,7 +32,7 @@ import { AGENT_RUN_COUNT, IS_CONVERSATION_SHOWN } from './conversation-state.ts'
 import { useEndInView } from './use-end-in-view.ts';
 import { useFileDrop } from './use-file-drop.ts';
 
-// The Agent tab: the conversation of a project with its agent, what the agent asks, and where the user writes.
+// The Agent tab: what the agent does, its conversation, what it asks, and where the user writes.
 const { project, isShown, canStart } = defineProps<{
   project: Project;
   // Whether the user sees the tab.
@@ -41,7 +41,7 @@ const { project, isShown, canStart } = defineProps<{
   canStart: boolean;
 }>();
 // start tells that devaim starts the agent by itself.
-const emit = defineEmits<{ start: []; openInChanges: [file: ChangedFilePlace] }>();
+const emit = defineEmits<{ start: []; openChanges: []; openInChanges: [file: ChangedFilePlace] }>();
 
 const UNFOLDING_MS = 200;
 const NO_SUB_AGENTS: readonly string[] = [];
@@ -105,10 +105,6 @@ watch(state, (next) => {
   if (next === 'running') runCount.value += 1;
 });
 const requests = computed(() => conversation.value?.requests ?? []);
-const hasWorked = shallowRef(false);
-watch(isWorking, (isNow) => {
-  hasWorked.value ||= isNow;
-});
 
 // The buttons of a request go with it, and Stop goes with the work. The keyboard goes back to the message, unless the user went
 // on elsewhere.
@@ -120,28 +116,10 @@ watch(
   { flush: 'post' },
 );
 
-const status = computed((): Text | null => {
-  if (state.value === 'starting') return text('conversations.tab.starting');
-  if (state.value === 'ended') return text('conversations.tab.agentEnded');
-  if (requests.value.length > 0) return text('conversations.tab.waiting');
-  if (isWorking.value) return text('conversations.tab.working');
-  // The conversation says by itself that the user stopped the agent, or that it failed.
-  return hasWorked.value && items.value.at(-1)?.kind === 'agent-turn' ? text('conversations.tab.resting') : null;
-});
-// The state of the agent comes under what was said.
 const { follow, noteGesture, pause, resume, goToEnd, holdCard } = useEndInView(region, () => [
   conversation.value,
-  status.value,
   turns.value.map(namedMedia.find),
 ]);
-// Each request says again that the agent waits, in the same words.
-const askedCount = shallowRef(0);
-watch(
-  () => requests.value[0]?.id,
-  (id) => {
-    if (id !== undefined) askedCount.value += 1;
-  },
-);
 // The user reads what the agent asks before they answer.
 watch(
   () => requests.value[0]?.id,
@@ -163,8 +141,6 @@ function pauseToUnfold({ target: clicked }: MouseEvent): void {
 function resumeOnceDrawn(): void {
   requestAnimationFrame(resume);
 }
-
-const isTurning = computed(() => state.value === 'starting' || (isWorking.value && requests.value.length === 0));
 
 // Whether devaim asks to start. The answer of the user shows a little after the agent has it.
 const isAnswered = shallowRef(false);
@@ -232,6 +208,7 @@ defineExpose({
     @dragleave="drop.onDragleave"
     @drop="drop.onDrop"
   >
+    <RunHeaderView :project="project" :agent="state" :conversation="conversation" :is-shown="isShown" @open-changes="emit('openChanges')" />
     <div
       ref="region"
       class="conversation-scroll"
@@ -285,10 +262,6 @@ defineExpose({
         </p>
       </UserMessageBubble>
       <StartCard v-if="isAsking" @start="say(startOnBrief)" />
-      <div class="conversation-status">
-        <AgentMark v-if="isTurning" is-turning />
-        <BaseStatusMessage :message="status" :announcement="askedCount" is-small />
-      </div>
       <div v-if="startError" class="start-failure">
         <BaseErrorMessage :error="startError" />
         <!-- The agent cannot start on a conversation that is gone. -->
@@ -378,12 +351,6 @@ defineExpose({
   gap: var(--space-2);
   margin: var(--space-1) 0 0;
   font-size: var(--font-size-xs);
-}
-
-.conversation-status {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
 }
 
 .start-failure {

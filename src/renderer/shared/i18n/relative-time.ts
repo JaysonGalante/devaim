@@ -34,6 +34,17 @@ export function formatDuration(isoDate: string, language: Language, now = Date.n
   return rawText(new Intl.NumberFormat(language, { style: 'unit', unit, unitDisplay: 'short' }).format(Math.floor(seconds / unitSeconds)));
 }
 
+// How long something took so far, to the second, then to the minute from one hour on: "12 sec", "1 min 12 sec", "2 hr 5 min".
+export function formatElapsedTime(milliseconds: number, language: Language): Text {
+  const seconds = Math.floor(milliseconds / 1000);
+  const minutes = Math.floor(seconds / 60);
+  const hours = Math.floor(minutes / 60);
+  const format = (count: number, unit: string) =>
+    new Intl.NumberFormat(language, { style: 'unit', unit, unitDisplay: 'short' }).format(count);
+  if (hours > 0) return rawText(`${format(hours, 'hour')} ${format(minutes % 60, 'minute')}`);
+  return rawText([...(minutes > 0 ? [format(minutes, 'minute')] : []), format(seconds % 60, 'second')].join(' '));
+}
+
 function findRelativeTimeFormat(language: Language, style: RelativeTimeStyle): Intl.RelativeTimeFormat {
   const key = `${language} ${style}`;
   const known = relativeTimeFormats.get(key);

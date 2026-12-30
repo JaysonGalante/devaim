@@ -40,7 +40,7 @@ describe('openConversation', () => {
         session: { providerID: 'anthropic', id: 'claude-opus-5-5', variant: 'high' },
         configModel: 'anthropic/claude-opus-5-5#high',
         isLocked: true,
-        plugins: undefined,
+        plugins: ['file:///plugins/devaim-todo'],
       },
     );
     assert.deepEqual(updates, [agentSessionId]);

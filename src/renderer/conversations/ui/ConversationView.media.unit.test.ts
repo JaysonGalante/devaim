@@ -3,7 +3,7 @@ import { userEvent } from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { Component } from 'vue';
 import type { AgentStepPart, Conversation, ProjectMedia } from '#shared/contract';
-import { findButton, findField, openTab, settle } from '#test-support/agent-tab.ts';
+import { findButton, findField, openTab, readRegion, settle } from '#test-support/agent-tab.ts';
 import { answerWhenTold } from '#test-support/answers.ts';
 import {
   generateAgentStep,
@@ -11,6 +11,7 @@ import {
   generateConversation,
   generateToolCall,
   generateUserMessage,
+  generateWorkChange,
 } from '#test-support/generators/conversation.ts';
 import { listAxeViolations } from '#test-support/render-component.ts';
 
@@ -55,7 +56,7 @@ describe('the media of the conversation', () => {
 
     const { project } = await openTab({ conversation: answered(call, generateToolCall({ status: 'done' })) });
 
-    expect(listSources(screen.getByRole('region'))).toEqual([`devaim-media://conversation/${project.id}/msg_2/call_1/1`]);
+    expect(listSources(readRegion())).toEqual([`devaim-media://conversation/${project.id}/msg_2/call_1/1`]);
   });
 
   it('show the files of the project that the agent names', async () => {
@@ -68,7 +69,7 @@ describe('the media of the conversation', () => {
     await settle();
 
     expect(findProjectMedia.mock.calls).toEqual([[project.id, ['shots/home.png', 'gone.png']]]);
-    expect(listSources(screen.getByRole('region'))).toEqual([`devaim-media://project/${project.id}/shots/home.png?version=7`]);
+    expect(listSources(readRegion())).toEqual([`devaim-media://project/${project.id}/shots/home.png?version=7`]);
   });
 
   it('look again for what the last turn names, once the agent rests', async () => {
@@ -81,7 +82,7 @@ describe('the media of the conversation', () => {
     await settle();
     const before = listMedia();
 
-    await tell({ kind: 'work-changed', isWorking: false });
+    await tell(generateWorkChange(false));
     await settle();
 
     expect({ before, after: listMedia(), calls: findProjectMedia.mock.calls.length }).toEqual({
@@ -105,7 +106,7 @@ describe('the media of the conversation', () => {
 
   it('load nothing from the web until the user asks, with the whole address in sight', async () => {
     await openTab({ conversation: answered(generateAgentText({ text: `![chart](${WEB_IMAGE})` })) });
-    const region = screen.getByRole('region');
+    const region = readRegion();
     const before = { sources: listSources(region), media: listMedia() };
 
     await userEvent.click(findButton('Load it from example.com'));
@@ -123,7 +124,7 @@ describe('the media of the conversation', () => {
     const [shown] = listMedia();
     await userEvent.click(findButton('Load it from example.com'));
 
-    const [loaded] = listSources(screen.getByRole('region'));
+    const [loaded] = listSources(readRegion());
     expect(loaded).toBe('https://example.com/chart.png?v=1%F3%A0%81%B3%E2%80%AEgnp');
     expect(shown).toContain(loaded);
   });
@@ -139,7 +140,7 @@ describe('the media of the conversation', () => {
     await tell({ kind: 'entry-added', entry: generateAgentStep({ parts: [generateAgentText({ text: 'Done.' })] }) });
 
     isMade = true;
-    await tell({ kind: 'work-changed', isWorking: false });
+    await tell(generateWorkChange(false));
     await settle();
 
     expect(listMedia()).toEqual(['shots/home.png']);
@@ -151,7 +152,7 @@ describe('the media of the conversation', () => {
       conversation: { ...answered(generateAgentText({ text: 'I will make `shots/home.png`.' })), isWorking: true },
       calls: { findProjectMedia },
     });
-    await tell({ kind: 'work-changed', isWorking: false });
+    await tell(generateWorkChange(false));
 
     answers[1]?.resolve([HOME]);
     await settle();
@@ -246,7 +247,7 @@ describe('the media of the conversation', () => {
     const before = listMedia();
 
     version = 2;
-    await tell({ kind: 'work-changed', isWorking: false });
+    await tell(generateWorkChange(false));
     await settle();
 
     expect({ before, after: listMedia() }).toEqual({ before: [expect.stringContaining('devaim cannot show')], after: ['shots/home.png'] });
@@ -297,7 +298,7 @@ function listItems(container: HTMLElement, name: string): string[] {
     : [];
 }
 
-const listMedia = () => listItems(screen.getByRole('region'), 'Images, videos and sounds');
+const listMedia = () => listItems(readRegion(), 'Images, videos and sounds');
 
 const MEDIA_ELEMENTS = 'img, video, audio';
 
@@ -306,7 +307,7 @@ function listSources(container: HTMLElement): Array<string | null> {
 }
 
 function findMediaElement(): Element {
-  const element = screen.getByRole('region').querySelector(MEDIA_ELEMENTS);
+  const element = readRegion().querySelector(MEDIA_ELEMENTS);
   if (!element) throw new Error('The conversation shows no media.');
   return element;
 }

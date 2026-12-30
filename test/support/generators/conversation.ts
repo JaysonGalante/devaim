@@ -1,12 +1,15 @@
 import type {
+  AgentRun,
   AgentStep,
   AgentText,
   AgentThought,
   Conversation,
+  ConversationChange,
   FileEdit,
   MessageDraft,
   PermissionRequest,
   QuestionRequest,
+  TodoItem,
   ToolCall,
   UserMessage,
 } from '#shared/contract';
@@ -19,6 +22,9 @@ export function generateConversation(overrides: Partial<Conversation> = {}): Con
     requests: [],
     isWorking: false,
     workingSubAgentIds: [],
+    todoList: [],
+    lastRun: null,
+    usage: { contextTokens: null, contextLimit: null, cost: 0 },
     agentId: 'build',
     choices: { agents: [], commands: [] },
     ...overrides,
@@ -98,6 +104,19 @@ export function generateFileEdit(overrides: Partial<FileEdit> = {}): FileEdit {
     lines: { added: 1, removed: 1 },
     ...overrides,
   };
+}
+
+// The agent works since then, unless the test says when it stopped.
+export function generateAgentRun(overrides: Partial<AgentRun> = {}): AgentRun {
+  return { startedAt: '2026-12-27T10:00:00.000Z', endedAt: null, entryBefore: null, ...overrides };
+}
+
+export function generateWorkChange(isWorking: boolean, at = '2026-12-27T10:00:00.000Z'): ConversationChange {
+  return { kind: 'work-changed', isWorking, at };
+}
+
+export function generateTodoItem(overrides: Partial<TodoItem> = {}): TodoItem {
+  return { title: `Check file ${generateNumber()}`, status: 'pending', ...overrides };
 }
 
 // The agent asks to run the tests of a file.

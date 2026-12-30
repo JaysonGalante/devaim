@@ -1,14 +1,17 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
+  generateAgentRun,
   generateAgentStep,
   generateAgentText,
   generateAgentThought,
   generateConversation,
   generatePermissionRequest,
   generateQuestionRequest,
+  generateTodoItem,
   generateToolCall,
   generateUserMessage,
+  generateWorkChange,
 } from '#test-support/generators/conversation.ts';
 import { itParam } from '#test-support/it-param.ts';
 import type { ConversationChange } from './contract/index.ts';
@@ -158,10 +161,44 @@ describe('applyConversationChange', () => {
     assert.deepEqual(changed, generateConversation({ requests: [first, third] }));
   });
 
-  itParam('tells that the agent works: ${value}', [true, false], (isWorking) => {
-    const changed = applyConversationChange(generateConversation({ isWorking: !isWorking }), { kind: 'work-changed', isWorking });
+  it('tells whether the agent works, and since when until when it last did', () => {
+    const [first, second, third] = [10, 11, 12].map((hour) => `2026-12-27T${hour}:00:00.000Z`) as [string, string, string];
+    const step = generateAgentStep();
+    const changes: ConversationChange[] = [
+      generateWorkChange(true, first),
+      { kind: 'entry-added', entry: step },
+      generateWorkChange(false, second),
+      generateWorkChange(true, third),
+    ];
 
-    assert.deepEqual(changed, generateConversation({ isWorking }));
+    const states = changes.map((_, index) => changes.slice(0, index + 1).reduce(applyConversationChange, generateConversation()));
+
+    const run = generateAgentRun({ startedAt: first });
+    assert.deepEqual(
+      states.map(({ isWorking, lastRun }) => ({ isWorking, lastRun })),
+      [
+        { isWorking: true, lastRun: run },
+        { isWorking: true, lastRun: run },
+        { isWorking: false, lastRun: { ...run, endedAt: second } },
+        { isWorking: true, lastRun: generateAgentRun({ startedAt: third, entryBefore: step.id }) },
+      ],
+    );
+  });
+
+  it('forgets a work that brought nothing, such as a message that OpenCode refused', () => {
+    const conversation = generateConversation({ entries: [generateAgentStep()] });
+
+    const changed = [generateWorkChange(true), generateWorkChange(false)].reduce(applyConversationChange, conversation);
+
+    assert.deepEqual(changed, conversation);
+  });
+
+  it('takes what the conversation uses of its model', () => {
+    const usage = { contextTokens: 76_000, contextLimit: 200_000, cost: 0.42 };
+
+    const changed = applyConversationChange(generateConversation(), { kind: 'usage-changed', usage });
+
+    assert.deepEqual(changed, generateConversation({ usage }));
   });
 
   it('tells which sub-agents work', () => {
@@ -170,6 +207,42 @@ describe('applyConversationChange', () => {
     const changed = applyConversationChange(working, { kind: 'sub-agents-changed', workingSubAgentIds: ['ses_2', 'ses_3'] });
 
     assert.deepEqual(changed, generateConversation({ workingSubAgentIds: ['ses_2', 'ses_3'] }));
+  });
+
+  it('takes the last steps of the work, and keeps them with the next message while one is left', () => {
+    const [first, second] = [generateUserMessage(), generateUserMessage()];
+    const todoList = [generateTodoItem({ status: 'done' }), generateTodoItem({ status: 'active' })];
+    const doneList = todoList.map((step) => ({ ...step, status: 'done' as const }));
+    const conversation = generateConversation({ waitingMessages: [first, second] });
+    const steps: ConversationChange[][] = [
+      [{ kind: 'todo-list-changed', todoList }],
+      [{ kind: 'message-read', messageId: first.id }],
+      [{ kind: 'todo-list-changed', todoList: doneList }],
+      [{ kind: 'message-read', messageId: second.id }],
+    ];
+
+    const lists = steps.map(
+      (_, index) =>
+        steps
+          .slice(0, index + 1)
+          .flat()
+          .reduce(applyConversationChange, conversation).todoList,
+    );
+
+    assert.deepEqual(lists, [todoList, todoList, doneList, []]);
+  });
+
+  it('drops the steps that are left with the first message after a stop', () => {
+    const message = generateUserMessage();
+    const conversation = generateConversation({
+      entries: [generateAgentStep(), { kind: 'stopped-run', id: 'run-1' }],
+      waitingMessages: [message],
+      todoList: [generateTodoItem({ status: 'active' })],
+    });
+
+    const changed = applyConversationChange(conversation, { kind: 'message-read', messageId: message.id });
+
+    assert.deepEqual(changed.todoList, []);
   });
 
   it('keeps the entries and the parts that do not change, so that the window does not draw them again', () => {

@@ -3,12 +3,12 @@ import { describe, it } from 'node:test';
 import { UserFacingError } from '#shared/errors.ts';
 import { generateOpencodeSession } from '#test-support/generators/opencode-api.ts';
 import { itParam } from '#test-support/it-param.ts';
-import { fetchSubAgentSession, isSessionOfAgent } from './opencode-sub-agents.ts';
+import { fetchSubAgentCosts, fetchSubAgentSession, isSessionOfAgent } from './opencode-sub-agents.ts';
 
 // The agent asked a sub-agent, which asked another one. The last two are those of another project.
 const SESSIONS = new Map(
   Object.entries({ agent: undefined, helper: 'agent', deepHelper: 'helper', stranger: undefined, strangerHelper: 'stranger' }).map(
-    ([id, parentID]) => [id, generateOpencodeSession({ id, ...(parentID && { parentID }) })],
+    ([id, parentID], index) => [id, generateOpencodeSession({ id, cost: index, ...(parentID && { parentID }) })],
   ),
 );
 const API = {
@@ -18,8 +18,20 @@ const API = {
       if (!session) throw new UserFacingError('errors.agents.conversationGone');
       return session;
     },
+    list: async ({ parentID }: { parentID?: string | null } = {}) => ({
+      data: [...SESSIONS.values()].filter((session) => session.parentID === parentID),
+      cursor: {},
+    }),
   },
 };
+
+describe('fetchSubAgentCosts', () => {
+  it('gives the cost of each sub-agent, with those that a sub-agent asked', async () => {
+    const costs = await fetchSubAgentCosts(API, 'agent');
+
+    assert.deepEqual(Object.fromEntries(costs), { helper: 1, deepHelper: 2 });
+  });
+});
 
 describe('isSessionOfAgent', () => {
   itParam(

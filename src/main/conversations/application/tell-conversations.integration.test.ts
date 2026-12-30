@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { type TestContext, describe, it } from 'node:test';
 import type { AppNotification, DevaimEvents, NumberedChange, Project, TrackedBranch } from '#shared/contract';
 import { createClosedConversations, createTestCollection, createTestSettings } from '#test-support/fakes.ts';
+import { generateWorkChange } from '#test-support/generators/conversation.ts';
 import { generateProject } from '#test-support/generators/project.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
 import { waitUntil } from '#test-support/wait-until.ts';
@@ -79,7 +80,7 @@ describe('createConversationListener', () => {
 });
 
 function buildChange(changeNumber: number): NumberedChange {
-  return { changeNumber, change: { kind: 'work-changed', isWorking: changeNumber % 2 === 1 } };
+  return { changeNumber, change: generateWorkChange(changeNumber % 2 === 1) };
 }
 
 function setUp(context: TestContext) {

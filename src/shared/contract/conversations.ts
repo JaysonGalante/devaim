@@ -11,11 +11,40 @@ export interface Conversation {
   requests: AgentRequest[];
   // Whether the agent works, or one of its sub-agents.
   isWorking: boolean;
+  // The last work of the agent since it started, with the time that it waited for the user. Null until it works.
+  lastRun: AgentRun | null;
   // The sub-agents that work now. The agent can go on, or wait for them.
   workingSubAgentIds: string[];
+  // The steps of the work, as the agent last gave them. Empty until it gives some.
+  todoList: TodoItem[];
+  usage: ConversationUsage;
   // The agent of the config that reads the next message, such as "build" or "plan".
   agentId: string;
   choices: MessageChoices;
+}
+
+// From the message that starts the agent to its rest.
+export interface AgentRun {
+  startedAt: string;
+  // Null while the agent works.
+  endedAt: string | null;
+  // The last entry of the conversation as the work began. Null for none.
+  entryBefore: string | null;
+}
+
+export interface ConversationUsage {
+  // The tokens that the model holds since its last answer. Null before the first one, just after a summary, and when nothing counts them.
+  contextTokens: number | null;
+  // The most that it can hold. Null when nothing says it.
+  contextLimit: number | null;
+  // In US dollars, with the sub-agents. 0 when each token is not paid for, as with a free model or a Claude plan.
+  cost: number;
+}
+
+// A step of the work, as the agent planned it. An AgentStep is something else: one answer of the model.
+export interface TodoItem {
+  title: string;
+  status: 'pending' | 'active' | 'done';
 }
 
 // What the user can choose for a message in this project. OpenCode finds it in the config of the user and of the repository.
@@ -256,8 +285,10 @@ export type ConversationChange =
   | { kind: 'request-asked'; request: AgentRequest }
   // The user answered it, or the agent stopped meanwhile.
   | { kind: 'request-closed'; requestId: string }
-  | { kind: 'work-changed'; isWorking: boolean }
+  | { kind: 'work-changed'; isWorking: boolean; at: string }
   | { kind: 'sub-agents-changed'; workingSubAgentIds: string[] }
+  | { kind: 'todo-list-changed'; todoList: TodoItem[] }
+  | { kind: 'usage-changed'; usage: ConversationUsage }
   // The user chose another agent of the config, or a command did.
   | { kind: 'agent-switched'; agentId: string }
   | { kind: 'choices-changed'; choices: MessageChoices };

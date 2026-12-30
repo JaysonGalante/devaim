@@ -188,6 +188,15 @@ export function findChangesPlace(
   };
 }
 
+// Where to read the changes of the branch of the project itself. Null while git has not told, or failed to tell, which one of several
+// branches is below it.
+export function findOwnChangesPlace(facts: BranchFacts, isGitRead: boolean): ChangesPlace | null {
+  const entries = listBranchEntries(facts);
+  const own = entries.find(({ worktreePath }) => worktreePath === facts.project.worktreePath);
+  const hasSeveral = entries.filter(({ worktreePath }) => worktreePath !== null).length > 1;
+  return own && (!hasSeveral || isGitRead) ? findChangesPlace(own, entries, facts.branches) : null;
+}
+
 // Whether the pull request of the branch is merged or closed, and the branch did not go on since.
 export function isOver({ pullRequest }: BranchEntry): boolean {
   return pullRequest !== null && pullRequest.state !== 'open';

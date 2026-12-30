@@ -8,7 +8,10 @@ import arrowLeft from '#renderer/assets/icons/arrow-left.svg?component';
 import arrowRight from '#renderer/assets/icons/arrow-right.svg?component';
 import bell from '#renderer/assets/icons/bell.svg?component';
 import branch from '#renderer/assets/icons/branch.svg?component';
+import check from '#renderer/assets/icons/check.svg?component';
 import chevron from '#renderer/assets/icons/chevron.svg?component';
+import chevronDown from '#renderer/assets/icons/chevron-down.svg?component';
+import chevronUp from '#renderer/assets/icons/chevron-up.svg?component';
 import clock from '#renderer/assets/icons/clock.svg?component';
 import close from '#renderer/assets/icons/close.svg?component';
 import collapseAll from '#renderer/assets/icons/collapse-all.svg?component';
@@ -47,7 +50,10 @@ export const ICONS = {
   'agent-dot': agentDot,
   'agent-prompt': agentPrompt,
   'agent-ring': agentRing,
+  check,
   chevron,
+  'chevron-down': chevronDown,
+  'chevron-up': chevronUp,
   'arrow-left': arrowLeft,
   'arrow-right': arrowRight,
   enter,

@@ -42,6 +42,7 @@ describe('what this computer keeps for each project', () => {
       localStorage.setItem(`changesView:${projectId}`, 'commits');
       localStorage.setItem(`reviewComments:${projectId}`, '[]');
       localStorage.setItem(`seenProject:${projectId}`, '1');
+      localStorage.setItem(`runHeader:${projectId}`, 'minimized');
     }
     const { data, unmount } = mountWithFakeDevaim();
     const { queryKey } = projectsQuery(data.projects);
@@ -59,10 +60,11 @@ describe('what this computer keeps for each project', () => {
       onceRead: [
         ...['changesView:deleted', 'changesView:kept'],
         ...['reviewComments:deleted', 'reviewComments:kept'],
+        ...['runHeader:deleted', 'runHeader:kept'],
         ...['seenProject:deleted', 'seenProject:kept'],
         ...['unsavedText:deleted/investigation.md', 'unsavedText:kept/investigation.md'],
       ],
-      onceDeleted: ['changesView:kept', 'reviewComments:kept', 'seenProject:kept', 'unsavedText:kept/investigation.md'],
+      onceDeleted: ['changesView:kept', 'reviewComments:kept', 'runHeader:kept', 'seenProject:kept', 'unsavedText:kept/investigation.md'],
     });
   });
 });

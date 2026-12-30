@@ -297,6 +297,26 @@ describe('createConversationFollower', () => {
     },
   );
 
+  it('tells the steps of the work in place of the calls that keep them, but for a list that the tool refuses', () => {
+    const follower = createConversationFollower(() => DIRECTORY);
+    const call = { ...STEP, id: 'call_1' };
+    const steps = [{ title: 'Add a test', status: 'active' }];
+    const listChanges = (input: Record<string, unknown>) =>
+      [
+        generateConversationEvent('session.tool.input.started', { ...call, name: 'todo' }),
+        generateConversationEvent('session.tool.called', { ...call, input, executed: false }),
+        generateConversationEvent('session.tool.success', { ...call, content: [{ type: 'text', text: 'Kept.' }], executed: false }),
+        generateConversationEvent('session.tool.failed', { ...call, error: LOST, executed: false }),
+      ].map(follower.follow);
+
+    const changes = [listChanges({ steps }), listChanges({ steps: 'Add a test' })];
+
+    assert.deepEqual(changes, [
+      [null, { kind: 'todo-list-changed', todoList: steps }, null, null],
+      [null, null, null, null],
+    ]);
+  });
+
   it('forgets the calls of the last step, as the next one can name its own the same', () => {
     const follower = createConversationFollower(() => DIRECTORY);
     const call = { ...STEP, id: 'call_1' };
