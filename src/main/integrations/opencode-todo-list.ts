@@ -16,6 +16,7 @@ export function parseTodoList({ steps }: Record<string, unknown>): TodoItem[] | 
 // The list as the messages that OpenCode keeps leave it.
 export function describeTodoList(messages: readonly SessionMessageInfo[]): TodoItem[] {
   let list: TodoItem[] = [];
+  // Whether the last thing in the conversation is a stop, as applyConversationChange() looks at it.
   let isStopped = false;
   for (const message of messages) {
     if (message.type === 'idle') isStopped = message.outcome === 'interrupted';
@@ -23,7 +24,11 @@ export function describeTodoList(messages: readonly SessionMessageInfo[]): TodoI
       list = isStopped ? [] : dropDoneList(list);
       isStopped = false;
     }
-    if (message.type === 'assistant') list = message.content.reduce(readCall, list);
+    if (message.type === 'compaction' && message.status === 'completed') isStopped = false;
+    if (message.type === 'assistant') {
+      list = message.content.reduce(readCall, list);
+      isStopped = false;
+    }
   }
   return list;
 }

@@ -99,12 +99,12 @@ function readMessage(conversation: Conversation, messageId: string): Conversatio
     ...conversation,
     entries: [...conversation.entries, message],
     waitingMessages: conversation.waitingMessages.filter((one) => one !== message),
+    // After a stop, the agent gives its steps again if it goes on.
     todoList: conversation.entries.at(-1)?.kind === 'stopped-run' ? [] : dropDoneList(conversation.todoList),
   };
 }
 
-// A list that is all done was about what the user asked before. After a stop, so is one with steps left: the agent gives it again if it
-// goes on.
+// A list that is all done was about what the user asked before.
 export function dropDoneList(todoList: TodoItem[]): TodoItem[] {
   return todoList.length > 0 && todoList.every(({ status }) => status === 'done') ? [] : todoList;
 }

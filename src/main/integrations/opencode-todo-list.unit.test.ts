@@ -28,6 +28,7 @@ describe('parseTodoList', () => {
       { title: 'a step without a title', input: { steps: [{ status: 'done' }] } },
       { title: 'another status', input: { steps: [{ title: 'Add a test', status: 'toString' }] } },
       { title: 'an empty step', input: { steps: [null] } },
+      { title: 'one step that is wrong among good ones', input: { steps: [...STARTED, { title: 'Run the tests' }] } },
     ],
     ({ input }) => {
       const list = parseTodoList(input);
@@ -51,6 +52,11 @@ describe('describeTodoList', () => {
       {
         title: 'the list that is not done after a failure',
         messages: [ask(), call(STARTED), end('interrupted'), end('failed'), ask()],
+        expected: STARTED,
+      },
+      {
+        title: 'the list of an agent that went on by itself after a stop',
+        messages: [ask(), call(DONE), end('interrupted'), call(STARTED), ask()],
         expected: STARTED,
       },
       { title: 'the list of its own tool only', messages: [ask(), call(STARTED, 'crm_todo')], expected: [] },

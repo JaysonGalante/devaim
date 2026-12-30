@@ -118,7 +118,6 @@ watch(
 
 const { follow, noteGesture, pause, resume, goToEnd, holdCard } = useEndInView(region, () => [
   conversation.value,
-  startError.value,
   turns.value.map(namedMedia.find),
 ]);
 // The user reads what the agent asks before they answer.

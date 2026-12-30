@@ -39,7 +39,8 @@ export function useChanges(
   const git = inject(GIT_GATEWAY);
   if (!git) throw new Error('The git gateway is not provided: createRendererApp() provides it.');
 
-  // Neither the changes nor a diff outlives its branch, its file or the tab: another one never shows them first.
+  // Neither the changes nor a diff outlives its branch, its file or the tab: another one never shows them first. The branch of the
+  // project can show what the header of the conversation last read, until this read ends.
   const changesRead = useQuery(
     computed(() => ({
       ...changesQuery(git, projectId, place.value ?? undefined),

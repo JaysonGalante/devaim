@@ -101,6 +101,18 @@ describe('the header of the Agent tab', () => {
     expect(times).toEqual(['1 min 11 sec', '1 min 12 sec', '2 min 5 sec']);
   });
 
+  it('stops counting as the agent ends by itself, and works no more', async () => {
+    vi.useFakeTimers({ now: Date.parse(STARTED_AT) + 71_000, toFake: ['Date', 'setInterval', 'clearInterval'] });
+    const { tell, end } = await openTab(FULL);
+    await tell({ kind: 'entry-added', entry: generateAgentStep() });
+
+    await end();
+    vi.advanceTimersByTime(5000);
+    await settle();
+
+    expect({ time: readTime(), stop: screen.queryByRole('button', { name: 'Stop' }) }).toEqual({ time: '1 min 11 sec', stop: null });
+  });
+
   it('tells how many files the branch changes, and opens Changes', async () => {
     const { onOpenChanges } = await openTab(FULL);
 
@@ -123,7 +135,7 @@ describe('the header of the Agent tab', () => {
   ])('tells $title', async ({ usage, expected }) => {
     await openTab({ conversation: { usage } });
 
-    const facts = within(findHeader()).queryAllByText(/of context$|^\$/);
+    const facts = within(findHeader()).queryAllByText(/of context$|\$/);
     expect(facts.map(readOwnText)).toEqual(expected);
   });
 
