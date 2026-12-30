@@ -20,6 +20,8 @@ export interface EditableSettings {
   agentLanguage: string;
   shareMemoriesWithAgents: boolean;
   defaultAutoMode: boolean;
+  // Whether an agent keeps the steps of its work, which the Agent tab shows. With some models, they cost requests.
+  areAgentStepsShown: boolean;
   appLanguage: Language;
   vertexProjectId: string;
   vertexLocation: string;

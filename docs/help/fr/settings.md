@@ -146,6 +146,7 @@ Voir la page **Notifications** de l'aide.
 - **Langue de l'application** change la langue de devaim. L'application se recharge tout de suite, et les agents et les terminaux continuent de tourner.
 - **Langue des agents** est la langue dans laquelle les agents rédigent leurs messages et leurs rapports. Le code, les noms de branches et les commits restent en anglais.
 - **Modèle par défaut des nouveaux projets** et **Activer le mode auto dans les nouveaux projets** s'appliquent aux projets que vous créerez ensuite.
+- **Afficher les étapes du travail de l'agent** : chaque agent tient la liste de ses étapes, en haut de son onglet **Agent**. Avec certains modèles, cela demande quelques requêtes de plus. Désactivez-le pour les économiser. Un agent déjà lancé prend le changement quand vous le redémarrez.
 
 ## Apparence
 

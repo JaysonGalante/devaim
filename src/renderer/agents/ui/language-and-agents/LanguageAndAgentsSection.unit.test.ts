@@ -23,6 +23,7 @@ interface Props {
   agentLanguage: string;
   model: ModelSelection;
   isAutoModeOn: boolean;
+  areStepsShown: boolean;
   modelList: ModelList;
   status: Text | null;
 }
@@ -32,6 +33,7 @@ const SHOWN: Props = {
   agentLanguage: 'French',
   model: { model: 'openai/gpt-5', variant: 'low' },
   isAutoModeOn: false,
+  areStepsShown: true,
   modelList: LISTED,
   status: null,
 };
@@ -42,6 +44,7 @@ function renderSection(props: Partial<Props> = {}, language: 'en' | 'fr' = 'en')
     'onUpdate:agentLanguage': vi.fn(),
     'onUpdate:model': vi.fn(),
     'onUpdate:isAutoModeOn': vi.fn(),
+    'onUpdate:areStepsShown': vi.fn(),
     onSave: vi.fn(),
   };
   const result = renderComponent(LanguageAndAgentsSection, { props: { ...SHOWN, ...props, ...handlers } }, { language });
@@ -75,6 +78,8 @@ const MARKUP = [
   '<p id="model-hint" class="field-hint">Each project can change it. With “OpenCode default”, OpenCode picks the model, and may pick one of its free models if you turned them on in Model providers. They send your prompts to third parties.</p></fieldset>',
   '<div class="field"><label class="checkbox-option" for="default-auto-mode"><input id="default-auto-mode" type="checkbox" aria-describedby="auto-mode-hint">Turn on auto mode in new projects</label>',
   '<p id="auto-mode-hint" class="field-hint">Auto mode approves the agent permissions without asking. The connectors you turned off stay blocked.</p></div>',
+  '<div class="field"><label class="checkbox-option" for="agent-steps"><input id="agent-steps" type="checkbox" aria-describedby="agent-steps-hint">Show the steps of the agent\'s work</label>',
+  '<p id="agent-steps-hint" class="field-hint">The agent gives its steps, and the top of the Agent tab shows them. With some models, this takes a few more requests.</p></div>',
   '<div class="form-actions"><button class="button button-primary" type="submit">Save</button><p class="field-hint" role="status"></p></div>',
   '</form></div>',
 ].join('');
@@ -115,6 +120,13 @@ describe('LanguageAndAgentsSection', () => {
           "Le mode auto approuve les permissions de l'agent sans demander. Les connecteurs que vous avez désactivés restent bloqués.",
         ) as HTMLInputElement
       ).checked,
+      areStepsShown: (
+        read(
+          'checkbox',
+          "Afficher les étapes du travail de l'agent",
+          "L'agent donne ses étapes, et le haut de l'onglet Agent les montre. Avec certains modèles, cela demande quelques requêtes de plus.",
+        ) as HTMLInputElement
+      ).checked,
       agentLanguages: screen
         .getByRole('combobox', { name: 'Langue des agents' })
         .querySelectorAll('option')
@@ -130,6 +142,7 @@ describe('LanguageAndAgentsSection', () => {
       model: 'openai/gpt-5',
       effort: 'low',
       isAutoModeOn: true,
+      areStepsShown: true,
       agentLanguages: ['Comme mes messages', 'Anglais', 'Français', 'Espagnol', 'Allemand', 'Italien', 'Portugais', 'Néerlandais'],
       save: 'submit',
     });
@@ -143,6 +156,7 @@ describe('LanguageAndAgentsSection', () => {
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Model' }), 'Claude Opus 5.5');
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Effort' }), 'High');
     await userEvent.click(screen.getByRole('checkbox', { name: 'Turn on auto mode in new projects' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: "Show the steps of the agent's work" }));
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     expect({
@@ -150,12 +164,14 @@ describe('LanguageAndAgentsSection', () => {
       agentLanguage: handlers['onUpdate:agentLanguage'].mock.calls,
       model: handlers['onUpdate:model'].mock.calls,
       isAutoModeOn: handlers['onUpdate:isAutoModeOn'].mock.calls,
+      areStepsShown: handlers['onUpdate:areStepsShown'].mock.calls,
       saves: handlers.onSave.mock.calls.length,
     }).toEqual({
       appLanguage: [['fr']],
       agentLanguage: [['Spanish']],
       model: [[{ model: 'anthropic/claude-opus-5-5', variant: null }], [{ model: 'openai/gpt-5', variant: 'high' }]],
       isAutoModeOn: [[true]],
+      areStepsShown: [[false]],
       saves: 1,
     });
   });

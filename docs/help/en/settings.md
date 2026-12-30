@@ -146,6 +146,7 @@ See the **Notifications** page of the help.
 - **Language of the app** changes the language of devaim. The app reloads at once, and the agents and the terminals keep running.
 - **Language of the agents** is the language the agents write their messages and reports in. Code, branch names and commits stay in English.
 - **Default model for new projects** and **Turn on auto mode in new projects** apply to the projects you create next.
+- **Show the steps of the agent's work** has each agent keep a list of its steps, at the top of its **Agent** tab. With some models, this takes a few more requests. Turn it off to save them. An agent that already runs takes the change once you restart it.
 
 ## Appearance
 

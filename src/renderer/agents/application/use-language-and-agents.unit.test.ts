@@ -47,6 +47,7 @@ function readForm(form: Awaited<ReturnType<typeof setUp>>['form']) {
     agentLanguage: form.agentLanguage.value,
     model: form.model.value,
     isAutoModeOn: form.isAutoModeOn.value,
+    areStepsShown: form.areStepsShown.value,
   };
 }
 
@@ -70,7 +71,13 @@ describe('useLanguageAndAgents', () => {
       expect(form.modelList.value).toEqual(LISTED);
     });
     expect(beforeListing).toEqual({
-      form: { appLanguage: 'fr', agentLanguage: 'French', model: { model: 'openai/gpt-5', variant: 'low' }, isAutoModeOn: false },
+      form: {
+        appLanguage: 'fr',
+        agentLanguage: 'French',
+        model: { model: 'openai/gpt-5', variant: 'low' },
+        isAutoModeOn: false,
+        areStepsShown: true,
+      },
       modelList: NO_MODELS,
       status: null,
     });
@@ -88,13 +95,20 @@ describe('useLanguageAndAgents', () => {
     const { app, form } = await setUp();
 
     form.agentLanguage.value = 'Spanish';
-    writeSettings(app.data.queryClient, { ...SAVED, agentLanguage: 'German', defaultVariant: 'high', defaultAutoMode: true });
+    writeSettings(app.data.queryClient, {
+      ...SAVED,
+      agentLanguage: 'German',
+      defaultVariant: 'high',
+      defaultAutoMode: true,
+      areAgentStepsShown: false,
+    });
 
     expect(readForm(form)).toEqual({
       appLanguage: 'en',
       agentLanguage: 'Spanish',
       model: { model: 'openai/gpt-5', variant: 'high' },
       isAutoModeOn: true,
+      areStepsShown: false,
     });
   });
 
@@ -107,7 +121,7 @@ describe('useLanguageAndAgents', () => {
     expect(form.model.value).toEqual({ model: 'anthropic/claude-opus-5-5', variant: null });
   });
 
-  it('saves the five values shown, without an effort the listed model does not offer, says so, then follows the settings again', async () => {
+  it('saves the six values shown, without an effort the listed model does not offer, says so, then follows the settings again', async () => {
     const settings = { ...SAVED, defaultModel: 'anthropic/claude-opus-5-5', defaultVariant: 'low' };
     const { app, devaim, form } = await setUp({ settings });
     await vi.waitFor(() => {
@@ -115,6 +129,7 @@ describe('useLanguageAndAgents', () => {
     });
     form.agentLanguage.value = 'Spanish';
     form.isAutoModeOn.value = true;
+    form.areStepsShown.value = false;
 
     form.save();
 
@@ -129,6 +144,7 @@ describe('useLanguageAndAgents', () => {
             appLanguage: 'en',
             agentLanguage: 'Spanish',
             defaultAutoMode: true,
+            areAgentStepsShown: false,
             defaultModel: 'anthropic/claude-opus-5-5',
             defaultVariant: null,
           },
@@ -139,6 +155,7 @@ describe('useLanguageAndAgents', () => {
         agentLanguage: 'Dutch',
         model: { model: 'anthropic/claude-opus-5-5', variant: 'max' },
         isAutoModeOn: false,
+        areStepsShown: true,
       },
     });
   });
@@ -159,6 +176,7 @@ describe('useLanguageAndAgents', () => {
             appLanguage: 'en',
             agentLanguage: 'French',
             defaultAutoMode: false,
+            areAgentStepsShown: true,
             defaultModel: 'anthropic/claude-opus-5-5',
             defaultVariant: 'low',
           },

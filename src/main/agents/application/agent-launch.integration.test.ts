@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 import { setImmediate } from 'node:timers/promises';
+import type { SettingsChanges } from '#shared/contract';
 import { createTestModelCatalogStore, createTestSettings, createTestSystem } from '#test-support/fakes.ts';
 import { generateModelInfo } from '#test-support/generators/model-list.ts';
 import { generateProject } from '#test-support/generators/project.ts';
@@ -54,6 +55,15 @@ describe('prepareAgentSession', () => {
       );
     },
   );
+
+  it('gives the agent no to-do list once the user turned the steps off', async () => {
+    const { dependencies } = setUp({ areAgentStepsShown: false });
+
+    const { configContent, hasSteps } = await prepareAgentSession(dependencies, generateProject(), [OPUS]);
+
+    const { plugins, instructions } = JSON.parse(configContent) as { plugins?: string[]; instructions?: string[] };
+    assert.deepEqual({ plugins, instructions, hasSteps }, { plugins: undefined, instructions: undefined, hasSteps: false });
+  });
 
   it('prepares the config and the model of the session at the same time, and is ready once both are', async () => {
     const { dependencies } = setUp();
@@ -109,12 +119,12 @@ describe('prepareAgentSession', () => {
   );
 });
 
-function setUp() {
+function setUp(settings: SettingsChanges = {}) {
   const directory = createTemporaryDirectory();
   const alignedSessionIds: string[] = [];
   const createdSessions: Array<{ directory: string; model: SessionModel | null }> = [];
   const dependencies = {
-    settings: createTestSettings(directory),
+    settings: createTestSettings(directory, settings),
     claude: { readMcpServers: () => ({}) },
     localModels: { isRunning: async () => false },
     savedModelCatalog: createTestModelCatalogStore(),
