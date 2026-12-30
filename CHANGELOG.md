@@ -25,6 +25,7 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 - In the **Agent** tab, each file that the agent changes shows its diff. **Open in Changes** opens it in the **Changes** tab.
 - A sub-agent is one line, which opens to what it was asked, what it does and its answer.
 - The top of the **Agent** tab tells what the agent does: its state, its steps, the files changed, the context used and the cost. An arrow minimizes it to one line.
+- **Settings → Agent → Language and agents** has a box that turns off the steps of the agent's work. With some models, they take a few more requests.
 - A message that devaim writes for you, such as **Implement this fix**, is one line that opens to its text.
 - A button under your message chooses the agent: **Build**, **Plan**, or one of your OpenCode config.
 - **New conversation** starts again from nothing. devaim asks **Shall we start?** before the agent does anything. The last conversation stays in **Settings → History**.
