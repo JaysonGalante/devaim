@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import type { Page } from 'playwright';
 import { type DevaimSession, answerNextConfirmation } from '#e2e-support/launch-devaim.ts';
 import { createProjectFromAssignedIssue, sendToAgent, startNewProject, waitForAgent } from '#e2e-support/project-steps.ts';
+import { openSettingsSection } from '#e2e-support/settings-steps.ts';
 import type { ReviewScenario } from '../review-kit.ts';
 
 const CLAUDE_KEY = 'sk-ant-api03-functional-review-0123456789';
@@ -150,8 +151,7 @@ export const scenario: ReviewScenario = {
 };
 
 async function openModelProviders(devaim: DevaimSession): Promise<void> {
-  await devaim.page.getByRole('button', { name: 'Settings', exact: true }).click();
-  await devaim.page.getByRole('navigation', { name: 'Settings sections' }).getByRole('button', { name: 'Model providers' }).click();
+  await openSettingsSection(devaim, 'Model providers');
   await devaim.page.locator('.provider-card').first().waitFor();
 }
 

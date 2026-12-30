@@ -4,6 +4,7 @@ import path from 'node:path';
 import { after, describe, it } from 'node:test';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
 import { type DevaimSession, launchDevaim, listOpenedUrls } from './support/launch-devaim.ts';
+import { openSettingsSection } from './support/settings-steps.ts';
 import { answerMainProcessCalls, countMainProcessCalls, holdMainProcessCalls } from './support/main-process-calls.ts';
 import { waitForFocus, waitUntil } from './support/wait-until.ts';
 
@@ -17,8 +18,7 @@ async function openModelProviders(environment: Record<string, string> = {}): Pro
   fs.writeFileSync(accounts, '[]');
   const devaim = await launchDevaim({ environment: { DEVAIM_FAKE_OPENCODE_ACCOUNTS: accounts, ...environment } });
   after(() => devaim.close());
-  await devaim.page.getByRole('button', { name: 'Settings', exact: true }).click();
-  await devaim.page.getByRole('navigation', { name: 'Settings sections' }).getByRole('button', { name: 'Model providers' }).click();
+  await openSettingsSection(devaim, 'Model providers');
   return devaim;
 }
 

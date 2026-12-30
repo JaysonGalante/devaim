@@ -67,6 +67,6 @@ export type {
   TextInputHandle,
 } from './forms/fields.ts';
 export type { IconName } from './icons.ts';
-export type { SectionedLayoutHandle, TabsHandle, TitleHandle, ViewPart } from './layout/layouts.ts';
+export type { SectionPart, SectionedLayoutHandle, TabsHandle, TitleHandle, ViewPart } from './layout/layouts.ts';
 export type { DialogSize, KeyHint, MenuItem, PopoverHandle } from './overlays/overlays.ts';
 export type { Tone } from './messages/tones.ts';

@@ -1,20 +1,16 @@
 # Settings
 
-| Section             | What you do there                                                                                                                                              |
-| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Accounts            | Check your Claude Code, GitHub and Google accounts. Add your Figma, Trello and Confluence tokens.                                                              |
-| Model providers     | Connect Vertex AI, Claude Code (via OpenCode), ChatGPT, GitHub Copilot or OpenRouter, or save an API key. Turn a provider off, or the OpenCode free models on. |
-| Local models        | Install and start Ollama, download a model, and delete the ones you no longer use.                                                                             |
-| Connectors          | See the MCP servers, add, edit or delete one in your global OpenCode config, log in to a remote one, or add a browser connector.                               |
-| Memories            | Read, edit, create and delete your devaim memories. Share them across all projects and models.                                                                 |
-| History             | Find and delete the agent sessions.                                                                                                                            |
-| Skills              | Choose the core skills of each project type, from the repository, GitHub or a Claude Code plugin.                                                              |
-| Notifications       | Choose which notifications devaim shows.                                                                                                                       |
-| Language and agents | The language of the app and of the agents, the default model, and auto mode for new projects.                                                                  |
-| Appearance          | The theme of the app: System, Dark or Light. The theme of the code in **Changes**.                                                                             |
-| Repositories        | Add, edit and remove repositories, choose the default, and configure each repository's worktree folder, base branch and setup command.                         |
-| Import              | Bring your setup from Claude Code.                                                                                                                             |
-| About               | See the version of devaim, check for a new release and install it.                                                                                             |
+Settings groups its screens into seven entries in the left list, with **About** pinned at the bottom. **Models**, **Agent** and **Accounts & Import** switch between related screens with tabs at the top.
+
+| Section           | Tabs                                                       | What you do there                                                                                                                           |
+| ----------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Models            | Model providers, Local models                              | Connect Vertex AI, Claude Code (via OpenCode), ChatGPT, GitHub Copilot, OpenRouter or API keys. Install and manage Ollama and local models. |
+| Agent             | Language and agents, Connectors, Skills, Memories, History | Set languages, default model and auto mode. Manage MCP servers, core skills, memories and agent session history.                            |
+| Repositories      | —                                                          | Add, edit and remove repositories, choose the default, and configure each repository's worktree folder, base branch and setup command.      |
+| Accounts & Import | Accounts, Import                                           | Check your Claude Code, GitHub and Google accounts, and add Figma, Trello and Confluence tokens. Import your setup from Claude Code.        |
+| Appearance        | —                                                          | Choose the theme of the app (System, Dark or Light) and the theme of the code in **Changes**.                                               |
+| Notifications     | —                                                          | Choose which notifications devaim shows.                                                                                                    |
+| About             | —                                                          | See the version of devaim, check for a new release, open third-party licenses and install updates.                                          |
 
 ## Connect a model provider
 
@@ -24,7 +20,7 @@
 
 Vertex AI gives the agents Claude and Gemini through your company Google Cloud project. You sign in with your Google account: there is no key to copy, and the usage is billed to the company.
 
-1. Open **Settings → Model providers**.
+1. Open **Settings → Models → Model providers**.
 2. **Install the Google Cloud CLI.** If the step is not checked, click **Install** and wait for the end of the install. On Linux, the install asks for your password.
 3. **Sign in with your Google account.** Click **Sign in with Google**. Your browser opens: sign in with your company account, then come back to devaim.
 4. **Choose the Google Cloud project.** Enter the **Project ID** and the **Region** (`global` by default), then click **Save**.
@@ -38,13 +34,13 @@ Your account needs the Vertex AI User role on the project, and the models must b
 
 If you use Claude Code, OpenCode's `claude-agent` provider can reuse your local Claude Code installation. Usage follows your Claude Code account.
 
-1. Open **Settings → Model providers**.
+1. Open **Settings → Models → Model providers**.
 2. **Install Claude Code.** If the step is not checked, click **Install**. devaim runs the installer of Anthropic, which puts `claude` in `~/.local/bin`.
 3. **Sign in to Claude Code.** Click **Sign in**. Follow the steps of `claude auth login` in the terminal, then come back to devaim. When Claude Code reports a plan, the step shows it, for example **Plan: Max**.
 4. **Connect the agents to Claude Code.** Click **Connect**. OpenCode checks your login and loads the Claude models: it can take a minute.
-5. The card shows **Connected**. Pick a model under **Claude Code (via OpenCode)** in a project, in **Settings → Language and agents** or in a scheduled task.
+5. The card shows **Connected**. Pick a model under **Claude Code (via OpenCode)** in a project, in **Settings → Agent → Language and agents** or in a scheduled task.
 
-devaim stores no Claude token: authentication stays in Claude Code and OpenCode. devaim finds `claude` on your PATH, in `~/.local/bin` or in the global folder of npm, and gives its path to OpenCode. **Disconnect** stops the agents from using Claude Code through OpenCode and keeps Claude Code signed in. To log out of Claude Code, click **Log out** in **Settings → Accounts**.
+devaim stores no Claude token: authentication stays in Claude Code and OpenCode. devaim finds `claude` on your PATH, in `~/.local/bin` or in the global folder of npm, and gives its path to OpenCode. **Disconnect** stops the agents from using Claude Code through OpenCode and keeps Claude Code signed in. To log out of Claude Code, click **Log out** in **Settings → Accounts & Import → Accounts**.
 
 A Claude API key that you save in devaim only serves the Claude API models. If `ANTHROPIC_API_KEY` or `ANTHROPIC_AUTH_TOKEN` is set where devaim starts, Claude Code uses that key instead of its saved login, and the card says so.
 
@@ -64,10 +60,10 @@ A Claude API key is billed per use. To reuse an existing Claude Code login throu
 
 ![The Claude API card turned off: its key stays, and Disconnect stays usable](../images/en/settings-provider-off.png)
 
-Each card of **Settings → Model providers** has a switch at its top right, and so does the **Ollama** card of **Settings → Local models**. Turn a provider off to keep the agents, the reviews and the scheduled tasks away from it, without losing its sign-in, its key or its connection. Turn it back on to use it again. The switch applies to the agents and the reviews that start afterwards. For an agent that already runs, click **Restart the agent** in the **Agent** tab.
+Each card of **Settings → Models → Model providers** has a switch at its top right, and so does the **Ollama** card of **Settings → Models → Local models**. Turn a provider off to keep the agents, the reviews and the scheduled tasks away from it, without losing its sign-in, its key or its connection. Turn it back on to use it again. The switch applies to the agents and the reviews that start afterwards. For an agent that already runs, click **Restart the agent** in the **Agent** tab.
 
 - The card shows **Off**, and its buttons are dimmed, except **Disconnect**.
-- Its models leave the **Model** lists: in the projects, in **Settings → Language and agents** and in the scheduled tasks.
+- Its models leave the **Model** lists: in the projects, in **Settings → Agent → Language and agents** and in the scheduled tasks.
 - The default model or a scheduled task that uses one of its models says "_model_ is turned off. Pick another model, or turn _provider_ back on in Settings". In the header of a project, the model gets a warning icon, and its panel says the same. The agent of such a project does not start: pick another model in the header of the project, and the agent starts on it. A scheduled run on such a model does not start either: it shows as **Failed**, and its **Log** says why.
 
 A `provider.use` rule in your own OpenCode config, in the OpenCode config of a repository or from your organization wins over the switch: OpenCode can then still offer that provider to the agents. devaim keeps its models out of the lists and keeps the key it saved for it away from OpenCode.
@@ -80,7 +76,7 @@ Claude in Chrome only works in the Claude apps, so OpenCode agents cannot use it
 
 ![The recommended browser connectors](../images/en/settings-connectors.png)
 
-1. Open **Settings → Connectors**.
+1. Open **Settings → Agent → Connectors**.
 2. Under **Recommended: browser control**, click **Add** next to one of them:
    - **Browser (Playwright)**: the agent opens its own browser window. It does not use your logins, so it is the safe choice for testing.
    - **Chrome (DevTools)**: the agent drives a Chrome window and reads the page, the console and the network.
@@ -88,7 +84,7 @@ Claude in Chrome only works in the Claude apps, so OpenCode agents cannot use it
 
 ### Add, edit and delete MCP servers
 
-In **Settings → Connectors**, **Add an MCP server** adds a local command or a remote `https://` server to your global OpenCode config (`~/.config/opencode/opencode.json` or `opencode.jsonc`).
+In **Settings → Agent → Connectors**, **Add an MCP server** adds a local command or a remote `https://` server to your global OpenCode config (`~/.config/opencode/opencode.json` or `opencode.jsonc`).
 
 - Each connector defined in your global OpenCode config has **Edit** and **Delete** in the list.
 - **Edit** changes the connector's name and its command or URL while keeping everything the form does not show: environment variables, headers, its on/off state, and any other keys, as well as the rest of the file and the order of the other connectors.
@@ -117,7 +113,7 @@ devaim ships a copy of each built-in skill, and the copies change when devaim up
 - `fresh-review` reviews the pull request with agents that never saw the work: a junior and a senior engineer, plus a product designer, an architect and a PM when the change needs them.
 - `investigate-bug`, `functional-review`, `accessibility-check` and `ui-regression-hunt` are methods for any repository and any model: when a tool such as a browser is missing, they say what they could not check. When the project's repository has its own copy in `.claude/skills/<name>`, devaim uses that one instead.
 
-**Settings → Skills** shows **Comes with devaim** for the fundamentals and `fresh-review`.
+**Settings → Agent → Skills** shows **Comes with devaim** for the fundamentals and `fresh-review`.
 
 A built-in skill cannot be removed: turn it off with its switch, and back on at any time. A turned-off skill stays in the list and leaves the briefs and the **Review** tab. The skills you add have **Remove** instead.
 
@@ -129,7 +125,7 @@ A skill you add comes from one of three places:
 
 ### Walkthrough: add a skill from GitHub
 
-1. Open **Settings → Skills**.
+1. Open **Settings → Agent → Skills**.
 2. Under the project type, open **Add a skill** and enter the **Name** of the skill, for example `bug-triage`.
 3. Choose **A GitHub repository** as the **Source**. For a feature project, choose its **Use** too.
 4. Enter the **Repository** (`owner/name`) and the **Folder** that holds `SKILL.md`. Leave the **Branch** empty for the default branch of the repository.
@@ -137,7 +133,7 @@ A skill you add comes from one of three places:
 
 New projects get the skills in their brief, and the **Review** tab of feature projects follows the review skills at once.
 
-In **Settings → Skills**, devaim looks for the repository skills in the main clone. Each project uses the ones of its own worktree, so a skill added on a branch shows up in the projects of that branch only.
+In **Settings → Agent → Skills**, devaim looks for the repository skills in the main clone. Each project uses the ones of its own worktree, so a skill added on a branch shows up in the projects of that branch only.
 
 ## Notifications
 

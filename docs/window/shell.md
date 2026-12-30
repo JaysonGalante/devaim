@@ -26,17 +26,17 @@
 
 ## The files
 
-| File                                         | What it does                                                                                                                                  |
-| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `index.ts`                                   | Loads the styles, creates the app and mounts it on the page                                                                                   |
-| `main.ts`                                    | Creates the app with its gateways and its cache, and hears the errors that nothing else shows                                                 |
-| `app/App.vue`                                | Shows the last of these errors, over the shell or over why devaim could not start                                                             |
-| `app/use-app-start.ts`                       | Reads the projects, the folders and the settings, then shows the first screen                                                                 |
-| `app/AppShell.vue`                           | Draws the sidebar, the screens and the dialog of a new project                                                                                |
-| `app/navigation.ts`                          | `useNavigation()` says what the window shows, shows something else, and remembers it on this computer                                         |
-| `app/router.ts`                              | The routes, and how a screen becomes one                                                                                                      |
-| `app/KeptScreen.vue`                         | Draws a screen the first time that it shows, then hides it                                                                                    |
-| `app/AppSidebar.vue`, `app/SettingsView.vue` | Put the screens of several contexts together. Five of the contexts of Settings import `settings/`, so `settings/` cannot import their screens |
+| File                                         | What it does                                                                                                                                                                                                                    |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `index.ts`                                   | Loads the styles, creates the app and mounts it on the page                                                                                                                                                                     |
+| `main.ts`                                    | Creates the app with its gateways and its cache, and hears the errors that nothing else shows                                                                                                                                   |
+| `app/App.vue`                                | Shows the last of these errors, over the shell or over why devaim could not start                                                                                                                                               |
+| `app/use-app-start.ts`                       | Reads the projects, the folders and the settings, then shows the first screen                                                                                                                                                   |
+| `app/AppShell.vue`                           | Draws the sidebar, the screens and the dialog of a new project                                                                                                                                                                  |
+| `app/navigation.ts`                          | `useNavigation()` says what the window shows, shows something else, and remembers it on this computer                                                                                                                           |
+| `app/router.ts`                              | The routes, and how a screen becomes one                                                                                                                                                                                        |
+| `app/KeptScreen.vue`                         | Draws a screen the first time that it shows, then hides it                                                                                                                                                                      |
+| `app/AppSidebar.vue`, `app/SettingsView.vue` | Put the screens of several contexts together. Five of the contexts of Settings import `settings/`, so `settings/` cannot import their screens. `app/settings-navigation.ts` maps the 13 Settings sections onto 7 sidebar groups |
 
 No context imports `app/`: lint and the architecture test refuse it, as `app/` imports the contexts.
 
@@ -213,10 +213,12 @@ Some data changes without telling devaim. Its section reads it again on each sho
 
 How a read on show works:
 
-1. `BaseSectionedLayout` emits `show` when a section shows in place of another one, or when the user picks the same one again.
-2. `lastShow` tells `SettingsView` that the shell shows Settings again on the same section.
-3. `SettingsView` calls the function of the section, from its `READS_ON_SHOW`. The function marks the data stale, so the section reads it again, and shows the answer or the error.
-4. The first time, the section is not drawn yet: the mark reads nothing, and the section reads its data once as it mounts.
+1. `SettingsView` groups its 13 canonical sections under 7 sidebar items, with `BaseTabs` inside **Models**, **Agent** and **Accounts & Import**. Routes, deep links and saved state still hold the canonical section id.
+2. Leaving a group and coming back opens its last sub-tab.
+3. `BaseSectionedLayout` emits `show` when a group shows or when the user picks the same group again. `BaseTabs` emits `show` when the user picks a sub-tab again.
+4. `lastShow` tells `SettingsView` that the shell shows Settings again on the same section.
+5. `SettingsView` calls the function of the active section from `READS_ON_SHOW`, once per show. The function marks the data stale, so the section reads it again.
+6. The first time, the section is not drawn yet: the mark reads nothing, and the section reads its data once as it mounts.
 
 A tab of a project gives `isShown` to the `enabled` of its query, which then reads each time the tab shows. A screen that takes the focus as it shows watches `lastShow`, a new object each time.
 

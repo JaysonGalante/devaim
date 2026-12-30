@@ -11,7 +11,7 @@ import {
   listShownConfirmations,
   releaseConfirmation,
 } from './support/launch-devaim.ts';
-import { openSettingsSection } from './support/settings-steps.ts';
+import { openSettingsSection, showSettingsSection } from './support/settings-steps.ts';
 import { waitUntil } from './support/wait-until.ts';
 
 // The items devaim can import from Claude Code, in the order the section lists them.
@@ -265,10 +265,7 @@ async function openImport(devaim: DevaimSession, { isScanShown = true } = {}): P
 
 // Shows a section of the open Settings, from its navigation: opening Settings first would show its last section again.
 async function chooseSection(devaim: DevaimSession, sectionLabel: string): Promise<void> {
-  await devaim.page
-    .getByRole('navigation', { name: devaim.t('settings.view.navLabel') })
-    .getByRole('button', { name: sectionLabel })
-    .click();
+  await showSettingsSection(devaim, sectionLabel);
 }
 
 // Unchecks these items, then tells whether the Import button is off.

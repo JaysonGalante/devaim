@@ -6,11 +6,11 @@ import type { Language } from '#shared/i18n/languages.ts';
 import { text } from '#shared/i18n/text.ts';
 import { listAxeViolations, renderComponent } from '#test-support/render-component.ts';
 import BaseSectionedLayout from './BaseSectionedLayout.vue';
-import type { SectionedLayoutHandle, ViewPart } from './layouts.ts';
+import type { SectionPart, SectionedLayoutHandle } from './layouts.ts';
 
 type SectionId = 'appearance' | 'memories' | 'about';
 
-const SECTIONS: ViewPart<SectionId>[] = [
+const SECTIONS: SectionPart<SectionId>[] = [
   { id: 'appearance', label: text('settings.appearance.title') },
   { id: 'memories', label: text('settings.memories.title') },
   { id: 'about', label: text('settings.about.title') },
@@ -127,6 +127,62 @@ describe('BaseSectionedLayout', () => {
       selected: screen.getByRole('button', { current: 'page' }).textContent,
       focusedByUnknown: document.activeElement?.textContent,
     }).toEqual({ focused: 'Memories', selected: 'Appearance', focusedByUnknown: 'Focus gone' });
+  });
+
+  it('renders optional icons, descriptions linked by aria-describedby, and bottom-pinned sections in a footer', async () => {
+    const richSections: SectionPart<SectionId>[] = [
+      { id: 'appearance', label: 'Appearance', icon: 'palette', description: 'App theme & code themes' },
+      { id: 'memories', label: 'Memories', icon: 'sparkle' },
+      { id: 'about', label: 'About', icon: 'info', isPinnedBottom: true },
+    ];
+    const { container } = renderComponent(BaseSectionedLayout<SectionId>, {
+      props: { sections: richSections, navLabel: text('settings.view.navLabel'), modelValue: 'appearance' },
+      slots: { appearance: () => h('p', 'Appearance section') },
+    });
+
+    const navigation = screen.getByRole('navigation');
+    const appearance = screen.getByRole('button', { name: 'Appearance' });
+    const about = screen.getByRole('button', { name: 'About' });
+
+    expect({
+      description: appearance.getAttribute('aria-describedby')
+        ? document.getElementById(appearance.getAttribute('aria-describedby') ?? '')?.textContent
+        : null,
+      isAboutInFooter: Boolean(about.closest('.settings-nav-footer')),
+      icons: navigation.querySelectorAll('.settings-nav-icon').length,
+      violations: await listAxeViolations(container),
+    }).toEqual({
+      description: 'App theme & code themes',
+      isAboutInFooter: true,
+      icons: 3,
+      violations: [],
+    });
+  });
+
+  it('scrolls the content and nested tab panels back to the top through scrollContentToTop()', () => {
+    const layoutRef = ref<SectionedLayoutHandle | null>(null);
+    const { container } = renderComponent(
+      defineComponent({
+        setup: () => () =>
+          h(
+            BaseSectionedLayout<SectionId>,
+            { ref: layoutRef, sections: SECTIONS, navLabel: text('settings.view.navLabel'), modelValue: 'appearance' },
+            { appearance: () => h('div', { class: 'tab-panel' }, 'Panel') },
+          ),
+      }),
+    );
+    const content = container.querySelector<HTMLElement>('.settings-content');
+    const tabPanel = container.querySelector<HTMLElement>('.tab-panel');
+    if (!content || !tabPanel) throw new Error('Expected content and tab panel elements.');
+    content.scrollTop = 180;
+    tabPanel.scrollTop = 95;
+
+    layoutRef.value?.scrollContentToTop();
+
+    expect({ contentScrollTop: content.scrollTop, tabPanelScrollTop: tabPanel.scrollTop }).toEqual({
+      contentScrollTop: 0,
+      tabPanelScrollTop: 0,
+    });
   });
 
   it('has no accessibility violations', async () => {

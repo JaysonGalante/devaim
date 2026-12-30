@@ -4,6 +4,10 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Changed
+
+- **Settings** groups its 13 screens into 7 entries with icons and subtitles, with **About** pinned at the bottom. **Models**, **Agent** and **Accounts & Import** switch between screens with tabs at the top.
+
 ## [0.11.0] - 2026-12-29
 
 ### Added
