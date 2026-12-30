@@ -21,6 +21,15 @@ export interface FolderEntry {
 
 export type TreeEntry = FolderEntry | FileEntry;
 
+export interface TreeRow {
+  readonly entry: TreeEntry;
+  readonly parent: FolderEntry | undefined;
+  readonly level: number;
+  readonly position: number;
+  readonly size: number;
+  readonly isExpanded: boolean | undefined;
+}
+
 interface Directory {
   readonly folders: Map<string, Directory>;
   readonly files: FileEntry[];
@@ -55,6 +64,23 @@ export function buildFileTree(files: readonly FileEntry[]): TreeEntry[] {
     parent.files.push(entry);
   }
   return listChildren(root, '');
+}
+
+export function listTreeRows(entries: readonly TreeEntry[], isFolded: (folder: FolderEntry) => boolean): TreeRow[] {
+  const rows: TreeRow[] = [];
+  function visit(siblings: readonly TreeEntry[], parent: FolderEntry | undefined, level: number): void {
+    siblings.forEach((entry, index) => {
+      const isExpanded = entry.kind === 'folder' ? !isFolded(entry) : undefined;
+      rows.push({ entry, parent, level, position: index + 1, size: siblings.length, isExpanded });
+      if (entry.kind === 'folder' && isExpanded) visit(entry.children, entry, level + 1);
+    });
+  }
+  visit(entries, undefined, 1);
+  return rows;
+}
+
+export function listFolders(entries: readonly TreeEntry[]): FolderEntry[] {
+  return entries.flatMap((entry) => (entry.kind === 'folder' ? [entry, ...listFolders(entry.children)] : []));
 }
 
 function listChildren({ folders, files }: Directory, prefix: string): TreeEntry[] {

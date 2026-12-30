@@ -90,6 +90,7 @@ function comment(action: CommentAction): void {
     :changes="changes"
     :changes-failure="changesFailure"
     :read-at="github.readAt.value"
+    :branch-key="chosenKey"
     :commit="commit"
     :groups="groups"
     :file="file"

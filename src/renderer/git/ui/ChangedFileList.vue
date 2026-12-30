@@ -1,128 +1,84 @@
 <script setup lang="ts">
-import { computed, useId, useTemplateRef } from 'vue';
+import { useTemplateRef } from 'vue';
 import { useText } from '#renderer/shared/i18n/index.ts';
-import { BaseSubsectionHeader, useKeptFocus } from '#renderer/shared/ui/index.ts';
-import type { ChangedFile } from '#shared/contract';
+import { BaseIconButton, useKeptFocus } from '#renderer/shared/ui/index.ts';
 import { text } from '#shared/i18n/text.ts';
-import { describeFileStatus, listFileRows } from '../domain/changes.ts';
-import type { FileChoice, FileGroup } from '../domain/changes-views.ts';
-import CommentCount from './CommentCount.vue';
-import FilePath from './FilePath.vue';
-import LineCounts from './LineCounts.vue';
+import type { FileLayout, FolderEntry } from '../domain/changed-file-tree.ts';
+import type { FileChoice } from '../domain/changes-views.ts';
+import ChangedFileGroup from './ChangedFileGroup.vue';
+import type { ShownFileGroup } from './use-file-pane.ts';
 
-// The files that changed, in groups, each with the letter of git for what changed, its lines added and removed, and the
-// count of its comments.
-const { groups, commentCounts, chosen } = defineProps<{
-  groups: readonly FileGroup[];
-  commentCounts: ReadonlyMap<ChangedFile, number>;
+const { groups, chosen, hasFolders, hasExpanded } = defineProps<{
+  groups: readonly ShownFileGroup[];
   chosen: FileChoice | undefined;
+  hasFolders: boolean;
+  hasExpanded: boolean;
 }>();
-const emit = defineEmits<{ choose: [file: FileChoice] }>();
+const emit = defineEmits<{
+  choose: [file: FileChoice];
+  toggle: [group: string, folder: FolderEntry];
+  toggleAll: [];
+}>();
+const layout = defineModel<FileLayout>({ required: true });
 
 const render = useText();
-const id = useId();
 const list = useTemplateRef<HTMLElement>('list');
-const shownGroups = computed(() =>
-  groups.map((group) => ({
-    ...group,
-    titleId: `${id}-${group.id}`,
-    rows: listFileRows(group.files).map((row) => ({ ...row, status: render(describeFileStatus(row.file)) })),
-  })),
-);
-
 useKeptFocus(list);
-
-function isChosen(file: ChangedFile, { scope }: FileGroup): boolean {
-  return file === chosen?.file && scope === chosen.scope;
-}
 </script>
 
 <template>
-  <div ref="list" class="file-groups" role="group" tabindex="-1" :aria-label="render(text('projects.changes.filesLabel'))">
-    <section v-for="group in shownGroups" :key="group.titleId">
-      <BaseSubsectionHeader
-        class="group-header"
-        :title="group.title"
-        :title-id="group.titleId"
-        :title-level="2"
-        :count="group.files.length"
+  <div class="file-pane">
+    <div class="file-controls">
+      <BaseIconButton
+        v-if="layout === 'tree'"
+        size="small"
+        :label="text(hasExpanded ? 'projects.changes.collapseFolders' : 'projects.changes.expandFolders')"
+        :icon="hasExpanded ? 'collapse-all' : 'expand-all'"
+        :is-busy="!hasFolders"
+        @click="emit('toggleAll')"
       />
-      <ul class="file-list" :aria-labelledby="group.titleId">
-        <li v-for="{ key, file, status } in group.rows" :key="key">
-          <button
-            type="button"
-            :class="['file-item', { 'is-selected': isChosen(file, group) }]"
-            :title="file.path"
-            :data-item="file.path"
-            :aria-current="isChosen(file, group) || undefined"
-            @click="emit('choose', { file, scope: group.scope })"
-          >
-            <span v-if="file.status" :class="['file-status', `status-${file.status}`]" role="img" :aria-label="status" :title="status">{{
-              file.status
-            }}</span>
-            <FilePath class="path" :path="file.path" />
-            <CommentCount v-if="commentCounts.has(file)" :count="commentCounts.get(file) ?? 0" />
-            <LineCounts v-if="file.lines" :lines="file.lines" />
-          </button>
-        </li>
-      </ul>
-    </section>
+      <BaseIconButton
+        size="small"
+        :icon="layout === 'tree' ? 'file' : 'folder'"
+        :label="text(layout === 'tree' ? 'projects.changes.showFlatFiles' : 'projects.changes.showFileTree')"
+        @click="layout = layout === 'tree' ? 'flat' : 'tree'"
+      />
+    </div>
+    <div ref="list" class="file-groups" role="group" tabindex="-1" :aria-label="render(text('projects.changes.filesLabel'))">
+      <ChangedFileGroup
+        v-for="group in groups"
+        :key="group.group.id"
+        :shown="group"
+        :layout="layout"
+        :chosen="chosen"
+        @choose="emit('choose', $event)"
+        @toggle="emit('toggle', group.key, $event)"
+      />
+    </div>
   </div>
 </template>
 
 <style scoped lang="scss">
-@use './list-item' as *;
+.file-pane {
+  display: flex;
+  flex-direction: column;
+}
+
+.file-controls {
+  display: flex;
+  flex: none;
+  justify-content: flex-end;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--border);
+}
 
 .file-groups {
-  overflow-y: auto;
+  flex: 1;
+  overflow: auto;
 }
 
 .file-groups:focus-visible {
   outline-offset: var(--focus-ring-offset-inset);
-}
-
-.group-header {
-  padding: var(--space-2-5) var(--space-3) var(--space-1);
-}
-
-.file-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.file-item {
-  @include list-item;
-
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: var(--target-size-min);
-  padding: var(--space-1) var(--space-3);
-  font-family: var(--font-mono);
-  font-size: var(--font-size-sm);
-}
-
-.path {
-  flex: 1;
-}
-
-.file-status {
-  flex: none;
-  width: 2ch;
-  font-weight: var(--font-weight-bold);
-}
-
-.status-M {
-  color: var(--warning);
-}
-
-.status-A,
-.status-U {
-  color: var(--success);
-}
-
-.status-D {
-  color: var(--danger);
 }
 </style>

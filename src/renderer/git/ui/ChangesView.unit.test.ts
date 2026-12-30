@@ -78,6 +78,55 @@ afterEach(() => {
 });
 
 describe('ChangesView', () => {
+  it('navigates a compressed folder by keyboard and keeps the selected diff when the tree is folded', async () => {
+    const files = ['src/feature/z.ts', 'readme.md', 'src/feature/a.ts'].map((path) => generateChangedFile({ path }));
+    const { host } = await drawChanges({ calls: { fetchChanges: () => Promise.resolve(listed(files)) } });
+    const folder = findList().getByRole('treeitem', { name: /src\/feature/ });
+    folder.focus();
+
+    await userEvent.keyboard('{ArrowRight}{Enter}');
+    await settle();
+    const selected = findList().getByRole('treeitem', { current: true });
+    await userEvent.keyboard('{ArrowLeft}{ArrowLeft}');
+
+    expect({
+      file: selected.getAttribute('title'),
+      folderState: folder.getAttribute('aria-expanded'),
+      focus: document.activeElement,
+      visible: findList().queryByTitle('src/feature/a.ts'),
+      diff: readDiffPath(host),
+      issues: await listAxeViolations(host),
+    }).toEqual({ file: 'src/feature/a.ts', folderState: 'false', focus: folder, visible: null, diff: 'src/feature/a.ts', issues: [] });
+  });
+
+  it('folds all groups and switches to the original path order in Flat', async () => {
+    const paths = ['src/z.ts', 'lib/c.ts', 'root.ts', 'src/a.ts'];
+    const files = paths.map((path) => generateChangedFile({ path }));
+    await drawChanges({ calls: { fetchChanges: () => Promise.resolve(listed(files)) } });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Collapse all folders' }));
+    const folded = findList()
+      .getAllByRole('treeitem')
+      .map((row) => row.getAttribute('title'));
+    await userEvent.click(screen.getByRole('button', { name: 'Expand all folders' }));
+    const expanded = findList()
+      .getAllByRole('treeitem')
+      .map((row) => row.getAttribute('title'));
+    await userEvent.click(screen.getByRole('button', { name: 'Show flat file list' }));
+
+    expect({
+      folded,
+      expanded,
+      flat: findList()
+        .getAllByRole('button')
+        .map((row) => row.textContent),
+    }).toEqual({
+      folded: ['lib', 'src', 'root.ts'],
+      expanded: ['lib', 'lib/c.ts', 'src', 'src/a.ts', 'src/z.ts', 'root.ts'],
+      flat: paths.map((path) => `M${path}`),
+    });
+  });
+
   it('has no accessibility issue, with the files, a diff and two errors', async () => {
     const reads = vi.fn().mockResolvedValueOnce(listed(FILES)).mockRejectedValue(new Error('fatal: not a git repository'));
     const { host } = await drawChanges({
@@ -99,7 +148,7 @@ describe('ChangesView', () => {
     await drawChanges({ calls: { fetchChanges: reads.call } });
     const readState = () => ({
       views: screen.getAllByRole<HTMLInputElement>('radio').map((radio) => radio.checked),
-      files: findList().queryAllByRole('button').length,
+      files: findList().queryAllByRole('treeitem').length,
       message: screen.queryByText(/Choose|clean|nothing/),
       hasPicker: screen.queryByRole('button', { name: /^Pull request or branch/ }) !== null,
     });
@@ -126,7 +175,7 @@ describe('ChangesView', () => {
 
     expect({
       files: findList()
-        .getAllByRole('button')
+        .getAllByRole('treeitem')
         .map((button) => button.title),
       diffCalls: devaim.fetchDiff.mock.calls,
     }).toEqual({ files: ['side.ts'], diffCalls: [[PROJECT.id, side, { kind: 'uncommitted' }, { worktreePath: SIDE }]] });
@@ -180,7 +229,7 @@ describe('ChangesView', () => {
     const files = [generateChangedFile({ path, status: 'D' }), generateChangedFile({ path, status: 'U', isUntracked: true })];
     await drawChanges({ calls: { fetchChanges: () => Promise.resolve(listed(files)) } });
 
-    await userEvent.click(screen.getByRole('button', { name: /New/ }));
+    await userEvent.click(screen.getByRole('treeitem', { name: /New/ }));
     await settle();
 
     const describeFile = (button: HTMLElement) => ({
@@ -283,10 +332,10 @@ describe('the views of the changes', () => {
   // Each group of files as its title, with its count, then the name of each of its files.
   const listGroups = () =>
     findList()
-      .queryAllByRole('list')
+      .queryAllByRole('tree')
       .map((list) => [
         document.getElementById(list.getAttribute('aria-labelledby') ?? '')?.textContent,
-        ...within(list).getAllByRole('button').map(readWords),
+        ...within(list).getAllByRole('treeitem').map(readWords),
       ]);
   const findView = (name: string) => screen.getByRole<HTMLInputElement>('radio', { name });
 
@@ -527,7 +576,7 @@ describe('the focus in the list of files', () => {
       expected: 'two.ts',
     },
     { does: 'goes to the file that takes the place of the one gone', focused: 'two.ts', left: [one, three, four], expected: 'three.ts' },
-    { does: 'goes to the last file when the last one is gone', focused: 'four.ts', left: [one, two], expected: 'two.ts' },
+    { does: 'goes to the last file when the last one is gone', focused: 'two.ts', left: [one, three], expected: 'three.ts' },
   ])('$does', async ({ focused, left, expected }) => {
     expect((await readWithFocus(focused, left))?.getAttribute('title')).toBe(expected);
   });

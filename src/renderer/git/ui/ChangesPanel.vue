@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, shallowRef } from 'vue';
 import { BaseErrorMessage, BaseRefreshButton, BaseSegmentedControl, BaseToolbar, BaseWarningText } from '#renderer/shared/ui/index.ts';
 import type { BranchChanges, BranchCommit, ChangedFile, CodeViewerTheme, DiffOfFile } from '#shared/contract';
 import { text } from '#shared/i18n/text.ts';
+import type { FileLayout } from '../domain/changed-file-tree.ts';
 import type { ReadFailure } from '../domain/changes.ts';
 import {
   CHANGES_VIEWS,
@@ -17,6 +18,7 @@ import type { CommentAction } from '../domain/review-comments.ts';
 import ChangedFileList from './ChangedFileList.vue';
 import CommitList from './CommitList.vue';
 import FileDiff from './FileDiff.vue';
+import { useFilePane } from './use-file-pane.ts';
 
 // What changed in a branch, in the view chosen, and the diff of the file chosen. When a read fails, what was last read stays, with the
 // reason above it.
@@ -24,6 +26,7 @@ const {
   changes,
   changesFailure,
   readAt,
+  branchKey,
   commit,
   groups,
   file,
@@ -44,6 +47,7 @@ const {
   changesFailure: ReadFailure;
   // The time beside Refresh: when GitHub was last read, as the files are read again every few seconds.
   readAt: number;
+  branchKey: string;
   commit: BranchCommit | undefined;
   groups: readonly FileGroup[];
   file: FileChoice | undefined;
@@ -74,6 +78,14 @@ const emit = defineEmits<{
 // What is above the views: the choice of the branch, and what the user does with it.
 defineSlots<{ default?(): unknown }>();
 const view = defineModel<ChangesViewId | null>('view', { required: true });
+
+const layout = shallowRef<FileLayout>('tree');
+const files = useFilePane(
+  () => groups,
+  () => fileCommentCounts,
+  () => branchKey,
+  layout,
+);
 
 const missingBase = computed(() => (changes && view.value ? describeMissingBase(view.value, changes) : null));
 const noDiffMessage = computed(() => {
@@ -108,11 +120,15 @@ const noDiffMessage = computed(() => {
           @choose="emit('chooseCommit', $event)"
         />
         <ChangedFileList
+          v-model="layout"
           class="files"
-          :groups="groups"
-          :comment-counts="fileCommentCounts"
+          :groups="files.shown.value"
           :chosen="file"
+          :has-folders="files.hasFolders.value"
+          :has-expanded="files.hasExpanded.value"
           @choose="emit('chooseFile', $event)"
+          @toggle="files.toggle"
+          @toggle-all="files.toggleAll"
         />
       </div>
       <FileDiff
