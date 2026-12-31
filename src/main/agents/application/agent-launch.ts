@@ -11,7 +11,7 @@ import { buildReview, buildReviewPrompt } from '../domain/reviews.ts';
 import { buildSessionModel } from '../domain/session-model.ts';
 import { type AgentConfigDependencies, buildProjectConfigContent } from './agent-config.ts';
 import { fetchModelCatalogForCheck, findTurnedOffSwitchNow } from './model-catalog.ts';
-import type { PluginTool } from './ports.ts';
+import type { FeaturePlanInstructionsFile, PluginTool } from './ports.ts';
 import { alignResumedSessionModel } from './resumed-session.ts';
 
 export interface TerminalLaunch {
@@ -42,6 +42,7 @@ interface ActivityFileDependencies {
 export interface AgentSessionDependencies extends AgentConfigDependencies {
   // The to-do list of the agent.
   todoTool: PluginTool;
+  featurePlanInstructions: FeaturePlanInstructionsFile;
 }
 
 export interface ReviewLaunchDependencies extends AgentConfigDependencies, SkillFinderDependencies, ActivityFileDependencies {
@@ -58,8 +59,14 @@ export async function prepareAgentSession(
   const { agentSessionId } = project;
   const { pluginUrl, instructionsPath } = dependencies.todoTool;
   const hasSteps = dependencies.settings.fetch().areAgentStepsShown;
+  const toolInstructionPaths = hasSteps ? [instructionsPath] : [];
+  if (project.type === 'feature') {
+    // Resumed conversations can have read a brief from before explicit plan approval.
+    toolInstructionPaths.push(dependencies.featurePlanInstructions.write(project));
+  }
   const configOptions = {
-    ...(hasSteps && { pluginUrls: [pluginUrl], toolInstructionPaths: [instructionsPath] }),
+    ...(hasSteps && { pluginUrls: [pluginUrl] }),
+    toolInstructionPaths,
     isForConversation: true,
   };
   if (agentSessionId) {

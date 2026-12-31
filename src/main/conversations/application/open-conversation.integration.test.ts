@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, it } from 'node:test';
 import { setTimeout } from 'node:timers/promises';
+import { buildDevaimFilePath } from '#main/projects/domain/devaim-files.ts';
+import { findImplementationRequest } from '#shared/conversation-changes.ts';
 import { UserFacingError } from '#shared/errors.ts';
 import { text } from '#shared/i18n/text.ts';
 import { OPUS, setUpConversations, summarizeEntries } from '#test-support/conversations.ts';
@@ -12,6 +16,7 @@ import { waitUntil } from '#test-support/wait-until.ts';
 import { RESTING_ACTIVITY } from '../domain/conversation-activity.ts';
 import { sendMessage, startOnBrief } from './act-on-conversation.ts';
 import { type ConversationDependencies, openConversation, restartAgent, startNewConversation } from './open-conversation.ts';
+import type { AgentHandlers } from './ports.ts';
 
 const BRIEF_PROMPT = 'Read .devaim/brief.md and follow it.';
 const TEST_OPTIONS = { timeout: 30_000 };
@@ -85,6 +90,117 @@ describe('openConversation', () => {
       },
       { launchCount: 2, isSameSession: true, changeCount },
     );
+  });
+
+  it('gives existing feature sessions the current approval instructions with a read-only brief directory', TEST_OPTIONS, async () => {
+    // The feature and its edited brief predate the workflow in the Agent tab.
+    const { dependencies, project, launches, listener, featureInstructionsDirectory } = setUpConversations({ type: 'feature' });
+    const brief = '# My brief\n\nPropose a plan in chat and wait for permission.\n';
+    const briefPath = buildDevaimFilePath(project, 'brief.md');
+    fs.mkdirSync(path.dirname(briefPath));
+    fs.writeFileSync(briefPath, brief);
+    await openConversation(dependencies, project.id);
+    await listener.waitForAnswer();
+    // Reopening the session reads the new instructions from app data and changes neither the brief nor its worktree.
+    fs.chmodSync(path.dirname(briefPath), 0o555);
+    try {
+      await restartAgent(dependencies, project.id);
+    } finally {
+      fs.chmodSync(path.dirname(briefPath), 0o755);
+    }
+    const planPath = buildDevaimFilePath(project, 'plan.md');
+    const instructionsPath = path.join(featureInstructionsDirectory, `${encodeURIComponent(project.id)}.md`);
+    const config = JSON.parse(launches[1]!.configContent) as { instructions: string[] };
+    assert.equal(launches[1]?.sessionId, launches[0]?.sessionId);
+    assert.ok(config.instructions.includes(instructionsPath));
+    const instructions = fs.readFileSync(instructionsPath, 'utf8');
+    assert.ok(instructions.includes(JSON.stringify(planPath)));
+    assert.match(instructions, /Wait for the \*\*Approve and implement\*\* request/);
+    assert.equal(fs.readFileSync(briefPath, 'utf8'), brief);
+    assert.deepEqual(fs.readdirSync(path.dirname(briefPath)), ['brief.md']);
+  });
+
+  it('recovers a lost implementation without assigning it the outcome of a later turn', TEST_OPTIONS, async () => {
+    // End the server while the approved request is asking for permission.
+    const { dependencies, project, listener } = setUpConversations();
+    await openConversation(dependencies, project.id);
+    await listener.waitForAnswer();
+    const sessionId = dependencies.projects.fetch(project.id).agentSessionId!;
+    const implementationId = 'c61bf832-59e7-48d3-83fd-5336dee2ad32';
+    const approval = { sessionId, implementationId, revision: 'reviewed' };
+    dependencies.projects.update(project.id, { type: 'feature', planApproval: approval });
+    const { agent } = await dependencies.openConversations.find(project.id)!;
+    await agent.send({
+      text: 'Ask for a permission.',
+      request: { kind: 'implement-plan', subject: null, implementationId },
+    });
+    await waitUntil('the implementation asks', () => listener.conversation().requests.length > 0);
+    const reopened = await restartAgent(dependencies, project.id);
+    assert.equal(findImplementationRequest(reopened.conversation, implementationId), 'interrupted');
+
+    // An ordinary successful turn after the restart cannot finish the earlier implementation.
+    await sendMessage(dependencies, project.id, generateMessageDraft({ text: 'Say hello.' }));
+    await waitUntil('the new turn answers', () => listener.conversation().entries.length > 3 && !listener.conversation().isWorking);
+    const again = await restartAgent(dependencies, project.id);
+    assert.equal(findImplementationRequest(again.conversation, implementationId), 'interrupted');
+    assert.deepEqual(dependencies.projects.fetch(project.id).planApproval, { ...approval, outcome: 'interrupted' });
+  });
+
+  it('keeps owned inbox results across a restart until the new agent takes them back', TEST_OPTIONS, async () => {
+    // The running agent reports a queued result from approved work.
+    const { dependencies, project, launches, listener } = setUpConversations();
+    const start = dependencies.harness.start;
+    let report: AgentHandlers['onPlanResult'];
+    dependencies.harness.start = (launch, handlers) => {
+      report = handlers.onPlanResult;
+      return start(launch, handlers);
+    };
+    await openConversation(dependencies, project.id);
+    await listener.waitForAnswer();
+    const result = { sessionId: dependencies.projects.fetch(project.id).agentSessionId!, inboxId: 'msg_approved_result' };
+    report!(result, true);
+    assert.deepEqual(dependencies.projects.fetch(project.id).queuedPlanResults, [result]);
+
+    // The replacement knows which result is from ended work, and confirms that it is no longer queued.
+    await restartAgent(dependencies, project.id);
+    assert.deepEqual(launches[1]?.queuedPlanResults, [result]);
+    assert.equal(dependencies.projects.fetch(project.id).queuedPlanResults, undefined);
+  });
+
+  it('waits for Stop to finish even after the agent reports idle during a requested restart', TEST_OPTIONS, async () => {
+    // A settings change asks for a restart while the agent is busy.
+    const { dependencies, project, launches, listener } = setUpConversations();
+    const restReached = Promise.withResolvers<void>();
+    const finishStop = Promise.withResolvers<void>();
+    const start = dependencies.harness.start;
+    dependencies.harness.start = async (launch, handlers) => {
+      const agent = await start(launch, handlers);
+      return {
+        ...agent,
+        async stop() {
+          await agent.stop();
+          restReached.resolve();
+          await finishStop.promise;
+        },
+      };
+    };
+    const opened = await openAgent(dependencies, project.id);
+    await opened.agent.send({ text: 'Take your time.' });
+    await waitUntil('the agent works', () => listener.conversation().isWorking);
+    opened.restartOnceIdle();
+
+    // Reaching idle does not let the restart close the server during Stop cleanup.
+    const stopping = opened.stop();
+    try {
+      await restReached.promise;
+      assert.equal(listener.conversation().isWorking, false);
+      assert.equal(await dependencies.openConversations.find(project.id), opened);
+    } finally {
+      finishStop.resolve();
+      await stopping;
+    }
+    await openConversation(dependencies, project.id);
+    assert.equal(launches.length, 2);
   });
 
   it('tells the window that the steps are gone when an agent starts again by itself, and takes no other ones', TEST_OPTIONS, async () => {
@@ -435,6 +551,33 @@ describe('openConversation', () => {
         again: [BRIEF_PROMPT, 'Done.', 'Take your time.'],
       },
     );
+  });
+
+  it('records an interrupted approval before telling the window that the server ended', TEST_OPTIONS, async () => {
+    // A delivered approval is waiting for its first permission when the server crashes.
+    const { dependencies, project, listener, variables } = setUpConversations();
+    await openConversation(dependencies, project.id);
+    await listener.waitForAnswer();
+    await dependencies.openConversations.close([project.id]);
+    listener.ended.length = 0;
+    const sessionId = dependencies.projects.fetch(project.id).agentSessionId!;
+    const implementationId = 'c61bf832-59e7-48d3-83fd-5336dee2ad32';
+    const approval = { sessionId, implementationId, revision: 'reviewed' };
+    dependencies.projects.update(project.id, { type: 'feature', planApproval: approval });
+    variables.DEVAIM_FAKE_OPENCODE_CRASHING_ROUTE = `POST /api/session/${sessionId}/interrupt`;
+    const { agent } = await openAgent(dependencies, project.id);
+    await agent.send({
+      text: 'Ask for a permission.',
+      request: { kind: 'implement-plan', subject: null, implementationId },
+    });
+    await waitUntil('the implementation asks', () => listener.conversation().requests.length > 0);
+    await assert.rejects(() => agent.stop());
+    await waitUntil('devaim hears of the end', () => listener.ended.length > 0);
+
+    // The window can offer a typed retry immediately, before another agent ever opens.
+    assert.equal(findImplementationRequest(listener.conversation(), implementationId), 'interrupted');
+    assert.deepEqual(dependencies.projects.fetch(project.id).planApproval, { ...approval, outcome: 'interrupted' });
+    assert.equal(dependencies.openConversations.find(project.id), undefined);
   });
 });
 

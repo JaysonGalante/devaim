@@ -2,6 +2,7 @@ import type {
   AccountsSummary,
   ModelInfo,
   OllamaModel,
+  Project,
   ProviderOAuthAttempt,
   ProviderOAuthStatus,
   ProviderSignInMethod,
@@ -36,6 +37,7 @@ export interface OpencodeGateway {
   deleteSession(sessionId: string): Promise<void>;
   updateSessionModel(sessionId: string, buildModel: (current: SessionModel | null) => SessionModel | null): Promise<SessionModel | null>;
   moveSession(sessionId: string, directory: string): Promise<void>;
+  hasQueuedImplementation(sessionId: string): Promise<boolean>;
   listProviderAccounts(): Promise<ProviderAccount[]>;
   fetchIntegrationMethods(providerId: string): Promise<ProviderSignInMethod[]>;
   connectProviderWithKey(providerId: string, key: string, answers?: Record<string, string>): Promise<void>;
@@ -113,4 +115,8 @@ export interface PluginTool {
 
 export interface AgentInstructionsFile {
   write(lines: string[]): string | null;
+}
+
+export interface FeaturePlanInstructionsFile {
+  write(project: Project): string;
 }

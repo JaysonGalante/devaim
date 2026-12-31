@@ -1,14 +1,16 @@
 import type { Project } from '#shared/contract';
+import { FEATURE_PLAN_FILE } from '#shared/feature-plan.ts';
 import { renderEnglish } from '#shared/i18n/render-text.ts';
 import { text } from '#shared/i18n/text.ts';
+import { buildDevaimFilePath } from './devaim-files.ts';
 import { PROJECT_TYPES } from './project-types.ts';
 
 export const AGENT_FIRST_PROMPT = 'Read .devaim/brief.md and follow it.';
 
 // What the agent reads when the user answers "Shall we start?" with words of their own, in a conversation where it has not read the brief.
-export function buildFirstMessage(writtenText: string): string {
+export function buildFirstMessage(writtenText: string, briefPath = '.devaim/brief.md'): string {
   return [
-    'Read .devaim/brief.md first: it says what this project is about. devaim asked me "Shall we start?", and here is my answer.',
+    `Read ${briefPath} first: it says what this project is about. devaim asked me "Shall we start?", and here is my answer.`,
     'If it says yes, follow the brief. Otherwise, do only what it says:',
     '',
     writtenText,
@@ -33,7 +35,7 @@ export function buildProjectBrief(project: Project, { skills }: { skills: BriefS
   const body = {
     bug: () => [...buildBugBrief(skills), ...buildSkillsSection(skills)],
     dri: () => [...buildDriBrief(project), ...buildSkillsSection(skills)],
-    feature: () => [...buildFeatureBrief(), ...buildSkillsSection(skills)],
+    feature: () => [...buildFeatureBrief(project), ...buildSkillsSection(skills)],
     free: () => [...buildFreeBrief(hasIssue), ...buildSkillsSection(skills)],
   }[project.type]();
   return `${[...header, '', ...body].join('\n')}\n`;
@@ -121,7 +123,18 @@ function buildDriBrief(project: Project): string[] {
   ];
 }
 
-function buildFeatureBrief(): string[] {
+export function buildFeaturePlanInstructions(project: Project): [string, string, string, string] {
+  const planPath = JSON.stringify(buildDevaimFilePath(project, FEATURE_PLAN_FILE));
+  return [
+    `When preparing an implementation plan, write it in the primary worktree, at ${planPath}: scope, files, commits, tests, and the PR split (one PR per independent part, stacked when one needs another).`,
+    'Ask me to review the plan in the Agent tab. Wait for the **Approve and implement** request before editing code. Implement its approved revision in small commits.',
+    'If the plan needs a material change, update that same file even when working in another worktree. Wait for approval of the new revision before doing the affected work.',
+    'Keep the plan file unchanged while implementing that revision. devaim records approval and implementation; use `todo`, if available, for your own work steps.',
+  ];
+}
+
+function buildFeatureBrief(project: Project): string[] {
+  const [save, approve, revise, track] = buildFeaturePlanInstructions(project);
   return [
     '## What to do',
     '',
@@ -130,8 +143,10 @@ function buildFeatureBrief(): string[] {
     '   ask me one question at a time, give your recommended answer with each question, and go on until we agree.',
     '   If nothing is open, say so and skip this step.',
     '3. Write each decision and its reason in `.devaim/decisions.md`.',
-    '4. Propose a plan: scope, files, commits, tests, and the PR split (one PR per independent part, stacked when one needs another).',
-    '5. Do not edit any code until I approve the plan. Then implement it in small commits that follow the repository conventions.',
+    `4. ${save}`,
+    `5. ${approve}`,
+    `   ${revise}`,
+    `   ${track}`,
     '6. Do not post anything on GitHub or Trello.',
   ];
 }

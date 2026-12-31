@@ -7,6 +7,7 @@ export interface Conversation {
   entries: ConversationEntry[];
   // What the user sent and the agent has not read yet, in the same order.
   waitingMessages: UserMessage[];
+  implementations?: Record<string, ImplementationState>;
   // What the agent asks the user, or one of its sub-agents, in the same order. Each one stops until the user answers.
   requests: AgentRequest[];
   // Whether the agent works, or one of its sub-agents.
@@ -111,13 +112,15 @@ export interface UserMessage {
   request: DevaimRequest | null;
 }
 
-export type DevaimRequestKind = 'start' | 'fix' | 'comments' | 'pull-request' | 'another-pull-request';
+export type DevaimRequestKind = 'start' | 'fix' | 'comments' | 'pull-request' | 'another-pull-request' | 'implement-plan';
 
-export interface DevaimRequest {
-  kind: DevaimRequestKind;
-  // What it is about, such as the title of the fix or the name of the branch. Null when the kind says it all.
-  subject: string | null;
-}
+export type DevaimRequest =
+  | {
+      kind: Exclude<DevaimRequestKind, 'implement-plan'>;
+      // What it is about, such as the title of a fix. Null when the kind says it all.
+      subject: string | null;
+    }
+  | { kind: 'implement-plan'; subject: null; implementationId: string };
 
 export type MessageAttachment = { kind: 'file'; name: string } | ConversationMedia;
 
@@ -214,6 +217,9 @@ export interface FailedRun {
   reason: string;
 }
 
+// The execution of a delivered request. A successful turn need not complete the entire plan.
+export type ImplementationState = 'delivered' | 'started' | 'finished' | 'interrupted';
+
 // From here on, the agent knows what came before by a summary only.
 export interface ConversationSummary {
   kind: 'summary';
@@ -278,6 +284,7 @@ export type ConversationChange =
       changes: Partial<Pick<ToolCall, 'status' | 'input' | 'output' | 'media' | 'edits' | 'subAgentId'>>;
     }
   | { kind: 'step-failed'; stepId: string; failure: string }
+  | { kind: 'implementation-changed'; implementationId: string; state: ImplementationState }
   // The user sent a message, which waits until the agent reads it or the user takes it back.
   | { kind: 'message-sent'; message: UserMessage }
   | { kind: 'message-read'; messageId: string }

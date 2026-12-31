@@ -12,6 +12,7 @@ import { text } from '#shared/i18n/text.ts';
 import { useAgentStart } from '../application/use-agent-start.ts';
 import { useConversationActions } from '../application/use-conversation-actions.ts';
 import { useConversation } from '../application/use-conversation.ts';
+import { useFeaturePlan } from '../application/use-feature-plan.ts';
 import { useFileSearch } from '../application/use-file-search.ts';
 import { useMessageDraft } from '../application/use-message-draft.ts';
 import { useNamedMedia } from '../application/use-named-media.ts';
@@ -19,6 +20,7 @@ import { describeRequest } from '../domain/devaim-requests.ts';
 import type { ChangedFilePlace } from '../domain/edited-files.ts';
 import { type TimelineItem, buildTimeline } from '../domain/timeline.ts';
 import AgentTurn from './AgentTurn.vue';
+import FeaturePlanReview from './FeaturePlanReview.vue';
 import MessageForm from './MessageForm.vue';
 import NewConversationDialog from './NewConversationDialog.vue';
 import PermissionCard from './PermissionCard.vue';
@@ -57,6 +59,25 @@ const form = useTemplateRef<MessageFormHandle>('form');
 const cards = useTemplateRef<HTMLElement[]>('cards');
 const opened = useConversation(project.id);
 const { conversation, state, error: startError, open, restart, startNew } = opened;
+const {
+  markdown: featurePlan,
+  progress: planProgress,
+  canSend: canSendPlan,
+  isQueued: isPlanQueued,
+  wasApproved,
+  readForReview,
+  openLink: openPlanLink,
+  approve: approvePlan,
+} = useFeaturePlan(
+  project.id,
+  () => project,
+  conversation,
+  () => isShown,
+);
+async function sendPlanApproval(sessionId: string, reviewedPlan: string): Promise<void> {
+  await open();
+  await approvePlan(sessionId, reviewedPlan);
+}
 const draft = useMessageDraft();
 // The text is a model of the form, which a template takes at the top level only.
 const { text: draftText, uploads, isBlank } = draft;
@@ -208,7 +229,28 @@ defineExpose({
     @dragleave="drop.onDragleave"
     @drop="drop.onDrop"
   >
-    <RunHeaderView :project="project" :agent="state" :conversation="conversation" :is-shown="isShown" @open-changes="emit('openChanges')" />
+    <RunHeaderView
+      :project="project"
+      :agent="state"
+      :conversation="conversation"
+      :plan-progress="planProgress"
+      :is-shown="isShown"
+      @open-changes="emit('openChanges')"
+    >
+      <template #actions>
+        <FeaturePlanReview
+          v-if="project.type === 'feature'"
+          :session-id="project.agentSessionId"
+          :has-plan="featurePlan !== null"
+          :can-send="canSendPlan"
+          :is-queued="isPlanQueued"
+          :was-approved="wasApproved"
+          :read-plan="readForReview"
+          :send-approval="sendPlanApproval"
+          @open-link="openPlanLink"
+        />
+      </template>
+    </RunHeaderView>
     <div
       ref="region"
       class="conversation-scroll"

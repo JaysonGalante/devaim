@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { after } from 'node:test';
 import type { SessionModel } from '#main/agents/domain/session-model.ts';
+import { createFeaturePlanInstructionsFile } from '#main/agents/infrastructure/agent-instructions-file.ts';
 import type { ConversationDependencies } from '#main/conversations/application/open-conversation.ts';
 import { createOpenConversations } from '#main/conversations/application/open-conversations.ts';
 import type { AgentHandlers, AgentLaunch } from '#main/conversations/application/ports.ts';
@@ -29,6 +30,7 @@ export function setUpConversations(overrides: Partial<Project> = {}, models: Mod
   projects.insert(project);
   const variables: Record<string, string> = buildHomeVariables(home);
   const environment = () => variables;
+  const featureInstructionsDirectory = path.join(home, 'feature-plan-instructions');
   const deletedSessions: string[] = [];
   const updates: Array<string | null> = [];
   const launches: AgentLaunch[] = [];
@@ -55,6 +57,7 @@ export function setUpConversations(overrides: Partial<Project> = {}, models: Mod
     localModels: { isRunning: async () => false },
     savedModelCatalog: createTestModelCatalogStore(),
     agentInstructions: { write: () => null },
+    featurePlanInstructions: createFeaturePlanInstructionsFile(() => featureInstructionsDirectory),
     todoTool: { pluginUrl: 'file:///plugins/devaim-todo', instructionsPath: '/plugins/devaim-todo/instructions.md' },
     memoryFiles: { indexPath: () => path.join(home, 'MEMORY.md') },
     system: createTestSystem({ isCommandInstalled: () => false }),
@@ -65,9 +68,9 @@ export function setUpConversations(overrides: Partial<Project> = {}, models: Mod
         runningCount += 1;
         return {
           ...agent,
-          async send(message: AgentMessage) {
+          async send(message: AgentMessage, beforeSend?: () => void) {
             if (areMessagesRefused) throw new Error('The agent refused the message.');
-            await agent.send(message);
+            await agent.send(message, beforeSend);
           },
           async stop() {
             stopCount += 1;
@@ -113,6 +116,7 @@ export function setUpConversations(overrides: Partial<Project> = {}, models: Mod
     updates,
     deletedSessions,
     listener,
+    featureInstructionsDirectory,
     runDuring,
     countRunning: () => runningCount,
     countStops: () => stopCount,

@@ -1,28 +1,40 @@
 import { randomUUID } from 'node:crypto';
 import { setTimeout } from 'node:timers/promises';
 import { isDeepStrictEqual } from 'node:util';
-import type { OpenCodeEvent, SessionInfo, SessionMessageInfo } from '@opencode/client';
-import type { AgentHandlers, AgentHarness, RunningAgent } from '#main/conversations/application/ports.ts';
-import type { MessageFile } from '#main/conversations/domain/agent-message.ts';
+import type { OpenCodeEvent, SessionInboxInfo, SessionInfo, SessionMessageInfo } from '@opencode/client';
+import type { SessionModel } from '#main/agents/domain/session-model.ts';
+import type { AgentHandlers, AgentHarness, AgentLaunch, RunningAgent } from '#main/conversations/application/ports.ts';
+import type { AgentMessage } from '#main/conversations/domain/agent-message.ts';
 import { DEVAIM_TERMINAL_OWNER_ENV, endOwnedProcesses } from '#main/shared/infrastructure/process-groups.ts';
 import { waitAtMost } from '#main/shared/infrastructure/wait-at-most.ts';
-import type { Conversation, ConversationChange, MessageChoices } from '#shared/contract';
-import { DEFAULT_AGENT_ID, EMPTY_CONVERSATION } from '#shared/conversation-changes.ts';
+import type {
+  Conversation,
+  ConversationChange,
+  FoundFile,
+  MessageChoices,
+  PermissionAnswer,
+  PlanResultReference,
+  QuestionAnswers,
+} from '#shared/contract';
+import { DEFAULT_AGENT_ID, EMPTY_CONVERSATION, hasQueuedImplementation } from '#shared/conversation-changes.ts';
 import { UserFacingError } from '#shared/errors.ts';
 import {
   CONVERSATION_EVENT_TYPES,
   type ConversationFollower,
   createConversationFollower,
   describeSessionMessages,
+  isEventOfType,
   listWaitingMessages,
 } from './opencode-conversation.ts';
 import { CHOICE_EVENT_TYPES, readChoices } from './opencode-choices.ts';
 import type { OpencodeDatabaseGate } from './opencode-database-gate.ts';
+import { followImplementationRouting } from './opencode-implementation.ts';
+import { followImplementationExecutions } from './opencode-implementation-state.ts';
 import { createCommandRunner } from './opencode-command-runner.ts';
 import { readMedia } from './opencode-media.ts';
 import { checkMessageFiles } from './opencode-message-files.ts';
 import { PAGE_SIZE, readPages } from './opencode-pages.ts';
-import { buildPrompt } from './opencode-prompt.ts';
+import { buildPrompt, implementationMessageId } from './opencode-prompt.ts';
 import { type OpencodeServerApi, REQUEST_TIMEOUT_MS, startOpencodeServerSession } from './opencode-server.ts';
 import {
   type PendingRequest,
@@ -44,7 +56,7 @@ import {
 } from './opencode-usage.ts';
 import { WORK_EVENT_TYPES, type WorkFollower, createWorkFollower } from './opencode-work.ts';
 
-const MOVE_EVENT_TYPES = ['session.moved'] as const;
+const LOCATION_EVENT_TYPES = ['session.created', 'session.moved', 'config.updated'] as const;
 // A server that ends takes a few milliseconds. devaim kills one that hangs.
 const CLOSE_TIMEOUT_MS = 1_500;
 const STOP_TIMEOUT_MS = 10_000;
@@ -77,18 +89,18 @@ export function createOpencodeHarness({
   // How long the agent has to stop.
   stopTimeoutMs?: number;
 }): AgentHarness {
-  return {
-    async start({ directory, sessionId, configContent }, handlers) {
-      const env = { ...environment(), OPENCODE_CONFIG_CONTENT: configContent };
-      const server = await startAgentServer({ binaryPath, cwd: directory, env, databaseGate });
-      try {
-        return await runAgent(server, { sessionId, eventsTimeoutMs, stopTimeoutMs }, handlers);
-      } catch (error) {
-        await server.end();
-        throw error;
-      }
-    },
-  };
+  return { start };
+
+  async function start({ directory, sessionId, configContent, queuedPlanResults }: AgentLaunch, handlers: AgentHandlers) {
+    const env = { ...environment(), OPENCODE_CONFIG_CONTENT: configContent };
+    const server = await startAgentServer({ binaryPath, cwd: directory, env, databaseGate });
+    try {
+      return await runAgent(server, { sessionId, eventsTimeoutMs, stopTimeoutMs, queuedPlanResults }, handlers);
+    } catch (error) {
+      await server.end();
+      throw error;
+    }
+  }
 }
 
 async function startAgentServer(options: Parameters<typeof startOpencodeServerSession>[0]): Promise<AgentServer> {
@@ -106,22 +118,87 @@ async function startAgentServer(options: Parameters<typeof startOpencodeServerSe
 
 async function runAgent(
   { api, end }: AgentServer,
-  { sessionId, eventsTimeoutMs, stopTimeoutMs }: { sessionId: string; eventsTimeoutMs: number; stopTimeoutMs: number },
-  { onChange, onMove, onEnd }: AgentHandlers,
+  {
+    sessionId,
+    eventsTimeoutMs,
+    stopTimeoutMs,
+    queuedPlanResults = [],
+  }: { sessionId: string; eventsTimeoutMs: number; stopTimeoutMs: number; queuedPlanResults?: readonly PlanResultReference[] },
+  { onChange, onMove, onEnd, onPlanResult }: AgentHandlers,
 ): Promise<RunningAgent> {
+  await discardRecoveredResults(api, queuedPlanResults);
+  for (const result of queuedPlanResults) onPlanResult?.(result, false);
   const events = await openEvents(api, eventsTimeoutMs);
   const session = await api.session.get({ sessionID: sessionId });
   // The agent goes on where it was, which can be another worktree than the one of the project.
   let { directory } = session.location;
-  const choices = await readChoicesIfAny(api, directory);
-  const sessionMessages = await listMessages(api, sessionId);
-  const conversation = { ...(await readConversation(api, session, sessionMessages)), choices };
+  const [choices, sessionMessages, inbox, agentId] = await Promise.all([
+    readChoicesIfAny(api, directory),
+    listMessages(api, sessionId),
+    api.session.inbox.list({ sessionID: sessionId }),
+    // History stays readable even when the session's last worktree and its config are gone.
+    readEffectiveAgent(api, session).catch(() => DEFAULT_AGENT_ID),
+  ]);
+  const conversation = { ...readConversation(session, sessionMessages, inbox), choices, agentId };
   let isClosed = false;
   const tell = (change: ConversationChange) => {
     if (!isClosed) onChange(change);
   };
+  const recordPlanResult = (result: PlanResultReference, isQueued: boolean) => {
+    if (!isClosed) onPlanResult?.(result, isQueued);
+  };
+  const executions = followImplementationExecutions(
+    sessionId,
+    inbox,
+    (implementationId, state) => tell({ kind: 'implementation-changed', implementationId, state }),
+    recordPlanResult,
+  );
+  const warnOfResult = (error: unknown) => {
+    if (!isClosed) console.warn('Could not remove a result of a stopped implementation:', error);
+  };
+  let discardingResults: Promise<void> | null = null;
+  const discardPlanResults = () =>
+    (discardingResults ??= executions
+      .discardStoppedResults((result) => cancelPlanResult(api, result))
+      .finally(() => (discardingResults = null)));
+  const retireActiveImplementation = () => {
+    executions.stopActiveAttempts();
+    return discardPlanResults();
+  };
+  // A failed cancellation keeps its inbox ID so the next input can retry before waking the server.
+  const finishPlanResultCleanup = async () => {
+    while (discardingResults || executions.hasStoppedResults()) await discardPlanResults();
+  };
+  let agentRead = 0;
+  const refreshAgent = () => {
+    const read = ++agentRead;
+    api.session
+      .get({ sessionID: sessionId })
+      .then((current) => readEffectiveAgent(api, current))
+      .then(
+        (agentId) => {
+          if (read === agentRead) tell({ kind: 'agent-switched', agentId });
+        },
+        (error) => {
+          if (!isClosed) console.warn('Could not read the agent selection of OpenCode:', error);
+        },
+      );
+  };
   const requests = createRequestFollower();
-  const work = createWorkFollower((isWorking) => tell({ kind: 'work-changed', isWorking, at: new Date().toISOString() }));
+  let reportedWork = false;
+  const tellWork = (isWorking: boolean) => {
+    if (isWorking === reportedWork) return;
+    reportedWork = isWorking;
+    tell({ kind: 'work-changed', isWorking, at: new Date().toISOString() });
+  };
+  const work = createWorkFollower((isWorking) => {
+    if (isWorking || !executions.hasPendingResults()) tellWork(isWorking);
+    // Refusing a permission or a question can leave the result of earlier work in an idle inbox.
+    else
+      void retireActiveImplementation()
+        .catch(warnOfResult)
+        .finally(() => tellWork(work.isWorking()));
+  });
   // The events end with the server. When they end alone, devaim ends the server, as it could not follow the agent any more.
   const handleEnd = async (reason: unknown) => {
     if (isClosed) return;
@@ -153,17 +230,36 @@ async function runAgent(
     },
   );
   const command = createCommandRunner(api, sessionId);
+  const implementation = followImplementationRouting(
+    api,
+    sessionId,
+    hasQueuedImplementation(conversation.waitingMessages),
+    executions.isActive,
+    executions.isAwaitingDelivery,
+  );
+  const changeRoute = async (change: () => Promise<void>) => {
+    await finishPlanResultCleanup();
+    await implementation.changeRoute(change);
+  };
   const move = (nextDirectory: string) => {
     directory = nextDirectory;
     refreshChoices();
     if (!isClosed) onMove(directory);
   };
   // Gives the agent something to work on, once its files are checked.
-  const give = async ({ files = [] }: { files?: MessageFile[] }, send: () => Promise<unknown>) => {
+  const give = async (
+    { files = [], request }: Pick<AgentMessage, 'files' | 'request'>,
+    send: () => Promise<unknown>,
+    beforeSend?: () => void,
+  ) => {
     await checkMessageFiles(files, directory);
     try {
+      await finishPlanResultCleanup();
       // What joins a command that still works has its model.
       if (!work.isWorking()) await command.restoreModel();
+      if (request?.kind === 'implement-plan') await selectBuildForImplementation(api, sessionId);
+      if (isClosed) throw new UserFacingError('errors.agents.agentEnded');
+      beforeSend?.();
       await work.start(sessionId, send);
     } catch (error) {
       // A command can run for minutes before it gives its message, and the agent end meanwhile, as when the project moves.
@@ -177,55 +273,109 @@ async function runAgent(
     { messages, requests, work, usage },
     { onChange: tell, onMove: move, onOtherChoices: refreshChoices },
   );
-  void followEvents(events, handle).then(() => handleEnd('it sends no more events'), handleEnd);
+  void followEvents(events, followAgentEvent).then(() => handleEnd('it sends no more events'), handleEnd);
   // The conversation opens without them.
   usage.complete().catch(warnOfUsage);
+
   return {
     conversation,
-    send: (message) => give(message, () => api.session.prompt({ sessionID: sessionId, ...buildPrompt(message, directory) })),
-    runCommand: (asked) => give(asked, () => command.run(asked, directory)),
-    async switchAgent(agentId) {
-      await api.session.switchAgent({ sessionID: sessionId, agent: agentId });
-    },
-    async findFiles(query) {
-      const { data } = await api.file.find({ location: { directory }, query, limit: FOUND_FILES_LIMIT });
-      const found = data.filter(({ path }) => path !== PROJECT_FOLDER && hasLettersInOrder(path, query));
-      return found.map(({ type, path }) => ({ kind: type === 'directory' ? 'folder' : 'file', path }));
-    },
+    send,
+    // A configured command can select its own agent.
+    runCommand: (asked) => changeRoute(() => give(asked, () => command.run(asked, directory))),
+    switchAgent,
+    findFiles,
     readMedia: (mediaId) => readMedia(api, sessionId, mediaId),
-    async readSubAgent(subAgentId) {
-      const { location } = await fetchSubAgentSession(api, subAgentId, sessionId);
-      const place = { sessionID: subAgentId, directory: location.directory };
-      return describeSessionMessages(await listMessages(api, subAgentId), place);
-    },
-    async switchModel(model) {
-      command.noteModel(model);
-      await api.session.switchModel({ sessionID: sessionId, model });
-    },
-    async takeBack(messageId) {
-      await api.session.inbox.cancel({ sessionID: sessionId, inboxID: messageId });
-    },
-    stop() {
-      command.stop();
-      return stopWork(api, work, { sessionId, timeoutMs: stopTimeoutMs });
-    },
-    async answerPermission(requestId, answer) {
-      const { sessionId: sessionID } = findRequest(requests, requestId);
-      const reply = () => api.permission.reply({ sessionID, requestID: requestId, ...describePermissionAnswer(answer) });
-      if (answer.kind === 'denied' && answer.reason === null) await refuse(api, work, sessionID, reply);
-      else await reply();
-    },
-    async answerQuestions(requestId, answers) {
-      const { sessionId: sessionID, fields } = findRequest(requests, requestId);
-      const form = { sessionID, formID: requestId };
-      if (answers) await api.session.form.reply({ ...form, answer: buildFormAnswer(fields, answers) });
-      else await refuse(api, work, sessionID, () => api.session.form.cancel(form));
-    },
-    close() {
-      isClosed = true;
-      return end();
-    },
+    readSubAgent,
+    switchModel,
+    takeBack: (messageId) => api.session.inbox.cancel({ sessionID: sessionId, inboxID: messageId }),
+    cancelImplementation: implementation.cancel,
+    stop,
+    answerPermission,
+    answerQuestions,
+    close,
   };
+
+  function followAgentEvent(event: OpenCodeEvent): void {
+    if (executions.follow(event)) {
+      void finishPlanResultCleanup().catch(warnOfResult);
+      return;
+    }
+    if (event.type === 'session.inbox.enqueued' && event.data.item.type === 'synthetic') {
+      const { sessionID, inboxID } = event.data;
+      if (executions.ownsResult(inboxID)) work.expectImplementationStart(sessionID);
+      else work.expectStart(sessionID);
+    }
+    if (event.type === 'session.agent.selected' && event.data.sessionID === sessionId) ++agentRead;
+    if (event.type === 'config.updated' || (event.type === 'session.moved' && event.data.sessionID === sessionId)) refreshAgent();
+    handle(event);
+  }
+
+  function send(message: AgentMessage, beforeSend?: () => void): Promise<void> {
+    const prompt = () => api.session.prompt({ sessionID: sessionId, ...buildPrompt(message, directory) });
+    const { request } = message;
+    if (request?.kind !== 'implement-plan') return give(message, prompt, beforeSend);
+    const sendPlan = () => queueImplementationPrompt(request.implementationId, prompt);
+    return implementation.send(() => give(message, sendPlan, beforeSend));
+  }
+
+  async function queueImplementationPrompt(implementationId: string, prompt: () => Promise<unknown>): Promise<unknown> {
+    const inboxID = implementationMessageId(implementationId);
+    // Hold the Build route even if the prompt is accepted before its inbox event reaches devaim.
+    executions.expectDelivery(inboxID, implementationId);
+    try {
+      return await prompt();
+    } catch (error) {
+      executions.forgetExpectedDelivery(inboxID);
+      throw error;
+    }
+  }
+
+  async function switchAgent(agentId: string): Promise<void> {
+    const change = () => api.session.switchAgent({ sessionID: sessionId, agent: agentId });
+    await (agentId === DEFAULT_AGENT_ID ? change() : changeRoute(change));
+  }
+
+  async function findFiles(query: string): Promise<FoundFile[]> {
+    const { data } = await api.file.find({ location: { directory }, query, limit: FOUND_FILES_LIMIT });
+    const found = data.filter(({ path }) => path !== PROJECT_FOLDER && hasLettersInOrder(path, query));
+    return found.map(({ type, path }) => ({ kind: type === 'directory' ? 'folder' : 'file', path }));
+  }
+
+  async function readSubAgent(subAgentId: string) {
+    const { location } = await fetchSubAgentSession(api, subAgentId, sessionId);
+    const place = { sessionID: subAgentId, directory: location.directory };
+    return describeSessionMessages(await listMessages(api, subAgentId), place);
+  }
+
+  async function switchModel(model: SessionModel): Promise<void> {
+    command.noteModel(model);
+    await api.session.switchModel({ sessionID: sessionId, model });
+  }
+
+  async function stop(): Promise<void> {
+    command.stop();
+    await stopWork(api, work, { sessionId, timeoutMs: stopTimeoutMs });
+    await retireActiveImplementation();
+  }
+
+  async function answerPermission(requestId: string, answer: PermissionAnswer): Promise<void> {
+    const { sessionId: sessionID } = findRequest(requests, requestId);
+    const reply = () => api.permission.reply({ sessionID, requestID: requestId, ...describePermissionAnswer(answer) });
+    if (answer.kind === 'denied' && answer.reason === null) await refuse(api, work, sessionID, reply);
+    else await reply();
+  }
+
+  async function answerQuestions(requestId: string, answers: QuestionAnswers | null): Promise<void> {
+    const { sessionId: sessionID, fields } = findRequest(requests, requestId);
+    const form = { sessionID, formID: requestId };
+    if (answers) await api.session.form.reply({ ...form, answer: buildFormAnswer(fields, answers) });
+    else await refuse(api, work, sessionID, () => api.session.form.cancel(form));
+  }
+
+  function close(): Promise<void> {
+    isClosed = true;
+    return end();
+  }
 }
 
 // The events from now on. OpenCode first tells that it sends them, and only that has a time limit.
@@ -238,7 +388,7 @@ async function openEvents(api: OpencodeServerApi, timeoutMs: number): Promise<As
       ...REQUEST_EVENT_TYPES,
       ...WORK_EVENT_TYPES,
       ...USAGE_EVENT_TYPES,
-      ...MOVE_EVENT_TYPES,
+      ...LOCATION_EVENT_TYPES,
       ...CHOICE_EVENT_TYPES,
     ]),
   ];
@@ -269,22 +419,46 @@ function createEventHandler(
   { onChange, onMove, onOtherChoices }: Pick<AgentHandlers, 'onChange' | 'onMove'> & { onOtherChoices(): void },
 ): (event: OpenCodeEvent) => void {
   return (event) => {
-    if (isOneOf(CONVERSATION_EVENT_TYPES, event) && event.data.sessionID === sessionId) {
+    if (isEventOfType(CONVERSATION_EVENT_TYPES, event) && event.data.sessionID === sessionId) {
       const change = messages.follow(event);
       if (change) onChange(change);
     }
-    if (isOneOf([...REQUEST_EVENT_TYPES, ...WORK_EVENT_TYPES], event)) requests.follow(event).forEach(onChange);
-    if (isOneOf(WORK_EVENT_TYPES, event)) {
+    if (isEventOfType([...REQUEST_EVENT_TYPES, ...WORK_EVENT_TYPES], event)) requests.follow(event).forEach(onChange);
+    if (isEventOfType(WORK_EVENT_TYPES, event)) {
       work.follow(event);
       const workingSubAgentIds = work.listWorkingSessions().filter((id) => id !== sessionId);
       if (event.data.sessionID !== sessionId) onChange({ kind: 'sub-agents-changed', workingSubAgentIds });
     }
-    if (isOneOf(USAGE_EVENT_TYPES, event)) usage.follow(event);
-    if (isOneOf(CHOICE_EVENT_TYPES, event)) onOtherChoices();
-    if (isOneOf(MOVE_EVENT_TYPES, event) && event.data.sessionID === sessionId) onMove(event.data.location.directory);
-    // The user writes the other messages, and starts the agent.
-    if (event.type === 'session.inbox.enqueued' && event.data.item.type === 'synthetic') work.expectStart(event.data.sessionID);
+    if (isEventOfType(USAGE_EVENT_TYPES, event)) usage.follow(event);
+    if (isEventOfType(CHOICE_EVENT_TYPES, event)) onOtherChoices();
+    if (event.type === 'session.moved' && event.data.sessionID === sessionId) onMove(event.data.location.directory);
   };
+}
+
+async function discardRecoveredResults(api: OpencodeServerApi, recovered: readonly PlanResultReference[]): Promise<void> {
+  const recipients = Map.groupBy(recovered, ({ sessionId }) => sessionId);
+  await Promise.all(
+    [...recipients].map(async ([sessionID, results]) => {
+      try {
+        const inbox = await api.session.inbox.list({ sessionID });
+        const pending = new Set(inbox.filter(({ type }) => type === 'synthetic').map(({ id }) => id));
+        await Promise.all(results.filter(({ inboxId }) => pending.has(inboxId)).map((result) => cancelPlanResult(api, result)));
+      } catch (error) {
+        if (!(error instanceof UserFacingError && error.text.key === 'errors.agents.conversationGone')) throw error;
+      }
+    }),
+  );
+}
+
+function cancelPlanResult(api: OpencodeServerApi, { sessionId: sessionID, inboxId: inboxID }: PlanResultReference): Promise<void> {
+  return api.session.inbox.cancel({ sessionID, inboxID });
+}
+
+async function selectBuildForImplementation(api: OpencodeServerApi, sessionID: string): Promise<void> {
+  const session = await api.session.get({ sessionID });
+  if ((await readEffectiveAgent(api, session)) !== DEFAULT_AGENT_ID) throw new UserFacingError('errors.agents.planNeedsBuild');
+  // Keep the accepted selection even if the configured default changes before inbox delivery.
+  if (session.agent === undefined) await api.session.switchAgent({ sessionID, agent: DEFAULT_AGENT_ID });
 }
 
 // Stops the sub-agents first. An agent that waited for them starts again, as OpenCode tells it that they stopped: devaim then
@@ -366,12 +540,11 @@ async function readChoicesIfAny(api: OpencodeServerApi, directory: string): Prom
   }
 }
 
-async function readConversation(
-  api: OpencodeServerApi,
-  { id: sessionID, agent, location, cost }: SessionInfo,
+function readConversation(
+  { id: sessionID, location, cost }: SessionInfo,
   messages: readonly SessionMessageInfo[],
-): Promise<Omit<Conversation, 'choices'>> {
-  const inbox = await api.session.inbox.list({ sessionID });
+  inbox: readonly SessionInboxInfo[],
+): Omit<Conversation, 'choices' | 'agentId'> {
   return {
     entries: describeSessionMessages(messages, { sessionID, directory: location.directory }),
     waitingMessages: listWaitingMessages(inbox),
@@ -382,8 +555,16 @@ async function readConversation(
     workingSubAgentIds: [],
     todoList: describeTodoList(messages),
     usage: describeUsage(messages, cost),
-    agentId: agent ?? DEFAULT_AGENT_ID,
   };
+}
+
+async function readEffectiveAgent(api: OpencodeServerApi, { agent, location: { directory } }: SessionInfo): Promise<string> {
+  if (agent !== undefined) return agent;
+  const documents = await api.config.get({ location: { directory } });
+  for (const entry of documents.toReversed()) {
+    if (entry.type === 'document' && entry.info.default_agent !== undefined) return entry.info.default_agent;
+  }
+  return DEFAULT_AGENT_ID;
 }
 
 async function readContextLimits(api: OpencodeServerApi, directory: string): Promise<Map<string, number>> {
@@ -395,11 +576,4 @@ function listMessages(api: OpencodeServerApi, sessionID: string): Promise<Sessio
   return readPages((cursor) =>
     api.message.list({ sessionID, limit: PAGE_SIZE, ...(cursor === undefined ? { order: 'asc' } : { cursor }) }),
   );
-}
-
-function isOneOf<Type extends OpenCodeEvent['type']>(
-  types: readonly Type[],
-  event: OpenCodeEvent,
-): event is Extract<OpenCodeEvent, { type: Type }> {
-  return (types as readonly string[]).includes(event.type);
 }

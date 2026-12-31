@@ -34,12 +34,28 @@ export interface Project {
   disabledConnectors: string[];
   confluencePageId: string | null;
   agentSessionId: string | null;
+  // An explicit approval of one plan revision in one conversation.
+  planApproval?: PlanApproval;
+  // Results produced by approved work that the conversation has not read yet.
+  queuedPlanResults?: PlanResultReference[];
   // How the last turn of its agent ended. Missing before the first one, and for an agent that last ran in an older devaim.
   lastTurn?: EndedTurn;
   chosenFixId: string | null;
   status: ProjectStatus;
   folderId: string | null;
   createdAt: string;
+}
+
+export interface PlanApproval {
+  sessionId: string;
+  revision: string;
+  implementationId: string;
+  outcome?: 'finished' | 'interrupted';
+}
+
+export interface PlanResultReference {
+  sessionId: string;
+  inboxId: string;
 }
 
 // What the agents of a project do: its own, and those of its reviews.

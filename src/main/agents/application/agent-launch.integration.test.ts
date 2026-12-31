@@ -9,6 +9,7 @@ import { generateProject } from '#test-support/generators/project.ts';
 import { itParam } from '#test-support/it-param.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
 import type { SessionModel } from '../domain/session-model.ts';
+import { createFeaturePlanInstructionsFile } from '../infrastructure/agent-instructions-file.ts';
 import { prepareAgentSession } from './agent-launch.ts';
 
 const OPUS = generateModelInfo({ id: 'google-vertex/claude-opus-5-5@default', providerId: 'google-vertex', variants: ['high'] });
@@ -36,9 +37,10 @@ describe('prepareAgentSession', () => {
       { title: 'a session that goes on', agentSessionId: 'ses_main' },
     ],
     async ({ agentSessionId }) => {
-      const { dependencies } = setUp();
+      const { dependencies, featureInstructionsDirectory } = setUp();
+      const project = generateProject({ agentSessionId, worktreePath: createTemporaryDirectory() });
 
-      const { configContent } = await prepareAgentSession(dependencies, generateProject({ agentSessionId }), [OPUS]);
+      const { configContent } = await prepareAgentSession(dependencies, project, [OPUS]);
 
       const { agents, plugins, instructions } = JSON.parse(configContent) as {
         agents?: { plan?: { permissions?: unknown[] } };
@@ -49,7 +51,7 @@ describe('prepareAgentSession', () => {
         { plugins, instructions, planRule: agents?.plan?.permissions?.[0] },
         {
           plugins: [TODO_TOOL.pluginUrl],
-          instructions: [TODO_TOOL.instructionsPath],
+          instructions: [TODO_TOOL.instructionsPath, path.join(featureInstructionsDirectory, `${encodeURIComponent(project.id)}.md`)],
           planRule: { action: 'edit', resource: '*', effect: 'deny' },
         },
       );
@@ -57,12 +59,20 @@ describe('prepareAgentSession', () => {
   );
 
   it('gives the agent no to-do list once the user turned the steps off', async () => {
-    const { dependencies } = setUp({ areAgentStepsShown: false });
+    const { dependencies, featureInstructionsDirectory } = setUp({ areAgentStepsShown: false });
+    const project = generateProject({ worktreePath: createTemporaryDirectory() });
 
-    const { configContent, hasSteps } = await prepareAgentSession(dependencies, generateProject(), [OPUS]);
+    const { configContent, hasSteps } = await prepareAgentSession(dependencies, project, [OPUS]);
 
     const { plugins, instructions } = JSON.parse(configContent) as { plugins?: string[]; instructions?: string[] };
-    assert.deepEqual({ plugins, instructions, hasSteps }, { plugins: undefined, instructions: undefined, hasSteps: false });
+    assert.deepEqual(
+      { plugins, instructions, hasSteps },
+      {
+        plugins: undefined,
+        instructions: [path.join(featureInstructionsDirectory, `${encodeURIComponent(project.id)}.md`)],
+        hasSteps: false,
+      },
+    );
   });
 
   it('prepares the config and the model of the session at the same time, and is ready once both are', async () => {
@@ -121,9 +131,11 @@ describe('prepareAgentSession', () => {
 
 function setUp(settings: SettingsChanges = {}) {
   const directory = createTemporaryDirectory();
+  const featureInstructionsDirectory = path.join(directory, 'feature-plan-instructions');
   const alignedSessionIds: string[] = [];
   const createdSessions: Array<{ directory: string; model: SessionModel | null }> = [];
   const dependencies = {
+    featurePlanInstructions: createFeaturePlanInstructionsFile(() => featureInstructionsDirectory),
     settings: createTestSettings(directory, settings),
     claude: { readMcpServers: () => ({}) },
     localModels: { isRunning: async () => false },
@@ -145,5 +157,5 @@ function setUp(settings: SettingsChanges = {}) {
       },
     },
   } as unknown as Parameters<typeof prepareAgentSession>[0];
-  return { dependencies, alignedSessionIds, createdSessions };
+  return { dependencies, alignedSessionIds, createdSessions, featureInstructionsDirectory };
 }

@@ -1,33 +1,34 @@
 <script setup lang="ts">
 import { useText } from '#renderer/shared/i18n/index.ts';
 import { BaseIcon } from '#renderer/shared/ui/index.ts';
-import type { TodoItem } from '#shared/contract';
-import { text } from '#shared/i18n/text.ts';
+import { type Text, text } from '#shared/i18n/text.ts';
+import type { RunStep } from '../domain/run.ts';
 
 // The steps of the work: a bar for each one, and its title under it. A step that is done has a check, and the one of now is in bold:
 // there is none while the agent rests.
 // Small, they are the bars alone, for the eyes only: what is beside them must say the step.
-const { steps, activity } = defineProps<{
-  steps: readonly TodoItem[];
+const { steps, label, activity } = defineProps<{
+  steps: readonly RunStep[];
+  label: Text;
   activity: 'working' | 'waiting' | 'resting';
   isSmall?: boolean;
 }>();
 
 const render = useText();
-const isNow = ({ status }: TodoItem) => status === 'active' && activity !== 'resting';
+const isNow = ({ status }: RunStep) => status === 'active' && activity !== 'resting';
 </script>
 
 <template>
   <span v-if="isSmall" class="small-steps" aria-hidden="true">
     <span
       v-for="(step, index) in steps"
-      :key="index"
+      :key="step.id ?? index"
       class="step-bar"
       :class="{ 'is-done': step.status === 'done', 'is-active': isNow(step), 'is-waiting': activity === 'waiting' }"
     />
   </span>
-  <ol v-else class="todo-steps" :aria-label="render(text('conversations.run.steps'))">
-    <li v-for="(step, index) in steps" :key="index" class="todo-step" :aria-current="isNow(step) ? 'step' : undefined">
+  <ol v-else class="todo-steps" :aria-label="render(label)">
+    <li v-for="(step, index) in steps" :key="step.id ?? index" class="todo-step" :aria-current="isNow(step) ? 'step' : undefined">
       <span
         class="step-bar"
         :class="{ 'is-done': step.status === 'done', 'is-active': isNow(step), 'is-waiting': activity === 'waiting' }"
@@ -37,7 +38,7 @@ const isNow = ({ status }: TodoItem) => status === 'active' && activity !== 'res
           <BaseIcon class="step-check" name="check" />
           <span class="visually-hidden">{{ render(text('conversations.run.stepDone')) }}</span>
         </template>
-        {{ step.title }}
+        {{ render(step.title) }}
       </span>
     </li>
   </ol>

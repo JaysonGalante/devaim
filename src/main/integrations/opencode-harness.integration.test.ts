@@ -4,7 +4,8 @@ import path from 'node:path';
 import { after, describe, it } from 'node:test';
 import { setTimeout } from 'node:timers/promises';
 import { buildOpencodeConfig } from '#main/agents/domain/opencode-config.ts';
-import type { RunningAgent } from '#main/conversations/application/ports.ts';
+import { approveFeaturePlan } from '#main/conversations/application/approve-feature-plan.ts';
+import type { AgentHandlers, AgentLaunch, RunningAgent } from '#main/conversations/application/ports.ts';
 import type { AgentMessage } from '#main/conversations/domain/agent-message.ts';
 import type {
   AgentRequest,
@@ -14,22 +15,27 @@ import type {
   ConversationMedia,
   DevaimRequest,
   FileEdit,
+  PlanResultReference,
   TodoItem,
 } from '#shared/contract';
-import { applyConversationChange } from '#shared/conversation-changes.ts';
+import { applyConversationChange, findImplementationRequest } from '#shared/conversation-changes.ts';
 import { UserFacingError } from '#shared/errors.ts';
+import { FEATURE_PLAN_FILE, featurePlanRevision } from '#shared/feature-plan.ts';
 import { MAX_MESSAGE_FILES_BYTES } from '#shared/message-files.ts';
 import { generateConversation } from '#test-support/generators/conversation.ts';
+import { generateProject } from '#test-support/generators/project.ts';
 import { itParam } from '#test-support/it-param.ts';
 import { BUNDLED_OPENCODE, buildHomeVariables } from '#test-support/opencode-api-spec.ts';
 import { OPENCODE_PROGRAMS } from '#test-support/opencode-home.ts';
 import { shipTodoTool } from '#test-support/opencode-plugins.ts';
+import { createIdleConversation } from '#test-support/running-agent.ts';
 import { type Refusal, STUB_LIMIT, STUB_TOKENS, type ToolCall, startStubModel } from '#test-support/stub-model.ts';
 import { createTemporaryDirectory, runGit } from '#test-support/temporary.ts';
 import { createTestOpencode } from '#test-support/test-opencode.ts';
 import { waitUntil } from '#test-support/wait-until.ts';
 import { createOpencodeDatabaseGate } from './opencode-database-gate.ts';
 import { createOpencodeHarness } from './opencode-harness.ts';
+import { startOpencodeServerSession } from './opencode-server.ts';
 
 const FAKE_PROGRAM = OPENCODE_PROGRAMS[0]!;
 const BUNDLED_PROGRAM = { name: 'the bundled OpenCode', binaryPath: BUNDLED_OPENCODE };
@@ -201,6 +207,530 @@ describe('the agent of a project', () => {
     assert.deepEqual(summarize(first.conversation()), ['user: Plan the work.', 'build: ', 'build: Done.']);
     assert.deepEqual(listCalls(first.conversation()), []);
     assert.deepEqual(whatIsSaid(second.agent.conversation), whatIsSaid(first.conversation()));
+  });
+
+  it('starts only the delivered implementation, and retains its request when reopened', TEST_OPTIONS, async () => {
+    // Keep an unrelated turn open while the plan is approved.
+    const { start, opencode, sessionId } = await setUp(BUNDLED_PROGRAM.binaryPath, { folder: PROJECT_CONFIG });
+    const first = await start();
+    const implementationId = 'c61bf832-59e7-48d3-83fd-5336dee2ad32';
+    const request = { kind: 'implement-plan', subject: null, implementationId } as const;
+    const permission = await askUser(first, PERMISSION_PROMPT);
+
+    // Queue the plan behind a turn that needs permission.
+    await first.agent.send({ text: 'Implement the approved plan.', request });
+    await waitUntil('the approved plan is queued', () => findImplementationRequest(first.conversation(), implementationId) === 'queued');
+    const queued = findImplementationRequest(first.conversation(), implementationId);
+    const superseded = 'ad97cdda-5daa-4372-9b03-7ccf5b509a05';
+
+    // Neither the agent picker nor a command can reroute a queued implementation.
+    const mustWait = new UserFacingError('errors.agents.planImplementationQueued');
+    await assert.rejects(() => first.agent.switchAgent('plan'), mustWait);
+    await assert.rejects(() => first.agent.runCommand({ name: 'greet', words: 'Eve' }), mustWait);
+    // The helper sees the same queued request before moving the primary worktree.
+    assert.equal(await opencode.hasQueuedImplementation(sessionId), true);
+
+    // Cancel a queued revision before OpenCode sends its text to the model.
+    await first.agent.send({ text: 'Do not implement this stale revision.', request: { ...request, implementationId: superseded } });
+    assert.equal(await first.agent.cancelImplementation(superseded), true);
+
+    // Start the queued request and read its typed message after reopening.
+    await first.agent.answerPermission(permission.id, { kind: 'once' });
+    await waitUntil(
+      'the approved plan starts and rests',
+      () => findImplementationRequest(first.conversation(), implementationId) === 'finished' && !first.conversation().isWorking,
+    );
+    assert.equal(await first.agent.cancelImplementation(implementationId), false);
+    assert.equal(await opencode.hasQueuedImplementation(sessionId), false);
+    await first.agent.close();
+    const second = await start();
+
+    assert.deepEqual(
+      {
+        queued,
+        live: findImplementationRequest(first.conversation(), implementationId),
+        reopened: findImplementationRequest(second.agent.conversation, implementationId),
+        superseded: findImplementationRequest(second.agent.conversation, superseded),
+      },
+      { queued: 'queued', live: 'finished', reopened: 'delivered', superseded: null },
+    );
+  });
+
+  itParam(
+    'keeps the approved implementation linked when ${value.title} before output',
+    [
+      { title: 'the provider rejects it', prompt: REFUSED_PROMPT, shouldStop: false },
+      { title: 'the user stops it', prompt: LONG_PROMPT, shouldStop: true },
+    ],
+    async ({ prompt, shouldStop }) => {
+      // Start a typed implementation with a model that fails or waits for a stop.
+      const { start, model } = await setUp(BUNDLED_PROGRAM.binaryPath, { waitToAnswer: waitForeverOn(LONG_PROMPT) });
+      const first = await start();
+      const implementationId = 'c61bf832-59e7-48d3-83fd-5336dee2ad32';
+      await first.agent.send({ text: prompt, request: { kind: 'implement-plan', subject: null, implementationId } });
+      if (shouldStop) {
+        await waitUntil('the model receives the implementation request', () => model.launches.some(({ userText }) => userText === prompt));
+        await first.agent.stop();
+      }
+
+      // The stop or failure belongs to the delivered approval.
+      await waitUntil(
+        'the approved implementation is interrupted',
+        () => findImplementationRequest(first.conversation(), implementationId) === 'interrupted' && !first.conversation().isWorking,
+      );
+    },
+    TEST_OPTIONS,
+  );
+
+  it('uses the configured default until the user selects Build for implementation', TEST_OPTIONS, async () => {
+    // The session has no agent selection, but its project config selects Plan by default.
+    const { start, model } = await setUp(BUNDLED_PROGRAM.binaryPath, {
+      folder: { 'opencode.json': JSON.stringify({ default_agent: 'plan' }) },
+    });
+    const running = await start();
+    const implementationId = 'c61bf832-59e7-48d3-83fd-5336dee2ad32';
+    const message = { text: 'Implement the approved plan.', request: { kind: 'implement-plan', subject: null, implementationId } } as const;
+    assert.equal(running.conversation().agentId, 'plan');
+    await assert.rejects(() => running.agent.send(message), new UserFacingError('errors.agents.planNeedsBuild'));
+    assert.equal(model.launches.length, 0);
+
+    // An explicit Build selection takes precedence over that default.
+    await running.agent.switchAgent('build');
+    await running.agent.send(message);
+    await waitUntil(
+      'Build finishes the approved request',
+      () => findImplementationRequest(running.conversation(), implementationId) === 'finished',
+    );
+  });
+
+  it('resumes a queued approval without sending a second request', TEST_OPTIONS, async () => {
+    // Close the server with an approved request still queued behind a permission.
+    const { start } = await setUp(BUNDLED_PROGRAM.binaryPath);
+    const first = await start();
+    const implementationId = 'c61bf832-59e7-48d3-83fd-5336dee2ad32';
+    const message = { text: 'Implement the approved plan.', request: { kind: 'implement-plan', subject: null, implementationId } } as const;
+    await askUser(first, PERMISSION_PROMPT);
+    await first.agent.send(message);
+    await waitUntil('the implementation is queued', () => findImplementationRequest(first.conversation(), implementationId) === 'queued');
+    await first.agent.close();
+
+    // Resend the same ID to wake the idle server. The approved text is delivered once.
+    const second = await start();
+    assert.equal(findImplementationRequest(second.conversation(), implementationId), 'queued');
+    await second.agent.send(message);
+    await waitUntil('the queued request runs', () => findImplementationRequest(second.conversation(), implementationId) === 'finished');
+    assert.equal(
+      second.conversation().entries.filter((entry) => entry.kind === 'user-message' && entry.request?.kind === 'implement-plan').length,
+      1,
+    );
+  });
+
+  it('blocks rerouting between steps of a delivered implementation', TEST_OPTIONS, async () => {
+    // Hold the first model call while it prepares to use a tool.
+    const firstReply = Promise.withResolvers<void>();
+    const { start, model } = await setUp(BUNDLED_PROGRAM.binaryPath, {
+      folder: PROJECT_CONFIG,
+      waitToAnswer: async (words) => (words === EDIT_PROMPT ? firstReply.promise : undefined),
+    });
+    const running = await start();
+    const implementationId = 'c61bf832-59e7-48d3-83fd-5336dee2ad32';
+    await running.agent.send({ text: EDIT_PROMPT, request: { kind: 'implement-plan', subject: null, implementationId } });
+    await waitUntil('the provider receives the request', () => model.userTexts.includes(EDIT_PROMPT));
+
+    // Neither the picker nor a command may change the agent during the implementation.
+    const mustWait = new UserFacingError('errors.agents.planImplementationRunning');
+    await assert.rejects(() => running.agent.switchAgent('plan'), mustWait);
+    await assert.rejects(() => running.agent.runCommand({ name: 'greet', words: 'Eve' }), mustWait);
+    firstReply.resolve();
+    await waitUntil('Build finishes the request', () => findImplementationRequest(running.conversation(), implementationId) === 'finished');
+    const agents = running.conversation().entries.flatMap((entry) => (entry.kind === 'agent-step' ? [entry.agentName] : []));
+    assert.deepEqual(agents, ['build', 'build']);
+    await running.agent.switchAgent('plan');
+  });
+
+  it('does not interrupt a finished implementation when the user stops a later message in its execution', TEST_OPTIONS, async () => {
+    // The following chat message enters the inbox before the approved answer ends.
+    const firstReply = Promise.withResolvers<void>();
+    const text = 'Implement the approved plan.';
+    const later = waitForeverOn(LONG_PROMPT);
+    const { start, model } = await setUp(BUNDLED_PROGRAM.binaryPath, {
+      waitToAnswer: (words) => (words === text ? firstReply.promise : later(words)),
+    });
+    const running = await start();
+    const implementationId = 'c61bf832-59e7-48d3-83fd-5336dee2ad32';
+    await running.agent.send({ text, request: { kind: 'implement-plan', subject: null, implementationId } });
+    await waitUntil('the provider receives the request', () => model.userTexts.includes(text));
+    await running.agent.send({ text: LONG_PROMPT });
+    firstReply.resolve();
+    await waitUntil('the provider receives the later message', () => model.userTexts.includes(LONG_PROMPT));
+
+    // Stop the second turn. The implementation that already answered stays finished.
+    await running.agent.stop();
+    assert.equal(findImplementationRequest(running.conversation(), implementationId), 'finished');
+  });
+
+  it('does not assign an unrelated child result to a finished implementation', TEST_OPTIONS, async () => {
+    // Ordinary chat starts a child. Its result arrives while the approved plan is answering.
+    const childReply = Promise.withResolvers<void>();
+    const planReply = Promise.withResolvers<void>();
+    const text = 'Implement the approved plan.';
+    const waitForResult = waitForeverOn('background-result');
+    const { start, model } = await setUp(BUNDLED_PROGRAM.binaryPath, {
+      waitToAnswer: async (words) => {
+        if (words.endsWith(SUB_AGENT_TASK)) await childReply.promise;
+        if (words === text) await planReply.promise;
+        await waitForResult(words);
+      },
+    });
+    const running = await start();
+    await running.agent.send({ text: SUB_AGENT_PROMPT });
+    await waitUntil(
+      'ordinary chat answers with its child still active',
+      () => running.conversation().workingSubAgentIds.length > 0 && summarize(running.conversation()).includes('build: Done.'),
+    );
+    const implementationId = 'c61bf832-59e7-48d3-83fd-5336dee2ad32';
+    await running.agent.send({ text, request: { kind: 'implement-plan', subject: null, implementationId } });
+    await waitUntil('the plan reaches the provider', () => model.userTexts.includes(text));
+    childReply.resolve();
+    await waitUntil('the ordinary chat child ends', () => running.conversation().workingSubAgentIds.length === 0);
+    planReply.resolve();
+    await waitUntil('the unrelated result reaches the provider', () =>
+      model.userTexts.some((words) => words.includes('background-result')),
+    );
+
+    // Stopping the unrelated continuation cannot turn the answered approval into a retry.
+    await running.agent.stop();
+    assert.equal(findImplementationRequest(running.conversation(), implementationId), 'finished');
+  });
+
+  it('keeps implementation in progress while its background child is active', TEST_OPTIONS, async () => {
+    // The approved turn starts a child. The child's result wakes the parent, which starts a second child.
+    const firstChild = Promise.withResolvers<void>();
+    const secondChild = Promise.withResolvers<void>();
+    const secondTask = 'Check the invitation totals.';
+    const { start, model } = await setUp(BUNDLED_PROGRAM.binaryPath, {
+      waitToAnswer: async (text) => {
+        if (text.endsWith(SUB_AGENT_TASK)) await firstChild.promise;
+        if (text.endsWith(secondTask)) await secondChild.promise;
+      },
+      toolCalls: [
+        {
+          text: /<background-result\b[^>]*description="Count"/,
+          tool: 'subagent',
+          input: { description: 'Check the totals', prompt: secondTask, agent: 'explore' },
+        },
+      ],
+    });
+    const running = await start();
+    const implementationId = 'c61bf832-59e7-48d3-83fd-5336dee2ad32';
+    await running.agent.send({ text: SUB_AGENT_PROMPT, request: { kind: 'implement-plan', subject: null, implementationId } });
+    await waitUntil(
+      'the parent answers with a child still active',
+      () => summarize(running.conversation()).includes('build: Done.') && running.conversation().workingSubAgentIds.length > 0,
+    );
+    // A separate parent turn can finish, but the approved attempt is still in flight.
+    await running.agent.send({ text: 'Say hello.' });
+    await waitUntil('a new message was delivered', () => summarize(running.conversation()).includes('user: Say hello.'));
+    assert.equal(findImplementationRequest(running.conversation(), implementationId), 'started');
+
+    // The parent's continuation and the child it starts still belong to the same approval.
+    firstChild.resolve();
+    await waitUntil('the continuation launches the second child', () => model.userTexts.some((text) => text.endsWith(secondTask)));
+    assert.equal(findImplementationRequest(running.conversation(), implementationId), 'started');
+    secondChild.resolve();
+    await waitUntil(
+      'the child settles the approved request',
+      () => findImplementationRequest(running.conversation(), implementationId) === 'finished',
+    );
+  });
+
+  it('lets the user retry an implementation after stopping its background work', TEST_OPTIONS, async () => {
+    // Both the approval's child and the parent's continuation wait for a model response.
+    const { start, model } = await setUp(BUNDLED_PROGRAM.binaryPath, {
+      waitToAnswer: waitForeverOn(SUB_AGENT_TASK, 'background-result'),
+    });
+    const running = await start();
+    const implementationId = 'c61bf832-59e7-48d3-83fd-5336dee2ad32';
+    await running.agent.send({ text: SUB_AGENT_PROMPT, request: { kind: 'implement-plan', subject: null, implementationId } });
+    await waitUntil('the child starts', () => model.userTexts.some((text) => text.endsWith(SUB_AGENT_TASK)));
+
+    // Stop drains the child result and its continuation before allowing another attempt.
+    await running.agent.stop();
+    assert.equal(findImplementationRequest(running.conversation(), implementationId), 'interrupted');
+    await running.agent.switchAgent('plan');
+  });
+
+  it('takes back the approved child result on Stop and keeps ordinary inbox messages', TEST_OPTIONS, async () => {
+    // The approved child finishes while an unrelated turn is still answering, so its result is queued.
+    const childReply = Promise.withResolvers<void>();
+    const waitForOtherWork = waitForeverOn(LONG_PROMPT, 'background-result');
+    const { start, model, observeInbox } = await setUp(BUNDLED_PROGRAM.binaryPath, {
+      waitToAnswer: (words) => (words.endsWith(SUB_AGENT_TASK) ? childReply.promise : waitForOtherWork(words)),
+    });
+    const running = await start();
+    const implementationId = 'c61bf832-59e7-48d3-83fd-5336dee2ad32';
+    await running.agent.send({ text: SUB_AGENT_PROMPT, request: { kind: 'implement-plan', subject: null, implementationId } });
+    await waitUntil(
+      'the parent answers while its child works',
+      () => summarize(running.conversation()).includes('build: Done.') && running.conversation().workingSubAgentIds.length > 0,
+    );
+    await running.agent.send({ text: LONG_PROMPT });
+    await waitUntil('ordinary work reaches the provider', () => model.userTexts.includes(LONG_PROMPT));
+    childReply.resolve();
+    await waitUntil('the approved child ends', () => running.conversation().workingSubAgentIds.length === 0);
+    const queued = 'Keep this ordinary message.';
+    await running.agent.send({ text: queued });
+    await waitUntil('ordinary chat queues too', () => running.conversation().waitingMessages.some(({ text }) => text === queued));
+    const readInbox = await observeInbox();
+    const original = await readInbox();
+    assert.deepEqual(original.map(({ type }) => type).toSorted(), ['synthetic', 'user']);
+
+    // Stop makes the approval retryable and removes only its owned result.
+    await running.agent.stop();
+    assert.equal(findImplementationRequest(running.conversation(), implementationId), 'interrupted');
+    assert.deepEqual(
+      (await readInbox()).map(({ id }) => id),
+      original.filter(({ type }) => type === 'user').map(({ id }) => id),
+    );
+    assert.deepEqual(
+      running.conversation().waitingMessages.map(({ text }) => text),
+      [queued],
+    );
+    await running.agent.switchAgent('plan');
+    await say(running, 'Resume the chat.');
+    assert.ok(summarize(running.conversation()).includes(`user: ${queued}`));
+    assert.ok(!model.userTexts.some((words) => words.includes('background-result')));
+  });
+
+  it('settles an approved child result left idle by refusing an unrelated permission', TEST_OPTIONS, async () => {
+    // An approved child finishes while unrelated chat is asking for permission.
+    const childReply = Promise.withResolvers<void>();
+    const results: PlanResultReference[] = [];
+    const { start } = await setUp(BUNDLED_PROGRAM.binaryPath, {
+      waitToAnswer: async (words) => {
+        if (words.endsWith(SUB_AGENT_TASK)) await childReply.promise;
+      },
+    });
+    const running = await start({}, (result, isQueued) => {
+      if (isQueued) results.push(result);
+    });
+    const implementationId = 'c61bf832-59e7-48d3-83fd-5336dee2ad32';
+    await running.agent.send({ text: SUB_AGENT_PROMPT, request: { kind: 'implement-plan', subject: null, implementationId } });
+    await waitUntil(
+      'the approved parent answers before the child',
+      () => summarize(running.conversation()).includes('build: Done.') && running.conversation().workingSubAgentIds.length > 0,
+    );
+    const permission = await askUser(running, PERMISSION_PROMPT);
+    childReply.resolve();
+    await waitUntil('the child result is queued', () => results.length === 1);
+
+    // Refusing the permission leaves no running turn to read that result, so the approval becomes retryable.
+    await running.agent.answerPermission(permission.id, { kind: 'denied', reason: null });
+    await waitUntil(
+      'the approval is retryable once the conversation rests',
+      () => !running.conversation().isWorking && findImplementationRequest(running.conversation(), implementationId) === 'interrupted',
+    );
+    await running.agent.switchAgent('plan');
+  });
+
+  it('makes a stopped approval retryable before its inbox cleanup succeeds', TEST_OPTIONS, async (context) => {
+    // An approved child leaves a result in the parent inbox while unrelated chat waits for permission.
+    const childReply = Promise.withResolvers<void>();
+    const { start, model, observeInbox, sessionId, worktree } = await setUp(BUNDLED_PROGRAM.binaryPath, {
+      waitToAnswer: async (words) => {
+        if (words.endsWith(SUB_AGENT_TASK)) await childReply.promise;
+      },
+    });
+    let result: PlanResultReference | undefined;
+    const running = await start({}, (reference, isQueued) => {
+      if (isQueued) result = reference;
+    });
+    const implementationId = 'c61bf832-59e7-48d3-83fd-5336dee2ad32';
+    const plan = '# Invitations plan\n\nCount the invitations.\n';
+    const revision = await featurePlanRevision(plan);
+    let project = generateProject({
+      type: 'feature',
+      agentSessionId: sessionId,
+      worktreePath: worktree,
+      planApproval: { sessionId, revision, implementationId },
+    });
+    const opened = createIdleConversation(running.agent, { read: () => ({ conversation: running.conversation(), changeNumber: 1 }) });
+    const approvalDependencies: Parameters<typeof approveFeaturePlan>[0] = {
+      projects: {
+        fetch: () => project,
+        update: (_id, changes) => (project = { ...project, ...changes }),
+      },
+      openConversations: { find: async () => opened },
+      notify: () => {},
+      devaimFiles: { read: (_project, file) => (file === FEATURE_PLAN_FILE ? plan : null) },
+    };
+    await running.agent.send({ text: SUB_AGENT_PROMPT, request: { kind: 'implement-plan', subject: null, implementationId } });
+    await waitUntil(
+      'the approved parent answers before the child',
+      () => summarize(running.conversation()).includes('build: Done.') && running.conversation().workingSubAgentIds.length > 0,
+    );
+    const permission = await askUser(running, PERMISSION_PROMPT);
+    childReply.resolve();
+    await waitUntil('the approved result reaches the inbox', () => result !== undefined);
+    const readInbox = await observeInbox();
+    const fetch = globalThis.fetch;
+    let failures = 0;
+    context.mock.method(globalThis, 'fetch', (input: RequestInfo | URL, init?: RequestInit) => {
+      const method = init?.method ?? (input instanceof Request ? input.method : 'GET');
+      const url = new URL(input instanceof Request ? input.url : input);
+      if (method === 'DELETE' && url.pathname.endsWith(`/inbox/${result?.inboxId}`) && failures < 2) {
+        failures += 1;
+        return Promise.resolve(new Response('Inbox unavailable', { status: 500 }));
+      }
+      return fetch(input, init);
+    });
+
+    // Refusal makes the approval retryable. A send while cancellation still fails leaves the inbox untouched.
+    await running.agent.answerPermission(permission.id, { kind: 'denied', reason: null });
+    await waitUntil('the refusal ends and the first cancellation fails', () => !running.conversation().isWorking && failures === 1);
+    assert.equal(findImplementationRequest(running.conversation(), implementationId), 'interrupted');
+    const message = 'Continue the ordinary chat.';
+    await assert.rejects(running.agent.send({ text: message }), /Inbox unavailable/);
+    assert.ok((await readInbox()).some(({ id }) => id === result?.inboxId));
+    assert.ok(!model.userTexts.includes(message));
+
+    // Retrying the reviewed plan clears the old result before starting a new implementation.
+    await approveFeaturePlan(approvalDependencies, project.id, sessionId, plan);
+    const retry = project.planApproval;
+    assert.ok(retry);
+    assert.equal(retry.revision, revision);
+    assert.notEqual(retry.implementationId, implementationId);
+    await waitUntil(
+      'the new implementation finishes',
+      () => findImplementationRequest(running.conversation(), retry.implementationId) === 'finished',
+    );
+    assert.ok(!(await readInbox()).some(({ id }) => id === result?.inboxId));
+    assert.ok(!model.userTexts.some((words) => words.includes('background-result')));
+    assert.equal(findImplementationRequest(running.conversation(), implementationId), 'interrupted');
+    await running.agent.switchAgent('plan');
+  });
+
+  it('takes back an earlier server’s approved results before reading new chat', TEST_OPTIONS, async () => {
+    // The last server ends with an owned child result and an ordinary user message in the inbox.
+    const childReply = Promise.withResolvers<void>();
+    const results: PlanResultReference[] = [];
+    const waitForOtherWork = waitForeverOn(LONG_PROMPT);
+    const { start, model, observeInbox } = await setUp(BUNDLED_PROGRAM.binaryPath, {
+      waitToAnswer: (words) => (words.endsWith(SUB_AGENT_TASK) ? childReply.promise : waitForOtherWork(words)),
+    });
+    const first = await start({}, (result, isQueued) => {
+      if (isQueued) results.push(result);
+    });
+    const implementationId = 'c61bf832-59e7-48d3-83fd-5336dee2ad32';
+    await first.agent.send({ text: SUB_AGENT_PROMPT, request: { kind: 'implement-plan', subject: null, implementationId } });
+    await waitUntil(
+      'the approved parent answers before the child',
+      () => summarize(first.conversation()).includes('build: Done.') && first.conversation().workingSubAgentIds.length > 0,
+    );
+    await first.agent.send({ text: LONG_PROMPT });
+    await waitUntil('unrelated work reaches the provider', () => model.userTexts.includes(LONG_PROMPT));
+    childReply.resolve();
+    await waitUntil('the approved result reaches the inbox', () => results.length === 1);
+    await first.agent.send({ text: 'Keep my queued message.' });
+    const readInbox = await observeInbox();
+    assert.ok((await readInbox()).some(({ id }) => id === results[0]?.inboxId));
+    await first.agent.close();
+
+    // Reopening first discards the old synthetic result, while preserving the original user message.
+    const discarded: PlanResultReference[] = [];
+    const second = await start({ queuedPlanResults: results }, (result, isQueued) => {
+      if (!isQueued) discarded.push(result);
+    });
+    assert.deepEqual(discarded, results);
+    assert.deepEqual(
+      (await readInbox()).map(({ type }) => type),
+      ['user'],
+    );
+    assert.deepEqual(
+      second.conversation().waitingMessages.map(({ text }) => text),
+      ['Keep my queued message.'],
+    );
+    await say(second, 'Resume the chat.');
+    assert.ok(summarize(second.conversation()).includes('user: Keep my queued message.'));
+    assert.ok(!model.userTexts.some((words) => words.includes('background-result')));
+  });
+
+  it('keeps implementation in progress during another round in the same child session', TEST_OPTIONS, async () => {
+    // The parent sends a follow-up to the child session when its first result arrives.
+    const firstReply = Promise.withResolvers<void>();
+    const followUpReply = Promise.withResolvers<void>();
+    const followUp = 'Check the totals again.';
+    const followUpTool = { agent: 'general', description: 'Check the totals again', prompt: followUp, sessionID: '' };
+    const { start, model } = await setUp(BUNDLED_PROGRAM.binaryPath, {
+      waitToAnswer: async (words) => {
+        if (words.endsWith(SUB_AGENT_TASK)) await firstReply.promise;
+        if (words.endsWith(followUp)) await followUpReply.promise;
+      },
+      toolCalls: [{ text: /<background-result\b[^>]*description="Count"/, tool: 'subagent', input: followUpTool }],
+    });
+    const running = await start();
+    const implementationId = 'c61bf832-59e7-48d3-83fd-5336dee2ad32';
+    await running.agent.send({ text: SUB_AGENT_PROMPT, request: { kind: 'implement-plan', subject: null, implementationId } });
+    await waitUntil('the first child ID is shown', () => findSubAgent(running.conversation()) !== null);
+    followUpTool.sessionID = findSubAgent(running.conversation())!;
+    firstReply.resolve();
+    await waitUntil('the same child receives the follow-up', () => model.userTexts.some((words) => words.endsWith(followUp)));
+    await waitUntil(
+      'Build answers while the reused child works',
+      () => summarize(running.conversation()).filter((line) => line === 'build: Done.').length >= 2,
+    );
+    await running.agent.send({ text: 'Say hello.' });
+    await waitUntil(
+      'an ordinary message answers while the same child is still working',
+      () => summarize(running.conversation()).filter((line) => line === 'build: Done.').length >= 3,
+    );
+
+    // Build stays selected until the second result also finishes.
+    assert.deepEqual(running.conversation().workingSubAgentIds, [followUpTool.sessionID]);
+    assert.equal(findImplementationRequest(running.conversation(), implementationId), 'started');
+    await assert.rejects(() => running.agent.switchAgent('plan'), new UserFacingError('errors.agents.planImplementationRunning'));
+    followUpReply.resolve();
+    await waitUntil(
+      'the second result finishes the approved work',
+      () => findImplementationRequest(running.conversation(), implementationId) === 'finished',
+    );
+  });
+
+  it('adopts an existing child when an approved request sends it a follow-up after reopening', TEST_OPTIONS, async () => {
+    // The child was created by ordinary chat on an earlier server.
+    const reply = Promise.withResolvers<void>();
+    const instruction = 'Continue the work in the existing child.';
+    const task = 'Read the final count.';
+    const input = { agent: 'general', description: 'Read final count', prompt: task, sessionID: '' };
+    const { start, model } = await setUp(BUNDLED_PROGRAM.binaryPath, {
+      waitToAnswer: async (words) => {
+        if (words.endsWith(task)) await reply.promise;
+      },
+      toolCalls: [{ text: instruction, tool: 'subagent', input }],
+    });
+    const first = await start();
+    await say(first, SUB_AGENT_PROMPT);
+    input.sessionID = findSubAgent(first.conversation())!;
+    assert.ok(input.sessionID);
+    await first.agent.close();
+
+    // The approved take-over of that child is active until its new result has been read.
+    const running = await start();
+    const implementationId = 'c61bf832-59e7-48d3-83fd-5336dee2ad32';
+    await running.agent.send({ text: instruction, request: { kind: 'implement-plan', subject: null, implementationId } });
+    await waitUntil('the existing child receives its approved work', () => model.userTexts.some((words) => words.endsWith(task)));
+    await running.agent.send({ text: 'Say hello.' });
+    await waitUntil(
+      'the later chat has answered',
+      () => summarize(running.conversation()).filter((line) => line === 'build: Done.').length >= 4,
+    );
+    assert.deepEqual(running.conversation().workingSubAgentIds, [input.sessionID]);
+    await assert.rejects(() => running.agent.switchAgent('plan'), new UserFacingError('errors.agents.planImplementationRunning'));
+    reply.resolve();
+    await waitUntil(
+      'the approved follow-up finishes',
+      () => findImplementationRequest(running.conversation(), implementationId) === 'finished',
+    );
   });
 
   it(
@@ -914,6 +1444,26 @@ describe('the agent of a project', () => {
     assert.deepEqual(files, [{ kind: 'file', path: 'total.ts' }]);
   });
 
+  it('reopens history after a secondary worktree disappears without allowing approval from a fallback agent', TEST_OPTIONS, async () => {
+    // The saved session was moved to a secondary worktree that no longer exists.
+    const { start, home, opencode, sessionId, model } = await setUp(BUNDLED_PROGRAM.binaryPath);
+    const first = await start();
+    await say(first, 'Before moving.');
+    await first.agent.close();
+    const formerWorktree = path.join(home, 'deleted-worktree');
+    fs.mkdirSync(formerWorktree);
+    await opencode.moveSession(sessionId, formerWorktree);
+    fs.rmdirSync(formerWorktree);
+
+    // History stays readable, but the missing config is not proof that Build can take the request.
+    const reopened = await start();
+    assert.deepEqual(summarize(reopened.conversation()), ['user: Before moving.', 'build: Done.']);
+    const text = 'Implement the approved plan.';
+    const request = { kind: 'implement-plan', subject: null, implementationId: 'c61bf832-59e7-48d3-83fd-5336dee2ad32' } as const;
+    await assert.rejects(() => reopened.agent.send({ text, request }), /404.*\/api\/config/);
+    assert.equal(model.userTexts.includes(text), false);
+  });
+
   it('stays in its folder when its sub-agent moves to another one', TEST_OPTIONS, async () => {
     const { start, home, model } = await setUp(BUNDLED_PROGRAM.binaryPath);
     fs.mkdirSync(path.join(home, OTHER_WORKTREE));
@@ -1194,12 +1744,14 @@ async function setUp(
     waitToAnswer,
     folder = {},
     config = ASKING_CONFIG,
+    toolCalls = [],
     ...timeouts
   }: {
     waitToAnswer?: (text: string) => Promise<void>;
     // The files of the project, by path.
     folder?: Record<string, string>;
     config?: Record<string, unknown>;
+    toolCalls?: ToolCall[];
     eventsTimeoutMs?: number;
     stopTimeoutMs?: number;
   } = {},
@@ -1208,14 +1760,17 @@ async function setUp(
   const worktree = path.join(home, 'worktree');
   fs.mkdirSync(worktree);
   writeFiles(worktree, { 'count.ts': 'export const count = 1;\n', ...folder });
-  const model = await startStubModel({ toolCalls: TOOL_CALLS, refusals: REFUSALS, waitToAnswer });
+  const model = await startStubModel({ toolCalls: [...toolCalls, ...TOOL_CALLS], refusals: REFUSALS, waitToAnswer });
   const configContent = JSON.stringify({ ...model.config, ...config });
   const variables: Record<string, string> = { ...buildHomeVariables(home), ...model.environment };
   const environment = () => variables;
   const opencode = createTestOpencode({ binaryPath, homedir: home, environment, fetchInitialConfigContent: async () => configContent });
   const sessionId = await opencode.createSession(worktree, null);
   const harness = createOpencodeHarness({ binaryPath, environment, databaseGate: createOpencodeDatabaseGate(), ...timeouts });
-  const start = async (launch: { sessionId?: string } = {}): Promise<StartedAgent> => {
+  const start = async (
+    launch: Partial<Pick<AgentLaunch, 'sessionId' | 'queuedPlanResults'>> = {},
+    onPlanResult?: AgentHandlers['onPlanResult'],
+  ): Promise<StartedAgent> => {
     let conversation: Conversation | null = null;
     let endCount = 0;
     const directories: string[] = [];
@@ -1229,7 +1784,7 @@ async function setUp(
     };
     const agent = await harness.start(
       { directory: worktree, sessionId, configContent, ...launch },
-      { onChange, onMove: (directory) => void directories.push(directory), onEnd: () => (endCount += 1) },
+      { onChange, onPlanResult, onMove: (directory) => void directories.push(directory), onEnd: () => (endCount += 1) },
     );
     after(() => agent.close());
     conversation = agent.conversation;
@@ -1242,7 +1797,17 @@ async function setUp(
       countEnds: () => endCount,
     };
   };
-  return { start, home, worktree, sessionId, model, variables };
+  const observeInbox = async () => {
+    const observer = await startOpencodeServerSession({
+      binaryPath,
+      cwd: worktree,
+      env: variables,
+      databaseGate: createOpencodeDatabaseGate(),
+    });
+    after(() => observer.close());
+    return () => observer.api.session.inbox.list({ sessionID: sessionId });
+  };
+  return { start, home, worktree, sessionId, model, variables, opencode, observeInbox };
 }
 
 function writeFiles(directory: string, files: Record<string, string>): void {

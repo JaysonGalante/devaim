@@ -3,7 +3,7 @@ import path from 'node:path';
 import { type BrowserWindow, app, clipboard, dialog, powerMonitor, safeStorage, shell } from 'electron';
 import type { AppNotification, DevaimEvents, Project, ProjectFolder, ScheduledTask, SkillSync } from '#shared/contract';
 import { resolveOpencodeConfigDirectory } from './agents/domain/opencode-config-directory.ts';
-import { createAgentInstructionsFile } from './agents/infrastructure/agent-instructions-file.ts';
+import { createAgentInstructionsFile, createFeaturePlanInstructionsFile } from './agents/infrastructure/agent-instructions-file.ts';
 import { createModelCatalogStore } from './agents/infrastructure/model-catalog-store.ts';
 import { createOpenConversations } from './conversations/application/open-conversations.ts';
 import { createConversationListener } from './conversations/application/tell-conversations.ts';
@@ -238,6 +238,7 @@ export function createDependencies({
     savedModelCatalog: createModelCatalogStore({ filePath: () => userDataPath('model-catalog.json'), appVersion: app.getVersion() }),
     terminals,
     agentInstructions: createAgentInstructionsFile(() => userDataPath('agent-instructions.md')),
+    featurePlanInstructions: createFeaturePlanInstructionsFile(() => userDataPath('feature-plan-instructions')),
     confluenceMirror: createConfluenceMirror(devaimFiles),
     createConfluenceGateway: createConfluenceClient,
     userFiles: createUserFiles(),

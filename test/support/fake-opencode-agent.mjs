@@ -39,6 +39,11 @@ const TODO_STEPS = [
   { title: 'Change the count', status: 'active' },
   { title: 'Run the tests', status: 'pending' },
 ];
+const PLAN_APPROVAL_STEPS = [
+  { title: 'Propose the plan', status: 'done' },
+  { title: 'Get plan approval', status: 'active' },
+  { title: 'Implement the approved plan', status: 'pending' },
+];
 // What follows these words in a message is what the agent answers.
 const SAY_WORDS = 'Say: ';
 const IMAGE_TYPES = { '.png': 'image/png', '.jpg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp' };
@@ -184,10 +189,10 @@ export function createFakeAgent({ readSession, createSession, messagesPath, mode
 
   const TOOLS = {
     // As the tool of the plugin of devaim.
-    [TODO_WORDS]: () => ({
+    [TODO_WORDS]: (_sessionID, asked) => ({
       id: 'call_todo',
       name: 'todo',
-      input: { steps: TODO_STEPS },
+      input: { steps: asked.includes('Plan the work for approval') ? PLAN_APPROVAL_STEPS : TODO_STEPS },
       use: () => ({ content: [{ type: 'text', text: 'The user sees these steps.' }] }),
     }),
     [SCREENSHOT_WORDS]: () => ({
@@ -231,9 +236,10 @@ export function createFakeAgent({ readSession, createSession, messagesPath, mode
   };
 
   // Gives a session something to work on.
-  const give = (sessionID, payload) => {
-    const item = { type: 'user', payload, delivery: 'steer' };
-    const id = createId('msg');
+  const give = (sessionID, payload, { id = createId('msg'), delivery = 'steer' } = {}) => {
+    const queued = openInbox(sessionID).find((message) => message.id === id);
+    if (queued) return queued;
+    const item = { type: 'user', payload, delivery };
     const created = send('session.inbox.enqueued', { sessionID, inboxID: id, item });
     const message = { id, sessionID, time: { created }, ...item };
     openInbox(sessionID).push(message);
@@ -247,7 +253,9 @@ export function createFakeAgent({ readSession, createSession, messagesPath, mode
     const session = readSession(sessionID);
     const used = { agent: session?.agent ?? 'build', model: session?.model ?? model };
     const created = send('session.step.started', { ...step, ...used, started: Date.now() });
-    const calls = Object.entries(TOOLS).flatMap(([said, describe]) => (asked.includes(said) ? [callTool(step, describe(sessionID))] : []));
+    const calls = Object.entries(TOOLS).flatMap(([said, describe]) =>
+      asked.includes(said) ? [callTool(step, describe(sessionID, asked))] : [],
+    );
     const message = { id: step.assistantMessageID, time: { created }, type: 'assistant', ...used, content: calls };
     // As in OpenCode 2.5.1, what a tool gave is there at once: devaim can show it while the agent goes on.
     if (calls.length > 0) saveMessage(sessionID, message);
@@ -292,17 +300,7 @@ export function createFakeAgent({ readSession, createSession, messagesPath, mode
       response.on('close', () => followers.delete(response));
     },
 
-    prompt(sessionID, { text, files, skills, metadata }, knownSkills = []) {
-      if (process.env.DEVAIM_FAKE_OPENCODE_LOSES_EVENTS) for (const response of followers) response.end();
-      const payload = {
-        text,
-        ...(files && { files: files.map(readFile) }),
-        ...(skills && { skills: skills.map(({ id, mention }) => ({ ...describeSkill(id, knownSkills), ...(mention && { mention }) })) }),
-        ...(metadata && { metadata }),
-      };
-      if (text.includes(SKILLS_WORDS)) send('skill.updated', {}, { isDurable: false });
-      return { data: give(sessionID, payload) };
-    },
+    prompt,
 
     tellSwitch: (sessionID, data) => void send('session.agent.selected', { sessionID, ...data }),
 
@@ -353,4 +351,16 @@ export function createFakeAgent({ readSession, createSession, messagesPath, mode
       return { data, cursor: { next } };
     },
   };
+
+  function prompt(sessionID, { id, delivery, text, files, skills, metadata }, knownSkills = []) {
+    if (process.env.DEVAIM_FAKE_OPENCODE_LOSES_EVENTS) for (const response of followers) response.end();
+    const payload = {
+      text,
+      ...(files && { files: files.map(readFile) }),
+      ...(skills && { skills: skills.map(({ id, mention }) => ({ ...describeSkill(id, knownSkills), ...(mention && { mention }) })) }),
+      ...(metadata && { metadata }),
+    };
+    if (text.includes(SKILLS_WORDS)) send('skill.updated', {}, { isDurable: false });
+    return { data: give(sessionID, payload, { id, delivery }) };
+  }
 }

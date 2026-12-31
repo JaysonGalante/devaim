@@ -4,9 +4,13 @@
 
 1. **Create the project.** In **New project**, pick the issue and choose **Feature implementation**.
 2. **Answer the questions.** In the **Agent** tab, the agent asks you about each open decision, one at a time, with its recommended answer. Your answers go to the **Decisions** tab.
-3. **Approve the plan.** The agent proposes a plan and waits for your go before it changes code.
+3. **Approve the plan.** In **Agent**, select **Build** before asking the agent to save the plan. Click **Review plan**, then **Approve and implement**. The steps show when you approved the plan and when the agent starts implementing it. A revised plan needs a new approval. If the run stops or fails, open the plan and click **Retry implementation request**.
 4. **Follow the stack.** The **Git tree** tab shows your pull requests and their review status.
 5. **Run the reviews.** In the **Review** tab, run each review, then read its report. Publish the report of the functional review on the issue.
+
+The review shows the exact plan text below the preview. Approving a revised plan replaces an earlier request that is still queued. If the agent already received it, stop it or wait for it and its sub-agents to finish. To move the project while implementation is queued, take back the queued request first.
+
+After reopening, a queued request may be waiting in an idle conversation. Open **Review plan** and click **Resume queued implementation** to start it.
 
 ## Decisions
 

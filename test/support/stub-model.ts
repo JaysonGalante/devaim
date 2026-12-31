@@ -14,7 +14,7 @@ interface ChatRequest {
 
 // What the model asks a tool of OpenCode to do, once the text of the user is this one.
 export interface ToolCall {
-  text: string;
+  text: string | RegExp;
   tool: string;
   input: object;
 }
@@ -70,7 +70,7 @@ export async function startStubModel({
         response.writeHead(refusal.status, { 'content-type': 'application/json' }).end(JSON.stringify({ error: { message: 'Refused.' } }));
         return;
       }
-      const call = toolCalls.find((one) => one.text === text);
+      const call = toolCalls.find((one) => text !== null && (typeof one.text === 'string' ? one.text === text : one.text.test(text)));
       response.writeHead(200, { 'content-type': 'text/event-stream' });
       response.end(
         call

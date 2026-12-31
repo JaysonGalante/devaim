@@ -15,6 +15,7 @@ export function createIdleAgent(overrides: Partial<RunningAgent> = {}): RunningA
     readSubAgent: async () => [],
     switchModel: doNothing,
     takeBack: doNothing,
+    cancelImplementation: async () => true,
     stop: doNothing,
     answerPermission: doNothing,
     answerQuestions: doNothing,

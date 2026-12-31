@@ -9,6 +9,7 @@ import { itParam } from '#test-support/it-param.ts';
 import { OPENCODE_PROGRAMS, type OpencodeHome, createOpencodeHome, writeMcpConfig } from '#test-support/opencode-home.ts';
 import { shipTodoTool } from '#test-support/opencode-plugins.ts';
 import { createTemporaryDirectory } from '#test-support/temporary.ts';
+import { createFeaturePlanInstructionsFile } from '../infrastructure/agent-instructions-file.ts';
 import { prepareAgentSession } from './agent-launch.ts';
 
 const MODELS = [
@@ -71,6 +72,7 @@ function createProject(serverNames: string[], overrides: Partial<Project>): Proj
 async function prepareTogether({ opencode, startAgentServer }: OpencodeHome, projects: Project[]) {
   const directory = createTemporaryDirectory();
   const dependencies = {
+    featurePlanInstructions: createFeaturePlanInstructionsFile(() => path.join(directory, 'feature-plan-instructions')),
     opencode,
     settings: createTestSettings(directory),
     claude: { readMcpServers: () => ({}) },
