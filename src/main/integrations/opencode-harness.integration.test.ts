@@ -230,7 +230,7 @@ describe('the agent of a project', () => {
     await assert.rejects(() => first.agent.switchAgent('plan'), mustWait);
     await assert.rejects(() => first.agent.runCommand({ name: 'greet', words: 'Eve' }), mustWait);
     // The helper sees the same queued request before moving the primary worktree.
-    assert.equal(await opencode.hasQueuedImplementation(sessionId), true);
+    assert.deepEqual(await opencode.listQueuedRequests(sessionId), ['implement-plan']);
 
     // Cancel a queued revision before OpenCode sends its text to the model.
     await first.agent.send({ text: 'Do not implement this stale revision.', request: { ...request, implementationId: superseded } });
@@ -243,7 +243,7 @@ describe('the agent of a project', () => {
       () => findImplementationRequest(first.conversation(), implementationId) === 'finished' && !first.conversation().isWorking,
     );
     assert.equal(await first.agent.cancelImplementation(implementationId), false);
-    assert.equal(await opencode.hasQueuedImplementation(sessionId), false);
+    assert.deepEqual(await opencode.listQueuedRequests(sessionId), []);
     await first.agent.close();
     const second = await start();
 
@@ -306,7 +306,7 @@ describe('the agent of a project', () => {
   });
 
   it('resumes an unread quick prompt after Stop and restart only on an explicit repeat share', TEST_OPTIONS, async () => {
-    const { start, worktree, sessionId, model } = await setUp(BUNDLED_PROGRAM.binaryPath, {
+    const { start, worktree, sessionId, model, opencode } = await setUp(BUNDLED_PROGRAM.binaryPath, {
       waitToAnswer: waitForeverOn(LONG_PROMPT),
     });
     const project = generateProject({ worktreePath: worktree, agentSessionId: sessionId });
@@ -336,6 +336,7 @@ describe('the agent of a project', () => {
     // Neither Stop nor reopening the project should deliver the waiting messages.
     await first.agent.stop();
     await first.agent.close();
+    assert.deepEqual(await opencode.listQueuedRequests(sessionId), ['quick-prompt']);
     const second = await start();
     const idle = open(second);
     await deliverQuickPrompts(dependencies, project.id, idle);
@@ -354,6 +355,7 @@ describe('the agent of a project', () => {
       queued,
     );
     assert.equal(model.userTexts.filter((message) => message.includes(preview.transcript)).length, 1);
+    assert.deepEqual(await opencode.listQueuedRequests(sessionId), []);
   });
 
   it('resumes a queued approval without sending a second request', TEST_OPTIONS, async () => {

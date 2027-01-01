@@ -457,6 +457,7 @@
   "errors.projects.missingFolderName": "Donnez un nom au dossier.",
   "errors.projects.moveInProgress": "Attendez la fin du déplacement du projet.",
   "errors.projects.movePlanQueued": "Retirez la demande d'implémentation en attente avant de déplacer le projet.",
+  "errors.projects.movePromptQueued": "Annulez le message en attente de Questions rapides ou laissez l'agent le lire avant de déplacer le projet.",
   "errors.projects.sameDestination": "Choisissez un autre dépôt ou une autre branche pour déplacer le projet.",
   "errors.projects.worktreeGone": "Le worktree {folder} n'existe plus sur le disque.",
   "errors.providers.invalidKey": "Saisissez une clé d'API valide.",

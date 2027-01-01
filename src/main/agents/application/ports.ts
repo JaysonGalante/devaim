@@ -1,5 +1,6 @@
 import type {
   AccountsSummary,
+  DevaimRequestKind,
   ModelInfo,
   OllamaModel,
   Project,
@@ -37,7 +38,7 @@ export interface OpencodeGateway {
   deleteSession(sessionId: string): Promise<void>;
   updateSessionModel(sessionId: string, buildModel: (current: SessionModel | null) => SessionModel | null): Promise<SessionModel | null>;
   moveSession(sessionId: string, directory: string): Promise<void>;
-  hasQueuedImplementation(sessionId: string): Promise<boolean>;
+  listQueuedRequests(sessionId: string): Promise<DevaimRequestKind[]>;
   listProviderAccounts(): Promise<ProviderAccount[]>;
   fetchIntegrationMethods(providerId: string): Promise<ProviderSignInMethod[]>;
   connectProviderWithKey(providerId: string, key: string, answers?: Record<string, string>): Promise<void>;

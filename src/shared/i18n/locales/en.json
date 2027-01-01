@@ -457,6 +457,7 @@
   "errors.projects.missingFolderName": "Give the folder a name.",
   "errors.projects.moveInProgress": "Wait for the project to finish moving.",
   "errors.projects.movePlanQueued": "Take back the queued implementation request before moving the project.",
+  "errors.projects.movePromptQueued": "Cancel the queued Quick prompts message or let the agent read it before moving the project.",
   "errors.projects.sameDestination": "Choose another repository or another branch to move the project.",
   "errors.projects.worktreeGone": "The worktree {folder} no longer exists on disk.",
   "errors.providers.invalidKey": "Enter a valid API key.",
