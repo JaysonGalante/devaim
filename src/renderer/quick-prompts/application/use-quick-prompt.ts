@@ -25,6 +25,8 @@ export function useQuickPrompt(id: string) {
     answer,
     deletePrompt,
     readFile,
+    previewHandoff,
+    sendHandoff,
     stop,
   };
 
@@ -85,5 +87,13 @@ export function useQuickPrompt(id: string) {
 
   function readFile(citation: string) {
     return act('file', () => quickPrompts.readQuickPromptFile(id, citation));
+  }
+
+  function previewHandoff() {
+    return act('handoff-preview', () => quickPrompts.previewQuickPromptHandoff(id));
+  }
+
+  function sendHandoff(handoffId: string) {
+    return act('handoff', () => quickPrompts.addQuickPromptToProject({ promptId: id, handoffId }));
   }
 }

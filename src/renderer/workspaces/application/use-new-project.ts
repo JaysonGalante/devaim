@@ -10,7 +10,7 @@ import {
   useRevealFolder,
 } from '#renderer/projects/index.ts';
 import { SETTINGS_GATEWAY, settingsQuery } from '#renderer/settings/index.ts';
-import type { IssuePreview, ModelList, Project, ProjectDraft, ProjectType, Repository } from '#shared/contract';
+import type { IssuePreview, ModelList, Project, ProjectDraft, ProjectType, QuickPromptHandoff, Repository } from '#shared/contract';
 import { findRepository } from '../domain/branch-choice.ts';
 import { type TypeSuggestion, suggestType } from '../domain/suggested-type.ts';
 import { identifyIssue } from '../domain/work-choice.ts';
@@ -45,7 +45,10 @@ export interface NewProject {
 }
 
 // The second step of a new project: what devaim suggests for the issue, what the user changes, and the creation.
-export function useNewProject(initialFolderId: string | null, { onCreated }: { onCreated: (project: Project) => void }): NewProject {
+export function useNewProject(
+  initialFolderId: string | null,
+  { onCreated, quickPrompt }: { onCreated: (project: Project) => void; quickPrompt?: { promptId: string; handoff: QuickPromptHandoff } },
+): NewProject {
   const projects = inject(PROJECT_GATEWAY);
   const settingsGateway = inject(SETTINGS_GATEWAY);
   if (!projects || !settingsGateway)
@@ -61,7 +64,7 @@ export function useNewProject(initialFolderId: string | null, { onCreated }: { o
   const suggestion = computed(() => work.value && suggestType(work.value.issue));
   const type = useChoiceForIssue<ProjectType | null>(getIssueId, () => suggestion.value?.type ?? null);
   const confluencePageUrl = useChoiceForIssue(getIssueId, () => '');
-  const pickedRepositoryId = shallowRef<string | null>(null);
+  const pickedRepositoryId = shallowRef<string | null>(quickPrompt?.handoff.repositoryId ?? null);
   const usualRepository = computed(
     () => settings.value && findRepository(pickedRepositoryId.value ?? settings.value.defaultRepositoryId, settings.value),
   );
@@ -80,7 +83,7 @@ export function useNewProject(initialFolderId: string | null, { onCreated }: { o
       },
     }),
   };
-  const pickedAgent = shallowRef<ModelSelection | null>(null);
+  const pickedAgent = shallowRef<ModelSelection | null>(quickPrompt?.handoff.settings ?? null);
   const agent = computed({
     get: (): ModelSelection =>
       pickedAgent.value ?? { model: settings.value?.defaultModel ?? null, variant: settings.value?.defaultVariant ?? null },
@@ -118,6 +121,7 @@ export function useNewProject(initialFolderId: string | null, { onCreated }: { o
       ...describeModelChoices(agent.value, modelList.value).selection,
       confluencePageUrl: confluencePageUrl.value,
       folderId: folderId.value || null,
+      ...(quickPrompt && { quickPrompt: { promptId: quickPrompt.promptId, handoffId: quickPrompt.handoff.id } }),
     });
   }
 

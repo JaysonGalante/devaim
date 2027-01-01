@@ -14,6 +14,8 @@ export const QUICK_PROMPT_METHODS = [
   'readQuickPromptFile',
   'deleteQuickPrompt',
   'onQuickPromptChanged',
+  'previewQuickPromptHandoff',
+  'addQuickPromptToProject',
 ] as const satisfies readonly (keyof DevaimApi)[];
 
 export type QuickPromptGateway = Pick<DevaimApi, (typeof QUICK_PROMPT_METHODS)[number]>;

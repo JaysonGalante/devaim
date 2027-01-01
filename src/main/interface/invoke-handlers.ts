@@ -240,7 +240,17 @@ export function buildInvokeHandlers(dependencies: Dependencies): InvokeHandlers 
     buildTitlePreview: (title, repositoryId) => buildTitlePreview(dependencies, title, repositoryId),
     suggestBranches: (issue, repositoryId) => suggestBranches(dependencies, issue, repositoryId),
     fetchAssignedIssues: () => fetchAssignedIssues(dependencies),
-    createProject: (draft) => createProject(dependencies, draft),
+    createProject(draft) {
+      if (!draft.quickPrompt) return createProject(dependencies, draft);
+      if (draft.type !== 'free' || draft.issue.source !== 'none') throw new UserFacingError('errors.quickPrompts.handoffChanged');
+      const { preview, handoff } = reviewHandoff(draft.quickPrompt);
+      return createProject(dependencies, draft, {
+        previewId: preview.id,
+        handoff,
+        isAutoMode: preview.settings.isAutoMode,
+        shareWithExisting,
+      });
+    },
     moveProject,
     async updateProject(projectId, changes) {
       const before = fetchProject(projectId);

@@ -15,17 +15,24 @@ export interface WorkList {
 }
 
 // The first step of a new project: what the user types, and the rows that match.
-export function useWorkList(): WorkList {
+export function useWorkList(initialTitle: string | null = null): WorkList {
   const issues = inject(ISSUE_GATEWAY);
   if (!issues) throw new Error('The issues gateway is not provided: createRendererApp() provides it.');
   // Why a source fails can be any text of devaim: TypeScript gives up on useQuery() of the query options (TS2590), not on the
   // same options written out.
   const { queryKey } = assignedIssuesQuery(issues);
-  const { data: assigned, error: readError } = useQuery({ queryKey, queryFn: () => issues.fetchAssignedIssues() });
-  const text = shallowRef('');
+  const { data: assigned, error: readError } = useQuery({
+    queryKey,
+    queryFn: () => issues.fetchAssignedIssues(),
+    enabled: initialTitle === null,
+  });
+  const text = shallowRef(initialTitle ?? '');
   const movedToId = shallowRef<string | null>(null);
   const work = computed(() => (assigned.value ? listAssignedWork(assigned.value) : []));
-  const rows = computed(() => listWorkRows(text.value, work.value));
+  const rows = computed(() => {
+    const matches = listWorkRows(text.value, work.value);
+    return initialTitle === null ? matches : matches.filter(({ kind }) => kind === 'title');
+  });
   return {
     typed: computed({
       get: () => text.value,

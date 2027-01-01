@@ -4,6 +4,7 @@ import { describeModelWarning, describeSelection } from '#renderer/agents/index.
 import { useProjectTypes } from '#renderer/projects/index.ts';
 import { formatRepositoryName } from '#renderer/settings/index.ts';
 import { BaseButton, BaseIcon, BaseStatusMessage, BaseStepDialog, type ButtonHandle } from '#renderer/shared/ui/index.ts';
+import type { QuickPromptHandoff } from '#shared/contract';
 import { text } from '#shared/i18n/text.ts';
 import { useKeyHints } from '../../application/use-key-hints.ts';
 import { useNewProject } from '../../application/use-new-project.ts';
@@ -20,7 +21,10 @@ import type { NextScreen } from './next-screen.ts';
 // The dialog that creates a project, in two steps, while the screen draws it: what the user works on, then the type of the
 // project and where it runs. closed says what to show next, once the focus is back where it was: the project created, or
 // the section of Settings that the user asked for, or nothing.
-const { folderId: initialFolderId } = defineProps<{ folderId: string | null }>();
+const { folderId: initialFolderId, quickPrompt } = defineProps<{
+  folderId: string | null;
+  quickPrompt?: { promptId: string; handoff: QuickPromptHandoff };
+}>();
 const emit = defineEmits<{ closed: [next: NextScreen | null] }>();
 
 const isOpen = shallowRef(true);
@@ -28,7 +32,7 @@ let next: NextScreen | null = null;
 
 const projectTypes = useProjectTypes();
 const keyHints = useKeyHints();
-const { typed, rows, activeId, notice, readError } = useWorkList();
+const { typed, rows, activeId, notice, readError } = useWorkList(quickPrompt?.handoff.title);
 const { readingId, error: readingError, failures: readingFailures, read, forget } = useWorkReading();
 const {
   work,
@@ -49,6 +53,7 @@ const {
   create,
   createIfDecided,
 } = useNewProject(initialFolderId, {
+  quickPrompt,
   onCreated: ({ id }) => {
     closeFor({ kind: 'project', projectId: id });
   },
@@ -89,14 +94,17 @@ async function take(rowId: string, { isQuick = false } = {}): Promise<void> {
   const issue = await read(row, usualRepository.value?.id ?? '');
   if (!issue) return;
   start(issue);
+  if (quickPrompt) type.value = 'free';
   isConfirming.value = true;
-  if (isQuick) await createIfDecided(row.kind === 'assigned' ? row.suggestedType : null);
+  if (isQuick && !quickPrompt) await createIfDecided(row.kind === 'assigned' ? row.suggestedType : null);
 }
 
 function submit(): void {
   if (isConfirming.value) void create();
   else void take(activeId.value);
 }
+
+if (quickPrompt) void take('title');
 </script>
 
 <template>
@@ -148,6 +156,7 @@ function submit(): void {
       v-model:typed="typed"
       v-model:active-id="activeId"
       :rows="rows"
+      :is-title-only="quickPrompt !== undefined"
       :notice="notice"
       :assigned-error="readError"
       :repository-name="formatRepositoryName(usualRepository.path)"

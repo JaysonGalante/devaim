@@ -142,6 +142,77 @@ describe('buildTitlePreview', () => {
 });
 
 describe('createProject', () => {
+  it('gives two free projects separate deliveries of the same quick prompt preview', async () => {
+    const { dependencies } = await setUpProjects();
+    const issue = generateTitleOnlyIssue();
+    const handoff = { id: 'preview', title: issue.title, transcript: 'User: Where is the count?' };
+    const source = {
+      previewId: 'original',
+      handoff,
+      isAutoMode: false,
+      shareWithExisting: async () => assert.fail('Expected a new project'),
+    };
+    const draft = generateProjectDraft({ issue, type: 'free', branch: 'dev-first' });
+
+    const first = await createProject(dependencies, draft, source);
+    const second = await createProject(dependencies, { ...draft, branch: 'dev-second' }, source);
+
+    const firstDelivery = first.quickPromptHandoffs?.[0];
+    const secondDelivery = second.quickPromptHandoffs?.[0];
+    assert.ok(firstDelivery?.deliveryId && secondDelivery?.deliveryId);
+    assert.notEqual(firstDelivery.deliveryId, secondDelivery.deliveryId);
+    assert.equal(firstDelivery.transcript, handoff.transcript);
+    assert.equal(secondDelivery.transcript, handoff.transcript);
+  });
+
+  it('reuses a Free project only for the preview that created it, even after its first delivery was cancelled', async (t) => {
+    const { dependencies } = await setUpProjects();
+    const issue = generateTitleOnlyIssue();
+    const draft = generateProjectDraft({ issue, type: 'free', branch: 'dev-original' });
+    const handoff = { id: 'transcript', title: issue.title, transcript: 'User: Where is the count?' };
+    const shareWithExisting = t.mock.fn(async (id: string) => dependencies.projects.fetch(id));
+    const source = { previewId: 'original', handoff, isAutoMode: false, shareWithExisting };
+    const project = await createProject(dependencies, draft, source);
+    dependencies.projects.update(project.id, { quickPromptHandoffs: [] });
+
+    await assert.rejects(createProject(dependencies, draft, { ...source, previewId: 'other' }), { message: 'errors.projects.branchTaken' });
+    const retry = await createProject(dependencies, draft, source);
+
+    assert.equal(retry.id, project.id);
+    assert.equal(shareWithExisting.mock.callCount(), 1);
+  });
+
+  it('refuses to share a preview with a different branch that has the same worktree name', async (t) => {
+    const { dependencies } = await setUpProjects();
+    const issue = generateTitleOnlyIssue();
+    const draft = generateProjectDraft({ issue, type: 'free', branch: 'dev-team-one' });
+    const handoff = { id: 'preview', title: issue.title, transcript: 'User: Where is the count?' };
+    const shareWithExisting = t.mock.fn(async (id: string) => dependencies.projects.fetch(id));
+    const source = { previewId: 'original', handoff, isAutoMode: false, shareWithExisting };
+    const project = await createProject(dependencies, draft, source);
+
+    await assert.rejects(createProject(dependencies, { ...draft, branch: 'team-one' }, source), { message: 'errors.projects.branchTaken' });
+
+    assert.equal(shareWithExisting.mock.callCount(), 0);
+    assert.deepEqual(dependencies.projects.fetchAll(), [project]);
+  });
+
+  it('does not treat a transcript added to an existing Free project as a creation retry', async (t) => {
+    const { dependencies } = await setUpProjects();
+    const issue = generateTitleOnlyIssue({ title: 'Invite count' });
+    const draft = generateProjectDraft({ issue, type: 'free', branch: 'dev-invite-count' });
+    const project = await createProject(dependencies, draft);
+    const handoff = { id: 'transcript', title: 'The invite count?', transcript: 'User: The invite count?' };
+    const existing = dependencies.projects.update(project.id, { quickPromptHandoffs: [handoff] });
+    const shareWithExisting = t.mock.fn(async () => existing);
+    const source = { previewId: 'preview', handoff, isAutoMode: true, shareWithExisting };
+
+    await assert.rejects(createProject(dependencies, draft, source), { message: 'errors.projects.branchTaken' });
+
+    assert.equal(shareWithExisting.mock.callCount(), 0);
+    assert.deepEqual(dependencies.projects.fetchAll(), [existing]);
+  });
+
   it('creates the worktree on a new branch from the base branch, with the project context', async () => {
     const { dependencies } = await setUpProjects();
     const draft = generateProjectDraft();
