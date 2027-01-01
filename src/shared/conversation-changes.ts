@@ -5,6 +5,7 @@ import type {
   Conversation,
   ConversationChange,
   ImplementationState,
+  ProjectPromptHandoff,
   TodoItem,
   UserMessage,
 } from './contract/index.ts';
@@ -30,6 +31,11 @@ export const EMPTY_CONVERSATION: Conversation = {
 // little after it has it, but the agent works from then on.
 export function isUnstarted({ entries, waitingMessages, isWorking }: Conversation): boolean {
   return entries.length === 0 && waitingMessages.length === 0 && !isWorking;
+}
+
+// A rejected transcript stays available for an explicit retry. It is not waiting for automatic delivery.
+export function isPendingHandoff(handoff: ProjectPromptHandoff): handoff is ProjectPromptHandoff & { transcript: string } {
+  return handoff.transcript !== null && !handoff.failed;
 }
 
 export function findImplementationRequest(conversation: Conversation, implementationId: string): ImplementationState | 'queued' | null {

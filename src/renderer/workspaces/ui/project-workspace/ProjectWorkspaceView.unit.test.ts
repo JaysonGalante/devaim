@@ -22,6 +22,7 @@ import {
   generateConversation,
   generateFileEdit,
   generateToolCall,
+  generateUserMessage,
 } from '#test-support/generators/conversation.ts';
 import { generateConnector } from '#test-support/generators/connectors.ts';
 import { generateModelInfo, generateModelList } from '#test-support/generators/model-list.ts';
@@ -32,7 +33,7 @@ import { findShownIcon } from '#test-support/icons.ts';
 import { listAxeViolations } from '#test-support/render-component.ts';
 import { createScreenApp } from '#test-support/screen-app.ts';
 import type { ProjectShow } from '../../domain/workspace-tabs.ts';
-import { type ProjectPlace, ProjectWorkspaceView } from '../../index.ts';
+import { HANDOFF_PLACE, type ProjectPlace, ProjectWorkspaceView } from '../../index.ts';
 
 // happy-dom measures no character: every terminal fits 120 × 40, unless a test changes it.
 const fitSize = vi.hoisted(() => ({ cols: 120, rows: 40 }));
@@ -541,6 +542,45 @@ describe('ProjectWorkspaceView', () => {
         waiting: true,
         isStillWaiting: false,
       });
+    });
+
+    it('replaces an ended conversation with the session that received the handoff', async () => {
+      const old = generateUserMessage({ text: 'In the deleted session' });
+      const current = generateUserMessage({ text: 'Shared with the new session' });
+      const openConversation = vi
+        .fn<InvokeApi['openConversation']>()
+        .mockResolvedValueOnce({ conversation: generateConversation({ entries: [old] }), changeNumber: 1 })
+        .mockResolvedValue({ conversation: generateConversation({ entries: [current] }), changeNumber: 2 });
+      const { project, devaim, hide, show } = await openWorkspace({ calls: { openConversation } });
+      await hide();
+      devaim.emit('conversationEnded', { projectId: project.id });
+      devaim.emit('conversationChanged', {
+        projectId: project.id,
+        changes: [{ changeNumber: 2, change: { kind: 'entry-added', entry: current } }],
+      });
+      await settle();
+      expect(screen.queryByText(current.text)).toBeNull();
+
+      await show(HANDOFF_PLACE.tab, HANDOFF_PLACE.item);
+
+      expect(openConversation).toHaveBeenCalledTimes(2);
+      expect(screen.queryByText(old.text)).toBeNull();
+      expect(screen.getAllByText(current.text)).toHaveLength(1);
+    });
+
+    it('rejoins a running agent only when setup recovers with a pending handoff', async () => {
+      const { change, listStarts } = await openWorkspace();
+      const handoff = { id: 'one', title: 'The total', transcript: 'User: What is the total?' };
+      await change({ status: 'setup-failed', quickPromptHandoffs: [handoff] });
+      expect(listStarts()).toEqual(['agent']);
+
+      await change({ status: 'ready' });
+      const afterSetup = listStarts();
+      await change({ status: 'setup-failed', quickPromptHandoffs: [{ ...handoff, failed: true }] });
+      await change({ status: 'ready' });
+
+      expect(afterSetup).toEqual(['agent', 'agent']);
+      expect(listStarts()).toEqual(afterSetup);
     });
 
     it('saves a setting without another start: the main process gives it to the agent that runs', async () => {

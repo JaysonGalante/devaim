@@ -13,14 +13,17 @@ import type {
   OpenedConversation,
   PlanResultReference,
   Project,
+  ProjectPromptHandoff,
 } from '#shared/contract';
-import { EMPTY_CONVERSATION, applyConversationChange, findImplementationRequest } from '#shared/conversation-changes.ts';
+import { EMPTY_CONVERSATION, applyConversationChange, findImplementationRequest, isPendingHandoff } from '#shared/conversation-changes.ts';
+import { UserFacingError } from '#shared/errors.ts';
 import { type Text, text } from '#shared/i18n/text.ts';
 import { type AgentMessage, FIRST_MESSAGE } from '../domain/agent-message.ts';
 import { RESTING_ACTIVITY, findEndedTurn, followActivity } from '../domain/conversation-activity.ts';
 import { createAutoMode } from './auto-mode.ts';
 import type { OpenConversation, OpenConversations } from './open-conversations.ts';
 import type { AgentHarness, ConversationListener } from './ports.ts';
+import { deliverQuickPrompts, forgetCancelledQuickPrompt, queueQuickPrompt } from './receive-quick-prompt.ts';
 
 export interface ConversationDependencies extends AgentSessionDependencies {
   projects: ProjectRepository;
@@ -32,8 +35,42 @@ export interface ConversationDependencies extends AgentSessionDependencies {
 
 // Gives the conversation of a project with its agent, which starts unless it runs already.
 export async function openConversation(dependencies: ConversationDependencies, projectId: string): Promise<OpenedConversation> {
-  const { read } = await dependencies.openConversations.open(projectId, () => startConversation(dependencies, projectId));
-  return read();
+  const opened = await openProjectAgent(dependencies, projectId);
+  // The pending handoff reports its own failure. Opening the conversation must not depend on its delivery.
+  void deliverQuickPrompts(dependencies, projectId, opened).catch(() => {});
+  return opened.read();
+}
+
+export async function sendQuickPromptHandoffs(
+  dependencies: ConversationDependencies,
+  projectId: string,
+  handoff: ProjectPromptHandoff,
+): Promise<void> {
+  const { projects, openConversations } = dependencies;
+  const project = projects.fetch(projectId);
+  if (project.status !== 'ready') {
+    queueQuickPrompt(projects, projectId, handoff);
+    dependencies.notify('projectUpdated', projects.fetch(projectId));
+    return;
+  }
+  // A failed startup must not leave a new share waiting for the next time the project opens.
+  const opening = openProjectAgent(dependencies, projectId, { isBriefGiven: project.type !== 'free' });
+  const opened = await opening;
+  // If an older delivery fails, the new one has not been attempted and should stay with its sender.
+  if (projects.fetch(projectId).quickPromptHandoffs?.some((item) => item.id !== handoff.id && isPendingHandoff(item))) {
+    await deliverQuickPrompts(dependencies, projectId, opened);
+  }
+  if (opening !== openConversations.find(projectId)) throw new UserFacingError('errors.agents.agentEnded');
+  const retryId = queueQuickPrompt(projects, projectId, handoff);
+  await deliverQuickPrompts(dependencies, projectId, opened, retryId);
+}
+
+function openProjectAgent(
+  dependencies: ConversationDependencies,
+  projectId: string,
+  options?: { isBriefGiven: boolean },
+): Promise<OpenConversation> {
+  return dependencies.openConversations.open(projectId, () => startConversation(dependencies, projectId, options));
 }
 
 // Starts another agent in place of the one that runs, for what it reads only when it starts, or because it hangs.
@@ -74,7 +111,10 @@ async function startConversation(
   // To create a project says to start on it. Once an agent has worked on it, the user says it again, such as after they deleted its
   // conversation.
   const isFirstConversation = project.lastTurn === undefined;
-  return startSession(dependencies, project, session, { firstMessage: isBriefGiven && isFirstConversation ? FIRST_MESSAGE : null });
+  const hasFreePrompt = project.type === 'free' && project.quickPromptHandoffs?.some(({ transcript }) => transcript !== null);
+  return startSession(dependencies, project, session, {
+    firstMessage: isBriefGiven && isFirstConversation && !hasFreePrompt ? FIRST_MESSAGE : null,
+  });
 }
 
 // A session that does not start, or does not get its first message, is no use: the next opening makes another one.
@@ -116,6 +156,7 @@ async function startAgent(
   };
   const show = (change: ConversationChange) => {
     opened = { conversation: applyConversationChange(opened.conversation, change), changeNumber: openConversations.numberChange() };
+    if (change.kind === 'message-taken-back') forgetCancelledQuickPrompt(dependencies, project.id, change.messageId);
     if (change.kind === 'implementation-changed' && (change.state === 'finished' || change.state === 'interrupted')) {
       saveImplementationOutcome(dependencies, project.id, sessionId, change.implementationId, change.state);
     }

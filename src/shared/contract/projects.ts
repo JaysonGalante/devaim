@@ -38,12 +38,26 @@ export interface Project {
   planApproval?: PlanApproval;
   // Results produced by approved work that the conversation has not read yet.
   queuedPlanResults?: PlanResultReference[];
+  quickPromptHandoffs?: ProjectPromptHandoff[];
   // How the last turn of its agent ended. Missing before the first one, and for an agent that last ran in an older devaim.
   lastTurn?: EndedTurn;
   chosenFixId: string | null;
   status: ProjectStatus;
   folderId: string | null;
   createdAt: string;
+}
+
+export interface ProjectPromptHandoff {
+  // The source prompt and visible transcript, independent of the prompt's settings.
+  id: string;
+  // Distinguishes deliveries of the same preview to different projects or conversations, and resends after cancellation.
+  deliveryId?: string;
+  title: string;
+  // Removed after OpenCode accepts it. The id remains for retry deduplication.
+  transcript: string | null;
+  // The same preview can be shared again in a new conversation.
+  deliveredSessionId?: string | null;
+  failed?: true;
 }
 
 export interface PlanApproval {

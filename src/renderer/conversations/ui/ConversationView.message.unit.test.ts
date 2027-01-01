@@ -625,6 +625,16 @@ describe('the message of the Agent tab', () => {
   describe('the question that starts a conversation', () => {
     const isAsking = () => screen.queryByRole('heading', { name: 'Shall we start?' }) !== null;
 
+    it('waits for queued context but offers the brief once only a rejected handoff remains', async () => {
+      const handoff = { id: 'one', title: 'The total', transcript: 'User: What is the total?' };
+      const { project, update } = await openTab({ project: { type: 'free', quickPromptHandoffs: [handoff] } });
+      const queued = isAsking();
+
+      await update({ project: { ...project, quickPromptHandoffs: [{ ...handoff, failed: true }] } });
+
+      expect({ queued, rejected: isAsking() }).toEqual({ queued: false, rejected: true });
+    });
+
     it('starts on the brief with its button, and with no Enter in the empty message', async () => {
       const { devaim, project, tell } = await openTab({ calls: { startOnBrief: () => Promise.resolve() } });
       await userEvent.click(findField());

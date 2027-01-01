@@ -23,6 +23,7 @@ import { EMPTY_CONVERSATION, applyConversationChange } from '#shared/conversatio
 import { UserFacingError } from '#shared/errors.ts';
 import { rawText, text } from '#shared/i18n/text.ts';
 import { renderEnglish } from '#shared/i18n/render-text.ts';
+import { buildPromptHandoff } from '../domain/prompt-handoff.ts';
 import { restoreInterruptedAnswers } from '../domain/prompt-transcript.ts';
 import { PROMPT_READ_TOOL, type PromptOffer, type PromptToolCall } from '../domain/prompt-tools.ts';
 import type { PromptAgent } from './prompt-agent.ts';
@@ -32,6 +33,7 @@ import {
   choosePromptContext,
   describeProjectContext,
   describePromptSource,
+  findPromptRepository,
   isPromptContextAvailable,
   openPromptContext,
 } from './prompt-context.ts';
@@ -101,6 +103,7 @@ export function createQuickPrompts(dependencies: Dependencies) {
   return {
     list,
     read,
+    handoff,
     create,
     choose,
     settings: updateSettings,
@@ -132,6 +135,18 @@ export function createQuickPrompts(dependencies: Dependencies) {
 
   function read(id: string): QuickPromptView {
     return view(get(id));
+  }
+
+  function handoff(id: string) {
+    const state = get(id);
+    if (!isInHistory(state.record) || isBusy(state)) throw new UserFacingError('errors.quickPrompts.busy');
+    const { context, conversation } = state.record;
+    const repositoryId = findPromptRepository(dependencies, context)?.id ?? null;
+    const folderId =
+      context.kind === 'project' && dependencies.projects.has(context.projectId)
+        ? dependencies.projects.fetch(context.projectId).folderId
+        : null;
+    return buildPromptHandoff(summarize(state.record), conversation.entries, repositoryId, folderId);
   }
 
   function create(originProjectId: string | null): QuickPromptView {

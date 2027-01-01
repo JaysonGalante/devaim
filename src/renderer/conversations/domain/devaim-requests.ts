@@ -8,6 +8,7 @@ const LABELS: Record<DevaimRequestKind, Text> = {
   comments: text('conversations.request.comments'),
   'pull-request': text('conversations.request.pullRequest'),
   'another-pull-request': text('conversations.request.anotherPullRequest'),
+  'quick-prompt': text('quickPrompts.section'),
 };
 
 export function describeRequestKind({ kind }: DevaimRequest): Text {

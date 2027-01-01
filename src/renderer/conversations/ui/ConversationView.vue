@@ -5,9 +5,9 @@ import { DESKTOP_GATEWAY } from '#renderer/desktop/index.ts';
 import { describeIssueReference } from '#renderer/projects/index.ts';
 import { AppText, useText } from '#renderer/shared/i18n/index.ts';
 import { listNamedMedia, useDarkScheme } from '#renderer/shared/widgets/index.ts';
-import { BaseButton, BaseErrorMessage, BaseLinkButton, BaseWarningText } from '#renderer/shared/ui/index.ts';
+import { BaseButton, BaseDisclosure, BaseErrorMessage, BaseLinkButton, BaseWarningText } from '#renderer/shared/ui/index.ts';
 import type { Project, UserMessage } from '#shared/contract';
-import { DEFAULT_AGENT_ID, isUnstarted } from '#shared/conversation-changes.ts';
+import { DEFAULT_AGENT_ID, isPendingHandoff, isUnstarted } from '#shared/conversation-changes.ts';
 import { text } from '#shared/i18n/text.ts';
 import { useAgentStart } from '../application/use-agent-start.ts';
 import { useConversationActions } from '../application/use-conversation-actions.ts';
@@ -35,8 +35,9 @@ import { useEndInView } from './use-end-in-view.ts';
 import { useFileDrop } from './use-file-drop.ts';
 
 // The Agent tab: what the agent does, its conversation, what it asks, and where the user writes.
-const { project, isShown, canStart } = defineProps<{
+const { project, isShown, canStart, handoffRequest } = defineProps<{
   project: Project;
+  handoffRequest?: object;
   // Whether the user sees the tab.
   isShown: boolean;
   // False while the user does not see the project, or while it moves.
@@ -89,6 +90,7 @@ const {
   failures,
   send,
   startOnBrief,
+  retryPromptHandoff,
   switchAgent,
   attach,
   stop,
@@ -104,6 +106,14 @@ useAgentStart(() => project, opened, {
     emit('start');
   },
 });
+
+// A handoff can start an agent behind a tab that still shows a failed start or an ended session.
+watch(
+  () => handoffRequest,
+  (request) => {
+    if (request && canStart && project.status === 'ready') void open();
+  },
+);
 
 const target = computed(() => (project.issue.source === 'github' ? describeIssueReference(project.issue) : project.issue.title));
 const items = computed((last?: TimelineItem[]) => buildTimeline(conversation.value?.entries ?? [], last));
@@ -163,10 +173,17 @@ function resumeOnceDrawn(): void {
   requestAnimationFrame(resume);
 }
 
+const failedHandoffs = computed(() => project.quickPromptHandoffs?.filter(({ failed }) => failed) ?? []);
+
 // Whether devaim asks to start. The answer of the user shows a little after the agent has it.
 const isAnswered = shallowRef(false);
 const isAsking = computed(
-  () => state.value === 'running' && conversation.value !== null && isUnstarted(conversation.value) && !isAnswered.value,
+  () =>
+    state.value === 'running' &&
+    conversation.value !== null &&
+    isUnstarted(conversation.value) &&
+    !isAnswered.value &&
+    !project.quickPromptHandoffs?.some(isPendingHandoff),
 );
 
 // The user wants to see the answer, even when they read higher.
@@ -304,6 +321,19 @@ defineExpose({
         </p>
       </UserMessageBubble>
       <StartCard v-if="isAsking" @start="say(startOnBrief)" />
+      <div v-for="handoff in failedHandoffs" :key="handoff.id" class="start-failure">
+        <BaseWarningText :message="text('quickPrompts.handoffFailed')" />
+        <BaseDisclosure>
+          <template #summary>{{ handoff.title }}</template>
+          <p class="handoff-text">{{ handoff.transcript }}</p>
+        </BaseDisclosure>
+        <BaseButton
+          :label="text('quickPrompts.handoffRetry')"
+          :aria-label="text('quickPrompts.handoffRetryLabel', { title: handoff.title })"
+          :is-busy="isSending"
+          @click="retryPromptHandoff(handoff.deliveryId ?? handoff.id)"
+        />
+      </div>
       <div v-if="startError" class="start-failure">
         <BaseErrorMessage :error="startError" />
         <!-- The agent cannot start on a conversation that is gone. -->
@@ -400,6 +430,11 @@ defineExpose({
   flex-direction: column;
   align-items: flex-start;
   gap: var(--space-2);
+}
+
+.handoff-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .action-failure {

@@ -112,7 +112,7 @@ export interface UserMessage {
   request: DevaimRequest | null;
 }
 
-export type DevaimRequestKind = 'start' | 'fix' | 'comments' | 'pull-request' | 'another-pull-request' | 'implement-plan';
+export type DevaimRequestKind = 'start' | 'fix' | 'comments' | 'pull-request' | 'another-pull-request' | 'implement-plan' | 'quick-prompt';
 
 export type DevaimRequest =
   | {

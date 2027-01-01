@@ -46,3 +46,18 @@ export interface QuickPromptFile {
   content: string;
   source: string;
 }
+
+export interface QuickPromptHandoff {
+  id: string;
+  title: string;
+  transcript: string;
+  projectId: string | null;
+  repositoryId: string | null;
+  folderId: string | null;
+  settings: QuickPromptSettings;
+}
+
+export interface QuickPromptHandoffReference {
+  promptId: string;
+  handoffId: string;
+}

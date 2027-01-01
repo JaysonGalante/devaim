@@ -64,6 +64,8 @@ import type { PublishedComment, ReportImageUpload, ReviewPublication } from './r
 import type {
   QuickPromptContextChoice,
   QuickPromptFile,
+  QuickPromptHandoff,
+  QuickPromptHandoffReference,
   QuickPromptSettings,
   QuickPromptSummary,
   QuickPromptView,
@@ -158,6 +160,7 @@ export interface InvokeApi {
   startNewConversation(projectId: string): Promise<OpenedConversation>;
   // Starts an empty conversation: the agent reads the brief, and follows it.
   startOnBrief(projectId: string): Promise<void>;
+  retryQuickPromptHandoff(projectId: string, deliveryId: string): Promise<void>;
   // The first message of a conversation also tells the agent where the brief is.
   sendMessage(projectId: string, draft: MessageDraft): Promise<void>;
   approveFeaturePlan(projectId: string, sessionId: string, reviewedPlan: string): Promise<void>;
@@ -185,6 +188,8 @@ export interface InvokeApi {
   answerQuickPromptPermission(id: string, requestId: string, answer: PermissionAnswer): Promise<void>;
   readQuickPromptFile(id: string, citation: string): Promise<QuickPromptFile | null>;
   deleteQuickPrompt(id: string): Promise<boolean>;
+  previewQuickPromptHandoff(id: string): Promise<QuickPromptHandoff>;
+  addQuickPromptToProject(reference: QuickPromptHandoffReference): Promise<string>;
 
   listTasks(): Promise<TaskView[]>;
   createTask(fields: TaskFields): Promise<TaskView>;
@@ -364,6 +369,7 @@ const INVOKE_METHOD_SET: Record<keyof InvokeApi, true> = {
   restartAgent: true,
   startNewConversation: true,
   startOnBrief: true,
+  retryQuickPromptHandoff: true,
   sendMessage: true,
   approveFeaturePlan: true,
   switchAgent: true,
@@ -385,6 +391,8 @@ const INVOKE_METHOD_SET: Record<keyof InvokeApi, true> = {
   answerQuickPromptPermission: true,
   readQuickPromptFile: true,
   deleteQuickPrompt: true,
+  previewQuickPromptHandoff: true,
+  addQuickPromptToProject: true,
   listTasks: true,
   createTask: true,
   updateTask: true,

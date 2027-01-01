@@ -55,7 +55,12 @@ import {
 import { applyAgentSettings } from '#main/conversations/application/apply-settings.ts';
 import { approveFeaturePlan as approveReviewedPlan } from '#main/conversations/application/approve-feature-plan.ts';
 import { findProjectMedia } from '#main/conversations/application/conversation-media.ts';
-import { openConversation, restartAgent, startNewConversation } from '#main/conversations/application/open-conversation.ts';
+import {
+  openConversation,
+  restartAgent,
+  sendQuickPromptHandoffs,
+  startNewConversation,
+} from '#main/conversations/application/open-conversation.ts';
 import { fetchGitTree } from '#main/git/application/fetch-git-tree.ts';
 import { countUncommittedFiles, fetchProjectBranches } from '#main/git/application/fetch-branches.ts';
 import { fetchPullRequests } from '#main/git/application/fetch-pull-requests.ts';
@@ -125,8 +130,9 @@ import { fetchProjectActivities } from '#main/terminals/application/project-acti
 import { startTerminal } from '#main/terminals/application/project-terminals.ts';
 import { checkForUpdate, fetchUpdateState } from '#main/updates/application/check-for-update.ts';
 import { downloadUpdate } from '#main/updates/application/download-update.ts';
+import { projectHandoff } from '#main/quick-prompts/domain/prompt-handoff.ts';
 import { resolveProjectRepositoryId } from '#main/settings/domain/repositories.ts';
-import type { InvokeHandlers, MoveProjectDraft } from '#shared/contract';
+import type { InvokeHandlers, MoveProjectDraft, Project, ProjectPromptHandoff, QuickPromptHandoffReference } from '#shared/contract';
 import { UserFacingError } from '#shared/errors.ts';
 
 export function buildInvokeHandlers(dependencies: Dependencies): InvokeHandlers {
@@ -137,6 +143,18 @@ export function buildInvokeHandlers(dependencies: Dependencies): InvokeHandlers 
   // The queued request contains the current primary path. A move and approval cannot overlap.
   const moving = new Set<string>();
   const approvals = new Map<string, number>();
+
+  function reviewHandoff({ promptId, handoffId }: QuickPromptHandoffReference) {
+    const preview = prompts.handoff(promptId);
+    if (preview.id !== handoffId) throw new UserFacingError('errors.quickPrompts.handoffChanged');
+    return { preview, handoff: projectHandoff(promptId, preview) };
+  }
+
+  async function shareWithExisting(projectId: string, handoff: ProjectPromptHandoff): Promise<Project> {
+    if (moving.has(projectId)) throw new UserFacingError('errors.projects.moveInProgress');
+    await sendQuickPromptHandoffs(dependencies, projectId, handoff);
+    return fetchProject(projectId);
+  }
 
   return {
     loadApp() {
@@ -176,6 +194,20 @@ export function buildInvokeHandlers(dependencies: Dependencies): InvokeHandlers 
     answerQuickPromptPermission: (id, requestId, answer) => prompts.answer(id, requestId, answer),
     readQuickPromptFile: (id, citation) => prompts.file(id, citation),
     deleteQuickPrompt: (id) => prompts.remove(id),
+    previewQuickPromptHandoff: (id) => prompts.handoff(id),
+    async addQuickPromptToProject(reference) {
+      const { preview, handoff } = reviewHandoff(reference);
+      const projectId = preview.projectId;
+      if (!projectId || !projects.has(projectId)) throw new UserFacingError('errors.quickPrompts.contextUnavailable');
+      await shareWithExisting(projectId, handoff);
+      return projectId;
+    },
+    async retryQuickPromptHandoff(projectId, deliveryId) {
+      const failed = fetchProject(projectId).quickPromptHandoffs?.find(
+        (item) => item.failed && (item.deliveryId ?? item.id) === deliveryId,
+      );
+      if (failed) await shareWithExisting(projectId, failed);
+    },
     updateSettings: (changes) => updateSettings(dependencies, changes),
     addRepository: (draft) => addRepository(dependencies, draft),
     updateRepository: (repositoryId, draft) => updateRepository(dependencies, repositoryId, draft),

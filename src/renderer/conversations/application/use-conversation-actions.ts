@@ -17,6 +17,7 @@ export interface ConversationActions {
   readonly send: () => Promise<void>;
   // Starts an empty conversation on the brief of the project.
   readonly startOnBrief: () => Promise<void>;
+  readonly retryPromptHandoff: (deliveryId: string) => Promise<void>;
   readonly switchAgent: (agentId: string) => Promise<void>;
   readonly attach: (files: readonly File[]) => Promise<void>;
   readonly stop: () => Promise<void>;
@@ -94,6 +95,7 @@ export function useConversationActions(
   }
 
   const startOnBrief = () => sendOnce(() => conversations.startOnBrief(projectId));
+  const retryPromptHandoff = (deliveryId: string) => sendOnce(() => conversations.retryQuickPromptHandoff(projectId, deliveryId));
   const switchAgent = (agentId: string) => attempt(() => conversations.switchAgent(projectId, agentId));
   const attach = (files: readonly File[]) => attempt(() => draft.attach(files));
   const takeBack = (messageId: string) => attempt(() => conversations.takeBackMessage(projectId, messageId));
@@ -108,6 +110,7 @@ export function useConversationActions(
     failures,
     send,
     startOnBrief,
+    retryPromptHandoff,
     switchAgent,
     attach,
     stop,

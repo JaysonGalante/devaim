@@ -289,8 +289,36 @@ it('saves a question as soon as the agent reads it, before the answer finishes',
 
   const recovered = setUp(t, { directory }).prompts;
 
-  assert.equal(recovered.read(id).conversation.entries[0]?.kind, 'user-message');
+  assert.equal(recovered.handoff(id).transcript, 'User: Where is the count?');
   assert.deepEqual(recovered.read(id).conversation.waitingMessages, []);
+});
+
+it('keeps an interrupted answer and newer questions recovered from the agent in the handoff', async (t) => {
+  const directory = createTemporaryDirectory();
+  const { prompts, handlers } = setUp(t, { directory });
+  const id = prompts.create(null).prompt.id;
+  await prompts.send(id, 'First question');
+  const first = prompts.read(id).conversation.entries[0]!;
+  handlers().onChange(generateWorkChange(true));
+  handlers().onChange({ kind: 'entry-added', entry: generateAgentStep({ parts: [generateAgentText({ text: 'Partial' })] }) });
+  await prompts.closeAll();
+  const second = generateUserMessage({ text: 'Recovered question' });
+  const conversation = generateConversation({ entries: [first, second] });
+  const resumed = setUp(t, { directory, conversation });
+
+  await resumed.prompts.send(id, 'Last question');
+  resumed.handlers().onChange(generateWorkChange(false));
+
+  assert.equal(
+    resumed.prompts.handoff(id).transcript,
+    'User: First question\n\nAgent: Partial\n\nUser: Recovered question\n\nUser: Last question',
+  );
+
+  // A later restart can recover the same answer and a stop marker from OpenCode itself.
+  const snapshot = resumed.prompts.read(id).conversation;
+  const again = setUp(t, { directory, conversation: snapshot });
+  await again.prompts.send(id, 'Another question');
+  assert.deepEqual(again.prompts.read(id).conversation.entries.slice(0, -1), snapshot.entries);
 });
 
 it('changes the model and then the effort on the next question in the same session', async (t) => {
@@ -512,6 +540,7 @@ it('keeps a failed local deletion retryable across restart without resuming the 
   assert.equal(removeSession.mock.callCount(), 1);
   assert.deepEqual(remaining.conversation.requests, []);
   assert.equal(reopened.prompts.read(id).isDeletionPending, true);
+  assert.equal(reopened.prompts.handoff(id).transcript, 'User: Where is the limit?\n\nAgent: Start here.');
   await assert.rejects(reopened.prompts.send(id, 'Follow-up'), { message: 'errors.quickPrompts.deletionPending' });
   assert.deepEqual(reopened.launches, []);
   assert.equal(await reopened.prompts.remove(id), true);
