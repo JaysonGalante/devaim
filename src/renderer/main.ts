@@ -50,6 +50,11 @@ import { UNSAVED_TEXT_STORE } from './projects/application/ports.ts';
 import { PROJECT_GATEWAY, type ProjectGateway } from './projects/index.ts';
 import { createProjectGateway } from './projects/infrastructure/project-gateway.ts';
 import { createUnsavedTextStore } from './projects/infrastructure/unsaved-text-store.ts';
+import { QUICK_PROMPT_GATEWAY, type QuickPromptGateway } from './quick-prompts/index.ts';
+import { PROMPT_DRAFT_STORE } from './quick-prompts/application/ports.ts';
+import { connectQuickPrompts } from './quick-prompts/application/queries.ts';
+import { createPromptDraftStore } from './quick-prompts/infrastructure/prompt-draft-store.ts';
+import { createQuickPromptGateway } from './quick-prompts/infrastructure/quick-prompt-gateway.ts';
 import { connectReviews } from './reviews/application/queries.ts';
 import { REVIEW_GATEWAY, type ReviewGateway } from './reviews/index.ts';
 import { createReviewGateway } from './reviews/infrastructure/review-gateway.ts';
@@ -81,6 +86,7 @@ export interface Gateways {
   readonly mockups: MockupGateway;
   readonly terminals: TerminalGateway;
   readonly conversations: ConversationGateway;
+  readonly quickPrompts: QuickPromptGateway;
   readonly scheduling: SchedulingGateway;
   readonly notifications: NotificationGateway;
   readonly skills: SkillGateway;
@@ -123,6 +129,7 @@ export function createGateways(devaim?: DevaimApi): Gateways {
     mockups: createMockupGateway(devaim),
     terminals: createTerminalGateway(devaim),
     conversations: createConversationGateway(devaim),
+    quickPrompts: createQuickPromptGateway(devaim),
     scheduling: createSchedulingGateway(devaim),
     notifications: createNotificationGateway(devaim),
     skills: createSkillGateway(devaim),
@@ -166,6 +173,7 @@ export function createRendererApp(options: RendererAppOptions = {}): RendererApp
   const disconnects = [
     connectSettings(data),
     connectProjects(data),
+    connectQuickPrompts(data),
     forgetDeletedProjects(data, [unsavedTexts, changesChoices, reviewComments, viewedFiles, seenProjects, runHeaders]),
     connectAgents(data),
     connectReviews(data),
@@ -199,6 +207,8 @@ export function createRendererApp(options: RendererAppOptions = {}): RendererApp
   app.provide(MOCKUP_GATEWAY, data.mockups);
   app.provide(TERMINAL_GATEWAY, data.terminals);
   app.provide(CONVERSATION_GATEWAY, data.conversations);
+  app.provide(QUICK_PROMPT_GATEWAY, data.quickPrompts);
+  app.provide(PROMPT_DRAFT_STORE, createPromptDraftStore());
   app.provide(RUN_HEADER_STORE, runHeaders);
   app.provide(SCHEDULING_GATEWAY, data.scheduling);
   app.provide(NOTIFICATION_GATEWAY, data.notifications);

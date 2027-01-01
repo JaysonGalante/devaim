@@ -13,6 +13,8 @@ export function describePermission({ action }: Pick<PermissionRequest, 'action'>
       return text('conversations.permission.web');
     case 'external_directory':
       return text('conversations.permission.outside');
+    case 'quick_prompt_read':
+      return text('quickPrompts.permission');
     default:
       return text('conversations.permission.other', { action: showHiddenCharacters(action) });
   }

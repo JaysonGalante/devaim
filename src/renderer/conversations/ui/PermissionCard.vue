@@ -26,6 +26,7 @@ async function askReason(): Promise<void> {
 
 <template>
   <BaseCard class="request-card tone-warning" :title="describePermission(request)" :title-id="titleId" :title-level="3">
+    <slot />
     <RequestTarget v-for="(target, index) in listPermissionTargets(request)" :key="index" :target="target" />
     <BaseHint
       v-if="request.allowedForAlways.length > 0"

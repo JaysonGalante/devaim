@@ -1,11 +1,9 @@
 import { type Ref, shallowRef, watch } from 'vue';
 import type { PermissionAnswer, QuestionAnswers } from '#shared/contract';
 import { injectConversations } from './inject-conversations.ts';
+import { useAnswerGuard } from './use-answer-guard.ts';
 import type { OpenedConversation } from './use-conversation.ts';
 import type { MessageDraftState } from './use-message-draft.ts';
-
-// Longer than a double click.
-const NEXT_ANSWER_MS = 500;
 
 export interface ConversationActions {
   readonly isSending: Readonly<Ref<boolean>>;
@@ -36,7 +34,7 @@ export function useConversationActions(
   const conversations = injectConversations();
   const isSending = shallowRef(false);
   const isStopping = shallowRef(false);
-  const isAnswering = shallowRef(false);
+  const { isAnswering, answerOnce } = useAnswerGuard();
   const error = shallowRef<unknown>(null);
   const failures = shallowRef(0);
 
@@ -57,13 +55,12 @@ export function useConversationActions(
     }
   }
 
-  async function answer(action: () => Promise<void>): Promise<void> {
-    isAnswering.value = true;
-    const count = failures.value;
-    await attempt(action);
-    // The next request takes the place of this one: a second click must not answer it too.
-    if (failures.value === count) await new Promise((resolve) => setTimeout(resolve, NEXT_ANSWER_MS));
-    isAnswering.value = false;
+  function answer(action: () => Promise<void>): Promise<void> {
+    return answerOnce(async () => {
+      const count = failures.value;
+      await attempt(action);
+      return failures.value === count;
+    });
   }
 
   // One message at a time, so that they arrive in order. The agent starts first, when it does not run.
@@ -76,35 +73,46 @@ export function useConversationActions(
     isSending.value = false;
   }
 
+  function send(): Promise<void> {
+    const building = draft.build();
+    // Its failure shows once the message goes, or not at all when another one is on its way.
+    building.catch(() => {});
+    return sendOnce(async () => {
+      const message = await building;
+      // The user removed its only file while devaim read it.
+      if (message.text === '' && message.files.length === 0) return;
+      await conversations.sendMessage(projectId, message);
+      draft.forget(message);
+    });
+  }
+
+  async function stop(): Promise<void> {
+    if (isStopping.value) return;
+    isStopping.value = true;
+    await attempt(() => conversations.stopAgent(projectId));
+    isStopping.value = false;
+  }
+
+  const startOnBrief = () => sendOnce(() => conversations.startOnBrief(projectId));
+  const switchAgent = (agentId: string) => attempt(() => conversations.switchAgent(projectId, agentId));
+  const attach = (files: readonly File[]) => attempt(() => draft.attach(files));
+  const takeBack = (messageId: string) => attempt(() => conversations.takeBackMessage(projectId, messageId));
+  const answerPermission = (id: string, given: PermissionAnswer) => answer(() => conversations.answerPermission(projectId, id, given));
+  const answerQuestions = (id: string, given: QuestionAnswers | null) => answer(() => conversations.answerQuestions(projectId, id, given));
+
   return {
     isSending,
     isStopping,
     isAnswering,
     error,
     failures,
-    send: () => {
-      const building = draft.build();
-      // Its failure shows once the message goes, or not at all when another one is on its way.
-      building.catch(() => {});
-      return sendOnce(async () => {
-        const message = await building;
-        // The user removed its only file while devaim read it.
-        if (message.text === '' && message.files.length === 0) return;
-        await conversations.sendMessage(projectId, message);
-        draft.forget(message);
-      });
-    },
-    startOnBrief: () => sendOnce(() => conversations.startOnBrief(projectId)),
-    switchAgent: (agentId) => attempt(() => conversations.switchAgent(projectId, agentId)),
-    attach: (files) => attempt(() => draft.attach(files)),
-    stop: async () => {
-      if (isStopping.value) return;
-      isStopping.value = true;
-      await attempt(() => conversations.stopAgent(projectId));
-      isStopping.value = false;
-    },
-    takeBack: (messageId) => attempt(() => conversations.takeBackMessage(projectId, messageId)),
-    answerPermission: (requestId, given) => answer(() => conversations.answerPermission(projectId, requestId, given)),
-    answerQuestions: (requestId, given) => answer(() => conversations.answerQuestions(projectId, requestId, given)),
+    send,
+    startOnBrief,
+    switchAgent,
+    attach,
+    stop,
+    takeBack,
+    answerPermission,
+    answerQuestions,
   };
 }

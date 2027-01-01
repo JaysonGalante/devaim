@@ -9,7 +9,7 @@ import { type ModelSelection, chooseModel, describeModelChoices } from '../domai
 // The model and the effort an agent runs with, among the models the main process lists, with a warning, which
 // describes the model list, when the model cannot run. It shows the selection without an effort its listed model
 // does not offer, and gives what the user picks; it never changes the selection on its own.
-const { modelList } = defineProps<{ modelList: ModelList }>();
+const { modelList, disabled } = defineProps<{ modelList: ModelList; disabled?: boolean }>();
 const selection = defineModel<ModelSelection>({ required: true });
 
 const warningId = `${useId()}-warning`;
@@ -55,10 +55,16 @@ function pick(next: ModelSelection): void {
 <template>
   <div class="model-picker">
     <BaseInlineField :label="text('shared.modelPicker.model')">
-      <BaseSelect v-model="model" :options="models" :groups="choices.modelGroups" :described-by="choices.warning ? warningId : undefined" />
+      <BaseSelect
+        v-model="model"
+        :options="models"
+        :groups="choices.modelGroups"
+        :described-by="choices.warning ? warningId : undefined"
+        :disabled="disabled"
+      />
     </BaseInlineField>
     <BaseInlineField :label="text('shared.modelPicker.effort')">
-      <BaseSelect v-model="effort" :options="choices.efforts" is-narrow :disabled="choices.isEffortOff" />
+      <BaseSelect v-model="effort" :options="choices.efforts" is-narrow :disabled="disabled || choices.isEffortOff" />
     </BaseInlineField>
     <p :id="warningId" class="model-warning" :hidden="!choices.warning"><AppText v-if="choices.warning" :text="choices.warning" /></p>
   </div>
