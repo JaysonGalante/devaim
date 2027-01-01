@@ -33,7 +33,13 @@ export async function listModels(dependencies: ModelCatalogDependencies, { refre
   });
   // The user changed a switch meanwhile: the models of a provider turned back on are missing from this list.
   if (!isDeepStrictEqual(readModelSwitches(dependencies), switches)) return listModels(dependencies, { refresh: false });
-  const { disabledProviderIds, areFreeModelsEnabled } = switches;
+  return describeModelList(models, switches);
+}
+
+export function describeModelList(
+  models: ModelInfo[] | null,
+  { disabledProviderIds, areFreeModelsEnabled }: Pick<ModelList, 'disabledProviderIds' | 'areFreeModelsEnabled'>,
+): ModelList {
   return {
     models: (models ?? []).filter(({ providerId }) => !disabledProviderIds.includes(providerId)),
     areModelsListed: models !== null,
@@ -139,9 +145,16 @@ async function loadModelCatalog(
   { refresh }: { refresh: boolean },
 ): Promise<ModelInfo[]> {
   const models = await dependencies.opencode.listModels(configContent, { refresh });
-  if (!dependencies.claude?.fetchSupportedEfforts || !models.some((model) => model.providerId === CLAUDE_AGENT_PROVIDER_ID)) {
+  return limitClaudeModelEfforts(models, dependencies.claude);
+}
+
+export async function limitClaudeModelEfforts(
+  models: ModelInfo[],
+  claude?: Pick<ClaudeCodeGateway, 'fetchSupportedEfforts'>,
+): Promise<ModelInfo[]> {
+  if (!claude?.fetchSupportedEfforts || !models.some((model) => model.providerId === CLAUDE_AGENT_PROVIDER_ID)) {
     return models;
   }
-  const supportedEfforts = await dependencies.claude.fetchSupportedEfforts().catch(() => null);
+  const supportedEfforts = await claude.fetchSupportedEfforts().catch(() => null);
   return filterProviderVariants(models, CLAUDE_AGENT_PROVIDER_ID, supportedEfforts);
 }

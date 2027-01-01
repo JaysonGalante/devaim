@@ -14,6 +14,7 @@ export function buildLocalProviders(models: OllamaModel[], baseUrl: string): Rec
   return {
     [LOCAL_PROVIDER_ID]: {
       name: 'Ollama (local)',
+      package: 'aisdk:@ai-sdk/openai-compatible',
       settings: { baseURL: `${baseUrl}/v1` },
       models: Object.fromEntries(models.map((model) => [model.name, { name: `${model.name} (local)` }])),
     },

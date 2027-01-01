@@ -32,6 +32,7 @@ const TEXT_RENDERERS: Record<string, string> = {
   'src/main/scheduling/infrastructure/task-process-runner.ts': 'writes the run logs the user reads',
   'src/main/agents/domain/reviews.ts': 'writes the review prompt in English, for the model',
   'src/main/projects/domain/project-brief.ts': 'writes the agent brief in English, for the model',
+  'src/main/quick-prompts/application/quick-prompts.ts': 'writes scoped read errors in English, for the model',
 };
 
 const RENDERER_DOMAIN_FORBIDDEN_PACKAGES = ['vue', 'vue-router', 'pinia', '@tanstack/vue-query'];

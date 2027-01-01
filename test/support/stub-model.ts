@@ -27,6 +27,8 @@ export interface Refusal {
 }
 
 export interface StubModel {
+  // The server address for tests that supply their own provider, such as Ollama.
+  baseUrl: string;
   // What the config of OpenCode needs to use the model, as `stub/model`.
   config: { model: string; providers: Record<string, unknown> };
   // OpenCode must get these variables too. When it starts slowly, it else picks a free model of its own, online.
@@ -91,14 +93,15 @@ export async function startStubModel({
     server.closeAllConnections();
     server.close();
   });
-  const baseURL = `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`;
+  const baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   const provider = {
     name: 'Stub',
     package: 'aisdk:@ai-sdk/openai-compatible',
-    settings: { baseURL, apiKey: 'none' },
+    settings: { baseURL: `${baseUrl}/v1`, apiKey: 'none' },
     models: { model: { name: 'Stub model', cost: [STUB_PRICE], limit: STUB_LIMIT }, other: { name: 'Other stub model' } },
   };
   return {
+    baseUrl,
     config: { model: 'stub/model', providers: { stub: provider } },
     environment: { OPENCODE_DISABLE_FREE_MODELS: '1' },
     userTexts,

@@ -22,6 +22,8 @@ export function generateSettings(overrides: Partial<Settings> = {}): Settings {
     setupCommand: '',
     defaultModel: null,
     defaultVariant: null,
+    quickPromptAgent: null,
+    quickPromptAutoMode: false,
     trelloApiKey: '',
     confluenceSiteUrl: '',
     confluenceEmail: '',

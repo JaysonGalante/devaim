@@ -8,6 +8,8 @@ export interface CommandOptions {
   timeoutMs?: number;
   // A command that writes more is stopped, and fails.
   maxOutputBytes?: number;
+  // Some commands can report a failed read even when they exit successfully.
+  rejectStderr?: RegExp;
 }
 
 export class CommandTooSlowError extends Error {
@@ -20,7 +22,7 @@ export class CommandTooSlowError extends Error {
 export function runCommand(
   command: string,
   args: string[],
-  { cwd, env, timeoutMs, maxOutputBytes = MAX_OUTPUT_BYTES }: CommandOptions = {},
+  { cwd, env, timeoutMs, maxOutputBytes = MAX_OUTPUT_BYTES, rejectStderr }: CommandOptions = {},
 ): Promise<string> {
   return new Promise((resolve, reject) => {
     const options = { cwd, env: env ? { ...process.env, ...env } : process.env, maxBuffer: maxOutputBytes, timeout: timeoutMs };
@@ -28,6 +30,7 @@ export function runCommand(
       const isTooSlow = error?.killed && error.signal === 'SIGTERM' && timeoutMs !== undefined;
       if (isTooSlow) reject(new CommandTooSlowError(command, timeoutMs));
       else if (error) reject(new Error(stderr.trim() || describeSilentFailure(command, error)));
+      else if (rejectStderr?.test(stderr)) reject(new Error(stderr.trim()));
       else resolve(stdout);
     });
   });

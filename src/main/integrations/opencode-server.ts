@@ -58,6 +58,7 @@ export interface ModelListApi {
 // The calls of the client that devaim makes. Each answers JSON at once, as fetchWithinTime expects, but for the events: they
 // come for as long as the server runs.
 export interface OpencodeServerApi extends ModelListApi {
+  model: ModelListApi['model'] & Pick<ModelApi, 'default'>;
   config: Pick<ConfigApi, 'get'>;
   agent: Pick<AgentApi, 'list'>;
   command: Pick<CommandApi, 'list'>;
@@ -104,6 +105,7 @@ interface ServerOptions {
   binaryPath: string;
   cwd: string;
   env: Record<string, string>;
+  inheritedEnvironment?: NodeJS.ProcessEnv;
   databaseGate: OpencodeDatabaseGate;
 }
 
@@ -153,10 +155,10 @@ export async function connectExternalLogin(
   return waitForProviderModels(api, providerId);
 }
 
-async function spawnServer({ binaryPath, cwd, env }: ServerOptions, password: string) {
+async function spawnServer({ binaryPath, cwd, env, inheritedEnvironment = process.env }: ServerOptions, password: string) {
   const server = spawn(binaryPath, ['serve', '--stdio', '--port', '0'], {
     cwd,
-    env: { ...process.env, ...env, OPENCODE_PASSWORD: password },
+    env: { ...inheritedEnvironment, ...env, OPENCODE_PASSWORD: password },
   });
   server.stdin.on('error', () => {});
   const exited = new Promise<void>((resolve) => server.once('exit', () => resolve()));

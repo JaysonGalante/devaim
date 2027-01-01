@@ -97,6 +97,7 @@ function start(): void {
     Promise.allSettled([
       dependencies.terminals.close(),
       dependencies.openConversations.closeAll(),
+      dependencies.quickPrompts.closeAll(),
       dependencies.providerSignInSessions.closeAll(),
       stopTasksOnQuit(dependencies, taskScheduler),
     ])

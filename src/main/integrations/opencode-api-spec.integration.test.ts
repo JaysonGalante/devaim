@@ -69,6 +69,13 @@ const SCENARIOS: Record<ApiCall, Scenario> = {
     },
     saw: { early: 0, providers: ['anthropic', 'claude-agent', 'ollama', 'openai', 'opencode'] },
   },
+  'model.default': {
+    run: async (api) => {
+      await wait(ALL_MODELS_DELAY_MS);
+      return (await api.model.default()).data?.providerID;
+    },
+    saw: 'anthropic',
+  },
   'config.get': {
     run: async (api, project) => {
       const servers = parseMcpServers(await api.config.get({ location: { directory: project } }));

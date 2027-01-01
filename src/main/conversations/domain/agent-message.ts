@@ -7,6 +7,8 @@ import { UserFacingError } from '#shared/errors.ts';
 // A message for the agent, with what comes with it.
 export interface AgentMessage {
   text: string;
+  // An app-issued id for a queued message that may be retried after delivery.
+  deliveryId?: string;
   // What the user wrote, when devaim added something to the text. The conversation shows it alone.
   writtenText?: string;
   files?: MessageFile[];
@@ -33,6 +35,10 @@ export type OutgoingMessage = { kind: 'message'; message: AgentMessage } | { kin
 
 // What starts a conversation on the brief of the project.
 export const FIRST_MESSAGE: AgentMessage = { text: AGENT_FIRST_PROMPT, request: { kind: 'start', subject: null } };
+
+export function buildDeliveryMessageId(deliveryId: string): string {
+  return `msg_${deliveryId}`;
+}
 
 // What the user can answer with files alone, such as a picture.
 const ANSWER_IN_FILES = 'See the files that come with this message.';

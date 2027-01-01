@@ -61,6 +61,13 @@ import type {
   ProjectTypeLabels,
 } from './projects.ts';
 import type { PublishedComment, ReportImageUpload, ReviewPublication } from './reviews.ts';
+import type {
+  QuickPromptContextChoice,
+  QuickPromptFile,
+  QuickPromptSettings,
+  QuickPromptSummary,
+  QuickPromptView,
+} from './quick-prompts.ts';
 import type { TaskFields, TaskView } from './scheduling.ts';
 import type { RepositoryDraft, Settings, SettingsChanges } from './settings.ts';
 import type { TerminalDataEvent, TerminalExitEvent, TerminalStartRequest, TerminalStartResult } from './terminals.ts';
@@ -88,6 +95,7 @@ export interface InvokeApi {
   removeRepository(repositoryId: string): Promise<Settings>;
   setDefaultRepository(repositoryId: string): Promise<Settings>;
   listModels(refresh: boolean): Promise<ModelList>;
+  listQuickPromptModels(): Promise<ModelList>;
 
   fetchIssuePreview(reference: string, repositoryId?: string): Promise<IssuePreview>;
   buildTitlePreview(title: string, repositoryId?: string): Promise<IssuePreview>;
@@ -165,6 +173,18 @@ export interface InvokeApi {
   answerPermission(projectId: string, requestId: string, answer: PermissionAnswer): Promise<void>;
   // Null when the user dismisses the questions.
   answerQuestions(projectId: string, requestId: string, answers: QuestionAnswers | null): Promise<void>;
+
+  listQuickPrompts(): Promise<QuickPromptSummary[]>;
+  readQuickPrompt(id: string): Promise<QuickPromptView>;
+  createQuickPrompt(originProjectId: string | null): Promise<QuickPromptView>;
+  chooseQuickPromptContext(id: string, choice: QuickPromptContextChoice): Promise<QuickPromptView>;
+  updateQuickPromptSettings(id: string, settings: QuickPromptSettings): Promise<QuickPromptView>;
+  retryQuickPromptSave(id: string): Promise<QuickPromptView>;
+  sendQuickPrompt(id: string, message: string, submissionId: string): Promise<QuickPromptView | null>;
+  stopQuickPrompt(id: string): Promise<void>;
+  answerQuickPromptPermission(id: string, requestId: string, answer: PermissionAnswer): Promise<void>;
+  readQuickPromptFile(id: string, citation: string): Promise<QuickPromptFile | null>;
+  deleteQuickPrompt(id: string): Promise<boolean>;
 
   listTasks(): Promise<TaskView[]>;
   createTask(fields: TaskFields): Promise<TaskView>;
@@ -254,6 +274,7 @@ export interface DevaimEvents {
   conversationChanged: { projectId: string; changes: NumberedChange[] };
   // The conversation closed: its agent ended by itself, or devaim ended it. Opening it again starts the agent.
   conversationEnded: { projectId: string };
+  quickPromptChanged: { id: string; view: QuickPromptView | null };
   projectUpdated: Project;
   projectActivityChanged: { projectId: string; activity: ProjectActivity };
   devaimFileChanged: DevaimFileChange;
@@ -298,6 +319,7 @@ const INVOKE_METHOD_SET: Record<keyof InvokeApi, true> = {
   removeRepository: true,
   setDefaultRepository: true,
   listModels: true,
+  listQuickPromptModels: true,
   fetchIssuePreview: true,
   buildTitlePreview: true,
   suggestBranches: true,
@@ -352,6 +374,17 @@ const INVOKE_METHOD_SET: Record<keyof InvokeApi, true> = {
   stopAgent: true,
   answerPermission: true,
   answerQuestions: true,
+  listQuickPrompts: true,
+  readQuickPrompt: true,
+  createQuickPrompt: true,
+  chooseQuickPromptContext: true,
+  updateQuickPromptSettings: true,
+  retryQuickPromptSave: true,
+  sendQuickPrompt: true,
+  stopQuickPrompt: true,
+  answerQuickPromptPermission: true,
+  readQuickPromptFile: true,
+  deleteQuickPrompt: true,
   listTasks: true,
   createTask: true,
   updateTask: true,
@@ -422,6 +455,7 @@ const EVENT_SET: Record<keyof DevaimEvents, true> = {
   terminalData: true,
   terminalExit: true,
   conversationChanged: true,
+  quickPromptChanged: true,
   conversationEnded: true,
   projectUpdated: true,
   projectActivityChanged: true,

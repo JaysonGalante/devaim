@@ -43,6 +43,7 @@ const INTEGRATION_ROUTE = /^(GET|POST|DELETE) \/api\/integration\/([^/]+)(?:\/co
 const POLLED_ROUTES = new Set([
   'GET /api/plugin',
   'GET /api/model',
+  'GET /api/model/default',
   'GET /api/agent',
   'GET /api/command',
   'GET /api/skill',
@@ -60,6 +61,7 @@ const agent = createFakeAgent({
 const ROUTES = {
   'GET /api/plugin': ({ location }) => ({ location, data: hasWaited(PLUGINS_DELAY_MS) ? PLUGINS : [] }),
   'GET /api/model': ({ location }) => ({ location, data: listVisibleModels() }),
+  'GET /api/model/default': ({ location }) => ({ location, data: listVisibleModels()[0] ?? null }),
   'GET /api/agent': ({ location }) => ({ location, data: listAgents(location.directory) }),
   'GET /api/command': ({ location }) => ({ location, data: listCommands(location.directory) }),
   'GET /api/skill': ({ location }) => ({ location, data: listSkills(location.directory) }),
