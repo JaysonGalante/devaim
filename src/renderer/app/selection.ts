@@ -30,8 +30,22 @@ export function isView(selection: Selection): selection is ViewName {
   return VIEW_NAMES.some((name) => name === selection);
 }
 
+const QUICK_PROMPT_PREFIX = 'quick-prompt:';
+
+export function quickPromptSelection(id: string): Selection {
+  return `${QUICK_PROMPT_PREFIX}${id}`;
+}
+
+export function readQuickPromptSelection(selection: Selection): string | null {
+  return selection.startsWith(QUICK_PROMPT_PREFIX) ? selection.slice(QUICK_PROMPT_PREFIX.length) : null;
+}
+
+export function isProjectSelection(selection: Selection): boolean {
+  return !isView(selection) && readQuickPromptSelection(selection) === null;
+}
+
 // The screen that the window opens on: the one shown last, unless its project is gone, or else the Overview.
 export function chooseFirstSelection(last: string | null, projects: ReadonlyArray<{ readonly id: string }>): Selection {
-  if (last !== null && (isView(last) || projects.some(({ id }) => id === last))) return last;
+  if (last !== null && (!isProjectSelection(last) || projects.some(({ id }) => id === last))) return last;
   return 'overview';
 }

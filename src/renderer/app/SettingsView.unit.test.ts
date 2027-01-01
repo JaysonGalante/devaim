@@ -79,6 +79,7 @@ async function drawSettings({
     listRecommendedConnectors: () => Promise.resolve([]),
     listMemories: () => Promise.resolve(generateMemoryList()),
     listSessionHistory: () => Promise.resolve([]),
+    listQuickPrompts: () => Promise.resolve([]),
     listCoreSkills: () => Promise.resolve([]),
     fetchProjectTypes: () => Promise.resolve(generateProjectTypeLabels()),
     listModels: () => Promise.resolve(generateModelList()),
@@ -190,7 +191,7 @@ describe('SettingsView', () => {
     expect({ picked: picked.at(-1), current: readCurrentSections(), shown: readVisibleHeadings() }).toEqual({
       picked: section.id,
       current: [section.group],
-      shown: [section.name],
+      shown: section.id === 'history' ? ['Quick prompts', section.name] : [section.name],
     });
   });
 

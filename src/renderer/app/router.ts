@@ -8,7 +8,7 @@ import {
   createRouter,
   createWebHashHistory,
 } from 'vue-router';
-import { type ScreenPlace, type ScreenShow, VIEW_NAMES, isView } from './selection.ts';
+import { type ScreenPlace, type ScreenShow, VIEW_NAMES, isView, quickPromptSelection, readQuickPromptSelection } from './selection.ts';
 
 // AppShell draws the screens itself, from the route: <RouterView> would destroy the one that the user leaves, with its
 // terminals and what its forms hold.
@@ -20,6 +20,7 @@ export function createAppRouter(history: RouterHistory = createWebHashHistory())
     routes: [
       { path: '/', name: 'overview', component: DrawnByShell },
       { path: '/projects/:projectId', name: 'project', component: DrawnByShell },
+      { path: '/quick-prompts/:promptId', name: 'quick-prompt', component: DrawnByShell },
       { path: '/tasks', name: 'tasks', component: DrawnByShell },
       { path: '/settings/:section?', name: 'settings', component: DrawnByShell },
       { path: '/help/:section?', name: 'help', component: DrawnByShell },
@@ -29,14 +30,17 @@ export function createAppRouter(history: RouterHistory = createWebHashHistory())
 
 export function toLocation({ selection, section, place, takesFocus }: ScreenShow): RouteLocationNamedRaw {
   const query = { ...(takesFocus && { focus: 'screen' }), ...(place && writePlace(place)) };
+  const promptId = readQuickPromptSelection(selection);
+  if (promptId !== null) return { name: 'quick-prompt', params: { promptId }, query };
   if (!isView(selection)) return { name: 'project', params: { projectId: selection }, query };
   return { name: selection, params: section === null ? {} : { section }, query };
 }
 
 export function readShow({ name, params, query }: RouteLocationNormalizedLoaded): ScreenShow {
   const view = VIEW_NAMES.find((candidate) => candidate === name) ?? null;
+  const promptId = readParam(params.promptId);
   return {
-    selection: view ?? readParam(params.projectId) ?? 'overview',
+    selection: view ?? (promptId === null ? (readParam(params.projectId) ?? 'overview') : quickPromptSelection(promptId)),
     section: readParam(params.section),
     place: readPlace(query),
     takesFocus: query.focus === 'screen',

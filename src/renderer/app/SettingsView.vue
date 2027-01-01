@@ -16,6 +16,7 @@ import {
 import { CodeViewerThemesView } from '#renderer/code-viewer-themes/index.ts';
 import { MemoriesView, readMemoriesAgain } from '#renderer/memories/index.ts';
 import { ImportView, readImportScanAgain } from '#renderer/migration/index.ts';
+import { QuickPromptHistoryView } from '#renderer/quick-prompts/index.ts';
 import { AccountsView, AppearanceView, NotificationsView, RepositoriesView, readAccountsAgain } from '#renderer/settings/index.ts';
 import { BaseSectionedLayout, BaseTabs, BaseViewHeader, type SectionedLayoutHandle } from '#renderer/shared/ui/index.ts';
 import { SkillsView, readCoreSkillsAgain } from '#renderer/skills/index.ts';
@@ -43,7 +44,7 @@ import {
 // The shell still holds the canonical section id (13 ids) so deep links and saved state keep working across the
 // consolidated sidebar. lastShow is a new object each time the shell shows it, the section shown before included.
 const { section, lastShow } = defineProps<{ section: string | null; lastShow: ViewShow }>();
-const emit = defineEmits<{ 'update:section': [sectionId: SettingsSectionId] }>();
+const emit = defineEmits<{ 'update:section': [sectionId: SettingsSectionId]; openPrompt: [promptId: string] }>();
 
 // What each section reads again each time it shows, as it changes without telling devaim: the tools and the services
 // of the accounts, Ollama, the configs of OpenCode and of Claude Code, the memories the agents write, the sessions, and
@@ -160,7 +161,10 @@ function openAccounts(): void {
         <template #connectors><ConnectorsView /></template>
         <template #skills><SkillsView /></template>
         <template #memories><MemoriesView /></template>
-        <template #history><SessionHistoryView /></template>
+        <template #history>
+          <QuickPromptHistoryView @open="emit('openPrompt', $event)" />
+          <SessionHistoryView />
+        </template>
       </BaseTabs>
     </template>
     <template #repository><RepositoriesView /></template>

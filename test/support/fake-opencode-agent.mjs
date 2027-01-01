@@ -147,15 +147,20 @@ export function createFakeAgent({ readSession, createSession, messagesPath, mode
   // Gives whether the agent goes on once the user has answered.
   const askUser = (sessionID, text) => {
     const { promise, resolve } = Promise.withResolvers();
-    if (text.includes(PERMISSION_WORDS)) {
+    const asksForRead = text.includes('Ask for a read.');
+    if (asksForRead || text.includes(PERMISSION_WORDS)) {
       const id = createId('per');
       requests.set(id, { sessionID, resolve });
       // OpenCode tells the whole call first, then asks about the pieces that its rules know.
       const command = text.split(`${PERMISSION_WORDS}: `)[1] ?? 'npm test';
       const messageID = createId('msg');
-      send('session.tool.called', { sessionID, assistantMessageID: messageID, id: 'call_1', input: { command }, executed: false });
+      const input = asksForRead ? { operation: 'file', value: 'README.md' } : { command };
+      send('session.tool.called', { sessionID, assistantMessageID: messageID, id: 'call_1', input, executed: false });
       const source = { type: 'tool', messageID, id: 'call_1' };
-      send('permission.asked', { id, sessionID, action: 'shell', resources: ['npm test'], save: ['npm *'], source }, { isDurable: false });
+      const permission = asksForRead
+        ? { action: 'quick_prompt_read', resources: ['README.md'], save: [] }
+        : { action: 'shell', resources: ['npm test'], save: ['npm *'] };
+      send('permission.asked', { id, sessionID, ...permission, source }, { isDurable: false });
       return promise;
     }
     if (text.includes(QUESTION_WORDS)) {

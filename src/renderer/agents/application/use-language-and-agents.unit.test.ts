@@ -147,6 +147,8 @@ describe('useLanguageAndAgents', () => {
             areAgentStepsShown: false,
             defaultModel: 'anthropic/claude-opus-5-5',
             defaultVariant: null,
+            quickPromptAgent: null,
+            quickPromptAutoMode: false,
           },
         ],
       ],
@@ -179,6 +181,8 @@ describe('useLanguageAndAgents', () => {
             areAgentStepsShown: true,
             defaultModel: 'anthropic/claude-opus-5-5',
             defaultVariant: 'low',
+            quickPromptAgent: null,
+            quickPromptAutoMode: false,
           },
         ],
       ]);
