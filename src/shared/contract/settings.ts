@@ -14,6 +14,8 @@ export interface EditableSettings {
   setupCommand: string;
   defaultModel: string | null;
   defaultVariant: string | null;
+  quickPromptAgent: { model: string | null; variant: string | null } | null;
+  quickPromptAutoMode: boolean;
   trelloApiKey: string;
   confluenceSiteUrl: string;
   confluenceEmail: string;
