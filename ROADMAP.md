@@ -10,7 +10,7 @@
 - Every item has an issue. Open one before you add an item.
 - When an issue closes, remove its row.
 
-Last update: 2026-12-30.
+Last update: 2027-01-01.
 
 ## Overview
 
@@ -71,6 +71,7 @@ This phase grows devaim from one agent per ticket to several agents and machines
 
 | Issue                                                                                                                                                                                                                                      | What                                                                | Idea from OpenChamber |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------- | --------------------- |
+| [#435](https://github.com/JaysonGalante/devaim/issues/435)                                                                                                                                                                                 | Make OpenCode replaceable, while keeping it supported               |                       |
 | [#157](https://github.com/JaysonGalante/devaim/issues/157)                                                                                                                                                                                 | Run a project on two models and keep the best run                   | Multi-run and Fusion  |
 | [#214](https://github.com/JaysonGalante/devaim/issues/214)                                                                                                                                                                                 | Sync the Board with the GitHub project of a repository              |                       |
 | [#342](https://github.com/JaysonGalante/devaim/issues/342)                                                                                                                                                                                 | Support several code hosts, starting with GitLab                    |                       |
