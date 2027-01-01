@@ -35,7 +35,7 @@ import { readMedia } from './opencode-media.ts';
 import { checkMessageFiles } from './opencode-message-files.ts';
 import { PAGE_SIZE, readPages } from './opencode-pages.ts';
 import { buildPrompt, implementationMessageId } from './opencode-prompt.ts';
-import { type OpencodeServerApi, REQUEST_TIMEOUT_MS, startOpencodeServerSession } from './opencode-server.ts';
+import { type OpencodeServerApi, REQUEST_TIMEOUT_MS, startOpencodeServerSession, waitForPlugins } from './opencode-server.ts';
 import {
   type PendingRequest,
   REQUEST_EVENT_TYPES,
@@ -78,12 +78,14 @@ export function createOpencodeHarness({
   binaryPath,
   environment,
   databaseGate,
+  inheritedEnvironment,
   eventsTimeoutMs = REQUEST_TIMEOUT_MS,
   stopTimeoutMs = STOP_TIMEOUT_MS,
 }: {
   binaryPath: string;
   environment: () => Record<string, string>;
   databaseGate: OpencodeDatabaseGate;
+  inheritedEnvironment?: NodeJS.ProcessEnv;
   // How long devaim waits for OpenCode to start to send its events.
   eventsTimeoutMs?: number;
   // How long the agent has to stop.
@@ -91,16 +93,24 @@ export function createOpencodeHarness({
 }): AgentHarness {
   return { start };
 
-  async function start({ directory, sessionId, configContent, queuedPlanResults }: AgentLaunch, handlers: AgentHandlers) {
+  async function start({ directory, sessionId, configContent, queuedPlanResults, selectModel }: AgentLaunch, handlers: AgentHandlers) {
     const env = { ...environment(), OPENCODE_CONFIG_CONTENT: configContent };
-    const server = await startAgentServer({ binaryPath, cwd: directory, env, databaseGate });
+    const server = await startAgentServer({ binaryPath, cwd: directory, env, databaseGate, inheritedEnvironment });
     try {
+      if (selectModel) await selectInitialModel(server.api, sessionId, selectModel);
       return await runAgent(server, { sessionId, eventsTimeoutMs, stopTimeoutMs, queuedPlanResults }, handlers);
     } catch (error) {
       await server.end();
       throw error;
     }
   }
+}
+
+async function selectInitialModel(api: OpencodeServerApi, sessionID: string, selection: NonNullable<AgentLaunch['selectModel']>) {
+  if (selection !== 'default') return api.session.switchModel({ sessionID, model: selection });
+  await waitForPlugins(api);
+  const { data: model } = await api.model.default();
+  if (model) await api.session.switchModel({ sessionID, model: { providerID: model.providerID, id: model.id } });
 }
 
 async function startAgentServer(options: Parameters<typeof startOpencodeServerSession>[0]): Promise<AgentServer> {

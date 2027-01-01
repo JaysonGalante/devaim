@@ -30,6 +30,7 @@ describe('buildLocalProviders', () => {
     assert.deepEqual(providers, {
       ollama: {
         name: 'Ollama (local)',
+        package: 'aisdk:@ai-sdk/openai-compatible',
         settings: { baseURL: 'http://127.0.0.1:11434/v1' },
         models: { 'qwen3-coder:30b': { name: 'qwen3-coder:30b (local)' } },
       },

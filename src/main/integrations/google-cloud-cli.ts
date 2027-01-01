@@ -7,6 +7,13 @@ import type { AccountsSummary } from '#shared/contract';
 
 const APPLICATION_DEFAULT_CREDENTIALS_FILE = 'application_default_credentials.json';
 
+export function applicationDefaultCredentialsPath(homedir: string, environment: NodeJS.ProcessEnv): string {
+  return (
+    environment.GOOGLE_APPLICATION_CREDENTIALS ||
+    path.join(environment.CLOUDSDK_CONFIG || path.join(homedir, '.config', 'gcloud'), APPLICATION_DEFAULT_CREDENTIALS_FILE)
+  );
+}
+
 export function createGoogleCloudCli({ homedir }: { homedir: string }): GoogleCloudGateway & {
   fetchAccounts(): Promise<AccountsSummary['googleCloud']>;
 } {
@@ -14,10 +21,7 @@ export function createGoogleCloudCli({ homedir }: { homedir: string }): GoogleCl
     isInstalled: () => isCommandInstalled('gcloud'),
 
     hasApplicationDefaultCredentials() {
-      const credentialsPath =
-        process.env.GOOGLE_APPLICATION_CREDENTIALS ||
-        path.join(process.env.CLOUDSDK_CONFIG || path.join(homedir, '.config', 'gcloud'), APPLICATION_DEFAULT_CREDENTIALS_FILE);
-      return fs.existsSync(credentialsPath);
+      return fs.existsSync(applicationDefaultCredentialsPath(homedir, process.env));
     },
 
     async fetchAccounts() {

@@ -1,3 +1,9 @@
+export interface QuickPromptSettings {
+  model: string | null;
+  variant: string | null;
+  isAutoMode: boolean;
+}
+
 export type QuickPromptContext =
   | { kind: 'none' }
   | { kind: 'project'; projectId: string; label: string }

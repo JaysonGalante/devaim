@@ -24,6 +24,7 @@ export interface AgentLaunch {
   directory: string;
   sessionId: string;
   configContent: string;
+  selectModel?: SessionModel | 'default';
   // An earlier server owned these queued results. Take them back before the new server accepts input.
   queuedPlanResults?: readonly PlanResultReference[];
 }

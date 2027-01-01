@@ -470,6 +470,7 @@
   "errors.quickPrompts.fileMissing": "This file does not exist in the attached commit.",
   "errors.quickPrompts.fileNotText": "This file is not readable as text or is too large.",
   "errors.quickPrompts.fileOutsideContext": "This file is outside the readable context.",
+  "errors.quickPrompts.inboxNotEmpty": "Could not cancel an earlier question. Try sending again.",
   "errors.quickPrompts.listIncomplete": "Git could not list all the files. The list is incomplete.",
   "errors.quickPrompts.localObjectUnavailable": "This Git object is unavailable locally. Fetch and attach the repository again.",
   "errors.quickPrompts.repositoryRootRequired": "Choose the root folder of the Git repository.",

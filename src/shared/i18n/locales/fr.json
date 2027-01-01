@@ -470,6 +470,7 @@
   "errors.quickPrompts.fileMissing": "Ce fichier n’existe pas dans le commit associé.",
   "errors.quickPrompts.fileNotText": "Ce fichier ne peut pas être lu comme texte ou dépasse la taille maximale.",
   "errors.quickPrompts.fileOutsideContext": "Ce fichier n'est pas dans le contexte accessible.",
+  "errors.quickPrompts.inboxNotEmpty": "Impossible d'annuler une question précédente. Réessayez l'envoi.",
   "errors.quickPrompts.listIncomplete": "Git n’a pas pu lister tous les fichiers. La liste est incomplète.",
   "errors.quickPrompts.localObjectUnavailable": "Cet objet Git est indisponible en local. Récupérez et associez de nouveau le dépôt.",
   "errors.quickPrompts.repositoryRootRequired": "Choisissez le dossier racine du dépôt Git.",
