@@ -4,6 +4,10 @@ All notable changes to devaim are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Added
+
+- Ask the agent read-only questions from **Quick prompts** in the sidebar, with or without a project. Resume them from History or send a conversation to a project as context.
+
 ## [0.11.0] - 2026-12-29
 
 ### Added

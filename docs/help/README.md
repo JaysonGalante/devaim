@@ -8,6 +8,7 @@
 | ------------------------------------------------------ | --------------------------------------------------------------- |
 | [Getting started](en/getting-started.md)               | [Bien démarrer](fr/getting-started.md)                          |
 | [Projects](en/projects.md)                             | [Projets](fr/projects.md)                                       |
+| [Quick prompts](en/quick-prompts.md)                   | [Questions rapides](fr/quick-prompts.md)                        |
 | [Overview](en/overview.md)                             | [Vue d'ensemble](fr/overview.md)                                |
 | [Bug investigation](en/bug-investigation.md)           | [Investigation de bug](fr/bug-investigation.md)                 |
 | [DRI project](en/dri-project.md)                       | [Projet DRI](fr/dri-project.md)                                 |

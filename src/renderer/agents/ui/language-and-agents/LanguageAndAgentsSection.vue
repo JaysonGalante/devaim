@@ -19,11 +19,17 @@ import ModelPicker from '../ModelPicker.vue';
 // Settings → Language and agents: the language of the app, the language the agents write in, the model and effort new
 // projects start with, whether they start in auto mode, and whether the agents keep their steps, saved together, with what the last save
 // did.
-const { modelList, status } = defineProps<{ modelList: ModelList; status: Text | null }>();
+const { modelList, quickPromptModelList, status } = defineProps<{
+  modelList: ModelList;
+  quickPromptModelList: ModelList;
+  status: Text | null;
+}>();
 const emit = defineEmits<{ save: [] }>();
 const appLanguage = defineModel<Language>('appLanguage', { required: true });
 const agentLanguage = defineModel<string>('agentLanguage', { required: true });
 const model = defineModel<ModelSelection>('model', { required: true });
+const quickPromptAgent = defineModel<ModelSelection | null>('quickPromptAgent', { required: true });
+const isQuickPromptAutoModeOn = defineModel<boolean>('isQuickPromptAutoModeOn', { required: true });
 const isAutoModeOn = defineModel<boolean>('isAutoModeOn', { required: true });
 const areStepsShown = defineModel<boolean>('areStepsShown', { required: true });
 
@@ -62,6 +68,15 @@ function chooseAppLanguage(value: string): void {
       </BaseFieldset>
       <BaseCheckbox v-model="isAutoModeOn" :label="text('settings.agents.autoMode')" :hint="text('settings.agents.autoModeHint')" />
       <BaseCheckbox v-model="areStepsShown" :label="text('settings.agents.steps')" :hint="text('settings.agents.stepsHint')" />
+      <BaseFieldset :legend="text('quickPrompts.defaults')">
+        <BaseCheckbox
+          :model-value="quickPromptAgent === null"
+          :label="text('quickPrompts.defaultsInherit')"
+          @update:model-value="quickPromptAgent = $event ? null : model"
+        />
+        <ModelPicker v-if="quickPromptAgent" v-model="quickPromptAgent" :model-list="quickPromptModelList" />
+        <BaseCheckbox v-model="isQuickPromptAutoModeOn" :label="text('quickPrompts.defaultAutoMode')" />
+      </BaseFieldset>
       <BaseFormActions>
         <BaseButton :label="text('common.save')" variant="primary" size="regular" type="submit" />
         <BaseStatusMessage :message="status" is-small />

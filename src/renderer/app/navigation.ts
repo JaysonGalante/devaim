@@ -15,6 +15,7 @@ export interface ShowOptions {
   // Where a project opens. By default, as the user left it.
   readonly place?: ProjectPlace | null;
   readonly takesFocus?: boolean;
+  readonly remembers?: boolean;
 }
 
 // What the window shows, which is its route, and how to show something else. This computer remembers the screen, and the
@@ -27,11 +28,18 @@ export const useNavigation = defineStore('navigation', () => {
   const current = computed(() => readShow(router.currentRoute.value));
 
   // Each route replaces the last one, so that the window has no history. Showing the same screen again is a new show too.
-  async function show(selection: Selection, { section, place = null, takesFocus = false }: ShowOptions = {}): Promise<void> {
+  async function show(
+    selection: Selection,
+    { section, place = null, takesFocus = false, remembers = true }: ShowOptions = {},
+  ): Promise<void> {
     if (section !== undefined) keepSection(selection, section);
-    preferences?.write(SELECTION_KEY, selection);
+    if (remembers) remember(selection);
     const location = toLocation({ selection, section: sections.get(selection) ?? null, place, takesFocus });
     await router.replace({ ...location, force: true });
+  }
+
+  function remember(selection: Selection): void {
+    preferences?.write(SELECTION_KEY, selection);
   }
 
   function keepSection(selection: Selection, section: string): void {
@@ -43,6 +51,7 @@ export const useNavigation = defineStore('navigation', () => {
   return {
     current,
     show,
+    remember,
     showFirst: (projects: ReadonlyArray<{ readonly id: string }>) => show(chooseFirstSelection(preferences.read(SELECTION_KEY), projects)),
     // Gives the focus to the screen on show, such as once what had it is gone.
     showAgain: () => show(current.value.selection, { takesFocus: true }),

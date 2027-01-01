@@ -6,6 +6,7 @@ import gettingStartedEn from '#docs/help/en/getting-started.md';
 import notificationsEn from '#docs/help/en/notifications.md';
 import overviewEn from '#docs/help/en/overview.md';
 import projectsEn from '#docs/help/en/projects.md';
+import quickPromptsEn from '#docs/help/en/quick-prompts.md';
 import scheduledTasksEn from '#docs/help/en/scheduled-tasks.md';
 import settingsEn from '#docs/help/en/settings.md';
 import troubleshootingEn from '#docs/help/en/troubleshooting.md';
@@ -17,6 +18,7 @@ import gettingStartedFr from '#docs/help/fr/getting-started.md';
 import notificationsFr from '#docs/help/fr/notifications.md';
 import overviewFr from '#docs/help/fr/overview.md';
 import projectsFr from '#docs/help/fr/projects.md';
+import quickPromptsFr from '#docs/help/fr/quick-prompts.md';
 import scheduledTasksFr from '#docs/help/fr/scheduled-tasks.md';
 import settingsFr from '#docs/help/fr/settings.md';
 import troubleshootingFr from '#docs/help/fr/troubleshooting.md';
@@ -42,6 +44,7 @@ export const HELP_PAGES = [
     markdown: { en: featureImplementationEn, fr: featureImplementationFr },
   },
   { id: 'free-project', label: text('app.help.freeProject'), markdown: { en: freeProjectEn, fr: freeProjectFr } },
+  { id: 'quick-prompts', label: text('quickPrompts.section'), markdown: { en: quickPromptsEn, fr: quickPromptsFr } },
   { id: 'scheduled-tasks', label: text('common.scheduledTasks'), markdown: { en: scheduledTasksEn, fr: scheduledTasksFr } },
   { id: 'notifications', label: text('common.notifications'), markdown: { en: notificationsEn, fr: notificationsFr } },
   { id: 'settings', label: text('common.settings'), markdown: { en: settingsEn, fr: settingsFr } },

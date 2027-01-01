@@ -18,6 +18,8 @@ export interface OpenedConversation {
   readonly startCount: Readonly<Ref<number>>;
   // Starts the agent, unless it runs already. The conversation goes on where it was. A start in progress is shared.
   readonly open: () => Promise<void>;
+  // Reads the current snapshot even if the agent was already running, and picks up shares queued during setup.
+  readonly refresh: () => Promise<void>;
   // Ends the agent, whatever it does, and starts it again.
   readonly restart: () => Promise<void>;
   // Leaves the conversation for a new one.
@@ -48,7 +50,7 @@ export function useConversation(projectId: string): OpenedConversation {
     conversations.onConversationChanged((event) => {
       if (event.projectId !== projectId) return;
       if (state.value === 'starting') early.changes.push(...event.changes);
-      else apply(event.changes);
+      else if (state.value === 'running') apply(event.changes);
     }),
   );
   onScopeDispose(
@@ -59,17 +61,14 @@ export function useConversation(projectId: string): OpenedConversation {
     }),
   );
 
-  return {
-    conversation,
-    state,
-    error,
-    startCount,
-    open: async () => {
-      if (state.value !== 'running') await start(() => conversations.openConversation(projectId));
-    },
-    restart: () => start(() => conversations.restartAgent(projectId)),
-    startNew: () => start(() => conversations.startNewConversation(projectId)),
-  };
+  const refresh = () => start(() => conversations.openConversation(projectId));
+  const restart = () => start(() => conversations.restartAgent(projectId));
+  const startNew = () => start(() => conversations.startNewConversation(projectId));
+  return { conversation, state, error, startCount, open, refresh, restart, startNew };
+
+  async function open(): Promise<void> {
+    if (state.value !== 'running') await refresh();
+  }
 
   function start(ask: () => Promise<Opening>): Promise<void> {
     starting ??= startAgent(ask).finally(() => {

@@ -4,7 +4,7 @@ import path from 'node:path';
 import { describe, it } from 'node:test';
 import { createGitCli } from '#main/integrations/git-cli.ts';
 import { addRepository } from '#main/settings/application/manage-repositories.ts';
-import type { Project } from '#shared/contract';
+import type { DevaimRequestKind, Project } from '#shared/contract';
 import { UserFacingError } from '#shared/errors.ts';
 import {
   createClosedConversations,
@@ -76,7 +76,7 @@ describe('moveProject', () => {
   it('leaves the project in place while an implementation with its old plan path is queued', async () => {
     // The feature has a queued implementation even if nobody is viewing its conversation.
     const { dependencies, project, secondRepo, secondRepoId, movedSessions, setupCommands } = await setUpMoveScenario({
-      hasQueuedPlan: true,
+      queued: ['implement-plan'],
     });
     dependencies.projects.update(project.id, { type: 'feature' });
     const draft = { repositoryId: secondRepoId, branch: 'main-101-plan' };
@@ -87,6 +87,83 @@ describe('moveProject', () => {
     assert.equal(fs.existsSync(path.join(secondRepo.worktreeDir, '101-plan')), false);
     assert.deepEqual(setupCommands, []);
     assert.deepEqual(movedSessions, []);
+  });
+
+  it('waits for the agent to read the queued Quick prompts brief before moving a Free project', async () => {
+    const queued: DevaimRequestKind[] = ['quick-prompt'];
+    const { dependencies, project, secondRepoId, movedSessions, setupCommands } = await setUpMoveScenario({ queued });
+    dependencies.projects.update(project.id, {
+      type: 'free',
+      quickPromptHandoffs: [{ id: 'preview', title: 'The count', transcript: null, deliveredSessionId: project.agentSessionId }],
+    });
+    const draft = { repositoryId: secondRepoId, branch: 'main-invite-count' };
+
+    await assert.rejects(moveProject(dependencies, project.id, draft), new UserFacingError('errors.projects.movePromptQueued'));
+
+    assert.deepEqual(setupCommands, []);
+    assert.deepEqual(movedSessions, []);
+    assert.equal(fs.existsSync(path.join(project.worktreePath, '.devaim', 'brief.md')), true);
+
+    // The delivery record stays for deduplication, but the inbox now allows the move.
+    queued.length = 0;
+    const result = await moveProject(dependencies, project.id, draft);
+    assert.equal(result.project.branch, draft.branch);
+    assert.equal(result.cleanup.status, 'deleted');
+  });
+
+  it('moves the first session even when it finishes starting as the project closes', async () => {
+    const { dependencies, project, secondRepoId, movedSessions } = await setUpStartingProject();
+
+    const result = await moveProject(dependencies, project.id, { repositoryId: secondRepoId, branch: 'main-first' });
+
+    assert.equal(result.project.agentSessionId, 'ses_first');
+    assert.deepEqual(movedSessions, [{ sessionId: 'ses_first', directory: result.project.worktreePath, endedAgents: [project.id] }]);
+    assert.equal(result.cleanup.status, 'deleted');
+  });
+
+  it('checks the first session for an unread handoff accepted during startup', async () => {
+    const { dependencies, project, secondRepoId, movedSessions } = await setUpStartingProject(['quick-prompt']);
+    const draft = { repositoryId: secondRepoId, branch: 'main-unread' };
+
+    await assert.rejects(moveProject(dependencies, project.id, draft), new UserFacingError('errors.projects.movePromptQueued'));
+
+    assert.deepEqual(movedSessions, []);
+    assert.equal(dependencies.projects.fetch(project.id).worktreePath, project.worktreePath);
+    assert.equal(fs.existsSync(path.join(project.worktreePath, '.devaim', 'brief.md')), true);
+  });
+
+  it('returns the newly started session to the old worktree when the move rolls back', async () => {
+    const { dependencies, project, secondRepo, secondRepoId, movedSessions } = await setUpStartingProject();
+    dependencies.devaimWatcher.watch = (target) => {
+      if (target.worktreePath !== project.worktreePath) throw new Error('Cannot watch destination');
+    };
+    const draft = { repositoryId: secondRepoId, branch: 'main-first' };
+
+    await assert.rejects(moveProject(dependencies, project.id, draft), /Cannot watch destination/);
+
+    assert.deepEqual(movedSessions, [
+      { sessionId: 'ses_first', directory: path.join(secondRepo.worktreeDir, 'first'), endedAgents: [project.id] },
+      { sessionId: 'ses_first', directory: project.worktreePath, endedAgents: [project.id] },
+    ]);
+    assert.equal(dependencies.projects.fetch(project.id).agentSessionId, 'ses_first');
+  });
+
+  it('rolls back a move if a pending handoff reaches the inbox during setup', async () => {
+    const queued: DevaimRequestKind[] = [];
+    const { dependencies, project, secondRepo, secondRepoId, movedSessions } = await setUpMoveScenario({ queued });
+    dependencies.projects.update(project.id, {
+      quickPromptHandoffs: [{ id: 'preview', title: 'The count', transcript: 'User: Where is the count?' }],
+    });
+    dependencies.runSetupCommand = async () => {
+      queued.push('quick-prompt');
+    };
+    const draft = { repositoryId: secondRepoId, branch: 'main-pending' };
+
+    await assert.rejects(moveProject(dependencies, project.id, draft), new UserFacingError('errors.projects.movePromptQueued'));
+
+    assert.deepEqual(movedSessions, []);
+    assert.equal(dependencies.projects.fetch(project.id).worktreePath, project.worktreePath);
+    assert.equal(fs.existsSync(path.join(secondRepo.worktreeDir, 'pending')), false);
   });
 
   it('keeps the old worktree and branch and explains why when there are uncommitted changes or unpushed commits', async () => {
@@ -135,16 +212,32 @@ describe('moveProject', () => {
   });
 });
 
+async function setUpStartingProject(queued: DevaimRequestKind[] = []) {
+  const scenario = await setUpMoveScenario({ queued });
+  const { dependencies, project } = scenario;
+  const handoff = { id: 'preview', title: 'The count', transcript: 'User: Where is the count?' };
+  dependencies.projects.update(project.id, { type: 'free', agentSessionId: null, quickPromptHandoffs: [handoff] });
+  const close = dependencies.openConversations.close;
+  dependencies.openConversations.close = async (ids) => {
+    await close(ids);
+    dependencies.projects.update(project.id, {
+      agentSessionId: 'ses_first',
+      quickPromptHandoffs: [{ ...handoff, transcript: null, deliveredSessionId: 'ses_first' }],
+    });
+  };
+  return scenario;
+}
+
 async function setUpMoveScenario({
   confirmDeleteOld = true,
   failMoveSession = false,
   failSetup = false,
-  hasQueuedPlan = false,
+  queued = [],
 }: {
   confirmDeleteOld?: boolean;
   failMoveSession?: boolean;
   failSetup?: boolean;
-  hasQueuedPlan?: boolean;
+  queued?: DevaimRequestKind[];
 }) {
   const root = createTemporaryDirectory();
   const firstRoot = path.join(root, 'first');
@@ -209,7 +302,7 @@ async function setUpMoveScenario({
     worktrees: git,
     system: { fileExists: (filePath: string) => fs.existsSync(filePath) },
     opencode: {
-      hasQueuedImplementation: async () => hasQueuedPlan,
+      listQueuedRequests: async () => queued,
       async moveSession(sessionId: string, directory: string) {
         if (failMoveSession) throw new Error('session move failed');
         movedSessions.push({ sessionId, directory, endedAgents: [...openConversations.endedProjectIds] });

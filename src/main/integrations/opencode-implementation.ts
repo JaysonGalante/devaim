@@ -59,7 +59,7 @@ export function followImplementationRouting(
   }
 }
 
-export async function readQueuedImplementation({ session }: Pick<OpencodeServerApi, 'session'>, sessionID: string): Promise<boolean> {
+async function readQueuedImplementation({ session }: Pick<OpencodeServerApi, 'session'>, sessionID: string): Promise<boolean> {
   const inbox = await session.inbox.list({ sessionID });
   return hasQueuedImplementation(listWaitingMessages(inbox));
 }

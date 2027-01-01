@@ -35,7 +35,7 @@ export interface MoveProjectDependencies {
   devaimWatcher: DevaimFileWatcher;
   worktrees: MoveWorktreeGateway;
   system: Pick<SystemGateway, 'fileExists'>;
-  opencode: Pick<OpencodeGateway, 'moveSession' | 'hasQueuedImplementation'>;
+  opencode: Pick<OpencodeGateway, 'moveSession' | 'listQueuedRequests'>;
   confirmation: Confirmation;
   terminals: ProjectTerminals;
   openConversations: ProjectConversations;
@@ -43,6 +43,14 @@ export interface MoveProjectDependencies {
   writeBrief(project: Project): void;
   stopRunningTasks(projectId: string): Promise<string[]>;
   restartTasks(taskIds: string[]): void;
+}
+
+// OpenCode keeps the original text of an unread request, including the path to the primary plan or brief.
+async function checkQueuedPaths(opencode: MoveProjectDependencies['opencode'], project: Project): Promise<void> {
+  if (!project.agentSessionId || (project.type !== 'feature' && !project.quickPromptHandoffs?.length)) return;
+  const queued = await opencode.listQueuedRequests(project.agentSessionId);
+  if (queued.includes('implement-plan')) throw new UserFacingError('errors.projects.movePlanQueued');
+  if (queued.includes('quick-prompt')) throw new UserFacingError('errors.projects.movePromptQueued');
 }
 
 export async function moveProject(
@@ -86,19 +94,13 @@ export async function moveProject(
   }
 
   const oldRepository = findProjectRepository(settings, project);
-  if (
-    project.type === 'feature' &&
-    project.agentSessionId &&
-    (await dependencies.opencode.hasQueuedImplementation(project.agentSessionId))
-  ) {
-    throw new UserFacingError('errors.projects.movePlanQueued');
-  }
+  await checkQueuedPaths(dependencies.opencode, project);
   const oldWorktreePath = project.worktreePath;
   const oldBranch = project.branch;
   const hadBranchBefore = await dependencies.worktrees.branchExists({ repoPath: targetRepository.path, branch });
 
   let worktreeCreated = false;
-  let sessionMoved = false;
+  let movedSessionId: string | null = null;
   let watcherUnwatched = false;
   let projectUpdated = false;
   let runningTaskIds: string[] = [];
@@ -129,9 +131,12 @@ export async function moveProject(
 
     const [stoppedTasks] = await Promise.all([dependencies.stopRunningTasks(projectId), stopProjectPrograms(dependencies, [projectId])]);
     runningTaskIds = stoppedTasks;
-    if (project.agentSessionId) {
-      await dependencies.opencode.moveSession(project.agentSessionId, newWorktreePath);
-      sessionMoved = true;
+    // Closing waits for an agent still starting. Its session and inbox can both be new since setup began.
+    const current = dependencies.projects.fetch(projectId);
+    if (current.agentSessionId) {
+      await checkQueuedPaths(dependencies.opencode, current);
+      await dependencies.opencode.moveSession(current.agentSessionId, newWorktreePath);
+      movedSessionId = current.agentSessionId;
     }
 
     dependencies.devaimWatcher.unwatch(project.id);
@@ -154,8 +159,8 @@ export async function moveProject(
         status: project.status,
       });
     }
-    if (sessionMoved && project.agentSessionId) {
-      await dependencies.opencode.moveSession(project.agentSessionId, oldWorktreePath).catch(() => {});
+    if (movedSessionId) {
+      await dependencies.opencode.moveSession(movedSessionId, oldWorktreePath).catch(() => {});
     }
     if (watcherUnwatched) {
       dependencies.devaimWatcher.unwatch(project.id);

@@ -6,6 +6,7 @@ import { setTimeout } from 'node:timers/promises';
 import { buildOpencodeConfig } from '#main/agents/domain/opencode-config.ts';
 import { approveFeaturePlan } from '#main/conversations/application/approve-feature-plan.ts';
 import type { AgentHandlers, AgentLaunch, RunningAgent } from '#main/conversations/application/ports.ts';
+import { deliverQuickPrompts, queueQuickPrompt } from '#main/conversations/application/receive-quick-prompt.ts';
 import type { AgentMessage } from '#main/conversations/domain/agent-message.ts';
 import type {
   AgentRequest,
@@ -22,6 +23,7 @@ import { applyConversationChange, findImplementationRequest } from '#shared/conv
 import { UserFacingError } from '#shared/errors.ts';
 import { FEATURE_PLAN_FILE, featurePlanRevision } from '#shared/feature-plan.ts';
 import { MAX_MESSAGE_FILES_BYTES } from '#shared/message-files.ts';
+import { createTestCollection } from '#test-support/fakes.ts';
 import { generateConversation } from '#test-support/generators/conversation.ts';
 import { generateProject } from '#test-support/generators/project.ts';
 import { itParam } from '#test-support/it-param.ts';
@@ -228,7 +230,7 @@ describe('the agent of a project', () => {
     await assert.rejects(() => first.agent.switchAgent('plan'), mustWait);
     await assert.rejects(() => first.agent.runCommand({ name: 'greet', words: 'Eve' }), mustWait);
     // The helper sees the same queued request before moving the primary worktree.
-    assert.equal(await opencode.hasQueuedImplementation(sessionId), true);
+    assert.deepEqual(await opencode.listQueuedRequests(sessionId), ['implement-plan']);
 
     // Cancel a queued revision before OpenCode sends its text to the model.
     await first.agent.send({ text: 'Do not implement this stale revision.', request: { ...request, implementationId: superseded } });
@@ -241,7 +243,7 @@ describe('the agent of a project', () => {
       () => findImplementationRequest(first.conversation(), implementationId) === 'finished' && !first.conversation().isWorking,
     );
     assert.equal(await first.agent.cancelImplementation(implementationId), false);
-    assert.equal(await opencode.hasQueuedImplementation(sessionId), false);
+    assert.deepEqual(await opencode.listQueuedRequests(sessionId), []);
     await first.agent.close();
     const second = await start();
 
@@ -301,6 +303,59 @@ describe('the agent of a project', () => {
       'Build finishes the approved request',
       () => findImplementationRequest(running.conversation(), implementationId) === 'finished',
     );
+  });
+
+  it('resumes an unread quick prompt after Stop and restart only on an explicit repeat share', TEST_OPTIONS, async () => {
+    const { start, worktree, sessionId, model, opencode } = await setUp(BUNDLED_PROGRAM.binaryPath, {
+      waitToAnswer: waitForeverOn(LONG_PROMPT),
+    });
+    const project = generateProject({ worktreePath: worktree, agentSessionId: sessionId });
+    const projects = createTestCollection<typeof project>(createTemporaryDirectory(), 'project');
+    projects.insert(project);
+    const dependencies = { projects, notify() {} };
+    const preview = { id: 'preview', title: 'The count', transcript: 'User: Where is the count?' };
+    const first = await start();
+    const open = (running: StartedAgent) =>
+      createIdleConversation(running.agent, { read: () => ({ conversation: running.conversation(), changeNumber: 1 }) });
+    const share = (opened: ReturnType<typeof open>) =>
+      deliverQuickPrompts(dependencies, project.id, opened, queueQuickPrompt(projects, project.id, preview));
+    const busy = open(first);
+    await first.agent.send({ text: LONG_PROMPT });
+    await waitUntil('the first request is running', () => model.userTexts.includes(LONG_PROMPT));
+    const followUp = 'Check the report as well.';
+    await first.agent.send({ text: followUp });
+    await share(busy);
+    await waitUntil('the transcript is waiting behind ordinary chat', () => first.conversation().waitingMessages.length === 2);
+    await share(busy);
+    const queued = first.conversation().waitingMessages;
+    assert.deepEqual(
+      queued.map(({ text }) => text),
+      [followUp, preview.transcript],
+    );
+
+    // Neither Stop nor reopening the project should deliver the waiting messages.
+    await first.agent.stop();
+    await first.agent.close();
+    assert.deepEqual(await opencode.listQueuedRequests(sessionId), ['quick-prompt']);
+    const second = await start();
+    const idle = open(second);
+    await deliverQuickPrompts(dependencies, project.id, idle);
+    assert.deepEqual(second.conversation().waitingMessages, queued);
+
+    // Repeating the share wakes the same inbox. Both messages must arrive once, in order.
+    await share(idle);
+    await waitUntil(
+      'the agent reads the transcript',
+      () => second.conversation().waitingMessages.length === 0 && !second.conversation().isWorking,
+    );
+    await share(idle);
+
+    assert.deepEqual(
+      second.conversation().entries.filter((entry) => entry.kind === 'user-message' && entry.text !== LONG_PROMPT),
+      queued,
+    );
+    assert.equal(model.userTexts.filter((message) => message.includes(preview.transcript)).length, 1);
+    assert.deepEqual(await opencode.listQueuedRequests(sessionId), []);
   });
 
   it('resumes a queued approval without sending a second request', TEST_OPTIONS, async () => {

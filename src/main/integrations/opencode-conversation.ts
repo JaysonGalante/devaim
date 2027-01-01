@@ -88,6 +88,7 @@ const REQUEST_KINDS: Record<SimpleRequestKind, true> = {
   comments: true,
   'pull-request': true,
   'another-pull-request': true,
+  'quick-prompt': true,
 };
 const UNKNOWN_CALL: AskedCall = { toolName: '', input: {} };
 

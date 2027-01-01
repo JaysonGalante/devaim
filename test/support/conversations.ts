@@ -121,6 +121,7 @@ export function setUpConversations(overrides: Partial<Project> = {}, models: Mod
     countRunning: () => runningCount,
     countStops: () => stopCount,
     refuseMessages: () => void (areMessagesRefused = true),
+    acceptMessages: () => void (areMessagesRefused = false),
   };
 }
 

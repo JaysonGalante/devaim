@@ -29,6 +29,7 @@ const { rows, notice, repositoryName } = defineProps<{
   readingId: string | null;
   error: unknown;
   failures: number;
+  isTitleOnly?: boolean;
 }>();
 const emit = defineEmits<{ choose: [id: string]; quickStart: []; openAccounts: [] }>();
 const typed = defineModel<string>('typed', { required: true });
@@ -73,8 +74,8 @@ onMounted(() => {
     ref="field"
     v-model="typed"
     v-model:active-id="activeId"
-    :label="text('projects.newProject.workField')"
-    :placeholder="text('projects.newProject.workPlaceholder')"
+    :label="text(isTitleOnly ? 'quickPrompts.projectTitle' : 'projects.newProject.workField')"
+    :placeholder="text(isTitleOnly ? 'quickPrompts.projectTitle' : 'projects.newProject.workPlaceholder')"
     icon="plus"
     :groups="groups"
     :error="error"
@@ -83,7 +84,7 @@ onMounted(() => {
     @keydown="startQuickly"
     @choose="emit('choose', $event)"
   >
-    <template #notice>
+    <template v-if="!isTitleOnly" #notice>
       <div class="assigned-hint">
         <BaseStatusMessage is-small :message="notice ? notice.hint : assignedError ? null : text('projects.newProject.loadingAssigned')" />
         <BaseLinkButton

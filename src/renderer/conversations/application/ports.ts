@@ -6,6 +6,7 @@ export const CONVERSATION_METHODS = [
   'restartAgent',
   'startNewConversation',
   'startOnBrief',
+  'retryQuickPromptHandoff',
   'sendMessage',
   'approveFeaturePlan',
   'switchAgent',

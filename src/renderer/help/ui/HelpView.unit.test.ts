@@ -15,6 +15,7 @@ const PAGES: Array<{ id: string; en: string; fr: string }> = [
   { id: 'dri-project', en: 'DRI project', fr: 'Projet DRI' },
   { id: 'feature-implementation', en: 'Feature implementation', fr: 'Développement de fonctionnalité' },
   { id: 'free-project', en: 'Free project', fr: 'Projet libre' },
+  { id: 'quick-prompts', en: 'Quick prompts', fr: 'Questions rapides' },
   { id: 'scheduled-tasks', en: 'Scheduled tasks', fr: 'Tâches planifiées' },
   { id: 'notifications', en: 'Notifications', fr: 'Notifications' },
   { id: 'settings', en: 'Settings', fr: 'Paramètres' },

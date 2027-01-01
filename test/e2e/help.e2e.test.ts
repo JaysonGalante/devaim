@@ -19,6 +19,7 @@ const PAGES: MessageKey[] = [
   'app.help.driProject',
   'app.help.featureImplementation',
   'app.help.freeProject',
+  'quickPrompts.section',
   'common.scheduledTasks',
   'common.notifications',
   'common.settings',

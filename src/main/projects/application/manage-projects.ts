@@ -4,6 +4,7 @@ import { parseConfluencePageId } from '#main/confluence/domain/confluence-page-i
 import { fetchIssue } from '#main/issues/application/fetch-issue.ts';
 import type { GithubIssueGateway, TrelloCardGateway } from '#main/issues/application/ports.ts';
 import { buildTitleOnlyIssue } from '#main/issues/domain/title-only-issue.ts';
+import { createPromptDelivery } from '#main/quick-prompts/domain/prompt-handoff.ts';
 import { stopTasksOnProjectDeletion } from '#main/scheduling/application/scheduled-tasks.ts';
 import type { SettingsStore } from '#main/settings/application/ports.ts';
 import {
@@ -16,7 +17,16 @@ import type { Confirmation } from '#main/shared/infrastructure/confirmation-dial
 import type { SystemGateway } from '#main/shared/infrastructure/system.ts';
 import type { SkillFinderDependencies } from '#main/skills/application/find-core-skills.ts';
 import { stopProjectPrograms } from '#main/terminals/application/project-terminals.ts';
-import type { DevaimEvents, Issue, IssuePreview, Project, ProjectChanges, ProjectDraft, ProjectType } from '#shared/contract';
+import type {
+  DevaimEvents,
+  Issue,
+  IssuePreview,
+  Project,
+  ProjectChanges,
+  ProjectDraft,
+  ProjectPromptHandoff,
+  ProjectType,
+} from '#shared/contract';
 import { UserFacingError } from '#shared/errors.ts';
 import { rawText, text } from '#shared/i18n/text.ts';
 import { readIssueReference } from '#shared/issue-reference.ts';
@@ -110,7 +120,16 @@ export function suggestBranches(
   return buildBranchSuggestions(issue, repository.baseBranch);
 }
 
-export async function createProject(dependencies: ProjectDependencies, draft: ProjectDraft): Promise<Project> {
+export async function createProject(
+  dependencies: ProjectDependencies,
+  draft: ProjectDraft,
+  fromPrompt?: {
+    previewId: string;
+    handoff: ProjectPromptHandoff;
+    isAutoMode: boolean;
+    shareWithExisting(projectId: string, handoff: ProjectPromptHandoff): Promise<Project>;
+  },
+): Promise<Project> {
   if (!isProjectType(draft.type)) throw new Error(`Unknown project type ${String(draft.type)}.`);
   if (draft.issue.source === 'none' && draft.type !== 'free') throw new Error('Only a free project can start from a title.');
   assertFolderExists(dependencies, draft.folderId);
@@ -123,14 +142,19 @@ export async function createProject(dependencies: ProjectDependencies, draft: Pr
   if (draft.branch === repository.baseBranch) throw new UserFacingError('errors.projects.baseBranch', { branch: draft.branch });
   const worktreePath = path.join(repository.worktreeDir, buildWorktreeName(draft.branch, repository.baseBranch));
   const existingProject = dependencies.projects.fetchAll().find((project) => project.worktreePath === worktreePath);
-  if (existingProject && (existingProject.type !== draft.type || resolveProjectRepositoryId(existingProject, settings) !== repository.id)) {
+  if (
+    existingProject &&
+    (existingProject.type !== draft.type ||
+      resolveProjectRepositoryId(existingProject, settings) !== repository.id ||
+      (fromPrompt && (existingProject.branch !== draft.branch || existingProject.quickPromptCreationId !== fromPrompt.previewId)))
+  ) {
     throw new UserFacingError('errors.projects.branchTaken', {
       title: existingProject.issue.title,
       type: text(PROJECT_TYPES[existingProject.type].label),
       branch: existingProject.branch,
     });
   }
-  if (existingProject) return existingProject;
+  if (existingProject) return fromPrompt ? fromPrompt.shareWithExisting(existingProject.id, fromPrompt.handoff) : existingProject;
 
   await dependencies.worktrees.createWorktree({
     repoPath: repository.path,
@@ -145,9 +169,13 @@ export async function createProject(dependencies: ProjectDependencies, draft: Pr
     worktreePath,
     confluencePageId,
     hasSetup: repository.setupCommand.trim() !== '',
-    isAutoMode: settings.defaultAutoMode,
+    isAutoMode: fromPrompt?.isAutoMode ?? settings.defaultAutoMode,
     createdAt: new Date().toISOString(),
   });
+  if (fromPrompt) {
+    project.quickPromptCreationId = fromPrompt.previewId;
+    project.quickPromptHandoffs = [createPromptDelivery(fromPrompt.handoff)];
+  }
   await writeProjectContext(dependencies, project, draft.issue);
   dependencies.projects.insert(project);
   dependencies.devaimWatcher.watch(project);

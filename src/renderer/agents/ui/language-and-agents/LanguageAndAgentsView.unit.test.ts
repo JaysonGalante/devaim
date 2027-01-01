@@ -85,6 +85,8 @@ describe('LanguageAndAgentsView', () => {
             areAgentStepsShown: false,
             defaultModel: 'anthropic/claude-opus-5-5',
             defaultVariant: 'max',
+            quickPromptAgent: null,
+            quickPromptAutoMode: false,
           },
         ],
       ],
@@ -120,6 +122,8 @@ describe('LanguageAndAgentsView', () => {
             areAgentStepsShown: true,
             defaultModel: 'openai/gpt-5',
             defaultVariant: 'high',
+            quickPromptAgent: null,
+            quickPromptAutoMode: false,
           },
         ],
       ]);

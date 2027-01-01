@@ -22,9 +22,12 @@ interface Props {
   appLanguage: 'en' | 'fr';
   agentLanguage: string;
   model: ModelSelection;
+  quickPromptAgent: ModelSelection | null;
+  isQuickPromptAutoModeOn: boolean;
   isAutoModeOn: boolean;
   areStepsShown: boolean;
   modelList: ModelList;
+  quickPromptModelList: ModelList;
   status: Text | null;
 }
 
@@ -32,9 +35,12 @@ const SHOWN: Props = {
   appLanguage: 'en',
   agentLanguage: 'French',
   model: { model: 'openai/gpt-5', variant: 'low' },
+  quickPromptAgent: null,
+  isQuickPromptAutoModeOn: false,
   isAutoModeOn: false,
   areStepsShown: true,
   modelList: LISTED,
+  quickPromptModelList: LISTED,
   status: null,
 };
 
@@ -80,6 +86,9 @@ const MARKUP = [
   '<p id="auto-mode-hint" class="field-hint">Auto mode approves the agent permissions without asking. The connectors you turned off stay blocked.</p></div>',
   '<div class="field"><label class="checkbox-option" for="agent-steps"><input id="agent-steps" type="checkbox" aria-describedby="agent-steps-hint">Show the steps of the agent\'s work</label>',
   '<p id="agent-steps-hint" class="field-hint">The agent gives its steps, and the top of the Agent tab shows them. With some models, this takes a few more requests.</p></div>',
+  '<fieldset class="field"><legend class="field-label">Quick prompt defaults</legend>',
+  '<div class="field"><label class="checkbox-option" for="inherit"><input id="inherit" type="checkbox">Use the default project model and effort</label></div>',
+  '<div class="field"><label class="checkbox-option" for="quick-auto"><input id="quick-auto" type="checkbox">Turn on Auto mode for new quick prompts</label></div></fieldset>',
   '<div class="form-actions"><button class="button button-primary" type="submit">Save</button><p class="field-hint" role="status"></p></div>',
   '</form></div>',
 ].join('');

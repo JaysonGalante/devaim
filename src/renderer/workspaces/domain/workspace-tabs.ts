@@ -10,11 +10,13 @@ export type ProgramTabId = 'shell' | 'setup';
 export type TerminalTabId = 'agent' | ProgramTabId;
 
 // Where a project can open: one of its documents or of its terminals, and what this opens, if the window asks for something: a review
-// by its id, or a branch of the changes by its worktree.
+// by its id, a branch of the changes by its worktree, or the agent that received a quick prompt.
 export interface ProjectPlace {
   readonly tab: DocumentTabId | TerminalTabId;
   readonly item: string | null;
 }
+
+export const HANDOFF_PLACE = { tab: 'agent', item: 'quick-prompt' } as const satisfies ProjectPlace;
 
 // How the window shows a project, a new object each time, and where it opens, if the window says so. The project may not have this
 // tab, such as the dashboard of a feature: it then stays as the user left it. The file is one of the changes of the branch.

@@ -11,7 +11,7 @@ import { useProjectActions } from '../../application/use-project-actions.ts';
 import { useProjectSettings } from '../../application/use-project-settings.ts';
 import { useProjectTerminals } from '../../application/use-project-terminals.ts';
 import { useWorkspaceSplit } from '../../application/workspace-split.ts';
-import { type ProjectShow, findAskedTab, listDocumentTabs } from '../../domain/workspace-tabs.ts';
+import { HANDOFF_PLACE, type ProjectShow, findAskedTab, listDocumentTabs } from '../../domain/workspace-tabs.ts';
 import ModelPanelView from '../ModelPanelView.vue';
 import type { WorkspaceTerminalsHandle } from './handles.ts';
 import ProjectDocumentsView from './ProjectDocumentsView.vue';
@@ -41,6 +41,10 @@ const modelList = useModelList();
 const split = useWorkspaceSplit();
 const { error, failures, dismiss, attempt } = useLastFailure();
 const canStart = computed(() => isShown && !isMoving);
+const handoffRequest = computed(() => {
+  const place = lastShow.place;
+  return place?.tab === HANDOFF_PLACE.tab && place.item === HANDOFF_PLACE.item ? lastShow : undefined;
+});
 // The agent goes on while the user runs the setup again.
 const hasBeenReady = shallowRef(project.status === 'ready');
 watch(
@@ -156,6 +160,7 @@ function dismissError(): void {
               :project="project"
               :is-shown="isShown && activeTab === 'agent'"
               :can-start="canStart"
+              :handoff-request="handoffRequest"
               @start="showAgentStart"
               @open-changes="openChanges"
               @open-in-changes="openInChanges"

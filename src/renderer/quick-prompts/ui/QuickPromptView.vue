@@ -36,7 +36,7 @@ import {
   type TextareaHandle,
 } from '#renderer/shared/ui/index.ts';
 import { useDarkScheme } from '#renderer/shared/widgets/index.ts';
-import type { QuickPromptContextChoice, QuickPromptFile, Repository, Settings } from '#shared/contract';
+import type { QuickPromptContextChoice, QuickPromptFile, QuickPromptHandoff, Repository, Settings } from '#shared/contract';
 import { EMPTY_CONVERSATION } from '#shared/conversation-changes.ts';
 import { UserFacingError } from '#shared/errors.ts';
 import { rawText, text } from '#shared/i18n/text.ts';
@@ -46,11 +46,14 @@ import { useQuickPrompt } from '../application/use-quick-prompt.ts';
 import { promptProjectNames, promptTitle } from '../domain/prompt-labels.ts';
 import QuickPromptContextDialog from './QuickPromptContextDialog.vue';
 import QuickPromptFileDialog from './QuickPromptFileDialog.vue';
+import QuickPromptHandoffDialog from './QuickPromptHandoffDialog.vue';
 
 const { id, isShown, focusRequest } = defineProps<{ id: string; isShown: boolean; focusRequest: object }>();
 const emit = defineEmits<{
   back: [projectId: string];
   deleted: [];
+  handedOff: [projectId: string];
+  free: [promptId: string, handoff: QuickPromptHandoff];
 }>();
 const desktop = inject(DESKTOP_GATEWAY);
 const settingsGateway = inject(SETTINGS_GATEWAY);
@@ -59,7 +62,22 @@ const projects = useProjects();
 const settingsState = useQuery(settingsQuery(settingsGateway));
 const settings = computed<Settings | undefined>(() => settingsState.data.value);
 const repositories = computed(() => settings.value?.repositories ?? []);
-const { view, error, pending, isAnswering, send, choose, save, retrySave, answer, stop, deletePrompt, readFile } = useQuickPrompt(id);
+const {
+  view,
+  error,
+  pending,
+  isAnswering,
+  send,
+  choose,
+  save,
+  retrySave,
+  answer,
+  stop,
+  deletePrompt,
+  readFile,
+  previewHandoff,
+  sendHandoff,
+} = useQuickPrompt(id);
 const modelList = useModelList('quick-prompt', () => isShown);
 const prompt = computed(() => view.value?.prompt);
 const conversation = computed(() => view.value?.conversation ?? EMPTY_CONVERSATION);
@@ -70,7 +88,7 @@ const duration = useRunTime(
   () => isShown,
 );
 const isWorking = computed(() => conversation.value.isWorking || view.value?.hasPendingQuestion || pending.value === 'send');
-const isIdle = computed(() => !isWorking.value && pending.value === null);
+const canShare = computed(() => !isWorking.value && pending.value === null);
 const isMinimized = shallowRef(true);
 const isDark = useDarkScheme();
 const { theme } = useChosenTheme(() => isDark.value);
@@ -82,6 +100,8 @@ const attached = computed(() => {
 const issueLabel = computed(() =>
   attached.value?.issue.source === 'github' ? describeIssueReference(attached.value.issue) : rawText(attached.value?.issue.title ?? ''),
 );
+const projectNames = computed(() => attached.value && promptProjectNames(attached.value, projects.value));
+const addLabel = computed(() => text('quickPrompts.add', { project: projectNames.value?.option ?? issueLabel.value }));
 const attachedRepository = computed(() => {
   const context = prompt.value?.context;
   return context?.kind === 'repository' ? repositories.value.find(({ id }) => id === context.repositoryId) : undefined;
@@ -102,11 +122,12 @@ const cards = useTemplateRef<HTMLElement[]>('cards');
 const drafts = usePromptDrafts();
 const draft = shallowRef(drafts.read(id));
 const canSend = computed(
-  () => isIdle.value && !view.value?.isDeletionPending && !contextMissing.value && !modelWarning.value && draft.value.trim() !== '',
+  () => canShare.value && !view.value?.isDeletionPending && !contextMissing.value && !modelWarning.value && draft.value.trim() !== '',
 );
 const actionError = shallowRef<unknown>(null);
 const contextOpen = shallowRef(false);
 const preview = shallowRef<{ file: QuickPromptFile; line: number } | null>(null);
+const handoff = shallowRef<{ preview: QuickPromptHandoff; free: boolean } | null>(null);
 const scroll = useEndInView(region, () => [conversation.value, view.value?.offer]);
 
 const choices = computed(() => [
@@ -228,6 +249,26 @@ async function remove(): Promise<void> {
   drafts.forget(id);
   emit('deleted');
 }
+
+async function showHandoff(free: boolean): Promise<void> {
+  const preview = await previewHandoff();
+  if (preview) handoff.value = { preview, free };
+}
+
+async function confirmHandoff(): Promise<void> {
+  const current = handoff.value;
+  if (!current) return;
+  if (current.free) {
+    handoff.value = null;
+    await nextTick();
+    emit('free', id, current.preview);
+    return;
+  }
+  const projectId = await sendHandoff(current.preview.id);
+  if (!projectId) return;
+  handoff.value = null;
+  emit('handedOff', projectId);
+}
 </script>
 
 <template>
@@ -293,6 +334,14 @@ async function remove(): Promise<void> {
     </BaseViewHeader>
     <div v-if="prompt" class="quick-prompt-actions">
       <BaseButton v-if="!attached || contextMissing" :label="text('quickPrompts.attach')" variant="quiet" @click="contextOpen = true" />
+      <BaseButton v-else-if="view?.isInHistory" :label="addLabel" variant="quiet" :disabled="!canShare" @click="showHandoff(false)" />
+      <BaseButton
+        v-if="view?.isInHistory"
+        :label="text('quickPrompts.free')"
+        variant="quiet"
+        :disabled="!canShare"
+        @click="showHandoff(true)"
+      />
     </div>
     <RunHeader
       v-model:is-minimized="isMinimized"
@@ -357,6 +406,26 @@ async function remove(): Promise<void> {
             </div>
           </BaseArticleCard>
         </li>
+        <li v-if="view?.offer === 'handoff' && view.isInHistory">
+          <BaseArticleCard :title="text('quickPrompts.handoffOffer')" is-named-by-title>
+            <p class="muted"><AppText :text="text('quickPrompts.handoffBody')" /></p>
+            <div class="offer-actions">
+              <BaseButton
+                v-if="attached && !contextMissing"
+                :label="addLabel"
+                variant="primary"
+                :disabled="!canShare"
+                @click="showHandoff(false)"
+              />
+              <BaseButton
+                :label="text('quickPrompts.free')"
+                :variant="attached ? 'quiet' : 'primary'"
+                :disabled="!canShare"
+                @click="showHandoff(true)"
+              />
+            </div>
+          </BaseArticleCard>
+        </li>
       </ol>
     </div>
     <BaseErrorMessage :error="actionError ?? error" />
@@ -399,6 +468,16 @@ async function remove(): Promise<void> {
       @close="contextOpen = false"
     />
     <QuickPromptFileDialog v-if="preview" :file="preview.file" :line="preview.line" @close="preview = null" />
+    <QuickPromptHandoffDialog
+      v-if="handoff"
+      :title="handoff.free ? text('quickPrompts.free') : text('quickPrompts.add', { project: projectNames?.destination ?? issueLabel })"
+      :transcript="handoff.preview.transcript"
+      :is-for-free-project="handoff.free"
+      :is-busy="pending === 'handoff'"
+      :error="error"
+      @confirm="confirmHandoff"
+      @close="handoff = null"
+    />
   </section>
 </template>
 

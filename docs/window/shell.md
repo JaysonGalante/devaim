@@ -61,6 +61,7 @@ No context imports `app/`: lint and the architecture test refuse it, as `app/` i
 - Showing the same screen again is a new route too. So a click on the open project gives the focus to the message for its agent.
 - `?focus=screen` asks the screen to take the focus. A project gives it to the message for its agent or to its open terminal, and Settings to the name of its section. For the others, the `<main>` of the window takes it, so that Tab goes on in the screen.
 - `?tab=changes` opens a project on a tab: a document, the agent or a terminal, which takes the focus. `&item=` says what the tab opens: a review by its id, or a branch by its worktree.
+- `?tab=agent&item=quick-prompt` opens the conversation that received a quick prompt. A tab that still shows a failed start or an ended session reads the new conversation.
 - The next show has no tab, and leaves the project as it is. A project without that tab ignores it. Once moved, a project opens on its first tabs.
 - The screen, the section of Settings and the page of Help stay on this computer, for the next start. The first time, and when the project shown last is gone, the window opens on the Overview.
 

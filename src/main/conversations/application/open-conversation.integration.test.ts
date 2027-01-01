@@ -15,7 +15,13 @@ import { createTemporaryDirectory } from '#test-support/temporary.ts';
 import { waitUntil } from '#test-support/wait-until.ts';
 import { RESTING_ACTIVITY } from '../domain/conversation-activity.ts';
 import { sendMessage, startOnBrief } from './act-on-conversation.ts';
-import { type ConversationDependencies, openConversation, restartAgent, startNewConversation } from './open-conversation.ts';
+import {
+  type ConversationDependencies,
+  openConversation,
+  restartAgent,
+  sendQuickPromptHandoffs,
+  startNewConversation,
+} from './open-conversation.ts';
 import type { AgentHandlers } from './ports.ts';
 
 const BRIEF_PROMPT = 'Read .devaim/brief.md and follow it.';
@@ -24,6 +30,120 @@ const TEST_OPTIONS = { timeout: 30_000 };
 const LATE_CHANGE_MS = 400;
 
 describe('openConversation', () => {
+  it('leaves a new share with the sender when startup fails, without dropping an earlier pending handoff', TEST_OPTIONS, async () => {
+    const previous = { id: 'previous', title: 'The total', transcript: 'User: What is the total?', deliveryId: 'original' };
+    const { dependencies, project, listener } = setUpConversations({
+      type: 'free',
+      model: 'anthropic/claude-gone',
+      quickPromptHandoffs: [previous],
+    });
+    const handoff = { id: 'new', title: 'The count', transcript: 'User: Where is the count?' };
+
+    await assert.rejects(sendQuickPromptHandoffs(dependencies, project.id, handoff), { message: 'errors.agents.modelUnavailable' });
+    assert.deepEqual(dependencies.projects.fetch(project.id).quickPromptHandoffs, [previous]);
+
+    // Fixing the model resumes only the handoff the project had already accepted.
+    dependencies.projects.update(project.id, { model: OPUS.id });
+    await openConversation(dependencies, project.id);
+    await listener.waitForAnswer();
+
+    assert.deepEqual(summarizeEntries(listener.conversation()), [previous.transcript, 'Done.']);
+    assert.deepEqual(
+      dependencies.projects.fetch(project.id).quickPromptHandoffs?.map(({ deliveryId }) => deliveryId),
+      ['original'],
+    );
+  });
+
+  it('keeps a rejected delivery out of later shares, even when the project reopens', TEST_OPTIONS, async () => {
+    const { dependencies, project, refuseMessages, acceptMessages, listener } = setUpConversations({ type: 'free' });
+    const first = { id: 'first', title: 'The total', transcript: 'User: What is the total?' };
+    const second = { id: 'second', title: 'The count', transcript: 'User: Where is the count?' };
+    refuseMessages();
+    await assert.rejects(sendQuickPromptHandoffs(dependencies, project.id, first), /refused the message/);
+    const failed = dependencies.projects.fetch(project.id).quickPromptHandoffs?.[0];
+    assert.ok(failed?.failed && failed.deliveryId);
+    await dependencies.openConversations.close([project.id]);
+
+    acceptMessages();
+    await openConversation(dependencies, project.id);
+    await sendQuickPromptHandoffs(dependencies, project.id, second);
+    await listener.waitForAnswer();
+
+    assert.deepEqual(summarizeEntries(listener.conversation()), [second.transcript, 'Done.']);
+    assert.deepEqual(dependencies.projects.fetch(project.id).quickPromptHandoffs?.[0], failed);
+
+    // Sharing the original preview again retries just that delivery.
+    await sendQuickPromptHandoffs(dependencies, project.id, first);
+    const sent = dependencies.projects.fetch(project.id).quickPromptHandoffs?.find(({ id }) => id === first.id);
+
+    assert.equal(sent?.deliveryId, failed.deliveryId);
+    assert.equal(sent?.transcript, null);
+    assert.equal(sent?.failed, undefined);
+  });
+
+  it('leaves a new share with its sender if an earlier queued handoff fails on first delivery', TEST_OPTIONS, async () => {
+    const first = { id: 'first', title: 'The total', transcript: 'User: What is the total?', deliveryId: 'original' };
+    const { dependencies, project, refuseMessages } = setUpConversations({ type: 'free', quickPromptHandoffs: [first] });
+    const second = { id: 'second', title: 'The count', transcript: 'User: Where is the count?' };
+    refuseMessages();
+
+    await assert.rejects(sendQuickPromptHandoffs(dependencies, project.id, second), /refused the message/);
+
+    assert.deepEqual(dependencies.projects.fetch(project.id).quickPromptHandoffs, [{ ...first, failed: true }]);
+  });
+
+  it('does not queue a share for an agent closed during startup', TEST_OPTIONS, async () => {
+    const { dependencies, project, runDuring } = setUpConversations({ type: 'free' });
+    const handoff = { id: 'share', title: 'The count', transcript: 'User: Where is the count?' };
+    let closing: Promise<void> | undefined;
+    runDuring('createSession', () => {
+      closing = dependencies.openConversations.close([project.id]);
+    });
+
+    await assert.rejects(sendQuickPromptHandoffs(dependencies, project.id, handoff), new UserFacingError('errors.agents.agentEnded'));
+    await closing;
+
+    assert.deepEqual(dependencies.projects.fetch(project.id).quickPromptHandoffs ?? [], []);
+  });
+
+  it('delivers an explicit share when the project opens at the same time', TEST_OPTIONS, async () => {
+    const { dependencies, project, listener } = setUpConversations({
+      type: 'free',
+      lastTurn: { endedAt: new Date().toISOString(), outcome: 'succeeded' },
+    });
+    const handoff = { id: 'share', title: 'The count', transcript: 'User: Where is the count?' };
+
+    await Promise.all([openConversation(dependencies, project.id), sendQuickPromptHandoffs(dependencies, project.id, handoff)]);
+
+    assert.equal(dependencies.projects.fetch(project.id).quickPromptHandoffs?.[0]?.transcript, null);
+    await listener.waitForAnswer();
+    assert.deepEqual(summarizeEntries(listener.conversation()), [handoff.transcript, 'Done.']);
+  });
+
+  it('opens the project while a handoff is pending and leaves a rejected handoff ready to retry', TEST_OPTIONS, async () => {
+    const { dependencies, project, listener } = setUpConversations();
+    const start = dependencies.harness.start;
+    const delivery = Promise.withResolvers<void>();
+    dependencies.harness.start = async (launch, handlers) => {
+      const agent = await start(launch, handlers);
+      return { ...agent, send: (message) => (message.deliveryId ? delivery.promise : agent.send(message)) };
+    };
+    await openConversation(dependencies, project.id);
+    await listener.waitForAnswer();
+    const handoff = { id: 'preview-1', title: 'The count', transcript: 'User: Where is the count?' };
+    dependencies.projects.update(project.id, { quickPromptHandoffs: [handoff] });
+
+    const opened = await openConversation(dependencies, project.id);
+    delivery.reject(new Error('Delivery refused'));
+    await waitUntil(
+      'the failed handoff is kept for retry',
+      () => dependencies.projects.fetch(project.id).quickPromptHandoffs?.[0]?.failed === true,
+    );
+
+    assert.deepEqual(summarizeEntries(opened.conversation), [BRIEF_PROMPT, 'Done.']);
+    assert.deepEqual(dependencies.projects.fetch(project.id).quickPromptHandoffs, [{ ...handoff, failed: true }]);
+  });
+
   it('starts the agent of a new project on its worktree and its model, and gives it the brief', TEST_OPTIONS, async () => {
     const { dependencies, project, launches, updates, listener } = setUpConversations({ model: OPUS.id, variant: 'high' });
 
