@@ -167,7 +167,10 @@ function readPageState({ confluenceMirror }: ConfluenceDependencies, project: Pr
   return JSON.stringify([confluenceMirror.readPage(project, pageId), hashes]);
 }
 
-export function buildGateway({ settings, createConfluenceGateway }: ConfluenceDependencies): ConfluenceGateway {
+export function buildGateway({
+  settings,
+  createConfluenceGateway,
+}: Pick<ConfluenceDependencies, 'settings' | 'createConfluenceGateway'>): ConfluenceGateway {
   const { confluenceSiteUrl, confluenceEmail } = settings.fetch();
   return createConfluenceGateway({
     siteUrl: confluenceSiteUrl,

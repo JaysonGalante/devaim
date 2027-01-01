@@ -57,6 +57,12 @@ export function clearStaleVariantsFromCatalog<Project extends VariantOwner, Task
   };
 }
 
+export function clearQuickPromptDefaultVariant(settings: Pick<SettingsStore, 'fetch' | 'update'>, models: ModelInfo[]): Settings | null {
+  const { quickPromptAgent } = settings.fetch();
+  if (!quickPromptAgent?.model || isVariantOffered(models, quickPromptAgent.model, quickPromptAgent.variant)) return null;
+  return settings.update({ quickPromptAgent: { ...quickPromptAgent, variant: null } });
+}
+
 // The models are listed for the window even when the file of some owners cannot be read. The screen that needs it says why.
 function clearStaleOwnerVariants<Owner extends VariantOwner>(label: string, owners: VariantOwners<Owner>, models: ModelInfo[]): Owner[] {
   try {

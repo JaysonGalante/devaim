@@ -34,7 +34,7 @@ import {
   startProviderOAuthSignIn,
 } from '#main/agents/application/provider-sign-in.ts';
 import { addRecommendedConnector, listRecommendedConnectors } from '#main/agents/application/recommended-connectors.ts';
-import { clearStaleVariantsFromCatalog } from '#main/agents/application/stale-variants.ts';
+import { clearQuickPromptDefaultVariant, clearStaleVariantsFromCatalog } from '#main/agents/application/stale-variants.ts';
 import { buildConnectorSummary } from '#main/agents/domain/connectors.ts';
 import type { Dependencies } from '#main/composition-root.ts';
 import { discardConfluenceChanges, pushConfluencePage, readConfluenceTree } from '#main/confluence/application/confluence-pages.ts';
@@ -131,6 +131,7 @@ import { UserFacingError } from '#shared/errors.ts';
 
 export function buildInvokeHandlers(dependencies: Dependencies): InvokeHandlers {
   const { settings, secrets, projects, folders, devaimFiles, devaimWatcher, git, terminals, localModels, notify } = dependencies;
+  const prompts = dependencies.quickPrompts;
   const fetchProject = (projectId: string) => projects.fetch(projectId);
   const folderOpener = { system: dependencies.system, openPath: (folder: string) => shell.openPath(folder) };
   // The queued request contains the current primary path. A move and approval cannot overlap.
@@ -164,6 +165,17 @@ export function buildInvokeHandlers(dependencies: Dependencies): InvokeHandlers 
     listProjects: () => listProjects(dependencies),
     listFolders: () => listFolders(dependencies),
     fetchProjectTypes: () => PROJECT_TYPES,
+    listQuickPrompts: () => prompts.list(),
+    readQuickPrompt: (id) => prompts.read(id),
+    createQuickPrompt: (originProjectId) => prompts.create(originProjectId),
+    chooseQuickPromptContext: (id, choice) => prompts.choose(id, choice),
+    updateQuickPromptSettings: (id, changes) => prompts.settings(id, changes),
+    retryQuickPromptSave: (id) => prompts.retrySave(id),
+    sendQuickPrompt: prompts.send,
+    stopQuickPrompt: (id) => prompts.stop(id),
+    answerQuickPromptPermission: (id, requestId, answer) => prompts.answer(id, requestId, answer),
+    readQuickPromptFile: (id, citation) => prompts.file(id, citation),
+    deleteQuickPrompt: (id) => prompts.remove(id),
     updateSettings: (changes) => updateSettings(dependencies, changes),
     addRepository: (draft) => addRepository(dependencies, draft),
     updateRepository: (repositoryId, draft) => updateRepository(dependencies, repositoryId, draft),
@@ -176,6 +188,18 @@ export function buildInvokeHandlers(dependencies: Dependencies): InvokeHandlers 
         if (cleared.settings) notify('settingsUpdated', cleared.settings);
         for (const project of cleared.projects) notify('projectUpdated', project);
         for (const task of cleared.tasks) notify('taskUpdated', buildTaskView(task, new Date()));
+      }
+      return modelList;
+    },
+    async listQuickPromptModels() {
+      const modelList = await prompts.listModels();
+      if (!modelList.areModelsListed) return modelList;
+      try {
+        prompts.clearStaleVariants(modelList.models);
+        const cleared = clearQuickPromptDefaultVariant(dependencies.settings, modelList.models);
+        if (cleared) notify('settingsUpdated', cleared);
+      } catch (error) {
+        console.warn('Could not check the efforts of Quick prompts against the models of OpenCode:', error);
       }
       return modelList;
     },

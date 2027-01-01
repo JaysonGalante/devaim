@@ -24,6 +24,7 @@ import { OPENROUTER_URL, createOpenRouterSignIn } from './integrations/openroute
 import { createGitBranches } from './integrations/git-branches.ts';
 import { createGitChanges } from './integrations/git-changes.ts';
 import { createGitCli } from './integrations/git-cli.ts';
+import { createGitPromptFiles } from './integrations/git-prompt-files.ts';
 import projectPullRequestsQuery from './integrations/project-pull-requests.graphql?raw';
 import { createGithubCli } from './integrations/github-cli.ts';
 import { createGithubPublisher } from './integrations/github-publisher.ts';
@@ -33,6 +34,7 @@ import { logOpencodeCalls } from './integrations/opencode-call-log.ts';
 import { createOpencodeCli } from './integrations/opencode-cli.ts';
 import { createOpencodeDatabaseGate } from './integrations/opencode-database-gate.ts';
 import { createOpencodeHarness } from './integrations/opencode-harness.ts';
+import { createOpencodeQuickPrompts } from './integrations/opencode-quick-prompts.ts';
 import { TRELLO_API_URL, createTrelloClient } from './integrations/trello-client.ts';
 import { createThemeFileStore } from './code-viewer-themes/infrastructure/theme-file-store.ts';
 import { createUserFiles } from './code-viewer-themes/infrastructure/user-files.ts';
@@ -42,6 +44,11 @@ import { createOpencodeConfigTarget } from './migration/infrastructure/opencode-
 import { handleDevaimFileTrackedBranches } from './projects/application/tracked-branches.ts';
 import { createDevaimFileWatcher } from './projects/infrastructure/devaim-file-watcher.ts';
 import { createDevaimFileStore } from './projects/infrastructure/devaim-files.ts';
+import { buildGateway as buildConfluenceGateway } from './confluence/application/confluence-pages.ts';
+import { createQuickPrompts } from './quick-prompts/application/quick-prompts.ts';
+import { servePromptTools } from './quick-prompts/infrastructure/prompt-broker.ts';
+import promptInstructions from './quick-prompts/infrastructure/prompt-instructions.md?raw';
+import promptPlugin from './quick-prompts/infrastructure/prompt-plugin.ts?raw';
 import { createReportImageFiles } from './reviews/infrastructure/report-image-files.ts';
 import { createTaskProcessRunner } from './scheduling/infrastructure/task-process-runner.ts';
 import type { SettingsStore } from './settings/application/ports.ts';
@@ -162,6 +169,36 @@ export function createDependencies({
     }),
   );
   const googleCloud = createGoogleCloudCli({ homedir: system.homedir });
+  const savedModelCatalog = createModelCatalogStore({ filePath: () => userDataPath('model-catalog.json'), appVersion: app.getVersion() });
+  const agentInstructions = createAgentInstructionsFile(() => userDataPath('agent-instructions.md'));
+  const memoryFiles = createMemoryFileStore({ directory: () => userDataPath('memories') });
+  const confluenceMirror = createConfluenceMirror(devaimFiles);
+  const quickPrompts = createQuickPrompts({
+    settings,
+    projects,
+    system,
+    github,
+    trello,
+    confirmation,
+    confluence: () => buildConfluenceGateway({ settings, createConfluenceGateway: createConfluenceClient }),
+    files: createGitPromptFiles(),
+    records: createJsonCollection({
+      filePath: () => userDataPath('quick-prompts.json'),
+      itemLabel: 'quick prompt',
+      insertPosition: 'first',
+    }),
+    runner: createOpencodeQuickPrompts({
+      dependencies: { settings, opencode, localModels, claude, system },
+      root: userDataPath('quick-prompt-runtime'),
+      plugin: writeOpencodeTool(userDataPath('opencode-plugins', 'devaim-quick-prompt'), {
+        source: promptPlugin,
+        instructions: promptInstructions,
+      }),
+      databaseGate,
+      serve: servePromptTools,
+    }),
+    changed: (id, view) => notify('quickPromptChanged', { id, view }),
+  });
 
   return {
     system,
@@ -184,6 +221,7 @@ export function createDependencies({
     opencode,
     harness: createOpencodeHarness({ binaryPath: opencodeBinaryPath, environment: providerEnvironment, databaseGate }),
     openConversations,
+    quickPrompts,
     projectMediaFiles: createProjectMediaFiles(),
     conversationListener,
     devaimFiles,
@@ -235,16 +273,16 @@ export function createDependencies({
       insertPosition: 'last',
     }),
     localModels,
-    savedModelCatalog: createModelCatalogStore({ filePath: () => userDataPath('model-catalog.json'), appVersion: app.getVersion() }),
+    savedModelCatalog,
     terminals,
-    agentInstructions: createAgentInstructionsFile(() => userDataPath('agent-instructions.md')),
+    agentInstructions,
     featurePlanInstructions: createFeaturePlanInstructionsFile(() => userDataPath('feature-plan-instructions')),
-    confluenceMirror: createConfluenceMirror(devaimFiles),
+    confluenceMirror,
     createConfluenceGateway: createConfluenceClient,
     userFiles: createUserFiles(),
     fileDialogs: createFileDialogs({ dialog, window, confirmation, platform: process.platform, fetchLanguage }),
     themeFiles: createThemeFileStore({ directory: () => userDataPath('code-viewer-themes') }),
-    memoryFiles: createMemoryFileStore({ directory: () => userDataPath('memories') }),
+    memoryFiles,
     taskProcesses: createTaskProcessRunner({
       binaryPath: opencodeBinaryPath,
       logDirectory: () => userDataPath('task-runs'),
