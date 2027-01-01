@@ -1,4 +1,13 @@
 export { CONVERSATION_GATEWAY, type ConversationGateway } from './application/ports.ts';
+export { useAnswerGuard } from './application/use-answer-guard.ts';
+export { useRunTime } from './application/use-run-time.ts';
 export type { ChangedFilePlace } from './domain/edited-files.ts';
+export { findRunState } from './domain/run.ts';
+export { type TimelineItem, buildTimeline } from './domain/timeline.ts';
+export { default as AgentTurn } from './ui/AgentTurn.vue';
+export { default as PermissionCard } from './ui/PermissionCard.vue';
+export { default as RunHeader } from './ui/RunHeader.vue';
+export { default as UserMessageBubble } from './ui/UserMessageBubble.vue';
+export { useEndInView } from './ui/use-end-in-view.ts';
 export type { MessageFormHandle } from './ui/handles.ts';
 export { default as ConversationView } from './ui/ConversationView.vue';

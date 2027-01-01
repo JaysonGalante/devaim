@@ -16,7 +16,7 @@ export function useProjectIds(): Readonly<Ref<readonly string[]>> {
   return computed(() => projects.value.map(({ id }) => id));
 }
 
-function useProjects(): Readonly<Ref<readonly Project[]>> {
+export function useProjects(): Readonly<Ref<readonly Project[]>> {
   const projects = inject(PROJECT_GATEWAY);
   if (!projects) throw new Error('The projects gateway is not provided: createRendererApp() provides it.');
   const { data } = useQuery(projectsQuery(projects));

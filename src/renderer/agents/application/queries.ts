@@ -78,6 +78,10 @@ export function modelsQuery(agents: AgentGateway) {
   return queryOptions({ queryKey: MODELS_KEY, queryFn: () => agents.listModels(false) });
 }
 
+export function quickPromptModelsQuery(agents: AgentGateway) {
+  return queryOptions({ queryKey: [...MODELS_KEY, 'quick-prompts'], queryFn: () => agents.listQuickPromptModels() });
+}
+
 export function modelProvidersQuery(agents: AgentGateway) {
   return queryOptions({ queryKey: PROVIDERS_KEY, queryFn: () => agents.listModelProviders() });
 }

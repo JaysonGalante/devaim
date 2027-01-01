@@ -3,6 +3,7 @@ import type { DevaimApi } from '#shared/contract';
 
 export const AGENT_METHODS = [
   'listModels',
+  'listQuickPromptModels',
   'listModelProviders',
   'logOutOfProvider',
   'setProviderEnabled',
