@@ -9,7 +9,7 @@ import { ANNOTATIONS, splitNote } from '../../../annotations.ts';
 import type { Language } from '../../../scripts/content-map.ts';
 import { SITE_TEXTS } from '../../../scripts/site-texts.ts';
 
-const props = defineProps<{ src: string; alt: string; markers?: string }>();
+const props = defineProps<{ src: string; alt: string; markers?: string; eager?: boolean }>();
 
 const { lang } = useData();
 const language = computed<Language>(() => (lang.value.startsWith('fr') ? 'fr' : 'en'));
@@ -68,7 +68,7 @@ function closeOnBackdrop(event: MouseEvent): void {
   <span class="doc-image">
     <span class="doc-image__frame">
       <button type="button" class="doc-image__zoom" :aria-label="`${words.zoom}: ${alt}`" @click="openZoom">
-        <img :src="src" :alt="alt" loading="lazy" decoding="async" />
+        <img :src="src" :alt="alt" :loading="eager ? 'eager' : 'lazy'" decoding="async" />
       </button>
       <span
         v-for="(marker, index) in notes"

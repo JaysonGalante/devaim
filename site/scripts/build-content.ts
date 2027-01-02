@@ -1,7 +1,7 @@
 // Builds what VitePress reads, in site/.content and site/.generated:
 // - copies of the docs and the help, and their images;
 // - the pages the site generates: the homes, the guide index and Coming soon;
-// - the data of Coming soon, read from GitHub.
+// - the data of the landing page and Coming soon, read from GitHub.
 // Usage: node scripts/build-content.ts. SITE_WITHOUT_BOARD=1 builds Coming soon without the board, as a pull request
 // does.
 import { execFileSync } from 'node:child_process';
@@ -20,20 +20,14 @@ import {
   readTitle,
 } from './content-map.ts';
 import { findToken, readIssues } from './github.ts';
-import { COMING_SOON_PATH, MANIFEST_PATH, type Manifest } from './manifest.ts';
+import { buildHomeData } from './home-data.ts';
+import { COMING_SOON_PATH, HOME_DATA_PATH, MANIFEST_PATH, type Manifest } from './manifest.ts';
 import { CONTENT_ROOT, GENERATED_ROOT, REPOSITORY_ROOT } from './paths.ts';
 import { ASSET_PREFIX, FLAT_LOGO, GITHUB_URL, SITE_BASE } from './repository.ts';
 import { parseRoadmap } from './roadmap.ts';
 import { SITE_TEXTS } from './site-texts.ts';
 
-// The colors of the kinds of project are in style.css, for each theme, as the app has them in themes.scss.
-const PROJECT_TYPES = [
-  { type: 'bug', page: 'bug-investigation' },
-  { type: 'dri', page: 'dri-project' },
-  { type: 'feature', page: 'feature-implementation' },
-  { type: 'free', page: 'free-project' },
-] as const;
-const LOGOS = ['build/icon.svg', 'build/icon.png', FLAT_LOGO];
+const LOGOS = ['build/icon.png', FLAT_LOGO];
 const SHOWCASE_IMAGE = 'bug-dashboard';
 
 const read = (repositoryPath: string) => fs.readFileSync(path.join(REPOSITORY_ROOT, repositoryPath), 'utf8');
@@ -108,6 +102,8 @@ const texts = Object.fromEntries(
   LANGUAGES.map((language) => [language, { tagline: appText(language, 'app.shell.tagline'), intro: appText(language, 'app.shell.intro') }]),
 ) as Manifest['texts'];
 
+const bugShowcaseAlt: Record<Language, string> = { en: '', fr: '' };
+
 for (const language of LANGUAGES) {
   const words = SITE_TEXTS[language];
   const prefix = language === 'en' ? '/' : `/${language}/`;
@@ -116,34 +112,15 @@ for (const language of LANGUAGES) {
     read(`docs/help/${language}/getting-started.md`),
   )?.[1];
   if (showcaseAlt === undefined) throw new Error(`docs/help/${language}/getting-started.md no longer shows ${SHOWCASE_IMAGE}.png.`);
+  bugShowcaseAlt[language] = showcaseAlt;
   write(
     `${prefix.slice(1)}index.md`,
     frontmatter({
-      layout: 'home',
+      layout: 'page',
       title: 'devaim',
       titleTemplate: texts[language].tagline,
       editLink: false,
-      hero: {
-        name: 'devaim',
-        text: texts[language].tagline,
-        tagline: texts[language].intro,
-        image: { src: `/${ASSET_PREFIX}/build/icon.svg`, alt: '' },
-        actions: [
-          { theme: 'brand', text: words.guide, link: `${guidePrefix}${guide[language][0]?.page ?? ''}` },
-          { theme: 'alt', text: `${words.technical}${words.inEnglish}`, link: '/technical/' },
-          { theme: 'alt', text: `${words.comingSoon}${words.inEnglish}`, link: '/coming-soon' },
-          { theme: 'alt', text: words.download, link: `${GITHUB_URL}/releases/latest` },
-        ],
-      },
-      features: PROJECT_TYPES.map(({ type, page }) => ({
-        icon: `<svg class="project-type project-type--${type}" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7"/></svg>`,
-        title: appText(language, `domain.projectTypes.${type}.label`),
-        details: appText(language, `domain.projectTypes.${type}.description`),
-        link: `${guidePrefix}${page}`,
-        linkText: words.readGuide,
-      })),
-    }) +
-      `\n<div class="home-showcase">\n\n## ${words.showcase}\n\n<DocImage src="${SITE_BASE}${ASSET_PREFIX}/docs/help/images/${language}/${SHOWCASE_IMAGE}.png" alt="${showcaseAlt.replaceAll('"', '&quot;')}" markers="${SHOWCASE_IMAGE}" />\n\n</div>\n`,
+    }) + '\n<HomeLanding />\n',
   );
   write(
     `${guidePrefix.slice(1)}index.md`,
@@ -168,6 +145,25 @@ write(
 
 // Coming soon: the phases of the roadmap, with their issues as GitHub has them now.
 const phases = parseRoadmap(read(ROADMAP), ['Next', 'Later']);
+const { version } = JSON.parse(read('package.json')) as { version: string };
+fs.writeFileSync(
+  HOME_DATA_PATH,
+  JSON.stringify(
+    buildHomeData({
+      version,
+      siteBase: SITE_BASE,
+      assetPrefix: ASSET_PREFIX,
+      githubUrl: GITHUB_URL,
+      locales,
+      roadmapPhases: phases,
+      firstGuidePage: {
+        en: guide.en[0]?.page ?? 'getting-started',
+        fr: guide.fr[0]?.page ?? 'getting-started',
+      },
+      bugShowcaseAlt,
+    }),
+  ),
+);
 const numbers = [...new Set(phases.flatMap((phase) => phase.rows.flatMap((row) => row.issues)))];
 const { issues, hasBoard } = await readIssues(numbers, {
   token: findToken(process.env),
