@@ -17,7 +17,7 @@ export const ANNOTATIONS: Record<string, Marker[]> = {
   'bug-dashboard': [
     {
       x: 16.3,
-      y: 12.4,
+      y: 11.4,
       note: {
         en: 'Your projects and folders. The color of the dot is the kind of project.',
         fr: 'Vos projets et vos dossiers. La couleur du point indique le type de projet.',
@@ -25,47 +25,51 @@ export const ANNOTATIONS: Record<string, Marker[]> = {
     },
     {
       x: 51,
-      y: 5,
+      y: 5.5,
+      at: { fr: { x: 53.5, y: 5.5 } },
       note: {
         en: 'The kind of project, its issue, the branch of its worktree, and **Open folder**.',
         fr: 'Le type de projet, son ticket, la branche de son worktree, et **Ouvrir le dossier**.',
       },
     },
     {
-      x: 66,
-      y: 3.2,
+      x: 66.2,
+      y: 3.6,
+      at: { fr: { x: 64.5, y: 3.6 } },
       note: {
         en: 'The model, the effort and the **Auto mode** of the agent of this project.',
         fr: 'Le modèle, l’effort et le **Mode auto** de l’agent de ce projet.',
       },
     },
     {
-      x: 52,
-      y: 12.6,
+      x: 46,
+      y: 10,
       note: {
         en: 'The documents of the project: here the dashboard, the investigation, the issue and the changes.',
         fr: 'Les documents du projet : ici le tableau de bord, l’investigation, le ticket et les modifications.',
       },
     },
     {
-      x: 37.2,
-      y: 18.5,
+      x: 38,
+      y: 16,
       note: {
         en: 'How sure the agent is of the root cause, from 0 to 100 %, with its reason.',
         fr: 'La confiance de l’agent dans la cause racine, de 0 à 100 %, avec sa raison.',
       },
     },
     {
-      x: 58.3,
-      y: 54.4,
+      x: 56,
+      y: 50.2,
+      at: { fr: { x: 56, y: 52.2 } },
       note: {
         en: '**Implement this fix** sends the fix to the agent, which first says what it will change.',
         fr: '**Implémenter ce correctif** envoie le correctif à l’agent, qui dit d’abord ce qu’il va changer.',
       },
     },
     {
-      x: 56,
-      y: 75.8,
+      x: 57,
+      y: 72.5,
+      at: { fr: { x: 57, y: 74.5 } },
       note: {
         en: 'The connectors the agent can use. Turn off the ones it must not use.',
         fr: 'Les connecteurs que l’agent peut utiliser. Désactivez ceux qu’il ne doit pas utiliser.',

@@ -74,7 +74,6 @@ const WRITTEN_FILES = [...MARKDOWN_FILES, 'CHANGELOG.md'];
 // added up. Neither may grow. Lower them when you shorten a sentence. Old CHANGELOG entries stay as they were released.
 const KNOWN_LONG_SENTENCES = new Map([
   ['CHANGELOG.md', { count: 40, extraWords: 586 }],
-  ['README.md', { count: 4, extraWords: 29 }],
   ['docs/architecture.md', { count: 1, extraWords: 1 }],
   ['docs/coding-guidelines.md', { count: 9, extraWords: 67 }],
   ['docs/help/en/bug-investigation.md', { count: 1, extraWords: 6 }],

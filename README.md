@@ -2,93 +2,140 @@
 
 <h1 align="center">devaim</h1>
 
-<p align="center"><strong>Every ticket, right on target.</strong><br>A desktop workspace that turns a GitHub issue or a Trello card into a git worktree with its own OpenCode agent.</p>
+<p align="center"><strong>Every ticket, right on target.</strong><br>An open-source desktop workspace that turns GitHub issues and Trello cards into isolated git worktrees with their own AI coding agent.</p>
 
-![A bug investigation in devaim: the dashboard on the left, the agent on the right](docs/help/images/en/bug-dashboard.png)
+<p align="center">
+  <a href="../../releases/latest"><strong>Download latest release</strong></a> ·
+  <a href="https://jaysongalante.github.io/devaim/">Docs &amp; user guide</a> ·
+  <a href="LICENSE">MIT license</a> ·
+  macOS &amp; Linux · 100% local · Built on OpenCode
+</p>
 
-## What it does
+![Feature workspace in devaim: compressed file tree, syntax-highlighted diff with inline review comments on the left, and the agent with live progress steps on the right](docs/images/changes-review.png)
 
-| Project                | What you get                                                                                                                                |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| Bug investigation      | A confidence score, the root cause, the possible fixes, an editable report, and connectors you can turn off.                                |
-| DRI project            | A feature summary, the specs, the open questions, a two-way copy of the Confluence pages, and the Figma mockups.                            |
-| Feature implementation | A "grill me" round for the open decisions, the pull request stack, and four reviews.                                                        |
-| Free project           | Any other work, from an issue, a card or only a title: the agent asks you what you want, then shows the changes and the pull request stack. |
+## Why devaim
+
+Running several coding agents in terminals gets messy at review time. devaim wraps OpenCode in a local desktop workspace built for parallel work.
+
+- **One ticket, one worktree, one agent.** Each project gets its own git worktree and agent session, so parallel agents never edit the same files.
+- **One Overview for every project.** See which projects wait for you, which have failing CI, and which are ready to merge.
+- **Inline diff comments that update the whole PR stack.** Comment on lines in **Changes** and send them back to the agent. Stacked pull requests update in order.
+- **Local app, your own models.** devaim runs on your machine with no cloud backend. Connect Vertex AI, Claude Code (via OpenCode), ChatGPT, GitHub Copilot, OpenRouter, or local Ollama.
+
+## Overview
+
+![Overview screen showing parallel projects grouped under Needs your attention and Ready / In review, with nested sidebar folders](docs/images/overview.png)
+
+## Structured workflows
+
+![Bug investigation in devaim: confidence score, root cause, possible fixes with effort and risk, and the live agent](docs/help/images/en/bug-dashboard.png)
+
+| Project                | What you get                                                                                                            |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Bug investigation      | A confidence score, the root cause, possible fixes with effort and risk, an editable Markdown report, and connectors.   |
+| DRI project            | A feature summary, specs status, open questions, two-way Confluence page sync, and embedded Figma mockups.              |
+| Feature implementation | A "grill me" decision round, stacked pull request tracking, inline diff review, and four built-in reviews.              |
+| Free project           | Any work from an issue, a Trello card, or a title. The agent asks what you want, then tracks changes and pull requests. |
 
 Around the projects:
 
-- **Folders**, nested, to group the projects. Fold and unfold them, drag projects and folders between them.
-- **Per-project agent settings**: model, effort and auto mode.
-- **Scheduled tasks**, such as a Monday release.
-- **Settings** for accounts, model providers (Vertex AI with your Google account, Claude Code via OpenCode, ChatGPT, GitHub Copilot, OpenRouter and more, with no key to paste), local models with Ollama, MCP connectors, browser control, memories, history, and an import from Claude Code.
-- **English and French**, for the app and for the agents.
-- **Help** in the app, with walkthroughs. The same pages are in [docs/help](docs/help), in English and French.
+- **Overview**: live status of every project, grouped by what needs your attention, what runs, and what is ready.
+- **Changes and Git tree**: path-compressed file tree, Viewed progress, file stepper, inline review comments, and stacked PR tracking.
+- **Nested folders**: organize projects into collapsible folders with drag and drop.
+- **Per-project agent settings**: model, effort, and auto mode for each workspace.
+- **Scheduled tasks**: recurring agent prompts, such as a Monday release check.
+- **Settings and providers**: accounts, model providers, local Ollama models, MCP connectors, browser control, memories, history, and Claude Code import.
+- **English and French**: both the interface and the agents speak English or French.
+- **In-app help**: walkthroughs inside the app and in [docs/help](docs/help), in English and French.
 
 ## Install
 
-On macOS (Apple silicon):
+Download an installer from the [latest release](../../releases/latest):
 
-1. Download `devaim-<version>-arm64.dmg` from the [latest release](../../releases/latest).
-2. Open the DMG and drag **devaim** to **Applications**.
-3. Open **devaim** from **Applications**. devaim is not notarized by Apple, so the first time macOS says it cannot verify the app. Click **Done**, then open **System Settings → Privacy & Security**, scroll down to **Security** and click **Open Anyway** next to the message about devaim. macOS asks again: click **Open Anyway**, then enter your password. **Open Anyway** shows for about an hour after you try to open devaim.
-4. After an update, macOS may ask for your password so that devaim can read its saved tokens in **devaim Safe Storage**: click **Always Allow**.
+| Platform              | Package                            | Notes                                                         |
+| --------------------- | ---------------------------------- | ------------------------------------------------------------- |
+| macOS (Apple silicon) | `devaim-<version>-arm64.dmg`       | Drag **devaim** to **Applications**.                          |
+| Ubuntu 24.04 (x64)    | `devaim_<version>_amd64.deb`       | Install with `sudo apt install ./devaim_<version>_amd64.deb`. |
+| Linux (x64)           | `devaim-<version>-x86_64.AppImage` | Start with `--no-sandbox` on Ubuntu 24.04.                    |
 
-If macOS says that devaim **is damaged and can't be opened** (v0.2.0 and older), close the message without moving devaim to the Trash, run this command in Terminal, then open devaim again. It removes the download flag from devaim only.
+You also need `git`, the GitHub CLI (`gh auth login`), and a model provider. The [getting started](docs/help/en/getting-started.md) guide walks through the setup.
+
+<details>
+<summary>macOS first launch and keychain notes</summary>
+
+Apple does not notarize devaim yet. On the first launch, macOS says it cannot verify the app:
+
+1. Click **Done**.
+2. Open **System Settings → Privacy & Security**, scroll to **Security**, and click **Open Anyway** next to devaim.
+3. Click **Open Anyway** again and enter your password. The button stays visible for about an hour.
+
+After an update, macOS may ask to read saved tokens in **devaim Safe Storage**. Click **Always Allow**.
+
+On v0.2.0 and older, macOS can say devaim **is damaged and can't be opened**. Close the alert and run this command in Terminal to clear the download flag on devaim only:
 
 ```sh
 xattr -dr com.apple.quarantine /Applications/devaim.app
 ```
 
-On Ubuntu (24.04, x64):
+</details>
 
-1. Download `devaim_<version>_amd64.deb` from the [latest release](../../releases/latest).
-2. Install it with `sudo apt install ./devaim_<version>_amd64.deb`, then start **devaim** from the applications.
-3. devaim keeps your tokens in the system keyring: GNOME Keyring or KWallet must be installed and unlocked.
+<details>
+<summary>Linux keyring and AppImage notes</summary>
 
-The release also has `devaim-<version>-x86_64.AppImage`. Ubuntu 24.04 blocks the sandbox of AppImages by default, so prefer the `.deb`, or start the AppImage with `--no-sandbox`.
+devaim stores tokens in the system keyring. Make sure GNOME Keyring or KWallet is installed and unlocked.
 
-You also need `git`, the GitHub CLI (`gh auth login`) and a model provider. The [getting started](docs/help/en/getting-started.md) page walks you through the setup.
+Ubuntu 24.04 blocks the AppImage sandbox by default. Prefer the `.deb` package, or launch the AppImage with `--no-sandbox`.
+
+</details>
 
 ## Develop
 
-Requires Node 26. The DMG builds on macOS, the Linux installers on Linux.
+Requires Node 26. The DMG builds on macOS, and the Linux installers build on Linux.
 
 ```sh
-npm install          # also makes the node-pty helper executable and installs the git hook
-npm run dev          # opens the app with hot reload of the window, preload reload and main restart
-npm start            # builds the production bundle, then opens the app
-npm run build        # builds the main process, preload and window into out/
-npm run typecheck    # strict TypeScript + Vue templates (vue-tsc --noEmit)
-npm run lint         # ESLint on the window: Vue, strict TypeScript and the boundaries of its contexts
-npm test             # Node unit/integration tests and Vitest renderer tests
-npm run test:e2e     # end-to-end tests in Electron, on demo data, with hidden windows
-DEVAIM_E2E_HEADED=1 npm run test:e2e   # the same, with the windows shown
-npm run format       # Prettier
-npm run docs:images  # recaptures the help screenshots, in English and French
-npm run build:icon   # draws the PNG icons of the packages again, after a change of the logo
-npm run dist         # builds the DMG in release/
-npm run dist:linux   # builds the AppImage and the .deb in release/ (on Linux)
-npm ci --prefix site # installs the tools of the docs site, once
-npm run docs:dev     # serves the docs site on your machine, from docs/ and ROADMAP.md
-npm run docs:build   # builds the docs site into site/.vitepress/dist
-npm run explorer:dev   # serves the design-system explorer, the stories of shared/ui
-npm run explorer:build # builds it into site/.vitepress/dist/explorer, after docs:build
+npm install      # installs dependencies, makes the node-pty helper executable, and installs the git hook
+npm run dev      # runs the app with hot reload
+npm run build    # builds the main process, preload, and window into out/
+npm test         # runs unit, integration, and docs tests
 ```
 
-The end-to-end tests and the screenshots run the app against a demo repository, fake `gh` and `opencode` executables and a local fake of Trello, Confluence and Figma. They use a temporary home folder, so they never read your accounts or send data anywhere.
+<details>
+<summary>All development, docs, and packaging commands</summary>
+
+```sh
+npm start                               # builds the production bundle, then opens the app
+npm run typecheck                       # strict TypeScript + Vue templates (vue-tsc --noEmit)
+npm run lint                            # ESLint on the window: Vue, TypeScript, and context boundaries
+npm run test:e2e                        # end-to-end tests in Electron on demo data, with hidden windows
+DEVAIM_E2E_HEADED=1 npm run test:e2e    # same end-to-end tests with visible windows
+npm run format                          # Prettier
+npm run docs:images                     # recaptures the help screenshots, in English and French
+npm run build:icon                      # rebuilds the PNG package icons after a logo change
+npm run dist                            # builds the macOS DMG in release/
+npm run dist:linux                      # builds the AppImage and .deb in release/ (on Linux)
+npm ci --prefix site                    # installs docs site dependencies, once
+npm run docs:dev                        # serves the docs site locally from docs/ and ROADMAP.md
+npm run docs:build                      # builds the docs site into site/.vitepress/dist
+npm run explorer:dev                    # serves the design-system explorer (shared/ui stories)
+npm run explorer:build                  # builds the explorer into site/.vitepress/dist/explorer, after docs:build
+```
+
+</details>
+
+End-to-end tests and screenshot scripts run against a temporary demo repository and local fake services. They never read your accounts or send data out.
 
 ## Documentation
 
-- [The docs site](https://jaysongalante.github.io/devaim/): the user guide in English and French, the docs below, and the features coming soon. It is built from these files.
-- [docs/](docs/index.md): the architecture, the coding guidelines, the tests, the docs of the window, and the steps to add a screen, add a wording or release. Start from its map.
-- [AGENTS.md](AGENTS.md): what a coding agent reads first. OpenCode and Claude Code load it in every session.
-- [ROADMAP.md](ROADMAP.md): what devaim builds next, in three phases.
+- [The docs site](https://jaysongalante.github.io/devaim/): user guide in English and French, technical docs, and upcoming features.
+- [docs/](docs/index.md): architecture, coding guidelines, tests, window docs, and workflows. Start from its map.
+- [AGENTS.md](AGENTS.md): instructions that OpenCode and Claude Code load in every session.
+- [ROADMAP.md](ROADMAP.md): upcoming work in three phases.
 
 ## Security
 
-- Tokens are encrypted with the system keychain (the macOS keychain, or GNOME Keyring or KWallet on Linux) and never written in plain text.
-- The agents never post on GitHub, Trello or Confluence by themselves. A Confluence push and the publishing of a functional review on GitHub always ask for your confirmation.
-- `npm audit --omit=dev` is clean. The remaining advisories are in the build tools (`tar`, `glob`, `minimatch` under electron-builder). They only matter when those tools extract untrusted archives, and they do not ship with the app.
+- devaim encrypts tokens with the system keychain (macOS Keychain, GNOME Keyring, or KWallet) and never writes them in plain text.
+- Agents never post to GitHub, Trello, or Confluence by themselves. Pushing pages or publishing reviews always asks for confirmation.
+- `npm audit --omit=dev` is clean. Remaining advisories sit in build tools (`tar`, `glob`, `minimatch` under `electron-builder`) and do not ship with the app.
 
 ## Contributing
 
