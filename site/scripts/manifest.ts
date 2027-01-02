@@ -22,6 +22,7 @@ export interface Manifest {
 
 export const MANIFEST_PATH = path.join(GENERATED_ROOT, 'manifest.json');
 export const COMING_SOON_PATH = path.join(GENERATED_ROOT, 'coming-soon.json');
+export const HOME_DATA_PATH = path.join(GENERATED_ROOT, 'home.json');
 
 export function readManifest(): Manifest {
   if (!fs.existsSync(MANIFEST_PATH)) throw new Error('The content of the site is not built: run npm run content in site/ first.');
