@@ -7,7 +7,7 @@ The site of devaim on GitHub Pages: https://jaysongalante.github.io/devaim/. It 
 - Coming soon, from the Next and Later phases of `ROADMAP.md` and their issues on GitHub;
 - the design-system explorer, from the stories of `src/renderer/shared/ui` ([The explorer](../docs/window/design-system.md#the-explorer)).
 
-The site writes no text of its own pages. Change a page in its file of the repository, and the site follows.
+The guide and technical docs come from the repository's Markdown files. Only the landing page (`scripts/home-data.ts`) and site menus (`scripts/site-texts.ts`) live in `site/`.
 
 ## Commands
 
@@ -34,6 +34,7 @@ Coming soon reads GitHub. The build takes the token of `BOARD_TOKEN`, `GH_TOKEN`
 
 1. `scripts/build-content.ts` copies the pages and their images into `site/.content`, and writes `site/.generated`:
    - the map of the pages and the menus, in `manifest.json`;
+   - the landing page data, in `home.json`;
    - the issues of Coming soon, in `coming-soon.json`.
 2. VitePress builds `site/.content` with `.vitepress/config.mts`.
 3. `.vitepress/markdown.ts` reads each link and image as GitHub reads it, from its file in the repository:
@@ -42,16 +43,17 @@ Coming soon reads GitHub. The build takes the token of `BOARD_TOKEN`, `GH_TOKEN`
    - a link to nothing, to a missing anchor, or out of the repository fails the build;
    - so does a relative link written in HTML, and a box link of a diagram to a missing file.
 
-| File                                      | What it holds                                                                        |
-| ----------------------------------------- | ------------------------------------------------------------------------------------ |
-| `scripts/content-map.ts`                  | Which file becomes which page, and the order of the menus                            |
-| `scripts/links.ts`                        | Where a link or an image goes                                                        |
-| `scripts/tree.ts`                         | The links of a folder tree, such as the one of `docs/architecture.md`                |
-| `scripts/roadmap.ts`, `scripts/github.ts` | The phases of `ROADMAP.md`, and their issues on GitHub                               |
-| `scripts/coming-soon-view.ts`             | What Coming soon shows: the state of an issue, the labels, the filters               |
-| `scripts/site-texts.ts`                   | The words of the site itself, such as its menus, in English and French               |
-| `annotations.ts`                          | The numbered markers of the help screenshots                                         |
-| `.vitepress/theme/`                       | The colors of devaim, and the components: `DocImage`, `MermaidDiagram`, `ComingSoon` |
+| File                                      | What it holds                                                                                                               |
+| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `scripts/content-map.ts`                  | Which file becomes which page, and the order of the menus                                                                   |
+| `scripts/links.ts`                        | Where a link or an image goes                                                                                               |
+| `scripts/tree.ts`                         | The links of a folder tree, such as the one of `docs/architecture.md`                                                       |
+| `scripts/roadmap.ts`, `scripts/github.ts` | The phases of `ROADMAP.md`, and their issues on GitHub                                                                      |
+| `scripts/coming-soon-view.ts`             | What Coming soon shows: the state of an issue, the labels, the filters                                                      |
+| `scripts/home-data.ts`                    | The landing page copy, showcase tabs, providers, roadmap picks and FAQ                                                      |
+| `scripts/site-texts.ts`                   | The words of the site itself, such as its menus, in English and French                                                      |
+| `annotations.ts`                          | The numbered markers of the help screenshots                                                                                |
+| `.vitepress/theme/`                       | The colors of devaim, and the components: `HomeLanding`, `DocImage`, `MermaidDiagram`, `ComingSoon`, `DesignSystemExplorer` |
 
 ## Rules
 

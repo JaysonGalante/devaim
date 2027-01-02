@@ -201,7 +201,108 @@ async function checkGuideIndex(page: Page, language: Language): Promise<void> {
 
 async function checkPages(page: Page): Promise<void> {
   await page.goto(BASE, { waitUntil: 'networkidle' });
+  check('the home wraps its content in a main landmark', (await page.locator('main.home-landing').count()) === 1);
   check('the home shows the markers of its screenshot', (await page.locator('.doc-image__number').count()) === 8);
+  const downloadHref = (await page.locator('.home-hero .VPButton.brand').first().getAttribute('href')) ?? '';
+  check('the primary button of the home links to the latest release', downloadHref.endsWith('/releases/latest'), downloadHref);
+  const tabs = page.locator('.home-tabs [role="tab"]');
+  const controlsOk = await tabs.evaluateAll((buttons) =>
+    buttons.every((button) => {
+      const panelId = button.getAttribute('aria-controls');
+      return panelId !== null && document.getElementById(panelId)?.getAttribute('role') === 'tabpanel';
+    }),
+  );
+  check('every showcase tab controls an existing tabpanel', controlsOk);
+  const heroImage = page.locator('.home-window-frame:not([hidden]) img').first();
+  const inactiveLazy = await page
+    .locator('.home-window-frame[hidden] img')
+    .evaluateAll((images) => images.length === 3 && images.every((img) => img.getAttribute('loading') === 'lazy'));
+  check(
+    'the hero showcase image loads eagerly while inactive tabs stay lazy',
+    (await heroImage.getAttribute('loading')) === 'eager' &&
+      (await heroImage.evaluate((element: HTMLImageElement) => element.complete && element.naturalWidth > 0)) &&
+      inactiveLazy,
+  );
+  const initialImage = (await heroImage.getAttribute('src')) ?? '';
+  await tabs.nth(1).click();
+  const clickedImage = (await page.locator('.home-window-frame:not([hidden]) img').first().getAttribute('src')) ?? '';
+  check(
+    'clicking a showcase tab switches its image and roving tabindex',
+    clickedImage !== initialImage &&
+      clickedImage.includes('overview.png') &&
+      (await tabs.nth(1).getAttribute('tabindex')) === '0' &&
+      (await tabs.nth(0).getAttribute('tabindex')) === '-1',
+    clickedImage,
+  );
+  await tabs.nth(1).focus();
+  await page.keyboard.press('ArrowRight');
+  const keyboardImage = (await page.locator('.home-window-frame:not([hidden]) img').first().getAttribute('src')) ?? '';
+  check(
+    'arrow keys move selection and focus between showcase tabs',
+    (await tabs.nth(2).getAttribute('aria-selected')) === 'true' &&
+      (await tabs.nth(2).evaluate((element) => element === document.activeElement)) &&
+      keyboardImage.includes('bug-dashboard.png'),
+    keyboardImage,
+  );
+  await page.keyboard.press('Home');
+  check(
+    'Home returns selection and focus to the first showcase tab',
+    (await tabs.nth(0).getAttribute('aria-selected')) === 'true' &&
+      (await tabs.nth(0).evaluate((element) => element === document.activeElement)),
+  );
+  const workflowLabelsOk = await page.locator('.home-workflow').evaluateAll(
+    (cards) =>
+      cards.length === 4 &&
+      cards.every((card) => {
+        const title = card.querySelector('.home-workflow__title')?.textContent?.trim() ?? '';
+        const label = card.querySelector('.home-workflow__link')?.getAttribute('aria-label') ?? '';
+        return title !== '' && label.includes(title);
+      }),
+  );
+  check('each workflow guide link names its workflow in aria-label', workflowLabelsOk);
+  check(
+    'the home lists the model providers, roadmap topics and FAQ',
+    (await page.locator('.home-provider').count()) === 8 &&
+      (await page.locator('.home-topic').count()) > 0 &&
+      (await page.locator('.home-faq__item').count()) === 4,
+  );
+  const bentoImage = page.locator('.home-bento .doc-image__zoom img').first();
+  await bentoImage.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(500);
+  check(
+    'the bento overview image on the home loads',
+    await bentoImage.evaluate((element: HTMLImageElement) => element.complete && element.naturalWidth > 0),
+  );
+  const annotatedImage = page.locator('.home-annotated .doc-image__zoom img').first();
+  await annotatedImage.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(500);
+  check(
+    'the annotated bug dashboard on the home loads',
+    await annotatedImage.evaluate((element: HTMLImageElement) => element.complete && element.naturalWidth > 0),
+  );
+  await page.goto(`${BASE}fr/`, { waitUntil: 'networkidle' });
+  check('French home marks English roadmap topics with lang="en"', (await page.locator('.home-topics').getAttribute('lang')) === 'en');
+  await page.locator('.home-tabs [role="tab"]').nth(3).click();
+  const frenchDri = page.locator('.home-window-frame:not([hidden]) img').first();
+  await page.waitForTimeout(400);
+  const frenchDriSrc = (await frenchDri.getAttribute('src')) ?? '';
+  check(
+    'the French home DRI tab loads the French DRI screenshot',
+    frenchDriSrc.includes('/fr/dri-dashboard.png') &&
+      (await frenchDri.evaluate((element: HTMLImageElement) => element.complete && element.naturalWidth > 0)),
+    frenchDriSrc,
+  );
+  const frenchAnnotated = page.locator('.home-annotated .doc-image__zoom img').first();
+  await frenchAnnotated.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(500);
+  const frenchAnnotatedSrc = (await frenchAnnotated.getAttribute('src')) ?? '';
+  check(
+    'the French home shows the French annotated bug dashboard',
+    frenchAnnotatedSrc.includes('/fr/bug-dashboard.png') &&
+      (await frenchAnnotated.evaluate((element: HTMLImageElement) => element.complete && element.naturalWidth > 0)),
+    frenchAnnotatedSrc,
+  );
+  await page.goto(BASE, { waitUntil: 'networkidle' });
   const logo = page.locator('.VPNavBarTitle img').first();
   check('the logo loads', await logo.evaluate((element: HTMLImageElement) => element.complete && element.naturalWidth > 0));
   const favicon = await page.locator('link[rel="icon"]').first().getAttribute('href');
@@ -266,7 +367,7 @@ async function checkPages(page: Page): Promise<void> {
   check('a narrow page does not scroll sideways', width <= 390, `${String(width)} px`);
   await page.setViewportSize({ width: 320, height: 800 });
   const smallest: string[] = [];
-  for (const path of ['coming-soon', 'guide/getting-started', 'technical/architecture', 'fr/']) {
+  for (const path of ['', 'coming-soon', 'guide/getting-started', 'technical/architecture', 'fr/']) {
     await page.goto(BASE + path, { waitUntil: 'networkidle' });
     const pageWidth = await page.evaluate(() => document.documentElement.scrollWidth);
     if (pageWidth > 320) smallest.push(`${path}: ${String(pageWidth)} px`);
@@ -401,7 +502,11 @@ async function checkColors(page: Page): Promise<void> {
   for (const theme of ['light', 'dark'] as const) {
     const { link, linkHover, openPage, button, buttonLabel } = COLORS[theme];
     await openInTheme(page, '', theme);
-    const card = await readStyle(page, '.VPFeature .link-text-value', 'color');
+    const card = await readStyle(page, '.home-workflow__link', 'color');
+    checkAll(`the active showcase tab uses the green accent in the ${theme} theme`, openPage, [
+      await readStyle(page, '.home-tab--active', 'borderTopColor'),
+      await readStyle(page, '.home-tab--active', 'color'),
+    ]);
     checkAll(`the main button of the home is green in the ${theme} theme`, button, [await readStyle(page, MAIN_BUTTON, 'backgroundColor')]);
     checkAll(
       `the label of the main button of the home has the color of the app in the ${theme} theme`,
@@ -454,11 +559,13 @@ async function checkFocusRings(page: Page): Promise<void> {
   };
   for (const theme of ['light', 'dark'] as const) {
     const { link } = COLORS[theme];
-    await openInTheme(page, 'coming-soon', theme);
+    await openInTheme(page, '', theme);
+    const homeControls = [await focus('.home-tab', 'outline'), await focus('.home-workflow__link', 'outline')];
+    await page.goto(`${BASE}coming-soon`, { waitUntil: 'networkidle' });
     const fields = [await focus('.coming-soon__phases input', 'outline'), await focus('.coming-soon__label-filter select', 'outline')];
     await page.goto(`${BASE}technical/architecture`, { waitUntil: 'networkidle' });
     const others = [await focus('.VPSidebarItem.is-active > .item .link', 'outline'), await focus('.VPNavBarSearch button', 'outline')];
-    checkAll(`a sky blue ring shows the focus in the ${theme} theme`, `2px solid ${link}`, [...fields, ...others]);
+    checkAll(`a sky blue ring shows the focus in the ${theme} theme`, `2px solid ${link}`, [...homeControls, ...fields, ...others]);
 
     await page.keyboard.press('Control+k');
     checkAll(`the bar of the search field shows its focus in the ${theme} theme`, link, [
