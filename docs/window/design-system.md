@@ -112,7 +112,7 @@ The mark of the agent has the shapes of the flat logo, in the icons `agent-ring`
 
 | Drawing  | File                           | Where it shows                                                                         |
 | -------- | ------------------------------ | -------------------------------------------------------------------------------------- |
-| Detailed | `build/icon.svg`               | The icon of the app, the README and the home of the docs site                          |
+| Detailed | `build/icon.svg`               | The icon of the app and the README                                                     |
 | Flat     | `src/renderer/assets/logo.svg` | The welcome of the window, the explorer, and the menu and browser tab of the docs site |
 
 - After a change of a drawing, run `npm run build:icon`, and commit the PNG files that it draws. No test compares them with the drawings.
